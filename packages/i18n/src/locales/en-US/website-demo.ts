@@ -12,10 +12,7 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.cli.state.working': 'Working',
 	'website.demo.cli.state.blocked': 'Blocked',
 	'website.demo.cli.state.done': 'Done',
-	'website.demo.cli.noAgents': 'No Agent runs in this Session.',
 	'website.demo.cli.moreAgents': 'More sessions exist; continue with --cursor {cursor}',
-	'website.demo.cli.started.splitRight':
-		'Started {product} in a new Panel on the right (Panel {panel}).',
 	'website.demo.cli.started.here': 'Started {product} in Panel {panel}.',
 	'website.demo.cli.started.child':
 		'Started {product} in a new child terminal of Panel {panel} (terminal {terminal}).',
@@ -23,12 +20,23 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.cli.waitMatched':
 		'{handle} matched {conditions} at state sequence {sequence} after {elapsed}ms',
 	'website.demo.cli.noAgentThere':
-		'No Agent runs in {target}. Run orchbee agent list to see the handles.',
+		'No Agent matches the target. Run orchbee agent list to inspect current targets.',
+	'website.demo.cli.agentsAmbiguous':
+		'More than one Agent matches. Choose a current candidate below:',
+	'website.demo.cli.noTarget':
+		"No {resource} matches {target}. Run 'orchbee {resource} list' to see valid targets.",
+	'website.demo.cli.readNoTarget':
+		"'orchbee agent read' requires {requirement}. Run 'orchbee agent read --help'.",
+	'website.demo.cli.invalidLimit':
+		"Invalid value {value} for '--limit' (expected a decimal integer from 1 to 100). Run 'orchbee agent list --help'.",
+	'website.demo.cli.invalidCursor':
+		"Invalid value {value} for '--cursor' (expected the unchanged cursor returned by the same command and backend). Run 'orchbee agent list --help'.",
+	'website.demo.cli.cursorRestart':
+		'The Agent list changed or its cursor is obsolete. Restart with orchbee agent list without --cursor.',
 	'website.demo.cli.unknownCommand':
 		'This demo does not run "{command}". Run orchbee --help to see what it runs.',
 	'website.demo.cli.worktreeOpened':
 		'Workspace associated\nOperation: {operation}\nWorkspace: {workspace}\nPath: {path}\nBranch: {branch}\nTerminal: started',
-	'website.demo.cli.sharedLayout': 'Shared layout (session scope)',
 	'website.demo.cli.tabCreated': 'Created tab "{label}".',
 	'website.demo.cli.tabRenamed': 'Renamed the tab to "{label}".',
 	'website.demo.cli.panelSplit': 'Split the panel.',
@@ -41,58 +49,67 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.cli.receipt.started': 'started ({columns}x{rows})',
 	'website.demo.cli.receipt.next': 'Next: orchbee terminal list --panel {panel}',
 	'website.demo.cli.terminalSent': 'Sent to terminal {terminal}.',
+	'website.demo.cli.promptSubmitted': 'Prompt submitted to {handle}.',
+	'website.demo.cli.commandCompleted': 'Command completed successfully in terminal {terminal}.',
 	'website.demo.story.coordinator.prompt':
-		'Port the runtime from Zig to Rust: split it by module, one sub-Agent per module, done only when the existing tests pass',
+		'Port the runtime from Zig to Rust: split the modules into three parts, led by OpenCode, Antigravity CLI and Codex in a Tab each, one sub-Agent per module, and open a PR once the existing tests pass',
 	'website.demo.story.coordinator.task': 'Port the runtime to Rust',
 	'website.demo.story.coordinator.plan':
-		"{modules} modules, {lines, number} lines of Zig. I'll split them three ways and give each part to a lead Agent, which starts one sub-Agent per module.",
+		"{modules} modules, {lines, number} lines of Zig. I'll split them into three parts of about the same size and start each part's lead in a Tab of its own.",
 	'website.demo.story.coordinator.tabs':
-		"I'll name this Tab {port} and open a {build} Tab beside it: the release build, the full suite, the Zig baseline and the benchmarks, each running again on every change.",
+		"I'll add a {build} Tab: a release build on every change, the full suite on each new build, and the Zig baseline beside them.",
 	'website.demo.story.coordinator.waiting':
-		"Three leads are porting in the worktree. I'll wait for them in the background.",
+		'The three leads are porting in their Tabs. Each will report back here when its part is done.',
+	'website.demo.story.coordinator.ack':
+		'Part {part} is in; {left, plural, one {one part is} other {# parts are}} still porting.',
 	'website.demo.story.coordinator.suite':
-		"All three parts are done, and the {build} Tab has rebuilt the runtime and run the full suite again. I'll read the results.",
+		"All three parts are in. I'll wait for the full suite on the last build, then run the benchmarks once.",
 	'website.demo.story.coordinator.commit':
-		"All {tests, number} existing tests pass on the Rust build, and it keeps pace with Zig in the benchmarks. I'll commit the port and open one PR.",
-	'website.demo.story.tab.port': 'Port',
+		"All {tests, number} existing tests pass on the Rust build, and it keeps pace with Zig. I'll commit the port, push the branch and open one PR.",
+	'website.demo.story.coordinator.commitDescription':
+		'Commit the port, push the branch and open the PR',
+	'website.demo.story.tab.part': 'Part {part}',
 	'website.demo.story.tab.build': 'Build & test',
 	'website.demo.story.coordinator.done':
 		'Opened PR #{pr}: the runtime in Rust, and all {tests, number} existing tests pass.',
 	'website.demo.story.lead.prompt':
-		'Port the {count} modules in {file} to Rust: start one sub-Agent per module in a child terminal, and tell me when every module passes its existing tests.',
+		'Port the {count} modules in {file} to Rust, one sub-Agent per module: start each with {start}, then wait for them as its Next line says. Once every module passes its existing tests, report back with {report}.',
 	'website.demo.story.lead.task': 'Port, part {part}',
 	'website.demo.story.lead.plan':
 		"{count} modules. I'll start one sub-Agent for each, in a child terminal.",
 	'website.demo.story.lead.waiting': "The sub-Agents are porting. I'll wait for each of them.",
-	'website.demo.story.lead.done':
+	'website.demo.story.lead.background':
+		"The wait keeps running in the background; I'll pick it up when it ends.",
+	'website.demo.story.lead.report':
 		'Part {part} is done: {count} modules in Rust, and all {tests, number} of their existing tests pass.',
+	'website.demo.story.lead.reportShape': 'Part {part} is done: …',
+	'website.demo.story.lead.done': 'Reported to Claude Code: part {part} is done.',
 	'website.demo.story.sub.prompt': 'Port src/{module} to Rust; done when its existing tests pass',
 	'website.demo.story.sub.task': 'Port {module}',
-	'website.demo.story.sub.shared':
-		"FFI calls need aligned memory, which the allocator every module shares can't give yet. I'll ask before I change crates/bridge/src/alloc.rs.",
+	'website.demo.story.sub.shared': "I'll add zeroed_aligned to crates/bridge/src/alloc.rs.",
 	'website.demo.story.sub.done':
 		'Ported src/{module}: all {tests, number} of its existing tests pass.',
 	'website.demo.note.onePrompt':
 		'One prompt to Claude Code: port a JavaScript runtime of about 68,000 lines from Zig to Rust.',
 	'website.demo.note.leads':
-		'Claude makes a worktree and starts three lead Agents, OpenCode, Antigravity CLI and Codex: three columns, one part each.',
+		'Claude makes a worktree and starts three lead Agents, OpenCode, Antigravity CLI and Codex: three Tabs, one part each.',
 	'website.demo.note.children':
 		'Each lead opens 16 child terminals: 48 sub-Agents, one per module.',
 	'website.demo.note.subAgents':
 		'The Sidebar follows all 48 under their leads, from working to done.',
 	'website.demo.note.work':
-		"Each one reads the Zig, writes the Rust, and runs cargo build and the module's existing tests until they pass. Hours of work, sped up.",
+		"Each sub-Agent reads the Zig, writes the Rust, and fixes it until cargo build and the module's tests pass.",
 	'website.demo.note.build':
-		'Claude also opened a Build & test Tab: the release build, the full suite, the Zig baseline and the benchmarks, each rerun on every change.',
+		'A Build & test Tab rebuilds the runtime on every change and runs the full suite on each build.',
 	'website.demo.note.needsYou':
 		'A sub-Agent needs you: it wants to change the allocator every module shares.',
 	'website.demo.note.approve': 'Open it and approve the change right there.',
 	'website.demo.note.verified':
-		'Hours of work later, every part is done: all 10,864 tests pass on the Rust build, and it keeps pace with Zig.',
+		'Hours later, every part is done: all 10,864 tests pass on the Rust build, and it keeps pace with Zig.',
 	'website.demo.note.sourceControl': 'Source Control lists every ported module.',
 	'website.demo.note.diff': 'Open any file to read its diff, like Buffer, now in Rust.',
 	'website.demo.note.approveCommit':
-		'The full suite passes. Approve the commit: Claude pushes the branch and opens one PR.',
+		'One approval: Claude commits, pushes the branch and opens the PR.',
 	'website.demo.note.pr': 'One PR for the whole port.',
 	'website.demo.note.tui':
 		'The same Session in the terminal interface: run orchbee in any terminal.',

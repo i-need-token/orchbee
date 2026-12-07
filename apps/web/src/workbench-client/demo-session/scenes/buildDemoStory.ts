@@ -1,7 +1,7 @@
 import { websiteDemoMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
-import type { DemoAgent } from '../programs';
+import { demoAgentLook, type DemoAgent } from '../programs';
 import { demoTextWidth } from '../screen';
 import {
 	diffDemoLines,
@@ -11,12 +11,12 @@ import {
 	type DemoWorldTab,
 	type DemoWorldWorkspace,
 } from '../session';
-import { DEMO_AGENT_PROVIDERS, type DemoAgentLabel } from '../terminal';
+import { DEMO_AGENT_PROVIDERS, type DemoAgentLabel, type DemoText } from '../terminal';
 import type { DemoCues, DemoTarget } from './demo-cues';
 import { DemoStoryView } from './demo-cues';
 import { demoCheckout } from './demoCheckout';
 import { DemoWorker, demoWorkPlace, type DemoPace, type DemoWorkPlace } from './demo-work';
-import { cargoDuration, TolvaBuild, type TolvaBuildError } from './tolva-build';
+import { cargoBuildOutput, cargoDuration, DEMO_BENCH_COMMAND, TolvaBuild } from './tolva-build';
 import {
 	ALIGNED_ALLOCATOR,
 	DEMO_FEATURED_MODULE,
@@ -24,13 +24,15 @@ import {
 	DEMO_PORT_TESTS,
 	DEMO_PORT_ZIG_LINES,
 	DEMO_SHARED_MODULE,
+	demoPortCompileError,
 	demoPortCrate,
 	demoPortFixes,
 	demoPortPlan,
 	demoPortRustPath,
-	demoPortWrite,
+	demoPortWrites,
 	demoPortZigPath,
 	TOLVA,
+	type DemoPortCompileError,
 	type DemoPortModule,
 } from './tolva-port';
 
@@ -58,10 +60,16 @@ export interface DemoStory {
 
 type DemoPart = DemoPortModule['part'];
 
+/** The worktree's Workspace, once Claude Code made it, with the Tab and shell it opened with. */
+interface DemoPort {
+	readonly panel: DemoWorldPanel;
+	readonly tab: DemoWorldTab;
+	readonly workspace: DemoWorldWorkspace;
+}
+
 /** The Build & test Tab's Panels, by what each runs. */
 interface DemoChecks {
 	readonly baseline: DemoWorldPanel;
-	readonly bench: DemoWorldPanel;
 	readonly release: DemoWorldPanel;
 	readonly suite: DemoWorldPanel;
 	readonly tab: DemoWorldTab;
@@ -93,25 +101,26 @@ const TOUR_ANSWER_AFTER = 40_000;
 const CHILD_START_MILLISECONDS = 100;
 /** How often a script waiting on other Agents looks at them again. */
 const POLL_MILLISECONDS = 250;
-/** The port takes hours; the Agents' clocks count five minutes for every second the demo plays. */
+/** The port takes hours: the story counts five minutes for every second the demo plays. */
 const TIME_SCALE = 300;
+/** A turn of Claude Code's takes minutes, so the story slows while one runs. */
+const CLAUDE_SCALE = 18;
+/** The story starts at twenty past nine in the morning, in seconds after midnight. */
+const START_OF_DAY = 9 * 3_600 + 20 * 60;
 /** How much faster the Session's time runs while the tour lets the last hours of the port pass. */
 const LAPSE_RATE = 6;
-/**
- * The leads. Claude Code would run its long `orchbee agent wait` in the background and rest idle
- * meanwhile, so the coordinator's own wait for an idle lead would end at once: the leads are the
- * CLIs that wait in the foreground.
- */
+/** Each part's lead, which waits for its sub-Agents as its CLI waits on a long command. */
 const PART_LEADS: Readonly<Record<DemoPart, DemoAgentLabel>> = {
 	a: 'opencode',
 	b: 'agy',
 	c: 'codex',
 };
-const PRODUCT_NAMES: Readonly<Record<DemoAgentLabel, string>> = {
-	agy: 'Antigravity CLI',
-	claude: 'Claude Code',
-	codex: 'Codex',
-	opencode: 'OpenCode',
+/** The flag each CLI takes the prompt it starts on behind; none takes it as its argument. */
+const PROMPT_FLAGS: Readonly<Record<DemoAgentLabel, string | null>> = {
+	agy: '-i',
+	claude: null,
+	codex: null,
+	opencode: '--prompt',
 };
 /** The branch Claude Code makes its worktree on. */
 const PORT_BRANCH = 'port/rust';
@@ -119,31 +128,30 @@ const PORT_BRANCH = 'port/rust';
 const PORT_WORKTREE = '../tolva-worktrees/port-rust';
 /** The identity `orchbee worktree create` gives its operation: 16 random bytes in hexadecimal. */
 const WORKTREE_OPERATION = '6f1c9e2a4b7d4c08a3e5f17b92d0c4e6';
-/** The identity `orchbee layout set-split-ratio` gives its request, made the same way. */
-const RATIO_REQUEST = 'b84e0d3f9a2c47e1865f3c0a7d19e2b5';
-/** The outer split's share in the worktree's Tab: three columns of a third each. */
-const LEAD_RATIO = 0.333;
+const REPOSITORY = 'acme/tolva';
 const COMMIT = { hash: '3e8b1c4', subject: 'Port the runtime from Zig to Rust' } as const;
 const PULL_REQUEST = '1874';
 const FEATURED = DEMO_PORT_MODULES.find((module) => module.name === DEMO_FEATURED_MODULE);
-/** The FFI crate's error until the allocator every module shares can give it aligned memory. */
-const ALIGNED_ERROR: TolvaBuildError = {
-	code: 'E0599',
-	message: 'no method named `zeroed_aligned` found for struct `Allocator` in the current scope',
-};
 /**
  * What the Build & test Tab runs: the jobs of the repository's `bacon.toml`, which build the release
- * binary on every change and run the whole suite and the benchmarks on every binary it makes; and
- * the suite once on the Zig build, the baseline.
+ * binary on every change and run the whole suite on every binary it makes; and the suite once on
+ * the Zig build, the baseline.
  */
 const CHECK_COMMANDS = {
 	baseline: 'zig build -Doptimize=ReleaseFast && ./zig-out/bin/tolva test test/js',
-	bench: 'bacon bench',
 	release: 'bacon release',
 	suite: 'bacon suite',
 } as const;
-/** How Claude Code describes its background wait, which it names again when the wait ends. */
-const LEADS_WAIT = 'Wait for the three leads to finish';
+/** What the suite prints on a binary that passes every test, which Claude Code waits to see. */
+const SUITE_PASSED = ', 0 failed';
+/**
+ * The prefixes Claude Code offers never to ask again for, from the one command that commits,
+ * pushes and opens the pull request; the `cd` into a folder it may work in needs no approval.
+ */
+const COMMIT_PREFIXES = ['git add', 'git commit', 'git push', 'gh pr create'];
+/** The crates every module's crate builds on, and the registry crates the FFI module's also needs. */
+const SHARED_DEPENDENCIES = ['tolva-core', 'tolva-bridge'] as const;
+const FFI_DEPENDENCIES = ['cfg-if', 'libloading'] as const;
 
 /** The same prompt typed again, however its spaces and closing stop fell. */
 function normalizePrompt(prompt: string): string {
@@ -153,28 +161,30 @@ function normalizePrompt(prompt: string): string {
 		.replace(/[.。]$/u, '');
 }
 
-/** The first lines of a long result, then how many more there are, as an Agent CLI folds output. */
-function folded(lines: readonly string[], shown = 2): string {
-	const hidden = lines.length - shown;
-	return hidden <= 0
-		? lines.join('\n')
-		: [...lines.slice(0, shown), `… +${hidden} lines`].join('\n');
-}
-
 function lineCount(text: string): number {
 	return text.replace(/\n$/u, '').split('\n').length;
 }
 
-/** What `cargo build -p` prints once a module's crate compiles. */
-function compiled(module: DemoPortModule): string {
-	return `   Compiling ${demoPortCrate(module)} v0.1.0 (crates/${module.name})
-    Finished \`dev\` profile [unoptimized + debuginfo] target(s) in ${cargoDuration(9 + module.zigLines / 90)}`;
+function partModules(part: DemoPart): readonly DemoPortModule[] {
+	return DEMO_PORT_MODULES.filter((module) => module.part === part);
 }
 
 /** What the runtime's test runner prints for a module's existing tests. */
 function testRun(module: DemoPortModule, failing: number): string {
-	const seconds = (1.4 + module.tests / 120).toFixed(1);
-	return `${module.tests} tests: ${module.tests - failing} passed, ${failing} failed (${seconds}s)`;
+	const seconds = 1.4 + module.tests / 120;
+	return `${module.tests} tests: ${module.tests - failing} passed, ${failing} failed (${cargoDuration(seconds)})`;
+}
+
+/** What BSD `wc -l` prints for every module's Zig source: each file's lines, then the total. */
+function zigLineCounts(): string {
+	const counted = DEMO_PORT_MODULES.map((module) => ({
+		lines: module.zigLines,
+		path: demoPortZigPath(module),
+	})).sort((first, second) => (first.path < second.path ? -1 : 1));
+	return [
+		...counted.map(({ lines, path }) => `${String(lines).padStart(8)} ${path}`),
+		`${String(DEMO_PORT_ZIG_LINES).padStart(8)} total`,
+	].join('\n');
 }
 
 /** The handle `orchbee` commands name a Tab or a Workspace by: its ID without leading zeros. */
@@ -182,16 +192,27 @@ function resourceHandle(kind: 'tab' | 'workspace', id: string): string {
 	return `@${kind}:0x${id.replace(/^0+/u, '')}`;
 }
 
-/** A label as a command line passes it: bare when a shell reads it as one word, quoted otherwise. */
+/**
+ * A word as an Agent writes it on a command line: bare when a shell reads it as one word, in double
+ * quotes, or in single quotes when it holds what double quotes would expand or end at.
+ */
 function shellWord(word: string): string {
-	return /^[\p{L}\p{N}_./:@-]+$/u.test(word) ? word : `"${word}"`;
+	if (/^[\p{L}\p{N}_./:@=-]+$/u.test(word)) return word;
+	return /["$`\\]/u.test(word) ? `'${word.replaceAll("'", "'\\''")}'` : `"${word}"`;
+}
+
+/** What `orchbee agent start` passes a CLI after `--` to start it on `prompt`. */
+function promptArguments(label: DemoAgentLabel, prompt: string): readonly string[] {
+	const flag = PROMPT_FLAGS[label];
+	return flag === null ? [prompt] : [flag, prompt];
 }
 
 /**
  * The tour's story over Tolva, a JavaScript runtime written in Zig: one prompt to Claude Code ports
- * it to Rust in a worktree through three lead Agents and their 48 sub-Agents, while a Tab of its own
- * builds, tests and benchmarks every change; one sub-Agent needs the person; then the review and the
- * pull request, and the same Session in the terminal interface and on the command line.
+ * it to Rust in a worktree through three lead Agents, a Tab each, and their 48 sub-Agents, while a
+ * Tab of its own builds and tests every change; one sub-Agent needs the person; each lead reports
+ * back to Claude Code, which runs the benchmarks once and opens the pull request after the last;
+ * then the review, and the same Session in the terminal interface and on the command line.
  */
 export function buildDemoStory(
 	session: DemoSession,
@@ -200,10 +221,11 @@ export function buildDemoStory(
 ): DemoStory {
 	const code = `${homeDirectory}/code`;
 	const worktreePath = `${code}/tolva-worktrees/port-rust`;
-	const { timeline } = session;
+	const { storyClock, timeline } = session;
 	const intl = (): IntlShape => session.context().intl;
-	session.timeScale = TIME_SCALE;
-	const build = new TolvaBuild({ path: worktreePath, timeScale: () => session.timeScale });
+	storyClock.scale = TIME_SCALE;
+	storyClock.startOfDay = START_OF_DAY;
+	const build = new TolvaBuild({ path: worktreePath });
 	for (const [name, command] of build.commands()) session.commands.set(name, command);
 	const main = session.addWorkspace({
 		label: 'tolva',
@@ -229,18 +251,20 @@ export function buildDemoStory(
 	view.activeTabs.set(main.terminalContextId, mainTab.tabId);
 	view.focusedPanels.set(mainTab.tabId, claudePanel.panelId);
 
-	/** The worktree's Workspace, once Claude Code made it. */
-	let port: {
-		readonly leadPanel: DemoWorldPanel;
-		readonly tab: DemoWorldTab;
-		readonly workspace: DemoWorldWorkspace;
-	} | null = null;
+	let port: DemoPort | null = null;
 	let checks: DemoChecks | null = null;
+	/** Each part's Tab, and the Panel its lead runs in. */
+	const partTabs = new Map<DemoPart, DemoWorldTab>();
 	const leads = new Map<DemoPart, DemoWorldPanel>();
-	/** When each lead, and each module's sub-Agent, finished. */
-	const leadsDone = new Map<DemoPart, number>();
+	/** When each module's sub-Agent finished, in the story's time, and the terminal it ran in. */
 	const modulesDone = new Map<string, number>();
 	const subAgents = new Map<string, string>();
+	/** The crates the worktree's shared debug build directory holds so far. */
+	const debugBuilt = new Set<string>();
+	/** The parts whose lead reported to Claude Code, in order. */
+	const reported: DemoPart[] = [];
+	/** Claude Code's turns, one after another, as it takes each prompt once the last turn ended. */
+	let coordinatorTurns: Promise<void> = Promise.resolve();
 	let coordinator: DemoAgent | null = null;
 	let coordinatorDone = false;
 	let allocatorChanged = false;
@@ -250,6 +274,20 @@ export function buildDemoStory(
 	};
 	const portPlace = (): DemoWorkPlace | null =>
 		port === null ? null : demoWorkPlace(session, port.workspace);
+	const partName = (part: DemoPart): string => part.toUpperCase();
+	const productName = (label: DemoAgentLabel): string => demoAgentLook(label).productName;
+
+	/** Runs one of Claude Code's turns on its own clock, after any turn it is still in. */
+	const claudeTurn = (turn: () => Promise<void>): void => {
+		coordinatorTurns = coordinatorTurns.then(async () => {
+			storyClock.scale = CLAUDE_SCALE;
+			try {
+				await turn();
+			} finally {
+				storyClock.scale = TIME_SCALE;
+			}
+		});
+	};
 
 	/**
 	 * What `orchbee agent wait` prints for each of `handles`, waited on one after another from
@@ -263,8 +301,7 @@ export function buildDemoStory(
 		let from = started;
 		return handles.map((handle, index) => {
 			const matched = Math.max(from, finishedAt[index] ?? from);
-			const elapsed =
-				matched > from ? Math.round((matched - from) * TIME_SCALE) : 2 + ((index * 3) % 7);
+			const elapsed = matched > from ? Math.round(matched - from) : 2 + ((index * 3) % 7);
 			from = matched;
 			return intl().formatMessage(websiteDemoMessages.cliWaitMatched, {
 				conditions: 'idle',
@@ -283,7 +320,7 @@ export function buildDemoStory(
 		summary: string,
 		rows: readonly DemoReceiptRow[],
 		started: DemoWorldPanel | null,
-	): string[] => {
+	): string => {
 		const named = rows.map((row) => ({ field: intl().formatMessage(row.field), value: row.value }));
 		const width = Math.max(0, ...named.map((row) => demoTextWidth(row.field)));
 		const lines = [
@@ -299,7 +336,7 @@ export function buildDemoStory(
 				}),
 			);
 		}
-		return lines;
+		return lines.join('\n');
 	};
 
 	/** How a receipt reports the terminal a new Tab or Panel started. */
@@ -311,217 +348,38 @@ export function buildDemoStory(
 		}),
 	});
 
-	const runSubAgent = async (
-		agent: DemoAgent,
-		module: DemoPortModule,
-		index: number,
-		prompt: string,
-	): Promise<void> => {
-		const place = portPlace();
-		if (place === null) return;
-		const worker = new DemoWorker(agent, place, SUB_PACE, {
-			prompt,
-			task: { message: websiteDemoMessages.storySubTask, values: { module: module.name } },
-		});
-		const crate = demoPortCrate(module);
-		const buildCommand = `cargo build -p ${crate}`;
-		const buildBeats = 4 + Math.round(module.zigLines / 500);
-		const tests = `cargo run -q -- test test/js/${module.name}`;
-		const testBeats = 3 + Math.round(module.tests / 200);
-		const shared = module.name === DEMO_SHARED_MODULE;
-		try {
-			await worker.think(2 + ((index * 5) % 7));
-			await worker.read(demoPortZigPath(module), module.zigLines);
-			await worker.edit(demoPortWrite(module));
-			build.change(module, {
-				error: shared ? ALIGNED_ERROR : null,
-				failing: module.failing[0] ?? 0,
-			});
-			if (shared) {
-				await worker.run(
-					buildCommand,
-					`   Compiling ${crate} v0.1.0 (crates/${module.name})
-error[${ALIGNED_ERROR.code}]: ${ALIGNED_ERROR.message}
-error: could not compile \`${crate}\` (lib) due to 1 previous error`,
-					{ beats: buildBeats },
-				);
-				await worker.say({ message: websiteDemoMessages.storySubShared });
-				if (!(await worker.edit(ALIGNED_ALLOCATOR, { answerAfter: TOUR_ANSWER_AFTER }))) return;
-				allocatorChanged = true;
-				build.touch('tolva-bridge');
-				build.change(module, { error: null, failing: module.failing[0] ?? 0 });
-			}
-			await worker.run(buildCommand, compiled(module), { beats: buildBeats });
-			for (const [round, fix] of demoPortFixes(module).entries()) {
-				await worker.run(tests, testRun(module, module.failing[round] ?? 0), { beats: testBeats });
-				await worker.think(1);
-				await worker.edit(fix);
-				build.change(module, { error: null, failing: module.failing[round + 1] ?? 0 });
-			}
-			await worker.run(tests, testRun(module, 0), { beats: testBeats });
-			await worker.say({
-				message: websiteDemoMessages.storySubDone,
-				values: { module: module.name, tests: module.tests },
-			});
-			worker.finish();
-		} finally {
-			modulesDone.set(module.name, timeline.now());
-		}
+	/** Opens a Tab in the worktree with a shell, as `orchbee tab create` does, and its receipt. */
+	const createTab = (
+		workspace: DemoWorldWorkspace,
+		label: string,
+	): { readonly panel: DemoWorldPanel; readonly receipt: string; readonly tab: DemoWorldTab } => {
+		const shell = session.newShell(workspace, workspace.path);
+		const panel = session.panel(shell);
+		const tab = session.addTab(workspace, panel, { label });
+		session.publish();
+		return {
+			panel,
+			receipt: receipt(
+				intl().formatMessage(websiteDemoMessages.cliTabCreated, { label }),
+				[
+					{ field: websiteDemoMessages.cliReceiptTab, value: resourceHandle('tab', tab.tabId) },
+					{ field: websiteDemoMessages.cliReceiptPanel, value: session.panelHandle(panel) },
+					{ field: websiteDemoMessages.cliReceiptLabel, value: `"${label}"` },
+					startedTerminal(shell),
+				],
+				panel,
+			),
+			tab,
+		};
 	};
 
-	const runLead = async (
-		agent: DemoAgent,
-		part: DemoPart,
-		panel: DemoWorldPanel,
-		prompt: string,
-	): Promise<void> => {
-		const place = portPlace();
-		if (place === null) return;
-		const label = PART_LEADS[part];
-		const modules = DEMO_PORT_MODULES.filter((module) => module.part === part);
-		const partName = part.toUpperCase();
-		const worker = new DemoWorker(agent, place, PACE, {
-			prompt,
-			task: { message: websiteDemoMessages.storyLeadTask, values: { part: partName } },
-		});
-		try {
-			await worker.think(1);
-			await worker.read(`port/${part}.txt`);
-			await worker.say({
-				message: websiteDemoMessages.storyLeadPlan,
-				values: { count: modules.length },
-			});
-			const panelHandle = session.panelHandle(panel);
-			const children: string[] = [];
-			const loopPrompt = intl().formatMessage(websiteDemoMessages.storySubPrompt, {
-				module: '$m',
-			});
-			await worker.run(
-				`for m in $(cat port/${part}.txt); do orchbee agent start ${DEMO_AGENT_PROVIDERS[label]} --child --panel ${panelHandle} -- "${loopPrompt}"; done`,
-				async () => {
-					const started: string[] = [];
-					for (const [index, module] of modules.entries()) {
-						if (index > 0) await timeline.wait(CHILD_START_MILLISECONDS);
-						const outcome = session.startAgent(
-							{ focus: false, label, panel: panelHandle, place: 'child' },
-							null,
-						);
-						if (outcome.kind !== 'started' || outcome.terminal === null) continue;
-						const subAgent = session.agentIn(outcome.presentationId);
-						if (subAgent !== null) {
-							const subPrompt = intl().formatMessage(websiteDemoMessages.storySubPrompt, {
-								module: module.name,
-							});
-							void runSubAgent(subAgent, module, index, subPrompt);
-						}
-						subAgents.set(module.name, outcome.presentationId);
-						children.push(outcome.terminal);
-						started.push(
-							intl().formatMessage(websiteDemoMessages.cliStartedChild, {
-								panel: panelHandle,
-								product: PRODUCT_NAMES[label],
-								terminal: outcome.terminal,
-							}),
-						);
-					}
-					return folded(started);
-				},
-				{ beats: 1 },
-			);
-			await worker.say({ message: websiteDemoMessages.storyLeadWaiting });
-			const waitStarted = timeline.now();
-			await worker.run(
-				`for t in ${children.join(' ')}; do orchbee agent wait --terminal $t --until idle; done`,
-				async () => {
-					await until(() => modules.every((module) => modulesDone.has(module.name)));
-					const finishedAt = modules.map((module) => modulesDone.get(module.name));
-					return folded(waitReceipts(children, finishedAt, waitStarted));
-				},
-				{ beats: 2 },
-			);
-			await worker.say({
-				message: websiteDemoMessages.storyLeadDone,
-				values: {
-					count: modules.length,
-					part: partName,
-					tests: modules.reduce((total, module) => total + module.tests, 0),
-				},
-			});
-			worker.finish();
-		} finally {
-			leadsDone.set(part, timeline.now());
-		}
-	};
-
-	const leadPrompt = (part: DemoPart): string =>
-		intl().formatMessage(websiteDemoMessages.storyLeadPrompt, {
-			count: DEMO_PORT_MODULES.filter((module) => module.part === part).length,
-			file: `port/${part}.txt`,
-		});
-
-	/** Starts a part's lead, as Claude Code does with `orchbee agent start`. */
-	const startLead = (
-		part: DemoPart,
-		place: 'here' | 'split-right',
-		beside: DemoWorldPanel,
-	): string => {
-		const label = PART_LEADS[part];
-		const outcome = session.startAgent(
-			{ focus: false, label, panel: session.panelHandle(beside), place },
-			null,
-		);
-		if (outcome.kind !== 'started') return '';
-		const located = session.locate(outcome.presentationId);
-		const agent = session.agentIn(outcome.presentationId);
-		if (located !== null && agent !== null) {
-			leads.set(part, located.panel);
-			void runLead(agent, part, located.panel, leadPrompt(part));
-		}
-		const message =
-			place === 'here'
-				? websiteDemoMessages.cliStartedHere
-				: websiteDemoMessages.cliStartedSplitRight;
-		return [
-			intl().formatMessage(message, { panel: outcome.panel, product: PRODUCT_NAMES[label] }),
-			intl().formatMessage(websiteDemoMessages.cliNext, {
-				target: `--panel ${outcome.panel}`,
-			}),
-		].join('\n');
-	};
-
-	const leadCommand = (part: DemoPart, where: string): string =>
-		`orchbee agent start ${DEMO_AGENT_PROVIDERS[PART_LEADS[part]]} ${where} -- "${leadPrompt(part)}"`;
-
-	/** The commit's summary: each module's forward to Zig for its whole Rust, and the allocator's change. */
-	const commitSummary = (workspace: DemoWorldWorkspace, paths: readonly string[]): string => {
-		let insertions = 0;
-		let deletions = 0;
-		for (const module of DEMO_PORT_MODULES) {
-			const written = demoPortWrite(module);
-			if (!paths.includes(written.path)) continue;
-			const kept = session.files.read(`${workspace.path}/${written.path}`) ?? written.replace;
-			insertions += module.rustLines + lineCount(kept) - lineCount(written.replace);
-			deletions += lineCount(written.find);
-		}
-		if (paths.includes(ALIGNED_ALLOCATOR.path)) {
-			const diff = diffDemoLines(ALIGNED_ALLOCATOR.find, ALIGNED_ALLOCATOR.replace, 1);
-			insertions += diff.filter((line) => line.sign === '+').length;
-			deletions += diff.filter((line) => line.sign === '-').length;
-		}
-		const deleted = deletions === 1 ? '1 deletion(-)' : `${deletions} deletions(-)`;
-		return ` ${paths.length} files changed, ${insertions} insertions(+), ${deleted}`;
-	};
-
-	/**
-	 * Splits `panel` of the Build & test Tab, as `orchbee panel split` does: the new Panel's shell
-	 * starts in the worktree.
-	 */
+	/** Splits `panel` of the Build & test Tab, as `orchbee panel split` does, and its receipt. */
 	const splitCheck = (
 		workspace: DemoWorldWorkspace,
 		tab: DemoWorldTab,
 		panel: DemoWorldPanel,
 		direction: 'down' | 'right',
-	): { readonly created: DemoWorldPanel; readonly receipt: string[] } => {
+	): { readonly created: DemoWorldPanel; readonly receipt: string } => {
 		const shell = session.newShell(workspace, workspace.path);
 		const created = session.splitPanel(
 			tab,
@@ -545,101 +403,431 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 		};
 	};
 
+	/** The commit's summary: each module's new Rust where it forwarded to Zig, and the allocator's change. */
+	const commitSummary = (workspace: DemoWorldWorkspace, paths: readonly string[]): string => {
+		let insertions = 0;
+		let deletions = 0;
+		for (const module of DEMO_PORT_MODULES) {
+			for (const written of demoPortWrites(module)) {
+				if (!paths.includes(written.path)) continue;
+				const kept = session.files.read(`${workspace.path}/${written.path}`) ?? written.replace;
+				const claimed = written.lines ?? lineCount(written.replace);
+				insertions += claimed + lineCount(kept) - lineCount(written.replace);
+				deletions += written.find === '' ? 0 : lineCount(written.find);
+			}
+		}
+		if (paths.includes(ALIGNED_ALLOCATOR.path)) {
+			const diff = diffDemoLines(ALIGNED_ALLOCATOR.find, ALIGNED_ALLOCATOR.replace, 1);
+			insertions += diff.filter((line) => line.sign === '+').length;
+			deletions += diff.filter((line) => line.sign === '-').length;
+		}
+		const deleted = deletions === 1 ? '1 deletion(-)' : `${deletions} deletions(-)`;
+		return ` ${paths.length} files changed, ${insertions} insertions(+), ${deleted}`;
+	};
+
 	/**
-	 * Names the leads' Tab and opens the Build & test Tab beside it, two by two, with what each of
-	 * its terminals runs: as Claude Code does it, with `orchbee` commands alone.
+	 * Claude Code's last turn, once every lead reported: it waits for the whole suite to pass on the
+	 * last build, runs the benchmarks once, and asks once to commit, push and open the pull request.
 	 */
-	const openChecks = async (
-		worker: DemoWorker,
-		worktree: NonNullable<typeof port>,
-	): Promise<void> => {
-		const { workspace } = worktree;
-		const portLabel = intl().formatMessage(websiteDemoMessages.storyTabPort);
-		const buildLabel = intl().formatMessage(websiteDemoMessages.storyTabBuild);
-		await worker.say({
-			message: websiteDemoMessages.storyCoordinatorTabs,
-			values: { build: buildLabel, port: portLabel },
-		});
-		// What each command made, once it ran.
-		const made: {
-			baseline: DemoWorldPanel | null;
-			bench: DemoWorldPanel | null;
-			opened: { readonly panel: DemoWorldPanel; readonly tab: DemoWorldTab } | null;
-			suite: DemoWorldPanel | null;
-		} = { baseline: null, bench: null, opened: null, suite: null };
+	const finishPort = async (worker: DemoWorker): Promise<void> => {
+		const worktree: DemoPort | null = port;
+		const checked: DemoChecks | null = checks;
+		if (worktree === null || checked === null) return;
+		await worker.think(1);
+		await worker.say({ message: websiteDemoMessages.storyCoordinatorSuite });
+		const suite = checked.suite.primary.presentationId;
 		await worker.run(
-			`orchbee tab rename ${resourceHandle('tab', worktree.tab.tabId)} --label ${shellWord(portLabel)} && orchbee tab create --workspace ${resourceHandle('workspace', workspace.workspaceId)} --label ${shellWord(buildLabel)}`,
-			() => {
-				worktree.tab.label = portLabel;
-				const shell = session.newShell(workspace, workspace.path);
-				const panel = session.panel(shell);
-				const tab = session.addTab(workspace, panel, { after: worktree.tab, label: buildLabel });
-				session.publish();
-				made.opened = { panel, tab };
-				const quoted = (label: string): string => `"${label}"`;
-				return folded(
-					[
-						...receipt(
-							intl().formatMessage(websiteDemoMessages.cliTabRenamed, { label: portLabel }),
-							[
-								{
-									field: websiteDemoMessages.cliReceiptTab,
-									value: resourceHandle('tab', worktree.tab.tabId),
-								},
-								{ field: websiteDemoMessages.cliReceiptLabel, value: quoted(portLabel) },
-							],
-							null,
-						),
-						...receipt(
-							intl().formatMessage(websiteDemoMessages.cliTabCreated, { label: buildLabel }),
-							[
-								{
-									field: websiteDemoMessages.cliReceiptTab,
-									value: resourceHandle('tab', tab.tabId),
-								},
-								{ field: websiteDemoMessages.cliReceiptPanel, value: session.panelHandle(panel) },
-								{ field: websiteDemoMessages.cliReceiptLabel, value: quoted(buildLabel) },
-								startedTerminal(shell),
-							],
-							panel,
-						),
-					],
-					2,
-				);
+			`orchbee terminal wait-output --panel ${session.panelHandle(checked.suite)} --match "${SUITE_PASSED}" --timeout 600000`,
+			async () => {
+				await until(() => build.verified());
+				const screen = session.readTerminal(suite, Number.MAX_SAFE_INTEGER) ?? [];
+				return screen.find((line) => line.includes(SUITE_PASSED))?.trim() ?? '';
 			},
 			{ beats: 1 },
 		);
-		if (made.opened === null) return;
-		const { tab } = made.opened;
-		const release = made.opened.panel;
+		const baseline = checked.baseline.primary;
+		const baselineHandle = session.panelHandle(checked.baseline);
+		await worker.run(
+			`orchbee terminal run --panel ${baselineHandle} ${DEMO_BENCH_COMMAND} --wait && orchbee terminal read --panel ${baselineHandle} --lines 7`,
+			async () => {
+				const shell = session.shellIn(baseline.presentationId);
+				if (shell === null) return '';
+				await until(() => !shell.running);
+				shell.run(DEMO_BENCH_COMMAND);
+				await until(() => !shell.running);
+				return [
+					intl().formatMessage(websiteDemoMessages.cliCommandCompleted, {
+						terminal: baseline.terminalId,
+					}),
+					...(session.readTerminal(baseline.presentationId, 7) ?? []),
+				].join('\n');
+			},
+			{ beats: 1 },
+		);
+		await worker.say({
+			message: websiteDemoMessages.storyCoordinatorCommit,
+			values: { tests: DEMO_PORT_TESTS },
+		});
+		const committed = await worker.run(
+			`cd ${PORT_WORKTREE} && git add crates && git commit -m "${COMMIT.subject}" && git push -u origin ${PORT_BRANCH} && gh pr create --base main --fill`,
+			() => {
+				const paths = [...worktree.workspace.repository.changed.keys()].filter((path) =>
+					path.startsWith('crates/'),
+				);
+				const summary = commitSummary(worktree.workspace, paths);
+				session.commit(worktree.workspace, paths, COMMIT);
+				session.push(worktree.workspace);
+				return [
+					`[${PORT_BRANCH} ${COMMIT.hash}] ${COMMIT.subject}`,
+					summary,
+					'remote: ',
+					`remote: Create a pull request for '${PORT_BRANCH}' on GitHub by visiting:`,
+					`remote:      https://github.com/${REPOSITORY}/pull/new/${PORT_BRANCH}`,
+					'remote: ',
+					`To github.com:${REPOSITORY}.git`,
+					` * [new branch]      ${PORT_BRANCH} -> ${PORT_BRANCH}`,
+					`branch '${PORT_BRANCH}' set up to track 'origin/${PORT_BRANCH}'.`,
+					'',
+					`Creating pull request for ${PORT_BRANCH} into main in ${REPOSITORY}`,
+					'',
+					`https://github.com/${REPOSITORY}/pull/${PULL_REQUEST}`,
+				].join('\n');
+			},
+			{
+				ask: { answerAfter: null },
+				beats: 8,
+				question: {
+					description: { message: websiteDemoMessages.storyCoordinatorCommitDescription },
+					prefixes: COMMIT_PREFIXES,
+				},
+			},
+		);
+		if (!committed) return;
+		await worker.say({
+			message: websiteDemoMessages.storyCoordinatorDone,
+			values: { pr: PULL_REQUEST, tests: DEMO_PORT_TESTS },
+		});
+		worker.finish();
+		coordinatorDone = true;
+	};
+
+	/**
+	 * A lead's report reaches Claude Code as a prompt: it notes the part, and after the last one it
+	 * finishes the port.
+	 */
+	const answerReport = (part: DemoPart, report: DemoText): void => {
+		claudeTurn(async () => {
+			reported.push(part);
+			const worker = new DemoWorker(claude.agent, demoWorkPlace(session, main), PACE, {
+				prompt: report,
+				task: { message: websiteDemoMessages.storyCoordinatorTask },
+			});
+			if (reported.length < PARTS.length) {
+				await worker.think(1);
+				await worker.say({
+					message: websiteDemoMessages.storyCoordinatorAck,
+					values: { left: PARTS.length - reported.length, part: partName(part) },
+				});
+				worker.rest();
+				return;
+			}
+			await finishPort(worker);
+		});
+	};
+
+	const runSubAgent = async (
+		agent: DemoAgent,
+		module: DemoPortModule,
+		index: number,
+		prompt: string,
+	): Promise<void> => {
+		const place = portPlace();
+		if (place === null) return;
+		const worker = new DemoWorker(agent, place, SUB_PACE, {
+			prompt,
+			task: { message: websiteDemoMessages.storySubTask, values: { module: module.name } },
+		});
+		const crate = demoPortCrate(module);
+		const buildCommand = `cargo build -p ${crate}`;
+		const buildBeats = 4 + Math.round(module.zigLines / 500);
+		const tests = `cargo run -q -- test test/js/${module.name}`;
+		const testBeats = 3 + Math.round(module.tests / 200);
+		let builds = 0;
+		/** One debug build of the crate: the shared build directory compiles what it lacks first. */
+		const cargoBuild = async (error: DemoPortCompileError | null): Promise<void> => {
+			builds += 1;
+			const needed: readonly string[] =
+				module.name === DEMO_SHARED_MODULE
+					? [...FFI_DEPENDENCIES, ...SHARED_DEPENDENCIES]
+					: SHARED_DEPENDENCIES;
+			const dependencies = needed.filter((each) => !debugBuilt.has(each));
+			for (const each of dependencies) debugBuilt.add(each);
+			const seconds =
+				builds === 1
+					? 3 + module.rustLines / 400 + dependencies.length * 2.1
+					: 1.2 + module.rustLines / 1_500;
+			await worker.run(
+				buildCommand,
+				cargoBuildOutput(crate, worktreePath, {
+					blocked: (index + builds) % 4 === 0,
+					dependencies,
+					error,
+					seconds,
+				}),
+				{ beats: buildBeats },
+			);
+		};
+		try {
+			await worker.think(2 + ((index * 5) % 7));
+			await worker.read(demoPortZigPath(module), module.zigLines);
+			const writes = demoPortWrites(module);
+			for (const written of writes) await worker.read(written.path);
+			for (const written of writes) await worker.edit(written);
+			const compile = demoPortCompileError(module);
+			build.change(module, { error: compile?.error ?? null, failing: module.failing[0] ?? 0 });
+			if (compile !== null) {
+				await cargoBuild(compile.error);
+				if (compile.fix === null) {
+					// The allocator every module shares, which a rule of the repository asks about.
+					await worker.say({ message: websiteDemoMessages.storySubShared });
+					if (
+						!(await worker.edit(ALIGNED_ALLOCATOR, { ask: { answerAfter: TOUR_ANSWER_AFTER } }))
+					) {
+						return;
+					}
+					allocatorChanged = true;
+					debugBuilt.delete('tolva-bridge');
+					build.touch('tolva-bridge');
+				} else {
+					await worker.think(1);
+					await worker.edit(compile.fix);
+				}
+				build.change(module, { error: null, failing: module.failing[0] ?? 0 });
+			}
+			await cargoBuild(null);
+			for (const [round, fix] of demoPortFixes(module).entries()) {
+				await worker.run(tests, testRun(module, module.failing[round] ?? 0), { beats: testBeats });
+				await worker.think(1);
+				await worker.edit(fix);
+				build.change(module, { error: null, failing: module.failing[round + 1] ?? 0 });
+			}
+			await worker.run(tests, testRun(module, 0), { beats: testBeats });
+			await worker.say({
+				message: websiteDemoMessages.storySubDone,
+				values: { module: module.name, tests: module.tests },
+			});
+			worker.finish();
+		} finally {
+			modulesDone.set(module.name, storyClock.now());
+		}
+	};
+
+	const runLead = async (
+		agent: DemoAgent,
+		part: DemoPart,
+		panel: DemoWorldPanel,
+		prompt: string,
+	): Promise<void> => {
+		const place = portPlace();
+		if (place === null) return;
+		const label = PART_LEADS[part];
+		const modules = partModules(part);
+		const worker = new DemoWorker(agent, place, PACE, {
+			prompt,
+			task: { message: websiteDemoMessages.storyLeadTask, values: { part: partName(part) } },
+		});
+		await worker.think(1);
+		await worker.read(`port/${part}.txt`);
+		await worker.say({
+			message: websiteDemoMessages.storyLeadPlan,
+			values: { count: modules.length },
+		});
+		const subPrompt = (module: string): string =>
+			intl().formatMessage(websiteDemoMessages.storySubPrompt, { module });
+		// The loop's prompt names its module through the shell, so it stands in double quotes.
+		const loopArguments = promptArguments(label, subPrompt('$m')).map((word) =>
+			word.includes('$m') ? `"${word}"` : shellWord(word),
+		);
+		const children: string[] = [];
+		await worker.run(
+			`for m in $(cat port/${part}.txt); do orchbee agent start ${DEMO_AGENT_PROVIDERS[label]} --child -- ${loopArguments.join(' ')}; done`,
+			async () => {
+				const printed: string[] = [];
+				for (const [index, module] of modules.entries()) {
+					if (index > 0) await timeline.wait(CHILD_START_MILLISECONDS);
+					const text = subPrompt(module.name);
+					const outcome = session.startAgent(
+						{
+							arguments: promptArguments(label, text),
+							focus: false,
+							label,
+							panel: null,
+							place: 'child',
+						},
+						panel.primary.presentationId,
+					);
+					if (outcome.kind !== 'started' || outcome.terminal === null) continue;
+					const subAgent = session.agentIn(outcome.presentationId);
+					if (subAgent !== null) void runSubAgent(subAgent, module, index, text);
+					subAgents.set(module.name, outcome.presentationId);
+					children.push(outcome.terminal);
+					printed.push(
+						intl().formatMessage(websiteDemoMessages.cliStartedChild, {
+							panel: outcome.panel,
+							product: productName(label),
+							terminal: outcome.terminal,
+						}),
+						intl().formatMessage(websiteDemoMessages.cliNext, {
+							target: `--terminal ${outcome.terminal}`,
+						}),
+					);
+				}
+				return printed.join('\n');
+			},
+			{ beats: 1 },
+		);
+		await worker.say({ message: websiteDemoMessages.storyLeadWaiting });
+		const waitStarted = storyClock.now();
+		await worker.waitOn(
+			`for t in ${children.join(' ')}; do orchbee agent wait --terminal $t --until idle; done`,
+			async () => {
+				await until(() => modules.every((module) => modulesDone.has(module.name)));
+				const finishedAt = modules.map((module) => modulesDone.get(module.name));
+				return waitReceipts(children, finishedAt, waitStarted).join('\n');
+			},
+			{ message: websiteDemoMessages.storyLeadBackground },
+		);
+		const values = {
+			count: modules.length,
+			part: partName(part),
+			tests: modules.reduce((total, module) => total + module.tests, 0),
+		};
+		const reportText = intl().formatMessage(websiteDemoMessages.storyLeadReport, values);
+		await worker.run(
+			`orchbee agent prompt @agent:claude ${shellWord(reportText)}`,
+			() => {
+				answerReport(part, { message: websiteDemoMessages.storyLeadReport, values });
+				return intl().formatMessage(websiteDemoMessages.cliPromptSubmitted, {
+					handle: session.panelHandle(claudePanel),
+				});
+			},
+			{ beats: 1 },
+		);
+		await worker.say({
+			message: websiteDemoMessages.storyLeadDone,
+			values: { part: partName(part) },
+		});
+		worker.finish();
+	};
+
+	/** The prompt a part's lead starts on: its modules, how to start their sub-Agents, and how to report. */
+	const leadPrompt = (part: DemoPart): string => {
+		const label = PART_LEADS[part];
+		const start = [
+			'orchbee agent start',
+			DEMO_AGENT_PROVIDERS[label],
+			'--child --',
+			...promptArguments(label, '…').map(shellWord),
+		].join(' ');
+		const shape = intl().formatMessage(websiteDemoMessages.storyLeadReportShape, {
+			part: partName(part),
+		});
+		return intl().formatMessage(websiteDemoMessages.storyLeadPrompt, {
+			count: partModules(part).length,
+			file: `port/${part}.txt`,
+			report: `orchbee agent prompt @agent:claude ${shellWord(shape)}`,
+			start,
+		});
+	};
+
+	/** Starts a part's lead in the shell of its Tab's Panel, as Claude Code does with `orchbee agent start`. */
+	const startLead = async (
+		worker: DemoWorker,
+		part: DemoPart,
+		panel: DemoWorldPanel,
+	): Promise<void> => {
+		const label = PART_LEADS[part];
+		const prompt = leadPrompt(part);
+		const args = promptArguments(label, prompt);
+		const handle = session.panelHandle(panel);
+		await worker.run(
+			`orchbee agent start ${DEMO_AGENT_PROVIDERS[label]} --here --panel ${handle} -- ${args.map(shellWord).join(' ')}`,
+			() => {
+				const outcome = session.startAgent(
+					{ arguments: args, focus: false, label, panel: handle, place: 'here' },
+					claude.presentation.presentationId,
+				);
+				if (outcome.kind !== 'started') return '';
+				const agent = session.agentIn(outcome.presentationId);
+				if (agent !== null) {
+					leads.set(part, panel);
+					void runLead(agent, part, panel, prompt);
+				}
+				return [
+					intl().formatMessage(websiteDemoMessages.cliStartedHere, {
+						panel: outcome.panel,
+						product: productName(label),
+					}),
+					intl().formatMessage(websiteDemoMessages.cliNext, { target: `--panel ${outcome.panel}` }),
+				].join('\n');
+			},
+			{ beats: 1 },
+		);
+	};
+
+	/**
+	 * Opens the Build & test Tab, two Panels beside its first, and what each of its terminals runs: as
+	 * Claude Code does it, with `orchbee` commands alone.
+	 */
+	const openChecks = async (worker: DemoWorker, worktree: DemoPort): Promise<void> => {
+		const { workspace } = worktree;
+		const label = intl().formatMessage(websiteDemoMessages.storyTabBuild);
+		await worker.say({
+			message: websiteDemoMessages.storyCoordinatorTabs,
+			values: { build: label },
+		});
+		// What each command made, once it ran.
+		const placed: {
+			baseline: DemoWorldPanel | null;
+			opened: { readonly panel: DemoWorldPanel; readonly tab: DemoWorldTab } | null;
+			suite: DemoWorldPanel | null;
+		} = { baseline: null, opened: null, suite: null };
+		await worker.run(
+			`orchbee tab create --workspace ${resourceHandle('workspace', workspace.workspaceId)} --label ${shellWord(label)}`,
+			() => {
+				const created = createTab(workspace, label);
+				placed.opened = created;
+				return created.receipt;
+			},
+			{ beats: 1 },
+		);
+		if (placed.opened === null) return;
+		const { tab } = placed.opened;
+		const release = placed.opened.panel;
 		await worker.run(
 			`orchbee panel split ${session.panelHandle(release)} --direction right`,
 			() => {
 				const split = splitCheck(workspace, tab, release, 'right');
-				made.suite = split.created;
-				return folded(split.receipt, 2);
+				placed.suite = split.created;
+				return split.receipt;
 			},
 			{ beats: 1 },
 		);
-		const right = made.suite;
-		if (right === null) return;
 		await worker.run(
-			`orchbee panel split ${session.panelHandle(release)} --direction down && orchbee panel split ${session.panelHandle(right)} --direction down`,
+			`orchbee panel split ${session.panelHandle(release)} --direction down`,
 			() => {
-				const baseline = splitCheck(workspace, tab, release, 'down');
-				const bench = splitCheck(workspace, tab, right, 'down');
-				made.baseline = baseline.created;
-				made.bench = bench.created;
-				return folded([...baseline.receipt, ...bench.receipt], 2);
+				const split = splitCheck(workspace, tab, release, 'down');
+				placed.baseline = split.created;
+				return split.receipt;
 			},
 			{ beats: 1 },
 		);
-		const { baseline, bench } = made;
-		if (baseline === null || bench === null) return;
-		const placed: DemoChecks = { baseline, bench, release, suite: right, tab };
-		const runs = (['release', 'suite', 'baseline', 'bench'] as const).map((role) => ({
+		const { baseline, suite } = placed;
+		if (baseline === null || suite === null) return;
+		const ready: DemoChecks = { baseline, release, suite, tab };
+		const runs = (['release', 'suite', 'baseline'] as const).map((role) => ({
 			command: CHECK_COMMANDS[role],
-			panel: placed[role],
+			panel: ready[role],
 		}));
 		await worker.run(
 			runs
@@ -652,21 +840,21 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 				for (const { command, panel } of runs) {
 					session.shellIn(panel.primary.presentationId)?.run(command);
 				}
-				checks = placed;
-				return folded(
-					runs.map(({ panel }) =>
+				checks = ready;
+				return runs
+					.map(({ panel }) =>
 						intl().formatMessage(websiteDemoMessages.cliTerminalSent, {
-							terminal: panel.primary.presentationId,
+							terminal: panel.primary.terminalId,
 						}),
-					),
-				);
+					)
+					.join('\n');
 			},
 			{ beats: 1 },
 		);
 	};
 
+	/** Claude Code's first turn: the worktree, the plan, a Tab and a lead for each part, and the Build & test Tab. */
 	const coordinate = async (agent: DemoAgent, prompt: string): Promise<void> => {
-		coordinator = agent;
 		const worker = new DemoWorker(agent, demoWorkPlace(session, main), PACE, {
 			prompt,
 			task: { message: websiteDemoMessages.storyCoordinatorTask },
@@ -694,7 +882,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 						files: main.repository.files,
 					},
 				});
-				port = { leadPanel: created.panel, tab: created.tab, workspace: created.workspace };
+				port = { panel: created.panel, tab: created.tab, workspace: created.workspace };
 				return intl().formatMessage(websiteDemoMessages.cliWorktreeOpened, {
 					branch: PORT_BRANCH,
 					operation: WORKTREE_OPERATION,
@@ -704,146 +892,70 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 			{ beats: 2 },
 		);
-		const worktree = port;
+		const worktree: DemoPort | null = port;
 		if (worktree === null) return;
+		const portWork = demoWorkPlace(session, worktree.workspace);
+		await worker.run('wc -l src/*/*.zig', zigLineCounts(), { beats: 1 });
 		await worker.say({
 			message: websiteDemoMessages.storyCoordinatorPlan,
 			values: { lines: DEMO_PORT_ZIG_LINES, modules: DEMO_PORT_MODULES.length },
 		});
-		await worker.run(
-			`scripts/modules.sh --split 3 --out ${PORT_WORKTREE}/port`,
-			() =>
-				PARTS.map((part) => {
-					session.editFile(worktree.workspace, `port/${part}.txt`, () => demoPortPlan(part));
-					const modules = DEMO_PORT_MODULES.filter((module) => module.part === part);
-					const lines = modules.reduce((total, module) => total + module.zigLines, 0);
-					return `${part}.txt  ${modules.length} modules  ${lines} lines`;
-				}).join('\n'),
-			{ beats: 1 },
-		);
-		const first = worktree.leadPanel;
-		await worker.run(
-			leadCommand('a', `--here --panel ${session.panelHandle(first)}`),
-			() => startLead('a', 'here', first),
-			{ beats: 1 },
-		);
-		await worker.run(
-			leadCommand('b', `--split right --panel ${session.panelHandle(first)}`),
-			() => startLead('b', 'split-right', first),
-			{ beats: 1 },
-		);
-		const second = leads.get('b') ?? first;
-		await worker.run(
-			leadCommand('c', `--split right --panel ${session.panelHandle(second)}`),
-			() => startLead('c', 'split-right', second),
-			{ beats: 1 },
-		);
-		await worker.run(
-			`orchbee layout set-split-ratio --panel ${session.panelHandle(first)} --path root --ratio ${LEAD_RATIO}`,
-			() => {
-				const { root } = worktree.tab;
-				if (root.kind !== 'split') return '';
-				const baseRevision = String(session.revision);
-				const previousRatio = root.ratio;
-				root.ratio = LEAD_RATIO;
-				session.publish();
-				// The command's text is a heading over its JSON result, each object's keys in order, which
-				// Claude Code folds after its first lines.
-				const result = {
-					effect: {
-						action: 'layout.set-split-ratio',
-						baseRevision,
-						previousRatio,
-						ratio: LEAD_RATIO,
-						requestId: RATIO_REQUEST,
-						result: { kind: 'configured', revision: String(session.revision) },
-						sessionId: session.world.sessionId,
-						split: {
-							firstSlotId: root.first.slotId,
-							secondSlotId: root.second.slotId,
-							splitId: root.splitId,
-						},
-						tabId: worktree.tab.tabId,
-						terminalContextId: worktree.workspace.terminalContextId,
-					},
-					observerFailure: null,
-					scope: 'shared',
-				};
-				const heading = intl().formatMessage(websiteDemoMessages.cliSharedLayout);
-				return folded([heading, ...JSON.stringify(result, null, 2).split('\n')], 4);
-			},
-			{ beats: 1 },
-		);
-		await openChecks(worker, worktree);
-		const leadHandles = PARTS.map((part) => {
-			const panel = leads.get(part);
-			return panel === undefined ? '' : session.panelHandle(panel);
-		});
-		// Hours long, the wait runs in the background, as Claude Code runs a long command, and its end
-		// starts the next turn.
-		await worker.background(
-			`for p in ${leadHandles.join(' ')}; do orchbee agent wait --panel $p --until idle; done`,
-			{
-				description: LEADS_WAIT,
-				job: () => until(() => leadsDone.size === PARTS.length),
-				waiting: { message: websiteDemoMessages.storyCoordinatorWaiting },
-			},
-		);
-		const buildLabel = intl().formatMessage(websiteDemoMessages.storyTabBuild);
-		await worker.say({
-			message: websiteDemoMessages.storyCoordinatorSuite,
-			values: { build: buildLabel },
-		});
-		const checked: DemoChecks | null = checks;
-		if (checked !== null) {
-			await worker.run(
-				`orchbee terminal read --panel ${session.panelHandle(checked.suite)} && orchbee terminal read --panel ${session.panelHandle(checked.bench)}`,
-				async () => {
-					await until(() => build.verified());
-					// Each read prints bacon's whole screen, its badges and the run's output at the top.
-					const screen = (panel: DemoWorldPanel): string[] =>
-						session.readTerminal(panel.primary.presentationId, Number.MAX_SAFE_INTEGER) ?? [];
-					return folded([...screen(checked.suite), ...screen(checked.bench)], 3);
-				},
-				{ beats: 1 },
+		for (const part of PARTS) {
+			const path = `port/${part}.txt`;
+			await worker.edit(
+				{ find: '', path, replace: demoPortPlan(part) },
+				{ place: portWork, shown: `${PORT_WORKTREE}/${path}` },
 			);
 		}
-		await worker.say({
-			message: websiteDemoMessages.storyCoordinatorCommit,
-			values: { tests: DEMO_PORT_TESTS },
-		});
-		const committed = await worker.run(
-			`git -C ${PORT_WORKTREE} add crates && git -C ${PORT_WORKTREE} commit -m "${COMMIT.subject}"`,
-			() => {
-				const paths = [...worktree.workspace.repository.changed.keys()].filter((path) =>
-					path.startsWith('crates/'),
+		const workspaceHandle = resourceHandle('workspace', worktree.workspace.workspaceId);
+		for (const part of PARTS) {
+			const label = intl().formatMessage(websiteDemoMessages.storyTabPart, {
+				part: partName(part),
+			});
+			const made: {
+				opened: { readonly panel: DemoWorldPanel; readonly tab: DemoWorldTab } | null;
+			} = { opened: null };
+			if (part === 'a') {
+				// The worktree's own Tab becomes the first part's.
+				const { tab } = worktree;
+				await worker.run(
+					`orchbee tab rename ${resourceHandle('tab', tab.tabId)} --label ${shellWord(label)}`,
+					() => {
+						tab.label = label;
+						session.publish();
+						made.opened = { panel: worktree.panel, tab };
+						return receipt(
+							intl().formatMessage(websiteDemoMessages.cliTabRenamed, { label }),
+							[
+								{
+									field: websiteDemoMessages.cliReceiptTab,
+									value: resourceHandle('tab', tab.tabId),
+								},
+								{ field: websiteDemoMessages.cliReceiptLabel, value: `"${label}"` },
+							],
+							null,
+						);
+					},
+					{ beats: 1 },
 				);
-				const summary = commitSummary(worktree.workspace, paths);
-				session.commit(worktree.workspace, paths, COMMIT);
-				return `[${PORT_BRANCH} ${COMMIT.hash}] ${COMMIT.subject}\n${summary}`;
-			},
-			{ ask: { answerAfter: null }, beats: 3 },
-		);
-		if (!committed) return;
-		await worker.run(
-			`git -C ${PORT_WORKTREE} push -u origin ${PORT_BRANCH}`,
-			() => {
-				session.push(worktree.workspace);
-				return `To github.com:acme/tolva.git\n * [new branch]      ${PORT_BRANCH} -> ${PORT_BRANCH}\nbranch '${PORT_BRANCH}' set up to track 'origin/${PORT_BRANCH}'.`;
-			},
-			{ beats: 3 },
-		);
-		await worker.run(
-			`gh pr create --base main --head ${PORT_BRANCH} --title "${COMMIT.subject}" --fill`,
-			`https://github.com/acme/tolva/pull/${PULL_REQUEST}`,
-			{ beats: 3 },
-		);
-		await worker.say({
-			message: websiteDemoMessages.storyCoordinatorDone,
-			values: { pr: PULL_REQUEST, tests: DEMO_PORT_TESTS },
-		});
-		worker.finish();
-		coordinatorDone = true;
+			} else {
+				await worker.run(
+					`orchbee tab create --workspace ${workspaceHandle} --label ${shellWord(label)}`,
+					() => {
+						const created = createTab(worktree.workspace, label);
+						made.opened = created;
+						return created.receipt;
+					},
+					{ beats: 1 },
+				);
+			}
+			if (made.opened === null) return;
+			partTabs.set(part, made.opened.tab);
+			await startLead(worker, part, made.opened.panel);
+		}
+		await openChecks(worker, worktree);
+		await worker.say({ message: websiteDemoMessages.storyCoordinatorWaiting });
+		worker.rest();
 	};
 
 	const coordinatorPrompts = (): string[] =>
@@ -859,7 +971,8 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			agent === claude.agent &&
 			coordinatorPrompts().includes(normalizePrompt(prompt))
 		) {
-			void coordinate(agent, prompt);
+			coordinator = agent;
+			claudeTurn(() => coordinate(agent, prompt));
 		}
 	});
 
@@ -873,7 +986,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 
 	const steps: DemoStep[] = [
 		{
-			// One prompt starts three leads in a worktree, and they start 48 sub-Agents.
+			// One prompt: a worktree, a Tab and a lead for each part, and 48 sub-Agents.
 			chapter: 0,
 			play: async (cues) => {
 				await cues.wait(300);
@@ -884,31 +997,32 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 				);
 				await cues.press(lead, 'enter');
 				await cues.until(() => port !== null);
-				const worktree = port;
+				const worktree: DemoPort | null = port;
 				if (worktree === null) return;
 				const { workspaceId } = worktree.workspace;
 				await cues.click(
 					{ kind: 'sidebar-workspace', workspaceId },
 					{ kind: 'workspace', workspaceId },
 				);
-				await cues.note(websiteDemoMessages.noteLeads, { kind: 'panels' }, 2_400);
-				await cues.until(() =>
-					PARTS.every(
-						(part) =>
-							childCount(part) ===
-							DEMO_PORT_MODULES.filter((module) => module.part === part).length,
-					),
-				);
+				await cues.until(() => leads.size === PARTS.length);
+				const middle = partTabs.get('b');
+				if (middle !== undefined) {
+					await cues.note(
+						websiteDemoMessages.noteLeads,
+						{ kind: 'tab', tabId: middle.tabId },
+						2_600,
+					);
+				}
+				await cues.until(() => childCount('a') === partModules('a').length);
 				await cues.note(
 					websiteDemoMessages.noteChildren,
-					{ kind: 'child-strip', presentationId: worktree.leadPanel.primary.presentationId },
+					{ kind: 'child-strip', presentationId: worktree.panel.primary.presentationId },
 					2_600,
 				);
 			},
 		},
 		{
-			// A sub-Agent at work, in the child terminal its lead started: in the first part, whose
-			// Panel stands first and shows whole beside the Sidebar.
+			// A sub-Agent at work, in the child terminal its lead started.
 			chapter: 0,
 			play: async (cues) => {
 				const working = firstChild('a');
@@ -925,14 +1039,12 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// Folded away: the lead is back, and its strip and the Sidebar follow the rest. The last
-			// part's sub-Agents are still starting, and its row unfolds in both Sidebars, under the
-			// cursor in the Desktop window and from the keyboard in the terminal interface, so they go
-			// from Starting to working there as rows.
+			// Folded away: the lead is back. The last part's sub-Agents unfold in both Sidebars, under
+			// the cursor in the Desktop window and from the keyboard in the terminal interface.
 			chapter: 0,
 			play: async (cues) => {
 				const working = firstChild('a');
-				const worktree = port;
+				const worktree: DemoPort | null = port;
 				const leadPanel = leads.get('a');
 				const lastPanel = leads.get('c');
 				if (
@@ -943,11 +1055,10 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 				) {
 					return;
 				}
-				const leadTerminal = leadPanel.primary.presentationId;
 				const lastLead = lastPanel.primary.presentationId;
 				await cues.click(
 					{ kind: 'child-item', presentationId: working },
-					{ kind: 'terminal', presentationId: leadTerminal },
+					{ kind: 'terminal', presentationId: leadPanel.primary.presentationId },
 				);
 				await cues.click(
 					{ kind: 'sidebar-agent-fold', presentationId: lastLead },
@@ -962,7 +1073,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// The Build & test Tab builds, tests and benchmarks every change.
+			// The Build & test Tab builds and tests every change.
 			chapter: 0,
 			play: async (cues) => {
 				await cues.until(() => checks !== null);
@@ -976,12 +1087,12 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// A sub-Agent needs the person: the Port Tab says so, and they approve it in place.
+			// A sub-Agent needs the person: the first part's Tab says so, and they approve it in place.
 			chapter: 1,
 			play: async (cues) => {
-				const worktree = port;
+				const partA = partTabs.get('a');
 				const asking = (): string | null => subAgents.get(DEMO_SHARED_MODULE) ?? null;
-				if (worktree === null) return;
+				if (partA === undefined) return;
 				await cues.until(() => {
 					const presentationId = asking();
 					return (
@@ -991,12 +1102,12 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 				});
 				const waiting = asking();
 				if (waiting === null) return;
-				const portTab = { kind: 'tab', tabId: worktree.tab.tabId } as const;
+				const partTab = { kind: 'tab', tabId: partA.tabId } as const;
 				if (!allocatorChanged) {
 					await cues.wait(400);
-					await cues.note(websiteDemoMessages.noteNeedsYou, portTab, 2_600);
+					await cues.note(websiteDemoMessages.noteNeedsYou, partTab, 2_600);
 				}
-				await cues.click(portTab, portTab);
+				await cues.click(partTab, partTab);
 				await cues.click(
 					{ kind: 'sidebar-agent', presentationId: waiting },
 					{ kind: 'terminal', presentationId: waiting },
@@ -1012,13 +1123,13 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// Hours pass: every part is done, and the whole suite passes on the Rust build. Beside the
-			// terminal interface, the Desktop window closes meanwhile, leaving it the whole stage; the
-			// cursor goes over to it, and the Agents work on.
+			// Hours pass: each lead reports to Claude Code, which waits for the whole suite on the last
+			// build and runs the benchmarks once. Beside the terminal interface, the Desktop window
+			// closes meanwhile, leaving it the whole stage; the cursor goes over to it.
 			chapter: 2,
 			play: async (cues) => {
 				const opened: DemoChecks | null = checks;
-				const worktree = port;
+				const worktree: DemoPort | null = port;
 				if (opened === null || worktree === null) return;
 				session.focusInterface({
 					tabId: opened.tab.tabId,
@@ -1067,7 +1178,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// The commit the person approves, and the one pull request. Beside the terminal interface,
+			// One approval commits, pushes and opens the pull request. Beside the terminal interface,
 			// the person opens Claude Code in the Desktop window and approves from the terminal.
 			chapter: 2,
 			play: async (cues) => {
@@ -1100,13 +1211,14 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// The same Session in the terminal interface.
+			// The same Session in the terminal interface, on the first part's Tab.
 			chapter: 3,
 			play: async (cues) => {
-				const worktree = port;
-				if (worktree !== null) {
+				const worktree: DemoPort | null = port;
+				const partA = partTabs.get('a');
+				if (worktree !== null && partA !== undefined) {
 					session.focusInterface({
-						tabId: worktree.tab.tabId,
+						tabId: partA.tabId,
 						workspaceId: worktree.workspace.workspaceId,
 					});
 				}

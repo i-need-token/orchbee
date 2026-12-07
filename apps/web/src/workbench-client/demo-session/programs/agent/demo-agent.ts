@@ -1,4 +1,4 @@
-import type { DemoTicker, DemoTimeline } from '../../demo-timeline';
+import type { DemoStoryClock, DemoTicker, DemoTimeline } from '../../demo-timeline';
 import type { DemoLine, DemoScreenContent, DemoScreenSize } from '../../screen';
 import {
 	formatDemoText,
@@ -13,8 +13,10 @@ import type {
 	DemoAgentLook,
 	DemoAgentPart,
 	DemoDiffLine,
+	DemoTaskView,
 	DemoToolChange,
 	DemoToolKind,
+	DemoToolView,
 } from './demoAgentLook';
 
 /** Entries older than this scroll off for good, as they would past a terminal's history. */
@@ -24,29 +26,41 @@ const STREAM_CHARACTERS_PER_BEAT = 7;
 /** How long a CLI takes from its start to its first screen. */
 const OPENING_MILLISECONDS = 1_500;
 
+/** One tool call on the screen. */
+interface DemoToolEntry {
+	readonly argument: string;
+	readonly asking: boolean;
+	readonly background: boolean;
+	readonly change: DemoToolChange | null;
+	readonly detail: readonly DemoDiffLine[];
+	readonly hidden: number;
+	readonly kind: 'tool';
+	readonly lines: number | null;
+	readonly result: DemoText | null;
+	readonly running: boolean;
+	/** When it started, in the story's time. */
+	readonly since: number;
+	readonly tool: DemoToolKind;
+}
+
 type DemoAgentEntry =
 	| { readonly kind: 'banner' }
-	/** The line a turn ends on while work it started runs on in the background. */
-	| { readonly elapsedSeconds: number; readonly kind: 'hand-over'; readonly running: string }
 	| { readonly kind: 'preamble'; readonly lines: readonly DemoLine[] }
 	| { readonly kind: 'prompt'; readonly text: DemoText }
 	| { readonly kind: 'message'; readonly revealed: number | null; readonly text: DemoText }
 	| { readonly kind: 'note'; readonly text: DemoText }
+	| DemoToolEntry
 	| {
-			readonly argument: string;
-			readonly change: DemoToolChange | null;
-			readonly detail: readonly DemoDiffLine[];
-			readonly hidden: number;
-			readonly kind: 'tool';
-			readonly lines: number | null;
-			readonly result: DemoText | null;
-			readonly running: boolean;
-			readonly tool: DemoToolKind;
+			readonly elapsedSeconds: number;
+			readonly kind: 'turn-end';
+			readonly timeOfDay: number;
+			readonly turn: number;
 	  };
 
 type DemoAgentState = 'blocked' | 'done' | 'idle' | 'working';
 
 interface PendingQuestion {
+	readonly description: string | null;
 	readonly kind: 'command' | 'edit';
 	readonly options: readonly string[];
 	readonly preview: readonly DemoDiffLine[];
@@ -54,7 +68,17 @@ interface PendingQuestion {
 	readonly target: string;
 }
 
+/** What the person is asked to approve a command for, beyond the command itself. */
+export interface DemoCommandQuestion {
+	/** What the Agent says the command does, where its CLI shows that. */
+	readonly description?: DemoText | undefined;
+	/** The prefixes a CLI offers never to ask again for; the command's first word when none. */
+	readonly prefixes?: readonly string[] | undefined;
+}
+
 export interface DemoAgentOptions {
+	/** The story's time, which the CLI's clocks count. */
+	readonly clock: DemoStoryClock;
 	/** The language the screen is drawn in now. */
 	readonly context: () => DemoRenderContext;
 	/** Where the Agent runs, as its screen shows it, with the home folder as `~`. */
@@ -72,8 +96,6 @@ export interface DemoAgentOptions {
 	readonly onPrompt?: ((agent: DemoAgent, prompt: string) => void) | undefined;
 	readonly ticker: DemoTicker;
 	readonly timeline: DemoTimeline;
-	/** How many seconds of the story one second of the timeline stands for, as the turn's clock counts. */
-	readonly timeScale: () => number;
 }
 
 /**
@@ -94,8 +116,6 @@ export class DemoAgent implements DemoProgram {
 	#disposed = false;
 	#frame = 0;
 	#input = '';
-	/** What the footer says of work the Agent left running in the background, if any. */
-	#notice: string | null = null;
 	/** Settles once the CLI drew its first screen. */
 	readonly #opened: Promise<void>;
 	/** Draws the first screen; null once it is drawn. */
@@ -107,7 +127,11 @@ export class DemoAgent implements DemoProgram {
 	#stopTicking: (() => void) | null = null;
 	#streams = new Set<() => void>();
 	#task: DemoText | null = null;
+	/** Commands that run on as tasks of their own, oldest first. */
+	#tasks: DemoTaskView[] = [];
 	#turn: DemoAgentTurn | null = null;
+	/** How many turns ended, which picks the word a CLI closes the next with. */
+	#turnsEnded = 0;
 
 	public constructor(options: DemoAgentOptions) {
 		this.#options = options;
@@ -131,6 +155,11 @@ export class DemoAgent implements DemoProgram {
 		return this.#options.look;
 	}
 
+	/** The story's time, which the CLI's clocks count. */
+	public get clock(): DemoStoryClock {
+		return this.#options.clock;
+	}
+
 	/** Whether the CLI started and has not drawn its first screen yet. */
 	public get opening(): boolean {
 		return this.#opening !== null;
@@ -147,7 +176,7 @@ export class DemoAgent implements DemoProgram {
 		open();
 		// The turn's clock starts with the screen that shows it.
 		const activity = this.#activity;
-		if (activity !== null) this.#activity = { ...activity, since: this.#timeline.now() };
+		if (activity !== null) this.#activity = { ...activity, since: this.#options.clock.now() };
 		this.#tickIfNeeded();
 		this.#options.host.statusChanged();
 		this.#changed();
@@ -210,29 +239,41 @@ export class DemoAgent implements DemoProgram {
 		}
 		const parted = look.parted ?? ((): boolean => true);
 		const fullScreen = look.fullScreen === true;
+		const now = this.#options.clock.now();
 		let above: DemoAgentPart | null = null;
+		const place = (part: DemoAgentPart, partLines: readonly DemoLine[]): void => {
+			if (partLines.length === 0) return;
+			if (above !== null && part !== 'banner' && parted(above, part)) lines.push([]);
+			lines.push(...partLines);
+			above = part;
+		};
+		let group: DemoToolView[] = [];
+		const closeGroup = (): void => {
+			if (group.length > 0) place('tool', look.toolGroup?.(group, columns) ?? []);
+			group = [];
+		};
 		for (const entry of this.#entries) {
 			// A full-screen CLI clears what the shell showed.
 			if (fullScreen && entry.kind === 'preamble') continue;
-			const entryLines = this.#entryLines(entry, columns, context);
-			if (entryLines.length === 0) continue;
-			if (above !== null && entry.kind !== 'banner' && parted(above, entry.kind)) lines.push([]);
-			lines.push(...entryLines);
-			above = entry.kind;
+			if (entry.kind === 'tool' && look.toolGroup !== undefined) {
+				group.push(this.#toolView(entry, now, context));
+				continue;
+			}
+			closeGroup();
+			// A CLI that collapses no calls shows one only once it runs.
+			if (entry.kind === 'tool' && entry.asking) continue;
+			place(entry.kind, this.#entryLines(entry, columns, context, now));
 		}
+		closeGroup();
 		const task = this.#task === null ? null : formatDemoText(this.#task, context.intl);
 		const bottom: DemoLine[] = [];
 		const activity = this.#activity;
 		if (activity !== null && this.#state === 'working') {
 			const activityLines = look.activity(
 				{
-					elapsedSeconds: Math.max(
-						0,
-						Math.floor(
-							((this.#timeline.now() - activity.since) * this.#options.timeScale()) / 1_000,
-						),
-					),
+					elapsedSeconds: Math.max(0, Math.floor((now - activity.since) / 1_000)),
 					frame: this.#frame,
+					tool: this.#runningTool(now, context),
 					verb: activity.verb,
 				},
 				columns,
@@ -255,8 +296,8 @@ export class DemoAgent implements DemoProgram {
 					{
 						directory: this.#options.directory,
 						frame: this.#frame,
-						notice: this.#notice,
 						task,
+						tasks: this.#tasks,
 						working: this.#state === 'working',
 					},
 					columns,
@@ -267,6 +308,8 @@ export class DemoAgent implements DemoProgram {
 			bottom.push(
 				...look.question(
 					{
+						description: question.description,
+						directory: this.#options.path,
 						kind: question.kind,
 						options: question.options,
 						preview: question.preview,
@@ -321,12 +364,11 @@ export class DemoAgent implements DemoProgram {
 	}
 
 	/**
-	 * Starts a scripted turn on `prompt`, ending any turn before it. Once the Agent ended, the turn
-	 * does nothing and its waits never settle.
+	 * Starts a scripted turn on `prompt`, or on no prompt as a CLI picks its work up again, ending
+	 * any turn before it. Once the Agent ended, the turn does nothing and its waits never settle.
 	 */
 	public turn(prompt: DemoText | null): DemoAgentTurn {
 		this.#turn?.end();
-		this.#notice = null;
 		const turn = new DemoAgentTurn(this, this.#timeline.scope());
 		if (this.#disposed) {
 			turn.end();
@@ -352,11 +394,25 @@ export class DemoAgent implements DemoProgram {
 		return entry;
 	}
 
-	/** @internal For {@link DemoAgentTurn}. */
-	public replaceEntry(previous: DemoAgentEntry, next: DemoAgentEntry): void {
+	/** @internal For {@link DemoAgentTurn} and {@link DemoToolCall}; nothing once it scrolled off. */
+	public replaceEntry(previous: DemoAgentEntry, next: DemoAgentEntry): boolean {
 		const index = this.#entries.lastIndexOf(previous);
-		if (index === -1) return;
+		if (index === -1) return false;
 		this.#entries[index] = next;
+		this.#changed();
+		return true;
+	}
+
+	/** Shows `command` as a task of its own under the composer, until {@link endTask}. */
+	public startTask(command: string): DemoTaskView {
+		const task: DemoTaskView = { command, startedAt: this.#options.clock.timeOfDay() };
+		this.#tasks = [...this.#tasks, task];
+		this.#changed();
+		return task;
+	}
+
+	public endTask(task: DemoTaskView): void {
+		this.#tasks = this.#tasks.filter((each) => each !== task);
 		this.#changed();
 	}
 
@@ -390,23 +446,38 @@ export class DemoAgent implements DemoProgram {
 		});
 	}
 
-	/** @internal For {@link DemoAgentTurn}: asks the person to approve an edit or a command. */
+	/**
+	 * @internal For {@link DemoAgentTurn}: asks the person to approve an edit or a command, and
+	 * settles with whether they did.
+	 */
 	public ask(
 		kind: 'command' | 'edit',
 		target: string,
 		preview: readonly DemoDiffLine[],
-	): Promise<number> {
+		command: DemoCommandQuestion = {},
+	): Promise<boolean> {
 		const look = this.#options.look;
-		const approval = kind === 'edit' ? look.editApproval(target) : look.commandApproval(target);
+		const approval =
+			kind === 'edit'
+				? look.editApproval(target)
+				: look.commandApproval(target, {
+						directory: this.#options.path,
+						prefixes: command.prefixes ?? [target.split(' ')[0] ?? target],
+					});
+		const { description } = command;
 		return new Promise((resolve) => {
 			this.#question = {
+				description:
+					description === undefined
+						? null
+						: formatDemoText(description, this.#options.context().intl),
 				kind,
 				options: approval.options,
 				preview,
 				resolve: (choice) => {
 					this.#question = null;
 					this.#setState('working');
-					resolve(choice);
+					resolve(choice < approval.options.length - 1);
 				},
 				target,
 			};
@@ -422,29 +493,24 @@ export class DemoAgent implements DemoProgram {
 	}
 
 	/**
-	 * @internal For {@link DemoAgentTurn}: ends the turn idle while `running`, such as `1 shell`, goes
-	 * on in the background; an event from that work starts the next turn.
+	 * @internal For {@link DemoAgentTurn}: ends the turn in `state`, closed with how long it took
+	 * where the CLI says so.
 	 */
-	public handOver(turn: DemoAgentTurn, running: string): void {
-		if (this.#turn !== turn) return;
-		const since = this.#activity?.since ?? this.#timeline.now();
-		this.#push({
-			elapsedSeconds: Math.max(
-				0,
-				Math.floor(((this.#timeline.now() - since) * this.#options.timeScale()) / 1_000),
-			),
-			kind: 'hand-over',
-			running,
-		});
-		this.#notice = `${running} · ↓ to manage`;
-		this.settle(turn, 'idle');
-	}
-
-	/** @internal For {@link DemoAgentTurn}: ends the turn in `state`. */
 	public settle(turn: DemoAgentTurn, state: 'done' | 'idle'): void {
 		if (this.#turn !== turn) return;
 		this.#turn = null;
 		this.#question = null;
+		const activity = this.#activity;
+		const { clock, look } = this.#options;
+		if (activity !== null && look.turnEnd !== undefined) {
+			this.#push({
+				elapsedSeconds: Math.max(0, Math.floor((clock.now() - activity.since) / 1_000)),
+				kind: 'turn-end',
+				timeOfDay: clock.timeOfDay(),
+				turn: this.#turnsEnded,
+			});
+		}
+		this.#turnsEnded += 1;
 		this.#setState(state);
 	}
 
@@ -452,10 +518,37 @@ export class DemoAgent implements DemoProgram {
 		if (!this.#disposed) this.#options.host.screenChanged();
 	}
 
+	#toolView(entry: DemoToolEntry, now: number, context: DemoRenderContext): DemoToolView {
+		const text = (value: DemoText): string => formatDemoText(value, context.intl);
+		return {
+			argument: entry.argument,
+			asking: entry.asking,
+			background: entry.background,
+			change: entry.change,
+			detail: entry.detail,
+			elapsedSeconds: Math.max(0, Math.floor((now - entry.since) / 1_000)),
+			hidden: entry.hidden,
+			kind: entry.tool,
+			lines: entry.lines,
+			result: entry.result === null ? null : text(entry.result),
+			running: entry.running,
+		};
+	}
+
+	/** The call that runs now, if one does: the latest that started. */
+	#runningTool(now: number, context: DemoRenderContext): DemoToolView | null {
+		for (let index = this.#entries.length - 1; index >= 0; index -= 1) {
+			const entry = this.#entries[index];
+			if (entry?.kind === 'tool' && entry.running) return this.#toolView(entry, now, context);
+		}
+		return null;
+	}
+
 	#entryLines(
 		entry: DemoAgentEntry,
 		width: number,
 		context: DemoRenderContext,
+		now: number,
 	): readonly DemoLine[] {
 		const cached = this.#lineCache.get(entry);
 		if (cached?.width === width && cached.locale === context.intl.locale) return cached.lines;
@@ -465,13 +558,6 @@ export class DemoAgent implements DemoProgram {
 		switch (entry.kind) {
 			case 'banner':
 				lines = look.banner(width, this.#options.directory);
-				break;
-			case 'hand-over':
-				lines =
-					look.handOver?.(
-						{ elapsedSeconds: entry.elapsedSeconds, running: entry.running },
-						width,
-					) ?? [];
 				break;
 			case 'preamble':
 				lines = entry.lines;
@@ -491,19 +577,10 @@ export class DemoAgent implements DemoProgram {
 				lines = look.note(text(entry.text), width);
 				break;
 			case 'tool':
-				lines = look.tool(
-					{
-						argument: entry.argument,
-						change: entry.change,
-						detail: entry.detail,
-						hidden: entry.hidden,
-						kind: entry.tool,
-						lines: entry.lines,
-						result: entry.result === null ? null : text(entry.result),
-						running: entry.running,
-					},
-					width,
-				);
+				lines = look.tool(this.#toolView(entry, now, context), width);
+				break;
+			case 'turn-end':
+				lines = look.turnEnd?.(entry, width) ?? [];
 				break;
 		}
 		this.#lineCache.set(entry, { lines, locale: context.intl.locale, width });
@@ -523,7 +600,7 @@ export class DemoAgent implements DemoProgram {
 		if (state === 'working' && this.#activity === null) {
 			const verbs = this.#options.look.verbs;
 			this.#activity = {
-				since: this.#timeline.now(),
+				since: this.#options.clock.now(),
 				verb: verbs[this.#activityCount % verbs.length] ?? 'Working',
 			};
 			this.#activityCount += 1;
@@ -555,6 +632,54 @@ export class DemoAgent implements DemoProgram {
 	}
 }
 
+/** What a finished tool call did, as its CLI reports it. */
+interface DemoToolOutcome {
+	/** What an edit or a write changed. */
+	readonly change?: DemoToolChange | undefined;
+	readonly detail?: readonly DemoDiffLine[] | undefined;
+	/** Lines of the detail folded away after those it shows. */
+	readonly hidden?: number | undefined;
+	/** How many lines a read took in. */
+	readonly lines?: number | undefined;
+	/** What a command printed. */
+	readonly result?: DemoText | undefined;
+}
+
+/**
+ * A tool call on an Agent's screen, which may go on after the turn that made it ended, as a command
+ * a CLI moved to the background does.
+ */
+export class DemoToolCall {
+	readonly #agent: DemoAgent;
+	#entry: DemoToolEntry;
+
+	public constructor(agent: DemoAgent, entry: DemoToolEntry) {
+		this.#agent = agent;
+		this.#entry = entry;
+	}
+
+	/** Shows the call's command running on in the background, as its CLI does. */
+	public toBackground(): void {
+		this.#set({ ...this.#entry, background: true });
+	}
+
+	public finish(outcome: DemoToolOutcome): void {
+		this.#set({
+			...this.#entry,
+			change: outcome.change ?? null,
+			detail: outcome.detail ?? [],
+			hidden: outcome.hidden ?? 0,
+			lines: outcome.lines ?? null,
+			result: outcome.result ?? null,
+			running: false,
+		});
+	}
+
+	#set(next: DemoToolEntry): void {
+		if (this.#agent.replaceEntry(this.#entry, next)) this.#entry = next;
+	}
+}
+
 /**
  * One scripted turn of an Agent. Every step waits as the real Agent would take time, and once the
  * turn no longer drives its Agent, each step does nothing and never settles, so the script stops.
@@ -562,6 +687,8 @@ export class DemoAgent implements DemoProgram {
 export class DemoAgentTurn {
 	readonly #agent: DemoAgent;
 	readonly #timeline: DemoTimeline;
+	/** The call the person is asked to approve, which runs once they do. */
+	#asked: DemoToolEntry | null = null;
 
 	public constructor(agent: DemoAgent, timeline: DemoTimeline) {
 		this.#agent = agent;
@@ -572,16 +699,25 @@ export class DemoAgentTurn {
 		return this.#agent.drives(this);
 	}
 
-	/** Asks the person to approve an edit and settles with the choice, the first being approval. */
-	public async askEdit(target: string, preview: readonly DemoDiffLine[]): Promise<number> {
+	/**
+	 * Asks the person to approve a change to `target`, a new file's or an edit's, and settles with
+	 * whether they did.
+	 */
+	public async askEdit(
+		target: string,
+		preview: readonly DemoDiffLine[],
+		tool: 'edit' | 'write',
+	): Promise<boolean> {
 		await this.#ready();
+		this.#asked = this.#call(tool, target, true);
 		return await this.#agent.ask('edit', target, preview);
 	}
 
-	/** Asks the person to approve a shell command and settles with the choice, the first approving. */
-	public async askCommand(command: string): Promise<number> {
+	/** Asks the person to approve a shell command, and settles with whether they did. */
+	public async askCommand(command: string, question: DemoCommandQuestion = {}): Promise<boolean> {
 		await this.#ready();
-		return await this.#agent.ask('command', command, []);
+		this.#asked = this.#call('run', command, true);
+		return await this.#agent.ask('command', command, [], question);
 	}
 
 	/** Answers an open question as the person would, when nobody answered it in time. */
@@ -591,17 +727,6 @@ export class DemoAgentTurn {
 
 	public end(): void {
 		this.#timeline.dispose();
-	}
-
-	/** Shows `text` at once, as a CLI reports an event rather than streaming a reply. */
-	public event(text: DemoText): void {
-		if (this.live) this.#agent.addEntry({ kind: 'message', revealed: null, text });
-	}
-
-	/** Ends the turn idle while `running`, such as `1 shell`, goes on in the background. */
-	public handOver(running: string): void {
-		if (this.live) this.#agent.handOver(this, running);
-		this.end();
 	}
 
 	public finish(): void {
@@ -624,55 +749,56 @@ export class DemoAgentTurn {
 		if (!this.live) await never();
 	}
 
+	/** Starts a call that does `tool` with `argument`, a file or a command; the call reports its end. */
+	public async start(tool: DemoToolKind, argument: string): Promise<DemoToolCall> {
+		await this.#ready();
+		const entry = this.#call(tool, argument, false);
+		const asked = this.#asked;
+		this.#asked = null;
+		if (asked === null || !this.#agent.replaceEntry(asked, entry)) this.#agent.addEntry(entry);
+		return new DemoToolCall(this.#agent, entry);
+	}
+
 	/** Calls a tool that does `tool` with `argument`, a file or a command, for `duration`. */
 	public async tool(
 		tool: DemoToolKind,
 		argument: string,
-		options: {
-			/** What an edit or a write changed. */
-			readonly change?: DemoToolChange | undefined;
-			readonly detail?: readonly DemoDiffLine[] | undefined;
+		options: Omit<DemoToolOutcome, 'result'> & {
 			readonly duration: number;
-			/** Lines of the detail folded away after those it shows. */
-			readonly hidden?: number | undefined;
-			/** How many lines a read took in. */
-			readonly lines?: number | undefined;
 			/** What a command printed, or how to make its effect and then say what it printed. */
 			readonly result?: DemoText | (() => DemoText | Promise<DemoText>) | undefined;
 		},
 	): Promise<void> {
+		const call = await this.start(tool, argument);
+		await this.#timeline.wait(options.duration);
+		const { result } = options;
+		const reported = typeof result === 'function' ? await result() : result;
+		if (!this.live) await never();
+		call.finish({ ...options, result: reported });
+	}
+
+	public async wait(milliseconds: number): Promise<void> {
 		await this.#ready();
-		const running = this.#agent.addEntry({
+		await this.#timeline.wait(milliseconds);
+	}
+
+	#call(tool: DemoToolKind, argument: string, asking: boolean): DemoToolEntry {
+		const entry: DemoToolEntry = {
 			argument,
+			asking,
+			background: false,
 			change: null,
 			detail: [],
 			hidden: 0,
 			kind: 'tool',
 			lines: null,
 			result: null,
-			running: true,
+			running: !asking,
+			since: this.#agent.clock.now(),
 			tool,
-		});
-		await this.#timeline.wait(options.duration);
-		const { result } = options;
-		const reported = typeof result === 'function' ? await result() : result;
-		if (!this.live) await never();
-		this.#agent.replaceEntry(running, {
-			argument,
-			change: options.change ?? null,
-			detail: options.detail ?? [],
-			hidden: options.hidden ?? 0,
-			kind: 'tool',
-			lines: options.lines ?? null,
-			result: reported ?? null,
-			running: false,
-			tool,
-		});
-	}
-
-	public async wait(milliseconds: number): Promise<void> {
-		await this.#ready();
-		await this.#timeline.wait(milliseconds);
+		};
+		if (asking) this.#agent.addEntry(entry);
+		return entry;
 	}
 
 	/**

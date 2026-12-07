@@ -23,13 +23,16 @@ import {
 } from '../../server-workbench';
 import type { DemoClock } from '../DemoClock';
 import { DemoIdentifiers } from '../DemoIdentifiers';
-import { DemoTicker, DemoTimeline } from '../demo-timeline';
+import { DemoStoryClock, DemoTicker, DemoTimeline } from '../demo-timeline';
 import {
 	DemoAgent,
 	DemoShell,
 	DemoTuiProgram,
 	demoAgentLook,
+	posixCommandLine,
+	type DemoAgentList,
 	type DemoAgentListing,
+	type DemoAgentRead,
 	type DemoAgentStartOutcome,
 	type DemoAgentStartRequest,
 	type DemoRepository,
@@ -168,13 +171,25 @@ function trimmedHex(identifier: string): string {
 }
 
 /**
- * The name `orchbee agent list` gives an Agent: what its title names, unless the title names only
- * the program, as a CLI that sets no title of its own leaves the shell's; else its product.
+ * The row at which Orchbee finds an Agent CLI's input area among its screen's rows, as the Server
+ * does for `orchbee agent read`; -1 where none shows.
  */
-function listedName(task: string | null, look: DemoAgent['look']): string {
-	return task === null || task === look.command || task === look.productName
-		? look.productName
-		: task;
+function inputAreaRow(
+	lines: readonly string[],
+	area: NonNullable<DemoAgent['look']['inputArea']>,
+): number {
+	let first = lines.length - 1;
+	while (first >= 0 && !area.anchor.test(lines[first] ?? '')) first -= 1;
+	if (first === -1) return -1;
+	while (first > 0 && area.above?.test(lines[first - 1] ?? '') === true) first -= 1;
+	return first;
+}
+
+/** `lines` without the blank rows at their end, which a read leaves out. */
+function withoutTrailingBlanks(lines: readonly string[]): string[] {
+	let end = lines.length;
+	while (end > 0 && lines[end - 1] === '') end -= 1;
+	return lines.slice(0, end);
 }
 
 /**
@@ -195,10 +210,10 @@ export class DemoSession {
 	public readonly timeline: DemoTimeline;
 	public readonly world: DemoWorld;
 	/**
-	 * How many seconds of the story one second of the Session's clock stands for, as the Agents'
-	 * clocks count their turns: a story of hours plays in minutes.
+	 * The story's time, which the Agents' clocks count their turns by: a story of hours plays in
+	 * minutes.
 	 */
-	public timeScale = 1;
+	public readonly storyClock: DemoStoryClock;
 
 	readonly #agents = new Map<string, DemoAgent>();
 	readonly #clock: DemoFrameClock;
@@ -342,6 +357,7 @@ export class DemoSession {
 		this.#background = options.terminalBackground.current();
 		this.#clock = new DemoFrameClock(options.view);
 		this.timeline = new DemoTimeline(options.clock);
+		this.storyClock = new DemoStoryClock(this.timeline);
 		this.agentConfirmations = new DemoAgentConfirmations(
 			this.agentReports.observations,
 			this.timeline,
@@ -502,14 +518,20 @@ export class DemoSession {
 		return started;
 	}
 
-	/** A new terminal where the shell starts `label`'s CLI, which opens before its first screen. */
+	/**
+	 * A new terminal where the shell starts `label`'s CLI with `args`, which opens before its first
+	 * screen.
+	 */
 	#startAgentTerminal(
 		workspace: DemoWorldWorkspace,
 		label: DemoAgentLabel,
 		directory: string,
+		args: readonly string[] = [],
 	): { readonly agent: DemoAgent; readonly presentation: DemoWorldPresentation } {
 		const presentation = this.#createTerminal(workspace, directory);
-		this.shellIn(presentation.presentationId)?.run(demoAgentLook(label).command);
+		this.shellIn(presentation.presentationId)?.run(
+			posixCommandLine(demoAgentLook(label).command, args),
+		);
 		const agent = this.agentIn(presentation.presentationId);
 		if (agent === null) throw new Error(`The demo shell did not start ${label}.`);
 		return { agent, presentation };
@@ -726,31 +748,43 @@ export class DemoSession {
 		return null;
 	}
 
-	/** The Agents of the Session in Sidebar order, as `orchbee agent list` lists them. */
-	public listAgents(): DemoAgentListing[] {
-		return this.#listAgents();
-	}
-
-	/** The last `count` rows the Agent in `handle` shows now, as plain text. */
-	public readAgent(handle: string, count: number): string[] | null {
+	/**
+	 * The last `count` rows the Agent in `handle` shows now, as plain text, as `orchbee agent read`
+	 * prints them: they end above its input area where Orchbee finds one.
+	 */
+	public readAgent(handle: string, count: number): DemoAgentRead {
 		const found = this.#presentationByHandle(handle);
-		if (found === null || this.agentIn(found.presentationId) === null) return null;
-		return this.readTerminal(found.presentationId, count);
+		if (found === null) return { kind: 'no-target' };
+		const agent = this.agentIn(found.presentationId);
+		const lines = this.#screenText(found.presentationId);
+		if (agent === null || lines === null) return { kind: 'no-agent' };
+		const { inputArea } = agent.look;
+		const input = inputArea === undefined ? -1 : inputAreaRow(lines, inputArea);
+		const last = (rows: readonly string[]): string[] => (count === 0 ? [] : rows.slice(-count));
+		if (input === -1) return { kind: 'read', lines: last(withoutTrailingBlanks(lines)) };
+		// Above an input area, the read ends after its last row with text, or at the area when none has.
+		const above = lines.slice(0, input);
+		const ended = withoutTrailingBlanks(above);
+		return { kind: 'read', lines: last(ended.length === 0 ? above : ended) };
 	}
 
 	/** The last `count` rows a terminal shows now, as plain text, as `orchbee terminal read` prints them. */
 	public readTerminal(presentationId: string, count: number): string[] | null {
+		const lines = this.#screenText(presentationId);
+		return lines === null ? null : withoutTrailingBlanks(lines).slice(-count);
+	}
+
+	/** Every row a terminal shows now, as plain text. */
+	#screenText(presentationId: string): string[] | null {
 		const record = this.#records.get(presentationId);
 		if (record === undefined) return null;
 		const { terminal } = record.presentation;
-		const lines = terminal.foreground.render(terminal.size, this.context()).lines.map((line) =>
+		return terminal.foreground.render(terminal.size, this.context()).lines.map((line) =>
 			line
 				.map((part) => part.text)
 				.join('')
 				.trimEnd(),
 		);
-		while (lines.length > 0 && lines.at(-1) === '') lines.pop();
-		return lines.slice(-count);
 	}
 
 	/** A new terminal running the shell, as a new Tab, split or child terminal gets. */
@@ -758,13 +792,17 @@ export class DemoSession {
 		return this.#createTerminal(workspace, directory);
 	}
 
-	/** A new terminal where the shell started `label` right away, as `orchbee agent start` does. */
+	/**
+	 * A new terminal where the shell started `label` right away with `args`, as `orchbee agent start`
+	 * does.
+	 */
 	public newAgent(
 		workspace: DemoWorldWorkspace,
 		directory: string,
 		label: DemoAgentLabel,
+		args: readonly string[] = [],
 	): DemoWorldPresentation {
-		return this.#startAgentTerminal(workspace, label, directory).presentation;
+		return this.#startAgentTerminal(workspace, label, directory, args).presentation;
 	}
 
 	/** The directory a Panel's main terminal stands in now. */
@@ -922,7 +960,7 @@ export class DemoSession {
 			preamble,
 			ticker: this.ticker,
 			timeline,
-			timeScale: () => this.timeScale,
+			clock: this.storyClock,
 		});
 		this.#agents.set(presentationId, agent);
 		return agent;
@@ -1089,33 +1127,41 @@ export class DemoSession {
 		];
 	}
 
-	/** The Agents in Sidebar order. */
-	#listAgents(): DemoAgentListing[] {
-		const listings: DemoAgentListing[] = [];
+	/** The Agents in Sidebar order, and what a cursor into their list records of the read. */
+	#listAgents(): DemoAgentList {
+		const agents: DemoAgentListing[] = [];
 		for (const workspace of this.#sidebarOrder()) {
 			for (const tab of workspace.tabs) {
 				for (const panel of demoPanelsOf(tab.root)) {
+					const handle = `@panel:0x${trimmedHex(panel.panelId)}`;
 					for (const presentation of [panel.primary, ...panel.children]) {
 						const agent = this.agentIn(presentation.presentationId);
 						if (agent === null) continue;
 						const status = presentation.terminal.status();
 						const report = status.agent;
 						if (report === null) continue;
-						listings.push({
+						agents.push({
 							agent: report.label,
-							directory: this.place(status.directory).display,
-							handle:
-								presentation === panel.primary
-									? `@panel:0x${trimmedHex(panel.panelId)}`
-									: `@terminal:0x${trimmedHex(presentation.presentationId)}`,
-							name: listedName(readServerTerminalTask(status.title), agent.look),
+							directory: status.directory,
+							handle,
 							state: agent.state,
+							target:
+								presentation === panel.primary
+									? handle
+									: `@terminal:0x${trimmedHex(presentation.presentationId)}`,
 						});
 					}
 				}
 			}
 		}
-		return listings;
+		return {
+			agents,
+			basis: {
+				reports: String(this.#reportRevision),
+				session: this.world.sessionId,
+				workbench: String(this.revision),
+			},
+		};
 	}
 
 	/** The terminal a `@panel:0x…` or `@terminal:0x…` handle names, with where it stands. */
@@ -1159,7 +1205,7 @@ export class DemoSession {
 			if (shell === null || this.busy(panel.primary.presentationId)) {
 				return { kind: 'busy', panel: panelHandle };
 			}
-			shell.run(demoAgentLook(request.label).command);
+			shell.run(posixCommandLine(demoAgentLook(request.label).command, request.arguments));
 			if (request.focus) this.reveal(panel.primary.presentationId);
 			return {
 				kind: 'started',
@@ -1174,7 +1220,7 @@ export class DemoSession {
 		) {
 			return { kind: 'no-room' };
 		}
-		const started = this.newAgent(workspace, directory, request.label);
+		const started = this.newAgent(workspace, directory, request.label, request.arguments);
 		let outcome: DemoAgentStartOutcome;
 		if (request.place === 'child') {
 			this.addChild(panel, started);
@@ -1185,7 +1231,8 @@ export class DemoSession {
 				terminal: `@terminal:0x${trimmedHex(started.presentationId)}`,
 			};
 		} else if (request.place === 'new-tab') {
-			const added = this.addTab(workspace, this.panel(started), { after: tab });
+			// The Server adds the Tab after the Workspace's last one, whichever Panel the start names.
+			const added = this.addTab(workspace, this.panel(started));
 			outcome = {
 				kind: 'started',
 				panel: `@panel:0x${trimmedHex(demoPanelsOf(added.root)[0]?.panelId ?? '')}`,

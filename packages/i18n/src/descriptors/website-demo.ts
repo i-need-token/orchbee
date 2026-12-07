@@ -20,7 +20,7 @@ export const websiteDemoMessages = defineMessages({
 	),
 	cliHeaderHandle: message(
 		'website.demo.cli.header.handle',
-		'Column header in the demo agent list: the handle a command names the Panel by.',
+		'Column header in the demo agent and Tab lists: the handle a command names the Panel or Tab by.',
 	),
 	cliHeaderAgent: message(
 		'website.demo.cli.header.agent',
@@ -28,7 +28,7 @@ export const websiteDemoMessages = defineMessages({
 	),
 	cliHeaderName: message(
 		'website.demo.cli.header.name',
-		'Column header in the demo agent list: the Agent title.',
+		'Column header in the demo agent and Tab lists: the name orchbee agent name gives an Agent, or the Tab label.',
 	),
 	cliHeaderState: message(
 		'website.demo.cli.header.state',
@@ -45,14 +45,9 @@ export const websiteDemoMessages = defineMessages({
 		'Agent state in the demo agent list: it waits for the person.',
 	),
 	cliStateDone: message('website.demo.cli.state.done', 'Agent state in the demo agent list.'),
-	cliNoAgents: message('website.demo.cli.noAgents', 'Demo agent list output when no Agent runs.'),
 	cliMoreAgents: message(
 		'website.demo.cli.moreAgents',
 		'Last line of a demo agent list page that has more after it; {cursor} is the next cursor.',
-	),
-	cliStartedSplitRight: message(
-		'website.demo.cli.started.splitRight',
-		'Demo agent start output; {product} is the Agent program name and {panel} a Panel handle.',
 	),
 	cliStartedHere: message(
 		'website.demo.cli.started.here',
@@ -72,7 +67,31 @@ export const websiteDemoMessages = defineMessages({
 	),
 	cliNoAgentThere: message(
 		'website.demo.cli.noAgentThere',
-		'Demo agent prompt failure; {target} is the handle the visitor typed.',
+		'Demo agent read failure when its target runs no Agent, as the real command words it.',
+	),
+	cliAgentsAmbiguous: message(
+		'website.demo.cli.agentsAmbiguous',
+		'Demo agent read failure when its target names several Agents, as the real command words it; the candidates follow it.',
+	),
+	cliNoTarget: message(
+		'website.demo.cli.noTarget',
+		'Demo agent read failure when its target names nothing, as the real command words it; {resource} is the untranslated resource word panel or terminal, {target} the quoted target.',
+	),
+	cliReadNoTarget: message(
+		'website.demo.cli.readNoTarget',
+		'Demo usage error of orchbee agent read run without a target, as the real command words it; {requirement} is the untranslated grammar it requires.',
+	),
+	cliInvalidLimit: message(
+		'website.demo.cli.invalidLimit',
+		'Demo usage error of orchbee agent list given a bad --limit, as the real command words it; {value} is the quoted value.',
+	),
+	cliInvalidCursor: message(
+		'website.demo.cli.invalidCursor',
+		'Demo usage error of orchbee agent list given a bad --cursor, as the real command words it; {value} is the quoted value.',
+	),
+	cliCursorRestart: message(
+		'website.demo.cli.cursorRestart',
+		'Demo agent list failure when its cursor no longer fits the list, as the real command words it.',
 	),
 	cliUnknownCommand: message(
 		'website.demo.cli.unknownCommand',
@@ -81,10 +100,6 @@ export const websiteDemoMessages = defineMessages({
 	cliWorktreeOpened: message(
 		'website.demo.cli.worktreeOpened',
 		'Demo output of orchbee worktree create, as the real command prints it in this language, field names in its own words; {operation} is an operation ID, {workspace} a handle, {path} a folder and {branch} a Git branch. The command prints "started" untranslated. Keep the line breaks.',
-	),
-	cliSharedLayout: message(
-		'website.demo.cli.sharedLayout',
-		'Heading the real orchbee layout set-split-ratio prints above its JSON result, as the product words it.',
 	),
 	cliTabCreated: message(
 		'website.demo.cli.tabCreated',
@@ -134,9 +149,17 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.cli.terminalSent',
 		'Demo output of orchbee terminal run without a wait, as the real command prints it in this language; {terminal} is a terminal ID.',
 	),
+	cliPromptSubmitted: message(
+		'website.demo.cli.promptSubmitted',
+		"Demo output of orchbee agent prompt, as the real command prints it in this language; {handle} is the handle of the Agent's terminal.",
+	),
+	cliCommandCompleted: message(
+		'website.demo.cli.commandCompleted',
+		'Demo output of orchbee terminal run --wait once the command succeeded, as the real command prints it in this language; {terminal} is a terminal ID.',
+	),
 	storyCoordinatorPrompt: message(
 		'website.demo.story.coordinator.prompt',
-		'The prompt the demo tour sends Claude Code; the demo recognizes it in either language.',
+		'The prompt the demo tour sends Claude Code, which names the three lead Agents; the demo recognizes it in either language.',
 	),
 	storyCoordinatorTask: message(
 		'website.demo.story.coordinator.task',
@@ -144,31 +167,39 @@ export const websiteDemoMessages = defineMessages({
 	),
 	storyCoordinatorPlan: message(
 		'website.demo.story.coordinator.plan',
-		'What the demo Agent says once it made its worktree; {modules} and {lines} are numbers.',
+		'What the demo Agent says once it counted the lines of the Zig sources; {modules} and {lines} are numbers.',
 	),
 	storyCoordinatorTabs: message(
 		'website.demo.story.coordinator.tabs',
-		'What the demo Agent says before it names its Tab and opens another; {port} and {build} are Tab labels.',
+		"What the demo Agent says before it opens the Tab that builds and tests the port; {build} is that Tab's label.",
 	),
 	storyCoordinatorWaiting: message(
 		'website.demo.story.coordinator.waiting',
-		'What the demo Agent says as it starts waiting in the background for the three lead Agents.',
+		'What the demo Agent says as it ends its turn, once the three lead Agents are at work.',
+	),
+	storyCoordinatorAck: message(
+		'website.demo.story.coordinator.ack',
+		'What the demo Agent answers when a lead Agent reports its part done and others are still at work; {part} is a letter and {left} a number.',
 	),
 	storyCoordinatorSuite: message(
 		'website.demo.story.coordinator.suite',
-		'What the demo Agent says once the three lead Agents are done, before it reads the build and test results; {build} is a Tab label.',
+		'What the demo Agent says once the last lead Agent reported, before it waits for the test suite and runs the benchmarks.',
 	),
 	storyCoordinatorCommit: message(
 		'website.demo.story.coordinator.commit',
-		'What the demo Agent says before it asks to commit the port; {tests} is a number.',
+		'What the demo Agent says before it asks to commit, push and open the pull request; {tests} is a number.',
+	),
+	storyCoordinatorCommitDescription: message(
+		'website.demo.story.coordinator.commitDescription',
+		'The description the demo Agent gives its one command that commits, pushes and opens the pull request, which its approval shows; an imperative, as the Agent words a command.',
 	),
 	storyCoordinatorDone: message(
 		'website.demo.story.coordinator.done',
 		'What the demo Agent says once the pull request is open; {pr} and {tests} are numbers.',
 	),
-	storyTabPort: message(
-		'website.demo.story.tab.port',
-		'Label the demo Agent gives the Tab of the three lead Agents.',
+	storyTabPart: message(
+		'website.demo.story.tab.part',
+		'Label the demo Agent gives the Tab of one lead Agent; {part} is the part letter A, B or C.',
 	),
 	storyTabBuild: message(
 		'website.demo.story.tab.build',
@@ -176,7 +207,7 @@ export const websiteDemoMessages = defineMessages({
 	),
 	storyLeadPrompt: message(
 		'website.demo.story.lead.prompt',
-		'The prompt a demo lead Agent is started with; {count} is a number and {file} a file path.',
+		'The prompt a demo lead Agent is started with; {count} is a number, {file} a file path, and {start} and {report} are the commands it starts its sub-Agents and reports back with.',
 	),
 	storyLeadTask: message(
 		'website.demo.story.lead.task',
@@ -190,9 +221,21 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.story.lead.waiting',
 		'What a demo lead Agent says while its sub-Agents work.',
 	),
+	storyLeadBackground: message(
+		'website.demo.story.lead.background',
+		'What a demo lead Agent says when its long wait for its sub-Agents goes on in the background and it ends its turn.',
+	),
+	storyLeadReport: message(
+		'website.demo.story.lead.report',
+		'What a demo lead Agent reports to the Agent that started it; {part} is a letter, {count} and {tests} numbers.',
+	),
+	storyLeadReportShape: message(
+		'website.demo.story.lead.reportShape',
+		'How the prompt that starts a demo lead Agent shows the report it sends back, which the lead completes; {part} is a letter.',
+	),
 	storyLeadDone: message(
 		'website.demo.story.lead.done',
-		'What a demo lead Agent reports; {part} is a letter, {count} and {tests} numbers.',
+		'What a demo lead Agent says once it reported; {part} is a letter.',
 	),
 	storySubPrompt: message(
 		'website.demo.story.sub.prompt',
@@ -204,7 +247,7 @@ export const websiteDemoMessages = defineMessages({
 	),
 	storySubShared: message(
 		'website.demo.story.sub.shared',
-		'What a demo sub-Agent says before it asks to change the allocator every module shares.',
+		'What a demo sub-Agent says before it changes the allocator every module shares, which a permission rule makes it ask for.',
 	),
 	storySubDone: message(
 		'website.demo.story.sub.done',
@@ -214,7 +257,10 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.note.onePrompt',
 		'Tour note beside Claude Code before the tour sends it the prompt.',
 	),
-	noteLeads: message('website.demo.note.leads', 'Tour note beside three Panels of lead Agents.'),
+	noteLeads: message(
+		'website.demo.note.leads',
+		'Tour note beside the Tab of the first lead Agent, before the tour opens the other two Tabs.',
+	),
 	noteChildren: message(
 		'website.demo.note.children',
 		'Tour note beside the child terminal strip of a Panel.',
@@ -238,7 +284,7 @@ export const websiteDemoMessages = defineMessages({
 	),
 	noteVerified: message(
 		'website.demo.note.verified',
-		'Tour note once every part of the port is done and the whole test suite passes.',
+		'Tour note once every part of the port is done, the whole test suite passes and the benchmarks ran.',
 	),
 	noteSourceControl: message(
 		'website.demo.note.sourceControl',
@@ -247,7 +293,7 @@ export const websiteDemoMessages = defineMessages({
 	noteDiff: message('website.demo.note.diff', 'Tour note beside the diff of a file.'),
 	noteApproveCommit: message(
 		'website.demo.note.approveCommit',
-		'Tour note before the tour approves the commit.',
+		'Tour note before the tour approves the one command that commits, pushes and opens the pull request.',
 	),
 	notePr: message('website.demo.note.pr', 'Tour note once the pull request is open.'),
 	noteTui: message('website.demo.note.tui', 'Tour note beside the terminal interface window.'),

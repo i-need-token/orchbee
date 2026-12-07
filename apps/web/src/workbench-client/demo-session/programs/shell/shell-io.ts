@@ -4,8 +4,6 @@ import type { DemoShellEnvironment, DemoShellOutput, DemoShellPlace } from './sh
 /** What one command of the demo shell reaches while it runs. */
 export interface DemoShellIo {
 	readonly args: readonly string[];
-	/** The terminal's width when the command started, which column layouts follow. */
-	readonly columns: number;
 	readonly environment: DemoShellEnvironment;
 	readonly place: DemoShellPlace;
 	/** Runs a full-screen program in this terminal, in the foreground, until it exits. */

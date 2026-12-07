@@ -1,4 +1,4 @@
-import type { DemoAgent, DemoAgentTurn, DemoDiffLine } from '../programs';
+import type { DemoAgent, DemoAgentTurn, DemoCommandQuestion, DemoDiffLine } from '../programs';
 import { diffDemoLines, type DemoSession, type DemoWorldWorkspace } from '../session';
 import type { DemoText } from '../terminal';
 import type { DemoEdit } from './demoCheckout';
@@ -24,8 +24,8 @@ export interface DemoWorkPlace {
 
 /** A long change a CLI made shows its first lines, then how many more there are. */
 const FOLDED_LINES_SHOWN = 8;
-/** What Claude Code reports of a command it runs in the background, in its own English. */
-const BACKGROUND_RESULT = 'Running in the background (↓ to manage)';
+/** How long opencode lets a shell command run before it moves it to the background, in the story. */
+const OPENCODE_TIMEOUT_MILLISECONDS = 120_000;
 
 /**
  * The line of `content` where an edit starts: where `find` is, or where `replace` is once an earlier
@@ -98,23 +98,38 @@ export class DemoWorker {
 		});
 	}
 
-	/** Makes `edit`, after the person approves it when `ask` is given; false once they declined. */
-	public async edit(edit: DemoEdit, ask: DemoAsk | null = null): Promise<boolean> {
-		const { look } = this.#agent;
+	/**
+	 * Makes `edit`, after the person approves it when `ask` is given; false once they declined. It
+	 * changes the Agent's own checkout unless `place` names another, and the CLI shows its path as
+	 * `shown` names it.
+	 */
+	public async edit(
+		edit: DemoEdit,
+		options: {
+			readonly ask?: DemoAsk | undefined;
+			readonly place?: DemoWorkPlace | undefined;
+			readonly shown?: string | undefined;
+		} = {},
+	): Promise<boolean> {
+		const place = options.place ?? this.#place;
+		const shown = options.shown ?? edit.path;
+		const created = edit.find === '';
 		const diff: readonly DemoDiffLine[] = diffDemoLines(
 			edit.find,
 			edit.replace,
-			firstLineOf(this.#place.read(edit.path), edit),
+			firstLineOf(place.read(edit.path), edit),
 		);
-		if (ask !== null) {
-			const choice = await this.#ask(ask, () => this.#turn.askEdit(edit.path, diff));
-			// The last choice declines, and the Agent then waits to hear what to do instead.
-			if (choice === look.editApproval(edit.path).options.length - 1) {
+		const { ask } = options;
+		if (ask !== undefined) {
+			const approved = await this.#ask(ask, () =>
+				this.#turn.askEdit(shown, diff, created ? 'write' : 'edit'),
+			);
+			// Declined, the Agent waits to hear what to do instead.
+			if (!approved) {
 				this.#turn.rest();
 				return false;
 			}
 		}
-		const created = edit.find === '';
 		const removed = diff.filter((line) => line.sign === '-').length;
 		let added = diff.filter((line) => line.sign === '+').length;
 		let detail = diff;
@@ -126,30 +141,35 @@ export class DemoWorker {
 			hidden = diff.length + claimed - added - detail.length;
 			added = claimed;
 		}
-		await this.#turn.tool(created ? 'write' : 'edit', edit.path, {
+		await this.#turn.tool(created ? 'write' : 'edit', shown, {
 			change: { added, removed },
 			detail,
 			duration: this.#pace.beat * 3,
 			hidden,
 		});
-		this.#place.apply(edit);
+		place.apply(edit);
 		return true;
 	}
 
 	/**
 	 * Runs a shell command. `result` is what it printed, or makes the command's effect and then says
 	 * what it printed; the command shows as running until that settles. With `ask`, the person
-	 * approves the command first; false once they declined.
+	 * approves the command first, as `question` describes it; false once they declined.
 	 */
 	public async run(
 		command: string,
 		result: DemoText | (() => DemoText | Promise<DemoText>),
-		options: { readonly ask?: DemoAsk | undefined; readonly beats?: number | undefined } = {},
+		options: {
+			readonly ask?: DemoAsk | undefined;
+			readonly beats?: number | undefined;
+			readonly question?: DemoCommandQuestion | undefined;
+		} = {},
 	): Promise<boolean> {
-		const { look } = this.#agent;
 		if (options.ask !== undefined) {
-			const choice = await this.#ask(options.ask, () => this.#turn.askCommand(command));
-			if (choice === look.commandApproval(command).options.length - 1) {
+			const approved = await this.#ask(options.ask, () =>
+				this.#turn.askCommand(command, options.question),
+			);
+			if (!approved) {
 				this.#turn.rest();
 				return false;
 			}
@@ -162,34 +182,69 @@ export class DemoWorker {
 	}
 
 	/**
-	 * Runs `command` as a background task, as Claude Code runs a long command: the tool reports it
-	 * running, the Agent says `waiting`, and the turn ends while the command runs on. Once `job`
-	 * settles, the CLI's report that `description` completed starts the next turn.
+	 * Runs `command`, which takes hours, until `job` settles with what it printed, and waits on it as
+	 * the CLI does: Codex polls it while its turn runs on. Antigravity CLI starts it as a task, and
+	 * opencode moves it to the background once it ran two minutes; each then says `aside` and ends
+	 * the turn, and picks the work up again in a turn of its own once the command finished.
 	 */
-	public async background(
+	public async waitOn(
 		command: string,
-		options: {
-			readonly description: string;
-			readonly job: () => Promise<void>;
-			readonly waiting: DemoText;
-		},
+		job: () => Promise<DemoText>,
+		aside: DemoText,
 	): Promise<void> {
-		await this.#turn.tool('run', command, {
-			duration: this.#pace.beat,
-			result: BACKGROUND_RESULT,
-		});
-		await this.#turn.say(options.waiting);
-		this.#turn.handOver('1 shell');
-		await options.job();
+		const call = await this.#turn.start('run', command);
+		switch (this.#agent.look.longWait ?? 'poll') {
+			case 'poll':
+				call.toBackground();
+				call.finish({ result: await job() });
+				return;
+			case 'task': {
+				call.toBackground();
+				call.finish({ result: 'started' });
+				const task = this.#agent.startTask(command);
+				await this.#turn.say(aside);
+				this.#turn.rest();
+				await job();
+				this.#agent.endTask(task);
+				break;
+			}
+			case 'timeout': {
+				let printed: DemoText | null = null;
+				const finished = job().then((result) => {
+					printed = result;
+					return result;
+				});
+				// Two minutes of the story, however fast it runs meanwhile.
+				const { clock } = this.#agent;
+				const timeout = clock.now() + OPENCODE_TIMEOUT_MILLISECONDS;
+				for (let left = OPENCODE_TIMEOUT_MILLISECONDS; left > 0; left = timeout - clock.now()) {
+					await this.#turn.wait(left / clock.scale);
+				}
+				if (printed !== null) {
+					call.finish({ result: printed });
+					return;
+				}
+				call.toBackground();
+				await this.#turn.say(aside);
+				this.#turn.rest();
+				// Moved to the background, the call's output stays folded away.
+				call.finish({ result: await finished });
+				break;
+			}
+		}
 		this.#turn = this.#agent.turn(null);
-		this.#turn.event(`Background command "${options.description}" completed (exit code 0)`);
 	}
 
 	public finish(): void {
 		this.#turn.finish();
 	}
 
-	async #ask(ask: DemoAsk, question: () => Promise<number>): Promise<number> {
+	/** Ends the turn at rest, the Agent waiting at its prompt for whatever comes next. */
+	public rest(): void {
+		this.#turn.rest();
+	}
+
+	async #ask(ask: DemoAsk, question: () => Promise<boolean>): Promise<boolean> {
 		let answered = false;
 		// Unanswered by then, the question takes its first choice, and only this question does.
 		if (ask.answerAfter !== null) {

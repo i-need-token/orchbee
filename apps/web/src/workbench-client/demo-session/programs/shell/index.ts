@@ -1,6 +1,9 @@
 export { DemoShell } from './DemoShell';
+export { posixCommandLine } from './posixCommandLine';
 export type {
+	DemoAgentList,
 	DemoAgentListing,
+	DemoAgentRead,
 	DemoAgentStartOutcome,
 	DemoAgentStartRequest,
 	DemoRepository,

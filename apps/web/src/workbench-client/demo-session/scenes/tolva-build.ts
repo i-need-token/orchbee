@@ -5,20 +5,14 @@ import {
 	DEMO_PORT_MODULES,
 	DEMO_PORT_TESTS,
 	demoPortCrate,
+	type DemoPortCompileError,
 	type DemoPortModule,
 } from './tolva-port';
-
-/** A compiler error a crate stops at until the code it calls exists. */
-export interface TolvaBuildError {
-	/** Its code, such as `E0599`. */
-	readonly code: string;
-	readonly message: string;
-}
 
 /** A module's crate as its sub-Agent last left it. */
 export interface TolvaCrateState {
 	/** What stops it compiling, if anything does. */
-	readonly error: TolvaBuildError | null;
+	readonly error: DemoPortCompileError | null;
 	/** Of its module's existing tests, how many fail on a build of it. */
 	readonly failing: number;
 }
@@ -40,38 +34,48 @@ interface TolvaBenchmark {
 	readonly ported: number;
 }
 
-/** The binary every run of the suite and the benchmarks starts, which a release build replaces. */
+/** The binary every run of the suite starts and the benchmarks time, which a release build replaces. */
 const RELEASE_BINARY = 'target/release/tolva';
 const SUITE_COMMAND = './target/release/tolva test test/js';
-const BENCH_COMMAND = './bench/compare.sh';
+/** The script that times the benchmarks on both builds. */
+export const DEMO_BENCH_COMMAND = './bench/compare.sh';
 const RELEASE_COMMAND = 'cargo build --release';
 /** The package bacon names its badge after. */
 const BACON_PROJECT = 'tolva';
 /**
  * The jobs of the port's `bacon.toml`: each runs as bacon starts, and again on a change to what it
- * watches: Cargo's sources, or the release binary alone.
+ * watches: Cargo's sources, or the release binary alone. A change while a job runs waits for it.
  */
 const BACON_JOBS: ReadonlyMap<
 	string,
 	{ readonly command: string; readonly watch: 'binary' | 'sources' }
 > = new Map([
-	['bench', { command: BENCH_COMMAND, watch: 'binary' }],
 	['release', { command: RELEASE_COMMAND, watch: 'sources' }],
 	['suite', { command: SUITE_COMMAND, watch: 'binary' }],
 ]);
 const ZIG_SUITE_COMMAND = './zig-out/bin/tolva test test/js';
 /** Crates every module's crate depends on: a change to one rebuilds them all. */
 const SHARED_CRATES = ['tolva-core', 'tolva-bridge'] as const;
-/**
- * Milliseconds of the Session's time each run takes. The agents' clocks count them as the hours
- * they stand for, and the tools print what the agents' clocks count.
- */
+/** The registry crates the FFI module's crate loads native libraries with, as the lockfile pins them. */
+const REGISTRY_CRATES: ReadonlyMap<string, string> = new Map([
+	['cfg-if', '1.0.1'],
+	['libloading', '0.8.8'],
+]);
+/** Milliseconds of the Session's time each run takes, however long the story says it took. */
 const COMPILE_LINE_MILLISECONDS = 30;
 const BUILD_MILLISECONDS = 250;
 const SUITE_MILLISECONDS = 1_370;
 const BENCH_MILLISECONDS = 600;
 const ZIG_BUILD_MILLISECONDS = 380;
 const ZIG_SUITE_MILLISECONDS = 1_460;
+/**
+ * What each run reports it took in the story: a release build's base and its time per crate it
+ * compiles, the whole suite on the Rust build, and the suite on the Zig build.
+ */
+const BUILD_SECONDS = 12;
+const BUILD_SECONDS_PER_CRATE = 1.4;
+const SUITE_SECONDS = 400;
+const ZIG_SUITE_SECONDS = 430;
 /** How often bacon looks for a change, and how long it lets changes settle before it runs. */
 const WATCH_POLL_MILLISECONDS = 100;
 const WATCH_DEBOUNCE_MILLISECONDS = 100;
@@ -89,6 +93,7 @@ const GREEN: DemoStyle = { foreground: 'green' };
 const GREEN_BOLD: DemoStyle = { bold: true, foreground: 'green' };
 const RED: DemoStyle = { foreground: 'red' };
 const RED_BOLD: DemoStyle = { bold: true, foreground: 'red' };
+const YELLOW_BOLD: DemoStyle = { bold: true, foreground: 'yellow' };
 
 /** Where a run of the toolchain prints and lets time pass: a shell, or bacon's screen. */
 type TolvaRun = Pick<DemoShellIo, 'now' | 'place' | 'wait'> & {
@@ -108,9 +113,59 @@ function benchTime(milliseconds: number): string {
 	return milliseconds < 10 ? `${milliseconds.toFixed(1)} ms` : `${Math.round(milliseconds)} ms`;
 }
 
-function compiling(crate: string): DemoLine {
-	const folder = crate.replace(/^tolva-/u, '').replaceAll('-', '_');
-	return [span('   Compiling', GREEN_BOLD), span(` ${crate} v0.1.0 (crates/${folder})`)];
+/** Where a crate of the runtime lives in the checkout at `root`. */
+function crateFolder(crate: string, root: string): string {
+	return `${root}/crates/${crate.replace(/^tolva-/u, '').replaceAll('-', '_')}`;
+}
+
+/**
+ * How Cargo names a crate it compiles: one from the registry by its version, one of the runtime's
+ * with its folder in full.
+ */
+function crateTitle(crate: string, root: string): string {
+	const version = REGISTRY_CRATES.get(crate);
+	return version === undefined
+		? `${crate} v0.1.0 (${crateFolder(crate, root)})`
+		: `${crate} v${version}`;
+}
+
+function compiling(crate: string, root: string): DemoLine {
+	return [span('   Compiling', GREEN_BOLD), span(` ${crateTitle(crate, root)}`)];
+}
+
+/**
+ * What `cargo build -p` prints for a module's crate in the checkout at `root`, as an Agent's tool
+ * reads it without colors: that it waited for the build directory another build held, if it did;
+ * the crates it depends on that the build directory did not hold yet, then the crate; and the
+ * error it stopped at, or how long it took.
+ */
+export function cargoBuildOutput(
+	crate: string,
+	root: string,
+	outcome: {
+		readonly blocked: boolean;
+		readonly dependencies: readonly string[];
+		readonly error: DemoPortCompileError | null;
+		readonly seconds: number;
+	},
+): string {
+	const lines = [
+		...(outcome.blocked ? ['    Blocking waiting for file lock on build directory'] : []),
+		...[...outcome.dependencies, crate].map((each) => `   Compiling ${crateTitle(each, root)}`),
+	];
+	const { error } = outcome;
+	if (error === null) {
+		lines.push(
+			`    Finished \`dev\` profile [unoptimized + debuginfo] target(s) in ${cargoDuration(outcome.seconds)}`,
+		);
+	} else {
+		lines.push(
+			`error[${error.code}]: ${error.message}`,
+			...error.detail,
+			`error: could not compile \`${crate}\` (lib) due to 1 previous error`,
+		);
+	}
+	return lines.join('\n');
 }
 
 function suiteSummary(failing: number, seconds: number): DemoLine {
@@ -134,26 +189,23 @@ function benchRow(cells: readonly string[], style?: DemoStyle): DemoLine {
 
 /**
  * The port's release build as the Build & test Tab follows it: which crates the sub-Agents changed
- * since the last build, whether they compile, and what the whole suite and the benchmarks find in
- * each binary. The scene's `cargo` and `zig` run over it in the worktree; elsewhere, they find the
- * runtime as it was before the port.
+ * since the last build, whether they compile, what the whole suite finds in each binary, and what
+ * the benchmarks find in the last. The scene's `cargo` and `zig` run over it in the worktree;
+ * elsewhere, they find the runtime as it was before the port.
  */
 export class TolvaBuild {
 	readonly #crates = new Map<string, TolvaCrateState>();
 	/** Crates changed since the release build last started. */
 	readonly #pending = new Set<string>();
 	readonly #path: string;
-	readonly #timeScale: () => number;
-	#benched = 0;
 	#binary: TolvaBinary | null = null;
 	#building = false;
 	/** How many changes there were, which a watcher compares with the last it ran for. */
 	#changes = 0;
 	#tested = 0;
 
-	public constructor(options: { readonly path: string; readonly timeScale: () => number }) {
+	public constructor(options: { readonly path: string }) {
 		this.#path = options.path;
-		this.#timeScale = options.timeScale;
 	}
 
 	/** Records that a sub-Agent changed its module's crate, which stays as `state` until its next change. */
@@ -169,10 +221,7 @@ export class TolvaBuild {
 		this.#changes += 1;
 	}
 
-	/**
-	 * Whether the last change is built, and that binary passed the whole suite and ran the
-	 * benchmarks.
-	 */
+	/** Whether the last change is built, and that binary passed the whole suite. */
 	public verified(): boolean {
 		const binary = this.#binary;
 		return (
@@ -180,8 +229,7 @@ export class TolvaBuild {
 			binary.failing === 0 &&
 			!this.#building &&
 			this.#pending.size === 0 &&
-			this.#tested === binary.id &&
-			this.#benched === binary.id
+			this.#tested === binary.id
 		);
 	}
 
@@ -191,6 +239,7 @@ export class TolvaBuild {
 			['bacon', (io) => this.#bacon(io)],
 			['cargo', (io) => this.#cargo(io)],
 			['zig', (io) => this.#zig(io)],
+			[DEMO_BENCH_COMMAND, (io) => this.#bench(io)],
 		]);
 	}
 
@@ -273,8 +322,6 @@ export class TolvaBuild {
 				return this.#build(io, true);
 			case SUITE_COMMAND:
 				return this.#suite(io);
-			case BENCH_COMMAND:
-				return this.#bench(io);
 			default:
 				io.print([span(`sh: ${command.split(' ')[0] ?? ''}: command not found`)]);
 				return 127;
@@ -285,6 +332,7 @@ export class TolvaBuild {
 	async #build(io: TolvaRun, release: boolean): Promise<number> {
 		const started = io.now();
 		const port = this.#inPort(io);
+		const root = port ? this.#path : io.place.path;
 		const changed = port ? [...this.#pending] : [];
 		if (port) this.#pending.clear();
 		const broken = port
@@ -297,30 +345,44 @@ export class TolvaBuild {
 			!port ||
 			this.#binary === null ||
 			changed.some((crate) => SHARED_CRATES.some((shared) => shared === crate));
-		// A crate that failed stays to compile again, whatever changed since.
+		// A crate that failed stays to compile again, whatever changed since; the registry's compile
+		// once.
+		const registry = !port || this.#binary === null ? [...REGISTRY_CRATES.keys()] : [];
 		const crates = everything
-			? [...SHARED_CRATES, ...DEMO_PORT_MODULES.map((module) => demoPortCrate(module))]
+			? [...registry, ...SHARED_CRATES, ...DEMO_PORT_MODULES.map((module) => demoPortCrate(module))]
 			: [...new Set([...changed, ...broken.map(({ crate }) => crate)])];
 		this.#building = port;
 		try {
 			for (const crate of crates) {
-				io.print(compiling(crate));
+				io.print(compiling(crate, root));
 				await io.wait(COMPILE_LINE_MILLISECONDS);
 			}
 			await io.wait(Math.max(0, started + BUILD_MILLISECONDS - io.now()));
 			if (broken.length > 0) {
-				for (const { crate, error } of broken) {
+				// Cargo starts nothing more after the first failure, and waits for the crates compiling
+				// beside it, which report their own.
+				for (const [index, { crate, error }] of broken.entries()) {
 					io.print(
 						[span(`error[${error.code}]`, RED_BOLD), span(`: ${error.message}`, BOLD)],
+						...error.detail.map((line): DemoLine => [span(line)]),
 						[
 							span('error', RED_BOLD),
 							span(`: could not compile \`${crate}\` (lib) due to 1 previous error`),
 						],
 					);
+					if (index === 0 && crates.length > 1) {
+						io.print([
+							span('warning', YELLOW_BOLD),
+							span(': build failed, waiting for other jobs to finish...'),
+						]);
+					}
 				}
 				return 101;
 			}
-			const seconds = ((io.now() - started) * this.#timeScale()) / 1_000;
+			const seconds =
+				BUILD_SECONDS +
+				BUILD_SECONDS_PER_CRATE * crates.length +
+				((this.#binary?.id ?? 0) % 7) * 0.31;
 			io.print([
 				span('    Finished', GREEN_BOLD),
 				span(
@@ -350,9 +412,8 @@ export class TolvaBuild {
 			io.print([span(`sh: ${SUITE_COMMAND.split(' ')[0] ?? ''}: No such file or directory`)]);
 			return 127;
 		}
-		const started = io.now();
 		await io.wait(SUITE_MILLISECONDS);
-		io.print(suiteSummary(binary.failing, ((io.now() - started) * this.#timeScale()) / 1_000));
+		io.print(suiteSummary(binary.failing, SUITE_SECONDS + ((binary.id * 7) % 12)));
 		this.#tested = binary.id;
 		return binary.failing === 0 ? 0 : 1;
 	}
@@ -361,7 +422,9 @@ export class TolvaBuild {
 	async #bench(io: TolvaRun): Promise<number> {
 		const binary = this.#inPort(io) ? this.#binary : null;
 		if (binary === null) {
-			io.print([span(`${BENCH_COMMAND}: line 4: ./${RELEASE_BINARY}: No such file or directory`)]);
+			io.print([
+				span(`${DEMO_BENCH_COMMAND}: line 4: ./${RELEASE_BINARY}: No such file or directory`),
+			]);
 			return 127;
 		}
 		await io.wait(BENCH_MILLISECONDS);
@@ -381,7 +444,6 @@ export class TolvaBuild {
 				);
 			}),
 		);
-		this.#benched = binary.id;
 		return 0;
 	}
 
@@ -404,9 +466,8 @@ export class TolvaBuild {
 			io.print([span(`zsh: command not found: ${io.args[chained + 1] ?? ''}`)]);
 			return 127;
 		}
-		const started = io.now();
 		await io.wait(ZIG_SUITE_MILLISECONDS);
-		io.print(suiteSummary(0, ((io.now() - started) * this.#timeScale()) / 1_000));
+		io.print(suiteSummary(0, ZIG_SUITE_SECONDS));
 		return 0;
 	}
 }

@@ -19,16 +19,37 @@ export interface DemoRepository {
 	readonly branch: string;
 }
 
-export type DemoAgentListingState = 'blocked' | 'done' | 'idle' | 'working';
+type DemoAgentListingState = 'blocked' | 'done' | 'idle' | 'working';
 
 /** One Agent as `orchbee agent list` lists it. */
 export interface DemoAgentListing {
 	readonly agent: DemoAgentLabel;
+	/** The absolute directory its terminal reports. */
 	readonly directory: string;
+	/** The handle of the Panel it runs in, which the list shows for a child terminal's Agent too. */
 	readonly handle: string;
-	readonly name: string;
 	readonly state: DemoAgentListingState;
+	/** The handle `agent read` takes for its own terminal: its Panel's, or its child terminal's. */
+	readonly target: string;
 }
+
+/** Every Agent of the Session, in Sidebar order, with what a cursor into the list records. */
+export interface DemoAgentList {
+	readonly agents: readonly DemoAgentListing[];
+	/** The Session's identity and the revisions the list was read at. */
+	readonly basis: {
+		readonly reports: string;
+		readonly session: string;
+		readonly workbench: string;
+	};
+}
+
+/** What `orchbee agent read` found at a handle. */
+export type DemoAgentRead =
+	| { readonly kind: 'no-agent' }
+	/** The handle names no Panel or terminal of the Session. */
+	| { readonly kind: 'no-target' }
+	| { readonly kind: 'read'; readonly lines: readonly string[] };
 
 /** Where `orchbee agent start` runs the Agent, relative to its reference Panel. */
 type DemoAgentStartPlace = 'child' | 'here' | 'new-tab' | 'split-down' | 'split-right';
@@ -36,6 +57,8 @@ type DemoAgentStartPlace = 'child' | 'here' | 'new-tab' | 'split-down' | 'split-
 export interface DemoAgentStartRequest {
 	/** Whether the Client then shows the new terminal; the CLI keeps the current selection by default. */
 	readonly focus: boolean;
+	/** What the CLI starts with after its command, as `--` passes them on. */
+	readonly arguments: readonly string[];
 	readonly label: DemoAgentLabel;
 	/** The handle of the reference Panel; the Panel the command runs in when null. */
 	readonly panel: string | null;
@@ -68,9 +91,12 @@ export interface DemoShellEnvironment {
 		preamble: readonly DemoLine[],
 		place: DemoShellPlace,
 	): DemoProgramFactory;
-	listAgents(): readonly DemoAgentListing[];
-	/** The last `lines` rows the Agent in `handle` shows, as plain text; null where none runs. */
-	readAgent(handle: string, lines: number): readonly string[] | null;
+	listAgents(): DemoAgentList;
+	/**
+	 * The last `lines` rows the Agent in `handle` shows, as plain text, ending above its input area
+	 * where Orchbee finds one.
+	 */
+	readAgent(handle: string, lines: number): DemoAgentRead;
 	/** The terminal interface that a bare `orchbee` opens here; null inside the Session's own Panels. */
 	terminalInterface(): DemoProgramFactory | null;
 }

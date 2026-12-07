@@ -84,6 +84,45 @@ export class DemoTimeline {
 }
 
 /**
+ * The story's own time, which the Agents' clocks and the time of day they print count: it runs
+ * `scale` times as fast as the timeline's, and a new scale counts only from when it is set.
+ */
+export class DemoStoryClock {
+	readonly #timeline: DemoTimeline;
+	/** The timeline's time when the scale was last set, and the story's time then. */
+	#at: number;
+	#scale = 1;
+	#story = 0;
+	/** The time of day the story starts at, in seconds after midnight. */
+	public startOfDay = 0;
+
+	public constructor(timeline: DemoTimeline) {
+		this.#timeline = timeline;
+		this.#at = timeline.now();
+	}
+
+	/** Milliseconds of the story so far. */
+	public now(): number {
+		return this.#story + (this.#timeline.now() - this.#at) * this.#scale;
+	}
+
+	public get scale(): number {
+		return this.#scale;
+	}
+
+	public set scale(scale: number) {
+		this.#story = this.now();
+		this.#at = this.#timeline.now();
+		this.#scale = scale;
+	}
+
+	/** The story's time of day now, in seconds after midnight. */
+	public timeOfDay(): number {
+		return (this.startOfDay + Math.floor(this.now() / 1_000)) % 86_400;
+	}
+}
+
+/**
  * One shared beat for everything that animates, such as streamed text and spinners, so a hundred
  * Agents move on one timer rather than a hundred.
  */

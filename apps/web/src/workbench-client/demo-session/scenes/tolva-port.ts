@@ -2,9 +2,10 @@ import type { DemoEdit, DemoRepositorySeed } from './demoCheckout';
 
 /**
  * Tolva, a JavaScript runtime written in Zig that the story ports to Rust: its repository, its 48
- * modules, what each sub-Agent writes for one, and how its existing tests fare on each run. Tolva
- * and every number here are made up for the demo. Each file the sub-Agents write is kept as its start, which
- * is all the window ever shows of it; `rustLines` is the whole file's length.
+ * modules, what each sub-Agent writes for one, the compile error its first build stops at, and how
+ * its existing tests fare on each run. Tolva and every number here are made up for the demo. Each
+ * file the sub-Agents write is kept as its start, which is all the window ever shows of it;
+ * `rustLines` is how long the module's Rust is in full.
  */
 
 /** One module of the runtime, ported by one sub-Agent. */
@@ -20,7 +21,7 @@ export interface DemoPortModule {
 	/** The type it defines, and the method its tests reach first. */
 	readonly type: string;
 	readonly verb: string;
-	/** How long the Zig file is, and the Rust file a sub-Agent writes for it, in lines. */
+	/** How long the Zig file is, and the Rust a sub-Agent writes for it, in lines. */
 	readonly zigLines: number;
 	readonly rustLines: number;
 	/** Its existing tests, and how many of them still fail on each run before the last. */
@@ -159,7 +160,13 @@ export function demoPortCrate(module: DemoPortModule): string {
 	return `tolva-${module.name.replaceAll('_', '-')}`;
 }
 
+/** The Rust file of a module's type, named after its Zig file, which forwards to Zig until the port. */
 export function demoPortRustPath(module: DemoPortModule): string {
+	return `crates/${module.name}/src/${module.file}.rs`;
+}
+
+/** The root of a module's crate. */
+function demoPortLibPath(module: DemoPortModule): string {
 	return `crates/${module.name}/src/lib.rs`;
 }
 
@@ -167,8 +174,21 @@ export function demoPortZigPath(module: DemoPortModule): string {
 	return `src/${module.name}/${module.file}.zig`;
 }
 
-const SCRATCH = '        let scratch = self.alloc.scratch(input.len())?;\n';
-const FINISH = '        scratch.finish(input)\n';
+/** A compile error a build stops at, as rustc reports it. */
+export interface DemoPortCompileError {
+	/** Its code, such as `E0596`. */
+	readonly code: string;
+	readonly message: string;
+	/** The lines rustc prints under the first: where the error is, the code there, and its advice. */
+	readonly detail: readonly string[];
+}
+
+/** The share of a module's Rust its type's file holds; the crate's root holds the rest. */
+const FILE_SHARE = 0.75;
+const SCRATCH_FIRST = '        let scratch = self.alloc.scratch(input.len())?;\n';
+const SCRATCH = '        let mut scratch = self.alloc.scratch(input.len())?;\n';
+const COPY = '        scratch.copy_from(input);\n';
+const FINISH = '        scratch.finish(&self.realm)\n';
 
 function rustStart(module: DemoPortModule): string {
 	return `//! ${module.title}, ported from ${demoPortZigPath(module)}.
@@ -186,8 +206,22 @@ impl ${module.type} {
     }
 
     pub fn ${module.verb}(&mut self, input: &[u8]) -> JsResult<JsValue> {
-${SCRATCH}${FINISH}    }
+${SCRATCH_FIRST}${COPY}${FINISH}    }
 }
+`;
+}
+
+/** The crate's root once its module is ported: the module of its type, and what it exports. */
+function libRoot(module: DemoPortModule): string {
+	return `//! ${module.title}, ported from src/${module.name}.
+mod ${module.file};
+
+pub use ${module.file}::${module.type};
+
+use tolva_core::{JsResult, Realm};
+
+/// Registers the module's bindings on the realm's global object.
+pub fn install(realm: &Realm) -> JsResult<()> {
 `;
 }
 
@@ -206,9 +240,7 @@ use std::cmp::Ordering;
 use std::ops::Range;
 
 use tolva_bridge::{Allocator, JsResult};
-use tolva_core::{JsError, JsValue, Realm};
-
-use crate::encoding::Encoding;
+use tolva_core::{Encoding, JsError, JsValue, Realm};
 
 /// Bytes JavaScript sees as a Uint8Array, held by the allocator Rust and Zig share.
 pub struct Buffer {
@@ -266,12 +298,13 @@ impl Drop for Buffer {
 `;
 
 const FFI_ARGUMENTS = '        signature.write_args(&mut frame, args)?;\n';
+const FFI_FRAME =
+	'        let mut frame = self.alloc.zeroed_aligned(signature.frame_size(), signature.align())?;\n';
 
 const FFI = `//! Calls into native libraries, ported from src/ffi/ffi.zig.
+use tolva_bridge::ffi::{Signature, Symbol};
 use tolva_bridge::{Allocator, JsResult};
-use tolva_core::{JsValue, Realm};
-
-use crate::symbol::{Signature, Symbol};
+use tolva_core::JsValue;
 
 pub struct Library {
     alloc: Allocator,
@@ -282,37 +315,164 @@ impl Library {
     pub fn call(&self, symbol: &Symbol, args: &[JsValue]) -> JsResult<JsValue> {
         let signature: &Signature = symbol.signature();
         // C keeps the arguments for the length of the call, aligned as their types need.
-        let mut frame = self.alloc.zeroed_aligned(signature.frame_size(), signature.align())?;
-${FFI_ARGUMENTS}        let returned = unsafe { symbol.invoke(&self.handle, &frame)? };
+${FFI_FRAME}${FFI_ARGUMENTS}        let returned = unsafe { symbol.invoke(&self.handle, &frame)? };
         signature.read_return(returned)
     }
 }
 `;
 
-/** What a module's crate holds until it is ported: a forward to its Zig source. */
+/** What a module's type's file holds until it is ported: a forward to its Zig source. */
 function zigForward(module: DemoPortModule): string {
 	return `//! ${module.title}, forwarded to ${demoPortZigPath(module)} until it is ported.
-tolva_bridge::zig_module!(${module.name});
+tolva_bridge::zig_type!(${module.type}, "${module.name}");
 `;
 }
 
+/** A module's crate root until it is ported: its type, and the Zig module that installs it. */
+function libSeed(module: DemoPortModule): string {
+	return `//! ${module.title}, in Zig until it is ported.
+mod ${module.file};
+
+pub use ${module.file}::${module.type};
+
+tolva_bridge::zig_install!("${module.name}");
+`;
+}
+
+/** The Rust a sub-Agent writes for `module` first: its type's file. */
+function rustFile(module: DemoPortModule): string {
+	if (module.name === DEMO_FEATURED_MODULE) return BUFFER;
+	if (module.name === DEMO_SHARED_MODULE) return FFI;
+	return rustStart(module);
+}
+
 /**
- * The port of `module`: its crate's forward to Zig becomes the Rust a sub-Agent writes, of which
- * the demo keeps the start.
+ * What a sub-Agent writes for `module`, in order, of which the demo keeps the start: its type's
+ * file in place of its forward to Zig, then the crate's root, which then installs it from Rust.
  */
-export function demoPortWrite(module: DemoPortModule): DemoEdit {
-	let replace = rustStart(module);
-	if (module.name === DEMO_FEATURED_MODULE) replace = BUFFER;
-	else if (module.name === DEMO_SHARED_MODULE) replace = FFI;
+export function demoPortWrites(module: DemoPortModule): readonly DemoEdit[] {
+	const fileLines = Math.round(module.rustLines * FILE_SHARE);
+	return [
+		{
+			find: zigForward(module),
+			lines: fileLines,
+			path: demoPortRustPath(module),
+			replace: rustFile(module),
+		},
+		{
+			find: libSeed(module),
+			lines: module.rustLines - fileLines,
+			path: demoPortLibPath(module),
+			replace: libRoot(module),
+		},
+	];
+}
+
+/** The number of the line of `content` that starts `line`, from 1. */
+function lineNumber(content: string, line: string): number {
+	return content.slice(0, content.indexOf(line)).split('\n').length;
+}
+
+/**
+ * rustc's lines under an error's first: where in `path` it is, the line `line` with carets under
+ * `marked` and `label`, and the change it suggests, if any: `inserted` put into `fixed`.
+ */
+function rustcDetail(
+	path: string,
+	content: string,
+	error: {
+		readonly code: string;
+		readonly label: string;
+		readonly line: string;
+		readonly marked: string;
+	},
+	help: {
+		readonly fixed: string;
+		readonly inserted: string;
+		readonly line: string;
+		readonly text: string;
+	} | null,
+): string[] {
+	const number = lineNumber(content, error.line);
+	const helpNumber = help === null ? number : lineNumber(content, help.line);
+	const width = String(Math.max(number, helpNumber)).length;
+	const gutter = `${' '.repeat(width + 1)}|`;
+	const code = error.line.replace(/\n$/u, '');
+	const column = code.indexOf(error.marked);
+	const lines = [
+		`${' '.repeat(width)}--> ${path}:${number}:${column + 1}`,
+		gutter,
+		`${String(number).padStart(width)} | ${code}`,
+		`${gutter} ${' '.repeat(column)}${'^'.repeat(error.marked.length)} ${error.label}`,
+	];
+	if (help !== null) {
+		const fixed = help.fixed.replace(/\n$/u, '');
+		lines.push(
+			gutter,
+			`help: ${help.text}`,
+			gutter,
+			`${String(helpNumber).padStart(width)} | ${fixed}`,
+			`${gutter} ${' '.repeat(fixed.indexOf(help.inserted))}${'+'.repeat(help.inserted.length)}`,
+		);
+	}
+	lines.push('', `For more information about this error, try \`rustc --explain ${error.code}\`.`);
+	return lines;
+}
+
+/**
+ * The compile error the first build of `module`'s crate stops at, and the edit that fixes it: a
+ * borrow of the scratch buffer it forgot to make mutable, or, for the FFI module, the allocator every
+ * module shares, which cannot give aligned memory yet; null for a module that compiles at once.
+ */
+export function demoPortCompileError(
+	module: DemoPortModule,
+): { readonly error: DemoPortCompileError; readonly fix: DemoEdit | null } | null {
+	const path = demoPortRustPath(module);
+	const content = rustFile(module);
+	if (module.name === DEMO_FEATURED_MODULE) return null;
+	if (module.name === DEMO_SHARED_MODULE) {
+		const message =
+			'no method named `zeroed_aligned` found for struct `Allocator` in the current scope';
+		return {
+			error: {
+				code: 'E0599',
+				detail: rustcDetail(
+					path,
+					content,
+					{
+						code: 'E0599',
+						label: 'method not found in `Allocator`',
+						line: FFI_FRAME,
+						marked: 'zeroed_aligned',
+					},
+					null,
+				),
+				message,
+			},
+			fix: null,
+		};
+	}
 	return {
-		find: zigForward(module),
-		lines: module.rustLines,
-		path: demoPortRustPath(module),
-		replace,
+		error: {
+			code: 'E0596',
+			detail: rustcDetail(
+				path,
+				content,
+				{ code: 'E0596', label: 'cannot borrow as mutable', line: COPY, marked: 'scratch' },
+				{
+					fixed: SCRATCH,
+					inserted: 'mut',
+					line: SCRATCH_FIRST,
+					text: 'consider changing this to be mutable',
+				},
+			),
+			message: 'cannot borrow `scratch` as mutable, as it is not declared as mutable',
+		},
+		fix: { find: SCRATCH_FIRST, path, replace: SCRATCH },
 	};
 }
 
-/** The fix a sub-Agent makes after each run that still fails, in order. */
+/** The fix a sub-Agent makes after each run of its module's tests that still fails, in order. */
 export function demoPortFixes(module: DemoPortModule): readonly DemoEdit[] {
 	const path = demoPortRustPath(module);
 	if (module.name === DEMO_FEATURED_MODULE) {
@@ -350,7 +510,7 @@ export function demoPortFixes(module: DemoPortModule): readonly DemoEdit[] {
 		{
 			find: FINISH,
 			path,
-			replace: `        scratch.finish(input).map_err(|error| error.in_module("${module.name}"))\n`,
+			replace: `        scratch.finish(&self.realm).map_err(|error| error.in_module("${module.name}"))\n`,
 		},
 	];
 	return fixes.slice(0, module.failing.length);
@@ -374,14 +534,16 @@ pub const ${module.type} = struct {
 `;
 }
 
+/** A module's crate manifest: the FFI module also loads native libraries. */
 function crateManifest(module: DemoPortModule): string {
+	const native = module.name === 'ffi' ? 'libloading = "0.8"\n' : '';
 	return `[package]
 name = "${demoPortCrate(module)}"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-tolva-bridge = { path = "../bridge" }
+${native}tolva-bridge = { path = "../bridge" }
 tolva-core = { path = "../core" }
 `;
 }
@@ -392,6 +554,7 @@ const PORT_FILES: Readonly<Record<string, string>> = Object.fromEntries(
 		[demoPortZigPath(module), zigSource(module)],
 		[`crates/${module.name}/Cargo.toml`, crateManifest(module)],
 		[demoPortRustPath(module), zigForward(module)],
+		[demoPortLibPath(module), libSeed(module)],
 	]),
 );
 
@@ -460,6 +623,13 @@ export const TOLVA: DemoRepositorySeed = {
 	files: new Map(
 		Object.entries({
 			...PORT_FILES,
+			'.claude/settings.json': `{
+  "permissions": {
+    "allow": ["Bash(orchbee *)", "Bash(wc *)", "Edit(../tolva-worktrees/**)"],
+    "additionalDirectories": ["../tolva-worktrees"]
+  }
+}
+`,
 			'.gitignore': 'zig-out\n.zig-cache\ntarget\n',
 			'README.md': `# tolva
 
@@ -516,6 +686,7 @@ tolva-core = { path = "../core" }
 			'crates/bridge/src/alloc.rs': ALLOCATOR,
 			'crates/bridge/src/lib.rs': `//! Calls between the Rust and Zig halves of the runtime while it is ported.
 mod alloc;
+pub mod ffi;
 mod scratch;
 mod zig;
 
@@ -528,16 +699,18 @@ version = "0.1.0"
 edition = "2024"
 `,
 			'crates/core/src/lib.rs': `//! Values, errors and realms every module of the runtime shares.
+mod encoding;
 mod error;
 mod realm;
 mod value;
 
+pub use encoding::Encoding;
 pub use error::{JsError, JsResult};
 pub use realm::Realm;
 pub use value::JsValue;
 `,
-			'bacon.toml': `# \`bacon release\` builds on every change; \`bacon suite\` and \`bacon bench\` run
-# the JS suite and the benchmarks on every release binary it makes.
+			'bacon.toml': `# \`bacon release\` builds on every change; \`bacon suite\` runs the JS suite on every
+# release binary it makes, letting a run finish before the next starts.
 
 [jobs.release]
 command = ["cargo", "build", "--release"]
@@ -549,21 +722,15 @@ need_stdout = true
 default_watch = false
 watch = ["target/release/tolva"]
 apply_gitignore = false
-
-[jobs.bench]
-command = ["./bench/compare.sh"]
-need_stdout = true
-default_watch = false
-watch = ["target/release/tolva"]
-apply_gitignore = false
+on_change_strategy = "wait_then_restart"
 `,
 			'bench/compare.sh': `#!/bin/sh
 # Times each benchmark on the Zig build and on the Rust build, and prints them side by side.
 set -eu
 `,
-			'scripts/modules.sh': `#!/bin/sh
-# Lists the runtime's modules with their lines of Zig; --split n --out dir writes them in n parts.
-set -eu
+			'opencode.jsonc': `{
+  "permissions": [{ "action": "edit", "resource": "crates/bridge/*", "effect": "ask" }]
+}
 `,
 			'src/main.zig': `const std = @import("std");
 const cli = @import("cli/args.zig");

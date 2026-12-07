@@ -34,30 +34,47 @@ export type DemoAgentPart =
 	| 'activity'
 	| 'banner'
 	| 'composer'
-	| 'hand-over'
 	| 'message'
 	| 'note'
 	| 'preamble'
 	| 'prompt'
-	| 'tool';
+	| 'tool'
+	| 'turn-end';
 
-interface DemoToolView {
+/**
+ * How a CLI waits on a command that runs for hours: Codex keeps polling it while the turn runs on,
+ * Antigravity CLI starts it as a task and ends the turn, and opencode moves it to the background
+ * after two minutes and ends the turn; both pick the work up again once it finishes.
+ */
+type DemoLongWait = 'poll' | 'task' | 'timeout';
+
+export interface DemoToolView {
 	/** The file the tool reads or changes, or the command it runs. */
 	readonly argument: string;
+	/** Whether it waits for the person to approve it, and has not started. */
+	readonly asking: boolean;
+	/** Whether its command runs on in the background, as {@link DemoLongWait} says each CLI does. */
+	readonly background: boolean;
 	/** What an edit or a write changed, once it is made. */
 	readonly change: DemoToolChange | null;
 	readonly detail: readonly DemoDiffLine[];
+	/** How long it has run so far, in the story's time. */
+	readonly elapsedSeconds: number;
 	/** Lines folded away after `detail`, as a CLI shows only the start of a long file it wrote. */
 	readonly hidden: number;
 	readonly kind: DemoToolKind;
 	/** How many lines a read took in. */
 	readonly lines: number | null;
-	/** What a command printed. */
+	/** What a command printed, all of it; each CLI folds it its own way. */
 	readonly result: string | null;
 	readonly running: boolean;
 }
 
 interface DemoQuestionView {
+	/** What the Agent says a command it asks to run does, where its CLI shows that; else null. */
+	readonly description: string | null;
+	/** The folder the Agent runs in, which a CLI names in a rule it offers to keep. */
+	readonly directory: string;
 	/** An edit to the file `target`, or the shell command `target`. */
 	readonly kind: 'command' | 'edit';
 	readonly options: readonly string[];
@@ -66,18 +83,35 @@ interface DemoQuestionView {
 	readonly target: string;
 }
 
+/** What a CLI may offer never to ask again for: the command prefixes, and the folder it runs in. */
+interface DemoCommandRule {
+	readonly directory: string;
+	readonly prefixes: readonly string[];
+}
+
 interface DemoActivityView {
 	/** How long the turn has run, in the story's time. */
 	readonly elapsedSeconds: number;
 	readonly frame: number;
+	/** The call that runs now, if one does. */
+	readonly tool: DemoToolView | null;
 	readonly verb: string;
 }
 
-/** A turn that ended while work it started runs on in the background. */
-interface DemoHandOverView {
+/** A finished turn, which some CLIs close with how long it took. */
+interface DemoTurnEndView {
 	readonly elapsedSeconds: number;
-	/** What runs on, such as `1 shell`. */
-	readonly running: string;
+	/** When it ended, in seconds after midnight. */
+	readonly timeOfDay: number;
+	/** Counts the turns, which picks the CLI's word for this one in turn. */
+	readonly turn: number;
+}
+
+/** A command a CLI runs as a task of its own, which goes on after the turn. */
+export interface DemoTaskView {
+	readonly command: string;
+	/** When it started, in seconds after midnight. */
+	readonly startedAt: number;
 }
 
 interface DemoInputView {
@@ -97,10 +131,10 @@ interface DemoFooterView {
 	readonly directory: string;
 	/** The beat of the CLI's animations. */
 	readonly frame: number;
-	/** What the footer says of work the Agent left running in the background, if any. */
-	readonly notice: string | null;
 	/** What the Agent works on, as its CLI names the session. */
 	readonly task: string | null;
+	/** Commands it runs as tasks of their own, oldest first. */
+	readonly tasks: readonly DemoTaskView[];
 	readonly working: boolean;
 }
 
@@ -133,19 +167,24 @@ export interface DemoAgentLook {
 	 * its composer stay put, and its transcript fills the rows between.
 	 */
 	readonly fullScreen?: boolean | undefined;
+	/**
+	 * Where Orchbee's detection finds the CLI's input area, which `orchbee agent read` stops above.
+	 * None for a CLI whose detection names none.
+	 */
+	readonly inputArea?: DemoInputArea | undefined;
 	readonly label: DemoAgentLabel;
+	/** How it waits on a command that runs for hours; a CLI the story never has wait so has none. */
+	readonly longWait?: DemoLongWait | undefined;
 	readonly productName: string;
 	readonly verbs: readonly string[];
 	activity(view: DemoActivityView, width: number): DemoLine[];
 	banner(width: number, directory: string): DemoLine[];
 	/** The question and its choices when the Agent asks to run the shell command `command`. */
-	commandApproval(command: string): DemoApproval;
+	commandApproval(command: string, rule: DemoCommandRule): DemoApproval;
 	/** The question and its choices when the Agent asks to edit `target`. */
 	editApproval(target: string): DemoApproval;
 	/** The rows under the composer; a question stands in place of both. */
 	footer(view: DemoFooterView, width: number): DemoLine[];
-	/** The line a turn ends on while work it started runs on; a CLI without one shows nothing. */
-	readonly handOver?: ((view: DemoHandOverView, width: number) => DemoLine[]) | undefined;
 	input(view: DemoInputView, width: number): DemoInputLines;
 	message(text: string, width: number): DemoLine[];
 	note(text: string, width: number): DemoLine[];
@@ -156,8 +195,24 @@ export interface DemoAgentLook {
 	/** The terminal title, as the CLI sets it. */
 	title(view: DemoTitleView): string;
 	tool(view: DemoToolView, width: number): DemoLine[];
+	/**
+	 * A run of tool calls with nothing between them, drawn as one, as a CLI that collapses them does;
+	 * a CLI without it draws each call on its own.
+	 */
+	readonly toolGroup?: ((tools: readonly DemoToolView[], width: number) => DemoLine[]) | undefined;
 	/** The rows a full-screen CLI keeps at its top. */
 	readonly top?: ((view: DemoTopView, width: number) => DemoLine[]) | undefined;
+	/** The line a finished turn ends on; a CLI without one shows nothing. */
+	readonly turnEnd?: ((view: DemoTurnEndView, width: number) => DemoLine[]) | undefined;
+}
+
+/**
+ * A CLI's input area as Orchbee's detection rules for it find one: from the last row `anchor`
+ * matches, up through the rows right above it that `above` matches.
+ */
+interface DemoInputArea {
+	readonly above?: RegExp | undefined;
+	readonly anchor: RegExp;
 }
 
 /** A question an Agent asks before it acts, with its choices; the first approves, the last declines. */
@@ -177,6 +232,9 @@ interface DemoDiffLook {
 
 const DIM: DemoStyle = { dim: true };
 const BOLD: DemoStyle = { bold: true };
+const DIM_BOLD: DemoStyle = { bold: true, dim: true };
+/** How Claude Code lists the rules it offers: `a *, b *, and c *`. */
+const LIST = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 /** Antigravity CLI's spinner. */
 const AGY_DOTS = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'] as const;
 /** The spinner opencode shows on a busy session's tab and in a running command's block. */
@@ -207,16 +265,30 @@ const CLAUDE_DIFF: Readonly<Record<DemoDiffLine['sign'], DemoStyle>> = {
 	'+': { background: CLAUDE.diffAdded },
 	'-': { background: CLAUDE.diffRemoved },
 };
-const CLAUDE_TOOLS: Readonly<Record<DemoToolKind, string>> = {
+/** How Claude Code names a file call that waits to be approved. */
+const CLAUDE_ASKED: Readonly<Record<DemoToolKind, string>> = {
 	edit: 'Update',
 	read: 'Read',
 	run: 'Bash',
 	write: 'Write',
 };
+/** The words it closes a turn with, one after another: `✻ Crunched for 5s`. */
+const CLAUDE_TURN_VERBS = [
+	'Crunched',
+	'Churned',
+	'Cooked',
+	'Baked',
+	'Brewed',
+	'Cogitated',
+	'Sautéed',
+	'Worked',
+] as const;
 
 /** Codex keeps to the terminal's palette, and tints the person's messages against its background. */
 const CODEX_TINT: DemoColor = { shade: 0.1 };
 const CODEX_VERSION = '0.174.0';
+/** How many lines of a command's output Codex shows before it counts the rest. */
+const CODEX_OUTPUT_LINES = 3;
 /** The default model of Codex's catalog, with the reasoning effort it shows when none is set. */
 const CODEX_MODEL = 'GPT-6.2-Sol default';
 const CODEX_DIFF: DemoDiffLook = {
@@ -325,6 +397,8 @@ const OPENCODE_MUTED: DemoStyle = { foreground: OPENCODE.muted };
 const OPENCODE_TEXT: DemoStyle = { foreground: OPENCODE.text };
 /** The columns a session's tab takes in opencode's tab row. */
 const OPENCODE_TAB = 32;
+/** How many rows opencode gives a shell call's command and output before it folds them. */
+const OPENCODE_SHELL_LINES = 10;
 /** Where opencode's blocks start their text: a margin, the bar and two columns of padding. */
 const OPENCODE_INDENT = 5;
 
@@ -344,13 +418,11 @@ function elapsed(seconds: number, padded = false): string {
 	return `${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m ${pad(seconds % 60)}s`;
 }
 
-function plural(count: number, one: string, many: string): string {
-	return `${count} ${count === 1 ? one : many}`;
-}
-
-/** The output a CLI folds, its count of hidden lines followed by `hint`, the key that shows them. */
-function foldedOutput(result: string, hint: string): string {
-	return result.replace(/^(… \+\d+ lines?)$/mu, `$1 (${hint})`);
+/** A time of day on a 24-hour clock, as `21:41`, or with its seconds, as `03:27:30`. */
+function dayTime(seconds: number, withSeconds = false): string {
+	const pad = (value: number): string => String(value).padStart(2, '0');
+	const time = `${pad(Math.floor(seconds / 3_600) % 24)}:${pad(Math.floor(seconds / 60) % 60)}`;
+	return withSeconds ? `${time}:${pad(seconds % 60)}` : time;
 }
 
 /** The last part of a path. */
@@ -418,74 +490,145 @@ function diffLines(
 	return lines;
 }
 
-/** Each line of a tool's result under `lead`, the later ones indented as far as the first's text. */
-function resultLines(lead: DemoLine, result: string, width: number, style: DemoStyle): DemoLine[] {
-	const indent = demoLineWidth(lead);
-	return result
-		.split('\n')
-		.flatMap((line, index) =>
-			hanging(index === 0 ? lead : [span(' '.repeat(indent))], [span(line, style)], width),
-		);
-}
-
 /** Places `left` and `right` on one row, `right` flush with the edge while both fit. */
 function spread(left: DemoLine, right: DemoLine, width: number): DemoLine {
 	const gap = width - demoLineWidth(left) - demoLineWidth(right);
 	return gap < 2 ? truncateDemoLine(left, width) : [...left, span(' '.repeat(gap)), ...right];
 }
 
-/**
- * Claude Code's numbered lines: an edit's changes tinted to the edge, the sign against the text, or
- * a new file's lines as they are.
- */
-function claudeLines(
-	detail: readonly DemoDiffLine[],
-	width: number,
-	indent: number,
-	listing: boolean,
-	hidden = 0,
-): DemoLine[] {
+/** Claude Code's numbered lines of an edit it asks to make: each change tinted to the edge. */
+function claudeLines(detail: readonly DemoDiffLine[], width: number, indent: number): DemoLine[] {
 	const digits = String(Math.max(0, ...detail.map((line) => line.line))).length;
-	const rows = detail.map((line): DemoLine => {
+	return detail.map((line): DemoLine => {
 		const number = span(`${' '.repeat(indent)}${String(line.line).padStart(digits)} `, DIM);
-		if (listing) return truncateDemoLine([number, span(line.text)], width);
 		const style = CLAUDE_DIFF[line.sign];
 		const row = truncateDemoLine([number, span(`${line.sign}${line.text}`, style)], width);
 		return line.sign === ' ' ? row : padDemoLine(row, width, style);
 	});
-	if (hidden > 0) {
+}
+
+/** What a command's output says git did: the commit it made, the branch it pushed, the PR it opened. */
+function claudeGit(result: string | null): {
+	readonly commit: string | null;
+	readonly pr: string | null;
+	readonly push: string | null;
+} {
+	const text = result ?? '';
+	return {
+		commit: /^\[\S+ ([\da-f]{7,40})\]/mu.exec(text)?.[1] ?? null,
+		pr: /\/pull\/(\d+)\s*$/mu.exec(text)?.[1] ?? null,
+		push: /^branch '([^']+)' set up to track/mu.exec(text)?.[1] ?? null,
+	};
+}
+
+/**
+ * What a run of Claude Code's tool calls did, or is doing while it runs: what they edited, what git
+ * did, what they read and how many shell commands ran, each count in bold; dim once the run ended.
+ */
+function claudeParts(tools: readonly DemoToolView[], active: boolean): DemoLine {
+	const style: DemoStyle = active ? {} : DIM;
+	const bold: DemoStyle = active ? BOLD : DIM_BOLD;
+	const parts: DemoLine[] = [];
+	const counted = (verb: string, count: number, one: string, many: string): DemoLine => [
+		span(`${verb} `, style),
+		span(String(count), bold),
+		span(` ${count === 1 ? one : many}`, style),
+	];
+	const edits = tools.filter((tool) => tool.kind === 'edit' || tool.kind === 'write');
+	if (edits.length > 0) {
+		const added = edits.reduce((total, tool) => total + (tool.change?.added ?? 0), 0);
+		const removed = edits.reduce((total, tool) => total + (tool.change?.removed ?? 0), 0);
+		const files = new Set(edits.map((tool) => tool.argument)).size;
+		parts.push([
+			...counted(active ? 'editing' : 'edited', files, 'file', 'files'),
+			...(added > 0 ? [span(` +${added}`, style)] : []),
+			...(removed > 0 ? [span(` -${removed}`, style)] : []),
+		]);
+	}
+	const runs = tools.filter((tool) => tool.kind === 'run');
+	const git = runs.map((tool) => claudeGit(tool.result));
+	for (const { commit } of git) {
+		if (commit !== null) parts.push([span('committed ', style), span(commit, bold)]);
+	}
+	for (const { push } of git) {
+		if (push !== null) parts.push([span('pushed to ', style), span(push, bold)]);
+	}
+	for (const { pr } of git) {
+		if (pr !== null) parts.push([span('created PR ', style), span(`#${pr}`, bold)]);
+	}
+	const reads = tools.filter((tool) => tool.kind === 'read').length;
+	if (reads > 0) parts.push(counted(active ? 'reading' : 'read', reads, 'file', 'files'));
+	// A command that committed, pushed or opened a PR counts as that, not as a shell command.
+	const ran = git.filter((done) => done.commit === null && done.push === null && done.pr === null);
+	if (ran.length > 0) {
+		parts.push(counted(active ? 'running' : 'ran', ran.length, 'shell command', 'shell commands'));
+	}
+	const row = parts.flatMap((part, index) => (index === 0 ? part : [span(', ', style), ...part]));
+	const [first, ...rest] = row;
+	if (first === undefined) return [];
+	return [span(first.text.charAt(0).toUpperCase() + first.text.slice(1), first.style), ...rest];
+}
+
+/**
+ * A run of Claude Code's tool calls while one runs: a dim bullet, what the run is doing, how long
+ * the call has run once that passes two seconds, and under it the command a shell call runs, with
+ * its own time. An edit waiting to be approved shows as the call it is.
+ */
+function claudeActive(
+	tools: readonly DemoToolView[],
+	call: DemoToolView,
+	width: number,
+): DemoLine[] {
+	const bullet = span('⏺ ', DIM);
+	if (call.asking && call.kind !== 'run') {
+		return hanging(
+			[bullet],
+			[span(CLAUDE_ASKED[call.kind], BOLD), span(`(${call.argument})`)],
+			width,
+		);
+	}
+	const timed = !call.asking && call.elapsedSeconds >= 2;
+	const rows = hanging(
+		[bullet],
+		[
+			...claudeParts(tools, true),
+			...(timed ? [span(` · ${elapsed(call.elapsedSeconds)}`, DIM)] : []),
+			span('…'),
+		],
+		width,
+	);
+	if (call.kind === 'run') {
+		const time = timed ? ` (${elapsed(call.elapsedSeconds)})` : '';
 		rows.push(
-			truncateDemoLine(
-				[span(`${' '.repeat(indent)}… +${hidden} lines `, DIM), span('(ctrl+o to expand)', DIM)],
-				width,
-			),
+			...wrapDemoLine([span('  ⎿  ', DIM), span(`$ ${call.argument}${time}`, DIM)], width, 5),
 		);
 	}
 	return rows;
 }
 
-/** What Claude Code reports under a finished tool call. */
-function claudeOutcome({ argument, change, kind, lines, result }: DemoToolView): string | null {
-	switch (kind) {
-		case 'edit':
-			return change === null
-				? null
-				: `Updated ${argument} with ${plural(change.added, 'addition', 'additions')} and ${plural(change.removed, 'removal', 'removals')}`;
-		case 'read':
-			return lines === null ? null : `Read ${plural(lines, 'line', 'lines')}`;
-		case 'run':
-			return result === null || result === ''
-				? '(No content)'
-				: foldedOutput(result, 'ctrl+o to expand');
-		case 'write':
-			return change === null
-				? null
-				: `Wrote ${plural(change.added, 'line', 'lines')} to ${argument}`;
-	}
+/** A run of Claude Code's tool calls: one row once it ended, with no bullet. */
+function claudeGroup(tools: readonly DemoToolView[], width: number): DemoLine[] {
+	const call = tools.find((tool) => tool.running || tool.asking);
+	return call === undefined
+		? wrapDemoLine([span('  '), ...claudeParts(tools, false)], width, 2)
+		: claudeActive(tools, call, width);
 }
 
+/** A time of day as Claude Code writes it: hours on a twelve-hour clock, minutes, AM or PM. */
+function twelveHourTime(seconds: number): string {
+	const minutes = Math.floor(seconds / 60);
+	const hours = Math.floor(minutes / 60) % 24;
+	const minute = String(minutes % 60).padStart(2, '0');
+	return `${hours % 12 === 0 ? 12 : hours % 12}:${minute} ${hours < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * Claude Code in its default interface, which takes the whole screen: the transcript scrolls above
+ * a composer that stays at the bottom, and each run of tool calls folds into one row.
+ */
 const claudeLook: DemoAgentLook = {
 	command: 'claude',
+	fullScreen: true,
 	label: 'claude',
 	productName: 'Claude Code',
 	verbs: ['Cogitating', 'Pondering', 'Brewing', 'Noodling', 'Churning', 'Synthesizing'],
@@ -517,15 +660,21 @@ const claudeLook: DemoAgentLook = {
 			truncateDemoLine([...padDemoLine(row, 11), ...(text[index] ?? [])], width),
 		);
 	},
-	commandApproval: (command) => ({
-		options: [
-			'Yes',
-			`Yes, and don’t ask again for: ${command.split(' ')[0] ?? command} *`,
-			'Yes, and switch to auto mode · auto mode handles these prompts for you',
-			'No',
-		],
-		question: 'Do you want to proceed?',
-	}),
+	// One prefix is offered as a rule of its own; several, as rules for the folder it runs in.
+	commandApproval: (command, { directory, prefixes }) => {
+		const [only = command.split(' ')[0] ?? command] = prefixes;
+		return {
+			options: [
+				'Yes',
+				prefixes.length > 1
+					? `Yes, and don't ask again for ${LIST.format(prefixes.map((prefix) => `${prefix} *`))} commands in ${directory}`
+					: `Yes, and don’t ask again for: ${only} *`,
+				'Yes, and switch to auto mode · auto mode handles these prompts for you',
+				'No',
+			],
+			question: 'Do you want to proceed?',
+		};
+	},
 	editApproval: (target) => ({
 		options: [
 			'Yes',
@@ -534,23 +683,12 @@ const claudeLook: DemoAgentLook = {
 		],
 		question: `Do you want to make this edit to ${baseName(target)}?`,
 	}),
-	footer: ({ notice, working }, width) => [
+	footer: ({ working }, width) => [
 		truncateDemoLine(
-			[
-				span(
-					`  ⏸ manual mode on${notice === null ? '' : ` · ${notice}`}${working ? ' · esc to interrupt' : ''}`,
-					DIM,
-				),
-			],
+			[span(`  ⏸ manual mode on${working ? ' · esc to interrupt' : ''}`, DIM)],
 			width,
 		),
 	],
-	handOver: ({ elapsedSeconds, running }, width) =>
-		hanging(
-			[span('✻ ', { foreground: CLAUDE.brand })],
-			[span(`Worked for ${elapsed(elapsedSeconds)} · ${running} still running`, DIM)],
-			width,
-		),
 	// Between two rules; before the first prompt it suggests one.
 	input: ({ prompted, text }, width) => {
 		const rule: DemoLine = [
@@ -574,9 +712,7 @@ const claudeLook: DemoAgentLook = {
 			CLAUDE.userMessage,
 		),
 	question: (view, width) => {
-		const { kind, options, selected, target } = view;
-		const approval =
-			kind === 'edit' ? claudeLook.editApproval(target) : claudeLook.commandApproval(target);
+		const { description, kind, options, selected, target } = view;
 		const accent: DemoStyle = { foreground: CLAUDE.permission };
 		const dashed: DemoLine = [span('╌'.repeat(Math.max(0, width)), DIM)];
 		const rows: DemoLine[] = [
@@ -585,7 +721,7 @@ const claudeLook: DemoAgentLook = {
 		];
 		if (kind === 'edit') {
 			rows.push(truncateDemoLine([span(` ${target}`)], width), dashed);
-			rows.push(...claudeLines(view.preview, width, 1, false));
+			rows.push(...claudeLines(view.preview, width, 1));
 		} else {
 			rows.push(
 				...wrapDemoLine(
@@ -598,6 +734,7 @@ const claudeLook: DemoAgentLook = {
 					width,
 					1,
 				),
+				...(description === null ? [] : wrapDemoLine([span(` ${description}`)], width, 1)),
 				dashed,
 			);
 			// A command that takes more than one row stands behind a bar.
@@ -610,7 +747,11 @@ const claudeLook: DemoAgentLook = {
 						])),
 			);
 		}
-		rows.push(dashed, [span(` ${approval.question}`)]);
+		const question =
+			kind === 'edit'
+				? `Do you want to make this edit to ${baseName(target)}?`
+				: 'Do you want to proceed?';
+		rows.push(dashed, [span(` ${question}`)]);
 		for (const [index, option] of options.entries()) {
 			const chosen = index === selected;
 			rows.push(
@@ -625,19 +766,20 @@ const claudeLook: DemoAgentLook = {
 		return rows;
 	},
 	title: ({ state, task }) => `${state === 'working' ? '◐' : '✳'} ${task ?? 'Claude Code'}`,
-	tool: (view, width) => {
-		const { argument, detail, hidden, kind, running } = view;
-		const outcome = running ? null : claudeOutcome(view);
-		return [
-			...hanging(
-				[span('⏺ ', running ? DIM : { foreground: CLAUDE.success })],
-				[span(CLAUDE_TOOLS[kind], BOLD), span(`(${argument})`)],
-				width,
-			),
-			...(outcome === null ? [] : resultLines([span('  ⎿  ', DIM)], outcome, width, DIM)),
-			...(running ? [] : claudeLines(detail, width, 6, kind === 'write', hidden)),
-		];
-	},
+	tool: (view, width) => claudeGroup([view], width),
+	toolGroup: claudeGroup,
+	turnEnd: ({ elapsedSeconds, timeOfDay, turn }, width) => [
+		truncateDemoLine(
+			[
+				span('✻ ', { foreground: CLAUDE.brand }),
+				span(
+					`${CLAUDE_TURN_VERBS[turn % CLAUDE_TURN_VERBS.length] ?? 'Worked'} for ${elapsed(elapsedSeconds)} · done ${twelveHourTime(timeOfDay)}`,
+					DIM,
+				),
+			],
+			width,
+		),
+	],
 };
 
 /**
@@ -665,21 +807,53 @@ function codexChange(change: DemoToolChange | null): DemoLine {
 	];
 }
 
+/**
+ * The output Codex shows under a command it ran: its first three lines, each cut to one row, then
+ * how many more there are.
+ */
+function codexOutput(result: string | null, width: number): DemoLine[] {
+	if (result === null || result.trim() === '') {
+		return [truncateDemoLine([span('  └ ', DIM), span('(no output)', DIM)], width)];
+	}
+	const lines = result.replace(/\n+$/u, '').split('\n');
+	const rows = lines
+		.slice(0, CODEX_OUTPUT_LINES)
+		.map((line, index) =>
+			truncateDemoLine([span(index === 0 ? '  └ ' : '    ', DIM), span(line, DIM)], width),
+		);
+	const more = lines.length - CODEX_OUTPUT_LINES;
+	if (more > 0) {
+		rows.push(truncateDemoLine([span(`    + ${more} lines (ctrl+t to expand)`, DIM)], width));
+	}
+	return rows;
+}
+
 const codexLook: DemoAgentLook = {
 	command: 'codex',
 	label: 'codex',
+	longWait: 'poll',
 	productName: 'Codex',
 	verbs: ['Working'],
-	activity: ({ elapsedSeconds, frame }, width) => [
-		truncateDemoLine(
-			[
-				span('• ', frame % 2 === 0 ? undefined : DIM),
-				span('Working', BOLD),
-				span(` (${elapsed(elapsedSeconds, true)} • esc to interrupt)`, DIM),
-			],
-			width,
-		),
-	],
+	// While it polls a command that runs on, it says so, with the command below.
+	activity: ({ elapsedSeconds, frame, tool }, width) => {
+		const bullet = span('• ', frame % 2 === 0 ? undefined : DIM);
+		const timer = span(` (${elapsed(elapsedSeconds, true)} • esc to interrupt)`, DIM);
+		if (tool?.background !== true) {
+			return [truncateDemoLine([bullet, span('Working', BOLD), timer], width)];
+		}
+		return [
+			truncateDemoLine(
+				[
+					bullet,
+					span('Waiting for background terminal', BOLD),
+					timer,
+					span(' · 1 background terminal running · /ps to view · /stop to close', DIM),
+				],
+				width,
+			),
+			truncateDemoLine([span('  └ ', DIM), span(tool.argument, DIM)], width),
+		];
+	},
 	banner: (width, directory) => [
 		[],
 		truncateDemoLine(
@@ -736,7 +910,7 @@ const codexLook: DemoAgentLook = {
 		const approval =
 			view.kind === 'edit'
 				? codexLook.editApproval(view.target)
-				: codexLook.commandApproval(view.target);
+				: codexLook.commandApproval(view.target, { directory: view.directory, prefixes: [] });
 		const rows: DemoLine[] = [
 			[],
 			[],
@@ -771,10 +945,6 @@ const codexLook: DemoAgentLook = {
 	},
 	tool: ({ argument, change, detail, hidden, kind, result, running }, width) => {
 		const bullet = span('• ', running ? DIM : { bold: true, foreground: 'green' });
-		const printed =
-			result === null || result === ''
-				? '(no output)'
-				: foldedOutput(result, '⌃t to view transcript');
 		switch (kind) {
 			case 'read':
 				return [
@@ -788,7 +958,7 @@ const codexLook: DemoAgentLook = {
 			case 'run':
 				return [
 					...codexCommand([bullet, span(running ? 'Running' : 'Ran', BOLD)], argument, width),
-					...(running ? [] : resultLines([span('  └ ', DIM)], printed, width, DIM)),
+					...(running ? [] : codexOutput(result, width)),
 				];
 			case 'edit':
 			case 'write':
@@ -806,6 +976,12 @@ const codexLook: DemoAgentLook = {
 				];
 		}
 	},
+	turnEnd: ({ elapsedSeconds, timeOfDay }, width) => [
+		truncateDemoLine(
+			[span(`  Worked for ${elapsed(elapsedSeconds, true)} • ${dayTime(timeOfDay)}`, DIM)],
+			width,
+		),
+	],
 };
 
 /** Antigravity CLI's logo, two pixels to a cell with half blocks, as its welcome draws it. */
@@ -857,22 +1033,43 @@ function agyToolRow(
 	);
 }
 
-/** Antigravity CLI's footer: its key hint, then its mode, model and effort flush right. */
-function agyFooter(working: boolean, width: number): DemoLine {
+/**
+ * Antigravity CLI's footer: its key hint, then its mode, model and effort flush right, with how many
+ * tasks run on once any does.
+ */
+function agyFooter(working: boolean, width: number, tasks = 0): DemoLine {
 	return spread(
 		[span(working ? 'esc to cancel' : '? for shortcuts', AGY_MUTED)],
-		[span('auto', { foreground: AGY.gold }), span(` · ${AGY_MODEL} · high`, AGY_MUTED)],
+		[
+			span('auto', { foreground: AGY.gold }),
+			span(` · ${AGY_MODEL} · high${tasks > 0 ? ` · ${tasks} task(s) · /tasks` : ''}`, AGY_MUTED),
+		],
 		width,
 	);
 }
 
 const agyLook: DemoAgentLook = {
 	command: 'agy',
+	// The composer's `>` row and the rule over it.
+	inputArea: { above: /^\s*─{8,}/u, anchor: /^\s*>(\s|$)/u },
 	label: 'agy',
+	longWait: 'task',
 	productName: 'Antigravity CLI',
 	verbs: ['Generating'],
-	activity: ({ frame, verb }, width) => [
-		truncateDemoLine([span(`${frameOf(AGY_DOTS, frame)}  `), span(`${verb}...`, AGY_MUTED)], width),
+	// While a command runs, it counts the command's seconds.
+	activity: ({ frame, tool, verb }, width) => [
+		truncateDemoLine(
+			[
+				span(`${frameOf(AGY_DOTS, frame)}  `),
+				span(
+					tool?.kind === 'run'
+						? `Running command... ${elapsed(tool.elapsedSeconds)}`
+						: `${verb}...`,
+					AGY_MUTED,
+				),
+			],
+			width,
+		),
 	],
 	// The logo with the version, the model and the folder beside it, then a short rule.
 	banner: (width, directory) => {
@@ -902,7 +1099,17 @@ const agyLook: DemoAgentLook = {
 		options: ['Yes', "Yes, and don't ask again for this file", 'No'],
 		question: 'Do you want to proceed?',
 	}),
-	footer: ({ working }, width) => [agyFooter(working, width)],
+	// Under the composer, a row for each task that runs on, closed by another rule.
+	footer: ({ tasks, working }, width) => [
+		...tasks.map((task) =>
+			truncateDemoLine(
+				[span(`  ● [${dayTime(task.startedAt, true)}] ${task.command} running`)],
+				width,
+			),
+		),
+		...(tasks.length > 0 ? [[span('─'.repeat(Math.max(0, width)), { foreground: AGY.rule })]] : []),
+		agyFooter(working, width, tasks.length),
+	],
 	// The `>` between two rules.
 	input: ({ text }, width) => {
 		const rule: DemoLine = [span('─'.repeat(Math.max(0, width)), { foreground: AGY.rule })];
@@ -931,7 +1138,7 @@ const agyLook: DemoAgentLook = {
 		const approval =
 			view.kind === 'edit'
 				? agyLook.editApproval(view.target)
-				: agyLook.commandApproval(view.target);
+				: agyLook.commandApproval(view.target, { directory: view.directory, prefixes: [] });
 		return [
 			...hanging(
 				[span('Requesting permission for: ', BOLD)],
@@ -959,14 +1166,27 @@ const agyLook: DemoAgentLook = {
 	},
 	// It sets no title of its own, so the terminal keeps the shell's, which names the command.
 	title: () => 'agy',
-	tool: ({ argument, kind, running }, width) => {
+	tool: ({ argument, background, kind, running }, width) => {
 		switch (kind) {
-			case 'run':
+			case 'run': {
+				// A command it started as a task: a hollow bullet, and that the task started.
+				if (background) {
+					const [, ...row] = agyToolRow(
+						'Running',
+						'',
+						argument,
+						' (ctrl+o to expand)',
+						true,
+						width,
+					);
+					return [[span('○ ', AGY_MUTED), ...row], [span('  started', AGY_MUTED)]];
+				}
 				return [
 					running
 						? agyToolRow('Running', '', argument, ' (ctrl+o to expand)', true, width)
 						: agyToolRow('Ran', '1 command ', argument, '', false, width),
 				];
+			}
 			case 'read':
 				return [agyToolRow('Explored', '1 file ', baseName(argument), '', running, width)];
 			case 'edit':
@@ -1064,6 +1284,74 @@ function opencodeDiff(detail: readonly DemoDiffLine[], width: number, hidden = 0
 	return rows;
 }
 
+/** `text` cut into rows of `width` characters, as opencode wraps a command. */
+function characterRows(text: string, width: number): string[] {
+	const rows: string[] = [];
+	for (const line of text.split('\n')) {
+		const characters = [...line];
+		if (characters.length === 0) rows.push('');
+		for (let start = 0; start < characters.length; start += width) {
+			rows.push(characters.slice(start, start + width).join(''));
+		}
+	}
+	return rows;
+}
+
+/**
+ * The body of opencode's block for a shell call: a running command behind its spinner, a finished
+ * one after `$`, each at most two rows; then the tail of its output under how many earlier lines it
+ * left out; and a badge once the call moved to the background, whose output it then leaves out.
+ */
+function opencodeShell(view: DemoToolView, inner: number): DemoLine[] {
+	const lineCharacters = Math.max(20, inner - (view.running ? 2 : 0));
+	const maximumCharacters = OPENCODE_SHELL_LINES * lineCharacters;
+	let command = characterRows(`${view.running ? '' : '$ '}${view.argument}`, lineCharacters);
+	if (command.length > 2) {
+		const last = [...(command[1] ?? '')];
+		const kept = last.length >= lineCharacters ? last.slice(0, -1) : last;
+		command = [command[0] ?? '', `${kept.join('')}…`];
+	}
+	const rows: DemoLine[] = [
+		[],
+		...command.map((row, index): DemoLine => {
+			if (!view.running) return [span(row, OPENCODE_TEXT)];
+			return [
+				span(index === 0 ? `${BRAILLE_DOTS[0]} ` : '  ', OPENCODE_TEXT),
+				span(row, OPENCODE_TEXT),
+			];
+		}),
+	];
+	const output = view.background ? '' : (view.result ?? '').trim();
+	if (output !== '') {
+		const lines = output.split('\n');
+		const room = Math.max(1, OPENCODE_SHELL_LINES - command.length - 1);
+		const characters = Math.max(1, maximumCharacters - [...command.join('')].length - 2);
+		let shown = output;
+		if (lines.length > room || [...output].length > characters) {
+			const count = Math.max(1, lines.length - (room - 1));
+			const label = `(${count} earlier ${count === 1 ? 'line' : 'lines'})`;
+			const tail = [...lines.slice(lines.length - Math.min(room - 1, lines.length)).join('\n')];
+			const available = characters - label.length - 1;
+			shown =
+				room <= 1 || available <= 0
+					? label
+					: `${label}\n${tail.slice(Math.max(0, tail.length - available)).join('')}`;
+		}
+		rows.push(
+			[],
+			...shown.split('\n').flatMap((line) => wrapDemoLine([span(line, OPENCODE_MUTED)], inner)),
+		);
+	}
+	if (view.background) {
+		rows.push(
+			[],
+			[span(' Background ', { background: OPENCODE.background, foreground: OPENCODE.muted })],
+		);
+	}
+	rows.push([]);
+	return rows;
+}
+
 /** opencode's busy bar: three lit blocks sweeping across eight. */
 function opencodeBusy(frame: number): DemoLine {
 	const steps = 6;
@@ -1080,7 +1368,10 @@ const opencodeLook: DemoAgentLook = {
 	background: OPENCODE.background,
 	command: 'opencode',
 	fullScreen: true,
+	// The composer's barred rows, down to its closing edge.
+	inputArea: { above: /^\s*┃/u, anchor: /^\s*╹▀{3,}/u },
 	label: 'opencode',
+	longWait: 'timeout',
 	productName: 'OpenCode',
 	verbs: ['Working'],
 	// Its busy bar stands in the footer.
@@ -1215,37 +1506,14 @@ const opencodeLook: DemoAgentLook = {
 		];
 	},
 	title: ({ task }) => (task === null ? 'OpenCode' : `OC | ${task}`),
-	tool: ({ argument, detail, hidden, kind, result, running }, width) => {
+	tool: (view, width) => {
+		const { argument, detail, hidden, kind, running } = view;
 		const inner = opencodeInner(width);
-		const printed: DemoLine[] =
-			result === null || result === ''
-				? []
-				: [
-						...result
-							.split('\n')
-							.flatMap((line) => wrapDemoLine([span(line, OPENCODE_MUTED)], inner)),
-						[],
-					];
 		switch (kind) {
 			case 'read':
 				return opencodeText(`→ Read ${argument}`, width, OPENCODE_MUTED);
 			case 'run':
-				return opencodeBlock(
-					running
-						? [
-								[],
-								[span('⠋ ', { foreground: OPENCODE.warning }), span(argument, OPENCODE_TEXT)],
-								[],
-							]
-						: [
-								[],
-								...wrapDemoLine([span(`$ ${argument}`, OPENCODE_TEXT)], inner, 2),
-								[],
-								...printed,
-							],
-					width,
-					OPENCODE_TOOL_BLOCK,
-				);
+				return opencodeBlock(opencodeShell(view, inner), width, OPENCODE_TOOL_BLOCK);
 			case 'edit':
 				return opencodeBlock(
 					[

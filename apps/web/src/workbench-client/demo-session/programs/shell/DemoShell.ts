@@ -63,7 +63,6 @@ export class DemoShell implements DemoProgram {
 		object,
 		{ readonly locale: string; readonly rows: readonly DemoLine[]; readonly width: number }
 	>();
-	#columns = 80;
 	#disposed = false;
 	#failed = false;
 	#input = '';
@@ -101,7 +100,6 @@ export class DemoShell implements DemoProgram {
 	}
 
 	public render(size: DemoScreenSize, context: DemoRenderContext): DemoScreenContent {
-		this.#columns = size.columns;
 		const lines: DemoLine[] = [];
 		for (const entry of this.#output) {
 			for (const row of this.#rows(entry, size.columns, context.intl)) lines.push(row);
@@ -174,7 +172,6 @@ export class DemoShell implements DemoProgram {
 	#io(args: readonly string[], timeline: DemoTimeline): DemoShellIo {
 		return {
 			args,
-			columns: this.#columns,
 			environment: this.#options.environment,
 			launch: (program) => {
 				this.#options.host.launch(program);
