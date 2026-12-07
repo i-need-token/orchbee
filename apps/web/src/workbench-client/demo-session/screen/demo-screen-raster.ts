@@ -18,6 +18,11 @@ import {
 
 /** What a program shows: its rows from the top, where its cursor stands, and its title. */
 export interface DemoScreenContent {
+	/**
+	 * Paints every cell that sets no background of its own, as a CLI that paints its whole screen
+	 * does; left out, the terminal's own background shows.
+	 */
+	readonly background?: DemoColor | undefined;
 	/** Rows past the screen's last are cut; missing rows stay blank. */
 	readonly lines: readonly DemoLine[];
 	/** Null hides the cursor. */
@@ -73,6 +78,23 @@ export interface DemoStyleCodes {
 type TerminalStyle = TerminalFrame['styles'][number];
 type TerminalColor = TerminalStyle['foreground'];
 
+/** A color as the terminal shows it: a palette color by name, or a fixed `0xRRGGBB` color. */
+type DemoShownColor = keyof typeof DEMO_PALETTE | number;
+
+/** A style with its colors settled for the terminal's background. */
+interface DemoShownStyle extends Omit<DemoStyle, 'background' | 'foreground'> {
+	readonly background?: DemoShownColor | undefined;
+	readonly foreground?: DemoShownColor | undefined;
+}
+
+/** What a screen is painted over: the terminal's background, and the program's own where it paints. */
+interface DemoPaint {
+	/** The program's background under every cell that sets none; undefined leaves the terminal's. */
+	readonly screen: DemoShownColor | undefined;
+	/** The background the terminal paints, `0xRRGGBB`, which colors that follow it settle for. */
+	readonly terminal: number;
+}
+
 const BLANK = ' ';
 
 /**
@@ -87,7 +109,7 @@ export class DemoStyleTable {
 		this.#ids.set(styleKey({}), 0);
 	}
 
-	public idOf(style: DemoStyle | undefined): number {
+	public idOf(style: DemoShownStyle | undefined): number {
 		if (style === undefined) return 0;
 		return this.#intern(styleKey(style), () => terminalStyle(style));
 	}
@@ -117,15 +139,23 @@ export class DemoStyleTable {
 	}
 }
 
-/** Places content in a grid of `size`; a wide character that would split at the edge moves down. */
+/**
+ * Places content in a grid of `size`; a wide character that would split at the edge moves down.
+ * Colors that follow the terminal settle for `background`, the `0xRRGGBB` one the terminal paints.
+ */
 export function rasterizeDemoScreen(
 	content: DemoScreenContent,
 	size: DemoScreenSize,
 	styles: DemoStyleTable,
+	background: number,
 ): DemoRaster {
+	const paint: DemoPaint = {
+		screen: shownColor(content.background, background),
+		terminal: background,
+	};
 	const rows: DemoRasterRow[] = [];
 	for (let rowIndex = 0; rowIndex < size.rows; rowIndex += 1) {
-		rows.push(rasterizeLine(content.lines[rowIndex] ?? [], size.columns, styles));
+		rows.push(rasterizeLine(content.lines[rowIndex] ?? [], size.columns, styles, paint));
 	}
 	const cursor = content.cursor;
 	return {
@@ -143,11 +173,16 @@ export function rasterizeDemoScreen(
 	};
 }
 
-function rasterizeLine(line: DemoLine, columns: number, styles: DemoStyleTable): DemoRasterRow {
+function rasterizeLine(
+	line: DemoLine,
+	columns: number,
+	styles: DemoStyleTable,
+	paint: DemoPaint,
+): DemoRasterRow {
 	const cells: DemoCell[] = [];
 	const key: string[] = [];
 	for (const piece of line) {
-		const style = styles.idOf(piece.style);
+		const style = styles.idOf(shownStyle(piece.style, paint));
 		for (const character of piece.text) {
 			const width = demoCodePointWidth(character.codePointAt(0) ?? 0);
 			if (width === 0) continue;
@@ -161,14 +196,46 @@ function rasterizeLine(line: DemoLine, columns: number, styles: DemoStyleTable):
 			key.push(character, String(style));
 		}
 	}
-	// A wide character with one column left leaves that column blank in its style-free form.
+	// A wide character with one column left leaves that column blank, as the rest of the row is.
+	const blank = paint.screen === undefined ? 0 : styles.idOf({ background: paint.screen });
 	while (cells.length < columns) {
-		cells.push({ grapheme: BLANK, style: 0, width: CellWidth.narrow });
+		cells.push({ grapheme: BLANK, style: blank, width: CellWidth.narrow });
 	}
-	return { cells, key: `${cells.length}\u0000${key.join('\u0001')}` };
+	return { cells, key: `${cells.length}\u0000${blank}\u0000${key.join('\u0001')}` };
 }
 
-function styleKey(style: DemoStyle): string {
+/** A style with its colors settled, over the program's background where it sets none of its own. */
+function shownStyle(style: DemoStyle | undefined, paint: DemoPaint): DemoShownStyle | undefined {
+	if (style === undefined) {
+		return paint.screen === undefined ? undefined : { background: paint.screen };
+	}
+	return {
+		...style,
+		background: shownColor(style.background, paint.terminal) ?? paint.screen,
+		foreground: shownColor(style.foreground, paint.terminal),
+	};
+}
+
+function shownColor(color: DemoColor | undefined, terminal: number): DemoShownColor | undefined {
+	if (color === undefined || typeof color === 'number' || typeof color === 'string') return color;
+	if ('shade' in color) return shaded(terminal, color.shade);
+	return isLight(terminal) ? color.light : color.dark;
+}
+
+/** Whether a `0xRRGGBB` background is light, by the luma a CLI weighs its terminal's with. */
+function isLight(rgb: number): boolean {
+	return 0.299 * ((rgb >>> 16) & 0xff) + 0.587 * ((rgb >>> 8) & 0xff) + 0.114 * (rgb & 0xff) > 128;
+}
+
+/** `rgb` moved `amount` of the way toward black where it is light and toward white where it is dark. */
+function shaded(rgb: number, amount: number): number {
+	const toward = isLight(rgb) ? 0 : 0xff;
+	const channel = (shift: number): number =>
+		Math.round(toward * amount + ((rgb >>> shift) & 0xff) * (1 - amount)) << shift;
+	return channel(16) | channel(8) | channel(0);
+}
+
+function styleKey(style: DemoShownStyle): string {
 	return [
 		colorKey(style.foreground),
 		colorKey(style.background),
@@ -181,11 +248,11 @@ function styleKey(style: DemoStyle): string {
 	].join('|');
 }
 
-function colorKey(color: DemoColor | undefined): string {
+function colorKey(color: DemoShownColor | undefined): string {
 	return color === undefined ? '' : String(color);
 }
 
-function terminalColor(color: DemoColor | undefined): TerminalStyle['foreground'] {
+function terminalColor(color: DemoShownColor | undefined): TerminalStyle['foreground'] {
 	if (color === undefined) return { kind: TerminalColorKind.default };
 	if (typeof color === 'number') return { kind: TerminalColorKind.rgb, rgb: color };
 	return { index: DEMO_PALETTE[color], kind: TerminalColorKind.palette };
@@ -230,7 +297,7 @@ function codedStyle(codes: DemoStyleCodes): TerminalStyle {
 	};
 }
 
-function terminalStyle(style: DemoStyle): TerminalStyle {
+function terminalStyle(style: DemoShownStyle): TerminalStyle {
 	return {
 		background: terminalColor(style.background),
 		blink: false,

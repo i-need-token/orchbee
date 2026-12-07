@@ -8,7 +8,7 @@ export {
 	truncateDemoLine,
 	wrapDemoLine,
 } from './demo-line';
-export type { DemoLine, DemoSpan, DemoStyle } from './demo-line';
+export type { DemoColor, DemoLine, DemoSchemeColor, DemoSpan, DemoStyle } from './demo-line';
 export { DemoStyleTable, rasterizeDemoScreen } from './demo-screen-raster';
 export type {
 	DemoCell,

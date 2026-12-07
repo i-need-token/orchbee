@@ -42,6 +42,11 @@ export interface DemoCellSize {
 }
 
 export interface DemoRenderContext {
+	/**
+	 * The `0xRRGGBB` background the terminal paints, which a CLI asks its terminal for to pick its
+	 * light or dark look.
+	 */
+	readonly background: number;
 	readonly intl: IntlShape;
 }
 

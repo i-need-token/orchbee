@@ -18,8 +18,28 @@ export const DEMO_PALETTE = {
 	brightWhite: 15,
 } as const;
 
-/** A palette color by name, which follows the theme, or a fixed `0xRRGGBB` color, which does not. */
-export type DemoColor = keyof typeof DEMO_PALETTE | number;
+/**
+ * A `0xRRGGBB` color for a light terminal and one for a dark terminal, as a CLI that asks its
+ * terminal for the background picks its light or dark look.
+ */
+export interface DemoSchemeColor {
+	readonly dark: number;
+	readonly light: number;
+}
+
+/**
+ * The terminal's own background moved `shade` of the way toward black where it is light and toward
+ * white where it is dark, as a CLI tints a block against whatever background it finds.
+ */
+export interface DemoShadeColor {
+	readonly shade: number;
+}
+
+/**
+ * A palette color by name, which follows the theme; a fixed `0xRRGGBB` color, which does not; or a
+ * color that follows the terminal's background.
+ */
+export type DemoColor = keyof typeof DEMO_PALETTE | number | DemoSchemeColor | DemoShadeColor;
 
 export interface DemoStyle {
 	readonly background?: DemoColor | undefined;

@@ -90,10 +90,17 @@ export interface DemoSessionOptions {
 	/** Whether terminals nobody shows keep their screens laid out as their programs change them. */
 	readonly keepUnshownScreens: boolean;
 	readonly locale: ApplicationLocaleSource;
+	/** The `0xRRGGBB` background the windows paint the Session's terminals, as the theme sets it. */
+	readonly terminalBackground: DemoTerminalBackgroundSource;
 	/** The real terminal interface, which a bare `orchbee` runs outside the Session's Panels. */
 	readonly terminalInterface: DemoTerminalInterfaceOptions;
 	/** What times frames; null times them with a timeout. */
 	readonly view: FrameView | null;
+}
+
+export interface DemoTerminalBackgroundSource {
+	current(): number;
+	subscribe(listener: () => void): () => void;
 }
 
 /** The terminal interface as the page loads it, and the visitor's system it runs for. */
@@ -208,6 +215,8 @@ export class DemoSession {
 	/** Where the tour wants the terminal interface; null leaves it where it stands. */
 	#interfaceTarget: DemoTuiPlace | null = null;
 	#intl: IntlShape;
+	#background: number;
+	readonly #stopBackground: () => void;
 	#locations: ReadonlyMap<string, WorkbenchWorkspaceLocation> = new Map();
 	#promptHandler: DemoPromptHandler | null = null;
 	/** The last publication's snapshot as the Server serves it, in JSON, once a page reads it. */
@@ -305,6 +314,7 @@ export class DemoSession {
 		this.#options = options;
 		this.#interface = this.#interfaceSession(options);
 		this.#intl = createOrchbeeIntl(options.locale.current());
+		this.#background = options.terminalBackground.current();
 		this.#clock = new DemoFrameClock(options.view);
 		this.timeline = new DemoTimeline(options.clock);
 		this.ticker = new DemoTicker(this.timeline);
@@ -340,6 +350,7 @@ export class DemoSession {
 		this.#stopSettings = options.terminalInterface.settings.subscribe(() => {
 			for (const listener of this.#pageListeners) listener();
 		});
+		this.#stopBackground = options.terminalBackground.subscribe(() => this.#backgroundChanged());
 	}
 
 	/** The Workbench's model of the Session; present once {@link start} ran. */
@@ -349,7 +360,7 @@ export class DemoSession {
 	}
 
 	public context(): DemoRenderContext {
-		return { intl: this.#intl };
+		return { background: this.#background, intl: this.#intl };
 	}
 
 	/** The last publication's revision, which a command that changes the Workbench names as its base. */
@@ -708,6 +719,7 @@ export class DemoSession {
 	public dispose(): void {
 		this.#stopLocale?.();
 		this.#stopSettings();
+		this.#stopBackground();
 		for (const presentationId of this.#records.keys()) this.endTerminal(presentationId);
 		this.projectionClient.dispose();
 		this.#clock.dispose();
@@ -980,6 +992,14 @@ export class DemoSession {
 		for (const listener of this.#publicationListeners) listener();
 		for (const listener of this.#pageListeners) listener();
 		this.#interfaceChanged();
+	}
+
+	/** The theme gave the terminals another background, so each CLI looks again at what it finds. */
+	#backgroundChanged(): void {
+		const background = this.#options.terminalBackground.current();
+		if (background === this.#background) return;
+		this.#background = background;
+		for (const record of this.#records.values()) record.presentation.terminal.refresh();
 	}
 
 	#localeChanged(): void {

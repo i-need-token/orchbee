@@ -98,6 +98,10 @@ export async function createDemoWorkbenchRuntime(
 		homeDirectory: options.homeDirectory,
 		keepUnshownScreens: options.keepUnshownScreens,
 		locale: options.applicationLocaleSource,
+		terminalBackground: {
+			current: () => options.terminalColorsSource.current().display.background,
+			subscribe: (listener) => options.terminalColorsSource.subscribe(listener),
+		},
 		terminalInterface: options.terminalInterface,
 		view: options.view,
 	});

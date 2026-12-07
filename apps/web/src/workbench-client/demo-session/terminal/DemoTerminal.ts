@@ -50,6 +50,7 @@ export class DemoTerminal implements DemoFrameClockTarget {
 	#disposed = false;
 	#cell: DemoCellSize = UNSHOWN_CELL;
 	#raster: {
+		readonly background: number;
 		readonly cell: DemoCellSize;
 		readonly locale: string;
 		readonly raster: DemoRaster;
@@ -132,6 +133,7 @@ export class DemoTerminal implements DemoFrameClockTarget {
 		if (
 			cached !== null &&
 			cached.version === this.#version &&
+			cached.background === context.background &&
 			cached.locale === context.intl.locale &&
 			cached.size.columns === size.columns &&
 			cached.size.rows === size.rows &&
@@ -144,13 +146,20 @@ export class DemoTerminal implements DemoFrameClockTarget {
 		const { styles } = this.#options;
 		const raster =
 			program.raster === undefined
-				? rasterizeDemoScreen(program.render(size, context), size, styles)
+				? rasterizeDemoScreen(program.render(size, context), size, styles, context.background)
 				: program.raster(size, cell, context, styles);
-		this.#raster = { cell, locale: context.intl.locale, raster, size, version: this.#version };
+		this.#raster = {
+			background: context.background,
+			cell,
+			locale: context.intl.locale,
+			raster,
+			size,
+			version: this.#version,
+		};
 		return raster;
 	}
 
-	/** Draws everything again, as a language change needs. */
+	/** Draws everything again, as a change of language or of the terminal's colors needs. */
 	public refresh(): void {
 		this.#statusChanged();
 		this.screenChanged();

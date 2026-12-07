@@ -258,6 +258,7 @@ export class DemoAgent implements DemoProgram {
 		);
 		const overflow = Math.max(0, lines.length - rows);
 		return {
+			background: look.background,
 			cursor: cursor === null ? null : { column: cursor.column, row: cursor.row - overflow },
 			lines: overflow === 0 ? lines : lines.slice(overflow),
 			title: this.status(context).title,

@@ -4,7 +4,9 @@ import {
 	span,
 	truncateDemoLine,
 	wrapDemoLine,
+	type DemoColor,
 	type DemoLine,
+	type DemoSchemeColor,
 	type DemoStyle,
 } from '../../screen';
 import type { DemoAgentLabel, DemoAgentReport } from '../../terminal';
@@ -73,6 +75,8 @@ interface DemoTitleView {
  * real programs do.
  */
 export interface DemoAgentLook {
+	/** The color the CLI paints its whole screen; a CLI that leaves the terminal's own has none. */
+	readonly background?: DemoColor | undefined;
 	readonly command: string;
 	/** What the empty composer suggests. */
 	readonly composerHint: string;
@@ -109,24 +113,100 @@ interface DemoApproval {
 	readonly question: string;
 }
 
+/** How a CLI shows the changed lines of an edit. */
+interface DemoDiffLook {
+	/** The style of each kind of line, from its sign to its end. */
+	readonly lines: Readonly<Record<DemoDiffLine['sign'], DemoStyle>>;
+	readonly number: DemoStyle;
+	/** Whether a changed line's style runs on to the screen's edge, as a CLI that tints lines does. */
+	readonly toEdge: boolean;
+}
+
 const DIM: DemoStyle = { dim: true };
 const BOLD: DemoStyle = { bold: true };
 const BORDER: DemoStyle = { foreground: 'brightBlack' };
-const ADDED: DemoStyle = { foreground: 'green' };
-const REMOVED: DemoStyle = { foreground: 'red' };
-const DIFF_STYLES: Readonly<Record<DemoDiffLine['sign'], DemoStyle>> = {
-	' ': DIM,
-	'+': ADDED,
-	'-': REMOVED,
-};
 /** Antigravity CLI's spinner. */
 const AGY_DOTS = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'] as const;
 const CLAUDE_STARS = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'] as const;
 
-const AGY_BLUE = 0x42_85_f4;
-const CLAUDE_ORANGE = 0xd9_77_57;
-const CODEX_BLUE = 0x5d_6b_ff;
-const OPENCODE_SLATE = 0x5b_6b_86;
+function scheme(light: number, dark: number): DemoSchemeColor {
+	return { dark, light };
+}
+
+/** Claude Code's light and dark themes, of which the person picked the one that suits the terminal. */
+const CLAUDE = {
+	brand: 0xd7_77_57,
+	diffAdded: scheme(0x69_db_7c, 0x22_5c_2b),
+	diffRemoved: scheme(0xff_a8_b4, 0x7a_29_36),
+	permission: scheme(0x57_69_f7, 0xb1_b9_f9),
+	promptBorder: scheme(0x8a_8a_8a, 0x88_88_88),
+	success: scheme(0x2c_7a_39, 0x4e_ba_65),
+	userMessage: scheme(0xf0_f0_f0, 0x37_37_37),
+} as const;
+const CLAUDE_DIFF: DemoDiffLook = {
+	lines: {
+		' ': DIM,
+		'+': { background: CLAUDE.diffAdded },
+		'-': { background: CLAUDE.diffRemoved },
+	},
+	number: DIM,
+	toEdge: true,
+};
+
+/** Codex keeps to the terminal's palette, and tints the person's messages against its background. */
+const CODEX_TINT: DemoColor = { shade: 0.1 };
+const CODEX_DIFF: DemoDiffLook = {
+	lines: { ' ': DIM, '+': { foreground: 'green' }, '-': { foreground: 'red' } },
+	number: DIM,
+	toEdge: false,
+};
+
+/** Antigravity CLI's Google colors, light or dark by the background it finds. */
+const AGY = {
+	addedBackground: scheme(0xe6_f4_ea, 0x0d_2e_16),
+	blue: scheme(0x1a_73_e8, 0x8a_b4_f8),
+	green: scheme(0x18_80_38, 0x81_c9_95),
+	muted: scheme(0x5f_63_68, 0x9a_a0_a6),
+	red: scheme(0xc5_22_1f, 0xf2_8b_82),
+	removedBackground: scheme(0xfc_e8_e6, 0x3c_00_00),
+	rule: scheme(0xda_dc_e0, 0x5f_63_68),
+	spinner: 0x42_85_f4,
+} as const;
+const AGY_MUTED: DemoStyle = { foreground: AGY.muted };
+const AGY_DIFF: DemoDiffLook = {
+	lines: {
+		' ': AGY_MUTED,
+		'+': { background: AGY.addedBackground, foreground: AGY.green },
+		'-': { background: AGY.removedBackground, foreground: AGY.red },
+	},
+	number: AGY_MUTED,
+	toEdge: true,
+};
+
+/** opencode's own theme, light or dark by the background it finds, over the screen it paints. */
+const OPENCODE = {
+	background: scheme(0xff_ff_ff, 0x0a_0a_0a),
+	border: scheme(0xb8_b8_b8, 0x48_48_48),
+	diffAdded: scheme(0x1e_72_5c, 0x4f_d6_be),
+	diffAddedBackground: scheme(0xd5_e5_d5, 0x20_30_3b),
+	diffRemoved: scheme(0xc5_3b_53, 0xc5_3b_53),
+	diffRemovedBackground: scheme(0xf7_d8_db, 0x37_22_2c),
+	muted: scheme(0x8a_8a_8a, 0x80_80_80),
+	panel: scheme(0xfa_fa_fa, 0x14_14_14),
+	primary: scheme(0x3b_7d_d8, 0xfa_b2_83),
+	warning: scheme(0xd6_8c_27, 0xf5_a7_42),
+} as const;
+const OPENCODE_MUTED: DemoStyle = { foreground: OPENCODE.muted };
+const OPENCODE_PRIMARY: DemoStyle = { foreground: OPENCODE.primary };
+const OPENCODE_DIFF: DemoDiffLook = {
+	lines: {
+		' ': OPENCODE_MUTED,
+		'+': { background: OPENCODE.diffAddedBackground, foreground: OPENCODE.diffAdded },
+		'-': { background: OPENCODE.diffRemovedBackground, foreground: OPENCODE.diffRemoved },
+	},
+	number: OPENCODE_MUTED,
+	toEdge: true,
+};
 
 function frameOf(frames: readonly string[], frame: number): string {
 	return frames[frame % frames.length] ?? frames[0] ?? ' ';
@@ -165,25 +245,38 @@ function diffLines(
 	detail: readonly DemoDiffLine[],
 	width: number,
 	indent: number,
+	look: DemoDiffLook,
 	hidden = 0,
 ): DemoLine[] {
 	const lines = detail.map((line) => {
-		const style = DIFF_STYLES[line.sign];
-		return truncateDemoLine(
+		const style = look.lines[line.sign];
+		const row = truncateDemoLine(
 			[
 				span(' '.repeat(indent)),
-				span(`${String(line.line).padStart(3)} `, DIM),
+				span(`${String(line.line).padStart(3)} `, look.number),
 				span(`${line.sign} ${line.text}`, style),
 			],
 			width,
 		);
+		return look.toEdge && line.sign !== ' ' ? padDemoLine(row, width, style) : row;
 	});
 	if (hidden > 0) {
 		lines.push(
-			truncateDemoLine([span(' '.repeat(indent)), span(`… +${hidden} lines`, DIM)], width),
+			truncateDemoLine([span(' '.repeat(indent)), span(`… +${hidden} lines`, look.number)], width),
 		);
 	}
 	return lines;
+}
+
+/** Rows on a block of `background` that runs to the screen's edge, as a CLI sets a message off. */
+function onBlock(rows: readonly DemoLine[], width: number, background: DemoColor): DemoLine[] {
+	return rows.map((row) =>
+		padDemoLine(
+			row.map((piece) => span(piece.text, { ...piece.style, background })),
+			width,
+			{ background },
+		),
+	);
 }
 
 /** Each line of a tool's result under `lead`, the later ones indented as far as the first's text. */
@@ -208,9 +301,10 @@ function questionSubject(
 	width: number,
 	indent: number,
 	commandStyle: DemoStyle,
+	diff: DemoDiffLook,
 ): DemoLine[] {
 	return view.kind === 'edit'
-		? diffLines(view.preview, width, indent)
+		? diffLines(view.preview, width, indent, diff)
 		: wrapDemoLine([span(' '.repeat(indent)), span(view.target, commandStyle)], width, indent);
 }
 
@@ -248,8 +342,8 @@ const claudeLook: DemoAgentLook = {
 	activity: ({ elapsedSeconds, frame, verb }, width) => [
 		truncateDemoLine(
 			[
-				span(`${frameOf(CLAUDE_STARS, frame)} `, { foreground: CLAUDE_ORANGE }),
-				span(`${verb}… `, { foreground: CLAUDE_ORANGE }),
+				span(`${frameOf(CLAUDE_STARS, frame)} `, { foreground: CLAUDE.brand }),
+				span(`${verb}… `, { foreground: CLAUDE.brand }),
 				span(`(${elapsed(elapsedSeconds)} · esc to interrupt)`, DIM),
 			],
 			width,
@@ -259,7 +353,7 @@ const claudeLook: DemoAgentLook = {
 		box(
 			[
 				[
-					span('✻', { foreground: CLAUDE_ORANGE }),
+					span('✻', { foreground: CLAUDE.brand }),
 					span(' Welcome to '),
 					span('Claude Code', BOLD),
 					span('!'),
@@ -270,7 +364,7 @@ const claudeLook: DemoAgentLook = {
 				[span(`cwd: ${directory}`, DIM)],
 			],
 			Math.min(width, 58),
-			{ foreground: CLAUDE_ORANGE },
+			{ foreground: CLAUDE.brand },
 		),
 	commandApproval: (command) => ({
 		options: [
@@ -293,14 +387,16 @@ const claudeLook: DemoAgentLook = {
 	],
 	handOver: ({ elapsedSeconds, running }, width) =>
 		hanging(
-			[span('✻ ', { foreground: CLAUDE_ORANGE })],
+			[span('✻ ', { foreground: CLAUDE.brand })],
 			[span(`Worked for ${elapsed(elapsedSeconds)} · ${running} still running`, DIM)],
 			width,
 		),
-	input: (view, width) => inputInBox(view, width, [span('> ')], BORDER),
+	input: (view, width) =>
+		inputInBox(view, width, [span('> ')], { foreground: CLAUDE.promptBorder }),
 	message: (text, width) => hanging([span('● ')], [span(text)], width),
 	note: (text, width) => hanging([span('  ⎿  ', DIM)], [span(text, DIM)], width),
-	prompt: (text, width) => hanging([span('> ', DIM)], [span(text, DIM)], width),
+	prompt: (text, width) =>
+		onBlock(hanging([span('> ', DIM)], [span(text)], width), width, CLAUDE.userMessage),
 	question: (view, width) => {
 		const { kind, options, selected, target } = view;
 		const approval =
@@ -310,36 +406,42 @@ const claudeLook: DemoAgentLook = {
 				[
 					span(kind === 'edit' ? 'Edit file' : 'Bash command', {
 						bold: true,
-						foreground: CLAUDE_ORANGE,
+						foreground: CLAUDE.permission,
 					}),
 				],
 				...(kind === 'edit' ? [[span(target, DIM)]] : []),
-				...questionSubject(view, Math.max(1, width - 4), kind === 'edit' ? 0 : 2, BOLD),
+				...questionSubject(
+					view,
+					Math.max(1, width - 4),
+					kind === 'edit' ? 0 : 2,
+					BOLD,
+					CLAUDE_DIFF,
+				),
 				[],
 				[span(approval.question)],
 				...options.map(
 					(option, index): DemoLine => [
-						span(index === selected ? '❯ ' : '  ', { foreground: CLAUDE_ORANGE }),
+						span(index === selected ? '❯ ' : '  ', { foreground: CLAUDE.permission }),
 						span(
 							`${index + 1}. ${option}`,
-							index === selected ? { foreground: CLAUDE_ORANGE } : undefined,
+							index === selected ? { foreground: CLAUDE.permission } : undefined,
 						),
 					],
 				),
 			],
 			width,
-			{ foreground: CLAUDE_ORANGE },
+			{ foreground: CLAUDE.permission },
 		);
 	},
 	title: ({ state, task }) => `${state === 'working' ? '✶' : '✳'} ${task ?? 'Claude Code'}`,
 	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
-			[span('● ', running ? DIM : { foreground: 'green' })],
+			[span('● ', running ? DIM : { foreground: CLAUDE.success })],
 			[span(name, BOLD), span(`(${argument})`)],
 			width,
 		),
 		...resultLines([span('  ⎿  ', DIM)], result, width, DIM),
-		...diffLines(detail, width, 6, hidden),
+		...diffLines(detail, width, 6, CLAUDE_DIFF, hidden),
 	],
 };
 
@@ -353,7 +455,7 @@ const codexLook: DemoAgentLook = {
 	activity: ({ elapsedSeconds, frame }, width) => [
 		truncateDemoLine(
 			[
-				span('• ', { foreground: frame % 2 === 0 ? CODEX_BLUE : 'brightBlack' }),
+				span('• ', frame % 2 === 0 ? undefined : DIM),
 				span('Working', BOLD),
 				span(` (${elapsed(elapsedSeconds)} • esc to interrupt)`, DIM),
 			],
@@ -402,6 +504,7 @@ const codexLook: DemoAgentLook = {
 			width,
 		),
 	],
+	// The composer stands on a tinted block, a row taller than its text above and below.
 	input: (view, width) => {
 		const typed = view.text.length > 0;
 		const line: DemoLine = [span('› ', BOLD), typed ? span(view.text) : span(view.hint ?? '', DIM)];
@@ -410,15 +513,19 @@ const codexLook: DemoAgentLook = {
 		return {
 			cursor: {
 				column: textWidth % Math.max(1, width),
-				row: Math.floor(textWidth / Math.max(1, width)),
+				row: 1 + Math.floor(textWidth / Math.max(1, width)),
 			},
-			lines,
+			lines: onBlock([[], ...lines, []], width, CODEX_TINT),
 		};
 	},
 	message: (text, width) => hanging([span('• ')], [span(text)], width),
 	note: (text, width) => hanging([span('  └ ', DIM)], [span(text, DIM)], width),
 	prompt: (text, width) =>
-		hanging([span('› ', { bold: true, foreground: CODEX_BLUE })], [span(text)], width),
+		onBlock(
+			[[], ...hanging([span('› ', { bold: true, dim: true })], [span(text)], width), []],
+			width,
+			CODEX_TINT,
+		),
 	question: (view, width) => [
 		[
 			span(
@@ -430,24 +537,24 @@ const codexLook: DemoAgentLook = {
 			),
 		],
 		...(view.kind === 'edit' ? [[span(`  ${view.target}`, DIM)]] : []),
-		...questionSubject(view, width, 2, { foreground: CODEX_BLUE }),
+		...questionSubject(view, width, 2, {}, CODEX_DIFF),
 		[],
 		...view.options.map(
 			(option, index): DemoLine => [
-				span(index === view.selected ? '› ' : '  ', { foreground: CODEX_BLUE }),
-				span(`${index + 1}. ${option}`, index === view.selected ? { foreground: CODEX_BLUE } : DIM),
+				span(index === view.selected ? '› ' : '  ', { foreground: 'cyan' }),
+				span(`${index + 1}. ${option}`, index === view.selected ? { foreground: 'cyan' } : DIM),
 			],
 		),
 	],
 	title: ({ state, task }) => `${state === 'working' ? '◐' : '·'} ${task ?? 'Codex'}`,
 	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
-			[span('• ', running ? DIM : { foreground: 'green' })],
+			[span('• ', running ? DIM : { bold: true, foreground: 'green' })],
 			[span(name, BOLD), span(` ${argument}`)],
 			width,
 		),
 		...resultLines([span('  └ ', DIM)], result, width, DIM),
-		...diffLines(detail, width, 4, hidden),
+		...diffLines(detail, width, 4, CODEX_DIFF, hidden),
 	],
 };
 
@@ -462,18 +569,22 @@ const agyLook: DemoAgentLook = {
 	activity: ({ elapsedSeconds, frame, verb }, width) => [
 		truncateDemoLine(
 			[
-				span(`${frameOf(AGY_DOTS, frame)}  `, { foreground: AGY_BLUE }),
+				span(`${frameOf(AGY_DOTS, frame)}  `, { foreground: AGY.spinner }),
 				span(`${verb}... `),
-				span(elapsed(elapsedSeconds), DIM),
+				span(elapsed(elapsedSeconds), AGY_MUTED),
 			],
 			width,
 		),
 	],
 	banner: (width, directory) => [
-		truncateDemoLine([span('Antigravity CLI', BOLD), span(' v1.5.16', DIM)], width),
-		...wrapDemoLine([span(directory, DIM)], width),
+		truncateDemoLine([span('Antigravity CLI', BOLD), span(' v1.5.16', AGY_MUTED)], width),
+		...wrapDemoLine([span(directory, AGY_MUTED)], width),
 		[],
-		...hanging([span('└ ', DIM)], [span('Tip: Use /cs to search in your codebase.', DIM)], width),
+		...hanging(
+			[span('└ ', AGY_MUTED)],
+			[span('Tip: Use /cs to search in your codebase.', AGY_MUTED)],
+			width,
+		),
 	],
 	commandApproval: () => ({
 		options: ['Yes', "Yes, and don't ask again for this command", 'No'],
@@ -486,16 +597,16 @@ const agyLook: DemoAgentLook = {
 	footer: (width, _directory, notice, working) => [
 		notice === null
 			? spread(
-					[span(working ? 'esc to cancel' : '? for shortcuts', DIM)],
-					[span('auto · Gemini 3 Pro · high', DIM)],
+					[span(working ? 'esc to cancel' : '? for shortcuts', AGY_MUTED)],
+					[span('auto · Gemini 3 Pro · high', AGY_MUTED)],
 					width,
 				)
-			: truncateDemoLine([span(notice, DIM)], width),
+			: truncateDemoLine([span(notice, AGY_MUTED)], width),
 	],
 	input: (view, width) => {
-		const rule: DemoLine = [span('─'.repeat(Math.max(0, width)), BORDER)];
+		const rule: DemoLine = [span('─'.repeat(Math.max(0, width)), { foreground: AGY.rule })];
 		const typed = view.text.length > 0;
-		const line: DemoLine = [span('> '), typed ? span(view.text) : span(view.hint ?? '', DIM)];
+		const line: DemoLine = [span('> '), typed ? span(view.text) : span(view.hint ?? '', AGY_MUTED)];
 		const textWidth = 2 + (typed ? demoLineWidth([span(view.text)]) : 0);
 		return {
 			cursor: {
@@ -506,7 +617,7 @@ const agyLook: DemoAgentLook = {
 		};
 	},
 	message: (text, width) => hanging([span('  ')], [span(text)], width),
-	note: (text, width) => hanging([span('└ ', DIM)], [span(text, DIM)], width),
+	note: (text, width) => hanging([span('└ ', AGY_MUTED)], [span(text, AGY_MUTED)], width),
 	prompt: (text, width) => hanging([span('> ')], [span(text)], width),
 	question: (view, width) => {
 		const approval =
@@ -519,32 +630,36 @@ const agyLook: DemoAgentLook = {
 				[span(view.kind === 'edit' ? `Edit ${view.target}` : 'Run command', BOLD)],
 				width,
 			),
-			...questionSubject(view, width, 2, { foreground: AGY_BLUE }),
+			...questionSubject(view, width, 2, { foreground: AGY.blue }, AGY_DIFF),
 			[],
 			[span(approval.question)],
 			...view.options.map(
 				(option, index): DemoLine => [
-					span(index === view.selected ? '> ' : '  ', { foreground: AGY_BLUE }),
-					span(option, index === view.selected ? { foreground: AGY_BLUE } : undefined),
+					span(index === view.selected ? '> ' : '  ', { foreground: AGY.blue }),
+					span(option, index === view.selected ? { foreground: AGY.blue } : undefined),
 				],
 			),
 			[],
-			truncateDemoLine([span('↑/↓ Navigate · tab Amend · enter Select · esc Cancel', DIM)], width),
+			truncateDemoLine(
+				[span('↑/↓ Navigate · tab Amend · enter Select · esc Cancel', AGY_MUTED)],
+				width,
+			),
 		];
 	},
 	title: ({ task }) => task ?? 'Antigravity CLI',
 	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
-			[span('● ', running ? DIM : { foreground: 'green' })],
+			[span('● ', running ? DIM : { foreground: AGY.green })],
 			[span(name, BOLD), span(` (${argument})`)],
 			width,
 		),
-		...resultLines([span('  ')], result, width, DIM),
-		...diffLines(detail, width, 2, hidden),
+		...resultLines([span('  ')], result, width, AGY_MUTED),
+		...diffLines(detail, width, 2, AGY_DIFF, hidden),
 	],
 };
 
 const opencodeLook: DemoAgentLook = {
+	background: OPENCODE.background,
 	command: 'opencode',
 	composerHint: 'Ask anything…',
 	label: 'opencode',
@@ -558,20 +673,20 @@ const opencodeLook: DemoAgentLook = {
 		);
 		return [
 			truncateDemoLine(
-				[span(`${blocks} `, { foreground: OPENCODE_SLATE }), span('Working…', DIM)],
+				[span(`${blocks} `, OPENCODE_PRIMARY), span('Working…', OPENCODE_MUTED)],
 				width,
 			),
 		];
 	},
 	banner: (width) => [
-		[span('opencode', BOLD), span(' v1.0.0', DIM)],
+		[span('opencode', BOLD), span(' v1.0.0', OPENCODE_MUTED)],
 		[],
 		truncateDemoLine(
 			[
-				span('/new', { foreground: OPENCODE_SLATE }),
-				span(' new session   ', DIM),
-				span('/help', { foreground: OPENCODE_SLATE }),
-				span(' show help', DIM),
+				span('/new', OPENCODE_PRIMARY),
+				span(' new session   ', OPENCODE_MUTED),
+				span('/help', OPENCODE_PRIMARY),
+				span(' show help', OPENCODE_MUTED),
 			],
 			width,
 		),
@@ -587,23 +702,30 @@ const opencodeLook: DemoAgentLook = {
 	footer: (width, _directory, notice) => [
 		notice === null
 			? spread(
-					[span('enter', BOLD), span(' send  ', DIM), span('ctrl+p', BOLD), span(' commands', DIM)],
-					[span('Build ', { foreground: OPENCODE_SLATE }), span('claude-sonnet-4', DIM)],
+					[
+						span('enter', BOLD),
+						span(' send  ', OPENCODE_MUTED),
+						span('ctrl+p', BOLD),
+						span(' commands', OPENCODE_MUTED),
+					],
+					[span('Build ', OPENCODE_PRIMARY), span('claude-sonnet-4', OPENCODE_MUTED)],
 					width,
 				)
-			: truncateDemoLine([span(notice, DIM)], width),
+			: truncateDemoLine([span(notice, OPENCODE_MUTED)], width),
 	],
 	input: (view, width) =>
-		inputInBox(view, width, [span('┃ ', { foreground: OPENCODE_SLATE }), span('> ', BOLD)], BORDER),
+		inputInBox(view, width, [span('┃ ', OPENCODE_PRIMARY), span('> ', BOLD)], {
+			foreground: OPENCODE.border,
+		}),
 	message: (text, width) => wrapDemoLine([span(text)], width),
-	note: (text, width) => hanging([span('  ', DIM)], [span(text, DIM)], width),
+	note: (text, width) => hanging([span('  ')], [span(text, OPENCODE_MUTED)], width),
 	prompt: (text, width) =>
-		hanging([span('┃ ', { foreground: OPENCODE_SLATE })], [span(text)], width),
+		onBlock(hanging([span('┃ ', OPENCODE_PRIMARY)], [span(text)], width), width, OPENCODE.panel),
 	question: (view, width) =>
 		box(
 			[
 				[
-					span('△ ', { foreground: 'yellow' }),
+					span('△ ', { foreground: OPENCODE.warning }),
 					span(
 						(view.kind === 'edit'
 							? opencodeLook.editApproval(view.target)
@@ -612,30 +734,32 @@ const opencodeLook: DemoAgentLook = {
 						BOLD,
 					),
 				],
-				...questionSubject(view, Math.max(1, width - 4), 0, BOLD),
+				...questionSubject(view, Math.max(1, width - 4), 0, BOLD, OPENCODE_DIFF),
 				[],
 				view.options.flatMap(
 					(option, index): DemoLine => [
 						span(
 							` ${option} `,
-							index === view.selected ? { inverse: true, foreground: OPENCODE_SLATE } : DIM,
+							index === view.selected
+								? { background: OPENCODE.primary, foreground: OPENCODE.background }
+								: OPENCODE_MUTED,
 						),
 						span('  '),
 					],
 				),
 			],
 			width,
-			{ foreground: 'yellow' },
+			{ foreground: OPENCODE.warning },
 		),
 	title: ({ state, task }) => `${state === 'working' ? '◑' : '·'} ${task ?? 'opencode'}`,
 	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
-			[span('→ ', running ? DIM : { foreground: OPENCODE_SLATE })],
-			[span(name, running ? DIM : BOLD), span(` ${argument}`, DIM)],
+			[span('→ ', running ? OPENCODE_MUTED : OPENCODE_PRIMARY)],
+			[span(name, running ? OPENCODE_MUTED : BOLD), span(` ${argument}`, OPENCODE_MUTED)],
 			width,
 		),
-		...resultLines([span('  ')], result, width, DIM),
-		...diffLines(detail, width, 2, hidden),
+		...resultLines([span('  ')], result, width, OPENCODE_MUTED),
+		...diffLines(detail, width, 2, OPENCODE_DIFF, hidden),
 	],
 };
 
