@@ -152,11 +152,20 @@ pub(in crate::cli) fn process_lines(
 }
 /// The text label naming a process role.
 /// The `moves` member: the terminals that Hosts older than the Worker run, the oldest such Host's
-/// version, and the failed move that stopped moving them, when one did.
+/// version, the failed move that stopped moving them, when one did, and from a Server that lists
+/// them, whether moves still run and each product terminal left behind with its Host's version.
 fn moves_json(moves: &crate::cli::server_query::Moves) -> Value {
     let mut value = json!({"terminals": moves.terminals, "version": moves.version});
     if let Some(stopped) = &moves.stopped {
         value["stopped"] = json!({"step": stopped.step, "reason": stopped.reason});
+    }
+    if let Some(state) = moves.state {
+        value["state"] = json!(state.token());
+        value["left"] = moves
+            .left
+            .iter()
+            .map(|left| json!({"terminalId": left.terminal_id, "version": left.version}))
+            .collect();
     }
     value
 }
@@ -262,6 +271,11 @@ pub(super) fn emit(report: Report, format: OutputFormat, locale: Locale) -> Outp
                 json!({"step": moves["stopped"]["step"], "reason": moves["stopped"]["reason"],
                     "left": moves["terminals"]})
             });
+            // Moves that finished while terminals still run on older Hosts.
+            let settled = (value["server"]["moves"]["state"] == "settled").then(|| {
+                let moves = &value["server"]["moves"];
+                json!({"left": moves["terminals"], "version": moves["version"]})
+            });
             // Each Host the active version must replace and whose terminals it does not move.
             let staying = value["server"]["restart"]["hosts"]
                 .as_array()
@@ -306,6 +320,9 @@ pub(super) fn emit(report: Report, format: OutputFormat, locale: Locale) -> Outp
                     }
                     if let Some(stopped) = &stopped {
                         entries.push(("movesStopped", stopped));
+                    }
+                    if let Some(settled) = &settled {
+                        entries.push(("movesSettled", settled));
                     }
                     if value["server"]["restart"].is_object() {
                         entries.push(("restart", &value["server"]["restart"]["tier"]));

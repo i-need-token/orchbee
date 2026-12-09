@@ -15,22 +15,22 @@ use orchbee_connection_handshake::{
 
 use super::PayloadReader;
 use crate::{
-    CapabilityNodeMessage, HostQueryRequest, HostQueryResult, MAXIMUM_QUERY_HOSTS, OperationId,
-    ProtocolError, ReadMessageError, WorkerGeneration, WorkerId,
+    CapabilityNodeMessage, HostEpoch, HostQueryRequest, HostQueryResult, MAXIMUM_QUERY_HOSTS,
+    OperationId, ProtocolError, QueriedHost, ReadMessageError, WorkerGeneration, WorkerId,
 };
 
 pub(super) const REQUEST_KIND: u8 = 34;
-const RECORD_HEADER: [u8; 8] = *b"OBNH\0\x01\0\0";
+const RECORD_HEADER: [u8; 8] = *b"OBNH\0\x02\0\0";
 const RECORD_PREFIX_BYTES: usize = 12;
 const REQUEST_BYTES: usize = 40;
 /// A version or name: one length byte, then at most 64 bytes.
 const TEXT_BYTES: usize = 1 + 64;
 /// The kind, then the lowest and highest generation.
 const CONNECTION_BYTES: usize = TEXT_BYTES + 4;
-/// PID, state, terminals, version, environment, optional commit and cohort, the connection count
-/// and the connections.
+/// Epoch, PID, state, terminals, version, environment, optional commit and cohort, the connection
+/// count and the connections.
 const MAXIMUM_ENTRY_BYTES: usize =
-    4 + 1 + 4 + 2 * TEXT_BYTES + 21 + 33 + 1 + MAXIMUM_PROCESS_CONNECTIONS * CONNECTION_BYTES;
+    16 + 4 + 1 + 4 + 2 * TEXT_BYTES + 21 + 33 + 1 + MAXIMUM_PROCESS_CONNECTIONS * CONNECTION_BYTES;
 /// The echoed request and the Host count.
 const MINIMUM_BODY_BYTES: usize = REQUEST_BYTES + 2;
 const MAXIMUM_BODY_BYTES: usize = MINIMUM_BODY_BYTES + MAXIMUM_QUERY_HOSTS * MAXIMUM_ENTRY_BYTES;
@@ -140,7 +140,8 @@ fn decode_request_body(reader: &mut PayloadReader<'_>) -> Result<HostQueryReques
     })
 }
 
-fn encode_entry(bytes: &mut Vec<u8>, host: &ProcessEntry) {
+fn encode_entry(bytes: &mut Vec<u8>, QueriedHost { epoch, entry: host }: &QueriedHost) {
+    bytes.extend(epoch.as_bytes());
     bytes.extend(host.pid.get().to_be_bytes());
     bytes.push(match host.state {
         ProcessState::Unknown => 0,
@@ -168,7 +169,8 @@ fn encode_entry(bytes: &mut Vec<u8>, host: &ProcessEntry) {
     }
 }
 
-fn decode_entry(reader: &mut PayloadReader<'_>) -> Result<ProcessEntry, ProtocolError> {
+fn decode_entry(reader: &mut PayloadReader<'_>) -> Result<QueriedHost, ProtocolError> {
+    let epoch = HostEpoch::from_bytes(reader.read_array()?)?;
     let pid = NonZeroU32::new(reader.read_u32()?).ok_or(ProtocolError::InvalidPayload)?;
     let state = match reader.read_u8()? {
         0 => ProcessState::Unknown,
@@ -197,15 +199,18 @@ fn decode_entry(reader: &mut PayloadReader<'_>) -> Result<ProcessEntry, Protocol
             capabilities: None,
         });
     }
-    Ok(ProcessEntry {
-        role: ProcessRole::TerminalHost,
-        product_version,
-        build: Build { commit, cohort },
-        environment,
-        pid,
-        state,
-        terminals,
-        connections,
+    Ok(QueriedHost {
+        epoch,
+        entry: ProcessEntry {
+            role: ProcessRole::TerminalHost,
+            product_version,
+            build: Build { commit, cohort },
+            environment,
+            pid,
+            state,
+            terminals,
+            connections,
+        },
     })
 }
 

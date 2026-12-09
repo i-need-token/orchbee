@@ -4,10 +4,10 @@ use crate::{
     worker_registry::{WorkerAdmission, WorkerRegistry},
 };
 use orchbee_capability_node_protocol::{
-    CapabilityNodeMessage, HostQueryResult, read_message, write_message,
+    CapabilityNodeMessage, HostEpoch, HostQueryResult, read_message, write_message,
 };
 use orchbee_connection_handshake::{
-    Build, EnvironmentName, ProcessRole, ProcessState, ProductVersion,
+    Build, EnvironmentName, ProcessEntry, ProcessRole, ProcessState, ProductVersion,
 };
 use orchbee_local_ipc::LocalStream;
 use std::{
@@ -17,7 +17,7 @@ use std::{
     time::Duration,
 };
 
-fn answer(peer: &mut LocalStream, hosts: Vec<ProcessEntry>) {
+fn answer(peer: &mut LocalStream, hosts: Vec<QueriedHost>) {
     let CapabilityNodeMessage::HostQueryRequest(request) = read_message(peer).unwrap() else {
         panic!("expected a Host query");
     };
@@ -45,15 +45,18 @@ fn a_late_worker_lists_no_host_by_the_deadline_and_keeps_its_carrier() {
     peer.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     let stop = server.try_clone().unwrap();
     let owner = thread::spawn(move || owner.run(server));
-    let host = ProcessEntry {
-        role: ProcessRole::TerminalHost,
-        product_version: ProductVersion::new("0.2.0").unwrap(),
-        build: Build::default(),
-        environment: EnvironmentName::new("ob-test-host").unwrap(),
-        pid: NonZeroU32::new(77).unwrap(),
-        state: ProcessState::Ready,
-        terminals: 2,
-        connections: Vec::new(),
+    let host = QueriedHost {
+        epoch: HostEpoch::from_bytes([4; 16]).unwrap(),
+        entry: ProcessEntry {
+            role: ProcessRole::TerminalHost,
+            product_version: ProductVersion::new("0.2.0").unwrap(),
+            build: Build::default(),
+            environment: EnvironmentName::new("ob-test-host").unwrap(),
+            pid: NonZeroU32::new(77).unwrap(),
+            state: ProcessState::Ready,
+            terminals: 2,
+            connections: Vec::new(),
+        },
     };
     let (late, release) = mpsc::channel::<()>();
     let worker = {

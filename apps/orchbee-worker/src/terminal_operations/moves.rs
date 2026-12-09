@@ -2,9 +2,11 @@
 //! (`proposals/platform/host-handover.md`, H3 design). While a replacement serves, the Server sends
 //! a move turn every 2 seconds; the Worker picks the terminal, runs the move inside the turn in
 //! its serialized request loop, so every request the Server writes meanwhile waits for it, rebinds
-//! the kernel and the attachments, and answers what moved. The first failed move stops moves for
-//! the rest of the Worker's life, and every later turn answers the step and reason it failed for;
-//! an older Host left without a terminal drains as P1c's do.
+//! the kernel and the attachments, and answers what moved. A failed move that was undone whole
+//! leaves only its terminal where it runs for the rest of the Worker's life, and the others keep
+//! moving; one that was not undone, or the [`SAME_FAILURES`]th clean failure in a row for the same
+//! step and reason, stops moves for the rest of the Worker's life, and every later turn answers the
+//! step and reason it failed for; an older Host left without a terminal drains as P1c's do.
 
 mod attachments;
 mod steps;
@@ -35,6 +37,11 @@ const QUIET: Duration = Duration::from_secs(2);
 const PATIENCE: Duration = Duration::from_secs(600);
 /// The turns an old copy whose end keeps being refused is tried for before it is left.
 const OLD_COPY_TURNS: u32 = 30;
+/// The clean failures in a row, at the same step for the same reason, that stop moves: that many
+/// different terminals failing alike points at a cause every terminal meets, such as the new
+/// Host's restore, so further moves would only pause more terminals for nothing. Each failure
+/// pauses one terminal for at most its move's budget and leaves it running where it ran.
+const SAME_FAILURES: u32 = 3;
 
 /// A Host terminal as a map key: its Host's epoch and its id there.
 type IdentityKey = [u8; 32];
@@ -65,8 +72,11 @@ pub(super) struct Moves {
     stopped: Option<(&'static str, &'static str)>,
     /// The turns ended: the Server sends no other to this Worker.
     finished: bool,
-    /// Host terminals an old Host refused as ineligible, which stay where they run.
+    /// Host terminals an old Host refused as ineligible, or whose move failed and was undone whole,
+    /// which stay where they run.
     skipped: BTreeSet<IdentityKey>,
+    /// The step and reason of the last clean failures in a row, and how many there were.
+    failures: Option<(&'static str, &'static str, u32)>,
     /// When the Worker last relayed input, a paste, a resize, or a send to a Host terminal.
     relayed: BTreeMap<[u8; 16], Instant>,
     /// When a turn first found a Host terminal waiting.
@@ -249,25 +259,15 @@ impl Moves {
         .run()?;
         let moved = match ended {
             Ended::Moved(moved) => moved,
-            Ended::Refused { step, refused } => {
-                return Ok(match refused {
-                    Refused::Passing(_) => TerminalMoveTurnOutcome::Waiting,
-                    Refused::Ineligible(reason) => {
-                        self.skipped.insert(key(from));
-                        crate::diagnostic_events::terminal_move_failed(
-                            step,
-                            refused.class(),
-                            reason,
-                            false,
-                        );
-                        TerminalMoveTurnOutcome::Waiting
-                    }
-                    Refused::Failed(_) => self.stop(step, refused),
-                });
-            }
+            Ended::Refused {
+                step,
+                refused,
+                undone,
+            } => return Ok(self.refused(from, step, refused, undone)),
         };
         let milliseconds = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX);
         kernel.rebind(terminal, from, moved.to);
+        self.failures = None;
         self.aliases.insert(key(from), moved.to);
         self.relayed.remove(&from.terminal_id().as_bytes());
         self.waiting.remove(&from.terminal_id().as_bytes());
@@ -308,6 +308,42 @@ impl Moves {
                 .is_some_and(|first| now.duration_since(*first) >= PATIENCE)
     }
 
+    /// The answer of a turn whose move of the Host terminal `from` `step` refused: one that may
+    /// pass later waits; an ineligible terminal, or one whose failed move was undone whole, stays
+    /// where it runs while the others keep moving, unless it is the [`SAME_FAILURES`]th clean
+    /// failure in a row at the same step for the same reason; a failure not undone stops moves.
+    fn refused(
+        &mut self,
+        from: HostTerminalIdentity,
+        step: &'static str,
+        refused: Refused,
+        undone: bool,
+    ) -> TerminalMoveTurnOutcome {
+        let reason = refused.reason();
+        match refused {
+            Refused::Passing(_) => return TerminalMoveTurnOutcome::Waiting,
+            Refused::Ineligible(_) => {}
+            Refused::Failed(_) if !undone => return self.stop(step, refused),
+            Refused::Failed(_) => {
+                let count = match self.failures {
+                    Some((last_step, last_reason, count))
+                        if last_step == step && last_reason == reason =>
+                    {
+                        count + 1
+                    }
+                    _ => 1,
+                };
+                if count >= SAME_FAILURES {
+                    return self.stop(step, refused);
+                }
+                self.failures = Some((step, reason, count));
+            }
+        }
+        self.skipped.insert(key(from));
+        crate::diagnostic_events::terminal_move_failed(step, refused.class(), reason, false);
+        TerminalMoveTurnOutcome::Waiting
+    }
+
     /// Stops moves for the rest of the Worker's life after `step` failed.
     fn stop(&mut self, step: &'static str, refused: Refused) -> TerminalMoveTurnOutcome {
         self.stopped = Some((step, refused.reason()));
@@ -330,3 +366,6 @@ fn stopped(step: &'static str, reason: &'static str) -> TerminalMoveTurnOutcome 
         _ => TerminalMoveTurnOutcome::Done,
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -41,6 +41,7 @@ mod panel_machine;
 #[cfg(test)]
 pub(crate) use panel_create::PendingTerminalPanelCreate;
 pub(crate) use panel_create::PreparedTerminalPanelCreate;
+pub(crate) use panel_machine::PanelMachineProbe;
 mod terminal_selection;
 mod workspace_directory;
 mod workspace_idle;
@@ -126,6 +127,25 @@ impl SessionCoordinator {
             .started_targets()
             .filter(|target| self.target_lifecycle(*target) != TargetLifecycle::Disposed)
             .count()
+    }
+
+    /// The terminals `terminal_count` counts that `worker` runs, each with the epoch of the Host
+    /// it runs in.
+    pub(crate) fn worker_terminals(
+        &self,
+        worker: crate::terminal_coordinator::WorkerPlacement,
+    ) -> Vec<(
+        orchbee_capability_node_protocol::TerminalId,
+        orchbee_capability_node_protocol::HostEpoch,
+    )> {
+        self.terminals
+            .started_targets()
+            .filter(|target| {
+                target.worker == worker
+                    && self.target_lifecycle(*target) != TargetLifecycle::Disposed
+            })
+            .map(|target| (target.terminal_id, target.identity.host_epoch()))
+            .collect()
     }
 
     /// The terminals `terminal_count` counts that run on each remote machine, by the machine whose

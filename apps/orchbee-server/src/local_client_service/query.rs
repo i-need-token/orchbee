@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use orchbee_capability_node_protocol::TerminalMoveToken;
+use orchbee_capability_node_protocol::TerminalId;
 use orchbee_connection_handshake::{
     AcceptorMessage, CapabilityName, CapabilitySet, ConnectionEntry, ConnectionKind, ContractName,
     Delivery, Extensions, FrameFormat, GenerationRange, InvalidValue, MAXIMUM_QUERY_PROCESSES,
@@ -21,7 +21,8 @@ use orchbee_server::SessionAgent;
 
 use super::{ServerIdentity, diagnostic, send_handshake};
 use crate::{
-    client_connection_registry::ClientOffer, local_terminal_service::LocalTerminalService,
+    client_connection_registry::ClientOffer,
+    local_terminal_service::{LocalTerminalService, MovesEnd},
 };
 
 /// How long after accepting the connection the Server waits for its Worker's Hosts, leaving the
@@ -33,6 +34,9 @@ const CLIENTS: &str = "clients";
 const BACKGROUND_PROGRAMS: &str = "background-programs";
 /// The extension that names the step and reason of the failed move that stopped the Worker's moves.
 const MOVES_STOPPED: &str = "moves-stopped";
+/// The extension that lists the product terminals still running on Hosts older than the Worker,
+/// each with its Host's version, and whether the Worker's moves still run.
+const MOVES_LEFT: &str = "moves-left";
 /// The extension that lists the Session's Agents, and how many it lists at most.
 const AGENTS: &str = "agents";
 const AGENT_ROWS: usize = 64;
@@ -64,15 +68,15 @@ pub(super) fn respond(
         .worker
         .get()
         .and_then(|_| terminals.background_programs(accepted + HOSTS_DUE));
-    let stopped = identity
-        .worker
-        .get()
-        .and_then(|_| terminals.moves_stopped());
+    let end = identity.worker.get().and_then(|_| terminals.moves_end());
+    // The Worker shares the Server's version.
+    let left = terminals.left_behind(&hosts, identity.profile.product_version.as_str());
     let agents = terminals.session_agents(AGENT_ROWS);
     let machines = terminals.machine_terminals();
     let facts = Facts {
         programs,
-        stopped,
+        end,
+        left: &left,
         agents: agents.as_deref(),
         machines: &machines,
     };
@@ -81,7 +85,7 @@ pub(super) fn respond(
             identity,
             state,
             terminals.terminal_count(),
-            hosts,
+            hosts.into_iter().map(|host| host.entry).collect(),
             extensions,
             keeps_terminals,
         )
@@ -100,8 +104,11 @@ pub(super) fn respond(
 struct Facts<'facts> {
     /// The count of background programs the Worker runs, when it gave one.
     programs: Option<u32>,
-    /// The step and reason of the failed move that stopped the Worker's moves, when one did.
-    stopped: Option<(TerminalMoveToken, TerminalMoveToken)>,
+    /// How the Worker's move turns ended, when they did.
+    end: Option<MovesEnd>,
+    /// The product terminals still running on Hosts older than the Worker, with their Host's
+    /// version.
+    left: &'facts [(TerminalId, orchbee_connection_handshake::ProductVersion)],
     /// The Session's Agents, when the coordinator listed them.
     agents: Option<&'facts [SessionAgent]>,
     /// The Session's terminals on each remote machine, and whether its node serves them.
@@ -110,13 +117,15 @@ struct Facts<'facts> {
 
 /// The reply's `extensions`: each connected Client's offer as `clients`, the count of background
 /// programs the Worker runs as `background-programs` when it gave one, the step and reason of the
-/// failed move that stopped its moves as `moves-stopped` when one did, the Session's Agents as
+/// failed move that stopped its moves as `moves-stopped` when one did, the product terminals still
+/// running on Hosts older than the Worker as `moves-left` while any does, the Session's Agents as
 /// `agents` when the coordinator listed them, and its terminals on each remote machine as
 /// `machines`.
 fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, InvalidValue> {
     let Facts {
         programs,
-        stopped,
+        end,
+        left,
         agents,
         machines,
     } = *facts;
@@ -135,10 +144,30 @@ fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, 
     if let Some(programs) = programs {
         extensions.insert(CapabilityName::new(BACKGROUND_PROGRAMS)?, programs.into())?;
     }
-    if let Some((step, reason)) = stopped {
+    if let Some(MovesEnd::Stopped { step, reason }) = end {
         extensions.insert(
             CapabilityName::new(MOVES_STOPPED)?,
             serde_json::json!({ "step": step.as_str(), "reason": reason.as_str() }),
+        )?;
+    }
+    if !left.is_empty() {
+        let state = match end {
+            None => "running",
+            Some(MovesEnd::Stopped { .. }) => "stopped",
+            Some(MovesEnd::Settled) => "settled",
+        };
+        let terminals: Vec<_> = left
+            .iter()
+            .map(|(terminal, version)| {
+                serde_json::json!({
+                    "terminalId": format!("{:032x}", u128::from_be_bytes(terminal.as_bytes())),
+                    "version": version.as_str(),
+                })
+            })
+            .collect();
+        extensions.insert(
+            CapabilityName::new(MOVES_LEFT)?,
+            serde_json::json!({ "state": state, "terminals": terminals }),
         )?;
     }
     if let Some(agents) = agents {

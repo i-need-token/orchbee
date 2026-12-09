@@ -48,11 +48,13 @@ impl PendingPanelMachine {
 
 impl SessionCoordinator {
     /// What `command`, a `panel.set-machine` or `panel.set-machine-if-idle`, changes before any
-    /// machine is reached, or its answer. `serving` places the Session's serving Workers.
+    /// machine is reached, or its answer. `serving` places the Session's serving Workers, and
+    /// `left` names the terminals still running on a Host older than their Worker.
     pub(crate) fn panel_machine_probe(
         &self,
         command: &WorkbenchCommand,
         serving: &[WorkerPlacement],
+        left: &[orchbee_workbench_protocol::TerminalId],
     ) -> Result<PanelMachineProbe, Box<WorkbenchCommandResult>> {
         let workbench = self.workbench.as_ref().ok_or_else(|| {
             unavailable(
@@ -61,7 +63,7 @@ impl SessionCoordinator {
             )
         })?;
         let grant = grant(workbench.session_id().clone());
-        let change = match workbench.preflight_panel_machine(Some(&grant), command) {
+        let change = match workbench.preflight_panel_machine(Some(&grant), command, left) {
             PanelMachinePreflight::Answered(result) => return Err(Box::new(result)),
             PanelMachinePreflight::Change(change) => change,
         };

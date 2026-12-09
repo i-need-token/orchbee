@@ -33,7 +33,7 @@ pub use files_process::{
     MAXIMUM_FILES_ENDPOINT_BYTES,
 };
 mod host_query;
-pub use host_query::{HostQueryRequest, HostQueryResult, MAXIMUM_QUERY_HOSTS};
+pub use host_query::{HostQueryRequest, HostQueryResult, MAXIMUM_QUERY_HOSTS, QueriedHost};
 mod identity;
 mod launch_preferences;
 pub use launch_preferences::{

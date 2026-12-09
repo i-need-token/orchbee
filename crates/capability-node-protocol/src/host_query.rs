@@ -1,10 +1,11 @@
 //! The Server's read of the Terminal Hosts connected to its Worker, for the handshake `query`
-//! answer: each Host's own process entry, relayed without capabilities. How the Worker learns an
-//! entry, and which Hosts it lists, stay with the Worker.
+//! answer: each Host's own process entry, relayed without capabilities, under the epoch the Worker
+//! serves it as, which names the Host its terminals run in. How the Worker learns an entry, and
+//! which Hosts it lists, stay with the Worker.
 
 use orchbee_connection_handshake::{MAXIMUM_PROCESS_CONNECTIONS, ProcessEntry, ProcessRole};
 
-use crate::{OperationId, ProtocolError, WorkerGeneration, WorkerId};
+use crate::{HostEpoch, OperationId, ProtocolError, WorkerGeneration, WorkerId};
 
 /// The most Hosts one reply lists: the handshake's process bound less the Server and its Worker.
 pub const MAXIMUM_QUERY_HOSTS: usize = 256;
@@ -17,12 +18,19 @@ pub struct HostQueryRequest {
     pub worker_generation: WorkerGeneration,
 }
 
+/// One Host's own entry and the epoch its terminals' identities carry.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QueriedHost {
+    pub epoch: HostEpoch,
+    pub entry: ProcessEntry,
+}
+
 /// The entries of the Hosts that answered the Worker in time, in the Worker's order.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HostQueryResult {
     /// The request this result answers, echoed whole.
     pub request: HostQueryRequest,
-    pub hosts: Vec<ProcessEntry>,
+    pub hosts: Vec<QueriedHost>,
 }
 
 impl HostQueryResult {
@@ -34,7 +42,7 @@ impl HostQueryResult {
     /// order.
     pub fn validate(&self) -> Result<(), ProtocolError> {
         let valid = self.hosts.len() <= MAXIMUM_QUERY_HOSTS
-            && self.hosts.iter().all(|host| {
+            && self.hosts.iter().all(|QueriedHost { entry: host, .. }| {
                 host.role == ProcessRole::TerminalHost
                     && host.connections.len() <= MAXIMUM_PROCESS_CONNECTIONS
                     && host.connections.windows(2).all(|pair| match pair {

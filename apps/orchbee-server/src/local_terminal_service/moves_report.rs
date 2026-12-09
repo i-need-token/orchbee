@@ -1,0 +1,103 @@
+//! What the handshake `query` answer reports of the moves of the Worker generation that serves now:
+//! how its move turns ended, and the product terminals still running on Hosts older than it, each
+//! with its Host's version. A replacement generation moves again, so its turns speak for
+//! themselves.
+
+use super::LocalTerminalService;
+use crate::terminal_coordinator::WorkerPlacement;
+use orchbee_capability_node_protocol::{QueriedHost, TerminalId, TerminalMoveToken};
+use orchbee_connection_handshake::ProductVersion;
+use std::{cmp::Ordering, sync::Mutex, time::Instant};
+
+/// How a Worker generation's move turns ended.
+#[derive(Clone, Copy)]
+pub(crate) enum MovesEnd {
+    /// A failed move stopped every later one at `step` for `reason`.
+    Stopped {
+        step: TerminalMoveToken,
+        reason: TerminalMoveToken,
+    },
+    /// The Worker moves no terminal that is left, or answers no more turns.
+    Settled,
+}
+
+/// The Worker generation whose move turns ended, and how.
+#[derive(Default)]
+pub(super) struct MovesEnded(Mutex<Option<(WorkerPlacement, MovesEnd)>>);
+
+impl LocalTerminalService {
+    /// Records that the move turns of `worker` ended as `end`.
+    pub(crate) fn record_moves_end(&self, worker: WorkerPlacement, end: MovesEnd) {
+        if let Ok(mut ended) = self.moves_ended.0.lock() {
+            *ended = Some((worker, end));
+        }
+    }
+
+    /// How the move turns of the Worker generation that serves now ended; `None` while they run,
+    /// or while no generation serves.
+    pub(crate) fn moves_end(&self) -> Option<MovesEnd> {
+        let serving = WorkerPlacement::of(&self.workers.lock().ok()?.request_handle()?)?;
+        let (worker, end) = (*self.moves_ended.0.lock().ok()?)?;
+        (worker == serving).then_some(end)
+    }
+
+    /// The product terminals of the Worker generation that serves now that still run on a Host
+    /// older than it, as the Workbench names them, from its Hosts as listed before `deadline`.
+    pub(crate) fn left_behind_terminals(
+        &self,
+        deadline: Instant,
+    ) -> Vec<orchbee_workbench_protocol::TerminalId> {
+        let hosts = self.connected_hosts(deadline);
+        self.left_behind(&hosts, env!("CARGO_PKG_VERSION"))
+            .into_iter()
+            .filter_map(|(terminal, _)| {
+                orchbee_workbench_protocol::TerminalId::parse(&format!(
+                    "{:032x}",
+                    u128::from_be_bytes(terminal.as_bytes())
+                ))
+                .ok()
+            })
+            .collect()
+    }
+
+    /// The product terminals of the Worker generation that serves now that run on a Host of
+    /// `hosts` older than `version`, the Worker's, each with that Host's version.
+    pub(crate) fn left_behind(
+        &self,
+        hosts: &[QueriedHost],
+        version: &str,
+    ) -> Vec<(TerminalId, ProductVersion)> {
+        let older: Vec<_> = hosts
+            .iter()
+            .filter(|host| {
+                orchbee_local_runtime::compare_product_versions(
+                    host.entry.product_version.as_str(),
+                    version,
+                ) == Ordering::Less
+            })
+            .collect();
+        if older.is_empty() {
+            return Vec::new();
+        }
+        let Some(serving) = self
+            .workers
+            .lock()
+            .ok()
+            .and_then(|workers| workers.request_handle())
+            .and_then(|handle| WorkerPlacement::of(&handle))
+        else {
+            return Vec::new();
+        };
+        let Ok(coordinator) = self.coordinator.lock() else {
+            return Vec::new();
+        };
+        coordinator
+            .worker_terminals(serving)
+            .into_iter()
+            .filter_map(|(terminal, epoch)| {
+                let host = older.iter().find(|host| host.epoch == epoch)?;
+                Some((terminal, host.entry.product_version.clone()))
+            })
+            .collect()
+    }
+}

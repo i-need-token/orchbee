@@ -1744,6 +1744,26 @@
 													"$ref": "#/$defs/move_token"
 												}
 											}
+										},
+										"state": {
+											"enum": ["running", "stopped", "settled"]
+										},
+										"left": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"required": ["terminalId", "version"],
+												"additionalProperties": false,
+												"properties": {
+													"terminalId": {
+														"type": "string",
+														"pattern": "^[0-9a-f]{32}$"
+													},
+													"version": {
+														"$ref": "#/$defs/session_version"
+													}
+												}
+											}
 										}
 									}
 								},

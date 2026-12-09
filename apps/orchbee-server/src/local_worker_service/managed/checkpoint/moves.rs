@@ -4,8 +4,8 @@
 //! each terminal it moved; a Server that ends between turns then leaves no running Host the record
 //! lacks, which would block the Session's recovery, and the next turn, which tells the Worker to
 //! drop a moved terminal's old copy, finds the record naming the new one. The turns end at `Done`,
-//! at `Stopped`, which the Session's `query` then reports, at a turn the Worker declines or cannot
-//! answer, and when the Session stops, after which they never write the record.
+//! at `Stopped`, at a turn the Worker declines or cannot answer, each of which the Session's
+//! `query` then reports, and when the Session stops, after which they never write the record.
 
 use std::{
     io,
@@ -24,7 +24,7 @@ use orchbee_capability_node_protocol::{
 
 use super::bindings::Writer;
 use crate::{
-    local_terminal_service::LocalTerminalService,
+    local_terminal_service::{LocalTerminalService, MovesEnd},
     terminal_coordinator::WorkerPlacement,
     worker_obcn_carrier::{
         WorkerOperationRequest, WorkerOperationResult, WorkerRequestError, WorkerRequestHandle,
@@ -109,7 +109,7 @@ impl Turn {
                 None => return,
             }
             let Ok(request) = self.request() else {
-                return;
+                return self.ended(MovesEnd::Settled);
             };
             match self
                 .handle
@@ -132,16 +132,14 @@ impl Turn {
                         }
                     }
                     TerminalMoveTurnOutcome::Waiting => {}
-                    TerminalMoveTurnOutcome::Done => return,
+                    TerminalMoveTurnOutcome::Done => return self.ended(MovesEnd::Settled),
                     TerminalMoveTurnOutcome::Stopped { step, reason } => {
-                        self.terminals
-                            .record_moves_stopped(self.placement, step, reason);
-                        return;
+                        return self.ended(MovesEnd::Stopped { step, reason });
                     }
                 },
                 Err(WorkerRequestError::Backpressure) => {}
                 // A decline, a lost wire, a replaced generation or an answer of another kind.
-                Ok(_) | Err(_) => return,
+                Ok(_) | Err(_) => return self.ended(MovesEnd::Settled),
             }
             // At once, so a Server that ends before the next turn leaves a record naming the Host
             // this turn started and the copy it moved; one that waits now is written before the
@@ -150,6 +148,11 @@ impl Turn {
                 return;
             }
         }
+    }
+
+    /// Records that no later turn moves a terminal of this generation.
+    fn ended(&self, end: MovesEnd) {
+        self.terminals.record_moves_end(self.placement, end);
     }
 
     /// Writes the binding record: whether it was written, or `None` once the turns stopped.

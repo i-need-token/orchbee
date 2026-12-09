@@ -52,7 +52,8 @@ mod controller_connection;
 mod controller_focus;
 mod current_directory;
 mod file_bar;
-mod moves_stopped;
+mod moves_report;
+pub(crate) use moves_report::MovesEnd;
 mod operation_maintenance;
 mod other_machine;
 mod panel_agent;
@@ -116,7 +117,7 @@ pub(crate) struct LocalTerminalService {
     agent_resume: agent_resume::AgentResume,
     agent_start_delivery: agent_start_delivery::AgentStartDelivery,
     agent_confirmations: agent_confirmation::AgentConfirmations,
-    moves_stopped: moves_stopped::MovesStopped,
+    moves_ended: moves_report::MovesEnded,
     #[cfg(windows)]
     plugin_hooks: plugins::PluginHooks,
     worktree_maintenance: operation_maintenance::OperationMaintenance,
@@ -176,7 +177,7 @@ impl LocalTerminalService {
             agent_resume: agent_resume::AgentResume::default(),
             agent_start_delivery: agent_start_delivery::AgentStartDelivery::default(),
             agent_confirmations: agent_confirmation::AgentConfirmations::default(),
-            moves_stopped: moves_stopped::MovesStopped::default(),
+            moves_ended: moves_report::MovesEnded::default(),
             #[cfg(windows)]
             plugin_hooks: plugins::PluginHooks::default(),
             worktree_maintenance: operation_maintenance::OperationMaintenance::new(

@@ -1,10 +1,11 @@
-//! Starts a terminal of a Panel again on another machine. It reaches that machine; for a change
-//! that asks first, it reads whether the terminal runs anything beyond an idle shell, as a
-//! conditional Close reads it; it chooses the folder the new terminal starts in there: the old
-//! terminal's folder, else its Workspace's, at the same place under that machine's home, else the
-//! same folder, else that home; and it launches the new terminal in a fresh Presentation in the old
-//! one's place, whose terminal the maintenance turn then stops. It holds no gate while it reaches a
-//! machine, reads a terminal or asks a Worker about a folder.
+//! Starts a terminal of a Panel again on another machine, or on its own when it still runs on a
+//! Terminal Host older than its Worker. It reaches that machine; for a change that asks first, it
+//! reads whether the terminal runs anything beyond an idle shell, as a conditional Close reads it;
+//! it chooses the folder the new terminal starts in there: the old terminal's folder, else its
+//! Workspace's, at the same place under that machine's home, else the same folder, else that home;
+//! and it launches the new terminal in a fresh Presentation in the old one's place, whose terminal
+//! the maintenance turn then stops. It holds no gate while it reaches a machine, reads a terminal,
+//! asks the Worker about its Hosts or asks a Worker about a folder.
 
 use super::{
     LocalTerminalService, create_reference, lease_expiry, placement,
@@ -15,10 +16,13 @@ use crate::terminal_coordinator::{Completion, CreateInputs, WorkerPlacement};
 use orchbee_client_server_protocol::WorkingDirectory;
 use orchbee_server::WorkbenchTabCloseMemberRuntime;
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason,
+    ProtocolVersion, TerminalId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchPlacement,
 };
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// How long a restart in place waits for the Worker to list its Hosts.
+const HOSTS_DUE: Duration = Duration::from_secs(1);
 
 impl LocalTerminalService {
     /// Executes `command`, a `panel.set-machine` or `panel.set-machine-if-idle`.
@@ -29,19 +33,24 @@ impl LocalTerminalService {
         let busy = |command: &WorkbenchCommand| {
             unavailable(command, WorkbenchCommandUnavailableReason::ServerBusy)
         };
-        let (probe, handles) = {
-            let Ok(workers) = self.workers.lock() else {
-                return Ok(busy(&command));
-            };
-            let handles = workers.serving_handles();
-            let serving: Vec<_> = handles.iter().filter_map(WorkerPlacement::of).collect();
-            let Ok(coordinator) = self.coordinator.lock() else {
-                return Ok(busy(&command));
-            };
-            match coordinator.panel_machine_probe(&command, &serving) {
-                Ok(probe) => (probe, handles),
-                Err(result) => return Ok(*result),
+        let (probe, handles) = match self.probe_panel_machine(&command, &[]) {
+            Ok(found) => found,
+            // A terminal on this computer starts again here only while it runs on a Host older
+            // than its Worker, which only the Worker's Hosts tell.
+            Err(result)
+                if matches!(result.outcome, WorkbenchCommandOutcome::Unchanged { .. })
+                    && to_this_computer(&command) =>
+            {
+                let left = self.left_behind_terminals(Instant::now() + HOSTS_DUE);
+                if left.is_empty() {
+                    return Ok(*result);
+                }
+                match self.probe_panel_machine(&command, &left) {
+                    Ok(found) => found,
+                    Err(result) => return Ok(*result),
+                }
             }
+            Err(result) => return Ok(*result),
         };
         let target = match self.reach_placement(probe.change.target()) {
             Ok(target) => target,
@@ -124,6 +133,44 @@ impl LocalTerminalService {
             .map_err(|_poison| PostcommitCoordinationError)?;
         coordinator.complete_panel_machine(pending, completion, current)
     }
+
+    /// The change `command` makes, with the Session's serving Workers' handles, where `left`
+    /// names the terminals still running on a Host older than their Worker; its answer otherwise.
+    fn probe_panel_machine(
+        &self,
+        command: &WorkbenchCommand,
+        left: &[TerminalId],
+    ) -> Result<
+        (
+            crate::session_coordinator::PanelMachineProbe,
+            Vec<crate::worker_obcn_carrier::WorkerRequestHandle>,
+        ),
+        Box<WorkbenchCommandResult>,
+    > {
+        let busy = || {
+            Box::new(unavailable(
+                command,
+                WorkbenchCommandUnavailableReason::ServerBusy,
+            ))
+        };
+        let workers = self.workers.lock().map_err(|_| busy())?;
+        let handles = workers.serving_handles();
+        let serving: Vec<_> = handles.iter().filter_map(WorkerPlacement::of).collect();
+        let coordinator = self.coordinator.lock().map_err(|_| busy())?;
+        coordinator
+            .panel_machine_probe(command, &serving, left)
+            .map(|probe| (probe, handles))
+    }
+}
+
+/// Whether `command` starts its terminal again on this computer.
+fn to_this_computer(command: &WorkbenchCommand) -> bool {
+    matches!(
+        &command.action,
+        WorkbenchAction::PanelSetMachine { machine, .. }
+            | WorkbenchAction::PanelSetMachineIfIdle { machine, .. }
+            if *machine == WorkbenchPlacement::Local
+    )
 }
 
 fn unavailable(

@@ -44,7 +44,8 @@ pub(super) enum Refused {
     Ineligible(&'static str),
     /// A later turn may pass.
     Passing(&'static str),
-    /// The step failed, which stops moves.
+    /// The step failed: the terminal stays where it runs, and unless the move was undone whole,
+    /// moves stop.
     Failed(&'static str),
 }
 
@@ -75,10 +76,13 @@ pub(super) struct Moved {
 /// How a move ended.
 pub(super) enum Ended {
     Moved(Moved),
-    /// Nothing moved: the step that stopped it and why.
+    /// Nothing moved: the step that stopped it and why, and whether the terminal runs on its old
+    /// Host as before, with nothing of the move left on the new one: a refusal before any effect,
+    /// or an abort whose every step was answered.
     Refused {
         step: &'static str,
         refused: Refused,
+        undone: bool,
     },
 }
 
@@ -124,6 +128,7 @@ impl Move<'_> {
                 return Ok(Ended::Refused {
                     step: "quiesce",
                     refused,
+                    undone: true,
                 });
             }
         };
@@ -265,8 +270,8 @@ impl Move<'_> {
 
     /// Undoes a move before its claim: the new Host discards what it imported, and the old Host
     /// resumes the terminal. A claim either answer reveals completes the move instead. A step
-    /// refused here stops moves and leaves the rest to the mark's and the import's deadlines; only
-    /// answers that contradict each other end the Worker.
+    /// refused here leaves the move not undone, which stops moves, and leaves the rest to the
+    /// mark's and the import's deadlines; only answers that contradict each other end the Worker.
     fn abort(
         &self,
         step: &'static str,
@@ -276,7 +281,7 @@ impl Move<'_> {
     ) -> Result<Ended, Box<dyn Error>> {
         let creation = CreationId::from_bytes(self.from.creation_id().as_bytes())?;
         let terminal = TerminalId::from_bytes(self.from.terminal_id().as_bytes())?;
-        // The abort step that was refused, which stops moves.
+        // The abort step that was refused, which leaves the move not undone.
         let mut undone: Result<(), (&'static str, Refused)> = Ok(());
         let mut discarded = false;
         if let Some(imported) = imported {
@@ -327,7 +332,11 @@ impl Move<'_> {
             }
         }
         match undone {
-            Ok(()) => Ok(Ended::Refused { step, refused }),
+            Ok(()) => Ok(Ended::Refused {
+                step,
+                refused,
+                undone: true,
+            }),
             // The move's own refusal is recorded first; the refused abort step stops moves, and
             // the mark's and the import's deadlines settle what it left.
             Err((undo, failed)) => {
@@ -340,6 +349,7 @@ impl Move<'_> {
                 Ok(Ended::Refused {
                     step: undo,
                     refused: failed,
+                    undone: false,
                 })
             }
         }

@@ -53,6 +53,7 @@ impl super::CliText {
             "restart" => ("Restart for the update", "为更新重启"),
             "restartStaying" => ("Terminals that can't move", "无法转移的终端"),
             "movesStopped" => ("Terminal moves stopped", "终端转移已停止"),
+            "movesSettled" => ("Terminal moves finished", "终端转移已结束"),
             "step" => ("Failed step", "失败的步骤"),
             "left" => (
                 "Terminals on older Terminal Hosts",

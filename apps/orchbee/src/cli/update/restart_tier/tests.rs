@@ -14,7 +14,7 @@ fn component(id: &str) -> Component {
     }
 }
 
-fn query(stopped: bool) -> QueryResult {
+fn query(session: &str, stopped: bool) -> QueryResult {
     let entry = |role, version: &str, pid, terminals| ProcessEntry {
         role,
         product_version: ProductVersion::new(version).unwrap(),
@@ -36,11 +36,11 @@ fn query(stopped: bool) -> QueryResult {
     }
     QueryResult::new(
         vec![
-            entry(ProcessRole::Server, "2.0.0", 7, 0),
-            entry(ProcessRole::Worker, "2.0.0", 8, 0),
+            entry(ProcessRole::Server, session, 7, 0),
+            entry(ProcessRole::Worker, session, 8, 0),
             entry(ProcessRole::TerminalHost, "1.9.0", 10, 24),
             entry(ProcessRole::TerminalHost, "1.8.0", 11, 0),
-            entry(ProcessRole::TerminalHost, "2.0.0", 12, 3),
+            entry(ProcessRole::TerminalHost, session, 12, 3),
         ],
         Some(true),
         extensions,
@@ -48,11 +48,12 @@ fn query(stopped: bool) -> QueryResult {
     .unwrap()
 }
 
-/// A Host older than the Worker that still runs terminals after a failed move stopped the Worker's
-/// moves recommends the restart whose Worker moves them again; without the stop, or without
-/// terminals, it asks for nothing.
+/// A Host older than the Worker that still runs terminals after a failed move stopped the moves of
+/// an older Session recommends the restart whose active Worker moves them again. Production: a
+/// Session that already ran the active version was recommended a restart for them, whose Worker
+/// failed alike on every Update press; it now asks for nothing, as it does without the stop.
 #[test]
-fn terminals_left_behind_by_stopped_moves_recommend_a_restart() {
+fn terminals_left_behind_recommend_a_restart_only_of_an_older_session() {
     let components = ["client", "server", "worker", "terminal-host"].map(component);
     let tiers = |restart: &Restart| {
         restart
@@ -61,16 +62,16 @@ fn terminals_left_behind_by_stopped_moves_recommend_a_restart() {
             .map(|host| (host.pid.get(), host.tier))
             .collect::<Vec<_>>()
     };
-    let stopped = evaluate(&components, &query(true));
-    assert_eq!(stopped.tier, Tier::Recommended);
+    let older = evaluate(&components, &query("1.9.5", true));
     assert_eq!(
-        tiers(&stopped),
+        tiers(&older),
         [(10, Tier::Recommended), (11, Tier::None), (12, Tier::None)]
     );
-    let moving = evaluate(&components, &query(false));
+    let none = [(10, Tier::None), (11, Tier::None), (12, Tier::None)];
+    let active = evaluate(&components, &query("2.0.0", true));
+    assert_eq!(active.tier, Tier::None);
+    assert_eq!(tiers(&active), none);
+    let moving = evaluate(&components, &query("2.0.0", false));
     assert_eq!(moving.tier, Tier::None);
-    assert_eq!(
-        tiers(&moving),
-        [(10, Tier::None), (11, Tier::None), (12, Tier::None)]
-    );
+    assert_eq!(tiers(&moving), none);
 }

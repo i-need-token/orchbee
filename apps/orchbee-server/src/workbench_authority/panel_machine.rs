@@ -1,16 +1,18 @@
 //! Starts a terminal of a Panel again on another machine: its main terminal, whose machine the
-//! Panel's is, or one of its child terminals. A fresh Presentation in the same place shows the new
-//! terminal and records its machine while that differs from its Workspace's, so no Client takes the
-//! new terminal for the one it showed; the Panel's other terminals keep running where they run. It
-//! is decided against the terminal's current machine rather than a revision fence, and nothing is
-//! journaled: a repeat after success finds the terminal on that machine already and changes
-//! nothing. It neither reaches a machine nor starts or stops a terminal.
+//! Panel's is, or one of its child terminals; or again on its own machine when it still runs on a
+//! Terminal Host older than its Worker, which a failed move left it on. A fresh Presentation in the
+//! same place shows the new terminal and records its machine while that differs from its
+//! Workspace's, so no Client takes the new terminal for the one it showed; the Panel's other
+//! terminals keep running where they run. It is decided against the terminal's current machine
+//! and Host rather than a revision fence, and nothing is journaled: a repeat after success finds
+//! the terminal on that machine and its Worker's Host already and changes nothing. It neither
+//! reaches a machine nor starts or stops a terminal.
 
 use super::{PlanFailure, WorkbenchAuthority, WorkbenchGrant, result, unavailable};
 use crate::workbench_projection::PreparedProjectionAdvance;
 use orchbee_workbench_protocol::{
     ContractError, PanelNode, Presentation, PresentationBinding, PresentationLaunchProgram,
-    TerminalPresentationId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    TerminalId, TerminalPresentationId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchDirectoryPath,
     WorkbenchPanelId, WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRejectionReason,
     WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId, serialize_document,
@@ -94,7 +96,7 @@ impl PanelMachineChange {
 #[derive(Debug)]
 pub enum PanelMachinePreflight {
     /// Its answer, which needs no machine: a refusal, or `unchanged` for a terminal that runs on
-    /// that machine already.
+    /// that machine already and is not left behind on an older Host.
     Answered(WorkbenchCommandResult),
     /// The change, once the machine it goes to is reached.
     Change(PanelMachineChange),
@@ -132,13 +134,16 @@ impl PreparedPanelMachine<'_> {
 }
 
 impl WorkbenchAuthority {
-    /// What `command`, a `panel.set-machine` or `panel.set-machine-if-idle`, would change. The
-    /// Session releases its gates while the caller reaches the machine and repeats this at commit.
+    /// What `command`, a `panel.set-machine` or `panel.set-machine-if-idle`, would change. `left`
+    /// names the terminals that still run on a Host older than their Worker, which start again on
+    /// the machine they run on. The Session releases its gates while the caller reaches the
+    /// machine and repeats this at commit.
     #[must_use]
     pub fn preflight_panel_machine(
         &self,
         grant: Option<&WorkbenchGrant>,
         command: &WorkbenchCommand,
+        left: &[TerminalId],
     ) -> PanelMachinePreflight {
         if !grant.is_some_and(|grant| {
             grant.session_id == *self.session_id()
@@ -154,7 +159,7 @@ impl WorkbenchAuthority {
         if let Some(response) = self.command_preflight(command) {
             return PanelMachinePreflight::Answered(response);
         }
-        match self.panel_machine_change(command) {
+        match self.panel_machine_change(command, left) {
             Ok(change) => PanelMachinePreflight::Change(change),
             Err(outcome) => PanelMachinePreflight::Answered(result(command, *outcome)),
         }
@@ -178,7 +183,15 @@ impl WorkbenchAuthority {
                 unavailable(WorkbenchCommandUnavailableReason::ServerBusy),
             ))
         };
-        match self.preflight_panel_machine(grant, command) {
+        // A restart in place stays admitted for the terminal the caller found left behind.
+        let left = change
+            .replaces
+            .as_ref()
+            .filter(|_| change.current == change.target)
+            .map_or(&[][..], |binding| {
+                std::slice::from_ref(&binding.terminal_id)
+            });
+        match self.preflight_panel_machine(grant, command, left) {
             PanelMachinePreflight::Answered(response) => return Err(Box::new(response)),
             PanelMachinePreflight::Change(current) if current.same_terminal(change) => {}
             // The terminal or its machine changed since the caller reached the machine.
@@ -249,6 +262,7 @@ impl WorkbenchAuthority {
     fn panel_machine_change(
         &self,
         command: &WorkbenchCommand,
+        left: &[TerminalId],
     ) -> Result<PanelMachineChange, Box<WorkbenchCommandOutcome>> {
         let (WorkbenchAction::PanelSetMachine {
             terminal_context_id,
@@ -306,7 +320,11 @@ impl WorkbenchAuthority {
             )));
         }
         let current = presentation.placement(&placement);
-        if current == *machine {
+        let left_behind = presentation
+            .binding
+            .as_ref()
+            .is_some_and(|binding| left.contains(&binding.terminal_id));
+        if current == *machine && !left_behind {
             return Err(Box::new(WorkbenchCommandOutcome::Unchanged {
                 revision: snapshot.revision,
             }));

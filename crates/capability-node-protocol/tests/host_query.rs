@@ -1,6 +1,7 @@
 use orchbee_capability_node_protocol::{
-    CapabilityNodeMessage as Message, HostQueryRequest, HostQueryResult, MAXIMUM_QUERY_HOSTS,
-    OperationId, WorkerGeneration, WorkerId, decode_message, encode_message, read_message,
+    CapabilityNodeMessage as Message, HostEpoch, HostQueryRequest, HostQueryResult,
+    MAXIMUM_QUERY_HOSTS, OperationId, QueriedHost, WorkerGeneration, WorkerId, decode_message,
+    encode_message, read_message,
 };
 use orchbee_connection_handshake::{
     Build, CapabilitySet, CohortIdentity, ConnectionEntry, ContractName, EnvironmentName,
@@ -64,6 +65,14 @@ fn small_host(state: ProcessState) -> ProcessEntry {
     }
 }
 
+/// `entry` as the Worker lists it, under an epoch of its own.
+fn queried(entry: ProcessEntry) -> QueriedHost {
+    QueriedHost {
+        epoch: HostEpoch::from_bytes([entry.pid.get().to_be_bytes()[3].max(1); 16]).unwrap(),
+        entry,
+    }
+}
+
 fn roundtrip(message: &Message) {
     let frame = encode_message(message).unwrap();
     assert_eq!(&decode_message(&frame).unwrap(), message);
@@ -85,12 +94,12 @@ fn host_query_messages_roundtrip_up_to_256_largest_entries_on_both_readers() {
     ] {
         roundtrip(&Message::HostQueryResult(HostQueryResult {
             request: request(),
-            hosts: vec![small_host(state)],
+            hosts: vec![queried(small_host(state))],
         }));
     }
     let largest = Message::HostQueryResult(HostQueryResult {
         request: request(),
-        hosts: (1..=256).map(largest_host).collect(),
+        hosts: (1..=256).map(|pid| queried(largest_host(pid))).collect(),
     });
     roundtrip(&largest);
     assert_eq!(MAXIMUM_QUERY_HOSTS, 256);
@@ -99,6 +108,7 @@ fn host_query_messages_roundtrip_up_to_256_largest_entries_on_both_readers() {
 #[test]
 fn host_query_results_refuse_entries_the_server_cannot_list() {
     let refused = |hosts: Vec<ProcessEntry>| {
+        let hosts = hosts.into_iter().map(queried).collect();
         let result = HostQueryResult {
             request: request(),
             hosts,
@@ -149,17 +159,19 @@ fn malformed_host_query_records_are_refused() {
     assert!(decode_message(&request_frame).is_err());
     let record = encode_message(&Message::HostQueryResult(HostQueryResult {
         request: request(),
-        hosts: vec![small_host(ProcessState::Ready)],
+        hosts: vec![queried(small_host(ProcessState::Ready))],
     }))
     .unwrap();
-    // The prefix is 12 bytes, the echoed request 40 and the count 2; the one entry follows.
-    const ENTRY: usize = 54;
+    // The prefix is 12 bytes, the echoed request 40 and the count 2; the one entry follows, its
+    // 16-byte epoch first.
+    const ENTRY: usize = 54 + 16;
     type Corruption = fn(&mut Vec<u8>);
-    let cases: [(&str, Corruption); 11] = [
-        ("record version", |bad| bad[5] = 2),
+    let cases: [(&str, Corruption); 12] = [
+        ("record version", |bad| bad[5] = 1),
         ("length beyond the bound", |bad| bad[8] = 0xff),
         ("zero Worker generation", |bad| bad[44..52].fill(0)),
         ("count past the entries", |bad| bad[53] = 2),
+        ("zero epoch", |bad| bad[54..ENTRY].fill(0)),
         ("zero PID", |bad| bad[ENTRY + 3] = 0),
         ("unknown state", |bad| bad[ENTRY + 4] = 4),
         ("empty version", |bad| bad[ENTRY + 9] = 0),
