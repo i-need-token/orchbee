@@ -891,12 +891,11 @@ impl RetainedSessionRecord {
             })
             .collect()
     }
-    /// Frees Host `slot` of this generation while the Host it registers is gone, for a replacement
-    /// Worker that keeps no Host there: that Host ended before any terminal settled and no Keeper
+    /// Frees Host `slot` of this generation while the Host it registers is gone, for an adoption
+    /// that keeps no Host there: that Host ended while no settled terminal ran in it and no Keeper
     /// holds its programs, so a later Host may start in the slot. Answers whether the slot is free
     /// once the record's writer lock, waited for until `deadline`, is held: a slot no Host was ever
     /// started in already is, and a running, spawning or unobservable Host keeps it.
-    #[cfg(unix)]
     pub fn release_gone_host(&self, slot: crate::HostSlot, deadline: Instant) -> io::Result<bool> {
         use crate::process_registration::{ProcessRole, Registration};
         let _writer = self.writer_before(deadline)?;

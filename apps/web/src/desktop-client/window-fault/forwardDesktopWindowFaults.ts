@@ -1,5 +1,7 @@
 import {
 	DESKTOP_WINDOW_FAULT_WINDOW_MESSAGE,
+	DesktopWindowFaultErrorClassSchema,
+	type DesktopWindowFaultErrorClass,
 	type DesktopWindowFaultSite,
 } from '@orchbee/desktop-client-protocol';
 
@@ -12,16 +14,34 @@ function siteOf(fault: unknown, uncontained: DesktopWindowFaultSite): DesktopWin
 	return site;
 }
 
+function errorClassOf(fault: unknown): DesktopWindowFaultErrorClass {
+	if (fault === null || fault === undefined) return 'none';
+	if (!(fault instanceof Error)) return 'non-error';
+	try {
+		const errorClass = DesktopWindowFaultErrorClassSchema.safeParse(fault.constructor.name);
+		// The lowercase tokens name no constructor: a page class named like one is another class.
+		return errorClass.success && /^[A-Z]/u.test(errorClass.data) ? errorClass.data : 'other-error';
+	} catch {
+		// A value whose own getters throw keeps the generic class.
+		return 'other-error';
+	}
+}
+
 /**
  * Tells Main, through the preload, the site of every fault this document contained or let escape,
- * so it lasts in the daily diagnostic log beyond the developer console. Contained faults arrive as
- * the error events `reportError` dispatches; only the site is sent, never a message or stack.
+ * and the class of an uncaught error, so they last in the daily diagnostic log beyond the developer
+ * console. Contained faults arrive as the error events `reportError` dispatches; only closed tokens
+ * are sent, never a message or stack.
  */
 export function forwardDesktopWindowFaults(targetWindow: Window): void {
-	const post = (site: DesktopWindowFaultSite): void => {
+	const post = (site: DesktopWindowFaultSite, errorClass?: DesktopWindowFaultErrorClass): void => {
 		try {
 			targetWindow.postMessage(
-				{ site, type: DESKTOP_WINDOW_FAULT_WINDOW_MESSAGE },
+				{
+					...(errorClass === undefined ? {} : { errorClass }),
+					site,
+					type: DESKTOP_WINDOW_FAULT_WINDOW_MESSAGE,
+				},
 				targetWindow.location.origin,
 			);
 		} catch {
@@ -29,7 +49,10 @@ export function forwardDesktopWindowFaults(targetWindow: Window): void {
 		}
 	};
 	targetWindow.addEventListener('error', (event) => {
-		if (event instanceof ErrorEvent) post(siteOf(event.error, 'uncaught-error'));
+		if (!(event instanceof ErrorEvent)) return;
+		const site = siteOf(event.error, 'uncaught-error');
+		if (site === 'uncaught-error') post(site, errorClassOf(event.error));
+		else post(site);
 	});
 	targetWindow.addEventListener('unhandledrejection', (event) => {
 		post(siteOf(event.reason, 'unhandled-rejection'));

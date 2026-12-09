@@ -1,4 +1,7 @@
-import type { DesktopWindowFaultSite } from '@orchbee/desktop-client-protocol';
+import type {
+	DesktopWindowFaultErrorClass,
+	DesktopWindowFaultSite,
+} from '@orchbee/desktop-client-protocol';
 
 import type { DesktopDiagnosticRecorder } from './DesktopDiagnosticLog';
 
@@ -39,7 +42,7 @@ export class DesktopWindowFaultLog {
 		this.#clock = clock;
 	}
 
-	record(site: DesktopWindowFaultSite): void {
+	record(site: DesktopWindowFaultSite, errorClass?: DesktopWindowFaultErrorClass): void {
 		const now = this.#clock.now();
 		if (now - this.#periodStart >= PERIOD_MILLISECONDS) {
 			this.#flush();
@@ -48,7 +51,8 @@ export class DesktopWindowFaultLog {
 		}
 		if (this.#recorded < RECORDS_PER_PERIOD) {
 			this.#recorded += 1;
-			this.#recordEvent('warning', 'window-fault', { site });
+			if (errorClass === undefined) this.#recordEvent('warning', 'window-fault', { site });
+			else this.#recordEvent('warning', 'window-fault', { errorClass, site });
 			return;
 		}
 		this.#dropped += 1;

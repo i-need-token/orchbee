@@ -252,7 +252,7 @@ fn main() -> ExitCode {
                 output
             }
             Ok(invocation::Request::ServerRestart { format }) => {
-                diagnostic_events::activation_started("server-restart");
+                diagnostic_events::restart_started();
                 let output = cli::server_restart(format, locale);
                 diagnostic_events::activation_finished("server-restart-finished", output.status);
                 output

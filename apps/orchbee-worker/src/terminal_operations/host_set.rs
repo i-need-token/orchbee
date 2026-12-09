@@ -57,6 +57,23 @@ impl HeldHost {
     fn serves(&self, epoch: HostEpoch) -> bool {
         !self.drained() && epoch.as_bytes() == *self.connection.host_epoch().as_bytes()
     }
+
+    /// Whether its process exited, or exits within `bound`; an unmanaged Host's never proves so.
+    fn exited_within(&mut self, bound: std::time::Duration) -> bool {
+        let Some(managed) = self.managed.as_mut() else {
+            return false;
+        };
+        let deadline = Instant::now() + bound;
+        loop {
+            match managed.exited() {
+                Ok(true) => return true,
+                Ok(false) if Instant::now() < deadline => {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                Ok(false) | Err(_) => return false,
+            }
+        }
+    }
 }
 
 /// How a managed Worker starts its own Host: its cohort, the Session runtime folder, and the Agent
@@ -264,12 +281,16 @@ impl<'a> HostSet<'a> {
 
     /// Waits for the Server's next request while taking every Host's events, until `idle` passes,
     /// writing readiness hints as `hints` says. A drained Host that ends meanwhile is dropped, and
-    /// its slot freed.
+    /// its slot freed; so is an older Host that ends on its own while the Worker holds its own Host,
+    /// once its process exited, when it runs no program and `bound` says no binding names a terminal
+    /// of its epoch: the terminals it held were quarantined, so no person could reach them. Any
+    /// other Host that ends fails the receive.
     pub(super) fn receive(
         &mut self,
         server: &UnixStream,
         idle: Option<Instant>,
         hints: super::server_transport::Hints,
+        bound: impl Fn([u8; 16]) -> bool,
     ) -> Result<
         Option<(
             orchbee_capability_node_protocol::CapabilityNodeMessage,
@@ -277,16 +298,24 @@ impl<'a> HostSet<'a> {
         )>,
         orchbee_capability_node_protocol::ReadMessageError,
     > {
+        let own = self.own().is_some();
         let watched: Vec<_> = self
             .hosts
             .iter()
             .map(|held| super::server_transport::Watched {
                 connection: &held.connection,
-                may_end: held.drained(),
+                may_end: held.drained()
+                    || (own
+                        && !held.own
+                        && !held.connection.runs_programs()
+                        && !bound(*held.connection.host_epoch().as_bytes())),
             })
             .collect();
         let among = super::server_transport::receive_among(server, &watched, idle, hints)?;
         for index in among.ended.into_iter().rev() {
+            if !self.hosts[index].drained() && !self.hosts[index].exited_within(END_BOUND) {
+                return Err(super::peer_closed().into());
+            }
             let held = self.hosts.remove(index);
             self.end_drained(held);
         }
@@ -539,27 +568,21 @@ impl HostSet<'_> {
         checked
     }
 
-    /// Frees the slot of `held`, a drained Host whose connection ended, in the Session record once
-    /// its process exited.
-    fn end_drained(&self, held: HeldHost) {
-        let Some(mut managed) = held.managed else {
+    /// Frees the slot of `held`, a Host whose connection ended as a drained one's does, in the
+    /// Session record once its process exited.
+    fn end_drained(&self, mut held: HeldHost) {
+        if held.managed.is_none() {
             return;
-        };
-        let deadline = Instant::now() + END_BOUND;
-        let exited = loop {
-            match managed.exited() {
-                Ok(true) => break true,
-                Ok(false) if Instant::now() < deadline => {
-                    std::thread::sleep(std::time::Duration::from_millis(10));
-                }
-                Ok(false) | Err(_) => break false,
-            }
-        };
+        }
+        let exited = held.exited_within(END_BOUND);
         let released = exited
             && self.starter.as_ref().is_some_and(|starter| {
-                managed.host_identity().is_ok_and(|process| {
-                    crate::host_adoption::release_slot(starter.runtime, held.slot, process)
-                })
+                held.managed
+                    .as_ref()
+                    .and_then(|managed| managed.host_identity().ok())
+                    .is_some_and(|process| {
+                        crate::host_adoption::release_slot(starter.runtime, held.slot, process)
+                    })
             });
         crate::diagnostic_events::host_drained(held.slot.index(), released);
     }

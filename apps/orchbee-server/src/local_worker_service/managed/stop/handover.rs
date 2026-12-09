@@ -114,7 +114,11 @@ impl Restart {
         let held = self.held.as_ref().map(|held| held.ticket == ticket);
         let (answer, next) = match (step, held) {
             (HandoverStep::Prepare, Some(true)) => (HandoverOutcome::Prepared, None),
-            (HandoverStep::Prepare | HandoverStep::Abort, Some(false)) => {
+            (HandoverStep::Prepare, Some(false)) => {
+                Refused::by(HandoverRefusal::Busy, "other-restart").record();
+                (HandoverOutcome::Refused(HandoverRefusal::Busy), None)
+            }
+            (HandoverStep::Abort, Some(false)) => {
                 (HandoverOutcome::Refused(HandoverRefusal::Busy), None)
             }
             (HandoverStep::Prepare, None) => {
@@ -124,7 +128,10 @@ impl Restart {
                         record("prepared");
                         (HandoverOutcome::Prepared, None)
                     }
-                    Err(refusal) => (HandoverOutcome::Refused(refusal), None),
+                    Err(refused) => {
+                        refused.record();
+                        (HandoverOutcome::Refused(refused.refusal), None)
+                    }
                 }
             }
             (HandoverStep::Commit, Some(true)) => {
@@ -377,6 +384,45 @@ enum Decided {
     Committed,
 }
 
+/// A `prepare` refused: the answer, the check that refused it, as the `handover` record's `check`
+/// names it, and the error kind behind a check whose read or open failed.
+struct Refused {
+    refusal: HandoverRefusal,
+    check: &'static str,
+    error: Option<io::ErrorKind>,
+}
+
+impl Refused {
+    const fn by(refusal: HandoverRefusal, check: &'static str) -> Self {
+        Self {
+            refusal,
+            check,
+            error: None,
+        }
+    }
+
+    fn failed(refusal: HandoverRefusal, check: &'static str, error: &io::Error) -> Self {
+        Self {
+            refusal,
+            check,
+            error: Some(error.kind()),
+        }
+    }
+
+    /// Writes `handover` with step `refused`, which says why the requester's restart was refused.
+    fn record(&self) {
+        let mut fields = vec![
+            ("step", LogValue::Token("refused")),
+            ("refusal", LogValue::Token(self.refusal.as_str())),
+            ("check", LogValue::Token(self.check)),
+        ];
+        if let Some(kind) = self.error {
+            fields.push(("error", LogValue::from(kind)));
+        }
+        orchbee_local_runtime::log_event(LogLevel::Warning, "handover", &fields);
+    }
+}
+
 /// Holds the Session for `ticket`'s successor and releases the store and the Worker to it.
 fn prepare(
     owners: &mut Owners,
@@ -384,41 +430,68 @@ fn prepare(
     clients: &ManagedClients,
     watch: &mut Watch<'_>,
     ticket: HandoverTicket,
-) -> Result<Held, HandoverRefusal> {
-    if shutdown.ending() || shutdown.offer_state() != ProcessState::Ready {
-        return Err(HandoverRefusal::Busy);
+) -> Result<Held, Refused> {
+    if shutdown.ending() {
+        return Err(Refused::by(HandoverRefusal::Busy, "ending"));
+    }
+    if shutdown.offer_state() != ProcessState::Ready {
+        return Err(Refused::by(HandoverRefusal::Busy, "not-ready"));
     }
     let successor = match owners.session_record.successor() {
-        Ok(Some(successor))
-            if successor.ticket() == *ticket.as_bytes() && successor.worker_recorded() =>
-        {
-            successor
+        Ok(Some(successor)) if successor.ticket() != *ticket.as_bytes() => {
+            return Err(Refused::by(HandoverRefusal::NotRecorded, "other-ticket"));
         }
-        _ => return Err(HandoverRefusal::NotRecorded),
+        Ok(Some(successor)) if !successor.worker_recorded() => {
+            return Err(Refused::by(
+                HandoverRefusal::NotRecorded,
+                "worker-unrecorded",
+            ));
+        }
+        Ok(Some(successor)) => successor,
+        Ok(None) => return Err(Refused::by(HandoverRefusal::NotRecorded, "no-successor")),
+        Err(error) => {
+            return Err(Refused::failed(
+                HandoverRefusal::NotRecorded,
+                "successor-unreadable",
+                &error,
+            ));
+        }
     };
     // The hold ends the pair should the record keep naming this generation, so it needs the right.
-    let endable =
-        |process: io::Result<Option<ExactProcess>>| process?.map(ExactProcess::endable).transpose();
-    let (Ok(Some(server)), Ok(Some(worker))) = (
-        endable(ExactProcess::successor_server(&successor)),
-        endable(ExactProcess::successor_worker(&successor)),
-    ) else {
-        return Err(HandoverRefusal::NotRecorded);
+    let endable = |process: io::Result<Option<ExactProcess>>, role: [&'static str; 2]| match process
+        .and_then(|process| process.map(ExactProcess::endable).transpose())
+    {
+        Ok(Some(process)) => Ok(process),
+        Ok(None) => Err(Refused::by(HandoverRefusal::NotRecorded, role[0])),
+        Err(error) => Err(Refused::failed(
+            HandoverRefusal::NotRecorded,
+            role[1],
+            &error,
+        )),
     };
+    let server = endable(
+        ExactProcess::successor_server(&successor),
+        ["successor-server-gone", "successor-server-unopened"],
+    )?;
+    let worker = endable(
+        ExactProcess::successor_worker(&successor),
+        ["successor-worker-gone", "successor-worker-unopened"],
+    )?;
     if owners.checkpoint.is_none()
         || !owners.handle.is_active()
         || owners.carrier.is_finished()
         || !matches!(owners.worker.try_wait(), Ok(None))
     {
-        return Err(HandoverRefusal::WorkerUnavailable);
+        return Err(Refused::by(HandoverRefusal::WorkerUnavailable, "worker"));
     }
-    let worker_id = checkpoint_worker(&owners.handle).map_err(|_| HandoverRefusal::Busy)?;
+    let worker_id = checkpoint_worker(&owners.handle)
+        .map_err(|error| Refused::failed(HandoverRefusal::Busy, "worker-id", &error))?;
     hold(owners, shutdown, clients)?;
-    if let Err(refusal) = capture(owners, shutdown, &worker_id) {
+    if let Err(refused) = capture(owners, shutdown, &worker_id) {
         let _ = retake(owners);
         restart_saver(owners);
         lift(owners, shutdown);
-        return Err(refusal);
+        return Err(refused);
     }
     // From here the successor may hold the store, so the Session is only ever taken back.
     owners
@@ -457,14 +530,14 @@ fn capture(
     owners: &mut Owners,
     shutdown: &SessionShutdown,
     worker: &orchbee_workbench_protocol::WorkerId,
-) -> Result<(), HandoverRefusal> {
+) -> Result<(), Refused> {
     let deadline = Instant::now() + SETTLE;
     if !shutdown.settle_intents(deadline) {
-        return Err(HandoverRefusal::Busy);
+        return Err(Refused::by(HandoverRefusal::Busy, "intents"));
     }
     while owners.terminals.operation_pending() {
         if Instant::now() >= deadline {
-            return Err(HandoverRefusal::Busy);
+            return Err(Refused::by(HandoverRefusal::Busy, "operations"));
         }
         thread::sleep(Duration::from_millis(10));
     }
@@ -473,23 +546,27 @@ fn capture(
         .background_programs(Instant::now() + PROGRAMS_DUE)
         != Some(0)
     {
-        return Err(HandoverRefusal::BackgroundPrograms);
+        return Err(Refused::by(
+            HandoverRefusal::BackgroundPrograms,
+            "background-programs",
+        ));
     }
     let kept = owners
         .checkpoint
         .as_mut()
-        .ok_or(HandoverRefusal::WorkerUnavailable)?;
+        .ok_or(Refused::by(HandoverRefusal::WorkerUnavailable, "worker"))?;
     kept.stop_saver_before(Instant::now() + SETTLE)
-        .map_err(|_| HandoverRefusal::Busy)?;
+        .map_err(|_| Refused::by(HandoverRefusal::Busy, "saver"))?;
     // The committed state with each terminal's last sampled directory: the terminals keep running
     // in the Host, so nothing is sampled again or relaunched, and the record matches exactly.
     let (_, bytes) = owners
         .terminals
         .cached_checkpoint(worker)
-        .map_err(|_| HandoverRefusal::Busy)?;
+        .map_err(|_| Refused::by(HandoverRefusal::Busy, "checkpoint"))?;
     kept.publish_exact(&owners.terminals, worker, &bytes)
-        .map_err(|_| HandoverRefusal::Busy)?;
-    kept.release_store().map_err(|_| HandoverRefusal::Busy)
+        .map_err(|_| Refused::by(HandoverRefusal::Busy, "publish"))?;
+    kept.release_store()
+        .map_err(|_| Refused::by(HandoverRefusal::Busy, "store"))
 }
 
 /// Holds the Worker, stops, every intent other than terminal records, and Clients that did not
@@ -500,12 +577,12 @@ fn hold(
     owners: &Owners,
     shutdown: &SessionShutdown,
     clients: &ManagedClients,
-) -> Result<(), HandoverRefusal> {
+) -> Result<(), Refused> {
     shutdown
         .enter_hold(|| clients.rejoin())
         .map_err(|refusal| match refusal {
-            HoldRefusal::Busy => HandoverRefusal::Busy,
-            HoldRefusal::Clients => HandoverRefusal::Clients,
+            HoldRefusal::Busy => Refused::by(HandoverRefusal::Busy, "hold"),
+            HoldRefusal::Clients => Refused::by(HandoverRefusal::Clients, "clients"),
         })?;
     hold_registry(owners, true);
     Ok(())

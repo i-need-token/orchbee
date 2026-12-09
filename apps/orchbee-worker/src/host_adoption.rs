@@ -269,6 +269,55 @@ pub(crate) fn release_slot(
         .is_ok()
 }
 
+/// Frees `slot` in the Session record while the Host it registers is gone, for a Host this Worker
+/// knows no identity of that ended holding nothing; `false` when the record could not be written,
+/// which leaves the slot to the next activation.
+pub(crate) fn release_gone_slot(runtime: &Path, slot: orchbee_local_runtime::HostSlot) -> bool {
+    orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
+        .map_err(|_| io::Error::from(io::ErrorKind::NotFound))
+        .and_then(|root| {
+            orchbee_local_runtime::release_gone_session_host(
+                &root,
+                runtime,
+                slot,
+                Instant::now() + EPOCH_RECORD_BUDGET,
+            )
+        })
+        .is_ok()
+}
+
+/// Whether the Host in `slot` ended, or ends before `deadline`: on macOS and Linux once no Host
+/// holds the slot's Host lock, which alone proves a Host lives, and on Windows once the process
+/// `process` names ended; a Windows Host whose process is unknown is never proven ended.
+pub(crate) fn slot_host_ended(
+    runtime: &Path,
+    slot: orchbee_local_runtime::HostSlot,
+    process: Option<AdoptHostProcess>,
+    deadline: Instant,
+) -> bool {
+    #[cfg(unix)]
+    {
+        let _ = process;
+        loop {
+            match orchbee_local_runtime::host_lock_held(runtime, slot) {
+                Ok(false) => return true,
+                Ok(true) => {}
+                Err(_) => return false,
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            std::thread::sleep(left.min(Duration::from_millis(20)));
+        }
+    }
+    #[cfg(windows)]
+    {
+        let _ = (runtime, slot);
+        process.is_some_and(|process| ended_before(process, deadline))
+    }
+}
+
 /// Whether the Host process `process` names ended, or ends before `deadline`. One whose ID names no
 /// live process, or a later one, ended; nothing holds a POSIX process, so its start time is read
 /// every few milliseconds.

@@ -395,23 +395,14 @@ fn ended(
         Instant::now() + CLEAR,
     );
     if let Some(refusal) = refusal {
-        return match refusal {
-            RestartRefusal::Unsupported => Restart::SessionTooOld,
-            // The successor could not reach the running Server, which may still serve: it ended in
-            // its Check, and nothing changed.
-            RestartRefusal::NotServing => {
-                match look(session, environment, Instant::now() + LAST_LOOK, None) {
-                    Endpoint::Gone => Restart::Refused(Refusal::NotRunning),
-                    _ => Restart::Failed(FailedPhase::Check),
-                }
+        return reported(refusal).unwrap_or_else(|| {
+            // The successor could not reach the running Server, which may still serve: it ended
+            // in its Check, and nothing changed.
+            match look(session, environment, Instant::now() + LAST_LOOK, None) {
+                Endpoint::Gone => Restart::Refused(Refusal::NotRunning),
+                _ => Restart::Failed(FailedPhase::Check),
             }
-            RestartRefusal::Busy | RestartRefusal::NotRecorded => Restart::Refused(Refusal::Busy),
-            RestartRefusal::BackgroundPrograms => Restart::Refused(Refusal::BackgroundPrograms),
-            RestartRefusal::Clients => Restart::Refused(Refusal::Clients),
-            RestartRefusal::WorkerUnavailable => Restart::Refused(Refusal::WorkerUnavailable),
-            RestartRefusal::Host => Restart::Refused(Refusal::Host),
-            RestartRefusal::Records => Restart::Refused(Refusal::Records),
-        };
+        });
     }
     // The record names the successor, which ended before it served, or the running Server ended
     // during the restart too: no Server serves, and the next start brings the Session back with
@@ -434,6 +425,22 @@ fn ended(
         // it keeps it or took it back, whether this command or that Server removed the entry, or
         // the record cannot be read. The running Server serves either way.
         _ => FailedPhase::Takeover,
+    })
+}
+
+/// The outcome the refusal a successor's exit code names reports, each refusal as its own reason;
+/// `None` for `not-serving`, which only a look at the Client endpoint can judge.
+pub(super) const fn reported(refusal: RestartRefusal) -> Option<Restart> {
+    Some(match refusal {
+        RestartRefusal::Unsupported => Restart::SessionTooOld,
+        RestartRefusal::NotServing => return None,
+        RestartRefusal::Busy => Restart::Refused(Refusal::Busy),
+        RestartRefusal::NotRecorded => Restart::Refused(Refusal::NotRecorded),
+        RestartRefusal::BackgroundPrograms => Restart::Refused(Refusal::BackgroundPrograms),
+        RestartRefusal::Clients => Restart::Refused(Refusal::Clients),
+        RestartRefusal::WorkerUnavailable => Restart::Refused(Refusal::WorkerUnavailable),
+        RestartRefusal::Host => Restart::Refused(Refusal::Host),
+        RestartRefusal::Records => Restart::Refused(Refusal::Records),
     })
 }
 

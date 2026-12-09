@@ -46,7 +46,9 @@ once the Session runs it, `window-update-host-replaced`, `window-update-terminal
 person keeps those terminals, and `window-update-waiting` with its reason, `window-relaunch-started`, `window-relaunch-failed` and
 `window-relaunch-gave-way`, the faults it contains without ending (`main-fault-contained` with the
 kind, listener site, error class and a named error code for a listener throw, or a throw or
-rejection nothing else handled, the window's `window-fault` with its site and
+rejection nothing else handled, the window's `window-fault` with its site, and for
+`uncaught-error` its `errorClass`: the constructor name of a built-in error class, `none` for an
+error event without an error, `non-error`, or `other-error` for any other `Error` subclass, and
 `window-faults-dropped` with a count,
 `document-connection-failed`, `server-relay-ended` with reason `input-bound`, and
 `server-relay-message-dropped` with its reason, once per connection, and a page message that does

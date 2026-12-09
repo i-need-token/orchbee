@@ -36,7 +36,9 @@ failed, with `error`, `osError` and `step` (`start`, `attach`, `adopt`, `replace
 when the Host runs a terminal its Keeper does not hold, `detach`, `release`, or `end`). `host-hung` records a Host whose dispatch stopped turning: `stalledMs`, and `ended` when the
 Worker ended it. `host-epoch-unrecorded` records, with `error`, a Host epoch the Session record did
 not take. `host-draining` records the `slot` of an older Host the Worker told to drain, and
-`host-drained` its end: `slot`, and `released` once the Session record freed that slot.
+`host-drained` its end: `slot`, and `released` once the Session record freed that slot. It also
+records the slot of an older Host that ended on its own running no program and no bound terminal,
+and of an adopted Host that had ended holding nothing.
 `terminal-moved` records a terminal [moved](#several-hosts) into the own Host: the `from` and `to`
 slots, `recordBytes`, `settled` when its program had ended, and `elapsedMs`; `terminal-move-failed`
 a move's step that did not pass: `step` (`quiesce`, `import`, `record`, `restore`, `claim`,
@@ -343,6 +345,18 @@ On Windows a Host that refuses the dial with `stopping` drains or stops on its o
 process ends within two seconds the Worker frees its slot, records `host-drained`, and adopts the
 other slots without it, so that Host's bindings are reported missing. When no slot is left, the
 target is answered as one with no slot, with every binding missing.
+
+A Host that ended on its own, as an empty Host ends with its Worker, does not fail the adoption:
+when the dial fails `host-gone` or `host-unreachable`, no binding names its epoch (any binding
+when its epoch is unknown), its end is proven (the record shows it gone, the exact Windows process
+ended, or the macOS or Linux Host lock is free within two seconds), and the Session's Keeper keeps
+no terminal, holding or program of it and no orphaned program, the Worker frees its slot, records
+`host-drained`, and adopts the other slots without it. A Host the Server sent as a recovery slot
+is freed the same way when the Keeper keeps nothing of it.
+
+While the Worker serves, an older Host whose connection ends, running no program and no terminal
+a binding names, while the Worker holds its own Host, is freed once its process exits within two
+seconds, recording `host-drained`; any other end of an older Host still ends the Worker.
 
 A real Windows Host witness in `src/terminal_host_operation/tests.rs` starts a terminal through one
 connection, drops it, adopts the Host with a second, imports the terminal and has it answer. Kernel

@@ -11,7 +11,7 @@
 //! and removes the socket files the replaced Server left before it opens the Session. It records
 //! `handover-successor`.
 
-use super::{Admitting, admit_worker, adoption, checkpoint, stop};
+use super::{Admitting, admit_worker, adoption, checkpoint, gone_host, stop};
 use crate::{
     agent_service::{AgentPolicy, AgentService},
     session_shutdown::SessionShutdown,
@@ -375,10 +375,12 @@ fn check(
         .and_then(|record| record.hosts())
         .map_err(|_| RestartRefusal::Records)?;
     let mut hosts = Vec::new();
+    let mut gone = Vec::new();
     for slot in slots {
         match slot.presence {
             HostPresence::NotStarted => {}
             HostPresence::Running(Some(host)) => hosts.push((slot.slot, host)),
+            HostPresence::Gone => gone.push(slot.epoch),
             _ => return Err(RestartRefusal::Host),
         }
     }
@@ -392,6 +394,20 @@ fn check(
         .flatten()
         .and_then(|bytes| crate::binding_record::decode(&bytes))
         .ok_or(RestartRefusal::Records)?;
+    // A Host that ended while no recorded terminal ran in it, as an empty Host ends with its
+    // Worker, is freed by the adoption; one that ended with terminals is not handed over.
+    let lost = gone.into_iter().any(|epoch| {
+        gone_host::bound_in(
+            epoch,
+            bindings
+                .terminals
+                .iter()
+                .map(|terminal| terminal.binding.identity.host_epoch()),
+        )
+    });
+    if lost {
+        return Err(RestartRefusal::Host);
+    }
     let named = hosts.iter().all(|(_, host)| {
         bindings.hosts.iter().any(|named| {
             named.process.is_some_and(|process| {

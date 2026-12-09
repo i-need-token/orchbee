@@ -11,6 +11,7 @@ import {
 	DESKTOP_WINDOW_FAULT_IPC_CHANNEL,
 	DesktopServerConnectionDocumentSchema,
 	DesktopWindowCaptionColorSchema,
+	DesktopWindowFaultErrorClassSchema,
 	DesktopWindowFaultSiteSchema,
 	type DesktopBackgroundAgentTarget,
 	type DesktopInstalledShell,
@@ -215,8 +216,9 @@ function followPageCaptionColor(
 }
 
 /**
- * Records, by site, the faults the window's pages report, under a bound that a page which keeps
- * failing cannot exceed; returns what writes the count it dropped once the window is gone.
+ * Records, by site and an uncaught error's class, the faults the window's pages report, under a
+ * bound that a page which keeps failing cannot exceed; returns what writes the count it dropped once
+ * the window is gone.
  */
 function recordPageFaults(
 	window: BrowserWindow,
@@ -228,9 +230,11 @@ function recordPageFaults(
 		containListenerFault(
 			recordEvent,
 			'ipc-window-fault',
-			(_event: unknown, value: unknown) => {
+			(_event: unknown, value: unknown, errorClassValue: unknown) => {
 				const site = DesktopWindowFaultSiteSchema.safeParse(value);
-				if (site.success) log.record(site.data);
+				if (!site.success) return;
+				const errorClass = DesktopWindowFaultErrorClassSchema.safeParse(errorClassValue);
+				log.record(site.data, errorClass.success ? errorClass.data : undefined);
 			},
 			undefined,
 		),

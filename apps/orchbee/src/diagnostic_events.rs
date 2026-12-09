@@ -34,6 +34,26 @@ pub(crate) fn activation_started(event: &'static str) {
     log_event(LogLevel::Info, event, &[("version", VERSION)]);
 }
 
+/// Records `server restart`'s start: `server-restart` with `version` and, on Windows, `elevated`
+/// (`TokenIsElevated` of the requesting process's token, 0 or 1) when the token can be read, since
+/// the running Server must open the successor this process starts with the right to end it.
+pub(crate) fn restart_started() {
+    install_diagnostic_log(LogRole::Client);
+    #[cfg(windows)]
+    if let Ok(rights) = orchbee_local_runtime::token_rights() {
+        log_event(
+            LogLevel::Info,
+            "server-restart",
+            &[
+                ("version", VERSION),
+                ("elevated", LogValue::Count(u64::from(rights.elevated))),
+            ],
+        );
+        return;
+    }
+    log_event(LogLevel::Info, "server-restart", &[("version", VERSION)]);
+}
+
 /// Starts the link helper's log and records the rights its token passed the gate with:
 /// `link-rights` with `level` (`low` or `medium`), `admin` (`deny-only` or `absent`) and `elevated`
 /// (`TokenIsElevated`, 0 or 1, recorded only). The helper's `ensure-session` then writes what the

@@ -17,6 +17,16 @@ impl AuthorizedHostOperationKernel {
             .collect()
     }
 
+    /// Whether any binding names a Host terminal of the Host that serves `epoch`, a Close in
+    /// flight included: an older Host that ended while none did ran nothing a person can reach.
+    pub(crate) fn binds_on(&self, epoch: HostEpoch) -> bool {
+        self.bindings.values().any(|binding| {
+            binding
+                .lifecycle_identity()
+                .is_some_and(|identity| identity.host_epoch() == epoch)
+        })
+    }
+
     /// Rebinds `terminal`, whose Host terminal `from` moved and runs as `to`: the binding keeps its
     /// fence as an imported one, and its cached Launch or Start result goes, since it named `from`.
     /// Returns whether the binding still named `from`.

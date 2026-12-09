@@ -239,6 +239,12 @@ impl super::CliText {
                 "The Session's records cannot be used for a restart that keeps terminals."
             }
             (Locale::ZhCn, "refused", Some("records"), _) => "此会话的记录无法用于保留终端的重启。",
+            (Locale::EnUs, "refused", Some("not-recorded"), _) => {
+                "The running Server could not confirm this restart in the Session record; nothing changed. Try again."
+            }
+            (Locale::ZhCn, "refused", Some("not-recorded"), _) => {
+                "正在运行的 Server 无法在会话记录中确认此次重启；没有任何改变。请重试。"
+            }
             (Locale::EnUs, "failed", _, Some("start")) => {
                 "The new Server could not be started; nothing changed."
             }

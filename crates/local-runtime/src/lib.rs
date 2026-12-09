@@ -188,8 +188,8 @@ mod registered_child;
 pub use activation_record::{ActivationState, RetainedActivationRecord};
 pub use registered_child::{SessionChild, SessionChildStep, spawn_session_child};
 pub use registered_child::{
-    make_session_keeper_current, record_session_host_epoch, release_session_host,
-    release_session_keeper,
+    make_session_keeper_current, record_session_host_epoch, release_gone_session_host,
+    release_session_host, release_session_keeper,
 };
 mod durable_sessions;
 pub use durable_sessions::{

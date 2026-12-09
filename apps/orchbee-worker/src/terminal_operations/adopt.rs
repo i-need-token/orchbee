@@ -38,6 +38,8 @@ use crate::{
 
 mod pages;
 mod pairs;
+#[cfg(test)]
+mod tests;
 
 /// How long after the last page arrives its answer is written at the latest, inside the Server's
 /// 20 s window.
@@ -249,8 +251,9 @@ fn serve_until_adopted(
 /// that ended into a recovery Host this Worker starts in that slot: for a recovery target, or for a
 /// target that names no Host process, as a remote node's Server, which cannot read the node's record,
 /// sends one, when this Worker's record shows the Host gone while the Session's Keeper runs. `None`
-/// on Windows names a Host that refused this Worker as `stopping` and then ended: it drained or
-/// stopped on its own, and its slot is freed.
+/// names a Host whose slot is freed: on Windows one that refused this Worker as `stopping` and then
+/// ended, and on every platform one that ended on its own while it held nothing a person can reach,
+/// as an empty Host ends with the Worker before this one.
 fn adopt_slot(
     slot: &orchbee_capability_node_protocol::AdoptHostSlot,
     cohort: &Cohort,
@@ -268,6 +271,7 @@ fn adopt_slot(
         return Err(refused("no such Host slot"));
     };
     let keeper_channel = (channel.server, channel.correlation, channel.deadline);
+    let deadline = channel.deadline;
     let found = match slot.kind {
         AdoptHostKind::Host { process } => {
             let recovery = host::Channel {
@@ -276,7 +280,31 @@ fn adopt_slot(
                 drain: Rc::clone(&channel.drain),
                 deadline: channel.deadline,
             };
-            match adopt_host(runtime, host_slot, process, slot.epoch, channel) {
+            let recorded = match process {
+                Some(process) => Ok(Some(process)),
+                None => recorded_host(runtime, host_slot),
+            };
+            let named = Named {
+                process: recorded.as_ref().ok().copied().flatten(),
+                gone: recorded.is_err(),
+            };
+            let adopted = recorded
+                .and_then(|process| adopt_host(runtime, host_slot, process, slot.epoch, channel));
+            match adopted {
+                Err(lost)
+                    if named.ended_unbound(
+                        runtime, host_slot, &lost, slot.epoch, bindings, deadline,
+                    ) && free_empty(
+                        runtime,
+                        host_slot,
+                        named.process,
+                        slot.epoch,
+                        keeper,
+                        bindings,
+                    ) =>
+                {
+                    return Ok(None);
+                }
                 Err(gone) if process.is_none() && gone.failure == AdoptHostFailure::HostGone => {
                     // The Keeper kept the lost Host's programs; one that runs but cannot be adopted
                     // fails the adoption so that the Server tries again, and never starts the
@@ -303,6 +331,12 @@ fn adopt_slot(
             }
         }
         AdoptHostKind::Recovery => {
+            // A Host that ended holding nothing leaves nothing to recover.
+            if keeper.named.is_some()
+                && free_empty(runtime, host_slot, None, slot.epoch, keeper, bindings)
+            {
+                return Ok(None);
+            }
             let held = if keeper.named.is_some() {
                 keeper.adopted()
             } else {
@@ -331,11 +365,11 @@ fn adopt_slot(
     Ok(Some(found))
 }
 
-/// Adopts the Host in `slot`: the process `named`, or the one this Worker's runtime record registers
-/// there when the target names none. Elsewhere than on Windows the Host lock proves the Host, and
-/// the process only says which program it runs, which process a hang check ends, and which Host
-/// the Keeper admits. `None` names a Host that refused this Worker as `stopping` and then ended on
-/// its own.
+/// Adopts the Host in `slot`, the process `named`: the one the target names, or the one this
+/// Worker's runtime record registers there when the target names none. Elsewhere than on Windows
+/// the Host lock proves the Host, and the process only says which program it runs, which process a
+/// hang check ends, and which Host the Keeper admits. `None` names a Host that refused this Worker
+/// as `stopping` and then ended on its own.
 fn adopt_host(
     runtime: &Path,
     slot: HostSlot,
@@ -343,10 +377,6 @@ fn adopt_host(
     epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
     channel: host::Channel<'_>,
 ) -> Result<Option<host::Found>, host::Failed> {
-    let named = match named {
-        Some(process) => Some(process),
-        None => recorded_host(runtime, slot)?,
-    };
     let deadline = channel.deadline;
     match host::adopt(runtime, slot, named, epoch, channel) {
         Err(failed)
@@ -415,8 +445,126 @@ fn ended_on_its_own(
     true
 }
 
-/// How long an adoption waits for a Host that refused it as `stopping` to end.
+/// How long an adoption waits for a Host that refused it as `stopping`, or that it lost as gone or
+/// unreachable, to end.
 const ENDED_BOUND: Duration = Duration::from_secs(2);
+
+/// The Host a `Host` slot names, as far as proving its end goes: its process, when known, and
+/// whether this Worker's record already shows it gone.
+struct Named {
+    process: Option<orchbee_capability_node_protocol::AdoptHostProcess>,
+    gone: bool,
+}
+
+impl Named {
+    /// Whether the adoption lost the Host in `slot` as gone or unreachable because it ended while
+    /// no binding names its epoch: by the record, or within [`ENDED_BOUND`] and `deadline`.
+    fn ended_unbound(
+        &self,
+        runtime: &Path,
+        slot: HostSlot,
+        lost: &host::Failed,
+        epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
+        bindings: &[orchbee_capability_node_protocol::AdoptBinding],
+        deadline: Instant,
+    ) -> bool {
+        matches!(
+            lost.failure,
+            AdoptHostFailure::HostGone | AdoptHostFailure::HostUnreachable
+        ) && !bound_in(epoch, bindings)
+            && (self.gone
+                || host::slot_host_ended(
+                    runtime,
+                    slot,
+                    self.process,
+                    deadline.min(Instant::now() + ENDED_BOUND),
+                ))
+    }
+}
+
+/// Frees `slot` of a Host that ended holding nothing a person can reach, which the Session's
+/// Keeper, adopted for it when one runs, confirms by holding nothing of it either, and records
+/// `host-drained`. A Keeper that cannot be adopted or does not answer proves nothing, so the slot
+/// stays to be recovered or to fail the adoption as before.
+fn free_empty(
+    runtime: &Path,
+    slot: HostSlot,
+    process: Option<orchbee_capability_node_protocol::AdoptHostProcess>,
+    epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
+    keeper: &mut KeeperAdoption<'_>,
+    bindings: &[orchbee_capability_node_protocol::AdoptBinding],
+) -> bool {
+    let status = match keeper
+        .adopted()
+        .map(crate::session_keeper::SessionKeeper::status)
+    {
+        Some(Ok(status)) => Some(status),
+        Some(Err(_)) => return false,
+        None if keeper.failed => return false,
+        None => None,
+    };
+    if !held_nothing(epoch, process, bindings, status.as_ref()) {
+        return false;
+    }
+    let released = match process {
+        Some(process) => host::release_slot(
+            runtime,
+            slot,
+            (process.process_id.get(), process.creation_time.get()),
+        ),
+        None => host::release_gone_slot(runtime, slot),
+    };
+    crate::diagnostic_events::host_drained(slot.index(), released);
+    true
+}
+
+/// Whether a Host that ended, serving `epoch` as `process` where known, held nothing a person can
+/// reach: no binding names its epoch, and `keeper`, the status of the Session's Keeper when one
+/// runs, holds no terminal of that epoch or that Host, no program of that Host, and no orphan that
+/// may be its.
+fn held_nothing(
+    epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
+    process: Option<orchbee_capability_node_protocol::AdoptHostProcess>,
+    bindings: &[orchbee_capability_node_protocol::AdoptBinding],
+    keeper: Option<&orchbee_local_runtime::KeeperStatus>,
+) -> bool {
+    use orchbee_local_runtime::{HoldingState, KeeperProcess};
+    if bound_in(epoch, bindings) {
+        return false;
+    }
+    let Some(status) = keeper else {
+        return true;
+    };
+    let owner = process.map(|process| KeeperProcess {
+        pid: process.process_id.get(),
+        created: process.creation_time.get(),
+    });
+    let epoch = epoch.map(|epoch| epoch.as_bytes());
+    let holds_terminal = status.holdings.iter().any(|holding| {
+        Some(holding.terminal.host_epoch) == epoch
+            || Some(holding.owner) == owner
+            || (epoch.is_none() && holding.state == HoldingState::Orphaned)
+    });
+    let holds_program = status
+        .programs
+        .iter()
+        .any(|program| Some(program.owner) == owner || program.state == HoldingState::Orphaned);
+    !holds_terminal && !holds_program
+}
+
+/// Whether a binding names a terminal of the Host that serves `epoch`; with the epoch unknown, any
+/// binding might.
+fn bound_in(
+    epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
+    bindings: &[orchbee_capability_node_protocol::AdoptBinding],
+) -> bool {
+    match epoch {
+        Some(epoch) => bindings
+            .iter()
+            .any(|binding| binding.identity.host_epoch() == epoch),
+        None => !bindings.is_empty(),
+    }
+}
 
 /// What an adoption imports from one slot: the Host, how this Worker owns it, and the Host's
 /// complete inventory.

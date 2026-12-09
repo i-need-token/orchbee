@@ -24,6 +24,7 @@ use std::{
 };
 mod adoption;
 mod checkpoint;
+mod gone_host;
 mod nodes;
 mod replacement;
 #[cfg(unix)]

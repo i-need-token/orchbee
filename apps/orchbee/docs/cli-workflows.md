@@ -158,6 +158,9 @@ workflow, in phase order:
 - Ctrl+C stops the wait only (exit 130); the restart continues by itself, and its successor or the
   running Server clears its entry.
 - A connected Client too old to come back to a new Server by itself refuses the restart (`clients`).
+- A running Server that cannot confirm the restart's successor entry in the Session record, or cannot
+  open or end the successor and its Worker, refuses it as `not-recorded`; its `handover` diagnostic
+  record names the check that refused.
 
 ## 2. Create a Project, Workspace, and directory
 

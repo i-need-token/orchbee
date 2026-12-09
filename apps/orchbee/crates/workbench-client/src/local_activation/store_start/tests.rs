@@ -99,19 +99,34 @@ fn a_development_build_never_hands_a_start_to_the_store() {
     );
 }
 
+/// A store Client older than the store's active version hands the start to that version's Client,
+/// so a Session never starts on a version an update already replaced; one of the active version or
+/// later keeps the start, so a Client the store starts cannot start another.
 #[test]
-fn a_client_inside_a_store_never_hands_a_start_on() {
+fn a_client_inside_a_store_hands_a_start_on_only_to_a_higher_active_version() {
     for kind in [EnvironmentKind::Release, EnvironmentKind::Test] {
         for own in [
-            root().join("versions").join("0.1.0-beta.3"),
+            root().join("versions").join(OWN_VERSION),
             elsewhere().join("Versions").join("0.1.0"),
         ] {
+            let expected = root()
+                .join("versions")
+                .join("9.0.0")
+                .join(CohortArtifact::Client.file_name());
             assert_eq!(
                 decide_with(kind, &own, active("9.0.0")),
-                Decision::Own(Own::StoreClient),
+                Decision::Store(expected),
                 "{}",
                 own.display()
             );
+            for version in [OWN_VERSION, "0.1.0-beta.2"] {
+                assert_eq!(
+                    decide_with(kind, &own, active(version)),
+                    Decision::Own(Own::StoreClient),
+                    "{} {version}",
+                    own.display()
+                );
+            }
         }
     }
 }

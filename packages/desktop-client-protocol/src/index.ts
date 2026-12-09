@@ -67,8 +67,10 @@ export {
 export {
 	DESKTOP_WINDOW_FAULT_IPC_CHANNEL,
 	DESKTOP_WINDOW_FAULT_WINDOW_MESSAGE,
+	DesktopWindowFaultErrorClassSchema,
 	DesktopWindowFaultSiteSchema,
 	DesktopWindowFaultWindowMessageSchema,
+	type DesktopWindowFaultErrorClass,
 	type DesktopWindowFaultSite,
 } from './desktop-window-fault-contract';
 

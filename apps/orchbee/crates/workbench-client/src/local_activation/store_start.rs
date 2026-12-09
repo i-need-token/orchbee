@@ -1,10 +1,11 @@
 //! Store start: a release or test Client outside the release store that finds no Session asks the
 //! store's active version to start it, through that version's public `server start`, and then joins
-//! through its own activation exactly as before. The store's Client starts the Session's programs
-//! from its own version folder, so a window's files stay replaceable while its terminals run, and a
-//! newer store never loses the start to an older Client. Whatever the store's Client answers, the
-//! caller's own activation stays the only verdict: it joins the Session that Client started, reports
-//! the refusal it meets, or starts its own Server as before. Each start decision writes one
+//! through its own activation exactly as before; so does a Client in a store version folder lower
+//! than the store's active version. The store's Client starts the Session's programs from its own
+//! version folder, so a window's files stay replaceable while its terminals run, and a newer store
+//! never loses the start to an older Client. Whatever the store's Client answers, the caller's own
+//! activation stays the only verdict: it joins the Session that Client started, reports the refusal
+//! it meets, or starts its own Server as before. Each start decision writes one
 //! `session-start-source` record with tokens and counts only.
 //!
 //! On macOS and Linux the window application's bundled Client is the only installer a copy dragged
@@ -94,8 +95,9 @@ const INSTALL_ERRORS: [&str; 23] = [
 /// Why a Session start stays with this Client's own cohort; each token names the reason in the log.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Own {
-    /// This Client runs from a store version folder, so it is the store's Client and never hands a
-    /// start on: a Client it starts cannot start another.
+    /// This Client runs from a store version folder, so it is the store's Client: one of the
+    /// store's active version, or of a later one, never hands a start on, and a Client it starts
+    /// cannot start another.
     StoreClient,
     /// A development build always starts its staged cohort.
     Development,
@@ -149,9 +151,11 @@ pub(super) enum Decision {
 /// own folder, which may be a store version folder; the store root; the active version the store's
 /// pointer names; this Client's version; and whether the store's Client is present in that
 /// version's folder. A fact is read only when every earlier one allows the store, so a development
-/// build or a store Client reads nothing. Without an active version or when the active version is
-/// lower than `own_version`, `installs` says whether this Client installs its own release directory
-/// first, as a macOS or Linux window application's bundled Client does.
+/// build reads nothing. A store Client hands the start on only to an active version higher than its
+/// own, and otherwise keeps it, whatever it could read. Without an active version or when the
+/// active version is lower than `own_version`, `installs` says whether a Client outside the store
+/// installs its own release directory first, as a macOS or Linux window application's bundled
+/// Client does.
 pub(super) fn decide(
     kind: EnvironmentKind,
     own_directory: &Path,
@@ -164,21 +168,26 @@ pub(super) fn decide(
     if kind == EnvironmentKind::Development {
         return Decision::Own(Own::Development);
     }
-    if orchbee_local_runtime::is_release_version_directory(own_directory) {
-        return Decision::Own(Own::StoreClient);
-    }
+    let store_client = orchbee_local_runtime::is_release_version_directory(own_directory);
     let Ok(root) = store_root() else {
-        return Decision::Own(Own::NoStoreRoot);
+        return Decision::Own(if store_client {
+            Own::StoreClient
+        } else {
+            Own::NoStoreRoot
+        });
     };
     let release = match active(&root) {
         Ok(Some(release)) => release,
+        _ if store_client => return Decision::Own(Own::StoreClient),
         Ok(None) if installs => return Decision::Install { no_path: false },
         Ok(None) => return Decision::Own(Own::NoPointer),
         Err(_) => return Decision::Own(Own::PointerUnreadable),
     };
-    if orchbee_local_runtime::compare_product_versions(&release.version, own_version)
-        == Ordering::Less
-    {
+    let order = orchbee_local_runtime::compare_product_versions(&release.version, own_version);
+    if store_client && order != Ordering::Greater {
+        return Decision::Own(Own::StoreClient);
+    }
+    if order == Ordering::Less {
         if installs {
             return Decision::Install { no_path: true };
         }

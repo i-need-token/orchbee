@@ -1,9 +1,11 @@
 //! Starts a Session generation that kept the Terminal Hosts its predecessor left running:
 //! its Session record carries their registrations and the binding record names each, so the Worker
 //! this Server starts adopts them in the replacement adopt mode before any job is served, and each
-//! Presentation the record names shows its running terminal again. A start that cannot adopt the
-//! Hosts fails and leaves them and their terminals running for the next activation. It records
-//! `host-adopted`.
+//! Presentation the record names shows its running terminal again. A kept Host that has since
+//! ended while no recorded terminal ran in it is freed, and one the Session's Keeper may have kept
+//! programs of is recovered by the Worker, which frees it too when the Keeper kept nothing. A start
+//! that cannot adopt the Hosts fails and leaves them and their terminals running for the next
+//! activation. It records `host-adopted`.
 
 use std::{
     io,
@@ -12,12 +14,13 @@ use std::{
 };
 
 use orchbee_capability_node_protocol::{
-    AdoptBinding, AdoptHostKind, AdoptHostSlot, AdoptHostTarget, AdoptMovedBinding,
+    AdoptBinding, AdoptHostKind, AdoptHostSlot, AdoptHostTarget, AdoptMovedBinding, HostEpoch,
 };
 use orchbee_local_runtime::{HostPresence, LogField, LogLevel, LogValue, RetainedSessionRecord};
 
 use super::{
     checkpoint::Kept,
+    gone_host::{GoneHost, RECORD_WAIT, bound_in, gone_host},
     replacement::{self, Adoption},
 };
 use crate::{
@@ -39,32 +42,36 @@ pub(super) struct Adopting {
 
 impl Adopting {
     /// The Hosts this generation adopts: none when its Session record registered no Host, as every
-    /// generation that kept none starts. A kept Host that no longer runs or cannot be observed, or
-    /// one the binding record does not name, fails the start.
+    /// generation that kept none starts. A kept Host that has ended goes as [`gone_host`] decides
+    /// over the terminals the binding record names; one lost with them, one that cannot be
+    /// observed, or a running one the binding record does not name fails the start, and so does a
+    /// record that names terminals once no Host is left to adopt.
     pub(super) fn find(
         session: &RetainedSessionRecord,
         kept: Option<&Kept>,
     ) -> io::Result<Option<Self>> {
         let started = Instant::now();
+        let unavailable = || {
+            failed_record("host", started.elapsed());
+            io::Error::other("a kept Terminal Host is unavailable")
+        };
         let mut processes = Vec::new();
+        let mut gone = Vec::new();
         for host in session.hosts()? {
-            let process = match host.presence {
-                HostPresence::NotStarted => continue,
+            match host.presence {
+                HostPresence::NotStarted => {}
                 HostPresence::Running(Some(process)) => {
-                    crate::binding_record::registered_process(process)
+                    let process = crate::binding_record::registered_process(process)
+                        .ok_or_else(unavailable)?;
+                    processes.push((host.slot, process));
                 }
-                HostPresence::Running(None)
-                | HostPresence::Spawning
-                | HostPresence::Gone
-                | HostPresence::Unknown => None,
-            };
-            let Some(process) = process else {
-                failed_record("host", started.elapsed());
-                return Err(io::Error::other("a kept Terminal Host is unavailable"));
-            };
-            processes.push((host.slot, process));
+                HostPresence::Gone => gone.push((host.slot, host.epoch)),
+                HostPresence::Running(None) | HostPresence::Spawning | HostPresence::Unknown => {
+                    return Err(unavailable());
+                }
+            }
         }
-        if processes.is_empty() {
+        if processes.is_empty() && gone.is_empty() {
             return Ok(None);
         }
         let record = match kept.map(Kept::adopted_record) {
@@ -79,6 +86,37 @@ impl Adopting {
             }
         };
         let mut slots = Vec::new();
+        let mut keeper = None;
+        for (slot, epoch) in gone {
+            let bound = bound_in(
+                epoch,
+                record
+                    .terminals
+                    .iter()
+                    .map(|terminal| terminal.binding.identity.host_epoch()),
+            );
+            let running = match session.keeper_presence() {
+                Ok(HostPresence::Running(Some(process))) => {
+                    crate::binding_record::registered_process(process)
+                }
+                _ => None,
+            };
+            match (gone_host(bound, running.is_some()), running) {
+                (GoneHost::Free, _)
+                    if session
+                        .release_gone_host(slot, Instant::now() + RECORD_WAIT)
+                        .unwrap_or(false) => {}
+                (GoneHost::Free | GoneHost::Recover, Some(running)) => {
+                    keeper = Some(running);
+                    slots.push(AdoptHostSlot {
+                        slot: slot.index(),
+                        kind: AdoptHostKind::Recovery,
+                        epoch: epoch.and_then(|epoch| HostEpoch::from_bytes(epoch).ok()),
+                    });
+                }
+                _ => return Err(unavailable()),
+            }
+        }
         for (slot, process) in processes {
             let Some(named) = record
                 .hosts
@@ -98,7 +136,12 @@ impl Adopting {
                 epoch: named.epoch,
             });
         }
-        let target = AdoptHostTarget::new(slots, None).map_err(|_| {
+        // With no Host left, nothing runs a terminal the record names.
+        if slots.is_empty() && !record.terminals.is_empty() {
+            return Err(unavailable());
+        }
+        slots.sort_by_key(|slot| slot.slot);
+        let target = AdoptHostTarget::new(slots, keeper).map_err(|_| {
             failed_record("record", started.elapsed());
             io::Error::other("the binding record names its Terminal Hosts inconsistently")
         })?;

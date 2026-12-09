@@ -106,6 +106,37 @@ pub fn release_session_host(
     })
 }
 
+/// Frees `slot` of the Active record of the Session whose runtime folder is `runtime` while the Host
+/// it registers is gone, for an adopting Worker that holds no identity of it: that Host ended
+/// holding no terminal and no program, so a later Host may start in the slot. A slot no Host was
+/// started in is left as it is, and a Host still spawning, running or unobservable keeps it.
+pub fn release_gone_session_host(
+    root: &DataRoot,
+    runtime: &Path,
+    slot: crate::HostSlot,
+    deadline: Instant,
+) -> io::Result<()> {
+    use crate::process_registration::Registration;
+    edit_active_record(root, runtime, deadline, |processes| {
+        let role = ProcessRole::Host(slot);
+        let registration = processes.registration(role);
+        let Registration::Identified { identity, .. } = registration else {
+            return if registration == Registration::NotStarted {
+                Ok(false)
+            } else {
+                Err(io::ErrorKind::InvalidData.into())
+            };
+        };
+        if !process_observation::role_absent(processes, role) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        processes
+            .release_host(slot, identity)
+            .map_err(|_| io::ErrorKind::InvalidData)?;
+        Ok(true)
+    })
+}
+
 /// Makes `slot` of the Active record of the Session whose runtime folder is `runtime` the current
 /// Keeper's, while it still names `process`: the Worker commits a Keeper update, or adopts the one
 /// live Keeper an update left in the other slot.

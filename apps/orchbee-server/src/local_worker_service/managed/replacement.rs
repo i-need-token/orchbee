@@ -44,9 +44,6 @@ const RETRY_SPACING: Duration = Duration::from_secs(1);
 /// The admission deadline of one replacement, from its creation.
 const ADMISSION_BUDGET: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(10);
-/// How long freeing a gone Host's slot waits for the Session record's writer lock.
-#[cfg(unix)]
-const RECORD_WAIT: Duration = Duration::from_secs(2);
 
 const WORKER_LOST: &str = "worker-lost";
 const WORKER_REPLACED: &str = "worker-replaced";
@@ -150,33 +147,28 @@ impl Supervision {
 
     /// The action for a Worker proven gone while no stop is admitted.
     fn decide(&self, owners: &Owners, lost: WorkerPlacement, cause: Cause) -> Decision {
-        // A Host that ended while no binding the lost Worker settled names its epoch still
-        // holds its registered slot, and one killed before its stop leaves its socket too; both are
-        // freed so the replacement starts a Host there as after one that never ran. A Host whose
-        // epoch is unrecorded counts so only while no binding settled at all.
-        #[cfg(unix)]
+        // A Host that ended while no binding the lost Worker settled names its epoch, as an empty
+        // Host ends with its Worker, still holds its registered slot, and on macOS and Linux one
+        // killed before its stop leaves its socket too; both are freed, as `gone_host` allows, so
+        // the replacement starts a Host there as after one that never ran. A Host whose epoch is
+        // unrecorded counts so only while no binding settled at all.
         let never_ran = |slot: orchbee_local_runtime::HostSlot, epoch: Option<[u8; 16]>| {
-            owners
+            let bound = owners
                 .terminals
                 .adoption_bindings(lost)
-                .is_ok_and(|bindings| {
-                    bindings.iter().all(|binding| {
-                        epoch.is_some_and(|epoch| binding.identity.host_epoch().as_bytes() != epoch)
-                    })
-                })
+                .map_or(true, |bindings| {
+                    super::gone_host::bound_in(
+                        epoch,
+                        bindings.iter().map(|binding| binding.identity.host_epoch()),
+                    )
+                });
+            super::gone_host::gone_host(bound, running_keeper(owners).is_some())
+                == super::gone_host::GoneHost::Free
                 && owners
                     .session_record
-                    .release_gone_host(slot, Instant::now() + RECORD_WAIT)
+                    .release_gone_host(slot, Instant::now() + super::gone_host::RECORD_WAIT)
                     .unwrap_or(false)
-                && owners
-                    .session
-                    .remove_host_endpoint(&owners.lifetime, slot)
-                    .is_ok()
-        };
-        #[cfg(not(unix))]
-        let never_ran = |_: orchbee_local_runtime::HostSlot, _: Option<[u8; 16]>| {
-            let _ = lost;
-            false
+                && endpoint_removed(owners, slot)
         };
         let target = match host_target(owners, never_ran) {
             Ok(target) => target,
@@ -457,6 +449,23 @@ fn spawn(owners: &Owners, worker_id: WorkerId, deadline: Instant) -> io::Result<
     )
 }
 
+/// Whether the endpoint of a Host gone from `slot` is gone too: on macOS and Linux the socket of a
+/// Host killed before its stop outlives it and is removed; a Windows pipe ends with its Host.
+fn endpoint_removed(owners: &Owners, slot: orchbee_local_runtime::HostSlot) -> bool {
+    #[cfg(unix)]
+    {
+        owners
+            .session
+            .remove_host_endpoint(&owners.lifetime, slot)
+            .is_ok()
+    }
+    #[cfg(windows)]
+    {
+        let _ = (owners, slot);
+        true
+    }
+}
+
 /// The Keeper the Session record names running.
 fn running_keeper(owners: &Owners) -> Option<AdoptHostProcess> {
     match owners.session_record.keeper_presence() {
@@ -471,8 +480,8 @@ fn running_keeper(owners: &Owners) -> Option<AdoptHostProcess> {
 /// and a recovery for each registered Host that is gone while a Keeper kept its programs, each with
 /// the epoch its Worker recorded. A Host still spawning stops, as a gone Host with no Keeper does,
 /// and one that cannot be observed gives up. `never_ran` answers whether a gone Host in a slot,
-/// with its recorded epoch, leaves nothing to keep: on macOS and Linux one whose terminals no
-/// settled binding names, whose slot it frees.
+/// with its recorded epoch, leaves nothing to keep, as [`super::gone_host::gone_host`] decides, and
+/// frees its slot.
 fn host_target(
     owners: &Owners,
     never_ran: impl Fn(orchbee_local_runtime::HostSlot, Option<[u8; 16]>) -> bool,

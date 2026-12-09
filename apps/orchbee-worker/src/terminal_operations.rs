@@ -237,7 +237,10 @@ fn serve(
             } else {
                 (None, None, server_transport::Hints::Write)
             };
-            if let Some((request, readable)) = hosts.receive(&server, wake, hints)? {
+            // An older Host that ends while no binding names its terminals frees its slot.
+            let bound =
+                |epoch| HostEpoch::from_bytes(epoch).map_or(true, |epoch| kernel.binds_on(epoch));
+            if let Some((request, readable)) = hosts.receive(&server, wake, hints, bound)? {
                 break (request, cared.map_or(readable, |began| readable.min(began)));
             }
             #[cfg(windows)]

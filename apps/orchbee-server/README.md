@@ -629,7 +629,16 @@ lifetime lock, before it binds the Client endpoint. It binds no Agent observatio
 Before `prepared` its exit code names its refusal, `orchbee_local_runtime::RestartRefusal`, which
 the requester reads; any other failure exits 1. A failure before the commit sends `abort`, and the
 replaced Server takes the Session back; one after it leaves the Host to the next start's cold
-adoption. The `handover` and `handover-successor` log events record the steps.
+adoption. The `handover` and `handover-successor` log events record the steps. A `prepare` the
+replaced Server refuses records `handover` with step `refused`, `refusal` (its wire name), `check`,
+the check that refused (`ending`, `not-ready`, `other-restart`, `other-ticket`,
+`worker-unrecorded`, `no-successor`, `successor-unreadable`, `successor-server-gone`,
+`successor-server-unopened`, `successor-worker-gone`, `successor-worker-unopened`, `worker`,
+`worker-id`, `hold`, `clients`, `intents`, `operations`, `background-programs`, `saver`,
+`checkpoint`, `publish` or `store`), and `error`, an I/O error kind, when a read or open failed.
+The successor's check and adoption tolerate a Host slot shown gone whose epoch no settled binding
+names: the adoption frees it, or on Windows while the Keeper runs sends it to the Worker as a
+recovery slot.
 
 `SessionRestartHandover.tla/.cfg` claims that within one restart only the recorded Server serves and
 holds the store while its Worker holds the Host, the old Server exits only after the record names

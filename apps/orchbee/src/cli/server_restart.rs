@@ -1,6 +1,8 @@
 //! `server restart`: hands this Session to a new Server and Worker of this build while every
 //! terminal keeps running.
 mod reply;
+#[cfg(test)]
+mod tests;
 mod workflow;
 
 use super::{Failure, FailureKind, Output, failure_output};
@@ -36,6 +38,8 @@ pub(super) enum Refusal {
     WorkerUnavailable,
     Host,
     Records,
+    /// The running Server did not find this restart recorded as its successor.
+    NotRecorded,
 }
 
 /// Where a restart failed.

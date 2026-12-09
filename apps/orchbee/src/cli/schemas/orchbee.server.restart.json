@@ -50,7 +50,8 @@
 								"clients",
 								"worker-unavailable",
 								"host",
-								"records"
+								"records",
+								"not-recorded"
 							]
 						}
 					}
