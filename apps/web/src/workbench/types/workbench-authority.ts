@@ -461,6 +461,13 @@ export interface WorkbenchAuthority {
 		| ((workspaceId: string, panel: WorkbenchPanelTerminal) => Promise<string | null>)
 		| undefined;
 	/**
+	 * The Presentation the Session's product terminal `terminalId` is bound to now, or null while
+	 * none is; absent where terminals have no product identity.
+	 */
+	readonly terminalPresentation?:
+		| ((terminalId: string) => TerminalPresentationId | null)
+		| undefined;
+	/**
 	 * Whether a machine stopped the terminal of a Presentation for good, so that closing it ends
 	 * nothing there; absent where no machine stops this Session's terminals.
 	 */

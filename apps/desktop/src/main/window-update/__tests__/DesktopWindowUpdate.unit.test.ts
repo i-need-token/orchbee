@@ -22,6 +22,8 @@ const PLACE = DesktopRelaunchPlaceSchema.parse({
 	kind: 'workspace',
 	workspaceId: '0123456789abcdef0123456789abcdef',
 });
+/** A product terminal's identity, as `status server` lists one left on an older Host. */
+const TERMINAL = '0123456789abcdef0123456789abcdef';
 
 function fakePort() {
 	let receive: ((event: { readonly data: unknown }) => void) | undefined;
@@ -549,41 +551,53 @@ describe('DesktopWindowUpdate', () => {
 		expect(await asked).toBeNull();
 	});
 
-	it('offers the move once a failed move stopped moving terminals off an older Host, and Update restarts the Session', async () => {
+	it('names the terminals left once moves ended at its version, with no Update and no restart for them', async () => {
 		const restartSession = vi.fn<(request: UpdateRestartRequest) => Promise<UpdateRestart>>(() =>
 			Promise.resolve('restarted'),
 		);
+		const restartForVersion = vi.fn<typeof restartAsBefore>(restartAsBefore);
 		const { update } = create({
-			active: null,
-			readSessionMoves: () => Promise.resolve({ stopped: true, version: '0.1.0' }),
+			active: '0.2.0',
+			readSessionMoves: () =>
+				Promise.resolve({ kind: 'ended', terminalIds: [TERMINAL], version: '0.1.0' }),
+			restartForVersion,
 			restartSession,
 		});
 		const document = fakePort();
 		update.serve(document.port, document.focus);
 		await update.moveSession(runs('0.2.0'));
 		await settle();
-		expect(document.sent.at(-1)).toEqual({
-			offer: { kind: 'session', sessionVersion: '0.1.0', state: 'moves-stopped', version: '0.2.0' },
+		const left = {
+			offer: {
+				hostVersion: '0.1.0',
+				kind: 'terminals-left',
+				terminalIds: [TERMINAL],
+				version: '0.2.0',
+			},
 			type: 'desktop-window-update-offered',
-		});
-		// Another document's connect keeps the offer instead of withdrawing and offering it again.
+		};
+		expect(document.sent.at(-1)).toEqual(left);
+		// Another document's connect keeps them instead of withdrawing and naming them again.
 		const sent = document.sent.length;
 		await update.moveSession(runs('0.2.0'));
 		await settle();
 		expect(document.sent).toHaveLength(sent);
+		// A request naming the version, as Update would send, restarts nothing: the loop this ends.
 		document.request('0.2.0');
 		await settle();
-		expect(restartSession).toHaveBeenCalledWith({ joins: true, sessionOlder: true });
-		expect(document.sent.at(-1)).toEqual({ offer: null, type: 'desktop-window-update-offered' });
+		expect(restartSession).not.toHaveBeenCalled();
+		expect(restartForVersion).not.toHaveBeenCalled();
+		expect(document.sent.at(-1)).toEqual(left);
 	});
 
-	it('withdraws the stopped moves once they run again, and stops reading once none is left', async () => {
+	it('withdraws the terminals left once moves run again, and reads again after the page restarted them', async () => {
 		vi.useFakeTimers();
 		try {
 			const reads: (SessionMoves | undefined)[] = [
-				{ stopped: true, version: '0.1.0' },
-				{ stopped: false, version: '0.1.0' },
+				{ kind: 'ended', terminalIds: [TERMINAL], version: '0.1.0' },
+				{ kind: 'running' },
 				undefined,
+				{ kind: 'ended', terminalIds: [TERMINAL], version: '0.1.0' },
 				null,
 			];
 			let next = 0;
@@ -595,14 +609,15 @@ describe('DesktopWindowUpdate', () => {
 			update.serve(document.port, document.focus);
 			await update.moveSession(runs('0.2.0'));
 			await vi.advanceTimersByTimeAsync(0);
-			expect(document.sent.at(-1)).toMatchObject({
-				offer: { state: 'moves-stopped' },
-				type: 'desktop-window-update-offered',
-			});
+			expect(document.sent.at(-1)).toMatchObject({ offer: { kind: 'terminals-left' } });
 			await update.moveSession(runs('0.2.0'));
 			await vi.advanceTimersByTimeAsync(60_000);
+			expect(document.sent.at(-2)).toEqual({ offer: null, type: 'desktop-window-update-offered' });
+			expect(document.sent.at(-1)).toMatchObject({ offer: { kind: 'terminals-left' } });
+			document.refresh();
+			await vi.advanceTimersByTimeAsync(0);
 			expect(document.sent.at(-1)).toEqual({ offer: null, type: 'desktop-window-update-offered' });
-			expect(readSessionMoves).toHaveBeenCalledTimes(4);
+			expect(readSessionMoves).toHaveBeenCalledTimes(5);
 		} finally {
 			vi.useRealTimers();
 		}

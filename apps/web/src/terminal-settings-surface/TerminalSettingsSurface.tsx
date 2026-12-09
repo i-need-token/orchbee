@@ -68,7 +68,9 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 			? undefined
 			: (): void => {
 					page.onCategorySelect('about');
-					if ((about.offer?.getSnapshot() ?? null) === null) about.check?.start();
+					// Terminals left on an older Host are no update waiting to be taken.
+					const offered = about.offer?.getSnapshot() ?? null;
+					if (offered === null || offered.kind === 'terminals-left') about.check?.start();
 				};
 
 	return (

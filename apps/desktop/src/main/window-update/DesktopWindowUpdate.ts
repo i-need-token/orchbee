@@ -13,7 +13,6 @@ import { isNewerProductVersion } from '../product-version';
 import type {
 	ServerStartAnswer,
 	SessionMoves,
-	TerminalsStaying,
 	UpdateRestart,
 	UpdateRestartRequest,
 } from '../server-connection';
@@ -30,7 +29,7 @@ const PLACE_REQUEST_TIMEOUT_MILLISECONDS = 1_000;
 
 /** How often the moves off older Terminal Hosts are read: the Worker moves one terminal per turn. */
 const MOVES_READ_PERIOD_MILLISECONDS = 2_000;
-/** How many reads the moves get after a connect before what is left counts as normal. */
+/** How many reads the moves get after a connect or a restart before what is left counts as normal. */
 const MOVES_READS = 90;
 
 /** Main's end of one document's window-update port, as Electron's `MessagePortMain` offers it. */
@@ -71,9 +70,9 @@ export interface DesktopWindowUpdateOptions {
 	/** The active window version the pointer names, or null. */
 	readonly readPointer: (desktopRoot: string) => Promise<string | null>;
 	/**
-	 * Through this window's own Client, reads the terminals that Terminal Hosts older than the
-	 * Session's Worker run, and whether a failed move stopped moving them; `undefined` when the read
-	 * fails.
+	 * Through this window's own Client, reads the product terminals that Terminal Hosts older than
+	 * the Session's Server run, and whether its Worker's moves of them still run; `undefined` when
+	 * the read fails.
 	 */
 	readonly readSessionMoves: () => Promise<SessionMoves | undefined>;
 	readonly recordEvent: DesktopDiagnosticRecorder;
@@ -114,22 +113,29 @@ interface PendingPlace {
 }
 
 /**
- * The Session's move onto this window's version while its Server runs the older `sessionVersion`,
- * or a Terminal Host of that version still runs terminals: running now, or waiting for the reason
- * `state` names.
+ * The Session's move onto this window's version while its Server runs the older `sessionVersion`:
+ * running now, or waiting for the reason `state` names.
  */
 interface SessionMove {
 	readonly sessionVersion: string;
 	readonly state: DesktopSessionUpdateState;
 }
 
+/**
+ * The product terminals a Session that runs this window's version still runs on Terminal Hosts as
+ * old as `hostVersion` once its Worker's moves ended, which only the person's restart moves on.
+ */
+interface TerminalsLeft {
+	readonly hostVersion: string;
+	readonly terminalIds: readonly string[];
+}
+
 /** The Host replacement a document was asked about, until its answer. */
 type HostReplacement =
 	| {
-			/** A switch to window `version`, and whether the Session already runs it. */
+			/** A switch to window `version`. */
 			readonly kind: 'window';
 			readonly place: DesktopRelaunchPlace | null;
-			readonly restarted: boolean;
 			readonly served: ServedPort;
 			readonly version: string;
 	  }
@@ -158,8 +164,9 @@ interface ServedPort {
  * than this window is moved onto this window's version by itself once a document connects; only a
  * move that cannot happen now is offered, with why it waits, until a request or a later document
  * carries it out. A Session that runs this window's version has the moves of terminals off its
- * older Terminal Hosts watched after each connect, and a failed move that stopped them with
- * terminals left there offers the move as well, since a restart's Worker moves them again.
+ * older Terminal Hosts watched after each connect; once they ended with terminals left there, every
+ * document is told which, with no Update offered and no restart run for them, since a restart's
+ * Worker would fail on them the same way: only the person's restart of those terminals moves them.
  */
 export class DesktopWindowUpdate {
 	#checking = false;
@@ -176,6 +183,8 @@ export class DesktopWindowUpdate {
 	#replacing: HostReplacement | undefined;
 	#rereadRequested = false;
 	#session: SessionMove | null = null;
+	/** The terminals left on older Hosts, which Update's offers take precedence over. */
+	#left: TerminalsLeft | null = null;
 	#stopWatching: (() => void) | undefined;
 
 	constructor(options: DesktopWindowUpdateOptions) {
@@ -200,7 +209,8 @@ export class DesktopWindowUpdate {
 	 * offered with why it waits. A Session as new as this window, or one that names no version,
 	 * clears that offer; a move or a switch already running leaves everything to it. A Session as
 	 * new as this window then has its moves of terminals off older Terminal Hosts watched, which
-	 * alone settles a move offered because they stopped.
+	 * alone settles the terminals left on them; another document's connect keeps those until its own
+	 * read says otherwise.
 	 */
 	async moveSession(answer: ServerStartAnswer): Promise<void> {
 		const sessionVersion = answer.sessionVersion;
@@ -208,13 +218,14 @@ export class DesktopWindowUpdate {
 			sessionVersion === null ||
 			!isNewerProductVersion(this.#options.ownVersion, sessionVersion)
 		) {
-			if (sessionVersion === null || this.#session?.state !== 'moves-stopped') {
-				this.#setSession(null);
-			}
+			if (sessionVersion === null) this.#left = null;
+			this.#setSession(null);
 			if (sessionVersion !== null) void this.#watchMoves();
 			return;
 		}
 		if (this.#checking || this.#disposed) return;
+		// The restart's new Worker moves the terminals of older Hosts again.
+		this.#left = null;
 		this.#checking = true;
 		try {
 			this.#setSession({ sessionVersion, state: 'updating' });
@@ -251,9 +262,7 @@ export class DesktopWindowUpdate {
 			const restart = await this.#options
 				.restartSession({ joins: false, sessionOlder: true })
 				.catch((): UpdateRestart => 'failed');
-			const restarted =
-				restart === 'restarted' ||
-				(typeof restart === 'object' && restart.kind === 'terminals-staying');
+			const restarted = restart === 'restarted';
 			this.#options.recordEvent(
 				'info',
 				restarted ? 'session-update-restarted' : 'session-update-refused',
@@ -341,6 +350,8 @@ export class DesktopWindowUpdate {
 			switch (message.data.type) {
 				case 'desktop-window-update-refresh':
 					void this.refresh();
+					// The page restarted terminals left on older Hosts, which this read says.
+					if (this.#left !== null) void this.#watchMoves();
 					return;
 				case 'desktop-window-update-place':
 					this.#settlePlace(served, message.data);
@@ -438,10 +449,7 @@ export class DesktopWindowUpdate {
 	 * Otherwise the move is offered with why it waits; a move nothing asks for offers nothing.
 	 */
 	#settleSession(sessionVersion: string, restart: UpdateRestart): boolean {
-		if (
-			restart === 'restarted' ||
-			(typeof restart === 'object' && restart.kind === 'terminals-staying')
-		) {
+		if (restart === 'restarted') {
 			this.#options.recordEvent('info', 'session-update-restarted');
 			this.#setSession(null);
 			return true;
@@ -465,33 +473,37 @@ export class DesktopWindowUpdate {
 	}
 
 	/**
-	 * Reads the Session's moves every two seconds, at most {@link MOVES_READS} times, while Terminal
-	 * Hosts older than its Worker run terminals that no failed move stopped moving. Once one did,
-	 * the move is offered as waiting on `moves-stopped`, once no move or switch runs, unless another
-	 * move is offered; moves that run again or left nothing behind withdraw that offer. A read that
-	 * fails changes nothing; a later connect starts the watch again.
+	 * Reads the Session's moves every two seconds, at most {@link MOVES_READS} times, while its Worker
+	 * still moves terminals off Terminal Hosts older than its Server. Once those moves ended with
+	 * product terminals left there, every document is told which, and the watch ends: nothing restarts
+	 * the Session for them, which would only fail on them again. Moves that run again, or a Session
+	 * that lists none left, withdraw them. A read that fails changes nothing; a later connect, or the
+	 * page once it restarted terminals left, starts the watch again.
 	 */
 	async #watchMoves(): Promise<void> {
 		const watch = ++this.#movesWatch;
 		for (let read = 1; ; read += 1) {
 			const moves = await this.#options.readSessionMoves().catch(() => undefined);
 			if (this.#disposed || watch !== this.#movesWatch) return;
-			const offered = this.#session?.state === 'moves-stopped';
-			if (moves?.stopped === true && !this.#checking) {
-				if (this.#session !== null && !offered) return;
-				if (!offered) {
-					this.#options.recordEvent('info', 'session-update-waiting', {
-						reason: 'moves-stopped',
+			if (moves?.kind === 'ended') {
+				if (this.#left === null) {
+					this.#options.recordEvent('info', 'session-terminals-left', {
+						terminals: moves.terminalIds.length,
 					});
 				}
-				this.#setSession({ sessionVersion: moves.version, state: 'moves-stopped' });
+				this.#setLeft({ hostVersion: moves.version, terminalIds: moves.terminalIds });
 				return;
 			}
-			if (moves !== undefined && moves?.stopped !== true && offered) this.#setSession(null);
+			if (moves !== undefined) this.#setLeft(null);
 			if (moves === null || read >= MOVES_READS) return;
 			await new Promise((resolve) => setTimeout(resolve, MOVES_READ_PERIOD_MILLISECONDS));
 			if (this.#disposed || watch !== this.#movesWatch) return;
 		}
+	}
+
+	#setLeft(left: TerminalsLeft | null): void {
+		this.#left = left;
+		this.#publish();
 	}
 
 	/**
@@ -542,10 +554,12 @@ export class DesktopWindowUpdate {
 
 	/**
 	 * Sends every served document what Update offers when that changed: a newer window, which also
-	 * moves the Session, before a move of the Session onto this window's own version.
+	 * moves the Session, before a move of the Session onto this window's own version, and with
+	 * neither, the terminals left on older Hosts.
 	 */
 	#publish(): void {
 		const session = this.#session;
+		const left = this.#left;
 		let offer: DesktopWindowUpdateOffer | null = null;
 		if (this.#offer !== null) offer = { kind: 'window', version: this.#offer };
 		else if (session !== null) {
@@ -553,6 +567,13 @@ export class DesktopWindowUpdate {
 				kind: 'session',
 				sessionVersion: session.sessionVersion,
 				state: session.state,
+				version: this.#options.ownVersion,
+			};
+		} else if (left !== null) {
+			offer = {
+				hostVersion: left.hostVersion,
+				kind: 'terminals-left',
+				terminalIds: [...left.terminalIds],
 				version: this.#options.ownVersion,
 			};
 		}
@@ -566,26 +587,20 @@ export class DesktopWindowUpdate {
 	/**
 	 * Whether version `version` can serve this window after its start `answer`: `ready` when it joins
 	 * the Session, and restarts it first when it asks for that, or it cannot join and restarted it;
-	 * `host-required` when a Terminal Host must be replaced first; terminals staying once the
-	 * Session runs that version and terminals could not move off a Host it must replace. Otherwise
-	 * the diagnostic log records why the update waits.
+	 * `host-required` when a Terminal Host must be replaced first. Terminals a Worker could not move
+	 * off an older Host leave it ready: they stay where they run, and the new window says so.
+	 * Otherwise the diagnostic log records why the update waits.
 	 */
 	async #prepare(
 		root: string,
 		version: string,
 		answer: ServerStartAnswer | null,
-	): Promise<'host-required' | 'ready' | 'waiting' | TerminalsStaying> {
+	): Promise<'host-required' | 'ready' | 'waiting'> {
 		const joins = answer?.negotiatedCapabilities.includes(COMPATIBILITY_WINDOW) === true;
 		const restart = await this.#options
 			.restartForVersion(root, version, { joins, sessionOlder: false })
 			.catch((): UpdateRestart => 'failed');
 		if (this.#disposed) return 'waiting';
-		if (typeof restart === 'object' && restart.kind === 'terminals-staying') {
-			this.#options.recordEvent('info', 'window-update-host-replacement', {
-				terminals: restart.terminals,
-			});
-			return restart;
-		}
 		if (restart === 'restarted') {
 			this.#options.recordEvent('info', 'window-update-restarted');
 			return 'ready';
@@ -631,6 +646,8 @@ export class DesktopWindowUpdate {
 	): Promise<void> {
 		const offer = this.#published;
 		if (this.#checking || offer === null || version !== offer.version) return;
+		// Terminals left on older Hosts are the person's to restart; no Update moves them.
+		if (offer.kind === 'terminals-left') return;
 		if (offer.kind === 'session') {
 			await this.#requestSessionMove(served, offer.sessionVersion);
 			return;
@@ -645,25 +662,13 @@ export class DesktopWindowUpdate {
 			const answer = await this.#options.startVersionClient(root, version).catch(() => null);
 			if (this.#disposed) return;
 			const prepared = await this.#prepare(root, version, answer);
-			if (typeof prepared === 'object' && served.open) {
-				this.#replacing = { kind: 'window', place, restarted: true, served, version };
-				served.port.postMessage({
-					terminals: prepared.terminals,
-					type: 'desktop-window-update-host-replacement',
-				});
-				return;
-			}
-			// With no document left to ask, the terminals that could not move stay where they run.
-			if (prepared === 'ready' || typeof prepared === 'object') {
+			if (prepared === 'ready') {
 				left = await this.#switchFor(served, version, place);
 				return;
 			}
 			if (prepared === 'host-required' && served.open) {
-				this.#replacing = { kind: 'window', place, restarted: false, served, version };
-				served.port.postMessage({
-					terminals: null,
-					type: 'desktop-window-update-host-replacement',
-				});
+				this.#replacing = { kind: 'window', place, served, version };
+				served.port.postMessage({ type: 'desktop-window-update-host-replacement' });
 				return;
 			}
 			if (served.open) served.port.postMessage({ type: 'desktop-window-update-waiting' });
@@ -675,9 +680,8 @@ export class DesktopWindowUpdate {
 	/**
 	 * The person's answer to the Host replacement the document `served` asked about. Confirmed for
 	 * the current offer, it stops the Session and then switches, so the newer version starts it again
-	 * with every terminal restarted. Declined once the Session runs the newer version, it switches and
-	 * the terminals that could not move stay on their Host; declined before, or once the stop fails,
-	 * the update waits. Unsaved edits that hold the switch or the stop leave it offered.
+	 * with every terminal restarted. Declined, or once the stop fails, the update waits. Unsaved
+	 * edits that hold the switch or the stop leave it offered.
 	 */
 	async #replaceHost(served: ServedPort, confirmed: boolean): Promise<void> {
 		const replacing = this.#replacing;
@@ -688,17 +692,7 @@ export class DesktopWindowUpdate {
 			if (confirmed) await this.#replaceHostForSession(served);
 			return;
 		}
-		if (!confirmed && replacing.restarted) {
-			this.#checking = true;
-			let switched = false;
-			try {
-				this.#options.recordEvent('info', 'window-update-terminals-kept');
-				switched = await this.#switchFor(served, replacing.version, replacing.place);
-			} finally {
-				this.#settleRequest(switched);
-			}
-			return;
-		}
+
 		if (!confirmed || replacing.version !== this.#offer) {
 			if (served.open) served.port.postMessage({ type: 'desktop-window-update-waiting' });
 			return;
@@ -738,10 +732,7 @@ export class DesktopWindowUpdate {
 			if (this.#settleSession(sessionVersion, restart) || !served.open) return;
 			if (restart === 'host-required') {
 				this.#replacing = { kind: 'session', served };
-				served.port.postMessage({
-					terminals: null,
-					type: 'desktop-window-update-host-replacement',
-				});
+				served.port.postMessage({ type: 'desktop-window-update-host-replacement' });
 				return;
 			}
 			served.port.postMessage({ type: 'desktop-window-update-waiting' });
@@ -817,12 +808,16 @@ function sameOffer(
 	right: DesktopWindowUpdateOffer | null,
 ): boolean {
 	if (left === null || right === null) return left === right;
-	if (left.kind === 'window' || right.kind === 'window') {
-		return left.kind === right.kind && left.version === right.version;
+	if (left.kind !== right.kind || left.version !== right.version) return false;
+	if (left.kind === 'window' || right.kind === 'window') return true;
+	if (left.kind === 'terminals-left' || right.kind === 'terminals-left') {
+		return (
+			left.kind === 'terminals-left' &&
+			right.kind === 'terminals-left' &&
+			left.hostVersion === right.hostVersion &&
+			left.terminalIds.length === right.terminalIds.length &&
+			left.terminalIds.every((terminalId, index) => right.terminalIds[index] === terminalId)
+		);
 	}
-	return (
-		left.version === right.version &&
-		left.sessionVersion === right.sessionVersion &&
-		left.state === right.state
-	);
+	return left.sessionVersion === right.sessionVersion && left.state === right.state;
 }

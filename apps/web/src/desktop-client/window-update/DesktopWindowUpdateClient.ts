@@ -17,7 +17,7 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	#disposed = false;
 	#offer: WorkbenchUpdateOffer | null = null;
 	readonly #failedListeners = new Set<() => void>();
-	readonly #hostReplacementListeners = new Set<(terminals: number | null) => void>();
+	readonly #hostReplacementListeners = new Set<() => void>();
 	readonly #listeners = new Set<() => void>();
 	readonly #port: MessagePort;
 	readonly #readPlace: () => DesktopRelaunchPlace | null;
@@ -38,7 +38,10 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 
 	readonly getSnapshot = (): WorkbenchUpdateOffer | null => this.#offer;
 
-	/** Asks Main to re-read `active.json` from disk once an update check settles. */
+	/**
+	 * Asks Main to read the offer again: `active.json` from disk once an update check settles, and
+	 * the terminals left on older Hosts once the window restarted some.
+	 */
 	readonly refresh = (): void => {
 		if (this.#disposed) return;
 		const message: DesktopWindowUpdateRendererMessage = {
@@ -72,9 +75,7 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		this.#port.postMessage(message);
 	};
 
-	readonly subscribeHostReplacement = (
-		listener: (terminals: number | null) => void,
-	): (() => void) => {
+	readonly subscribeHostReplacement = (listener: () => void): (() => void) => {
 		this.#hostReplacementListeners.add(listener);
 		return () => this.#hostReplacementListeners.delete(listener);
 	};
@@ -121,7 +122,7 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 			return;
 		}
 		if (message.data.type === 'desktop-window-update-host-replacement') {
-			for (const listener of this.#hostReplacementListeners) listener(message.data.terminals);
+			for (const listener of this.#hostReplacementListeners) listener();
 			return;
 		}
 		if (message.data.type === 'desktop-window-update-waiting') {
@@ -147,12 +148,16 @@ function projectOffer(offer: DesktopWindowUpdateOffer | null): WorkbenchUpdateOf
 
 function sameOffer(left: WorkbenchUpdateOffer | null, right: WorkbenchUpdateOffer | null): boolean {
 	if (left === null || right === null) return left === right;
-	if (left.kind === 'client' || right.kind === 'client') {
-		return left.kind === right.kind && left.version === right.version;
+	if (left.kind !== right.kind || left.version !== right.version) return false;
+	if (left.kind === 'client' || right.kind === 'client') return true;
+	if (left.kind === 'terminals-left' || right.kind === 'terminals-left') {
+		return (
+			left.kind === 'terminals-left' &&
+			right.kind === 'terminals-left' &&
+			left.hostVersion === right.hostVersion &&
+			left.terminalIds.length === right.terminalIds.length &&
+			left.terminalIds.every((terminalId, index) => right.terminalIds[index] === terminalId)
+		);
 	}
-	return (
-		left.version === right.version &&
-		left.sessionVersion === right.sessionVersion &&
-		left.state === right.state
-	);
+	return left.sessionVersion === right.sessionVersion && left.state === right.state;
 }

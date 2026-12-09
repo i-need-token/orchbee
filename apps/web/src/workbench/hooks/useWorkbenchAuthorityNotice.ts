@@ -72,6 +72,11 @@ export interface WorkbenchAuthorityNoticeView {
 	readonly reportSessionUpdate: (offer: WorkbenchSessionUpdateOffer | null) => void;
 	/** A change the Session switcher asked for did not finish; it stays until a press. */
 	readonly reportSessionSwitcherFailure: (failure: WorkbenchSessionSwitcherNotice) => void;
+	/**
+	 * Some of the terminals left on an older Host that the person restarted did not restart: `count`
+	 * of them keep running on Orchbee `version`; it stays until a press.
+	 */
+	readonly reportTerminalsRestartFailed: (count: number, version: string) => void;
 	/** Update could not switch or launch; the TUI says the same. */
 	readonly reportUpdateUnavailable: () => void;
 	/** Update could not switch yet; the TUI says the same. */
@@ -458,6 +463,7 @@ export function useWorkbenchAuthorityNotice(
 			launchProfiles: authority.launchProfiles,
 			otherMachinePlace: authority.otherMachinePlace,
 			terminalDirectory: authority.terminalDirectory,
+			terminalPresentation: authority.terminalPresentation,
 			terminalStopped: authority.terminalStopped,
 			watchClose: (closure, onChanged) =>
 				authority.watchClose(closure, () => {
@@ -489,6 +495,13 @@ export function useWorkbenchAuthorityNotice(
 	});
 	const reportUpdateWaiting = useMemoizedFn(() => {
 		setNotice({ descriptor: workbenchMessages.updateWaiting, lifetime: 'timed' });
+	});
+	const reportTerminalsRestartFailed = useMemoizedFn((count: number, version: string) => {
+		setNotice({
+			descriptor: workbenchMessages.updateTerminalsLeftFailed,
+			lifetime: 'until-press',
+			values: { count, version },
+		});
 	});
 	const reportSessionUpdate = useMemoizedFn((offer: WorkbenchSessionUpdateOffer | null) => {
 		if (offer === null) {
@@ -593,6 +606,7 @@ export function useWorkbenchAuthorityNotice(
 		reportDuplicationStopped,
 		reportSessionSwitcherFailure,
 		reportSessionUpdate,
+		reportTerminalsRestartFailed,
 		reportUpdateUnavailable,
 		reportUpdateWaiting,
 		withdrawDirectoryRefusal,
@@ -604,7 +618,6 @@ const SESSION_UPDATE_WAITS = {
 	'background-programs': workbenchMessages.updateSessionBackgroundPrograms,
 	clients: workbenchMessages.updateSessionClients,
 	'host-required': workbenchMessages.updateSessionHostRequired,
-	'moves-stopped': workbenchMessages.updateSessionMovesStopped,
 	other: workbenchMessages.updateSessionOther,
 } as const satisfies Record<
 	Exclude<WorkbenchSessionUpdateOffer['state'], 'updating'>,

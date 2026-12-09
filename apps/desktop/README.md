@@ -293,16 +293,28 @@ offered, takes Update's place. The diagnostic log records each outcome as
 `session-update-host-replaced`.
 
 A Session that runs the window's version can still run terminals on a Terminal Host of an older
-version, which its Worker moves one at a time. After each connect, Main reads the bundled Client's
-`status server --format json` every two seconds, for at most three minutes, while its answer lists
-[`server.moves`](../orchbee/docs/native-runtime-status.md#status-server) without `stopped`. Once a
-failed move stopped them with terminals left there, the port offers the move as waiting on
-`moves-stopped`, with `sessionVersion` naming the oldest such Host's version, and the notice says
-that some terminals still run on that version because moving them stopped after a failure. A press
-runs the same `server restart`, whose new Worker moves them again. Moves that run again, or that
-left nothing behind, withdraw the offer, and another document's connect keeps it until its own read
-says so. The diagnostic log records the offer as `session-update-waiting` with the reason
-`moves-stopped`.
+version, which its Worker moves one at a time; a move that fails and is undone skips only that
+terminal. After each connect, Main reads the bundled Client's `status server --format json` every
+two seconds, for at most three minutes, while its
+[`server.moves`](../orchbee/docs/native-runtime-status.md#status-server) `state` is `running`.
+Once it is `stopped` or `settled` with product terminals listed in `left`, the port names them as
+`terminals-left`, with their terminal identities and `hostVersion`, the oldest such Host's version,
+and offers no Update: neither a press nor anything else restarts the Session for them, since its
+new Worker would fail on them the same way. The page's status line says how many terminals still
+run on that version and that they keep running, with Restart terminals…, which About › Updates
+offers too beside Check for updates. It asks first, listing the terminals by the names the
+Workbench shows; the confirmed restart changes each one's machine to this computer, the same
+`panel.set-machine` the machine picker sends, which starts it again in its folder on the current
+Terminal Host and ends what ran in it. Terminals that did not restart are said once, and the page
+asks Main to read the moves again. Cancel only closes the question; nothing asks again by itself.
+Moves that run again, or a Session that lists none left, withdraw the notice, and another
+document's connect keeps it until its own read says so. The diagnostic log records the terminals
+left as `session-terminals-left` with their count.
+
+A window switch never asks about terminals that could not move: the newer version's restart reads
+its tier as before and switches, and the new window's own watch names any terminals left. Only a
+Terminal Host that must be replaced, whose terminals its Worker does not move at all, asks before
+every terminal restarts.
 
 A start refused with `session-too-old` runs the same restart first and starts again, so a Session
 the window cannot join at all moves too where its Server can hand over its terminals. Only a

@@ -50,20 +50,22 @@ interface TerminalSettingsUpdateCheck {
 /**
  * What Update offers: a newer version of this window, or, while the Session runs the older
  * `sessionVersion`, a move of the Session onto this window's `version`, running now or waiting for
- * the reason `state` names.
+ * the reason `state` names. With nothing to offer, the terminals left: the Session runs this
+ * window's `version`, but the terminals `terminalIds` still run on Orchbee `hostVersion` until the
+ * person restarts them.
  */
 export type TerminalSettingsUpdateOffer =
 	| { readonly kind: 'client'; readonly version: string }
 	| {
 			readonly kind: 'session';
 			readonly sessionVersion: string;
-			readonly state:
-				| 'background-programs'
-				| 'clients'
-				| 'host-required'
-				| 'moves-stopped'
-				| 'other'
-				| 'updating';
+			readonly state: 'background-programs' | 'clients' | 'host-required' | 'other' | 'updating';
+			readonly version: string;
+	  }
+	| {
+			readonly hostVersion: string;
+			readonly kind: 'terminals-left';
+			readonly terminalIds: readonly string[];
 			readonly version: string;
 	  };
 
@@ -76,7 +78,8 @@ export interface TerminalSettingsAbout {
 	readonly downloadInstaller?: (() => void) | undefined;
 	/**
 	 * The newer version the window can switch to now, or the move of an older Session onto this
-	 * window's version, which puts Update in Check's place.
+	 * window's version, which puts Update in Check's place; terminals left on an older Host put
+	 * Restart terminals… there instead.
 	 */
 	readonly offer:
 		| {
@@ -86,6 +89,11 @@ export interface TerminalSettingsAbout {
 				readonly subscribeFailed?: ((listener: () => void) => () => void) | undefined;
 		  }
 		| undefined;
+	/**
+	 * Asks the Workbench's question before restarting the terminals left on an older Host, the
+	 * same one its status line asks; absent where no Workbench asks it.
+	 */
+	readonly restartTerminalsLeft?: (() => void) | undefined;
 	/** Runs Update, the same Action as the sidebar footer's control. */
 	readonly update: () => void;
 	/** Increments each time Update refuses synchronously or before launch; About re-shows its notice. */

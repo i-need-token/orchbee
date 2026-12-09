@@ -15,37 +15,32 @@ export interface WorkbenchHostReplacementView {
 
 /**
  * The Host replacement question while the host asks it: shown once the host's answer to an Update
- * says a Terminal Host must be replaced, naming the terminals that could not move once the Session
- * runs the newer version, answered once by Restart or Cancel.
+ * says a Terminal Host must be replaced, which restarts every terminal, answered once by Restart or
+ * Cancel.
  */
 export function useWorkbenchHostReplacement(
 	clientUpdate: WorkbenchClientUpdate | undefined,
 ): WorkbenchHostReplacementView | null {
 	const intl = useOrchbeeIntl();
-	const [asking, setAsking] = React.useState<{ readonly terminals: number | null } | null>(null);
+	const [asking, setAsking] = React.useState(false);
 	React.useEffect(
-		() => clientUpdate?.subscribeHostReplacement?.((terminals) => setAsking({ terminals })),
+		() => clientUpdate?.subscribeHostReplacement?.(() => setAsking(true)),
 		[clientUpdate],
 	);
-	if (asking === null || clientUpdate?.answerHostReplacement === undefined) return null;
+	if (!asking || clientUpdate?.answerHostReplacement === undefined) return null;
 	const answer = clientUpdate.answerHostReplacement;
 	return {
 		cancel: () => {
-			setAsking(null);
+			setAsking(false);
 			answer(false);
 		},
 		cancelLabel: intl.formatMessage(workbenchMessages.panelCancel),
 		confirm: () => {
-			setAsking(null);
+			setAsking(false);
 			answer(true);
 		},
 		confirmLabel: intl.formatMessage(workbenchMessages.updateHostReplacementConfirm),
-		description:
-			asking.terminals === null
-				? intl.formatMessage(workbenchMessages.updateHostReplacementDescription)
-				: intl.formatMessage(workbenchMessages.updateHostReplacementStaying, {
-						count: asking.terminals,
-					}),
+		description: intl.formatMessage(workbenchMessages.updateHostReplacementDescription),
 		title: intl.formatMessage(workbenchMessages.updateHostReplacementTitle),
 	};
 }

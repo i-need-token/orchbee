@@ -49,7 +49,6 @@ const SESSION_WAITS = {
 	'background-programs': workbenchMessages.updateSessionBackgroundPrograms,
 	clients: workbenchMessages.updateSessionClients,
 	'host-required': workbenchMessages.updateSessionHostRequired,
-	'moves-stopped': workbenchMessages.updateSessionMovesStopped,
 	other: workbenchMessages.updateSessionOther,
 } as const satisfies Readonly<Record<string, MessageDescriptor>>;
 
@@ -65,7 +64,9 @@ const subscribeToNothing = (): (() => void) => () => undefined;
  * The version this window runs and its build, and Updates, whose control is Check for updates until
  * a newer version or a move of an older Session is offered and Update after, except while that move
  * runs. While a run is under way, Check for updates is disabled and reads its stage: checking, the
- * version and percentage it downloads, or installing. The card's remaining rows follow Updates.
+ * version and percentage it downloads, or installing. Terminals left on an older Host keep Check
+ * for updates and add Restart terminals…, which asks the Workbench's question, with the notice as
+ * the description while no check result shows. The card's remaining rows follow Updates.
  */
 export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -101,25 +102,43 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 		(about.updateFailureCount ?? 0);
 
 	const updatesLabel = intl.formatMessage(terminalSettingsMessages.pageAboutUpdatesLabel);
+	const left = offer?.kind === 'terminals-left' ? offer : null;
+	const updateOffer = offer?.kind === 'terminals-left' ? null : offer;
 	let description: string;
 	let tone: 'danger' | 'positive' | undefined;
 	let control: React.ReactNode;
-	if (offer !== null) {
-		description = offerDescription(intl, offer);
+	if (updateOffer !== null) {
+		description = offerDescription(intl, updateOffer);
 		control =
-			offer.kind === 'session' && offer.state === 'updating' ? null : (
+			updateOffer.kind === 'session' && updateOffer.state === 'updating' ? null : (
 				<Button data-about-update size='sm' type='button' onClick={about.update}>
 					{intl.formatMessage(workbenchMessages.update)}
 				</Button>
 			);
 	} else {
-		description = intl.formatMessage(updatesDescription(status));
 		tone = statusTone(status);
+		description =
+			left !== null && tone === undefined
+				? intl.formatMessage(workbenchMessages.updateTerminalsLeftNotice, {
+						count: left.terminalIds.length,
+						version: left.hostVersion,
+					})
+				: intl.formatMessage(updatesDescription(status));
 		const running =
 			status.kind === 'checking' || status.kind === 'downloading' || status.kind === 'installing';
 		const installerOffered = status.kind === 'failed' || isSessionUnavailable(status);
 		control = (
 			<div className={styles['actions']}>
+				{left === null || about.restartTerminalsLeft === undefined ? null : (
+					<Button
+						data-about-restart-terminals
+						size='sm'
+						type='button'
+						onClick={about.restartTerminalsLeft}
+					>
+						{intl.formatMessage(workbenchMessages.updateTerminalsLeftAction)}
+					</Button>
+				)}
 				{installerOffered && about.downloadInstaller !== undefined ? (
 					<Button
 						data-about-download
@@ -174,7 +193,7 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 					query=''
 					status={
 						<span aria-live='polite' className={styles['announcement']} role='status'>
-							{offer === null && tone !== undefined ? description : ''}
+							{updateOffer === null && tone !== undefined ? description : ''}
 						</span>
 					}
 				>
@@ -236,7 +255,7 @@ function statusTone(status: TerminalSettingsUpdateCheckStatus): 'danger' | 'posi
 /** What Updates says while Update is offered: the switch, or the Session move and why it waits. */
 function offerDescription(
 	intl: ReturnType<typeof useOrchbeeIntl>,
-	offer: TerminalSettingsUpdateOffer,
+	offer: Exclude<TerminalSettingsUpdateOffer, { readonly kind: 'terminals-left' }>,
 ): string {
 	if (offer.kind === 'client') {
 		return intl.formatMessage(workbenchMessages.updateTooltip, { version: offer.version });

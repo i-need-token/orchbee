@@ -25,3 +25,37 @@
 	font: var(--ob-sys-typography-label-xs);
 	opacity: var(--ob-sys-opacity-muted);
 }
+
+.terminals {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	max-block-size: calc(var(--ob-ref-space-6) * 6);
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.terminal {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+.terminalTitle {
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.terminalWorkspace {
+	flex: none;
+	max-inline-size: 50%;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

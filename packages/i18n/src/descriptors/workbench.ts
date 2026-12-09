@@ -1577,17 +1577,46 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Notice when moving the Session, which runs the older sessionVersion, would restart every terminal, so it waits for the person; Update asks before restarting.',
 	},
-	updateSessionMovesStopped: {
-		id: 'workbench.update.session.movesStopped',
-		defaultMessage: enUSWorkbenchMessages['workbench.update.session.movesStopped'],
-		description:
-			"Notice when a failed move stopped moving terminals off a Terminal Host of the older sessionVersion onto this window's version, so they still run there; Update restarts the Session, whose new Worker moves them again.",
-	},
 	updateSessionOther: {
 		id: 'workbench.update.session.other',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.session.other'],
 		description:
-			"Notice when the Session, which runs the older sessionVersion, could not move to this window's version for another reason; Update tries again.",
+			"Notice when the Session, which runs the older sessionVersion, could not move to this window's version for another reason. Update stays offered, but the notice never asks to press it again.",
+	},
+	updateTerminalsLeftNotice: {
+		id: 'workbench.update.terminalsLeft.notice',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.notice'],
+		description:
+			"Persistent notice once the Session runs this window's version but {count} terminals could not move off an older Terminal Host; version is that Host's older Orchbee version. They keep running there, and only restarting them moves them; nothing asks to press Update.",
+	},
+	updateTerminalsLeftAction: {
+		id: 'workbench.update.terminalsLeft.action',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.action'],
+		description:
+			'Button beside that notice, and in About › Updates, that opens the question before restarting those terminals; the ellipsis says a question follows.',
+	},
+	updateTerminalsLeftTitle: {
+		id: 'workbench.update.terminalsLeft.title',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.title'],
+		description:
+			'Title of the question before restarting the {count} terminals that still run on an older Terminal Host; the question lists them by the names the Workbench shows.',
+	},
+	updateTerminalsLeftDescription: {
+		id: 'workbench.update.terminalsLeft.description',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.description'],
+		description:
+			"Body of that question: each terminal starts again in its folder on activeVersion, this window's Orchbee version, and the program running in it ends.",
+	},
+	updateTerminalsLeftConfirm: {
+		id: 'workbench.update.terminalsLeft.confirm',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.confirm'],
+		description: 'Destructive button of that question, which restarts only the terminals it lists.',
+	},
+	updateTerminalsLeftFailed: {
+		id: 'workbench.update.terminalsLeft.failed',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.failed'],
+		description:
+			'Notice after that restart when {count} of the listed terminals could not restart; they keep running on version, the older Orchbee version.',
 	},
 	updateUnavailable: {
 		id: 'workbench.update.unavailable',
@@ -1678,12 +1707,6 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.update.hostReplacement.description'],
 		description:
 			'Body of that confirmation: every terminal restarts in its folder and the programs in them end.',
-	},
-	updateHostReplacementStaying: {
-		id: 'workbench.update.hostReplacement.staying',
-		defaultMessage: enUSWorkbenchMessages['workbench.update.hostReplacement.staying'],
-		description:
-			'Body of that confirmation once the Session runs the new version and {count} terminals could not move to it: restarting the Session restarts every terminal, and Cancel keeps those terminals on the previous version.',
 	},
 	updateHostReplacementConfirm: {
 		id: 'workbench.update.hostReplacement.confirm',

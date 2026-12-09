@@ -8,5 +8,5 @@ export { readServerStopStatus } from './readServerStopStatus';
 export { readSessionMoves } from './readSessionMoves';
 export type { SessionMoves } from './readSessionMoves';
 export { restartForUpdate } from './restartForUpdate';
-export type { TerminalsStaying, UpdateRestart, UpdateRestartRequest } from './restartForUpdate';
+export type { UpdateRestart, UpdateRestartRequest } from './restartForUpdate';
 export type { ServerStopStatus } from './readServerStopStatus';

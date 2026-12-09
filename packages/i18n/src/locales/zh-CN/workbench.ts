@@ -99,15 +99,20 @@ export const zhCNWorkbenchMessages = {
 		'会话仍在运行 Orchbee {sessionVersion}，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后点击“更新”。',
 	'workbench.update.session.hostRequired':
 		'会话仍在运行 Orchbee {sessionVersion}。更新它会重启所有终端，所以在等你确认：准备好后点击“更新”。',
-	'workbench.update.session.movesStopped':
-		'部分终端仍在 Orchbee {sessionVersion} 上运行，因为转移到此版本时出错而停止了。点击“更新”重试。',
 	'workbench.update.session.other':
-		'会话仍在运行 Orchbee {sessionVersion}，此版本的部分功能暂不可用。点击“更新”重试。',
+		'会话仍在运行 Orchbee {sessionVersion}，此版本的部分功能暂不可用。',
+	'workbench.update.terminalsLeft.notice':
+		'有 {count} 个终端仍在 Orchbee {version} 上运行。它们会继续运行；重启后即可使用当前版本。',
+	'workbench.update.terminalsLeft.action': '重启这些终端…',
+	'workbench.update.terminalsLeft.title': '重启这 {count} 个终端？',
+	'workbench.update.terminalsLeft.description':
+		'每个终端会在原来的文件夹中以 Orchbee {activeVersion} 重新启动，其中正在运行的程序会结束。',
+	'workbench.update.terminalsLeft.confirm': '重启',
+	'workbench.update.terminalsLeft.failed':
+		'有 {count} 个终端未能重启，它们仍在 Orchbee {version} 上运行。',
 	'workbench.update.hostReplacement.title': '重启终端以完成更新？',
 	'workbench.update.hostReplacement.description':
 		'此更新无法让终端继续运行。每个终端会在原来的文件夹中重新启动，其中运行的程序会结束。',
-	'workbench.update.hostReplacement.staying':
-		'有 {count} 个终端无法转移到此更新。重启会话会让每个终端在原来的文件夹中重新启动，其中运行的程序会结束。取消则让这些终端继续在旧版本上运行。',
 	'workbench.update.hostReplacement.confirm': '重启',
 	'workbench.actions.unavailable': '此操作现在不可用。',
 	'workbench.tabs.rename.notApplied': '没能重命名标签页。',

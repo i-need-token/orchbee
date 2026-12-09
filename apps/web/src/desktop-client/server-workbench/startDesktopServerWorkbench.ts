@@ -348,6 +348,7 @@ async function run(
 		answerHostReplacement: windowUpdate.answerHostReplacement,
 		check: updateCheck,
 		getSnapshot: windowUpdate.getSnapshot,
+		refresh: windowUpdate.refresh,
 		request: windowUpdate.request,
 		subscribe: windowUpdate.subscribe,
 		subscribeFailed: windowUpdate.subscribeFailed,

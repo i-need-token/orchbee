@@ -45,7 +45,10 @@ import {
 	findServerSplitMachine,
 	namingServerRefusedMachine,
 } from './server-refused-machine';
-import { findServerPresentationMachine } from './server-presentation-lookup';
+import {
+	findServerPresentationMachine,
+	listServerPresentations,
+} from './server-presentation-lookup';
 import { shownPanelTerminal } from './shownPanelTerminal';
 import type { ServerWorkbenchAction } from './ServerWorkbenchSession';
 import {
@@ -559,6 +562,10 @@ export function createServerWorkbenchAuthority({
 			: {}),
 		terminalDirectory: async (workspaceId, panel) =>
 			(await readServerCurrentDirectory(session, workspaceId, panel))?.directory ?? null,
+		terminalPresentation: (terminalId) =>
+			listServerPresentations(session.snapshot).find(
+				(presentation) => presentation.binding?.terminalId === terminalId,
+			)?.presentationId ?? null,
 		worktrees: createServerWorktrees(session),
 	};
 }

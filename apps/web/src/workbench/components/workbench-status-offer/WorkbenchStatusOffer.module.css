@@ -16,7 +16,7 @@
 	pointer-events: auto;
 }
 
-.question {
+.message {
 	min-inline-size: 0;
 	margin-inline-end: var(--ob-ref-space-1);
 }

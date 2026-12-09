@@ -103,15 +103,21 @@ export const enUSWorkbenchMessages = {
 		'The Session still runs Orchbee {sessionVersion} because an older Orchbee is connected to it. Quit that one, then press Update.',
 	'workbench.update.session.hostRequired':
 		"The Session still runs Orchbee {sessionVersion}. Updating it restarts every terminal, so it waits for you: press Update when you're ready.",
-	'workbench.update.session.movesStopped':
-		'Some terminals still run on Orchbee {sessionVersion} because moving them to this version stopped after a failure. Press Update to try again.',
 	'workbench.update.session.other':
-		"The Session still runs Orchbee {sessionVersion}, so some features of this version aren't available yet. Press Update to try again.",
+		"The Session still runs Orchbee {sessionVersion}, so some features of this version aren't available yet.",
+	'workbench.update.terminalsLeft.notice':
+		'{count, plural, one {# terminal still runs} other {# terminals still run}} on Orchbee {version}. {count, plural, one {It keeps} other {They keep}} running; restart {count, plural, one {it} other {them}} to use this version.',
+	'workbench.update.terminalsLeft.action': 'Restart terminals…',
+	'workbench.update.terminalsLeft.title':
+		'Restart {count, plural, one {this terminal} other {these # terminals}}?',
+	'workbench.update.terminalsLeft.description':
+		'Each one starts again in its folder on Orchbee {activeVersion}. The program running in it ends.',
+	'workbench.update.terminalsLeft.confirm': 'Restart',
+	'workbench.update.terminalsLeft.failed':
+		"{count, plural, one {# terminal couldn't restart. It keeps} other {# terminals couldn't restart. They keep}} running on Orchbee {version}.",
 	'workbench.update.hostReplacement.title': 'Restart terminals to update?',
 	'workbench.update.hostReplacement.description':
 		"This update can't keep the terminals running. Each terminal restarts in its folder, and the programs running in them end.",
-	'workbench.update.hostReplacement.staying':
-		"{count, plural, one {# terminal couldn't move to this update. Restarting the Session restarts every terminal in its folder, and the programs running in them end. Cancel keeps that terminal running on the previous version.} other {# terminals couldn't move to this update. Restarting the Session restarts every terminal in its folder, and the programs running in them end. Cancel keeps those terminals running on the previous version.}}",
 	'workbench.update.hostReplacement.confirm': 'Restart',
 	'workbench.actions.unavailable': "This isn't available right now.",
 	'workbench.tabs.rename.notApplied': "Couldn't rename the Tab.",

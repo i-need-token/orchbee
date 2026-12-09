@@ -1,21 +1,21 @@
 /**
  * Why the Session's move onto this Client's version waits, or `updating` while it runs: a configured
  * command or plugin job runs in the Session, an older Client that cannot reconnect by itself is
- * connected, every terminal would restart, a failed move stopped moving terminals off a Terminal
- * Host of the older `sessionVersion`, or another reason.
+ * connected, every terminal would restart, or another reason.
  */
 type WorkbenchSessionUpdateState =
 	| 'background-programs'
 	| 'clients'
 	| 'host-required'
-	| 'moves-stopped'
 	| 'other'
 	| 'updating';
 
 /**
  * What Update offers: a newer `version` of this Client to switch to, or, while the Session's Server
- * runs the older `sessionVersion`, or a Terminal Host of that version still runs terminals, a move
- * of the Session onto this Client's own `version`.
+ * runs the older `sessionVersion`, a move of the Session onto this Client's own `version`. With
+ * nothing for Update to offer, the host names the terminals left instead: the Session runs this
+ * Client's `version`, but the product terminals `terminalIds` still run on Terminal Hosts as old as
+ * `hostVersion`, which no Update moves and only restarting them does.
  */
 export type WorkbenchUpdateOffer =
 	| { readonly kind: 'client'; readonly version: string }
@@ -23,6 +23,12 @@ export type WorkbenchUpdateOffer =
 			readonly kind: 'session';
 			readonly sessionVersion: string;
 			readonly state: WorkbenchSessionUpdateState;
+			readonly version: string;
+	  }
+	| {
+			readonly hostVersion: string;
+			readonly kind: 'terminals-left';
+			readonly terminalIds: readonly string[];
 			readonly version: string;
 	  };
 
@@ -50,15 +56,13 @@ export interface WorkbenchClientUpdate {
 	 */
 	readonly subscribeWaiting: (listener: () => void) => () => void;
 	/**
-	 * Calls back when a requested switch needs a new Terminal Host, which restarts every terminal,
-	 * with the terminals that could not move off it once the Session runs the newer version, or null
-	 * before the Session restarts; the window asks the person and answers with
-	 * {@link answerHostReplacement}.
+	 * Calls back when a requested switch needs a new Terminal Host, which restarts every terminal;
+	 * the window asks the person and answers with {@link answerHostReplacement}.
 	 */
-	readonly subscribeHostReplacement?:
-		| ((listener: (terminals: number | null) => void) => () => void)
-		| undefined;
+	readonly subscribeHostReplacement?: ((listener: () => void) => () => void) | undefined;
 	readonly answerHostReplacement?: ((confirmed: boolean) => void) | undefined;
+	/** Reads the offer again, as once the window restarted terminals left on older Hosts. */
+	readonly refresh?: (() => void) | undefined;
 }
 
 /**
