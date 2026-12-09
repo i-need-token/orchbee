@@ -15,8 +15,8 @@ import {
 
 /** The TUI's `SPACE_HOLD_BOUND`. */
 const HOLD_MILLISECONDS = 1_000;
-const MAIN = { branch: 'main', divergence: { ahead: 2, behind: 0 } };
-const FEATURE = { branch: 'feature', divergence: null };
+const MAIN = { branch: 'main', changes: null, divergence: { ahead: 2, behind: 0 } };
+const FEATURE = { branch: 'feature', changes: null, divergence: null };
 
 function hex(value: number): string {
 	return value.toString(16).padStart(32, '0');
@@ -253,7 +253,7 @@ describe('createServerWorkspaceLocations', () => {
 		expect(asked).toEqual(['1']);
 		expect(locations.getSnapshot().get(WORKSPACE_ID)).toEqual({
 			folder: '~\\one',
-			git: { branch: 'main', divergence: null },
+			git: { branch: 'main', changes: null, divergence: null },
 			heldName: null,
 		});
 

@@ -12,6 +12,16 @@ const GitDivergenceSchema = z
 		behind: z.number().int().min(0).max(4294967295),
 	})
 	.readonly();
+/**
+ * The lines a checkout's uncommitted changes add and remove: staged and unstaged changes to tracked
+ * files against `HEAD`, plus untracked files that are not ignored, whose lines count as added.
+ */
+const GitChangesSchema = z
+	.strictObject({
+		added: z.number().int().min(0).max(4294967295),
+		removed: z.number().int().min(0).max(4294967295),
+	})
+	.readonly();
 const identity = {
 	protocolVersion: z.literal(WORKBENCH_PROTOCOL_VERSION),
 	requestId: WorkbenchRequestIdSchema,
@@ -34,6 +44,11 @@ const WorkspaceGitOutcomeSchema = z.discriminatedUnion('kind', [
 				)
 				.nullable(),
 			divergence: GitDivergenceSchema.nullable(),
+			/**
+			 * Absent while unknown, never null. Only a Server that lists `workspace-git-changes` sends
+			 * it.
+			 */
+			changes: GitChangesSchema.optional(),
 		})
 		.refine((v) => v.branch !== null || v.divergence === null)
 		.readonly(),

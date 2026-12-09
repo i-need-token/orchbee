@@ -1,4 +1,5 @@
-//! Read-only local branch/upstream facts; neither topology nor a remote fetch.
+//! Read-only local branch/upstream facts and the lines uncommitted changes add and remove; neither
+//! topology nor a remote fetch.
 use crate::{
     ContractError, ProtocolVersion, SessionId, WorkbenchRequestId, WorkbenchRevision,
     WorkbenchWorkspaceId,
@@ -10,6 +11,15 @@ pub const MAXIMUM_WORKSPACE_GIT_BYTES: usize = 8192;
 pub struct GitDivergence {
     pub ahead: u32,
     pub behind: u32,
+}
+/// The lines a checkout's uncommitted changes add and remove: staged and unstaged changes to
+/// tracked files against `HEAD`, plus untracked files that are not ignored, whose lines count as
+/// added. Binary files count nothing.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GitChanges {
+    pub added: u32,
+    pub removed: u32,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -44,6 +54,14 @@ pub enum WorkspaceGitOutcome {
         branch: Option<String>,
         #[serde(deserialize_with = "super::json_fields::deserialize_nullable")]
         divergence: Option<GitDivergence>,
+        /// Absent while unknown, never `null`, and never sent to a Client whose handshake answer
+        /// lacks `workspace-git-changes`.
+        #[serde(
+            default,
+            deserialize_with = "super::json_fields::deserialize_present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        changes: Option<GitChanges>,
     },
     Failed {
         reason: WorkspaceGitFailure,

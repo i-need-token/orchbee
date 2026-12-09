@@ -92,6 +92,7 @@ fn view(width: u16, height: u16) -> ClientView {
                     ahead: 2,
                     behind: 3,
                 }),
+                changes: None,
             }),
         })
         .collect();

@@ -407,7 +407,10 @@ for every language, and Rust, TypeScript, and JSON Schema share its
 and `workbench.workspace-git.result` directions, OBWP kinds 49/50, with independent
 8 KiB pre-allocation limits. Required nullable branch/divergence fields distinguish
 absence from zero; branch text is control-free UTF-8 at most 1024 bytes, counts are
-uint32, and detached branches cannot carry counts. Exact request/Session/Workspace
+uint32, and detached branches cannot carry divergence. Optional `changes`
+(`GitChanges`, uint32 `added` and `removed` lines of uncommitted changes) is absent while
+unknown and never null, a detached checkout may carry it, and a Server sends it only to a
+Client whose handshake answer lists `workspace-git-changes`. Exact request/Session/Workspace
 correlation is mandatory. The [schema and shared corpus](../../schemas/workbench/README.md#workspace-git-status-reads)
 cover both Rust and TypeScript. This read grants no mutation or Desktop command.
 Configuration publication additionally carries separate required 32 KiB

@@ -289,7 +289,9 @@ function sameGit(left: WorkbenchWorkspaceGit | null, right: WorkbenchWorkspaceGi
 			right !== null &&
 			left.branch === right.branch &&
 			left.divergence?.ahead === right.divergence?.ahead &&
-			left.divergence?.behind === right.divergence?.behind)
+			left.divergence?.behind === right.divergence?.behind &&
+			left.changes?.added === right.changes?.added &&
+			left.changes?.removed === right.changes?.removed)
 	);
 }
 

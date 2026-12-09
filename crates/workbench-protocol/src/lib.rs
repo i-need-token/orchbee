@@ -60,8 +60,8 @@ pub use command::{
     CurrentDirectoryRequest, CurrentDirectoryResult, MAXIMUM_CURRENT_DIRECTORY_BYTES,
 };
 pub use command::{
-    GitDivergence, MAXIMUM_WORKSPACE_GIT_BYTES, WorkspaceGitFailure, WorkspaceGitOutcome,
-    WorkspaceGitRequest, WorkspaceGitResult,
+    GitChanges, GitDivergence, MAXIMUM_WORKSPACE_GIT_BYTES, WorkspaceGitFailure,
+    WorkspaceGitOutcome, WorkspaceGitRequest, WorkspaceGitResult,
 };
 pub use command::{
     MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES, TERMINAL_RUNTIME_MACHINES_MAX,

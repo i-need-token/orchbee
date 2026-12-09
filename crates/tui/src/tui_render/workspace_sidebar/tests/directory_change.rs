@@ -14,12 +14,14 @@ fn on_main() -> Option<Git> {
     Some(Git {
         branch: Some("main".into()),
         divergence: None,
+        changes: None,
     })
 }
 fn no_repository() -> Option<Git> {
     Some(Git {
         branch: None,
         divergence: None,
+        changes: None,
     })
 }
 fn main_ahead_of_upstream() -> Option<Git> {
@@ -29,6 +31,7 @@ fn main_ahead_of_upstream() -> Option<Git> {
             ahead: 18,
             behind: 0,
         }),
+        changes: None,
     })
 }
 

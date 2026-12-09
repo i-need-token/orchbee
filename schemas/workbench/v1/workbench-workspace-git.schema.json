@@ -92,6 +92,23 @@
 											"type": "null"
 										}
 									]
+								},
+								"changes": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["added", "removed"],
+									"properties": {
+										"added": {
+											"type": "integer",
+											"minimum": 0,
+											"maximum": 4294967295
+										},
+										"removed": {
+											"type": "integer",
+											"minimum": 0,
+											"maximum": 4294967295
+										}
+									}
 								}
 							}
 						},

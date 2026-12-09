@@ -70,6 +70,11 @@ pub const UPDATE_PHASES: &str = "update-phases";
 /// check what runs in the Workspace, and asks.
 pub const WORKSPACE_IDLE: &str = "workspace-idle";
 
+/// The `client-server` capability before a Server's `workbench.workspace-git` answer adds
+/// `changes`, the lines a Workspace's uncommitted changes add and remove. A Client without it
+/// reads the answer without them, as its own release did.
+pub const WORKSPACE_GIT_CHANGES: &str = "workspace-git-changes";
+
 /// The `client-server` capability before a Server may close one request stream with the OBWP
 /// `OutcomeUnknown` reason, for an intent that failed after it ran or whose result it could not
 /// deliver, instead of ending the connection. A Client without it keeps the connection-ending
@@ -349,6 +354,7 @@ impl ConnectionKind {
                 UNBOUNDED_CHILD_TERMINALS,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
+                WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
             ],
             Self::WorkerHost => &[
@@ -407,6 +413,7 @@ impl ConnectionKind {
                 UNBOUNDED_CHILD_TERMINALS,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
+                WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
             ]),
             Self::WorkerHost => capability_set(&[

@@ -141,7 +141,7 @@ function overview(
 }
 
 function location(folder: string, branch: string | null): WorkbenchWorkspaceLocation {
-	return { folder, git: { branch, divergence: null }, heldName: null };
+	return { folder, git: { branch, changes: null, divergence: null }, heldName: null };
 }
 
 function state(): ProjectWorkspaceState {

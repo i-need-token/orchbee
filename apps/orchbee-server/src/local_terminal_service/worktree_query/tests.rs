@@ -731,7 +731,7 @@ fn workspace_git_status_is_read_only_and_rejects_topology_changes_after_worker_s
             );
         } else {
             assert!(
-                matches!(result.outcome,GitOutcome::Observed {workbench_revision,branch:Some(ref b),divergence:Some(ref d)} if workbench_revision==before.revision && b=="feature" && d.ahead==2 && d.behind==3)
+                matches!(result.outcome,GitOutcome::Observed {workbench_revision,branch:Some(ref b),divergence:Some(ref d),..} if workbench_revision==before.revision && b=="feature" && d.ahead==2 && d.behind==3)
             );
             assert_eq!(fixture.snapshot(), before);
         }

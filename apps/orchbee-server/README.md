@@ -1881,7 +1881,9 @@ the Workspace's first terminal, otherwise the committed directory; it never atta
 a viewer for this read. Session, committed directory, canonical revision and Worker
 generation are checked before and after the discovery job; no topology or metadata
 report is mutated. Status headers supply branch and local upstream counts, with
-explicit absence; Git exit 128 is a nonrepository observation without branch facts. The [Workspace sidebar model](../orchbee/docs/machines.md#workspace-sidebar-model)
+explicit absence; Git exit 128 is a nonrepository observation without branch facts. An
+answer carries `changes` only to a Client whose handshake answer lists
+`workspace-git-changes`; for any other the Server removes them. The [Workspace sidebar model](../orchbee/docs/machines.md#workspace-sidebar-model)
 owns the complete consumer and evidence limits.
 
 Discovery exchanges use nonblocking high-lane admission and absolute-deadline

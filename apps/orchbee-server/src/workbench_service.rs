@@ -1507,6 +1507,8 @@ pub(crate) struct Naming {
     pub(crate) ended_before_restart: bool,
     /// `client-kind`: whether a Client view comes from a Desktop window or a TUI.
     pub(crate) client_kind: bool,
+    /// `workspace-git-changes`: the lines a Workspace's uncommitted changes add and remove.
+    pub(crate) workspace_git_changes: bool,
 }
 
 /// The most child terminals of one Panel that a Client without `unbounded-child-terminals`, such as
@@ -1622,6 +1624,16 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
         {
             crate::client_view_registry::without_client_kinds(&mut result.outcome);
             WorkbenchExecution::Response(WorkbenchResponse::ClientView(result))
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(mut result))
+            if !named.workspace_git_changes =>
+        {
+            if let orchbee_workbench_protocol::WorkspaceGitOutcome::Observed { changes, .. } =
+                &mut result.outcome
+            {
+                *changes = None;
+            }
+            WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(mut result)) => {
             if let orchbee_workbench_protocol::TerminalRuntimeOutcome::Current { runtime } =

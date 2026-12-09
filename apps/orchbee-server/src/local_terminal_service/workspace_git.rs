@@ -328,6 +328,7 @@ impl LocalTerminalService {
             workbench_revision: revision,
             branch,
             divergence,
+            changes: None,
         })
     }
 }

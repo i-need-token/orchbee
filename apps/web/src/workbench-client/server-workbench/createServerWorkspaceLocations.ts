@@ -99,7 +99,11 @@ async function askGit(
 	const { outcome } = answer.response;
 	if (outcome.kind === 'observed') {
 		return {
-			git: { branch: outcome.branch, divergence: outcome.divergence },
+			git: {
+				branch: outcome.branch,
+				changes: outcome.changes ?? null,
+				divergence: outcome.divergence,
+			},
 			kind: 'observed',
 			revision: outcome.workbenchRevision,
 		};

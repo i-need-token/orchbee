@@ -5,8 +5,8 @@
 
 use crate::client_context::ClientContextTarget;
 use orchbee_workbench_protocol::{
-    GitDivergence, MetadataTokens, SessionId, WorkbenchDirectoryPath, WorkbenchProjectId,
-    WorkbenchRevision,
+    GitChanges, GitDivergence, MetadataTokens, SessionId, WorkbenchDirectoryPath,
+    WorkbenchProjectId, WorkbenchRevision,
 };
 use std::sync::Arc;
 
@@ -17,6 +17,9 @@ const MAXIMUM_KNOWN_GIT: usize = 64;
 pub struct Git {
     pub branch: Option<String>,
     pub divergence: Option<GitDivergence>,
+    /// The lines the checkout's uncommitted changes add and remove; `None` while unknown, which
+    /// shows nothing, never zero.
+    pub changes: Option<GitChanges>,
 }
 /// What a row keeps presenting, as one settled whole, while the Git facts of its new directory are
 /// unknown: a name that moved with the commit waits for the line below it, so a directory change

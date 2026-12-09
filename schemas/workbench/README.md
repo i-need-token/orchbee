@@ -944,9 +944,13 @@ owns `workbench.workspace-git` and its `.result`, OBWP kinds 49/50, with indepen
 8 KiB pre-allocation caps. Observed replies retain Workbench revision and required
 nullable branch/divergence; failures are denied/unavailable/not-found/source-changed/
 timeout/malformed. Branches cap at 1024 UTF-8 bytes, counts at uint32, and a null
-branch forbids counts. The [shared corpus](v1/workbench-workspace-git-conformance-v1.json)
-checks closed shapes, nullable fields, byte/count bounds and exact identity; bindings
-also enforce semantic constraints beyond structural JSON Schema. The
+branch forbids divergence. An observed reply may add `changes`, the lines uncommitted
+changes add and remove as uint32 `added` and `removed`, absent while unknown and never
+null; a Server sends it only to a Client whose handshake answer lists the `client-server`
+capability `workspace-git-changes`. The [shared corpus](v1/workbench-workspace-git-conformance-v1.json)
+checks closed shapes, nullable fields, byte/count bounds and exact identity, and the
+[changes corpus](v1/workbench-workspace-git-changes-conformance-v1.json) the line counts;
+bindings also enforce semantic constraints beyond structural JSON Schema. The
 [Workspace sidebar owner](../../apps/orchbee/docs/machines.md#workspace-sidebar-model)
 defines canonical directory/Worker fences, Git lifecycle and visible consumption.
 

@@ -10,7 +10,7 @@ use orchbee_connection_handshake::{
     FILES_SEARCH, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE,
     PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS,
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
+    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -111,6 +111,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // About's check reads it itself: without it, a run shows Checking until it ends and a failure
     // names no phase.
     (UPDATE_PHASES, &[]),
+    // The Server reads it itself: without it, a Workspace's Git answer carries no line counts,
+    // and its sidebar row shows none.
+    (WORKSPACE_GIT_CHANGES, &[]),
     // The command line reads it for a Workspace's close or move: without it, the move says it
     // could not check what runs in the Workspace and asks.
     (WORKSPACE_IDLE, &[]),

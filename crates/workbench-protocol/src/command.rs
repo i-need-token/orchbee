@@ -209,8 +209,8 @@ pub use current_directory::{
 mod workspace_git;
 mod workspace_metadata;
 pub use workspace_git::{
-    GitDivergence, MAXIMUM_WORKSPACE_GIT_BYTES, WorkspaceGitFailure, WorkspaceGitOutcome,
-    WorkspaceGitRequest, WorkspaceGitResult,
+    GitChanges, GitDivergence, MAXIMUM_WORKSPACE_GIT_BYTES, WorkspaceGitFailure,
+    WorkspaceGitOutcome, WorkspaceGitRequest, WorkspaceGitResult,
 };
 
 mod worktree_operation;

@@ -122,7 +122,12 @@ impl<P: ObservationPort> Reader<'_, P> {
                 workbench_revision,
                 branch,
                 divergence,
-            } if workbench_revision == self.before.revision => Ok(Some(Git { branch, divergence })),
+                changes,
+            } if workbench_revision == self.before.revision => Ok(Some(Git {
+                branch,
+                divergence,
+                changes,
+            })),
             WorkspaceGitOutcome::Failed {
                 reason:
                     WorkspaceGitFailure::Unavailable

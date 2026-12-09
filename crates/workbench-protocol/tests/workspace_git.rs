@@ -1,19 +1,23 @@
 use orchbee_workbench_protocol::*;
 #[test]
 fn workspace_git_shared_corpus_and_closed_values() {
-    let corpus: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../schemas/workbench/v1/workbench-workspace-git-conformance-v1.json"
-    ))
-    .unwrap();
-    for (key, expected) in [("valid", true), ("invalid", false)] {
-        for case in corpus[key].as_array().unwrap() {
-            let bytes = serde_json::to_vec(&case["document"]).unwrap();
-            let actual = if case["direction"] == "request" {
-                parse_workbench_request(&bytes).is_ok()
-            } else {
-                parse_workbench_response(&bytes).is_ok()
-            };
-            assert_eq!(actual, expected, "{}", case["name"]);
+    for corpus in [
+        include_str!("../../../schemas/workbench/v1/workbench-workspace-git-conformance-v1.json"),
+        include_str!(
+            "../../../schemas/workbench/v1/workbench-workspace-git-changes-conformance-v1.json"
+        ),
+    ] {
+        let corpus: serde_json::Value = serde_json::from_str(corpus).unwrap();
+        for (key, expected) in [("valid", true), ("invalid", false)] {
+            for case in corpus[key].as_array().unwrap() {
+                let bytes = serde_json::to_vec(&case["document"]).unwrap();
+                let actual = if case["direction"] == "request" {
+                    parse_workbench_request(&bytes).is_ok()
+                } else {
+                    parse_workbench_response(&bytes).is_ok()
+                };
+                assert_eq!(actual, expected, "{}", case["name"]);
+            }
         }
     }
 }
@@ -41,6 +45,7 @@ fn workspace_git_distinct_carriers_and_exact_context_correlation() {
             workbench_revision: WorkbenchRevision::new(1),
             branch: None,
             divergence: None,
+            changes: None,
         },
     };
     assert!(result.answers(&request));

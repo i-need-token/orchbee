@@ -34,6 +34,7 @@
 				{ "name": "unbounded-child-terminals", "addedIn": "0.1.0-beta.28" },
 				{ "name": "update-check", "addedIn": "0.1.0-beta.15" },
 				{ "name": "update-phases", "addedIn": "0.1.0-beta.26" },
+				{ "name": "workspace-git-changes", "addedIn": "0.1.0-beta.30" },
 				{ "name": "workspace-idle", "addedIn": "0.1.0-beta.23" }
 			],
 			"fingerprintInputs": [
@@ -478,6 +479,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-window-title-conformance-v1.json",
 			"sha256": "cf86012e47f031025416e0bd3ecd1dc643291364dc115ad54d91938724c22de7"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-workspace-git-changes-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-workspace-git-conformance-v1.json",

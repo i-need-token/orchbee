@@ -25,7 +25,7 @@ use orchbee_connection_handshake::{
     LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind,
     RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
     TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported,
-    encode_acceptor_frame, read_initiator_message,
+    WORKSPACE_GIT_CHANGES, encode_acceptor_frame, read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -421,6 +421,7 @@ fn handle_candidate_control(
                 launch_failure_cause: answer.capabilities.contains(LAUNCH_FAILURE_CAUSE),
                 ended_before_restart: answer.capabilities.contains(ENDED_BEFORE_RESTART),
                 client_kind: answer.capabilities.contains(CLIENT_KIND),
+                workspace_git_changes: answer.capabilities.contains(WORKSPACE_GIT_CHANGES),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer

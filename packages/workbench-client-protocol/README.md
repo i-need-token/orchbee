@@ -424,8 +424,11 @@ responses.
 
 `workbench-workspace-git-contract.ts` joins the main request/response unions with
 closed identity/revision/nullability/failure semantics, independent 8 KiB frames,
-1024-byte branch text and uint32 ahead/behind counts. It consumes the
-[shared corpus](../../schemas/workbench/v1/workbench-workspace-git-conformance-v1.json)
+1024-byte branch text and uint32 ahead/behind counts. Optional `changes` carries the
+uint32 `added` and `removed` lines of uncommitted changes, absent while unknown and never
+null. It consumes the
+[shared corpus](../../schemas/workbench/v1/workbench-workspace-git-conformance-v1.json),
+the [changes corpus](../../schemas/workbench/v1/workbench-workspace-git-changes-conformance-v1.json)
 and [schema](../../schemas/workbench/v1/workbench-workspace-git.schema.json) with the
 independent Rust binding; semantic byte/cross-field checks supplement JSON Schema.
 Configuration snapshots require separate 32 KiB `spacesSidebarProfile` alongside

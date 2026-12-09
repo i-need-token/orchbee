@@ -30,6 +30,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         launch_failure_cause: true,
         ended_before_restart: true,
         client_kind: true,
+        workspace_git_changes: true,
     };
     for (reason, named, older) in [
         (
@@ -464,5 +465,45 @@ fn a_client_kind_reaches_only_a_peer_that_negotiated_it() {
             Naming::default()
         ),
         listed(None, None)
+    );
+}
+
+/// A Workspace's Git answer carries its line counts only to a peer whose handshake answer lists
+/// `workspace-git-changes`: one such as 0.1.0-beta.29 refuses an answer with a member it does not
+/// know and drops its connection, so it reads the counts as unknown, and nothing else changes.
+#[test]
+fn workspace_git_changes_reach_only_a_peer_that_negotiated_them() {
+    use orchbee_workbench_protocol::{
+        GitChanges, GitDivergence, WorkbenchWorkspaceId, WorkspaceGitOutcome, WorkspaceGitResult,
+    };
+    let answer = |changes| {
+        WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(WorkspaceGitResult {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
+            session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
+            workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 9)).unwrap(),
+            outcome: WorkspaceGitOutcome::Observed {
+                workbench_revision: WorkbenchRevision::new(1),
+                branch: Some("main".into()),
+                divergence: Some(GitDivergence {
+                    ahead: 1,
+                    behind: 0,
+                }),
+                changes,
+            },
+        }))
+    };
+    let counted = Some(GitChanges {
+        added: 12,
+        removed: 3,
+    });
+    let named = Naming {
+        workspace_git_changes: true,
+        ..Naming::default()
+    };
+    assert_eq!(named_for_client(answer(counted), named), answer(counted));
+    assert_eq!(
+        named_for_client(answer(counted), Naming::default()),
+        answer(None)
     );
 }

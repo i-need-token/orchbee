@@ -226,6 +226,7 @@ impl FakePage {
                         workbench_revision: revision,
                         branch: Some("main".to_owned()),
                         divergence: None,
+                        changes: None,
                     },
                 })
             }

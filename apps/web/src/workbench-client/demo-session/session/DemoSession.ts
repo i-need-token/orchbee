@@ -1111,7 +1111,7 @@ export class DemoSession {
 			changed = true;
 			next.set(workspace.workspaceId, {
 				folder,
-				git: { branch, divergence: { ahead, behind } },
+				git: { branch, changes: null, divergence: { ahead, behind } },
 				heldName: null,
 			});
 		}

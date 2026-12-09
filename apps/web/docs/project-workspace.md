@@ -130,7 +130,8 @@ machine has no Session of its own to show, as releases up to 0.1.0-beta.26 merge
 ## Workspace locations
 
 A host may supply a `WorkbenchWorkspaceLocationSource`: where each Workspace stands, keyed by
-Workspace ID, as its folder, its Git branch and divergence, and the name a moved row still holds.
+Workspace ID, as its folder, its Git branch, divergence and the lines its uncommitted changes add and
+remove, null while unknown, and the name a moved row still holds.
 The sidebar subscribes once per source while it is mounted, so a source that reads only while
 watched stops when the sidebar goes. Workbench words these facts and decides nothing about them.
 

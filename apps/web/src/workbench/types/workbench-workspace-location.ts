@@ -4,6 +4,12 @@ export interface WorkbenchWorkspaceGit {
 	readonly branch: string | null;
 	/** Commits to push and to pull against the branch's upstream, or null without one. */
 	readonly divergence: { readonly ahead: number; readonly behind: number } | null;
+	/**
+	 * The lines the checkout's uncommitted changes add and remove: staged and unstaged changes to
+	 * tracked files, and untracked files that are not ignored. Null while unknown, which shows
+	 * nothing, never zero.
+	 */
+	readonly changes: { readonly added: number; readonly removed: number } | null;
 }
 
 /** Where a Workspace stands, as its sidebar row shows it. */

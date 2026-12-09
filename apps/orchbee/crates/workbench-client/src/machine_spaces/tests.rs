@@ -110,6 +110,7 @@ fn peer(bad: u8, git_count: Arc<AtomicUsize>) -> io::Result<FakeServer> {
                                 ahead: 2,
                                 behind: 1,
                             }),
+                            changes: None,
                         },
                     };
                     write_workbench_response(

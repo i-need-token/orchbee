@@ -1,0 +1,223 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "changes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": "main",
+					"divergence": {
+						"ahead": 1,
+						"behind": 2
+					},
+					"changes": {
+						"added": 12,
+						"removed": 3
+					}
+				}
+			}
+		},
+		{
+			"name": "detached-changes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": null,
+					"divergence": null,
+					"changes": {
+						"added": 1,
+						"removed": 0
+					}
+				}
+			}
+		},
+		{
+			"name": "clean",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": "main",
+					"divergence": null,
+					"changes": {
+						"added": 0,
+						"removed": 0
+					}
+				}
+			}
+		},
+		{
+			"name": "counts-bound",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": "main",
+					"divergence": null,
+					"changes": {
+						"added": 4294967295,
+						"removed": 4294967295
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "null",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": "main",
+					"divergence": null,
+					"changes": null
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "added-bound",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": "main",
+					"divergence": null,
+					"changes": {
+						"added": 4294967296,
+						"removed": 0
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "negative",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": "main",
+					"divergence": null,
+					"changes": {
+						"added": 0,
+						"removed": -1
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "fraction",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": "main",
+					"divergence": null,
+					"changes": {
+						"added": 1.5,
+						"removed": 0
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "partial",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": "main",
+					"divergence": null,
+					"changes": {
+						"added": 1
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "extra-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"branch": "main",
+					"divergence": null,
+					"changes": {
+						"added": 1,
+						"removed": 2,
+						"files": 3
+					}
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}
