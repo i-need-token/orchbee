@@ -1,19 +1,40 @@
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
+import * as React from 'react';
 
 import { cn } from '#lib';
 
 import { usePopupContainer } from '../../popup-container-provider';
 
-function TooltipProvider({ delay = 300, ...props }: TooltipPrimitive.Provider.Props) {
-	return <TooltipPrimitive.Provider data-slot='tooltip-provider' delay={delay} {...props} />;
+const TooltipDelayContext = React.createContext<number | undefined>(undefined);
+
+/*
+ * Orchbee adaptation: the provider hands each trigger its hover delay instead of installing Base UI's
+ * delay group, which opens the next tooltip at once while one shows and for a moment after it
+ * closes. Here every tooltip waits the whole delay, however recently another one showed.
+ */
+function TooltipProvider({
+	children,
+	delay = 700,
+}: {
+	readonly children?: React.ReactNode;
+	readonly delay?: number | undefined;
+}) {
+	return <TooltipDelayContext.Provider value={delay}>{children}</TooltipDelayContext.Provider>;
 }
 
 function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
 	return <TooltipPrimitive.Root data-slot='tooltip' {...props} />;
 }
 
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-	return <TooltipPrimitive.Trigger data-slot='tooltip-trigger' {...props} />;
+function TooltipTrigger({ delay, ...props }: TooltipPrimitive.Trigger.Props) {
+	const providerDelay = React.useContext(TooltipDelayContext);
+	return (
+		<TooltipPrimitive.Trigger
+			data-slot='tooltip-trigger'
+			delay={delay ?? providerDelay}
+			{...props}
+		/>
+	);
 }
 
 /*
