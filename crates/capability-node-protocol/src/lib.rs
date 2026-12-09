@@ -138,6 +138,7 @@ pub use worktree_job::{
     MAXIMUM_WORKTREE_JOB_DIRECTORY_BYTES, MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES,
     WorktreeJobAction, WorktreeJobCancelOutcome, WorktreeJobOutcome, WorktreeJobPollOutcome,
     WorktreeJobRequest, WorktreeJobResult, WorktreeJobStage, WorktreeJobStartOutcome,
+    WorktreeLineChanges,
 };
 pub use worktree_mutation::{
     GitReference, MAXIMUM_GIT_REFERENCE_BYTES, MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES,

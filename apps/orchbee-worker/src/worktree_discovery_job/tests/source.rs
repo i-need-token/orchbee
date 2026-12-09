@@ -356,3 +356,105 @@ fn status_observation_handles_unborn_and_linked_checkouts() {
             .contains("# branch.head worktree/feature\n")
     );
 }
+
+fn observe_counted(fixture: &Fixture, job: u8, path: &Path) -> (String, Option<LineChanges>) {
+    assert_eq!(
+        fixture
+            .slot
+            .start_status_with_changes(JobId([job; 16]), path),
+        StartOutcome::Accepted
+    );
+    let cutoff = Instant::now() + Duration::from_secs(10);
+    loop {
+        match fixture.slot.poll(JobId([job; 16])) {
+            PollOutcome::Pending if Instant::now() < cutoff => thread::sleep(POLL_SLICE),
+            PollOutcome::Completed(JobOutcome::StatusWithChangesCompleted {
+                status,
+                changes,
+                ..
+            }) => return (String::from_utf8(status).unwrap(), changes),
+            PollOutcome::Completed(outcome) => panic!("counted status {}", unexpected(&outcome)),
+            other => panic!("counted status failed to settle: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn counted_status_measures_the_whole_checkout_against_head() {
+    let fixture = Fixture::new();
+    let repo = fixture.root.join("repo");
+    fs::create_dir(repo.join("notes")).unwrap();
+    fs::write(repo.join("tracked.txt"), "a\nb\nc\n").unwrap();
+    fs::write(repo.join("gone.txt"), "x\ny\n").unwrap();
+    fs::write(repo.join("image.bin"), b"\0one\n").unwrap();
+    fs::write(repo.join("moved.txt"), "m\nn\n").unwrap();
+    fs::write(repo.join(".gitignore"), "ignored.log\n").unwrap();
+    fixture.git(&["add", "."]);
+    fixture.git(&["commit", "-m", "files"]);
+    let (_, clean) = observe_counted(&fixture, 40, &repo);
+    assert_eq!(
+        clean,
+        Some(LineChanges {
+            added: 0,
+            removed: 0
+        })
+    );
+    // Tracked: +2 -1, -2, a binary change and a rename that count nothing, and a staged file of
+    // three lines, the last without a line feed.
+    fs::write(repo.join("tracked.txt"), "a\nB\nc\nd\n").unwrap();
+    fs::remove_file(repo.join("gone.txt")).unwrap();
+    fs::write(repo.join("image.bin"), b"\0two\nthree\n").unwrap();
+    fixture.git(&["mv", "moved.txt", "renamed.txt"]);
+    fs::write(repo.join("staged.txt"), "1\n2\n3").unwrap();
+    fixture.git(&["add", "staged.txt"]);
+    // Untracked: two lines, then a binary file and an ignored one that count nothing.
+    fs::write(repo.join("notes/new file.md"), "one\ntwo\n").unwrap();
+    fs::write(repo.join("notes/blob.dat"), b"\0\n\n").unwrap();
+    fs::write(repo.join("ignored.log"), "x\n").unwrap();
+    // A Workspace in a subfolder counts its whole checkout, and its status stays the branch alone.
+    let (status, changes) = observe_counted(&fixture, 41, &repo.join("notes"));
+    assert!(status.lines().all(|line| line.starts_with("# branch.")));
+    assert_eq!(
+        changes,
+        Some(LineChanges {
+            added: 7,
+            removed: 3
+        })
+    );
+}
+
+#[test]
+fn counted_status_before_the_first_commit_counts_every_file_as_added() {
+    let fixture = Fixture::new();
+    let unborn = fixture.root.join("unborn");
+    let at = unborn.to_str().unwrap();
+    fixture.git(&["init", "-b", "first", at]);
+    fs::write(unborn.join("staged.txt"), "1\n2\n").unwrap();
+    fixture.git(&["-C", at, "add", "staged.txt"]);
+    fs::write(unborn.join("staged.txt"), "1\n2\n3\n").unwrap();
+    fs::write(unborn.join("loose.txt"), "x").unwrap();
+    let (status, changes) = observe_counted(&fixture, 42, &unborn);
+    assert!(status.contains("# branch.oid (initial)\n"));
+    assert_eq!(
+        changes,
+        Some(LineChanges {
+            added: 4,
+            removed: 0
+        })
+    );
+}
+
+#[test]
+fn counted_status_past_its_bounds_keeps_the_branch_and_leaves_counts_unknown() {
+    let fixture = Fixture::new();
+    let repo = fixture.root.join("repo");
+    // More text than one count reads.
+    fs::write(repo.join("large.txt"), vec![b'\n'; 17 * 1024 * 1024]).unwrap();
+    let (status, changes) = observe_counted(&fixture, 43, &repo);
+    assert!(status.contains("# branch.head main\n"));
+    assert_eq!(changes, None);
+    // The folder rests rather than spending the whole budget on every read.
+    fs::remove_file(repo.join("large.txt")).unwrap();
+    let (_, changes) = observe_counted(&fixture, 44, &repo);
+    assert_eq!(changes, None);
+}

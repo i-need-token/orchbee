@@ -10,7 +10,7 @@ use crate::{
     worktree_job::{
         WorktreeJobAction, WorktreeJobActionKind, WorktreeJobCancelOutcome, WorktreeJobOutcome,
         WorktreeJobPollOutcome, WorktreeJobRequest, WorktreeJobResult, WorktreeJobStage,
-        WorktreeJobStartOutcome,
+        WorktreeJobStartOutcome, WorktreeLineChanges,
     },
 };
 
@@ -20,6 +20,7 @@ const ACTION_START: u8 = 1;
 const ACTION_POLL: u8 = 2;
 const ACTION_CANCEL: u8 = 3;
 const ACTION_START_STATUS: u8 = 5;
+const ACTION_START_STATUS_WITH_CHANGES: u8 = 6;
 
 const START_ACCEPTED: u8 = 1;
 const START_BUSY: u8 = 2;
@@ -41,6 +42,7 @@ const POLL_UNKNOWN: u8 = 10;
 const POLL_PHYSICAL_UNKNOWN: u8 = 11;
 const POLL_SOURCE_COMPLETED: u8 = 13;
 const POLL_STATUS_COMPLETED: u8 = 14;
+const POLL_STATUS_WITH_CHANGES_COMPLETED: u8 = 15;
 
 const CANCEL_REGISTERED: u8 = 1;
 const CANCEL_ALREADY_TERMINAL: u8 = 2;
@@ -72,6 +74,11 @@ pub(super) fn encode_request(request: &WorktreeJobRequest) -> Vec<u8> {
             bytes.extend_from_slice(&(directory.len() as u16).to_be_bytes());
             bytes.extend_from_slice(directory);
         }
+        WorktreeJobAction::StartStatusWithChanges { directory } => {
+            bytes.push(ACTION_START_STATUS_WITH_CHANGES);
+            bytes.extend_from_slice(&(directory.len() as u16).to_be_bytes());
+            bytes.extend_from_slice(directory);
+        }
         WorktreeJobAction::Poll { job_id } => {
             bytes.push(ACTION_POLL);
             bytes.extend_from_slice(&job_id.as_bytes());
@@ -95,6 +102,10 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<WorktreeJobRequest, Protoco
         ACTION_START_STATUS => {
             let length = usize::from(reader.read_u16()?);
             WorktreeJobAction::start_status(reader.read_slice(length)?.to_vec())?
+        }
+        ACTION_START_STATUS_WITH_CHANGES => {
+            let length = usize::from(reader.read_u16()?);
+            WorktreeJobAction::start_status_with_changes(reader.read_slice(length)?.to_vec())?
         }
         ACTION_START => {
             let trust = match reader.read_u8()? {
@@ -175,6 +186,22 @@ fn encode_poll_outcome(bytes: &mut Vec<u8>, outcome: &WorktreeJobPollOutcome) {
             for field in [status, stderr] {
                 bytes.extend_from_slice(&(field.len() as u16).to_be_bytes());
                 bytes.extend_from_slice(field);
+            }
+        }
+        WorktreeJobPollOutcome::StatusWithChangesCompleted {
+            status,
+            stderr,
+            changes,
+        } => {
+            bytes.push(POLL_STATUS_WITH_CHANGES_COMPLETED);
+            for field in [status, stderr] {
+                bytes.extend_from_slice(&(field.len() as u16).to_be_bytes());
+                bytes.extend_from_slice(field);
+            }
+            bytes.push(u8::from(changes.is_some()));
+            if let Some(changes) = changes {
+                bytes.extend_from_slice(&changes.added.to_be_bytes());
+                bytes.extend_from_slice(&changes.removed.to_be_bytes());
             }
         }
         WorktreeJobPollOutcome::Completed {
@@ -277,6 +304,19 @@ fn decode_poll_outcome(
             let status = read_field(reader)?.to_vec();
             let stderr = read_field(reader)?.to_vec();
             WorktreeJobPollOutcome::status_completed(status, stderr)?
+        }
+        POLL_STATUS_WITH_CHANGES_COMPLETED => {
+            let status = read_field(reader)?.to_vec();
+            let stderr = read_field(reader)?.to_vec();
+            let changes = match reader.read_u8()? {
+                0 => None,
+                1 => Some(WorktreeLineChanges {
+                    added: reader.read_u32()?,
+                    removed: reader.read_u32()?,
+                }),
+                _ => return Err(ProtocolError::InvalidPayload),
+            };
+            WorktreeJobPollOutcome::status_with_changes_completed(status, stderr, changes)?
         }
         POLL_COMPLETED => {
             let common_dir = read_field(reader)?.to_vec();

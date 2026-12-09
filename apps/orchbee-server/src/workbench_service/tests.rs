@@ -59,8 +59,10 @@ fn workspace_git_requires_only_read_grant_and_never_changes_canonical_state() {
             session_id: before.session_id.clone(),
             workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 3)).unwrap(),
         };
+        let service = service(read);
+        let connection = service.client_connection(std::num::NonZeroU64::MIN);
         let WorkbenchResponse::WorkspaceGit(reply) =
-            response(service(read).execute(WorkbenchRequest::WorkspaceGit(request.clone())))
+            response(connection.execute(WorkbenchRequest::WorkspaceGit(request.clone())))
         else {
             panic!("typed Git result")
         };

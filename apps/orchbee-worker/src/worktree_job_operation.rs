@@ -7,6 +7,7 @@ use std::{num::NonZeroU64, path::Path};
 use orchbee_capability_node_protocol::{
     WorktreeJobAction, WorktreeJobCancelOutcome, WorktreeJobOutcome, WorktreeJobPollOutcome,
     WorktreeJobRequest, WorktreeJobResult, WorktreeJobStage, WorktreeJobStartOutcome,
+    WorktreeLineChanges,
 };
 use orchbee_local_worker_protocol::WorkerId;
 
@@ -53,6 +54,18 @@ pub(crate) fn execute(
             } else {
                 match directory_path(&directory) {
                     Some(path) => map_start(slot.start_status(job_id, path)),
+                    None => WorktreeJobStartOutcome::InvalidDirectory,
+                }
+            };
+            (job_id, WorktreeJobOutcome::Start(outcome))
+        }
+        WorktreeJobAction::StartStatusWithChanges { directory } => {
+            let job_id = JobId(request.operation_id.as_bytes());
+            let outcome = if fenced {
+                WorktreeJobStartOutcome::RejectedFencing
+            } else {
+                match directory_path(&directory) {
+                    Some(path) => map_start(slot.start_status_with_changes(job_id, path)),
                     None => WorktreeJobStartOutcome::InvalidDirectory,
                 }
             };
@@ -127,6 +140,19 @@ fn map_job(outcome: JobOutcome) -> WorktreeJobPollOutcome {
             WorktreeJobPollOutcome::status_completed(status, stderr)
                 .unwrap_or(WorktreeJobPollOutcome::TooLarge { stage: None })
         }
+        JobOutcome::StatusWithChangesCompleted {
+            status,
+            stderr,
+            changes,
+        } => WorktreeJobPollOutcome::status_with_changes_completed(
+            status,
+            stderr,
+            changes.map(|changes| WorktreeLineChanges {
+                added: changes.added,
+                removed: changes.removed,
+            }),
+        )
+        .unwrap_or(WorktreeJobPollOutcome::TooLarge { stage: None }),
         JobOutcome::SourceCompleted {
             common_dir,
             source_checkout,

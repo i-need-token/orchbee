@@ -172,9 +172,9 @@ impl Fixture {
     }
     fn reply(&mut self, request: &WorktreeJobRequest, outcome: WorktreeJobOutcome) {
         let job_id = match request.action {
-            WorktreeJobAction::Start { .. } | WorktreeJobAction::StartStatus { .. } => {
-                request.operation_id
-            }
+            WorktreeJobAction::Start { .. }
+            | WorktreeJobAction::StartStatus { .. }
+            | WorktreeJobAction::StartStatusWithChanges { .. } => request.operation_id,
             WorktreeJobAction::Poll { job_id } | WorktreeJobAction::Cancel { job_id } => job_id,
         };
         write_message(
@@ -365,12 +365,15 @@ fn spawn_workspace_git(
     let snapshot = fixture.snapshot();
     let service = fixture.service.clone();
     thread::spawn(move || {
-        service.execute_workspace_git(orchbee_workbench_protocol::WorkspaceGitRequest {
-            protocol_version: ProtocolVersion,
-            request_id: id(900),
-            session_id: snapshot.session_id,
-            workspace_id,
-        })
+        service.execute_workspace_git(
+            orchbee_workbench_protocol::WorkspaceGitRequest {
+                protocol_version: ProtocolVersion,
+                request_id: id(900),
+                session_id: snapshot.session_id,
+                workspace_id,
+            },
+            false,
+        )
     })
 }
 fn status_poll(fixture: &mut Fixture, path: &str) -> WorktreeJobRequest {
@@ -413,12 +416,15 @@ fn assert_status_is_not_admitted(fixture: &Fixture, workspace: WorkbenchWorkspac
     let session_id = fixture.snapshot().session_id;
     let (sent, received) = std::sync::mpsc::sync_channel(1);
     let read = thread::spawn(move || {
-        sent.send(service.execute_workspace_git(WorkspaceGitRequest {
-            protocol_version: ProtocolVersion,
-            request_id: id(960),
-            session_id,
-            workspace_id: workspace,
-        }))
+        sent.send(service.execute_workspace_git(
+            WorkspaceGitRequest {
+                protocol_version: ProtocolVersion,
+                request_id: id(960),
+                session_id,
+                workspace_id: workspace,
+            },
+            false,
+        ))
         .unwrap();
     });
     // The peer deliberately has not answered the active reader. This return
@@ -745,12 +751,15 @@ fn workspace_git_status_denies_wrong_session_and_fences_lost_worker_without_retr
     let mut fixture = Fixture::new();
     let project = fixture.project();
     let workspace = fixture.workspace(&project, 10, "C:/w");
-    let denied = fixture.service.execute_workspace_git(WorkspaceGitRequest {
-        protocol_version: ProtocolVersion,
-        request_id: id(910),
-        session_id: orchbee_workbench_protocol::SessionId::parse(&"aa".repeat(16)).unwrap(),
-        workspace_id: workspace.clone(),
-    });
+    let denied = fixture.service.execute_workspace_git(
+        WorkspaceGitRequest {
+            protocol_version: ProtocolVersion,
+            request_id: id(910),
+            session_id: orchbee_workbench_protocol::SessionId::parse(&"aa".repeat(16)).unwrap(),
+            workspace_id: workspace.clone(),
+        },
+        false,
+    );
     assert_eq!(
         denied.outcome,
         GitOutcome::Failed {
@@ -766,6 +775,86 @@ fn workspace_git_status_denies_wrong_session_and_fences_lost_worker_without_retr
             reason: GitFailure::Unavailable
         }
     );
+}
+
+#[test]
+fn counted_workspace_git_carries_line_counts_and_an_older_worker_still_reads_the_branch() {
+    use orchbee_capability_node_protocol::WorktreeLineChanges;
+    use orchbee_workbench_protocol::{
+        GitChanges, WorkspaceGitOutcome as GitOutcome, WorkspaceGitRequest,
+    };
+    for older in [false, true] {
+        let mut fixture = Fixture::new();
+        let project = fixture.project();
+        let workspace = fixture.workspace(&project, 10, "C:/w");
+        let request = WorkspaceGitRequest {
+            protocol_version: ProtocolVersion,
+            request_id: id(970),
+            session_id: fixture.snapshot().session_id,
+            workspace_id: workspace,
+        };
+        let service = Arc::clone(&fixture.service);
+        let read = thread::spawn(move || service.execute_workspace_git(request, true));
+        let counted = fixture.receive();
+        assert_eq!(
+            counted.action,
+            WorktreeJobAction::StartStatusWithChanges {
+                directory: b"C:/w".to_vec()
+            }
+        );
+        let start = if older {
+            // A Worker that predates line counts cannot read that request and says so.
+            write_message(
+                &mut fixture.peer,
+                &CapabilityNodeMessage::WorkerRequestUnreadable,
+            )
+            .unwrap();
+            let start = fixture.receive();
+            assert_eq!(
+                start.action,
+                WorktreeJobAction::StartStatus {
+                    directory: b"C:/w".to_vec()
+                }
+            );
+            start
+        } else {
+            counted
+        };
+        fixture.reply(
+            &start,
+            WorktreeJobOutcome::Start(WorktreeJobStartOutcome::Accepted),
+        );
+        let poll = fixture.receive();
+        assert!(
+            matches!(poll.action, WorktreeJobAction::Poll { job_id } if job_id == start.operation_id)
+        );
+        let status = b"# branch.oid (initial)\n# branch.head main\n".to_vec();
+        let outcome = if older {
+            WorktreeJobPollOutcome::status_completed(status, vec![])
+        } else {
+            WorktreeJobPollOutcome::status_with_changes_completed(
+                status,
+                vec![],
+                Some(WorktreeLineChanges {
+                    added: 7,
+                    removed: 3,
+                }),
+            )
+        };
+        fixture.reply(&poll, WorktreeJobOutcome::Poll(outcome.unwrap()));
+        let GitOutcome::Observed {
+            branch, changes, ..
+        } = read.join().unwrap().outcome
+        else {
+            panic!("an observed branch")
+        };
+        assert_eq!(branch.as_deref(), Some("main"));
+        let counts = GitChanges {
+            added: 7,
+            removed: 3,
+        };
+        assert_eq!(changes, (!older).then_some(counts));
+    }
 }
 
 #[test]
@@ -787,7 +876,8 @@ fn workspace_git_deadline_returns_before_start_or_poll_reply_and_late_cleanup_ke
         let service = fixture.service.clone();
         let began = Instant::now();
         let deadline = began + Duration::from_millis(500);
-        let read = thread::spawn(move || service.execute_workspace_git_until(request, deadline));
+        let read =
+            thread::spawn(move || service.execute_workspace_git_until(request, false, deadline));
         let start = fixture.receive();
         assert!(matches!(
             start.action,

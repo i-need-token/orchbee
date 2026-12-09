@@ -598,9 +598,10 @@ fn job_request_failure(error: WorkerRequestError) -> JobFailure {
 fn poll_step(outcome: WorktreeJobPollOutcome) -> PollStep {
     match outcome {
         WorktreeJobPollOutcome::Pending => PollStep::Pending,
-        WorktreeJobPollOutcome::StatusCompleted { .. } => PollStep::Done(JobTerminal::Failed(
-            WorkbenchWorktreeListOutcome::MalformedListing {},
-        )),
+        WorktreeJobPollOutcome::StatusCompleted { .. }
+        | WorktreeJobPollOutcome::StatusWithChangesCompleted { .. } => PollStep::Done(
+            JobTerminal::Failed(WorkbenchWorktreeListOutcome::MalformedListing {}),
+        ),
         WorktreeJobPollOutcome::SourceCompleted {
             common_dir,
             source_checkout,

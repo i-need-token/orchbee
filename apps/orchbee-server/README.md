@@ -1881,9 +1881,13 @@ the Workspace's first terminal, otherwise the committed directory; it never atta
 a viewer for this read. Session, committed directory, canonical revision and Worker
 generation are checked before and after the discovery job; no topology or metadata
 report is mutated. Status headers supply branch and local upstream counts, with
-explicit absence; Git exit 128 is a nonrepository observation without branch facts. An
-answer carries `changes` only to a Client whose handshake answer lists
-`workspace-git-changes`; for any other the Server removes them. The [Workspace sidebar model](../orchbee/docs/machines.md#workspace-sidebar-model)
+explicit absence; Git exit 128 is a nonrepository observation without branch facts. Only a
+Client connection whose handshake answer lists `workspace-git-changes` asks the Worker to count
+the lines the uncommitted changes add and remove (`StartStatusWithChanges`), so another Client
+spares the Workspace's machine that Git work; the Server also removes `changes` from any answer to
+such a Client. A Worker that cannot read that request answers it as unreadable having done
+nothing, and the Server reads the plain status instead, so the answer keeps its branch facts and
+leaves `changes` absent. The [Workspace sidebar model](../orchbee/docs/machines.md#workspace-sidebar-model)
 owns the complete consumer and evidence limits.
 
 Discovery exchanges use nonblocking high-lane admission and absolute-deadline
@@ -1899,7 +1903,8 @@ cancel admission is not confirmed physical cleanup.
 
 `local_terminal_service::worktree_list::DiscoveryGate` coordinates all three
 read-only starts: committed Directory lists (`Start`), Workspace/literal-directory
-queries (`Start` with `trust_repository`) and sidebar Git observations (`StartStatus`). The Worker
+queries (`Start` with `trust_repository`) and sidebar Git observations (`StartStatus` or
+`StartStatusWithChanges`). The Worker
 still owns one physical discovery job and one retained receipt. A new accepted
 start replaces that receipt, so Server admission covers the entire job lifetime,
 including intervals between polls and terminal-result consumption.

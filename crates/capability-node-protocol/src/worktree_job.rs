@@ -47,6 +47,11 @@ pub enum WorktreeJobAction {
     StartStatus {
         directory: Vec<u8>,
     },
+    /// `StartStatus` that also counts the lines the checkout's uncommitted changes add and remove.
+    /// A Worker that predates it answers the frame as unreadable and does nothing.
+    StartStatusWithChanges {
+        directory: Vec<u8>,
+    },
     Poll {
         job_id: OperationId,
     },
@@ -60,7 +65,7 @@ impl WorktreeJobAction {
     #[must_use]
     pub fn admits(&self, outcome: &WorktreeJobOutcome) -> bool {
         match self {
-            Self::Start { .. } | Self::StartStatus { .. } => {
+            Self::Start { .. } | Self::StartStatus { .. } | Self::StartStatusWithChanges { .. } => {
                 matches!(outcome, WorktreeJobOutcome::Start(_))
             }
             Self::Poll { .. } => matches!(outcome, WorktreeJobOutcome::Poll(_)),
@@ -71,6 +76,11 @@ impl WorktreeJobAction {
     pub fn start_status(directory: Vec<u8>) -> Result<Self, ProtocolError> {
         Self::start(directory.clone(), None)?;
         Ok(Self::StartStatus { directory })
+    }
+
+    pub fn start_status_with_changes(directory: Vec<u8>) -> Result<Self, ProtocolError> {
+        Self::start(directory.clone(), None)?;
+        Ok(Self::StartStatusWithChanges { directory })
     }
 
     /// The directory must be an absolute, nonempty, NUL-free byte path before
@@ -123,12 +133,26 @@ pub enum WorktreeJobStartOutcome {
     RejectedFencing,
 }
 
+/// The lines a checkout's uncommitted changes add and remove.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WorktreeLineChanges {
+    pub added: u32,
+    pub removed: u32,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WorktreeJobPollOutcome {
     Pending,
     StatusCompleted {
         status: Vec<u8>,
         stderr: Vec<u8>,
+    },
+    /// `StatusCompleted` for a `StartStatusWithChanges` job; `changes` is `None` when the Worker
+    /// could not count them, such as when a count overran its bounds.
+    StatusWithChangesCompleted {
+        status: Vec<u8>,
+        stderr: Vec<u8>,
+        changes: Option<WorktreeLineChanges>,
     },
     SourceCompleted {
         common_dir: Vec<u8>,
@@ -171,6 +195,19 @@ impl WorktreeJobPollOutcome {
     pub fn status_completed(status: Vec<u8>, stderr: Vec<u8>) -> Result<Self, ProtocolError> {
         check_fields(status.len() + stderr.len())?;
         Ok(Self::StatusCompleted { status, stderr })
+    }
+
+    pub fn status_with_changes_completed(
+        status: Vec<u8>,
+        stderr: Vec<u8>,
+        changes: Option<WorktreeLineChanges>,
+    ) -> Result<Self, ProtocolError> {
+        check_fields(status.len() + stderr.len())?;
+        Ok(Self::StatusWithChangesCompleted {
+            status,
+            stderr,
+            changes,
+        })
     }
 
     pub fn source_completed(

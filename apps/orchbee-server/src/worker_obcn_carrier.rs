@@ -2575,9 +2575,9 @@ fn validate_response(
             let expected_job = match &expected.action {
                 // Start mints the Job identity: the echoed Job ID is the
                 // request's own operation identity.
-                WorktreeJobAction::Start { .. } | WorktreeJobAction::StartStatus { .. } => {
-                    expected.operation_id
-                }
+                WorktreeJobAction::Start { .. }
+                | WorktreeJobAction::StartStatus { .. }
+                | WorktreeJobAction::StartStatusWithChanges { .. } => expected.operation_id,
                 WorktreeJobAction::Poll { job_id } | WorktreeJobAction::Cancel { job_id } => {
                     *job_id
                 }

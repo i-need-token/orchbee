@@ -10,7 +10,7 @@ use std::{
 use orchbee_capability_node_protocol::{
     OperationId, WorkerGeneration, WorkerId as CapabilityWorkerId, WorktreeJobAction,
     WorktreeJobCancelOutcome, WorktreeJobOutcome, WorktreeJobPollOutcome, WorktreeJobRequest,
-    WorktreeJobStage, WorktreeJobStartOutcome,
+    WorktreeJobStage, WorktreeJobStartOutcome, WorktreeLineChanges,
 };
 use orchbee_local_worker_protocol::WorkerId;
 
@@ -404,6 +404,36 @@ fn real_git_fixture_round_trips_through_execute() -> TestResult {
         result.outcome,
         WorktreeJobOutcome::Cancel(WorktreeJobCancelOutcome::AlreadyTerminal)
     );
+    // A counted status answers with the branch and what the uncommitted changes add and remove:
+    // the seed's last line gains a line feed and a line, and an untracked file adds three.
+    std::fs::write(format!("{root}/seed.txt"), "seed\nmore\n")?;
+    std::fs::write(format!("{root}/new.txt"), "one\ntwo\nthree\n")?;
+    let counted = request(
+        72,
+        CapabilityWorkerId::from_bytes(LOCAL_WORKER.as_bytes())?,
+        LOCAL_GENERATION.get(),
+        WorktreeJobAction::start_status_with_changes(root.as_bytes().to_vec())?,
+    );
+    let result = execute(counted, LOCAL_WORKER, LOCAL_GENERATION, slot);
+    assert_eq!(
+        result.outcome,
+        WorktreeJobOutcome::Start(WorktreeJobStartOutcome::Accepted)
+    );
+    match settle_poll(slot, 72) {
+        WorktreeJobPollOutcome::StatusWithChangesCompleted {
+            status, changes, ..
+        } => {
+            assert!(String::from_utf8_lossy(&status).contains("# branch.head main\n"));
+            assert_eq!(
+                changes,
+                Some(WorktreeLineChanges {
+                    added: 5,
+                    removed: 1
+                })
+            );
+        }
+        other => panic!("a counted status must complete: {other:?}"),
+    }
     fixture.cleanup()?;
     Ok(())
 }

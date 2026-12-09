@@ -1746,6 +1746,22 @@ no upstream, detached/unborn/linked/nonrepository states and unchanged data/conf
 See the [status wire](../../crates/capability-node-protocol/README.md#workspace-git-status-observations)
 and [Client model](../orchbee/docs/machines.md#workspace-sidebar-model).
 
+`StartStatusWithChanges` runs the same status, then counts the lines the uncommitted changes of
+the whole checkout add and remove, within one second of the job's budget and with Git's output
+capped as the job's is. `git status --porcelain=v2 -z --no-renames --untracked-files=all` under the
+same command-local settings lists the changed tracked paths and the untracked files that are not
+ignored. `git diff-index --shortstat -M HEAD`, with external diff and text conversion off, counts the
+tracked changes, staged and unstaged, naming those paths when they are few; plumbing never writes
+the index. The Worker counts the lines of each untracked file itself, as Git counts an added file:
+a file with a NUL in its first 8,000 bytes counts nothing, a symbolic link counts one line and is
+never followed, and at most 16 MiB of files are read. Before the first commit every listed file
+counts as added. Any Git refusal, unexpected record or unreadable file leaves the count unknown, as
+does running out of time or bytes, after which the folder goes uncounted for a minute. A count
+stands for ten seconds for every later job that names the same folder while its status headers are
+unchanged: Clients read each Workspace every few seconds, and a count costs several times the
+status, so a folder is counted at most that often, and a commit or branch change counts at once.
+A count never fails the status it follows.
+
 ## Windows Server transport handoff
 
 An explicit current-Server request can prepare, commit or abort an authenticated standby

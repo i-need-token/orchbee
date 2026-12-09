@@ -963,6 +963,14 @@ settlement and retained receipt. No mutation/Host
 startup/input authority is added. Runtime ownership is in the
 [Workspace sidebar model](../../apps/orchbee/docs/machines.md#workspace-sidebar-model).
 
+`StartStatusWithChanges` action tag 6 carries the same directory as tag 5 and also asks for the
+lines the checkout's uncommitted changes add and remove. Its job completes with poll tag 15
+`StatusWithChangesCompleted`: the status and stderr fields of tag 14 under the same budget, then a
+presence byte, 0 when the Worker could not count the lines and 1 followed by `added` and `removed`
+as big-endian u32; any other presence byte is refused. A Worker that predates tag 6 answers it with
+kind 42, having done nothing, and a Server then asks again with tag 5, so the read keeps its branch
+facts without counts.
+
 ## Viewer selection and export controls
 
 Private viewer action tags 16–20 extend the already admitted attachment; the action body never

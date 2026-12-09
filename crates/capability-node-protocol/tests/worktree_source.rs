@@ -1,7 +1,8 @@
 use orchbee_capability_node_protocol::{
     CapabilityNodeMessage, MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES, OperationId, WorkerGeneration,
     WorkerId, WorktreeJobAction, WorktreeJobOutcome, WorktreeJobPollOutcome, WorktreeJobRequest,
-    WorktreeJobResult, WorktreeJobStartOutcome, decode_message, encode_message,
+    WorktreeJobResult, WorktreeJobStartOutcome, WorktreeLineChanges, decode_message,
+    encode_message,
 };
 use std::num::NonZeroU64;
 
@@ -100,6 +101,45 @@ fn status_action_and_terminal_receipt_are_separate_bounded_and_closed() {
         WorktreeJobPollOutcome::status_completed(
             vec![0; MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES],
             vec![1]
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn counted_status_has_its_own_tags_and_an_optional_closed_count() {
+    let start = conformance(request(
+        WorktreeJobAction::start_status_with_changes(b"C:/r".to_vec()).unwrap(),
+    ));
+    assert_eq!(&start[49..], b"\x06\x00\x04C:/r");
+    assert!(WorktreeJobAction::start_status_with_changes(b"relative".to_vec()).is_err());
+    let counted = WorktreeJobPollOutcome::status_with_changes_completed(
+        b"# branch.head main\n".to_vec(),
+        vec![],
+        Some(WorktreeLineChanges {
+            added: 0x0102_0304,
+            removed: u32::MAX,
+        }),
+    )
+    .unwrap();
+    let frame = conformance(result(WorktreeJobOutcome::Poll(counted)));
+    assert_eq!(frame[42], 15);
+    assert_eq!(
+        &frame[frame.len() - 9..],
+        &[1, 1, 2, 3, 4, 255, 255, 255, 255]
+    );
+    let unknown =
+        WorktreeJobPollOutcome::status_with_changes_completed(b"x\n".to_vec(), vec![], None)
+            .unwrap();
+    let mut frame = conformance(result(WorktreeJobOutcome::Poll(unknown)));
+    assert_eq!(frame.last(), Some(&0));
+    *frame.last_mut().unwrap() = 2;
+    assert!(decode_message(&frame).is_err());
+    assert!(
+        WorktreeJobPollOutcome::status_with_changes_completed(
+            vec![0; MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES],
+            vec![1],
+            None
         )
         .is_err()
     );

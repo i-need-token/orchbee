@@ -33,6 +33,7 @@ fn commands(probe: &str, list: &str) -> JobCommands {
         probe: shell(probe),
         list: Some(shell(list)),
         status: false,
+        count: None,
         test_hooks: None,
     }
 }

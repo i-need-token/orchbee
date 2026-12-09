@@ -125,6 +125,8 @@ impl WorkbenchService {
             WorkbenchRequest::UpdateCheck(_) => false,
             // Only the Client connection reaches the Session's remote nodes.
             WorkbenchRequest::MachineRelease(_) => false,
+            // Only the Client connection knows whether its Client shows line counts.
+            WorkbenchRequest::WorkspaceGit(_) => false,
             WorkbenchRequest::AgentView(request) => if request.action.mutating() { self.policy.manage_navigation } else { self.policy.read },
             WorkbenchRequest::Plugin(request) => self.policy.read && (!request.action.mutating() || (self.policy.create_terminal && self.policy.manage_terminal_lifecycle)),
             WorkbenchRequest::AgentIntegration(request) => self.policy.read && (!request.action.mutating() || (self.policy.create_terminal && self.policy.manage_terminal_lifecycle)),
@@ -150,7 +152,7 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationDecline { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. } => self.policy.manage_navigation,
             },
-            WorkbenchRequest::WorkspaceGit(_) | WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) => self.policy.read,
+            WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) => self.policy.read,
             WorkbenchRequest::WorkspaceMetadata(request) => match request.action {
                 orchbee_workbench_protocol::WorkspaceMetadataAction::Read { .. } => self.policy.read,
                 orchbee_workbench_protocol::WorkspaceMetadataAction::Report { .. } => self.policy.manage_navigation,
@@ -272,7 +274,7 @@ impl WorkbenchService {
             return WorkbenchExecution::Response(unavailable_or_denied(request, false));
         }
         match &request {
-            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
+            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
         WorkbenchRequest::Plugin(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::Plugin(self.terminals.execute_plugin(request.clone())));
             }
@@ -299,9 +301,6 @@ impl WorkbenchService {
                 ));
             }
 
-            WorkbenchRequest::WorkspaceGit(request) => {
-                return WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(self.terminals.execute_workspace_git(request.clone())));
-            }
             WorkbenchRequest::CurrentDirectory(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::CurrentDirectory(
                     self.terminals.execute_current_directory(request.clone()),
@@ -1255,6 +1254,18 @@ impl WorkbenchClientConnection<'_> {
         if let WorkbenchRequest::Events(events) = &request {
             return WorkbenchExecution::Response(WorkbenchResponse::Events(
                 self.semantic_events(events.clone()),
+            ));
+        }
+        if let WorkbenchRequest::WorkspaceGit(read) = &request {
+            if !self.service.policy.read {
+                return WorkbenchExecution::Response(unavailable_or_denied(request, true));
+            }
+            // Counting lines costs the Workspace's machine more Git work than the branch read, so
+            // only a Client that shows them has them counted.
+            return WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(
+                self.service
+                    .terminals
+                    .execute_workspace_git(read.clone(), self.named.workspace_git_changes),
             ));
         }
         if let WorkbenchRequest::ConfiguredCommand(command) = &request {

@@ -2261,6 +2261,13 @@ nonrepository is an observation without branch facts, so earlier facts are not r
 first terminal's recorded directory, else of the canonical Workspace folder; the Client's home folder itself reads `~`, and
 the full directory is a pointer tooltip on that name.
 Reads never fetch, change configuration, start a terminal or execute a plugin.
+For a Client that shows them, the read also counts on the Workspace's machine the lines that the
+uncommitted changes of its whole checkout add and remove: staged and unstaged changes to tracked
+files against `HEAD`, and untracked files that are not ignored, whose lines count as added. A count
+past its time or size bounds, a Worker that cannot count and any failure leave the counts absent,
+never zero, and the branch facts stand. The counts arrive with the sampled reads, and nothing else
+reads them; a Worker recounts a folder at most every ten seconds while its commit and branch facts
+stay the same, so counts can trail an edit by that long.
 
 The Git read reuses the owned Windows discovery slot: checked start, poll,
 cancel, five-second deadline, retained receipt and child/pipe settlement.

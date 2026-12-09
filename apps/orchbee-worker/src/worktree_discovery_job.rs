@@ -32,6 +32,10 @@ type ChildStdout = ChildOutputReader;
 #[cfg(windows)]
 type ChildStderr = ChildOutputReader;
 
+mod changes;
+
+pub(crate) use changes::LineChanges;
+
 const JOB_TTL: Duration = Duration::from_secs(5);
 const RECEIPT_TTL: Duration = Duration::from_secs(60);
 const STDOUT_CAP: usize = 64 * 1024;
@@ -54,6 +58,13 @@ pub(crate) enum JobOutcome {
     StatusCompleted {
         status: Vec<u8>,
         stderr: Vec<u8>,
+    },
+    /// The status of a counted job, with the lines its checkout's uncommitted changes add and
+    /// remove, or `None` when they could not be counted.
+    StatusWithChangesCompleted {
+        status: Vec<u8>,
+        stderr: Vec<u8>,
+        changes: Option<LineChanges>,
     },
     SourceCompleted {
         common_dir: Vec<u8>,
@@ -200,6 +211,8 @@ struct JobCommands {
     probe: CommandSpec,
     list: Option<CommandSpec>,
     status: bool,
+    /// After the status, count what the checkout's uncommitted changes add and remove.
+    count: Option<changes::Count>,
     test_hooks: Option<TestHooks>,
 }
 
@@ -264,6 +277,7 @@ fn git_commands(directory: &Path) -> JobCommands {
             ],
         }),
         status: false,
+        count: None,
         test_hooks: None,
     }
 }
@@ -285,6 +299,7 @@ fn source_commands(directory: &Path, trust: bool) -> JobCommands {
         source: true,
         list: Some(git(&["worktree", "list", "--porcelain", "-z"])),
         status: false,
+        count: None,
         test_hooks: None,
     }
 }
@@ -315,7 +330,16 @@ fn status_commands(directory: &Path) -> JobCommands {
         },
         list: None,
         status: true,
+        count: None,
         test_hooks: None,
+    }
+}
+
+/// The status job that also counts the lines the checkout's uncommitted changes add and remove.
+fn counted_status_commands(directory: &Path, memo: &Arc<Mutex<changes::Memo>>) -> JobCommands {
+    JobCommands {
+        count: Some(changes::Count::new(directory, Arc::clone(memo))),
+        ..status_commands(directory)
     }
 }
 
@@ -355,6 +379,8 @@ struct SlotInner {
 
 pub(crate) struct WorktreeDiscoverySlot {
     inner: Mutex<SlotInner>,
+    /// What earlier counts leave for later ones; only the running job reads or changes it.
+    memo: Arc<Mutex<changes::Memo>>,
 }
 
 impl WorktreeDiscoverySlot {
@@ -365,6 +391,7 @@ impl WorktreeDiscoverySlot {
                 dead: None,
                 receipt: None,
             }),
+            memo: Arc::default(),
         }
     }
 
@@ -394,6 +421,18 @@ impl WorktreeDiscoverySlot {
             return StartOutcome::InvalidDirectory;
         }
         self.start_with(job_id, directory, JOB_TTL, status_commands(directory))
+    }
+
+    pub(crate) fn start_status_with_changes(
+        &self,
+        job_id: JobId,
+        directory: &Path,
+    ) -> StartOutcome {
+        if !orchbee_git_process::is_admissible_path(directory) {
+            return StartOutcome::InvalidDirectory;
+        }
+        let commands = counted_status_commands(directory, &self.memo);
+        self.start_with(job_id, directory, JOB_TTL, commands)
     }
 
     fn start_with(
@@ -626,87 +665,34 @@ fn run_owner(commands: JobCommands, cancel: Arc<AtomicBool>, deadline: Instant) 
         (Stage::List, commands.list.as_ref()),
     ] {
         let Some(spec) = spec else { continue };
-        if cancel.load(Ordering::Relaxed) {
-            return owner_report(JobOutcome::Cancelled);
-        }
-        if Instant::now() >= deadline {
-            return owner_report(JobOutcome::Timeout);
-        }
-        let prepared = spec.prepare().map_err(SpawnFailure::from);
-        #[cfg(test)]
-        if hooks.is_some_and(|hooks| hooks.faults.cancel_after_prepare) {
-            cancel.store(true, Ordering::Relaxed);
-        }
-        // Preparation can touch the filesystem. The task retains ownership, and
-        // cancellation/expiry observed afterward must not start a Git child.
-        if cancel.load(Ordering::Relaxed) {
-            return owner_report(JobOutcome::Cancelled);
-        }
-        if Instant::now() >= deadline {
-            return owner_report(JobOutcome::Timeout);
-        }
-        let child = match prepared.and_then(CommandSpec::spawn) {
-            Err(failure) if failure.created => {
-                return OwnerReport {
-                    outcome: JobOutcome::OwnerIo { stage: Some(stage) },
-                    child_reaped: false,
-                    pipes_closed: true,
-                    unsettled: None,
-                };
-            }
-            Err(failure) if failure.error.kind() == io::ErrorKind::NotFound => {
-                return owner_report(JobOutcome::SpawnUnavailable { stage });
-            }
-            Err(_error) => return owner_report(JobOutcome::SpawnFailed { stage }),
-            Ok(child) => child,
-        };
-        let mut stage_stdout = Vec::new();
-        let mut ctx = StageCtx {
-            stage,
-            cancel: &cancel,
-            deadline,
+        let mut output = StageOutput {
             stdout_total: &mut stdout_total,
-            stdout: &mut stage_stdout,
             stderr: &mut stderr,
-            hooks,
         };
-        match drain_child(child, &mut ctx) {
-            StageEnd::Exited {
-                status_code,
+        match run_stage(spec, stage, &cancel, deadline, &mut output, hooks) {
+            StageRun::Exited {
+                status_code: Some(0),
                 stdout,
-            } => {
-                if status_code == Some(0) {
-                    match stage {
-                        Stage::Probe => probe_stdout = Some(stdout),
-                        Stage::List => list_stdout = Some(stdout),
-                    }
-                } else {
-                    return owner_report(JobOutcome::GitFailed {
-                        stage,
-                        status: status_code,
-                        stderr,
-                    });
-                }
+            } => match stage {
+                Stage::Probe => probe_stdout = Some(stdout),
+                Stage::List => list_stdout = Some(stdout),
+            },
+            StageRun::Exited { status_code, .. } => {
+                return owner_report(JobOutcome::GitFailed {
+                    stage,
+                    status: status_code,
+                    stderr,
+                });
             }
-            StageEnd::Terminated {
-                outcome,
-                reaped,
-                unsettled,
-            } => {
-                return OwnerReport {
-                    outcome,
-                    child_reaped: reaped,
-                    pipes_closed: true,
-                    unsettled,
-                };
-            }
+            StageRun::Ended(report) => return report,
         }
     }
     if commands.status {
-        return owner_report(JobOutcome::StatusCompleted {
-            status: probe_stdout.unwrap_or_default(),
-            stderr,
-        });
+        let status = probe_stdout.unwrap_or_default();
+        return match &commands.count {
+            Some(count) => changes::run(count, status, stderr, &cancel, deadline, hooks),
+            None => owner_report(JobOutcome::StatusCompleted { status, stderr }),
+        };
     }
     if commands.source {
         let (common_dir, source_checkout) = split_source(probe_stdout.unwrap_or_default());
@@ -741,6 +727,97 @@ fn owner_report(outcome: JobOutcome) -> OwnerReport {
         child_reaped: true,
         pipes_closed: true,
         unsettled: None,
+    }
+}
+
+/// How one Git start of a job ended.
+enum StageRun {
+    Exited {
+        status_code: Option<i32>,
+        stdout: Vec<u8>,
+    },
+    /// The start ended the job with this report, its child ended or retained.
+    Ended(OwnerReport),
+}
+
+/// The output a job's starts share: the bounded total of standard output and the retained error
+/// output.
+struct StageOutput<'a> {
+    stdout_total: &'a mut usize,
+    stderr: &'a mut Vec<u8>,
+}
+
+/// Prepares and starts one Git command and drains it until it exits or the job must end.
+fn run_stage(
+    spec: &CommandSpec,
+    stage: Stage,
+    cancel: &AtomicBool,
+    deadline: Instant,
+    output: &mut StageOutput<'_>,
+    hooks: Option<&TestHooks>,
+) -> StageRun {
+    if cancel.load(Ordering::Relaxed) {
+        return StageRun::Ended(owner_report(JobOutcome::Cancelled));
+    }
+    if Instant::now() >= deadline {
+        return StageRun::Ended(owner_report(JobOutcome::Timeout));
+    }
+    let prepared = spec.prepare().map_err(SpawnFailure::from);
+    #[cfg(test)]
+    if hooks.is_some_and(|hooks| hooks.faults.cancel_after_prepare) {
+        cancel.store(true, Ordering::Relaxed);
+    }
+    // Preparation can touch the filesystem. The task retains ownership, and
+    // cancellation/expiry observed afterward must not start a Git child.
+    if cancel.load(Ordering::Relaxed) {
+        return StageRun::Ended(owner_report(JobOutcome::Cancelled));
+    }
+    if Instant::now() >= deadline {
+        return StageRun::Ended(owner_report(JobOutcome::Timeout));
+    }
+    let child = match prepared.and_then(CommandSpec::spawn) {
+        Err(failure) if failure.created => {
+            return StageRun::Ended(OwnerReport {
+                outcome: JobOutcome::OwnerIo { stage: Some(stage) },
+                child_reaped: false,
+                pipes_closed: true,
+                unsettled: None,
+            });
+        }
+        Err(failure) if failure.error.kind() == io::ErrorKind::NotFound => {
+            return StageRun::Ended(owner_report(JobOutcome::SpawnUnavailable { stage }));
+        }
+        Err(_error) => return StageRun::Ended(owner_report(JobOutcome::SpawnFailed { stage })),
+        Ok(child) => child,
+    };
+    let mut stage_stdout = Vec::new();
+    let mut ctx = StageCtx {
+        stage,
+        cancel,
+        deadline,
+        stdout_total: output.stdout_total,
+        stdout: &mut stage_stdout,
+        stderr: output.stderr,
+        hooks,
+    };
+    match drain_child(child, &mut ctx) {
+        StageEnd::Exited {
+            status_code,
+            stdout,
+        } => StageRun::Exited {
+            status_code,
+            stdout,
+        },
+        StageEnd::Terminated {
+            outcome,
+            reaped,
+            unsettled,
+        } => StageRun::Ended(OwnerReport {
+            outcome,
+            child_reaped: reaped,
+            pipes_closed: true,
+            unsettled,
+        }),
     }
 }
 
