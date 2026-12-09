@@ -1,13 +1,13 @@
-//! Bounded disk: which runtime versions a store keeps. After a completion moves the pointer, under
-//! the same `install.lock`, every version that is neither active nor previous and from which no
-//! process runs leaves the store, and so do the folders that earlier removals and stages left. A
-//! version or leftover that cannot go, because something runs from it, nothing can be told, or the
-//! system refuses, stays for the next completion; the store moves a version aside before deleting
-//! it, so `versions\` only ever holds whole versions. A Session or Host refers to a version only
-//! through the processes its registrations name, each started from that version's folder, and an
-//! Agent observation Capsule is a copy in the data root that names no store version, so the process
-//! check is the whole reference check. The window store's arrangement removes window versions by the
-//! same rule, with the process check its platform gives a window version.
+//! Bounded disk: which runtime versions a store keeps, on every platform. After a completion moves
+//! the pointer, under the same `install.lock`, every version that is neither active nor previous and
+//! from which no process runs leaves the store, and so do the folders that earlier removals and
+//! stages left. A version or leftover that cannot go, because something runs from it, nothing can
+//! be told, or the system refuses, stays for the next completion; the store moves a version aside
+//! before deleting it, so `versions/` only ever holds whole versions. A Session or Host refers to a
+//! version only through the processes its registrations name, each started from that version's
+//! folder, and an Agent observation Capsule is a copy in the data root that names no store version,
+//! so the process check of `running_programs` is the whole reference check. The window store's
+//! arrangement removes window versions by the same rule and check.
 use super::running_programs::no_process_runs_from;
 use crate::release_store::ReleaseStore;
 use orchbee_release_records::Pointer;
@@ -20,16 +20,12 @@ pub(super) fn remove_unused(store: &ReleaseStore, pointer: &Pointer) {
     remove_unused_with(store, pointer, true, no_process_runs_from);
 }
 
-/// Removes every version of `store` other than `pointer.active`, and every leftover folder, when
-/// `unused` finds no process running from it. Used for the macOS window store, whose launcher backs
-/// up the replaced application bundle outside the store and never reads `pointer.previous`.
+/// Removes every version of `store` other than `pointer.active`, and every leftover folder, when no
+/// process runs from it. Used for the macOS window store, whose launcher backs up the replaced
+/// application bundle outside the store and never reads `pointer.previous`.
 #[cfg(target_os = "macos")]
-pub(super) fn remove_non_active_by(
-    store: &ReleaseStore,
-    pointer: &Pointer,
-    unused: fn(&Path) -> io::Result<bool>,
-) {
-    remove_unused_with(store, pointer, false, unused);
+pub(super) fn remove_non_active(store: &ReleaseStore, pointer: &Pointer) {
+    remove_unused_with(store, pointer, false, no_process_runs_from);
 }
 
 /// [`remove_unused`] parameterized by whether `pointer.previous` stays alongside `pointer.active`

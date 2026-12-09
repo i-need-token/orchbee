@@ -115,6 +115,17 @@ pub fn running_program(process: (u32, u64)) -> Option<std::path::PathBuf> {
     same().then_some(path)
 }
 
+/// The full path of the program file the process `pid` runs now, the real file whatever path or
+/// name started it: `proc_pidpath` on macOS, which needs no right to the process, and the target of
+/// `/proc/<pid>/exe` on Linux, which another account's process withholds and which carries the
+/// kernel's ` (deleted)` mark once that file is removed. `None` once no live process has the ID, or
+/// when the path cannot be read. It names no start, so the ID may name a later process; a caller
+/// that acts on that process reads it through [`running_program`] instead.
+#[must_use]
+pub fn program_file(pid: u32) -> Option<std::path::PathBuf> {
+    native::program_path(pid)
+}
+
 /// Whether `process`, an ID and start time, ended: its ID names no live process, or a later one. A
 /// process whose start time cannot be read counts as running.
 #[must_use]

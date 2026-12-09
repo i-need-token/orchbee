@@ -20,6 +20,8 @@ mod retention;
 mod signature_admission;
 #[cfg(not(windows))]
 mod unix_install;
+#[cfg(not(windows))]
+mod unix_retention;
 #[cfg(windows)]
 mod window_layout;
 mod window_update;

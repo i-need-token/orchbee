@@ -1,9 +1,18 @@
-//! The process scan on macOS and Linux, which uninstall waits on. Linux reads each process's program
-//! file from `/proc/<pid>/exe`, which names the real file. macOS asks `/bin/ps` for each process's
-//! start path, its first argument: a program started by absolute path, as every Session process and
-//! the npm carrier's Client are, is found through any link in that path, but one a shell started by
-//! name is not. Nothing here needs unsafe code. No process can be told to run from a folder's files
-//! beyond that, so the write probe, which store cleanup needs, stays unsupported.
+//! The process scan on macOS and Linux, which uninstall waits on and store cleanup removes by. It
+//! reads each process's real program file, whatever path, link or bare name started it, through
+//! `orchbee_local_runtime::program_file`: Linux for every process `/proc` lists, from
+//! `/proc/<pid>/exe`, and macOS for every process `/bin/ps` lists with its parent, with libproc's
+//! `proc_pidpath`. A listing is complete when `/proc` lists every entry, or when `ps` ends without
+//! failure and its output fits. A listed process whose program cannot be read is not reported: one
+//! that ended or waits as a zombie since the listing, or on Linux another account's, whose
+//! `/proc/<pid>/exe` the kernel withholds.
+//!
+//! The scan alone tells whether a process runs from a folder's files here, which Windows also needs
+//! its write probe for: a store version holds programs and data but no library, and a window
+//! version's libraries load only into its window, whose program lies beside them. Every other file
+//! is read while a program starts, such as the shell integration a shell sources then, and an Agent
+//! observation Capsule is a copy in the data root that names no version. A running program's files
+//! can be deleted on both systems, and the program keeps running from them.
 use std::{
     collections::HashMap,
     fs, io,
@@ -58,12 +67,6 @@ pub(in crate::cli::update) fn processes_inside(
         .filter(|item| item.pid != 0 && !excepted(item.pid))
         .filter_map(|item| {
             let image = item.image?;
-            // A start path may pass through a link, such as the command link in `~/.local/bin`.
-            let image = if image.is_absolute() && cfg!(target_os = "macos") {
-                fs::canonicalize(&image).unwrap_or(image)
-            } else {
-                image
-            };
             roots
                 .iter()
                 .any(|root| inside(&image, root))
@@ -100,18 +103,12 @@ pub(in crate::cli::update) fn ancestors() -> Vec<StoreProcess> {
     chain
 }
 
-/// Always `Unsupported`, so store cleanup removes nothing as unused here.
-pub(in crate::cli::update) fn no_process_runs_from(_folder: &Path) -> io::Result<bool> {
-    Err(io::ErrorKind::Unsupported.into())
-}
-
-/// Whether a complete listing shows no process whose program lies inside `folder`; a listing that
-/// fails part way tells nothing. Only a folder whose every program Orchbee itself starts by absolute
-/// path can rely on this, since on macOS a program a shell started by name is not found, and a
-/// library loaded from the folder is not seen: a macOS window version, whose bundle no window runs
-/// from because the launcher copies it into the Applications folder, and a Linux window version,
-/// whose window and bundled release programs the launcher and the window start.
-pub(in crate::cli::update) fn no_process_started_from(folder: &Path) -> io::Result<bool> {
+/// Whether no process runs from the files below `folder`: a complete listing shows no process whose
+/// program file lies inside it, this one included (see the module documentation).
+///
+/// # Errors
+/// When the system cannot list every process, so nothing can be told.
+pub(in crate::cli::update) fn no_process_runs_from(folder: &Path) -> io::Result<bool> {
     match processes_inside(folder, &[]) {
         (processes, true) => Ok(processes.is_empty()),
         (_, false) => Err(io::ErrorKind::Other.into()),
@@ -156,16 +153,13 @@ fn listing() -> (Vec<Listed>, bool) {
         else {
             continue;
         };
-        let image =
-            fs::read_link(entry.path().join("exe"))
-                .ok()
-                .map(|image| match image.to_str() {
-                    // The program file was removed while the process runs from it.
-                    Some(text) if text.ends_with(" (deleted)") => {
-                        PathBuf::from(&text[..text.len() - " (deleted)".len()])
-                    }
-                    _ => image,
-                });
+        let image = orchbee_local_runtime::program_file(pid).map(|image| match image.to_str() {
+            // The program file was removed while the process runs from it.
+            Some(text) if text.ends_with(" (deleted)") => {
+                PathBuf::from(&text[..text.len() - " (deleted)".len()])
+            }
+            _ => image,
+        });
         listed.push(Listed { pid, parent, image });
     }
     (listed, complete)
@@ -183,16 +177,16 @@ fn parent_in_stat(stat: &str) -> Option<u32> {
         .ok()
 }
 
-/// Every process with its parent and start path, from `/bin/ps`. A listing that fails or does not
-/// fit is incomplete and keeps the lines read.
+/// Every process with its parent, from `/bin/ps`, and its program file. A listing that fails or
+/// does not fit is incomplete and keeps the lines read.
 #[cfg(target_os = "macos")]
 fn listing() -> (Vec<Listed>, bool) {
     use std::time::{Duration, Instant};
-    /// Room for thousands of processes with long program paths.
+    /// Room for thousands of processes.
     const LISTING_LIMIT: usize = 4 * 1024 * 1024;
     let mut command = std::process::Command::new("/bin/ps");
     command
-        .args(["-axo", "pid=,ppid=,comm="])
+        .args(["-axo", "pid=,ppid="])
         .env_clear()
         .env("LC_ALL", "C");
     // Retention runs this inside an install or update, whose thread blocks the interrupts it
@@ -208,13 +202,12 @@ fn listing() -> (Vec<Listed>, bool) {
     let listed = String::from_utf8_lossy(&result.stdout)
         .lines()
         .filter_map(|line| {
-            let (pid, rest) = line.trim_start().split_once(' ')?;
-            let (parent, comm) = rest.trim_start().split_once(' ')?;
-            let comm = comm.trim();
+            let (pid, parent) = line.trim().split_once(' ')?;
+            let pid = pid.parse().ok()?;
             Some(Listed {
-                pid: pid.parse().ok()?,
-                parent: parent.parse().ok()?,
-                image: (!comm.is_empty()).then(|| PathBuf::from(comm)),
+                pid,
+                parent: parent.trim_start().parse().ok()?,
+                image: orchbee_local_runtime::program_file(pid),
             })
         })
         .collect();

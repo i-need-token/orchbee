@@ -68,21 +68,8 @@ pub(in crate::cli::update) fn tend(root: &Path) {
     #[cfg(target_os = "macos")]
     let _ = (&root_store, active);
     #[cfg(target_os = "macos")]
-    retention::remove_non_active_by(
-        &store,
-        &pointer,
-        super::super::running_programs::no_process_started_from,
-    );
-    // Only Orchbee starts programs from a Linux window version, each by absolute path, so the
-    // process scan alone tells whether one runs from it.
-    #[cfg(target_os = "linux")]
-    retention::remove_unused_with(
-        &store,
-        &pointer,
-        true,
-        super::super::running_programs::no_process_started_from,
-    );
-    #[cfg(windows)]
+    retention::remove_non_active(&store, &pointer);
+    #[cfg(not(target_os = "macos"))]
     retention::remove_unused(&store, &pointer);
 }
 
