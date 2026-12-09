@@ -1018,8 +1018,12 @@ fn a_scrolled_agent_list_keeps_its_workspace_row_pinned_above_it() {
             1,
             "{rows:?}"
         );
+        // The Workspace's own lines come first, and only its Agents follow.
         assert!(
-            painted[1..].iter().all(|(_, workspace, _)| !workspace),
+            painted
+                .iter()
+                .skip_while(|(_, workspace, _)| *workspace)
+                .all(|(_, workspace, _)| !workspace),
             "{rows:?}"
         );
         assert_eq!(window.top, if pinned { top } else { 1 }, "{rows:?}");

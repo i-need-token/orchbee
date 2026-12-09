@@ -268,6 +268,8 @@ combinations and control behavior.
   with `*` as its ASCII fallback.
 - A sidebar Workspace without Agents marks its disclosure track with `▫`, and with `▪` while it is
   current, with `o` and `@` as ASCII fallbacks; a Workspace with Agents shows its disclosure there.
+  A Workspace on another machine marks that track with `≣` (`=`), or with `⊘` (`!`) while that
+  machine is disconnected, and shows its disclosure there only under the pointer or focus.
 - One glyph has one meaning across the Client. Document glyph meanings with the owning surface.
   ASCII fallbacks may share a character only when their tracks never coincide: the collapsed
   disclosure `>` follows a heading's label or stands over a Workspace's Agent guide,

@@ -106,8 +106,8 @@ impl Picker {
                     let branch = self
                         .workspace_git(row)
                         .and_then(|git| git.branch.as_deref());
-                    let line =
-                        super::location_line(&name, branch, folder.as_deref()).map(display_label);
+                    // The branch, else the folder, as the sidebar's location line names them.
+                    let line = branch.or(folder.as_deref()).map(display_label);
                     let runs_on = self
                         .space_checkpoint_row(row)
                         .and_then(|observed| observed.directory.as_ref())

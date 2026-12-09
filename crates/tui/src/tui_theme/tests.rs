@@ -1335,6 +1335,11 @@ fn themes_carry_uniform_corners_and_resolved_glyphs() {
         GlyphSet::ASCII.disclosure_closed,
         GlyphSet::ASCII.workspace_mark,
         GlyphSet::ASCII.workspace_mark_current,
+        GlyphSet::ASCII.workspace_remote,
+        GlyphSet::ASCII.workspace_disconnected,
+        GlyphSet::ASCII.git_ahead,
+        GlyphSet::ASCII.git_behind,
+        GlyphSet::ASCII.git_removed,
         GlyphSet::ASCII.tree_guide,
         GlyphSet::ASCII.tree_guide_current,
     ] {

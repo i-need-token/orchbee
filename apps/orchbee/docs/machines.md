@@ -2253,13 +2253,14 @@ out of a checkout therefore reaches the sidebar without changing the canonical
 directory. Shells that change location without reporting it, such as
 PowerShell without a prompt that emits OSC 7 or 9;9, keep their launch directory.
 Each Workspace reads separately because equal canonical directories may diverge.
-`git_status` is ahead/behind relative to the local upstream; neither a
-dirty-file count nor a zero invented for an unavailable repository. Detached
+`git_status` is the lines the uncommitted changes add and remove and the commits ahead/behind the
+local upstream, each only when it is not zero; never a zero invented for an unavailable repository
+or an unknown count. Detached
 and unborn branches, absent upstream, and nonrepositories remain explicit; a
 nonrepository is an observation without branch facts, so earlier facts are not retained.
-`location` shows the observed branch unless it equals the Workspace name, otherwise the name of the
-first terminal's recorded directory, else of the canonical Workspace folder; the Client's home folder itself reads `~`, and
-the full directory is a pointer tooltip on that name.
+`location` shows the observed branch, even where it equals the Workspace name, otherwise the name of
+the first terminal's recorded directory, else of the canonical Workspace folder; the Client's home
+folder itself reads `~`.
 Reads never fetch, change configuration, start a terminal or execute a plugin.
 For a Client that shows them, the read also counts on the Workspace's machine the lines that the
 uncommitted changes of its whole checkout add and remove: staged and unstaged changes to tracked

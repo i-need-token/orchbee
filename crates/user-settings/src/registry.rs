@@ -475,7 +475,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
     key(
         "appearance.sidebar.workspaces.rows",
         V::Structured(SIDEBAR_ROWS),
-        D::Toml("[[\"workspace\", \"git_status\"], [\"location\"]]"),
+        D::Toml("[[\"workspace\"], [\"location\", \"git_status\"]]"),
         (C::Appearance, G::Sidebar),
         CLIENT,
         "Rows shown for each Workspace in the sidebar; tokens: state_icon, state_text, workspace, branch, location, git_status, or custom token keys.",

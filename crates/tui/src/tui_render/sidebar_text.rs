@@ -21,12 +21,13 @@ pub(super) fn truncate_machine_name(name: &str, budget: usize, ellipsis: &str) -
     text
 }
 
-/// Cells a remote Workspace's machine name gets beside its name, in the marker's order of
-/// giving way: both whole; a machine name over twelve cells shortens first, to twelve; then the
-/// Workspace name, to four cells; then the machine name again, to four cells. `text` is what
-/// the line's other text wants and `text_floor` the cells its Workspace name keeps.
+/// Cells another machine's name gets in the mark that ends its Workspace's first line, in the
+/// mark's order of giving way: both whole; a machine name over eight cells shortens first, to
+/// eight, keeping its start and its last three; then the line's other text, to four cells; then
+/// the machine name again, to four cells. `text` is what the line's other text wants and
+/// `text_floor` the cells it keeps.
 pub(super) fn marker_cells(full: usize, text: usize, text_floor: usize, available: usize) -> usize {
-    const CAP: usize = 12;
+    const CAP: usize = 8;
     const FLOOR: usize = 4;
     let cap = full.min(CAP);
     if text + full <= available {

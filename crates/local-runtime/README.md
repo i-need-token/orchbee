@@ -1568,7 +1568,7 @@ every key's purpose, allowed values and default.
 | `appearance.terminal_colors`                                                                | `"theme"`                        | Appearance / Terminal colors         |
 | `appearance.custom_foreground`, `custom_background`                                         | `"#141414"`, `"#fcfcfc"`         | Appearance / Terminal colors         |
 | `appearance.window_title`                                                                   | `"{hostname}: {workspace}"`      | file only                            |
-| `appearance.sidebar.workspaces.rows`                                                        | workspace and Git, then location | file only                            |
+| `appearance.sidebar.workspaces.rows`                                                        | workspace, then location and Git | file only                            |
 | `appearance.sidebar.workspaces.row_gap`                                                     | `0`                              | file only                            |
 | `appearance.file_bar.position`                                                              | `"right"`                        | File Bar / Placement (Desktop)       |
 | `terminal.new_cwd`                                                                          | unset (no override)              | file only                            |

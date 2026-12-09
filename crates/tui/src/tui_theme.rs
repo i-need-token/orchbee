@@ -201,8 +201,13 @@ pub struct GlyphSet {
     pub(crate) status_bullet: &'static str,
     /// One character of a secret field, shown in place of each typed character.
     pub(crate) secret_mask: &'static str,
+    /// Commits to push and to pull; the ASCII forms leave `+` and `-` to the lines uncommitted
+    /// changes add and remove.
     pub(crate) git_ahead: &'static str,
     pub(crate) git_behind: &'static str,
+    /// The sign before the lines uncommitted changes remove: a minus sign, as wide as the `+`
+    /// before the lines they add.
+    pub(crate) git_removed: &'static str,
     /// Active marker in navigator and context lists.
     pub(crate) active_marker: &'static str,
     /// The checked option in a menu's checked track, such as a group's applied color.
@@ -225,6 +230,11 @@ pub struct GlyphSet {
     /// solid.
     pub(crate) workspace_mark: &'static str,
     pub(crate) workspace_mark_current: &'static str,
+    /// Another machine's Workspace leads its name with this mark in that machine's color, and with
+    /// the second while that machine is disconnected; under the pointer or focus a Workspace with
+    /// Agents shows its disclosure there instead.
+    pub(crate) workspace_remote: &'static str,
+    pub(crate) workspace_disconnected: &'static str,
     /// A terminal that runs no Agent, in an Agent state glyph's place: on its main Agent row, in a
     /// status line, in the one-Tab title row and in a Panel's terminal list.
     pub(crate) terminal_mark: &'static str,
@@ -258,6 +268,7 @@ impl GlyphSet {
         secret_mask: "•",
         git_ahead: "↑",
         git_behind: "↓",
+        git_removed: "−",
         active_marker: "*",
         checked_marker: "✓",
         navigation_marker: "›",
@@ -270,6 +281,8 @@ impl GlyphSet {
         disclosure_closed: "▸",
         workspace_mark: "▫",
         workspace_mark_current: "▪",
+        workspace_remote: "≣",
+        workspace_disconnected: "⊘",
         terminal_mark: ">",
         tree_guide: "│",
         tree_guide_current: "┃",
@@ -289,8 +302,9 @@ impl GlyphSet {
         middle_dot: "-",
         status_bullet: "*",
         secret_mask: "*",
-        git_ahead: "+",
-        git_behind: "-",
+        git_ahead: "^",
+        git_behind: "v",
+        git_removed: "-",
         active_marker: "*",
         checked_marker: "*",
         navigation_marker: ">",
@@ -303,6 +317,8 @@ impl GlyphSet {
         disclosure_closed: ">",
         workspace_mark: "o",
         workspace_mark_current: "@",
+        workspace_remote: "=",
+        workspace_disconnected: "!",
         terminal_mark: "$",
         tree_guide: "|",
         tree_guide_current: "#",

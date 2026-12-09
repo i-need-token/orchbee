@@ -185,18 +185,16 @@ line or the gap before its first Agent. Guides use the low-contrast `frame-guide
 beside the current Agent's lines the guide turns heavy (`┃`; ASCII `#`) in `text-primary`. An
 Agent row's surface starts one cell before its state glyph, so hover, press and navigation fills
 include that blank padding while leaving the guide and its adjacent chrome gap unfilled. Eligible disclosures follow the displayed first-line identity.
-As in common Git tools, the ahead count
-(commits to push) uses `status-success` and the behind count (commits to pull) `status-warning`;
-their `↑`/`↓` arrows keep them apart where no color shows, as in Monochrome.
-On the identity line they end at the row's trailing edge, where the close control appears; on other
-lines they right-align at the end of the primary track. The default layout places them on the identity line and shows the Workspace location on the
-second line: its Git branch, or without one its folder's name. A location never shows a whole
+The default layout gives a Workspace two lines: its name, then its location with its Git counts at
+the end. As in common Git tools, the lines its uncommitted changes add (`+N`) and remove (`−N`,
+U+2212; ASCII `-`) use `status-success` and `status-error`, and the commits to push (`↑N`; ASCII
+`^`) and to pull (`↓N`; ASCII `v`) `status-success` and `status-warning`; their signs keep them
+apart where no color shows, as in Monochrome. Each shows only when it is not zero, in that order,
+right-aligned at the end of the line that configures them, and other text on that line is cut
+before them. The location is the Workspace's Git branch, even where it repeats the Workspace name,
+or without one its folder's name. A location never shows a whole
 directory: the folder reads as its last name, such as `Desktop`, a local home folder itself as `~`,
-and only a drive or file-system root keeps its own spelling. A branch that equals the Workspace
-name, as a Worktree's Workspace named after its branch has, gives the line to the folder's name
-instead; a configured `branch` row leaves such a branch out, so the word appears once. The folder's
-name repeats even when it equals the Workspace name, so every row keeps its
-height when Git settles. The folder is the first
+and only a drive or file-system root keeps its own spelling. The folder is the first
 terminal's current directory, otherwise the Workspace's own directory; see
 [automatic Workspace names](native-location-labels.md#automatic-workspace-names). The branch is
 that directory's, so a Workspace whose first terminal stands in a folder outside any repository,
@@ -204,10 +202,19 @@ such as the folder holding its Worktree checkouts, names that folder even when i
 a repository; a Git read that fails or has not answered also leaves the folder.
 Continuation lines, the location included, use the whole primary track whether or not the identity
 line reserves a disclosure. A branch and a folder's name truncate at the end.
-A configured continuation line appears only once one of its values is visible, so a context with
-neither branch nor folder shows one line and pending metadata never reserves a blank row. Branch
+Every configured line keeps its place while its values are unknown, so a row never changes height
+as its metadata arrives. Branch
 and custom continuation rows align with the Workspace name. A configured `state_icon` paints nothing
-on a Workspace row. Project and Recents labels use regular-weight muted text, quieter than the metadata under them,
+on a Workspace row.
+A Workspace on another machine than this computer ends its first line with that machine's mark
+(see [Sidebar navigation model](#sidebar-navigation-model)) and leads with `≣` (ASCII `=`) in the
+machine's color where this computer's Workspace shows its disclosure or its `▫`; under the pointer
+or keyboard focus a Workspace with Agents shows its disclosure there instead. While that machine is
+disconnected, in any state but online or a first connection in progress, the lead turns `⊘` (ASCII
+`!`) in `status-warning`, its second line ends with Disconnected in `status-warning` in place of the
+Git counts, which are unknown then, and the rest of the row reads `text-muted`; the mark keeps its
+color. Under the pointer a Workspace's close control takes the mark's place, and the name keeps
+the cells of the wider of the two, so it never moves when close appears. Project and Recents labels use regular-weight muted text, quieter than the metadata under them,
 and secondary text on a hover, press, current or related fill; Workspace names use primary text
 and descriptive metadata uses secondary text.
 Each Workspace with Agents folds them away on its own, independent of its siblings, and starts
@@ -538,11 +545,12 @@ cancelled requests follow [machine navigation](machines.md#cross-machine-workspa
 The native sidebar renders Workspaces and optional Project groups from the active Client's
 canonical snapshot: Projects first, then one Recents heading over the Workspaces outside any
 Project. A saved machine runs terminals of this Session, so the sidebar lists no other machine's
-Workspaces; releases up to 0.1.0-beta.26 merged in those of each saved machine's own Session. Once a
-machine is saved, every Workspace row names the machine it runs on, this computer's as `@local`, one blank cell
-after its own name in regular weight; when the line is short, a machine name over twelve cells
-shortens first, then the Workspace name down to four cells, then the machine name down to `@` and
-four cells, always in its middle so that its last three cells stay. An Agent row or a main
+Workspaces; releases up to 0.1.0-beta.26 merged in those of each saved machine's own Session. A
+Workspace row on another machine than this computer names that machine at the end of its first line
+in regular weight, and this computer's Workspaces write no mark; when the line is short, a machine
+name over eight cells shortens first, to eight, then the Workspace name down to four cells, then the
+machine name down to `@` and four cells, always in its middle so that its last three cells stay, as
+in `@buil…t-2`. An Agent row or a main
 terminal's row names its machine where it differs from the row above it, as
 [machine marks](machines.md#machine-marks) set out. Such a mark only names its machine: a press on
 it is a press on its row.
@@ -1095,4 +1103,4 @@ Pending and canonical Workspace rows reserve the same nonempty configured token 
 
 ## Sidebar symbol discovery
 
-A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning. A line that cuts its Workspace name, branch, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. A folder's name gives its full directory, cut in the middle if it is still too long, only while the pointer rests on the cells that name it. Glyphs name themselves only under the pointer: an Agent's state glyph names its state. The rest of the row names no glyph, and neither a machine mark nor a folded Workspace's status line offers a tooltip. A Workspace's disclosure names Hide Agents or Show Agents. Its `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. A Project's disclosure offers none, group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.
+A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning. A line that cuts its Workspace name, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. Glyphs name themselves only under the pointer: an Agent's state glyph names its state. The rest of the row names no glyph, and neither a Workspace's location line, a machine mark, a disclosure nor a folded Workspace's status line offers a tooltip. A Workspace's `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. Group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.

@@ -123,7 +123,7 @@ export const SETTING_KEY_TABLE = {
 			type: 'structured',
 			maximumEntries: 64,
 			maximumBytes: 65536,
-			default: [['workspace', 'git_status'], ['location']],
+			default: [['workspace'], ['location', 'git_status']],
 			scope: 'client',
 			owner: 'session',
 			clients: 'both',

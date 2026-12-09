@@ -749,20 +749,22 @@ rows = [["workspace"], [{ token = "branch", fg = "#8bc", rules = [{ starts_with 
 row_gap = 0
 ```
 
-Defaults are `[["workspace", "git_status"], ["location"]]`, gap 0. `location` shows the branch
-unless it equals the Workspace name, otherwise the Workspace folder, the first terminal's current
-directory when Server recorded one, with a local home folder shortened to `~`. An explicit `rows =
+Defaults are `[["workspace"], ["location", "git_status"]]`, gap 0. `location` shows the branch,
+otherwise the Workspace folder, the first terminal's current directory when Server recorded one,
+with a local home folder shortened to `~`. An explicit `rows =
 []` keeps an identity/navigation row. The other builtin is `state_text`; `$name` reads Workspace
 reports and never replaces a builtin. `state_icon` remains accepted for compatibility but paints
 nothing on a Workspace row. Tokens take a style and first-match rules; icons and Git counts reject
-text rules. Missing/hidden values collapse. Git counts right-align at the end of the line that
-configures them, flush with the row's trailing edge on the identity line; other text shares the
-remaining cells. A folded Workspace follows its configured lines with its Agents' status line,
+text rules. Every configured line keeps its place while its values are missing or hidden. Git
+counts right-align at the end of the line that configures them, flush with the row's trailing edge
+on the identity line, and never shrink; other text shares the remaining cells. Another machine's
+mark ends the identity line. A folded Workspace follows its configured lines with its Agents' status line,
 which wraps onto further lines until every Agent shows.
 
 State text and the folded status line use the complete physical Agent checkpoint, independent of
 seen and of list/source filters. Git reads the committed Workspace directory
-on its Worker, showing nonzero ahead/behind against the local upstream. Missing
+on its Worker, showing the nonzero lines its uncommitted changes add and remove and nonzero
+ahead/behind against the local upstream. Missing
 upstream supplies no counts; nonrepositories supply no Git observation. Detached
 has no branch; unborn keeps its branch name. No fetch, configuration write, hook/fsmonitor execution, terminal
 startup or per-draw I/O occurs. Custom `$branch`/`$git_status` stay distinct.

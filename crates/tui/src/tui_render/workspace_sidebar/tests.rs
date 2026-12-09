@@ -9,6 +9,7 @@ use ratatui::{Terminal, backend::TestBackend, style::Modifier};
 mod creation;
 mod directory_change;
 mod overflow;
+mod rows;
 mod states;
 
 /// A painted row's text past the mark, in either glyph set, that leads every Workspace without
@@ -776,11 +777,8 @@ fn long_branch_and_custom_text_shrink_before_fixed_divergence_counts() {
 }
 
 #[test]
-fn folder_location_names_only_its_folder_and_gives_the_whole_directory_under_the_pointer() {
-    use crate::tui_hit_map::tooltip::Key;
+fn folder_location_names_only_its_folder_and_offers_nothing_under_the_pointer() {
     let mut view = view(120, 40);
-    // Longer than the 80-scalar label cap and the tooltip's two lines, so the tooltip keeps both
-    // ends of the very directory the row stands for.
     let path = "C:/Users/someone/AppData/Local/Temp/orchbee-review-long-directory-0123456789/nested-checkout-folder/checkout";
     let rows = view
         .machines
@@ -831,7 +829,7 @@ fn folder_location_names_only_its_folder_and_gives_the_whole_directory_under_the
         assert_eq!(location.split('│').next().unwrap().trim(), "checkout");
     }
     assert!(!rows.iter().any(|row| row.contains("C:/")), "{rows:?}");
-    // Only the folder's own cells give the whole directory, to be cut in the middle if long.
+    // The location line is no place to read the directory: nothing on it offers a tooltip.
     let mut terminal = Terminal::new(TestBackend::new(120, 40)).unwrap();
     let mut hits = HitMapBuilder::new();
     terminal
@@ -840,29 +838,16 @@ fn folder_location_names_only_its_folder_and_gives_the_whole_directory_under_the
             render_terminal_shell(frame, &view, Locale::EnUs, None, &theme, &mut hits);
         })
         .unwrap();
-    let paths = hits
-        .tooltip_contents()
-        .filter(|content| {
-            matches!(content, TooltipContent::Describe { text: Some(text), legend }
-                if text.text == path && text.middle && legend.is_empty())
-        })
-        .count();
-    assert_eq!(paths, 2);
     let map = hits.finish();
     let buffer = terminal.backend().buffer();
-    let y = (0..40)
-        .find(|&y| {
-            (0..30)
-                .map(|x| buffer[(x, y)].symbol())
-                .collect::<String>()
-                .contains("checkout")
-        })
-        .unwrap();
-    let offered: Vec<_> = (0..30)
-        .filter(|&x| matches!(map.tooltip_at(x, y), Some(Key::Part { .. })))
-        .map(|x| buffer[(x, y)].symbol())
-        .collect();
-    assert_eq!(offered.concat(), "checkout");
+    for y in (0..40).filter(|&y| {
+        (0..30)
+            .map(|x| buffer[(x, y)].symbol())
+            .collect::<String>()
+            .contains("checkout")
+    }) {
+        assert!((0..30).all(|x| map.tooltip_at(x, y).is_none()), "{y}");
+    }
 
     // A home folder reads `~` under Windows spelling; a root keeps its own spelling.
     for (directory, home, name) in [
@@ -880,130 +865,8 @@ fn folder_location_names_only_its_folder_and_gives_the_whole_directory_under_the
     }
 }
 
-/// A worktree Workspace named after its branch would show that word twice, so its location line
-/// gives the folder instead.
 #[test]
-fn a_branch_that_repeats_the_workspace_name_gives_the_location_line_to_the_folder() {
-    let mut view = view(120, 40);
-    let rows = view
-        .machines
-        .space_rows()
-        .iter()
-        .map(|r| {
-            let mut observed = view.machines.space_checkpoint_row(r).unwrap().clone();
-            observed.label = Some("fix-checkout".into());
-            observed.git.as_mut().unwrap().branch = Some("fix-checkout".into());
-            observed.directory.as_mut().unwrap().path =
-                WorkbenchDirectoryPath::parse("C:/demo/shop-api-fix-checkout").unwrap();
-            observed
-        })
-        .collect::<Vec<_>>();
-    view.machines.observe_local(
-        rows.iter()
-            .map(|r| NavigationContext {
-                target: r.target.clone(),
-                project_id: r.project_id.clone(),
-                project: Some("Repo".into()),
-                workspace: r.label.clone(),
-            })
-            .collect(),
-    );
-    view.machines.observe_spaces(vec![(
-        Choice::Local,
-        crate::machine_spaces::checkpoint::Observation::Ready(std::sync::Arc::new(
-            crate::machine_spaces::Checkpoint {
-                session_id: SessionId::parse(&id(1)).unwrap(),
-                revision: WorkbenchRevision::new(1),
-                metadata_revision: WorkbenchRevision::new(2),
-                git_requested: true,
-                known_git: Vec::new().into(),
-                projects: vec![crate::machine_spaces::ProjectSummary {
-                    project_id: WorkbenchProjectId::parse(&id(70)).unwrap(),
-                    label: "Repo".into(),
-                }]
-                .into(),
-                rows: rows.into(),
-            },
-        )),
-    )]);
-    let (rows, _) = paint(&view, Locale::EnUs, &Theme::rgb_test_dark(), 120, 40);
-    let lines = rows
-        .iter()
-        .map(|row| row.split('│').next().unwrap().trim())
-        .collect::<Vec<_>>();
-    assert_eq!(
-        lines
-            .iter()
-            .filter(|line| **line == "shop-api-fix-checkout")
-            .count(),
-        2,
-        "{rows:?}"
-    );
-}
-
-/// A `branch` row that repeats the Workspace name paints nothing, because the name line above it
-/// already shows that word; a different branch still paints its own line.
-#[test]
-fn a_branch_row_that_repeats_the_workspace_name_paints_nothing() {
-    fn paint_worktrees(branch: &str, layout: serde_json::Value) -> Vec<String> {
-        let mut view = view(120, 40);
-        configure(&mut view, layout, 0);
-        let rows = view
-            .machines
-            .space_rows()
-            .iter()
-            .map(|r| {
-                let mut observed = view.machines.space_checkpoint_row(r).unwrap().clone();
-                observed.label = Some("fix-checkout".into());
-                observed.git.as_mut().unwrap().branch = Some(branch.into());
-                observed
-            })
-            .collect::<Vec<_>>();
-        view.machines.observe_local(
-            rows.iter()
-                .map(|r| NavigationContext {
-                    target: r.target.clone(),
-                    project_id: r.project_id.clone(),
-                    project: Some("Repo".into()),
-                    workspace: r.label.clone(),
-                })
-                .collect(),
-        );
-        view.machines.observe_spaces(vec![(
-            Choice::Local,
-            crate::machine_spaces::checkpoint::Observation::Ready(std::sync::Arc::new(
-                crate::machine_spaces::Checkpoint {
-                    session_id: SessionId::parse(&id(1)).unwrap(),
-                    revision: WorkbenchRevision::new(1),
-                    metadata_revision: WorkbenchRevision::new(2),
-                    git_requested: true,
-                    known_git: Vec::new().into(),
-                    projects: vec![crate::machine_spaces::ProjectSummary {
-                        project_id: WorkbenchProjectId::parse(&id(70)).unwrap(),
-                        label: "Repo".into(),
-                    }]
-                    .into(),
-                    rows: rows.into(),
-                },
-            )),
-        )]);
-        paint(&view, Locale::EnUs, &Theme::rgb_test_dark(), 120, 40).0
-    }
-    let name_only = paint_worktrees("fix-checkout", serde_json::json!([[token("workspace")]]));
-    let repeated = paint_worktrees(
-        "fix-checkout",
-        serde_json::json!([[token("workspace")], [token("branch")]]),
-    );
-    let distinct = paint_worktrees(
-        "feature/checkout",
-        serde_json::json!([[token("workspace")], [token("branch")]]),
-    );
-    assert_eq!(repeated, name_only);
-    assert_ne!(distinct, name_only);
-}
-
-#[test]
-fn cut_names_give_their_whole_text_only_when_cut_and_each_cut_line_its_own() {
+fn cut_names_give_their_whole_text_only_when_cut_and_the_location_line_offers_none() {
     use crate::tui_layout::SidebarWidth;
     let project = "Payments platform service repository";
     let workspace = "Checkout redesign experiment";
@@ -1107,9 +970,12 @@ fn cut_names_give_their_whole_text_only_when_cut_and_each_cut_line_its_own() {
         }
         for name in [project, workspace, branch, agent_row.as_str()] {
             assert!(!painted.iter().any(|row| row.contains(name)), "{painted:?}");
+        }
+        for name in [project, workspace, agent_row.as_str()] {
             assert!(named.contains(&name), "{name}: {named:?}");
         }
-        // The Workspace's first line gives its name and its second line the branch it cuts.
+        assert!(!named.contains(&branch), "{named:?}");
+        // The Workspace's first line gives its name; its second line keeps the branch it cuts.
         let y = painted
             .iter()
             .position(|row| past_workspace_mark(row).starts_with("Checkout"))
@@ -1121,7 +987,7 @@ fn cut_names_give_their_whole_text_only_when_cut_and_each_cut_line_its_own() {
             _ => None,
         };
         assert_eq!(read(y).as_deref(), Some(workspace));
-        assert_eq!(read(y + 1).as_deref(), Some(branch));
+        assert_eq!(read(y + 1), None);
     }
 }
 

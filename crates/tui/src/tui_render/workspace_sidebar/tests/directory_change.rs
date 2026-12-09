@@ -215,7 +215,7 @@ fn a_first_visit_changes_the_name_and_the_line_together_to_their_final_value() {
         [
             "moved / main",
             "moved-plain / plain",
-            "moved-orchbee ↑18 / main",
+            "moved-orchbee / main ↑18",
             "moved-fixture / main",
         ]
     );

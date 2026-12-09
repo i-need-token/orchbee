@@ -46,7 +46,7 @@ pub(crate) use search::{AgentPlace, SearchPlaces, WorkspacePlace};
 #[cfg(test)]
 pub(crate) use spaces::SPACE_HOLD_BOUND;
 pub(crate) use spaces::TabAgent;
-pub(crate) use spaces::{folder_name, location_line, repeats_name};
+pub(crate) use spaces::folder_name;
 pub(crate) use spaces::{most_urgent, urgency};
 pub(crate) use waiting::{WaitingControl, WaitingNotice};
 

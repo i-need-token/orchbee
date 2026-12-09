@@ -311,6 +311,28 @@ impl Picker {
         }
     }
 
+    /// Whether the saved machine a Workspace runs on is disconnected: switched off, or in any state
+    /// but online, a first connection in progress, or one nobody knows yet, as while this interface
+    /// reaches the hub. A machine no saved row names has no state, so it never is.
+    pub(crate) fn machine_disconnected(
+        &self,
+        machine: &orchbee_workbench_protocol::WorkbenchMachineId,
+    ) -> bool {
+        let Some(choice) = crate::machines::ProfileId::parse(machine.as_str()).map(Choice::Remote)
+        else {
+            return false;
+        };
+        self.rows
+            .iter()
+            .find(|row| row.choice == choice)
+            .is_some_and(|row| {
+                !row.enabled
+                    || self
+                        .unconnected_state(&choice)
+                        .is_some_and(|key| !matches!(key, "opening" | "unknown"))
+            })
+    }
+
     /// What a row keeps presenting while the Git facts of its new directory are unknown. No answer
     /// is coming for a source whose whole read keeps failing or a view that shows nothing from Git,
     /// and a row past its bound shows what it knows.
@@ -665,34 +687,6 @@ pub(crate) fn folder_name(path: &str, home: Option<&str>) -> String {
         .next()
         .filter(|name| !name.is_empty() && !name.ends_with(':'))
         .map_or_else(|| path.to_owned(), str::to_owned)
-}
-
-/// Whether `value` only repeats the Workspace name `name`: the name itself, or the numbered name
-/// the Server gives a second Workspace named after the same folder, as `Desktop (2)`.
-pub(crate) fn repeats_name(name: &str, value: &str) -> bool {
-    let name = name.trim();
-    let value = value.trim();
-    name == value
-        || name
-            .strip_prefix(value)
-            .and_then(|rest| rest.strip_prefix(" ("))
-            .and_then(|rest| rest.strip_suffix(')'))
-            .is_some_and(|ordinal| {
-                !ordinal.is_empty() && ordinal.bytes().all(|byte| byte.is_ascii_digit())
-            })
-}
-
-/// What a location line shows beside a Workspace named `name`: its branch, else its folder, each
-/// only where it does not repeat the name, as a worktree named after its branch or a Workspace
-/// named after its folder would, so the word appears once.
-pub(crate) fn location_line<'a>(
-    name: &str,
-    branch: Option<&'a str>,
-    folder: Option<&'a str>,
-) -> Option<&'a str> {
-    branch
-        .filter(|branch| !repeats_name(name, branch))
-        .or_else(|| folder.filter(|folder| !repeats_name(name, folder)))
 }
 
 /// One Tab's Agent cue: the most urgent sidebar state.

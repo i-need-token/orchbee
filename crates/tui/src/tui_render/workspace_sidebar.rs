@@ -12,12 +12,8 @@ use super::{
 use crate::terminal_text::{line_display_width, sanitize_terminal_text};
 use crate::{
     client_view::ClientAction,
-    localization::TooltipLabel,
     machine_overview::display_label,
-    machine_picker::{
-        Row, SidebarPart, SidebarRow, SidebarSource, SidebarTarget, folder_name, location_line,
-        repeats_name,
-    },
+    machine_picker::{Row, SidebarPart, SidebarRow, SidebarSource, SidebarTarget, folder_name},
     tui_hit_map::{
         InteractionSpec, InteractionTarget, PrimaryContract, ProjectedPointer, TooltipContent,
         TooltipText,
@@ -46,31 +42,17 @@ pub(in crate::tui_render) struct ProjectedSidebarLines {
     /// Each name a line shows, whole, by line index: what its pointer tooltip gives in full once
     /// the painted line cuts it.
     names: Vec<(usize, TooltipText)>,
-    /// The folder a Workspace's location names, which gives its full directory under the pointer.
-    folder: Option<FolderPart>,
     /// A quiet Workspace name's span on the first line and the primary style the pointer raises it
     /// to.
     raise_name: Option<(usize, Style)>,
-}
-
-/// Where a line names a folder, in cells from the line's start, and the directory it stands for.
-struct FolderPart {
-    line: usize,
-    start: usize,
-    width: usize,
-    directory: TooltipText,
 }
 
 impl ProjectedSidebarLines {
     /// Paints every cell muted, glyphs included: a row of a machine that is not connected shows
     /// what it was when last seen.
     fn mute(&mut self, theme: &Theme) {
-        let muted = theme.style(Role::TextMuted);
         for line in self.lines.iter_mut().chain(&mut self.trailing) {
-            line.style = line.style.patch(muted);
-            for span in &mut line.spans {
-                span.style = span.style.patch(muted);
-            }
+            mute(line, theme);
         }
     }
 
@@ -79,7 +61,6 @@ impl ProjectedSidebarLines {
             lines,
             trailing: Vec::new(),
             names: Vec::new(),
-            folder: None,
             raise_name: None,
         }
     }
@@ -146,6 +127,30 @@ struct LineShape {
     quiet: bool,
 }
 
+/// Another machine than this computer that a Workspace's primary Directory is on: its row leads with
+/// that machine's glyph and ends its first line with the machine's mark.
+struct OtherMachine {
+    mark: super::machine_marks::Mark,
+    disconnected: bool,
+}
+
+impl OtherMachine {
+    /// None for this computer's Workspace, and for a row whose metadata has not arrived yet.
+    fn of(view: &ClientView, row: &Row) -> Option<Self> {
+        let machine = view
+            .machines
+            .space_checkpoint_row(row)?
+            .directory
+            .as_ref()?
+            .machine
+            .as_ref()?;
+        Some(Self {
+            mark: view.machines.remote_mark(machine),
+            disconnected: view.machines.machine_disconnected(machine),
+        })
+    }
+}
+
 struct Context<'a> {
     observed: Option<&'a crate::machine_spaces::Row>,
     state: Option<&'static str>,
@@ -157,24 +162,22 @@ struct Context<'a> {
     /// The Git facts the row shows, which a held row keeps until those of its new directory are
     /// known.
     git: Option<&'a crate::machine_spaces::Git>,
-    /// The directory `location` stands for when no branch is observed: the first terminal's
-    /// current directory, else the Workspace's own directory.
-    directory: Option<&'a str>,
-    /// That directory by its folder's name, never the whole path.
+    /// The folder `location` names when no branch is observed: that of the first terminal's current
+    /// directory, else of the Workspace's own directory, never the whole path.
     folder: Option<String>,
-    /// The state word of the row's machine while it is not connected.
-    unconnected: Option<&'static str>,
+    /// The machine the Workspace runs on, where that is not this computer.
+    other: Option<OtherMachine>,
+    /// The word that stands in for the changes while that machine is disconnected.
+    disconnected: &'static str,
 }
 impl<'a> Context<'a> {
     fn new(view: &'a ClientView, row: &'a Row, locale: Locale) -> Self {
         let glyph_state = view.machines.workspace_state(row);
         let (key, role) =
             state_role(glyph_state.unwrap_or(orchbee_workbench_protocol::MetadataState::Unknown));
-        let directory = view.machines.workspace_directory(row);
         let home = (row.choice == crate::machine_picker::Choice::Local)
             .then(|| view.home_folder())
             .flatten();
-        let folder = directory.map(|path| folder_name(path, home));
         Self {
             observed: view.machines.space_checkpoint_row(row),
             state: glyph_state.map(|_| locale.machine_picker_text(key)),
@@ -183,12 +186,12 @@ impl<'a> Context<'a> {
             unnamed: locale.unnamed_workspace(),
             name: view.machines.workspace_name(row),
             git: view.machines.workspace_git(row),
-            directory,
-            folder,
-            unconnected: view
+            folder: view
                 .machines
-                .unconnected_state(&row.choice)
-                .map(|key| locale.machine_picker_text(key)),
+                .workspace_directory(row)
+                .map(|path| folder_name(path, home)),
+            other: OtherMachine::of(view, row),
+            disconnected: locale.machine_picker_text("disconnected"),
         }
     }
     const fn git(&self) -> Option<&'a crate::machine_spaces::Git> {
@@ -197,29 +200,9 @@ impl<'a> Context<'a> {
     fn branch(&self) -> Option<&'a str> {
         self.git()?.branch.as_deref()
     }
-    /// The branch a branch line shows: none when it repeats the Workspace's name, as a worktree
-    /// named after its branch does, so the word appears once.
-    fn distinct_branch(&self) -> Option<&'a str> {
-        self.branch().filter(|branch| {
-            !self
-                .value(Kind::Workspace)
-                .is_some_and(|name| repeats_name(name, branch))
-        })
-    }
-    /// Branch text is a name, while a folder location is a path.
-    fn shows_branch(&self, kind: Kind<'_>) -> bool {
-        kind == Kind::Branch || kind == Kind::Location && self.distinct_branch().is_some()
-    }
-    /// A continuation line appears only once one of its tokens has a visible value; pending
-    /// metadata reserves no blank row, so a non-repository Workspace never shrinks after Git settles.
-    fn keeps(&self, tokens: &[SpaceSidebarToken], first: bool) -> bool {
-        !tokens.is_empty()
-            && (first
-                || tokens.iter().any(|token| {
-                    let kind = token.kind();
-                    kind != Kind::StateIcon
-                        && self.visible(kind, token.style_for_value(self.value(kind)))
-                }))
+    /// Whether the Workspace's machine is disconnected, which leaves its changes unknown.
+    fn disconnected(&self) -> bool {
+        self.other.as_ref().is_some_and(|other| other.disconnected)
     }
     fn value(&self, kind: Kind<'_>) -> Option<&str> {
         match kind {
@@ -236,12 +219,9 @@ impl<'a> Context<'a> {
                     })
                     .unwrap_or(self.no_workspace),
             ),
-            Kind::Branch => self.distinct_branch(),
-            Kind::Location => location_line(
-                self.value(Kind::Workspace)?,
-                self.branch(),
-                self.folder.as_deref(),
-            ),
+            Kind::Branch => self.branch(),
+            // The branch, even where it repeats the Workspace's name, else the folder.
+            Kind::Location => self.branch().or(self.folder.as_deref()),
             Kind::Custom(key) => self
                 .observed?
                 .tokens
@@ -257,44 +237,88 @@ impl<'a> Context<'a> {
         }
         match kind {
             Kind::StateIcon => true,
-            Kind::GitStatus => self
-                .git()
-                .and_then(|g| g.divergence.as_ref())
-                .is_some_and(|g| g.ahead > 0 || g.behind > 0),
+            Kind::GitStatus => {
+                self.disconnected()
+                    || self.git().is_some_and(|git| {
+                        git.divergence
+                            .as_ref()
+                            .is_some_and(|counts| counts.ahead > 0 || counts.behind > 0)
+                            || git
+                                .changes
+                                .as_ref()
+                                .is_some_and(|counts| counts.added > 0 || counts.removed > 0)
+                    })
+            }
             _ => self
                 .value(kind)
                 .is_some_and(|v| !display_label(v).is_empty()),
         }
     }
 }
-/// Ahead/behind counts painted as right-aligned metadata on their configured line. Like common
-/// Git tools, commits to push read green and commits to pull read as a caution; the arrows still
-/// tell them apart where a host shows no color.
+/// The changes painted as right-aligned metadata on their configured line, each only where it is
+/// not zero: the lines uncommitted changes add and remove, then the commits to push and to pull. As
+/// in common Git tools, added lines and commits to push read green, removed lines red and commits to
+/// pull as a caution; signs and arrows still tell them apart where a host shows no color. While the
+/// Workspace's machine is disconnected its changes are unknown, and one warning word stands in for
+/// them.
 fn git_spans(context: &Context<'_>, theme: &Theme, style: SidebarTokenStyle) -> Vec<Span<'static>> {
-    let Some(git) = context.git().and_then(|g| g.divergence.as_ref()) else {
+    let styled = |role| theme.workspace_token_style(role, style, false, false);
+    if context.disconnected() {
+        return vec![Span::styled(
+            display_label(context.disconnected),
+            styled(Role::StatusWarning),
+        )];
+    }
+    let Some(git) = context.git() else {
         return Vec::new();
     };
+    let changes = git.changes.as_ref();
+    let divergence = git.divergence.as_ref();
     let mut spans = Vec::new();
-    if git.ahead > 0 {
-        spans.push(Span::styled(
-            format!("{}{n}", theme.glyphs.git_ahead, n = git.ahead),
-            theme.workspace_token_style(Role::StatusSuccess, style, false, false),
-        ));
-    }
-    if git.behind > 0 {
+    for (count, sign, role) in [
+        (changes.map_or(0, |c| c.added), "+", Role::StatusSuccess),
+        (
+            changes.map_or(0, |c| c.removed),
+            theme.glyphs.git_removed,
+            Role::StatusError,
+        ),
+        (
+            divergence.map_or(0, |d| d.ahead),
+            theme.glyphs.git_ahead,
+            Role::StatusSuccess,
+        ),
+        (
+            divergence.map_or(0, |d| d.behind),
+            theme.glyphs.git_behind,
+            Role::StatusWarning,
+        ),
+    ] {
+        if count == 0 {
+            continue;
+        }
         if !spans.is_empty() {
             spans.push(Span::raw(" "));
         }
-        spans.push(Span::styled(
-            format!("{}{n}", theme.glyphs.git_behind, n = git.behind),
-            theme.workspace_token_style(Role::StatusWarning, style, false, false),
-        ));
+        spans.push(Span::styled(format!("{sign}{count}"), styled(role)));
     }
     spans
 }
-/// The identity line keeps `shape.reserve` cells free even without metadata, so it truncates
-/// identically at rest and while a close control is revealed. Every token, a folder's name
-/// included, truncates at its end; a folder's full directory belongs to its pointer tooltip.
+
+/// Every cell of `line` muted: the parts of a disconnected machine's row that show what it was when
+/// last seen.
+fn mute(line: &mut Line<'static>, theme: &Theme) {
+    let muted = theme.style(Role::TextMuted);
+    line.style = line.style.patch(muted);
+    for span in &mut line.spans {
+        span.style = span.style.patch(muted);
+    }
+}
+
+/// Every configured line keeps its place whether or not its values are known yet, so a row never
+/// changes height as its metadata arrives. Another machine's mark ends the first line; the identity
+/// line keeps `shape.reserve` cells free even without it, so it truncates identically at rest and
+/// while a close control is revealed. Every token truncates at its end, and only a Workspace name the
+/// first line cuts gives itself in full under the pointer.
 fn lines(
     view: &ClientView,
     row: &Row,
@@ -306,32 +330,36 @@ fn lines(
     let context = Context::new(view, row, locale);
     let identity_width = width.saturating_sub(shape.disclosure);
     let text_style = |role| theme.workspace_token_style(role, Default::default(), false, false);
-    let (marker, marker_color) = workspace_mark(view, &context);
     // Metadata keeps one blank cell before it.
     let slot = |metadata: usize| match metadata {
         0 => 0,
         cells => cells + 1,
     };
-    let first_slot = |metadata: usize| slot(metadata).max(shape.reserve);
     let mut lines = Vec::new();
     let mut trailing = Vec::new();
     let mut slots = Vec::new();
     let mut names = Vec::new();
-    let mut folder = None;
     let mut raise_name = None;
     let name_role = if shape.quiet {
         Role::TextSecondary
     } else {
         Role::TextPrimary
     };
-    // The span of the identity line that holds the machine's name, painted in its color.
-    let mut marker_spans = None;
-    for tokens in view.machines.space_settings().rows() {
-        if lines.is_empty() {
-            marker_spans = None;
-        }
-        // A Workspace row has no state column, so a configured state icon paints nothing; Git
-        // counts move to the trailing slot.
+    let mut configured: Vec<&[SpaceSidebarToken]> = view
+        .machines
+        .space_settings()
+        .rows()
+        .iter()
+        .filter(|tokens| !tokens.is_empty())
+        .map(Vec::as_slice)
+        .collect();
+    if configured.is_empty() {
+        configured.push(&[]);
+    }
+    for tokens in configured {
+        let first = lines.is_empty();
+        // A Workspace row has no state column, so a configured state icon paints nothing; the
+        // changes move to the trailing slot.
         let (git, resolved): (Vec<_>, Vec<_>) = tokens
             .iter()
             .filter_map(|token| {
@@ -358,44 +386,48 @@ fn lines(
             }
             right.extend(spans);
         }
-        let right = Line::from(right);
-        let line_slot = if lines.is_empty() {
-            first_slot(line_display_width(&right))
-        } else {
-            slot(line_display_width(&right))
-        };
         let desired: Vec<_> = resolved
             .iter()
             .map(|(_, _, text)| display_width(text))
             .collect();
         let separators = resolved.len().saturating_sub(1) * 3;
-        let mut remaining = if lines.is_empty() {
-            identity_width
-        } else {
-            width
+        let line_width = if first { identity_width } else { width };
+        // Another machine's mark ends the first line, after any changes configured there. Short
+        // of room it gives way first, then the text.
+        if first && let Some(other) = context.other.as_ref() {
+            let changes: usize = right.iter().map(|span| display_width(&span.content)).sum();
+            let text: usize = desired.iter().sum();
+            // The cells the text and the machine's name share: the blank cells before the slot
+            // and between its parts, and `@`, take the rest.
+            let available = line_width.saturating_sub(separators + slot(changes) + 2);
+            let cells = marker_cells(
+                display_width(other.mark.name()),
+                text,
+                text.min(4),
+                available,
+            );
+            if !right.is_empty() {
+                right.push(Span::raw(" "));
+            }
+            // Regular weight, so the name alone reads bold on the current row; the machine's
+            // name takes its color, and `@` stays plain.
+            let plain = text_style(name_role).remove_modifier(Modifier::BOLD);
+            right.push(Span::styled("@", plain));
+            right.push(Span::styled(
+                truncate_machine_name(other.mark.name(), cells, theme.glyphs.ellipsis),
+                other
+                    .mark
+                    .color()
+                    .map_or(plain, |color| theme.machine_name_style(color, None, plain)),
+            ));
         }
-        .saturating_sub(separators + line_slot);
-        // The marker takes one blank cell and `@` beside the Workspace name on the first line.
-        let marker = marker
-            .as_deref()
-            .filter(|_| lines.is_empty())
-            .and_then(|label| {
-                let name = resolved
-                    .iter()
-                    .position(|(kind, _, _)| *kind == Kind::Workspace)?;
-                let available = remaining.saturating_sub(2);
-                let cells = marker_cells(
-                    display_width(label),
-                    desired.iter().sum(),
-                    desired[name].min(4),
-                    available,
-                );
-                remaining = available.saturating_sub(cells);
-                Some(format!(
-                    " @{}",
-                    truncate_machine_name(label, cells, theme.glyphs.ellipsis)
-                ))
-            });
+        let right = Line::from(right);
+        let line_slot = if first {
+            slot(line_display_width(&right)).max(shape.reserve)
+        } else {
+            slot(line_display_width(&right))
+        };
+        let mut remaining = line_width.saturating_sub(separators + line_slot);
         let mut budgets = vec![0; resolved.len()];
         // Distribute bounded text cells fairly after the trailing slot is reserved.
         loop {
@@ -412,13 +444,9 @@ fn lines(
             }
         }
         let mut spans = Vec::new();
-        let mut line_names = Vec::new();
-        let mut line_folder = None;
         for (i, (kind, style, text)) in resolved.into_iter().enumerate() {
-            // A Workspace name and a branch give themselves in full once cut; a folder's name
-            // gives its whole directory instead, wherever the pointer rests on it.
-            if kind == Kind::Workspace || context.shows_branch(kind) {
-                line_names.push(full_name(text.clone()));
+            if first && kind == Kind::Workspace {
+                names.push((lines.len(), full_name(text.clone())));
             }
             let text = truncate_display(&text, budgets[i], theme.glyphs.ellipsis);
             if text.is_empty() {
@@ -427,35 +455,22 @@ fn lines(
             if !spans.is_empty() {
                 spans.push(Span::styled(
                     format!(" {} ", theme.glyphs.middle_dot),
-                    text_style(if lines.is_empty() {
+                    text_style(if first {
                         Role::TextSecondary
                     } else {
                         Role::TextMuted
                     }),
                 ));
             }
-            if kind == Kind::Location
-                && !context.shows_branch(kind)
-                && let Some(directory) = context.directory
-            {
-                line_folder.get_or_insert((
-                    spans
-                        .iter()
-                        .map(|span: &Span<'_>| display_width(&span.content))
-                        .sum::<usize>(),
-                    display_width(&text),
-                    directory,
-                ));
-            }
             // A location or branch, and every later line, are quiet supporting text under the name.
             let role = match kind {
                 Kind::StateIcon | Kind::StateText => context.role,
                 Kind::Branch | Kind::Location => Role::TextMuted,
-                _ if !lines.is_empty() => Role::TextMuted,
+                _ if !first => Role::TextMuted,
                 Kind::Workspace => name_role,
                 _ => Role::TextPrimary,
             };
-            if kind == Kind::Workspace && lines.is_empty() && shape.quiet {
+            if kind == Kind::Workspace && first && shape.quiet && !context.disconnected() {
                 raise_name = Some((
                     spans.len(),
                     theme.workspace_token_style(Role::TextPrimary, style, false, false),
@@ -465,83 +480,23 @@ fn lines(
                 text,
                 theme.workspace_token_style(role, style, false, false),
             ));
-            if kind == Kind::Workspace
-                && let Some(marker) = marker.as_ref()
-            {
-                // Regular weight: the name alone reads bold on the current row. The machine's name
-                // takes its color; the blank cell and `@` before it stay plain.
-                let plain = text_style(name_role).remove_modifier(Modifier::BOLD);
-                let (lead, name) = marker.split_at_checked(2).unwrap_or((marker.as_str(), ""));
-                spans.push(Span::styled(lead.to_owned(), plain));
-                match marker_color {
-                    Some(color) => {
-                        spans.push(Span::styled(
-                            name.to_owned(),
-                            theme.machine_name_style(color, None, plain),
-                        ));
-                        marker_spans = Some(spans.len() - 1);
-                    }
-                    None => spans.push(Span::styled(name.to_owned(), plain)),
-                }
-            }
         }
-        // Configured tracks keep their height while asynchronous metadata arrives.
-        if context.keeps(tokens, lines.is_empty()) {
-            names.extend(line_names.into_iter().map(|name| (lines.len(), name)));
-            if let Some((start, width, directory)) = line_folder
-                && folder.is_none()
-            {
-                folder = Some(FolderPart {
-                    line: lines.len(),
-                    start,
-                    width,
-                    directory: TooltipText {
-                        text: sanitize_terminal_text(directory).into_owned(),
-                        middle: true,
-                    },
-                });
-            }
-            lines.push(Line::from(spans));
-            trailing.push(right);
-            slots.push(line_slot);
-        }
+        lines.push(Line::from(spans));
+        trailing.push(right);
+        slots.push(line_slot);
     }
-    if lines.is_empty() {
+    // The renderer paints the folded Agents over these reserved lines after the configured ones:
+    // one line, and one more for each line their glyphs wrap onto.
+    for _ in 0..shape.status {
         lines.push(Line::default());
         trailing.push(Line::default());
-        slots.push(first_slot(0));
-    }
-    if let Some(word) = context.unconnected {
-        // A machine that is not connected: the identity line reads muted, and its state word
-        // takes the second line in place of the location and the folded Agents' states.
-        lines.truncate(1);
-        trailing.truncate(1);
-        slots.truncate(1);
-        names.retain(|(line, _)| *line == 0);
-        folder = folder.filter(|part| part.line == 0);
-        let muted = theme.style(Role::TextMuted);
-        for (index, span) in lines[0].spans.iter_mut().enumerate() {
-            // The machine's name keeps its hue, at the row's reduced strength.
-            span.style = if marker_spans == Some(index) {
-                span.style.add_modifier(Modifier::DIM)
-            } else {
-                span.style.patch(muted)
-            };
-        }
-        trailing[0] = Line::default();
-        lines.push(Line::from(Span::styled(
-            display_label(word),
-            text_style(Role::TextSecondary),
-        )));
-        trailing.push(Line::default());
         slots.push(0);
-    } else {
-        // The renderer paints the folded Agents over these reserved lines after the configured
-        // ones: one line, and one more for each line their glyphs wrap onto.
-        for _ in 0..shape.status {
-            lines.push(Line::default());
-            trailing.push(Line::default());
-            slots.push(0);
+    }
+    if context.disconnected() {
+        // The row shows what it was when last seen; its trailing cells, the machine's mark and the
+        // word that says why, keep their color.
+        for line in &mut lines {
+            mute(line, theme);
         }
     }
     lines[0] = fit(
@@ -560,53 +515,12 @@ fn lines(
         lines,
         trailing,
         names,
-        folder,
         raise_name,
     }
 }
 
-/// Once another machine is saved, every Workspace names the machine its Directory is on after its
-/// own name, as `api @devbox`, and this computer as `@local`; a Workspace on a machine no longer
-/// saved names it even while none is. A row whose metadata has not arrived yet names none.
-fn workspace_mark(
-    view: &ClientView,
-    context: &Context<'_>,
-) -> (Option<String>, Option<crate::machine_color::MachineColor>) {
-    let Some(observed) = context.observed else {
-        return (None, None);
-    };
-    let placement = orchbee_workbench_protocol::WorkbenchPlacement::of(
-        observed
-            .directory
-            .as_ref()
-            .and_then(|directory| directory.machine.as_ref()),
-    );
-    let saved = view
-        .machines
-        .rows
-        .iter()
-        .any(|machine| machine.choice != crate::machine_picker::Choice::Local);
-    if !saved && placement == orchbee_workbench_protocol::WorkbenchPlacement::Local {
-        return (None, None);
-    }
-    let mark = super::machine_marks::Mark::of(view, &placement);
-    (Some(mark.name().to_owned()), mark.color())
-}
-
-fn context_height(view: &ClientView, row: &Row, locale: Locale, status: u16) -> u16 {
-    let context = Context::new(view, row, locale);
-    if context.unconnected.is_some() {
-        return 2;
-    }
-    let mut height = 0;
-    for tokens in view.machines.space_settings().rows() {
-        if context.keeps(tokens, height == 0) {
-            height += 1;
-        }
-    }
-    height.max(1) + status
-}
-
+/// The lines every Workspace row takes before its folded Agents: one per configured line, so none
+/// waits for a value.
 fn configured_height(view: &ClientView) -> u16 {
     view.machines
         .space_settings()
@@ -730,10 +644,10 @@ fn auxiliary_actions(source: &SidebarSource, target: &SidebarTarget) -> layout::
 
 /// Names repeat as they are: no row grows a line, or an ID, to tell same-named peers apart. A folded
 /// Workspace grows by its `status` lines.
-fn entry_height(view: &ClientView, row: &SidebarRow<'_>, locale: Locale, status: u16) -> u16 {
+fn entry_height(view: &ClientView, row: &SidebarRow<'_>, status: u16) -> u16 {
     match row {
         SidebarRow::Project { .. } | SidebarRow::Recents { .. } => 1,
-        SidebarRow::Context { row: context, .. } => context_height(view, context, locale, status),
+        SidebarRow::Context { .. } => configured_height(view) + status,
         SidebarRow::Agent { .. } | SidebarRow::MainTerminal { .. } => 1 + status,
     }
 }
@@ -894,6 +808,44 @@ fn render_creation(
         Role::TextSecondary,
         interaction,
         theme,
+    );
+}
+
+/// The glyph another machine's Workspace leads its name with in its disclosure's place: that
+/// machine's in its color, or the warning glyph while the machine is disconnected.
+fn paint_machine_glyph(
+    frame: &mut Frame<'_>,
+    rect: Rect,
+    other: &OtherMachine,
+    interaction: Option<Role>,
+    theme: &Theme,
+) {
+    let secondary = theme.style(Role::TextSecondary);
+    let (glyph, role, style) = match other.mark.color() {
+        _ if other.disconnected => (
+            theme.glyphs.workspace_disconnected,
+            Some(Role::StatusWarning),
+            theme.style(Role::StatusWarning),
+        ),
+        Some(color) => (
+            theme.glyphs.workspace_remote,
+            None,
+            theme.machine_name_style(color, interaction, secondary),
+        ),
+        None => (
+            theme.glyphs.workspace_remote,
+            Some(Role::TextSecondary),
+            secondary,
+        ),
+    };
+    frame.render_widget(
+        Paragraph::new(glyph).style(theme.content_on_surface(
+            Role::SurfaceChrome,
+            interaction,
+            role,
+            style,
+        )),
+        rect,
     );
 }
 
@@ -1336,7 +1288,7 @@ pub(super) fn render(
     let mut heights: Vec<_> = rows
         .iter()
         .zip(&status)
-        .map(|(row, status)| entry_height(view, row, locale, status.rows) + touch)
+        .map(|(row, status)| entry_height(view, row, status.rows) + touch)
         .collect();
     let space_gap = if touch > 0 {
         0
@@ -1556,6 +1508,17 @@ pub(super) fn render(
         };
         let closeable = source.has_part(&target, SidebarPart::Close);
         let has_disclosure = source.has_part(&target, SidebarPart::Disclosure);
+        // Another machine's Workspace leads with that machine's glyph where this computer's shows
+        // its disclosure or its mark, and everything but that glyph, its mark and the word that
+        // says so reads muted while that machine is disconnected.
+        let elsewhere = match row {
+            SidebarRow::Context { row: context, .. } => OtherMachine::of(view, context),
+            SidebarRow::Project { .. }
+            | SidebarRow::Recents { .. }
+            | SidebarRow::Agent { .. }
+            | SidebarRow::MainTerminal { .. } => None,
+        };
+        let disconnected = elsewhere.as_ref().is_some_and(|other| other.disconnected);
         // Only the identity line leaves room for the disclosure after the name.
         let text_width = usize::from(tracks.text_width(has_disclosure));
         let continuation_width = usize::from(tracks.text_width(false));
@@ -1606,9 +1569,11 @@ pub(super) fn render(
             && let Some(slot) = projected_lines.lines.get_mut(status_start)
         {
             *slot = named_main_line(view, main, continuation_width, locale, theme);
+            if disconnected {
+                mute(slot, theme);
+            }
         }
         let names = std::mem::take(&mut projected_lines.names);
-        let folder = projected_lines.folder.take();
         let raise_name = projected_lines.raise_name.take();
         let (mut row_lines, mut trailing) = projected_lines.into_parts();
         for (index, line) in row_lines.iter_mut().enumerate() {
@@ -1619,39 +1584,23 @@ pub(super) fn render(
             };
             *line = fit(std::mem::take(line), width, theme.glyphs.ellipsis);
         }
-        // The row gives its first cut name; a later line that cuts its own gives that from its
-        // own cells.
-        // Each cut name gives itself in full from its own line, so the folded Agents' lines under
-        // them offer nothing.
+        // A cut name gives itself in full where its line's text shows, never from a glyph or a
+        // mark beside it, and the folded Agents' lines under it offer nothing.
         let line_names: Vec<_> = ProjectedSidebarLines::cut_names(names, &row_lines)
             .into_iter()
-            .filter_map(|(line, name)| {
-                let line = u16::try_from(line)
+            .filter_map(|(index, name)| {
+                let line = u16::try_from(index)
                     .ok()
                     .filter(|line| *line < content_height)?;
+                let cells = u16::try_from(line_display_width(row_lines.get(index)?))
+                    .unwrap_or(u16::MAX)
+                    .min(tracks.primary.width);
                 Some((
-                    Rect::new(band.x, tracks.content_y + line, band.width, 1),
+                    Rect::new(tracks.primary.x, tracks.content_y + line, cells, 1),
                     name,
                 ))
             })
             .collect();
-        // A folder's name gives its whole directory from the cells its line still shows.
-        let folder = folder.and_then(|part| {
-            let line = u16::try_from(part.line)
-                .ok()
-                .filter(|line| *line < content_height)?;
-            let end = (part.start + part.width).min(line_display_width(row_lines.get(part.line)?));
-            let start = part.start.min(end);
-            Some((
-                Rect::new(
-                    tracks.primary.x + u16::try_from(start).ok()?,
-                    tracks.content_y + line,
-                    u16::try_from(end - start).ok()?,
-                    1,
-                ),
-                part.directory,
-            ))
-        });
         let tracks = if has_disclosure && row.is_terminal() {
             tracks.with_agent_disclosure()
         } else if has_disclosure {
@@ -1715,9 +1664,11 @@ pub(super) fn render(
         // Only a Project or Recents heading's disclosure folds it. The heading takes no fill that
         // would join the Workspace surfaces directly beneath it, and an open group shows its
         // disclosure only under pointer presence or keyboard focus, so the heading reads as plain
-        // text above its Workspaces' leading disclosures.
+        // text above its Workspaces' leading disclosures. Another machine's Workspace shows its
+        // machine's glyph there at rest, and its disclosure, like an open group's, only then.
         let heading = matches!(row, SidebarRow::Project { .. } | SidebarRow::Recents { .. });
-        let disclosure_rests = !row.is_terminal() && (!heading || expanded == Some(false));
+        let disclosure_rests =
+            !row.is_terminal() && (!heading || expanded == Some(false)) && elsewhere.is_none();
         // Disclosure, Create and close are children recorded in this order before the row. A frame
         // publishes a child only when it also paints it, so every pointer is projected against the
         // exposure its reveal frame published: the pointer-revealed set, then the set shown without
@@ -1924,7 +1875,15 @@ pub(super) fn render(
             );
         }
 
-        if matches!(
+        if let Some(other) = elsewhere.as_ref().filter(|_| disclosure.is_none()) {
+            paint_machine_glyph(
+                frame,
+                tracks.first_line(tracks.disclosure),
+                other,
+                interaction,
+                theme,
+            );
+        } else if matches!(
             row,
             SidebarRow::Context {
                 has_agents: false,
@@ -2060,26 +2019,7 @@ pub(super) fn render(
             .is_some()
             && let Some(hits) = hits.as_deref_mut()
         {
-            // Only a Workspace's disclosure names an action no row text already says.
-            if matches!(row, SidebarRow::Context { .. })
-                && let Some(expanded) = expanded
-            {
-                hits.record_interaction_tooltip(
-                    layer,
-                    tracks.disclosure,
-                    &target,
-                    TooltipContent::Action {
-                        label: locale
-                            .tooltip_label(if expanded {
-                                TooltipLabel::HideAgents
-                            } else {
-                                TooltipLabel::ShowAgents
-                            })
-                            .to_owned(),
-                        key: None,
-                    },
-                );
-            }
+            // The glyph says what it does, so it has no tooltip.
             hits.record_interaction(
                 layer,
                 tracks.disclosure,
@@ -2180,6 +2120,12 @@ pub(super) fn render(
                     )
                 },
             );
+            // A disconnected machine's Agents show their shapes as last seen, without color.
+            let (role, style) = if disconnected {
+                (Role::TextMuted, theme.style(Role::TextMuted))
+            } else {
+                (role, style)
+            };
             let mut style =
                 theme.content_on_surface(Role::SurfaceChrome, interaction, Some(role), style);
             if view.machines.sidebar_current_terminal(&terminal.target()) {
@@ -2212,11 +2158,6 @@ pub(super) fn render(
                     &target,
                     content,
                 );
-            }
-            if let Some((rect, directory)) = folder
-                && let Some(content) = tooltip::describe(Some(directory), Vec::new())
-            {
-                hits.record_part_tooltip(layer, rect, hit_band, &target, content);
             }
             for (rect, name) in line_names {
                 if let Some(content) = tooltip::describe(Some(name), Vec::new()) {

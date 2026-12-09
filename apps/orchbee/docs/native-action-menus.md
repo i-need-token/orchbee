@@ -546,8 +546,7 @@ that is not this computer; it ends with its state in the state's color. A Worksp
 with `▪` for the one the person is in and `▫` for another, shows its name, then its branch, else its
 folder, and after `@` the machine its directory is on, and the current one ends with Current.
 Wherever a row starts with a mark, every name moves over to line up after it. An Agent waits for the
-person while it stops on a prompt, and while it failed or finished since the person last looked at
-it, in that order. A Workspace the person goes to by any way is the most recent one. A row whose
+person while it stops on a prompt, has failed or has finished, in that order. A Workspace the person goes to by any way is the most recent one. A row whose
 machine is not connected is grey and ends with Not connected, and Enter still goes there, where the
 machine's card shows. Enter on an Agent goes to its Workspace and Tab with its terminal in focus,
 and on a Workspace to that Workspace with the panel last in focus there, as a press on the sidebar

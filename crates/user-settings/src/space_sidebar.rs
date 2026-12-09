@@ -74,7 +74,7 @@ impl SpaceSidebarToken {
 impl Default for SpaceSidebarSettings {
     fn default() -> Self {
         Self::parse(
-            &toml::from_str::<toml::Value>("rows=[['workspace','git_status'],['location']]")
+            &toml::from_str::<toml::Value>("rows=[['workspace'],['location','git_status']]")
                 .expect("default layout"),
         )
         .expect("default tokens")

@@ -146,6 +146,9 @@ impl Locale {
             (Self::ZhCn, "hub-unavailable") => "不可用",
             (Self::EnUs, "hub-stopped") => "Stopped",
             (Self::ZhCn, "hub-stopped") => "已停止",
+            // A Workspace row whose machine is disconnected, in place of its changes.
+            (Self::EnUs, "disconnected") => "Disconnected",
+            (Self::ZhCn, "disconnected") => "已断开",
             // A Workspace row whose last checkpoint outlived its source.
             (Self::EnUs, "stale") => "Stale",
             (Self::ZhCn, "stale") => "状态已过期",
