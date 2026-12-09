@@ -28,65 +28,6 @@ pub(super) struct PaneTitle<'a> {
     pub(super) mark: Option<super::machine_marks::Mark>,
 }
 
-/// Where a Panel names its main terminal's machine on `surface`: its `@` and name.
-pub(super) struct MainMark<'a> {
-    pub(super) cells: Rect,
-    pub(super) surface: Role,
-    pub(super) panel: &'a crate::workbench_projection::ClientPanel,
-}
-
-impl MainMark<'_> {
-    /// A press on the mark opens the Panel's Change machine list, which moves its main terminal,
-    /// and the secondary button its Pane menu, whichever terminal the Panel shows.
-    pub(super) fn record(
-        self,
-        frame: &mut Frame<'_>,
-        native: &WorkbenchClientView<'_>,
-        locale: Locale,
-        theme: &Theme,
-        hits: &mut HitMapBuilder,
-    ) {
-        use crate::tui_hit_map::{
-            DrawnPresentationTarget, HitLayer, InteractionSpec, InteractionTarget, PanelMenuKind,
-            PrimaryContract, TooltipContent,
-        };
-        let Self {
-            cells,
-            surface,
-            panel,
-        } = self;
-        if !native.machine_marks() {
-            return;
-        }
-        let Some(pane) = native.pane_ref_for_panel(panel.panel_id()) else {
-            return;
-        };
-        let interaction = InteractionTarget::PanelMenu(
-            DrawnPresentationTarget::Attached {
-                pane,
-                presentation: panel.presentation_id().clone(),
-            },
-            PanelMenuKind::Machine,
-        );
-        let spec = InteractionSpec::enabled(PrimaryContract::Specialized);
-        let pointer =
-            hits.projected_pointer(HitLayer::Foreground, cells, cells, &interaction, spec);
-        super::machine_marks::paint_pointer(frame, cells, surface, pointer, theme);
-        hits.record_interaction_tooltip(
-            HitLayer::Foreground,
-            cells,
-            &interaction,
-            TooltipContent::Action {
-                label: crate::action_menu::MenuAction::ChangeMachine
-                    .title(locale)
-                    .to_owned(),
-                key: None,
-            },
-        );
-        hits.record_interaction(HitLayer::Foreground, cells, cells, interaction, spec);
-    }
-}
-
 /// A title needs its rule corner and one rule cell on each side.
 const MINIMUM_LEAF_WIDTH: u16 = 4;
 /// Narrower names drop the zoom badge before truncating further.
@@ -209,16 +150,6 @@ pub(super) fn paint(
             theme.glyphs.status_bullet,
         )
     });
-    let mark_x = spans
-        .iter()
-        .map(|span| display_width(&span.content))
-        .sum::<usize>()
-        + display_width(&shown);
-    let mark_cells = u16::try_from(mark_x).ok().and_then(|offset| {
-        super::machine_marks::clickable(line.x.saturating_add(offset), line.y, &mark_spans)
-            .map(|cells| cells.intersection(line))
-            .filter(|cells| !cells.is_empty())
-    });
     spans.push(Span::styled(shown, name_style));
     spans.extend(mark_spans);
     if let Some(unread) = unread {
@@ -262,14 +193,6 @@ pub(super) fn paint(
         if let Some(content) = super::tooltip::describe(cut, Vec::new()) {
             hits.record_pane_title_tooltip(text, pane, content);
         }
-    }
-    if let (Some(cells), Some(panel)) = (mark_cells, panel) {
-        MainMark {
-            cells,
-            surface: ControlSurface::Canvas.role(),
-            panel,
-        }
-        .record(frame, native, locale, theme, hits);
     }
     if let Some(selector) = &selector {
         selector.paint(frame, ControlSurface::Canvas, locale, theme, hits);

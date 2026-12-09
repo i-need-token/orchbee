@@ -10,7 +10,7 @@ use crate::{
         Observation as Agents,
         test_support::{checkpoint, row},
     },
-    machine_picker::Choice,
+    machine_picker::{Choice, SidebarRow},
 };
 use ratatui::{Terminal, backend::TestBackend, style::Modifier};
 mod empty;
@@ -27,10 +27,7 @@ fn default_line(
         Agents::Ready(checkpoint(vec![agent])),
     )]);
     let navigation = view.machines.sidebar_navigation_rows();
-    let row = navigation
-        .iter()
-        .find_map(|entry| view.machines.sidebar_simple_main(entry)?.agent())
-        .unwrap();
+    let row = navigation.iter().find_map(SidebarRow::agent).unwrap();
     let projected = agent_tokens::default_row(row, None, width, theme, false);
     let names = projected.names().to_vec();
     assert_eq!(names.len(), 1);
@@ -332,7 +329,7 @@ fn default_agent_rows_prioritize_task_identity_without_repeating_parent_context(
             let navigation = view.machines.sidebar_navigation_rows();
             let projected = navigation
                 .iter()
-                .find_map(|entry| view.machines.sidebar_simple_main(entry)?.agent())
+                .find_map(SidebarRow::agent)
                 .map(|agent| {
                     agent_tokens::default_row(agent, None, usize::MAX, &theme, false)
                         .into_parts()
@@ -1108,12 +1105,7 @@ fn sidebar_current_and_pending_rows_use_theme_roles_and_source_failure_stays_exp
             .machines
             .sidebar_navigation_rows()
             .iter()
-            .find_map(|entry| {
-                view.machines
-                    .sidebar_simple_main(entry)?
-                    .agent()
-                    .map(|agent| agent.seen)
-            })
+            .find_map(|entry| entry.agent().map(|agent| agent.seen))
             .unwrap();
         let (rows, _) = paint(&view, Locale::EnUs, &theme, 120, 40);
         assert!(
@@ -1131,11 +1123,7 @@ fn sidebar_current_and_pending_rows_use_theme_roles_and_source_failure_stays_exp
             view.machines
                 .sidebar_navigation_rows()
                 .iter()
-                .find_map(|entry| view
-                    .machines
-                    .sidebar_simple_main(entry)?
-                    .agent()
-                    .map(|agent| agent.seen))
+                .find_map(|entry| entry.agent().map(|agent| agent.seen))
                 .unwrap(),
             before_seen
         );

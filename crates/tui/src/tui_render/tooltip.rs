@@ -15,7 +15,7 @@ use crate::{
     client_view::{ClientAction, ClientView, PrefixAction},
     localization::Locale,
     terminal_text::{display_width, line_display_width, truncate_display, truncate_display_middle},
-    tui_hit_map::{LegendItem, OpenTooltip, RosterItem, TooltipContent, TooltipText},
+    tui_hit_map::{LegendItem, OpenTooltip, TooltipContent, TooltipText},
     tui_theme::{Role, Theme},
 };
 
@@ -31,8 +31,6 @@ const FRAME_COLUMNS: usize = 4;
 const FRAME_ROWS: usize = 2;
 /// Legend items stand this far apart, with no separator glyph.
 const LEGEND_GAP: &str = "  ";
-/// A roster takes at most this many lines; when it cuts, the last line counts the Agents left out.
-const ROSTER_LINES: usize = 8;
 /// A Tab group's tooltip names at most this many members, as the GUI's group card does.
 const GROUP_MEMBER_LINES: usize = 5;
 
@@ -99,24 +97,6 @@ pub(super) fn describe(
     legend: Vec<LegendItem>,
 ) -> Option<TooltipContent> {
     (text.is_some() || !legend.is_empty()).then_some(TooltipContent::Describe { text, legend })
-}
-
-/// Agents, each its state glyph and word and then its identity, one per line in the order given;
-/// none when there are none.
-pub(super) fn roster(
-    agents: impl IntoIterator<Item = (MetadataState, String)>,
-    working_frame: usize,
-    locale: Locale,
-    theme: &Theme,
-) -> Option<TooltipContent> {
-    let items: Vec<RosterItem> = agents
-        .into_iter()
-        .map(|(state, identity)| RosterItem {
-            state: agent_state(state, working_frame, locale, theme),
-            identity,
-        })
-        .collect();
-    (!items.is_empty()).then_some(TooltipContent::Roster { items })
 }
 
 /// An Agent state glyph and its word, as the sidebar, the Tab strip and pane titles draw it.
@@ -288,7 +268,6 @@ fn lines(content: &TooltipContent, room: usize, theme: &Theme) -> Vec<Line<'stat
             lines.extend(self::legend_lines(legend, room, legend_count, theme));
             lines
         }
-        TooltipContent::Roster { items } => roster_lines(items, room, theme),
         TooltipContent::Members { title, names, more } => {
             let ellipsis = theme.glyphs.ellipsis;
             let mut lines = vec![Line::from(Span::styled(
@@ -326,63 +305,6 @@ pub(super) fn members(
         names: names.into_iter().take(GROUP_MEMBER_LINES).collect(),
         more: (more > 0).then(|| locale.tooltip_more_members(more)),
     }
-}
-
-/// Agents one per line, each its state glyph and word, then its identity in secondary text, cut
-/// to the room. The identity goes first, so a word stays whole until the room cannot hold it.
-/// When the roster outgrows [`ROSTER_LINES`], its last line counts the Agents left out.
-fn roster_lines(items: &[RosterItem], room: usize, theme: &Theme) -> Vec<Line<'static>> {
-    let on_box = |role: Role, style: Style| {
-        theme.content_on_surface(Role::SurfaceOverlay, None, Some(role), style)
-    };
-    let shown = if items.len() > ROSTER_LINES {
-        ROSTER_LINES - 1
-    } else {
-        items.len()
-    };
-    let mut lines: Vec<Line<'static>> = items
-        .iter()
-        .take(shown)
-        .map(|item| roster_row(item, room, theme))
-        .collect();
-    if shown < items.len() {
-        lines.push(Line::from(Span::styled(
-            format!("+{}", items.len() - shown),
-            on_box(Role::TextSecondary, theme.style(Role::TextSecondary)),
-        )));
-    }
-    lines
-}
-
-/// One roster row: the state glyph and its word, then the identity after [`LEGEND_GAP`] as far as
-/// the room left over holds it. An identity that cannot keep a cell beside the ellipsis is left
-/// out, and a state word wider than the room is cut instead.
-fn roster_row(item: &RosterItem, room: usize, theme: &Theme) -> Line<'static> {
-    let on_box = |role: Role, style: Style| {
-        theme.content_on_surface(Role::SurfaceOverlay, None, Some(role), style)
-    };
-    let ellipsis = theme.glyphs.ellipsis;
-    let mut spans = vec![
-        Span::styled(
-            item.state.glyph.clone(),
-            on_box(item.state.role, item.state.style),
-        ),
-        Span::styled(
-            format!(" {}", item.state.label),
-            on_box(Role::TextPrimary, theme.style(Role::TextPrimary)),
-        ),
-    ];
-    let state_width = spans_display_width(&spans);
-    let identity_room = room.saturating_sub(state_width + display_width(LEGEND_GAP));
-    let identity = truncate_display(&item.identity, identity_room, ellipsis);
-    if !identity.is_empty() && identity != ellipsis {
-        spans.push(Span::raw(LEGEND_GAP));
-        spans.push(Span::styled(
-            identity,
-            on_box(Role::TextSecondary, theme.style(Role::TextSecondary)),
-        ));
-    }
-    Line::from(truncate_spans(spans, room, theme))
 }
 
 /// A name's lines within `count`; whatever is left out ends the last line with the ellipsis, or

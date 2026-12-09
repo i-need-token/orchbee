@@ -310,7 +310,6 @@ pub(in crate::tui_render) fn render(
                 height,
                 touch: lines.touch,
                 focused: focus == Some(index),
-                marks: native.machine_marks(),
             },
             row,
             entry.token,
@@ -404,8 +403,6 @@ struct RowPlace {
     height: u16,
     touch: bool,
     focused: bool,
-    /// A press on a Tab's machine mark opens its Change machine list.
-    marks: bool,
 }
 
 /// One Tab or header row: its fill across the whole width on its text line, its content, the
@@ -433,7 +430,6 @@ fn paint_row(
         height,
         touch,
         focused,
-        marks,
     } = place;
     let line = Rect::new(inner.x, y, inner.width, 1);
     let (active, checked) = match token.kind {
@@ -512,8 +508,6 @@ fn paint_row(
         ..PartCue::default()
     };
     let mut cut = None;
-    // A Tab's mark, `@` and name, where it painted.
-    let mut mark_target = None;
     // A header's whole name and member names, which its tooltip lists.
     let mut group: Option<(&str, &[String])> = None;
     let write = |frame: &mut Frame<'_>, x: u16, text: &str, style: Style, end: u16| -> Rect {
@@ -658,7 +652,6 @@ fn paint_row(
                 let mut x = painted.right();
                 let spans = mark.spans(mark_cells, text, None, theme);
                 mark_cut = !spans.iter().any(|span| span.content == mark.name());
-                mark_target = super::super::machine_marks::clickable(x, y, &spans);
                 for span in spans {
                     let content_role = (span.style == text).then_some(Role::TextPrimary);
                     x = write(
@@ -721,17 +714,6 @@ fn paint_row(
     let Some(source) = source else {
         return;
     };
-    if let (true, Some(cells), TabTarget::Tab(tab)) = (marks, mark_target, &row.target) {
-        paint_mark(
-            frame,
-            cells.intersection(line),
-            source,
-            tab,
-            locale,
-            theme,
-            hits,
-        );
-    }
     cue.name = cut.as_deref();
     for (glyph, content) in super::strip_glyph_tooltips(view, cue, locale, theme) {
         hits.record_target_part_tooltip(LAYER, glyph, target_rect, hit.clone(), content);
@@ -755,39 +737,6 @@ fn paint_row(
         hits.record_tooltip(LAYER, target_rect, hit.clone(), content);
     }
     hits.record_tab_target_on(LAYER, source, target_rect, hit);
-}
-
-/// A Tab's mark on its row, `@` and name: a press opens its Change machine list, and the secondary
-/// button the Tab menu. Its hover fills only its own cells, as the close's does.
-fn paint_mark(
-    frame: &mut Frame<'_>,
-    cells: Rect,
-    source: &crate::action_menu::DrawnTabCreate,
-    tab: &orchbee_workbench_protocol::WorkbenchTabId,
-    locale: Locale,
-    theme: &Theme,
-    hits: &mut HitMapBuilder,
-) {
-    if cells.is_empty() {
-        return;
-    }
-    let interaction = InteractionTarget::TabMachine {
-        source: source.clone(),
-        tab: tab.clone(),
-    };
-    let spec = InteractionSpec::enabled(PrimaryContract::Specialized);
-    let pointer = hits.projected_pointer(LAYER, cells, cells, &interaction, spec);
-    super::super::machine_marks::paint_pointer(frame, cells, Role::SurfaceChrome, pointer, theme);
-    hits.record_interaction_tooltip(
-        LAYER,
-        cells,
-        &interaction,
-        crate::tui_hit_map::TooltipContent::Action {
-            label: MenuAction::ChangeMachine.title(locale).to_owned(),
-            key: None,
-        },
-    );
-    hits.record_interaction(LAYER, cells, cells, interaction, spec);
 }
 
 struct CloseButton {

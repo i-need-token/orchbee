@@ -14,8 +14,8 @@ fn identity_separator(theme: &Theme) -> String {
 }
 
 /// The whole name an Agent row shows: its identity title, the separator, then its provider; the
-/// provider alone without an identity title. A folded Workspace's roster names Agents the same way.
-pub(super) fn identity_label(agent: &crate::machine_agents::Row, theme: &Theme) -> String {
+/// provider alone without an identity title.
+fn identity_label(agent: &crate::machine_agents::Row, theme: &Theme) -> String {
     let provider = display_label(agent.provider());
     match agent.identity_title() {
         Some(title) => format!("{title}{}{provider}", identity_separator(theme)),

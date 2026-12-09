@@ -27,10 +27,10 @@ pub use crate::workbench_state::{DrawnPresentationTarget, PointerUnboundPane};
 pub use interaction::InteractionTarget;
 pub(crate) use interaction::PointerProjection;
 pub use list_scroll::Target as ListScrollTarget;
-pub use presentation::{HeldRestoreTarget, PanelMenuKind};
+pub use presentation::HeldRestoreTarget;
 pub(crate) use sidebar_reorder::{SidebarReorderDraw, SidebarReorderPaint};
 pub(crate) use tabs::TabDragPreview;
-pub(crate) use tooltip::{LegendItem, OpenTooltip, RosterItem, TooltipContent, TooltipText};
+pub(crate) use tooltip::{LegendItem, OpenTooltip, TooltipContent, TooltipText};
 
 /// Whether a painted interaction may currently accept its declared gesture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -248,12 +248,6 @@ pub enum HitTarget {
         source: crate::action_menu::DrawnTabCreate,
         tab: WorkbenchTabId,
     },
-    /// A Tab's `@machine` mark: a press opens the Tab's Change machine list, and the secondary
-    /// button the Tab menu.
-    TabMachine {
-        source: crate::action_menu::DrawnTabCreate,
-        tab: WorkbenchTabId,
-    },
     /// A Tab strip edge marker that pages the strip to start at `start`.
     TabStripPage {
         source: crate::action_menu::DrawnTabCreate,
@@ -282,7 +276,8 @@ pub enum HitTarget {
     },
     /// Exact painted incarnation and stable destination within that Panel.
     Presentation(DrawnPresentationTarget),
-    PanelMenu(DrawnPresentationTarget, PanelMenuKind),
+    /// A Panel's terminal selector, which opens its terminals menu.
+    PanelMenu(DrawnPresentationTarget),
     /// One action of a held restore's placeholder.
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
     /// A Panel whose previous pixels stay held on screen during a switch;
@@ -305,12 +300,6 @@ pub enum HitTarget {
     SidebarDisclosure(crate::machine_picker::SidebarTarget),
     SidebarMenu(crate::machine_picker::SidebarTarget),
     SidebarClose(crate::machine_picker::SidebarTarget),
-    /// The `@machine` mark of a row: a press opens its level's Change machine list, and otherwise
-    /// it belongs to that level's row.
-    SidebarMark {
-        target: crate::machine_picker::SidebarTarget,
-        window: crate::machine_picker::SidebarWindow,
-    },
     MachineWorkspaceRow {
         selected: crate::machine_picker::Selection,
         window: crate::machine_picker::SidebarWindow,
@@ -325,13 +314,6 @@ pub enum HitTarget {
     },
     MachineAgentRow {
         selected: crate::machine_picker::Selection,
-        window: crate::machine_picker::SidebarWindow,
-    },
-    /// One Agent's state glyph on its folded Workspace's status line: it opens that Agent, and
-    /// otherwise belongs to the Workspace's row.
-    SidebarStatus {
-        owner: crate::machine_picker::SidebarTarget,
-        agent: crate::machine_picker::SidebarTarget,
         window: crate::machine_picker::SidebarWindow,
     },
     SearchButton,
@@ -414,7 +396,6 @@ impl HitTarget {
                 }
                 _ => None,
             },
-            Self::SidebarStatus { owner, .. } => Some(owner.clone()),
             _ => None,
         }
     }
@@ -426,7 +407,6 @@ impl HitTarget {
         use crate::machine_picker::SidebarTarget;
         match self {
             Self::MachineAgentRow { selected, .. } => SidebarTarget::selected_terminal(selected),
-            Self::SidebarMark { target, .. } => Some(target.clone()),
             _ => self.sidebar_target(),
         }
     }

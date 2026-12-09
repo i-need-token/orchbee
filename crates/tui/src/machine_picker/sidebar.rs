@@ -173,13 +173,7 @@ impl Picker {
         };
         let admitted = {
             let rows = self.sidebar_navigation_rows();
-            rows.iter().any(|row| {
-                row.target() == target
-                    || self
-                        .sidebar_simple_main(row)
-                        .is_some_and(|main| main.target() == target)
-                    || self.sidebar_status_agents(row).contains(&target)
-            })
+            rows.iter().any(|row| row.target() == target)
         };
         if !admitted || !self.begin_selection(SelectionOrigin::Direct) {
             return false;

@@ -10,8 +10,7 @@ use super::{
 };
 use crate::terminal_text::display_width;
 use crate::tui_hit_map::{
-    DrawnPresentationTarget, InteractionSpec, InteractionTarget, PanelMenuKind, PrimaryContract,
-    ProjectedPointer,
+    DrawnPresentationTarget, InteractionSpec, InteractionTarget, PrimaryContract, ProjectedPointer,
 };
 use crate::workbench_projection::ClientPanel;
 
@@ -145,8 +144,7 @@ impl PresentationSelector {
             Paragraph::new(self.count.as_str()).style(theme.style(Role::TextSecondary)),
             self.count_area,
         );
-        let interaction =
-            InteractionTarget::PanelMenu(self.current.clone(), PanelMenuKind::Terminals);
+        let interaction = InteractionTarget::PanelMenu(self.current.clone());
         let spec = InteractionSpec::enabled(PrimaryContract::Specialized);
         let pointer = pointer_presentation(hits.projected_pointer(
             HitLayer::Foreground,

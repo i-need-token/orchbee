@@ -119,7 +119,9 @@ impl SidebarTarget {
 }
 
 /// An action associated with a painted Sidebar row; Menu is a secondary-button
-/// and keyboard capability, without a separate visible control extent.
+/// and keyboard capability, without a separate visible control extent. Everything else a row
+/// paints, its machine mark and a folded Workspace's Agent line included, belongs to its Primary
+/// part.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SidebarPart {
     Primary,
@@ -128,11 +130,6 @@ pub(crate) enum SidebarPart {
     Create,
     /// Pointer-revealed close request for one exact Workspace.
     Close,
-    /// One Agent's state glyph on its folded Workspace's status line, which opens that Agent.
-    Status,
-    /// The `@machine` mark of a row, or of a simple Workspace's main terminal, which opens that
-    /// level's Change machine list wherever its menu offers one.
-    Mark,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -143,9 +140,6 @@ struct SidebarCatalogRow {
     menu: bool,
     create: bool,
     close: bool,
-    /// The Agents a folded Workspace's status line shows, in an order no state change moves.
-    status: Vec<SidebarTarget>,
-    simple_main: Option<SidebarTarget>,
 }
 
 /// Value-semantic action projection for one successfully painted Sidebar frame.
@@ -162,18 +156,15 @@ struct SidebarCatalog {
 
 impl SidebarCatalog {
     fn has_part(&self, target: &SidebarTarget, part: SidebarPart) -> bool {
-        self.rows.iter().any(|row| match part {
-            // A status glyph belongs to its Workspace's row and names one of its Agents.
-            SidebarPart::Status => row.status.contains(target),
-            SidebarPart::Primary => {
-                row.target == *target || row.simple_main.as_ref() == Some(target)
-            }
-            SidebarPart::Disclosure => row.target == *target && row.disclosure,
-            SidebarPart::Menu | SidebarPart::Mark => {
-                row.menu && (row.target == *target || row.simple_main.as_ref() == Some(target))
-            }
-            SidebarPart::Create => row.target == *target && row.create,
-            SidebarPart::Close => row.target == *target && row.close,
+        self.rows.iter().any(|row| {
+            row.target == *target
+                && match part {
+                    SidebarPart::Primary => true,
+                    SidebarPart::Disclosure => row.disclosure,
+                    SidebarPart::Menu => row.menu,
+                    SidebarPart::Create => row.create,
+                    SidebarPart::Close => row.close,
+                }
         })
     }
 
@@ -398,26 +389,6 @@ impl DrawnSidebarTarget {
     pub(crate) fn selection(&self) -> Option<Selection> {
         self.target.selection()
     }
-
-    /// What a press on the row opens: a simple Workspace's row stands for its main terminal.
-    pub(crate) fn opened_target(&self) -> &SidebarTarget {
-        self.source
-            .0
-            .rows
-            .iter()
-            .find(|row| row.target == self.target)
-            .and_then(|row| row.simple_main.as_ref())
-            .unwrap_or(&self.target)
-    }
-
-    pub(crate) fn status_owner(&self) -> Option<&SidebarTarget> {
-        self.source
-            .0
-            .rows
-            .iter()
-            .find(|row| row.status.contains(&self.target))
-            .map(|row| &row.target)
-    }
 }
 
 /// Existing Picker transition selected by an accepted ordinary row release.
@@ -595,20 +566,17 @@ pub(super) struct SidebarNavigation {
     pub(super) reveal_workspace: Option<SidebarTarget>,
     // Folded Project and Recents headings; every group starts expanded.
     collapsed: Vec<SidebarTarget>,
-    // A Context with one main row starts folded and one with more starts expanded; retain the
-    // explicit choices either way, through main rows that come and go.
+    // Contexts the person folded; every Context shows its Agent rows from its first Agent on, and
+    // a fold lasts through Agents that come and go.
     collapsed_agents: Vec<SidebarTarget>,
-    expanded_agents: Vec<SidebarTarget>,
     // A Panel starts folded. Keys follow its primary presentation when the Panel moves.
     expanded_main: Vec<agent_groups::MainKey>,
 }
 
 impl SidebarNavigation {
-    /// Whether a Context's Agent rows show: as last chosen, else folded while it has one main row,
-    /// which the Workspace row then stands for, and shown with more.
-    fn context_unfolded(&self, target: &SidebarTarget, main_rows: usize) -> bool {
-        self.expanded_agents.contains(target)
-            || (!self.collapsed_agents.contains(target) && main_rows != 1)
+    /// Whether a Context's Agent rows show: unless the person folded them.
+    fn context_unfolded(&self, target: &SidebarTarget) -> bool {
+        !self.collapsed_agents.contains(target)
     }
 }
 
@@ -699,7 +667,7 @@ fn append_context<'a>(
         return;
     };
     // A held Workspace moves as its one row; its Agents return when the drag ends.
-    if held == Some(&target) || !navigation.context_unfolded(&target, groups.len()) {
+    if held == Some(&target) || !navigation.context_unfolded(&target) {
         return;
     }
     for group in groups {
@@ -947,8 +915,6 @@ impl Picker {
                                 ..
                             }
                         ),
-                    status: self.sidebar_status_agents(&row),
-                    simple_main: self.sidebar_simple_main(&row).map(|main| main.target()),
                     menu,
                     target,
                 }
@@ -1011,13 +977,6 @@ impl Picker {
                 | SidebarTarget::Agent { .. }
                 | SidebarTarget::MainTerminal { .. },
                 SidebarPart::Primary,
-            ) => drawn
-                .opened_target()
-                .selection()
-                .map(SidebarActivation::Activate),
-            (
-                SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. },
-                SidebarPart::Status,
             ) => drawn.target.selection().map(SidebarActivation::Activate),
             (
                 SidebarTarget::Context {
@@ -1030,19 +989,10 @@ impl Picker {
                 },
                 SidebarPart::Close,
             ) => Some(SidebarActivation::CloseWorkspace(workspace_id.clone())),
-            (
-                _,
-                SidebarPart::Menu | SidebarPart::Create | SidebarPart::Close | SidebarPart::Mark,
-            ) => None,
+            (_, SidebarPart::Menu | SidebarPart::Create | SidebarPart::Close) => None,
             (
                 SidebarTarget::Project { .. } | SidebarTarget::Recents { .. },
                 SidebarPart::Primary,
-            )
-            | (
-                SidebarTarget::Project { .. }
-                | SidebarTarget::Recents { .. }
-                | SidebarTarget::Context { .. },
-                SidebarPart::Status,
             ) => None,
         }
     }
@@ -1059,36 +1009,17 @@ impl Picker {
             SidebarRow::Context {
                 row,
                 has_agents: true,
-            } if !self.sidebar_context_agents_expanded(&target) => {
-                let groups = agent_groups::group(
-                    self.workspace_agents(row)
-                        .into_iter()
-                        .map(|agent| (&row.choice, agent))
-                        .collect(),
-                );
-                // One main row without sub-Agents is named on the Workspace's second line instead.
-                match groups.as_slice() {
-                    [group] if group.children.is_empty() => Vec::new(),
-                    _ => groups,
-                }
-            }
+            } if !self.sidebar_context_agents_expanded(&target) => agent_groups::group(
+                self.workspace_agents(row)
+                    .into_iter()
+                    .map(|agent| (&row.choice, agent))
+                    .collect(),
+            ),
             row if row.is_terminal() && self.sidebar_main_expanded(&target) == Some(false) => {
                 self.main_group(&target).into_iter().collect()
             }
             _ => Vec::new(),
         }
-    }
-
-    pub(super) fn sidebar_status_agents(&self, row: &SidebarRow<'_>) -> Vec<SidebarTarget> {
-        let include_main = matches!(row, SidebarRow::Context { .. });
-        let mut targets = Vec::new();
-        for group in self.sidebar_status_groups(row) {
-            if include_main {
-                targets.push(group.main().target());
-            }
-            targets.extend(group.child_rows().map(|row| row.target()));
-        }
-        targets
     }
 
     fn workspace_panel_groups(&self, target: &SidebarTarget) -> Vec<PanelAgents<'_>> {
@@ -1111,22 +1042,6 @@ impl Picker {
                 .filter(|(_, agent)| &agent.target.context == target)
                 .collect(),
         )
-    }
-
-    pub(crate) fn sidebar_simple_main(&self, row: &SidebarRow<'_>) -> Option<SidebarRow<'_>> {
-        if !matches!(row, SidebarRow::Context { .. }) {
-            return None;
-        }
-        self.simple_main(&row.target())
-    }
-
-    /// A folded Workspace with one main row stands for that row.
-    fn simple_main(&self, target: &SidebarTarget) -> Option<SidebarRow<'_>> {
-        let groups = self.workspace_panel_groups(target);
-        match groups.as_slice() {
-            [group] if !self.navigation.context_unfolded(target, 1) => Some(group.main()),
-            _ => None,
-        }
     }
 
     pub(crate) fn sidebar_main_terminal(
@@ -1403,10 +1318,8 @@ impl Picker {
     pub(crate) fn sidebar_context_agents_expanded(&self, target: &SidebarTarget) -> bool {
         self.sidebar_target_exists(target)
             && self.reorder_held.as_ref() != Some(target)
-            && match self.workspace_panel_groups(target).len() {
-                0 => false,
-                main_rows => self.navigation.context_unfolded(target, main_rows),
-            }
+            && !self.workspace_panel_groups(target).is_empty()
+            && self.navigation.context_unfolded(target)
     }
     fn sidebar_context_visible(&self, target: &SidebarTarget) -> bool {
         matches!(target, SidebarTarget::Context { .. })
@@ -1493,16 +1406,11 @@ impl Picker {
         // A wheel packet is tied to the row geometry of the frame that published it.
         // Preserve the settled manual position while discarding work from that old tree.
         self.spaces.scroll = None;
-        let unfolded = self
-            .navigation
-            .context_unfolded(target, self.workspace_panel_groups(target).len());
         let navigation = &mut self.navigation;
-        navigation.collapsed_agents.retain(|held| held != target);
-        navigation.expanded_agents.retain(|held| held != target);
-        if unfolded {
+        if navigation.context_unfolded(target) {
             navigation.collapsed_agents.push(target.clone());
         } else {
-            navigation.expanded_agents.push(target.clone());
+            navigation.collapsed_agents.retain(|held| held != target);
         }
         self.reconcile_sidebar_navigation();
         true
@@ -1524,11 +1432,6 @@ impl Picker {
             .collect();
         let collapsed_agents = std::mem::take(&mut self.navigation.collapsed_agents);
         self.navigation.collapsed_agents = collapsed_agents
-            .into_iter()
-            .filter(|target| self.sidebar_target_exists(target))
-            .collect();
-        let expanded_agents = std::mem::take(&mut self.navigation.expanded_agents);
-        self.navigation.expanded_agents = expanded_agents
             .into_iter()
             .filter(|target| self.sidebar_target_exists(target))
             .collect();
@@ -1719,8 +1622,7 @@ impl Picker {
                     self.toggle_sidebar_group(&focus.target);
                 }
                 target if self.sidebar_target_exists(target) => {
-                    let main = self.simple_main(target).map(|row| row.target());
-                    if let Some(selection) = main.as_ref().unwrap_or(target).selection() {
+                    if let Some(selection) = target.selection() {
                         return SidebarIntent::Activate(selection);
                     }
                 }

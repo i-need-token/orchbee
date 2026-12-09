@@ -138,9 +138,6 @@ filtered under their existing ownership and availability rules. The query row sh
 count, and an empty result set shows a localized no-results state. A Change machine list past eight
 saved machines also leads with a query row under the same keys. It starts empty, since what found its
 parent row is no machine's name, and matches a machine's name or address as the Settings filter does.
-A press on a level's [machine mark](machines.md#machine-marks) opens the same list as a context menu
-of its own below the mark, with no parent to return to; a sidebar row whose mark opened it stays held
-as for the row's own menu.
 
 The global menu lists Actions as the GUI's Search does. It is a fixed box, `min(96, width − 4)` by
 `min(26, height − 2)` cells, centered in the window however it opened, with a blank row above its

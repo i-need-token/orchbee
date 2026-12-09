@@ -476,10 +476,7 @@ fn painted_member_arrows_select_exact_children_in_single_split_and_zoom_views() 
         }
         assert!(matches!(
             hits.hit_target_at(if layout == 2 { x + 4 } else { x - 2 }, y),
-            Some(HitTarget::PanelMenu(
-                _,
-                crate::tui_hit_map::PanelMenuKind::Terminals
-            ))
+            Some(HitTarget::PanelMenu(_))
         ));
         let mut pointer = PointerState::default();
         pointer.set_capture(true);

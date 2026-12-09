@@ -142,10 +142,9 @@ struct LineShape {
     markers: usize,
     /// Cells the identity line keeps free at rest, so a revealed close never re-truncates it.
     reserve: usize,
-    /// The status lines a folded Workspace's Agent glyphs take in place of its second line, which
-    /// push its later lines down; zero while its Agent rows show.
+    /// The status lines a folded Workspace's Agents take after its configured lines; zero while
+    /// its Agent rows show.
     status: u16,
-    simple: bool,
     /// A Workspace that is neither current, nor above its current Agent, nor navigated names itself
     /// in secondary text, as the GUI's does, until the pointer raises it.
     quiet: bool,
@@ -540,67 +539,13 @@ fn lines(
         )));
         trailing.push(Line::default());
         slots.push(0);
-    } else if shape.status > 0 {
-        if shape.simple {
-            let budget = identity_width.saturating_sub(slots[0]);
-            let end = line_display_width(&lines[0]);
-            let location = context
-                .value(Kind::Location)
-                .filter(|_| folder.as_ref().is_none_or(|part| part.line != 0));
-            if let Some(location) = location
-                && budget.saturating_sub(end) > 2
-            {
-                let location = display_label(location);
-                let shown = truncate_display(&location, budget - end - 2, theme.glyphs.ellipsis);
-                if context.shows_branch(Kind::Location) {
-                    names.push((0, full_name(location)));
-                } else if let Some(directory) = context.directory {
-                    folder = Some(FolderPart {
-                        line: 0,
-                        start: end + 2,
-                        width: display_width(&shown),
-                        directory: TooltipText {
-                            text: sanitize_terminal_text(directory).into_owned(),
-                            middle: true,
-                        },
-                    });
-                }
-                lines[0]
-                    .spans
-                    .push(Span::styled("  ", text_style(Role::TextMuted)));
-                lines[0]
-                    .spans
-                    .push(Span::styled(shown, text_style(Role::TextMuted)));
-            }
-        }
-        // The renderer paints the Agent glyphs over these reserved lines: the second line, then one
-        // more for each line they wrap onto, ahead of the later configured lines.
-        let extra = usize::from(shape.status - 1);
-        names.retain(|(line, _)| *line != 1);
-        for (line, _) in &mut names {
-            if *line > 1 {
-                *line += extra;
-            }
-        }
-        folder = folder.filter(|part| part.line != 1).map(|mut part| {
-            if part.line > 1 {
-                part.line += extra;
-            }
-            part
-        });
-        if lines.len() > 1 {
-            lines[1] = Line::default();
-            trailing[1] = Line::default();
-            slots[1] = 0;
-        } else {
+    } else {
+        // The renderer paints the folded Agents over these reserved lines after the configured
+        // ones: one line, and one more for each line their glyphs wrap onto.
+        for _ in 0..shape.status {
             lines.push(Line::default());
             trailing.push(Line::default());
             slots.push(0);
-        }
-        for _ in 0..extra {
-            lines.insert(2, Line::default());
-            trailing.insert(2, Line::default());
-            slots.insert(2, 0);
         }
     }
     lines[0] = fit(
@@ -624,8 +569,6 @@ fn lines(
     }
 }
 
-/// A folded Workspace has its Agents' status lines under its name, in place of its second line, and
-/// any configured line after that follows them.
 /// Once another machine is saved, every Workspace names the machine its Directory is on after its
 /// own name, as `api @devbox`, and this computer as `@local`; a Workspace on a machine no longer
 /// saved names it even while none is. A row whose metadata has not arrived yet names none.
@@ -665,10 +608,7 @@ fn context_height(view: &ClientView, row: &Row, locale: Locale, status: u16) -> 
             height += 1;
         }
     }
-    match status {
-        0 => height.max(1),
-        lines => height.max(2) + lines - 1,
-    }
+    height.max(1) + status
 }
 
 fn configured_height(view: &ClientView) -> u16 {
@@ -730,6 +670,44 @@ fn main_line(
     Line::from(spans)
 }
 
+/// A folded Workspace's lone main row on the Workspace's last line, as its own row would name it:
+/// its state glyph, then its name and the mark its row writes, within `width`.
+fn named_main_line(
+    view: &ClientView,
+    main: &SidebarRow<'_>,
+    width: usize,
+    locale: Locale,
+    theme: &Theme,
+) -> Line<'static> {
+    let working_frame = view.machines.working_frame();
+    let (glyph, style) = main
+        .agent()
+        .map(crate::machine_agents::Row::display_state)
+        .map_or(
+            (theme.glyphs.terminal_mark, theme.style(Role::TextSecondary)),
+            |state| {
+                (
+                    sidebar_text::state_glyph(state, theme, working_frame),
+                    theme.agent_style(state, working_frame),
+                )
+            },
+        );
+    let name_width = width.saturating_sub(display_width(glyph) + 1);
+    let mut line = if let Some(agent) = main.agent() {
+        let mark = agent_mark(view, agent.mark.as_ref());
+        let selected = view.machines.sidebar_current_terminal(&main.target());
+        agent_tokens::default_row(agent, mark.as_ref(), name_width, theme, selected)
+            .into_parts()
+            .0
+            .remove(0)
+    } else {
+        main_line(view, main, name_width, locale, theme)
+    };
+    line.spans
+        .splice(0..0, [Span::styled(glyph, style), Span::raw(" ")]);
+    fit(line, width, theme.glyphs.ellipsis)
+}
+
 fn terminal_identity(row: &SidebarRow<'_>, locale: Locale) -> String {
     row.plain_main()
         .map(|main| display_label(&crate::machine_picker::main_label(main, locale)))
@@ -755,7 +733,7 @@ fn auxiliary_actions(source: &SidebarSource, target: &SidebarTarget) -> layout::
 }
 
 /// Names repeat as they are: no row grows a line, or an ID, to tell same-named peers apart. A folded
-/// Workspace grows by its `status` lines past the first.
+/// Workspace grows by its `status` lines.
 fn entry_height(view: &ClientView, row: &SidebarRow<'_>, locale: Locale, status: u16) -> u16 {
     match row {
         SidebarRow::Project { .. } | SidebarRow::Recents { .. } => 1,
@@ -1340,10 +1318,6 @@ pub(super) fn render(
     let touch = u16::from(halos.is_some());
     // A folded Workspace's glyphs wrap at its continuation width, which every line but its first
     // uses whole.
-    let simple: Vec<_> = rows
-        .iter()
-        .map(|row| view.machines.sidebar_simple_main(row))
-        .collect();
     let status: Vec<_> = rows
         .iter()
         .map(|row| {
@@ -1366,15 +1340,7 @@ pub(super) fn render(
     let mut heights: Vec<_> = rows
         .iter()
         .zip(&status)
-        .zip(&simple)
-        .map(|((row, status), simple)| {
-            entry_height(
-                view,
-                row,
-                locale,
-                status.rows.max(u16::from(simple.is_some())),
-            ) + touch
-        })
+        .map(|(row, status)| entry_height(view, row, locale, status.rows) + touch)
         .collect();
     let space_gap = if touch > 0 {
         0
@@ -1603,19 +1569,9 @@ pub(super) fn render(
             .glyphs
             .iter()
             .any(|(_, _, row)| row.agent().is_some_and(unread_agent));
-        let simple_main = simple[row_index].as_ref();
-        let simple_unread = simple_main
-            .and_then(SidebarRow::agent)
-            .is_some_and(unread_agent);
-        let simple_visible = simple_main.is_some()
-            && status[row_index].rows == 0
-            && view.machines.unconnected_state(target.machine()).is_none();
-        // A simple Workspace's second line carries its main Agent's unread marker itself.
         let unread = hidden_unread
-            || (simple_unread && !simple_visible)
             || row.agent().is_some_and(unread_agent)
             || matches!(row, SidebarRow::Context { row, .. } if expanded == Some(false)
-                && !simple_visible
                 && view.machines.workspace_unread(row, |agent| !unread_agent(agent)));
         let markers = if unread { UNREAD_CELLS } else { 0 };
 
@@ -1640,8 +1596,7 @@ pub(super) fn render(
                     disclosure: continuation_width - text_width,
                     markers,
                     reserve: if closeable { CLOSE_RESERVE } else { 0 },
-                    status: status[row_index].rows.max(u16::from(simple_main.is_some())),
-                    simple: simple_main.is_some(),
+                    status: status[row_index].rows,
                     quiet: !current && !current_agent_below && !focused,
                 },
             ),
@@ -1667,77 +1622,21 @@ pub(super) fn render(
                 theme,
             )]),
         };
-        let mut simple_name = None;
-        if simple_visible && let Some(main) = simple_main {
-            let selected = view.machines.sidebar_current_terminal(&main.target());
-            let state = main.agent().map(crate::machine_agents::Row::display_state);
-            let colors = state.map_or(
-                (theme.glyphs.terminal_mark, theme.style(Role::TextSecondary)),
-                |state| {
-                    (
-                        sidebar_text::state_glyph(state, theme, view.machines.working_frame()),
-                        theme.agent_style(state, view.machines.working_frame()),
-                    )
-                },
-            );
-            let mut line = if let Some(agent) = main.agent() {
-                let mark = agent_mark(view, agent.mark.as_ref());
-                agent_tokens::default_row(
-                    agent,
-                    mark.as_ref(),
-                    continuation_width.saturating_sub(3),
-                    theme,
-                    selected,
-                )
-                .into_parts()
-                .0
-                .remove(0)
-            } else {
-                main_line(
-                    view,
-                    main,
-                    continuation_width.saturating_sub(3),
-                    locale,
-                    theme,
-                )
-            };
-            line.spans
-                .splice(0..0, [Span::styled(colors.0, colors.1), Span::raw(" ")]);
-            let marker_width = if simple_unread { UNREAD_CELLS } else { 0 };
-            line = fit(
-                line,
-                continuation_width.saturating_sub(marker_width),
-                theme.glyphs.ellipsis,
-            );
-            let full = main.agent().map_or_else(
-                || terminal_identity(main, locale),
-                |agent| agent_tokens::identity_label(agent, theme),
-            );
-            if !full.is_empty()
-                && !line
-                    .spans
-                    .iter()
-                    .map(|span| span.content.as_ref())
-                    .collect::<String>()
-                    .contains(&full)
-            {
-                simple_name = Some(full_name(full));
-            }
-            if simple_unread {
-                line.spans.push(Span::raw(" "));
-                line.spans.push(Span::styled(
-                    theme.glyphs.status_bullet,
-                    theme.style(Role::StatusUnread),
-                ));
-            }
-            if let Some(slot) = projected_lines.lines.get_mut(1) {
-                *slot = line;
-            }
-        }
         if row.is_terminal() && status[row_index].rows > 0 {
             projected_lines
                 .lines
                 .resize(1 + usize::from(status[row_index].rows), Line::default());
+        }
+        // The folded Agents take the row's last lines, after its own.
+        let status_start = projected_lines
+            .lines
+            .len()
+            .saturating_sub(usize::from(status[row_index].rows));
+        if status[row_index].named
+            && let Some((_, _, main)) = status[row_index].glyphs.first()
+            && let Some(slot) = projected_lines.lines.get_mut(status_start)
+        {
+            *slot = named_main_line(view, main, continuation_width, locale, theme);
         }
         let names = std::mem::take(&mut projected_lines.names);
         let folder = projected_lines.folder.take();
@@ -1764,9 +1663,10 @@ pub(super) fn render(
         }
         // The row gives its first cut name; a later line that cuts its own gives that from its
         // own cells.
-        let mut cut_names = ProjectedSidebarLines::cut_names(names, &row_lines).into_iter();
-        let cut_name = cut_names.next().map(|(_, name)| name);
-        let line_names: Vec<_> = cut_names
+        // Each cut name gives itself in full from its own line, so the folded Agents' lines under
+        // them offer nothing.
+        let line_names: Vec<_> = ProjectedSidebarLines::cut_names(names, &row_lines)
+            .into_iter()
             .filter_map(|(line, name)| {
                 let line = u16::try_from(line)
                     .ok()
@@ -1821,87 +1721,23 @@ pub(super) fn render(
         });
         let disclosure_spec = interaction_spec(PrimaryContract::ActivateOnRelease, true);
         let auxiliary_spec = interaction_spec(PrimaryContract::Specialized, true);
-        // Each Agent glyph on a folded Workspace's status lines opens its own Agent.
-        let status_spec = interaction_spec(PrimaryContract::ActivateOnRelease, true);
+        // The folded Agents' glyphs, which belong to the row: a press there is a press on it.
+        let status_line = u16::try_from(status_start).unwrap_or(u16::MAX);
         let status_glyphs: Vec<_> = status[row_index]
             .glyphs
             .iter()
-            .filter(|(_, line, _)| *line < content_height.saturating_sub(1))
+            .filter(|_| !status[row_index].named)
+            .filter(|(_, line, _)| status_line.saturating_add(*line) < content_height)
             .map(|(column, line, terminal)| {
-                let cell = Rect::new(tracks.primary.x + column, tracks.content_y + 1 + line, 1, 1);
-                let drawn = source
-                    .drawn(terminal.target(), SidebarPart::Status, window)
-                    .map(InteractionTarget::Sidebar);
-                (cell, terminal, drawn)
+                let cell = Rect::new(
+                    tracks.primary.x + column,
+                    tracks.content_y + status_line + line,
+                    1,
+                    1,
+                );
+                (cell, terminal)
             })
             .collect();
-        let simple_target = simple_main
-            .filter(|_| {
-                status[row_index].rows == 0
-                    && content_height >= 2
-                    && view.machines.unconnected_state(target.machine()).is_none()
-            })
-            .and_then(|main| source.drawn(main.target(), SidebarPart::Primary, window))
-            .map(|drawn| {
-                (
-                    Rect::new(hit_band.x, tracks.content_y + 1, hit_band.width, 1),
-                    InteractionTarget::Sidebar(drawn),
-                )
-            });
-        // The `@` and name of the row's mark, and of a simple Workspace's main terminal: a press
-        // there opens that level's Change machine list. Either always shows, before the simple
-        // main's line, which it records ahead of.
-        let text_area = Rect::new(
-            tracks.primary.x,
-            tracks.content_y,
-            tracks.primary.width,
-            content_height,
-        );
-        let mark_at = |line: usize| {
-            let spans = &row_lines.get(line)?.spans;
-            let lead = spans.iter().position(|span| span.content == " @")?;
-            let marked = spans.get(lead..lead + 2)?;
-            if marked[1].content.is_empty() {
-                return None;
-            }
-            let offset: usize = spans[..lead]
-                .iter()
-                .map(|span| display_width(&span.content))
-                .sum();
-            super::machine_marks::clickable(
-                tracks.primary.x.saturating_add(u16::try_from(offset).ok()?),
-                tracks.content_y.saturating_add(u16::try_from(line).ok()?),
-                marked,
-            )
-            .map(|cells| cells.intersection(text_area))
-            .filter(|cells| !cells.is_empty())
-        };
-        let marks_open = native.is_some_and(|native| native.machine_marks());
-        let row_mark = (marks_open
-            && !matches!(row, SidebarRow::Project { .. } | SidebarRow::Recents { .. }))
-        .then(|| mark_at(0))
-        .flatten()
-        .and_then(|cells| {
-            let drawn = source.drawn(target.clone(), SidebarPart::Mark, window)?;
-            Some((cells, InteractionTarget::Sidebar(drawn)))
-        });
-        let simple_mark = simple_target
-            .as_ref()
-            .filter(|_| marks_open)
-            .and(simple_main)
-            .and_then(|main| {
-                let cells = mark_at(1)?;
-                let drawn = source.drawn(main.target(), SidebarPart::Mark, window)?;
-                Some((cells, InteractionTarget::Sidebar(drawn)))
-            });
-        let marks: Vec<_> = row_mark.into_iter().chain(simple_mark).collect();
-        let mark_spec = interaction_spec(PrimaryContract::Specialized, true);
-        let status_children = status_glyphs
-            .iter()
-            .filter(|(_, _, drawn)| drawn.is_some())
-            .count()
-            + marks.len()
-            + usize::from(simple_target.is_some());
 
         // Close sits flush with the row's trailing edge, over the first line's trailing metadata
         // or unread marker, which it hides while revealed.
@@ -1924,47 +1760,31 @@ pub(super) fn render(
         // text above its Workspaces' leading disclosures.
         let heading = matches!(row, SidebarRow::Project { .. } | SidebarRow::Recents { .. });
         let disclosure_rests = !row.is_terminal() && (!heading || expanded == Some(false));
-        // The status glyphs, then disclosure, Create and close are children recorded in this order
-        // before the row. A frame publishes a child only when it also paints it, so every pointer
-        // is projected against the exposure its reveal frame published: the pointer-revealed set,
-        // then the set shown without a pointer (the status glyphs, which always show, keyboard
-        // focus, or a disclosure that rests shown). Projecting without them would orphan hover or
-        // press after a reveal.
-        let revealed_children: Vec<_> = status_glyphs
-            .iter()
-            .filter_map(|(cell, _, drawn)| drawn.as_ref().map(|drawn| (*cell, drawn, status_spec)))
-            .chain(
-                marks
-                    .iter()
-                    .map(|(cells, drawn)| (*cells, drawn, mark_spec)),
-            )
-            .chain(
-                simple_target
-                    .as_ref()
-                    .map(|(cell, drawn)| (*cell, drawn, status_spec)),
-            )
-            .chain(
-                [
-                    disclosure_target
-                        .as_ref()
-                        .map(|target| (tracks.disclosure, target, disclosure_spec)),
-                    create_target
-                        .as_ref()
-                        .zip(create_action.as_ref())
-                        .map(|(target, action)| (action.rect, target, auxiliary_spec)),
-                    close_target
-                        .as_ref()
-                        .map(|(rect, target)| (*rect, target, close_spec)),
-                ]
-                .into_iter()
-                .flatten(),
-            )
-            .collect();
+        // Disclosure, Create and close are children recorded in this order before the row. A frame
+        // publishes a child only when it also paints it, so every pointer is projected against the
+        // exposure its reveal frame published: the pointer-revealed set, then the set shown without
+        // a pointer (keyboard focus, or a disclosure that rests shown). Projecting without them
+        // would orphan hover or press after a reveal.
+        let revealed_children: Vec<_> = [
+            disclosure_target
+                .as_ref()
+                .map(|target| (tracks.disclosure, target, disclosure_spec)),
+            create_target
+                .as_ref()
+                .zip(create_action.as_ref())
+                .map(|(target, action)| (action.rect, target, auxiliary_spec)),
+            close_target
+                .as_ref()
+                .map(|(rect, target)| (*rect, target, close_spec)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         // The resting set is always a prefix of the revealed order; close is pointer-only.
         let resting = if focused {
             revealed_children.len() - usize::from(close_target.is_some())
         } else {
-            status_children + usize::from(disclosure_target.is_some() && disclosure_rests)
+            usize::from(disclosure_target.is_some() && disclosure_rests)
         };
         let project =
             |hits: &mut HitMapBuilder,
@@ -2000,17 +1820,6 @@ pub(super) fn render(
             child_pointer(&mut hits, create_target.as_ref()).unwrap_or(PointerPresentation::Rest);
         let close_pointer = child_pointer(&mut hits, close_target.as_ref().map(|(_, close)| close))
             .unwrap_or(PointerPresentation::Rest);
-        let status_pointers: Vec<_> = status_glyphs
-            .iter()
-            .map(|(_, _, drawn)| {
-                child_pointer(&mut hits, drawn.as_ref()).unwrap_or(PointerPresentation::Rest)
-            })
-            .collect();
-        // A pointer on a mark is on its row, as one on a status glyph is.
-        let mark_pointed = marks.iter().any(|(_, drawn)| {
-            child_pointer(&mut hits, Some(drawn))
-                .is_some_and(|pointer| pointer != PointerPresentation::Rest)
-        });
         let row_target = source
             .drawn(target.clone(), SidebarPart::Primary, window)
             .map(InteractionTarget::Sidebar);
@@ -2026,11 +1835,7 @@ pub(super) fn render(
             || row_pointer == PointerPresentation::Rest
                 && (disclosure_pointer != PointerPresentation::Rest
                     || create_pointer != PointerPresentation::Rest
-                    || close_pointer != PointerPresentation::Rest
-                    || mark_pointed
-                    || status_pointers
-                        .iter()
-                        .any(|pointer| *pointer != PointerPresentation::Rest))
+                    || close_pointer != PointerPresentation::Rest)
         {
             PointerPresentation::Hovered
         } else {
@@ -2399,7 +2204,7 @@ pub(super) fn render(
         }
         let working_frame = view.machines.working_frame();
         for (column, line) in &status[row_index].dividers {
-            if *line < content_height.saturating_sub(1) {
+            if status_line.saturating_add(*line) < content_height {
                 frame.render_widget(
                     Paragraph::new("│").style(theme.content_on_surface(
                         Role::SurfaceChrome,
@@ -2407,19 +2212,19 @@ pub(super) fn render(
                         Some(Role::TextMuted),
                         theme.style(Role::TextMuted),
                     )),
-                    Rect::new(tracks.primary.x + column, tracks.content_y + 1 + line, 1, 1),
+                    Rect::new(
+                        tracks.primary.x + column,
+                        tracks.content_y + status_line + line,
+                        1,
+                        1,
+                    ),
                 );
             }
         }
-        for ((cell, terminal, drawn), pointer) in status_glyphs.iter().zip(&status_pointers) {
+        for (cell, terminal) in &status_glyphs {
             let state = terminal
                 .agent()
                 .map(crate::machine_agents::Row::display_state);
-            let surface = if *pointer == PointerPresentation::Pressed {
-                Some(Role::SurfacePressed)
-            } else {
-                interaction
-            };
             let (glyph, role, style) = state.map_or(
                 (
                     theme.glyphs.terminal_mark,
@@ -2435,61 +2240,18 @@ pub(super) fn render(
                 },
             );
             let mut style =
-                theme.content_on_surface(Role::SurfaceChrome, surface, Some(role), style);
+                theme.content_on_surface(Role::SurfaceChrome, interaction, Some(role), style);
             if view.machines.sidebar_current_terminal(&terminal.target()) {
                 style = style.add_modifier(Modifier::UNDERLINED);
             }
             frame.render_widget(Paragraph::new(glyph).style(style), *cell);
-            if let (Some(drawn), Some(hits)) = (drawn, hits.as_deref_mut()) {
-                let content = match terminal.agent() {
-                    Some(agent) => tooltip::roster(
-                        [(
-                            agent.display_state(),
-                            agent_tokens::identity_label(agent, theme),
-                        )],
-                        working_frame,
-                        locale,
-                        theme,
-                    ),
-                    None => Some(TooltipContent::Action {
-                        label: terminal_identity(terminal, locale),
-                        key: None,
-                    }),
-                };
-                if let Some(content) = content {
-                    hits.record_interaction_tooltip(layer, *cell, drawn, content);
-                }
-                hits.record_interaction(layer, *cell, *cell, drawn.clone(), status_spec);
-            }
-        }
-        if let Some(hits) = hits.as_deref_mut() {
-            for (cells, drawn) in marks {
-                hits.record_interaction_tooltip(
-                    layer,
-                    cells,
-                    &drawn,
-                    TooltipContent::Action {
-                        label: crate::action_menu::MenuAction::ChangeMachine
-                            .title(locale)
-                            .to_owned(),
-                        key: None,
-                    },
-                );
-                hits.record_interaction(layer, cells, cells, drawn, mark_spec);
-            }
-        }
-        if let (Some(hits), Some((rect, drawn))) = (hits.as_deref_mut(), simple_target) {
-            if let Some(content) = tooltip::describe(simple_name, Vec::new()) {
-                hits.record_interaction_tooltip(layer, rect, &drawn, content);
-            }
-            hits.record_interaction(layer, rect, rect, drawn, status_spec);
         }
         if painted.is_some()
             && let (Some(hits), Some(target)) = (hits.as_deref_mut(), row_target)
         {
-            // Each glyph names itself only under the pointer: an Agent's state glyph its state, a
-            // folded Workspace's status glyphs their own Agents, above, and the unread dot unread
-            // activity. The rest of the row gives only the name it cuts, in full.
+            // Each glyph names itself only under the pointer: an Agent's state glyph its state, and
+            // the unread dot unread activity. The rest of the row gives only the name it cuts, in
+            // full.
             // While Orchbee answers this Agent's confirmations, the one it left says why.
             let waiting = row.agent().and_then(|agent| {
                 native?.confirmation_wait(&agent.target.member, &agent.target.terminal)
@@ -2531,9 +2293,6 @@ pub(super) fn render(
                 if let Some(content) = tooltip::describe(Some(name), Vec::new()) {
                     hits.record_part_tooltip(layer, rect, hit_band, &target, content);
                 }
-            }
-            if let Some(content) = tooltip::describe(cut_name, Vec::new()) {
-                hits.record_interaction_tooltip(layer, hit_band, &target, content);
             }
             hits.record_interaction(layer, hit_band, hit_band, target, row_spec);
         }

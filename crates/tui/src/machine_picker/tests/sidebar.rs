@@ -52,8 +52,6 @@ fn sidebar_and_search_are_independent_agent_read_consumers_and_last_row_prunes_d
     let mut picker = sidebar_picker(1);
     let context = owner(&picker);
     assert!(picker.wants_agents());
-    // The person unfolds the Workspace, whose one main row starts folded.
-    assert!(picker.toggle_sidebar_context_agents(&context));
     assert!(picker.sidebar_context_agents_expanded(&context));
 
     picker.settle_search_open(true);
@@ -94,10 +92,10 @@ fn sidebar_activation_re_resolves_visible_physical_identity_after_reorder() {
     picker.open = false;
     assert!(picker.toggle_sidebar_context_agents(&context));
     assert!(
-        picker.activate_sidebar_agent(&selected),
-        "a folded Workspace's status line still opens each of its Agents"
+        !picker.activate_sidebar_agent(&selected),
+        "a folded Workspace's status line opens none of its Agents"
     );
-    assert_eq!(picker.request.take(), Some(selected.clone()));
+    assert!(picker.request.is_none());
     assert!(picker.toggle_sidebar_context_agents(&context));
     picker.observe_agents(vec![(
         Choice::Local,
@@ -105,55 +103,6 @@ fn sidebar_activation_re_resolves_visible_physical_identity_after_reorder() {
     )]);
     assert!(!picker.activate_sidebar_agent(&selected));
     assert!(picker.request.is_none());
-}
-
-#[test]
-fn a_folded_workspace_keeps_the_waiting_agent_hidden_by_the_source_filter() {
-    use orchbee_workbench_protocol::{PanelAgentState, WorkbenchRevision, parse_agent_view_spec};
-
-    let mut picker = sidebar_picker(3);
-    let context = owner(&picker);
-    let Agents::Ready(before) = &picker.agent_sources[0].1 else {
-        panic!()
-    };
-    let mut after = before.as_ref().clone();
-    let mut rows = after.rows.to_vec();
-    rows[2].state = PanelAgentState::Blocked;
-    rows[2].sequence = WorkbenchRevision::new(2);
-    let waiting = SidebarTarget::Agent {
-        machine: Choice::Local,
-        target: Box::new(rows[2].target.clone()),
-    };
-    after.rows = rows.into();
-    after.report_revision = WorkbenchRevision::new(3);
-    after.view.revision = WorkbenchRevision::new(3);
-    after.view.spec = Some(
-        parse_agent_view_spec(
-            br#"{"source":"review","filter":{"op":"eq","field":"status","value":"working"}}"#,
-        )
-        .unwrap(),
-    );
-    picker.observe_agents(vec![(
-        Choice::Local,
-        Agents::Ready(std::sync::Arc::new(after)),
-    )]);
-    let selection = waiting.selection().unwrap();
-    assert!(!picker.activate_sidebar_agent(&selection));
-    assert!(picker.toggle_sidebar_context_agents(&context));
-    let source = picker.sidebar_source();
-    let hit = source
-        .drawn(
-            waiting,
-            super::super::SidebarPart::Status,
-            unified_window(&picker, 8),
-        )
-        .unwrap();
-    assert_eq!(
-        picker.sidebar_activation(&hit),
-        Some(super::super::SidebarActivation::Activate(selection.clone()))
-    );
-    assert!(picker.activate_sidebar_agent(&selection));
-    assert_eq!(picker.request.take(), Some(selection));
 }
 
 #[test]

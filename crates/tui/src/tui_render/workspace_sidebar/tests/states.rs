@@ -512,10 +512,7 @@ fn folded_workspace_with_agents(states: &[PanelAgentState]) -> (ClientView, Side
 }
 
 #[test]
-fn a_folded_workspace_shows_every_agent_by_urgency_and_each_glyph_opens_only_its_agent() {
-    use crate::machine_picker::SidebarActivation;
-    use crate::startup_directory::ClientStartupTarget;
-    use crate::tui_hit_map::HitRegionResolution;
+fn a_folded_workspace_shows_every_agent_by_urgency_as_part_of_its_own_row() {
     use MetadataState as State;
     use PanelAgentState::*;
     let states = [
@@ -539,106 +536,37 @@ fn a_folded_workspace_shows_every_agent_by_urgency_and_each_glyph_opens_only_its
     .concat();
     let theme = Theme::orchbee_dark();
     let (view, workspace) = folded_workspace_with_agents(&states);
-    let state_of = |agent: &crate::machine_agents::checkpoint::Target| {
-        view.machines
-            .current_agent_rows()
-            .iter()
-            .find(|row| &row.target == agent)
-            .map(crate::machine_agents::checkpoint::Row::display_state)
-            .expect("an opened Agent is one of the Workspace's")
-    };
+    let glyphs: Vec<_> = expected
+        .iter()
+        .map(|state| theme.agent_glyph(*state))
+        .collect();
     let height = 30;
     for width in [12, 24, 40, 60] {
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        let mut hits = HitMapBuilder::new();
-        let rows = view.machines.sidebar_navigation_rows();
-        let source = view.machines.sidebar_source();
-        terminal
-            .draw(|frame| {
-                render(
-                    frame,
-                    Rect::new(0, 0, width, height),
-                    RenderContext {
-                        native: None,
-                        held: None,
-                        creation: None,
-                        view: &view,
-                        locale: Locale::EnUs,
-                        theme: &theme,
-                        layer: HitLayer::Chrome,
-                        sidebar_width: width,
-                        trailing_padding: 0,
-                        owns_keyboard: false,
-                        source: &source,
-                    },
-                    &rows,
-                    None,
-                    Some(&mut hits),
-                );
-            })
-            .unwrap();
-        let buffer = terminal.backend().buffer().clone();
-        let cells: Vec<_> = (0..height)
-            .flat_map(|y| (0..width).map(move |x| (x, y)))
-            .collect();
-        let tooltips: Vec<_> = cells
-            .iter()
-            .map(|(x, y)| hits.tooltip_content_at(*x, *y).cloned())
-            .collect();
-        let hits = hits.finish();
+        let (buffer, _, hits) =
+            paint_navigation_buffers(&view, Locale::EnUs, &theme, width, height);
         let workspace_rows = sidebar_target_rows(&hits, width, height, &workspace);
-        // Every glyph that opens an Agent, in reading order.
-        let mut opened = Vec::new();
-        for ((x, y), tooltip) in cells.iter().zip(&tooltips) {
-            let HitRegionResolution::Region(region) = hits.hit_region(*x, *y) else {
-                continue;
-            };
-            let Some(InteractionTarget::Sidebar(drawn)) =
-                region.interaction.as_ref().map(|painted| painted.target())
-            else {
-                continue;
-            };
-            if drawn.part() != SidebarPart::Status {
-                continue;
+        // Every glyph in reading order on the lines under the name: each is the Workspace's row,
+        // which a press selects, and none names its Agent in a tooltip.
+        let mut shown = Vec::new();
+        for y in &workspace_rows[1..] {
+            for x in 0..width {
+                let symbol = buffer[(x, *y)].symbol();
+                if !glyphs.contains(&symbol) {
+                    continue;
+                }
+                assert!(
+                    hit_belongs_to_sidebar_target(hits.hit_target_at(x, *y), &workspace),
+                    "{width}: a glyph at ({x}, {y}) is its Workspace's row"
+                );
+                assert!(
+                    hits.tooltip_at(x, *y).is_none(),
+                    "{width}: a glyph at ({x}, {y}) has a tooltip"
+                );
+                shown.push(symbol.to_owned());
             }
-            assert!(
-                workspace_rows[1..].contains(y),
-                "{width}: a glyph stands on its Workspace's lines under the name"
-            );
-            let Some(SidebarActivation::Activate(selection)) =
-                view.machines.sidebar_activation(drawn)
-            else {
-                panic!("{width}: a status glyph opens its Agent");
-            };
-            let Some(ClientStartupTarget::Agent(agent)) = selection.context else {
-                panic!("{width}: a status glyph names an Agent");
-            };
-            let state = state_of(&agent);
-            let symbol = buffer[(*x, *y)].symbol().to_owned();
-            assert_eq!(symbol, theme.agent_glyph(state), "{width}");
-            // Its tooltip names that one Agent: its state as the legend words it, then identity.
-            let Some(TooltipContent::Roster { items }) = tooltip else {
-                panic!("{width}: a status glyph names its Agent: {tooltip:?}");
-            };
-            let [item] = items.as_slice() else {
-                panic!("{width}: a status glyph names only its own Agent: {items:?}");
-            };
-            let legend =
-                crate::tui_render::tooltip::legend([state], false, 0, Locale::EnUs, &theme);
-            assert_eq!(item.state.label, legend[0].label, "{width}");
-            assert_eq!(item.state.glyph, symbol, "{width}");
-            assert!(!item.identity.is_empty(), "{width}");
-            opened.push((state, agent));
         }
         // Every Agent shows, however narrow the line, most urgent first and wrapping in order.
-        let shown: Vec<_> = opened.iter().map(|(state, _)| *state).collect();
-        assert_eq!(shown, expected, "{width}");
-        for (index, (_, agent)) in opened.iter().enumerate() {
-            assert!(
-                opened[..index].iter().all(|(_, other)| other != agent),
-                "{width}: each glyph opens its own Agent"
-            );
-        }
+        assert_eq!(shown, glyphs, "{width}");
         // The rows run on directly below the name, one line per wrapped run of glyphs.
         assert!(
             workspace_rows.windows(2).all(|pair| pair[1] == pair[0] + 1),

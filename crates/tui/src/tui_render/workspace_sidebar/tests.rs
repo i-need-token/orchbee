@@ -202,10 +202,6 @@ fn hit_belongs_to_sidebar_target(hit: Option<&HitTarget>, target: &SidebarTarget
                 selected: actual, ..
             },
         ) => target.selection().as_ref() == Some(actual),
-        // A folded Workspace's status glyph opens its Agent but stays part of the Workspace's row.
-        Some(hit @ HitTarget::SidebarStatus { .. }) => {
-            hit.sidebar_target().as_ref() == Some(target)
-        }
         _ => false,
     }
 }
@@ -640,7 +636,8 @@ fn compact_sidebar_keeps_current_workspace_and_agent_unclipped() {
         view.machines
             .observe_focus(Choice::Local, Some(target), Some(member));
         let (_, hits) = paint(&view, locale, &Theme::terminal_native(), 60, 14);
-        assert_eq!((0..14).filter(|y| matches!(hits.hit_target_at(4, *y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 2);
+        // The Workspace keeps its three configured lines whole above its Agent's row.
+        assert_eq!((0..14).filter(|y| matches!(hits.hit_target_at(4, *y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 3);
         assert_eq!(
             (0..14)
                 .filter(|y| matches!(
@@ -1088,7 +1085,6 @@ fn cut_names_give_their_whole_text_only_when_cut_and_each_cut_line_its_own() {
                 TooltipContent::Describe { text: None, .. }
                 | TooltipContent::Action { .. }
                 | TooltipContent::Effect { .. }
-                | TooltipContent::Roster { .. }
                 | TooltipContent::Members { .. } => None,
             })
             .collect();
@@ -1556,9 +1552,9 @@ fn collapsed_rows_keep_focus_disclosure_and_current_context() {
                 for target in [&targets[0], &project] {
                     if matches!(target, SidebarTarget::Project { .. }) {
                         assert!(view.machines.toggle_sidebar_group(target));
-                    } else {
-                        // A Workspace with one main row starts folded.
-                        assert!(!view.machines.sidebar_context_agents_expanded(target));
+                    } else if view.machines.sidebar_context_agents_expanded(target) {
+                        // The person folds the Workspace, which starts unfolded.
+                        assert!(view.machines.toggle_sidebar_context_agents(target));
                     }
                     assert!(view.machines.focus_sidebar_target(target));
                     let (buffer, hits) = paint_navigation(&view, locale, &theme, width, 20);
@@ -1754,7 +1750,7 @@ fn shortest_sidebar_keeps_complete_current_context_and_agent_when_both_fit() {
             view.machines
                 .observe_focus(Choice::Local, Some(target), Some(member));
             let (rows, hits) = paint(&view, locale, &theme, 60, 12);
-            assert_eq!((0..12).filter(|y| matches!(hits.hit_target_at(4,*y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 2);
+            assert_eq!((0..12).filter(|y| matches!(hits.hit_target_at(4,*y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 3);
             assert_eq!(
                 (0..12)
                     .filter(|y| matches!(

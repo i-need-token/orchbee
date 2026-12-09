@@ -399,9 +399,6 @@ pub struct WorkbenchClientView<'a> {
     machines: Option<&'a crate::machine_picker::Picker>,
     /// What the new-Tab menu holds, unless its Tab starts on another machine.
     new_tab_menu: Option<NewTabMenu<'a>>,
-    /// Whether a press on an `@machine` mark opens its level's Change machine list: where remote
-    /// nodes run and every level offers Change machine.
-    machine_marks: bool,
     /// Whether the Session closes one child terminal without its Panel.
     child_closes_alone: bool,
 }
@@ -1604,7 +1601,6 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_stops: &[],
             machines: None,
             new_tab_menu: None,
-            machine_marks: false,
             child_closes_alone: false,
         }
     }
@@ -1659,7 +1655,6 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_stops: &[],
             machines: None,
             new_tab_menu: None,
-            machine_marks: false,
             child_closes_alone: false,
         }
     }
@@ -2157,7 +2152,6 @@ impl WorkbenchClientUi {
                     agents: self.menu_agent_board(),
                 }
             }),
-            machine_marks: self.machine_placement_offered(),
             child_closes_alone: self.child_terminal_actions(),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),

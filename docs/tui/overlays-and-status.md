@@ -415,7 +415,7 @@ A pointer tooltip states in words what one painted chrome target shows only as g
 control, or a cut name. It supplements discovery: everything it says stays reachable without a
 pointer through help, menus, or the binding table.
 
-- Content is a legend, a full name, an action, an effect, or a roster. A legend names each glyph the target shows, in
+- Content is a legend, a full name, an action, or an effect. A legend names each glyph the target shows, in
   the glyph's own role, followed by its word; items stand two cells apart with no separator. A cut
   name appears whole before its legend. An action states its label, then the key that does the same
   to the same target now, taken from the effective binding table and never hard-coded. An effect
@@ -426,13 +426,6 @@ pointer through help, menus, or the binding table.
   pointer rests on that glyph; so does a short name that stands for a longer one, such as a folder
   named in place of its directory, which gives the longer one in full. The rest of the target
   gives only its cut name.
-- A roster names Agents, one per line: each state glyph, then the state word the legend gives,
-  then the Agent's identity in `text-secondary`, as its expanded row shows it. A glyph on a folded
-  Workspace's status line names its own Agent alone. The identity is cut first, so a line keeps its
-  state word whole until the room cannot hold it. It shows at most eight lines; when the Agents
-  outgrow them, the eighth reads `+k` in `text-secondary`, counting those it leaves out. Each line
-  is cut to the box's text width with the ellipsis. The two-line limit applies to legends and names,
-  not to rosters.
 - The box is the context-menu frame without a heading, marker, or arrow: `surface-overlay` inside a
   `frame-unfocused` border with one padding cell each side, so it is its text width plus four cells
   by its line count plus two rows. Text is `text-primary`, keys use `hint-key`, and the box looks

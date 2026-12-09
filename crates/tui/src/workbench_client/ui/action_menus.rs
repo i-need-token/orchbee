@@ -648,11 +648,6 @@ impl WorkbenchClientView<'_> {
         })
     }
 
-    /// Whether a press on an `@machine` mark opens its level's Change machine list.
-    pub(crate) const fn machine_marks(&self) -> bool {
-        self.machine_marks
-    }
-
     /// Creation uses the painted context even when it contains no Tabs.
     pub(crate) fn tab_create_target(&self) -> Option<crate::action_menu::DrawnTabCreate> {
         Some(crate::action_menu::DrawnTabCreate {

@@ -168,10 +168,6 @@ pub(super) fn strip_tooltip(
             }),
             Vec::new(),
         ),
-        groups::StripPart::Mark => Some(TooltipContent::Action {
-            label: MenuAction::ChangeMachine.title(locale).to_owned(),
-            key: None,
-        }),
         groups::StripPart::Close => Some(TooltipContent::Action {
             label: MenuAction::CloseSelectedTabs.title(locale).to_owned(),
             key: active

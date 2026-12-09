@@ -407,7 +407,7 @@ fn sidebar_fixed_actions_revalidate_their_effect_scope_and_availability() {
 }
 
 #[test]
-fn one_main_row_starts_folded_behind_its_workspace_and_keeps_the_persons_choice() {
+fn a_workspace_shows_its_agents_from_the_first_and_keeps_the_persons_fold() {
     let mut picker = picker();
     let context = workspace(1, 21).target;
     let owner = SidebarTarget::Context {
@@ -432,30 +432,29 @@ fn one_main_row_starts_folded_behind_its_workspace_and_keeps_the_persons_choice(
     assert!(picker.enter_sidebar_navigation());
     assert_eq!(picker.sidebar_focused_target(), Some(&owner));
 
-    // Folded at first, the Workspace row stands for its one main row and opens it.
-    assert!(!picker.sidebar_context_agents_expanded(&owner));
-    assert!(!shown(&picker));
-    assert_eq!(
-        key(&mut picker, KeyCode::Enter),
-        SidebarIntent::Activate(first_target.selection().unwrap())
-    );
-    // Unfolded, the main row shows beneath it, and the row opens the Workspace.
-    assert_eq!(key(&mut picker, KeyCode::Right), SidebarIntent::None);
+    // From its first Agent on, the Agent rows show beneath the Workspace, whose row opens it.
+    assert!(picker.sidebar_context_agents_expanded(&owner));
     assert!(shown(&picker));
     assert_eq!(
         key(&mut picker, KeyCode::Enter),
         SidebarIntent::Activate(owner.selection().unwrap())
     );
-    // The choice lasts as a second main row comes and goes ...
-    observe_agents_at(&mut picker, vec![first.clone(), second.clone()], 2);
-    assert!(picker.sidebar_context_agents_expanded(&owner));
-    observe_agents_at(&mut picker, vec![first.clone()], 3);
-    assert!(shown(&picker));
-    // ... and so does a fold, which a second main row does not undo.
+    // The person's fold lasts as a second main row comes and goes ...
     assert_eq!(key(&mut picker, KeyCode::Left), SidebarIntent::None);
     assert!(!shown(&picker));
-    observe_agents_at(&mut picker, vec![first, second], 4);
+    observe_agents_at(&mut picker, vec![first.clone(), second.clone()], 2);
     assert!(!picker.sidebar_context_agents_expanded(&owner));
+    observe_agents_at(&mut picker, vec![first.clone()], 3);
+    assert!(!shown(&picker));
+    // ... the folded row still opens the Workspace, never its one Agent ...
+    assert_eq!(
+        key(&mut picker, KeyCode::Enter),
+        SidebarIntent::Activate(owner.selection().unwrap())
+    );
+    // ... and an unfold lasts too.
+    assert_eq!(key(&mut picker, KeyCode::Right), SidebarIntent::None);
+    observe_agents_at(&mut picker, vec![first, second], 4);
+    assert!(picker.sidebar_context_agents_expanded(&owner));
     assert!(picker.request.is_none());
 }
 
@@ -463,7 +462,7 @@ fn one_main_row_starts_folded_behind_its_workspace_and_keeps_the_persons_choice(
 fn unavailable_agent_source_preserves_explicit_collapse_until_context_disappears() {
     let mut picker = picker();
     let context = workspace(1, 21).target;
-    // With two main rows the Workspace starts unfolded, so the toggle is the person's fold.
+    // The Workspace starts unfolded, so the toggle is the person's fold.
     let rows = vec![
         main_agent(context.clone(), 23),
         main_agent(context.clone(), 24),
@@ -494,8 +493,7 @@ fn pointer_disclosure_preserves_manual_viewport_and_focus_while_canceling_old_wh
             machine: Choice::Local,
             target: owner_context,
         };
-        // The person unfolds the Workspace, whose one main row starts folded.
-        assert!(picker.toggle_sidebar_context_agents(&owner));
+        assert!(picker.sidebar_context_agents_expanded(&owner));
         let before_row_count = picker.sidebar_navigation_rows().len();
         let retained = SidebarTarget::Context {
             machine: Choice::Local,
@@ -651,9 +649,10 @@ fn agent_join_uses_choice_session_and_full_context_location_across_colliding_ids
             _ => None,
         })
         .collect::<Vec<_>>();
-    // Each Workspace has one main row, so each starts folded.
+    // Each Workspace starts unfolded; folding each leaves one to show at a time below.
     for owner in &owners {
-        assert!(!picker.sidebar_context_agents_expanded(owner));
+        assert!(picker.sidebar_context_agents_expanded(owner));
+        assert!(picker.toggle_sidebar_context_agents(owner));
     }
     for (choice, context, member) in [
         (Choice::Local, local_workspace, 23_u64),
@@ -866,8 +865,8 @@ fn project_collapse_keeps_independent_latent_agent_disclosure() {
     );
     let project = picker.sidebar_parent(&first).unwrap();
     picker.observe_focus(Choice::Local, Some(workspace(1, 21).target), None);
-    // Each Workspace has one main row and starts folded; the person unfolds the first.
-    assert!(picker.toggle_sidebar_context_agents(&first));
+    // Each Workspace starts unfolded; the person folds the second.
+    assert!(picker.toggle_sidebar_context_agents(&second));
     assert!(picker.focus_sidebar_target(&first));
     assert!(picker.toggle_sidebar_group(&project));
     assert_eq!(picker.sidebar_focused_target(), Some(&project));
@@ -1345,7 +1344,7 @@ fn bounded_sidebar_traces_preserve_identity_focus_and_activation_separation() {
 }
 
 #[test]
-fn simple_workspace_opens_the_main_and_nested_disclosure_reaches_the_exact_child() {
+fn nested_disclosure_reaches_the_exact_child() {
     use crate::machine_agents::checkpoint::MainTerminal;
 
     let mut picker = picker();
@@ -1375,14 +1374,7 @@ fn simple_workspace_opens_the_main_and_nested_disclosure_reaches_the_exact_child
     let child_target = target(&child);
     let other_target = target(&other);
 
-    observe_agents(&mut picker, vec![child.clone(), main.clone()]);
-    assert!(picker.focus_sidebar_target(&owner));
-    assert_eq!(
-        key(&mut picker, KeyCode::Enter),
-        SidebarIntent::Activate(main_target.selection().unwrap())
-    );
-
-    observe_agents_at(&mut picker, vec![other, child, main], 2);
+    observe_agents(&mut picker, vec![other, child, main]);
     let listed = picker.sidebar_navigation_rows();
     let rows: Vec<_> = listed.iter().map(SidebarRow::target).collect();
     let index = rows.iter().position(|row| row == &owner).unwrap();
@@ -1391,21 +1383,9 @@ fn simple_workspace_opens_the_main_and_nested_disclosure_reaches_the_exact_child
         &[main_target.clone(), other_target]
     );
     assert!(!rows.contains(&child_target));
-    let source = picker.sidebar_source();
-    let window = window(&picker, &vec![1; rows.len()], 32, 0);
-    let status = source
-        .drawn(child_target.clone(), SidebarPart::Status, window)
-        .unwrap();
-    assert_eq!(status.status_owner(), Some(&main_target));
-    assert_eq!(
-        picker.sidebar_activation(&status),
-        Some(SidebarActivation::Activate(
-            child_target.selection().unwrap()
-        ))
-    );
     assert!(picker.focus_sidebar_target(&main_target));
     key(&mut picker, KeyCode::Right);
-    assert!(picker.sidebar_activation(&status).is_none());
+    assert_eq!(picker.sidebar_main_expanded(&main_target), Some(true));
     key(&mut picker, KeyCode::Right);
     assert_eq!(picker.sidebar_focused_target(), Some(&child_target));
     key(&mut picker, KeyCode::Left);

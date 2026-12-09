@@ -1,5 +1,6 @@
 //! A folded Workspace shows one line per Panel. Its child glyphs wrap under their first cell. Where
-//! no Panel has a child Agent, its main glyphs share one line instead.
+//! no Panel has a child Agent, its main glyphs share one line instead, and a lone main row is named
+//! there as its own row names it. None of it is a target: the line belongs to its row.
 
 use crate::machine_picker::{PanelAgents, SidebarRow, urgency};
 
@@ -7,6 +8,8 @@ pub(super) struct Status<'a> {
     pub(super) rows: u16,
     pub(super) glyphs: Vec<(u16, u16, SidebarRow<'a>)>,
     pub(super) dividers: Vec<(u16, u16)>,
+    /// The one glyph is a lone main row's, which the line names after it.
+    pub(super) named: bool,
 }
 
 pub(super) fn layout<'a>(
@@ -18,8 +21,18 @@ pub(super) fn layout<'a>(
         rows: 0,
         glyphs: Vec::new(),
         dividers: Vec::new(),
+        named: false,
     };
     if width == 0 || groups.is_empty() {
+        return status;
+    }
+    if include_main
+        && let [group] = groups.as_slice()
+        && group.children.is_empty()
+    {
+        status.glyphs.push((0, 0, group.main()));
+        status.rows = 1;
+        status.named = true;
         return status;
     }
     if include_main && groups.iter().all(|group| group.children.is_empty()) {

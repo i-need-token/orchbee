@@ -215,15 +215,13 @@ on a Workspace row. Project and Recents labels use regular-weight muted text, qu
 and secondary text on a hover, press, current or related fill; Workspace names use primary text
 and descriptive metadata uses secondary text.
 Each Workspace with Agents folds them away on its own, independent of its siblings, and starts
-expanded, except while it has one main row (see [Sidebar Agent discovery](#sidebar-agent-discovery)). While folded, its second line becomes a status line in place of the configured second
-line: the states of its Agents from the complete physical Agent checkpoint, most urgent first
-(Blocked, Error, Done, Working, Idle, Unknown), one cell apart. Every Agent shows: glyphs the line
-cannot hold wrap onto further lines beneath it in the same order, ahead of any configured lines
-after the second. A click on a glyph opens that Agent as its expanded row does, and hovering it
-names that Agent alone, with its state glyph, its state word, and then the identity its expanded
-row shows, which a short row cuts first. A press on a glyph never starts a reorder drag; a
-secondary click opens the Workspace's menu, and the wheel scrolls the sidebar. A one-line
-configured layout gains that second line while folded; configured lines after the second remain. Eligible Project
+expanded from its first Agent on (see [Sidebar Agent discovery](#sidebar-agent-discovery)). While
+folded, a status line follows its configured lines: the states of its Agents from the complete
+physical Agent checkpoint, most urgent first (Blocked, Error, Done, Working, Idle, Unknown), one
+cell apart. Every Agent shows: glyphs the line cannot hold wrap onto further lines beneath it in the
+same order. The status line is part of the Workspace's row and offers nothing of its own: a press
+there selects the Workspace, the secondary button opens the Workspace's menu, and the wheel scrolls
+the sidebar. Eligible Project
 create controls are revealed with the row's other controls, right-aligned, with no overflow-menu slot after them. At 52 columns
 and above they use a localized Create action; narrower sidebars use the fixed three-cell `[+]` icon
 action. Project and Workspace rows never paint or publish an ellipsis button, including during
@@ -396,10 +394,9 @@ edges, and every title paints after that emphasis. Sidebar navigation suppresses
 Multiple-Presentation arrows and their count end the leaf's title line in split and maximized views.
 A bare pane uses the selector at the end of the top strip. Where a pane's main terminal runs on
 another machine than its Tab, its [machine mark](machines.md#machine-marks) follows the title, and
-a bare pane's stands at the strip's end, before the selector. Where every level offers Change
-machine, a press on that mark, in the title or at the strip's end, opens the main terminal's Change
-machine list and the secondary button the pane menu. Selectors and such a mark on a divider line take pointer precedence over that divider;
-other title cells keep the divider's drag target. A pointer resting on a title's
+a bare pane's stands at the strip's end, before the selector. The mark only names its machine;
+Change machine stays in the pane menu. Selectors on a divider line take pointer precedence over
+that divider; other title cells, the mark's included, keep the divider's drag target. A pointer resting on a title's
 text opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives
 a cut name in full; its state glyph names its state and its unread dot unread activity, each only
 while the pointer rests on its cells, and the rest of the title names no glyph. The title records no
@@ -463,16 +460,17 @@ A folded main row shows its sub-Agents' glyphs in urgency order. A folded Worksp
 main a line, with the sub-Agents after a `│` divider; where no main has sub-Agents, the mains'
 glyphs share one line in canonical order instead. Wrapped glyphs align after the divider.
 This summary reads the complete physical checkpoint, keeping waiting states visible through
-Agent filters. Each glyph opens its exact terminal, and the shown terminal's glyph is underlined when its row
-is folded away. Project and Recents headings fold without summarizing the state of their Workspaces.
+Agent filters. The shown terminal's glyph is underlined when its row is folded away. A glyph opens
+nothing of its own: the summary belongs to the row it stands in, a folded main row's to that main
+row and a folded Workspace's to the Workspace. Project and Recents headings fold without
+summarizing the state of their Workspaces.
 
-When there is one main row, the Workspace starts folded and takes its place. Its second line names
-the main terminal and any Agent provider, or shows the main's line of grouped state glyphs when it
-has sub-Agents, while location or branch text joins the first line. Opening the Workspace opens
-that main terminal. Unfolded, the Workspace shows its location again and the main row beneath it,
-as with more main rows. A fold or unfold the person chose lasts while the Workspace exists, through
-main rows that come and go. Loading, unavailable, empty and
-no-match placeholders never become sidebar rows.
+A Workspace shows its Agent rows from its first Agent on, and a fold or unfold the person chose
+lasts while the Workspace exists, through Agents that come and go. Folded, a Workspace whose one
+main row has no sub-Agents names that row on its status line as the row itself does: its state
+glyph, its name and provider, and the mark its row writes. Selecting a Workspace, folded or not,
+opens the Workspace, never one of its terminals. Loading, unavailable, empty and no-match
+placeholders never become sidebar rows.
 
 Agent, Workspace status-line and Tab state glyphs keep completed turns green after focus or reading; only the
 independent unread marker clears. Accepted terminal text, paste, deletion, completion or line-editing
@@ -552,9 +550,8 @@ after its own name in regular weight; when the line is short, a machine name ove
 shortens first, then the Workspace name down to four cells, then the machine name down to `@` and
 four cells, always in its middle so that its last three cells stay. An Agent row or a main
 terminal's row names its machine where it differs from the row above it, as
-[machine marks](machines.md#machine-marks) set out. A press on such a mark, a simple Workspace's
-main terminal's on its second line included, opens that level's Change machine list below the row,
-and the secondary button the row's menu; the pointer on a mark lights its row.
+[machine marks](machines.md#machine-marks) set out. Such a mark only names its machine: a press on
+it is a press on its row.
 Grouped ordinary and Git-worktree-backed Workspaces share the same level; every Workspace
 owns its Agent children. `machine_spaces::Checkpoint` retains Project IDs and labels from
 the same fenced Snapshot as Workspaces, including empty Projects with their own menu and
@@ -598,7 +595,7 @@ focus or selection. Menu, Create, right-click and wheel retain their specialized
 
 | State / event                      | Decision and observable result                                                                                                                                                                                                                                                                                                                                        |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Initial disclosure / Agent arrival | Each Context's Agent list starts expanded, including newly observed Agents, except while it has one main row, when it starts folded. Multiple lists remain open together. An explicit collapse or expansion persists through filtering, Agent absence and arrival, main rows that come and go, and Project collapse while the Context still exists.                   |
+| Initial disclosure / Agent arrival | Each Context's Agent list starts expanded from its first Agent on, including newly observed Agents. Multiple lists remain open together. An explicit collapse or expansion persists through filtering, Agent absence and arrival, and Project collapse while the Context still exists.                                                                                |
 | Context disclosure release         | A matching release toggles only that exact visible Context without activating a terminal or taking keyboard focus. Other lists retain their state. Preserve a manually scrolled viewport, cancel pending wheel geometry and retire the painted hit map and packet tail.                                                                                               |
 | Enter navigation                   | An available Picker enters explicit keyboard ownership, including an empty tree. Retain a valid prior row focus, otherwise reveal the active Context, its visible Project parent or the first row. Entry may precede the first paint.                                                                                                                                 |
 | Arrow / Home / End                 | Move and reveal only the stable keyboard focus among visible rows; do not activate a Context or Agent.                                                                                                                                                                                                                                                                |
@@ -886,8 +883,8 @@ Below 24 rows the list closes up: `[ New Tab ]` and `[«]` on line 0, the Worksp
 Choosing a Tab row selects that Tab and closes the list; choosing a group header collapses or
 expands the group and keeps the list open. `[ « ]`, Esc and `[ New Tab ]` close it; it also closes
 when the window reaches 60 columns, and it opens only in the Mobile tier. The secondary button on a
-row opens the Tab menu (rename, pin, group, close) beside it, as on the strip, and a press on a
-Tab's [machine mark](machines.md#machine-marks) its Change machine list. Dragging a row
+row opens the Tab menu (rename, pin, group, close) beside it, as on the strip; a Tab's
+[machine mark](machines.md#machine-marks) is part of its row. Dragging a row
 reorders through the strip's drag with the same rules: into and out of groups, never across the
 pinned rule. The drop shows as a line between rows, indented when the drop joins a group. The wheel
 scrolls three rows a notch.
@@ -1107,5 +1104,4 @@ Pending and canonical Workspace rows reserve the same nonempty configured token 
 
 ## Sidebar symbol discovery
 
-A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning. A row whose painted line cuts its Workspace name, branch, Agent row or group heading gives the first such name in full, and a default Agent row its whole name and provider; a later line that cuts a name of its own gives that name from its own cells instead. Text that fits offers nothing. A folder's name gives its full directory, cut in the middle if it is still too long, only while the pointer rests on the cells that name it. Glyphs name themselves only under the pointer: an Agent's state glyph names its state, a folded Workspace's status glyph its own Agent, and an unread dot unread activity. The rest of the row names no glyph. A machine mark that opens its level's list names Change machine
-under the pointer. A Workspace's disclosure names Hide Agents or Show Agents. Its `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. A Project's disclosure offers none, group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.
+A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning. A line that cuts its Workspace name, branch, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. A folder's name gives its full directory, cut in the middle if it is still too long, only while the pointer rests on the cells that name it. Glyphs name themselves only under the pointer: an Agent's state glyph names its state, and an unread dot unread activity. The rest of the row names no glyph, and neither a machine mark nor a folded Workspace's status line offers a tooltip. A Workspace's disclosure names Hide Agents or Show Agents. Its `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. A Project's disclosure offers none, group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.

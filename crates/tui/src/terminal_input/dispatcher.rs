@@ -2906,10 +2906,9 @@ impl InputDispatcher {
         self.pointer.invalidate_map_with_port(port);
     }
 
-    /// A second click soon after the first on the same Agent row, or on a simple Workspace's row,
-    /// which stands for its main Agent, is a double-click: on a finished Agent it also tells the
-    /// Session the person saw it finish, as the GUI's double-click does. The row still opens the
-    /// Agent as any click does.
+    /// A second click soon after the first on the same Agent row is a double-click: on a finished
+    /// Agent it also tells the Session the person saw it finish, as the GUI's double-click does.
+    /// The row still opens the Agent as any click does.
     fn acknowledge_on_double_click(
         &mut self,
         view: &ClientView,
@@ -2920,7 +2919,7 @@ impl InputDispatcher {
         use crate::machine_picker::{Choice, SidebarPart, SidebarTarget};
 
         let previous = self.last_agent_click.take();
-        let target = drawn.opened_target();
+        let target = drawn.target();
         if drawn.part() != SidebarPart::Primary || !matches!(target, SidebarTarget::Agent { .. }) {
             return;
         }

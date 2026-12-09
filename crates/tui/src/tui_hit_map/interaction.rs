@@ -36,7 +36,7 @@ pub enum InteractionTarget {
     },
     AgentBoardControl(crate::agent_board::AgentBoardControlTarget),
     Presentation(super::DrawnPresentationTarget),
-    PanelMenu(super::DrawnPresentationTarget, super::PanelMenuKind),
+    PanelMenu(super::DrawnPresentationTarget),
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
 
     Sidebar(crate::machine_picker::DrawnSidebarTarget),
@@ -47,11 +47,6 @@ pub enum InteractionTarget {
     TabCreate(crate::action_menu::DrawnTabCreate),
     TabCreateMenu(crate::action_menu::DrawnTabCreate),
     TabCloseRequest {
-        source: crate::action_menu::DrawnTabCreate,
-        tab: orchbee_workbench_protocol::WorkbenchTabId,
-    },
-    /// A Tab's `@machine` mark, whose presses the pointer's menu owner takes.
-    TabMachine {
         source: crate::action_menu::DrawnTabCreate,
         tab: orchbee_workbench_protocol::WorkbenchTabId,
     },
@@ -114,7 +109,6 @@ impl InteractionTarget {
                 | Self::TabCreate(_)
                 | Self::TabCreateMenu(_)
                 | Self::TabCloseRequest { .. }
-                | Self::TabMachine { .. }
                 | Self::TabStripPage { .. }
         ) {
             return true;
@@ -166,7 +160,7 @@ impl InteractionTarget {
             },
             Self::AgentBoardControl(target) => HitTarget::AgentBoardControl(target.clone()),
             Self::Presentation(target) => HitTarget::Presentation(target.clone()),
-            Self::PanelMenu(target, menu) => HitTarget::PanelMenu(target.clone(), *menu),
+            Self::PanelMenu(target) => HitTarget::PanelMenu(target.clone()),
             Self::HeldRestore(target) => HitTarget::HeldRestore(target.clone()),
             Self::NotificationCard(token) => HitTarget::NotificationCard(*token),
 
@@ -209,18 +203,6 @@ impl InteractionTarget {
                     SidebarPart::Menu => HitTarget::SidebarMenu(target.target().clone()),
                     SidebarPart::Create => HitTarget::CreateMenu(Some(target.target().clone())),
                     SidebarPart::Close => HitTarget::SidebarClose(target.target().clone()),
-                    SidebarPart::Mark => HitTarget::SidebarMark {
-                        target: target.target().clone(),
-                        window: target.window(),
-                    },
-                    SidebarPart::Status => HitTarget::SidebarStatus {
-                        owner: target
-                            .status_owner()
-                            .expect("a status glyph has an owner")
-                            .clone(),
-                        agent: target.target().clone(),
-                        window: target.window(),
-                    },
                 }
             }
             Self::SidebarFixed(target) => {
@@ -237,10 +219,6 @@ impl InteractionTarget {
             Self::TabCreate(target) => HitTarget::TabCreate(target.clone()),
             Self::TabCreateMenu(target) => HitTarget::TabCreateMenu(target.clone()),
             Self::TabCloseRequest { source, tab } => HitTarget::TabCloseRequest {
-                source: source.clone(),
-                tab: tab.clone(),
-            },
-            Self::TabMachine { source, tab } => HitTarget::TabMachine {
                 source: source.clone(),
                 tab: tab.clone(),
             },

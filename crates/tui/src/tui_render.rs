@@ -1654,18 +1654,6 @@ fn render_native_workbench(
         frame
             .buffer_mut()
             .set_line(area.x, area.y, &line, area.width);
-        if let Some((cells, panel)) = machine_marks::clickable(area.x, area.y, &line.spans)
-            .map(|cells| cells.intersection(area))
-            .filter(|cells| !cells.is_empty())
-            .zip(strip_panel)
-        {
-            pane_titles::MainMark {
-                cells,
-                surface: Role::SurfaceStrip,
-                panel,
-            }
-            .record(frame, native, locale, theme, hits);
-        }
     }
     // The Mobile tier's bar stands for the strip and its end controls.
     if areas.tier != ViewportTier::Mobile {
@@ -2430,11 +2418,10 @@ fn render_tab_strip(
                 tabs::groups::StripPart::Tab | tabs::groups::StripPart::Close => {
                     Some(HitTarget::Tab(tab.tab_id().clone()))
                 }
-                tabs::groups::StripPart::Page { .. } | tabs::groups::StripPart::Mark => None,
+                tabs::groups::StripPart::Page { .. } => None,
             }
         };
-        // Close and the paging edge markers are release-activated controls, not Tab gestures, and
-        // a press on a mark opens its Tab's Change machine list.
+        // Close and the paging edge markers are release-activated controls, not Tab gestures.
         let control_target = |index: usize, part: tabs::groups::StripPart| {
             let source = tab_source.clone()?;
             let tab = shown_tab(index)?.tab_id().clone();
@@ -2446,27 +2433,16 @@ fn render_tab_strip(
                     source,
                     start: crate::workbench_state::TabStripStart { tab, header },
                 }),
-                tabs::groups::StripPart::Mark => native
-                    .machine_marks()
-                    .then_some(InteractionTarget::TabMachine { source, tab }),
                 tabs::groups::StripPart::Tab | tabs::groups::StripPart::Header => None,
             }
         };
         let is_control = |part: tabs::groups::StripPart| {
             matches!(
                 part,
-                tabs::groups::StripPart::Close
-                    | tabs::groups::StripPart::Page { .. }
-                    | tabs::groups::StripPart::Mark
+                tabs::groups::StripPart::Close | tabs::groups::StripPart::Page { .. }
             )
         };
-        let control_spec = |part: tabs::groups::StripPart| {
-            InteractionSpec::enabled(if part == tabs::groups::StripPart::Mark {
-                PrimaryContract::Specialized
-            } else {
-                PrimaryContract::ActivateOnRelease
-            })
-        };
+        let control_spec = |_| InteractionSpec::enabled(PrimaryContract::ActivateOnRelease);
         let start = native.tab_strip_start().and_then(|start| {
             Some(tabs::groups::StripStart {
                 index: (0..shown.len()).position(|index| {
