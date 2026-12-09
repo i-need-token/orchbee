@@ -227,7 +227,10 @@ fn run(
     });
     let installs = facts.install == Some(link::InstallFact::Available);
     let mut connection = Connection::<link::Link>::acceptor(facts);
-    connection.set_gates(Gates { install });
+    connection.set_gates(Gates {
+        install,
+        ..Gates::NONE
+    });
     let mut state = State::new(connection, sampler, node);
     state.installs = installs;
     let link = Arc::new(Shared::new(state));

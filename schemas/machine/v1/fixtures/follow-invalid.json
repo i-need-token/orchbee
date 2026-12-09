@@ -1,0 +1,76 @@
+{
+	"cases": [
+		{
+			"name": "hub-follow-version-null",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"follow\",\"id\":7,\"version\":null}",
+			"layer": "encoding"
+		},
+		{
+			"name": "hub-follow-version-invalid",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"follow\",\"id\":7,\"version\":\"\"}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-follow-extra-member",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"follow\",\"id\":7,\"version\":\"1.7.0\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\"}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-follow-result-extra-member",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"follow-result\",\"id\":7,\"outcome\":\"following\",\"version\":\"1.7.0\"}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-follow-failed-without-failure",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"failed\"}}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-follow-installing-with-failure",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"installing\",\"failure\":\"busy\"}}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-follow-without-phase",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"version\":\"1.7.0\"}}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-follow-without-version",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"phase\":\"queued\"}}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-follow-extra-member",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"queued\",\"bytes\":5}}",
+			"layer": "record"
+		}
+	]
+}

@@ -494,6 +494,14 @@ impl super::CliText {
             (Locale::ZhCn, "no-release") => "这台电脑没有适合那台机器系统的这个版本的发布版。",
             (Locale::EnUs, "offline") => "The download failed.",
             (Locale::ZhCn, "offline") => "下载失败。",
+            (Locale::EnUs, "downgrade") => {
+                "The machine runs a newer Orchbee. Update this computer first."
+            }
+            (Locale::ZhCn, "downgrade") => "那台机器运行着更新的 Orchbee。请先更新这台电脑。",
+            (Locale::EnUs, "busy") => {
+                "Another install is under way on the machine. Try again in a moment."
+            }
+            (Locale::ZhCn, "busy") => "那台机器上正有另一个安装在进行。请稍后再试。",
             _ => return None,
         })
     }

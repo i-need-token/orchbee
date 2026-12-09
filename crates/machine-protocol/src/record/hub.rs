@@ -1,11 +1,13 @@
 //! The records of `machine-hub` generation 1, the connection from a TUI, a CLI command, or
 //! Desktop's bundled Client to the hub: the requests and their replies, the state events, the
 //! login episode and its questions, the channel kinds `session` and `route`, the `node` and `relay`
-//! channels of capability `node`, the `capacity` request of capability `capacity`, and the parts of
+//! channels of capability `node`, the `capacity` request of capability `capacity`, the parts of
 //! capability
 //! `install`: the `connect` and `connect-result` member `install`, the `connect-result` member
-//! `tried`, the `machine` members `offer` and `transfer`, and the state `installing`. Without that
-//! capability the members are unknown members and the state an unknown state.
+//! `tried`, the `machine` members `offer` and `transfer`, and the state `installing`, and the parts
+//! of capability `follow`: the `follow` request, its `follow-result`, and the `machine` member
+//! `follow`. Without a capability its members are unknown members, its states an unknown state,
+//! and its request an unknown request.
 //!
 //! A member whose presence depends on a growable value — a state, outcome, or question kind — is
 //! checked against a known value and admitted, then dropped, with a value this build does not
@@ -219,6 +221,13 @@ pub enum Request {
         /// The Machine.
         machine: Option<MachineId>,
     },
+    /// States the product version this connection's Session follows, or that it follows none:
+    /// the hub installs the newest version its live follows name on every managed, enabled
+    /// Machine; capability `follow`.
+    Follow {
+        /// The version, or none to stop following.
+        version: Option<ProductVersion>,
+    },
 }
 
 /// The hub's lifetime state.
@@ -414,11 +423,66 @@ name_enum!(
         /// No release of this version for the remote's system: none held to copy, or none
         /// published to download.
         NoRelease = "no-release",
+        /// The remote's store already holds a higher active version.
+        Downgrade = "downgrade",
+        /// Another install holds the remote store's lock.
+        Busy = "busy",
         /// The release may or may not be active on the remote, or a reason this build does not
         /// know.
         Unknown = "unknown",
     }
 );
+
+impl InstallFailure {
+    /// Whether the hub tries the same version again by itself when the Machine is next online:
+    /// only after an install that found no connection, ended unsettled, or met another install,
+    /// and only once for that version.
+    #[must_use]
+    pub const fn retried(self) -> bool {
+        matches!(self, Self::Offline | Self::Unknown | Self::Busy)
+    }
+}
+
+name_enum!(
+    /// The `follow-result` outcome; it grows with fallback `unknown`.
+    pub enum FollowOutcome {
+        /// The follow is in force; the hub installs on the Machines it can reach a release for.
+        Following = "following",
+        /// The hub is closing.
+        Stopping = "stopping",
+        /// The follow is in force, but no release of that version is reachable for some managed
+        /// Machine's system.
+        Unavailable = "unavailable",
+        /// An outcome this build does not know.
+        Unknown = "unknown",
+    }
+);
+
+/// Where a managed Machine stands in following a version; capability `follow`.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum FollowPhase {
+    /// The hub will install it now or as soon as the attempt under way reaches the Machine.
+    Queued,
+    /// An install of the version runs.
+    Installing,
+    /// The version is installed there and active.
+    Installed,
+    /// The install failed so.
+    Failed(InstallFailure),
+    /// The hub cannot reach the Machine to install it now.
+    Unreachable,
+    /// A phase this build does not know.
+    Unknown,
+}
+
+/// The version a managed Machine follows while it does not yet run it; capability `follow`.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct MachineFollow {
+    /// The version the hub follows.
+    pub version: ProductVersion,
+    /// Where the Machine stands.
+    pub phase: FollowPhase,
+}
 
 name_enum!(
     /// The `disconnect-result` outcome; it grows with fallback `unknown`.
@@ -527,6 +591,8 @@ pub enum Reply {
     StopSession(StopSessionOutcome),
     /// `capacity-result`.
     Capacity(CapacityOutcome),
+    /// `follow-result`.
+    Follow(FollowOutcome),
 }
 
 /// The catalog the hub serves: its machine ids in catalog order, as many as `machines.json` holds.
@@ -988,6 +1054,9 @@ pub struct MachineEvent {
     /// What a `connect` with `install` would install, in `not-installed` and `needs-update` only;
     /// capability `install`.
     pub offer: Option<InstallOffer>,
+    /// The version the hub follows, while the Machine is managed and enabled and does not yet run
+    /// it; capability `follow`. Boxed, since most events carry none.
+    pub follow: Option<Box<MachineFollow>>,
 }
 
 impl MachineEvent {
@@ -1001,6 +1070,15 @@ impl MachineEvent {
                 state => state,
             },
             offer: None,
+            ..self
+        }
+    }
+
+    /// The event as a client without capability `follow` reads it: no `follow` member.
+    #[must_use]
+    pub fn without_follow(self) -> Self {
+        Self {
+            follow: None,
             ..self
         }
     }
@@ -1228,6 +1306,9 @@ const CLAIM: &str = "claim";
 const DISMISS: &str = "dismiss";
 const STOP_SESSION: &str = "stop-session";
 const CAPACITY: &str = "capacity";
+const FOLLOW: &str = "follow";
+/// The `follow` member phases this build knows, each admitting `failure` only as `failed`.
+const FOLLOW_PHASES: [&str; 5] = ["queued", "installing", "installed", "failed", "unreachable"];
 
 const HUB: &str = "hub";
 const CATALOG: &str = "catalog";
@@ -1401,6 +1482,25 @@ struct WireMachine {
     offer: Option<WireOffer>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     transfer: Option<WireTransfer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    follow: Option<WireFollowMember>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct WireFollowMember {
+    version: ProductVersion,
+    phase: Name,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    failure: Option<Name>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct WireFollow {
+    /// Absent to follow no version: no machine record holds `null`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    version: Option<ProductVersion>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -1683,6 +1783,42 @@ fn install_failure(name: &Name) -> InstallFailure {
     InstallFailure::from_name(name.as_str()).unwrap_or(InstallFailure::Unknown)
 }
 
+/// The `machine` member `follow`: `failure` is required with `failed` and refused with any other
+/// phase this build knows; an unknown phase reads as `unknown` and drops it.
+fn decode_follow(wire: WireFollowMember) -> Result<MachineFollow, Refused> {
+    let name = wire.phase.as_str();
+    let phase = match (name, wire.failure) {
+        ("failed", Some(failure)) => FollowPhase::Failed(install_failure(&failure)),
+        ("failed", None) => return Err(Refused),
+        (_, Some(_)) if FOLLOW_PHASES.contains(&name) => return Err(Refused),
+        ("queued", _) => FollowPhase::Queued,
+        ("installing", _) => FollowPhase::Installing,
+        ("installed", _) => FollowPhase::Installed,
+        ("unreachable", _) => FollowPhase::Unreachable,
+        _ => FollowPhase::Unknown,
+    };
+    Ok(MachineFollow {
+        version: wire.version,
+        phase,
+    })
+}
+
+fn encode_follow(follow: &MachineFollow) -> WireFollowMember {
+    let (phase, failure) = match follow.phase {
+        FollowPhase::Queued => ("queued", None),
+        FollowPhase::Installing => ("installing", None),
+        FollowPhase::Installed => ("installed", None),
+        FollowPhase::Failed(failure) => ("failed", Some(Name::literal(failure.as_str()))),
+        FollowPhase::Unreachable => ("unreachable", None),
+        FollowPhase::Unknown => ("unknown", None),
+    };
+    WireFollowMember {
+        version: follow.version.clone(),
+        phase: Name::literal(phase),
+        failure,
+    }
+}
+
 fn encode_connect_result(result: &ConnectResult) -> WireConnectResult {
     let (outcome, remote_version) = match &result.outcome {
         ConnectOutcome::Online { remote_version } => ("online", Some(remote_version.clone())),
@@ -1832,6 +1968,9 @@ fn decode_machine(wire: WireMachine, gates: Gates) -> Result<MachineEvent, Refus
             version: offer.version,
             bytes: offer.bytes,
         }),
+        follow: gated(gates.follow, wire.follow)?
+            .map(|follow| decode_follow(follow).map(Box::new))
+            .transpose()?,
     })
 }
 
@@ -1849,6 +1988,7 @@ fn encode_machine(event: &MachineEvent) -> WireMachine {
             architecture: remote.architecture.clone(),
         }),
         draft: True::when(event.draft),
+        follow: event.follow.as_deref().map(encode_follow),
         ..WireMachine::default()
     };
     match &event.state {
@@ -2145,6 +2285,9 @@ impl Codec for Hub {
             CAPACITY => Request::Capacity {
                 machine: closed::<WireOptionalMachine>(members)?.machine,
             },
+            FOLLOW if gates.follow => Request::Follow {
+                version: closed::<WireFollow>(members)?.version,
+            },
             _ => return Ok(None),
         }))
     }
@@ -2159,6 +2302,7 @@ impl Codec for Hub {
             Request::Dismiss { .. } => DISMISS,
             Request::StopSession { .. } => STOP_SESSION,
             Request::Capacity { .. } => CAPACITY,
+            Request::Follow { .. } => FOLLOW,
         }
     }
 
@@ -2182,6 +2326,9 @@ impl Codec for Hub {
             }
             Request::Capacity { machine } => members_of(&WireOptionalMachine {
                 machine: machine.clone(),
+            }),
+            Request::Follow { version } => members_of(&WireFollow {
+                version: version.clone(),
             }),
         }
     }
@@ -2213,6 +2360,10 @@ impl Codec for Hub {
                     .unwrap_or(StopSessionOutcome::Unknown),
             ),
             CAPACITY => Reply::Capacity(decode_capacity_result(closed(members)?)?),
+            FOLLOW if gates.follow => Reply::Follow(
+                FollowOutcome::from_name(simple(members)?.as_str())
+                    .unwrap_or(FollowOutcome::Unknown),
+            ),
             _ => return Ok(None),
         }))
     }
@@ -2227,6 +2378,7 @@ impl Codec for Hub {
             Reply::Dismiss(_) => DISMISS,
             Reply::StopSession(_) => STOP_SESSION,
             Reply::Capacity(_) => CAPACITY,
+            Reply::Follow(_) => FOLLOW,
         }
     }
 
@@ -2267,6 +2419,7 @@ impl Codec for Hub {
             Reply::Dismiss(outcome) => simple(outcome.as_str()),
             Reply::StopSession(outcome) => simple(outcome.as_str()),
             Reply::Capacity(outcome) => members_of(&encode_capacity_result(outcome)),
+            Reply::Follow(outcome) => simple(outcome.as_str()),
         }
     }
 

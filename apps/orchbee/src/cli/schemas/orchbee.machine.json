@@ -191,6 +191,8 @@
 						"failed",
 						"offline",
 						"no-release",
+						"downgrade",
+						"busy",
 						"unknown"
 					]
 				},
@@ -219,6 +221,8 @@
 											"failed",
 											"offline",
 											"no-release",
+											"downgrade",
+											"busy",
 											"unknown"
 										]
 									}

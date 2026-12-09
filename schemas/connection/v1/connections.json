@@ -80,6 +80,7 @@
 					"name": "catalog-parts",
 					"addedIn": "0.1.0-beta.23"
 				},
+				{ "name": "follow", "addedIn": "0.1.0-beta.31" },
 				{ "name": "install", "addedIn": "0.1.0-beta.27" },
 				{ "name": "node", "addedIn": "0.1.0-beta.27" },
 				{ "name": "sessions", "addedIn": "0.1.0-beta.27" }
@@ -233,6 +234,12 @@
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/catalog-parts.json"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/follow-invalid.json"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/follow.json"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/install-invalid.json"

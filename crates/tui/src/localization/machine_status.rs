@@ -480,6 +480,18 @@ impl Locale {
             (Self::ZhCn, InstallFailure::NoRelease) => {
                 "安装失败：没有适用于那个系统的这个版本的 Orchbee。"
             }
+            (Self::EnUs, InstallFailure::Downgrade) => {
+                "The install failed: that machine runs a newer Orchbee. Update this computer first."
+            }
+            (Self::ZhCn, InstallFailure::Downgrade) => {
+                "安装失败：那台机器运行着更新的 Orchbee，请先更新本机。"
+            }
+            (Self::EnUs, InstallFailure::Busy) => {
+                "The install didn't start: another install is under way there. Try again soon."
+            }
+            (Self::ZhCn, InstallFailure::Busy) => {
+                "安装未开始：那里正有另一个安装在进行，请稍后再试。"
+            }
             (Self::EnUs, InstallFailure::Failed) => "The install failed.",
             (Self::ZhCn, InstallFailure::Failed) => "安装失败。",
         }

@@ -27,10 +27,21 @@ const SESSIONS_INVALID: &str =
 const INSTALL: &str = include_str!("../../../schemas/machine/v1/fixtures/install.json");
 const INSTALL_INVALID: &str =
     include_str!("../../../schemas/machine/v1/fixtures/install-invalid.json");
+const FOLLOW: &str = include_str!("../../../schemas/machine/v1/fixtures/follow.json");
+const FOLLOW_INVALID: &str =
+    include_str!("../../../schemas/machine/v1/fixtures/follow-invalid.json");
 
 /// The gates a fixture file's cases are decoded with: those of capability `install` for its own
-/// files, and none for every other, whose cases hold without it.
-const INSTALL_GATES: Gates = Gates { install: true };
+/// files, those of `install` and `follow` for the follow files, and none for every other, whose
+/// cases hold without them.
+const INSTALL_GATES: Gates = Gates {
+    install: true,
+    follow: false,
+};
+const FOLLOW_GATES: Gates = Gates {
+    install: true,
+    follow: true,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -111,6 +122,7 @@ fn valid_and_boundary_cases_decode_and_re_encode_to_an_equal_value() -> TestResu
         (NODE, Gates::NONE),
         (SESSIONS, Gates::NONE),
         (INSTALL, INSTALL_GATES),
+        (FOLLOW, FOLLOW_GATES),
     ] {
         let fixtures: Cases = serde_json::from_str(source)?;
         assert!(!fixtures.cases.is_empty());
@@ -176,6 +188,7 @@ fn every_invalid_case_is_refused_by_its_first_layer() -> TestResult {
         (NODE_INVALID, Gates::NONE),
         (SESSIONS_INVALID, Gates::NONE),
         (INSTALL_INVALID, INSTALL_GATES),
+        (FOLLOW_INVALID, FOLLOW_GATES),
     ] {
         let fixtures: Cases = serde_json::from_str(source)?;
         assert!(!fixtures.cases.is_empty());

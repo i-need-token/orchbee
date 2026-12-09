@@ -1,0 +1,116 @@
+{
+	"cases": [
+		{
+			"name": "hub-follow-version",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"follow\",\"id\":7,\"version\":\"1.7.0\"}"
+		},
+		{
+			"name": "hub-follow-none",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"follow\",\"id\":7}"
+		},
+		{
+			"name": "hub-follow-result-following",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"follow-result\",\"id\":7,\"outcome\":\"following\"}"
+		},
+		{
+			"name": "hub-follow-result-unavailable",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"follow-result\",\"id\":7,\"outcome\":\"unavailable\"}"
+		},
+		{
+			"name": "hub-follow-result-stopping",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"follow-result\",\"id\":7,\"outcome\":\"stopping\"}"
+		},
+		{
+			"name": "hub-follow-result-unknown-outcome-reads-unknown",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"follow-result\",\"id\":7,\"outcome\":\"postponed\"}"
+		},
+		{
+			"name": "hub-machine-follow-queued",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"remote\":{\"productVersion\":\"1.6.0\",\"platform\":\"linux\",\"architecture\":\"x86_64\"},\"follow\":{\"version\":\"1.7.0\",\"phase\":\"queued\"}}"
+		},
+		{
+			"name": "hub-machine-follow-installing",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"installing\"}}"
+		},
+		{
+			"name": "hub-machine-follow-installed",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"installed\"}}"
+		},
+		{
+			"name": "hub-machine-follow-failed",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"failed\",\"failure\":\"busy\"}}"
+		},
+		{
+			"name": "hub-machine-follow-failed-downgrade",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"failed\",\"failure\":\"downgrade\"}}"
+		},
+		{
+			"name": "hub-machine-follow-failed-unknown-failure-reads-unknown",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"needs-update\",\"cause\":\"remote-too-old\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"failed\",\"failure\":\"quota-exceeded\"}}"
+		},
+		{
+			"name": "hub-machine-follow-unreachable",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"offline\",\"cause\":\"host-unreachable\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"unreachable\"}}"
+		},
+		{
+			"name": "hub-machine-follow-unknown-phase-reads-unknown",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"online\",\"follow\":{\"version\":\"1.7.0\",\"phase\":\"paused\",\"failure\":\"busy\"}}"
+		},
+		{
+			"name": "hub-connect-result-install-busy",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"remote-install-failed\",\"state\":\"needs-update\",\"install\":\"busy\"}"
+		},
+		{
+			"name": "link-close-busy",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "close",
+			"payload": "{\"outcome\":\"busy\"}"
+		}
+	]
+}

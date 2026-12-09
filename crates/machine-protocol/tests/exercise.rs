@@ -372,7 +372,10 @@ fn a_relay_holds_at_most_one_window_per_hop_while_the_far_consumer_stalls() -> T
 fn a_widened_window_holds_across_regrants_of_bytes_taken_before_it() -> TestResult {
     const TOTAL: usize = 12 * 1024 * 1024;
     const WIDE: usize = MAXIMUM_CREDIT as usize;
-    let gates = Gates { install: true };
+    let gates = Gates {
+        install: true,
+        ..Gates::NONE
+    };
     let stream = support::pattern(TOTAL);
     let mut hub = Connection::<Link>::initiator();
     hub.set_gates(gates);
@@ -527,6 +530,7 @@ fn a_state_event_replaces_the_newest_undelivered_event_of_its_subject_in_place()
             remote: None,
             draft: false,
             offer: None,
+            follow: None,
         }))
     };
     let mut hub = Connection::<Hub>::acceptor();

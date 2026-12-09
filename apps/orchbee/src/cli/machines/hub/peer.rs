@@ -461,7 +461,7 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
         }
         // This hub starts no Session on a Machine; only an earlier release's interface asks it to
         // stop one.
-        Request::StopSession { .. } => {
+        Request::StopSession { .. } | Request::Follow { .. } => {
             let _answered = line.lock().connection.unsupported(request);
             return;
         }

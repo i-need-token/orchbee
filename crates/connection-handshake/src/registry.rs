@@ -238,6 +238,11 @@ pub const SESSIONS: &str = "sessions";
 /// to a helper that reports whether it can install. A peer without it never sees an offer.
 pub const INSTALL: &str = "install";
 
+/// The `machine-hub` capability before a Session's Server may name the product version it follows
+/// with the `follow` request, and the hub reports each managed Machine's progress toward it in
+/// the `machine` member `follow`. A hub without it installs only when a `connect` consents.
+pub const FOLLOW: &str = "follow";
+
 /// The `worker-host` capability before a Worker may ask a Host to run a program without a terminal,
 /// which outlives the Worker, and the Host reports its exit with `ProgramExited`.
 pub const BACKGROUND_PROGRAMS: &str = "background-programs";
@@ -429,7 +434,9 @@ impl ConnectionKind {
                 TERMINAL_LIFECYCLE_READ,
             ]),
             Self::Keeper => capability_set(&[PARENT, PROGRAMS, PTY, RECOVERY, REEXEC]),
-            Self::MachineHub => capability_set(&[CAPACITY, CATALOG_PARTS, INSTALL, NODE, SESSIONS]),
+            Self::MachineHub => {
+                capability_set(&[CAPACITY, CATALOG_PARTS, FOLLOW, INSTALL, NODE, SESSIONS])
+            }
             Self::MachineLink => capability_set(&[CAPACITY, INSTALL, NODE]),
         }
     }

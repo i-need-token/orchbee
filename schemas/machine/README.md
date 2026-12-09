@@ -294,15 +294,15 @@ channels without waiting for it.
 | `relay`          | [Relay members](#relay-channel)         | Bytes for one command of the node               | Bytes from that command                              | None             |
 | `files`          | [Relay members](#relay-channel)         | Bytes for the node's File Bar process           | The endpoint's address, then bytes from that process | None             |
 
-| Kind             | `close` outcomes (_grow_, fallback `unknown`)                                                                                                                           | `reset` reasons of its own                              |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `session`        | `ended`, `failed`                                                                                                                                                       | `session-not-running`, `invalid-session`, `unavailable` |
-| `route`          | `replied`                                                                                                                                                               | `too-large`                                             |
-| `ensure-session` | `ready` with boolean `started`, `failed`, `unknown`                                                                                                                     | `invalid-session`                                       |
-| `install`        | `installed`, `present`, `verification-failed`, `platform-mismatch`, `foreign-architecture`, `downgrade`, `store-unwritable`, `disk-full`, `in-use`, `failed`, `unknown` | `too-large`                                             |
-| `node`           | `ended`, `failed`                                                                                                                                                       | `version-mismatch`, `reclaimed`                         |
-| `relay`          | `ended`, `failed`                                                                                                                                                       | None                                                    |
-| `files`          | `ended`, `failed`                                                                                                                                                       | None                                                    |
+| Kind             | `close` outcomes (_grow_, fallback `unknown`)                                                                                                                                   | `reset` reasons of its own                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `session`        | `ended`, `failed`                                                                                                                                                               | `session-not-running`, `invalid-session`, `unavailable` |
+| `route`          | `replied`                                                                                                                                                                       | `too-large`                                             |
+| `ensure-session` | `ready` with boolean `started`, `failed`, `unknown`                                                                                                                             | `invalid-session`                                       |
+| `install`        | `installed`, `present`, `verification-failed`, `platform-mismatch`, `foreign-architecture`, `downgrade`, `store-unwritable`, `disk-full`, `in-use`, `busy`, `failed`, `unknown` | `too-large`                                             |
+| `node`           | `ended`, `failed`                                                                                                                                                               | `version-mismatch`, `reclaimed`                         |
+| `relay`          | `ended`, `failed`                                                                                                                                                               | None                                                    |
+| `files`          | `ended`, `failed`                                                                                                                                                               | None                                                    |
 
 - **`session`.** The helper connects to the Client endpoint of that Session of its own user and
   environment and sends `accept` once connected. It relays bytes unread in both directions; the
@@ -356,7 +356,12 @@ The opener's data is a sequence of records, without padding:
 - `present` means that version is already the active one and was left untouched. `downgrade` means
   the store's active version is higher. `in-use` means another build of the same development or
   test version holds that version's folder, as a file open inside it does on Windows, so it cannot
-  be replaced. A reset, a failed outcome, or a lost link leaves no usable partial version.
+  be replaced. `busy` means another install or update holds the store's lock, and nothing was
+  received; a helper of 0.1.0-beta.30 or earlier closes such a channel with `failed`. A reset, a
+  failed outcome, or a lost link leaves no usable partial version.
+- The channel may open on any link whose `facts` say `install` is available, also on one whose
+  helper serves `node`, `relay` or `files` channels at the same time; those channels go on
+  meanwhile. A link serves one `install` channel at a time.
 - The helper raises its window on this channel to 4,194,304 bytes.
 
 ### Node channel
@@ -582,6 +587,7 @@ The event `machine` replaces everything known about one Machine.
 | `draft`       | `true`                                                                                                           | Exactly for a draft Machine, sent to its owner only                       |
 | `offer`       | `{version, bytes}`, a product version and an optional count: the release a `connect` with `install` installs     | With capability `install`, optional in `not-installed` and `needs-update` |
 | `transfer`    | `{doneBytes, totalBytes}`, counts, `doneBytes` at most `totalBytes`                                              | With capability `install`, optional in `installing`                       |
+| `follow`      | `{version, phase}` and, exactly with phase `failed`, `failure`: [the follow](#follow) of a managed Machine       | With capability `follow`, as the follow section says                      |
 
 | `state`              | Meaning                                                                        | `cause`                                                                                                                                       | `connect` outcome                                                   |
 | -------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -606,7 +612,7 @@ The event `machine` replaces everything known about one Machine.
   [machine receipt](../../apps/orchbee/docs/machines.md#machine-receipt) wherever one exists.
 - To a client without capability `install` the hub reports `connecting` in place of `installing`,
   with its `stage`, and omits `offer`, `transfer`, and the `connect-result` members `install` and
-  `tried`.
+  `tried`. To a client without capability `follow` it omits `follow`.
 - `offer` is present in `not-installed`, and in `needs-update` with cause `remote-too-old`, while
   the hub has a way to install this computer's version on the Machine's platform. Without it a
   `connect` with `install` installs nothing. Its `bytes`, present while the hub holds that release
@@ -666,7 +672,8 @@ The event `machine` replaces everything known about one Machine.
   `local-needs-update`.
 - **`connect-result` member `install`** is a name that _grows_ with fallback `unknown`: why the
   last way tried did not install. It is the remote's own `install` outcome `verification-failed`,
-  `platform-mismatch`, `foreign-architecture`, `store-unwritable`, `disk-full`, `in-use`, or
+  `platform-mismatch`, `foreign-architecture`, `store-unwritable`, `disk-full`, `in-use`,
+  `downgrade`, `busy`, or
   `failed`, where `verification-failed` also names a release this computer downloaded whose feed,
   archive or manifest did not verify; `offline` when the release could not be downloaded, as no
   connection, a timeout, an HTTP error, or a download that ended early, with nothing installed;
@@ -787,6 +794,53 @@ The event `question` goes to the claimant only.
   otherwise it asks the link, one ask per link at a time, and waits at most 2 seconds. `unknown`
   means the Machine did not answer in time or its link lacks capability `capacity`.
 
+### Follow
+
+Requires capability `follow`. A Session's Server states the product version it follows with the
+request `follow`; the hub then installs that version, without a person's `connect`, on every
+managed, enabled Machine, the ones whose catalog record reads `remoteInstall` `managed`.
+
+| Request  | Members                                    | Outcomes                                          |
+| -------- | ------------------------------------------ | ------------------------------------------------- |
+| `follow` | `version`, a product version, when present | `following`, `unavailable`, `stopping`, `unknown` |
+
+- The hub keeps one follow per local Session, the newest request from any live connection of that
+  Session. A `follow` without `version` ends it, and so does the close of the connection whose
+  request set it. The hub follows the newest version among its live follows, across Sessions; a
+  version older than the hub's own installs nothing.
+- `follow-result` `following` says the follow is in force. `unavailable` says it is in force but no
+  release of that version is reachable for the platform of some managed Machine whose platform the
+  hub knows; the hub still installs where it can. `stopping` says the hub is closing. The outcome
+  _grows_ with fallback `unknown`. The hub queues every `machine` event the follow changed on the
+  requesting connection before its `follow-result`.
+- **Sources.** The hub installs its own version from the releases it holds for its own one, and
+  another version from that version's signed folder `versions/<version>` in this computer's store
+  for this computer's platform, from downloads of that version for other platforms, and, in a
+  development or test build, from the signed release folders of that version below
+  `ORCHBEE_MACHINE_INSTALL_RELEASES`.
+- **Where it installs.** On a Machine that is `online`, the hub opens the link's
+  [`install` channel](#install-channel) and sends the release over the link that is up; the
+  Machine stays `online` and its other channels go on. A Machine that lacks the hub's own release,
+  `not-installed` or `needs-update` with cause `remote-too-old`, or one that runs a release older
+  than the followed version and newer than the hub's own, is installed through the copy line the
+  next time an attempt reaches it, as a `connect` with `install` would, and reads `installing`
+  meanwhile. Either way the install activates the version there.
+- **Retries**, per Machine and version, for the hub's life: `offline`, `unknown` and `busy` are
+  tried once more when the Machine is next online, or next reached through the copy line; every
+  other failure is not tried again for that version. A person's `connect` with `install` always
+  tries again.
+- **`machine` member `follow`** is present on a managed, enabled Machine while the hub follows a
+  version and the Machine does not run that version or a newer one. `phase` _grows_ with fallback
+  `unknown`:
+
+| `phase`       | Meaning                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `queued`      | The install starts now or as soon as the attempt under way reaches the Machine                               |
+| `installing`  | An install of the version runs                                                                               |
+| `installed`   | The version is installed and active there; reported until the Machine runs it                                |
+| `failed`      | The install failed with `failure`, a name as the `connect-result` member `install` gives it                  |
+| `unreachable` | No attempt reaches the Machine now: it is offline, waits for a retry or a person, or is not attempted at all |
+
 ## Answer delivery
 
 An answer travels from the client that asked to the question's one-shot endpoint, and from there
@@ -862,13 +916,14 @@ one-time code, or any other answer to a login question.
 | Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                                     | Yes      | —                                |
 | Hub: `session`, `route`; `stop-session`                                                                                      | Yes      | —                                |
 | Hub: `connect` and `connect-result` members `install`, `tried`; `machine` members `offer` and `transfer`; state `installing` | No       | `install` on `machine-hub`       |
+| Hub: `follow` request; `machine` member `follow`                                                                             | No       | `follow` on `machine-hub`        |
 | Hub: `capacity` request                                                                                                      | No       | `capacity` on `machine-hub`      |
 | Hub: a catalog in parts, `catalog` member `more`                                                                             | No       | `catalog-parts` on `machine-hub` |
 | Hub: `node`, `relay` and `files` channels                                                                                    | No       | `node` on `machine-hub`          |
 | Hub: `attach` member `session`; one catalog per local Session                                                                | No       | `sessions` on `machine-hub`      |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists
-`capacity`, `catalog-parts`, `install`, `node`, and `sessions`. A hub without `sessions` serves
+`capacity`, `catalog-parts`, `follow`, `install`, `node`, and `sessions`. A hub without `sessions` serves
 every connection one catalog, and a client without it belongs to `default`. A later channel kind,
 request, event, or member arrives under its own capability name, and a peer without it answers
 `unsupported` or ignores the event. A record of `install` whose capability the answer did not list
@@ -896,6 +951,8 @@ its `direction`, `initiator` or `acceptor`.
 | [`sessions-invalid.json`](v1/fixtures/sessions-invalid.json)           | Cases of capability `sessions`, held to the claim of `invalid.json`                                                                                                            |
 | [`install.json`](v1/fixtures/install.json)                             | Cases of capability `install`, decoded with it, held to the claim of `valid.json`                                                                                              |
 | [`install-invalid.json`](v1/fixtures/install-invalid.json)             | Cases of capability `install`, decoded with it, held to the claim of `invalid.json`                                                                                            |
+| [`follow.json`](v1/fixtures/follow.json)                               | Cases of capability `follow`, decoded with it and with `install`, held to the claim of `valid.json`                                                                            |
+| [`follow-invalid.json`](v1/fixtures/follow-invalid.json)               | Cases of capability `follow`, decoded with it and with `install`, held to the claim of `invalid.json`                                                                          |
 | [`sequences.json`](v1/fixtures/sequences.json)                         | Each is an ordered list of frames with their senders and the verdict of the receiving state machine: accepted, discarded, a reply it must send, or a violation at a named step |
 
 A sequence case names its `connection`, the `machine` under test, `initiator` or `acceptor`, and

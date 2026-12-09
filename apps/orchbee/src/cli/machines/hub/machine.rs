@@ -417,6 +417,7 @@ impl Machine {
             draft: self.owner.is_some(),
             // The release a consenting `connect` would install where the Machine lacks it.
             offer: install::found(&self.state).and(self.offer.clone()),
+            follow: None,
         })
     }
 

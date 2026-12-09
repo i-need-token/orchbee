@@ -13,7 +13,7 @@ use super::{
     attach::{self, Cancel, Link, READ_BUFFER_BYTES, Start},
 };
 use crate::endpoint::LocalStream;
-use orchbee_connection_handshake::{CAPACITY, CapabilitySet, INSTALL, SESSIONS};
+use orchbee_connection_handshake::{CAPACITY, CapabilitySet, FOLLOW, INSTALL, SESSIONS};
 use orchbee_local_runtime::{LogLevel, LogValue, SessionName, log_event};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, Id, Message, ResetReason, SendError, Violation,
@@ -1141,6 +1141,7 @@ fn stated(capabilities: &CapabilitySet, session: &SessionName, request: &Request
 fn serves(capabilities: &CapabilitySet, request: &Request) -> bool {
     match request {
         Request::Capacity { .. } => capabilities.contains(CAPACITY),
+        Request::Follow { .. } => capabilities.contains(FOLLOW),
         _ => true,
     }
 }

@@ -173,12 +173,14 @@ pub enum Outcome {
     /// `install`: another build of the same development or test version is in use there, so it
     /// cannot be replaced.
     InUse,
+    /// `install`: another install holds the store's lock; nothing was installed.
+    Busy,
     /// `ensure-session`: a start was attempted and readiness was not confirmed; `install`: the
     /// release may or may not be active; for every kind, an outcome this build does not know.
     Unknown,
 }
 
-const OUTCOME_NAMES: [&str; 14] = [
+const OUTCOME_NAMES: [&str; 15] = [
     "ended",
     "failed",
     "replied",
@@ -192,6 +194,7 @@ const OUTCOME_NAMES: [&str; 14] = [
     "store-unwritable",
     "disk-full",
     "in-use",
+    "busy",
     "unknown",
 ];
 
@@ -491,6 +494,7 @@ impl Codec for Link {
             ("store-unwritable", None) => Ok(Outcome::StoreUnwritable),
             ("disk-full", None) => Ok(Outcome::DiskFull),
             ("in-use", None) => Ok(Outcome::InUse),
+            ("busy", None) => Ok(Outcome::Busy),
             _ => Ok(Outcome::Unknown),
         }
     }
@@ -510,6 +514,7 @@ impl Codec for Link {
             Outcome::StoreUnwritable => ("store-unwritable", None),
             Outcome::DiskFull => ("disk-full", None),
             Outcome::InUse => ("in-use", None),
+            Outcome::Busy => ("busy", None),
             Outcome::Unknown => ("unknown", None),
         };
         members_of(&WireOutcome {
@@ -548,6 +553,7 @@ impl Codec for Link {
                         | Outcome::StoreUnwritable
                         | Outcome::DiskFull
                         | Outcome::InUse
+                        | Outcome::Busy
                         | Outcome::Failed
                         | Outcome::Unknown
                 )

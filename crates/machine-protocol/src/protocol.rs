@@ -8,7 +8,7 @@
 
 use std::fmt::Debug;
 
-use orchbee_connection_handshake::{CapabilitySet, INSTALL};
+use orchbee_connection_handshake::{CapabilitySet, FOLLOW, INSTALL};
 use serde_json::{Map, Value};
 
 use crate::value::ResetReason;
@@ -22,17 +22,24 @@ pub struct Gates {
     /// hub's `connect` and `connect-result` member `install`, `machine` members `offer` and
     /// `transfer`, and state `installing`.
     pub install: bool,
+    /// Capability `follow`: the hub's `follow` request, its `follow-result`, and the `machine`
+    /// member `follow`.
+    pub follow: bool,
 }
 
 impl Gates {
     /// The baseline: no capability-gated record.
-    pub const NONE: Self = Self { install: false };
+    pub const NONE: Self = Self {
+        install: false,
+        follow: false,
+    };
 
     /// The gates of the capability names an answer lists.
     #[must_use]
     pub fn of(capabilities: &CapabilitySet) -> Self {
         Self {
             install: capabilities.contains(INSTALL),
+            follow: capabilities.contains(FOLLOW),
         }
     }
 }
