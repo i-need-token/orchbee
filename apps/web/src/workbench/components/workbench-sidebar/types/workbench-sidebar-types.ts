@@ -63,6 +63,8 @@ export interface WorkbenchProjectNavigationMessages {
 	readonly workspaceMenuClose: string;
 	readonly workspaceMenuNewProject: string;
 	readonly workspaceMenuRename: string;
+	/** The second line's word, in place of the changes, while a Workspace's other machine is disconnected. */
+	readonly workspaceMachineDisconnected: string;
 	readonly workspaceOptions: string;
 	readonly workspaceRenameTitle: string;
 }

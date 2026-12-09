@@ -99,4 +99,49 @@ describe('DesktopWorkbenchSurfaces', () => {
 		expect(placement?.levels.workspaces).toEqual({ moved: deleted, stayed: 'local' });
 		expect(placement?.rows.map((row) => row.machine)).toEqual(['local']);
 	});
+
+	it('marks only Workspaces on other machines, each disconnected unless online or making its first connection', () => {
+		const states = ['online', 'connecting', 'reconnecting', 'offline', 'needs-login'];
+		const { surfaces } = createSurfaces({
+			machines: {
+				getSnapshot: () => ({
+					catalog: 'read',
+					local: { summary: '' },
+					machines: states.map((state) => ({ color: 'blue', label: state, machine: state, state })),
+					placement: { here: 'Desk', labels: {}, rows: [{ machine: null }] },
+				}),
+				subscribe: () => () => undefined,
+			},
+			snapshot: {
+				navigation: {
+					directories: [
+						{ directoryId: 'here', path: '/Users/a/app', workerId: 'w0' },
+						...states.map((state) => ({
+							directoryId: state,
+							machine: state,
+							path: '/home/a/app',
+							workerId: state,
+						})),
+					],
+					projects: [],
+					workspaces: ['here', ...states].map((id) => ({
+						primaryDirectoryId: id,
+						terminalContextId: id,
+						workspaceId: id,
+					})),
+				},
+				terminalContexts: [],
+			},
+		});
+		const workspaces = surfaces.getSnapshot().marks?.workspaces ?? {};
+		expect(
+			Object.fromEntries(Object.entries(workspaces).map(([id, mark]) => [id, mark.disconnected])),
+		).toEqual({
+			connecting: false,
+			'needs-login': true,
+			offline: true,
+			online: false,
+			reconnecting: true,
+		});
+	});
 });

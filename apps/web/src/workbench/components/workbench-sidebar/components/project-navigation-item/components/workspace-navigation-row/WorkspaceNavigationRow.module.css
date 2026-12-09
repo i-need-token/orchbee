@@ -1,5 +1,5 @@
-/* The column takes the sidebar's width whatever the row holds, so a long name, location or main
-   Agent line ends in an ellipsis instead of widening the row past the sidebar. */
+/* The column takes the sidebar's width whatever the row holds, so a long name, branch or main Agent
+   line ends in an ellipsis instead of widening the row past the sidebar. */
 .workspace {
 	position: relative;
 	display: grid;
@@ -21,16 +21,16 @@
 }
 
 /* A leading column, the Agent rows' state column, starts where the heading's text does, so the name
-   and line 2 align with the Agent titles beneath, and a Workspace no longer reads as its Project.
-   38 px = 4 + 18 + 12 + 4: the name line takes its type's full line height and holds the 18 px
-   tools, 4 px from the top and the end; line 2 runs 4 px under its type's line height, and its
-   text, centered optically, overflows the box but is never clipped. The first line shares its
-   width with visible counts or row tools. The second line spans the row. */
+   and the lines below align with the Agent titles beneath, and a Workspace no longer reads as its
+   Project. 38 px = 4 + 18 + 12 + 4: the name line takes its type's full line height and holds the
+   18 px tools, 4 px from the top and the end; line 2 runs 4 px under its type's line height, and its
+   text, centered optically, overflows the box but is never clipped. A folded Workspace's line 3
+   follows 4 px lower, so the row is 54 px. */
 .row {
 	position: relative;
 	display: grid;
 	min-width: 0;
-	grid-template-columns: minmax(0, 1fr) auto auto;
+	grid-template-columns: minmax(0, 1fr);
 	padding: var(--ob-ref-space-1);
 	padding-inline-start: var(--ob-ref-space-2);
 	border-radius: var(--ob-ref-radius-ui-md);
@@ -49,7 +49,7 @@
 }
 
 /* Current sits one step above hover. A current Workspace whose current Agent row shows beneath it
-   leaves the fill to that row, so one row alone is filled; its name and folder stay primary. */
+   leaves the fill to that row, so one row alone is filled; its name and lead icon stay primary. */
 .row[data-current] {
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-text-primary);
@@ -114,25 +114,26 @@
 }
 
 .line1,
-.line2 {
+.line2,
+.line3 {
 	position: relative;
 	z-index: var(--ob-ref-layer-raised);
-	display: flex;
 	min-width: 0;
 	align-items: center;
-	gap: var(--ob-ref-space-0-5);
-	padding-inline-end: var(--ob-ref-space-1);
 }
 
-/* Line 1 is as tall as its row tools; line 2 is label-xs's 16 px line box less 4 px, so a row is
-   4 + 18 + 12 + 4 = 38 px. */
+/* Line 1 is as tall as its row tools. The name keeps its whole width while the end gives way, down
+   to the least the end keeps, and only then shortens: the end's column takes what the name leaves. */
 .line1 {
-	grid-area: 1 / 1;
+	display: grid;
 	height: var(--ob-ref-size-control-2xs);
+	grid-template-columns: auto minmax(0, max-content) minmax(min-content, 1fr);
 }
 
-.line2 {
-	grid-area: 2 / 1 / 3 / -1;
+/* Lines 2 and 3 are label-xs's 16 px line box less 4 px, and start where the name does. */
+.line2,
+.line3 {
+	display: flex;
 	height: var(--ob-ref-space-3);
 	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
 	color: var(--ob-sys-color-text-muted);
@@ -140,34 +141,52 @@
 	white-space: nowrap;
 }
 
-/* A folded Workspace's status runs onto a further 12 px line, 2 px under the last, for each run of
-   glyphs the width does not hold, so the row grows by 14 px a line. */
-.line2[data-agent-status] {
+/* Line 2 ends where the machine mark above it does. */
+.line2 {
+	padding-inline-end: var(--ob-ref-space-2);
+}
+
+.line3 {
+	margin-block-start: var(--ob-ref-space-1);
+	padding-inline-end: var(--ob-ref-space-1);
+}
+
+/* Folded status runs onto a further 12 px line, 2 px under the last, for each run of glyphs the width
+   does not hold, so the row grows by 14 px a line. */
+.line3[data-agent-status] {
 	height: auto;
 	min-height: var(--ob-ref-space-3);
 }
 
-/* The folder, open while the Agent rows show, leads the name by the Agent rows' 6 px column gap.
-   Under the pointer or focus a Workspace with Agents puts its fold chevron in the folder's place;
-   touch, which has no pointer presence, always shows the chevron. */
+/* The lead icon, a folder that opens while the Agent rows show, or another machine's server in its
+   color, leads the name by the Agent rows' 6 px column gap. Under the pointer or focus a Workspace
+   with Agents puts its fold chevron in the icon's place; touch, which has no pointer presence,
+   always shows the chevron. */
 .lead {
 	position: relative;
 	display: inline-flex;
 	width: var(--ob-ref-size-icon-sm);
 	height: 100%;
-	flex: none;
 	align-items: center;
 	justify-content: center;
-	margin-inline-end: calc(var(--ob-ref-space-1-5) - var(--ob-ref-space-0-5));
-}
-
-.folder {
-	display: inline-flex;
+	margin-inline-end: var(--ob-ref-space-1-5);
 	color: var(--ob-sys-color-icon-secondary);
 }
 
-.row:is([data-current], [data-current-agent-below]) .folder {
+.row:is([data-current], [data-current-agent-below]) .lead {
 	color: var(--ob-sys-color-icon-primary);
+}
+
+.leadIcon {
+	display: inline-flex;
+}
+
+.lead[data-lead='machine'] .leadIcon {
+	color: var(--ob-comp-machine-color);
+}
+
+.lead[data-lead='disconnected'] .leadIcon {
+	color: var(--ob-sys-color-status-warning-text);
 }
 
 .lead .chevron {
@@ -186,7 +205,7 @@
 
 .row:is(:hover, [data-popup-open], :has(:focus-visible), :has(.tool[aria-expanded='true']))
 	.lead:has(.chevron)
-	.folder {
+	.leadIcon {
 	visibility: hidden;
 }
 
@@ -195,26 +214,93 @@
    2 px low, as Segoe UI sets it, and capitals and CJK stay within a pixel. The padding keeps
    ascenders and descenders inside the truncation clip. */
 .name,
-.lineText {
-	min-width: 0;
+.lineText,
+.changes > span,
+.disconnected {
 	padding-block: var(--ob-ref-space-1);
-	overflow: hidden;
 	text-box: trim-both cap alphabetic;
-	text-overflow: ellipsis;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
 	white-space: nowrap;
 }
 
-.endInfo {
-	z-index: var(--ob-ref-layer-raised);
+.name,
+.lineText {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The branch or folder gives way to the changes, which never shrink. */
+.lineText {
+	flex: 0 1 auto;
+}
+
+/* Line 1's end: the machine mark at rest and the row tools under the pointer or focus, stacked in
+   one cell as wide as the wider of the two, so the name keeps its width when the tools appear. The
+   mark's text ends where line 2's does, and the tools 4 px from the row's end (G21). */
+.end {
+	display: grid;
+	min-width: 0;
+	height: 100%;
+	align-items: center;
+	justify-items: end;
+	padding-inline-start: var(--ob-ref-space-2);
+}
+
+.end > * {
+	grid-area: 1 / 1;
+}
+
+.end > [data-slot='workbench-machine-mark'] {
+	margin-inline-end: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-label-xs);
+}
+
+.tools {
 	display: flex;
-	grid-area: 1 / 2;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	visibility: hidden;
+}
+
+.row:not([data-drag-ghost]):is(
+		:hover,
+		[data-popup-open],
+		:has(:focus-visible),
+		:has(.tool[aria-expanded='true'])
+	)
+	.tools {
+	visibility: visible;
+}
+
+.row:not([data-drag-ghost]):is(
+		:hover,
+		[data-popup-open],
+		:has(:focus-visible),
+		:has(.tool[aria-expanded='true'])
+	)
+	.end
+	> [data-slot='workbench-machine-mark'] {
+	visibility: hidden;
+}
+
+/* Line 2's end: the changes, 4 px apart, or the word that says the machine is disconnected. */
+.changes {
+	display: flex;
+	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
-	margin-inline-end: var(--ob-ref-space-1);
-	font: var(--ob-sys-typography-label-xs);
+	margin-inline-start: auto;
+	padding-inline-start: var(--ob-ref-space-2);
 	font-variant-numeric: tabular-nums;
-	pointer-events: none;
+}
+
+.added {
+	color: var(--ob-sys-color-git-added);
+}
+
+.removed {
+	color: var(--ob-sys-color-git-deleted);
 }
 
 .ahead {
@@ -225,38 +311,17 @@
 	color: var(--ob-sys-color-status-warning-text);
 }
 
-/* The row tools end 4 px from the row's end and center on the name line (G21). */
-.tools {
-	z-index: var(--ob-ref-layer-raised);
-	display: flex;
-	grid-area: 1 / 3;
-	align-items: center;
-	gap: var(--ob-ref-space-0-5);
+.disconnected {
+	flex: none;
+	margin-inline-start: auto;
+	padding-inline-start: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-status-warning-text);
 }
 
-.tools .tool {
-	display: none;
-}
-
-.row:not([data-drag-ghost]):is(
-		:hover,
-		[data-popup-open],
-		:has(:focus-visible),
-		:has(.tool[aria-expanded='true'])
-	)
-	.tools
-	.tool,
-:global([data-workbench-touch]) .row:not([data-drag-ghost]) .tool[data-workspace-agent-launch] {
-	display: inline-flex;
-}
-
-:global([data-workbench-touch]) .tool[data-workspace-agent-launch] {
-	order: 1;
-}
-
-.row:is(:hover, [data-popup-open], :has(:focus-visible), :has(.tool[aria-expanded='true']))
-	.endInfo {
-	display: none;
+/* While its machine is disconnected the row dims, all but its lead icon, its machine and the word
+   that says so. */
+.row[data-disconnected] :is(.name, .lineText, .line3) {
+	opacity: var(--ob-sys-opacity-disabled);
 }
 
 .row[data-drag-ghost] .chevron {
@@ -330,13 +395,43 @@
 	visibility: visible;
 }
 
-:global([data-workbench-touch]) .lead:has(.chevron) .folder {
+:global([data-workbench-touch]) .lead:has(.chevron) .leadIcon {
+	visibility: hidden;
+}
+
+/* Touch has no pointer presence, so + always shows: after the mark at rest, and after the other
+   tools, which take the mark's place, under focus or an open menu. */
+:global([data-workbench-touch]) .end {
+	display: flex;
+	gap: var(--ob-ref-space-0-5);
+	justify-content: flex-end;
+}
+
+:global([data-workbench-touch]) .tools {
+	visibility: visible;
+}
+
+:global([data-workbench-touch])
+	.row:not(:hover, [data-popup-open], :has(:focus-visible), :has(.tool[aria-expanded='true']))
+	.tool:not([data-workspace-agent-launch]),
+:global([data-workbench-touch])
+	.row:is(:hover, [data-popup-open], :has(:focus-visible), :has(.tool[aria-expanded='true']))
+	.end
+	> [data-slot='workbench-machine-mark'] {
+	display: none;
+}
+
+:global([data-workbench-touch]) .tool[data-workspace-agent-launch] {
+	order: 1;
+}
+
+:global([data-workbench-touch]) .row[data-drag-ghost] .tools {
 	visibility: hidden;
 }
 
 /* Touch sizes (D18): a Workspace grows by the same 16 px as a one-line row, to 54 px = 12 + 18 + 12
-   + 12, its lines centered in the fill; the end area and the tools follow the name line. Without a
-   second line the name line alone is centered: line 2's 12 px goes to the padding, 18 + 18 + 18. */
+   + 12, its lines centered in the fill; the end follows the name line. Without a second line the
+   name line alone is centered: line 2's 12 px goes to the padding, 18 + 18 + 18. */
 :global([data-workbench-touch]) .row {
 	padding-block: calc(var(--ob-ref-space-1) + var(--ob-ref-space-2));
 }
@@ -347,21 +442,6 @@
 
 :global([data-workbench-touch]) .row:has(> .line2:empty) {
 	padding-block: calc(var(--ob-ref-space-1) + var(--ob-ref-space-2) + var(--ob-ref-space-3) / 2);
-}
-
-/* Simple mode's branch or folder follows the name in quieter text and truncates before it does. */
-.nameLocation {
-	min-width: 0;
-	flex: 0 1000 auto;
-	padding-block: var(--ob-ref-space-1);
-	padding-inline-start: var(--ob-ref-space-1);
-	overflow: hidden;
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
-	text-box: trim-both cap alphabetic;
-	text-overflow: ellipsis;
-	translate: 0 var(--ob-ref-text-icon-center-shift);
-	white-space: nowrap;
 }
 
 /* A folded Workspace stacks one status line per main Agent row, 2 px apart. */

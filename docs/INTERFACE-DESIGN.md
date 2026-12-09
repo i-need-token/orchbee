@@ -123,19 +123,31 @@ text; folding the Agents returns the fill to the Workspace. The current Agent al
 its guide in the selection accent, the GUI's `--ob-sys-color-border-selected` and the TUI's
 `accent-focus`, and stronger primary text; under the pointer an Agent row takes the hover fill.
 While its Agent rows scroll beneath it, a Workspace's row stays at the top of the list, so the list
-always names whose Agents it shows. A double-click on a Done Agent's row, or on the folded
-Workspace row that stands for it, tells the Session the person saw it finish, as typing into its
-terminal does. An Agent state glyph's color names the
+always names whose Agents it shows. A double-click on a Done Agent's row tells the Session the
+person saw it finish, as typing into its terminal does. An Agent state glyph's color names the
 state in both Clients and its shape says whether the Agent is at rest: hollow while idle, a dot
 while the state is unknown, and solid otherwise, wherever it stands and whatever is selected. Where
 a TUI host shows no color, each state keeps a shape of its own instead.
 
 In the sidebar a Workspace's fold control leads its name, in the column of its Agents' state
-glyphs, so the name and its supporting line align with the Agent titles and a Workspace never reads
-as the Project heading above it. The GUI rests that column on a folder, open while the Agent rows
-show, which becomes the fold control under the pointer or focus; the TUI always shows its disclosure
-glyph, since it cannot draw a folder in one cell. A Project or Recents heading shows its fold
-control while folded, and while open only under the pointer or focus.
+glyphs, so the name and its lines below align with the Agent titles and a Workspace never reads as
+the Project heading above it. The GUI rests that column on an icon that says where the Workspace
+runs: a folder on this computer, open while the Agent rows show, a server in the machine's color on
+another machine, and a disconnect sign in the warning color while that machine is disconnected; it
+becomes the fold control under the pointer or focus. The TUI always shows its disclosure glyph,
+since it cannot draw a folder in one cell. A Project or Recents heading shows its fold control while
+folded, and while open only under the pointer or focus.
+
+Both Clients give a Workspace row the same lines. The first holds its name and, at its end, only for
+another machine than this computer, that machine's mark, which gives way before the name. The second
+always shows: the branch, or the folder's own name where it has none, and at its end the lines the
+uncommitted changes add and remove and the commits to push and pull, each only when not zero, or,
+while that machine is disconnected, a word saying so in the warning color, the rest of the row
+dimmed.
+While its Agents are folded, a third line shows them. A Workspace shows its Agent rows from its
+first Agent on until the person folds them. A primary press anywhere on the row selects the
+Workspace, and only its fold control and tools act on their own; a secondary press anywhere on it
+opens the Workspace's menu, never an Agent's.
 
 Focus, hover, press, current context, provisional selection, checked value, availability, and
 operation status are independent facts. Define their combined appearance at the owning surface;

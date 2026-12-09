@@ -6,26 +6,25 @@ import type {
 	WorkbenchWorkspaceLocationSource,
 } from '../../../types/workbench-workspace-location';
 import {
-	workbenchFolderName,
 	workbenchWorkspaceLocationLine,
 	type WorkbenchWorkspaceLocationLine,
 } from '../../../utils/workbench-workspace-location-line';
 
 /** What a Workspace row shows of where it stands. */
 export interface WorkbenchSidebarWorkspaceLocation {
+	/** Lines the uncommitted changes add; the row shows a positive count. */
+	readonly added: number;
 	/** Commits to push; the row shows a positive count. */
 	readonly ahead: number;
 	/** Commits to pull; the row shows a positive count. */
 	readonly behind: number;
-	/** The directory, with home shortened to `~`; the second line's tooltip shows it whole. */
-	readonly directory: string | null;
 	/** The shown counts in words, for the row's accessible name. */
-	readonly divergenceLabel: string | null;
-	/** The directory's own folder name, or `~` for home; null when the directory is unknown. */
-	readonly folderName: string | null;
+	readonly changesLabel: string | null;
 	readonly heldName: string | null;
 	/** The second line: the branch, otherwise the directory's own folder name, or `~` for home. */
 	readonly line: WorkbenchWorkspaceLocationLine | null;
+	/** Lines the uncommitted changes remove; the row shows a positive count. */
+	readonly removed: number;
 }
 
 const NO_LOCATIONS: ReadonlyMap<string, WorkbenchWorkspaceLocation> = new Map();
@@ -52,22 +51,28 @@ export function useWorkbenchSidebarWorkspaceLocations(
 	return React.useMemo(() => {
 		const rows = new Map<string, WorkbenchSidebarWorkspaceLocation>();
 		for (const [workspaceId, location] of locations) {
+			// Unknown counts read as none: the row shows nothing for them, never a zero.
+			const added = location.git?.changes?.added ?? 0;
+			const removed = location.git?.changes?.removed ?? 0;
 			const ahead = location.git?.divergence?.ahead ?? 0;
 			const behind = location.git?.divergence?.behind ?? 0;
 			const counts = [
-				ahead > 0 ? intl.formatMessage(workbenchMessages.workspaceGitAhead, { count: ahead }) : '',
-				behind > 0
-					? intl.formatMessage(workbenchMessages.workspaceGitBehind, { count: behind })
-					: '',
-			].filter((label) => label !== '');
+				[workbenchMessages.workspaceGitAdded, added],
+				[workbenchMessages.workspaceGitRemoved, removed],
+				[workbenchMessages.workspaceGitAhead, ahead],
+				[workbenchMessages.workspaceGitBehind, behind],
+			] as const;
+			const labels = counts.flatMap(([message, count]) =>
+				count > 0 ? [intl.formatMessage(message, { count })] : [],
+			);
 			rows.set(workspaceId, {
+				added,
 				ahead,
 				behind,
-				directory: location.folder,
-				divergenceLabel: counts.length === 0 ? null : counts.join('. '),
-				folderName: location.folder === null ? null : workbenchFolderName(location.folder),
+				changesLabel: labels.length === 0 ? null : labels.join('. '),
 				heldName: location.heldName,
 				line: workbenchWorkspaceLocationLine(location),
+				removed,
 			});
 		}
 		return rows;

@@ -133,10 +133,10 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 			const unsaved = (machine: string): boolean =>
 				machine !== LOCAL_MACHINE && !saved.has(machine);
 			snapshot = {
-				// The levels of this computer's Session name the machines they run on: every Workspace
-				// once a machine is saved, one on a machine no longer saved always, and a lower level
-				// where it differs from the one above.
-				marks: serverMachineMarks(session, rows, view.placement.here),
+				// The levels of this computer's Session name the machines they run on: a Workspace on
+				// another machine than this computer, saying whether that machine is disconnected, and a
+				// lower level where it differs from the one above.
+				marks: serverMachineMarks(session, rows, view.placement.here, view.catalog === 'read'),
 				// Every level changes the machine it runs on once a machine is saved, and also while one
 				// runs on a machine no longer saved, so that it can leave that machine.
 				placement:

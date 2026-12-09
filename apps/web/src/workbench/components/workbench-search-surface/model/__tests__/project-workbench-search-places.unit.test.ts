@@ -131,7 +131,6 @@ function overview(
 			unfoldLabel: 'Unfold',
 		})),
 		projectId: null,
-		simple: false,
 		status: STATUS.working,
 		workspaceId,
 	};
@@ -244,11 +243,7 @@ describe('Workbench search places', () => {
 				shown: {},
 				tabs: {},
 				terminals: {},
-				workspaces: {
-					api: { color: null, name: 'desk' },
-					scratch: { color: null, name: 'build-box' },
-					web: { color: null, name: 'desk' },
-				},
+				workspaces: { scratch: { color: null, disconnected: true, name: 'build-box' } },
 			},
 			placement: {
 				labels: {

@@ -1861,6 +1861,9 @@ function projectWorkbenchNavigationMessages(
 		workspaceMenuClose: intl.formatMessage(workbenchMessages.workspaceMenuClose),
 		workspaceMenuNewProject: intl.formatMessage(workbenchMessages.workspaceMenuNewProject),
 		workspaceMenuRename: intl.formatMessage(workbenchMessages.workspaceMenuRename),
+		workspaceMachineDisconnected: intl.formatMessage(
+			workbenchMessages.workspaceMachineDisconnected,
+		),
 		workspaceOptions: intl.formatMessage(workbenchMessages.workspaceOptions),
 		workspaceRenameTitle: intl.formatMessage(workbenchMessages.workspaceRenameTitle),
 	};

@@ -980,6 +980,24 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Accessible words for the down-arrow count on a sidebar Workspace row: upstream commits its Git branch has not pulled.',
 	},
+	workspaceGitAdded: {
+		id: 'workbench.workspaces.git.added',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.git.added'],
+		description:
+			"Accessible words for the plus count on a sidebar Workspace row: lines its uncommitted changes add, untracked files' lines included.",
+	},
+	workspaceGitRemoved: {
+		id: 'workbench.workspaces.git.removed',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.git.removed'],
+		description:
+			'Accessible words for the minus count on a sidebar Workspace row: lines its uncommitted changes remove.',
+	},
+	workspaceMachineDisconnected: {
+		id: 'workbench.workspaces.machineDisconnected',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.machineDisconnected'],
+		description:
+			"The word at the end of a sidebar Workspace row's second line, in place of its changes, while the other machine the Workspace runs on is disconnected. Short: it shares the line with the branch.",
+	},
 	workspaceSetupDirectoryRefusedInaccessible: {
 		id: 'workbench.workspaces.setup.directoryRefused.inaccessible',
 		defaultMessage:

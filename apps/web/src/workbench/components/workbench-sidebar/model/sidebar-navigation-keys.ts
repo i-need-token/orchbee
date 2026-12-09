@@ -1,6 +1,6 @@
 /**
- * What a sidebar row is to the arrow keys: a group heading, a Workspace, one of its main Agent rows
- * (or, in simple mode, a sub-Agent row at that level), or a sub-Agent row beneath a main Agent row.
+ * What a sidebar row is to the arrow keys: a group heading, a Workspace, one of its main Agent rows,
+ * or a sub-Agent row beneath a main Agent row.
  */
 export type SidebarNavigationRowKind = 'agent' | 'heading' | 'sub-agent' | 'workspace';
 

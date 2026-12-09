@@ -112,8 +112,8 @@ function heldRow(target: HTMLElement): HeldRow {
 }
 
 /**
- * The row that takes the keyboard over from one that left the list, as when a Workspace enters or
- * leaves simple mode: the row that names the same terminal in the same Workspace, else that
+ * The row that takes the keyboard over from one that left the list, as an Agent row does when its
+ * Workspace folds: the row that names the same terminal in the same Workspace, else that
  * Workspace's row.
  */
 function successorRow(root: HTMLElement, held: HeldRow): HTMLElement | null {
@@ -239,13 +239,8 @@ export function useWorkbenchSidebarKeyboard({
 				return true;
 			case 'open': {
 				const kind = rowKind(subject);
-				// Agent navigation hands focus to the Agent's terminal itself, as does a Workspace in
-				// simple mode, which opens its main terminal.
-				if (
-					kind === 'agent' ||
-					kind === 'sub-agent' ||
-					subject.hasAttribute('data-workspace-simple')
-				) {
+				// Agent navigation hands focus to the Agent's terminal itself.
+				if (kind === 'agent' || kind === 'sub-agent') {
 					subject.click();
 					return true;
 				}

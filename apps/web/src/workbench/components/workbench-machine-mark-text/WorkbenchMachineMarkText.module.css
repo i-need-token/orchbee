@@ -16,6 +16,18 @@
 		max-content;
 }
 
+/* At a line's end, apart from the title, the mark has no cap: it shows the whole name while there is
+   room, and shortened keeps more of the name's start, so it still reads. */
+.mark[data-line-end] {
+	max-width: none;
+}
+
+.mark[data-line-end][data-shortens] {
+	grid-template-columns:
+		minmax(var(--ob-comp-workbench-machine-mark-line-end-min-head-inline-size), max-content)
+		max-content;
+}
+
 /* A head narrower than its column's least width sits against the name's end, so a short name reads
    whole. A head that overflows starts at the column's start whatever its alignment, so the ellipsis
    still takes its end. */

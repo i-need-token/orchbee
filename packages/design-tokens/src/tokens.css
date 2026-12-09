@@ -1027,9 +1027,11 @@
 	   color as chosen, set on the element that writes it. */
 	--ob-comp-machine-color: currentcolor;
 	/* A machine's `@name` mark keeps twelve characters before it shortens, as the TUI's does, and
-	   shortened keeps `@`, an ellipsis and its last three characters. */
+	   shortened keeps `@`, an ellipsis and its last three characters. At a line's end, apart from the
+	   title, as on a Workspace row, it keeps about 4em of its start. */
 	--ob-comp-workbench-machine-mark-max-inline-size: 12ch;
 	--ob-comp-workbench-machine-mark-min-head-inline-size: 2em;
+	--ob-comp-workbench-machine-mark-line-end-min-head-inline-size: 4em;
 	--ob-comp-workbench-sidebar-thumb-size: 0px;
 	--ob-comp-workbench-sidebar-thumb-start: 0px;
 	--ob-comp-workbench-sidebar-thumb-opacity: 0;

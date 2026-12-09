@@ -1,30 +1,41 @@
 import type { WorkbenchPanelNode, WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
 
 import type { MachineColor } from '../../machine-color';
-import type { WorkbenchMachineMark, WorkbenchMachineMarks } from '../../workbench';
+import type {
+	WorkbenchMachineMark,
+	WorkbenchMachineMarks,
+	WorkbenchWorkspaceMachineMark,
+} from '../../workbench';
 
 /** A saved machine, as the marks name it. */
 interface MarkedMachine {
 	readonly color: MachineColor;
 	readonly label: string;
 	readonly machine: string;
+	/** Its connection state, as Settings › Machines words it: `online`, `connecting` and others. */
+	readonly state: string;
 }
 
 const LOCAL = 'local';
 
+/** The states in which a saved machine counts as connected: online, or making its first connection. */
+const CONNECTED_STATES: ReadonlySet<string> = new Set(['online', 'connecting']);
+
 /**
  * The `@machine` mark each level of `snapshot` writes where remote nodes run, as the TUI reads the
- * same Snapshot: once `machines` holds a saved machine, every Workspace names its primary
- * Directory's machine, this computer as `here`, and a Workspace on a machine no longer saved names
- * it even while none is; a Tab names its machine where it differs from its
- * Workspace's; a main terminal where its machine differs from its Tab's, and a child terminal where
- * its machine differs from its main terminal's; an Agent row measures a main terminal against its
- * Workspace instead. A machine `machines` no longer holds is named by the start of its identity.
+ * same Snapshot: a Workspace on another machine than this computer names its primary Directory's
+ * machine and says whether that machine is disconnected, while this computer's Workspaces name
+ * none; a Tab names its machine where it differs from its Workspace's, this computer as `here`; a
+ * main terminal where its machine differs from its Tab's, and a child terminal where its machine
+ * differs from its main terminal's; an Agent row measures a main terminal against its Workspace
+ * instead. A machine `machines` no longer holds is named by the start of its identity, and counts
+ * as disconnected only once `catalogRead` says the saved machines were read.
  */
 export function serverMachineMarks(
 	snapshot: WorkbenchSnapshot,
 	machines: readonly MarkedMachine[],
 	here: string,
+	catalogRead: boolean,
 ): WorkbenchMachineMarks {
 	const saved = new Map(machines.map((machine) => [machine.machine, machine]));
 	const markOf = (placement: string): WorkbenchMachineMark => {
@@ -39,9 +50,13 @@ export function serverMachineMarks(
 		navigation.directories.map((directory) => [directory.directoryId, directory]),
 	);
 	const contexts = new Map<string, string>();
+	const workspaces: Record<string, WorkbenchWorkspaceMachineMark> = {};
 	const marks: {
-		-readonly [Level in keyof WorkbenchMachineMarks]: Record<string, WorkbenchMachineMark>;
-	} = { agents: {}, shown: {}, tabs: {}, terminals: {}, workspaces: {} };
+		-readonly [Level in Exclude<keyof WorkbenchMachineMarks, 'workspaces'>]: Record<
+			string,
+			WorkbenchMachineMark
+		>;
+	} = { agents: {}, shown: {}, tabs: {}, terminals: {} };
 	for (const workspace of navigation.workspaces) {
 		const directory =
 			workspace.primaryDirectoryId === null
@@ -49,8 +64,12 @@ export function serverMachineMarks(
 				: directories.get(workspace.primaryDirectoryId);
 		const machine = directory?.machine ?? LOCAL;
 		contexts.set(workspace.terminalContextId, machine);
-		if (machines.length > 0 || machine !== LOCAL) {
-			marks.workspaces[workspace.workspaceId] = markOf(machine);
+		if (machine !== LOCAL) {
+			const state = saved.get(machine)?.state;
+			workspaces[workspace.workspaceId] = {
+				...markOf(machine),
+				disconnected: state === undefined ? catalogRead : !CONNECTED_STATES.has(state),
+			};
 		}
 	}
 	const mark = (
@@ -86,5 +105,5 @@ export function serverMachineMarks(
 			terminalsIn(tab.root, workspace, machine);
 		}
 	}
-	return marks;
+	return { ...marks, workspaces };
 }

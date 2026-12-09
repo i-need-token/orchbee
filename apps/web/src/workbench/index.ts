@@ -32,6 +32,7 @@ export type {
 	WorkbenchMachineRowEnd,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
+	WorkbenchWorkspaceMachineMark,
 } from './types/workbench-other-machines';
 export type {
 	WorkbenchSessionChange,

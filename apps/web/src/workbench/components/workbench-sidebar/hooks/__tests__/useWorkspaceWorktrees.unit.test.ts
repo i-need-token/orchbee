@@ -27,13 +27,13 @@ function location(
 		[
 			WORKSPACE,
 			{
+				added: 0,
 				ahead: 0,
 				behind: 0,
-				directory: null,
-				divergenceLabel: null,
-				folderName: null,
+				changesLabel: null,
 				heldName: null,
 				line,
+				removed: 0,
 			},
 		],
 	]);

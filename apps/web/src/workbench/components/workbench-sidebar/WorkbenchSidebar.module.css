@@ -90,7 +90,7 @@
 	flex-direction: column;
 	flex: 1;
 	min-height: var(--ob-ref-space-0);
-	margin-block-start: var(--ob-ref-space-6);
+	margin-block-start: var(--ob-ref-space-3);
 }
 
 /* Rows keep the sidebar's full width at every scroll position, so the native scrollbar gives way

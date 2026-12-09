@@ -36,7 +36,7 @@ describe('Agent row folds', () => {
 		let folds = reconcile(NO_WORKBENCH_AGENT_ROW_FOLDS, twoRows);
 		expect(folds.unfoldedPanelIds.size).toBe(0);
 		folds = toggleWorkbenchMainAgentRowFold(folds, 'p1');
-		folds = toggleWorkbenchWorkspaceAgentFold(folds, { panels: ['p1', 'p2'], workspaceId: 'a' });
+		folds = toggleWorkbenchWorkspaceAgentFold(folds, 'a');
 		folds = reconcile(folds, layout({ a: ['p2'], b: ['p1', 'p3', 'p4'] }));
 		expect(folds.unfoldedPanelIds).toEqual(new Set(['p1']));
 		expect(folds.foldedWorkspaceIds).toEqual(new Set(['a']));
@@ -45,24 +45,20 @@ describe('Agent row folds', () => {
 	it('forgets the folds of a Panel and a Workspace that no longer exist', () => {
 		let folds = reconcile(NO_WORKBENCH_AGENT_ROW_FOLDS, layout({ a: ['p1', 'p2'], b: ['p3'] }));
 		folds = toggleWorkbenchMainAgentRowFold(folds, 'p1');
-		folds = toggleWorkbenchWorkspaceAgentFold(folds, { panels: ['p3'], workspaceId: 'b' });
+		folds = toggleWorkbenchWorkspaceAgentFold(folds, 'b');
 		folds = reconcile(folds, layout({ a: ['p2', 'p5'] }));
 		expect(folds.unfoldedPanelIds.size).toBe(0);
-		expect(folds.unfoldedWorkspaceIds.size).toBe(0);
+		expect(folds.foldedWorkspaceIds.size).toBe(0);
 	});
 
-	it('turns over what a Workspace shows, folded at first with one main Agent row, and keeps that choice as rows come and go', () => {
-		const one = { panels: ['p1'], workspaceId: 'a' };
-		const two = { panels: ['p1', 'p2'], workspaceId: 'a' };
-		let folds = toggleWorkbenchWorkspaceAgentFold(NO_WORKBENCH_AGENT_ROW_FOLDS, one);
-		expect(folds.unfoldedWorkspaceIds).toEqual(new Set(['a']));
-		folds = reconcile(folds, layout({ a: two.panels }));
-		folds = toggleWorkbenchWorkspaceAgentFold(folds, two);
+	it('shows the Agent rows of a Workspace from its first one on, and keeps the fold the person chose as rows come and go', () => {
+		let folds = reconcile(NO_WORKBENCH_AGENT_ROW_FOLDS, layout({ a: ['p1'] }));
+		expect(folds.foldedWorkspaceIds.has('a')).toBe(false);
+		folds = toggleWorkbenchWorkspaceAgentFold(folds, 'a');
+		folds = reconcile(folds, layout({ a: ['p1', 'p2'] }));
+		folds = reconcile(folds, layout({ a: ['p2'] }, { p1: 'a' }));
 		expect(folds.foldedWorkspaceIds).toEqual(new Set(['a']));
-		expect(folds.unfoldedWorkspaceIds.size).toBe(0);
-		folds = reconcile(folds, layout({ a: one.panels }, { p2: 'a' }));
-		folds = toggleWorkbenchWorkspaceAgentFold(folds, one);
-		expect(folds.unfoldedWorkspaceIds).toEqual(new Set(['a']));
+		folds = toggleWorkbenchWorkspaceAgentFold(folds, 'a');
 		expect(folds.foldedWorkspaceIds.size).toBe(0);
 	});
 

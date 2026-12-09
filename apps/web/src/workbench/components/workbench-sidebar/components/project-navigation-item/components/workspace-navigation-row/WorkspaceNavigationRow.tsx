@@ -2,13 +2,15 @@ import {
 	ContextMenu,
 	ContextMenuTrigger,
 	ProductIcon,
+	type ProductIconName,
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from '@orchbee/ui/components';
-import type { MouseEvent, PointerEvent, ReactNode } from 'react';
+import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { machineColorValue } from '../../../../../../../machine-color';
 import type {
 	ProjectWorkspaceState,
 	WorkbenchWorkspace,
@@ -17,8 +19,15 @@ import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-
 import type { WorkbenchAgentNavigationInput } from '../../../../../../model/project-workbench-agent-overview';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../../../model/workbench-terminal-location-activation';
 import type { WorkbenchActionMenuEntry } from '../../../../../../types/workbench-action-menu';
-import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../../../types/workbench-agent-overview';
-import { workbenchWorkspaceLineBesideName } from '../../../../../../utils/workbench-workspace-location-line';
+import type {
+	WorkbenchMainAgentRowView,
+	WorkbenchWorkspaceAgentOverviewView,
+} from '../../../../../../types/workbench-agent-overview';
+import type {
+	WorkbenchMachineMark,
+	WorkbenchWorkspaceMachineMark,
+} from '../../../../../../types/workbench-other-machines';
+import type { WorkbenchAgentRowMenuHandlers } from '../../../../../../utils/workbench-agent-row-menu';
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkspaceAgentMenu } from '../../../../hooks/useWorkspaceAgentMenu';
@@ -44,33 +53,60 @@ import { WorkspaceAgentLaunchMenu } from '../workspace-agent-launch-menu/Workspa
 import { WorkspaceAgentList } from '../workspace-agent-list/WorkspaceAgentList';
 import { WorkspaceAgentStatusLine } from '../workspace-agent-status-line/WorkspaceAgentStatusLine';
 import { WorkspaceMainAgentLine } from '../workspace-main-agent-line/WorkspaceMainAgentLine';
-import {
-	buildWorkbenchAgentRowMenu,
-	type WorkbenchAgentRowMenuHandlers,
-	workbenchAgentRowMenuSubject,
-} from '../../../../../../utils/workbench-agent-row-menu';
-import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import styles from './WorkspaceNavigationRow.module.css';
 
-/** Clears the second line, so a cut name's tooltip opens below the whole row. */
-const NAME_TOOLTIP_OFFSET = 20;
 /** Ends the File Bar's group at the head of the menu. */
 const FILE_BAR_SEPARATOR: WorkbenchActionMenuEntry = {
 	id: 'file-bar-separator',
 	kind: 'separator',
 };
 
+/** What leads the name: this computer's folder, another machine's server, or its disconnect sign. */
+type WorkspaceLead = 'disconnected' | 'folder' | 'machine';
+
 /**
- * A Workspace's Agents in words. Folded, the row speaks for its hidden rows: every state its second
- * line shows. In simple mode the row speaks for its main Agent row.
+ * A Workspace's Agents in words. Folded, the row speaks for its hidden rows: the one main Agent row
+ * its third line names, or every state the line shows.
  */
-function workspaceAgentSummary(overview: WorkbenchWorkspaceAgentOverviewView): string {
-	const simpleRow = overview.simple ? overview.mainRows[0] : undefined;
-	if (simpleRow !== undefined) return simpleRow.accessibleLabel;
+function workspaceAgentSummary(
+	overview: WorkbenchWorkspaceAgentOverviewView,
+	mainLineRow: WorkbenchMainAgentRowView | undefined,
+): string {
+	if (mainLineRow !== undefined) return mainLineRow.accessibleLabel;
 	if (overview.expanded) {
 		return `${overview.countLabel}. ${overview.agentLabel}: ${overview.status.status}`;
 	}
 	return `${overview.countLabel}. ${overview.agentLabel}: ${overview.foldedStatusLabel}`;
+}
+
+function leadIcon(lead: WorkspaceLead, expanded: boolean): ProductIconName {
+	if (lead === 'machine') return 'machine';
+	if (lead === 'disconnected') return 'debug-disconnect';
+	return expanded ? 'folder-opened' : 'folder';
+}
+
+/**
+ * The second line's end: the lines uncommitted changes add and remove, then the commits to push and
+ * to pull, each where it is not zero.
+ */
+function WorkspaceChanges({
+	location,
+}: {
+	readonly location: WorkbenchSidebarWorkspaceLocation | undefined;
+}): ReactNode {
+	const { added = 0, ahead = 0, behind = 0, removed = 0 } = location ?? {};
+	if (added === 0 && removed === 0 && ahead === 0 && behind === 0) return null;
+	// Git's colors tell added lines from removed ones, and commits to push read as success and
+	// commits to pull as a caution, as in common Git tools; the signs and arrows tell them apart
+	// without color, and the row's accessible name says them in words.
+	return (
+		<span aria-hidden='true' className={styles['changes']}>
+			{added > 0 ? <span className={styles['added']}>+{added}</span> : null}
+			{removed > 0 ? <span className={styles['removed']}>−{removed}</span> : null}
+			{ahead > 0 ? <span className={styles['ahead']}>↑{ahead}</span> : null}
+			{behind > 0 ? <span className={styles['behind']}>↓{behind}</span> : null}
+		</span>
+	);
 }
 
 interface WorkspaceNavigationRowProps {
@@ -90,10 +126,8 @@ interface WorkspaceNavigationRowProps {
 	readonly deleteWorkspace: (workspaceId: string) => void;
 	/** Held by a drag: it stands where it would land, its disclosure and Agent rows tucked away. */
 	readonly dragging: boolean;
-	/**
-	 * The mark that follows the name: the Workspace's own machine once the Session has saved one.
-	 */
-	readonly machineMark: WorkbenchMachineMark | null;
+	/** The machine the Workspace runs on where it is another than this computer; line 1 ends with it. */
+	readonly machineMark: WorkbenchWorkspaceMachineMark | null;
 	readonly location: WorkbenchSidebarWorkspaceLocation | undefined;
 	readonly menuFocus: ProjectNavigationMenuFocus;
 	readonly messages: WorkbenchProjectNavigationMessages;
@@ -115,16 +149,17 @@ interface WorkspaceNavigationRowProps {
 }
 
 /**
- * One Workspace: a folder, open while its Agent rows show, then the name, and beneath it the branch
- * or folder, or folded, its main Agent rows' status lines: one per row, or all their glyphs on one
- * line where none has sub-Agents. Under the pointer or focus a Workspace with Agents shows its fold
- * chevron in the folder's place. Folded with exactly one main Agent row, as it starts, it is in
- * simple mode: the branch or folder moves after the name, the second line names the main terminal,
- * or lists its glyph and its sub-Agents', a click opens the main terminal, and a double-click while
- * its Agent's turn is finished marks that turn as seen. The end area is reserved at all times, so
- * the name truncates at one width; it holds ↑↓ at rest, and ⋯ and × under the
- * pointer or focus. Where Change machine is offered, a press on the Workspace's machine mark opens
- * its Change machine list beneath it, and one on the main terminal's mark that terminal's.
+ * One Workspace in two lines, and a third while its Agents are folded. Line 1 leads with a folder,
+ * open while the Agent rows show, or on another machine than this computer with a server in that
+ * machine's color, which a disconnect sign in the warning color replaces while the machine is
+ * disconnected; under the pointer or focus a Workspace with Agents shows its fold chevron there.
+ * The name follows, and another machine's name ends the line; under the pointer or focus the row
+ * tools take its place, in room kept for the wider of the two, so the name keeps its width. Line 2
+ * names the branch, else the folder, and ends with the lines uncommitted changes add and remove and
+ * the commits to push and pull, or with the word for a disconnected machine, which dims the rest of
+ * the row. Line 3 holds the folded Agents: the one main Agent row's glyph and title, or the main
+ * rows' status lines. Only the fold chevron and the tools act on their own: a press anywhere else
+ * selects the Workspace, and a right-click anywhere opens its menu.
  */
 export function WorkspaceNavigationRow({
 	active,
@@ -154,16 +189,16 @@ export function WorkspaceNavigationRow({
 	worktrees,
 	machineMark,
 }: WorkspaceNavigationRowProps): ReactNode {
+	// The tooltip of a cut name opens under the whole row, clear of its lower lines.
+	const rowReference = useRef<HTMLDivElement>(null);
 	const expanded = agentOverview?.expanded ?? false;
 	// Every Workspace with Agent rows folds them.
 	const foldable = agentOverview !== undefined;
-	// Folded with one main Agent row, the Workspace row stands for that row.
-	const simpleRow = agentOverview?.simple === true ? agentOverview.mainRows[0] : undefined;
-	const simpleAgent = simpleRow?.main.kind === 'agent' ? simpleRow.main : undefined;
-	// A folded Workspace's second line lists its rows' states in place of its location, or names its
-	// one main terminal where that has no sub-Agents.
 	const folded = foldable && !expanded;
-	const mainLineRow = simpleRow?.subRows.length === 0 ? simpleRow : undefined;
+	// Folded, the third line names the one main Agent row where it has no sub-Agents, and otherwise
+	// lists the main rows' states.
+	const onlyRow = agentOverview?.mainRows.length === 1 ? agentOverview.mainRows[0] : undefined;
+	const mainLineRow = folded && onlyRow?.subRows.length === 0 ? onlyRow : undefined;
 	// Main Agent rows without sub-Agents share one status line.
 	const singleStatusLine =
 		folded && agentOverview.mainRows.every((row) => row.subRows.length === 0);
@@ -181,11 +216,16 @@ export function WorkspaceNavigationRow({
 	const name = location?.heldName ?? workspace.name;
 	const startTarget = { id: workspace.id, name };
 	const agentsUnavailable = agentMenu?.unavailable(workspace.id);
-	// A branch that repeats the name, as a worktree named after its branch does, gives way to the
-	// folder, as in the TUI.
-	const line = workbenchWorkspaceLineBesideName(location, name);
-	const ahead = location?.ahead ?? 0;
-	const behind = location?.behind ?? 0;
+	const line = location?.line?.text ?? null;
+	const disconnected = machineMark?.disconnected === true;
+	let lead: WorkspaceLead = 'folder';
+	let leadColor: string | undefined;
+	if (machineMark !== null) {
+		lead = disconnected ? 'disconnected' : 'machine';
+		// A machine no longer saved has no color: its server takes the folder's.
+		if (!disconnected && machineMark.color !== null)
+			leadColor = machineColorValue(machineMark.color);
+	}
 	// A Workspace Git lists as a linked worktree stays with its repository.
 	const machineEntry = machineMenu?.submenu(startTarget, worktrees.removal.length > 0);
 	const menuEntries: readonly WorkbenchActionMenuEntry[] = [
@@ -222,29 +262,13 @@ export function WorkspaceNavigationRow({
 		// Discovery only ever appends this row, so no row above it moves.
 		...worktrees.removal,
 	];
-	// The whole row opens the Workspace; its chevron and tools act on their own, and portaled menus
-	// and tooltips sit outside the row.
-	const pressesRow = (event: MouseEvent<HTMLDivElement>) => {
-		if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) {
-			return false;
-		}
-		const control = event.target.closest('button');
-		return control === null || control.hasAttribute('data-sidebar-nav');
-	};
+	// A press anywhere on the row selects the Workspace; its chevron and tools act on their own, and
+	// portaled menus and tooltips sit outside the row.
 	const activate = (event: MouseEvent<HTMLDivElement>) => {
-		if (!pressesRow(event)) return;
-		// In simple mode the Workspace row stands for its main terminal.
-		if (simpleRow !== undefined) {
-			navigateTerminal(simpleRow.main.presentationId, simpleRow.main.kind === 'terminal');
-			return;
-		}
+		if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
+		const control = event.target.closest('button');
+		if (control !== null && !control.hasAttribute('data-sidebar-nav')) return;
 		activateWorkspace(workspace.id, event.detail > 0 ? 'pointer' : 'other');
-	};
-	// As on its Agent's own row, a double-click marks a finished turn as seen.
-	const acknowledge = (event: MouseEvent<HTMLDivElement>) => {
-		if (simpleAgent?.finished === true && pressesRow(event)) {
-			acknowledgeAgentCompletion?.(simpleAgent.presentationId);
-		}
 	};
 	return (
 		<li
@@ -267,13 +291,14 @@ export function WorkspaceNavigationRow({
 					<ContextMenuTrigger
 						render={
 							<div
+								ref={rowReference}
 								className={styles['row']}
 								data-current={(active && !currentAgentBelow) || undefined}
 								data-current-agent-below={currentAgentBelow || undefined}
+								data-disconnected={disconnected || undefined}
 								data-navigation-reorder-row='true'
 								onClick={activate}
 								onContextMenuCapture={suppressDuplicateNavigationContextMenu}
-								onDoubleClick={acknowledge}
 								onKeyDown={(event) =>
 									handleNavigationRowKeyDown(event, () => showWorkspaceRename(workspace.id))
 								}
@@ -286,150 +311,66 @@ export function WorkspaceNavigationRow({
 							aria-keyshortcuts={navigationRowAriaKeyShortcuts}
 							aria-label={[
 								name,
-								folded && simpleRow === undefined ? null : line,
-								location?.divergenceLabel,
-								agentOverview === undefined ? null : workspaceAgentSummary(agentOverview),
+								machineMark === null ? null : `@${machineMark.name}`,
+								line,
+								disconnected ? messages.workspaceMachineDisconnected : location?.changesLabel,
+								agentOverview === undefined
+									? null
+									: workspaceAgentSummary(agentOverview, mainLineRow),
 							]
 								.filter((part) => typeof part === 'string')
 								.join('. ')}
 							className={styles['rowMain']}
 							data-sidebar-nav='workspace'
-							data-workspace-simple={simpleRow === undefined ? undefined : ''}
 							data-slot='workbench-sidebar-workspace'
 							tabIndex={-1}
 							type='button'
 						/>
 						<span className={styles['line1']}>
-							<span className={styles['lead']}>
-								<span className={styles['folder']}>
-									<ProductIcon name={expanded ? 'folder-opened' : 'folder'} />
+							<span
+								className={styles['lead']}
+								data-lead={lead}
+								style={{ '--ob-comp-machine-color': leadColor }}
+							>
+								<span className={styles['leadIcon']}>
+									<ProductIcon name={leadIcon(lead, expanded)} />
 								</span>
 								{!foldable || dragging ? null : (
-									<Tooltip>
-										<TooltipTrigger
-											render={
-												<button
-													aria-expanded={expanded}
-													data-sidebar-fold=''
-													aria-label={
-														expanded ? agentOverview.collapseLabel : agentOverview.expandLabel
-													}
-													className={styles['chevron']}
-													data-navigation-reorder-excluded='true'
-													tabIndex={-1}
-													type='button'
-													onClick={() => toggleWorkspaceAgents(workspace.id)}
-												/>
-											}
-										>
-											<span className={styles['chevronIcon']} data-open={expanded || undefined}>
-												<ProductIcon name='chevron-right' size='disclosure' />
-											</span>
-										</TooltipTrigger>
-										<TooltipContent side='bottom'>
-											{expanded ? agentOverview.collapseLabel : agentOverview.expandLabel}
-										</TooltipContent>
-									</Tooltip>
+									<button
+										aria-expanded={expanded}
+										aria-label={expanded ? agentOverview.collapseLabel : agentOverview.expandLabel}
+										className={styles['chevron']}
+										data-navigation-reorder-excluded='true'
+										data-sidebar-fold=''
+										tabIndex={-1}
+										type='button'
+										onClick={() => toggleWorkspaceAgents(workspace.id)}
+									>
+										<span className={styles['chevronIcon']} data-open={expanded || undefined}>
+											<ProductIcon name='chevron-right' size='disclosure' />
+										</span>
+									</button>
 								)}
 							</span>
 							<SidebarTruncationTooltip
+								clears={rowReference}
 								content={name}
 								render={<span className={styles['name']} />}
-								sideOffset={NAME_TOOLTIP_OFFSET}
 							>
 								{name}
 							</SidebarTruncationTooltip>
-							{simpleRow !== undefined && line !== null ? (
-								<Tooltip disabled={(location?.directory ?? null) === null}>
-									<TooltipTrigger render={<span className={styles['nameLocation']} />}>
-										{line}
-									</TooltipTrigger>
-									<TooltipContent align='start' side='bottom'>
-										{location?.directory}
-									</TooltipContent>
-								</Tooltip>
-							) : null}
-							{machineMark === null ? null : (
-								<WorkbenchMachineMarkText besideGlyph mark={machineMark} />
-							)}
-						</span>
-						<span className={styles['line2']} data-agent-status={folded ? '' : undefined}>
-							{folded && mainLineRow === undefined && singleStatusLine ? (
-								<WorkspaceAgentStatusLine
-									glyphs={agentOverview.mainRows.map((row) => row.mainGlyph)}
-								/>
-							) : null}
-							{folded && !singleStatusLine ? (
-								<span className={styles['statusLines']}>
-									{agentOverview.mainRows.map((row) => (
-										<WorkspaceAgentStatusLine
-											key={row.panelId}
-											glyphs={row.subGlyphs}
-											main={row.mainGlyph}
-										/>
-									))}
-								</span>
-							) : null}
-							{mainLineRow === undefined ? null : (
-								<WorkspaceMainAgentLine
-									mark={agentMarks?.[mainLineRow.main.presentationId]}
-									menuEntries={buildWorkbenchAgentRowMenu(
-										workbenchAgentRowMenuSubject(mainLineRow.main),
-										messages,
-										menuHandlers,
-									)}
-									row={mainLineRow}
-								/>
-							)}
-							{!folded && line !== null ? (
-								<Tooltip disabled={(location?.directory ?? null) === null}>
-									<TooltipTrigger render={<span className={styles['lineText']} />}>
-										{line}
-									</TooltipTrigger>
-									<TooltipContent align='start' side='bottom'>
-										{location?.directory}
-									</TooltipContent>
-								</Tooltip>
-							) : null}
-						</span>
-						{ahead > 0 || behind > 0 ? (
-							// Commits to push read as success and commits to pull as a caution, as in common Git
-							// tools; the arrows tell them apart without color.
-							<span aria-hidden='true' className={styles['endInfo']}>
-								{ahead > 0 ? <span className={styles['ahead']}>↑{ahead}</span> : null}
-								{behind > 0 ? <span className={styles['behind']}>↓{behind}</span> : null}
-							</span>
-						) : null}
-						<span className={styles['tools']}>
-							{agentMenu !== undefined && agentsUnavailable !== undefined ? (
-								// Dimmed, it says why no Agent starts here and opens nothing.
-								<Tooltip>
-									<TooltipTrigger
-										render={
-											<button
-												aria-disabled
-												aria-label={`${agentMenu.label}: ${name}`}
-												className={styles['tool']}
-												data-navigation-reorder-excluded='true'
-												data-workspace-agent-launch=''
-												tabIndex={-1}
-												type='button'
-											/>
-										}
-									>
-										<ProductIcon name='add' />
-									</TooltipTrigger>
-									<TooltipContent side='bottom'>{agentsUnavailable}</TooltipContent>
-								</Tooltip>
-							) : null}
-							{agentMenu !== undefined && agentsUnavailable === undefined ? (
-								<Tooltip>
-									<WorkspaceAgentLaunchMenu
-										menu={agentMenu}
-										trigger={
+							<span className={styles['end']}>
+								{machineMark === null ? null : (
+									<WorkbenchMachineMarkText besideGlyph lineEnd mark={machineMark} />
+								)}
+								<span className={styles['tools']}>
+									{agentMenu !== undefined && agentsUnavailable !== undefined ? (
+										// Dimmed, it says why no Agent starts here and opens nothing.
+										<Tooltip>
 											<TooltipTrigger
 												render={
 													<button
+														aria-disabled
 														aria-label={`${agentMenu.label}: ${name}`}
 														className={styles['tool']}
 														data-navigation-reorder-excluded='true'
@@ -438,60 +379,126 @@ export function WorkspaceNavigationRow({
 														type='button'
 													/>
 												}
+											>
+												<ProductIcon name='add' />
+											</TooltipTrigger>
+											<TooltipContent side='bottom'>{agentsUnavailable}</TooltipContent>
+										</Tooltip>
+									) : null}
+									{agentMenu !== undefined && agentsUnavailable === undefined ? (
+										<Tooltip>
+											<WorkspaceAgentLaunchMenu
+												menu={agentMenu}
+												trigger={
+													<TooltipTrigger
+														render={
+															<button
+																aria-label={`${agentMenu.label}: ${name}`}
+																className={styles['tool']}
+																data-navigation-reorder-excluded='true'
+																data-workspace-agent-launch=''
+																tabIndex={-1}
+																type='button'
+															/>
+														}
+													/>
+												}
+												triggerContent={<ProductIcon name='add' />}
+												workspace={startTarget}
 											/>
-										}
-										triggerContent={<ProductIcon name='add' />}
-										workspace={startTarget}
-									/>
-									<TooltipContent side='bottom'>{agentMenu.label}</TooltipContent>
-								</Tooltip>
-							) : null}
-							<Tooltip>
-								<WorkbenchSidebarDropdownMenu
-									onOpenChange={(open) => {
-										if (!open) return;
-										refreshWorktrees(workspace.id);
-										agentMenu?.refresh();
-									}}
-									entries={menuEntries}
-									trigger={
+											<TooltipContent side='bottom'>{agentMenu.label}</TooltipContent>
+										</Tooltip>
+									) : null}
+									<Tooltip>
+										<WorkbenchSidebarDropdownMenu
+											onOpenChange={(open) => {
+												if (!open) return;
+												refreshWorktrees(workspace.id);
+												agentMenu?.refresh();
+											}}
+											entries={menuEntries}
+											trigger={
+												<TooltipTrigger
+													render={
+														<button
+															aria-label={`${messages.workspaceOptions}: ${name}`}
+															aria-keyshortcuts={navigationMenuAriaKeyShortcuts}
+															className={styles['tool']}
+															data-navigation-menu-trigger='true'
+															data-navigation-reorder-excluded='true'
+															tabIndex={-1}
+															type='button'
+														/>
+													}
+												/>
+											}
+											triggerContent={<ProductIcon name='ellipsis' />}
+										/>
+										<TooltipContent side='bottom'>{messages.workspaceOptions}</TooltipContent>
+									</Tooltip>
+									<Tooltip>
 										<TooltipTrigger
 											render={
 												<button
-													aria-label={`${messages.workspaceOptions}: ${name}`}
-													aria-keyshortcuts={navigationMenuAriaKeyShortcuts}
+													aria-label={`${messages.workspaceMenuClose}: ${name}`}
 													className={styles['tool']}
-													data-navigation-menu-trigger='true'
+													data-danger=''
 													data-navigation-reorder-excluded='true'
 													tabIndex={-1}
 													type='button'
+													onClick={() => deleteWorkspace(workspace.id)}
 												/>
 											}
-										/>
-									}
-									triggerContent={<ProductIcon name='ellipsis' />}
-								/>
-								<TooltipContent side='bottom'>{messages.workspaceOptions}</TooltipContent>
-							</Tooltip>
-							<Tooltip>
-								<TooltipTrigger
-									render={
-										<button
-											aria-label={`${messages.workspaceMenuClose}: ${name}`}
-											className={styles['tool']}
-											data-danger=''
-											data-navigation-reorder-excluded='true'
-											tabIndex={-1}
-											type='button'
-											onClick={() => deleteWorkspace(workspace.id)}
-										/>
-									}
-								>
-									<ProductIcon name='close' />
-								</TooltipTrigger>
-								<TooltipContent side='bottom'>{messages.closeWorkspace}</TooltipContent>
-							</Tooltip>
+										>
+											<ProductIcon name='close' />
+										</TooltipTrigger>
+										<TooltipContent side='bottom'>{messages.closeWorkspace}</TooltipContent>
+									</Tooltip>
+								</span>
+							</span>
 						</span>
+						<span className={styles['line2']}>
+							{line === null ? null : <span className={styles['lineText']}>{line}</span>}
+							{disconnected ? (
+								<span className={styles['disconnected']}>
+									{messages.workspaceMachineDisconnected}
+								</span>
+							) : (
+								<WorkspaceChanges location={location} />
+							)}
+						</span>
+						{folded ? (
+							// Folded Agents are no targets: a press on them is a press on the row, whose
+							// accessible name says what they show.
+							<span
+								aria-hidden='true'
+								className={styles['line3']}
+								data-agent-status={mainLineRow === undefined ? '' : undefined}
+							>
+								{mainLineRow === undefined ? null : (
+									<WorkspaceMainAgentLine
+										mark={agentMarks?.[mainLineRow.main.presentationId]}
+										row={mainLineRow}
+									/>
+								)}
+								{mainLineRow === undefined && singleStatusLine ? (
+									<WorkspaceAgentStatusLine
+										glyphs={agentOverview.mainRows.map((row) => row.mainGlyph)}
+									/>
+								) : null}
+								{singleStatusLine ? null : (
+									<span className={styles['statusLines']}>
+										{agentOverview.mainRows.map((row) => (
+											<WorkspaceAgentStatusLine
+												key={row.panelId}
+												glyphs={row.subGlyphs}
+												main={row.mainGlyph}
+											/>
+										))}
+									</span>
+								)}
+							</span>
+						) : null}
 					</ContextMenuTrigger>
 					<WorkbenchActionContextMenuContent
 						entries={menuEntries}

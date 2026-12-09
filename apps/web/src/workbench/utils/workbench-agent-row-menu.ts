@@ -76,10 +76,10 @@ function workbenchAgentRowMachineEntry(
 }
 
 /**
- * The menu of a main Agent row or a sub-Agent row, wherever it opens: the row itself, simple mode's
- * second line, or the Panel's bottom bar. A main Agent row offers Rename, which names its Panel,
- * Allow confirmations where the Server answers them for its Agent, Change machine where the Session
- * offers it, then Close, which ends the whole Panel with its child terminals. A sub-Agent row offers
+ * The menu of a main Agent row or a sub-Agent row, wherever it opens: the row itself or the Panel's
+ * bottom bar. A main Agent row offers Rename, which names its Panel, Allow confirmations where the
+ * Server answers them for its Agent, Change machine where the Session offers it, then Close, which
+ * ends the whole Panel with its child terminals. A sub-Agent row offers
  * Allow confirmations and Change machine, then Close, which ends only its child terminal and leaves
  * the main Agent running; a child terminal without an Agent offers Change machine and that Close.
  * Either Close asks first when what it ends runs something.

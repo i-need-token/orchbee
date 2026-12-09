@@ -44,10 +44,8 @@ interface WorkbenchAgentOverviewViews {
 
 /** Which Agent rows this Client shows folded. */
 export interface WorkbenchAgentRowFolds {
-	/** Workspaces whose Agent rows this Client folded away. */
+	/** Workspaces whose Agent rows this Client folded away; every other shows them. */
 	readonly foldedWorkspaceIds: ReadonlySet<string>;
-	/** Workspaces whose Agent rows this Client unfolded. */
-	readonly unfoldedWorkspaceIds: ReadonlySet<string>;
 	/** Panels whose main Agent row shows its sub-Agent rows. */
 	readonly unfoldedPanelIds: ReadonlySet<string>;
 }
@@ -55,27 +53,7 @@ export interface WorkbenchAgentRowFolds {
 export const NO_WORKBENCH_AGENT_ROW_FOLDS: WorkbenchAgentRowFolds = {
 	foldedWorkspaceIds: new Set(),
 	unfoldedPanelIds: new Set(),
-	unfoldedWorkspaceIds: new Set(),
 };
-
-/** What a Workspace's fold follows in its overview: its main Agent rows, one per Panel. */
-interface WorkbenchAgentRowFoldWorkspace {
-	readonly panels: readonly unknown[];
-	readonly workspaceId: string;
-}
-
-/**
- * Whether a Workspace shows its Agent rows: as this Client last chose, else folded while it has
- * exactly one main Agent row, which the Workspace row then stands for, and open with more.
- */
-function workspaceAgentsExpanded(
-	folds: WorkbenchAgentRowFolds,
-	workspace: WorkbenchAgentRowFoldWorkspace,
-): boolean {
-	if (folds.unfoldedWorkspaceIds.has(workspace.workspaceId)) return true;
-	if (folds.foldedWorkspaceIds.has(workspace.workspaceId)) return false;
-	return workspace.panels.length !== 1;
-}
 
 function sameSet(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
 	return left.size === right.size && [...left].every((value) => right.has(value));
@@ -95,20 +73,16 @@ export function reconcileWorkbenchAgentRowFolds(
 	const foldedWorkspaceIds = new Set(
 		[...previous.foldedWorkspaceIds].filter((id) => workspaceIds.has(id)),
 	);
-	const unfoldedWorkspaceIds = new Set(
-		[...previous.unfoldedWorkspaceIds].filter((id) => workspaceIds.has(id)),
-	);
 	const unfoldedPanelIds = new Set(
 		[...previous.unfoldedPanelIds].filter((panelId) => panelIds.has(panelId)),
 	);
 	if (
 		sameSet(foldedWorkspaceIds, previous.foldedWorkspaceIds) &&
-		sameSet(unfoldedWorkspaceIds, previous.unfoldedWorkspaceIds) &&
 		sameSet(unfoldedPanelIds, previous.unfoldedPanelIds)
 	) {
 		return previous;
 	}
-	return { foldedWorkspaceIds, unfoldedPanelIds, unfoldedWorkspaceIds };
+	return { foldedWorkspaceIds, unfoldedPanelIds };
 }
 
 function toggled(values: ReadonlySet<string>, value: string): ReadonlySet<string> {
@@ -120,19 +94,9 @@ function toggled(values: ReadonlySet<string>, value: string): ReadonlySet<string
 /** Folds a Workspace's Agent rows while they show and unfolds them while they do not. */
 export function toggleWorkbenchWorkspaceAgentFold(
 	folds: WorkbenchAgentRowFolds,
-	workspace: WorkbenchAgentRowFoldWorkspace,
+	workspaceId: string,
 ): WorkbenchAgentRowFolds {
-	const { workspaceId } = workspace;
-	const foldedWorkspaceIds = new Set(folds.foldedWorkspaceIds);
-	const unfoldedWorkspaceIds = new Set(folds.unfoldedWorkspaceIds);
-	if (workspaceAgentsExpanded(folds, workspace)) {
-		unfoldedWorkspaceIds.delete(workspaceId);
-		foldedWorkspaceIds.add(workspaceId);
-	} else {
-		foldedWorkspaceIds.delete(workspaceId);
-		unfoldedWorkspaceIds.add(workspaceId);
-	}
-	return { ...folds, foldedWorkspaceIds, unfoldedWorkspaceIds };
+	return { ...folds, foldedWorkspaceIds: toggled(folds.foldedWorkspaceIds, workspaceId) };
 }
 
 export function toggleWorkbenchMainAgentRowFold(
@@ -144,8 +108,8 @@ export function toggleWorkbenchMainAgentRowFold(
 
 /**
  * The Sidebar's rows for each Workspace with Agents: one main Agent row per Panel that holds an
- * Agent, its sub-Agents beneath it, the status lines that stand in for folded rows, simple mode for
- * a folded Workspace with exactly one main Agent row, and which row takes the current fill.
+ * Agent, its sub-Agents beneath it, the status lines that stand in for folded rows, and which row
+ * takes the current fill.
  */
 export function buildWorkbenchAgentOverviewViews({
 	agentNames,
@@ -211,10 +175,7 @@ export function buildWorkbenchAgentOverviewViews({
 		shape: view.status.shape,
 		tone: view.status.tone,
 	});
-	const mainAgentRow = (
-		panel: WorkbenchAgentPanelOverview,
-		simple: boolean,
-	): WorkbenchMainAgentRowView => {
+	const mainAgentRow = (panel: WorkbenchAgentPanelOverview): WorkbenchMainAgentRowView => {
 		const { destination, observation } = panel.main;
 		let main: WorkbenchWorkspaceAgentRowView | WorkbenchWorkspaceTerminalRowView;
 		let mainGlyph: WorkbenchMainAgentRowView['mainGlyph'];
@@ -252,10 +213,7 @@ export function buildWorkbenchAgentOverviewViews({
 		const name = main.kind === 'terminal' ? main.title : agentName(main);
 		const expanded = subRows.length > 0 && folds.unfoldedPanelIds.has(destination.panelId);
 		const folded = subRows.length > 0 && !expanded;
-		// In simple mode the Workspace row stands for this row, its sub-Agents folded into its status
-		// line.
-		const summed = simple ? subRows.length > 0 : folded;
-		const summary = summed
+		const summary = folded
 			? intl.formatMessage(workbenchMessages.workspaceSubAgentSummary, {
 					count: subRows.length,
 					states: statesLabel(panel.subsByUrgency.map((sub) => sub.observation.state)),
@@ -283,9 +241,8 @@ export function buildWorkbenchAgentOverviewViews({
 	};
 	const workspaces = overview.map((workspace): WorkbenchWorkspaceAgentOverviewView => {
 		const count = workspace.rows.length;
-		const expanded = workspaceAgentsExpanded(folds, workspace);
-		const simple = !expanded && workspace.panels.length === 1;
-		const mainRows = workspace.panels.map((panel) => mainAgentRow(panel, simple));
+		const expanded = !folds.foldedWorkspaceIds.has(workspace.workspaceId);
+		const mainRows = workspace.panels.map(mainAgentRow);
 		const currentRowShown =
 			expanded &&
 			mainRows.some(
@@ -313,7 +270,6 @@ export function buildWorkbenchAgentOverviewViews({
 			),
 			mainRows,
 			projectId: workspace.projectId,
-			simple,
 			status: formatWorkbenchAgentStatus(intl, workspace.state),
 			workspaceId: workspace.workspaceId,
 		};

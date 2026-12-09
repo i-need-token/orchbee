@@ -205,6 +205,10 @@ export const enUSWorkbenchMessages = {
 		'{count, plural, one {# commit to push} other {# commits to push}}',
 	'workbench.workspaces.git.behind':
 		'{count, plural, one {# commit to pull} other {# commits to pull}}',
+	'workbench.workspaces.git.added': '{count, plural, one {# line added} other {# lines added}}',
+	'workbench.workspaces.git.removed':
+		'{count, plural, one {# line removed} other {# lines removed}}',
+	'workbench.workspaces.machineDisconnected': 'Disconnected',
 	'workbench.workspaces.names.default': 'Workspace',
 	'workbench.workspaces.setup.directoryRefused.inaccessible': 'This folder cannot be accessed.',
 	'workbench.workspaces.setup.directoryRefused.missing': 'This folder does not exist.',

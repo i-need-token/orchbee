@@ -530,7 +530,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		expect(screen.queryByRole('alertdialog')).toBeNull();
 	});
 
-	it('shows a lone main Agent on its Workspace row and opens its exact terminal', async () => {
+	it('selects the Workspace and opens its own menu from its folded Agent line', async () => {
 		const projectWorkspaceRuntime = createSnapshotRuntime(
 			navigationSnapshot(
 				1,
@@ -545,64 +545,49 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		if (workspace === undefined) throw new Error('Expected the primary Workspace.');
 		const context = projectWorkspaceRuntime.getTerminalContext(workspace.terminalContextId);
 		if (context === null) throw new Error('Expected the Workspace terminal context.');
-		const presentationId = fixturePresentationId(2);
-		const targetTabTitle = 'Tab 2';
-		let agents: WorkbenchAgentSnapshot = {
+		const agents: WorkbenchAgentSnapshot = {
 			complete: true,
 			presentations: new Map([
-				[presentationId, { agent: 'codex', binding: 'terminal', sequence: 1n, state: 'idle' }],
+				[
+					fixturePresentationId(2),
+					{ agent: 'codex', binding: 'terminal', sequence: 1n, state: 'idle' },
+				],
 			]),
-		};
-		const agentListeners = new Set<() => void>();
-		const agentSource = {
-			getSnapshot: () => agents,
-			subscribe: (listener: () => void) => {
-				agentListeners.add(listener);
-				return () => {
-					agentListeners.delete(listener);
-				};
-			},
 		};
 		projectWorkspaceRuntime.transition({
 			type: 'workspace-activated',
 			workspaceId: fixtureWorkspaceId(3),
 		});
 		renderWorkbench({
-			agentObservationSource: agentSource,
+			agentObservationSource: { getSnapshot: () => agents, subscribe: () => () => undefined },
 			projectWorkspaceRuntime,
 			terminalSurface: FocusTestTerminalSurface,
 		});
 
-		// A Workspace whose one main Agent has no sub-Agents shows it on the Workspace row itself, with
-		// no row of its own.
-		const agentName = `Codex, Ready, ${targetTabTitle} · Panel 1 · Main terminal`;
-		const workspaceButton = screen.getByRole('button', { name: `Primary. ${agentName}` });
-		expect(workspaceButton.hasAttribute('data-workspace-simple')).toBe(true);
-		expect(document.querySelector('[data-slot="workbench-sidebar-workspace-agent"]')).toBeNull();
-		// The Workspace row opens that Agent's exact terminal.
-		fireEvent.click(workspaceButton, { detail: 1 });
+		// The Workspace shows its first Agent's row; folded, it names that Agent on a line of its own.
+		const agentRow = '[data-slot="workbench-sidebar-workspace-agent"]';
+		expect(document.querySelector(agentRow)).not.toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'Hide 1 Agent in Primary' }));
+		await waitFor(() => expect(document.querySelector(agentRow)).toBeNull());
+		const agentLine = document.querySelector('[data-slot="workbench-workspace-main-agent"]');
+		if (agentLine === null) throw new Error('Expected the folded Agent line.');
 
-		await waitFor(() => {
+		// A right-click there opens the Workspace's menu, not the Agent's.
+		fireEvent.contextMenu(agentLine, { clientX: 120, clientY: 180 });
+		const menu = await screen.findByRole('menu');
+		expect(within(menu).getByRole('menuitem', { name: 'Move to Project' })).toBeDefined();
+		fireEvent.keyDown(document, { key: 'Escape' });
+		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+		// A press there selects the Workspace and leaves its Tab where it was.
+		fireEvent.click(agentLine, { detail: 1 });
+		await waitFor(() =>
 			expect(projectWorkspaceRuntime.getSnapshot().activeLocation).toEqual({
 				kind: 'workspace',
 				workspaceId: workspace.id,
-			});
-			expect(context.tabModel.getSnapshot().activeTabId).toBe(fixtureTabId(2));
-			expect(document.activeElement).toBe(
-				document.querySelector(`[data-test-terminal-input="${presentationId}"]`),
-			);
-		});
-		// The Agent exited, so the Server reports none in the terminal.
-		act(() => {
-			agents = { complete: true, presentations: new Map() };
-			for (const listener of agentListeners) listener();
-		});
-		await waitFor(() => {
-			expect(screen.queryByRole('button', { name: /Codex, Ready/iu })).toBeNull();
-			expect(
-				screen.getByRole('button', { name: 'Primary' }).closest('[data-workspace-id]')?.textContent,
-			).toContain('Primary');
-		});
+			}),
+		);
+		expect(context.tabModel.getSnapshot().activeTabId).toBe(fixtureTabId(1));
 	});
 
 	it('focuses the Workspace terminal only after pointer-click navigation is published', async () => {

@@ -260,10 +260,9 @@ export function useWorkbenchAgentPresentation({
 		projectWorkspaceRuntime.getTerminalLayoutRevision,
 		projectWorkspaceRuntime.getTerminalLayoutRevision,
 	);
-	// As in the TUI, a Workspace shows its Agents until this Client folds them, except that one with a
-	// single main Agent row starts folded, and a main Agent row starts folded. The folds are this
-	// Client's own and follow the Workspaces and Panels they name, through a hidden sidebar and
-	// Agents that come and go.
+	// As in the TUI, a Workspace shows its Agents from its first Agent on until this Client folds
+	// them, and a main Agent row starts folded. The folds are this Client's own and follow the
+	// Workspaces and Panels they name, through a hidden sidebar and Agents that come and go.
 	const [storedFolds, setFolds] = React.useState(NO_WORKBENCH_AGENT_ROW_FOLDS);
 	const toggleMainAgentRow = useMemoizedFn((panelId: string): void => {
 		setFolds((current) => toggleWorkbenchMainAgentRowFold(current, panelId));
@@ -375,13 +374,10 @@ export function useWorkbenchAgentPresentation({
 					}),
 		[agentNames, confirmationRows, currentPresentationId, folds, intl, panelLayout],
 	);
-	// A toggle turns over what the sidebar shows, which follows the Workspace's main Agent rows.
+	// Only a Workspace with Agents folds, so one that has none yet shows its first Agent's row.
 	const toggleWorkspaceAgents = useMemoizedFn((workspaceId: string): void => {
-		const workspace = panelLayout?.overview.find(
-			(candidate) => candidate.workspaceId === workspaceId,
-		);
-		if (workspace === undefined) return;
-		setFolds((current) => toggleWorkbenchWorkspaceAgentFold(current, workspace));
+		if (!panelLayout?.overview.some((candidate) => candidate.workspaceId === workspaceId)) return;
+		setFolds((current) => toggleWorkbenchWorkspaceAgentFold(current, workspaceId));
 	});
 	return React.useMemo(
 		() => ({

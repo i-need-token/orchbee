@@ -2,9 +2,21 @@ import type { MachineColor } from '../../machine-color';
 
 /** The machine a row or title names after `@`. */
 export interface WorkbenchMachineMark {
-	/** Null for this computer, whose mark takes the color of the title it follows. */
+	/**
+	 * Null for this computer and a machine no longer saved, whose mark takes the color of the title
+	 * it follows.
+	 */
 	readonly color: MachineColor | null;
 	readonly name: string;
+}
+
+/** The machine of a Workspace on another machine than this computer, as its row names it. */
+export interface WorkbenchWorkspaceMachineMark extends WorkbenchMachineMark {
+	/**
+	 * Whether that machine is disconnected: saved in any state but online or making its first
+	 * connection, or no longer saved. False while that is unknown.
+	 */
+	readonly disconnected: boolean;
 }
 
 /**
@@ -12,8 +24,8 @@ export interface WorkbenchMachineMark {
  * title, by identity. A level is absent where it writes none.
  */
 export interface WorkbenchMachineMarks {
-	/** Every Workspace's machine once a machine is saved, by Workspace ID. */
-	readonly workspaces: Readonly<Record<string, WorkbenchMachineMark>>;
+	/** A Workspace's machine where it is another than this computer, by Workspace ID. */
+	readonly workspaces: Readonly<Record<string, WorkbenchWorkspaceMachineMark>>;
 	/** A Tab's machine where it differs from its Workspace's, by Tab ID. */
 	readonly tabs: Readonly<Record<string, WorkbenchMachineMark>>;
 	/**

@@ -214,6 +214,7 @@ export const designTokenNames = [
 	'--ob-comp-workbench-file-bar-overlay-inline-size',
 	'--ob-comp-workbench-file-bar-overlay-inline-start',
 	'--ob-comp-workbench-horizontal-chrome-height',
+	'--ob-comp-workbench-machine-mark-line-end-min-head-inline-size',
 	'--ob-comp-workbench-machine-mark-max-inline-size',
 	'--ob-comp-workbench-machine-mark-min-head-inline-size',
 	'--ob-comp-workbench-navigation-reorder-block-start',

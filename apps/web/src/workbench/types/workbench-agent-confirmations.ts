@@ -7,7 +7,7 @@ export type WorkbenchAgentConfirmationChoice = 'agent-type' | 'off' | 'run';
 export type WorkbenchAgentConfirmationAnswer = WorkbenchAgentConfirmationChoice | 'no';
 
 /** Why the confirmation an Agent shows now waits for the person. */
-export type WorkbenchAgentConfirmationWait =
+type WorkbenchAgentConfirmationWait =
 	| 'answered'
 	| 'changing'
 	| 'home-workspace'

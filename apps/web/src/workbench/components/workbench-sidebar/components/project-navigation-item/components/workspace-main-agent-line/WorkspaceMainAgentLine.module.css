@@ -1,11 +1,5 @@
-.host {
-	display: flex;
-	min-width: 0;
-	flex: 1 1 auto;
-}
-
-/* The glyph, name and machine mark lead the Workspace's 12 px second line, which the line fills, and
-   the product mark ends it; the name truncates before the mark, as on an Agent row. */
+/* The glyph, name and machine mark lead the folded Workspace's 12 px third line, which the line
+   fills, and the product mark ends it; the name truncates before the mark, as on an Agent row. */
 .line {
 	display: flex;
 	min-width: 0;
@@ -52,7 +46,7 @@
 /* The mark stands at the line's end, centered in a box as wide as an Agent row's mark, which ends
    the row as the line does, so the marks line up down the Sidebar whether a Workspace is folded or
    not. It is in primary text where it takes the text color, quieter than the name until the main
-   Agent is current or the line is under the pointer, as on an Agent row. */
+   Agent is current, as on an Agent row. */
 .mark {
 	display: inline-flex;
 	width: var(--ob-ref-size-icon-md);
@@ -64,7 +58,7 @@
 	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
-.line:not([data-current], :hover) .mark {
+.line:not([data-current]) .mark {
 	opacity: var(--ob-sys-opacity-muted);
 }
 

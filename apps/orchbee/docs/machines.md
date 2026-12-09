@@ -552,7 +552,7 @@ The status line already says the machine is disconnected, so the Clients answer 
 
 ## Machine marks
 
-A level of a Workspace names the machine it runs on with a mark one space after its title: `@` and the machine's name, the name in the machine's color at the title's regular weight, this computer as `@local`. A machine no longer saved is named by the first eight characters of its ID. Once the Session has saved a machine, every Workspace row names the machine its primary Directory is on, this computer included, so each Workspace says where it runs; a Workspace on a machine no longer saved names it even while no machine is saved. A lower level names its machine only where it differs from the level shown above it:
+A level of a Workspace names the machine it runs on with a mark one space after its title: `@` and the machine's name, the name in the machine's color at the title's regular weight, this computer as `@local`. A machine no longer saved is named by the first eight characters of its ID. A Workspace row names the machine its primary Directory is on at the end of its first line, only where that is another machine than this computer, so this computer's Workspaces carry no mark; a Workspace on a machine no longer saved names it even while no machine is saved. A lower level names its machine only where it differs from the level shown above it:
 
 - a Tab, against its Workspace;
 - a Panel's main terminal, in the Panel's title, against its Tab;
@@ -565,7 +565,7 @@ Choose directory for new Workspace… beside a Workspace on another machine than
 
 A Panel alone in its Tab has no title, so where its main terminal runs on another machine than its Tab's, the TUI names that machine at the end of the Tab strip and the desktop window gives the Panel its title bar, with the main terminal's title and the mark; on the Tab's machine neither shows anything.
 
-Short of room, a lower level's mark gives way before its title: the machine's name shortens in its middle, down to `@`, an ellipsis and its last three characters, and only then does the title shorten; a Workspace row keeps the sidebar's own order. A place that shows a glyph alone, such as a narrow item of a Panel's terminal bar, drops the mark, which its accessible name and its tooltip still say.
+Short of room, a lower level's mark gives way before its title: the machine's name shortens in its middle, down to `@`, an ellipsis and its last three characters, and only then does the title shorten. A Workspace row's mark gives way first too, but a machine name of up to eight characters stays whole and a longer one keeps its start before the ellipsis, as in `@build…t-2`. A place that shows a glyph alone, such as a narrow item of a Panel's terminal bar, drops the mark, which its accessible name and its tooltip still say.
 
 The TUI reads the marks from the canonical Snapshot in `crate::machine_marks`, and paints them on the sidebar's Workspace and Agent rows, the Tabs on the strip and in the Mobile tier's list, pane titles, a bare pane's strip end, the rows of a Panel's terminal selector, the top edge of its child terminal drawer and a Project's folder rows. The desktop window reads the same Snapshot as its machines surfaces publish, and paints them on the sidebar's Workspace and Agent rows, the Tabs, the Panel title bar, the items of a Panel's terminal bar and the header of its child terminal drawer, and writes them after a Project's folder rows' names.
 

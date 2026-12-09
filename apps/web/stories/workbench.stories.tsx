@@ -842,12 +842,11 @@ const workspaceLocationsStory = (() => {
 			workspaces: Object.fromEntries(
 				fixture.projectWorkspaceRuntime
 					.getSnapshot()
-					.workspaces.map(({ id, name }) => [
-						id,
+					.workspaces.flatMap(({ id, name }) =>
 						name === 'Project Workspace'
-							? { color: 'blue', name: 'mac' }
-							: { color: null, name: 'local' },
-					]),
+							? [[id, { color: 'blue', disconnected: false, name: 'mac' }] as const]
+							: [],
+					),
 			),
 		},
 		placement: null,
@@ -878,18 +877,23 @@ const workspaceLocationsStory = (() => {
 				folder: '~/work/orchbee/docs',
 				git: {
 					branch: 'docs/sidebar-locations-and-divergence-walkthrough',
+					changes: null,
 					divergence: { ahead: 0, behind: 3 },
 				},
 				heldName: null,
 			},
 			Primary: {
 				folder: '~/work/orchbee',
-				git: { branch: 'main', divergence: { ahead: 2, behind: 1 } },
+				git: {
+					branch: 'main',
+					changes: { added: 120, removed: 34 },
+					divergence: { ahead: 2, behind: 1 },
+				},
 				heldName: null,
 			},
 			'Project Workspace': {
 				folder: '~/work/orchbee-feature',
-				git: { branch: 'feature/project-workspace', divergence: null },
+				git: { branch: 'feature/project-workspace', changes: null, divergence: null },
 				heldName: null,
 			},
 		}),

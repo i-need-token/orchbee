@@ -106,14 +106,12 @@ export interface WorkbenchWorkspaceAgentOverviewView {
 	readonly foldedStatusLabel: string;
 	/**
 	 * Whether a row beneath the Workspace shows the current fill, which the Workspace row then leaves
-	 * to it. In simple mode the Workspace row stands for the main terminal.
+	 * to it.
 	 */
 	readonly currentRowShown: boolean;
 	/** One row per Panel that holds an Agent, in canonical Tab and Panel order. */
 	readonly mainRows: readonly WorkbenchMainAgentRowView[];
 	readonly projectId: string | null;
-	/** Whether the Workspace, folded with exactly one main Agent row, shows that row on its own row. */
-	readonly simple: boolean;
 	/** The most urgent row state. */
 	readonly status: WorkbenchAgentStatusView;
 	readonly workspaceId: string;

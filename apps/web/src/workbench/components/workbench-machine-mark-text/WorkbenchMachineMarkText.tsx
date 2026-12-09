@@ -6,6 +6,8 @@ import styles from './WorkbenchMachineMarkText.module.css';
 
 /** The characters a shortened machine name keeps at its end. */
 const KEPT_END = 3;
+/** The characters a mark at a line's end keeps whole: a longer name shortens before the title. */
+const LINE_END_WHOLE = 8;
 
 /** The context that measures the ellipsis in a mark's font, made by the first mark that shortens. */
 let measuring: CanvasRenderingContext2D | null | undefined;
@@ -13,6 +15,11 @@ let measuring: CanvasRenderingContext2D | null | undefined;
 interface WorkbenchMachineMarkTextProps {
 	/** Beside a glyph, the mark sits on the glyph's center line, as the title it follows does (G19). */
 	readonly besideGlyph?: boolean | undefined;
+	/**
+	 * At the end of its line, apart from the title, as a Workspace row's: the mark has no cap, a name
+	 * of up to eight characters stays whole, and a longer one keeps more of its start.
+	 */
+	readonly lineEnd?: boolean | undefined;
 	readonly mark: WorkbenchMachineMark;
 }
 
@@ -23,13 +30,14 @@ interface WorkbenchMachineMarkTextProps {
  * title's color differs from its line's, the place that shows both gives the mark the title's.
  * Short of room the mark gives way before the title: a name over twelve characters shortens
  * first, in its middle, so that `@`, an ellipsis and its last three characters stay, and only then
- * does the title shorten.
+ * does the title shorten. At a line's end the mark shows the whole name while there is room.
  *
  * The mark only names its machine: a press on it is a press on the row, Tab or header it stands in,
  * whose own menu holds Change machine.
  */
 export function WorkbenchMachineMarkText({
 	besideGlyph = false,
+	lineEnd = false,
 	mark,
 }: WorkbenchMachineMarkTextProps): React.ReactNode {
 	const headRef = React.useRef<HTMLSpanElement>(null);
@@ -39,12 +47,13 @@ export function WorkbenchMachineMarkText({
 	const fitted = useFittedMark(headRef, head, end);
 	const color = mark.color === null ? undefined : machineColorValue(mark.color);
 	const plain = mark.color === null ? '' : undefined;
-	const shortens = head === '' ? undefined : '';
+	const shortens = head === '' || (lineEnd && characters.length <= LINE_END_WHOLE) ? undefined : '';
 	return (
 		<span
 			className={styles['mark']}
 			data-beside-glyph={besideGlyph || undefined}
 			data-fitted={fitted === undefined ? undefined : ''}
+			data-line-end={lineEnd || undefined}
 			data-plain={plain}
 			data-shortens={shortens}
 			data-slot='workbench-machine-mark'
