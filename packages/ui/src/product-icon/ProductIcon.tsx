@@ -56,6 +56,7 @@ export type ProductIconName =
 	| 'git-commit'
 	| 'git-fetch'
 	| 'git-stash-apply'
+	| 'globe'
 	| 'go-to-file'
 	| 'go-to-search'
 	| 'history'
@@ -186,6 +187,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'git-commit' && styles['gitCommit'],
 				name === 'git-fetch' && styles['gitFetch'],
 				name === 'git-stash-apply' && styles['gitStashApply'],
+				name === 'globe' && styles['globe'],
 				name === 'go-to-file' && styles['goToFile'],
 				name === 'go-to-search' && styles['goToSearch'],
 				name === 'history' && styles['history'],

@@ -158,8 +158,8 @@
 	min-height: var(--ob-ref-space-3);
 }
 
-/* The lead icon, a folder that opens while the Agent rows show, or another machine's server in its
-   color, leads the name by the Agent rows' 6 px column gap. Under the pointer or focus a Workspace
+/* The lead icon, a folder that opens while the Agent rows show, or another machine's globe in the
+   folder's color, leads the name by the Agent rows' 6 px column gap. Under the pointer or focus a Workspace
    with Agents puts its fold chevron in the icon's place; touch, which has no pointer presence,
    always shows the chevron. */
 .lead {
@@ -179,10 +179,6 @@
 
 .leadIcon {
 	display: inline-flex;
-}
-
-.lead[data-lead='machine'] .leadIcon {
-	color: var(--ob-comp-machine-color);
 }
 
 .lead[data-lead='disconnected'] .leadIcon {

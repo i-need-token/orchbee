@@ -137,8 +137,8 @@ watched stops when the sidebar goes. Workbench words these facts and decides not
 
 A Workspace row shows them as the TUI does, in two lines, and a third while its Agents are folded
 (see [Workspace Agent overview](#workspace-agent-overview)). The first line leads with a folder,
-open while the Agent rows show; a Workspace on another machine leads with a server in that
-machine's color instead, or a disconnect sign in the warning role while that machine is
+open while the Agent rows show; a Workspace on another machine leads with a globe in the folder's
+color instead, or a disconnect sign in the warning role while that machine is
 disconnected, and under the pointer or focus a Workspace with Agents shows its fold control there.
 The name follows, and another machine's mark ends the line in that machine's color. Short of room
 the mark gives way first: a machine name of up to eight characters stays whole, and a longer one

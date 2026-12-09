@@ -10,7 +10,6 @@ import {
 import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
-import { machineColorValue } from '../../../../../../../machine-color';
 import type {
 	ProjectWorkspaceState,
 	WorkbenchWorkspace,
@@ -61,7 +60,7 @@ const FILE_BAR_SEPARATOR: WorkbenchActionMenuEntry = {
 	kind: 'separator',
 };
 
-/** What leads the name: this computer's folder, another machine's server, or its disconnect sign. */
+/** What leads the name: this computer's folder, another machine's globe, or its disconnect sign. */
 type WorkspaceLead = 'disconnected' | 'folder' | 'machine';
 
 /**
@@ -80,7 +79,7 @@ function workspaceAgentSummary(
 }
 
 function leadIcon(lead: WorkspaceLead, expanded: boolean): ProductIconName {
-	if (lead === 'machine') return 'machine';
+	if (lead === 'machine') return 'globe';
 	if (lead === 'disconnected') return 'debug-disconnect';
 	return expanded ? 'folder-opened' : 'folder';
 }
@@ -219,13 +218,7 @@ export function WorkspaceNavigationRow({
 	const line = location?.line?.text ?? null;
 	const disconnected = machineMark?.disconnected === true;
 	let lead: WorkspaceLead = 'folder';
-	let leadColor: string | undefined;
-	if (machineMark !== null) {
-		lead = disconnected ? 'disconnected' : 'machine';
-		// A machine no longer saved has no color: its server takes the folder's.
-		if (!disconnected && machineMark.color !== null)
-			leadColor = machineColorValue(machineMark.color);
-	}
+	if (machineMark !== null) lead = disconnected ? 'disconnected' : 'machine';
 	// A Workspace Git lists as a linked worktree stays with its repository.
 	const machineEntry = machineMenu?.submenu(startTarget, worktrees.removal.length > 0);
 	const menuEntries: readonly WorkbenchActionMenuEntry[] = [
@@ -327,11 +320,7 @@ export function WorkspaceNavigationRow({
 							type='button'
 						/>
 						<span className={styles['line1']}>
-							<span
-								className={styles['lead']}
-								data-lead={lead}
-								style={{ '--ob-comp-machine-color': leadColor }}
-							>
+							<span className={styles['lead']} data-lead={lead}>
 								<span className={styles['leadIcon']}>
 									<ProductIcon name={leadIcon(lead, expanded)} />
 								</span>
