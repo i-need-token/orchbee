@@ -41,6 +41,7 @@ import {
 	sortScmRepositories,
 	visibleScmRepositories,
 } from './scm-visible-repositories';
+import type { ScmClosedRepositories } from './ScmClosedRepositories';
 import type { ScmCommitInput } from './ScmCommitInput';
 import type { ScmCommitInputs } from './ScmCommitInputs';
 import type { ScmRepositoryState, ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
@@ -49,7 +50,6 @@ import {
 	readSourceControlRepositories,
 	readSourceControlSelectionMode,
 	readSourceControlViewState,
-	writeSourceControlClosed,
 	writeSourceControlRepositories,
 	writeSourceControlSelectionMode,
 	writeSourceControlViewState,
@@ -61,8 +61,6 @@ type ChangesViewState = ReturnType<VirtualTreeModel<string, ScmTreeItem>['viewSt
 export interface ScmViewMemory {
 	/** Where the Changes tree was: expansion, focus, selection and scroll. */
 	changes: ChangesViewState | null;
-	/** Repositories closed in the Workspace, which discovery no longer displays. */
-	readonly closed: Set<string>;
 	/** The repositories displayed, the ones discovered later after those before them. */
 	discovered: readonly string[];
 	/** Each repository's commit input. */
@@ -128,6 +126,8 @@ export interface SourceControlState {
 }
 
 interface SourceControlModelOptions {
+	/** The repositories closed in each Workspace, which discovery no longer displays. */
+	readonly closed: ScmClosedRepositories;
 	/** VS Code's `compareFileNames` for the locale. */
 	readonly compareNames: (one: string, other: string) => number;
 	readonly memory: ScmViewMemory;
@@ -189,6 +189,7 @@ export class SourceControlModel {
 	readonly session: FileWorkspaceSession;
 	/** A status's localized hover text, the one Sort by Status compares. */
 	readonly statusText: SourceControlModelOptions['statusText'];
+	readonly #closed: ScmClosedRepositories;
 	readonly #listeners = new Set<() => void>();
 	readonly #memory: ScmViewMemory;
 	readonly #remoteReads = new Map<
@@ -222,6 +223,7 @@ export class SourceControlModel {
 	readonly #unsubscribeSettings: () => void;
 
 	constructor(options: SourceControlModelOptions) {
+		this.#closed = options.closed;
 		this.compareNames = options.compareNames;
 		this.#memory = options.memory;
 		this.session = options.session;
@@ -231,7 +233,7 @@ export class SourceControlModel {
 		this.#workspace = scmWorkspaceOf(options.session.git);
 		this.#state = {
 			activity: new Map(),
-			closed: this.#memory.closed.size,
+			closed: options.closed.of(options.session.workspaceId).size,
 			remotes: new Map(),
 			repositories: [],
 			repositoriesView: readSourceControlRepositories(options.storage, options.session.workspaceId),
@@ -352,7 +354,7 @@ export class SourceControlModel {
 
 	/** The repositories closed here, which Reopen Closed Repositories offers, in closing order. */
 	get closedRepositories(): readonly string[] {
-		return [...this.#memory.closed];
+		return [...this.#closed.of(this.session.workspaceId)];
 	}
 
 	/**
@@ -360,14 +362,14 @@ export class SourceControlModel {
 	 * which the Workspace remembers, as VS Code's does.
 	 */
 	close(repositories: readonly string[]): void {
-		for (const repository of repositories) this.#memory.closed.add(repository);
-		this.#onClosed();
+		this.#closed.close(this.session.workspaceId, repositories);
+		this.#onWorkspace();
 	}
 
 	/** Reopen Closed Repositories: the view shows these again once discovery finds them. */
 	reopen(repositories: readonly string[]): void {
-		for (const repository of repositories) this.#memory.closed.delete(repository);
-		this.#onClosed();
+		this.#closed.reopen(this.session.workspaceId, repositories);
+		this.#onWorkspace();
 	}
 
 	/** VS Code's Collapse All on a group: each row below it collapses with everything under it. */
@@ -474,11 +476,6 @@ export class SourceControlModel {
 		this.#listeners.clear();
 	}
 
-	#onClosed(): void {
-		writeSourceControlClosed(this.#storage, this.session.workspaceId, this.closedRepositories);
-		this.#onWorkspace();
-	}
-
 	#setView(view: ScmViewState): void {
 		const previous = this.#state.view;
 		if (previous.mode === view.mode && previous.sortKey === view.sortKey) return;
@@ -561,7 +558,7 @@ export class SourceControlModel {
 
 	#onWorkspace(): void {
 		const workspace = this.#workspace.state;
-		const closed = this.#memory.closed;
+		const closed = this.#closed.of(this.session.workspaceId);
 		const displayed = workspace.repositories.filter(
 			({ summary }) => !closed.has(summary.repository),
 		);

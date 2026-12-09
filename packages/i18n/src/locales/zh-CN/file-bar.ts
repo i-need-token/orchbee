@@ -38,6 +38,8 @@ export const zhCNFileBarMessages = {
 	'fileBar.views.moreActions': '视图和更多操作…',
 	'fileBar.views.search': '搜索',
 	'fileBar.views.sourceControl': '源代码管理',
+	'fileBar.views.sourceControl.changes': '源代码管理 - {count, plural, other {# 个挂起的更改}}',
+	'fileBar.views.sourceControl.changesMore': '{count, number}+',
 	'fileBar.watch.degraded':
 		'无法监视所有文件夹的文件更改。要监视更多文件夹，请在其所在的机器上调高 fs.inotify.max_user_watches，然后重新加载。',
 	'fileBar.watch.dontShowAgain': '不再显示',

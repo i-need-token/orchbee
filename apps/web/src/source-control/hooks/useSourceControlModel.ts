@@ -10,8 +10,8 @@ import {
 import type { UserSettingsControl } from '../../user-settings';
 import { SCM_STATUS_MESSAGES } from '../constants/scm-status-messages';
 import type { ScmResourceStatus } from '../model/scm-resource';
+import type { ScmClosedRepositories } from '../model/ScmClosedRepositories';
 import { ScmCommitInputs } from '../model/ScmCommitInputs';
-import { readSourceControlClosed } from '../model/source-control-view-state-storage';
 import {
 	SourceControlModel,
 	type ScmViewMemory,
@@ -26,6 +26,8 @@ function subscribeToNothing(): () => void {
 }
 
 interface SourceControlModelOptions {
+	/** The repositories closed in each Workspace, which the view leaves out. */
+	readonly closed: ScmClosedRepositories;
 	/** The active Workspace's file session; null while there is none to show. */
 	readonly session: FileWorkspaceSession | null;
 	readonly settings: UserSettingsControl | undefined;
@@ -41,9 +43,11 @@ interface SourceControlModelView {
 /**
  * Source Control over the session it is given. Another session or locale builds another model, and
  * the one it replaces is disposed, ending its subscriptions and reads; what each Workspace's view
- * remembers, its tree's place, the repositories closed and the commit inputs, stays for its next one.
+ * remembers, its tree's place and the commit inputs, stays for its next one, as the repositories
+ * closed there stay in `closed`, which its count of changes reads as well.
  */
 export function useSourceControlModel({
+	closed,
 	session,
 	settings,
 	storage,
@@ -60,7 +64,6 @@ export function useSourceControlModel({
 		const { workspaceId } = session;
 		const memory = memories.get(workspaceId) ?? {
 			changes: null,
-			closed: new Set(readSourceControlClosed(storage, workspaceId)),
 			discovered: [],
 			inputs: new ScmCommitInputs(storage, workspaceId),
 		};
@@ -72,6 +75,7 @@ export function useSourceControlModel({
 			inputs.release();
 		}
 		const built = new SourceControlModel({
+			closed,
 			compareNames: fileNameComparer(locale),
 			memory,
 			session,
@@ -89,7 +93,7 @@ export function useSourceControlModel({
 			setModel(null);
 			built.dispose();
 		};
-	}, [locale, memories, session, settings, statusText, storage]);
+	}, [closed, locale, memories, session, settings, statusText, storage]);
 	React.useEffect(
 		() => () => {
 			for (const { inputs } of memories.values()) inputs.release();

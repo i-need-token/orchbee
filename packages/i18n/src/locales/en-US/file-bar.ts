@@ -36,6 +36,9 @@ export const enUSFileBarMessages = {
 	'fileBar.views.moreActions': 'Views and More Actions…',
 	'fileBar.views.search': 'Search',
 	'fileBar.views.sourceControl': 'Source Control',
+	'fileBar.views.sourceControl.changes':
+		'Source Control - {count, plural, one {# pending change} other {# pending changes}}',
+	'fileBar.views.sourceControl.changesMore': '{count, number}+',
 	'fileBar.watch.degraded':
 		'Unable to watch for file changes in every folder. To watch more, raise fs.inotify.max_user_watches on the machine that holds them, then reload.',
 	'fileBar.watch.dontShowAgain': 'Don’t Show Again',

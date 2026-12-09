@@ -135,6 +135,14 @@ export const fileBarMessages = defineMessages({
 		'fileBar.views.sourceControl',
 		'Name of the File Bar view that shows the active Workspace’s Git changes, as VS Code names its Source Control.',
 	),
+	sourceControlChanges: message(
+		'fileBar.views.sourceControl.changes',
+		'Accessible name of the File Bar’s Source Control toggle while Source Control lists pending changes, which the toggle counts after its icon, as VS Code names a view with its badge. `count` is 1 or more.',
+	),
+	sourceControlChangesMore: message(
+		'fileBar.views.sourceControl.changesMore',
+		'Shown after the icon of the File Bar’s Source Control toggle for more pending changes than it writes out. `count` is the most it writes out, 99.',
+	),
 	toggle: message('fileBar.actions.toggle', 'Action that shows or hides the File Bar column.'),
 	togglePosition: message(
 		'fileBar.actions.togglePosition',

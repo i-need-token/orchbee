@@ -7,6 +7,7 @@ import { prefetchCodeEditor } from '../../../code-editor';
 import { explorerOverlayDecorations } from '../../../file-explorer';
 import { SearchView, type SearchViewFocus } from '../../../file-search';
 import {
+	ScmClosedRepositories,
 	SourceControl,
 	useSourceControlCount,
 	type SourceControlFocus,
@@ -122,7 +123,9 @@ export function FileBarColumn({
 		view?.focus();
 		return view !== null;
 	});
-	const changes = useSourceControlCount(session?.git ?? null);
+	// The repositories closed in each Workspace, which Source Control and its toggle's count leave out.
+	const closedRepositories = useMemo(() => new ScmClosedRepositories(storage), [storage]);
+	const changes = useSourceControlCount(session, closedRepositories);
 	// The open editors and the Search view's results show the Explorer's Git decorations.
 	const gitDecorations = useMemo(
 		() => (session === null ? null : explorerOverlayDecorations(session, intl)),
@@ -151,6 +154,7 @@ export function FileBarColumn({
 				>
 					<FileBarViewSwitcher
 						activeView={activeView}
+						changes={changes}
 						onSelectView={onSelectView}
 						tabIdOf={tabIdOf}
 						toggles={toggles}
@@ -238,6 +242,7 @@ export function FileBarColumn({
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
 							activeSide={activeSide}
+							closed={closedRepositories}
 							gitSessions={gitSessions}
 							localFileHost={localFileHost}
 							notifications={notifications}

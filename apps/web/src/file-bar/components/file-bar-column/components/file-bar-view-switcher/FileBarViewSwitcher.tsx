@@ -24,8 +24,16 @@ const VIEW_LABELS: Readonly<Record<FileBarViewId, MessageDescriptor>> = {
 	'source-control': fileBarMessages.sourceControl,
 };
 
+/** The most changes Source Control's toggle writes out; more show as this number and a plus. */
+const MAXIMUM_SHOWN_CHANGES = 99;
+
 interface FileBarViewSwitcherProps {
 	readonly activeView: FileBarViewId;
+	/**
+	 * The pending changes Source Control lists for the Workspace, which its toggle shows after its
+	 * icon while there are any; null before they are known.
+	 */
+	readonly changes: number | null;
 	readonly onSelectView: (view: FileBarViewId) => void;
 	readonly tabIdOf: (view: FileBarViewId) => string;
 	/** The toggles to show, in the row's order. */
@@ -37,10 +45,13 @@ interface FileBarViewSwitcherProps {
 /**
  * The File Bar's view toggles, as VS Code's activity bar shows them at the top of its Side Bar, drawn
  * as tabs: the selected one is the column's current view. ← and → move focus between them, Home and
- * End to the ends, and Enter or Space selects one; Tab leaves at the selected toggle.
+ * End to the ends, and Enter or Space selects one; Tab leaves at the selected toggle. Source
+ * Control's toggle counts its pending changes after its icon, as VS Code's badge does, in plain muted
+ * text rather than a badge, since nothing there needs attention; its name says the count.
  */
 export function FileBarViewSwitcher({
 	activeView,
+	changes,
 	onSelectView,
 	tabIdOf,
 	toggles,
@@ -82,13 +93,18 @@ export function FileBarViewSwitcher({
 			{toggles.map((view) => {
 				const label = intl.formatMessage(VIEW_LABELS[view]);
 				const selected = view === activeView;
+				const count = view === 'source-control' && changes !== null && changes > 0 ? changes : null;
 				return (
 					<Tooltip key={view}>
 						<TooltipTrigger
 							render={
 								<button
 									aria-controls={selected ? viewId : undefined}
-									aria-label={label}
+									aria-label={
+										count === null
+											? label
+											: intl.formatMessage(fileBarMessages.sourceControlChanges, { count })
+									}
 									aria-selected={selected}
 									className={styles['tab']}
 									data-slot='file-bar-view-toggle'
@@ -102,6 +118,15 @@ export function FileBarViewSwitcher({
 							}
 						>
 							<ProductIcon name={VIEW_ICONS[view]} />
+							{count === null ? null : (
+								<span className={styles['count']} data-slot='file-bar-view-count'>
+									{count > MAXIMUM_SHOWN_CHANGES
+										? intl.formatMessage(fileBarMessages.sourceControlChangesMore, {
+												count: MAXIMUM_SHOWN_CHANGES,
+											})
+										: intl.formatNumber(count)}
+								</span>
+							)}
 						</TooltipTrigger>
 						<TooltipContent side='bottom'>{label}</TooltipContent>
 					</Tooltip>

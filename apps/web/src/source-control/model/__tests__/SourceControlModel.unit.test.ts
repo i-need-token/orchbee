@@ -7,6 +7,7 @@ import {
 	type GitStatusEntry,
 	type GitSummary,
 } from '../../../file-session';
+import { ScmClosedRepositories } from '../ScmClosedRepositories';
 import { ScmCommitInputs } from '../ScmCommitInputs';
 import { SourceControlModel } from '../SourceControlModel';
 
@@ -93,10 +94,10 @@ function sourceControl(port: MemoryFileSessionPort) {
 
 function modelOf(session: FileWorkspaceSession): SourceControlModel {
 	return new SourceControlModel({
+		closed: new ScmClosedRepositories(undefined),
 		compareNames: (one, other) => one.localeCompare(other),
 		memory: {
 			changes: null,
-			closed: new Set(),
 			discovered: [],
 			inputs: new ScmCommitInputs(undefined, WORKSPACE),
 		},

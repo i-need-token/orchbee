@@ -19,6 +19,7 @@ import {
 	type GitStatusEntry,
 	type GitSummary,
 } from '../../../file-session';
+import { ScmClosedRepositories } from '../../model/ScmClosedRepositories';
 import { ScmCommitInputs } from '../../model/ScmCommitInputs';
 import { SourceControlModel } from '../../model/SourceControlModel';
 import type { ScmChangeTarget, ScmRowTarget } from '../../model/scm-row-target';
@@ -86,10 +87,10 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 	port.git.setSummary(WORKSPACE, summary(1));
 	const session = port.open(WORKSPACE);
 	const model = new SourceControlModel({
+		closed: new ScmClosedRepositories(undefined),
 		compareNames: (one, other) => one.localeCompare(other),
 		memory: {
 			changes: null,
-			closed: new Set(),
 			discovered: [],
 			inputs: new ScmCommitInputs(undefined, WORKSPACE),
 		},

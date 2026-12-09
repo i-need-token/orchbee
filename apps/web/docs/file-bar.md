@@ -338,6 +338,8 @@ Beyond those:
 - UNC paths open nothing, since no session serves them, and Save As has no file types.
 - A row's hover shows after VS Code's `workbench.hover.delay`, `500ms` or `1500ms` on macOS, longer
   than a control's tooltip because the pointer crosses rows on its way elsewhere.
+- Source Control's toggle counts its pending changes in muted text after its icon, where VS Code
+  draws a badge, since nothing there needs attention, and writes more than 99 as `99+`.
 
 The editor's differences are under
 [What Monaco keeps from the editor](code-editor.md#what-monaco-keeps-from-the-editor), and the keys'

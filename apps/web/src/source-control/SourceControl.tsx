@@ -58,6 +58,7 @@ import { useTreeRowCount } from './hooks/useTreeRowCount';
 import type { ScmGitCommand } from './model/scm-git-command';
 import { scmRepositoryKind } from './model/scm-repository-parents';
 import { scmActivity } from './model/scmActivity';
+import type { ScmClosedRepositories } from './model/ScmClosedRepositories';
 import {
 	scmCheckoutItem,
 	scmRepositoryNames,
@@ -92,6 +93,8 @@ interface SourceControlProps {
 	 * repository the Graph shows; null where it shows no file.
 	 */
 	readonly activeSide: FileChangeSide | null;
+	/** The repositories closed in each Workspace, which the view leaves out, as the count does. */
+	readonly closed: ScmClosedRepositories;
 	/** The sessions whose Git asks this window, which operations keep while they run. */
 	readonly gitSessions: SourceControlGitSessions;
 	/** This computer's file manager, where a file's row reveals it; null where it cannot. */
@@ -222,6 +225,7 @@ export function SourceControl({
 	actionRuntime,
 	actionScope,
 	activeSide,
+	closed,
 	gitSessions,
 	localFileHost,
 	notifications,
@@ -245,7 +249,7 @@ export function SourceControl({
 	const repositoriesTree = React.useRef<HTMLDivElement>(null);
 	const changesTree = React.useRef<HTMLDivElement>(null);
 	const graphTree = React.useRef<HTMLDivElement>(null);
-	const { model, state } = useSourceControlModel({ session, settings, storage });
+	const { model, state } = useSourceControlModel({ closed, session, settings, storage });
 	const repositoryRows = useTreeRowCount(model?.repositories ?? null);
 	useGitClientFocus(session?.git ?? null);
 	const scope = React.useMemo(

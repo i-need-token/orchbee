@@ -45,8 +45,21 @@
 	pointer-events: none;
 }
 
-/* Touch sizes (D19): each tab is a 44 px target the row's height. */
+/* Source Control's count of pending changes, 4 px after its icon in muted label text, without a fill
+   or an accent, so it calls for no attention in any state of the tab. It widens only its own tab, the
+   row's last, so no icon moves as it appears or changes. */
+.count {
+	margin-inline-start: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Touch sizes (D19): each tab is at least a 44 px target the row's height, its icon centered in
+   those 44 px, so a count widens it past them on its far side. */
 :global([data-workbench-touch]) .tab {
-	width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
-	padding-inline: var(--ob-ref-space-0);
+	min-width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	padding-inline: calc(
+		(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2) - var(--ob-ref-size-icon-sm)) / 2
+	);
 }

@@ -13,6 +13,7 @@ import {
 	type GitSummary,
 } from '../../../file-session';
 import type { UserSettingsControl, UserSettingsResult } from '../../../user-settings';
+import { ScmClosedRepositories } from '../../model/ScmClosedRepositories';
 import { ScmCommitInputs } from '../../model/ScmCommitInputs';
 import { SourceControlModel } from '../../model/SourceControlModel';
 import type {
@@ -211,10 +212,10 @@ export async function sourceControl(
 		subscribe: () => () => undefined,
 	} satisfies UserSettingsControl;
 	const model = new SourceControlModel({
+		closed: new ScmClosedRepositories(undefined),
 		compareNames: (one, other) => one.localeCompare(other),
 		memory: {
 			changes: null,
-			closed: new Set(),
 			discovered: [],
 			inputs: new ScmCommitInputs(undefined, WORKSPACE),
 		},
