@@ -17,13 +17,19 @@ export const FILE_BAR_WIDTH = {
 } as const;
 
 /**
- * What the File Bar keeps on this device: whether it shows docked, how wide, which view, and the
- * views whose toggles the row hides, as VS Code keeps the containers its activity bar unpins.
+ * What the File Bar keeps on this device: how wide, which view, the views whose toggles the row
+ * hides, as VS Code keeps the containers its activity bar unpins, and how it was last left. Whether
+ * it shows is each Workspace's own, in `FileBarWorkspaceVisibility`.
  */
 export interface FileBarLayout {
 	readonly activeView: FileBarViewId;
 	/** In the row's order, never every view: the menu keeps the last toggle. */
 	readonly hiddenToggles: readonly FileBarViewId[];
+	/**
+	 * Whether it was last left showing docked, in any Workspace, which a Workspace with no state of
+	 * its own shows. A layout kept before Workspaces had their own says the same of the one state all
+	 * of them shared, so none of them changes.
+	 */
 	readonly visible: boolean;
 	readonly width: number;
 }

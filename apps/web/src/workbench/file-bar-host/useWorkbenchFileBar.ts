@@ -32,7 +32,12 @@ import type {
 	TextSearchPlace,
 	TextSearchSeed,
 } from '../../file-search';
-import type { FileResource, FileSessionRegistry, FileWorkspaceSession } from '../../file-session';
+import type {
+	FileRecordStorage,
+	FileResource,
+	FileSessionRegistry,
+	FileWorkspaceSession,
+} from '../../file-session';
 import type { OpenEditorsRequest } from '../../open-editors';
 import type { SourceControlGitSessions, SourceControlNotifications } from '../../source-control';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
@@ -49,6 +54,7 @@ import {
 	useWorkbenchFileBarMoveDrag,
 	type WorkbenchFileBarMoveCatcher,
 } from './useWorkbenchFileBarMoveDrag';
+import { useWorkbenchFileBarVisibility } from './useWorkbenchFileBarVisibility';
 
 /** The File Bar's panel in the Workbench's resizable group. */
 const FILE_BAR_PANEL_ID = 'file-bar';
@@ -304,6 +310,13 @@ interface UseWorkbenchFileBarOptions {
 	readonly userSettings: UserSettingsControl | undefined;
 	/** The active Workspace, whose files the File Bar shows; null outside a Workspace. */
 	readonly workspaceId: string | null;
+	/** The Workspaces the window lists, whose File Bar states go as they do. */
+	readonly workspaceIds: ReadonlySet<string>;
+	/**
+	 * Where the File Bar keeps whether it shows in each Workspace on this device; undefined keeps it
+	 * for the run alone.
+	 */
+	readonly workspaceStorage: FileRecordStorage | undefined;
 }
 
 function containsFocus(element: HTMLElement | null): boolean {
@@ -322,9 +335,12 @@ function sameLayout(left: FileBarLayout, right: FileBarLayout): boolean {
 
 /**
  * The File Bar's place in the Workbench: its column on the side of the terminal area the user's
- * settings name, its width, whether it shows, its active view and its button. It starts as this
- * device last left it, hidden at first, and the first show, or the first file the overlay shows, loads
- * its views through the File Bar's lazy entry. It holds the active Workspace's file session once the
+ * settings name, its width, whether it shows, its active view and its button. Its width, view and
+ * toggles are this device's, as last left; whether it shows is each Workspace's own, so showing or
+ * hiding it, by its button, a shortcut or a menu, acts on the Workspace the window shows, and a
+ * switch shows the next Workspace's in the same render. A Workspace with none of its own shows it as
+ * it was last left, hidden at first. The first show, or the first file the overlay shows, loads its
+ * views through the File Bar's lazy entry. It holds the active Workspace's file session once the
  * File Bar or the overlay has shown files of that Workspace in this run, hidden or not, so a session
  * starts only for a Workspace whose files were shown, and the overlay's editors and Source Control's
  * questions and notices follow it from then on. A Workspace whose machine was deleted has no files
@@ -361,6 +377,8 @@ export function useWorkbenchFileBar({
 	uncoverViews,
 	userSettings,
 	workspaceId,
+	workspaceIds,
+	workspaceStorage,
 }: UseWorkbenchFileBarOptions): WorkbenchFileBarView {
 	const intl = useOrchbeeIntl();
 	const minimumWidth = FILE_BAR_WIDTH.minimum;
@@ -436,6 +454,20 @@ export function useWorkbenchFileBar({
 		setLayout(next);
 		writeFileBarLayout(storage, next);
 	});
+	const { visibility: workspaceVisibility, workspaces: ownVisibility } =
+		useWorkbenchFileBarVisibility({ storage: workspaceStorage, workspaceId, workspaceIds });
+	// Whether it shows docked in the Workspace the window shows, from the same render as the Workspace.
+	const visible =
+		(workspaceId === null ? undefined : ownVisibility.get(workspaceId)) ?? layout.visible;
+	// The same, as handlers last left it, ahead of the render that shows it.
+	const visibleNow = (): boolean =>
+		workspaceVisibility.visibleIn(workspaceId, layoutReference.current.visible);
+	// Commits a layout that shows or hides the File Bar in the Workspace the window shows, which keeps
+	// that as its own, with how it is last left now.
+	const commitVisible = (shows: boolean, next: FileBarLayout = layoutReference.current): void => {
+		const lastLeft = workspaceVisibility.set(workspaceId, shows, layoutReference.current.visible);
+		commit({ ...next, visible: lastLeft });
+	};
 	const prepareShow = useMemoizedFn(() => {
 		// A failed load tries again the next time the File Bar shows.
 		setLoad((current) => (current.kind === 'failed' ? IDLE_LOAD : current));
@@ -462,7 +494,7 @@ export function useWorkbenchFileBar({
 		if (surfacesOverContent) setOverlayOpen(false);
 	}
 	const dockable = !stepsAside;
-	const docked = dockable && layout.visible;
+	const docked = dockable && visible;
 	const overlayShown = stepsAside && overlayOpen;
 	const shown = docked || overlayShown;
 	// Over the terminal area the File Bar takes the keys as it opens, as the Sidebar over the content
@@ -497,7 +529,6 @@ export function useWorkbenchFileBar({
 		return keys;
 	});
 	const toggle = useMemoizedFn(() => {
-		const current = layoutReference.current;
 		// Without room to dock, the button opens and closes the File Bar over the terminal area and
 		// leaves the docked choice as it was.
 		if (!dockable) {
@@ -509,14 +540,14 @@ export function useWorkbenchFileBar({
 			setOverlayOpen(false);
 			return;
 		}
-		if (!current.visible) {
+		if (!visibleNow()) {
 			prepareShow();
-			commit({ ...current, visible: true });
+			commitVisible(true);
 			return;
 		}
 		// Focus inside the File Bar would leave with it, so it returns first.
 		if (containsFocus(elementReference.current)) returnFocus();
-		commit({ ...current, visible: false });
+		commitVisible(false);
 	});
 	/** Shows a view, or the active one, and focuses it. */
 	const focusView = (activeView: FileBarViewId = layoutReference.current.activeView): void => {
@@ -527,8 +558,8 @@ export function useWorkbenchFileBar({
 			else openOverlay();
 			return;
 		}
-		if (!current.visible) prepareShow();
-		commit({ ...current, activeView, visible: true });
+		if (!visibleNow()) prepareShow();
+		commitVisible(true, { ...current, activeView });
 		setViewFocusRequest((request) => request + 1);
 	};
 	const focusFileBar = useMemoizedFn(() => focusView());
@@ -559,8 +590,8 @@ export function useWorkbenchFileBar({
 			}
 			return;
 		}
-		if (!current.visible) prepareShow();
-		commit({ ...current, activeView, visible: true });
+		if (!visibleNow()) prepareShow();
+		commitVisible(true, { ...current, activeView });
 	};
 	const pendingExplorerAsk = React.useRef<ExplorerAsk | null>(null);
 	const [explorerRequest, setExplorerRequest] = React.useState<ExplorerRequest | null>(null);

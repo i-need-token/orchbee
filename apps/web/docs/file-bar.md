@@ -187,6 +187,13 @@ is 4 ms.
   Sidebar never moves. Its width commits on release, while the terminals follow its divider as it
   moves, a resize per column, as they follow the Sidebar's. Where there is no room it steps aside as
   the Sidebar does, and only a docked choice persists, so regained room docks it as it was left.
+- Whether the File Bar shows is each Workspace's own, so its button, keys and menus act on the
+  Workspace the window shows; its width, view and hidden toggles are the device's. A Workspace without
+  a state of its own shows it as it was last left anywhere, which is how a layout kept before
+  Workspaces had their own leaves every Workspace, and a Workspace the window showed keeps what it
+  showed when the File Bar changes in another. A switch shows the next Workspace's state in its first
+  render, so the File Bar never shows in and out, and the terminal area keeps its size where the two
+  agree.
 - The Tab bar spans the docked File Bar as well as the terminal area, on either side, so the File
   Bar's surface and divider start below it, and opened over the terminal area the File Bar starts
   there too. The Sidebar keeps its own top row, surface and divider from the window's top to its
@@ -259,6 +266,7 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 | Key                                                                                  | Owner                      | Kept for                                                            |
 | ------------------------------------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------- |
 | `orchbee:file-bar:{layout,explorer-sections}:v1`                                     | `file-bar/`                | The device                                                          |
+| `orchbee:file-bar:workspace-visibility:v1`                                           | `file-bar/`                | Each Workspace, on any machine                                      |
 | `orchbee:file-bar:ignored-watch-limits:v1`                                           | `workbench/file-bar-host/` | Each Workspace                                                      |
 | `orchbee:file-explorer:expanded-folders:v1`                                          | `file-explorer/`           | Each Workspace, by absolute path, so a root that returns finds them |
 | `orchbee:file-overlay:{tabs,tab-positions}:v1`                                       | `file-overlay/`            | Each Workspace                                                      |
@@ -278,7 +286,8 @@ They may live there because they hold only how the person arranged the window, t
 they opened, and what they typed into search and commit boxes, never a file's text, a search's results
 or a secret; losing one loses only that. A Workspace's entry names its Session, outside which a
 Workspace ID is not unique, and the machine that holds its files, whose paths it records, so a
-Workspace that changes machine finds what it kept on that one. Its entries on every machine go with
+Workspace that changes machine finds what it kept on that one; whether the File Bar shows records no
+path, so it names no machine and stays as the Workspace moves. Its entries on every machine go with
 the Workspace. Tree selection and scroll, the tabs'
 most-recent order, the reopen list and the selected tabs stay in memory, and a commit message tab and
 Git Output are not restored.

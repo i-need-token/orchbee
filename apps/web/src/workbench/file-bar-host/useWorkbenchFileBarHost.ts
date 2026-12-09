@@ -130,6 +130,11 @@ export function useWorkbenchFileBarHost({
 			setItem: (key, value) => layoutStorage.setItem(key, value),
 		};
 	}, [fileSessionPort, layoutStorage]);
+	// The Workspaces the window lists, whose records on this device go as they do.
+	const workspaceIds = React.useMemo(
+		() => new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)),
+		[view.projectWorkspaceState.workspaces],
+	);
 	// The File Bar's controls first take the full tier of the overlay off the File Bar; the overlay
 	// needs the File Bar's side, so it is built after the File Bar.
 	const uncoverFileBarViews = useMemoizedFn(() => fileOverlay.uncoverFileBar());
@@ -213,6 +218,8 @@ export function useWorkbenchFileBarHost({
 		uncoverViews: uncoverFileBarViews,
 		userSettings,
 		workspaceId,
+		workspaceIds,
+		workspaceStorage: recordStorage,
 	});
 	// The scrim covers the terminal a press on it gives the keys to, so files dropped there go to it.
 	const currentTerminal = useMemoizedFn(() =>
@@ -383,10 +390,6 @@ export function useWorkbenchFileBarHost({
 			store,
 		});
 	});
-	const workspaceIds = React.useMemo(
-		() => new Set(view.projectWorkspaceState.workspaces.map(({ id }) => id)),
-		[view.projectWorkspaceState.workspaces],
-	);
 	const searchViews = useWorkbenchSearchViews(fileBar.search, {
 		fileOperations,
 		openTexts,

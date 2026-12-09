@@ -7,6 +7,11 @@ import {
 	type FileBarLayout,
 } from './file-bar-layout';
 
+/**
+ * `visible` holds the state the File Bar was last committed in, which before Workspaces had their own
+ * was every Workspace's and is now what a Workspace without its own starts from: the same fact, so
+ * the record keeps its key, and an older release reads it as the state it last left.
+ */
 const FILE_BAR_LAYOUT_STORAGE_KEY = 'orchbee:file-bar:layout:v1';
 const StoredFileBarLayoutSchema = z.strictObject({
 	activeView: z.enum(FILE_BAR_VIEW_IDS),

@@ -10,6 +10,7 @@ export {
 export type { FileBarLayout, FileBarPosition, FileBarViewId } from './file-bar-layout';
 export { readFileBarLayout, writeFileBarLayout } from './file-bar-layout-storage';
 export type { FileBarLayoutStorage } from './file-bar-layout-storage';
+export { FileBarWorkspaceVisibility } from './FileBarWorkspaceVisibility';
 export type {
 	FileBarFileEditors,
 	FileBarFileOperations,
