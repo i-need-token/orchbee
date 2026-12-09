@@ -1767,6 +1767,39 @@
 										}
 									}
 								},
+								"machineUpdates": {
+									"type": "object",
+									"required": ["version", "pending", "machines"],
+									"additionalProperties": false,
+									"properties": {
+										"version": {
+											"$ref": "#/$defs/session_version"
+										},
+										"pending": {
+											"type": "integer",
+											"minimum": 0,
+											"maximum": 4294967295
+										},
+										"machines": {
+											"type": "array",
+											"maxItems": 64,
+											"items": {
+												"type": "object",
+												"required": ["machine", "state"],
+												"additionalProperties": false,
+												"properties": {
+													"machine": {
+														"type": "string",
+														"pattern": "^[0-9a-f]{32}$"
+													},
+													"state": {
+														"enum": ["queued", "installing", "installed", "failed", "unreachable"]
+													}
+												}
+											}
+										}
+									}
+								},
 								"processes": {
 									"type": "array",
 									"minItems": 1,

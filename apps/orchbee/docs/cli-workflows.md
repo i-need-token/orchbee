@@ -117,19 +117,26 @@ a later invocation then answers `rejected` with a recovery-required reason.
 keeps running. The declared
 workflow, in phase order:
 
-1. Reserve: holding the Session's activation lock until it answers, so that no start runs beside
+1. Wait for managed machines: when the running Server is of another version than this build and
+   its `query` answer's `machine-updates` counts machines still queued or installing the version
+   it follows, the command asks again once a second while any is, for at most 300 seconds, and text
+   mode writes "Updating Orchbee on {n} machines…" to standard error whenever the count changes.
+   A signal ends this wait early and the restart goes ahead; a machine not finished is installed
+   when it comes back. The receipt's `machinesPending` is the count when the wait ended, or null
+   when it did not wait. The 150-second wait for the outcome starts after this one.
+2. Reserve: holding the Session's activation lock until it answers, so that no start runs beside
    the restart, the command creates this build's Server suspended (on Windows outside the caller's
    Job), records it in the Session record as the restart's successor with a fresh ticket and activation
    identifier, then resumes it. Run from outside the store, as a window's bundled Client runs it,
    the command takes that Server from the store's folder of this version once that version is
    active, which a macOS bundle first installs or waits for, so the Session keeps running from the
    store; otherwise from its own folder.
-2. The successor checks the running Server, its connected Clients and its Terminal Hosts; asks the
+3. The successor checks the running Server, its connected Clients and its Terminal Hosts; asks the
    running Server to prepare (it holds new requests, records the Session exactly, releases the
    Session store and ends its Worker while every Host keeps its terminals); takes the store and
    every Host; and commits by publishing the Session record that names it and its Worker. The
    running Server then ends, and the successor binds the Session's endpoints.
-3. The command succeeds once the successor answers on the Session's Client endpoint.
+4. The command succeeds once the successor answers on the Session's Client endpoint.
 
 - Commit point: the successor's Session record publish.
 - A running Server whose restart cannot keep terminals answers the `incompatible` capability
@@ -154,7 +161,8 @@ workflow, in phase order:
   [fallback after a failed move](../../../proposals/platform/automatic-updates.md#what-counts-and-who-records-it),
   and after `takeover` or `open` that generation's failure: the new version could not take the
   Session over or open it. A refusal, a failure in `check` and a timed-out wait count nothing.
-- The fixed deadline covers the whole command; a timed-out wait (exit 7) leaves the restart running.
+- The fixed 150-second deadline covers the whole command after any wait for managed machines; a
+  timed-out wait (exit 7) leaves the restart running.
 - Ctrl+C stops the wait only (exit 130); the restart continues by itself, and its successor or the
   running Server clears its entry.
 - A connected Client too old to come back to a new Server by itself refuses the restart (`clients`).

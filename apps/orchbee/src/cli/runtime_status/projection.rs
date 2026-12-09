@@ -170,6 +170,15 @@ fn moves_json(moves: &crate::cli::server_query::Moves) -> Value {
     value
 }
 
+/// The `machineUpdates` member: the version the Session's Server follows, how many managed machines
+/// are still queued or installing it, and each listed machine's state.
+fn machine_updates_json(updates: &crate::cli::server_query::MachineUpdates) -> Value {
+    json!({"version": updates.version, "pending": updates.pending,
+        "machines": updates.machines.iter()
+            .map(|update| json!({"machine": update.machine, "state": update.state}))
+            .collect::<Vec<_>>()})
+}
+
 fn role_label(role: ProcessRole) -> &'static str {
     match role {
         ProcessRole::Server => "role-server",
@@ -232,6 +241,9 @@ impl Report {
                         if let Some(moves) = crate::cli::server_query::moves(result) {
                             server["moves"] = moves_json(&moves);
                         }
+                        if let Some(updates) = crate::cli::server_query::machine_updates(result) {
+                            server["machineUpdates"] = machine_updates_json(&updates);
+                        }
                         server
                     }
                 };
@@ -275,6 +287,15 @@ pub(super) fn emit(report: Report, format: OutputFormat, locale: Locale) -> Outp
             let settled = (value["server"]["moves"]["state"] == "settled").then(|| {
                 let moves = &value["server"]["moves"];
                 json!({"left": moves["terminals"], "version": moves["version"]})
+            });
+            // How far the managed machines are in installing the followed version, as one line.
+            let machine_updates = value["server"]["machineUpdates"].is_object().then(|| {
+                let updates = &value["server"]["machineUpdates"];
+                json!(CliText::new(locale).cli_runtime_status_machine_updates(
+                    updates["pending"].as_u64().unwrap_or(0),
+                    updates["machines"].as_array().map_or(0, Vec::len),
+                    updates["version"].as_str().unwrap_or_default(),
+                ))
             });
             // Each Host the active version must replace and whose terminals it does not move.
             let staying = value["server"]["restart"]["hosts"]
@@ -323,6 +344,9 @@ pub(super) fn emit(report: Report, format: OutputFormat, locale: Locale) -> Outp
                     }
                     if let Some(settled) = &settled {
                         entries.push(("movesSettled", settled));
+                    }
+                    if let Some(updates) = &machine_updates {
+                        entries.push(("machineUpdates", updates));
                     }
                     if value["server"]["restart"].is_object() {
                         entries.push(("restart", &value["server"]["restart"]["tier"]));

@@ -27,8 +27,11 @@
 				{
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["outcome"],
+					"required": ["outcome", "machinesPending"],
 					"properties": {
+						"machinesPending": {
+							"$ref": "#/$defs/machines_pending"
+						},
 						"outcome": {
 							"const": "restarted"
 						}
@@ -37,8 +40,11 @@
 				{
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["outcome", "reason"],
+					"required": ["outcome", "reason", "machinesPending"],
 					"properties": {
+						"machinesPending": {
+							"$ref": "#/$defs/machines_pending"
+						},
 						"outcome": {
 							"const": "refused"
 						},
@@ -59,8 +65,11 @@
 				{
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["outcome", "phase"],
+					"required": ["outcome", "phase", "machinesPending"],
 					"properties": {
+						"machinesPending": {
+							"$ref": "#/$defs/machines_pending"
+						},
 						"outcome": {
 							"const": "failed"
 						},
@@ -72,14 +81,25 @@
 				{
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["outcome"],
+					"required": ["outcome", "machinesPending"],
 					"properties": {
+						"machinesPending": {
+							"$ref": "#/$defs/machines_pending"
+						},
 						"outcome": {
 							"enum": ["timed-out", "cancelled"]
 						}
 					}
 				}
 			]
+		}
+	},
+	"$defs": {
+		"machines_pending": {
+			"description": "The managed machines still queued or installing when the wait for them ended; null when the restart did not wait.",
+			"type": ["integer", "null"],
+			"minimum": 0,
+			"maximum": 4294967295
 		}
 	}
 }

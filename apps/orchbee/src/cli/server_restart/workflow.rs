@@ -10,9 +10,13 @@
 //! no Server serves: one that does not answer in time may still have its Server. Cancelled or out of
 //! time once the successor runs, it stops waiting and leaves the restart to finish or fail by
 //! itself. Run from a store version folder, it records the reserved generation's start and, when the
-//! new pair failed to take over or open, its failure for the fallback after a failed move.
+//! new pair failed to take over or open, its failure for the fallback after a failed move. When
+//! the running Server is of another version, it first waits up to [`MACHINES`] while that Server
+//! says the Session's managed machines still install the version it follows, so they serve this
+//! build's Session once it takes over; a machine not finished by then is installed when it comes
+//! back.
 
-use super::{FailedPhase, Refusal, Restart};
+use super::{DEADLINE, FailedPhase, Refusal, Restart};
 use crate::cli::console_interrupt::ArmedSignals;
 use orchbee_connection_handshake::{EnvironmentName, ProcessRole, ProcessState, QueryResult};
 use orchbee_local_client_protocol::ConnectClientError;
@@ -48,10 +52,44 @@ const LOOKS: u32 = 3;
 const LOOK_PAUSE: Duration = Duration::from_millis(250);
 /// How long the look once the successor ended may take.
 const LAST_LOOK: Duration = Duration::from_secs(7);
+/// The longest the restart waits for the Session's managed machines to install the version the
+/// running Server follows, before its own deadline starts.
+const MACHINES: Duration = Duration::from_secs(300);
+/// How often the running Server is asked how many machines still install.
+const MACHINES_ASK: Duration = Duration::from_secs(1);
 
-/// Runs one restart until `deadline`. A signal ends the wait as [`Restart::TimedOut`], which the
-/// caller reports as cancelled.
-pub(super) fn restart(deadline: Instant, signals: &mut ArmedSignals) -> Restart {
+/// Whether the restart keeps waiting for managed machines: `pending` of them are still queued or
+/// installing, and the wait that began at `began` has not lasted [`MACHINES`] at `now`.
+pub(super) fn waits_for_machines(pending: u32, began: Instant, now: Instant) -> bool {
+    pending > 0 && now.saturating_duration_since(began) < MACHINES
+}
+
+/// What one restart did: how it ended, and how many managed machines were still installing when
+/// its wait for them ended, or `None` when it did not wait.
+pub(super) struct Restarted {
+    pub(super) restart: Restart,
+    pub(super) machines_pending: Option<u32>,
+}
+
+/// Runs one restart: the first look at the Session, the wait for its managed machines, then the
+/// restart itself under [`DEADLINE`]. `progress` hears how many machines still install each time
+/// that count changes. A signal ends the machines' wait and the restart goes on; a later one ends
+/// the restart's wait as [`Restart::TimedOut`], which the caller reports as cancelled.
+pub(super) fn restart(signals: &mut ArmedSignals, progress: &mut dyn FnMut(u32)) -> Restarted {
+    let mut machines_pending = None;
+    let restart = restart_within(signals, progress, &mut machines_pending);
+    Restarted {
+        restart,
+        machines_pending,
+    }
+}
+
+fn restart_within(
+    signals: &mut ArmedSignals,
+    progress: &mut dyn FnMut(u32),
+    machines_pending: &mut Option<u32>,
+) -> Restart {
+    let mut deadline = Instant::now() + DEADLINE;
     let (base, session) = match session() {
         Ok(found) => found,
         // Without its runtime folder no Server can listen for the Session.
@@ -62,7 +100,14 @@ pub(super) fn restart(deadline: Instant, signals: &mut ArmedSignals) -> Restart 
     };
     let environment = orchbee_local_runtime::environment_name();
     match look(&session, &environment, deadline, Some(&mut *signals)) {
-        Endpoint::Answered(answer) if answer.restart_keeps_terminals() == Some(true) => {}
+        Endpoint::Answered(answer) if answer.restart_keeps_terminals() == Some(true) => {
+            if let Some(pending) =
+                await_machines(&session, &environment, &answer, signals, progress)
+            {
+                *machines_pending = Some(pending);
+                deadline = Instant::now() + DEADLINE;
+            }
+        }
         Endpoint::Answered(_) | Endpoint::Predates => return Restart::SessionTooOld,
         Endpoint::Refused => return Restart::Refused(Refusal::Busy),
         Endpoint::Gone => return Restart::Refused(Refusal::NotRunning),
@@ -265,6 +310,51 @@ fn session() -> io::Result<(PathBuf, Rendezvous)> {
 
 fn cancelled(signals: &mut ArmedSignals) -> bool {
     signals.take().is_ok_and(|signal| signal.is_some())
+}
+
+/// Waits while the running Server, when it is of another version than this build, says managed
+/// machines are still queued or installing the version it follows: it asks once each
+/// [`MACHINES_ASK`] for at most [`MACHINES`], and a signal ends the wait early. `progress` hears the
+/// count whenever it changes. The machines still installing when the wait ended, or `None` when
+/// it did not wait; a Server that does not answer in time keeps the last count.
+fn await_machines(
+    session: &Rendezvous,
+    environment: &EnvironmentName,
+    first: &QueryResult,
+    signals: &mut ArmedSignals,
+    progress: &mut dyn FnMut(u32),
+) -> Option<u32> {
+    let server = first
+        .processes()
+        .iter()
+        .find(|entry| entry.role == ProcessRole::Server)?;
+    if server.product_version.as_str() == orchbee_local_runtime::PRODUCT_VERSION {
+        return None;
+    }
+    let mut pending = crate::cli::server_query::machine_updates(first)
+        .map(|updates| updates.pending)
+        .filter(|pending| *pending > 0)?;
+    progress(pending);
+    let began = Instant::now();
+    let ends = began + MACHINES;
+    while waits_for_machines(pending, began, Instant::now()) {
+        thread::sleep(MACHINES_ASK.min(ends.saturating_duration_since(Instant::now())));
+        if cancelled(signals) {
+            break;
+        }
+        let Some(answer) = query(session, environment, ends, signals) else {
+            continue;
+        };
+        let now =
+            crate::cli::server_query::machine_updates(&answer).map_or(0, |updates| updates.pending);
+        if now != pending {
+            pending = now;
+            if pending > 0 {
+                progress(pending);
+            }
+        }
+    }
+    Some(pending)
 }
 
 /// One `query` of the Session's Client endpoint; `None` when no Server answered in time or a

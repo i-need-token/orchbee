@@ -43,13 +43,13 @@ pub(super) const HELP_SERVER_STOP_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_SERVER_RESTART_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee server restart [--format text|json]",
-        "Start a new Server and Worker of this orchbee, which take the Session over from the running pair while every terminal program keeps running. Nothing changes when the restart is refused or fails before the hand-over. While a connected Client cannot reconnect by itself, the restart is refused. It waits at most 150 seconds; Ctrl+C stops the wait, not the restart.\n\nJSON uses orchbee.server.restart.",
+        "Start a new Server and Worker of this orchbee, which take the Session over from the running pair while every terminal program keeps running. Nothing changes when the restart is refused or fails before the hand-over. While a connected Client cannot reconnect by itself, the restart is refused. When the running Server is another version and the Session's managed machines are still installing the version it follows, it first waits up to 300 seconds for them; Ctrl+C ends that wait early. The restart then waits at most 150 seconds; Ctrl+C stops the wait, not the restart.\n\nJSON uses orchbee.server.restart.",
     );
 
 pub(super) const HELP_SERVER_RESTART_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee server restart [--format text|json]",
-        "启动此 orchbee 的新 Server 和 Worker，它们会在所有终端程序保持运行时，从正在运行的这一对进程手中接管此会话。重启在交接前被拒绝或失败时，不会有任何改变。已连接的客户端无法自行重新连接时，重启会被拒绝。最多等待 150 秒；Ctrl+C 只停止等待，不停止重启。\n\nJSON 使用 orchbee.server.restart。",
+        "启动此 orchbee 的新 Server 和 Worker，它们会在所有终端程序保持运行时，从正在运行的这一对进程手中接管此会话。重启在交接前被拒绝或失败时，不会有任何改变。已连接的客户端无法自行重新连接时，重启会被拒绝。正在运行的 Server 是另一版本，且会话的受管机器仍在安装它跟随的版本时，会先最多等待 300 秒；Ctrl+C 可提前结束这段等待。之后重启最多等待 150 秒；Ctrl+C 只停止等待，不停止重启。\n\nJSON 使用 orchbee.server.restart。",
     );
 
 impl super::CliText {
@@ -277,6 +277,15 @@ impl super::CliText {
             (Locale::ZhCn, _, _, _) => "重启结果未知。",
         };
         format!("{text}\n")
+    }
+
+    /// The progress line of a restart that waits while managed machines install this version.
+    pub(crate) fn cli_server_restart_machines(self, machines: u32) -> String {
+        match self.locale {
+            Locale::EnUs if machines == 1 => "Updating Orchbee on 1 machine…\n".to_owned(),
+            Locale::EnUs => format!("Updating Orchbee on {machines} machines…\n"),
+            Locale::ZhCn => format!("正在更新 {machines} 台机器上的 Orchbee…\n"),
+        }
     }
 
     /// The restart's own copy for a Session whose Server cannot hand its terminals to a new one.

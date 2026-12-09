@@ -30,10 +30,12 @@ fn phase_token(phase: FailedPhase) -> &'static str {
     }
 }
 
-/// Renders one restart answer. `interrupted` says Ctrl+C ended the wait: an in-progress result
-/// becomes `cancelled`, and a definitive result stands.
+/// Renders one restart answer. `machines_pending` counts the managed machines still installing
+/// when the restart's wait for them ended, `None` when it did not wait. `interrupted` says Ctrl+C
+/// ended the wait: an in-progress result becomes `cancelled`, and a definitive result stands.
 pub(super) fn render(
     restart: Restart,
+    machines_pending: Option<u32>,
     interrupted: bool,
     format: OutputFormat,
     locale: Locale,
@@ -51,7 +53,7 @@ pub(super) fn render(
     };
     let encoded = match format {
         OutputFormat::Json => {
-            let mut result = json!({ "outcome": outcome });
+            let mut result = json!({ "outcome": outcome, "machinesPending": machines_pending });
             if let Some(reason) = reason {
                 result["reason"] = json!(reason);
             }

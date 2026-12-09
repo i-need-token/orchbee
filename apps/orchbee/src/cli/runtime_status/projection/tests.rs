@@ -225,3 +225,78 @@ fn stopped_moves_name_their_step_and_the_terminals_left_behind() {
     .unwrap();
     assert!(!text.contains("Terminal moves stopped"), "{text}");
 }
+
+/// The Server's `machine-updates` query extension reaches `status server` as `machineUpdates`, in a
+/// document its schema admits and as one text line in each locale; a member outside the
+/// extension's grammar reads as none, so a newer Server's shape never breaks the report.
+#[test]
+fn machine_updates_mirror_the_query_extension_and_an_unreadable_one_reads_as_none() {
+    use orchbee_connection_handshake::{
+        Build, CapabilityName, Extensions, ProcessEntry, ProcessRole, ProcessState, ProductVersion,
+        QueryResult,
+    };
+    let query = |updates: Value| {
+        let mut extensions = Extensions::new();
+        extensions
+            .insert(CapabilityName::new("machine-updates").unwrap(), updates)
+            .unwrap();
+        QueryResult::new(
+            vec![ProcessEntry {
+                role: ProcessRole::Server,
+                product_version: ProductVersion::new("2.0.0").unwrap(),
+                build: Build::default(),
+                environment: orchbee_local_runtime::environment_name(),
+                pid: std::num::NonZeroU32::new(7).unwrap(),
+                state: ProcessState::Ready,
+                terminals: 0,
+                connections: Vec::new(),
+            }],
+            Some(true),
+            extensions,
+        )
+        .unwrap()
+    };
+    let report = |result: QueryResult| {
+        Report::Server(ServerReport {
+            scope: format!("orchbee-native-{}", "1".repeat(32)),
+            runtime: PathBuf::from(r"C:\runtime"),
+            endpoint: Some(PathBuf::from(r"\.\pipe\test")),
+            server: Server::Observed(result, None),
+        })
+    };
+    let schema: Value =
+        serde_json::from_str(include_str!("../../schemas/orchbee.status.server.json")).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    let updates = json!({"version": "2.1.0", "pending": 1, "machines": [
+        {"machine": "a".repeat(32), "state": "installing"},
+        {"machine": "b".repeat(32), "state": "installed"},
+    ]});
+    let doc = report(query(updates.clone())).document();
+    validator.validate(&doc).unwrap();
+    assert_eq!(doc["result"]["server"]["machineUpdates"], updates);
+    for (locale, label, line) in [
+        (
+            Locale::EnUs,
+            "Machine updates",
+            "1 of 2 machines still installing 2.1.0",
+        ),
+        (Locale::ZhCn, "机器更新", "2 台机器中仍有 1 台在安装 2.1.0"),
+    ] {
+        let text = String::from_utf8(
+            emit(report(query(updates.clone())), OutputFormat::Text, locale).stdout,
+        )
+        .unwrap();
+        let found = text.lines().find(|found| found.starts_with(label)).unwrap();
+        assert!(found.ends_with(line), "{text}");
+    }
+    for unreadable in [
+        json!({"version": "2.1.0", "pending": 1, "machines": [{"machine": "a", "state": "queued"}]}),
+        json!({"version": "2.1.0", "pending": 1, "machines": [{"machine": "a".repeat(32), "state": "paused"}]}),
+        json!({"version": "2.1.0", "pending": -1, "machines": []}),
+        json!({"version": "2.1.0", "pending": 0, "machines": [], "extra": true}),
+    ] {
+        let doc = report(query(unreadable)).document();
+        validator.validate(&doc).unwrap();
+        assert!(doc["result"]["server"].get("machineUpdates").is_none());
+    }
+}

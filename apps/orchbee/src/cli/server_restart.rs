@@ -7,11 +7,12 @@ mod workflow;
 
 use super::{Failure, FailureKind, Output, failure_output};
 use crate::cli::console_interrupt::{ArmedSignals, Finish};
+use crate::cli_text::CliText;
 use crate::{invocation::OutputFormat, localization::Locale};
-use std::time::{Duration, Instant};
+use std::{io::Write, time::Duration};
 use workflow::restart;
 
-/// How long one `server restart` waits for its outcome.
+/// How long one `server restart` waits for its outcome, after any wait for managed machines.
 const DEADLINE: Duration = Duration::from_secs(150);
 
 /// How one `server restart` ended, before a cancelled wait is classified.
@@ -55,8 +56,9 @@ pub(super) enum FailedPhase {
     Open,
 }
 
-/// `server restart` from the command line: one restart workflow under one fixed deadline. Ctrl+C
-/// stops the wait only; the restart continues by itself.
+/// `server restart` from the command line: one restart workflow under one fixed deadline, after a
+/// bounded wait for the Session's managed machines that text mode reports on standard error.
+/// Ctrl+C stops the wait only; the restart continues by itself.
 pub(crate) fn run(format: OutputFormat, locale: Locale) -> Output {
     if let Err(failure) = super::execution::admit(super::execution::Capability::ServerRestart) {
         return failure_output(failure, Some(format), locale);
@@ -71,7 +73,17 @@ pub(crate) fn run(format: OutputFormat, locale: Locale) -> Output {
             );
         }
     };
-    let outcome = restart(Instant::now() + DEADLINE, &mut signals);
+    let mut progress = |pending: u32| {
+        if format == OutputFormat::Text {
+            let line = CliText::new(locale).cli_server_restart_machines(pending);
+            let mut stderr = std::io::stderr().lock();
+            // A failed write changes nothing.
+            let _ = stderr
+                .write_all(line.as_bytes())
+                .and_then(|()| stderr.flush());
+        }
+    };
+    let outcome = restart(&mut signals, &mut progress);
     let (interrupted, finalization) = match signals.finish() {
         Ok(Finish::Clear) => (false, None),
         Ok(Finish::Cancelled { finalization, .. }) => (true, Some(finalization)),
@@ -83,7 +95,13 @@ pub(crate) fn run(format: OutputFormat, locale: Locale) -> Output {
             );
         }
     };
-    let mut output = reply::render(outcome, interrupted, format, locale);
+    let mut output = reply::render(
+        outcome.restart,
+        outcome.machines_pending,
+        interrupted,
+        format,
+        locale,
+    );
     output.finalization = finalization;
     output
 }

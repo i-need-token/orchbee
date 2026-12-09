@@ -13,11 +13,11 @@ pub(super) fn help(locale: Locale, server: bool) -> crate::cli_text::HelpDetails
         ),
         (Locale::EnUs, true) => crate::cli_text::HelpDetails::new(
             "orchbee status server [--format text|json]",
-            "List the selected local Session's processes (Server, its\nWorker, then the Terminal Hosts connected to it) with each version, PID, state\nand terminal count, and whether Restart Session keeps terminals. A Host that\ndoes not answer in time is left out. Uses one read-only request, never a Client\nConnection: does not start a session or restart anything. One five-second\ncollection budget. No Server at this scope exits 0; a Session too old to answer\nor from another environment is incompatible (exit 6), not absent.\nJSON schema: orchbee.status.server (v1).",
+            "List the selected local Session's processes (Server, its\nWorker, then the Terminal Hosts connected to it) with each version, PID, state\nand terminal count, and whether Restart Session keeps terminals. While managed\nmachines install the version this computer moves to, it says how many still do.\nA Host that does not answer in time is left out. Uses one read-only request,\nnever a Client Connection: does not start a session or restart anything. One\nfive-second collection budget. No Server at this scope exits 0; a Session too\nold to answer or from another environment is incompatible (exit 6), not absent.\nJSON schema: orchbee.status.server (v1).",
         ),
         (Locale::ZhCn, true) => crate::cli_text::HelpDetails::new(
             "orchbee status server [--format text|json]",
-            "列出选中本地会话的进程（Server、其 Worker，以及连接到该 Worker 的 Terminal Host），包括各自的版本、PID、状态和终端数，以及重启会话是否保留终端。未及时应答的 Terminal Host 不会列出。只发送一次只读请求，不建立客户端连接，不启动会话，也不重启任何内容。采集共用五秒时限。该作用域没有 Server 时退出 0；会话版本过旧无法应答或属于另一环境时报告不兼容（退出 6），不误报为不存在。\nJSON schema：orchbee.status.server（v1）。",
+            "列出选中本地会话的进程（Server、其 Worker，以及连接到该 Worker 的 Terminal Host），包括各自的版本、PID、状态和终端数，以及重启会话是否保留终端。受管机器正在安装本机将切换到的版本时，会说明还有几台在安装。未及时应答的 Terminal Host 不会列出。只发送一次只读请求，不建立客户端连接，不启动会话，也不重启任何内容。采集共用五秒时限。该作用域没有 Server 时退出 0；会话版本过旧无法应答或属于另一环境时报告不兼容（退出 6），不误报为不存在。\nJSON schema：orchbee.status.server（v1）。",
         ),
     }
 }
@@ -27,6 +27,22 @@ impl super::CliText {
         match self.locale {
             Locale::EnUs => format!("Runtime status query failed ({kind}).\n"),
             Locale::ZhCn => format!("运行时状态查询失败（{kind}）。\n"),
+        }
+    }
+
+    /// The `status server` line saying how many of the listed managed machines still install the
+    /// version this computer moves to.
+    pub(crate) fn cli_runtime_status_machine_updates(
+        self,
+        pending: u64,
+        machines: usize,
+        version: &str,
+    ) -> String {
+        match self.locale {
+            Locale::EnUs => {
+                format!("{pending} of {machines} machines still installing {version}")
+            }
+            Locale::ZhCn => format!("{machines} 台机器中仍有 {pending} 台在安装 {version}"),
         }
     }
 
@@ -54,6 +70,7 @@ impl super::CliText {
             "restartStaying" => ("Terminals that can't move", "无法转移的终端"),
             "movesStopped" => ("Terminal moves stopped", "终端转移已停止"),
             "movesSettled" => ("Terminal moves finished", "终端转移已结束"),
+            "machineUpdates" => ("Machine updates", "机器更新"),
             "step" => ("Failed step", "失败的步骤"),
             "left" => (
                 "Terminals on older Terminal Hosts",

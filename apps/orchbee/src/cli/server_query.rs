@@ -162,3 +162,63 @@ fn left_terminal(value: &serde_json::Value) -> Option<LeftTerminal> {
         }
     })
 }
+
+/// The query extension naming how far the Session's managed machines are in installing the version
+/// this computer moves to, and how many machines it lists at most.
+const MACHINE_UPDATES: &str = "machine-updates";
+const MACHINE_ROWS: usize = 64;
+
+/// How far the Session's managed machines are in installing the version its Server follows: the
+/// version, how many machines are still queued or installing, and each machine's state.
+#[derive(Debug, Eq, PartialEq)]
+pub(super) struct MachineUpdates {
+    pub(super) version: String,
+    pub(super) pending: u32,
+    pub(super) machines: Vec<MachineUpdate>,
+}
+
+/// One managed machine's install of the followed version.
+#[derive(Debug, Eq, PartialEq)]
+pub(super) struct MachineUpdate {
+    pub(super) machine: String,
+    pub(super) state: String,
+}
+
+/// The machine updates `result` reports; `None` while it reports none. A `machine-updates` member
+/// outside its grammar reads as absent.
+pub(super) fn machine_updates(result: &QueryResult) -> Option<MachineUpdates> {
+    let fields = result
+        .extensions()
+        .get(MACHINE_UPDATES)?
+        .as_object()
+        .filter(|fields| fields.len() == 3)?;
+    let version = fields.get("version")?.as_str()?;
+    orchbee_connection_handshake::ProductVersion::new(version).ok()?;
+    let pending = u32::try_from(fields.get("pending")?.as_u64()?).ok()?;
+    let machines = fields
+        .get("machines")?
+        .as_array()
+        .filter(|machines| machines.len() <= MACHINE_ROWS)?
+        .iter()
+        .map(|entry| {
+            let entry = entry.as_object().filter(|entry| entry.len() == 2)?;
+            let machine = entry.get("machine")?.as_str()?;
+            orchbee_machine_protocol::MachineId::new(machine).ok()?;
+            let state = entry.get("state")?.as_str().filter(|state| {
+                matches!(
+                    *state,
+                    "queued" | "installing" | "installed" | "failed" | "unreachable"
+                )
+            })?;
+            Some(MachineUpdate {
+                machine: machine.to_owned(),
+                state: state.to_owned(),
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(MachineUpdates {
+        version: version.to_owned(),
+        pending,
+        machines,
+    })
+}

@@ -139,7 +139,14 @@ Worker's moves, `stopped` with the `step` that failed and its `reason`, as the W
 `terminal-move-failed` diagnostic names them, and, from a Server that reports them, `state`
 (`running`, `stopped` or `settled`) and `left`: each product terminal still on such a Host, by the
 Workbench's `terminalId`, with that Host's `version`. Text shows the stop, labelled Terminal moves
-stopped, or settled moves, labelled Terminal moves finished, with the terminals left. A `not-running` Session the automatic update's idle move ended carries `movedTo`, the
+stopped, or settled moves, labelled Terminal moves finished, with the terminals left. While the
+Server's `machine-updates` ([messages](../../../schemas/connection/README.md#messages)) says managed
+machines have not all installed the version the Session follows, `running` also carries
+`machineUpdates`: that `version`, `pending`, how many are queued or installing, and `machines`, at
+most 64 objects with the `machine` ID and its `state` (`queued`, `installing`, `installed`,
+`failed`, `unreachable`); a member outside that grammar reads as absent, and `doctor` carries the
+same member. Text shows one Machine updates line: how many of the listed machines still install
+which version. A `not-running` Session the automatic update's idle move ended carries `movedTo`, the
 installed version it moved to, which the next start runs; a person's stop or a crash carries none. On Windows the scope is the Session name, the name of its runtime folder, and the read
 does not activate a missing named Session.
 
