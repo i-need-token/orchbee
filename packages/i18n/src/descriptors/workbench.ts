@@ -968,18 +968,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Hint beside its shortcut, in place of terminals when a Workspace has no Tabs, that opens Start Agent.',
 	},
-	workspaceGitAhead: {
-		id: 'workbench.workspaces.git.ahead',
-		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.git.ahead'],
-		description:
-			'Accessible words for the up-arrow count on a sidebar Workspace row: local commits its Git branch has not pushed to its upstream.',
-	},
-	workspaceGitBehind: {
-		id: 'workbench.workspaces.git.behind',
-		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.git.behind'],
-		description:
-			'Accessible words for the down-arrow count on a sidebar Workspace row: upstream commits its Git branch has not pulled.',
-	},
 	workspaceGitAdded: {
 		id: 'workbench.workspaces.git.added',
 		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.git.added'],

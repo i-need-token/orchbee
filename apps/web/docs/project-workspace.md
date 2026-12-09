@@ -147,13 +147,13 @@ Hover, keyboard focus, or an open menu shows the row tools in the mark's place, 
 wider of the two, so the name never moves. The second line always shows, under the name: the branch,
 otherwise the folder, `~` for home, also where the branch repeats the Workspace name, and at its end
 `+N`, lines the uncommitted changes add, in the Git added color, `−N`, lines they remove, in the Git
-deleted color, `↑N`, commits to push in the success role, and `↓N`, commits to pull in the warning
-role, each only when not zero. The branch or folder is cut at its end; the counts never shrink.
+deleted color. Each count appears only when nonzero. The branch or folder is cut at its end so the
+counts stay whole.
 While the Workspace's machine is disconnected, Disconnected in the warning role stands in place of
 the counts, and the name and the lines below it dim, but not the lead, the mark or that word. A
 truncated name shows whole in a tooltip under the whole row; nothing else on the lines has one. The
-signs and arrows tell the counts apart without color and are hidden from assistive technology; the
-row's accessible name says the name, the machine, the branch or folder, the counts in words or the
+signs distinguish the counts without color. The row's accessible name includes the name, the
+machine, the branch or folder, the counts in words or the
 disconnection, and the Agents. The current Workspace carries `aria-current="page"` and the current
 fill.
 While a source holds a moved row's earlier facts, their held name stands in for the Workspace name,

@@ -74,7 +74,7 @@ fn shop(level: ColorLevel) -> ClientView {
         Place {
             name: "main",
             machine: None,
-            git: git("main", [0; 4]),
+            git: git("main", [0, 0, 0, 3]),
         },
         Place {
             name: "notes",
@@ -432,16 +432,13 @@ fn the_location_line_always_shows_with_whole_changes_and_a_disconnected_machine_
                 let y = row_of(&buffer, columns, name) + 1;
                 (y, line(&buffer, columns, y).trim().to_owned())
             };
-            // The branch shows even where it repeats the Workspace's name, a folder outside Git
-            // names itself, and a count shows only when it is not zero.
+            // A branch shows even where it repeats the Workspace name. Divergence alone leaves it
+            // without counts, and a folder outside Git names itself.
             assert_eq!(second("main").1, "main");
             assert_eq!(second("notes").1, "shop");
             assert_eq!(second("docs").1, "main");
             // The changes never shrink: the branch gives way.
-            let changes = format!(
-                "+1234 {}56 {}7 {}8",
-                theme.glyphs.git_removed, theme.glyphs.git_ahead, theme.glyphs.git_behind
-            );
+            let changes = format!("+1234 {}56", theme.glyphs.git_removed);
             let (_, local) = second(&LOCAL_NAME[..4]);
             let branch = local
                 .strip_suffix(&changes)
@@ -457,7 +454,7 @@ fn the_location_line_always_shows_with_whole_changes_and_a_disconnected_machine_
                 "{columns}: the sidebar is too narrow for both"
             );
             let (_, remote) = second(&REMOTE_NAME[..4]);
-            assert!(remote.ends_with(&format!("+140 {}4", theme.glyphs.git_behind)));
+            assert!(remote.ends_with("+140"), "{remote}");
 
             // A disconnected machine's Workspace says so where its changes would be, and mutes all
             // but that word, its lead glyph and its mark.

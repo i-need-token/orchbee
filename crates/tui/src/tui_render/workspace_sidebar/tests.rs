@@ -93,7 +93,10 @@ fn view(width: u16, height: u16) -> ClientView {
                     ahead: 2,
                     behind: 3,
                 }),
-                changes: None,
+                changes: Some(GitChanges {
+                    added: 2,
+                    removed: 3,
+                }),
             }),
         })
         .collect();
@@ -366,7 +369,7 @@ fn composed_sidebar_has_no_outer_left_padding_and_keeps_nested_rows_and_hits_ali
 }
 
 #[test]
-fn workspace_rows_render_real_branch_divergence_and_custom_names_with_exact_hits() {
+fn workspace_rows_render_real_branch_and_custom_names_with_exact_hits() {
     for locale in [Locale::EnUs, Locale::ZhCn] {
         let mut ascii = Theme::terminal_native();
         ascii.glyphs = crate::tui_theme::GlyphSet::ASCII;
@@ -406,10 +409,6 @@ fn workspace_rows_render_real_branch_divergence_and_custom_names_with_exact_hits
             let (rows, hits) = paint(&view, locale, &theme, 120, 40);
             let text = rows.join("\n");
             assert!(text.contains("custom branch"), "{text}");
-            assert!(text.contains(&format!(
-                "{}2 {}3",
-                theme.glyphs.git_ahead, theme.glyphs.git_behind
-            )));
             let targets = view
                 .machines
                 .space_rows()
@@ -680,9 +679,9 @@ fn workspace_separators_stay_outside_entries_and_style_patches_preserve_count_ro
     let map = builder.finish();
     let buffer = terminal.backend().buffer();
     let y = (0..40)
-        .find(|y| (2..28).any(|x| buffer[(x, *y)].symbol() == "↑"))
+        .find(|y| (2..28).any(|x| buffer[(x, *y)].symbol() == "+"))
         .unwrap();
-    let x = (2..28).find(|x| buffer[(*x, y)].symbol() == "↑").unwrap();
+    let x = (2..28).find(|x| buffer[(*x, y)].symbol() == "+").unwrap();
     assert_eq!(buffer[(x, y)].fg, ratatui::style::Color::Rgb(16, 32, 48));
     assert!(buffer[(x, y)].modifier.contains(Modifier::BOLD));
     assert!(!buffer[(x, y)].modifier.contains(Modifier::DIM));
@@ -728,7 +727,7 @@ fn workspace_separators_stay_outside_entries_and_style_patches_preserve_count_ro
 }
 
 #[test]
-fn long_branch_and_custom_text_shrink_before_fixed_divergence_counts() {
+fn long_branch_and_custom_text_shrink_before_line_counts() {
     let mut view = view(120, 40);
     let rows = view
         .machines
@@ -769,7 +768,7 @@ fn long_branch_and_custom_text_shrink_before_fixed_divergence_counts() {
     );
     let (rows, _) = paint(&view, Locale::EnUs, &Theme::rgb_test_dark(), 120, 40);
     assert_eq!(
-        rows.iter().filter(|r| r.contains("↑2 ↓3")).count(),
+        rows.iter().filter(|r| r.contains("+2 −3")).count(),
         2,
         "{rows:?}"
     );

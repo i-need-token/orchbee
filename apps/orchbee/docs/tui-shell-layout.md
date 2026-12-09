@@ -186,12 +186,10 @@ beside the current Agent's lines the guide turns heavy (`┃`; ASCII `#`) in `te
 Agent row's surface starts one cell before its state glyph, so hover, press and navigation fills
 include that blank padding while leaving the guide and its adjacent chrome gap unfilled. Eligible disclosures follow the displayed first-line identity.
 The default layout gives a Workspace two lines: its name, then its location with its Git counts at
-the end. As in common Git tools, the lines its uncommitted changes add (`+N`) and remove (`−N`,
-U+2212; ASCII `-`) use `status-success` and `status-error`, and the commits to push (`↑N`; ASCII
-`^`) and to pull (`↓N`; ASCII `v`) `status-success` and `status-warning`; their signs keep them
-apart where no color shows, as in Monochrome. Each shows only when it is not zero, in that order,
-right-aligned at the end of the line that configures them, and other text on that line is cut
-before them. The location is the Workspace's Git branch, even where it repeats the Workspace name,
+the end. The lines its uncommitted changes add (`+N`) and remove (`−N` or ASCII `-N`) use
+`status-success` and `status-error`. Their signs distinguish them in Monochrome. The nonzero counts
+are right-aligned in that order at the end of their configured line, and the other text on that line
+truncates first. The location is the Workspace's Git branch, even where it repeats the Workspace name,
 or without one its folder's name. A location never shows a whole
 directory: the folder reads as its last name, such as `Desktop`, a local home folder itself as `~`,
 and only a drive or file-system root keeps its own spelling. The folder is the first
@@ -1103,4 +1101,4 @@ Pending and canonical Workspace rows reserve the same nonempty configured token 
 
 ## Sidebar symbol discovery
 
-A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) only where a name is cut or a control is a glyph alone. A line that cuts its Workspace name, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. No glyph names its state, and neither a Workspace's location line, a machine mark, a disclosure nor a folded Workspace's status line offers a tooltip. A Workspace's `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. Group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.
+A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) only where a name is cut or a control is a glyph alone. A line that cuts its Workspace name, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. No glyph names its state, and neither a Workspace's location line, a machine mark, a disclosure nor a folded Workspace's status line offers a tooltip. A Workspace's `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. Group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder. Stale observations remain visible.

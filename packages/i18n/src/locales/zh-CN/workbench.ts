@@ -188,8 +188,6 @@ export const zhCNWorkbenchMessages = {
 	'workbench.workspaces.empty.directory': '目录：{path}',
 	'workbench.workspaces.empty.noDirectory': '尚未配置目录。',
 	'workbench.workspaces.empty.startAgent': '启动智能体',
-	'workbench.workspaces.git.ahead': '{count} 个提交待推送',
-	'workbench.workspaces.git.behind': '{count} 个提交待拉取',
 	'workbench.workspaces.git.added': '新增 {count} 行',
 	'workbench.workspaces.git.removed': '删除 {count} 行',
 	'workbench.workspaces.machineDisconnected': '已断开',

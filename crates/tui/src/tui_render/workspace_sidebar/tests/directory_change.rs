@@ -24,14 +24,14 @@ fn no_repository() -> Option<Git> {
         changes: None,
     })
 }
-fn main_ahead_of_upstream() -> Option<Git> {
+fn main_with_changes() -> Option<Git> {
     Some(Git {
         branch: Some("main".into()),
-        divergence: Some(GitDivergence {
-            ahead: 18,
-            behind: 0,
+        divergence: None,
+        changes: Some(GitChanges {
+            added: 18,
+            removed: 0,
         }),
-        changes: None,
     })
 }
 
@@ -203,19 +203,19 @@ fn a_directory_change_moves_the_location_line_once_and_never_paints_a_question_m
 
 /// The sequences a packaged build painted in two steps, each on a first visit: `plain / main`, a
 /// non-Git folder with the last branch; `orchbee / ...\\work`, a repository with the last folder;
-/// `fixture / main` with another repository's ahead count.
+/// `fixture / main` with another repository's Git count.
 #[test]
 fn a_first_visit_changes_the_name_and_the_line_together_to_their_final_value() {
     let mut trace = Trace::new();
     trace.visit("moved-plain", "C:/plain", no_repository());
-    trace.visit("moved-orchbee", "C:/orchbee", main_ahead_of_upstream());
+    trace.visit("moved-orchbee", "C:/orchbee", main_with_changes());
     trace.visit("moved-fixture", "C:/fixture", on_main());
     assert_eq!(
         trace.moved,
         [
             "moved / main",
             "moved-plain / plain",
-            "moved-orchbee / main ↑18",
+            "moved-orchbee / main +18",
             "moved-fixture / main",
         ]
     );

@@ -201,10 +201,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.workspaces.empty.directory': 'Directory: {path}',
 	'workbench.workspaces.empty.noDirectory': 'No directory configured.',
 	'workbench.workspaces.empty.startAgent': 'Start Agent',
-	'workbench.workspaces.git.ahead':
-		'{count, plural, one {# commit to push} other {# commits to push}}',
-	'workbench.workspaces.git.behind':
-		'{count, plural, one {# commit to pull} other {# commits to pull}}',
 	'workbench.workspaces.git.added': '{count, plural, one {# line added} other {# lines added}}',
 	'workbench.workspaces.git.removed':
 		'{count, plural, one {# line removed} other {# lines removed}}',

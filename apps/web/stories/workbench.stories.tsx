@@ -876,7 +876,7 @@ const workspaceLocationsStory = (() => {
 			Docs: {
 				folder: '~/work/orchbee/docs',
 				git: {
-					branch: 'docs/sidebar-locations-and-divergence-walkthrough',
+					branch: 'docs/sidebar-location-and-workspace-navigation',
 					changes: null,
 					divergence: { ahead: 0, behind: 3 },
 				},

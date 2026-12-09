@@ -143,10 +143,9 @@ pointer or focus.
 
 Both Clients give a Workspace row the same lines. The first holds its name and, at its end, only for
 another machine than this computer, that machine's mark, which gives way before the name. The second
-always shows: the branch, or the folder's own name where it has none, and at its end the lines the
-uncommitted changes add and remove and the commits to push and pull, each only when not zero, or,
-while that machine is disconnected, a word saying so in the warning color, the rest of the row
-dimmed.
+shows the branch or the folder's own name and ends with the nonzero counts of lines added and
+removed by uncommitted changes. While that machine is disconnected, a word in the warning color
+takes the place of the counts and the rest of the row dims.
 While its Agents are folded, a third line shows them. A Workspace shows its Agent rows from its
 first Agent on until the person folds them. A primary press anywhere on the row selects the
 Workspace, and only its fold control and tools act on their own; a secondary press anywhere on it

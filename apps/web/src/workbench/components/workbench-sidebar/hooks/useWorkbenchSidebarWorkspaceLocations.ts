@@ -14,10 +14,6 @@ import {
 export interface WorkbenchSidebarWorkspaceLocation {
 	/** Lines the uncommitted changes add; the row shows a positive count. */
 	readonly added: number;
-	/** Commits to push; the row shows a positive count. */
-	readonly ahead: number;
-	/** Commits to pull; the row shows a positive count. */
-	readonly behind: number;
 	/** The shown counts in words, for the row's accessible name. */
 	readonly changesLabel: string | null;
 	readonly heldName: string | null;
@@ -54,21 +50,15 @@ export function useWorkbenchSidebarWorkspaceLocations(
 			// Unknown counts read as none: the row shows nothing for them, never a zero.
 			const added = location.git?.changes?.added ?? 0;
 			const removed = location.git?.changes?.removed ?? 0;
-			const ahead = location.git?.divergence?.ahead ?? 0;
-			const behind = location.git?.divergence?.behind ?? 0;
 			const counts = [
 				[workbenchMessages.workspaceGitAdded, added],
 				[workbenchMessages.workspaceGitRemoved, removed],
-				[workbenchMessages.workspaceGitAhead, ahead],
-				[workbenchMessages.workspaceGitBehind, behind],
 			] as const;
 			const labels = counts.flatMap(([message, count]) =>
 				count > 0 ? [intl.formatMessage(message, { count })] : [],
 			);
 			rows.set(workspaceId, {
 				added,
-				ahead,
-				behind,
 				changesLabel: labels.length === 0 ? null : labels.join('. '),
 				heldName: location.heldName,
 				line: workbenchWorkspaceLocationLine(location),

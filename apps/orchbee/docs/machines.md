@@ -2252,9 +2252,7 @@ out of a checkout therefore reaches the sidebar without changing the canonical
 directory. Shells that change location without reporting it, such as
 PowerShell without a prompt that emits OSC 7 or 9;9, keep their launch directory.
 Each Workspace reads separately because equal canonical directories may diverge.
-`git_status` is the lines the uncommitted changes add and remove and the commits ahead/behind the
-local upstream, each only when it is not zero; never a zero invented for an unavailable repository
-or an unknown count. Detached
+`git_status` shows the nonzero counts of lines added and removed by uncommitted changes. Detached
 and unborn branches, absent upstream, and nonrepositories remain explicit; a
 nonrepository is an observation without branch facts, so earlier facts are not retained.
 `location` shows the observed branch, even where it equals the Workspace name, otherwise the name of
@@ -2307,6 +2305,6 @@ the next sampled round corrects; it grants nothing.
 Endpoint replacement/removal invalidates its retained checkpoint;
 hiding the last Workspace consumer releases it. No retained fact grants navigation or effect authority.
 
-Agent and workspace observations share the bounded job lifecycle with separate job pools, cancellation and joined disposal. Pure metadata follows commit/expiry invalidations and the carrier progress deadline; external Host/Git sampling retains its ten-second freshness. Rendering performs no I/O. Workspaces and their expanded Agent children share one Client scroll window. Activation rechecks the exact machine/Session/context; labels cannot redirect it. Text-token widths reserve fixed icon/Git-count widths; long branch/custom values shrink before readable ahead/behind counts.
+Agent and workspace observations share the bounded job lifecycle with separate job pools, cancellation and joined disposal. Pure metadata follows commit/expiry invalidations and the carrier progress deadline; external Host/Git sampling retains its ten-second freshness. Rendering performs no I/O. Workspaces and their expanded Agent children share one Client scroll window. Activation rechecks the exact machine/Session/context; labels cannot redirect it. Text tokens truncate to make room for icons and the Git line counts.
 
 The Session publishes keys, notifications and both bounded canonical sidebar profiles as one candidate. Fatal source failure or a malformed private publication retains every prior Client setting; an invalid configured sidebar uses its safe default and warning in the atomic candidate.

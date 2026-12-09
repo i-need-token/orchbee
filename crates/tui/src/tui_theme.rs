@@ -201,10 +201,6 @@ pub struct GlyphSet {
     pub(crate) status_bullet: &'static str,
     /// One character of a secret field, shown in place of each typed character.
     pub(crate) secret_mask: &'static str,
-    /// Commits to push and to pull; the ASCII forms leave `+` and `-` to the lines uncommitted
-    /// changes add and remove.
-    pub(crate) git_ahead: &'static str,
-    pub(crate) git_behind: &'static str,
     /// The sign before the lines uncommitted changes remove: a minus sign, as wide as the `+`
     /// before the lines they add.
     pub(crate) git_removed: &'static str,
@@ -266,8 +262,6 @@ impl GlyphSet {
         middle_dot: "·",
         status_bullet: "•",
         secret_mask: "•",
-        git_ahead: "↑",
-        git_behind: "↓",
         git_removed: "−",
         active_marker: "*",
         checked_marker: "✓",
@@ -302,8 +296,6 @@ impl GlyphSet {
         middle_dot: "-",
         status_bullet: "*",
         secret_mask: "*",
-        git_ahead: "^",
-        git_behind: "v",
         git_removed: "-",
         active_marker: "*",
         checked_marker: "*",

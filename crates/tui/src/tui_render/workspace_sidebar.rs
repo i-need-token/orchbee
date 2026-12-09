@@ -227,15 +227,10 @@ impl<'a> Context<'a> {
             Kind::StateIcon => true,
             Kind::GitStatus => {
                 self.disconnected()
-                    || self.git().is_some_and(|git| {
-                        git.divergence
-                            .as_ref()
-                            .is_some_and(|counts| counts.ahead > 0 || counts.behind > 0)
-                            || git
-                                .changes
-                                .as_ref()
-                                .is_some_and(|counts| counts.added > 0 || counts.removed > 0)
-                    })
+                    || self
+                        .git()
+                        .and_then(|git| git.changes.as_ref())
+                        .is_some_and(|counts| counts.added > 0 || counts.removed > 0)
             }
             _ => self
                 .value(kind)
@@ -243,12 +238,9 @@ impl<'a> Context<'a> {
         }
     }
 }
-/// The changes painted as right-aligned metadata on their configured line, each only where it is
-/// not zero: the lines uncommitted changes add and remove, then the commits to push and to pull. As
-/// in common Git tools, added lines and commits to push read green, removed lines red and commits to
-/// pull as a caution; signs and arrows still tell them apart where a host shows no color. While the
-/// Workspace's machine is disconnected its changes are unknown, and one warning word stands in for
-/// them.
+/// Nonzero line counts from uncommitted changes, right-aligned on their configured line. The signs
+/// distinguish additions and deletions on monochrome hosts. A disconnected machine's row shows a
+/// warning word in place of the counts.
 fn git_spans(context: &Context<'_>, theme: &Theme, style: SidebarTokenStyle) -> Vec<Span<'static>> {
     let styled = |role| theme.workspace_token_style(role, style, false, false);
     if context.disconnected() {
@@ -257,29 +249,13 @@ fn git_spans(context: &Context<'_>, theme: &Theme, style: SidebarTokenStyle) -> 
             styled(Role::StatusWarning),
         )];
     }
-    let Some(git) = context.git() else {
+    let Some(changes) = context.git().and_then(|git| git.changes.as_ref()) else {
         return Vec::new();
     };
-    let changes = git.changes.as_ref();
-    let divergence = git.divergence.as_ref();
     let mut spans = Vec::new();
     for (count, sign, role) in [
-        (changes.map_or(0, |c| c.added), "+", Role::StatusSuccess),
-        (
-            changes.map_or(0, |c| c.removed),
-            theme.glyphs.git_removed,
-            Role::StatusError,
-        ),
-        (
-            divergence.map_or(0, |d| d.ahead),
-            theme.glyphs.git_ahead,
-            Role::StatusSuccess,
-        ),
-        (
-            divergence.map_or(0, |d| d.behind),
-            theme.glyphs.git_behind,
-            Role::StatusWarning,
-        ),
+        (changes.added, "+", Role::StatusSuccess),
+        (changes.removed, theme.glyphs.git_removed, Role::StatusError),
     ] {
         if count == 0 {
             continue;

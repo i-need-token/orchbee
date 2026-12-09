@@ -84,26 +84,20 @@ function leadIcon(lead: WorkspaceLead, expanded: boolean): ProductIconName {
 	return expanded ? 'folder-opened' : 'folder';
 }
 
-/**
- * The second line's end: the lines uncommitted changes add and remove, then the commits to push and
- * to pull, each where it is not zero.
- */
+/** The nonzero counts of lines added and removed by uncommitted changes. */
 function WorkspaceChanges({
 	location,
 }: {
 	readonly location: WorkbenchSidebarWorkspaceLocation | undefined;
 }): ReactNode {
-	const { added = 0, ahead = 0, behind = 0, removed = 0 } = location ?? {};
-	if (added === 0 && removed === 0 && ahead === 0 && behind === 0) return null;
-	// Git's colors tell added lines from removed ones, and commits to push read as success and
-	// commits to pull as a caution, as in common Git tools; the signs and arrows tell them apart
-	// without color, and the row's accessible name says them in words.
+	const { added = 0, removed = 0 } = location ?? {};
+	if (added === 0 && removed === 0) return null;
+	// The signs distinguish additions and deletions without color, and the row's accessible name
+	// says the counts in words.
 	return (
 		<span aria-hidden='true' className={styles['changes']}>
 			{added > 0 ? <span className={styles['added']}>+{added}</span> : null}
 			{removed > 0 ? <span className={styles['removed']}>−{removed}</span> : null}
-			{ahead > 0 ? <span className={styles['ahead']}>↑{ahead}</span> : null}
-			{behind > 0 ? <span className={styles['behind']}>↓{behind}</span> : null}
 		</span>
 	);
 }
@@ -154,11 +148,10 @@ interface WorkspaceNavigationRowProps {
  * disconnected; under the pointer or focus a Workspace with Agents shows its fold chevron there.
  * The name follows, and another machine's name ends the line; under the pointer or focus the row
  * tools take its place, in room kept for the wider of the two, so the name keeps its width. Line 2
- * names the branch, else the folder, and ends with the lines uncommitted changes add and remove and
- * the commits to push and pull, or with the word for a disconnected machine, which dims the rest of
- * the row. Line 3 holds the folded Agents: the one main Agent row's glyph and title, or the main
- * rows' status lines. Only the fold chevron and the tools act on their own: a press anywhere else
- * selects the Workspace, and a right-click anywhere opens its menu.
+ * names the branch, else the folder, and ends with the uncommitted line counts. On a disconnected
+ * machine the counts give way to a warning and the row dims. For folded Agents, line 3 shows the
+ * main Agent's glyph and title or the main Agents' status lines. The fold chevron and tools act on
+ * their own. A press elsewhere selects the Workspace, and a right-click anywhere opens its menu.
  */
 export function WorkspaceNavigationRow({
 	active,

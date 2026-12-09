@@ -763,9 +763,8 @@ which wraps onto further lines until every Agent shows.
 
 State text and the folded status line use the complete physical Agent checkpoint, independent of
 seen and of list/source filters. Git reads the committed Workspace directory
-on its Worker, showing the nonzero lines its uncommitted changes add and remove and nonzero
-ahead/behind against the local upstream. Missing
-upstream supplies no counts; nonrepositories supply no Git observation. Detached
+on its Worker. The row shows nonzero counts of lines added and removed by its uncommitted changes.
+Nonrepositories supply no Git observation. Detached
 has no branch; unborn keeps its branch name. No fetch, configuration write, hook/fsmonitor execution, terminal
 startup or per-draw I/O occurs. Custom `$branch`/`$git_status` stay distinct.
 See the [Workspace sidebar model](machines.md#workspace-sidebar-model) for fences,
