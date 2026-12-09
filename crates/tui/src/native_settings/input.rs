@@ -132,7 +132,7 @@ fn primary_label(page: PageView<'_>, row: Row) -> SettingsHintLabel {
         Row::LaunchProfiles | Row::AgentLaunchProvider(_) | Row::AddMachine | Row::Machine(_) => {
             SettingsHintLabel::Open
         }
-        Row::MachineColor => SettingsHintLabel::Change,
+        Row::MachineColor | Row::MachineUpdates => SettingsHintLabel::Change,
         Row::Back => SettingsHintLabel::Back,
         Row::ThemeOption(_) => SettingsHintLabel::Select,
         Row::Updates if page.about().update().is_some() => SettingsHintLabel::Update,
@@ -193,6 +193,7 @@ pub(crate) fn footer_bindings(view: View<'_>) -> Vec<SettingsFooterBinding> {
         Row::Updates => page.about().actionable(),
         Row::MachineName
         | Row::MachineColor
+        | Row::MachineUpdates
         | Row::MachineStatus
         | Row::MachinePassword
         | Row::MachineRemove

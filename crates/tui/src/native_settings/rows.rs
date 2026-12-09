@@ -85,6 +85,9 @@ pub enum Row {
     MachineName,
     /// The color the machine's name is shown in, from a list.
     MachineColor,
+    /// Whether Orchbee keeps the machine on this computer's version, from a list; its description
+    /// follows the value.
+    MachineUpdates,
     MachineAddress,
     /// A machine's state, its sentence, and the one action it offers now.
     MachineStatus,
@@ -481,6 +484,8 @@ impl Row {
             ),
             Self::MachineColor => row("Color", "颜色")
                 .described("Its name is shown in this color.", "机器名称以该颜色显示。"),
+            // The description is the value's, which the page draws.
+            Self::MachineUpdates => row("Updates", "更新"),
             Self::MachineAddress => {
                 row("Address", "地址").described("What ssh connects to.", "ssh 连接的目标。")
             }

@@ -139,6 +139,12 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.machines.color.customLabel': '自定义颜色',
 	'terminal.settings.page.machines.color.customPlaceholder': '#3b82f6',
 	'terminal.settings.page.machines.color.chosen': '颜色：{color}',
+	'terminal.settings.page.machines.updates.label': '更新',
+	'terminal.settings.page.machines.updates.managed': '自动',
+	'terminal.settings.page.machines.updates.manual': '手动',
+	'terminal.settings.page.machines.updates.managedDescription':
+		'本机切换到新版本之前，Orchbee 会先把这台机器更新到同一版本。',
+	'terminal.settings.page.machines.updates.manualDescription': 'Orchbee 在这里安装前会先询问。',
 	'terminal.settings.page.machines.address.label': '地址',
 	'terminal.settings.page.machines.address.description': 'ssh 连接的目标。',
 	'terminal.settings.page.machines.status.label': '状态',

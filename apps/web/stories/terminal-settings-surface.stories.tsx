@@ -575,6 +575,7 @@ function createMachinesStorySource(
 		removeDescription: english
 			? 'Stops this Session’s terminals there; its Workspaces stay.'
 			: '这个会话在那里的终端会停止，工作区会留在侧边栏里。',
+		updates: 'managed' as const,
 		version: '0.1.0-beta.23',
 	};
 	const view = {
@@ -585,6 +586,9 @@ function createMachinesStorySource(
 				addMachine: 'Add machine…',
 				address: 'Address',
 				cancel: 'Cancel',
+				follows: english
+					? "Orchbee keeps this machine on this computer's version. You can change that on its page."
+					: 'Orchbee 会让这台机器与本机保持同一版本，可在它的页面中更改。',
 				hosts: 'Hosts in SSH config',
 				title: 'Add machine',
 			},
@@ -658,6 +662,7 @@ function createMachinesStorySource(
 				machine: '22222222222222222222222222222222',
 				state: 'online',
 				status: english ? 'Connected.' : '已连接。',
+				updates: 'manual' as const,
 				word: english ? 'Online' : '在线',
 			},
 		],

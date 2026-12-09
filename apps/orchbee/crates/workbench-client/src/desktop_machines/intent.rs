@@ -7,6 +7,7 @@ use crate::{
     localization::Locale,
     machine_color::MachineColor,
     machine_settings::{Action, Release, Request},
+    machines::RemoteInstall,
 };
 use orchbee_machine_protocol::{MAXIMUM_ANSWER_BYTES, wipe};
 use serde_json::Value;
@@ -153,6 +154,10 @@ pub fn parse_intent(value: &mut Value) -> Option<Intent> {
         "set-color" => Request::SetColor {
             machine,
             color: MachineColor::parse(value.get("color")?.as_str()?)?,
+        },
+        "set-updates" => Request::SetRemoteInstall {
+            machine,
+            remote_install: RemoteInstall::parse(value.get("updates")?.as_str()?)?,
         },
         "forget-password" => Request::ForgetPassword(machine),
         // The window's release of the machine, when it asked the Session for one.

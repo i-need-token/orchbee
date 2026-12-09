@@ -92,8 +92,8 @@ fn valid_kind(value: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// Whether Orchbee installed the remote copy and keeps it in step with this computer, or found
-/// one someone else installed and leaves it alone.
+/// Whether Orchbee keeps the machine on this computer's version, installing it there before this
+/// computer moves to it, or asks the person before it installs anything there.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RemoteInstall {
     Managed,
@@ -106,7 +106,18 @@ impl RemoteInstall {
             Self::Manual => "manual",
         }
     }
-    fn parse(value: &str) -> Option<Self> {
+    /// The person's choice, taken out of a profile's `extensions`: Manual only where
+    /// [`REMOTE_INSTALL`] says so, since the record's top-level member was written `manual` by
+    /// default before any person could choose.
+    fn chosen(extensions: &mut serde_json::Map<String, Value>) -> Self {
+        match extensions.remove(REMOTE_INSTALL) {
+            Some(Value::String(value)) if value == Self::Manual.as_str() => Self::Manual,
+            _ => Self::Managed,
+        }
+    }
+    /// The value [`Self::as_str`] spells, as the record's top-level member, the receipt and every
+    /// interface's choice carry it.
+    pub fn parse(value: &str) -> Option<Self> {
         match value {
             "managed" => Some(Self::Managed),
             "manual" => Some(Self::Manual),
@@ -257,15 +268,14 @@ pub struct Profile {
     pub extensions: serde_json::Map<String, Value>,
 }
 impl Profile {
-    /// A newly added machine: enabled, with a remote copy someone else installed. Until Orchbee
-    /// installs remotes itself, an add succeeds only against an existing installation. The
-    /// catalog's add gives it its color.
+    /// A newly added machine: enabled and kept on this computer's version, which adding it consents
+    /// to. The catalog's add gives it its color.
     pub fn new(id: ProfileId, draft: Draft) -> Self {
         Self {
             id,
             draft,
             enabled: true,
-            remote_install: RemoteInstall::Manual,
+            remote_install: RemoteInstall::Managed,
             color: MachineColor::DEFAULT,
             extensions: serde_json::Map::new(),
         }
@@ -283,6 +293,13 @@ impl Profile {
         if self.color != legacy {
             extensions.insert(COLOR_VALUE.to_owned(), Value::from(self.color.to_string()));
         }
+        if self.remote_install == RemoteInstall::Manual {
+            extensions.insert(
+                REMOTE_INSTALL.to_owned(),
+                Value::from(RemoteInstall::Manual.as_str()),
+            );
+        }
+        // The top-level member mirrors the choice for earlier releases, which require it.
         json!({"id":self.id.as_str(),"label":self.draft.label,"connection":self.draft.connection.record(),
             "session":self.draft.session.as_str(),"enabled":self.enabled,
             "remoteInstall":self.remote_install.as_str(),"extensions":extensions})
@@ -309,6 +326,7 @@ impl Profile {
             .filter(|exact| color.is_none_or(|color| color == exact.legacy()))
             .or(color)
             .unwrap_or_else(default);
+        let remote_install = RemoteInstall::chosen(&mut extensions);
         if !keys(
             &value,
             &[
@@ -322,6 +340,8 @@ impl Profile {
         ) {
             return None;
         }
+        // Still one of the two spellings earlier releases require; the choice is the extension's.
+        RemoteInstall::parse(value["remoteInstall"].as_str()?)?;
         let label = value["label"].as_str().filter(|label| valid_label(label))?;
         Some(Self {
             id: ProfileId::parse(value["id"].as_str()?)?,
@@ -331,7 +351,7 @@ impl Profile {
                 session: SessionName::parse(value["session"].as_str()?).ok()?,
             },
             enabled: value["enabled"].as_bool()?,
-            remote_install: RemoteInstall::parse(value["remoteInstall"].as_str()?)?,
+            remote_install,
             color,
             extensions,
         })
@@ -344,6 +364,10 @@ const COLOR: &str = "color";
 /// The member that holds the color itself when [`COLOR`] can only name its nearest legacy preset:
 /// a later preset's name, or a custom color's `#rrggbb`.
 const COLOR_VALUE: &str = "colorValue";
+/// The member of a profile's `extensions` that says the person chose Manual updates for the
+/// machine; absent, the machine is kept on this computer's version. Earlier releases keep it
+/// unread and write it back unchanged, and a machine one of them adds reads as kept in step.
+const REMOTE_INSTALL: &str = "remoteInstall";
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Catalog {
     pub revision: u64,
@@ -367,6 +391,11 @@ pub enum Edit {
     SetColor {
         id: ProfileId,
         color: MachineColor,
+    },
+    /// Keeps the machine on this computer's version, or asks before installing there.
+    SetRemoteInstall {
+        id: ProfileId,
+        remote_install: RemoteInstall,
     },
     Remove(ProfileId),
     Enable {
@@ -476,6 +505,9 @@ impl Catalog {
             }
             Edit::Enable { id, enabled } => next.profile_mut(id)?.enabled = *enabled,
             Edit::SetColor { id, color } => next.profile_mut(id)?.color = *color,
+            Edit::SetRemoteInstall { id, remote_install } => {
+                next.profile_mut(id)?.remote_install = *remote_install;
+            }
         }
         let changed = self.profiles != next.profiles;
         if changed {

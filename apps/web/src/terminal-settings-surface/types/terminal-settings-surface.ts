@@ -127,6 +127,12 @@ type TerminalSettingsMachineAct =
 	| 'update'
 	| 'update-this-computer';
 
+/**
+ * Whether Orchbee keeps a saved machine on this computer's version, installing it there before this
+ * computer moves to it, or asks before it installs anything there.
+ */
+export type TerminalSettingsMachineUpdates = 'managed' | 'manual';
+
 /** One saved machine as Settings › Machines shows it; every sentence is already in the page's language. */
 export interface TerminalSettingsMachine {
 	readonly action: { readonly act: TerminalSettingsMachineAct; readonly label: string } | null;
@@ -147,6 +153,7 @@ export interface TerminalSettingsMachine {
 	/** `online`, `connecting`, `reconnecting`, `offline`, `disabled`, `needs-login`, `needs-update`, `local-needs-update`, or another word's key. */
 	readonly state: string;
 	readonly status: string;
+	readonly updates: TerminalSettingsMachineUpdates;
 	readonly version: string | null;
 	readonly word: string;
 }
@@ -215,6 +222,8 @@ export interface TerminalSettingsMachinesView {
 			readonly addMachine: string;
 			readonly address: string;
 			readonly cancel: string;
+			/** The line under the address: the machine is kept on this computer's version. */
+			readonly follows: string;
 			readonly hosts: string;
 			readonly title: string;
 		};
@@ -346,6 +355,11 @@ export type TerminalSettingsMachineIntent =
 			readonly act: 'set-color';
 			readonly color: TerminalSettingsMachineColor;
 			readonly machine: string;
+	  }
+	| {
+			readonly act: 'set-updates';
+			readonly machine: string;
+			readonly updates: TerminalSettingsMachineUpdates;
 	  }
 	| TerminalSettingsMachineLoginIntent
 	| { readonly act: 'add-close' | 'add-open' }

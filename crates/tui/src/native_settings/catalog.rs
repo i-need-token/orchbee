@@ -296,6 +296,7 @@ impl Group {
             Self::Machine => vec![
                 Row::MachineName,
                 Row::MachineColor,
+                Row::MachineUpdates,
                 Row::MachineAddress,
                 Row::MachineStatus,
                 Row::MachineFree,

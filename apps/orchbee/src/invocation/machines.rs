@@ -6,7 +6,9 @@ use super::{
     ExpectedValue, FailureEnvelope, Options, OutputFormat, ParseFailure, Request, UsageContext,
     UsageReason, check_scope, missing_command, missing_required, unexpected_argument, usage_with,
 };
-use crate::machines::{Draft, MachineColor, default_label, valid_label, valid_target};
+use crate::machines::{
+    Draft, MachineColor, RemoteInstall, default_label, valid_label, valid_target,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum MachineCommand {
@@ -26,6 +28,12 @@ pub(crate) enum MachineCommand {
     SetColor {
         machine: String,
         color: MachineColor,
+    },
+    /// Keeps the machine on this computer's version (`managed`), or asks before installing there
+    /// (`manual`).
+    SetUpdates {
+        machine: String,
+        remote_install: RemoteInstall,
     },
     /// The Session releases the machine first, ending its terminals there; `--confirm` confirms
     /// that, and the command requires it.
@@ -55,6 +63,7 @@ impl MachineCommand {
             Self::Add { .. } => "add",
             Self::Rename { .. } => "rename",
             Self::SetColor { .. } => "set-color",
+            Self::SetUpdates { .. } => "set-updates",
             Self::Remove(_) => "remove",
             Self::Enable { enabled: true, .. } => "enable",
             Self::Enable { enabled: false, .. } => "disable",
@@ -83,6 +92,7 @@ pub(super) fn parse(
         "add" => "machine add",
         "rename" => "machine rename",
         "set-color" => "machine set-color",
+        "set-updates" => "machine set-updates",
         "remove" => "machine remove",
         "enable" => "machine enable",
         "disable" => "machine disable",
@@ -182,6 +192,16 @@ pub(super) fn parse(
                 // Present: `set-color` without it was refused above.
                 color: color.unwrap_or(MachineColor::DEFAULT),
             },
+            "set-updates" => {
+                let Some(value) = options.to.as_deref() else {
+                    return Err(missing_required(context, "'--to'", envelope));
+                };
+                MachineCommand::SetUpdates {
+                    machine,
+                    remote_install: RemoteInstall::parse(value)
+                        .ok_or_else(|| invalid("--to", value, ExpectedValue::DeclaredValue))?,
+                }
+            }
             // Removing the machine ends the Session's terminals there, so it is confirmed.
             "remove" => {
                 if !options.confirm {

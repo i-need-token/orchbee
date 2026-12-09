@@ -20,6 +20,8 @@ pub(crate) enum SettingsChoice {
     MachineColor(crate::machine_color::MachineColor),
     /// The color list's Custom… entry.
     MachineCustomColor,
+    /// A saved machine's Updates value.
+    MachineUpdates(crate::machines::RemoteInstall),
 }
 
 /// A settings file the page cannot use, for its file line; the path is the Server's spelling.

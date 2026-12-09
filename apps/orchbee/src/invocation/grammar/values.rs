@@ -105,5 +105,7 @@ mapped_values!(NOTIFICATION_SOUNDS, notification_sound, NotificationSound, {
 });
 /// The presets, offered first; `--color` also takes `#rrggbb`.
 pub(crate) const MACHINE_COLORS: &[&str] = &crate::machines::Preset::NAMES;
+/// `machine set-updates --to`: kept on this computer's version, or asked before installing.
+pub(crate) const MACHINE_UPDATES: &[&str] = &["managed", "manual"];
 pub(crate) const SHELLS: &[&str] = &["bash", "elvish", "fish", "powershell", "zsh"];
 pub(crate) const FORMAT_VALUES: &[&str] = &["text", "json"];

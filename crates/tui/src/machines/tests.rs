@@ -224,3 +224,54 @@ fn colors_default_to_the_least_used_and_travel_in_extensions() {
     assert_eq!(MachineColor::parse("Cyan"), None);
     assert_eq!(MachineColor::parse("#12ab3"), None);
 }
+/// Every record so far wrote the top-level `remoteInstall: "manual"` by default, so the person's
+/// Manual choice lives in `extensions` alone: the shipped sample reads as kept in step, a Manual
+/// choice round-trips with the top-level member mirroring it, and an earlier release's write keeps
+/// it, as every release since 0.1.0-beta.1 writes a profile's `extensions` back unread.
+#[test]
+fn updates_read_manual_only_from_the_extension_and_survive_an_earlier_write() {
+    let sample = Catalog::parse(include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../apps/orchbee/crates/workbench-client/src/machine_store/tests/record-samples/machines-v1.json"
+    )))
+    .unwrap();
+    assert_eq!(sample.json()["profiles"][0]["remoteInstall"], "managed");
+    let saved = sample.profiles[0].id.clone();
+    let (manual, changed) = sample
+        .edit(&Edit::SetRemoteInstall {
+            id: saved.clone(),
+            remote_install: RemoteInstall::Manual,
+        })
+        .unwrap();
+    assert!(changed);
+    let mut value = manual.json();
+    assert_eq!(value["profiles"][0]["remoteInstall"], "manual");
+    assert_eq!(
+        value["profiles"][0]["extensions"]["remoteInstall"],
+        "manual"
+    );
+    assert_eq!(
+        Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap(),
+        manual
+    );
+    // An earlier release renames the machine and adds another, which it writes `manual` without
+    // the extension; it writes the first machine's extensions back unchanged.
+    value["revision"] = json!(manual.revision + 2);
+    value["profiles"][0]["label"] = json!("Renamed elsewhere");
+    let mut added = value["profiles"][0].clone();
+    added["id"] = json!(id(2).as_str());
+    added["extensions"] = json!({"color": "purple"});
+    value["profiles"].as_array_mut().unwrap().push(added);
+    let earlier = Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
+    let updates: Vec<_> = earlier.profiles.iter().map(|p| p.remote_install).collect();
+    assert_eq!(updates, [RemoteInstall::Manual, RemoteInstall::Managed]);
+    let (managed, _) = earlier
+        .edit(&Edit::SetRemoteInstall {
+            id: saved,
+            remote_install: RemoteInstall::Managed,
+        })
+        .unwrap();
+    let value = managed.json();
+    assert_eq!(value["profiles"][0]["remoteInstall"], "managed");
+    assert_eq!(value["profiles"][0]["extensions"], json!({"color": "cyan"}));
+}

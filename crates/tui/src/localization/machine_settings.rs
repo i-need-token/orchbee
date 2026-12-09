@@ -7,6 +7,7 @@ use super::{Locale, RememberText};
 use crate::machine_capacity::{UNKNOWN, gigabyte_number};
 use crate::machine_settings::{Action, Machine, Outcome, SessionTerminals, State};
 use crate::machine_status::Here;
+use crate::machines::RemoteInstall;
 use crate::terminal_text::sanitize_terminal_text;
 use orchbee_machine_protocol::capacity::Capacity;
 
@@ -220,6 +221,33 @@ impl Locale {
             ],
         };
         parts.join(" · ")
+    }
+
+    /// A saved machine's Updates value.
+    pub(crate) const fn machine_updates(self, remote_install: RemoteInstall) -> &'static str {
+        match (self, remote_install) {
+            (Self::EnUs, RemoteInstall::Managed) => "Automatic",
+            (Self::ZhCn, RemoteInstall::Managed) => "自动",
+            (Self::EnUs, RemoteInstall::Manual) => "Manual",
+            (Self::ZhCn, RemoteInstall::Manual) => "手动",
+        }
+    }
+
+    /// What a saved machine's Updates value does, under the row.
+    pub(crate) const fn machine_updates_description(
+        self,
+        remote_install: RemoteInstall,
+    ) -> &'static str {
+        match (self, remote_install) {
+            (Self::EnUs, RemoteInstall::Managed) => {
+                "Orchbee updates this machine to this computer's version before this computer moves to it."
+            }
+            (Self::ZhCn, RemoteInstall::Managed) => {
+                "本机切换到新版本之前，Orchbee 会先把这台机器更新到同一版本。"
+            }
+            (Self::EnUs, RemoteInstall::Manual) => "Orchbee asks before it installs anything here.",
+            (Self::ZhCn, RemoteInstall::Manual) => "Orchbee 在这里安装前会先询问。",
+        }
     }
 
     /// What removing a machine leaves: this Session's terminals there stop and its Workspaces stay.

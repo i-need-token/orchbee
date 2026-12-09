@@ -39,6 +39,7 @@ const MachineSchema = z.strictObject({
 	removeDescription: z.string(),
 	state: z.string(),
 	status: z.string(),
+	updates: z.enum(['managed', 'manual']),
 	version: z.string().nullable(),
 	word: z.string(),
 });
@@ -113,6 +114,7 @@ const ViewSchema = z.strictObject({
 			addMachine: z.string(),
 			address: z.string(),
 			cancel: z.string(),
+			follows: z.string(),
 			hosts: z.string(),
 			title: z.string(),
 		}),

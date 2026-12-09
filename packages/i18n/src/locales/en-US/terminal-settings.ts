@@ -144,6 +144,13 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.machines.color.customLabel': 'Custom color',
 	'terminal.settings.page.machines.color.customPlaceholder': '#3b82f6',
 	'terminal.settings.page.machines.color.chosen': 'Color: {color}',
+	'terminal.settings.page.machines.updates.label': 'Updates',
+	'terminal.settings.page.machines.updates.managed': 'Automatic',
+	'terminal.settings.page.machines.updates.manual': 'Manual',
+	'terminal.settings.page.machines.updates.managedDescription':
+		"Orchbee updates this machine to this computer's version before this computer moves to it.",
+	'terminal.settings.page.machines.updates.manualDescription':
+		'Orchbee asks before it installs anything here.',
 	'terminal.settings.page.machines.address.label': 'Address',
 	'terminal.settings.page.machines.address.description': 'What ssh connects to.',
 	'terminal.settings.page.machines.status.label': 'Status',

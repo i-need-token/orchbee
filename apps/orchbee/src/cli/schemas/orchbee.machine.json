@@ -314,6 +314,7 @@
 						"add",
 						"rename",
 						"set-color",
+						"set-updates",
 						"remove",
 						"enable",
 						"disable",

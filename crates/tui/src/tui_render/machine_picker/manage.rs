@@ -13,7 +13,7 @@ use crate::machine_picker::{
 };
 use crate::machine_status::Action;
 use crate::machines::added_label;
-use crate::terminal_text::{display_width, line_editor::LineEditor, truncate_display};
+use crate::terminal_text::{display_width, line_editor::LineEditor, truncate_display, wrap_str};
 use crate::tui_hit_map::{HitLayer, HitMapBuilder};
 use crate::tui_render::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState,
@@ -497,6 +497,15 @@ fn hosts_lines(form: &AddForm) -> u16 {
     }
 }
 
+/// The lines the add form's line on the machine's updates takes in `width` cells.
+fn follows_lines(locale: Locale, width: u16) -> u16 {
+    let lines = wrap_str(
+        locale.machine_manage_text(ManageText::Follows),
+        usize::from(width),
+    );
+    u16::try_from(lines.len()).unwrap_or(u16::MAX)
+}
+
 fn text_line(
     frame: &mut Frame<'_>,
     area: Rect,
@@ -531,17 +540,18 @@ impl Picker {
         theme: &Theme,
         hits: &mut HitMapBuilder,
     ) -> bool {
+        let area = frame.area();
+        let width = area.width.saturating_sub(4).min(72);
         let (title, rows) = match self.manage().page() {
             Page::Add(form) => (
                 locale.machine_manage_text(ManageText::AddTitle),
-                // Five lines for a check's outcome, and room for the color list below the
-                // address, a typed custom color's problem included, when no host is listed.
-                13 + hosts_lines(form),
+                // The line on the machine's updates, five lines for a check's outcome, and room
+                // for the color list below the address, a typed custom color's problem included,
+                // when no host is listed.
+                13 + hosts_lines(form) + follows_lines(locale, width.saturating_sub(4)),
             ),
             Page::List | Page::Menu { .. } | Page::Rename { .. } => return false,
         };
-        let area = frame.area();
-        let width = area.width.saturating_sub(4).min(72);
         let height = area.height.saturating_sub(3).min(rows);
         if width < 34 || height < 6 {
             let _ = render_picker_close(frame, area, source, theme, hits);
@@ -695,6 +705,12 @@ impl Picker {
                     hits.record_interaction(HitLayer::Overlay, rect, rect, target, spec);
                 }
             }
+        }
+        y += 1;
+        // What adding the machine consents to, and where that changes.
+        let follows = locale.machine_manage_text(ManageText::Follows);
+        for line in wrap_str(follows, usize::from(body.width)) {
+            text_line(frame, body, &mut y, &follows[line], Role::TextMuted, theme);
         }
         y += 1;
         let typed = form.address.text().trim();

@@ -32,6 +32,7 @@ pub(super) const fn draws(row: Row) -> bool {
             | Row::Machine(_)
             | Row::MachineName
             | Row::MachineColor
+            | Row::MachineUpdates
             | Row::MachineAddress
             | Row::MachineStatus
             | Row::MachineFree
@@ -203,6 +204,16 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
             ));
             parts.lists = true;
             parts.value_color = Some(machine.color);
+        }
+        Row::MachineUpdates => {
+            parts.value = Some((
+                locale.machine_updates(machine.remote_install).to_owned(),
+                Role::TextPrimary,
+            ));
+            parts.lists = true;
+            parts.description.0 = locale
+                .machine_updates_description(machine.remote_install)
+                .to_owned();
         }
         Row::MachineAddress => parts.value = Some((address(machine), Role::TextSecondary)),
         Row::MachineStatus => {

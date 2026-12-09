@@ -1230,6 +1230,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::TabSetMachine,
             CommandPath::PanelSetMachine,
             CommandPath::TerminalSetMachine,
+            CommandPath::MachineSetUpdates,
         ],
         role: OptionRole::Business,
         value: Some("filter"),

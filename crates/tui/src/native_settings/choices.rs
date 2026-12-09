@@ -25,6 +25,9 @@ pub enum Choice {
     MachineColor(crate::machine_color::MachineColor),
     /// The color list's last entry, which opens the row's editor for a color of the person's own.
     MachineCustomColor,
+    /// Whether a saved machine is kept on this computer's version, which its page sets in the
+    /// machine catalog, not in settings.
+    MachineUpdates(crate::machines::RemoteInstall),
 }
 
 /// What Add profile adds: a shell installed here, or a system-shell profile to fill in.
@@ -103,6 +106,10 @@ impl Choice {
             Row::DarkTheme => &DARK_THEMES,
             Row::AddProfile => &NEW_PROFILE_CHOICES,
             Row::MachineColor => &MACHINE_COLORS,
+            Row::MachineUpdates => &[
+                Self::MachineUpdates(crate::machines::RemoteInstall::Managed),
+                Self::MachineUpdates(crate::machines::RemoteInstall::Manual),
+            ],
             Row::Language => &[
                 Self::Locale(SettingsLocale::System),
                 Self::Locale(SettingsLocale::EnUs),
@@ -175,7 +182,10 @@ impl Choice {
             Self::TerminalTheme(value) => values.terminal_display_theme = value,
             Self::AgentReminders(value) => values.agent_notification_mode = value,
             Self::CompletionReminders(value) => values.completion_reminder_mode = value,
-            Self::NewProfile(_) | Self::MachineColor(_) | Self::MachineCustomColor => {}
+            Self::NewProfile(_)
+            | Self::MachineColor(_)
+            | Self::MachineCustomColor
+            | Self::MachineUpdates(_) => {}
         }
     }
 
@@ -203,7 +213,8 @@ impl Choice {
             | Self::CompletionReminders(_)
             | Self::NewProfile(_)
             | Self::MachineColor(_)
-            | Self::MachineCustomColor => {}
+            | Self::MachineCustomColor
+            | Self::MachineUpdates(_) => {}
         }
     }
 }

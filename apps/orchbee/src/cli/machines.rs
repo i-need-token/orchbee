@@ -299,6 +299,15 @@ fn execute(
                 color: *color,
             })
         }
+        MachineCommand::SetUpdates {
+            machine,
+            remote_install,
+        } => commit_selected(&store, machine, context, report, |id| {
+            Edit::SetRemoteInstall {
+                id,
+                remote_install: *remote_install,
+            }
+        }),
         MachineCommand::Rename { machine, label } => {
             commit_selected(&store, machine, context, report, |id| Edit::Rename {
                 id,
@@ -478,6 +487,11 @@ fn emit(
                     text.push_str(CliText::new(locale).cli_machine_message("remote-version"));
                     text.push(' ');
                     text.push_str(&crate::cli_text::escape::escape(version));
+                    text.push('\n');
+                }
+                // Adding the machine consents to keeping it on this computer's version.
+                if matches!(command, MachineCommand::Add { .. }) && report.changed {
+                    text.push_str(CliText::new(locale).cli_machine_message("follows"));
                     text.push('\n');
                 }
             }

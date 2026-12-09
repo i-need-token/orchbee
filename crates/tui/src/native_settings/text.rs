@@ -18,6 +18,7 @@ impl From<Choice> for SettingsChoice {
             Choice::NewProfile(entry) => Self::NewProfile(entry.shell()),
             Choice::MachineColor(color) => Self::MachineColor(color),
             Choice::MachineCustomColor => Self::MachineCustomColor,
+            Choice::MachineUpdates(value) => Self::MachineUpdates(value),
         }
     }
 }

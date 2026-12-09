@@ -58,6 +58,7 @@ commands! {
     MachineAdd => ["machine", "add"], 1, Operand, Portable, true, false, false;
     MachineRename => ["machine", "rename"], 1, Operand, Portable, true, false, false;
     MachineSetColor => ["machine", "set-color"], 1, Operand, Portable, true, false, false;
+    MachineSetUpdates => ["machine", "set-updates"], 1, Operand, Portable, true, false, false;
     MachineRemove => ["machine", "remove"], 1, Operand, Portable, true, false, false;
     MachineEnable => ["machine", "enable"], 1, Operand, Portable, true, false, false;
     MachineDisable => ["machine", "disable"], 1, Operand, Portable, true, false, false;

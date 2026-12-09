@@ -4,11 +4,13 @@ import * as React from 'react';
 
 import type {
 	TerminalSettingsMachine,
+	TerminalSettingsMachineUpdates,
 	TerminalSettingsMachines,
 } from '../../../../types/terminal-settings-surface';
 import { answersConfirmation } from '../../../../utils/answersConfirmation';
 import { SettingsGroup } from '../../../settings-group/SettingsGroup';
 import { SettingsRow } from '../../../settings-row/SettingsRow';
+import { SettingsSelect } from '../../../settings-select/SettingsSelect';
 import { MachineColorSelect } from '../machine-color-select/MachineColorSelect';
 import { MachineStateWord } from '../machine-state-word/MachineStateWord';
 import styles from './MachinePage.module.css';
@@ -25,9 +27,9 @@ interface MachinePageProps {
 }
 
 /**
- * A saved machine's page, as the TUI's: its name, color, address, status with its one action, what
- * it has free while connected, its saved password, then removing it. Nothing changes on a machine
- * that the Session releases for its removal.
+ * A saved machine's page, as the TUI's: its name, color, updates, address, status with its one
+ * action, what it has free while connected, its saved password, then removing it. Nothing changes
+ * on a machine that the Session releases for its removal.
  */
 export function MachinePage({
 	machine,
@@ -58,6 +60,7 @@ export function MachinePage({
 						onChoose={(color) => machines.request({ act: 'set-color', color, machine: id })}
 					/>
 				</SettingsRow>
+				<UpdatesRow disabled={!idle} machine={machine} machines={machines} />
 				<SettingsRow
 					description={intl.formatMessage(messages.pageMachinesAddressDescription)}
 					label={intl.formatMessage(messages.pageMachinesAddressLabel)}
@@ -117,6 +120,46 @@ export function MachinePage({
 				<RemoveRow machine={machine} machines={machines} />
 			</SettingsGroup>
 		</>
+	);
+}
+
+/** Updates: Automatic keeps the machine on this computer's version; Manual asks before installing. */
+function UpdatesRow({
+	disabled,
+	machine,
+	machines,
+}: {
+	readonly disabled: boolean;
+	readonly machine: TerminalSettingsMachine;
+	readonly machines: TerminalSettingsMachines;
+}): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const label = intl.formatMessage(messages.pageMachinesUpdatesLabel);
+	const options: readonly { readonly label: string; readonly value: TerminalSettingsMachineUpdates }[] =
+		[
+			{ label: intl.formatMessage(messages.pageMachinesUpdatesManaged), value: 'managed' },
+			{ label: intl.formatMessage(messages.pageMachinesUpdatesManual), value: 'manual' },
+		];
+	return (
+		<SettingsRow
+			description={intl.formatMessage(
+				machine.updates === 'managed'
+					? messages.pageMachinesUpdatesManagedDescription
+					: messages.pageMachinesUpdatesManualDescription,
+			)}
+			label={label}
+			query=''
+		>
+			<SettingsSelect
+				disabled={disabled}
+				label={label}
+				options={options}
+				value={machine.updates}
+				onValueChange={(updates) =>
+					machines.request({ act: 'set-updates', machine: machine.machine, updates })
+				}
+			/>
+		</SettingsRow>
 	);
 }
 

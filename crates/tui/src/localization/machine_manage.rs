@@ -37,6 +37,8 @@ pub enum ManageText {
     AddTitle,
     Address,
     Hosts,
+    /// The add form's line on the machine's updates: it is kept on this computer's version.
+    Follows,
     Color,
     ChooseColor,
     /// The color list's last entry, which asks for a color of the person's own.
@@ -102,6 +104,10 @@ impl Locale {
             (Self::ZhCn, Address) => "地址",
             (Self::EnUs, Hosts) => "Hosts in SSH config",
             (Self::ZhCn, Hosts) => "SSH 配置里的主机",
+            (Self::EnUs, Follows) => {
+                "Orchbee keeps this machine on this computer's version. You can change that on its page."
+            }
+            (Self::ZhCn, Follows) => "Orchbee 会让这台机器与本机保持同一版本，可在它的页面中更改。",
             (Self::EnUs, Color) => "Color",
             (Self::ZhCn, Color) => "颜色",
             (Self::EnUs, ChooseColor) => "Choose color",

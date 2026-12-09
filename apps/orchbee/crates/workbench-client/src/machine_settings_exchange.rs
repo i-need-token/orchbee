@@ -68,6 +68,7 @@ impl Exchange {
             | Request::Act { machine, .. }
             | Request::ForgetPassword(machine)
             | Request::SetColor { machine, .. }
+            | Request::SetRemoteInstall { machine, .. }
             | Request::Remove { machine, .. } => machine,
         };
         // A machine removed meanwhile takes no request.
@@ -146,6 +147,10 @@ impl Exchange {
             } => {}
             Request::SetColor { color, .. } => {
                 carried.catalog = self.commit(store, &Edit::SetColor { id, color });
+            }
+            Request::SetRemoteInstall { remote_install, .. } => {
+                carried.catalog =
+                    self.commit(store, &Edit::SetRemoteInstall { id, remote_install });
             }
             Request::ForgetPassword(_) => {
                 if discovery.forget_password(&id) {
@@ -288,6 +293,7 @@ impl Exchange {
                     last_attempt: discovery.last_attempt(id),
                     explanation,
                     color: profile.color,
+                    remote_install: profile.remote_install,
                     session_terminals: None,
                 }
             })

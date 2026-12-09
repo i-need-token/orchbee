@@ -248,6 +248,10 @@ impl super::CliText {
                 "Change the color of a saved remote machine.",
                 "修改已保存远程机器的颜色。",
             ),
+            HelpTopic::Command(CommandPath::MachineSetUpdates) => (
+                "Choose whether a saved remote machine follows this computer's version.",
+                "选择已保存的远程机器是否跟随这台电脑的版本。",
+            ),
             HelpTopic::Command(CommandPath::MachineRemove) => {
                 ("Remove a saved remote machine.", "移除已保存的远程机器。")
             }

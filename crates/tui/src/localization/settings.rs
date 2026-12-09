@@ -164,6 +164,7 @@ impl Locale {
             Choice::NewProfile(None) => self.setting("Custom…", "自定义…"),
             Choice::MachineColor(color) => self.machine_color_name(color),
             Choice::MachineCustomColor => self.setting("Custom…", "自定义…"),
+            Choice::MachineUpdates(remote_install) => self.machine_updates(remote_install),
         }
     }
     /// An installed shell's name, as Windows Terminal names the Windows ones.

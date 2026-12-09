@@ -32,11 +32,11 @@ function reveal(element: HTMLDivElement | null): void {
 
 /**
  * Add Machine, as the TUI's form adds: the color before the address on one line, then the SSH
- * config hosts, one a line in a list that scrolls, any of which the address takes. No name is
- * asked: the machine takes its host's, and its page renames it. Add runs the eight checks and names
- * the one running; a login question opens over the form. A failed check names itself and gives the
- * add up; editing the address asks again. Once every check passed the machine is saved and the form
- * closes.
+ * config hosts, one a line in a list that scrolls, any of which the address takes, and the line
+ * that says the machine is kept on this computer's version. No name is asked: the machine takes
+ * its host's, and its page renames it. Add runs the eight checks and names the one running; a login
+ * question opens over the form. A failed check names itself and gives the add up; editing the
+ * address asks again. Once every check passed the machine is saved and the form closes.
  */
 export function MachineAddDialog({
 	add,
@@ -200,6 +200,7 @@ export function MachineAddDialog({
 							</div>
 						</div>
 					)}
+					<p className={styles['help']}>{labels.follows}</p>
 					{status === null && formProblem === null ? null : (
 						<div aria-live='polite' className={styles['status']} id={statusId}>
 							{formProblem === null ? null : <p className={styles['error']}>{formProblem}</p>}

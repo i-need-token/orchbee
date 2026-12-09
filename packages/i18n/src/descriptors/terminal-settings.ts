@@ -160,6 +160,15 @@ export const terminalSettingsMessages = defineMessages({
 		'terminal.settings.page.machines.color.customPlaceholder',
 	),
 	pageMachinesColorChosen: message('terminal.settings.page.machines.color.chosen'),
+	pageMachinesUpdatesLabel: message('terminal.settings.page.machines.updates.label'),
+	pageMachinesUpdatesManaged: message('terminal.settings.page.machines.updates.managed'),
+	pageMachinesUpdatesManual: message('terminal.settings.page.machines.updates.manual'),
+	pageMachinesUpdatesManagedDescription: message(
+		'terminal.settings.page.machines.updates.managedDescription',
+	),
+	pageMachinesUpdatesManualDescription: message(
+		'terminal.settings.page.machines.updates.manualDescription',
+	),
 	pageMachinesAddressLabel: message('terminal.settings.page.machines.address.label'),
 	pageMachinesAddressDescription: message('terminal.settings.page.machines.address.description'),
 	pageMachinesStatusLabel: message('terminal.settings.page.machines.status.label'),

@@ -127,11 +127,13 @@ Machines holds no setting: it shows no settings-file line, search skips it, and 
 reach the Server's settings; the TUI carries out what the person asks there under the rules of
 [Settings › Machines](machines.md#machines-in-settings). The category opens with Add machine…, then
 Find a machine once more than eight machines are saved, then a framed list of this computer and every
-saved machine. A machine's row opens its page, titled with its name: Name, Address, Status, Free now
-while the machine is online and Saved password while the system's password store can be used, then
-a closing group of Remove machine. Every row takes two lines, its name with its value
-or button first and its description below; the description is always visible. A button is drawn
-as Updates' is, whole at the row's end, and Remove machine takes the destructive tone. What this computer's
+saved machine. A machine's row opens its page, titled with its name: Name, Color, Updates, Address,
+Status, Free now while the machine is online and Saved password while the system's password store
+can be used, then a closing group of Remove machine. Color and Updates open their choices under the
+row, and Updates' description is that of its value, Automatic or Manual. Every row takes two lines,
+its name with its value or button first and its description below; the description is always
+visible. A button is drawn as About's Updates button is, whole at the row's end, and Remove machine
+takes the destructive tone. What this computer's
 row and a machine's end with, what it has free or its state word and on a machine's row the › after
 it, stays whole in the same way. Where the
 first Enter on Remove machine asks, it puts what stops on the description line in the warning

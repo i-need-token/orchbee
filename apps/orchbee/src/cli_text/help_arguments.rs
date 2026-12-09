@@ -78,6 +78,7 @@ impl super::CliText {
             CommandPath::MachineAdd => &[Argument::Ssh],
             CommandPath::MachineRename => &[Argument::Machine],
             CommandPath::MachineSetColor => &[Argument::Machine],
+            CommandPath::MachineSetUpdates => &[Argument::Machine],
             CommandPath::MachineRemove => &[Argument::Machine],
             CommandPath::MachineEnable => &[Argument::Machine],
             CommandPath::MachineDisable => &[Argument::Machine],

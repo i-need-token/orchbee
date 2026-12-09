@@ -139,19 +139,13 @@ pub(in crate::native_settings) fn entries(page: &PageState) -> Option<Vec<Entry>
             let mut entries = vec![
                 Entry::Heading(Group::Machine),
                 Entry::Setting(Row::MachineName),
-                Entry::Setting(Row::MachineColor),
             ];
-            // The open color list sits under its row.
-            if page
-                .picker
-                .is_some_and(|picker| picker.row() == Row::MachineColor)
-            {
-                entries.extend(
-                    Choice::options(Row::MachineColor)
-                        .iter()
-                        .copied()
-                        .map(Entry::Option),
-                );
+            // An open list sits under its row.
+            for row in [Row::MachineColor, Row::MachineUpdates] {
+                entries.push(Entry::Setting(row));
+                if page.picker.is_some_and(|picker| picker.row() == row) {
+                    entries.extend(Choice::options(row).iter().copied().map(Entry::Option));
+                }
             }
             entries.extend([
                 Entry::Setting(Row::MachineAddress),
@@ -228,7 +222,7 @@ pub(in crate::native_settings) fn enabled(
             .lent
             .get(usize::from(index))
             .is_some_and(|lent| !lent.reclaiming),
-        Row::MachineName | Row::MachineColor => idle,
+        Row::MachineName | Row::MachineColor | Row::MachineUpdates => idle,
         Row::MachineRemove => idle && machines.removing.is_none(),
         Row::MachineStatus => {
             idle && shown
@@ -512,6 +506,14 @@ impl Editor {
                     page.follow_selection = true;
                 }
             }
+            // The list opens on the machine's value; choosing the other sets it at once.
+            Row::MachineUpdates => {
+                if let Some(machine) = shown {
+                    page.picker =
+                        ChoicePicker::open(row, Choice::MachineUpdates(machine.remote_install));
+                    page.follow_selection = true;
+                }
+            }
             // This computer's update is About's: it opens there and checks, unless an update
             // already waits there for the person to take.
             Row::MachineStatus => {
@@ -574,6 +576,25 @@ impl Editor {
             self.machines.request = Some(Request::SetColor {
                 machine: machine.id.clone(),
                 color,
+            });
+        }
+        self.redraw();
+    }
+
+    /// Choosing `remote_install` in the open machine's Updates list asks for it when it differs.
+    pub(in crate::native_settings) fn choose_machine_updates(
+        &mut self,
+        remote_install: crate::machines::RemoteInstall,
+    ) {
+        let State::Open(page) = &self.state else {
+            return;
+        };
+        if let Some(machine) = self.machines.machine(page.machines.machine.as_deref())
+            && machine.remote_install != remote_install
+        {
+            self.machines.request = Some(Request::SetRemoteInstall {
+                machine: machine.id.clone(),
+                remote_install,
             });
         }
         self.redraw();

@@ -270,6 +270,12 @@ const VALUE_OVERRIDES: &[ValueOverride] = &[
         closed: true,
     },
     ValueOverride {
+        commands: &[CommandPath::MachineSetUpdates],
+        flag: "--to",
+        values: values::MACHINE_UPDATES,
+        closed: true,
+    },
+    ValueOverride {
         commands: &[
             CommandPath::WorkspaceReportMetadata,
             CommandPath::PanelReportMetadata,

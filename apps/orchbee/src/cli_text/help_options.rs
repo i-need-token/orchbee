@@ -85,6 +85,11 @@ impl super::CliText {
                 "Where the terminal starts again: a saved machine's ID or exact name, or local for this computer.",
                 "终端要重开在的机器：已保存机器的 ID 或完整名称，或用 local 表示这台电脑。",
             ),
+            (CommandPath::MachineSetUpdates, "--to") => (
+                "<updates>",
+                "managed keeps the machine on this computer's version; manual asks before installing there.",
+                "managed 让这台机器与这台电脑保持同一版本；manual 在那里安装前先询问。",
+            ),
             (CommandPath::PanelSetMachine | CommandPath::TerminalSetMachine, "--confirm") => (
                 "",
                 "Start the terminal again, ending the processes and Agents running in it.",

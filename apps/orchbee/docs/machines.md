@@ -50,6 +50,18 @@ magenta to Magenta, pink to bright Magenta, brown to bright Black, and slate and
 foreground dimmed, so a preset never takes an Agent state's red, yellow or green; a custom color
 takes the nearest color the terminal shows. Monochrome and `NO_COLOR` show the name alone.
 
+Each machine also has its updates: Automatic, `managed`, keeps it on this computer's version, so
+that before this computer moves to a newer version Orchbee installs that version there; Manual,
+`manual`, has Orchbee ask before it installs anything there. Adding a machine consents to
+Automatic, and its page, Settings › Machines › Updates, and `machine set-updates` change it. Every
+record before this choice existed wrote the top-level `remoteInstall: "manual"` by default, so that
+member decides nothing: a machine reads Manual only from its `extensions` member `remoteInstall:
+"manual"`, and Automatic otherwise, the catalog record keeping version 1. A save writes the
+top-level member as a mirror of the choice, which earlier releases require as `managed` or
+`manual`, and the `extensions` member only for Manual. An earlier release writes that member back
+unchanged, as it does every member of `extensions`, so a choice survives its edits; a machine it
+adds reads Automatic.
+
 A connection `kind` this build does not know is kept verbatim with every member it carries and
 written back unchanged. That machine is listed as unsupported, the same word in every client,
 cannot be placed on, chosen, or discovered, and leaves every other machine usable. The record never stores a
@@ -206,6 +218,11 @@ before the address on one line, which opens a list of the colors, and the SSH co
 it, one a line, any of which the address takes. The machine is saved under its host's name, as
 `machine add` names one without `--name`, or under the whole target when that name is no name a
 machine takes, such as `local`; Rename and the machine's page change it once it is saved.
+
+Below the address and its hosts both forms say that Orchbee keeps the machine on this computer's
+version and that its page changes that: adding it consents to
+[Automatic updates](#catalog-and-transitions), and `machine add` says the same in text after it
+saves the machine.
 
 - **The TUI.** The form sends `connect` with `origin` `user` through the TUI's
   [holder](#the-tui-as-a-hub-client), starting it, and a hub, when no saved Machine started one yet,
@@ -1717,6 +1734,11 @@ the local Session.
 - **Names.** A rename follows the [catalog rule](#catalog-and-transitions): at most 128 bytes, no
   control characters, and never `local` in any letter case. The name field takes no more than a
   name may hold.
+- **Updates.** The machine's [updates](#catalog-and-transitions), Automatic or Manual, chosen from
+  a list, as Color is; choosing the other value saves it at once, and the hub reloads the
+  catalog as it does after every committed edit. The description follows the value: Automatic says
+  that Orchbee updates the machine to this computer's version before this computer moves to it,
+  Manual that Orchbee asks before it installs anything there.
 - **What is free.** While the page shows, the TUI asks the hub what this computer and each online
   machine have free, at most once a second, with one request per machine at a time, each answer
   awaited for at most 4 seconds; the hub answers from a sample up to 3 seconds old. A machine shows
@@ -1837,7 +1859,8 @@ request ended, worded once per number), `login` (the question below, or null), `
 command login notice below, or null), `placement` (Change machine below, or null where remote
 nodes do not run), `add` (Add Machine below), `machines` in catalog order, and `lent` (the
 [Lent](#lent) group's nodes, each `{node, name, summary, confirmation, reclaiming}` in the TUI's
-words). A machine is its `machine` id, `label`, `address`, `color`, `state` (the
+words). A machine is its `machine` id, `label`, `address`, `color`, `updates` (`managed` or
+`manual`, its [updates](#catalog-and-transitions)), `state` (the
 [Settings](#machines-in-settings) state: `online`, `connecting`, `reconnecting`, `offline`,
 `disabled`, `needs-login`, `needs-update`, `local-needs-update`, or the picker word of another),
 `word`, `status` and `lines` (the TUI's words), `action` (`{act, label}` of its button, or null;
@@ -1846,7 +1869,8 @@ the page carries out `update-this-computer` itself, opening About and checking f
 `{summary, parts: [{text, low}], long}`: the short form, its three facts, each "—" until it is
 read, and the sentence, all worded. An intent names a saved `machine` and an `act`: `connect`,
 `disconnect`, `retry`, `retry-now`, `log-in`, `install` and `update` as its button does, `rename`
-with `label`, `set-color` with `color`, `forget-password` and `remove`, each carried out as
+with `label`, `set-color` with `color`, `set-updates` with `updates`, `forget-password` and
+`remove`, each carried out as
 Settings › Machines carries it.
 
 A login asked for on the page asks the window as the TUI's [login questions](#login-questions) ask
@@ -1882,7 +1906,8 @@ the notice has shown for a second with no other key pressed on it.
 Add Machine on the page adds as the TUI's form adds: the same address rule and name, the same
 checks on one draft connection, a failed check giving the add up unless it offers to
 [install](#installing-on-a-machine), and the record saved once every check passed. `add` is the
-form's worded `labels` and its `form` while the page shows it, or null: `hosts` (the SSH config
+form's worded `labels`, among them `follows`, the line on the machine's updates, and its `form`
+while the page shows it, or null: `hosts` (the SSH config
 hosts, each `{host, label}`), `color` (the least-used color it offers first), `running`, `status`
 (`{text, tone}`, `pending` or `error`), `lines` (a failed check's), `problem` (`{field, text}`,
 `address`, which also reports an address that gives no name, or null for a save that failed),

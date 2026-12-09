@@ -96,6 +96,10 @@ impl Editor {
                         self.edit_machine_custom_color();
                         return None;
                     }
+                    if let Choice::MachineUpdates(remote_install) = picker.candidate() {
+                        self.choose_machine_updates(remote_install);
+                        return None;
+                    }
                     if let Choice::NewProfile(entry) = picker.candidate() {
                         values::add_profile(page, entry.shell());
                         self.redraw();
