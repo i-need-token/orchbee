@@ -18,7 +18,7 @@ use super::{
 };
 use crate::cli::machines::askpass::{RECALL_BYTES, recall};
 use orchbee_connection_handshake::{CATALOG_PARTS, CapabilitySet, INSTALL, NODE, SESSIONS};
-use orchbee_local_runtime::{DataRoot, SessionName};
+use orchbee_local_runtime::{DataRoot, SessionName, compare_product_versions};
 use orchbee_machine_hub_client::LocalStream;
 use orchbee_machine_protocol::{
     Connection, Gates, MachineId,
@@ -114,6 +114,9 @@ pub(super) struct Peer {
     pub(super) catalog_parts: bool,
     /// The client may open `node` channels: its answer listed `node`.
     pub(super) node: bool,
+    /// The product version of the last `node` channel the connection opened: a Server carries
+    /// its Session's remote nodes through the hub for as long as it stays attached.
+    pub(super) node_version: Option<String>,
     /// The client reads installs: its answer listed `install`.
     pub(super) install: bool,
     pub(super) watch: bool,
@@ -236,6 +239,7 @@ impl Hub {
                 shows_offers,
                 catalog_parts: capabilities.contains(CATALOG_PARTS),
                 node: capabilities.contains(NODE),
+                node_version: None,
                 install: capabilities.contains(INSTALL),
                 watch: false,
                 writer_done: false,
@@ -390,6 +394,31 @@ impl Hub {
         self.next_asker += 1;
         self.askers.insert(carrier, (self.next_asker, stream));
         Some(self.next_asker)
+    }
+
+    /// Whether a sign-in question `ssh` asked waits for its answer: an askpass helper is open.
+    pub(super) fn asking(&self) -> bool {
+        !self.askers.is_empty()
+    }
+
+    /// Each local Session a connection still attached carries remote nodes for, with the oldest
+    /// version they run, in Session order.
+    pub(super) fn node_sessions(&self) -> BTreeMap<String, &str> {
+        let mut sessions = BTreeMap::new();
+        for peer in self.peers.values() {
+            let (Some(session), Some(version)) = (&peer.session, &peer.node_version) else {
+                continue;
+            };
+            sessions
+                .entry(session.as_str().to_owned())
+                .and_modify(|oldest: &mut &str| {
+                    if compare_product_versions(version, oldest).is_lt() {
+                        *oldest = version;
+                    }
+                })
+                .or_insert(version.as_str());
+        }
+        sessions
     }
 
     /// Whether the helper `serial` of `carrier` is still open.

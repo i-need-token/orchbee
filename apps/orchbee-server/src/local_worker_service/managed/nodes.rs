@@ -50,15 +50,15 @@ use orchbee_local_runtime::{
     DataRoot, HostSlot, LogLevel, LogValue, RetainedSessionRecord, log_event,
 };
 use orchbee_machine_hub_client::{
-    Attachment, ChannelDelivery, ChannelFailure, ChannelHandle, HubClient, Notice, Target, carry,
-    pair,
+    AttachFailure, Attachment, ChannelDelivery, ChannelFailure, ChannelHandle, HubClient,
+    Incompatible, Notice, RequestFailure, Target, carry, pair,
 };
 use orchbee_machine_protocol::{
     DisplayName, InstallationId, MachineId, Node, Relay, ResetReason, SessionId,
     WorkerId as NodeWorkerId,
     hub::{
         CapacityOutcome, Catalog, Channel, Connect, ConnectFailure, ConnectOutcome, Event,
-        MachineState, Origin, Reply, Request,
+        MachineState, MachineStateName, Origin, Reply, Request,
     },
 };
 use orchbee_workbench_protocol::{TerminalRuntimeStopReason, WorkbenchMachineId, WorkerId};
@@ -174,6 +174,59 @@ impl From<&'static str> for NotStarted {
             failure,
             again: true,
         }
+    }
+}
+
+/// How a node start fails when the hub could not be attached, or its owner ended, by why.
+const fn hub_failure(failure: &AttachFailure) -> &'static str {
+    match failure {
+        AttachFailure::DataRoot => "hub-data-root",
+        AttachFailure::Unavailable => "hub-unavailable",
+        AttachFailure::Denied => "hub-denied",
+        AttachFailure::Elevated => "hub-elevated",
+        AttachFailure::Closing => "hub-closing",
+        AttachFailure::Incompatible(Incompatible::Held { .. }) => "hub-held",
+        AttachFailure::Incompatible(Incompatible::Asking { .. }) => "hub-asking",
+        AttachFailure::Incompatible(Incompatible::Carrying { .. }) => "hub-carrying",
+        AttachFailure::Incompatible(Incompatible::Environment { .. }) => "hub-environment",
+        AttachFailure::Incompatible(Incompatible::Protocol) => "hub-incompatible",
+        AttachFailure::Lost => "hub-lost",
+        AttachFailure::Timeout => "hub-timed-out",
+    }
+}
+
+/// How a node start fails when the hub would not open its channel.
+const fn channel_failure(failure: &ChannelFailure) -> &'static str {
+    match failure {
+        ChannelFailure::Ended(failure) => hub_failure(failure),
+        ChannelFailure::Unsendable => "hub-unsendable",
+        ChannelFailure::Closed => "hub-lost",
+        ChannelFailure::Timeout => "hub-timed-out",
+    }
+}
+
+/// How a node start fails when its `connect` got no reply.
+const fn request_failure(failure: &RequestFailure) -> &'static str {
+    match failure {
+        RequestFailure::Ended(failure) => hub_failure(failure),
+        RequestFailure::Unsendable => "hub-unsendable",
+        RequestFailure::Lost => "hub-lost",
+        RequestFailure::Unsupported => "unsupported",
+        RequestFailure::Timeout => "timed-out",
+    }
+}
+
+/// How a node start fails when the machine did not come online: the hub's `connect` failure, the
+/// side that needs an update for `version-incompatible` when the Machine's state says it.
+const fn connect_failure(failure: ConnectFailure, state: Option<MachineStateName>) -> &'static str {
+    match (failure, state) {
+        (ConnectFailure::VersionIncompatible, Some(MachineStateName::NeedsUpdate)) => {
+            "needs-update"
+        }
+        (ConnectFailure::VersionIncompatible, Some(MachineStateName::LocalNeedsUpdate)) => {
+            "local-needs-update"
+        }
+        (failure, _) => failure.as_str(),
     }
 }
 
@@ -295,7 +348,7 @@ impl Nodes {
 
     /// The attached hub, attaching first when none is; a hub owner that ended is replaced.
     fn hub(&self, deadline: Instant, replace: bool) -> Result<Arc<HubClient>, &'static str> {
-        let mut hub = self.hub.lock().map_err(|_| "hub")?;
+        let mut hub = self.hub.lock().map_err(|_| "hub-poisoned")?;
         if let Some(current) = hub.as_ref().filter(|_| !replace) {
             return Ok(Arc::clone(current));
         }
@@ -303,9 +356,10 @@ impl Nodes {
             presence: true,
             asks: false,
             watch: true,
+            session_server: true,
         };
-        let (client, _attached) =
-            HubClient::open(self.target.clone(), attachment, deadline).map_err(|_| "hub")?;
+        let (client, _attached) = HubClient::open(self.target.clone(), attachment, deadline)
+            .map_err(|failure| hub_failure(&failure))?;
         let client = Arc::new(client);
         // A machine that reads `online`, or a hub attached again, wakes the nodes waiting to be
         // reached again, each machine's event says whether a person disconnected it, and the
@@ -363,7 +417,7 @@ impl Nodes {
                     hub = self.hub(deadline, true)?;
                     continue;
                 }
-                Err(_) => return Err("hub"),
+                Err(failure) => return Err(channel_failure(&failure)),
             };
             match hub.receive(handle, deadline) {
                 Some(ChannelDelivery::Accepted) => return Ok((hub, handle)),
@@ -399,9 +453,12 @@ impl Nodes {
                     ConnectOutcome::NotOnline(ConnectFailure::DisabledMachine) => {
                         return Err(DISCONNECTED);
                     }
-                    ConnectOutcome::NotOnline(_) => return Err("not-online"),
+                    ConnectOutcome::NotOnline(failure) => {
+                        return Err(connect_failure(failure, result.state));
+                    }
                 },
-                _ => return Err("not-online"),
+                Ok(_) => return Err("protocol"),
+                Err(failure) => return Err(request_failure(&failure)),
             }
         }
     }

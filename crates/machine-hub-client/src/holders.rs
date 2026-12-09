@@ -1,13 +1,26 @@
-//! Whether something may hold an incompatible hub, which this client cannot use and so cannot ask.
-//! No record shows such a client the hub's `presence` attachments, so the check errs toward
-//! holding: a live Session holds a hub of this version's other build or of a later version, and so
-//! does a Session read that cannot finish; among the processes, a holder is a live client that
-//! could be attached to that hub, and a process that cannot be classified counts as one. No
-//! Session holds a hub older than this client: a Session reconnects its Machines through the hub
-//! that replaces it, so only a client of that older version still needs it.
-//! `apps/orchbee/docs/machines.md#incompatible-hubs` owns the rule.
+//! Whether something holds an incompatible hub, which this client cannot use and so cannot ask.
+//! A hub older than this client is held while a sign-in question `ssh` asked waits there for its
+//! answer, and while it carries the remote nodes of a local Session of a version older than this
+//! client: a hub of this version reads each remote helper of the older version as `needs-update`,
+//! and a helper of this version starts no Worker of the older one, so that Session's remote
+//! terminals would stay unreachable until it updates, and its update replaces the hub instead.
+//! Its `query` reports both; a hub of an earlier release that cannot report the question has none
+//! open, and one that cannot name the Sessions it carries nodes for is held by any live Session
+//! whose Server answers `query` with an older version, or does not answer, or a Session read that
+//! cannot finish. A client that is its Session's Server skips that Session, which it has just
+//! become, so a successor replaces the hub its predecessor used; every other client counts its
+//! own Session like any other. No client process holds an older hub: a client of the older
+//! version re-attaches to the newer hub. For any other hub no record shows
+//! such a client the hub's `presence` attachments, so the check errs toward holding: a live
+//! Session holds it, and so does a Session read that cannot finish; among the processes, a holder
+//! is a live client that could be attached to that hub, and a process that cannot be classified
+//! counts as one. `apps/orchbee/docs/machines.md#incompatible-hubs` owns the rule.
 
-use super::sessions::{self, SessionRead};
+use super::{
+    control::{self, NodeSession},
+    sessions::{self, SessionRead},
+};
+use orchbee_local_runtime::{PRODUCT_VERSION, compare_product_versions};
 use std::{path::Path, time::Instant};
 
 #[cfg(unix)]
@@ -26,14 +39,97 @@ use platform::scan;
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 const ANCESTORS: usize = 64;
 
-/// Whether a live Session or a client process may hold the hub `process_id`, which is `older` than
-/// this client or not.
-pub(super) fn held(process_id: u32, older: bool, deadline: Instant) -> bool {
-    let sessions = sessions::runtime_base(|name| std::env::var_os(name))
-        .map_or(SessionRead::Unknown, |base| {
-            sessions::read_sessions(&base, deadline)
-        });
-    decide(sessions, older, scan(process_id).as_ref())
+/// The incompatible hub the check is about, as its version and its `query` found it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Hub<'a> {
+    /// Older than this client, which is the Server of the local Session `server_of` when it names
+    /// one: whether a sign-in question waits for its answer there, and the Sessions it carries
+    /// remote nodes for, `None` when it cannot say.
+    Older {
+        server_of: Option<&'a str>,
+        login_question: bool,
+        node_sessions: Option<&'a [NodeSession]>,
+    },
+    /// Of this version's other build or of a later version, with its process id.
+    NotOlder(u32),
+}
+
+/// What holds an incompatible hub.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Holder {
+    /// A sign-in question waits for its answer in a hub older than this client.
+    LoginQuestion,
+    /// A hub older than this client carries the remote nodes of a local Session of an older
+    /// version, or cannot say and a live Session's Server is older or does not answer.
+    Session,
+    /// A live Session or a client of the hub's version may use a hub that is not older, or that
+    /// cannot be told.
+    Client,
+}
+
+/// What holds `hub`, if anything.
+pub(super) fn held(hub: Hub<'_>, deadline: Instant) -> Option<Holder> {
+    let base = || sessions::runtime_base(|name| std::env::var_os(name));
+    decide(
+        hub,
+        |server_of| {
+            let endpoints = sessions::live_sessions(&base()?, server_of, deadline)?;
+            Some(
+                endpoints
+                    .iter()
+                    .map(|endpoint| control::server_version(endpoint, deadline))
+                    .collect(),
+            )
+        },
+        |process_id| {
+            let sessions = base().map_or(SessionRead::Unknown, |base| {
+                sessions::read_sessions(&base, deadline)
+            });
+            (sessions, scan(process_id))
+        },
+    )
+}
+
+/// The decision over `hub`. An older hub is held by its sign-in question, then by the Sessions it
+/// carries remote nodes for, or, when it cannot say, by the version of each live Session but
+/// `server_of` that `others` reads, `None` for a Session read that cannot finish and for a Server
+/// that does not answer. Any other hub is held by what `read` finds for its process: the Sessions
+/// and the processes the check measures, `None` standing for processes that could not be listed.
+pub(super) fn decide<'a>(
+    hub: Hub<'a>,
+    others: impl FnOnce(Option<&'a str>) -> Option<Vec<Option<String>>>,
+    read: impl FnOnce(u32) -> (SessionRead, Option<Scan>),
+) -> Option<Holder> {
+    let older = |version: &str| compare_product_versions(version, PRODUCT_VERSION).is_lt();
+    match hub {
+        Hub::Older {
+            login_question: true,
+            ..
+        } => Some(Holder::LoginQuestion),
+        Hub::Older {
+            server_of,
+            node_sessions: Some(node_sessions),
+            ..
+        } => node_sessions
+            .iter()
+            .any(|node| Some(node.session.as_str()) != server_of && older(&node.version))
+            .then_some(Holder::Session),
+        Hub::Older {
+            server_of,
+            node_sessions: None,
+            ..
+        } => others(server_of)
+            .is_none_or(|versions| {
+                versions
+                    .iter()
+                    .any(|version| version.as_deref().is_none_or(older))
+            })
+            .then_some(Holder::Session),
+        Hub::NotOlder(process_id) => {
+            let (sessions, scan) = read(process_id);
+            clients(sessions, scan.as_ref()).then_some(Holder::Client)
+        }
+    }
 }
 
 /// The processes the check measures, against the hub and this process.
@@ -54,11 +150,11 @@ pub(super) struct Scan {
     pub(super) named: Vec<(u32, Option<String>)>,
 }
 
-/// The decision over what the reads found: held unless the Session read found no live Session, or
-/// the hub is `older` than this client, and no process named like the hub's program may be a
-/// client attached to it. `None` stands for processes that could not be listed.
-pub(super) fn decide(sessions: SessionRead, older: bool, scan: Option<&Scan>) -> bool {
-    if !older && sessions != SessionRead::NoneLive {
+/// Whether a hub that is not older than this client is held: unless the Session read found no live
+/// Session, and no process named like the hub's program may be a client attached to it. `None`
+/// stands for processes that could not be listed.
+pub(super) fn clients(sessions: SessionRead, scan: Option<&Scan>) -> bool {
+    if sessions != SessionRead::NoneLive {
         return true;
     }
     let Some(scan) = scan else {

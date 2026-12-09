@@ -38,6 +38,15 @@ use std::path::PathBuf;
 /// path; a release may rename it.
 pub const HUB_ENTRY: &str = "--machine-hub";
 
+/// The member of the hub's `query-result` `extensions` that says, as `true`, that a sign-in
+/// question `ssh` asked waits for its answer; a hub that does not list it has none open.
+pub const LOGIN_QUESTION: &str = "login-question";
+
+/// The member of the hub's `query-result` `extensions` that lists each local Session whose Server
+/// carries remote nodes through the hub, with the version those nodes run; a hub that does not list
+/// it cannot say.
+pub const NODE_SESSIONS: &str = "node-sessions";
+
 /// The hub a client attaches to: the one serving `root`, for the local Session `session`, whose
 /// catalog alone it shows the client. `program` serves [`HUB_ENTRY`] and starts a hub when none
 /// runs.
@@ -57,6 +66,9 @@ pub struct Attachment {
     pub asks: bool,
     /// The client receives `hub`, `catalog` and `machine` events.
     pub watch: bool,
+    /// The client is its Session's Server: that Session, which it has just become, never keeps an
+    /// older hub from it. The hub is not told.
+    pub session_server: bool,
 }
 
 /// A connection the hub answered with `attached`.
@@ -101,10 +113,25 @@ pub enum Incompatible {
         /// That build's environment name.
         environment: String,
     },
-    /// Another version of this environment's hub runs, and a Session or a client of its version
-    /// may hold it, so it was not replaced; for the owner whose hub was asked to stop, somebody
-    /// else started it.
+    /// Another version of this environment's hub runs and was not replaced: one that is not older
+    /// than this client, which a Session or a client of its version may hold, or which an opening
+    /// that may not start a hub leaves alone; for the owner whose hub was asked to stop, somebody
+    /// else started it. A hub older than this client is reported so only to an opening that
+    /// reaches the hub present alone.
     Held {
+        /// The running hub's product version.
+        version: String,
+    },
+    /// A hub of this environment older than this client runs, and a sign-in question waits for its
+    /// answer there, so it was not replaced yet.
+    Asking {
+        /// The running hub's product version.
+        version: String,
+    },
+    /// A hub of this environment older than this client runs and carries the remote nodes of
+    /// another local Session of an older version, or, where it cannot say, another local Session
+    /// lives; that Session's update replaces it.
+    Carrying {
         /// The running hub's product version.
         version: String,
     },

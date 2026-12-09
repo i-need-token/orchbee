@@ -274,10 +274,22 @@ impl Locale {
                 "机器连接未能开始。\nOrchbee 会自动重试。".into()
             }
             (Self::EnUs, HubStatus::Blocked(Blocked::Held { version })) => format!(
-                "Orchbee {version} still holds machine connections.\nClose its windows and stop its Session to connect machines here."
+                "Orchbee {version} runs machine connections here.\nUpdate this Orchbee to {version} to connect machines."
             ),
             (Self::ZhCn, HubStatus::Blocked(Blocked::Held { version })) => format!(
-                "Orchbee {version} 仍占用着机器连接。\n关闭它的窗口并停止它的会话后，这里才能连接机器。"
+                "机器连接由 Orchbee {version} 运行。\n将此 Orchbee 更新到 {version} 后，这里才能连接机器。"
+            ),
+            (Self::EnUs, HubStatus::Blocked(Blocked::Asking { version })) => format!(
+                "Orchbee {version} is waiting for a sign-in answer.\nAnswer or cancel it in Orchbee {version}; machines then connect."
+            ),
+            (Self::ZhCn, HubStatus::Blocked(Blocked::Asking { version })) => format!(
+                "Orchbee {version} 正在等待登录回答。\n在 Orchbee {version} 中回答或取消后，这里即可连接机器。"
+            ),
+            (Self::EnUs, HubStatus::Blocked(Blocked::Carrying { version })) => format!(
+                "Orchbee {version} still connects a Session's machines.\nMachines connect here once that Session updates."
+            ),
+            (Self::ZhCn, HubStatus::Blocked(Blocked::Carrying { version })) => format!(
+                "Orchbee {version} 仍在为一个会话连接机器。\n该会话更新后，这里即可连接机器。"
             ),
             (Self::EnUs, HubStatus::Blocked(Blocked::Environment { environment })) => format!(
                 "Orchbee of another environment holds machine connections:\n{environment}. Close it to connect machines here."

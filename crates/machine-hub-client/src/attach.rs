@@ -1,12 +1,13 @@
 //! Attach or start: the one way a client reaches the hub of its data root, starting it when no
-//! endpoint exists and replacing an unheld hub of another version, as far as the call's [`Start`]
-//! allows. Concurrent callers each may start a hub; the lock lets one serve and every caller
-//! connects to it. The first `attach` names the client's local Session where the hub's answer
-//! lists `sessions`. A hub without it, of an earlier release, serves one catalog to every client,
-//! so only a client of `default` uses it, and any other treats it as a hub of another version.
-//! A release hub admits every offer whose generations overlap its own, so a hub that outlived an
-//! update admits the newer client; the client never uses a hub older than itself and replaces it
-//! instead.
+//! endpoint exists and replacing a hub of another version that nothing holds, as far as the call's
+//! [`Start`] allows. Concurrent callers each may start a hub; the lock lets one serve and every
+//! caller connects to it. The first `attach` names the client's local Session where the hub's
+//! answer lists `sessions`. A hub without it, of an earlier release, serves one catalog to every
+//! client, so only a client of `default` uses it, and any other treats it as a hub of another
+//! version. A release hub admits every offer whose generations overlap its own, so a hub that
+//! outlived an update admits the newer client; the client never uses a hub older than itself and
+//! replaces it at once instead, unless a sign-in question waits for its answer there or it carries
+//! the remote nodes of another Session of an older version.
 
 use super::{
     AttachFailure, Attached, Attachment, HUB_ENTRY, Incompatible, Target,
@@ -74,9 +75,11 @@ pub(super) enum Start {
     /// ends the call `closing` at once: the owner's re-attachment after a lost connection, and a
     /// holder's restart after its owner ended, whose hub may have been asked to stop.
     UntilStopping,
-    /// Never: the owner's re-attachment after its hub was asked to stop. The call attaches to a hub
-    /// somebody else starts, reports a hub of another version without replacing it, and fails
-    /// `closing` at its deadline or [`GONE_WAIT`] after the endpoint is gone.
+    /// Never, except in place of a hub older than this client that it drained: the owner's
+    /// re-attachment after its hub was asked to stop. The call attaches to a hub somebody else
+    /// starts, replaces a hub older than itself as [`Start::Always`] does, reports any other hub
+    /// of another version without replacing it, and fails `closing` at its deadline or
+    /// [`GONE_WAIT`] after the endpoint is gone.
     Never,
     /// Never, and only to the hub serving the data root now: no endpoint, or a hub answering
     /// `stopping`, fails `closing` at once, a hub of another version is reported without being
@@ -160,6 +163,9 @@ pub(super) fn attach(
     cancel: &Cancel,
 ) -> Result<Link, AttachFailure> {
     let (root, session) = (&target.root, &target.session);
+    // Only a Session's Server has just become that Session, so only it skips it among the
+    // Sessions an older hub carries remote nodes for.
+    let server_of = attachment.session_server.then_some(session.as_str());
     let endpoint = if start == Start::Present {
         // A data root that does not exist yet has no hub.
         machine_hub_endpoint(root).map_err(|_| AttachFailure::Closing)?
@@ -207,11 +213,8 @@ pub(super) fn attach(
             Err(Attempt::Violation) => return Err(AttachFailure::Lost),
             // Its one catalog is not this Session's, or it serves an earlier release's behavior.
             Err(Attempt::OneCatalog(version) | Attempt::Older(version)) => {
-                if matches!(start, Start::Never | Start::Present) {
-                    return Err(held(version));
-                }
                 if !replaced {
-                    replace(&endpoint, version, deadline, cancel)?;
+                    replace(&endpoint, version, server_of, start, deadline, cancel)?;
                     replaced = true;
                 }
                 stopping = true;
@@ -228,12 +231,8 @@ pub(super) fn attach(
                 | RejectionReason::InitiatorTooNew
                 | RejectionReason::FingerprintMismatch => {
                     let version = rejection.product_version.as_str().to_owned();
-                    if matches!(start, Start::Never | Start::Present) {
-                        // Somebody else's hub: this owner may not replace what it cannot start.
-                        return Err(held(version));
-                    }
                     if !replaced {
-                        replace(&endpoint, version, deadline, cancel)?;
+                        replace(&endpoint, version, server_of, start, deadline, cancel)?;
                         replaced = true;
                     }
                     stopping = true;
@@ -251,7 +250,7 @@ pub(super) fn attach(
             Err(Attempt::Denied) => return Err(AttachFailure::Denied),
             Err(Attempt::Elevated) => return Err(AttachFailure::Elevated),
             Err(Attempt::Nothing) if start == Start::Present => return Err(AttachFailure::Closing),
-            Err(Attempt::Nothing) if start == Start::Never => {
+            Err(Attempt::Nothing) if start == Start::Never && !replaced => {
                 closing = false;
                 if gone_since.get_or_insert_with(Instant::now).elapsed() >= GONE_WAIT {
                     return Err(AttachFailure::Closing);
@@ -308,20 +307,62 @@ fn held(version: String) -> AttachFailure {
     AttachFailure::Incompatible(Incompatible::Held { version })
 }
 
-/// Drains an incompatible hub of this environment, of version `version`, when nothing holds it;
-/// otherwise reports it. No Session holds a hub older than this client.
+/// Drains an incompatible hub of this environment, of version `version`, when nothing holds it and
+/// `start` lets this call, the Server of the local Session `server_of` when it names one, replace
+/// it; otherwise reports it. A hub older than this client is held only by the sign-in question it
+/// reports open and by a Session of an older version but `server_of` whose remote nodes it
+/// carries, every opening but `present` replaces it, and one whose `query` cannot be read now
+/// fails `unavailable`, so a later attachment asks again; any other hub only an opening that may
+/// start one replaces, when the holder check finds nothing.
 fn replace(
     endpoint: &Path,
     version: String,
+    server_of: Option<&str>,
+    start: Start,
     deadline: Instant,
     cancel: &Cancel,
 ) -> Result<(), AttachFailure> {
-    let Ok(Some(process_id)) = control::hub_process(endpoint, deadline) else {
-        // Whatever cannot be proved unheld stays.
-        return Err(held(version));
+    let older = older(&version);
+    let may_replace = match start {
+        Start::Always | Start::UntilStopping => true,
+        Start::Never => older,
+        Start::Present => false,
     };
-    if holders::held(process_id, older(&version), deadline) {
+    if !may_replace {
+        // Somebody else's hub: this owner may not replace what it cannot start.
         return Err(held(version));
+    }
+    let hub = match control::queried(endpoint, deadline) {
+        Ok(Some(hub)) => hub,
+        // It went meanwhile: nothing is left to replace.
+        Ok(None) if older => return Ok(()),
+        // An older hub that cannot say now is asked again by a later attachment.
+        Err(_) if older => return Err(AttachFailure::Unavailable),
+        // Whatever cannot be proved unheld stays.
+        Ok(None) | Err(_) => return Err(held(version)),
+    };
+    let found = if older {
+        holders::Hub::Older {
+            server_of,
+            login_question: hub.login_question,
+            node_sessions: hub.node_sessions.as_deref(),
+        }
+    } else {
+        holders::Hub::NotOlder(hub.process_id)
+    };
+    match holders::held(found, deadline) {
+        Some(holders::Holder::LoginQuestion) => {
+            return Err(AttachFailure::Incompatible(Incompatible::Asking {
+                version,
+            }));
+        }
+        Some(holders::Holder::Session) => {
+            return Err(AttachFailure::Incompatible(Incompatible::Carrying {
+                version,
+            }));
+        }
+        Some(holders::Holder::Client) => return Err(held(version)),
+        None => {}
     }
     // A closed owner leaves the hub as it found it.
     if cancel.is_cancelled() {

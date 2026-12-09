@@ -32,6 +32,7 @@ const ATTACHMENT: Attachment = Attachment {
     presence: true,
     asks: true,
     watch: true,
+    session_server: false,
 };
 /// How long one attachment, which may start a hub, may take; the stop request ends it at once.
 const ATTACH: Duration = Duration::from_secs(10);
@@ -43,6 +44,9 @@ const QUERY: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(100);
 /// How often a stopped holder looks for a hub somebody else started.
 const LOOK: Duration = Duration::from_secs(1);
+/// How often a holder asks again an older hub that a sign-in question or another Session's remote
+/// nodes keep from being replaced.
+const ASKING: Duration = Duration::from_secs(2);
 /// How long a `reload` may take.
 const RELOAD: Duration = Duration::from_secs(10);
 /// How long a selection's wait for a hub may take before its `connect` is sent.
@@ -139,14 +143,19 @@ fn hold(shared: &Arc<Shared>) {
                 }
             }
             Next::Blocked(blocked) => {
-                // A missing data root names no hub to wait for: only a selection tries again.
-                let watch = (blocked != Blocked::DataRoot)
+                // A missing data root names no hub to wait for: only a selection tries again. An
+                // older hub kept by a sign-in question or by another Session's remote nodes runs on
+                // once that ends, so it is asked again.
+                let asking = matches!(blocked, Blocked::Asking { .. } | Blocked::Carrying { .. });
+                let watch = (blocked != Blocked::DataRoot && !asking)
                     .then(data_root)
                     .and_then(Result::ok)
                     .map(|root| HubWatch::new(&root, Instant::now() + QUERY));
                 shared.reach(Reach::Blocked(blocked));
+                let again = Instant::now() + ASKING;
                 if !wait(shared, |until| match &watch {
                     Some(watch) => watch.gone(until),
+                    None if asking => !sleep(until) && Instant::now() >= again,
                     None => sleep(until),
                 }) {
                     return;
@@ -155,6 +164,9 @@ fn hold(shared: &Arc<Shared>) {
                     Next::Start
                 } else if may_start {
                     Next::Restart
+                } else if asking {
+                    // Joining replaces an older hub too.
+                    Next::Join
                 } else {
                     Next::Stopped { going: false }
                 }
@@ -318,6 +330,12 @@ fn attach(
 fn failed(failure: AttachFailure, opening: Opening) -> Next {
     let blocked = match failure {
         AttachFailure::Incompatible(Incompatible::Held { version }) => Blocked::Held { version },
+        AttachFailure::Incompatible(Incompatible::Asking { version }) => {
+            Blocked::Asking { version }
+        }
+        AttachFailure::Incompatible(Incompatible::Carrying { version }) => {
+            Blocked::Carrying { version }
+        }
         AttachFailure::Incompatible(Incompatible::Environment { environment }) => {
             Blocked::Environment { environment }
         }

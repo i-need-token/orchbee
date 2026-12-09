@@ -90,11 +90,12 @@ pub(super) fn other_source(commit: Option<&SourceCommit>) -> bool {
 }
 
 /// The one process entry a `query` reports: this process in `role` and `state`, holding no
-/// terminal and serving the profile's connection.
+/// terminal and serving the profile's connection, with `extensions`.
 pub(super) fn query(
     profile: &AcceptorProfile,
     role: ProcessRole,
     state: ProcessState,
+    extensions: Extensions,
 ) -> Option<QueryResult> {
     let entry = ProcessEntry {
         role,
@@ -110,7 +111,7 @@ pub(super) fn query(
             capabilities: Some(profile.capabilities.clone()),
         }],
     };
-    QueryResult::new(vec![entry], None, Extensions::new()).ok()
+    QueryResult::new(vec![entry], None, extensions).ok()
 }
 
 /// Writes one `OBHS` acceptor frame; false when it could not be written whole.

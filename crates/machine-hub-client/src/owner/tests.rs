@@ -327,6 +327,7 @@ fn a_violation_ends_only_its_connection_and_the_owner_reattaches() {
                 presence: true,
                 asks: false,
                 watch: true,
+                session_server: false,
             },
             deadline,
             Opening::Join,

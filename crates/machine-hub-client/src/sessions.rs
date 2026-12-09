@@ -4,7 +4,9 @@
 //! folder names in the runtime base, then probes each folder's existing activation lock and, under
 //! it, the lifetime lock, so that it never takes a free lifetime lock at the instant a Server takes
 //! it. A read that cannot finish says so, and each caller decides what that means: the hub finds no
-//! live Session, and the replacement check counts the hub held.
+//! live Session, and the replacement check counts the hub held. The replacement check of an older
+//! hub that cannot name the Sessions it carries nodes for reads the Sessions other than the
+//! client's own.
 
 use orchbee_local_runtime::{
     ModeCheckedLocalSessionRendezvous, SessionHolderObservation, SessionLifetimeObservation,
@@ -44,13 +46,39 @@ pub fn runtime_base(environment: impl Fn(&str) -> Option<OsString>) -> Option<Pa
 
 /// Reads whether any Session in `base` lives, within `deadline`.
 pub fn read_sessions(base: &Path, deadline: Instant) -> SessionRead {
+    probe(base, None, deadline, |_| true)
+}
+
+/// The client endpoint of each Session in `base` but `skip` that lives, within `deadline`; `None`
+/// when the read could not tell.
+pub(crate) fn live_sessions(
+    base: &Path,
+    skip: Option<&str>,
+    deadline: Instant,
+) -> Option<Vec<PathBuf>> {
+    let mut endpoints = Vec::new();
+    let read = probe(base, skip, deadline, |session| {
+        endpoints.push(session.client_socket_path().to_owned());
+        false
+    });
+    (read != SessionRead::Unknown).then_some(endpoints)
+}
+
+/// Probes each Session in `base` but `skip`, handing each live one to `live`, which says whether
+/// the read may stop there.
+fn probe(
+    base: &Path,
+    skip: Option<&str>,
+    deadline: Instant,
+    mut live: impl FnMut(&ModeCheckedLocalSessionRendezvous) -> bool,
+) -> SessionRead {
     let names = match folder_names(base, deadline) {
         Listing::Absent => return SessionRead::NoneLive,
         Listing::Unreadable => return SessionRead::Unknown,
         Listing::Names(names) => names,
     };
-    let mut unknown = false;
-    for name in names {
+    let (mut unknown, mut found) = (false, false);
+    for name in names.iter().filter(|name| Some(name.as_str()) != skip) {
         if Instant::now() >= deadline {
             return SessionRead::Unknown;
         }
@@ -65,13 +93,20 @@ pub fn read_sessions(base: &Path, deadline: Instant) -> SessionRead {
             Ok(
                 SessionHolderObservation::ActivationHeld
                 | SessionHolderObservation::Lifetime(SessionLifetimeObservation::Held),
-            ) => return SessionRead::Live,
+            ) => {
+                found = true;
+                if live(&session) {
+                    return SessionRead::Live;
+                }
+            }
             Ok(_) => {}
             Err(_) => unknown = true,
         }
     }
     if unknown {
         SessionRead::Unknown
+    } else if found {
+        SessionRead::Live
     } else {
         SessionRead::NoneLive
     }

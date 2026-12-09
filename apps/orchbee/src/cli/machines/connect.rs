@@ -438,6 +438,7 @@ mod requests {
             presence: false,
             asks: false,
             watch: false,
+            session_server: false,
         };
         let (client, _attached) = wait(context, move |deadline| {
             hub_target().and_then(|target| HubClient::open(target, attachment, deadline))
@@ -465,6 +466,7 @@ mod requests {
             presence: false,
             asks: false,
             watch,
+            session_server: false,
         };
         match wait(context, move |deadline| {
             hub_target().and_then(|target| {

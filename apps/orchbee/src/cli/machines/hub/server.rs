@@ -19,9 +19,9 @@ use super::{
     state::{CANDIDATES, CONTROLS, Hub, Line, PEERS, Shared, shows_offers},
 };
 use orchbee_connection_handshake::{
-    AcceptorLoad, AcceptorMessage, AcceptorProfile, CANDIDATE_DEADLINE, ConnectionKind, Decision,
-    DrainResult, ExitResult, Extensions, InitiatorMessage, ProcessRole, ProcessState, ReadError,
-    RejectionReason, RequestKind, Unsupported, read_initiator_message,
+    AcceptorLoad, AcceptorMessage, AcceptorProfile, CANDIDATE_DEADLINE, CapabilityName,
+    ConnectionKind, Decision, DrainResult, ExitResult, Extensions, InitiatorMessage, ProcessRole,
+    ProcessState, ReadError, RejectionReason, RequestKind, Unsupported, read_initiator_message,
 };
 use orchbee_local_runtime::{
     DataRoot, HeldLock, LogRole, SessionName, create_private_directory, install_diagnostic_log,
@@ -427,10 +427,12 @@ fn control(
     state: ProcessState,
 ) -> AcceptorMessage {
     match kind {
-        RequestKind::Query => query(profile, ProcessRole::MachineHub, state).map_or_else(
-            || AcceptorMessage::Rejection(profile.reject(RejectionReason::Capacity)),
-            AcceptorMessage::QueryResult,
-        ),
+        RequestKind::Query => query_extensions(hub)
+            .and_then(|extensions| query(profile, ProcessRole::MachineHub, state, extensions))
+            .map_or_else(
+                || AcceptorMessage::Rejection(profile.reject(RejectionReason::Capacity)),
+                AcceptorMessage::QueryResult,
+            ),
         RequestKind::Drain => {
             if hub.lifetime.drain() {
                 hub.announce();
@@ -447,6 +449,31 @@ fn control(
             extensions: Extensions::new(),
         }),
     }
+}
+
+/// The `query-result` extensions that let a client newer than this hub leave it running: whether
+/// a sign-in question `ssh` asked waits for its answer, and each local Session whose Server
+/// carries remote nodes through this hub, with the oldest version they run.
+fn query_extensions(hub: &Hub) -> Option<Extensions> {
+    let node_sessions: Vec<_> = hub
+        .node_sessions()
+        .into_iter()
+        .map(|(session, version)| serde_json::json!({ "session": session, "version": version }))
+        .collect();
+    let mut extensions = Extensions::new();
+    extensions
+        .insert(
+            CapabilityName::new(machine_hub::LOGIN_QUESTION).ok()?,
+            hub.asking().into(),
+        )
+        .ok()?;
+    extensions
+        .insert(
+            CapabilityName::new(machine_hub::NODE_SESSIONS).ok()?,
+            node_sessions.into(),
+        )
+        .ok()?;
+    Some(extensions)
 }
 
 /// A candidate's reads, each bounded by what remains of the candidate deadline.

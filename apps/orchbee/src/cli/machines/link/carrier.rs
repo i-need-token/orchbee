@@ -172,7 +172,12 @@ fn admit(mut input: File, output: &mut File, started: Instant) -> Admission {
             Admission::Done(ENDED)
         }
         Decision::Serve(RequestKind::Query) => {
-            if let Some(result) = query(&profile, ProcessRole::MachineLink, ProcessState::Ready) {
+            if let Some(result) = query(
+                &profile,
+                ProcessRole::MachineLink,
+                ProcessState::Ready,
+                Extensions::new(),
+            ) {
                 answer(output, &AcceptorMessage::QueryResult(result));
             }
             Admission::Done(ENDED)

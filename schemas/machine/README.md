@@ -37,7 +37,14 @@ frames.
   byte. It has 256 connection slots and 4 control slots, and rejects offers with `stopping` once
   its lifetime state is `closing`.
 - **Hub control requests.** The hub answers `query` with one process entry of role `machine-hub`,
-  `terminals` 0, and `state` `ready`, or `stopping` once `closing`. `drain` moves it to `closing`.
+  `terminals` 0, and `state` `ready`, or `stopping` once `closing`, and adds `login-question` to
+  its `query-result`'s `extensions`: `true` while an askpass helper waits for the answer to a
+  question `ssh` asked, otherwise `false`. A hub of 0.1.0-beta.30 or earlier omits it, and a
+  reader takes its absence, or any value but `true`, as `false`. It also adds `node-sessions`: one
+  object per local Session whose Server opened a `node` channel on a connection still attached,
+  with exactly `session`, the Session's name, and `version`, the oldest product version its `node`
+  opens named, in Session order; a hub of 0.1.0-beta.30 or earlier omits it, and a reader that
+  finds it absent or outside that shape cannot tell. `drain` moves it to `closing`.
   `exit` replies, ends every `ssh` child, and ends the process without the closing allowance.
 - **Link start.** The link's first byte in each direction is the first byte of an `OBHS` frame.
   Everything the remote shell or the launch line writes before the helper starts belongs to the

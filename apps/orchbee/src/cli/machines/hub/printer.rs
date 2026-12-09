@@ -64,6 +64,7 @@ fn collect() -> Result<(Report, u32), AttachFailure> {
         presence: false,
         asks: false,
         watch: true,
+        session_server: false,
     };
     let (client, attached) = HubClient::open(hub_target()?, attachment, Instant::now() + ATTACH)?;
     let report = watch(&client, attached.hub, Instant::now() + READ);

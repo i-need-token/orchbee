@@ -208,9 +208,15 @@ impl Pair {
 
 impl Hub {
     /// A client's `open` of `channel`: relayed to the Machine's link, or reset. Only a Machine of
-    /// the connection's Session is there for it.
+    /// the connection's Session is there for it. A `node` open, relayed or not, marks the
+    /// connection as carrying its Session's remote nodes, of the version it names.
     pub(super) fn open_channel(&mut self, peer: u64, channel: u32, open: &hub::Channel) {
         let session = self.session_of(peer, None);
+        if let hub::Channel::Node { node, .. } = open
+            && let Some(opener) = self.peers.get_mut(&peer)
+        {
+            opener.node_version = Some(node.version.as_str().to_owned());
+        }
         let reason = if matches!(
             open,
             hub::Channel::Node { .. } | hub::Channel::Relay { .. } | hub::Channel::Files { .. }

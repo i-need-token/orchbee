@@ -99,8 +99,14 @@ pub enum HubStatus {
 /// A hub failure that trying again cannot cure.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Blocked {
-    /// A hub of another version runs, held by a Session or a client of that version.
+    /// A hub of another version runs that this Orchbee may not replace: a newer one, or another
+    /// build of this version, held by a Session or a client of that version.
     Held { version: String },
+    /// A hub of an older version runs, and a sign-in question waits for its answer there.
+    Asking { version: String },
+    /// A hub of an older version runs and carries the remote nodes of a Session of an older
+    /// version, this client's own included, whose update replaces it.
+    Carrying { version: String },
     /// A build of another environment serves this data root.
     Environment { environment: String },
     /// The endpoint refused this process, or another user's hub serves it.

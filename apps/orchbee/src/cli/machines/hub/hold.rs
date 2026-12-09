@@ -31,6 +31,7 @@ pub(super) fn run(locale: Locale) -> Output {
         presence: true,
         asks: false,
         watch: true,
+        session_server: false,
     };
     let failed = |failure: AttachFailure| Output {
         status: status(&failure),

@@ -1,7 +1,10 @@
 //! Control requests to the hub, `query`, `drain` and `exit`, each on a connection of its own, the
 //! one path that ends a hub on purpose, and watching a hub until it goes.
 
-use super::connection::{self, Reached};
+use super::{
+    LOGIN_QUESTION, NODE_SESSIONS,
+    connection::{self, Reached},
+};
 use crate::endpoint::endpoint_exists;
 use orchbee_connection_handshake::{
     ControlRequest, Extensions, InitiatorMessage, ProcessRole, RejectionReason, RequestFailure,
@@ -43,6 +46,8 @@ const ROUNDS: usize = 3;
 const LOOK: Duration = Duration::from_secs(1);
 /// How long that look's `query` may take, so a watch still answers its caller about once a look.
 const LOOK_QUERY: Duration = Duration::from_millis(500);
+/// How long a Server's `query` may take: it waits up to a second for its Worker's Hosts.
+const SERVER_QUERY: Duration = Duration::from_secs(2);
 
 /// Why `running` or `end` could not finish.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -217,16 +222,74 @@ pub(super) fn drain(endpoint: &Path, deadline: Instant) -> Result<(), EndFailure
 
 /// The process id the hub at `endpoint` reports; `None` when no endpoint exists.
 pub(super) fn hub_process(endpoint: &Path, deadline: Instant) -> Result<Option<u32>, EndFailure> {
+    queried(endpoint, deadline).map(|hub| hub.map(|hub| hub.process_id))
+}
+
+/// What a hub's `query` reports of it.
+pub(super) struct Queried {
+    pub(super) process_id: u32,
+    /// A sign-in question `ssh` asked waits for its answer; a hub that does not say has none.
+    pub(super) login_question: bool,
+    /// Each local Session whose Server carries remote nodes through the hub; `None` from a hub
+    /// that does not say, or says it outside its shape.
+    pub(super) node_sessions: Option<Vec<NodeSession>>,
+}
+
+/// A local Session whose Server carries remote nodes through the hub, and the version they run.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct NodeSession {
+    pub(super) session: String,
+    pub(super) version: String,
+}
+
+/// What the hub at `endpoint` reports of itself; `None` when no endpoint exists.
+pub(super) fn queried(endpoint: &Path, deadline: Instant) -> Result<Option<Queried>, EndFailure> {
+    match request(endpoint, RequestKind::Query, deadline) {
+        Ok(Some(RequestReply::Query(result))) => {
+            let extensions = result.extensions();
+            result
+                .processes()
+                .first()
+                .filter(|process| process.role == ProcessRole::MachineHub)
+                .map(|process| {
+                    Some(Queried {
+                        process_id: process.pid.get(),
+                        login_question: extensions
+                            .get(LOGIN_QUESTION)
+                            .is_some_and(|value| value.as_bool() == Some(true)),
+                        node_sessions: extensions.get(NODE_SESSIONS).and_then(|value| {
+                            value
+                                .as_array()?
+                                .iter()
+                                .map(|entry| {
+                                    Some(NodeSession {
+                                        session: entry.get("session")?.as_str()?.to_owned(),
+                                        version: entry.get("version")?.as_str()?.to_owned(),
+                                    })
+                                })
+                                .collect()
+                        }),
+                    })
+                })
+                .ok_or(EndFailure::Unavailable)
+        }
+        Ok(None) => Ok(None),
+        Ok(Some(_)) => Err(EndFailure::Unavailable),
+        Err(failure) => Err(failure),
+    }
+}
+
+/// The product version the Server at a Session's client endpoint answers `query` with, within
+/// two seconds and `deadline`; `None` when no Server of this environment answers.
+pub(super) fn server_version(endpoint: &Path, deadline: Instant) -> Option<String> {
+    let deadline = deadline.min(Instant::now() + SERVER_QUERY);
     match request(endpoint, RequestKind::Query, deadline) {
         Ok(Some(RequestReply::Query(result))) => result
             .processes()
             .first()
-            .filter(|process| process.role == ProcessRole::MachineHub)
-            .map(|process| Some(process.pid.get()))
-            .ok_or(EndFailure::Unavailable),
-        Ok(None) => Ok(None),
-        Ok(Some(_)) => Err(EndFailure::Unavailable),
-        Err(failure) => Err(failure),
+            .filter(|process| process.role == ProcessRole::Server)
+            .map(|process| process.product_version.as_str().to_owned()),
+        _ => None,
     }
 }
 

@@ -117,8 +117,9 @@ pub enum Opening {
     /// Start one when none runs, as the owner's re-attachment does; a hub answering `stopping`
     /// fails the call `closing` at once, since it was asked to stop.
     Restart,
-    /// Attach only to a hub somebody else started; a hub of another version is reported, not
-    /// replaced, and no hub at the deadline fails `closing`.
+    /// Attach only to a hub somebody else started; a hub older than this client is replaced, as
+    /// [`Opening::Start`] replaces it, any other hub of another version is reported, not replaced,
+    /// and no hub at the deadline fails `closing`.
     Join,
     /// Attach only to the hub serving the data root now, creating nothing: no hub, or a closing
     /// one, fails `closing` at once, and a hub of another version is reported, not replaced. The
@@ -362,21 +363,22 @@ impl HubClient {
     /// Sends `request` and waits for its reply within `deadline`. While the owner re-attaches, the
     /// request waits for the new connection. An `attach` that is answered `attached` becomes what a
     /// later re-attachment restores; the owner names its own Session in it, whatever `request`
-    /// holds.
+    /// holds, and keeps whether it is that Session's Server.
     ///
     /// # Errors
     ///
     /// [`RequestFailure`] when no reply arrives; at once when the request cannot be sent.
     pub fn request(&self, request: Request, deadline: Instant) -> Result<Reply, RequestFailure> {
+        let mut state = self.inner.lock();
         let attachment = match &request {
             Request::Attach(attach) => Some(Attachment {
                 presence: attach.presence,
                 asks: attach.asks,
                 watch: attach.watch,
+                session_server: state.attachment.session_server,
             }),
             _ => None,
         };
-        let mut state = self.inner.lock();
         let ticket = loop {
             if let Some(failure) = &state.ended {
                 return Err(RequestFailure::Ended(failure.clone()));
@@ -782,10 +784,11 @@ impl Inner {
 
     /// After a loss: ends the owner, or re-attaches and returns the new connection to read. A hub
     /// that was stopping is never restarted in reaction: the owner attaches only to a hub somebody
-    /// else starts, and ends `closing` when none appears. An owner opened [`Opening::Present`]
-    /// attaches only to a hub serving the data root at that moment and otherwise ends `closing` at
-    /// once. A protocol violation ends only the broken connection and re-attaches within
-    /// [`LOSSES`] in [`LOSS_WINDOW`], ending as `lost` if that bound is reached on a violation.
+    /// else starts, replacing it when it is older than this client, and ends `closing` when none
+    /// appears. An owner opened [`Opening::Present`] attaches only to a hub serving the data root
+    /// at that moment and otherwise ends `closing` at once. A protocol violation ends only the
+    /// broken connection and re-attaches within [`LOSSES`] in [`LOSS_WINDOW`], ending as `lost` if
+    /// that bound is reached on a violation.
     fn recover(&self, loss: Loss) -> Option<Reading> {
         let (attachment, stopped) = {
             let mut state = self.lock();
@@ -1101,6 +1104,8 @@ const fn failure_token(failure: &AttachFailure) -> &'static str {
     match failure {
         AttachFailure::DataRoot => "data-root",
         AttachFailure::Incompatible(Incompatible::Held { .. }) => "incompatible-held",
+        AttachFailure::Incompatible(Incompatible::Carrying { .. }) => "incompatible-carrying",
+        AttachFailure::Incompatible(Incompatible::Asking { .. }) => "incompatible-asking",
         AttachFailure::Incompatible(Incompatible::Environment { .. }) => "incompatible-environment",
         AttachFailure::Incompatible(Incompatible::Protocol) => "incompatible-protocol",
         AttachFailure::Denied => "denied",

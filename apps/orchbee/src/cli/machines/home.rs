@@ -96,6 +96,7 @@ fn ask(machine: MachineId, deadline: Instant, answer: &mpsc::Sender<Answer>) {
         presence: false,
         asks: false,
         watch: false,
+        session_server: false,
     };
     let opened = hub_target().and_then(|target| {
         HubClient::open_with(
