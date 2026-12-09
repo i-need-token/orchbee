@@ -798,39 +798,31 @@ fn render_creation(
     );
 }
 
-/// The glyph another machine's Workspace leads its name with in its disclosure's place: that
-/// machine's in its color, or the warning glyph while the machine is disconnected.
+/// The glyph another machine's Workspace leads its name with in its disclosure's place: the globe,
+/// without the machine's color, primary while the Workspace is current and otherwise in `role`, as
+/// this computer's Workspace's mark is, or the warning glyph while the machine is disconnected.
 fn paint_machine_glyph(
     frame: &mut Frame<'_>,
     rect: Rect,
-    other: &OtherMachine,
+    disconnected: bool,
+    current: bool,
+    role: Role,
     interaction: Option<Role>,
     theme: &Theme,
 ) {
-    let secondary = theme.style(Role::TextSecondary);
-    let (glyph, role, style) = match other.mark.color() {
-        _ if other.disconnected => (
-            theme.glyphs.workspace_disconnected,
-            Some(Role::StatusWarning),
-            theme.style(Role::StatusWarning),
-        ),
-        Some(color) => (
-            theme.glyphs.workspace_remote,
-            None,
-            theme.machine_name_style(color, interaction, secondary),
-        ),
-        None => (
-            theme.glyphs.workspace_remote,
-            Some(Role::TextSecondary),
-            secondary,
-        ),
+    let (glyph, role) = if disconnected {
+        (theme.glyphs.workspace_disconnected, Role::StatusWarning)
+    } else if current {
+        (theme.glyphs.workspace_remote, Role::TextPrimary)
+    } else {
+        (theme.glyphs.workspace_remote, role)
     };
     frame.render_widget(
         Paragraph::new(glyph).style(theme.content_on_surface(
             Role::SurfaceChrome,
             interaction,
-            role,
-            style,
+            Some(role),
+            theme.style(role),
         )),
         rect,
     );
@@ -1865,7 +1857,9 @@ pub(super) fn render(
             paint_machine_glyph(
                 frame,
                 tracks.first_line(tracks.disclosure),
-                other,
+                other.disconnected,
+                current,
+                disclosure_role,
                 interaction,
                 theme,
             );

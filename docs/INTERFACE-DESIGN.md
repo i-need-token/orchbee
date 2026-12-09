@@ -132,11 +132,12 @@ a TUI host shows no color, each state keeps a shape of its own instead.
 In the sidebar a Workspace's fold control leads its name, in the column of its Agents' state
 glyphs, so the name and its lines below align with the Agent titles and a Workspace never reads as
 the Project heading above it. The GUI rests that column on an icon that says where the Workspace
-runs: a folder on this computer, open while the Agent rows show, a server in the machine's color on
+runs: a folder on this computer, open while the Agent rows show, a globe in the folder's color on
 another machine, and a disconnect sign in the warning color while that machine is disconnected; it
 becomes the fold control under the pointer or focus. The TUI, which cannot draw a folder in one
-cell, shows this computer's Workspace's disclosure glyph there, and another machine's `≣` in the
-machine's color or `⊘` in the warning color, which become the disclosure under the pointer or focus.
+cell, shows this computer's Workspace's disclosure glyph there, and another machine's `⊕` in the
+disclosure's color or `⊘` in the warning color, which become the disclosure under the pointer or
+focus.
 A Project or Recents heading shows its fold control while folded, and while open only under the
 pointer or focus.
 

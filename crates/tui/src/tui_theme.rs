@@ -230,9 +230,9 @@ pub struct GlyphSet {
     /// solid.
     pub(crate) workspace_mark: &'static str,
     pub(crate) workspace_mark_current: &'static str,
-    /// Another machine's Workspace leads its name with this mark in that machine's color, and with
-    /// the second while that machine is disconnected; under the pointer or focus a Workspace with
-    /// Agents shows its disclosure there instead.
+    /// Another machine's Workspace leads its name with this globe, colored as this computer's
+    /// Workspace's mark is, and with the second while that machine is disconnected; under the
+    /// pointer or focus a Workspace with Agents shows its disclosure there instead.
     pub(crate) workspace_remote: &'static str,
     pub(crate) workspace_disconnected: &'static str,
     /// A terminal that runs no Agent, in an Agent state glyph's place: on its main Agent row, in a
@@ -281,7 +281,7 @@ impl GlyphSet {
         disclosure_closed: "▸",
         workspace_mark: "▫",
         workspace_mark_current: "▪",
-        workspace_remote: "≣",
+        workspace_remote: "⊕",
         workspace_disconnected: "⊘",
         terminal_mark: ">",
         tree_guide: "│",

@@ -373,15 +373,10 @@ fn another_machines_mark_gives_way_before_the_name_and_close_takes_its_place_wit
             } else {
                 assert!(!name_cut, "{columns}: a wider sidebar cut the name");
             }
-            // The lead glyph and the machine's name share that machine's color.
-            let lead = &rest[(at_rest.lead, y)];
-            assert_eq!(lead.symbol(), theme.glyphs.workspace_remote);
-            let mark_end = (0..columns - 1)
-                .rev()
-                .find(|&x| !rest[(x, y)].symbol().trim().is_empty())
-                .unwrap();
-            assert_eq!(lead.fg, rest[(mark_end, y)].fg, "{columns}");
-            assert_ne!(lead.fg, rest[(at_rest.name[0].0, y)].fg, "{columns}");
+            assert_eq!(
+                rest[(at_rest.lead, y)].symbol(),
+                theme.glyphs.workspace_remote
+            );
 
             // Under the pointer close takes the mark's place, the name stays where and as it was,
             // and the Workspace's fold chevron takes its glyph's place.

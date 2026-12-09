@@ -207,8 +207,9 @@ as its metadata arrives. Branch
 and custom continuation rows align with the Workspace name. A configured `state_icon` paints nothing
 on a Workspace row.
 A Workspace on another machine than this computer ends its first line with that machine's mark
-(see [Sidebar navigation model](#sidebar-navigation-model)) and leads with `≣` (ASCII `=`) in the
-machine's color where this computer's Workspace shows its disclosure or its `▫`; under the pointer
+(see [Sidebar navigation model](#sidebar-navigation-model)) and leads with the globe `⊕` (ASCII
+`=`), in `text-primary` while current and otherwise in the disclosure's role, where this
+computer's Workspace shows its disclosure or its `▫`; under the pointer
 or keyboard focus a Workspace with Agents shows its disclosure there instead. While that machine is
 disconnected, in any state but online or a first connection in progress, the lead turns `⊘` (ASCII
 `!`) in `status-warning`, its second line ends with Disconnected in `status-warning` in place of the
