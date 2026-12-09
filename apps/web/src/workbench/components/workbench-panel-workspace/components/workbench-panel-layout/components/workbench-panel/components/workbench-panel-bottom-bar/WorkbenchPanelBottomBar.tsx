@@ -50,8 +50,8 @@ function markedTitle(terminal: BottomBarTerminal): string {
  * A Panel's bottom bar while it holds a child terminal: each child terminal's item in canonical
  * order, then +. The main terminal has no item: it is what the Panel shows while its drawer is
  * collapsed. An item shows its terminal's state glyph, or the terminal icon where it runs no Agent,
- * its name, the machine it runs on where that differs from its main terminal's, and the unread dot;
- * an item too narrow for its name leaves both name and machine to its tooltip. The item of the child
+ * its name, and the machine it runs on where that differs from its main terminal's; an item too
+ * narrow for its name leaves both name and machine to its tooltip. The item of the child
  * the drawer shows is selected, and none is while the drawer is collapsed. A click opens the drawer
  * on that child, or swaps the open drawer to it, and a click on the selected item collapses the
  * drawer; the keyboard follows to the terminal shown. A right-click opens the menu of the Sidebar
@@ -102,18 +102,14 @@ export function WorkbenchPanelBottomBar({
 	};
 	const describe = (terminal: BottomBarTerminal) => {
 		const status = view.presentationAgentStatuses.get(terminal.presentationId);
-		return [
-			status === undefined ? markedTitle(terminal) : `${markedTitle(terminal)}, ${status.status}`,
-			view.unreadPresentationIds.has(terminal.presentationId) ? view.messages.unread : null,
-		]
-			.filter((part) => part !== null)
-			.join(' · ');
+		return status === undefined
+			? markedTitle(terminal)
+			: `${markedTitle(terminal)}, ${status.status}`;
 	};
 	const hidden = layout.hidden.flatMap((position) => terminals[position] ?? []);
 
 	const item = (terminal: BottomBarTerminal) => {
 		const selected = terminal.presentationId === shownId;
-		const unread = view.unreadPresentationIds.has(terminal.presentationId);
 		const menuEntries = view.terminalMenuEntries(panel.id, terminal.presentationId);
 		const button = (
 			<button
@@ -136,7 +132,6 @@ export function WorkbenchPanelBottomBar({
 						)}
 					</span>
 				) : null}
-				{unread ? <span aria-hidden='true' className={styles['dot']} /> : null}
 			</>
 		);
 		const trigger =

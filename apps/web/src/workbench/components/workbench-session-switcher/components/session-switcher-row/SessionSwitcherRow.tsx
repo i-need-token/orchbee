@@ -16,7 +16,6 @@ import type {
 	WorkbenchSessionDialog,
 	WorkbenchSessionSwitcherRow,
 } from '../../../../hooks/useWorkbenchSessionSwitcher';
-import { formatWorkbenchSessionCalls } from '../../../../utils/formatWorkbenchSessionCalls';
 import styles from './SessionSwitcherRow.module.css';
 
 /** The mark a row shows at its end, whose press opens the row's actions. */
@@ -36,8 +35,7 @@ function onMark(target: EventTarget | null | undefined): boolean {
 
 /**
  * One Session in the switcher's menu: its press, Enter or Space shows it in this window, and its ⋯,
- * a right-click or → opens Rename…, Stop Session… and Delete Session…, which ← and Escape close. A
- * Session in the background whose Agent asks for the person shows a dot after its label.
+ * a right-click or → opens Rename…, Stop Session… and Delete Session…, which ← and Escape close.
  */
 export function SessionSwitcherRow({
 	actionsOpen,
@@ -54,16 +52,13 @@ export function SessionSwitcherRow({
 	else if (row.state === 'stopped')
 		state = intl.formatMessage(sessionSwitcherMessages.stateStopped);
 	const stoppable = row.state === 'running';
-	const calls = row.calls === null ? [] : formatWorkbenchSessionCalls(intl, row.label, row.calls);
 	const trigger = (
 		<DropdownMenuSubTrigger
-			aria-description={calls.length === 0 ? undefined : calls.join('\n')}
 			className={styles['row']}
 			data-current={row.current || undefined}
 			data-slot='session-switcher-row'
 			disclosure={false}
 			openOnHover={false}
-			render={row.label === row.name ? undefined : <TooltipTrigger render={<div />} />}
 			onClick={(event) => {
 				if (!onMark(event.target)) onSwitch();
 			}}
@@ -76,7 +71,6 @@ export function SessionSwitcherRow({
 				{row.current ? <ProductIcon name='check' size='menu-leading' /> : null}
 			</span>
 			<span className={styles['label']}>{row.label}</span>
-			{calls.length === 0 ? null : <span className={styles['dot']} />}
 			{state === null ? null : <span className={styles['state']}>{state}</span>}
 			<Tooltip>
 				<TooltipTrigger
@@ -100,16 +94,7 @@ export function SessionSwitcherRow({
 					onActionsOpenChange(true);
 			}}
 		>
-			{row.label === row.name ? (
-				trigger
-			) : (
-				<Tooltip>
-					{trigger}
-					<TooltipContent side='right'>
-						{intl.formatMessage(sessionSwitcherMessages.commandName, { name: row.name })}
-					</TooltipContent>
-				</Tooltip>
-			)}
+			{trigger}
 			<DropdownMenuSubContent>
 				<DropdownMenuItem onClick={() => onDialog('rename')}>
 					<ProductIcon name='edit' size='menu-leading' />

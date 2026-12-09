@@ -365,23 +365,6 @@
 	margin-inline-end: auto;
 	pointer-events: none;
 }
-/* The unread dot is the 6 px circle the sidebar's Agent rows draw, not a text glyph that grows with
-   the font. Its cell reaches 4 px past it on each side, so the pointer finds its tooltip. */
-.ct-tab__unread {
-	display: flex;
-	flex: none;
-	align-items: center;
-	align-self: stretch;
-	padding-inline: var(--ob-ref-space-1);
-	pointer-events: auto;
-}
-.ct-tab__unread::before {
-	width: var(--ob-ref-space-1-5);
-	height: var(--ob-ref-space-1-5);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-status-unread);
-	content: '';
-}
 .ct-tab__alert {
 	border: none;
 	padding: 0;
@@ -681,7 +664,7 @@
 .ct-tab[data-orientation='horizontal'][data-layout-closed] .ct-tab__separator {
 	display: none;
 }
-/* The margins give the 28 px button the icon's 16 px slot and keep the unread dot in place. */
+/* The margins give the 28 px button the icon's 16 px slot. */
 .ct-tab[data-orientation='horizontal'][data-close-over-icon] .ct-tab-icon {
 	display: none;
 }

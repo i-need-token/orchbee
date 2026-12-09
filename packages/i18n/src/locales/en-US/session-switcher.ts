@@ -1,14 +1,7 @@
 export const enUSSessionSwitcherMessages = {
 	'session.switcher.action': 'Switch Session…',
-	'session.switcher.background.attention':
-		'{session}: {count, plural, one {# Agent needs} other {# Agents need}} attention',
-	'session.switcher.background.failed':
-		'{session}: {count, plural, one {# Agent} other {# Agents}} failed',
-	'session.switcher.background.finished':
-		'{session}: {count, plural, one {# Agent} other {# Agents}} finished',
 	'session.switcher.cancel': 'Cancel',
 	'session.switcher.close': 'Close',
-	'session.switcher.commandName': 'Commands call it {name}',
 	'session.switcher.create.failed': 'Couldn’t create the Session.',
 	'session.switcher.defaultLabel': 'Default',
 	'session.switcher.delete': 'Delete Session…',
@@ -71,7 +64,6 @@ export const enUSSessionSwitcherMessages = {
 	'session.switcher.stopped.body': 'Start it to open its Workspaces and terminals as they were.',
 	'session.switcher.stopped.start': 'Start',
 	'session.switcher.stopped.title': 'This Session is stopped',
-	'session.switcher.trigger': 'Switch Session',
 	'session.switcher.trigger.name': 'Switch Session, now {session}',
 	'session.switcher.unknown': 'Not sure it finished. Check, then try again.',
 } as const;

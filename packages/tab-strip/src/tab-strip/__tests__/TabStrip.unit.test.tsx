@@ -1406,34 +1406,15 @@ describe('TabStrip', () => {
 	it('shows the shared group tooltip without native titles when group hover cards are disabled', () => {
 		vi.useFakeTimers();
 		const model = createModel();
-		const firstTab = requireDefined(model.getSnapshot().tabs[0]);
 		render(
 			<TooltipProvider>
-				<TabStrip
-					model={model}
-					showGroupHoverCards={false}
-					statusAdornments={
-						new Map([
-							[
-								firstTab.id,
-								{
-									kind: 'idle',
-									icon: null,
-									accessibleLabel: 'Unread',
-									unreadLabel: 'Unread activity',
-								},
-							],
-						])
-					}
-				/>
+				<TabStrip model={model} showGroupHoverCards={false} />
 			</TooltipProvider>,
 		);
 		const group = screen.getByRole('tablist', { name: /^Research, 2 tabs.*expanded$/ });
 		setRect(group, 60, 64);
 
 		expect(group.getAttribute('title')).toBeNull();
-		const unread = requireDefined(document.querySelector('[data-tab-unread]'));
-		expect(unread.getAttribute('title')).toBeNull();
 
 		fireEvent.mouseEnter(group);
 		act(() => vi.advanceTimersByTime(500));

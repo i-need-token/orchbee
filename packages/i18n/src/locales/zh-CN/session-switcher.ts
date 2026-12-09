@@ -2,12 +2,8 @@ import type { SessionSwitcherMessageId } from '../en-US';
 
 export const zhCNSessionSwitcherMessages = {
 	'session.switcher.action': '切换会话…',
-	'session.switcher.background.attention': '{session}：{count} 个智能体需要处理',
-	'session.switcher.background.failed': '{session}：{count} 个智能体失败',
-	'session.switcher.background.finished': '{session}：{count} 个智能体已完成',
 	'session.switcher.cancel': '取消',
 	'session.switcher.close': '关闭',
-	'session.switcher.commandName': '命令里叫 {name}',
 	'session.switcher.create.failed': '没能创建会话。',
 	'session.switcher.defaultLabel': '默认',
 	'session.switcher.delete': '删除会话…',
@@ -65,7 +61,6 @@ export const zhCNSessionSwitcherMessages = {
 	'session.switcher.stopped.body': '启动后，工作区和终端按原来的布局打开。',
 	'session.switcher.stopped.start': '启动',
 	'session.switcher.stopped.title': '这个会话已停止',
-	'session.switcher.trigger': '切换会话',
 	'session.switcher.trigger.name': '切换会话，当前是 {session}',
 	'session.switcher.unknown': '不确定是否完成，请先看一下再重试。',
 } as const satisfies Readonly<Record<SessionSwitcherMessageId, string>>;

@@ -63,7 +63,7 @@ const FILE_BAR_SEPARATOR: WorkbenchActionMenuEntry = {
 
 /**
  * A Workspace's Agents in words. Folded, the row speaks for its hidden rows: every state its second
- * line shows, and their unread marker. In simple mode the row speaks for its main Agent row.
+ * line shows. In simple mode the row speaks for its main Agent row.
  */
 function workspaceAgentSummary(overview: WorkbenchWorkspaceAgentOverviewView): string {
 	const simpleRow = overview.simple ? overview.mainRows[0] : undefined;
@@ -71,8 +71,7 @@ function workspaceAgentSummary(overview: WorkbenchWorkspaceAgentOverviewView): s
 	if (overview.expanded) {
 		return `${overview.countLabel}. ${overview.agentLabel}: ${overview.status.status}`;
 	}
-	const unread = overview.unreadLabel === undefined ? '' : ` · ${overview.unreadLabel}`;
-	return `${overview.countLabel}. ${overview.agentLabel}: ${overview.foldedStatusLabel}${unread}`;
+	return `${overview.countLabel}. ${overview.agentLabel}: ${overview.foldedStatusLabel}`;
 }
 
 interface WorkspaceNavigationRowProps {
@@ -124,7 +123,7 @@ interface WorkspaceNavigationRowProps {
  * simple mode: the branch or folder moves after the name, the second line names the main terminal,
  * or lists its glyph and its sub-Agents', a click opens the main terminal, and a double-click while
  * its Agent's turn is finished marks that turn as seen. The end area is reserved at all times, so
- * the name truncates at one width; it holds ↑↓ and the unread dot at rest, and ⋯ and × under the
+ * the name truncates at one width; it holds ↑↓ at rest, and ⋯ and × under the
  * pointer or focus. Where Change machine is offered, a press on the Workspace's machine mark opens
  * its Change machine list beneath it, and one on the main terminal's mark that terminal's.
  */
@@ -163,8 +162,7 @@ export function WorkspaceNavigationRow({
 	const simpleRow = agentOverview?.simple === true ? agentOverview.mainRows[0] : undefined;
 	const simpleAgent = simpleRow?.main.kind === 'agent' ? simpleRow.main : undefined;
 	// A folded Workspace's second line lists its rows' states in place of its location, or names its
-	// one main terminal where that has no sub-Agents, and its end area repeats their unread marker
-	// while the rows are hidden.
+	// one main terminal where that has no sub-Agents.
 	const folded = foldable && !expanded;
 	const mainLineRow = simpleRow?.subRows.length === 0 ? simpleRow : undefined;
 	// Main Agent rows without sub-Agents share one status line.
@@ -174,7 +172,6 @@ export function WorkspaceNavigationRow({
 	const agentsShown = foldable && expanded && !dragging;
 	// A current Workspace leaves the current fill to the current row beneath it while that row shows.
 	const currentAgentBelow = active && agentsShown && agentOverview.currentRowShown;
-	const unread = agentOverview?.unreadLabel !== undefined && folded;
 	const navigateTerminal = (presentationId: TerminalPresentationId, terminal: boolean) =>
 		navigateAgent({
 			presentationId,
@@ -409,13 +406,12 @@ export function WorkspaceNavigationRow({
 								</Tooltip>
 							) : null}
 						</span>
-						{ahead > 0 || behind > 0 || unread ? (
+						{ahead > 0 || behind > 0 ? (
 							// Commits to push read as success and commits to pull as a caution, as in common Git
 							// tools; the arrows tell them apart without color.
 							<span aria-hidden='true' className={styles['endInfo']}>
 								{ahead > 0 ? <span className={styles['ahead']}>↑{ahead}</span> : null}
 								{behind > 0 ? <span className={styles['behind']}>↓{behind}</span> : null}
-								{unread ? <span className={styles['dot']} /> : null}
 							</span>
 						) : null}
 						<span className={styles['tools']}>

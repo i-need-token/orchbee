@@ -124,7 +124,6 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 					terminalFocusRequest={null}
 					terminalMenuEntries={() => []}
 					terminalSurface={TestTerminalSurface}
-					unreadPresentationIds={new Set()}
 				/>
 			</TooltipProvider>
 		</OrchbeeI18nProvider>,

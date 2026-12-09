@@ -2,7 +2,7 @@
 const BOTTOM_BAR_ITEM_MAX_WIDTH_PX = 164;
 const BOTTOM_BAR_ITEM_MIN_WIDTH_PX = 22;
 /**
- * Below this width an item drops its name, keeping its glyph and unread dot: 38 px of name after
+ * Below this width an item drops its name, keeping its glyph: 38 px of name after
  * the item's 8 px insets, its 14 px glyph and the 6 px gap.
  */
 const BOTTOM_BAR_ITEM_NAME_MIN_WIDTH_PX = 74;

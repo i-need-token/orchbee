@@ -41,7 +41,6 @@ export interface WorkbenchWorkspaceAgentRowView {
 	readonly terminalContextId: string;
 	/** What names the Agent before its provider, by the TUI's rule; empty leaves the provider alone. */
 	readonly titleLabel: string;
-	readonly unreadLabel?: string | undefined;
 }
 
 /** A main terminal that runs no Agent, which its main Agent row names by the terminal icon and name. */
@@ -86,7 +85,7 @@ export interface WorkbenchTerminalGlyphView {
 
 /** One Panel that holds an Agent: its main terminal's row with its sub-Agents beneath. */
 export interface WorkbenchMainAgentRowView {
-	/** The row's name with its folded sub-Agents' states and unread, while it is folded. */
+	/** The row's name with its folded sub-Agents' states, while it is folded. */
 	readonly accessibleLabel: string;
 	/**
 	 * Whether the row takes the current fill: its main terminal is shown, or a sub-Agent of its fold
@@ -104,8 +103,6 @@ export interface WorkbenchMainAgentRowView {
 	readonly subGlyphs: readonly WorkbenchAgentStatusGlyphView[];
 	/** The sub-Agents in canonical order. */
 	readonly subRows: readonly WorkbenchWorkspaceAgentRowView[];
-	/** Unread from a sub-Agent, which the folded row carries. */
-	readonly subUnreadLabel?: string | undefined;
 	readonly unfoldLabel: string;
 }
 
@@ -130,6 +127,5 @@ export interface WorkbenchWorkspaceAgentOverviewView {
 	readonly simple: boolean;
 	/** The most urgent row state. */
 	readonly status: WorkbenchAgentStatusView;
-	readonly unreadLabel?: string | undefined;
 	readonly workspaceId: string;
 }

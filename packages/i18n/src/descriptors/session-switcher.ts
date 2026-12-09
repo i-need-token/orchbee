@@ -8,24 +8,8 @@ const message = createMessageDescriptorFactory(enUSSessionSwitcherMessages);
 /** `session` is a Session's label as the switcher shows it: its display name, Default, or its name. */
 export const sessionSwitcherMessages = defineMessages({
 	action: message('session.switcher.action', 'Action search entry that opens the Session menu.'),
-	backgroundAttention: message(
-		'session.switcher.background.attention',
-		'Tooltip line of the Session switcher button for a Session in the background. count is how many of its Agents need attention.',
-	),
-	backgroundFailed: message(
-		'session.switcher.background.failed',
-		'Tooltip line of the Session switcher button for a Session in the background. count is how many of its Agents failed.',
-	),
-	backgroundFinished: message(
-		'session.switcher.background.finished',
-		'Tooltip line of the Session switcher button for a Session in the background. count is how many of its Agents finished a turn no one has looked at.',
-	),
 	cancel: message('session.switcher.cancel'),
 	close: message('session.switcher.close'),
-	commandName: message(
-		'session.switcher.commandName',
-		'Tooltip of a Session whose label is not its name. name is the name commands use, which is not translated.',
-	),
 	createFailed: message('session.switcher.create.failed'),
 	defaultLabel: message(
 		'session.switcher.defaultLabel',
@@ -107,7 +91,6 @@ export const sessionSwitcherMessages = defineMessages({
 		'session.switcher.stopped.title',
 		'The window’s Session stopped; the window stays and offers Start.',
 	),
-	trigger: message('session.switcher.trigger', 'Tooltip of the Session switcher button.'),
 	triggerName: message(
 		'session.switcher.trigger.name',
 		'Accessible name of the Session switcher button.',

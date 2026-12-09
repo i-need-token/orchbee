@@ -25,7 +25,7 @@
    38 px = 4 + 18 + 12 + 4: the name line takes its type's full line height and holds the 18 px
    tools, 4 px from the top and the end; line 2 runs 4 px under its type's line height, and its
    text, centered optically, overflows the box but is never clipped. The first line shares its
-   width with visible counts, the unread dot, or row tools. The second line spans the row. */
+   width with visible counts or row tools. The second line spans the row. */
 .row {
 	position: relative;
 	display: grid;
@@ -223,14 +223,6 @@
 
 .behind {
 	color: var(--ob-sys-color-status-warning-text);
-}
-
-.dot {
-	flex: none;
-	width: var(--ob-ref-space-1-5);
-	height: var(--ob-ref-space-1-5);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-status-unread);
 }
 
 /* The row tools end 4 px from the row's end and center on the name line (G21). */

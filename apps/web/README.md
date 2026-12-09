@@ -163,8 +163,8 @@ behind it. Superseded or inactive sessions cannot acknowledge frames or publish 
 surface still releases its per-terminal Canvas, atlas, buffers, and renderer after handoff.
 
 Initial active surfaces also report display readiness from the same painted-frame or non-canvas
-outcome evidence. Workbench uses that witness to acknowledge Agent unread activity only after the
-terminal is actually displayed. Retained surfaces cannot supply this read witness.
+outcome evidence. Workbench uses that witness to withhold an Agent's notification for a state the
+terminal actually displayed. Retained surfaces cannot supply this witness.
 
 The active terminal adapter reports `onTerminalEdit` only after typed editing input reaches its
 transport port successfully. Text, paste and content-editing keys retire the Client-local completed
@@ -262,7 +262,7 @@ kept and applies only while its Workbench binding equals the snapshot's, so a ro
 before its snapshot applies once the snapshot catches up. A cleared title shows the launched
 program, and an unreadable title, a failed stream, or a Server that does not publish titles keeps
 the last title shown. A rebound terminal shows its launched program until a title arrives for it.
-Stream rows never change the current CWD, unread state, notifications, or Agent state.
+Stream rows never change the current CWD, notifications, or Agent state.
 
 `ServerAgentConfirmations` reads the `confirmations` rows the same way, through the shared
 `ServerPresentationRowSource`, and is composed only where the Session's handshake answer lists
@@ -395,13 +395,13 @@ Run `pnpm --filter @orchbee/web test` for the unit suite. On Windows, Vitest use
 
 The compact terminal Agent source preserves the Server's `completion` fact alongside raw state,
 physical binding and provider sequence. Completion-only publications invalidate the cached row
-without advancing that sequence. `WorkbenchAgentAttention` owns only per-Client unread versions;
-it no longer clears Done on a local terminal-edit callback or infers completion from transitions.
+without advancing that sequence. No Client-side owner clears Done on a local terminal-edit callback
+or infers completion from transitions.
 
 One display projection maps awaiting-input Idle to Done and acknowledged explicit Done to Idle.
 Sidebar, Tab strip and Panel header use that projection. A double-click on a sidebar Agent row
 that shows Done sends `completion-acknowledge` for its Presentation's binding, where the Session
 lists `agent-completion-acknowledge`; the row turns Idle when the Server's next state reports it.
 Provider failure, approval and active-work states retain their semantics. Raw observations still
-feed notifications and the focused-Panel-only unread rules. Missing completion stays unknown/none;
+feed notifications. Missing completion stays unknown/none;
 reading or changing focus never consumes it. Only the Server's accepted-input boundary does.

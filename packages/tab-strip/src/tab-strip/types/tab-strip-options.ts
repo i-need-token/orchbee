@@ -156,8 +156,6 @@ export interface TabStatusAdornment {
 	 * When both are set, `mark` wins.
 	 */
 	readonly mark?: ReactNode | undefined;
-	/** Independent trailing unread indicator; copy is supplied by the host. */
-	readonly unreadLabel?: string | undefined;
 	readonly accessibleLabel: string;
 	readonly icon: ReactNode;
 	readonly kind: TabStatusAdornmentKind;

@@ -1,4 +1,4 @@
-import { agentObservationMessages, type IntlShape, workbenchMessages } from '@orchbee/i18n';
+import { type IntlShape, workbenchMessages } from '@orchbee/i18n';
 
 import type { WorkbenchAgentConfirmation } from '../types/workbench-agent-confirmations';
 import type {
@@ -35,7 +35,6 @@ interface WorkbenchAgentOverviewViewInput {
 	readonly folds: WorkbenchAgentRowFolds;
 	readonly intl: IntlShape;
 	readonly overview: readonly WorkbenchWorkspaceAgentOverview[];
-	readonly unread: ReadonlySet<string>;
 }
 
 interface WorkbenchAgentOverviewViews {
@@ -156,11 +155,7 @@ export function buildWorkbenchAgentOverviewViews({
 	folds,
 	intl,
 	overview,
-	unread,
 }: WorkbenchAgentOverviewViewInput): WorkbenchAgentOverviewViews {
-	const unreadLabel = intl.formatMessage(agentObservationMessages.statusUnread);
-	const unreadFor = (presentationId: string) =>
-		unread.has(presentationId) ? unreadLabel : undefined;
 	const rowNames = ({ destination, observation }: WorkbenchAgentRowOverview) =>
 		resolveWorkbenchAgentRowName(
 			intl,
@@ -215,15 +210,11 @@ export function buildWorkbenchAgentOverviewViews({
 			tabId: destination.tabId,
 			terminalContextId: destination.terminalContextId,
 			titleLabel,
-			unreadLabel: unreadFor(destination.presentationId),
 		};
 	};
-	// A glyph that stands in for a row is named as that row is: its name, then its unread.
+	// A glyph that stands in for a row is named as that row is.
 	const statusGlyph = (view: WorkbenchWorkspaceAgentRowView): WorkbenchAgentStatusGlyphView => ({
-		accessibleLabel:
-			view.unreadLabel === undefined
-				? view.accessibleLabel
-				: `${view.accessibleLabel} · ${view.unreadLabel}`,
+		accessibleLabel: view.accessibleLabel,
 		current: view.current,
 		identity: view.titleLabel === '' ? view.agentLabel : `${view.titleLabel} · ${view.agentLabel}`,
 		kind: 'agent',
@@ -276,22 +267,18 @@ export function buildWorkbenchAgentOverviewViews({
 		const name = main.kind === 'terminal' ? main.title : agentName(main);
 		const expanded = subRows.length > 0 && folds.unfoldedPanelIds.has(destination.panelId);
 		const folded = subRows.length > 0 && !expanded;
-		const subUnread = subRows.some((sub) => sub.unreadLabel !== undefined);
 		// In simple mode the Workspace row stands for this row, its sub-Agents folded into its status
 		// line.
 		const summed = simple ? subRows.length > 0 : folded;
-		const mainLabel =
-			main.kind === 'agent' && main.unreadLabel !== undefined
-				? `${main.accessibleLabel} · ${main.unreadLabel}`
-				: main.accessibleLabel;
 		const summary = summed
 			? intl.formatMessage(workbenchMessages.workspaceSubAgentSummary, {
 					count: subRows.length,
 					states: statesLabel(panel.subsByUrgency.map((sub) => sub.observation.state)),
-				}) + (subUnread ? ` · ${unreadLabel}` : '')
+				})
 			: null;
 		return {
-			accessibleLabel: summary === null ? mainLabel : `${mainLabel}. ${summary}`,
+			accessibleLabel:
+				summary === null ? main.accessibleLabel : `${main.accessibleLabel}. ${summary}`,
 			current: main.current || (folded && subRows.some((sub) => sub.current)),
 			expanded,
 			foldLabel: intl.formatMessage(workbenchMessages.workspaceSubAgentsFold, {
@@ -303,7 +290,6 @@ export function buildWorkbenchAgentOverviewViews({
 			panelId: destination.panelId,
 			subGlyphs,
 			subRows,
-			subUnreadLabel: subUnread ? unreadLabel : undefined,
 			unfoldLabel: intl.formatMessage(workbenchMessages.workspaceSubAgentsUnfold, {
 				agent: name,
 				count: subRows.length,
@@ -344,9 +330,6 @@ export function buildWorkbenchAgentOverviewViews({
 			projectId: workspace.projectId,
 			simple,
 			status: formatWorkbenchAgentStatus(intl, workspace.state),
-			unreadLabel: workspace.rows.some((row) => unread.has(row.destination.presentationId))
-				? unreadLabel
-				: undefined,
 			workspaceId: workspace.workspaceId,
 		};
 	});

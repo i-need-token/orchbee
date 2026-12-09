@@ -32,7 +32,6 @@ interface WorkbenchSearchPlacesSnapshot {
 	/** Where remote nodes run, each level's machine; null where none does. */
 	readonly machines: WorkbenchOtherMachinesSnapshot | null;
 	readonly state: ProjectWorkspaceState;
-	readonly unreadPresentationIds: ReadonlySet<string>;
 }
 
 interface ProjectWorkbenchSearchPlacesOptions {
@@ -59,7 +58,7 @@ export function projectWorkbenchSearchPlaces({
 	runtime,
 	snapshot,
 }: ProjectWorkbenchSearchPlacesOptions): readonly WorkbenchSearchResult[] {
-	const { agentOverviews, locations, machines, state, unreadPresentationIds } = snapshot;
+	const { agentOverviews, locations, machines, state } = snapshot;
 	const workspaces = sidebarOrder(state);
 	const machineOf = machineReader(machines);
 	const notConnected = intl.formatMessage(workbenchMessages.searchMachineNotConnected);
@@ -107,7 +106,7 @@ export function projectWorkbenchSearchPlaces({
 					end: { text: machine.offline ? notConnected : row.status.status, tone: 'muted' },
 					icon: { kind: 'agent', status: { shape: row.status.shape, tone: row.status.tone } },
 					label: named ? row.titleLabel : row.agentLabel,
-					waiting: machine.offline ? undefined : waitingOf(row, unreadPresentationIds),
+					waiting: machine.offline ? undefined : waitingOf(row),
 				} satisfies Omit<WorkbenchSearchResult, 'order'>,
 			];
 		}),
@@ -204,18 +203,15 @@ function agentRows(
 	);
 }
 
-/** Stopped on a prompt first, then failed and done while unseen; a working or idle Agent waits not. */
-function waitingOf(
-	row: WorkbenchWorkspaceAgentRowView,
-	unread: ReadonlySet<string>,
-): WorkbenchSearchWaiting | undefined {
+/** Stopped on a prompt first, then failed, then finished; a working or idle Agent waits not. */
+function waitingOf(row: WorkbenchWorkspaceAgentRowView): WorkbenchSearchWaiting | undefined {
 	switch (row.status.tone) {
 		case 'attention':
 			return 0;
 		case 'danger':
-			return unread.has(row.presentationId) ? 1 : undefined;
+			return 1;
 		case 'success':
-			return unread.has(row.presentationId) ? 2 : undefined;
+			return 2;
 		default:
 			return undefined;
 	}

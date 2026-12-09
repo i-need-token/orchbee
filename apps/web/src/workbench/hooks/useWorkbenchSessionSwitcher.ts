@@ -13,10 +13,8 @@ import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import {
 	isDefaultSession,
 	sameSession,
-	sessionCalls,
 	sessionLabel,
 	typedLabel,
-	type WorkbenchSessionCalls,
 } from '../model/workbench-session-rows';
 import type {
 	WorkbenchSessionChangeAnswer,
@@ -33,8 +31,6 @@ const NO_SNAPSHOT = (): WorkbenchSessionsSnapshot | null => null;
 
 /** One Session as the switcher lists it. */
 export interface WorkbenchSessionSwitcherRow {
-	/** What its Agents ask for while it is in the background, which its dot says; else null. */
-	readonly calls: WorkbenchSessionCalls | null;
 	/** Whether this window shows it. */
 	readonly current: boolean;
 	/** Never for `default`; only a stopped Session can go, so a running one says why not. */
@@ -131,7 +127,6 @@ function rowOf(
 	else if (row.state === 'stopped') deletion = 'allowed';
 	const shown = sameSession(row.name, current);
 	return {
-		calls: shown ? null : sessionCalls(row.agents),
 		current: shown,
 		deletion,
 		label: sessionLabel(row, defaultLabel),

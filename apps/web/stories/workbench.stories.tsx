@@ -341,7 +341,7 @@ const createWorkspaceAgentOverviewStoryFixture = ({ crowded = false } = {}) => {
 	};
 };
 
-/** A Server that observes these Agents and can report each of them again. */
+/** A Server that observes these Agents. */
 function createStoryAgentSource(
 	entries: readonly {
 		readonly agent: string;
@@ -354,30 +354,8 @@ function createStoryAgentSource(
 		if (presentationId === undefined) throw new Error('Expected a Storybook Agent presentation.');
 		presentations.set(presentationId, { agent, binding: presentationId, sequence: 1n, state });
 	}
-	let snapshot: WorkbenchAgentSnapshot = { complete: true, presentations };
-	const listeners = new Set<() => void>();
-	return {
-		getSnapshot: () => snapshot,
-		/** Reports every Agent again with a newer sequence. */
-		reportAgain: () => {
-			snapshot = {
-				complete: true,
-				presentations: new Map(
-					[...snapshot.presentations].map(([id, observation]) => [
-						id,
-						{ ...observation, sequence: observation.sequence + 1n },
-					]),
-				),
-			};
-			for (const listener of listeners) listener();
-		},
-		subscribe: (listener: () => void) => {
-			listeners.add(listener);
-			return () => {
-				listeners.delete(listener);
-			};
-		},
-	};
+	const snapshot: WorkbenchAgentSnapshot = { complete: true, presentations };
+	return { getSnapshot: () => snapshot, subscribe: () => () => undefined };
 }
 
 /**
@@ -937,7 +915,7 @@ export const WorkspaceLocations: Story = {
 	),
 };
 
-const agentStateAndUnreadFixture = (() => {
+const agentStatesFixture = (() => {
 	const states = ['working', 'blocked', 'done', 'error', 'idle', 'unknown'] as const;
 	const { presentationIds, runtime } = createStoryWorkbench({
 		projects: [
@@ -965,29 +943,17 @@ const agentStateAndUnreadFixture = (() => {
 	};
 })();
 
-function AgentStateAndUnreadFixture() {
-	const fixture = agentStateAndUnreadFixture;
-	return (
+export const AgentStates: Story = {
+	args: {
+		...agentStatesFixture,
+		shortcutPlatform: 'standard',
+		terminalSurface: FocusStoryTerminalSurface,
+	},
+	render: (arguments_) => (
 		<OrchbeeI18nProvider locale='en-US'>
-			<div style={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
-				<button type='button' onClick={fixture.agentObservationSource.reportAgain}>
-					Publish new observations
-				</button>
-				<div style={{ flex: 1, minHeight: 0 }}>
-					<Workbench
-						{...fixture}
-						shortcutPlatform='standard'
-						terminalSurface={FocusStoryTerminalSurface}
-					/>
-				</div>
-			</div>
+			<Workbench {...arguments_} />
 		</OrchbeeI18nProvider>
-	);
-}
-
-export const AgentStateAndUnread: Story = {
-	args: { ...agentStateAndUnreadFixture, shortcutPlatform: 'standard' },
-	render: () => <AgentStateAndUnreadFixture />,
+	),
 };
 
 export const HiddenSidebar: Story = {

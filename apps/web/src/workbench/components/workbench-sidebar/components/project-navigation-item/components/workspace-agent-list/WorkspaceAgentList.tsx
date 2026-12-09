@@ -58,8 +58,8 @@ type ListEntry =
  * The rows beneath a Workspace. Each Panel that holds an Agent has a main Agent row, in canonical
  * Tab and Panel order, that names its main terminal as an Agent row does, or by the terminal icon and
  * name where it runs no Agent. A row with sub-Agents starts folded: its glyph turns into a disclosure
- * arrow under the pointer or focus, and folded, a status line under it lists its sub-Agents' states
- * and the row carries their unread dot. Unfolded, its sub-Agent rows follow one level deeper.
+ * arrow under the pointer or focus, and folded, a status line under it lists its sub-Agents' states.
+ * Unfolded, its sub-Agent rows follow one level deeper.
  */
 export function WorkspaceAgentList({
 	acknowledgeAgentCompletion,
@@ -90,11 +90,7 @@ export function WorkspaceAgentList({
 							last={last}
 							markPrefix={markPrefix}
 							navigate={navigate}
-							accessibleLabel={
-								row.unreadLabel === undefined
-									? row.accessibleLabel
-									: `${row.accessibleLabel} · ${row.unreadLabel}`
-							}
+							accessibleLabel={row.accessibleLabel}
 							current={row.current}
 							level={entry.kind}
 							machine={marks?.[row.presentationId]}
@@ -108,7 +104,6 @@ export function WorkspaceAgentList({
 								menuHandlers,
 							)}
 							row={row}
-							unreadLabel={row.unreadLabel}
 						/>
 					);
 				}
@@ -153,10 +148,6 @@ export function WorkspaceAgentList({
 								/>
 							) : undefined
 						}
-						unreadLabel={
-							(row.main.kind === 'agent' ? row.main.unreadLabel : undefined) ??
-							(folded ? row.subUnreadLabel : undefined)
-						}
 					/>
 				);
 			})}
@@ -188,19 +179,18 @@ interface WorkspaceAgentRowProps {
 	readonly row: WorkbenchWorkspaceAgentRowView | WorkbenchWorkspaceTerminalRowView;
 	/** A folded main Agent row's sub-Agents' states, beneath its line. */
 	readonly statusLine?: ReactNode;
-	readonly unreadLabel: string | undefined;
 }
 
 /**
  * One row, as in the TUI: the state glyph, or the terminal icon, the title, the machine it runs on
- * where that differs from the level above it, the unread dot, and the provider's product mark at the
- * row's end, whether its Agent sets a title or not; a product without a mark is named after the
- * title instead, unless the title is that name already. A press on the machine mark opens the row's
- * Change machine list beneath it, where its menu offers one. The current row takes the current fill
- * across its whole width, as the Workspace above it does. The glyph names its state under the
- * pointer, with why a confirmation waits where one does, the product mark names its product, and
- * the dot says Unread. A double-click on a finished Agent marks its turn as seen, as typing into it
- * does, where the Server takes that. A right-click opens the row's menu, where it has one.
+ * where that differs from the level above it, and the provider's product mark at the row's end,
+ * whether its Agent sets a title or not; a product without a mark is named after the title instead,
+ * unless the title is that name already. A press on the machine mark opens the row's Change machine
+ * list beneath it, where its menu offers one. The current row takes the current fill across its
+ * whole width, as the Workspace above it does. The glyph names its state under the pointer, with why
+ * a confirmation waits where one does, and the product mark names its product. A double-click on a
+ * finished Agent marks its turn as seen, as typing into it does, where the Server takes that. A
+ * right-click opens the row's menu, where it has one.
  */
 function WorkspaceAgentRow({
 	accessibleLabel,
@@ -217,7 +207,6 @@ function WorkspaceAgentRow({
 	navigate,
 	row,
 	statusLine,
-	unreadLabel,
 }: WorkspaceAgentRowProps): ReactNode {
 	const agent = row.kind === 'agent' ? row : null;
 	let title: string;
@@ -314,14 +303,6 @@ function WorkspaceAgentRow({
 				)}
 			</SidebarTruncationTooltip>
 			<span className={styles['end']}>
-				{unreadLabel === undefined ? null : (
-					<Tooltip>
-						<TooltipTrigger render={<span className={styles['unread']} />}>
-							<span className={styles['dot']} />
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>{unreadLabel}</TooltipContent>
-					</Tooltip>
-				)}
 				{marked ? (
 					<Tooltip>
 						<TooltipTrigger render={<span className={styles['mark']} />}>

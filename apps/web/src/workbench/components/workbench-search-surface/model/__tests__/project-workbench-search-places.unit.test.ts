@@ -21,8 +21,6 @@ import type { WorkbenchSearchPlaceActions } from '../workbench-search-result';
 
 const STATUS = {
 	blocked: { shape: 'hex', status: 'Needs attention', tone: 'attention' },
-	done: { shape: 'hex', status: 'Done', tone: 'success' },
-	failed: { shape: 'hex', status: 'Failed', tone: 'danger' },
 	working: { shape: 'hex', status: 'Working', tone: 'working' },
 } satisfies Readonly<Record<string, WorkbenchAgentStatusView>>;
 
@@ -181,7 +179,6 @@ function project(
 			locations: new Map(),
 			machines: null,
 			state: state(),
-			unreadPresentationIds: new Set(),
 			...snapshot,
 		},
 	});
@@ -241,31 +238,6 @@ describe('Workbench search places', () => {
 			},
 		]);
 		expect(results.every((result) => result.invocation.kind === 'ready')).toBe(true);
-	});
-
-	it('says which Agents wait for the person: on a prompt, then failed or done unseen', () => {
-		const results = project({
-			agentOverviews: [
-				overview('api', [
-					agent('prompt', STATUS.blocked),
-					agent('failed-seen', STATUS.failed),
-					agent('failed-unseen', STATUS.failed),
-					agent('done-unseen', STATUS.done),
-					agent('working', STATUS.working),
-				]),
-			],
-			unreadPresentationIds: new Set(['failed-unseen', 'done-unseen', 'working']),
-		});
-
-		expect(
-			results.filter((result) => result.kind === 'agents').map(({ id, waiting }) => [id, waiting]),
-		).toEqual([
-			['agent:prompt', 0],
-			['agent:failed-seen', undefined],
-			['agent:failed-unseen', 1],
-			['agent:done-unseen', 2],
-			['agent:working', undefined],
-		]);
 	});
 
 	it('greys what runs on a machine that is not connected, says so, and still goes there', () => {

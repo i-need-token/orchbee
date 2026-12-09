@@ -24,7 +24,6 @@ export interface WorkbenchSearchPlacesSource {
 	readonly locationSource: WorkbenchWorkspaceLocationSource | undefined;
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly state: ProjectWorkspaceState;
-	readonly unreadPresentationIds: ReadonlySet<string>;
 }
 
 interface UseWorkbenchSearchPlacesOptions {
@@ -69,17 +68,16 @@ export function useWorkbenchSearchPlaces({
 	);
 	const agentOverviews = source?.agentOverviews;
 	const state = source?.state;
-	const unreadPresentationIds = source?.unreadPresentationIds;
 	return React.useMemo(
 		() =>
-			agentOverviews === undefined || state === undefined || unreadPresentationIds === undefined
+			agentOverviews === undefined || state === undefined
 				? NO_RESULTS
 				: projectWorkbenchSearchPlaces({
 						actions,
 						intl,
 						runtime,
-						snapshot: { agentOverviews, locations, machines, state, unreadPresentationIds },
+						snapshot: { agentOverviews, locations, machines, state },
 					}),
-		[actions, agentOverviews, intl, locations, machines, runtime, state, unreadPresentationIds],
+		[actions, agentOverviews, intl, locations, machines, runtime, state],
 	);
 }

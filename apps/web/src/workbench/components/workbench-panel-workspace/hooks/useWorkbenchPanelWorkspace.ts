@@ -1,4 +1,4 @@
-import { agentObservationMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
@@ -93,7 +93,6 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	/** Where Find in Files reads a focused terminal's selected text; absent where it is not offered. */
 	readonly terminalSelections?: WorkbenchTerminalSelections | undefined;
 	readonly terminalMenuEntries: WorkbenchTerminalMenuBuilder;
-	readonly unreadPresentationIds: ReadonlySet<string>;
 }
 
 interface PanelDragSession {
@@ -160,7 +159,6 @@ export function useWorkbenchPanelWorkspace({
 	terminalMenuEntries,
 	terminalPathDrops,
 	terminalSelections,
-	unreadPresentationIds,
 }: UseWorkbenchPanelWorkspaceOptions): WorkbenchPanelWorkspaceView {
 	const intl = useOrchbeeIntl();
 	const workspaceReference = React.useRef<HTMLDivElement>(null);
@@ -228,7 +226,6 @@ export function useWorkbenchPanelWorkspace({
 				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflowLabel, { count }),
 			restore: intl.formatMessage(workbenchMessages.panelMenuRestore),
 			startInNewChildTerminal: intl.formatMessage(workbenchMessages.panelStartInNewChildTerminal),
-			unread: intl.formatMessage(agentObservationMessages.statusUnread),
 			splitBelow: intl.formatMessage(workbenchMessages.panelSplitBelow),
 			splitRight: intl.formatMessage(workbenchMessages.panelSplitRight),
 			visualSelectionFocusLabel: intl.formatMessage(
@@ -990,7 +987,6 @@ export function useWorkbenchPanelWorkspace({
 				source,
 			);
 		},
-		unreadPresentationIds,
 		workspaceReference,
 	};
 }

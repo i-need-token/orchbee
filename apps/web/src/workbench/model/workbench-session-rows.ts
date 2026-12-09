@@ -1,9 +1,4 @@
-import type {
-	WorkbenchSessionAgent,
-	WorkbenchSessionRow,
-	WorkbenchSessionsSnapshot,
-} from '../types/workbench-sessions';
-import { resolveWorkbenchAgentDisplayState } from '../utils/resolveWorkbenchAgentDisplayState';
+import type { WorkbenchSessionRow, WorkbenchSessionsSnapshot } from '../types/workbench-sessions';
 
 /** The Session every environment starts when none is named; it is never deleted. */
 const DEFAULT_SESSION = 'default';
@@ -60,32 +55,6 @@ export function notificationSessionLabel(
 		currentWorkbenchSession(snapshot) ?? { label: null, name: snapshot.current },
 		defaultLabel,
 	);
-}
-
-/**
- * How many of a Session's Agents ask for the person: those that need attention, those that failed,
- * and those that finished a turn no one has looked at since.
- */
-export interface WorkbenchSessionCalls {
-	readonly attention: number;
-	readonly failed: number;
-	readonly finished: number;
-}
-
-/** What `agents` ask for, or null when none does. */
-export function sessionCalls(
-	agents: readonly WorkbenchSessionAgent[] | null,
-): WorkbenchSessionCalls | null {
-	let attention = 0;
-	let failed = 0;
-	let finished = 0;
-	for (const agent of agents ?? []) {
-		const state = resolveWorkbenchAgentDisplayState(agent);
-		if (state === 'blocked') attention += 1;
-		else if (state === 'error') failed += 1;
-		else if (state === 'done') finished += 1;
-	}
-	return attention + failed + finished === 0 ? null : { attention, failed, finished };
 }
 
 /** The rows whose label or name holds the query, ignoring letter case and surrounding spaces. */

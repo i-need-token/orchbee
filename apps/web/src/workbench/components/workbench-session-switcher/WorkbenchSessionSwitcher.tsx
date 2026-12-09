@@ -16,7 +16,6 @@ import { useRef, useState, type ReactNode } from 'react';
 
 import type { WorkbenchSessionSwitcherView } from '../../hooks/useWorkbenchSessionSwitcher';
 import { matchingSessions } from '../../model/workbench-session-rows';
-import { formatWorkbenchSessionCalls } from '../../utils/formatWorkbenchSessionCalls';
 import { SessionSwitcherRow } from './components/session-switcher-row/SessionSwitcherRow';
 import styles from './WorkbenchSessionSwitcher.module.css';
 
@@ -29,9 +28,8 @@ interface WorkbenchSessionSwitcherProps {
 /**
  * The button naming the Session this window shows, after the sidebar button, and its menu: every
  * Session of this computer under a search field, then New Session…. A row's press shows its Session
- * here; its ⋯, a right-click or → opens what can be done to it. While an Agent of a Session in the
- * background asks for the person, the button and that Session's row show a dot, and the button's
- * tooltip says what each such Session's Agents ask for.
+ * here; its ⋯, a right-click or → opens what can be done to it. A label the button cuts short shows
+ * whole in its tooltip.
  */
 export function WorkbenchSessionSwitcher({
 	switcher,
@@ -41,32 +39,16 @@ export function WorkbenchSessionSwitcher({
 	const [query, setQuery] = useState('');
 	// The row whose actions are open, by its Session's name.
 	const [actionsOpen, setActionsOpen] = useState<string | null>(null);
-	// The label the tooltip measured as it last opened, and whether it showed shortened. A rename that
-	// lands while the tooltip shows leaves that measurement describing another label, so it is unused.
-	const [measured, setMeasured] = useState<{
-		readonly label: string;
-		readonly cut: boolean;
-	} | null>(null);
+	const [tooltipOpen, setTooltipOpen] = useState(false);
 	const name = useRef<HTMLSpanElement>(null);
 	const label = switcher.current?.label ?? '';
-	const nameCut = measured !== null && measured.label === label && measured.cut;
 	const rows = matchingSessions(switcher.rows, (row) => row.label, query);
-	// Session names are unique, and one Session's lines differ from each other.
-	const calls = switcher.rows.flatMap((row) =>
-		row.calls === null
-			? []
-			: formatWorkbenchSessionCalls(intl, row.label, row.calls).map((text) => ({
-					key: `${row.name}\0${text}`,
-					text,
-				})),
-	);
 	return (
 		<Tooltip
+			open={tooltipOpen}
 			onOpenChange={(open) => {
 				const shown = name.current;
-				if (open && shown !== null) {
-					setMeasured({ label, cut: shown.scrollWidth > shown.clientWidth });
-				}
+				setTooltipOpen(open && shown !== null && shown.scrollWidth > shown.clientWidth);
 			}}
 		>
 			<DropdownMenu
@@ -85,9 +67,6 @@ export function WorkbenchSessionSwitcher({
 						<TooltipTrigger
 							render={
 								<Button
-									aria-description={
-										calls.length === 0 ? undefined : calls.map((call) => call.text).join('\n')
-									}
 									aria-label={intl.formatMessage(sessionSwitcherMessages.triggerName, {
 										session: label,
 									})}
@@ -105,7 +84,6 @@ export function WorkbenchSessionSwitcher({
 					<span className={styles['name']} ref={name}>
 						{label}
 					</span>
-					{calls.length === 0 ? null : <span className={styles['dot']} />}
 					<ProductIcon name='chevron-down' size='disclosure' />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align='start'>
@@ -141,20 +119,8 @@ export function WorkbenchSessionSwitcher({
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
-			{/* A shortened name shows whole above what the button does, and what the Sessions in the
-			    background ask for follows it. */}
 			<TooltipContent align='start' side='bottom'>
-				{nameCut || calls.length > 0 ? (
-					<span className={styles['tooltipLines']}>
-						{nameCut ? <span>{label}</span> : null}
-						<span>{intl.formatMessage(sessionSwitcherMessages.trigger)}</span>
-						{calls.map((call) => (
-							<span key={call.key}>{call.text}</span>
-						))}
-					</span>
-				) : (
-					intl.formatMessage(sessionSwitcherMessages.trigger)
-				)}
+				{label}
 			</TooltipContent>
 		</Tooltip>
 	);

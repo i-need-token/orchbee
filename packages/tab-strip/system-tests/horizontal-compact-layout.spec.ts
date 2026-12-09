@@ -119,7 +119,6 @@ test('keeps an active group underline out of the adjacent collection', async ({ 
 test('keeps Close at the trailing edge until it must share the status slot', async ({ page }) => {
 	const active = page.locator('[data-tab-id="tabs-source"]');
 	const status = active.locator('[data-tab-status-mark]');
-	const unread = active.locator('[data-tab-unread]');
 	const title = active.locator('[data-tab-title]');
 	const close = active.locator('[data-tab-close-target]');
 	const hitTarget = active.locator('[data-tab-hit-target]');
@@ -156,25 +155,18 @@ test('keeps Close at the trailing edge until it must share the status slot', asy
 	await page.setViewportSize({ width: 920, height: 800 });
 	await expect(close).toBeHidden();
 	await expect(status).toBeVisible();
-	const [statusBeforeHover, unreadBeforeHover] = await Promise.all([
-		status.boundingBox(),
-		unread.boundingBox(),
-	]);
+	const statusBeforeHover = await status.boundingBox();
 
 	await hitTarget.hover({ position: { x: 4, y: 4 } });
 	await expect(close).toBeVisible();
 	await expect(status).toBeHidden();
-	const [closeOnHover, unreadOnHover] = await Promise.all([
-		close.boundingBox(),
-		unread.boundingBox(),
-	]);
-	if (!statusBeforeHover || !unreadBeforeHover || !closeOnHover || !unreadOnHover) {
+	const closeOnHover = await close.boundingBox();
+	if (!statusBeforeHover || !closeOnHover) {
 		throw new Error('Expected bounds for the compact tab controls.');
 	}
 	expect(closeOnHover.x + closeOnHover.width / 2).toBeCloseTo(
 		statusBeforeHover.x + statusBeforeHover.width / 2,
 	);
-	expect(unreadOnHover.x).toBeCloseTo(unreadBeforeHover.x);
 
 	await page.mouse.move(30, 250);
 	await expect(close).toBeHidden();

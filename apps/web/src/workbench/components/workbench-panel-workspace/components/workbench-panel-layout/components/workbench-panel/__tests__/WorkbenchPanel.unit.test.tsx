@@ -138,7 +138,6 @@ function renderPanel(
 			overflow: (count) => `+${count}`,
 			overflowLabel: (count) => `${count} more child terminals`,
 			startInNewChildTerminal: 'Start in new child terminal',
-			unread: 'Unread',
 			splitBelow: 'Split below',
 			splitRight: 'Split right',
 			visualSelectionFocusLabel: 'Choose a panel to focus.',
@@ -170,7 +169,6 @@ function renderPanel(
 		},
 		terminalMenuEntries: () => [],
 		togglePanelMaximization: () => undefined,
-		unreadPresentationIds: new Set(),
 		workspaceReference: createRef<HTMLDivElement>(),
 	};
 	return renderToStaticMarkup(

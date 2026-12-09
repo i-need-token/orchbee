@@ -30,7 +30,7 @@ export type WorkbenchSearchPlace =
 	  }
 	| { readonly kind: 'workspace'; readonly workspaceId: string };
 
-/** How urgently an Agent waits for the person: on a prompt, failed unseen, then done unseen. */
+/** How urgently an Agent waits for the person: on a prompt, failed, then finished. */
 export type WorkbenchSearchWaiting = 0 | 1 | 2;
 
 export interface WorkbenchSearchResult {

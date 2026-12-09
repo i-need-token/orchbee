@@ -1,5 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { agentObservationMessages, type IntlShape, useOrchbeeIntl } from '@orchbee/i18n';
+import { type IntlShape, useOrchbeeIntl } from '@orchbee/i18n';
 import type { TabStatusAdornment, TabStatusAdornmentKind } from '@orchbee/tab-strip';
 import * as React from 'react';
 
@@ -34,6 +34,8 @@ import type { WorkbenchAgentNotificationObserver } from '../types/workbench-agen
 import type {
 	WorkbenchAgentNames,
 	WorkbenchAgentNameSource,
+	WorkbenchAgentObservation,
+	WorkbenchAgentSnapshot,
 	WorkbenchAgentState,
 	WorkbenchAgentSource,
 } from '../types/workbench-agent-observation';
@@ -50,9 +52,11 @@ import {
 	formatWorkbenchAgentStatus,
 	type WorkbenchAgentStatusView,
 } from '../utils/formatWorkbenchAgentStatus';
+import { resolveWorkbenchAgentDisplayState } from '../utils/resolveWorkbenchAgentDisplayState';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
-import { useWorkbenchAgentAttention } from './useWorkbenchAgentAttention';
+import { useAgentSnapshot } from './useAgentSnapshot';
 import { useWorkbenchAgentNotifications } from './useWorkbenchAgentNotifications';
+import { useWorkbenchAgentPaintWitness } from './useWorkbenchAgentPaintWitness';
 
 interface UseWorkbenchAgentPresentationOptions {
 	/** How the Server answers Agent confirmations; absent where it answers none. */
@@ -68,8 +72,6 @@ interface UseWorkbenchAgentPresentationOptions {
 	readonly source: WorkbenchAgentSource | undefined;
 	/** The active Workspace's context, whose Tabs carry Agent marks; null while none is open. */
 	readonly terminalContext: WorkbenchTerminalContext | null;
-	/** Whether the window holds the system's focus; the document's own focus without it. */
-	readonly windowFocused?: (() => boolean) | undefined;
 }
 
 interface WorkbenchAgentPresentationView {
@@ -84,8 +86,6 @@ interface WorkbenchAgentPresentationView {
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
 	/** Folds or unfolds one main Agent row's sub-Agent rows, by its Panel. */
 	readonly toggleMainAgentRow: (panelId: string) => void;
-	/** The terminals whose Agents have news the person has not seen. */
-	readonly unreadPresentationIds: ReadonlySet<string>;
 	readonly tabIdentityIcons: ReadonlyMap<string, React.ReactNode>;
 	readonly tabStatusAdornments: ReadonlyMap<string, Readonly<TabStatusAdornment>>;
 	/** Folds or unfolds one Workspace's Agent rows. */
@@ -100,6 +100,22 @@ const NO_AGENT_OVERVIEW_VIEWS: {
 	readonly rowsByPresentation: ReadonlyMap<string, WorkbenchWorkspaceAgentRowView>;
 	readonly workspaces: readonly WorkbenchWorkspaceAgentOverviewView[];
 } = { rowsByPresentation: new Map(), workspaces: [] };
+
+/**
+ * The Agent states as the Clients show them: the Server's completion turns an idle Agent that
+ * awaits input into a finished one, and a finished one the person acknowledged into an idle one.
+ * Provider status stays in the observation, which notifications read.
+ */
+function displayedAgentStates(observation: WorkbenchAgentSnapshot): WorkbenchAgentSnapshot {
+	const presentations = new Map<string, WorkbenchAgentObservation>();
+	let changed = false;
+	for (const [id, current] of observation.presentations) {
+		const state = resolveWorkbenchAgentDisplayState(current);
+		changed ||= state !== current.state;
+		presentations.set(id, state === current.state ? current : { ...current, state });
+	}
+	return changed ? { ...observation, presentations } : observation;
+}
 
 /** The active Tab's focused Panel's terminal: the open Workspace's current Agent, if it is one. */
 function focusedPresentationId(
@@ -130,7 +146,6 @@ const TAB_ADORNMENT_KINDS: Readonly<Record<WorkbenchAgentState, TabStatusAdornme
 interface TabAgentPresentation {
 	readonly agents: readonly string[];
 	readonly gradientPrefix: string;
-	readonly hasUnread: boolean;
 	readonly identityIcon: React.ReactNode;
 	readonly state: WorkbenchAgentState;
 	readonly statusAdornment: Readonly<TabStatusAdornment>;
@@ -180,7 +195,6 @@ export function useWorkbenchAgentPresentation({
 	root,
 	source,
 	terminalContext,
-	windowFocused,
 }: UseWorkbenchAgentPresentationOptions): WorkbenchAgentPresentationView {
 	const agentIconGradientPrefix = React.useId().replaceAll(':', '');
 	const intl = useOrchbeeIntl();
@@ -192,13 +206,9 @@ export function useWorkbenchAgentPresentation({
 		session: notificationSession,
 		source,
 	});
-	const { presentation: snapshot, unread } = useWorkbenchAgentAttention(
-		source,
-		terminalContext,
-		root,
-		painted,
-		windowFocused,
-	);
+	const observed = useAgentSnapshot(source);
+	useWorkbenchAgentPaintWitness(observed, terminalContext, root, painted);
+	const snapshot = React.useMemo(() => displayedAgentStates(observed), [observed]);
 	const readAgentNames = () => nameSource?.getSnapshot() ?? NO_AGENT_NAMES;
 	const agentNames = React.useSyncExternalStore(
 		nameSource?.subscribe ?? subscribeToNothing,
@@ -266,7 +276,6 @@ export function useWorkbenchAgentPresentation({
 		const previous = lastTabPresentation.current;
 		const reusable = previous.intl === intl ? previous.byTab : NO_TAB_AGENT_PRESENTATIONS.byTab;
 		const byTab = new Map<string, TabAgentPresentation>();
-		const unreadLabel = intl.formatMessage(agentObservationMessages.statusUnread);
 		for (const tab of panelTabs) {
 			const presentationIds = collectPanelLeaves(tab.root).flatMap((panel) => [
 				panel.primaryPresentation.presentationId,
@@ -282,12 +291,10 @@ export function useWorkbenchAgentPresentation({
 			if (state === null) continue;
 			const agents = [...new Set(observations.map((observation) => observation.agent))];
 			const gradientPrefix = `${agentIconGradientPrefix}-${byTab.size}`;
-			const hasUnread = presentationIds.some((id) => unread.has(id));
 			const prior = reusable.get(tab.tabId);
 			if (
 				prior !== undefined &&
 				prior.state === state &&
-				prior.hasUnread === hasUnread &&
 				prior.gradientPrefix === gradientPrefix &&
 				sameStrings(prior.agents, agents)
 			) {
@@ -299,15 +306,13 @@ export function useWorkbenchAgentPresentation({
 			byTab.set(tab.tabId, {
 				agents,
 				gradientPrefix,
-				hasUnread,
 				identityIcon,
 				state,
 				statusAdornment: {
-					accessibleLabel: `${formatWorkbenchAgentGroupName(intl, agents)}: ${status.status}${hasUnread ? ` · ${unreadLabel}` : ''}`,
+					accessibleLabel: `${formatWorkbenchAgentGroupName(intl, agents)}: ${status.status}`,
 					mark: React.createElement(WorkbenchAgentStateGlyph, { status }),
 					icon: identityIcon,
 					kind: TAB_ADORNMENT_KINDS[state],
-					unreadLabel: hasUnread ? unreadLabel : undefined,
 				},
 			});
 		}
@@ -326,7 +331,7 @@ export function useWorkbenchAgentPresentation({
 					};
 		lastTabPresentation.current = next;
 		return next;
-	}, [agentIconGradientPrefix, intl, panelTabs, snapshot, unread]);
+	}, [agentIconGradientPrefix, intl, panelTabs, snapshot]);
 	const presentationAgentStatuses = React.useMemo(() => {
 		const statuses = new Map<string, WorkbenchAgentStatusView>();
 		for (const [presentationId, observation] of snapshot.presentations) {
@@ -367,9 +372,8 @@ export function useWorkbenchAgentPresentation({
 						folds,
 						intl,
 						overview: panelLayout.overview,
-						unread,
 					}),
-		[agentNames, confirmationRows, currentPresentationId, folds, intl, panelLayout, unread],
+		[agentNames, confirmationRows, currentPresentationId, folds, intl, panelLayout],
 	);
 	// A toggle turns over what the sidebar shows, which follows the Workspace's main Agent rows.
 	const toggleWorkspaceAgents = useMemoizedFn((workspaceId: string): void => {
@@ -388,7 +392,6 @@ export function useWorkbenchAgentPresentation({
 			tabStatusAdornments: tabPresentation.statusAdornments,
 			toggleMainAgentRow,
 			toggleWorkspaceAgents,
-			unreadPresentationIds: unread,
 			workspaceAgentOverviews: overviewViews.workspaces,
 		}),
 		[
@@ -398,7 +401,6 @@ export function useWorkbenchAgentPresentation({
 			tabPresentation,
 			toggleMainAgentRow,
 			toggleWorkspaceAgents,
-			unread,
 		],
 	);
 }

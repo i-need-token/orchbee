@@ -62,7 +62,6 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly terminalSelections?: WorkbenchTerminalSelections | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
 	readonly terminalMenuEntries: WorkbenchTerminalMenuBuilder;
-	readonly unreadPresentationIds: ReadonlySet<string>;
 }
 
 export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspace({
@@ -90,7 +89,6 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	terminalSelections,
 	terminalSurface,
 	terminalMenuEntries,
-	unreadPresentationIds,
 }: WorkbenchPanelWorkspaceProps): React.ReactNode {
 	const view = useWorkbenchPanelWorkspace({
 		onTerminalEdit,
@@ -114,7 +112,6 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		terminalMenuEntries,
 		terminalPathDrops,
 		terminalSelections,
-		unreadPresentationIds,
 	});
 	const handoff = useTerminalTabPresentationHandoff({
 		activeTab: view.activeTab,

@@ -171,8 +171,6 @@ export function calculateHorizontalTabChildVisibility(
 
 /** A title narrower than this is little more than its 12 px fade, so a narrow Tab leaves it out. */
 const HORIZONTAL_TAB_MINIMUM_TITLE_WIDTH = 24;
-/** The unread dot's cell: the 6 px dot and 4 px on each side. */
-const TAB_UNREAD_DESIGN_WIDTH = 14;
 /** What the stylesheet keeps clear at the content's end for a close button over it. */
 const TAB_CLOSE_RESERVE = 24;
 const TAB_CLOSE_TOUCH_RESERVE = 32;
@@ -185,7 +183,6 @@ interface NarrowHorizontalTabInput {
 	interacted: boolean;
 	/** Whether the Tab has a favicon or state glyph to draw. */
 	hasIcon: boolean;
-	hasUnread: boolean;
 }
 
 export interface HorizontalTabChildVisibility extends TabChildVisibility {
@@ -206,18 +203,17 @@ export function narrowHorizontalTabChildVisibility(
 	// Chrome lays out nothing below its minimum width, and leaves pinned Tabs and media alerts alone.
 	const laidOut = visibility.showTitle || visibility.centerSingleControl;
 	if (input.pinned || !laidOut || visibility.showAlert || !input.hasIcon) return kept;
-	const iconWidth = TAB_FAVICON_DESIGN_WIDTH + (input.hasUnread ? TAB_UNREAD_DESIGN_WIDTH : 0);
 	const closeReserve = input.touchUi ? TAB_CLOSE_TOUCH_RESERVE : TAB_CLOSE_RESERVE;
 	const closeNeedsIconSlot =
 		input.active &&
 		!input.touchUi &&
 		visibility.showClose &&
-		input.contentsWidth < iconWidth + closeReserve;
+		input.contentsWidth < TAB_FAVICON_DESIGN_WIDTH + closeReserve;
 	const showTrailingClose = visibility.showClose && !closeNeedsIconSlot;
 	const closeOverIcon = closeNeedsIconSlot && input.interacted;
 	const titleWidth =
 		input.contentsWidth -
-		iconWidth -
+		TAB_FAVICON_DESIGN_WIDTH -
 		(showTrailingClose ? closeReserve : 0) -
 		TAB_PRE_TITLE_PADDING -
 		TAB_AFTER_TITLE_PADDING;

@@ -65,7 +65,6 @@ export interface PanelWorkspaceMessages {
 	/** The bottom bar's +N item and what it is named. */
 	readonly overflow: (count: number) => string;
 	readonly overflowLabel: (count: number) => string;
-	readonly unread: string;
 	readonly splitBelow: string;
 	readonly splitRight: string;
 	readonly visualSelectionFocusLabel: string;
@@ -220,7 +219,5 @@ export interface WorkbenchPanelWorkspaceView {
 	/** Where Find in Files reads a focused terminal's selected text; absent where it is not offered. */
 	readonly terminalSelections?: WorkbenchTerminalSelections | undefined;
 	readonly togglePanelMaximization: (panelId: string, source?: ActionInvocationSource) => void;
-	/** The terminals whose Agent has output nobody has seen, which the bottom bar marks. */
-	readonly unreadPresentationIds: ReadonlySet<string>;
 	readonly workspaceReference: RefObject<HTMLDivElement | null>;
 }

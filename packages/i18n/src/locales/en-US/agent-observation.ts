@@ -1,5 +1,4 @@
 export const enUSAgentObservationMessages = {
-	'agent.observation.status.unread': 'Unread activity',
 	'agent.observation.provider.agents': 'Agents',
 	'agent.observation.provider.claudeCode': 'Claude Code',
 	'agent.observation.provider.codex': 'Codex',

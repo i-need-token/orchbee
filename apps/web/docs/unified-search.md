@@ -97,7 +97,7 @@ view, and the key hint at its end gives way first, whole rather than cut. A wind
 filter shows no line.
 
 Before anything is typed, `All` lists Waiting for you, the Agents stopped on a prompt, then those
-that failed and those done that the person has not seen; then Recent, up to five results used in
+that failed and those that finished; then Recent, up to five results used in
 this run that can still run, other than what the person is in now, the Workspace shown or the file
 the overlay shows, or what already waits; then
 Suggested, a short reviewed list for someone new to the window. `Agents` lists those that wait

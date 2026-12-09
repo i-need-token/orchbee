@@ -134,9 +134,6 @@ export function WorkbenchMobileBar({
 										<span className={styles['nameWidth']}>{title}</span>
 										<span className={styles['nameText']}>{title}</span>
 									</span>
-									{statusAdornments?.get(current.id)?.unreadLabel === undefined ? null : (
-										<span className={styles['dot']} />
-									)}
 								</span>
 							</button>
 						</span>

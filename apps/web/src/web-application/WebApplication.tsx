@@ -122,8 +122,6 @@ export interface WebApplicationProps {
 	readonly terminalLaunchProfileClient?: TerminalLaunchProfileControl | undefined;
 	readonly terminalDefaultSettingsControl?: TerminalDefaultSettingsControl | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
-	/** Whether the window holds the system's focus; the document's own focus without it. */
-	readonly windowFocused?: (() => boolean) | undefined;
 	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
 }
 
@@ -165,7 +163,6 @@ export const WebApplication = React.memo(function WebApplication({
 	terminalLaunchProfileClient,
 	terminalDefaultSettingsControl,
 	terminalSurface,
-	windowFocused,
 	workspaceLocationSource,
 }: WebApplicationProps): React.ReactNode {
 	const view = useWebApplication({
@@ -307,7 +304,6 @@ export const WebApplication = React.memo(function WebApplication({
 					terminalActionShortcutLabels={terminalActionShortcutLabels}
 					terminalSurface={terminalSurface}
 					userSettings={terminalSettingsController.userSettings}
-					windowFocused={windowFocused}
 					workspaceLocationSource={workspaceLocationSource}
 					otherMachines={otherMachines}
 					onManageMachines={machines === undefined ? undefined : view.openMachineSettings}

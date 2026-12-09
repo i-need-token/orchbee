@@ -3,7 +3,7 @@ import type {
 	WorkbenchAgentState,
 } from '../types/workbench-agent-observation';
 
-/** Shared Server-fact projection; provider state and unread versions remain untouched. */
+/** Shared Server-fact projection; the provider's state remains untouched. */
 export function resolveWorkbenchAgentDisplayState(
 	observation: Pick<WorkbenchAgentObservation, 'state' | 'completion'>,
 ): WorkbenchAgentState {

@@ -136,18 +136,7 @@ const alertGalleryStates: readonly TabAlertState[] = [
 ];
 
 const agentStatus = new Map<string, TabStatusAdornment>([
-	[
-		'tabs-source',
-		{ kind: 'active', mark: '⬢', icon: null, accessibleLabel: 'Working', unreadLabel: 'Unread' },
-	],
-]);
-
-const tooltipStatus = new Map<string, TabStatusAdornment>([
-	...agentStatus,
-	[
-		'calendar',
-		{ kind: 'idle', icon: null, accessibleLabel: 'Unread', unreadLabel: 'Unread output' },
-	],
+	['tabs-source', { kind: 'active', mark: '⬢', icon: null, accessibleLabel: 'Working' }],
 ]);
 
 const hostedTabs: TabData[] = Array.from({ length: 18 }, (_, index) => ({
@@ -228,7 +217,7 @@ export function SystemTestFixture(): ReactNode {
 					// A product host asks for the name; the fixture leaves every group it names unnamed.
 					onNameGroup={(request) => request.commit('')}
 					getHoverCardThumbnailSource={(tab) => thumbnailSources.get(tab.id) ?? null}
-					statusAdornments={tabTooltips ? tooltipStatus : agentStatus}
+					statusAdornments={agentStatus}
 					showGroupHoverCards={!tabTooltips}
 					showTabHoverCards={!tabTooltips}
 				/>

@@ -192,7 +192,6 @@ export const TabButton = memo(function TabButton({
 					touchUi,
 					interacted: visualHovered || focused,
 					hasIcon: hasFavicon || hasStatusSymbol,
-					hasUnread: statusAdornment?.unreadLabel !== undefined,
 				})
 			: { ...chromeVisibility, closeOverIcon: false };
 	const pinningControlOffset =
@@ -262,18 +261,6 @@ export const TabButton = memo(function TabButton({
 					{titleMark.content}
 				</span>
 			) : null}
-			{statusAdornment?.unreadLabel === undefined ? null : (
-				<Tooltip disabled={tooltipDisabled}>
-					<TooltipTrigger
-						render={
-							<span aria-hidden='true' className={styles['ct-tab__unread']} data-tab-unread='' />
-						}
-					/>
-					<TooltipContent side={tooltipSide} align='center'>
-						{statusAdornment.unreadLabel}
-					</TooltipContent>
-				</Tooltip>
-			)}
 			{childVisibility.showAlert ? (
 				<AlertIndicatorButton
 					alertState={alertState}

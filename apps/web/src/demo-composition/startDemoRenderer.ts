@@ -54,14 +54,6 @@ const SYSTEM = {
 
 type PageStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-/**
- * The demo's Desktop window shows as the focused window it would be, so its focused Panel's Agent
- * counts as seen, though the window never takes the page's focus.
- */
-function demoWindowFocused(): boolean {
-	return true;
-}
-
 /** What the Workbench would keep on this device, kept for this visit alone. */
 function visitStorage(): PageStorage {
 	const items = new Map<string, string>();
@@ -174,7 +166,6 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 				terminalInteractionSettingsController,
 				terminalSettingsController,
 				terminalSurface: ProjectedTerminalSurface,
-				windowFocused: demoWindowFocused,
 				workspaceLocationSource: runtime.workspaceLocationSource,
 			},
 			createMemoryHistory({ initialEntries: ['/'] }),

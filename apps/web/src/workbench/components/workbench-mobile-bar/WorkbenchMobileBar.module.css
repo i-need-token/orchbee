@@ -189,7 +189,7 @@
 	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
 }
 
-/* The name and the unread dot, 6 px after the icon. Its maximum width leaves the icon its place, so
+/* The name, 6 px after the icon. Its maximum width leaves the icon its place, so
    the label stays beside the icon down to its minimum width, the name's floor; below that the
    minimum wins and wraps the label away. */
 .label {
@@ -197,7 +197,6 @@
 	min-width: min-content;
 	max-width: calc(100% - var(--ob-ref-size-icon-md) - var(--ob-ref-space-1-5));
 	align-items: center;
-	gap: var(--ob-ref-space-1-5);
 	margin-inline-start: var(--ob-ref-space-1-5);
 }
 
@@ -240,12 +239,4 @@
 	text-box: trim-both cap alphabetic;
 	text-overflow: ellipsis;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
-}
-
-.dot {
-	flex: none;
-	width: var(--ob-ref-space-1-5);
-	height: var(--ob-ref-space-1-5);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-status-unread);
 }
