@@ -243,9 +243,11 @@ new Host imports; and no Server and Worker restart or Keeper update is under way
 - Neither the program nor OpenConsole notices a move: the console and the kernel PTY stay where they
   are, and the screen moves exactly, so nothing has to redraw.
 - When: once the Session runs the new pair, the Worker moves every terminal of an older Host, one at a
-  time, each after 2 seconds without input or after 10 minutes at the latest. The first failure stops
-  moves for that version, so a defect costs one paused and resumed terminal; the Worker tries again
-  when a newer version becomes active.
+  time, each after 2 seconds without input or after 10 minutes at the latest. A failed move the
+  Worker undid whole leaves only that terminal on its Host, and the others still move; a failure it
+  could not undo, or the same failure three times in a row, stops moves for that version, so a
+  defect costs at most a few paused and resumed terminals. A terminal left on an older Host keeps
+  running there until the person restarts it on this version or a newer version becomes active.
 - Pause: the target is well under a second from quiesce to claim. At the default scrollback, encoding
   and decoding the snapshot take at most 10 and 20 milliseconds, as
   [prototype 2](#prototype-2-result) measured, and stopping the reader takes tens of microseconds
@@ -1441,12 +1443,20 @@ development builds until H4 through one constant, `moves_live`, and test builds 
   terminal. The Worker moves into its own Host, which it starts first when none runs, and only when
   both Hosts advertise `handover`, its Keeper is attached to both, and no Keeper replacement is
   under way.
-- Rule: the first move that fails stops moves for the rest of that Worker's life, and the next
-  replacement, which runs a newer version, tries again. A move fails when a step is refused as
-  failed, or the new Host refuses the record as ineligible. A refusal as passing leaves the terminal
+- Rule: a move fails when a step is refused as failed, or the new Host refuses the record as
+  ineligible. A failed move the Worker undid whole, so the terminal runs on the old Host again,
+  leaves that terminal where it runs for the rest of the Worker's life, and the turns go on with the
+  others. A failed move the Worker could not undo whole, or a third failure in a row at the same
+  step for the same reason, stops moves for the rest of that Worker's life, and the next
+  replacement, which runs a newer version, tries again. A refusal as passing leaves the terminal
   due at the next turn. A refusal as ineligible from the old Host, such as `system-console`,
   `unheld`, `holds-image`, or `too-large`, leaves that terminal where it runs for the rest of the
   Worker's life, and the turns go on with the others.
+- Rule: the Server reports, in its handshake `query` answer, whether the serving Worker's moves
+  still run, stopped, or settled, and each product terminal still on a Host older than it. A
+  Session that already runs the active version never restarts for those terminals, since its
+  restart would start a Worker that fails alike; each Client instead offers to restart them in their
+  folders on this version, which ends their programs, and only once the person confirms.
 
 ### The steps of a move
 
@@ -1526,7 +1536,8 @@ development builds until H4 through one constant, `moves_live`, and test builds 
 
 - The Worker records `terminal-moved` with the two slots, the record's size, whether the terminal
   was settled, and the milliseconds from the quiesce to the claim; and `terminal-move-failed` with
-  the step, the refusal's class and reason, and whether moves stopped.
+  the step, the refusal's class and reason, and whether moves stopped; a failure that leaves only its
+  own terminal behind records `stopped` false.
 
 ### H3 slices
 
@@ -1918,7 +1929,7 @@ without `background-programs` never receives it.
 | 6   | The commit is the new Host's claim in the Keeper, and a claim and a resume exclude each other                                                                                                                                                                                                                                                                                                                                                                                | Exactly one Host reads a terminal, whatever crashes                                                                                                                                                                                             | Rule                                                               |
 | 7   | The Worker holds a moving terminal's input, resizes, and viewer changes and delivers them once and in order; more than 64 KiB of input aborts the move and goes to the old Host                                                                                                                                                                                                                                                                                              | No input is lost or replayed                                                                                                                                                                                                                    | Chosen                                                             |
 | 8   | The record carries Ghostty's snapshot version 1 in an Orchbee envelope that names the Ghostty pin; a Host imports a snapshot from its own pin or from a pin the pin check admitted, and a pin change that fails the check needs a reader for each pin inside the window                                                                                                                                                                                                      | A move must never depend on two Hosts sharing one build; prototype 2 found that Ghostty may change version 1 without a new version number                                                                                                       | Rule                                                               |
-| 9   | Terminals move one at a time after 2 seconds without input or after 10 minutes; a move aborts 5 seconds after its quiesce; the first failure stops moves for that version                                                                                                                                                                                                                                                                                                    | A defect costs one paused terminal, and typing is rarely interrupted                                                                                                                                                                            | Chosen                                                             |
+| 9   | Terminals move one at a time after 2 seconds without input or after 10 minutes; a move aborts 5 seconds after its quiesce; a failure undone whole leaves only its terminal behind, and a failure not undone, or the same failure three times in a row, stops moves for that version                                                                                                                                                                                          | A defect costs a few paused terminals, typing is rarely interrupted, and one terminal the record cannot carry never holds the rest on an older version                                                                                          | Chosen                                                             |
 | 10  | A Host that crashes, or makes no progress for 30 seconds while the Keeper holds its terminals, is replaced; its terminals come back under a cap of 3 recoveries in 10 minutes, a terminal that breaks its Host again is recovered alone, and keys typed during recovery are refused                                                                                                                                                                                          | Contain a parsing defect to the terminal that caused it                                                                                                                                                                                         | Chosen                                                             |
 | 11  | Recovery turns on as soon as it passes, before moves                                                                                                                                                                                                                                                                                                                                                                                                                         | It removes the worst open incident and needs no P1c                                                                                                                                                                                             | Chosen                                                             |
 | 12  | Windows turns moves on at H4 without waiting for macOS                                                                                                                                                                                                                                                                                                                                                                                                                       | Release often                                                                                                                                                                                                                                   | Chosen                                                             |

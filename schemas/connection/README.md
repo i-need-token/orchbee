@@ -128,7 +128,12 @@ decoders only.
   outlive a restart and are not counted. While it lists a Worker whose moves of terminals from older
   Terminal Hosts a failed move stopped, it adds `moves-stopped`: an object with exactly `step` and
   `reason`, each 1 to 32 bytes of lowercase ASCII letters, digits and `-`, naming the step that
-  failed and why, as that Worker's diagnostics record them. While its Workbench can say, it adds
+  failed and why, as that Worker's diagnostics record them. While a product terminal of the Worker
+  that serves now runs on a Terminal Host older than the Server, it adds `moves-left`: an object
+  with exactly `state`, `running` while that Worker's move turns go on, `stopped` after a failed
+  move stopped them, or `settled` once they ended otherwise, and `terminals`, at most one object for
+  each such terminal with exactly `terminalId`, the 32 lowercase hexadecimal digits the Workbench
+  binds it by, and `version`, its Host's product version. While its Workbench can say, it adds
   `agents`: at most 64 objects, one for each terminal holding an Agent, in Workspace, Tab and Panel
   order, leaving out the terminals an accepted Close is removing. Each has exactly `presentationId`;
   `generation`, 32 lowercase hexadecimal digits naming the terminal's incarnation; `hostEpoch`

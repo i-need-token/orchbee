@@ -43,7 +43,8 @@ and of an adopted Host that had ended holding nothing.
 slots, `recordBytes`, `settled` when its program had ended, and `elapsedMs`; `terminal-move-failed`
 a move's step that did not pass: `step` (`quiesce`, `import`, `record`, `restore`, `claim`,
 `discard`, `resume`, `drop` or `host-start`), `class` (`ineligible`, `passing` or `failed`),
-`reason`, the Host's refusal reason or `unexpected` or `other`, and `stopped` when moves stopped.
+`reason`, the Host's refusal reason or `unexpected` or `other`, and `stopped`: true when moves
+stopped, false when only that terminal stays where it runs.
 
 A failed `exited` also names where and why the Worker stopped: `site`, the step it was serving
 (`server-receive`, `server-send`, `viewer`, `process-read`, `lifecycle`, `graphics`, `control`,
@@ -397,10 +398,14 @@ send, or ten minutes after a turn first found it waiting, and only while both Ho
 terminals in the Keeper and no Keeper replacement runs. The move runs inside the turn: the old Host
 quiesces and exports the terminal, the record passes chunk by chunk, and the own Host restores and
 claims it; a step refused before the claim discards the import and resumes the terminal. A terminal
-an older Host refuses as ineligible stays there, a passing refusal waits for a later turn, and any
-other failure stops moves for the Worker's life: once the last move's old copy is dropped, that
-turn and every later one answers `Stopped` with the step that failed and its reason, as
-`terminal-move-failed` records them. After the claim the kernel binds the terminal to
+an older Host refuses as ineligible stays there, and a passing refusal waits for a later turn. Any
+other failure the Worker undid whole, every abort step answered so the terminal runs on its old
+Host again, leaves only that terminal there for the Worker's life, and the turns go on with the
+others. A failure the Worker could not undo whole, or the third undone failure in a row at the same
+step for the same reason, stops moves for the Worker's life: once the last move's old copy is
+dropped, that turn and every later one answers `Stopped` with the step that failed and its reason,
+as `terminal-move-failed` records them. A successful move, or a failure at another step or for
+another reason, counts the row again. After the claim the kernel binds the terminal to
 its new identity and runs requests that name the old one against it, answering them in their own
 words; each controller attaches to the own Host under its identities and consumed sequence, and each
 viewer closes, so its Client attaches again. The next turn drops the old copy, or disposes it when

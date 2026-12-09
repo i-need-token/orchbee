@@ -129,13 +129,17 @@ Host's own tier by process ID, the `terminals` it runs, and `moves`: whether tha
 moves those terminals to its own Host, since that version moves terminals and its Worker shares a
 `worker-host` generation with the Host (a Host that offers no `handover` keeps them all the same);
 text names each `required` Host whose terminals do not move. A Host older than the Worker that
-still runs terminals after a failed move stopped the Worker's moves is `recommended`, and so is the
-Session, since the restart's Worker moves them again. `doctor` carries the same member in its
-Session check, and text labels it Restart for the update. While Hosts older than the Worker run
-terminals, `running` also carries `moves`: their `terminals`, the oldest such Host's `version`, and,
-once a failed move stopped the Worker's moves, `stopped` with the `step` that failed and its
-`reason`, as the Worker's `terminal-move-failed` diagnostic names them; text shows only that stop,
-labelled Terminal moves stopped, with the terminals left. A `not-running` Session the automatic update's idle move ended carries `movedTo`, the
+still runs terminals after a failed move stopped the moves of a Worker older than the active
+version's is `recommended`, and so is the Session, since the restart's Worker moves them again; a
+Session whose Worker already runs the active version gets no tier for them, since its restart would
+start a Worker that fails alike. `doctor` carries the same member in its Session check, and text
+labels it Restart for the update. While Hosts older than the Worker run terminals, `running` also
+carries `moves`: their `terminals`, the oldest such Host's `version`, once a failed move stopped the
+Worker's moves, `stopped` with the `step` that failed and its `reason`, as the Worker's
+`terminal-move-failed` diagnostic names them, and, from a Server that reports them, `state`
+(`running`, `stopped` or `settled`) and `left`: each product terminal still on such a Host, by the
+Workbench's `terminalId`, with that Host's `version`. Text shows the stop, labelled Terminal moves
+stopped, or settled moves, labelled Terminal moves finished, with the terminals left. A `not-running` Session the automatic update's idle move ended carries `movedTo`, the
 installed version it moved to, which the next start runs; a person's stop or a crash carries none. On Windows the scope is the Session name, the name of its runtime folder, and the read
 does not activate a missing named Session.
 

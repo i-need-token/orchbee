@@ -193,7 +193,12 @@ operations;
 `tab.create` also requires the explicit terminal-create grant. Directory association requires navigation
 and its independent directory-association grant, and so does `workspace.set-machine`, which commits
 a primary Directory; `panel.set-machine` requires navigation, terminal creation and terminal
-lifecycle, since it starts one terminal and stops another. For externally submitted OBWP reads and commands, the
+lifecycle, since it starts one terminal and stops another. A `panel.set-machine` or
+`panel.set-machine-if-idle` to the machine the terminal already runs on is `unchanged`, except to
+`local` for a terminal the serving Worker's Terminal Hosts show running on a Host older than the
+Server: the terminal service asks those Hosts, at most for one second, only when the change would
+otherwise be unchanged, and the authority then admits the change as a restart in place, which the
+commit re-checks against the binding it replaces. For externally submitted OBWP reads and commands, the
 authority checks that grant before any state read or ledger lookup. Read-only and denied policies
 remain representable. An absent or wrong-Session grant returns typed denied without state, revision,
 identity or ledger disclosure; a grant never comes from wire input. Clients submit semantic operations and expected revisions;

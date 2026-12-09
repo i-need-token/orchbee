@@ -102,8 +102,14 @@ reply. Each Host's entry is the one it reports for itself, listed without capabi
 generations, is left out rather than listed with guessed facts; a Server that did not start its
 Worker lists neither. Its `extensions` carry `clients`, on Windows while a Worker is listed
 `background-programs`, which a restart's check reads, and while a Worker is listed whose moves a
-failed move stopped, `moves-stopped` ([messages](../../schemas/connection/README.md#messages)),
-which `status server` reads, and the Session's Agents as `agents`, which the
+failed move stopped, `moves-stopped`, and, while a product terminal of the serving Worker runs on a
+Host older than the Server, `moves-left` with whether that Worker's moves still run and each such
+terminal ([messages](../../schemas/connection/README.md#messages)), which `status server` reads.
+The Server learns each terminal's Host from the Hosts the Worker lists, by epoch, and the Worker's
+move turns: Done, a declined turn or a failed request leaves the moves `settled`, Stopped leaves
+them `stopped`. The same Host list lets `panel.set-machine` to `local` restart such a terminal in
+place ([Workbench authority](docs/workbench-authority.md)). The query also carries the Session's
+Agents as `agents`, which the
 [Session switchers](../orchbee/docs/session-switcher.md#sessions-in-the-background) read. The query
 creates no Connection generation or Workbench/viewer state, acquires no shutdown record lease, and
 closes after one reply, including when Client capacity is full. These are diagnostic facts, never an operation grant or proof of

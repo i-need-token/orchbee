@@ -578,8 +578,9 @@ this extension does not promise mixed-version operation.
 Kind 34 asks the Worker for the process entries of the Terminal Hosts connected to it. Its body
 after the kind is the request ID (16 bytes), Worker ID (16) and positive generation (`u64`), 40
 bytes in all. The result travels in its own `OBNH` record: the bytes `OBNH`, the bytes
-`00 01 00 00`, an unsigned big-endian body length, then the whole echoed request, a `u16` Host count
-of at most 256 and each entry. An entry is the PID (nonzero `u32`), state (`u8`: 0 unknown, 1 ready,
+`00 02 00 00`, an unsigned big-endian body length, then the whole echoed request, a `u16` Host count
+of at most 256 and each entry. An entry is the Host's epoch (16 bytes, nonzero), which names the
+Host its terminals' bindings carry, the PID (nonzero `u32`), state (`u8`: 0 unknown, 1 ready,
 2 draining, 3 stopping), terminal count (`u32`), product version and environment (each a length byte
 and at most 64 bytes, in the handshake's grammar), the source commit and the cohort identity (each a
 presence byte and 20 or 32 bytes), then a connection count of at most 64 and each connection's kind
@@ -675,7 +676,8 @@ capability name. A request's body after its kind is the request ID (16), Worker 
 Worker generation (`u64`, big-endian). A result echoes them, then an outcome tag: 1 Moved, with the
 product Terminal ID (16), and the Host creation, epoch and terminal IDs (16 each) it ran as and runs
 as now, which name one creation under two epochs; 2 Waiting, when a later turn may move one; 3
-Done, after which no turn moves any; or 4 Stopped, after a move failed, with the step that failed
+Done, after which no turn moves any; or 4 Stopped, after a failed move stopped moves (the Worker's
+rule decides which failures do), with the step that failed
 and its reason, each a length (`u8`) and 1 to 32 bytes of lowercase ASCII letters, digits and `-`,
 after which no turn moves any either. A result is at most 154 payload bytes. The Worker owns the
 move ([several Hosts](../../apps/orchbee-worker/README.md#several-hosts)) and the Server its turns

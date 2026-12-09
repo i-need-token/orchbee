@@ -851,7 +851,10 @@ panelId, presentationId?, machine, geometry}` starts the Panel's main terminal, 
 `presentationId` names, again on `machine` in a fresh Presentation in its place, stops the one it
 replaces and answers `panel-terminal-created`; `panel.set-machine-if-idle` does so only while the
 Server's own evidence shows that terminal runs nothing beyond an idle shell, and otherwise rejects
-with `confirmation-required`, changing nothing. The
+with `confirmation-required`, changing nothing. A terminal that already runs on `machine` answers
+`unchanged`, except a terminal on this computer (`local`) that runs on a Terminal Host older than
+the Session's Worker after its moves left it there: either action starts it again on this computer
+in its folder on the Session's version and stops the one it replaces, as for any other machine. The
 [remote node owner](../../apps/orchbee-server/docs/workspace-terminal-directory.md#remote-nodes)
 defines the folder each change chooses and what it refuses.
 
