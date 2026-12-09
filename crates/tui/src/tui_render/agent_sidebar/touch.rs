@@ -26,7 +26,6 @@ const LIST_LINE: u16 = 6;
 const SWITCHER_LINES: u16 = 2;
 
 pub(super) struct Context<'a> {
-    pub(super) native: Option<&'a crate::workbench_client::WorkbenchClientView<'a>>,
     /// The version the Update control offers while it is Ready.
     pub(super) update: Option<&'a str>,
     pub(super) view: &'a ClientView,
@@ -85,7 +84,6 @@ pub(super) fn render(
 ) {
     use crate::machine_picker::{SidebarCommand, SidebarFixedAction};
     let Context {
-        native,
         update,
         view,
         locale,
@@ -380,7 +378,6 @@ pub(super) fn render(
         frame,
         area,
         super::super::workspace_sidebar::RenderContext {
-            native,
             view,
             locale,
             theme,

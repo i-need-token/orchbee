@@ -3,7 +3,7 @@
 
 use super::Locale;
 use crate::terminal_text::sanitize_terminal_text;
-use orchbee_workbench_protocol::{AgentConfirmationKind, AgentConfirmationWait};
+use orchbee_workbench_protocol::AgentConfirmationKind;
 
 /// One answer a person gives about Orchbee answering an Agent's routine confirmations. `No`
 /// answers an offer and ends offers for every Agent; the others set the choice.
@@ -57,39 +57,6 @@ impl Locale {
                 "已停止自动允许：同一个确认反复出现。",
                 "已停止自动允许确认。",
             ],
-        }
-    }
-
-    /// Why the confirmation an Agent shows waits for the person.
-    pub(crate) const fn confirmation_wait(self, wait: AgentConfirmationWait) -> &'static str {
-        use AgentConfirmationWait as W;
-        match (self, wait) {
-            (Self::EnUs, W::LeavesWorkspace) => "file outside the Workspace, waiting for you",
-            (Self::ZhCn, W::LeavesWorkspace) => "工作区外的文件，等你确认",
-            (Self::EnUs, W::Answered) => "Orchbee answered, but it is still on screen",
-            (Self::ZhCn, W::Answered) => "Orchbee 已应答，但确认仍在屏幕上",
-            (Self::EnUs, W::HomeWorkspace) => {
-                "Workspace includes your home folder, waiting for you"
-            }
-            (Self::ZhCn, W::HomeWorkspace) => "工作区包含你的主文件夹，等你确认",
-            (Self::EnUs, W::ProtectedFile) => "protected file, waiting for you",
-            (Self::ZhCn, W::ProtectedFile) => "受保护的文件，等你确认",
-            (Self::EnUs, W::NotUnderstood) => "path Orchbee cannot read, waiting for you",
-            (Self::ZhCn, W::NotUnderstood) => "Orchbee 无法读取的路径，等你确认",
-            (Self::EnUs, W::NotVisible) => "path not fully shown, waiting for you",
-            (Self::ZhCn, W::NotVisible) => "路径未完整显示，等你确认",
-            (Self::EnUs, W::MarkedDangerous) => "marked dangerous by the Agent, waiting for you",
-            (Self::ZhCn, W::MarkedDangerous) => "智能体标记为危险，等你确认",
-            (Self::EnUs, W::NotAnswered) => "not a routine confirmation, waiting for you",
-            (Self::ZhCn, W::NotAnswered) => "不是常规确认，等你确认",
-            (Self::EnUs, W::Person) => "you typed in this terminal, waiting for you",
-            (Self::ZhCn, W::Person) => "你在此终端输入过，等你确认",
-            (Self::EnUs, W::Changing) => "screen keeps changing, waiting for you",
-            (Self::ZhCn, W::Changing) => "屏幕持续变化，等你确认",
-            (Self::EnUs, W::Repeating) => "same confirmation keeps coming back, waiting for you",
-            (Self::ZhCn, W::Repeating) => "同一个确认反复出现，等你确认",
-            (Self::EnUs, W::HostTooOld) => "terminal started by an older Orchbee, waiting for you",
-            (Self::ZhCn, W::HostTooOld) => "此终端由旧版 Orchbee 启动，等你确认",
         }
     }
 }

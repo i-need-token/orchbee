@@ -1,7 +1,7 @@
 //! Pure projection of the already-fenced Agent row: one fixed line. No I/O or Agent authority.
 use super::{
     Line, Modifier, ProjectedSidebarLines, Role, Span, Theme, display_label, display_width,
-    full_name, truncate_display,
+    truncate_display,
 };
 use crate::tui_render::machine_marks::Mark;
 
@@ -24,7 +24,7 @@ fn identity_label(agent: &crate::machine_agents::Row, theme: &Theme) -> String {
 }
 
 /// The default row: what names the Agent, then its provider in quieter text, or the provider
-/// alone; its leading glyph and pointer tooltip carry state. Within `width` the title gives way
+/// alone; its leading glyph carries state. Within `width` the title gives way
 /// first, so the provider stays whole while the title keeps its first few cells; narrower still,
 /// the title alone tells sibling Agents apart. The current Agent's title is bold primary text;
 /// every other row is muted, as the row takes no current fill. A `mark` follows what names the
@@ -61,7 +61,7 @@ pub(in crate::tui_render) fn default_row(
     let mark_text = mark.map(Mark::text).unwrap_or_default();
     let Some(title) = agent.identity_title() else {
         return ProjectedSidebarLines::new(vec![Line::from(marked(&provider, width))])
-            .with_names(vec![(0, full_name(format!("{provider}{mark_text}")))]);
+            .with_names(vec![(0, format!("{provider}{mark_text}"))]);
     };
     let separator = identity_separator(theme);
     let whole = match mark {
@@ -81,7 +81,7 @@ pub(in crate::tui_render) fn default_row(
     } else {
         vec![Span::styled(title, title_style)]
     };
-    ProjectedSidebarLines::new(vec![Line::from(spans)]).with_names(vec![(0, full_name(whole))])
+    ProjectedSidebarLines::new(vec![Line::from(spans)]).with_names(vec![(0, whole)])
 }
 
 /// A pointed noncurrent Agent row's title, the first span of its line, rises to primary text.

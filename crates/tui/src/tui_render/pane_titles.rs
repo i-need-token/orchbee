@@ -7,7 +7,7 @@ use super::{
 
 use crate::{
     terminal_text::{display_width, line_display_width, truncate_display},
-    tui_hit_map::TooltipText,
+    tui_hit_map::TooltipContent,
     tui_layout::LeafArea,
 };
 use ratatui::{
@@ -107,13 +107,6 @@ pub(super) fn paint(
     }
     let room = width.saturating_sub(fixed + right(&badge));
     let mut spans = vec![Span::styled(" ", name_style)];
-    // Where the state glyph lands, the only cells that name it.
-    let cells = |offset: usize, text: &str| {
-        let x = line.x.saturating_add(u16::try_from(offset).ok()?);
-        let width = u16::try_from(display_width(text)).ok()?;
-        Some(Rect::new(x, line.y, width, 1)).filter(|rect| line.intersection(*rect) == *rect)
-    };
-    let glyph_cells = glyph.and_then(|(glyph, _)| cells(1, glyph));
     if let Some((glyph, style)) = glyph {
         spans.push(Span::styled(glyph, style));
         spans.push(Span::styled(" ", name_style));
@@ -127,13 +120,12 @@ pub(super) fn paint(
     });
     let mark_cut =
         mark.is_some_and(|mark| !mark_spans.iter().any(|span| span.content == mark.name()));
-    let cut = (shown != name || mark_cut).then(|| TooltipText {
+    let cut = (shown != name || mark_cut).then(|| TooltipContent::Describe {
         text: format!(
             "{name}{}",
             mark.map(super::machine_marks::Mark::text)
                 .unwrap_or_default()
         ),
-        middle: false,
     });
     spans.push(Span::styled(shown, name_style));
     spans.extend(mark_spans);
@@ -142,26 +134,15 @@ pub(super) fn paint(
     frame
         .buffer_mut()
         .set_line(line.x, line.y, &left, line.width);
-    // The state glyph names its state from its own cells; the rest of the title gives only a cut
-    // name, in full. Neither records a target, so a press there still reaches the divider beneath.
-    if let Some(pane) = panel.and_then(|panel| native.pane_ref_for_panel(panel.panel_id())) {
+    // The title gives only a cut name, in full; its state glyph names nothing. The tooltip records
+    // no target, so a press there still reaches the divider beneath.
+    if let Some(content) = cut
+        && let Some(pane) = panel.and_then(|panel| native.pane_ref_for_panel(panel.panel_id()))
+    {
         let width = u16::try_from(line_display_width(&left))
             .unwrap_or(u16::MAX)
             .min(line.width);
-        let text = Rect::new(line.x, line.y, width, 1);
-        // The glyph records first, so it wins within its own cells.
-        if let Some(rect) = glyph_cells
-            && text.intersection(rect) == rect
-            && let Some(content) = super::tooltip::describe(
-                None,
-                super::tooltip::legend(state, title.working_frame, locale, theme),
-            )
-        {
-            hits.record_pane_title_tooltip(rect, pane.clone(), content);
-        }
-        if let Some(content) = super::tooltip::describe(cut, Vec::new()) {
-            hits.record_pane_title_tooltip(text, pane, content);
-        }
+        hits.record_pane_title_tooltip(Rect::new(line.x, line.y, width, 1), pane, content);
     }
     if let Some(selector) = &selector {
         selector.paint(frame, ControlSurface::Canvas, locale, theme, hits);

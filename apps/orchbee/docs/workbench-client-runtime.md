@@ -1306,7 +1306,7 @@ What the rows say to the person:
   never when it was made before this Client first read that terminal's row. A newer press replaces
   an older one still showing; no press replaces another notice.
 - **Stopped.** Said once for a terminal in any Tab.
-- **Why it waits.** The Agent row's state tooltip adds the row's reason after the state.
+- **Why it waits.** Not shown, though the row carries it.
 
 The [action menu contract](native-action-menus.md) owns the menus that answer, and the
 [Server reference](../../orchbee-server/docs/agent-confirmation.md) owns what is pressed and when.

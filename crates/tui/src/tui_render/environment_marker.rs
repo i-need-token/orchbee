@@ -17,7 +17,7 @@ use ratatui::{
 use super::sidebar_chrome::{Context, TRAILING_GAP};
 use crate::{
     terminal_text::{display_width, sanitize_terminal_text},
-    tui_hit_map::{HitLayer, HitMapBuilder, HitTarget, TooltipContent, TooltipText},
+    tui_hit_map::{HitLayer, HitMapBuilder, HitTarget, TooltipContent},
     tui_theme::Role,
 };
 
@@ -100,12 +100,6 @@ pub(super) fn paint(
         marker.rect,
         surface,
         HitTarget::OverlaySurface,
-        TooltipContent::Describe {
-            text: Some(TooltipText {
-                text,
-                middle: false,
-            }),
-            legend: Vec::new(),
-        },
+        TooltipContent::Describe { text },
     );
 }

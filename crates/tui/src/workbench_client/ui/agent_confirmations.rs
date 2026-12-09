@@ -14,10 +14,9 @@ use crate::{
 };
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
-    AgentConfirmationChoice, AgentConfirmationView, AgentConfirmationWait, PanelAgentAction,
-    PanelAgentOutcome, PanelAgentRequest, PresentationBinding, PresentationConfirmationRow,
-    ProtocolVersion, TerminalPresentationId, WorkbenchRequest, WorkbenchRequestId,
-    WorkbenchResponse,
+    AgentConfirmationChoice, AgentConfirmationView, PanelAgentAction, PanelAgentOutcome,
+    PanelAgentRequest, PresentationBinding, PresentationConfirmationRow, ProtocolVersion,
+    TerminalPresentationId, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
 };
 use std::{collections::HashMap, rc::Rc, time::Duration};
 
@@ -61,19 +60,6 @@ impl AgentConfirmations {
     /// When the flight needs a turn without a reply: its deadline.
     pub(super) fn wake(&self) -> Option<Instant> {
         self.flight.as_ref().map(|flight| flight.deadline)
-    }
-
-    /// Why the confirmation shown by the Agent in this terminal waits for the person.
-    pub(crate) fn wait(
-        &self,
-        presentation: &TerminalPresentationId,
-        terminal: &PresentationBinding,
-    ) -> Option<AgentConfirmationWait> {
-        self.rows
-            .get(presentation)
-            .filter(|entry| &entry.binding == terminal)?
-            .view
-            .wait
     }
 }
 

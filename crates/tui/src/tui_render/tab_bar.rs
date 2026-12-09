@@ -24,7 +24,7 @@ use crate::{
     terminal_text::{display_width, sanitize_terminal_text, truncate_display},
     tui_hit_map::{
         GlobalChromeAction, HitLayer, HitMapBuilder, InteractionSpec, InteractionTarget,
-        PrimaryContract, TooltipText,
+        PrimaryContract, TooltipContent,
     },
     tui_theme::{Role, Theme},
 };
@@ -463,15 +463,8 @@ fn paint_title(
         }
     }
     // A cut name shows whole in the title's tooltip.
-    if let Some(text) = cut
-        && let Some(content) = super::tooltip::describe(
-            Some(TooltipText {
-                text,
-                middle: false,
-            }),
-            Vec::new(),
-        )
-    {
+    if let Some(text) = cut {
+        let content = TooltipContent::Describe { text };
         hits.record_interaction_tooltip(HitLayer::Foreground, title, &open_target(), content);
     }
     hits.record_interaction(HitLayer::Foreground, title, title, open_target(), spec());

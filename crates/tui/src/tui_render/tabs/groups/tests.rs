@@ -44,17 +44,9 @@ fn draw_from(
     (terminal.backend().buffer().clone(), hits)
 }
 
-type Cue = (
-    StripPart,
-    Rect,
-    Vec<MetadataState>,
-    Option<String>,
-    bool,
-    Option<Rect>,
-);
+type Cue = (StripPart, Rect, Option<String>, bool);
 
-/// Each recorded part and what its tooltip names: Agent states, a cut name, the paging direction,
-/// and the cells of the state glyph that alone name its states.
+/// Each recorded part and what its tooltip names: a cut name, or the paging direction.
 fn cues(tabs: &[GroupTabDisplay<'_>], theme: &Theme, width: u16) -> Vec<Cue> {
     let mut terminal = Terminal::new(TestBackend::new(width, 1)).unwrap();
     let mut cues = Vec::new();
@@ -72,14 +64,7 @@ fn cues(tabs: &[GroupTabDisplay<'_>], theme: &Theme, width: u16) -> Vec<Cue> {
                     &mut (),
                     &mut |_, _, _, _| ProjectedPointer::Rest,
                     &mut |_, _, part, rect, cue| {
-                        cues.push((
-                            part,
-                            rect,
-                            cue.states.to_vec(),
-                            cue.name.map(str::to_owned),
-                            cue.later,
-                            cue.glyph,
-                        ));
+                        cues.push((part, rect, cue.name.map(str::to_owned), cue.later));
                     },
                 ),
             );
@@ -153,7 +138,7 @@ fn overflow_markers_keep_the_active_tab_visible_and_page_the_strip() {
                 );
             }
             // Each marker's tooltip names the direction it pages.
-            for (_, rect, _, _, later, ..) in cues(&tabs, &theme, 36)
+            for (_, rect, _, later) in cues(&tabs, &theme, 36)
                 .into_iter()
                 .filter(|(part, ..)| is_page(*part))
             {
@@ -512,7 +497,7 @@ fn active_and_checked_tabs_keep_their_geometry_and_bands() {
 }
 
 #[test]
-fn agent_cues_lead_tabs_and_a_collapsed_group_carries_and_names_its_hidden_states() {
+fn agent_cues_lead_tabs_and_a_collapsed_group_carries_its_most_urgent_hidden_state() {
     let theme = Theme::rgb_test_dark();
     let agent = |state| Some(TabAgent { state });
     let mut working = tab("agent", true, None);
@@ -521,20 +506,6 @@ fn agent_cues_lead_tabs_and_a_collapsed_group_carries_and_names_its_hidden_state
     let glyph = state_glyph(MetadataState::Working, &theme, 0);
     assert!(text(&buffer).starts_with(&format!(" {glyph} agent ")));
     assert_eq!(buffer[(1, 0)].fg, theme.color(Role::StatusWorking));
-    // The state glyph names itself only from the cells that paint it; the close control names
-    // nothing.
-    let painted = |buffer: &Buffer, rect: Option<Rect>| {
-        let rect = rect.unwrap();
-        assert_eq!((rect.width, rect.height), (1, 1));
-        buffer[(rect.x, rect.y)].symbol().to_owned()
-    };
-    for (part, _, _, _, _, glyph_cells) in cues(std::slice::from_ref(&working), &theme, 40) {
-        if part == StripPart::Tab {
-            assert_eq!(painted(&buffer, glyph_cells), glyph);
-        } else {
-            assert_eq!((part, glyph_cells), (StripPart::Close, None));
-        }
-    }
 
     let group = group("Agents", TabGroupColor::Blue);
     let members: Vec<_> = [
@@ -560,21 +531,6 @@ fn agent_cues_lead_tabs_and_a_collapsed_group_carries_and_names_its_hidden_state
         "{}",
         text(&buffer)
     );
-    // Its glyph names each hidden state once, most urgent first.
-    let [(part, rect, states, name, later, glyph_cells)] = &cues(&members, &theme, 40)[..] else {
-        panic!("one header part");
-    };
-    assert_eq!(
-        (*part, *rect, states.as_slice(), name.as_deref(), *later),
-        (
-            StripPart::Header,
-            hits[0].2,
-            [MetadataState::Blocked, MetadataState::Done].as_slice(),
-            None,
-            false
-        )
-    );
-    assert_eq!(painted(&buffer, *glyph_cells), blocked);
 
     // A label past the strip's 24 cells, or cut to fit, is named whole; a whole one is not.
     let long = "cargo test -p orchbee-workbench-client tui_render";
@@ -583,7 +539,7 @@ fn agent_cues_lead_tabs_and_a_collapsed_group_carries_and_names_its_hidden_state
         let named = cues(std::slice::from_ref(&tab), &theme, width)
             .into_iter()
             .find(|(part, ..)| *part == StripPart::Tab)
-            .and_then(|(_, _, _, name, ..)| name);
+            .and_then(|(_, _, name, _)| name);
         assert_eq!(named.as_deref(), cut.then_some(label), "{label} in {width}");
     }
 }

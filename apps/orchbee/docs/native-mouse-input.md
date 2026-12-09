@@ -513,13 +513,13 @@ owners and no thread or timer of its own.
   `record_interaction_tooltip` with the exact layer, rectangle, and `HitTarget` it records for that
   region, plus its `TooltipContent`. The published `FrameHitMap` keeps only which regions offer
   one; content stays with the candidate frame, so the box shows that frame's words, Working phase,
-  and effective binding. `record_part_tooltip` offers one on a glyph inside such a region, such as
-  a sidebar row's state glyph, and `record_target_part_tooltip` does the same inside a region
-  recorded by its `HitTarget`, such as a Tab's glyph; recorded before the region's own
-  tooltip, it wins only within the glyph's cells. A pane title's text records no target, so pressing
-  it still reaches the divider beneath: `record_pane_title_tooltip` offers its tooltip by rectangle
-  and `PaneRef` wherever the frontmost region there is a `Foreground` region without a tooltip of its
-  own, or dead space. The title's glyph and dot record theirs first, so each wins within its cells.
+  and effective binding. `record_part_tooltip` offers one on a part inside such a region, such as
+  the line of a sidebar row that cuts its name, and `record_target_part_tooltip` does the same
+  inside a region recorded by its `HitTarget`, such as the sidebar's environment marker; recorded
+  before the region's own tooltip, it wins only within the part's cells. A pane title's text records
+  no target, so pressing it still reaches the divider beneath: `record_pane_title_tooltip` offers
+  its tooltip by rectangle and `PaneRef` wherever the frontmost region there is a `Foreground` region
+  without a tooltip of its own, or dead space.
 - `tui_pointer/tooltip.rs` keeps the state on `PointerState`: the last real movement cell, a
   one-shot rest start that every movement restarts, the open target's layer, rectangle, and
   `HitTarget` with the cell it opened at, and the target a press quieted. The ordinary pointer

@@ -16,7 +16,6 @@ use crate::{
     machine_picker::{Row, SidebarPart, SidebarRow, SidebarSource, SidebarTarget, folder_name},
     tui_hit_map::{
         InteractionSpec, InteractionTarget, PrimaryContract, ProjectedPointer, TooltipContent,
-        TooltipText,
     },
 };
 use orchbee_user_settings::{
@@ -41,7 +40,7 @@ pub(in crate::tui_render) struct ProjectedSidebarLines {
     trailing: Vec<Line<'static>>,
     /// Each name a line shows, whole, by line index: what its pointer tooltip gives in full once
     /// the painted line cuts it.
-    names: Vec<(usize, TooltipText)>,
+    names: Vec<(usize, String)>,
     /// A quiet Workspace name's span on the first line and the primary style the pointer raises it
     /// to.
     raise_name: Option<(usize, Style)>,
@@ -66,13 +65,13 @@ impl ProjectedSidebarLines {
     }
 
     /// Lines that show these names, whole, by line index.
-    pub(in crate::tui_render) fn with_names(mut self, names: Vec<(usize, TooltipText)>) -> Self {
+    pub(in crate::tui_render) fn with_names(mut self, names: Vec<(usize, String)>) -> Self {
         self.names = names;
         self
     }
 
     #[cfg(test)]
-    pub(in crate::tui_render) fn names(&self) -> &[(usize, TooltipText)] {
+    pub(in crate::tui_render) fn names(&self) -> &[(usize, String)] {
         &self.names
     }
 
@@ -81,11 +80,8 @@ impl ProjectedSidebarLines {
     }
 
     /// Each line's first name that its painted line no longer shows whole, by line index.
-    fn cut_names(
-        names: Vec<(usize, TooltipText)>,
-        painted: &[Line<'_>],
-    ) -> Vec<(usize, TooltipText)> {
-        let mut cut: Vec<(usize, TooltipText)> = Vec::new();
+    fn cut_names(names: Vec<(usize, String)>, painted: &[Line<'_>]) -> Vec<(usize, String)> {
+        let mut cut: Vec<(usize, String)> = Vec::new();
         for (line, name) in names {
             let Some(painted) = painted.get(line) else {
                 continue;
@@ -95,19 +91,11 @@ impl ProjectedSidebarLines {
                 .iter()
                 .map(|span| span.content.as_ref())
                 .collect();
-            if !text.contains(&name.text) && cut.iter().all(|(other, _)| *other != line) {
+            if !text.contains(&name) && cut.iter().all(|(other, _)| *other != line) {
                 cut.push((line, name));
             }
         }
         cut
-    }
-}
-
-/// A name shown whole, cut at its end.
-pub(in crate::tui_render) fn full_name(text: impl Into<String>) -> TooltipText {
-    TooltipText {
-        text: text.into(),
-        middle: false,
     }
 }
 
@@ -446,7 +434,7 @@ fn lines(
         let mut spans = Vec::new();
         for (i, (kind, style, text)) in resolved.into_iter().enumerate() {
             if first && kind == Kind::Workspace {
-                names.push((lines.len(), full_name(text.clone())));
+                names.push((lines.len(), text.clone()));
             }
             let text = truncate_display(&text, budgets[i], theme.glyphs.ellipsis);
             if text.is_empty() {
@@ -653,7 +641,6 @@ fn entry_height(view: &ClientView, row: &SidebarRow<'_>, status: u16) -> u16 {
 }
 
 pub(super) struct RenderContext<'a> {
-    pub(super) native: Option<&'a crate::workbench_client::WorkbenchClientView<'a>>,
     pub(super) view: &'a ClientView,
     pub(super) locale: Locale,
     pub(super) theme: &'a Theme,
@@ -1205,7 +1192,6 @@ pub(super) fn render(
     mut hits: Option<&mut HitMapBuilder>,
 ) {
     let RenderContext {
-        native,
         view,
         locale,
         theme,
@@ -1526,7 +1512,7 @@ pub(super) fn render(
             SidebarRow::Project { .. } | SidebarRow::Recents { .. } => {
                 let label = group_label(row, locale);
                 ProjectedSidebarLines::new(vec![group_heading(&label, text_width, theme)])
-                    .with_names(vec![(0, full_name(sanitize_terminal_text(&label)))])
+                    .with_names(vec![(0, sanitize_terminal_text(&label).into_owned())])
             }
             SidebarRow::Context { row: context, .. } => lines(
                 view,
@@ -2136,33 +2122,10 @@ pub(super) fn render(
         if painted.is_some()
             && let (Some(hits), Some(target)) = (hits.as_deref_mut(), row_target)
         {
-            // An Agent's state glyph names its state only under the pointer. The rest of the row
-            // gives only the name it cuts, in full.
-            // While Orchbee answers this Agent's confirmations, the one it left says why.
-            let waiting = row.agent().and_then(|agent| {
-                native?.confirmation_wait(&agent.target.member, &agent.target.terminal)
-            });
-            if let Some(state) = agent_state
-                && let Some(content) = match waiting {
-                    Some(wait) => Some(tooltip::waiting(state, wait, locale, theme)),
-                    None => tooltip::describe(
-                        None,
-                        tooltip::legend([state], working_frame, locale, theme),
-                    ),
-                }
-            {
-                hits.record_part_tooltip(
-                    layer,
-                    tracks.first_line(tracks.state),
-                    hit_band,
-                    &target,
-                    content,
-                );
-            }
-            for (rect, name) in line_names {
-                if let Some(content) = tooltip::describe(Some(name), Vec::new()) {
-                    hits.record_part_tooltip(layer, rect, hit_band, &target, content);
-                }
+            // A row gives only the name it cuts, in full; its glyphs name nothing.
+            for (rect, text) in line_names {
+                let content = TooltipContent::Describe { text };
+                hits.record_part_tooltip(layer, rect, hit_band, &target, content);
             }
             hits.record_interaction(layer, hit_band, hit_band, target, row_spec);
         }

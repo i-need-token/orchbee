@@ -356,7 +356,6 @@ pub struct WorkbenchClientView<'a> {
     settings: Option<&'a settings::Coordinator>,
     duplication: Option<crate::localization::DuplicateProgress>,
     held_restore: Option<&'a held_restore::HeldRestore>,
-    agent_confirmations: Option<&'a agent_confirmations::AgentConfirmations>,
     /// The report label of the Agent whose open offer the status line states.
     confirmation_offer: Option<&'a str>,
     completion_reminder: Option<&'a super::completion_reminders::Reminder>,
@@ -586,15 +585,6 @@ impl<'a> WorkbenchClientView<'a> {
     /// its report label.
     pub(crate) fn confirmation_offer(&self) -> Option<&'a str> {
         self.confirmation_offer
-    }
-    /// Why the confirmation shown by the Agent in this terminal waits for the person, while
-    /// Orchbee answers that Agent's confirmations.
-    pub(crate) fn confirmation_wait(
-        &self,
-        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
-        terminal: &orchbee_workbench_protocol::PresentationBinding,
-    ) -> Option<orchbee_workbench_protocol::AgentConfirmationWait> {
-        self.agent_confirmations?.wait(presentation, terminal)
     }
     /// A shell-local projection never changes the cache or canonical layout inspection.
     pub fn set_resize_projection(&mut self, resize: &'a crate::tui_layout::ResizeProjection) {
@@ -1566,7 +1556,6 @@ impl<'a> WorkbenchClientView<'a> {
             settings: None,
             duplication: None,
             held_restore: None,
-            agent_confirmations: None,
             confirmation_offer: None,
             completion_reminder: None,
             state: None,
@@ -1618,7 +1607,6 @@ impl<'a> WorkbenchClientView<'a> {
             settings: None,
             duplication: None,
             held_restore: None,
-            agent_confirmations: None,
             confirmation_offer: None,
             completion_reminder: None,
             state: Some(state.view()),
@@ -2150,7 +2138,6 @@ impl WorkbenchClientUi {
             settings: Some(&self.settings),
             duplication: self.duplication.progress(),
             held_restore: Some(&self.held_restore),
-            agent_confirmations: Some(&self.agent_confirmations),
             confirmation_offer: self.confirmation_offer(),
             completion_reminder: self
                 .retirement

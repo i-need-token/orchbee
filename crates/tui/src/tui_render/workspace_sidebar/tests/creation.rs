@@ -152,7 +152,6 @@ fn paint_creation_members(
                 frame,
                 frame.area(),
                 RenderContext {
-                    native: None,
                     held: None,
                     view,
                     locale,
@@ -474,7 +473,6 @@ fn a_background_project_creation_above_manual_reading_keeps_the_same_painted_row
                         frame,
                         frame.area(),
                         RenderContext {
-                            native: None,
                             held: None,
                             view: &view,
                             locale,
@@ -591,7 +589,6 @@ fn creation_keeps_its_final_group_order_and_scroll_window_through_observer_hando
                                 frame,
                                 frame.area(),
                                 RenderContext {
-                                    native: None,
                                     held: None,
                                     view: &view,
                                     locale,
@@ -662,7 +659,6 @@ fn provisional_rows_survive_observer_lag_and_reconcile_without_label_deduplicati
                             frame,
                             frame.area(),
                             RenderContext {
-                                native: None,
                                 held: None,
                                 view: &view,
                                 locale,
@@ -757,7 +753,6 @@ fn canonical_handoff_then_higher_revision_removal_clears_the_row_and_never_fills
                             frame,
                             frame.area(),
                             RenderContext {
-                                native: None,
                                 held: None,
                                 view: &view,
                                 locale,

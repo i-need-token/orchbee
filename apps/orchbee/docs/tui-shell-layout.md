@@ -245,7 +245,7 @@ secondary text, or the provider alone in primary text;
 [Agent navigation](native-agent-navigation.md#sidebar-display-identity) owns what names it. The
 name gives way first: it truncates at its end so the provider stays whole while the name keeps at
 least three cells before its ellipsis, and a row too narrow for that shows the name alone, cut at
-its end. Its state glyph carries state, which a pointer resting on that glyph names. Explicitly
+its end. Its state glyph carries state. Explicitly
 configured Agent rows retain their selected tokens and line count.
 Project and Recents groups reserve at least one blank row
 after preceding items; configured gaps can widen it. A Project's first Workspace sits directly
@@ -400,9 +400,8 @@ a bare pane's stands at the strip's end, before the selector. The mark only name
 Change machine stays in the pane menu. Selectors on a divider line take pointer precedence over
 that divider; other title cells, the mark's included, keep the divider's drag target. A pointer resting on a title's
 text opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives
-a cut name in full; its state glyph names its state only while the pointer rests on its cells, and
-the rest of the title names no glyph. The title records no
-target for them, so those cells still drag the divider.
+a cut name in full; its state glyph names nothing. The title records no
+target for it, so those cells still drag the divider.
 The renderer, PTY dimensions, popups and read-only layout queries share
 this geometry; maximized hidden leaves retain their canonical unmaximized dimensions.
 Inactive terminal content retains normal text contrast; focus is expressed by
@@ -1030,8 +1029,8 @@ Agent's state glyph, then its name by the desktop window's rule (its custom labe
 program set, then the program it launched; only a child with none of these shows `Terminal N`, its
 place among the Panel's children from 1, and a creation label names no terminal), its report's
 tokens, and its [machine mark](machines.md#machine-marks) where it runs on another machine than its
-main terminal; once the child has ended, how it ended. A pointer resting on the name or the glyph
-opens the same tooltips as on a leaf title. The edge ends in `[x]`, whose tooltip says Collapse: it
+main terminal; once the child has ended, how it ended. A pointer resting on a cut name opens the
+same tooltip as on a leaf title. The edge ends in `[x]`, whose tooltip says Collapse: it
 shows the main terminal and gives it the keyboard, leaving the child running, as a press on the
 main terminal's rows or a blank column does, and as choosing the shown child in the list of child
 terminals that the selector's count opens does. While no member choice can start, as during a
@@ -1103,4 +1102,4 @@ Pending and canonical Workspace rows reserve the same nonempty configured token 
 
 ## Sidebar symbol discovery
 
-A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning. A line that cuts its Workspace name, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. Glyphs name themselves only under the pointer: an Agent's state glyph names its state. The rest of the row names no glyph, and neither a Workspace's location line, a machine mark, a disclosure nor a folded Workspace's status line offers a tooltip. A Workspace's `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. Group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.
+A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) only where a name is cut or a control is a glyph alone. A line that cuts its Workspace name, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. No glyph names its state, and neither a Workspace's location line, a machine mark, a disclosure nor a folded Workspace's status line offers a tooltip. A Workspace's `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. Group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.

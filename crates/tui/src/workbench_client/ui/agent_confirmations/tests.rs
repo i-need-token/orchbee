@@ -2,7 +2,8 @@
 use super::*;
 use crate::action_menu::MenuRowNote;
 use orchbee_workbench_protocol::{
-    AgentConfirmationKind, AgentConfirmationPress, PanelNode, Snapshot, TerminalId, WorkerId,
+    AgentConfirmationKind, AgentConfirmationPress, AgentConfirmationWait, PanelNode, Snapshot,
+    TerminalId, WorkerId,
 };
 
 fn primary(source: &Snapshot, tab: usize) -> (TerminalPresentationId, PresentationBinding) {

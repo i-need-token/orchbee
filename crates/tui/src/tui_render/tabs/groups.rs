@@ -2,7 +2,7 @@
 //! markers, painted with the hit regions derived from the same pass.
 use super::TabDisplay;
 use crate::{
-    machine_picker::{TabAgent, urgency},
+    machine_picker::TabAgent,
     terminal_text::{display_width, truncate_display},
     tui_hit_map::ProjectedPointer,
     tui_render::{
@@ -12,7 +12,7 @@ use crate::{
     },
     tui_theme::{Role, Theme},
 };
-use orchbee_workbench_protocol::{MetadataState, TabGroup, TabGroupColor};
+use orchbee_workbench_protocol::{TabGroup, TabGroupColor};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -47,11 +47,6 @@ pub(in crate::tui_render) enum StripPart {
 /// What a recorded part shows that its pointer tooltip names.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(in crate::tui_render) struct PartCue<'a> {
-    /// The Agent states behind the token's glyph, most urgent first: a Tab's own, or each state
-    /// among a collapsed group's hidden members.
-    pub(in crate::tui_render) states: &'a [MetadataState],
-    /// Where the token paints its state glyph, the only cells that name its states.
-    pub(in crate::tui_render) glyph: Option<Rect>,
     /// The whole name the token cuts.
     pub(in crate::tui_render) name: Option<&'a str>,
     /// The edge marker pages toward later Tabs rather than earlier ones.
@@ -110,8 +105,6 @@ pub(super) struct Token {
     /// The expanded group this Tab belongs to, whose band rests under it and the gap before it.
     pub(super) band: Option<TabGroupColor>,
     pub(super) agent: Option<TabAgent>,
-    /// Each distinct state behind `agent`, most urgent first.
-    pub(super) states: Vec<MetadataState>,
     pub(super) kind: Kind,
 }
 
@@ -281,9 +274,6 @@ pub(super) fn tokens(
                 } else {
                     Vec::new()
                 };
-                let mut states: Vec<_> = hidden.iter().map(|agent| agent.state).collect();
-                states.sort_by_key(|state| urgency(*state));
-                states.dedup();
                 let full =
                     crate::terminal_text::sanitize_terminal_text(if group.label.is_empty() {
                         unnamed_group
@@ -296,7 +286,6 @@ pub(super) fn tokens(
                     header: None,
                     band: None,
                     agent: summarize(hidden.into_iter()),
-                    states,
                     kind: Kind::Header {
                         color: group.color,
                         collapsed: item.collapsed,
@@ -327,7 +316,6 @@ pub(super) fn tokens(
             // Only members of an expanded group reach this point; a collapsed group skips them.
             band: item.group.map(|group| group.color),
             agent: item.agent,
-            states: item.agent.map(|agent| agent.state).into_iter().collect(),
             kind: Kind::Tab {
                 active: item.tab.active,
                 checked: item.selected,
@@ -343,7 +331,6 @@ pub(super) fn tokens(
                 header: None,
                 band: None,
                 agent: None,
-                states: Vec::new(),
                 kind: Kind::Divider,
             });
         }
@@ -797,7 +784,6 @@ fn paint_token<C, P, R>(
         )
     };
     let mut x = rect.x;
-    let mut glyph = None;
     for (text, piece) in pieces {
         let text = match piece {
             Piece::Close if revealed => "[x]",
@@ -817,10 +803,6 @@ fn paint_token<C, P, R>(
             usize::from(rect.right().saturating_sub(x)),
             style(*piece),
         );
-        let painted = Rect::new(x, rect.y, next.saturating_sub(x), 1);
-        if *piece == Piece::Glyph {
-            glyph = Some(painted);
-        }
         x = next;
     }
     if !visible {
@@ -840,9 +822,6 @@ fn paint_token<C, P, R>(
         .mark()
         .map(|mark| format!("{}{}", token.full_text(), mark.text()));
     let cue = PartCue {
-        states: &token.states,
-        glyph: glyph
-            .filter(|glyph| !token.states.is_empty() && body.intersection(*glyph) == *glyph),
         name: cut.then(|| marked.as_deref().unwrap_or(token.full_text())),
         later: false,
         group: matches!(token.kind, Kind::Header { .. }).then(|| token.full_text()),
@@ -858,7 +837,6 @@ fn paint_token<C, P, R>(
         } else {
             StripPart::Tab
         };
-        let cue = PartCue { glyph: None, ..cue };
         interactions.record(token.index, close_part, close, cue);
     }
 }

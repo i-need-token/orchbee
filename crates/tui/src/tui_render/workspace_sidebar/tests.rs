@@ -943,11 +943,8 @@ fn cut_names_give_their_whole_text_only_when_cut_and_the_location_line_offers_no
         let named: Vec<_> = hits
             .tooltip_contents()
             .filter_map(|content| match content {
-                TooltipContent::Describe {
-                    text: Some(text), ..
-                } => Some(text.text.as_str()),
-                TooltipContent::Describe { text: None, .. }
-                | TooltipContent::Action { .. }
+                TooltipContent::Describe { text } => Some(text.as_str()),
+                TooltipContent::Action { .. }
                 | TooltipContent::Effect { .. }
                 | TooltipContent::Members { .. } => None,
             })
@@ -981,9 +978,7 @@ fn cut_names_give_their_whole_text_only_when_cut_and_the_location_line_offers_no
             .position(|row| past_workspace_mark(row).starts_with("Checkout"))
             .unwrap() as u16;
         let read = |y| match hits.tooltip_content_at(4, y) {
-            Some(TooltipContent::Describe {
-                text: Some(text), ..
-            }) => Some(text.text.clone()),
+            Some(TooltipContent::Describe { text }) => Some(text.clone()),
             _ => None,
         };
         assert_eq!(read(y).as_deref(), Some(workspace));
@@ -1028,7 +1023,6 @@ fn paint_navigation_buffers_with_pointer(
                 frame,
                 Rect::new(0, 0, width, height),
                 RenderContext {
-                    native: None,
                     held: None,
                     creation: None,
                     view,

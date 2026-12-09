@@ -16,7 +16,7 @@ use ratatui::{
     widgets::{Block, Clear},
 };
 
-use super::groups::{self, Kind, PartCue, Token};
+use super::groups::{self, Kind, Token};
 use crate::client_actions::MenuAction;
 use crate::{
     client_view::{
@@ -27,7 +27,7 @@ use crate::{
     terminal_text::truncate_display,
     tui_hit_map::{
         HitLayer, HitMapBuilder, HitTarget, InteractionSpec, InteractionTarget, ListScrollTarget,
-        PrimaryContract, ProjectedPointer, TooltipText, chrome::TabTarget,
+        PrimaryContract, ProjectedPointer, TooltipContent, chrome::TabTarget,
     },
     tui_render::{
         controls::{ActionKind, TOUCH_ICON_ACTION_WIDTH},
@@ -501,12 +501,8 @@ fn paint_row(
     let glyph = token
         .agent
         .map(|agent| (state_glyph(agent.state, theme, working_frame), agent));
-    let mut cue = PartCue {
-        states: &token.states,
-        ..PartCue::default()
-    };
     let mut cut = None;
-    // A header's whole name and member names, which its tooltip lists.
+    // A header's whole name and member names, which its tooltip lists once the name is cut.
     let mut group: Option<(&str, &[String])> = None;
     let write = |frame: &mut Frame<'_>, x: u16, text: &str, style: Style, end: u16| -> Rect {
         let (next, _) =
@@ -557,7 +553,7 @@ fn paint_row(
             )
             .right();
             if *collapsed && let Some((glyph, agent)) = glyph {
-                let rect = write(
+                write(
                     frame,
                     x + 1,
                     glyph,
@@ -567,7 +563,6 @@ fn paint_row(
                     ),
                     arrow_x,
                 );
-                cue.glyph = (!rect.is_empty()).then_some(rect);
             }
             // The arrow names the state in both states, and rises to primary text under the
             // pointer as on the strip.
@@ -601,7 +596,7 @@ fn paint_row(
                 );
             }
             if let Some((glyph, agent)) = glyph {
-                let rect = write(
+                write(
                     frame,
                     gx,
                     glyph,
@@ -611,7 +606,6 @@ fn paint_row(
                     ),
                     inner.right(),
                 );
-                cue.glyph = (!rect.is_empty()).then_some(rect);
             }
             let end =
                 close_x.map_or_else(|| inner.right().saturating_sub(1), |x| x.saturating_sub(2));
@@ -686,26 +680,14 @@ fn paint_row(
     let Some(source) = source else {
         return;
     };
-    cue.name = cut.as_deref();
-    for (glyph, content) in super::strip_glyph_tooltips(view, cue, locale, theme) {
-        hits.record_target_part_tooltip(LAYER, glyph, target_rect, hit.clone(), content);
-    }
-    if let Some((title, names)) = group {
-        hits.record_tooltip(
-            LAYER,
-            target_rect,
-            hit.clone(),
-            crate::tui_render::tooltip::members(title, names.iter().cloned(), locale),
-        );
-    } else if let Some(text) = cut
-        && let Some(content) = crate::tui_render::tooltip::describe(
-            Some(TooltipText {
-                text,
-                middle: false,
-            }),
-            Vec::new(),
-        )
-    {
+    // A row offers a tooltip only for a name it cuts: a Tab's in full, a group's with its members.
+    if let Some(text) = cut {
+        let content = match group {
+            Some((title, names)) => {
+                crate::tui_render::tooltip::members(title, names.iter().cloned(), locale)
+            }
+            None => TooltipContent::Describe { text },
+        };
         hits.record_tooltip(LAYER, target_rect, hit.clone(), content);
     }
     hits.record_tab_target_on(LAYER, source, target_rect, hit);

@@ -140,9 +140,9 @@ pub(super) struct TabDisplay<'a> {
 }
 
 /// What a pointer resting on one strip part reads: a Tab gives only the name it cuts, in full, a
-/// group header its name and members, close names its key only on the current Tab, the one the
-/// key closes, and an edge marker names the direction it pages. Its glyphs name themselves from
-/// their own cells, through [`strip_glyph_tooltips`].
+/// group header that cuts its name gives it with its members, close names its key only on the
+/// current Tab, the one the key closes, and an edge marker names the direction it pages. Glyphs
+/// name nothing.
 pub(super) fn strip_tooltip(
     view: &ClientView,
     active: bool,
@@ -151,23 +151,14 @@ pub(super) fn strip_tooltip(
     locale: Locale,
     theme: &Theme,
 ) -> Option<TooltipContent> {
-    if part == groups::StripPart::Header
-        && let Some(title) = cue.group
-    {
-        return Some(super::tooltip::members(
-            title,
-            cue.members.iter().cloned(),
-            locale,
-        ));
-    }
     match part {
-        groups::StripPart::Tab | groups::StripPart::Header => super::tooltip::describe(
-            cue.name.map(|name| crate::tui_hit_map::TooltipText {
-                text: name.to_owned(),
-                middle: false,
-            }),
-            Vec::new(),
-        ),
+        groups::StripPart::Header => cue
+            .name
+            .and(cue.group)
+            .map(|title| super::tooltip::members(title, cue.members.iter().cloned(), locale)),
+        groups::StripPart::Tab => cue.name.map(|name| TooltipContent::Describe {
+            text: name.to_owned(),
+        }),
         groups::StripPart::Close => Some(TooltipContent::Action {
             label: MenuAction::CloseSelectedTabs.title(locale).to_owned(),
             key: active
@@ -185,24 +176,6 @@ pub(super) fn strip_tooltip(
             key: None,
         }),
     }
-}
-
-/// A Tab's or collapsed header's state glyph names its states, only while the pointer rests on its
-/// cells.
-pub(super) fn strip_glyph_tooltips(
-    view: &ClientView,
-    cue: groups::PartCue<'_>,
-    locale: Locale,
-    theme: &Theme,
-) -> impl Iterator<Item = (ratatui::layout::Rect, TooltipContent)> {
-    let working_frame = view.machines.working_frame();
-    cue.glyph
-        .and_then(|rect| {
-            let legend =
-                super::tooltip::legend(cue.states.iter().copied(), working_frame, locale, theme);
-            Some((rect, super::tooltip::describe(None, legend)?))
-        })
-        .into_iter()
 }
 
 /// The create control names its action and the key that does the same.

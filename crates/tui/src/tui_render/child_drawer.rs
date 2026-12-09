@@ -25,12 +25,12 @@ use super::{
     machine_marks::Mark,
     sidebar_text,
     tabs::pointer_presentation,
-    terminal_cells, tooltip,
+    terminal_cells,
 };
 use crate::child_drawer::Drawer;
 use crate::localization::TooltipLabel;
 use crate::terminal_text::{display_width, truncate_display};
-use crate::tui_hit_map::{DrawnPresentationTarget, ProjectedPointer, TooltipContent, TooltipText};
+use crate::tui_hit_map::{DrawnPresentationTarget, ProjectedPointer, TooltipContent};
 use crate::tui_layout::DrawnDrawerEdge;
 use crate::workbench_state::PaneRef;
 
@@ -97,15 +97,7 @@ pub(super) fn paint(
         theme,
         hits,
     );
-    paint_title(
-        frame,
-        &chrome.title,
-        edge,
-        close,
-        chrome.locale,
-        theme,
-        hits,
-    );
+    paint_title(frame, &chrome.title, edge, close, theme, hits);
     // The collapse control keeps its cells, and the rest of the top edge moves the drawer while
     // that control is available.
     if let Some(edge) = chrome.edge.as_ref().filter(|_| chrome.collapse.is_some()) {
@@ -212,7 +204,6 @@ fn paint_title(
     title: &DrawerTitle,
     edge: Rect,
     close: Option<Rect>,
-    locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) {
@@ -251,23 +242,14 @@ fn paint_title(
         mark.spans(mark_cells, name_style, None, theme)
     });
     let mut spans = vec![Span::styled(" ", name_style)];
-    let glyph_cells = glyph.map(|(glyph, _)| {
-        Rect::new(
-            line.x + 1,
-            line.y,
-            u16::try_from(display_width(glyph)).unwrap_or(0),
-            1,
-        )
-    });
     if let Some((glyph, style)) = glyph {
         spans.push(Span::styled(glyph, style));
         spans.push(Span::styled(" ", name_style));
     }
     let mark_cut =
         mark.is_some_and(|mark| !mark_spans.iter().any(|span| span.content == mark.name()));
-    let cut = (shown != title.name || mark_cut).then(|| TooltipText {
+    let cut = (shown != title.name || mark_cut).then(|| TooltipContent::Describe {
         text: format!("{}{}", title.name, mark.map(Mark::text).unwrap_or_default()),
-        middle: false,
     });
     spans.push(Span::styled(shown, name_style));
     spans.extend(mark_spans);
@@ -276,21 +258,12 @@ fn paint_title(
         .buffer_mut()
         .set_line(line.x, line.y, &Line::from(spans), line.width)
         .0;
-    // The state glyph names its state from its own cells, and the rest of the title gives a cut
-    // name in full, as a pane title does.
+    // The title gives a cut name in full, as a pane title does; its state glyph names nothing.
     let Some(pane) = &title.pane else {
         return;
     };
     let text = Rect::new(line.x, line.y, painted.saturating_sub(line.x), 1);
-    if let Some(rect) = glyph_cells.filter(|rect| text.intersection(*rect) == *rect)
-        && let Some(content) = tooltip::describe(
-            None,
-            tooltip::legend(state, title.working_frame, locale, theme),
-        )
-    {
-        hits.record_pane_title_tooltip(rect, pane.clone(), content);
-    }
-    if let Some(content) = tooltip::describe(cut, Vec::new()) {
+    if let Some(content) = cut {
         hits.record_pane_title_tooltip(text, pane.clone(), content);
     }
 }

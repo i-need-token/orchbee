@@ -32,7 +32,7 @@ fn default_line(
     let names = projected.names().to_vec();
     assert_eq!(names.len(), 1);
     let (mut lines, _) = projected.into_parts();
-    (lines.remove(0).spans, names[0].1.text.clone())
+    (lines.remove(0).spans, names[0].1.clone())
 }
 
 #[test]
@@ -510,7 +510,6 @@ fn sidebar_input_ownership_never_moves_settings_or_adds_a_hint_row() {
                             frame,
                             sidebar,
                             RenderContext {
-                                native: None,
                                 update: None,
                                 held: None,
                                 creation: None,
@@ -597,7 +596,6 @@ fn captured_input_suppresses_sidebar_focus_chrome_and_local_hints_without_forget
                     frame,
                     sidebar,
                     RenderContext {
-                        native: None,
                         update: None,
                         held: None,
                         creation: None,

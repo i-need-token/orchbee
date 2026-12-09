@@ -40,7 +40,6 @@ pub(super) enum SidebarInput {
 }
 
 pub(super) struct RenderContext<'a> {
-    pub(super) native: Option<&'a crate::workbench_client::WorkbenchClientView<'a>>,
     /// The version the Update control offers while it is Ready.
     pub(super) update: Option<&'a str>,
     pub(super) view: &'a ClientView,
@@ -303,7 +302,6 @@ pub(super) fn render(
     mut hits: Option<&mut HitMapBuilder>,
 ) {
     let RenderContext {
-        native,
         update,
         view,
         sidebar_surface,
@@ -378,7 +376,6 @@ pub(super) fn render(
             sidebar,
             inner,
             touch::Context {
-                native,
                 update,
                 view,
                 locale,
@@ -502,7 +499,6 @@ pub(super) fn render(
         frame,
         area,
         super::workspace_sidebar::RenderContext {
-            native,
             view,
             locale,
             theme,

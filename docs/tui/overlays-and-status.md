@@ -29,7 +29,7 @@ steal focus for background status.
 | Non-capturing overlay | A passive preview while typing continues to the pane                                  | The content must be acted on before the pane can continue             |
 | Capturing overlay     | A choice, picker, draft, or reference surface whose keys must not reach the pane      | One line of status or a status-line editor suffices                   |
 | Confirmation          | A brief decision precedes an effect that loses something, as in [Dialogs](#admission) | The effect is reversible, or the surface merely reports information   |
-| Pointer tooltip       | A resting pointer asks what a glyph, bracket control, or cut name in chrome means     | The words are already painted, or the information is needed to act    |
+| Pointer tooltip       | A resting pointer asks what an icon-only control does, or the rest of a cut name      | The words are already painted, or the information is needed to act    |
 
 Any surface that consumes every key is capturing regardless of its size or name. A surface never
 changes capture kind while open.
@@ -411,29 +411,27 @@ live content. While visible it stays above other overlays. Its segments, from st
 
 ## Pointer tooltips
 
-A pointer tooltip states in words what one painted chrome target shows only as glyphs, a bracket
-control, or a cut name. It supplements discovery: everything it says stays reachable without a
-pointer through help, menus, or the binding table.
+A pointer tooltip says what a person cannot otherwise see on one painted chrome target: what an
+icon-only control does, or the rest of a name the target cuts. It supplements discovery: everything
+it says stays reachable without a pointer through help, menus, or the binding table.
 
-- Content is a legend, a full name, an action, or an effect. A legend names each glyph the target shows, in
-  the glyph's own role, followed by its word; items stand two cells apart with no separator. A cut
-  name appears whole before its legend. An action states its label, then the key that does the same
-  to the same target now, taken from the effective binding table and never hard-coded. An effect
-  is one sentence for a worded control whose label cannot say what its action keeps running, such
-  as a switch that leaves terminals running; it follows the limits of a name, and the control's
-  menu entry carries the same sentence. Any other target already explained in words gets none; a tooltip never names the current marker, the row kind, or
-  help. A glyph inside a larger target, such as a row's state glyph, names itself only while the
-  pointer rests on that glyph; so does a short name that stands for a longer one, such as a folder
-  named in place of its directory, which gives the longer one in full. The rest of the target
-  gives only its cut name.
+- Content is an action, a full name, or an effect. An action states an icon-only or bracket
+  control's label, then the key that does the same to the same target now, taken from the effective
+  binding table and never hard-coded. A full name gives a name the target cuts, whole; a Tab group
+  header that cuts its name gives it before its members. An effect is one sentence for a worded
+  control whose label cannot say what its action keeps running, such as a switch that leaves
+  terminals running; it follows the limits of a name, and the control's menu entry carries the same
+  sentence. Nothing else offers one: not a glyph that shows a state or a machine, a mark, a row, a
+  line, or a container, and no tooltip repeats painted words or adds detail beside them, such as a
+  directory, a branch, a machine, a count, or a state word. A name cut inside a larger target gives
+  itself only from its own cells.
 - The box is the context-menu frame without a heading, marker, or arrow: `surface-overlay` inside a
   `frame-unfocused` border with one padding cell each side, so it is its text width plus four cells
   by its line count plus two rows. Text is `text-primary`, keys use `hint-key`, and the box looks
   the same in every theme without an inverted fill.
-- Legend and name text takes at most 40 cells by two lines and wraps at spaces; wide characters may break between
-  characters. Whatever is left out ends the last line with the ellipsis, a path keeps both ends, an
-  action key stays whole while its label truncates, and a cut legend ends with a `text-secondary`
-  ellipsis.
+- Name and effect text takes at most 40 cells by two lines and wraps at spaces; wide characters may
+  break between characters. Whatever is left out ends the last line with the ellipsis, and an action
+  key stays whole while its label truncates.
 - The box sits wholly below the target's last row, else wholly above its first row, else it does
   not open. It starts at the pointer's column and shifts left to stay on screen. It never covers its
   target, the pointer, or the floating status, and it stays put while the pointer moves within its

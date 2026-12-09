@@ -9,7 +9,7 @@ use crate::{
     environment_marker::{EnvironmentMarker, MarkedEnvironment},
     localization::{Locale, TooltipLabel},
     terminal_text::display_width,
-    tui_hit_map::{FrameHitMap, HitMapBuilder, HitTarget, TooltipContent, TooltipText},
+    tui_hit_map::{FrameHitMap, HitMapBuilder, HitTarget, TooltipContent},
     tui_layout::SidebarWidth,
     tui_theme::{GlyphSet, Role, Theme},
 };
@@ -294,7 +294,6 @@ fn narrow_sidebar_regions_drop_the_icons_before_their_actions_without_overlap() 
                             layer: SidebarLayer::Docked,
                         },
                         RenderContext {
-                            native: None,
                             update: None,
                             view: &view,
                             sidebar_surface: view.sidebar_surface(),
@@ -373,7 +372,6 @@ fn paint_sidebar_offering(
                 frame,
                 SidebarArea { area, layer },
                 RenderContext {
-                    native: None,
                     update,
                     view,
                     sidebar_surface: view.sidebar_surface(),
@@ -407,11 +405,7 @@ fn environment_marker_takes_only_what_settings_and_help_leave() {
         let word = locale.environment_label(MarkedEnvironment::Development);
         let named = format!("{word} · orchbee");
         let tooltip = TooltipContent::Describe {
-            text: Some(TooltipText {
-                text: locale.environment_checkout(MarkedEnvironment::Development, "orchbee"),
-                middle: false,
-            }),
-            legend: Vec::new(),
+            text: locale.environment_checkout(MarkedEnvironment::Development, "orchbee"),
         };
         let settings_width = u16::try_from(display_width(locale.settings_title())).unwrap() + 2;
         for width in 3..=40 {

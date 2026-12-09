@@ -30,7 +30,7 @@ pub use list_scroll::Target as ListScrollTarget;
 pub use presentation::HeldRestoreTarget;
 pub(crate) use sidebar_reorder::{SidebarReorderDraw, SidebarReorderPaint};
 pub(crate) use tabs::TabDragPreview;
-pub(crate) use tooltip::{LegendItem, OpenTooltip, TooltipContent, TooltipText};
+pub(crate) use tooltip::{OpenTooltip, TooltipContent};
 
 /// Whether a painted interaction may currently accept its declared gesture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

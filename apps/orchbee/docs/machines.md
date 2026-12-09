@@ -2212,8 +2212,7 @@ then its provider in quieter text, or the provider alone, as
 row's width the title gives way first, so the provider stays whole while the title keeps its first
 few cells; narrower still, the title alone tells sibling Agents apart. Parent Machine/Workspace text
 stays in the tree rather than each Agent. Status color stays on the glyph. The current Agent's name
-is bold primary text and its provider secondary; every other row is muted text. A pointer resting
-on the glyph names its state in a tooltip.
+is bold primary text and its provider secondary; every other row is muted text.
 
 No setting changes an Agent row: the file has no Agent row keys, and a file that still sets
 `appearance.sidebar.agents` receives an `unknown-key` diagnostic for the table, which is ignored.

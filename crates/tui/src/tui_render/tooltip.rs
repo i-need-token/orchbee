@@ -2,7 +2,6 @@
 //! or above its target from the pointer's column, never over its target, the pointer or the
 //! floating status. The pointer layer decides when one is open; feature painters supply content.
 
-use orchbee_workbench_protocol::MetadataState;
 use ratatui::{
     Frame,
     layout::Rect,
@@ -14,8 +13,8 @@ use ratatui::{
 use crate::{
     client_view::{ClientAction, ClientView, PrefixAction},
     localization::Locale,
-    terminal_text::{display_width, line_display_width, truncate_display, truncate_display_middle},
-    tui_hit_map::{LegendItem, OpenTooltip, TooltipContent, TooltipText},
+    terminal_text::{display_width, line_display_width, truncate_display},
+    tui_hit_map::{OpenTooltip, TooltipContent},
     tui_theme::{Role, Theme},
 };
 
@@ -29,8 +28,8 @@ const MINIMUM_TEXT_WIDTH: usize = 8;
 const FRAME_COLUMNS: usize = 4;
 /// Border rows above and below the text.
 const FRAME_ROWS: usize = 2;
-/// Legend items stand this far apart, with no separator glyph.
-const LEGEND_GAP: &str = "  ";
+/// An action's key stands this far after its label, with no separator glyph.
+const KEY_GAP: &str = "  ";
 /// A Tab group's tooltip names at most this many members, as the GUI's group card does.
 const GROUP_MEMBER_LINES: usize = 5;
 
@@ -49,82 +48,6 @@ pub(super) fn binding_key(
         .action_labels_with_glyphs(action, theme.glyphs.key_labels())
         .into_iter()
         .next()
-}
-
-/// Each distinct Agent state in the order its target shows them. A legend names states, not
-/// Agents, so it draws every glyph hollow.
-pub(super) fn legend(
-    states: impl IntoIterator<Item = MetadataState>,
-    working_frame: usize,
-    locale: Locale,
-    theme: &Theme,
-) -> Vec<LegendItem> {
-    let mut seen = Vec::new();
-    let mut items = Vec::new();
-    for state in states {
-        if !seen.contains(&state) {
-            seen.push(state);
-            items.push(agent_state(state, working_frame, locale, theme));
-        }
-    }
-    items
-}
-
-/// An Agent state and why the confirmation it shows waits for the person, as one sentence.
-pub(super) fn waiting(
-    state: MetadataState,
-    wait: orchbee_workbench_protocol::AgentConfirmationWait,
-    locale: Locale,
-    theme: &Theme,
-) -> TooltipContent {
-    TooltipContent::Effect {
-        text: format!(
-            "{} {} {}",
-            locale.machine_picker_text(super::sidebar_text::state_role(state).0),
-            theme.glyphs.middle_dot,
-            locale.confirmation_wait(wait)
-        ),
-    }
-}
-
-/// A legend tooltip, or none when its target shows no glyph that needs a word.
-pub(super) fn describe(
-    text: Option<TooltipText>,
-    legend: Vec<LegendItem>,
-) -> Option<TooltipContent> {
-    (text.is_some() || !legend.is_empty()).then_some(TooltipContent::Describe { text, legend })
-}
-
-/// An Agent state glyph and its word, as the sidebar, the Tab strip and pane titles draw it.
-fn agent_state(
-    state: MetadataState,
-    working_frame: usize,
-    locale: Locale,
-    theme: &Theme,
-) -> LegendItem {
-    state_item(
-        state,
-        locale
-            .machine_picker_text(super::sidebar_text::state_role(state).0)
-            .to_owned(),
-        working_frame,
-        theme,
-    )
-}
-
-/// A state glyph in the role and style the Agent row draws it with, beside `label`.
-fn state_item(
-    state: MetadataState,
-    label: String,
-    working_frame: usize,
-    theme: &Theme,
-) -> LegendItem {
-    LegendItem {
-        glyph: super::sidebar_text::state_glyph(state, theme, working_frame).to_owned(),
-        role: Theme::agent_role(state),
-        style: theme.agent_style(state, working_frame),
-        label,
-    }
 }
 
 /// Paints `tooltip` on the whole screen and returns the box it covers, or nothing when it fits
@@ -200,13 +123,13 @@ fn lines(content: &TooltipContent, room: usize, theme: &Theme) -> Vec<Line<'stat
             // The label truncates; the key stays whole.
             let key_width = key
                 .as_deref()
-                .map_or(0, |key| display_width(LEGEND_GAP) + display_width(key));
+                .map_or(0, |key| display_width(KEY_GAP) + display_width(key));
             let mut spans = vec![Span::styled(
                 truncate_display(label, room.saturating_sub(key_width), theme.glyphs.ellipsis),
                 on_box(Role::TextPrimary, theme.style(Role::TextPrimary)),
             )];
             if let Some(key) = key {
-                spans.push(Span::raw(LEGEND_GAP));
+                spans.push(Span::raw(KEY_GAP));
                 spans.push(Span::styled(
                     key.clone(),
                     on_box(Role::HintKey, theme.style(Role::HintKey)),
@@ -214,12 +137,8 @@ fn lines(content: &TooltipContent, room: usize, theme: &Theme) -> Vec<Line<'stat
             }
             vec![Line::from(spans)]
         }
-        TooltipContent::Effect { text } => {
-            let text = TooltipText {
-                text: text.clone(),
-                middle: false,
-            };
-            text_lines(&text, room, TEXT_LINES, theme)
+        TooltipContent::Effect { text } | TooltipContent::Describe { text } => {
+            text_lines(text, room, TEXT_LINES, theme)
                 .into_iter()
                 .map(|line| {
                     Line::from(Span::styled(
@@ -228,31 +147,6 @@ fn lines(content: &TooltipContent, room: usize, theme: &Theme) -> Vec<Line<'stat
                     ))
                 })
                 .collect()
-        }
-        TooltipContent::Describe { text, legend } => {
-            let text_wanted = text.as_ref().map_or(0, |text| wrap(&text.text, room).len());
-            let legend_lines = legend_lines(legend, room, usize::MAX, theme);
-            // With both, the name keeps at least one line and the legend takes the rest.
-            let text_count = if text_wanted == 0 {
-                0
-            } else {
-                text_wanted.min(TEXT_LINES.saturating_sub(legend_lines.len()).max(1))
-            };
-            let legend_count = legend_lines.len().min(TEXT_LINES - text_count);
-            let mut lines: Vec<_> = text
-                .as_ref()
-                .map(|text| text_lines(text, room, text_count, theme))
-                .unwrap_or_default()
-                .into_iter()
-                .map(|line| {
-                    Line::from(Span::styled(
-                        line,
-                        on_box(Role::TextPrimary, theme.style(Role::TextPrimary)),
-                    ))
-                })
-                .collect();
-            lines.extend(self::legend_lines(legend, room, legend_count, theme));
-            lines
         }
         TooltipContent::Members { title, names, more } => {
             let ellipsis = theme.glyphs.ellipsis;
@@ -293,28 +187,19 @@ pub(super) fn members(
     }
 }
 
-/// A name's lines within `count`; whatever is left out ends the last line with the ellipsis, or
-/// the middle of a path.
-fn text_lines(text: &TooltipText, room: usize, count: usize, theme: &Theme) -> Vec<String> {
+/// A text's lines within `count`; whatever is left out ends the last line with the ellipsis.
+fn text_lines(text: &str, room: usize, count: usize, theme: &Theme) -> Vec<String> {
     let strings = |lines: Vec<(usize, String)>| lines.into_iter().map(|(_, line)| line).collect();
-    let lines = wrap(&text.text, room);
+    let lines = wrap(text, room);
     if lines.len() <= count {
         return strings(lines);
     }
     let ellipsis = theme.glyphs.ellipsis;
-    if text.middle {
-        return (1..=room * count)
-            .rev()
-            .map(|budget| wrap(&truncate_display_middle(&text.text, budget, ellipsis), room))
-            .find(|lines| lines.len() <= count)
-            .map(strings)
-            .unwrap_or_default();
-    }
     let Some(last) = count.checked_sub(1) else {
         return Vec::new();
     };
     // The last line holds the rest of the source text, not a re-join of its wrapped lines.
-    let rest = &text.text[lines[last].0..];
+    let rest = &text[lines[last].0..];
     let mut cut: Vec<String> = strings(lines).into_iter().take(last).collect();
     cut.push(truncate_display(rest, room, ellipsis));
     cut
@@ -328,111 +213,6 @@ fn wrap(text: &str, room: usize) -> Vec<(usize, String)> {
         .filter(|range| !range.is_empty())
         .map(|range| (range.start, text[range].to_owned()))
         .collect()
-}
-
-/// Legend items packed into at most `count` lines, two cells apart. When items are left out, the
-/// last line drops whole items until a trailing ellipsis fits.
-fn legend_lines(
-    items: &[LegendItem],
-    room: usize,
-    count: usize,
-    theme: &Theme,
-) -> Vec<Line<'static>> {
-    let on_box = |role: Role, style: Style| {
-        theme.content_on_surface(Role::SurfaceOverlay, None, Some(role), style)
-    };
-    let group = |item: &LegendItem| {
-        vec![
-            Span::styled(item.glyph.clone(), on_box(item.role, item.style)),
-            Span::styled(
-                format!(" {}", item.label),
-                on_box(Role::TextPrimary, theme.style(Role::TextPrimary)),
-            ),
-        ]
-    };
-    let join = |groups: &[Vec<Span<'static>>]| {
-        let mut spans = Vec::new();
-        for (index, group) in groups.iter().enumerate() {
-            if index > 0 {
-                spans.push(Span::raw(LEGEND_GAP));
-            }
-            spans.extend(group.iter().cloned());
-        }
-        spans
-    };
-    let mut packed: Vec<Vec<Vec<Span<'static>>>> = Vec::new();
-    for item in items {
-        let next = group(item);
-        match packed.last_mut() {
-            Some(last)
-                if spans_display_width(&join(last))
-                    + display_width(LEGEND_GAP)
-                    + spans_display_width(&next)
-                    <= room =>
-            {
-                last.push(next);
-            }
-            _ => packed.push(vec![next]),
-        }
-    }
-    let cut = packed.len() > count && count > 0;
-    packed.truncate(count);
-    let more = Span::styled(
-        format!("{LEGEND_GAP}{}", theme.glyphs.ellipsis),
-        on_box(Role::TextSecondary, theme.style(Role::TextSecondary)),
-    );
-    if cut && let Some(last) = packed.last_mut() {
-        while last.len() > 1
-            && spans_display_width(&join(last)) + display_width(&more.content) > room
-        {
-            last.pop();
-        }
-    }
-    let last = packed.len().saturating_sub(1);
-    packed
-        .iter()
-        .enumerate()
-        .map(|(index, groups)| {
-            let mut spans = join(groups);
-            if cut && index == last {
-                spans.push(more.clone());
-            }
-            Line::from(truncate_spans(spans, room, theme))
-        })
-        .collect()
-}
-
-/// Computes the summed `display_width` across styled spans in `spans`.
-fn spans_display_width(spans: &[Span<'_>]) -> usize {
-    spans.iter().map(|span| display_width(&span.content)).sum()
-}
-
-/// Cuts styled spans to `room` cells with a trailing ellipsis, never splitting a glyph span.
-fn truncate_spans(spans: Vec<Span<'static>>, room: usize, theme: &Theme) -> Vec<Span<'static>> {
-    if spans_display_width(&spans) <= room {
-        return spans;
-    }
-    let ellipsis = theme.glyphs.ellipsis;
-    let budget = room.saturating_sub(display_width(ellipsis));
-    let mut kept = Vec::new();
-    let mut used = 0;
-    let mut style = Style::default();
-    for span in spans {
-        let width = display_width(&span.content);
-        style = span.style;
-        if used + width <= budget {
-            used += width;
-            kept.push(span);
-            continue;
-        }
-        let cut = truncate_display(&span.content, budget - used, "");
-        if !cut.is_empty() {
-            kept.push(Span::styled(cut, span.style));
-        }
-        break;
-    }
-    kept.push(Span::styled(ellipsis, style));
-    kept
 }
 
 #[cfg(test)]

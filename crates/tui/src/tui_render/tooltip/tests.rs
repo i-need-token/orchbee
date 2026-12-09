@@ -73,24 +73,13 @@ fn text_wraps_within_two_lines_and_keeps_an_action_key_whole() {
         ["Close W…  Ctrl+b Shift+D"]
     );
 
-    let name = |text: &str, middle| TooltipText {
+    let describe = |text: &str| TooltipContent::Describe {
         text: text.to_owned(),
-        middle,
-    };
-    let describe = |text, legend| TooltipContent::Describe {
-        text: Some(text),
-        legend,
     };
     // Spaces break lines; whatever two lines cannot hold ends the last with the ellipsis.
     assert_eq!(
         text(&lines(
-            &describe(
-                name(
-                    "Claude Code · tooltip placement rules for every edge",
-                    false
-                ),
-                vec![]
-            ),
+            &describe("Claude Code · tooltip placement rules for every edge"),
             20,
             &theme
         )),
@@ -99,58 +88,12 @@ fn text_wraps_within_two_lines_and_keeps_an_action_key_whole() {
     // Chinese may break between characters, two cells each.
     assert_eq!(
         text(&lines(
-            &describe(name("侧栏提示的放置规则与关闭方式", false), vec![]),
+            &describe("侧栏提示的放置规则与关闭方式"),
             10,
             &theme
         )),
         ["侧栏提示的", "放置规则…"]
     );
-    // A path keeps both ends.
-    assert_eq!(
-        text(&lines(
-            &describe(name("~/code/orchbee-worktrees/orc-217/apps", true), vec![]),
-            12,
-            &theme
-        )),
-        ["~/code/orchb", "…rc-217/apps"]
-    );
-}
-
-#[test]
-fn a_legend_keeps_two_cells_between_items_and_ends_a_cut_line_with_a_secondary_ellipsis() {
-    let theme = Theme::rgb_test_dark().with_glyphs(GlyphSet::ASCII);
-    let item = |glyph: &str, label: &str| LegendItem {
-        glyph: glyph.to_owned(),
-        role: Role::StatusWorking,
-        style: theme.style(Role::StatusWorking),
-        label: label.to_owned(),
-    };
-    let legend = vec![
-        item("!", "Needs attention"),
-        item("x", "Failed"),
-        item("v", "Completed"),
-        item("o", "Idle"),
-    ];
-    let content = TooltipContent::Describe {
-        text: None,
-        legend: legend.clone(),
-    };
-    assert_eq!(
-        text(&lines(&content, 40, &theme)),
-        ["! Needs attention  x Failed  v Completed", "o Idle"]
-    );
-    // A cut name keeps its line; the legend takes the one left and says more were left out.
-    let content = TooltipContent::Describe {
-        text: Some(TooltipText {
-            text: "release-notes".to_owned(),
-            middle: false,
-        }),
-        legend,
-    };
-    let painted = lines(&content, 30, &theme);
-    assert_eq!(text(&painted), ["release-notes", "! Needs attention  .."]);
-    let more = painted[1].spans.last().unwrap();
-    assert_eq!(more.style.fg, theme.style(Role::TextSecondary).fg);
 }
 
 #[test]
@@ -159,13 +102,7 @@ fn tooltip_sizes_to_display_width_of_cross_cluster_ligatures() {
 
     let theme = Theme::rgb_test_dark().with_glyphs(GlyphSet::ASCII);
     let lam_alefs = "\u{644}\u{627}".repeat(4);
-    let content = TooltipContent::Describe {
-        text: Some(TooltipText {
-            text: lam_alefs,
-            middle: false,
-        }),
-        legend: Vec::new(),
-    };
+    let content = TooltipContent::Describe { text: lam_alefs };
     let target = Rect::new(2, 2, 10, 1);
     let mut terminal = Terminal::new(TestBackend::new(40, 10)).unwrap();
     let mut drawn = None;
