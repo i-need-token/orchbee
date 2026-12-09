@@ -2,7 +2,10 @@
 //! Session, and a completed countdown begins the ordinary stop under an identity of the Server's
 //! own. On Windows a failed idle stop is tried again, as a recorded stop refuses every Client until
 //! it ends; a failed POSIX attempt ends the Session's processes by force instead. The stop's record
-//! names the version the Session moved to, so a connected Client starts it.
+//! names the version the Session moved to, so a connected Client starts it. Every
+//! [`FOLLOW_LOOK`] the tick also looks whether the store's active version passed this Server, so
+//! the Session's managed machines follow it however it was installed, and managed machines still
+//! installing it hold the move.
 use super::Owners;
 use crate::{
     automatic_updates::AutomaticUpdates,
@@ -10,7 +13,11 @@ use crate::{
     session_shutdown::SessionShutdown,
 };
 use orchbee_local_client_protocol::{SessionStopRequest, StopAction, StopId};
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// How often the tick looks whether the store's active version passed this Server, for the
+/// managed machines to follow it.
+const FOLLOW_LOOK: Duration = Duration::from_secs(10);
 
 /// The idle move's state across ticks.
 #[derive(Default)]
@@ -20,6 +27,11 @@ pub(super) struct IdleMove {
     began: Option<(StopId, String)>,
     /// The identity every stop of a POSIX Server uses; a Windows idle stop draws a fresh one.
     identity: Option<StopId>,
+    /// When the tick last looked at the store's active version for the managed machines.
+    followed: Option<Instant>,
+    /// The first and last looks at which managed machines alone held the move, for the wait the
+    /// move records.
+    held: Option<(Instant, Instant)>,
 }
 
 impl IdleMove {
@@ -53,11 +65,35 @@ impl IdleMove {
         if shutdown.stopping() {
             return;
         }
+        let now = Instant::now();
+        if self
+            .followed
+            .is_none_or(|followed| now.saturating_duration_since(followed) >= FOLLOW_LOOK)
+        {
+            self.followed = Some(now);
+            if let Some(version) = updates.superseding() {
+                owners.terminals.follow_version(&version, now);
+            }
+        }
         let activity = Activity {
             terminal: owners.terminals.terminal_activity(),
             helper: updates.helper_running(),
             operation: owners.terminals.operation_pending(),
+            machines: owners.terminals.machines_hold(now),
         };
+        // Only machines hold an otherwise idle Session: the wait runs from the first such look to
+        // the last; anything else found starts it over.
+        if activity
+            == (Activity {
+                machines: true,
+                ..Activity::default()
+            })
+        {
+            let first = self.held.map_or(now, |(first, _)| first);
+            self.held = Some((first, now));
+        } else if activity != Activity::default() {
+            self.held = None;
+        }
         let mut closing = Close {
             owners,
             updates,
@@ -66,11 +102,13 @@ impl IdleMove {
             version: None,
             began: None,
         };
-        if self
-            .countdown
-            .observe(Instant::now(), activity, &mut closing)
-        {
+        if self.countdown.observe(now, activity, &mut closing) {
             self.began = closing.began.zip(closing.version);
+            if let Some((first, last)) = self.held.take() {
+                owners
+                    .terminals
+                    .record_move_wait(last.saturating_duration_since(first));
+            }
         }
     }
 
@@ -94,8 +132,15 @@ struct Close<'a> {
 }
 
 impl Closing for Close<'_> {
+    /// Finds the newer active version, which the managed machines then follow at once, so a
+    /// version activated since the last look holds the move until the machine hub answered.
     fn superseded(&mut self) -> bool {
         self.version = self.updates.superseding();
+        if let Some(version) = &self.version {
+            self.owners
+                .terminals
+                .follow_version(version, Instant::now());
+        }
         self.version.is_some()
     }
 
@@ -111,6 +156,7 @@ impl Closing for Close<'_> {
         if terminals.terminal_activity()
             || terminals.operation_pending()
             || self.updates.helper_running()
+            || terminals.machines_hold(Instant::now())
         {
             return false;
         }

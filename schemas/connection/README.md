@@ -147,7 +147,14 @@ decoders only.
   terminals of the Session, each with exactly `machine`, the machine's name as the Workbench names
   it; `terminals`, how many of the terminals the Server's entry counts run there, from 1; and
   `reachable`, false while that machine's remote node serves none of them, as the terminal-runtime
-  state names it. A reader that does not know them ignores them.
+  state names it. While the Session's managed machines follow a version and any of them has not
+  installed it, it adds `machine-updates`: an object with exactly `version`, that product version;
+  `pending`, an integer from 0 to 4,294,967,295 counting the machines still `queued` or
+  `installing` it; and `machines`, at most 64 objects in machine order, each with exactly
+  `machine`, the machine's 32 lowercase hexadecimal ID, and `state`, `queued`, `installing`,
+  `installed`, `failed` or `unreachable`. A machine that is offline reads `unreachable`, so
+  `pending` counts only installs that can finish now. A reader that does not know them ignores
+  them.
 
 ## Admission
 

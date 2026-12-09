@@ -6,7 +6,9 @@
 //! outcome record, and it ends with the Server. Installing, verifying and cleaning up stay with the
 //! helper; this owner never touches the store. An admitted Client's `workbench.update-check` asks
 //! for a run now through the shared [`UpdateJob`]: this thread runs it as it runs a scheduled one,
-//! whatever `update.automatic` says, and the hourly grid stays. It also answers the
+//! whatever `update.automatic` says, and the hourly grid stays. A run that leaves a newer active
+//! version has the Session's managed machines follow it before the run is reported finished, so a
+//! Client that restarts the Session once it finishes finds them installing. It also answers the
 //! [idle move](crate::idle_move) whether the helper runs and whether the store's active version has
 //! passed this Server.
 use crate::{
@@ -27,6 +29,7 @@ use std::{
 mod helper;
 mod outcome;
 mod progress;
+pub(crate) use outcome::token as log_token;
 use outcome::{Outcome, Phase};
 
 /// The wait from the Session's ready moment to the first run.
@@ -39,6 +42,9 @@ const FEED_VARIABLE: &str = "ORCHBEE_UPDATE_FEED";
 /// own budget, which ends the group with `SIGKILL`, with room to spare.
 #[cfg(unix)]
 const HELPER_SETTLEMENT: Duration = Duration::from_secs(6);
+/// The longest a finished run waits for the machine hub to answer the follow of the version it
+/// activated before the run is reported finished.
+const FOLLOW_ANSWER: Duration = Duration::from_secs(5);
 
 /// The running schedule. Dropping it stops the schedule without waiting.
 pub(crate) struct AutomaticUpdates {
@@ -93,6 +99,7 @@ impl AutomaticUpdates {
         let owner = Arc::clone(&job);
         let helper = Arc::new(AtomicBool::new(false));
         let running = Arc::clone(&helper);
+        let followed = own_version.clone();
         let spawned = thread::Builder::new()
             .name("orchbee-automatic-update".into())
             .spawn(move || {
@@ -108,6 +115,9 @@ impl AutomaticUpdates {
                         running.store(true, Ordering::Release);
                         owner.begin();
                         let outcome = helper::run(&owner);
+                        if let Some(version) = superseding(&followed) {
+                            terminals.follow_version(&version, Instant::now() + FOLLOW_ANSWER);
+                        }
                         owner.finish(outcome.finish(Phase::reached(owner.stage().as_ref())));
                         running.store(false, Ordering::Release);
                         outcome
@@ -162,13 +172,19 @@ impl AutomaticUpdates {
     /// newer than the version folder this Server runs from. A store whose active version cannot be
     /// read answers `None`.
     pub(crate) fn superseding(&self) -> Option<String> {
-        let root = orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)).ok()?;
-        orchbee_local_runtime::active_release(&root)
-            .ok()
-            .flatten()
-            .map(|active| active.version)
-            .filter(|version| crate::idle_move::older(&self.own_version, version))
+        superseding(&self.own_version)
     }
+}
+
+/// The store's active version when it is newer than `own`, the version folder a Server runs from;
+/// `None` when the store's active version cannot be read.
+fn superseding(own: &str) -> Option<String> {
+    let root = orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)).ok()?;
+    orchbee_local_runtime::active_release(&root)
+        .ok()
+        .flatten()
+        .map(|active| active.version)
+        .filter(|version| crate::idle_move::older(own, version))
 }
 
 impl Drop for AutomaticUpdates {

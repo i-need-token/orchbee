@@ -27,15 +27,19 @@
 //! terminals there and leaves, and nothing reaches the machine again while this Server runs. A
 //! node that does not serve keeps its terminals running there until its person reclaims them or
 //! the machine restarts. A start that finds the machine gone from the hub's catalog takes in the
-//! removal the same way.
+//! removal the same way. The Session's managed machines follow this computer's version through
+//! the same hub attachment, which the `follow` module owns.
 
 mod commands;
 mod files;
+mod follow;
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
     fault_records::io_token,
-    local_terminal_service::{LocalTerminalService, MachineReleased, NodeUnreached, RemoteNodes},
+    local_terminal_service::{
+        LocalTerminalService, MachineReleased, MachineUpdates, NodeUnreached, RemoteNodes,
+    },
     session_shutdown::SessionShutdown,
     terminal_coordinator::WorkerPlacement,
     terminal_runtime::MachineRuntimeState,
@@ -145,6 +149,8 @@ pub(super) struct Nodes {
     catalog: Mutex<Option<(u64, BTreeSet<MachineId>)>>,
     /// What ends the channel of each machine's node that served last.
     channels: Mutex<BTreeMap<MachineId, Arc<AtomicBool>>>,
+    /// The managed machines' follow of this computer's version.
+    follow: Arc<follow::Follow>,
 }
 
 /// A change of what the Session's terminal runtime says of one machine's node.
@@ -276,7 +282,7 @@ impl Nodes {
                 return None;
             }
         };
-        Some(Arc::new_cyclic(|own| Self {
+        let nodes = Arc::new_cyclic(|own| Self {
             target: Target {
                 root: root.clone(),
                 session: name,
@@ -304,7 +310,13 @@ impl Nodes {
             removed: Mutex::default(),
             catalog: Mutex::default(),
             channels: Mutex::default(),
-        }))
+            follow: Arc::new(follow::Follow::new(
+                orchbee_local_runtime::PRODUCT_VERSION,
+                orchbee_machine_hub_client::present(root),
+            )),
+        });
+        follow::Follow::serve(&nodes);
+        Some(nodes)
     }
 
     /// The name the machine shows for this Session beside the node's terminals: its display name,
@@ -377,6 +389,7 @@ impl Nodes {
                             if let Some(nodes) = own.upgrade() {
                                 let disabled = event.state == MachineState::Disabled;
                                 nodes.name(&event.machine, RuntimeNaming::Disconnected(disabled));
+                                nodes.follow.machine(&event);
                             }
                             if event.state == MachineState::Online {
                                 Self::woken(&own);
@@ -385,15 +398,25 @@ impl Nodes {
                         Some(Notice::Event(Event::Catalog(catalog))) => {
                             if let Some(nodes) = own.upgrade() {
                                 nodes.catalog_read(&catalog);
+                                nodes
+                                    .follow
+                                    .catalog(u64::from(catalog.revision()), catalog.machines());
                             }
                         }
-                        Some(Notice::Reattached(_)) => Self::woken(&own),
+                        Some(Notice::Reattached(_)) => {
+                            if let Some(nodes) = own.upgrade() {
+                                nodes.follow.attached();
+                            }
+                            Self::woken(&own);
+                        }
                         _ => {}
                     }
                 }
             })
             .map_err(|_| "thread")?;
         *hub = Some(Arc::clone(&client));
+        // Every attach tells the hub the version the managed machines follow.
+        self.follow.attached();
         Ok(client)
     }
 
@@ -1273,6 +1296,22 @@ impl RemoteNodes for Nodes {
             |_| MachineReleased::default(),
             |machine| self.release_node(&machine),
         )
+    }
+
+    fn machine_updates(&self) -> Option<MachineUpdates> {
+        self.follow.updates()
+    }
+
+    fn follow(&self, version: &str, settled_by: Instant) {
+        self.follow.follow(version, settled_by);
+    }
+
+    fn machines_hold(&self, now: Instant) -> bool {
+        self.follow.holds(now)
+    }
+
+    fn record_move_wait(&self, waited: Duration) {
+        self.follow.record_wait(waited);
     }
 }
 

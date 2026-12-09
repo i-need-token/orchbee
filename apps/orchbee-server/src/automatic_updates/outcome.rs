@@ -212,7 +212,7 @@ static TOKENS: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 /// A static copy of a document value for the log. A value outside the log's token grammar is
 /// `invalid`, and every distinct value after the first [`MAXIMUM_TOKENS`] is `other`, so a helper
 /// cannot grow the table. The table's lock guards only this lookup.
-fn token(text: &str) -> &'static str {
+pub(crate) fn token(text: &str) -> &'static str {
     let admitted = (1..=MAXIMUM_TOKEN_BYTES).contains(&text.len())
         && text
             .bytes()

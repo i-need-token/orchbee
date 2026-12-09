@@ -67,7 +67,9 @@ mod prompt_line;
 mod prompt_readiness;
 mod recorded_stops;
 mod remote_nodes;
-pub(crate) use remote_nodes::{MachineReleased, NodeUnreached, RemoteNodes};
+pub(crate) use remote_nodes::{
+    MachineReleased, MachineUpdateState, MachineUpdates, NodeUnreached, RemoteNodes,
+};
 mod machine_stops;
 mod send;
 mod tab_close;

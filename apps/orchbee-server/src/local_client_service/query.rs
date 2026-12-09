@@ -22,7 +22,7 @@ use orchbee_server::SessionAgent;
 use super::{ServerIdentity, diagnostic, send_handshake};
 use crate::{
     client_connection_registry::ClientOffer,
-    local_terminal_service::{LocalTerminalService, MovesEnd},
+    local_terminal_service::{LocalTerminalService, MachineUpdates, MovesEnd},
 };
 
 /// How long after accepting the connection the Server waits for its Worker's Hosts, leaving the
@@ -44,6 +44,9 @@ const AGENT_ROWS: usize = 64;
 /// machines it lists at most.
 const MACHINES: &str = "machines";
 const MACHINE_ROWS: usize = 64;
+/// The extension that says how far the Session's managed machines are in installing the version
+/// its Server follows.
+const MACHINE_UPDATES: &str = "machine-updates";
 
 /// Sends the `query-result` for the connection accepted at `accepted`; the caller closes the
 /// connection. `clients` is what each connected Client offered, and `keeps_terminals` whether this
@@ -73,12 +76,14 @@ pub(super) fn respond(
     let left = terminals.left_behind(&hosts, identity.profile.product_version.as_str());
     let agents = terminals.session_agents(AGENT_ROWS);
     let machines = terminals.machine_terminals();
+    let machine_updates = terminals.machine_updates();
     let facts = Facts {
         programs,
         end,
         left: &left,
         agents: agents.as_deref(),
         machines: &machines,
+        machine_updates: machine_updates.as_ref(),
     };
     let built = extensions(clients, &facts).and_then(|extensions| {
         result(
@@ -113,14 +118,18 @@ struct Facts<'facts> {
     agents: Option<&'facts [SessionAgent]>,
     /// The Session's terminals on each remote machine, and whether its node serves them.
     machines: &'facts [(orchbee_workbench_protocol::WorkbenchMachineId, u32, bool)],
+    /// How far the Session's managed machines are in installing the version it follows, while any
+    /// has not installed it yet.
+    machine_updates: Option<&'facts MachineUpdates>,
 }
 
 /// The reply's `extensions`: each connected Client's offer as `clients`, the count of background
 /// programs the Worker runs as `background-programs` when it gave one, the step and reason of the
 /// failed move that stopped its moves as `moves-stopped` when one did, the product terminals still
 /// running on Hosts older than the Worker as `moves-left` while any does, the Session's Agents as
-/// `agents` when the coordinator listed them, and its terminals on each remote machine as
-/// `machines`.
+/// `agents` when the coordinator listed them, its terminals on each remote machine as
+/// `machines`, and how far its managed machines are in installing the version it follows as
+/// `machine-updates` while any has not installed it.
 fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, InvalidValue> {
     let Facts {
         programs,
@@ -128,6 +137,7 @@ fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, 
         left,
         agents,
         machines,
+        machine_updates,
     } = *facts;
     let mut extensions = Extensions::new();
     let clients = clients
@@ -205,6 +215,24 @@ fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, 
         })
         .collect();
     extensions.insert(CapabilityName::new(MACHINES)?, machines.into())?;
+    if let Some(updates) = machine_updates {
+        let machines: Vec<_> = updates
+            .machines
+            .iter()
+            .take(MACHINE_ROWS)
+            .map(|(machine, state)| {
+                serde_json::json!({ "machine": machine.as_str(), "state": state.as_str() })
+            })
+            .collect();
+        extensions.insert(
+            CapabilityName::new(MACHINE_UPDATES)?,
+            serde_json::json!({
+                "version": updates.version,
+                "pending": updates.pending,
+                "machines": machines,
+            }),
+        )?;
+    }
     Ok(extensions)
 }
 

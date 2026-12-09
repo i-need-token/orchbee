@@ -57,6 +57,13 @@ does not schedule automatic updates writes neither.
 | `automatic-update-schedule` | The Session becomes ready in a build that runs automatic updates                                                                   | `scheduled`, and when false `reason` (`outside-store`, `thread-unavailable`)                                                                                                                                                                 |
 | `automatic-update`          | A run ends: a scheduled one with `update.automatic` on, or one a Client asked for; `info` for a run that answered without an error | `run` (`answered`, `unanswered`, `not-started`, `cancelled`, `timeout`, `unsettled`, `failed`), the helper's exit `status`, `reason` for `not-started`, and from its document `version`, `phase`, `error` (`none` on success) and `upToDate` |
 
+The [managed machines' follow](#managed-machines-follow-this-computer) writes `machine-follow`
+(`info`) when the last managed machine still queued or installing the followed version settles,
+and when an [idle move](#idle-move) begins after managed machines held it. Its fields are
+`version`, the followed version; `machines`, the managed machines listed for it; `installed`,
+`failed` and `unreachable`, how many of them are in each state; and `waitedMs`, how long the
+machines alone held the move, only in the record of a move.
+
 `listener-fault`, `candidate-dropped`, `worker-request-failed`, `worker-reply-dropped`,
 `client-stream-failed` and `panicked` are written at most once a minute per site, and `suppressed`
 counts the records left out since the last one. The Agent state writes `agent-change-refused`
@@ -108,8 +115,10 @@ terminal ([messages](../../schemas/connection/README.md#messages)), which `statu
 The Server learns each terminal's Host from the Hosts the Worker lists, by epoch, and the Worker's
 move turns: Done, a declined turn or a failed request leaves the moves `settled`, Stopped leaves
 them `stopped`. The same Host list lets `panel.set-machine` to `local` restart such a terminal in
-place ([Workbench authority](docs/workbench-authority.md)). The query also carries the Session's
-Agents as `agents`, which the
+place ([Workbench authority](docs/workbench-authority.md)). While managed machines have not all
+installed the version the Session follows, the query carries `machine-updates`, which
+`status server` and `server restart` read. The query also carries the Session's Agents as
+`agents`, which the
 [Session switchers](../orchbee/docs/session-switcher.md#sessions-in-the-background) read. The query
 creates no Connection generation or Workbench/viewer state, acquires no shutdown record lease, and
 closes after one reply, including when Client capacity is full. These are diagnostic facts, never an operation grant or proof of
@@ -216,6 +225,31 @@ service, which never reaches the job, answers `denied`. The Server lists the `up
 `update-phases` capabilities in every `client-server` handshake answer, whether or not it
 schedules.
 
+### Managed machines follow this computer
+
+The Session's managed machines
+([machines](../orchbee/docs/machines.md)) follow the version this computer moves to: the Server
+sends the machine hub's `follow` request
+([hub protocol](../../schemas/machine/README.md)) through the attachment its
+[remote nodes](#remote-node-loss) hold. It sends its own version after every attach, so the hub
+installs it on a managed machine that comes back behind, and the store's active version once that
+is newer than the Server, however it was installed, so the hub installs it on each managed,
+enabled machine before the Session moves to it. A hub that runs when the Server starts, such as
+the one its predecessor left, is attached for this at once; otherwise the first follow of a newer
+version, or the first node start, attaches it. A run that leaves a newer active version waits up
+to five seconds for the hub to answer the follow before the run is reported finished, so a Client
+that restarts the Session then finds the machines installing; the [idle move](#idle-move)'s tick
+also looks at the store's active version every ten seconds and once more before it begins. The
+hub's answer, `unavailable` included, changes nothing here: a machine it cannot install reads
+`failed` or `unreachable`.
+
+The `follow` members of the hub's `machine` events say how far each managed machine is. The
+Server reports them in its `query` answer as `machine-updates`
+([messages](../../schemas/connection/README.md#messages)) while any listed machine has not
+installed the followed version: a machine stays listed as `installed` after its member goes away
+while others are not done, a machine whose member goes away otherwise, or that the Session's
+catalog drops, is no longer listed, and a phase this build does not know changes nothing.
+
 ## Idle move
 
 A managed Server that schedules automatic updates
@@ -224,8 +258,12 @@ older than the store's active version and the Session has stayed idle for one un
 switch and the store version folder therefore gate it as they gate the schedule, and
 `update.automatic` does not. The stop loop looks once a second. Idle means no terminal that `query`
 counts and no launch that has not settled (creating, awaiting its start, starting, or with an
-unknown outcome), no helper run, and no pending Workbench operation: a terminal Tab or Panel
-creation, a Worktree operation, a Workspace group close, a Tab set close or a Tab duplication.
+unknown outcome), no helper run, no pending Workbench operation: a terminal Tab or Panel
+creation, a Worktree operation, a Workspace group close, a Tab set close or a Tab duplication,
+and no [managed machine](#managed-machines-follow-this-computer) still installing the store's
+active version. Those machines count only while one is queued or installing it, or the hub has not
+answered its follow yet, and for at most 300 seconds from when the Server began to follow that
+version; a machine not finished by then is installed when it comes back.
 Anything found starts the minute again. A connected Client does not keep the Session: it finds the
 version the Session moved to in the stop's record and starts that version.
 
@@ -235,7 +273,7 @@ Worker how many plugin jobs and configured commands still run, its Terminal Host
 [OBPJ action 6](../../crates/capability-node-protocol/README.md#configured-background-commands).
 Anything but a correlated answer of zero counts as running: no Worker, backpressure, a refusal, and
 a reply that is lost, late or uncorrelated. Nothing about the query ends the Worker or its carrier.
-Last, the Server looks again and records its own stop only if no record lease is held, under the
+Last, the Server looks again, managed machines included, and records its own stop only if no record lease is held, under the
 lock every Client admission passes first, so a Client admitted afterwards is refused with
 `stopping`. A check that fails waits a new minute, so the store and the Worker are read at most once
 a minute.
@@ -559,7 +597,10 @@ and the next activation tries again. `host-adopted` records the attempt.
 The managed lifecycle owner serves `handover`, the old side of a
 [Server and Worker restart](../../proposals/platform/versioning-and-upgrade.md#server-and-worker-restart),
 and its `query` answer reports `restartKeepsTerminals` true; every other Server reports false and
-answers `handover` `unsupported`. `orchbee server restart` requests a restart, and the
+answers `handover` `unsupported`. `orchbee server restart` requests a restart, after it waited, for
+a Server of another version, while that Server's `machine-updates` says
+[managed machines](#managed-machines-follow-this-computer) are still installing
+([its workflow](../orchbee/docs/cli-workflows.md#restart-the-server)), and the
 [successor](#successor) sends the steps. The owner answers each step within a 40-second window or
 not at all, so the successor waits longer for `prepared`; a step that arrives while another waits is
 answered `busy`. The decisions the code does not state:
