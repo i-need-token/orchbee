@@ -6,21 +6,6 @@ export type WorkbenchAgentConfirmationChoice = 'agent-type' | 'off' | 'run';
 /** What a person answers about an Agent's confirmations; `no` answers an offer and ends offers. */
 export type WorkbenchAgentConfirmationAnswer = WorkbenchAgentConfirmationChoice | 'no';
 
-/** Why the confirmation an Agent shows now waits for the person. */
-type WorkbenchAgentConfirmationWait =
-	| 'answered'
-	| 'changing'
-	| 'home-workspace'
-	| 'host-too-old'
-	| 'leaves-workspace'
-	| 'marked-dangerous'
-	| 'not-answered'
-	| 'not-understood'
-	| 'not-visible'
-	| 'person'
-	| 'protected-file'
-	| 'repeating';
-
 /** The last confirmation Orchbee answered for an Agent run. */
 export interface WorkbenchAgentConfirmationPress {
 	readonly kind: 'command' | 'create' | 'edit';
@@ -40,7 +25,6 @@ export interface WorkbenchAgentConfirmation {
 	readonly pressed: WorkbenchAgentConfirmationPress | null;
 	/** Answering stopped for this run because the same confirmation kept coming back. */
 	readonly stopped: boolean;
-	readonly wait: WorkbenchAgentConfirmationWait | null;
 }
 
 /**

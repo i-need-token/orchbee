@@ -183,7 +183,6 @@ function sameRow(left: ConfirmationRow, right: ConfirmationRow): boolean {
 		a.agent === b.agent &&
 		a.choice === b.choice &&
 		a.offer === b.offer &&
-		a.wait === b.wait &&
 		a.stopped === b.stopped &&
 		a.pressed?.serial === b.pressed?.serial &&
 		a.pressed?.kind === b.pressed?.kind &&

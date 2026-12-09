@@ -108,7 +108,6 @@ export class DemoAgentConfirmations implements WorkbenchAgentConfirmations {
 						offer: false,
 						pressed: null,
 						stopped: false,
-						wait: null,
 					},
 					stopSettling: null,
 				};

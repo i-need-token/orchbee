@@ -24,7 +24,6 @@ it('sends each answer as the request that means it, and only for an Agent the Se
 		offer: true,
 		pressed: null,
 		stopped: false,
-		wait: null,
 	};
 	const choose = vi.fn<WorkbenchAgentConfirmations['choose']>(async () => true);
 	const decline = vi.fn<WorkbenchAgentConfirmations['decline']>(async () => false);

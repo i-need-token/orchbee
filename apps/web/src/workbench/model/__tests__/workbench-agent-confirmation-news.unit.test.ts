@@ -15,7 +15,6 @@ function row(serial: number, stopped = false): WorkbenchAgentConfirmation {
 		offer: false,
 		pressed: serial === 0 ? null : { kind: 'command', serial, text: `command ${serial}` },
 		stopped,
-		wait: null,
 	};
 }
 
