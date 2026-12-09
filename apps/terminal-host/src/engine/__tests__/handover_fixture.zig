@@ -102,7 +102,7 @@ pub fn park(runtime: *TerminalRuntime) !void {
 /// Exports a parked terminal and resumes its reader.
 pub fn exportParked(runtime: *TerminalRuntime) ![]u8 {
     try park(runtime);
-    const result = runtime.exportHandover(allocator, inputs);
+    const result = runtime.exportHandover(allocator, inputs, null);
     runtime.resumeReader() catch |err| {
         if (result) |record| allocator.free(record) else |_| {}
         return err;

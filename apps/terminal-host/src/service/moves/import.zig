@@ -72,6 +72,8 @@ pub const Import = struct {
     requesting: bool = false,
     asker: Asker = .deadline,
     claim_refusal: refusal.Details = undefined,
+    /// The Keeper result the refused claim's line names.
+    claim_cause: []const u8 = undefined,
     /// The `ClaimTerminal` or `DiscardImport` that waits for its answer.
     asked: ?Pending = null,
     /// A `DiscardImport` or the deadline came while the restore built: the import is discarded
@@ -86,10 +88,10 @@ pub fn importTerminal(env: Env, slot: *?*Import, to: Pending, request: control.d
         return answerImported(env, to, request.creation_id);
     }
     if (admission == .closed) return env.answers.failure(to, refusal.draining);
-    const record = env.allocator.alloc(u8, request.record_bytes) catch return env.answers.failure(to, refusal.exhausted);
-    const created = env.allocator.create(Import) catch {
+    const record = env.allocator.alloc(u8, request.record_bytes) catch |err| return fail(env, to, .import, refusal.exhausted, err);
+    const created = env.allocator.create(Import) catch |err| {
         env.allocator.free(record);
-        return env.answers.failure(to, refusal.exhausted);
+        return fail(env, to, .import, refusal.exhausted, err);
     };
     created.* = .{
         .allocator = env.allocator,
@@ -102,7 +104,7 @@ pub fn importTerminal(env: Env, slot: *?*Import, to: Pending, request: control.d
 }
 
 fn answerImported(env: Env, to: Pending, creation_id: core_module.CreationId) void {
-    const payload = handover_encode.imported(env.allocator, creation_id) catch return env.answers.failure(to, refusal.exhausted);
+    const payload = handover_encode.imported(env.allocator, creation_id) catch |err| return fail(env, to, .import, refusal.exhausted, err);
     env.answers.success(to, MessageKind.import_terminal, .control_json, payload);
 }
 
@@ -121,8 +123,8 @@ pub fn writeRecord(env: Env, slot: *?*Import, to: Pending, chunk: control.decode
         self.received = @intCast(end);
         if (end == self.record.len) self.phase = .complete;
     }
-    const payload = handover_encode.recordWritten(env.allocator, self.creation_id, self.received) catch
-        return env.answers.failure(to, refusal.exhausted);
+    const payload = handover_encode.recordWritten(env.allocator, self.creation_id, self.received) catch |err|
+        return fail(env, to, .import, refusal.exhausted, err);
     env.answers.success(to, MessageKind.handover_record_written, .control_json, payload);
 }
 
@@ -140,10 +142,10 @@ pub fn restore(env: Env, slot: *?*Import, to: Pending, creation_id: core_module.
     }
     if (admission == .closed) return env.answers.failure(to, refusal.draining);
     const reserved = env.aggregate.reserveImport(creation_id) catch |err|
-        return env.answers.failure(to, host_failure.fromCore(err));
-    var reply = encodeIdentity(env, to, MessageKind.restore_terminal, creation_id, reserved.terminal_id) catch {
+        return fail(env, to, .restore, host_failure.fromCore(err), err);
+    var reply = encodeIdentity(env, to, MessageKind.restore_terminal, creation_id, reserved.terminal_id) catch |err| {
         env.aggregate.releaseImport(reserved);
-        return env.answers.failure(to, refusal.exhausted);
+        return fail(env, to, .restore, refusal.exhausted, err);
     };
     self.job = .init(env.allocator, creation_id, reserved, .{ .record = self.record });
     self.terminal_id = reserved.terminal_id;
@@ -152,13 +154,19 @@ pub fn restore(env: Env, slot: *?*Import, to: Pending, creation_id: core_module.
         .correlation_id = to.correlation_id,
         .host_epoch = env.aggregate.hostEpoch(),
         .reply = reply,
-    }, &self.job) catch {
+    }, &self.job) catch |err| {
         reply.deinit();
         env.aggregate.releaseImport(reserved);
-        return env.answers.failure(to, refusal.exhausted);
+        return fail(env, to, .restore, refusal.exhausted, err);
     };
     self.phase = .restoring;
     env.answers.handOver();
+}
+
+/// Answers a step that failed with `details` and records it with `err`, the error behind it.
+pub fn fail(env: Env, to: Pending, step: refusal.Step, details: refusal.Details, err: anyerror) void {
+    refusal.record(step, details, @errorName(err));
+    env.answers.failure(to, details);
 }
 
 pub fn encodeIdentity(env: Env, to: Pending, kind: u16, creation_id: core_module.CreationId, terminal_id: core_module.TerminalId) !host_outgoing.Outgoing {
@@ -341,11 +349,13 @@ fn settleRequest(env: Env, slot: *?*Import, result: Result) void {
             // Nothing applied: the `decline` that follows may still show an earlier claim applied.
             .refused, .unsupported => {
                 self.claim_refusal = refusal.keeper(result);
+                self.claim_cause = refusal.keeperCause(result);
                 startDecline(env, self, .claim, null);
             },
             // Possibly applied: the terminal stays restored and reads nothing.
             else => {
                 self.phase = .restored;
+                refusal.record(.claim, refusal.keeper(result), refusal.keeperCause(result));
                 env.answers.failure(self.asked, refusal.keeper(result));
                 self.asked = null;
             },
@@ -382,7 +392,10 @@ fn discardRestored(env: Env, slot: *?*Import) void {
         env.aggregate.removeMovingAtTeardown(self.terminal_id);
     };
     switch (self.asker) {
-        .claim => env.answers.failure(self.asked, self.claim_refusal),
+        .claim => {
+            refusal.record(.claim, self.claim_refusal, self.claim_cause);
+            env.answers.failure(self.asked, self.claim_refusal);
+        },
         .discard => answerDiscarded(env, self.asked, .discarded),
         .deadline => {},
     }

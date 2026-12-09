@@ -129,8 +129,8 @@ pub use environment::{
 mod diagnostic_bundle;
 pub use diagnostic_bundle::{
     ARGUMENT_PLACEHOLDER, COMMAND_PLACEHOLDER, CREDENTIAL_PLACEHOLDER, DiagnosticRedactor,
-    ENVIRONMENT_PLACEHOLDER, HOME_PLACEHOLDER, QUERY_PLACEHOLDER, UNRECOGNIZED_PLACEHOLDER,
-    diagnostic_archive, redact_settings,
+    ENVIRONMENT_PLACEHOLDER, HOME_PLACEHOLDER, HostRecords, QUERY_PLACEHOLDER,
+    UNRECOGNIZED_PLACEHOLDER, diagnostic_archive, host_records, redact_settings,
 };
 mod diagnostic_log;
 pub use diagnostic_log::{

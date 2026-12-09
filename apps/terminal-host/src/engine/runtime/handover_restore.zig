@@ -70,7 +70,7 @@ pub const Program = union(enum) {
     settled,
 };
 
-pub fn prepare(allocator: std.mem.Allocator, record: []const u8) !Prepared {
+pub fn prepare(allocator: std.mem.Allocator, record: []const u8, cause: ?*handover_export.Cause) !Prepared {
     png_decoder.install();
     var decoded = try handover.decode(allocator, record, handover_export.pin);
     defer decoded.deinit();
@@ -81,10 +81,13 @@ pub fn prepare(allocator: std.mem.Allocator, record: []const u8) !Prepared {
 
     var reader: std.Io.Reader = .fixed(decoded.screen);
     var lifted: LiftedLimits = .{};
-    var snapshot = decodeScreen(allocator, &reader, &lifted) catch |err| return switch (err) {
-        error.OutOfMemory => error.OutOfMemory,
-        error.ContinuationLimitExceeded => error.ContinuationPending,
-        else => error.InvalidRecord,
+    var snapshot = decodeScreen(allocator, &reader, &lifted) catch |err| {
+        handover_export.Cause.keep(cause, err);
+        return switch (err) {
+            error.OutOfMemory => error.OutOfMemory,
+            error.ContinuationLimitExceeded => error.ContinuationPending,
+            else => error.InvalidRecord,
+        };
     };
     defer snapshot.deinit(allocator);
     const decoded_terminal = &snapshot.terminal.?;
@@ -233,7 +236,7 @@ pub fn restoreStandIn(
     launch: contracts.ProcessLaunch,
     spawner: anytype,
 ) !Prepared {
-    var prepared = try prepare(allocator, record);
+    var prepared = try prepare(allocator, record, null);
     const geometry = prepared.facts.terminal.geometry;
     var stand_in = launch;
     stand_in.columns = geometry.columns;

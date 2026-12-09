@@ -33,10 +33,10 @@ const RUNTIME_FILES: &[&str] = &[
     "activation.lock",
     "session-lifetime.lock",
 ];
-/// The records the Terminal Host and its Keeper may leave in the `host` folder: each one's fatal
+/// The records the Terminal Host and its Keeper may leave in each Host folder: each one's fatal
 /// record, an earlier one's fatal record, and its log of survived faults
-/// (`apps/terminal-host/docs/runtime-model.md`).
-const HOST_FILES: &[&str] = &[
+/// (`apps/terminal-host/docs/runtime-model.md`). A diagnostic bundle carries them.
+pub(crate) const HOST_FILES: &[&str] = &[
     "host-fatal.json",
     "host-fatal.previous.json",
     "host-diagnostics.jsonl",

@@ -2,9 +2,11 @@
 //! person sends it themselves; nothing is uploaded, and nothing is created in the data root.
 //!
 //! The bundle carries versions, system facts, `config check`, the Session list without display
-//! names, integration status, redacted settings and preferences, and the well-formed records of
-//! the last seven daily logs. Every carried document passes through the local-runtime redaction
-//! rules; checkpoints, layouts, terminal output, plugin data and saved machines are never read.
+//! names, integration status, redacted settings and preferences, the well-formed records of the
+//! last seven daily logs, and the closed records each Session's Terminal Hosts and Keepers left:
+//! their fatal records and diagnostic logs. Every carried document passes through the
+//! local-runtime redaction rules; checkpoints, layouts, terminal output, plugin data and saved
+//! machines are never read.
 //!
 //! Collection reads the cohort, the data root and the Session catalog and asks the running default
 //! Session for integration status only when an integration may have been enabled; it never starts
@@ -18,8 +20,8 @@ use crate::cli_text::CliText;
 use crate::invocation::{NamedSessionCommand, OutputFormat};
 use crate::localization::Locale;
 use orchbee_local_runtime::{
-    Cohort, CohortArtifact, DataRoot, DiagnosticRedactor, LogValue, recent_diagnostic_logs,
-    redact_settings,
+    Cohort, CohortArtifact, DataRoot, DiagnosticRedactor, LogValue, host_records,
+    recent_diagnostic_logs, redact_settings,
 };
 use serde_json::{Value, json};
 use std::{
@@ -46,6 +48,8 @@ const UNAVAILABLE: &str = "unavailable";
 const LABEL_PLACEHOLDER: &str = "<label>";
 /// Larger settings than this are not a file a person wrote by hand.
 const MAXIMUM_SETTINGS_BYTES: u64 = 1024 * 1024;
+/// How long listing the Sessions whose Host records the bundle reads may take, as `session list`.
+const SESSION_LIST_BUDGET: Duration = Duration::from_secs(5);
 
 /// The collected entries before the manifest is written, with each section's status token:
 /// `included`, `absent` when the source does not exist, or `unavailable` when it exists but could
@@ -55,6 +59,10 @@ struct Collected {
     sections: Vec<(&'static str, &'static str)>,
     entries: Vec<(String, Vec<u8>)>,
     omitted_log_lines: u64,
+    /// Host and Keeper record lines that were not a closed record.
+    omitted_host_lines: u64,
+    /// Host and Keeper record files that exist but could not be read.
+    unreadable_host_files: u64,
 }
 
 /// One Session as the bundle reports it: its name and state as listed, and its Server's process.
@@ -80,6 +88,8 @@ pub(crate) fn create(path: &str, format: OutputFormat, locale: Locale) -> Output
             json!({"name": name, "status": status})
         }).collect::<Vec<_>>(),
         "omittedLogLines": collected.omitted_log_lines,
+        "omittedHostLines": collected.omitted_host_lines,
+        "unreadableHostFiles": collected.unreadable_host_files,
     });
     let mut entries = Vec::with_capacity(collected.entries.len() + 1);
     entries.push((
@@ -238,7 +248,30 @@ fn collect(locale: Locale) -> Collected {
         }
         Some(Err(_)) | None => collected.sections.push(("logs", UNAVAILABLE)),
     }
+    collect_host_records(&redactor, &mut collected);
     collected
+}
+
+/// Each Session's Host and Keeper records as `hosts/<session>/<host folder>/<file>`. A Session is
+/// named as `sessions.json` names it, never by its display name.
+fn collect_host_records(redactor: &DiagnosticRedactor, collected: &mut Collected) {
+    let Ok(entries) = crate::session_control::entries(Instant::now() + SESSION_LIST_BUDGET) else {
+        collected.sections.push(("hosts", UNAVAILABLE));
+        return;
+    };
+    let mut status = ABSENT;
+    for entry in entries {
+        let records = host_records(&entry.runtime, redactor);
+        collected.omitted_host_lines += records.omitted_lines;
+        collected.unreadable_host_files += records.unreadable_files;
+        for (name, bytes) in records.files {
+            status = INCLUDED;
+            collected
+                .entries
+                .push((format!("hosts/{}/{name}", entry.name.as_str()), bytes));
+        }
+    }
+    collected.sections.push(("hosts", status));
 }
 
 impl Collected {

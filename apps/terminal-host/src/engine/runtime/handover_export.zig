@@ -42,7 +42,17 @@ pub const Error = error{
     Unrepresentable,
 } || handover.EncodeError;
 
-pub fn exportRecord(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs) Error![]u8 {
+/// Where an export or a restore leaves the error it answered with a broader one, such as Ghostty's
+/// snapshot error behind `Unrepresentable` or `InvalidRecord`, for the Host's diagnostic log.
+pub const Cause = struct {
+    err: ?anyerror = null,
+
+    pub fn keep(self: ?*Cause, err: anyerror) void {
+        if (self) |cause| cause.err = err;
+    }
+};
+
+pub fn exportRecord(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, cause: ?*Cause) Error![]u8 {
     self.terminal_mutex.lock();
     defer self.terminal_mutex.unlock();
     // The checks run here, under the lock the reader parks behind, so nothing moves between them
@@ -55,32 +65,34 @@ pub fn exportRecord(self: *state.State, allocator: std.mem.Allocator, inputs: In
     self.input_mutex.lock();
     defer self.input_mutex.unlock();
     if (self.input_queue.entries.items.len != 0) return error.InputPending;
-    return encodeLocked(self, allocator, inputs, .running);
+    return encodeLocked(self, allocator, inputs, .running, cause);
 }
 
 /// Encodes a settled terminal's record. Its program ended and its output was read to the end, so
 /// no byte follows: what the program was last told of keys and buttons is not carried, and a
 /// sequence the output ended inside can never complete, so it is not carried either.
-pub fn exportSettledRecord(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs) Error![]u8 {
+pub fn exportSettledRecord(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, cause: ?*Cause) Error![]u8 {
     self.terminal_mutex.lock();
     defer self.terminal_mutex.unlock();
     if (handover_images.holdsUncarried(self)) return error.HoldsImage;
-    return encodeLocked(self, allocator, inputs, .settled);
+    return encodeLocked(self, allocator, inputs, .settled, cause);
 }
 
 const Kind = enum { running, settled };
 
-fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, kind: Kind) Error![]u8 {
+fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, kind: Kind, cause: ?*Cause) Error![]u8 {
     var arena: std.heap.ArenaAllocator = .init(allocator);
     defer arena.deinit();
     const engine = try engineState(self, arena.allocator(), kind);
     var screen: std.Io.Writer.Allocating = .init(allocator);
     defer screen.deinit();
-    ghostty_vt.snapshot.encode(allocator, &screen.writer, &self.terminal, .{ .continuation = .ground }) catch |err|
+    ghostty_vt.snapshot.encode(allocator, &screen.writer, &self.terminal, .{ .continuation = .ground }) catch |err| {
+        Cause.keep(cause, err);
         return switch (err) {
             error.OutOfMemory, error.WriteFailed => error.OutOfMemory,
             else => error.Unrepresentable,
         };
+    };
     return handover.encode(allocator, .{
         .product_version = handover_options.host_version,
         .pin = pin,

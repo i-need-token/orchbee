@@ -1,6 +1,7 @@
-// A bundle leaves the machine, so each class of private text a settings file can hold gets a
-// refusal here; the archive test proves a standard reader can open the result.
+// A bundle leaves the machine, so each class of private text a settings file or a Host record can
+// hold gets a refusal here; the archive test proves a standard reader can open the result.
 use super::archive::crc32;
+use super::host_records::closed_lines;
 use super::{DiagnosticRedactor, diagnostic_archive, redact_settings};
 
 fn redactor() -> DiagnosticRedactor {
@@ -187,4 +188,35 @@ fn archives_open_as_standard_stored_zip_files() {
         assert_eq!(&archive[start..start + data.len()], data.as_slice());
         central += 46 + name_length;
     }
+}
+
+#[test]
+fn host_records_carry_only_closed_lines() {
+    let written = concat!(
+        r#"{"time_unix_ms":1765000000000,"event":"move-failed","step":"restore","code":"move-failed","reason":"invalid-record","error":"InvalidRowCount","suppressed":0}"#,
+        "\n",
+        r#"{"format":1,"role":"terminal-host","kind":"exit","error":null,"module_offset":null}"#,
+        "\n",
+        r#"{"event":"move-failed","error":"C:\\Users\\Person\\secret.txt"}"#,
+        "\n",
+        r#"{"event":"move-failed","error":"two words"}"#,
+        "\n",
+        r#"{"event":"slow-turn","turn":{"title":"vim notes.md"}}"#,
+        "\n",
+        r#"{"Event":"slow-turn"}"#,
+        "\n",
+        "program output that reached the file\n",
+        r#"{"event":"slow-turn","elapsed_ms":-1}"#,
+    );
+    let (kept, omitted) = closed_lines(written.as_bytes(), &redactor());
+    assert_eq!(
+        String::from_utf8(kept).expect("UTF-8"),
+        concat!(
+            r#"{"code":"move-failed","error":"InvalidRowCount","event":"move-failed","reason":"invalid-record","step":"restore","suppressed":0,"time_unix_ms":1765000000000}"#,
+            "\n",
+            r#"{"error":null,"format":1,"kind":"exit","module_offset":null,"role":"terminal-host"}"#,
+            "\n",
+        )
+    );
+    assert_eq!(omitted, 6);
 }

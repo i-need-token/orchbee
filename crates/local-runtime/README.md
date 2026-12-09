@@ -992,7 +992,11 @@ names.
 
 `recent_diagnostic_logs` reads today's file and the six before it without creating anything and
 keeps only lines that are exactly records this grammar writes, counting the rest, so a bundle never
-carries text a writer did not produce. `redact_settings` writes `config.toml` again from its values,
+carries text a writer did not produce. `host_records` reads the Terminal Host and Keeper fatal
+records and diagnostic logs of a Session's Host folders the same way, creating nothing: a line is
+kept only when it is one JSON object of at most 16 snake-case fields, each null, a flag, an unsigned
+number or a token, and each kept line is scrubbed by `DiagnosticRedactor`; it counts the other
+lines and the files that exist but cannot be read as private regular files. `redact_settings` writes `config.toml` again from its values,
 so its comments are not carried, and replaces a value under a command, executable or program key with `<command>`, every argument under
 an args or arguments key with `<argument>`, every value under an env, environment or
 environmentVariables key with `<environment>`, every value under a key that names a token, secret,

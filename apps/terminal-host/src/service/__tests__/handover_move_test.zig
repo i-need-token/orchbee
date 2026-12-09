@@ -148,6 +148,12 @@ test "a record of an earlier quiesce is refused as stale-mark and the terminal r
     const creation = f.creationId();
     try f.importRecord(.b, creation, earlier, 30);
     try expectFailure(try f.restore(.b, creation), "move-failed", "stale-mark");
+    // The new Host's diagnostic log names the failed step, its answer, and the error behind it.
+    const log = try f.diagnosticLog(.b);
+    if (std.mem.indexOf(u8, log, "\"event\":\"move-failed\",\"step\":\"restore\",\"code\":\"move-failed\",\"reason\":\"stale-mark\",\"error\":\"") == null) {
+        support.report("host-diagnostics.jsonl: {s}", .{log});
+        return error.TestUnexpectedResult;
+    }
     try std.testing.expectEqual(@as(usize, 0), (try f.inventory(.b)).len);
     try f.expectCounts(.{ .b = held.b, .keeper = held.keeper }, 5000);
     try f.resumed(.a, id, "resumed");

@@ -48,18 +48,18 @@ pub fn recoverTerminal(env: Env, slot: *?*Import, to: Pending, request: control.
     }
     const reserved = env.aggregate.reserveRecovery(value.creation_id, value.terminal_id) catch |err| {
         owned.deinit();
-        return env.answers.failure(to, host_failure.fromCore(err));
+        return record_import.fail(env, to, .recover, host_failure.fromCore(err), err);
     };
-    const created = env.allocator.create(Import) catch {
+    const created = env.allocator.create(Import) catch |err| {
         env.aggregate.releaseImport(reserved);
         owned.deinit();
-        return env.answers.failure(to, refusal.exhausted);
+        return record_import.fail(env, to, .recover, refusal.exhausted, err);
     };
-    var reply = record_import.encodeIdentity(env, to, MessageKind.recover_terminal, value.creation_id, value.terminal_id) catch {
+    var reply = record_import.encodeIdentity(env, to, MessageKind.recover_terminal, value.creation_id, value.terminal_id) catch |err| {
         env.allocator.destroy(created);
         env.aggregate.releaseImport(reserved);
         owned.deinit();
-        return env.answers.failure(to, refusal.exhausted);
+        return record_import.fail(env, to, .recover, refusal.exhausted, err);
     };
     created.* = .{
         .allocator = env.allocator,
@@ -87,12 +87,12 @@ pub fn recoverTerminal(env: Env, slot: *?*Import, to: Pending, request: control.
         .correlation_id = to.correlation_id,
         .host_epoch = env.aggregate.hostEpoch(),
         .reply = reply,
-    }, &created.job) catch {
+    }, &created.job) catch |err| {
         reply.deinit();
         env.aggregate.releaseImport(reserved);
         created.recovery.?.deinit();
         env.allocator.destroy(created);
-        return env.answers.failure(to, refusal.exhausted);
+        return record_import.fail(env, to, .recover, refusal.exhausted, err);
     };
     slot.* = created;
     env.answers.handOver();

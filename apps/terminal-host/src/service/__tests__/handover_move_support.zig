@@ -120,6 +120,8 @@ const HostProcess = struct {
     endpoint: [32]u8,
     client: transport.Client,
     epoch: [16]u8,
+    /// Its runtime directory, which holds its diagnostic log.
+    directory: []const u8,
     pending: std.ArrayList(u8) = .empty,
     /// False once the connection closed, as it does when the Host ends.
     open: bool = true,
@@ -378,7 +380,15 @@ pub const Fixture = struct {
         errdefer client.close();
         const served = try hello(self.allocator, &client);
         if (epoch) |expected| if (!std.mem.eql(u8, &served, &expected)) return error.EpochNotTaken;
-        self.hosts[@intFromEnum(side)] = .{ .child = child, .handle = child.id.?, .identity = process, .endpoint = endpoint, .client = client, .epoch = served };
+        self.hosts[@intFromEnum(side)] = .{
+            .child = child,
+            .handle = child.id.?,
+            .identity = process,
+            .endpoint = endpoint,
+            .client = client,
+            .epoch = served,
+            .directory = try self.arena().dupe(u8, directory),
+        };
         try self.attach(side);
     }
 
@@ -424,6 +434,15 @@ pub const Fixture = struct {
     /// A process Host's epoch.
     pub fn epochOf(self: *const Fixture, side: Side) [16]u8 {
         return self.hosts[@intFromEnum(side)].?.epoch;
+    }
+
+    /// The lines a process Host has written to its diagnostic log, empty while it holds none.
+    pub fn diagnosticLog(self: *Fixture, side: Side) ![]const u8 {
+        const path = try std.fs.path.join(self.arena(), &.{ self.hosts[@intFromEnum(side)].?.directory, "host-diagnostics.jsonl" });
+        return std.Io.Dir.cwd().readFileAlloc(self.io, path, self.arena(), .limited(256 * 1024)) catch |err| switch (err) {
+            error.FileNotFound => "",
+            else => err,
+        };
     }
 
     /// The Worker's `assign` of an orphaned holding to `target` under `mark`.

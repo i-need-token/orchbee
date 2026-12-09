@@ -1,13 +1,43 @@
 //! The typed failures of the `handover` requests. A refusal names its class, so the Worker can act
 //! on it: `move-ineligible` never passes, `move-passing` may pass on a retry, and `move-failed`
-//! reports a step that failed, a Keeper's refusal reason included.
+//! reports a step that failed, a Keeper's refusal reason included. A failed step also leaves a
+//! `move-failed` line in the Host's diagnostic log, naming what its answer stands for.
 
+const std = @import("std");
+const platform = @import("terminal-host-platform");
 const terminal_engine = @import("terminal-host-engine");
 const host_response = @import("../response.zig");
 
 pub const Details = host_response.FailureDetails;
 const MovePark = terminal_engine.runtime.MovePark;
 const Result = @import("terminal-host-keeper-link").moves.Result;
+
+pub const Step = platform.diagnostic_log.MoveStep;
+
+/// Records the failure of `step` in the Host's diagnostic log: the answer and `cause`, the name of
+/// the error or Keeper result behind it. Only the dispatch thread calls it.
+pub fn record(step: Step, details: Details, cause: []const u8) void {
+    platform.diagnostic_log.moveFailed(.{
+        .step = step,
+        .code = details.code,
+        .reason = details.reason,
+        .cause = cause,
+    });
+}
+
+/// Whether a refusal reports a failure, rather than a terminal that cannot move or cannot move
+/// yet, which the Worker expects and may retry.
+pub fn isFailure(details: Details) bool {
+    return !std.mem.eql(u8, details.code, "move-ineligible") and !std.mem.eql(u8, details.code, "move-passing");
+}
+
+/// A Keeper result as `record` names it: a `resume` or `decline` outcome by its own name.
+pub fn keeperCause(result: Result) []const u8 {
+    return switch (result) {
+        .outcome => |outcome| @tagName(outcome),
+        else => @tagName(result),
+    };
+}
 
 pub fn ineligible(comptime reason: []const u8) Details {
     return .{

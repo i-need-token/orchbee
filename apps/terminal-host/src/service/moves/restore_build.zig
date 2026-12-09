@@ -70,6 +70,9 @@ pub const Job = struct {
     /// A macOS terminal's leader, recovered or moved, which the claim names.
     leader: ?@FieldType(Inspected, "program") = null,
     failed: ?Details = null,
+    /// The error the engine's refusal of the record stands for, such as Ghostty's snapshot decode
+    /// error behind `InvalidRecord`.
+    cause: terminal_engine.runtime.HandoverCause = .{},
     facts: ?Facts = null,
     outcome: Outcome = .building,
 
@@ -91,7 +94,7 @@ pub const Job = struct {
     }
 
     fn restore(self: *Job, record: []const u8) !*TerminalRuntime {
-        var prepared = TerminalRuntime.prepareImport(self.allocator, record) catch |err|
+        var prepared = TerminalRuntime.prepareImport(self.allocator, record, &self.cause) catch |err|
             return self.fail(refusal.restored(err), err);
         const program: Program = switch (prepared.facts.terminal.inputs.lifecycle) {
             .exited, .failed => .settled,
@@ -197,10 +200,10 @@ pub const Job = struct {
     fn claimCheck(self: *Job, facts: *const Facts) !platform.process.Held {
         if (comptime !platform.process.moves_supported) unreachable;
         const inputs = facts.terminal.inputs;
-        const holding = inputs.holding_id orelse return self.fail(refusal.failed("invalid-record"), error.InvalidRecord);
-        const mark = inputs.mark_id orelse return self.fail(refusal.failed("invalid-record"), error.InvalidRecord);
+        const holding = inputs.holding_id orelse return self.fail(refusal.failed("invalid-record"), error.HoldingMissing);
+        const mark = inputs.mark_id orelse return self.fail(refusal.failed("invalid-record"), error.MarkMissing);
         if (comptime (builtin.os.tag == .macos or builtin.os.tag == .linux)) return self.claimCheckPty(facts, holding, mark);
-        const console = facts.console orelse return self.fail(refusal.failed("invalid-record"), error.InvalidRecord);
+        const console = facts.console orelse return self.fail(refusal.failed("invalid-record"), error.ConsoleMissing);
         const build = builds.find(console.open_console_sha256) orelse
             return self.fail(refusal.ineligible("unknown-console-build"), error.UnknownConsoleBuild);
         if (build.signal_format != console.signal_format or build.signal_format != builds.own.signal_format)
@@ -328,8 +331,17 @@ pub const Job = struct {
         self.outcome = .committed;
     }
 
-    pub fn failure(self: *const Job) Details {
-        return self.failed orelse refusal.failed("invalid-record");
+    /// The refusal a failed build answers, recorded in the Host's diagnostic log with the error
+    /// behind it: the one the engine's refusal stands for, or the build's `err`. Only the dispatch
+    /// thread calls it.
+    pub fn settleFailure(self: *const Job, err: anyerror) Details {
+        const details = self.failed orelse refusal.failed("invalid-record");
+        const step: refusal.Step = switch (self.source) {
+            .record => .restore,
+            .recovery => .recover,
+        };
+        refusal.record(step, details, @errorName(self.cause.err orelse err));
+        return details;
     }
 
     /// Returns what the build reserved once it failed.

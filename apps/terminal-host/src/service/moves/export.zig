@@ -50,7 +50,9 @@ pub const Phase = enum {
     settled,
 };
 
-const WorkerResult = union(enum) { record: []u8, refused: refusal.Details };
+const WorkerResult = union(enum) { record: []u8, refused: Refused };
+/// A refused export, with the error behind it when the encode failed.
+const Refused = struct { details: refusal.Details, cause: ?anyerror = null };
 
 pub const Export = struct {
     allocator: std.mem.Allocator,
@@ -180,13 +182,17 @@ fn work(self: *Export) void {
     const result: WorkerResult = result: {
         if (!self.settled) {
             const parked = self.runtime.parkForMove();
-            if (parked != .parked) break :result .{ .refused = refusal.park(parked) };
+            if (parked != .parked) break :result .{ .refused = .{ .details = refusal.park(parked) } };
         }
+        var cause: terminal_engine.runtime.HandoverCause = .{};
         const record = if (self.settled)
-            self.runtime.exportSettledHandover(self.allocator, self.inputs)
+            self.runtime.exportSettledHandover(self.allocator, self.inputs, &cause)
         else
-            self.runtime.exportHandover(self.allocator, self.inputs);
-        break :result if (record) |bytes| .{ .record = bytes } else |err| .{ .refused = refusal.exported(err) };
+            self.runtime.exportHandover(self.allocator, self.inputs, &cause);
+        break :result if (record) |bytes| .{ .record = bytes } else |err| .{ .refused = .{
+            .details = refusal.exported(err),
+            .cause = cause.err orelse err,
+        } };
     };
     self.mutex.lock();
     self.worker_result = result;
@@ -229,9 +235,12 @@ pub fn advance(env: Env, slot: *?*Export) void {
 pub fn settleWorker(env: Env, slot: *?*Export, result: WorkerResult) void {
     const self = slot.*.?;
     switch (result) {
-        .refused => |details| {
+        .refused => |refused| {
+            if (refused.cause) |err| {
+                if (refusal.isFailure(refused.details)) refusal.record(.@"export", refused.details, @errorName(err));
+            }
             rollback(env, self);
-            env.answers.failure(self.quiesce, details);
+            env.answers.failure(self.quiesce, refused.details);
             finish(env, slot);
         },
         .record => |bytes| {
@@ -257,12 +266,14 @@ pub fn settleRequest(env: Env, slot: *?*Export, result: Result) void {
             },
             // Nothing applied: discard the export and read on without the Keeper.
             .refused, .unsupported, .failed => {
+                refusal.record(.@"export", refusal.keeper(result), refusal.keeperCause(result));
                 rollback(env, self);
                 env.answers.failure(self.quiesce, refusal.keeper(result));
                 finish(env, slot);
             },
             // Possibly applied: the terminal stays stopped.
             else => {
+                refusal.record(.@"export", refusal.keeper(result), refusal.keeperCause(result));
                 self.phase = .stopped;
                 self.freeRecord();
                 env.answers.failure(self.quiesce, refusal.keeper(result));
@@ -371,8 +382,10 @@ fn settleResume(env: Env, slot: *?*Export, result: Result) void {
         .declined, .unknown => {},
     };
     // Any other answer counts as unanswered.
+    const details = refusal.keeper(if (result == .outcome) .unanswered else result);
+    refusal.record(.@"resume", details, refusal.keeperCause(result));
     self.phase = .stopped;
-    env.answers.failure(self.asked, refusal.keeper(if (result == .outcome) .unanswered else result));
+    env.answers.failure(self.asked, details);
     self.asked = null;
 }
 

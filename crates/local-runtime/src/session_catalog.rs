@@ -82,6 +82,7 @@ impl SessionChangeFailure {
 
 mod catalog;
 pub(crate) mod details;
+pub(crate) use catalog::HOST_FILES;
 pub use catalog::{NamedSessionEntry, SessionCatalog};
 pub use details::{SESSION_LABEL_LIMIT, SessionLabel};
 

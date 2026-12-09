@@ -335,7 +335,7 @@ test "export then import restores a busy shell exactly" {
         const busy = std.mem.indexOf(u8, capture.text(), flood) != null;
         capture.deinit();
         if (!busy) continue;
-        const record = try source.exportHandover(allocator, fixture.inputs);
+        const record = try source.exportHandover(allocator, fixture.inputs, null);
         defer allocator.free(record);
         var imported_output: ScriptedOutput = .{};
         var imported = try fixture.importScripted(record, &imported_output, &stand_in);
@@ -360,14 +360,14 @@ test "the corpus cut at every byte exports only at ground and each import fed th
         try source.pauseReader();
         if (!groundAt(cut)) {
             source_output.awaitReadThrough();
-            try std.testing.expectError(error.MidSequence, source.exportHandover(allocator, fixture.inputs));
+            try std.testing.expectError(error.MidSequence, source.exportHandover(allocator, fixture.inputs, null));
             refused += 1;
             try source.resumeReader();
             source_output.commit(cut_corpus[cut..]);
             continue;
         }
         try std.testing.expectEqual(ReaderParkWait.parked, source.awaitReaderParked(fixture.park_timeout_ns));
-        const record = try source.exportHandover(allocator, fixture.inputs);
+        const record = try source.exportHandover(allocator, fixture.inputs, null);
         defer allocator.free(record);
         try source.resumeReader();
         exported += 1;
@@ -392,14 +392,14 @@ test "a failed handover export is discarded and the reader reads on" {
     const runtime = try fixture.createScripted(&output, &stand_in, 80, 24);
     defer runtime.destroy();
     output.commit("\x1b]133;P\x1b\\before-export\x1b]133;B\x1b\\\x1b]52;c;aGFuZG92ZXI=\x1b\\\r\n");
-    try std.testing.expectError(error.NotParked, runtime.exportHandover(allocator, fixture.inputs));
+    try std.testing.expectError(error.NotParked, runtime.exportHandover(allocator, fixture.inputs, null));
 
     try fixture.park(runtime);
     const revision = harness.runtimeState(runtime).revision.load(.acquire);
     var failures: usize = 0;
     const record = while (true) : (failures += 1) {
         var failing: std.testing.FailingAllocator = .init(allocator, .{ .fail_index = failures });
-        if (runtime.exportHandover(failing.allocator(), fixture.inputs)) |record| break record else |err| {
+        if (runtime.exportHandover(failing.allocator(), fixture.inputs, null)) |record| break record else |err| {
             try std.testing.expectEqual(error.OutOfMemory, err);
             try std.testing.expectEqual(failing.allocated_bytes, failing.freed_bytes);
         }

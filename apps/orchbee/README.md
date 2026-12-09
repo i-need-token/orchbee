@@ -736,15 +736,16 @@ export](docs/native-cli-query.md#offline-schema-export) steps with a
 `.orchbee-diagnostics-<nonce>.tmp` sibling: the parent must exist and only a regular file is
 replaced. On macOS and Linux the bundle is created private to the user (mode `0600`).
 
-| Entry                     | Contents                                                                                                                         |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest.json`           | `orchbee.diagnostics.bundle` v1, creation time, each section's `included`, `absent` or `unavailable` state, omitted log lines    |
-| `versions.json`           | Product version, environment stem, release flag, cohort identity and artifact digests, and whether each Session runs this Server |
-| `system.json`             | Operating system, architecture, Windows product and build or macOS version, locale and its variable, and a closed terminal token |
-| `config-check.json`       | The `config check` document                                                                                                      |
-| `sessions.json`           | The `session list` document with states, each display name replaced by `<label>`                                                 |
-| `config.toml`             | The settings file, redacted                                                                                                      |
-| `logs/<YYYY-MM-DD>.jsonl` | Well-formed records of today's daily log and the six before it                                                                   |
+| Entry                                  | Contents                                                                                                                                                                                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`                        | `orchbee.diagnostics.bundle` v1, creation time, each section's `included`, `absent` or `unavailable` state, omitted log lines, omitted Host record lines, and Host record files that exist but could not be read                                         |
+| `versions.json`                        | Product version, environment stem, release flag, cohort identity and artifact digests, and whether each Session runs this Server                                                                                                                         |
+| `system.json`                          | Operating system, architecture, Windows product and build or macOS version, locale and its variable, and a closed terminal token                                                                                                                         |
+| `config-check.json`                    | The `config check` document                                                                                                                                                                                                                              |
+| `sessions.json`                        | The `session list` document with states, each display name replaced by `<label>`                                                                                                                                                                         |
+| `config.toml`                          | The settings file, redacted                                                                                                                                                                                                                              |
+| `logs/<YYYY-MM-DD>.jsonl`              | Well-formed records of today's daily log and the six before it                                                                                                                                                                                           |
+| `hosts/<session>/<host folder>/<file>` | For each Session, by its name, the [fatal records and diagnostic logs](../terminal-host/docs/runtime-model.md#fatal-record-and-diagnostic-log) its Terminal Hosts and Keepers left in `host` to `host-3`, each line kept only when it is a closed record |
 
 Every carried document passes the
 [redaction rules](../../crates/local-runtime/README.md#diagnostic-bundle-redaction): commands,

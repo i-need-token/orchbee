@@ -1,6 +1,6 @@
 //! The Host's diagnostic log: closed JSON lines in `<runtime_directory>/host-diagnostics.jsonl`,
-//! for faults the Host survives. A line names its event and carries numbers only; never program
-//! output, titles, paths or peer bytes. The file starts over when it would pass
+//! for faults the Host survives. A line names its event and carries closed tokens and numbers
+//! only; never program output, titles, paths or peer bytes. The file starts over when it would pass
 //! `max_file_bytes`, so it stays bounded for the life of the Session.
 //!
 //! The dispatch thread owns the log: it arms it and writes every line. Other threads only count,
@@ -17,7 +17,8 @@ pub const max_file_bytes: u32 = 256 * 1024;
 /// A dispatch turn longer than this is recorded.
 pub const slow_turn_threshold_ns: u64 = 250 * std.time.ns_per_ms;
 /// Each slow-turn kind, the dropped-reply count, accept failures, refused runtime observations,
-/// and deferred event-delivery passes are recorded at most once per window.
+/// deferred event-delivery passes, and each move step's failures are recorded at most once per
+/// window.
 pub const rate_window_ns: u64 = 60 * std.time.ns_per_s;
 const max_line_bytes = 320;
 const rate_slots = 32;
@@ -34,6 +35,9 @@ pub const Turn = union(enum) {
         };
     }
 };
+
+/// The step of a move between Hosts whose failure a `move-failed` line names.
+pub const MoveStep = enum { @"export", @"resume", import, restore, recover, claim };
 
 const RateSlot = struct {
     key: u32,
@@ -70,6 +74,7 @@ var dropped_recorded_at_ns: ?u64 = null;
 var accept_failures: Windowed = .{};
 var observation_refusals: Windowed = .{};
 var deferred_event_passes: Windowed = .{};
+var move_failures: [@typeInfo(MoveStep).@"enum".fields.len]Windowed = @splat(.{});
 var connections_beyond_bounds = std.atomic.Value(u64).init(0);
 var replies_not_taken = std.atomic.Value(u64).init(0);
 var recorded_beyond_bounds: u64 = 0;
@@ -153,7 +158,7 @@ pub fn acceptFailure(failure: AcceptFailure) void {
     var writer: std.Io.Writer = .fixed(&buffer);
     writer.print(
         "{{\"time_unix_ms\":{d},\"event\":\"accept-failure\",\"error\":\"{s}\",\"system_code\":",
-        .{ record_file.unixMilliseconds(), identifierOrUnnamed(failure.error_name) },
+        .{ record_file.unixMilliseconds(), tokenOrUnnamed(failure.error_name) },
     ) catch return;
     writeOptionalCode(&writer, failure.system_code) catch return;
     writer.writeAll(",\"renew_system_code\":") catch return;
@@ -174,7 +179,7 @@ pub fn terminalFailed(failure: []const u8) void {
     const line = std.fmt.bufPrint(
         &buffer,
         "{{\"time_unix_ms\":{d},\"event\":\"terminal-failed\",\"failure\":\"{s}\"}}\n",
-        .{ record_file.unixMilliseconds(), identifierOrUnnamed(failure) },
+        .{ record_file.unixMilliseconds(), tokenOrUnnamed(failure) },
     ) catch return;
     writeLine(line);
 }
@@ -192,8 +197,8 @@ pub fn observationRefused(error_name: []const u8, phase: []const u8) void {
         "{{\"time_unix_ms\":{d},\"event\":\"observation-refused\",\"error\":\"{s}\",\"phase\":\"{s}\",\"suppressed\":{d}}}\n",
         .{
             record_file.unixMilliseconds(),
-            identifierOrUnnamed(error_name),
-            identifierOrUnnamed(phase),
+            tokenOrUnnamed(error_name),
+            tokenOrUnnamed(phase),
             observation_refusals.suppressed,
         },
     ) catch return;
@@ -213,7 +218,7 @@ pub fn eventsDeferred(error_name: []const u8) void {
         "{{\"time_unix_ms\":{d},\"event\":\"events-deferred\",\"error\":\"{s}\",\"suppressed\":{d}}}\n",
         .{
             record_file.unixMilliseconds(),
-            identifierOrUnnamed(error_name),
+            tokenOrUnnamed(error_name),
             deferred_event_passes.suppressed,
         },
     ) catch return;
@@ -221,8 +226,44 @@ pub fn eventsDeferred(error_name: []const u8) void {
     writeLine(line);
 }
 
-fn identifierOrUnnamed(name: []const u8) []const u8 {
-    return if (isIdentifier(name)) name else "Unnamed";
+/// A move step that failed and what the Host answered for it.
+pub const MoveFailure = struct {
+    step: MoveStep,
+    /// The failure code the Worker receives, such as `move-failed` or `resource-exhausted`.
+    code: []const u8,
+    /// The reason the Worker receives, such as `unrepresentable` or `invalid-record`; null when
+    /// the code carries none.
+    reason: ?[]const u8,
+    /// What the answer stands for: the name of the error behind it, such as the one Ghostty's
+    /// snapshot encode or decode returned, or for a Keeper request the Keeper link's result.
+    cause: []const u8,
+};
+
+/// Records a move step that failed, at most once per step per window.
+pub fn moveFailed(failure: MoveFailure) void {
+    if (path == null) return;
+    const now = nowNs();
+    const window = &move_failures[@intFromEnum(failure.step)];
+    if (!window.allows(now)) return;
+    var buffer: [max_line_bytes]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&buffer);
+    writer.print(
+        "{{\"time_unix_ms\":{d},\"event\":\"move-failed\",\"step\":\"{s}\",\"code\":\"{s}\",\"reason\":",
+        .{ record_file.unixMilliseconds(), @tagName(failure.step), tokenOrUnnamed(failure.code) },
+    ) catch return;
+    if (failure.reason) |reason| {
+        writer.print("\"{s}\"", .{tokenOrUnnamed(reason)}) catch return;
+    } else writer.writeAll("null") catch return;
+    writer.print(
+        ",\"error\":\"{s}\",\"suppressed\":{d}}}\n",
+        .{ tokenOrUnnamed(failure.cause), window.suppressed },
+    ) catch return;
+    window.recorded(now);
+    writeLine(writer.buffered());
+}
+
+fn tokenOrUnnamed(name: []const u8) []const u8 {
+    return if (isToken(name)) name else "Unnamed";
 }
 
 fn writeOptionalCode(writer: *std.Io.Writer, code: ?u32) std.Io.Writer.Error!void {
@@ -230,11 +271,12 @@ fn writeOptionalCode(writer: *std.Io.Writer, code: ?u32) std.Io.Writer.Error!voi
     return writer.writeAll("null");
 }
 
-/// Error names come from the Host's own code; anything else is dropped rather than written.
-fn isIdentifier(name: []const u8) bool {
+/// Error names, phases and wire tokens come from the Host's own code; anything else is dropped
+/// rather than written.
+fn isToken(name: []const u8) bool {
     if (name.len == 0 or name.len > 64) return false;
     for (name) |byte| switch (byte) {
-        'A'...'Z', 'a'...'z', '0'...'9', '_' => {},
+        'A'...'Z', 'a'...'z', '0'...'9', '_', '-' => {},
         else => return false,
     };
     return true;

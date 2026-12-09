@@ -8,6 +8,8 @@
 //! query. Comments never reach the bundle, since settings are written again from their values.
 mod archive;
 pub use archive::diagnostic_archive;
+mod host_records;
+pub use host_records::{HostRecords, host_records};
 mod redaction;
 pub use redaction::DiagnosticRedactor;
 mod settings;

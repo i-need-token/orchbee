@@ -1310,6 +1310,14 @@ starting over when it would pass 256 KiB:
 - `events-deferred`: `error` (the Host's own error name) and `suppressed` (the failed passes since
   the previous line that were not written), when an event-delivery pass fails and leaves its events
   for the next pass, at most once a minute.
+- `move-failed`: `step` (`export`, `resume`, `import`, `restore`, `recover` or `claim`), `code` and
+  `reason` (the failure code and reason, or `null`, the Worker receives, such as `move-failed` and
+  `unrepresentable` or `invalid-record`), `error` (what the answer stands for: the Host's or
+  Ghostty's own error name, such as the snapshot encode or decode error behind `unrepresentable` or
+  `invalid-record`, or for a Keeper request the Keeper link's result, such as `unanswered` or
+  `declined`), and `suppressed` (that step's failures since its previous line that were not
+  written), at most once a minute per step. An export that refuses a terminal that cannot move, or
+  cannot move yet, writes nothing.
 - `connections-dropped`, the Keeper's only: `beyond_bounds` (connections closed at once beyond its
   bounds) and `reply_not_taken` (connections closed because their peer did not take a reply within
   2 s), each counted since the previous line, at most once a minute.
@@ -1318,8 +1326,8 @@ Every line also carries `time_unix_ms` and `event`. Only the dispatch thread wri
 count dropped replies atomically. The Keeper's log is `keeper-diagnostics.jsonl`, written only by
 its listener thread, which also records `accept-failure`; its connection threads count dropped
 connections atomically. These files, with an earlier Host's record, stay after the Host exits, for
-diagnosis, and named Session deletion removes the Host's with the rest of the Session's runtime
-folder.
+diagnosis; a [diagnostic bundle](../../orchbee/README.md#diagnostic-bundle) carries them, and named
+Session deletion removes the Host's with the rest of the Session's runtime folder.
 
 ### Keeper
 

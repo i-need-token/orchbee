@@ -62,13 +62,14 @@ pub fn Type(comptime Runtime: type) type {
         }
 
         /// Encodes the terminal's record while its reader is parked at ground. A refusal or failure
-        /// changes nothing.
+        /// changes nothing; `cause` keeps the error an `Unrepresentable` stands for.
         pub fn exportHandover(
             self: *Runtime,
             allocator: std.mem.Allocator,
             inputs: handover_export.Inputs,
+            cause: ?*handover_export.Cause,
         ) handover_export.Error![]u8 {
-            return handover_export.exportRecord(stateFrom(self), allocator, inputs);
+            return handover_export.exportRecord(stateFrom(self), allocator, inputs, cause);
         }
 
         /// Encodes a settled terminal's record, which needs no park: no byte follows.
@@ -76,13 +77,15 @@ pub fn Type(comptime Runtime: type) type {
             self: *Runtime,
             allocator: std.mem.Allocator,
             inputs: handover_export.Inputs,
+            cause: ?*handover_export.Cause,
         ) handover_export.Error![]u8 {
-            return handover_export.exportSettledRecord(stateFrom(self), allocator, inputs);
+            return handover_export.exportSettledRecord(stateFrom(self), allocator, inputs, cause);
         }
 
-        /// Decodes and checks `record` and builds its engine, which runs no worker yet.
-        pub fn prepareImport(allocator: std.mem.Allocator, record: []const u8) !handover_restore.Prepared {
-            return handover_restore.prepare(allocator, record);
+        /// Decodes and checks `record` and builds its engine, which runs no worker yet; `cause`
+        /// keeps the error an `InvalidRecord` stands for.
+        pub fn prepareImport(allocator: std.mem.Allocator, record: []const u8, cause: ?*handover_export.Cause) !handover_restore.Prepared {
+            return handover_restore.prepare(allocator, record, cause);
         }
 
         /// Builds a recovered terminal's fresh engine, which runs no worker yet; `startImport`

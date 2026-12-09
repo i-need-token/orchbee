@@ -429,7 +429,7 @@ fn settleOutcome(aggregate: *Aggregate, creation: *Creation, outcome: BuildOutco
             creation.reply.deinit();
             switch (creation.work) {
                 .restore => |job| {
-                    const failure = job.failure();
+                    const failure = job.settleFailure(err);
                     job.abandon(aggregate);
                     return failureReply(creation, failure);
                 },
