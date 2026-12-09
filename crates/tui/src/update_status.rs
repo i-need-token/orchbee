@@ -28,11 +28,19 @@ pub enum SessionWait {
     Clients,
     /// A Terminal Host must be replaced, which restarts every terminal: the person decides.
     HostRequired,
-    /// A failed move stopped moving terminals off a Terminal Host older than the Session's Worker,
-    /// so they still run on an older version; a restart's Worker moves them again.
-    MovesStopped,
     /// Another reason, such as the restart failing.
     Other,
+}
+
+/// The product terminals the Session's Worker left on Terminal Hosts older than it once its moves
+/// ended, while the Session runs the store's active version, so no Update moves them: each keeps
+/// running there until the person restarts it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LeftTerminals {
+    /// The terminals as the Workbench binds them, in the order the Session listed them.
+    pub terminals: Vec<orchbee_workbench_protocol::TerminalId>,
+    /// The oldest version of the Hosts they run on.
+    pub version: String,
 }
 
 /// What a click on Update came to, or what its restart reached since.
@@ -48,17 +56,15 @@ pub enum UpdateSwitch {
     Started,
     /// The Session's Server and Worker restart for the active version, keeping every terminal.
     Restarting,
-    /// A Terminal Host of the Session must be replaced, which restarts the terminals: the TUI asks
-    /// the person, and only a confirmed `Updater::replace_host` goes on. `Some` counts the
-    /// terminals that could not move once the Session runs the new version.
-    HostReplacement(Option<u32>),
+    /// A Terminal Host of the Session must be replaced before the restart, which restarts every
+    /// terminal: the TUI asks the person, and only a confirmed `Updater::replace_host` goes on.
+    HostReplacement,
     /// The Session runs an older version than this Client, which moves it onto its own version,
     /// keeping every terminal.
     SessionUpdating,
     /// The Session runs this Client's version now.
     SessionUpdated,
-    /// The Session still runs an older version, or a failed move left terminals on an older
-    /// Terminal Host; Update offers the move again.
+    /// The Session still runs an older version; Update offers the move again.
     SessionWaiting(SessionWait),
 }
 

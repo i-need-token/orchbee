@@ -835,8 +835,8 @@ impl ClientView {
             crate::update_status::UpdateSwitch::SessionWaiting(wait) => {
                 Notice::SessionUpdateWaiting(wait)
             }
-            crate::update_status::UpdateSwitch::HostReplacement(staying) => {
-                self.machines.ask_host_replacement(staying);
+            crate::update_status::UpdateSwitch::HostReplacement => {
+                self.machines.ask_host_replacement();
                 return;
             }
             crate::update_status::UpdateSwitch::Restarting => Notice::UpdateRestarting,

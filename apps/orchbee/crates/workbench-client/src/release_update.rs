@@ -7,13 +7,14 @@
 //! version asks for it, keeping every terminal; see [`restart`]. A TUI that joined a Session running
 //! an older version also moves that Session onto its own version by itself, keeping every terminal,
 //! and Update offers the move again only when it could not happen. Once the Session runs this
-//! version, the moves of terminals off older Terminal Hosts are watched for a while, and Update offers
-//! the move again when a failed move stopped them with terminals left there. About's Check
+//! version, the moves of terminals off older Terminal Hosts are watched until they end, and the
+//! terminals they left there are reported once the Session runs the store's active version; no
+//! Update offers a move for them, and nothing restarts the Session for them. About's Check
 //! for updates asks the Session Server to run its update job now; see [`check`].
 
 use crate::background_thread::BackgroundThread;
 use crate::localization::Locale;
-use crate::update_status::{SessionWait, UpdateCheck, UpdateSwitch};
+use crate::update_status::{LeftTerminals, SessionWait, UpdateCheck, UpdateSwitch};
 pub(crate) use check::{CheckContext, unavailable_without_updater};
 use orchbee_connection_handshake::{COMPATIBILITY_WINDOW, Generation, GenerationRange};
 use orchbee_local_runtime::{ActiveRelease, EnvironmentKind};
@@ -111,7 +112,8 @@ enum SessionMove {
     #[default]
     Untried,
     Running(restart::Job),
-    /// The Session runs this Client's version, and its moves off older Hosts are watched.
+    /// The Session runs this Client's version, and its moves off older Hosts are watched until
+    /// they end.
     Watching(restart::Job),
     /// The Session moved, and its moves are watched once this connection reads its new version.
     Rewatch,
@@ -136,10 +138,11 @@ pub struct Updater {
     store_read: bool,
     /// The restart a click started, with the version it leaves for.
     restart: Option<(String, restart::Job)>,
-    /// The version a Host replacement leaves for while the person has not answered, and whether
-    /// the Session already runs it.
-    replacing: Option<(String, bool)>,
+    /// The version a Host replacement leaves for while the person has not answered.
+    replacing: Option<String>,
     session_move: SessionMove,
+    /// The terminals the moves left on older Hosts, until the Workbench takes them.
+    left: Option<LeftTerminals>,
 }
 
 /// The version a click chose to leave for, readable after the TUI that owns the [`Updater`] ended.
@@ -186,6 +189,7 @@ impl Updater {
             restart: None,
             replacing: None,
             session_move: SessionMove::Untried,
+            left: None,
         }
     }
 
@@ -207,6 +211,7 @@ impl Updater {
             restart: None,
             replacing: None,
             session_move: SessionMove::Untried,
+            left: None,
         };
         updater.observe(Some(ActiveRelease {
             version: version.to_owned(),
@@ -279,8 +284,8 @@ impl Updater {
     /// Moves the local Session `session` onto this Client's version by itself, once, when it runs
     /// `older`, an older version; [`Self::take_restart`] reports the move, which keeps every
     /// terminal. A Session that runs this version, first or after such a move, has its moves of
-    /// terminals off older Hosts watched once, and [`Self::take_restart`] reports when a failed move
-    /// stopped them.
+    /// terminals off older Hosts watched once, and [`Self::take_left_terminals`] hands over the
+    /// terminals they left there.
     pub(crate) fn move_older_session(&mut self, older: bool, session: Option<&str>) {
         let job = match self.session_move {
             SessionMove::Untried if older => session.and_then(restart::Job::move_session),
@@ -342,7 +347,7 @@ impl Updater {
         match self.session_move {
             SessionMove::Waiting(SessionWait::HostRequired) => {
                 self.session_move = SessionMove::Asking;
-                return UpdateSwitch::HostReplacement(None);
+                return UpdateSwitch::HostReplacement;
             }
             SessionMove::Waiting(_) => {
                 if let Some(job) = session.and_then(restart::Job::move_session) {
@@ -376,14 +381,17 @@ impl Updater {
                     self.leaving.set(version);
                     UpdateSwitch::Leave
                 }
-                restart::Progress::Waiting | restart::Progress::Refused(_) => {
+                restart::Progress::Waiting
+                | restart::Progress::Refused(_)
+                // Only a watch of the moves reports terminals left.
+                | restart::Progress::Left(_) => {
                     self.restart = None;
                     UpdateSwitch::Waiting
                 }
-                restart::Progress::HostRequired(staying) => {
+                restart::Progress::HostRequired => {
                     let (version, _) = self.restart.take()?;
-                    self.replacing = Some((version, staying.is_some()));
-                    UpdateSwitch::HostReplacement(staying)
+                    self.replacing = Some(version);
+                    UpdateSwitch::HostReplacement
                 }
             })
         }
@@ -391,30 +399,23 @@ impl Updater {
 
     /// The next report of an older Session's move, once. A move that left terminals on a Host it
     /// must replace still moved the Session; those terminals keep running on their Host, and the
-    /// moves are watched once the Session runs this version. A watch reports only moves a failed
-    /// move stopped.
+    /// moves are watched once the Session runs this version. A watch reports nothing here: the
+    /// terminals it found left wait for [`Self::take_left_terminals`].
     fn take_session_move(&mut self) -> Option<UpdateSwitch> {
         if let SessionMove::Watching(job) = &self.session_move {
-            let stopped = matches!(
-                job.poll()?,
-                restart::Progress::Refused(SessionWait::MovesStopped)
-            );
-            self.session_move = if stopped {
-                SessionMove::Waiting(SessionWait::MovesStopped)
-            } else {
-                SessionMove::Done
-            };
-            return stopped.then_some(UpdateSwitch::SessionWaiting(SessionWait::MovesStopped));
+            if let restart::Progress::Left(left) = job.poll()? {
+                self.left = Some(left);
+            }
+            self.session_move = SessionMove::Done;
+            return None;
         }
         let SessionMove::Running(job) = &self.session_move else {
             return None;
         };
         let (next, report) = match job.poll()? {
             restart::Progress::Restarting => return Some(UpdateSwitch::SessionUpdating),
-            restart::Progress::Leave | restart::Progress::HostRequired(Some(_)) => {
-                (SessionMove::Rewatch, UpdateSwitch::SessionUpdated)
-            }
-            restart::Progress::HostRequired(None) => (
+            restart::Progress::Leave => (SessionMove::Rewatch, UpdateSwitch::SessionUpdated),
+            restart::Progress::HostRequired => (
                 SessionMove::Waiting(SessionWait::HostRequired),
                 UpdateSwitch::SessionWaiting(SessionWait::HostRequired),
             ),
@@ -422,7 +423,8 @@ impl Updater {
                 SessionMove::Waiting(wait),
                 UpdateSwitch::SessionWaiting(wait),
             ),
-            restart::Progress::Waiting => (
+            // Only a watch of the moves reports terminals left.
+            restart::Progress::Waiting | restart::Progress::Left(_) => (
                 SessionMove::Waiting(SessionWait::Other),
                 UpdateSwitch::SessionWaiting(SessionWait::Other),
             ),
@@ -431,40 +433,39 @@ impl Updater {
         Some(report)
     }
 
+    /// The terminals the moves left on older Hosts, once, while the Session runs the store's
+    /// active version: with a newer version active, Update offers that version instead, and its
+    /// Worker moves them again.
+    pub(crate) fn take_left_terminals(&mut self) -> Option<LeftTerminals> {
+        if matches!(self.control, UpdateControl::Ready { .. }) {
+            return None;
+        }
+        self.left.take()
+    }
+
     /// The person's answer to [`UpdateSwitch::HostReplacement`]. Confirmed, it stops the local
     /// Session whose runtime folder is `runtime` and reports through [`Self::take_restart`] as a
-    /// restart does. Declined once the Session runs the new version, the terminals that could not
-    /// move stay on their Host and the TUI leaves for that version; declined before, or with no
-    /// question asked, nothing changes and the update waits. Answers [`UpdateSwitch::Started`]
-    /// when a job started, else what to say instead.
+    /// restart does; declined, or with no question asked, nothing changes and the update waits.
+    /// Answers [`UpdateSwitch::Started`] when a job started, else what to say instead.
     pub(crate) fn replace_host(
         &mut self,
         confirmed: bool,
         runtime: Option<&std::path::Path>,
     ) -> UpdateSwitch {
-        {
-            if matches!(self.session_move, SessionMove::Asking) {
-                return self.replace_host_for_move(confirmed, runtime);
-            }
-            let Some((version, restarted)) = self.replacing.take() else {
-                return UpdateSwitch::Waiting;
-            };
-            if !confirmed && restarted {
-                let Some(job) = restart::Job::leave() else {
-                    return UpdateSwitch::Waiting;
-                };
-                self.restart = Some((version, job));
-                return UpdateSwitch::Started;
-            }
-            let Some(job) = runtime
-                .filter(|_| confirmed)
-                .and_then(|runtime| restart::Job::replace_host(runtime.to_owned()))
-            else {
-                return UpdateSwitch::Waiting;
-            };
-            self.restart = Some((version, job));
-            UpdateSwitch::Started
+        if matches!(self.session_move, SessionMove::Asking) {
+            return self.replace_host_for_move(confirmed, runtime);
         }
+        let Some(version) = self.replacing.take() else {
+            return UpdateSwitch::Waiting;
+        };
+        let Some(job) = runtime
+            .filter(|_| confirmed)
+            .and_then(|runtime| restart::Job::replace_host(runtime.to_owned()))
+        else {
+            return UpdateSwitch::Waiting;
+        };
+        self.restart = Some((version, job));
+        UpdateSwitch::Started
     }
 
     /// The person's answer when moving an older Session restarts every terminal. Confirmed, it

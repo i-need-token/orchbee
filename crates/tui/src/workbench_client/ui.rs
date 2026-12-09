@@ -1035,6 +1035,11 @@ impl<'a> WorkbenchClientView<'a> {
             | (
                 WorkbenchClientNotice::ConfirmationAllowed(_),
                 context @ NoticeContext::Confirmation(_),
+            )
+            | (
+                WorkbenchClientNotice::TerminalsLeft(_)
+                | WorkbenchClientNotice::TerminalsNotRestarted(_),
+                context @ NoticeContext::HostVersion(_),
             ) => Some(context),
             _ => None,
         }

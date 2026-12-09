@@ -59,6 +59,12 @@ pub(crate) enum WorkbenchClientNotice {
     TerminalLimitReached,
     /// A Change machine the Server refused; nothing changed.
     MachineChangeFailed,
+    /// The Session's moves left this many terminals on Terminal Hosts older than it, while it runs
+    /// the store's active version; its context names the oldest Host's version.
+    TerminalsLeft(u32),
+    /// This many of the terminals Restart terminals… restarted did not restart; its context names
+    /// the version they keep running on.
+    TerminalsNotRestarted(u32),
     DuplicatePending,
     DuplicateNotStarted,
     DuplicateOutcomeUnknown,
@@ -189,6 +195,8 @@ pub(crate) enum NoticeContext {
     ConfiguredCommand(String),
     /// The command or path of a confirmation Orchbee answered.
     Confirmation(String),
+    /// The version of the Terminal Hosts a notice about terminals left on them names.
+    HostVersion(String),
 }
 
 /// Bounded launch facts for a failed member; no command arguments or environment.

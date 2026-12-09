@@ -263,13 +263,24 @@ rejoins with every terminal restarted. A newer version in the store takes the ro
 
 A local Session that runs the TUI's version, from the start or once such a move succeeded, can
 still run terminals on a Terminal Host of an older version. Its own `orchbee` then reads
-`status server` every two seconds, for at most three minutes, while the answer lists
-[`server.moves`](native-runtime-status.md#status-server) without `stopped`. Once a failed move
-stopped them with terminals left there, the status line says Some terminals still run on an older
-Orchbee because moving them to this version stopped after a failure. Choose Update to try again.
-(`部分终端仍在旧版 Orchbee 上运行，因为转移到此版本时出错而停止了。选择“更新”重试。`), and the
-Update row and control offer the move as above: choosing it runs `server restart`, whose new Worker
-moves them again.
+`status server` every two seconds for three minutes, then every fifteen, for at most twelve
+minutes, while [`server.moves`](native-runtime-status.md#status-server) says `running`. Once the
+moves end, `stopped` or `settled`, with terminals in `left`, and the Session runs the store's active
+version, the status line says {count} terminals still run on Orchbee {version}. They keep running;
+restart them to use this version. (`有 {count} 个终端仍在 Orchbee {version} 上运行。它们会继续运行；重启后即可使用当前版本。`),
+naming the oldest Host's version, until the person's next action. No Update is offered for them and
+nothing restarts the Session, whose Worker does not move them again. The global Restart terminals…
+row (`重启这些终端…`), identity `orchbee.native.update.restart-left-terminals`, with no default key,
+appears while such terminals still run, no Update is offered and no machine change runs. It asks
+Restart these {count} terminals? (`重启这 {count} 个终端？`), listing up to eight by their Tab's
+label, then, where the Tab holds more than that terminal, its pane title or its own name, and
+counting the rest, then says Each one starts again in its folder on Orchbee {version}. The program
+running in it ends. Restart, armed as a move's question, places each terminal on This computer
+again, one at a time, without asking whether it is idle, which restarts it in its folder on the
+Session's own Host; Cancel closes the question and leaves the row offered.
+Restarts that fail say {count} terminals couldn't restart. They keep running on Orchbee {version}.
+(`有 {count} 个终端未能重启，它们仍在 Orchbee {version} 上运行。`). With a newer version active, the
+Update row offers it instead, and that version's Worker moves those terminals again.
 
 Each displayed chord occupies a separate right-aligned slot after the navigation track and localized
 label, with at least one blank cell between the label and chord. The chord remains complete;

@@ -132,17 +132,91 @@ impl Locale {
         }
     }
 
-    /// The question's sentence once the Session runs the new version and `count` terminals could
-    /// not move from a Host it must replace: a restart of the Session restarts every terminal.
-    pub(crate) fn host_replacement_staying(self, count: u32) -> String {
+    /// The notice once the Session's moves left `count` terminals on Hosts as old as `version`
+    /// while the Session runs the store's active version.
+    pub(crate) fn terminals_left(self, count: u32, version: &str) -> String {
         match (self, count) {
-            (Self::EnUs, 1) => "1 terminal couldn't move to this update. Restarting the Session restarts every terminal in its folder, and the programs running in them end. Cancel keeps that terminal running on the previous version.".to_owned(),
+            (Self::EnUs, 1) => format!(
+                "1 terminal still runs on Orchbee {version}. It keeps running; restart it to use this version."
+            ),
             (Self::EnUs, _) => format!(
-                "{count} terminals couldn't move to this update. Restarting the Session restarts every terminal in its folder, and the programs running in them end. Cancel keeps those terminals running on the previous version."
+                "{count} terminals still run on Orchbee {version}. They keep running; restart them to use this version."
             ),
             (Self::ZhCn, _) => format!(
-                "有 {count} 个终端无法转移到此更新。重启会话会让每个终端在原来的文件夹中重新启动，其中运行的程序会结束。取消则让这些终端继续在旧版本上运行。"
+                "有 {count} 个终端仍在 Orchbee {version} 上运行。它们会继续运行；重启后即可使用当前版本。"
             ),
+        }
+    }
+
+    /// The notice's shorter form, which keeps the outcome; without the Hosts' version it names an
+    /// older Orchbee.
+    pub(crate) fn terminals_left_shorter(self, count: u32, version: Option<&str>) -> String {
+        let hosts = match (self, version) {
+            (_, Some(version)) => format!("Orchbee {version}"),
+            (Self::EnUs, None) => "an older Orchbee".to_owned(),
+            (Self::ZhCn, None) => "旧版 Orchbee".to_owned(),
+        };
+        match (self, count) {
+            (Self::EnUs, 1) => format!("1 terminal still runs on {hosts}."),
+            (Self::EnUs, _) => format!("{count} terminals still run on {hosts}."),
+            (Self::ZhCn, _) => format!("有 {count} 个终端仍在 {hosts} 上运行。"),
+        }
+    }
+
+    /// The title of the question Restart terminals… asks before `count` terminals left on older
+    /// Hosts restart.
+    pub(crate) fn left_restart_title(self, count: usize) -> String {
+        match (self, count) {
+            (Self::EnUs, 1) => "Restart this terminal?".to_owned(),
+            (Self::EnUs, _) => format!("Restart these {count} terminals?"),
+            (Self::ZhCn, _) => format!("重启这 {count} 个终端？"),
+        }
+    }
+
+    /// What that restart does, a sentence a line: each terminal starts again on `version`, the
+    /// Session's.
+    pub(crate) fn left_restart_sentences(self, version: &str) -> Vec<String> {
+        match self {
+            Self::EnUs => vec![
+                format!("Each one starts again in its folder on Orchbee {version}."),
+                "The program running in it ends.".to_owned(),
+            ],
+            Self::ZhCn => vec![format!(
+                "每个终端会在原来的文件夹中以 Orchbee {version} 重新启动，其中正在运行的程序会结束。"
+            )],
+        }
+    }
+
+    /// The row after the names that question lists, counting the `count` it does not.
+    pub(crate) fn left_restart_more(self, count: usize) -> String {
+        match self {
+            Self::EnUs => format!("and {count} more"),
+            Self::ZhCn => format!("还有 {count} 个"),
+        }
+    }
+
+    /// The notice once `count` of those restarts failed, so those terminals keep running on
+    /// Orchbee `version`.
+    pub(crate) fn terminals_not_restarted(self, count: u32, version: &str) -> String {
+        match (self, count) {
+            (Self::EnUs, 1) => {
+                format!("1 terminal couldn't restart. It keeps running on Orchbee {version}.")
+            }
+            (Self::EnUs, _) => format!(
+                "{count} terminals couldn't restart. They keep running on Orchbee {version}."
+            ),
+            (Self::ZhCn, _) => {
+                format!("有 {count} 个终端未能重启，它们仍在 Orchbee {version} 上运行。")
+            }
+        }
+    }
+
+    /// That notice's shorter form, which keeps the outcome.
+    pub(crate) fn terminals_not_restarted_shorter(self, count: u32) -> String {
+        match (self, count) {
+            (Self::EnUs, 1) => "1 terminal couldn't restart.".to_owned(),
+            (Self::EnUs, _) => format!("{count} terminals couldn't restart."),
+            (Self::ZhCn, _) => format!("有 {count} 个终端未能重启。"),
         }
     }
 

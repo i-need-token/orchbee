@@ -6,14 +6,15 @@
 //! out a restart that keeps terminals: the person confirms first, and the confirmed replacement stops
 //! the Session through this TUI's own connection, so the active version starts it again with every
 //! terminal restarted from the Session's final capture. A Host that version must replace but whose
-//! terminals its Worker moves asks only once the moves settle, about the terminals left on it.
+//! terminals its Worker moves asks nothing: the TUI leaves for that version, whose own watch
+//! reports the terminals the moves leave on it.
 //!
 //! A TUI that joined a Session running an older version moves it onto its own version the same
 //! way, with its own program and whatever the Session's tier says, since that tier reads the
 //! store's active version, which a macOS bundle may still be installing. A Host that version must
 //! replace asks first, and the confirmed replacement starts the Session again with this program.
 //! Once the Session runs this version, its own program watches the moves of terminals off older
-//! Hosts for a while, and reports when a failed move stopped them.
+//! Hosts until they end, and reports the terminals they left there, which keep running.
 use super::SessionWait;
 use crate::background_thread::BackgroundThread;
 use orchbee_local_client_protocol::{
@@ -43,17 +44,19 @@ const STOP_REQUEST_BUDGET: Duration = Duration::from_secs(10);
 /// How long a replacement waits for the stop to end: the Server spends at most 60 seconds on one
 /// attempt, then writes its record.
 const STOP_BUDGET: Duration = Duration::from_secs(75);
-/// How often the moves off a Host the active version must replace are read: the Worker moves one
-/// idle terminal per two-second turn.
-const SETTLE_PERIOD: Duration = Duration::from_secs(2);
-/// How long the count of terminals left on such Hosts stays unchanged before the rest count as
-/// unable to move.
-const SETTLE_STEADY: Duration = Duration::from_secs(6);
-/// How long the moves may take before the terminals left are asked about.
-const SETTLE_BUDGET: Duration = Duration::from_secs(180);
+/// How often the moves off older Hosts are read: the Worker moves one idle terminal per two-second
+/// turn.
+const WATCH_PERIOD: Duration = Duration::from_secs(2);
+/// How long the moves are read that often; a terminal still waiting after it waits for its program
+/// to go quiet, so the moves are read less often.
+const WATCH_BRISK: Duration = Duration::from_secs(180);
+const WATCH_SLOW_PERIOD: Duration = Duration::from_secs(15);
+/// How long the moves may run before the watch ends without a report: past the ten minutes the
+/// Worker waits for a terminal that keeps getting input.
+const WATCH_BUDGET: Duration = Duration::from_secs(12 * 60);
 
 /// What the job reports, in order.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum Progress {
     /// The restart started; the Session is unavailable for a moment.
     Restarting,
@@ -62,13 +65,13 @@ pub(super) enum Progress {
     /// Nothing changed; the update waits for the Session to move.
     Waiting,
     /// The Session refused to move onto this Client's version, for the reason named; only an
-    /// older Session's move reports it, and a watch of the moves reports that they stopped.
+    /// older Session's move reports it.
     Refused(SessionWait),
-    /// A Terminal Host of the Session must be replaced, which restarts its terminals: the person
-    /// confirms first. `None` before the restart, when the active version's Worker cannot adopt
-    /// it; `Some` counts the terminals that could not move from it once the Session runs that
-    /// version.
-    HostRequired(Option<u32>),
+    /// A Terminal Host of the Session must be replaced, which restarts every terminal, since the
+    /// active version's Worker cannot adopt it: the person confirms first.
+    HostRequired,
+    /// A watch of the moves found them ended with these terminals left on older Hosts.
+    Left(crate::update_status::LeftTerminals),
 }
 
 pub(super) struct Job {
@@ -143,22 +146,22 @@ impl Job {
     }
 
     /// Starts the watch of the moves off older Hosts in the Session `session`, which runs this
-    /// Client's version: reports [`Progress::Refused`] with [`SessionWait::MovesStopped`] once a
-    /// failed move stopped them with terminals left there, and ends without a report otherwise.
+    /// Client's version: reports [`Progress::Left`] once the moves ended with terminals left
+    /// there, and ends without a report otherwise.
     pub(super) fn watch_moves(session: &str) -> Option<Self> {
         let executable = std::env::current_exe().ok()?;
         let session = session.to_owned();
         Self::spawn(move |report| {
-            if moves_stopped(&executable, &session) {
-                report(Progress::Refused(SessionWait::MovesStopped));
+            if let Some(left) = moves_left(&executable, &session) {
+                report(Progress::Left(left));
             }
         })
     }
 
-    /// Reports [`Progress::Leave`] at once: the person kept the terminals that could not move on
-    /// their Host, and the TUI leaves for the version the Session runs.
-    pub(super) fn leave() -> Option<Self> {
-        Self::spawn(|report| report(Progress::Leave))
+    /// A job that reports `progress` at once, as a test's background work would.
+    #[cfg(test)]
+    pub(super) fn reporting(progress: Progress) -> Option<Self> {
+        Self::spawn(move |report| report(progress))
     }
 
     /// Runs `steps` on the job's thread; each report reaches the TUI as it is made, so Restarting
@@ -191,8 +194,8 @@ impl Job {
 /// version's Worker does not move asks the person first, since the restart's successor could not
 /// adopt it. A Session the active version joins without a tier, or whose tier does not read,
 /// switches as before; a restart that does not answer `restarted` changes nothing the TUI can use,
-/// so the update waits. Once the Session runs that version, a `required` Host whose terminals move
-/// is watched until the moves settle, and the terminals left on it are asked about.
+/// so the update waits. A `required` Host whose terminals move changes nothing here: that
+/// version's own watch reports the terminals its moves leave.
 fn run(executable: &Path, session: &str, joins: bool, report: &dyn Fn(Progress)) {
     let status = command_json(
         executable,
@@ -209,20 +212,15 @@ fn run(executable: &Path, session: &str, joins: bool, report: &dyn Fn(Progress))
             .iter()
             .any(|host| host["tier"] == "required" && host["moves"] != true)
     }) {
-        report(Progress::HostRequired(None));
+        report(Progress::HostRequired);
         return;
     }
-    let moving = restart.is_some_and(|restart| staying(restart) > 0);
     if joins {
         let needed = restart
             .and_then(|restart| restart["tier"].as_str())
             .is_some_and(|tier| matches!(tier, "recommended" | "required"));
         if !needed {
-            report(if moving {
-                settle(executable, session)
-            } else {
-                Progress::Leave
-            });
+            report(Progress::Leave);
             return;
         }
     }
@@ -234,10 +232,10 @@ fn run(executable: &Path, session: &str, joins: bool, report: &dyn Fn(Progress))
         RESTART_BUDGET,
     )
     .is_some_and(|document| document["result"]["outcome"] == "restarted");
-    report(match (restarted, moving) {
-        (false, _) => Progress::Waiting,
-        (true, false) => Progress::Leave,
-        (true, true) => settle(executable, session),
+    report(if restarted {
+        Progress::Leave
+    } else {
+        Progress::Waiting
     });
 }
 
@@ -261,7 +259,7 @@ fn run_move(executable: &Path, session: &str, report: &dyn Fn(Progress)) {
             .iter()
             .any(|host| host["tier"] == "required" && host["moves"] != true)
     }) {
-        report(Progress::HostRequired(None));
+        report(Progress::HostRequired);
         return;
     }
     let answer = command_json(
@@ -286,49 +284,13 @@ fn run_move(executable: &Path, session: &str, report: &dyn Fn(Progress)) {
     );
 }
 
-/// Watches the Session's Worker move terminals off the Hosts the active version must replace:
-/// reads `status server` every [`SETTLE_PERIOD`] until those Hosts run no terminal, which leaves,
-/// or their count has not changed for [`SETTLE_STEADY`], or [`SETTLE_BUDGET`] passed, which asks
-/// about the terminals left. A read that fails changes nothing.
-fn settle(executable: &Path, session: &str) -> Progress {
-    let began = Instant::now();
-    let mut last: Option<(u32, Instant)> = None;
-    loop {
-        let read = command_json(
-            executable,
-            session,
-            &["status", "server", "--format", "json"],
-            STATUS_BUDGET,
-        )
-        .and_then(|document| {
-            let restart = &document["result"]["server"]["restart"];
-            restart.is_object().then(|| staying(restart))
-        });
-        let now = Instant::now();
-        match (read, last) {
-            (Some(0), _) => return Progress::Leave,
-            (Some(count), Some((previous, since))) if count == previous => {
-                if now.saturating_duration_since(since) >= SETTLE_STEADY {
-                    return Progress::HostRequired(Some(count));
-                }
-            }
-            (Some(count), _) => last = Some((count, now)),
-            (None, _) => {}
-        }
-        if now.saturating_duration_since(began) >= SETTLE_BUDGET {
-            return last.map_or(Progress::Leave, |(count, _)| {
-                Progress::HostRequired(Some(count))
-            });
-        }
-        thread::sleep(SETTLE_PERIOD);
-    }
-}
-
-/// Whether a failed move stopped the moves of terminals off Hosts older than the Session's Worker
-/// with terminals left there: reads `status server` every [`SETTLE_PERIOD`] while those Hosts run
-/// terminals and no stop is reported, for at most [`SETTLE_BUDGET`]. A read that fails changes
-/// nothing; a running Session without such terminals ends the watch.
-fn moves_stopped(executable: &Path, session: &str) -> bool {
+/// The terminals the Session's Worker left on Hosts older than it once its moves ended: reads
+/// `status server` every [`WATCH_PERIOD`], and every [`WATCH_SLOW_PERIOD`] after [`WATCH_BRISK`],
+/// while its `moves` state is `running`, for at most [`WATCH_BUDGET`]. `None` when the moves ended
+/// with none left, a running Session lists no such terminal, or the budget passed; a read that
+/// fails changes nothing. The watch reports once: it never starts a restart, and the Worker never
+/// moves a terminal it left.
+fn moves_left(executable: &Path, session: &str) -> Option<crate::update_status::LeftTerminals> {
     let began = Instant::now();
     loop {
         if let Some(document) = command_json(
@@ -338,30 +300,42 @@ fn moves_stopped(executable: &Path, session: &str) -> bool {
             STATUS_BUDGET,
         ) {
             let server = &document["result"]["server"];
-            if server["moves"]["stopped"].is_object() {
-                return true;
-            }
-            if server["state"] == "running" && !server["moves"].is_object() {
-                return false;
+            let moves = &server["moves"];
+            match moves["state"].as_str() {
+                Some("stopped" | "settled") => return left(moves),
+                Some(_) => {}
+                None if server["state"] == "running" && !moves.is_object() => return None,
+                None => {}
             }
         }
-        if began.elapsed() >= SETTLE_BUDGET {
-            return false;
+        let elapsed = began.elapsed();
+        if elapsed >= WATCH_BUDGET {
+            return None;
         }
-        thread::sleep(SETTLE_PERIOD);
+        thread::sleep(if elapsed < WATCH_BRISK {
+            WATCH_PERIOD
+        } else {
+            WATCH_SLOW_PERIOD
+        });
     }
 }
 
-/// The terminals the Hosts `restart` names `required` run.
-fn staying(restart: &serde_json::Value) -> u32 {
-    restart["hosts"].as_array().map_or(0, |hosts| {
-        hosts
-            .iter()
-            .filter(|host| host["tier"] == "required")
-            .filter_map(|host| host["terminals"].as_u64())
-            .map(|count| u32::try_from(count).unwrap_or(u32::MAX))
-            .fold(0, u32::saturating_add)
-    })
+/// The terminals `moves` lists as `left`, with the oldest version of their Hosts; `None` when it
+/// lists none this Client can name.
+fn left(moves: &serde_json::Value) -> Option<crate::update_status::LeftTerminals> {
+    let entries = moves["left"].as_array()?;
+    let terminals: Vec<_> = entries
+        .iter()
+        .filter_map(|entry| {
+            orchbee_workbench_protocol::TerminalId::parse(entry["terminalId"].as_str()?).ok()
+        })
+        .collect();
+    let version = entries
+        .iter()
+        .filter_map(|entry| entry["version"].as_str())
+        .min_by(|left, right| orchbee_local_runtime::compare_product_versions(left, right))?
+        .to_owned();
+    (!terminals.is_empty()).then_some(crate::update_status::LeftTerminals { terminals, version })
 }
 
 /// Stops the Session whose runtime folder is `runtime` as a TUI's stop does, under a fresh

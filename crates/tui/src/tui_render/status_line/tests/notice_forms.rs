@@ -32,6 +32,8 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::LaunchRequestTooLarge,
         N::TerminalLimitReached,
         N::MachineChangeFailed,
+        N::TerminalsLeft(u32::MAX),
+        N::TerminalsNotRestarted(u32::MAX),
         N::DuplicatePending,
         N::DuplicateNotStarted,
         N::DuplicateOutcomeUnknown,
@@ -216,6 +218,8 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::LaunchRequestTooLarge
             | N::TerminalLimitReached
             | N::MachineChangeFailed
+            | N::TerminalsLeft(_)
+            | N::TerminalsNotRestarted(_)
             | N::DuplicatePending
             | N::DuplicateNotStarted
             | N::DuplicateOutcomeUnknown
@@ -324,7 +328,6 @@ fn every_client_notice() -> Vec<Notice> {
             SessionWait::BackgroundPrograms,
             SessionWait::Clients,
             SessionWait::HostRequired,
-            SessionWait::MovesStopped,
             SessionWait::Other,
         ]
         .map(Notice::SessionUpdateWaiting),

@@ -185,7 +185,8 @@ pub fn level_rows(
     rows
 }
 
-/// What a terminal's change asks before it restarts a terminal that runs a program.
+/// What a terminal's change asks before it restarts a terminal that runs a program, and what
+/// Restart terminals… asks before the terminals left on older Terminal Hosts restart here.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Question {
     /// Where it goes: that machine's name, empty for this computer.
@@ -200,6 +201,21 @@ pub enum Stops {
     Busy { count: usize, names: Vec<Name> },
     /// What runs in them could not be read.
     Unread,
+    /// Restart terminals…: the terminals the Session's moves left on older Terminal Hosts, by the
+    /// names the Workbench shows, in its order, each restarting in its folder on `version`, the
+    /// Session's; whatever runs in them ends.
+    Left {
+        names: Vec<LeftName>,
+        version: String,
+    },
+}
+
+/// How Restart terminals… names one terminal: by its Tab's label, then, where that Tab shows more
+/// than this one terminal, by the name its Panel shows for it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LeftName {
+    pub tab: String,
+    pub terminal: Option<String>,
 }
 
 /// How a terminal that may run a program is named, as `workspace set-machine` names it.

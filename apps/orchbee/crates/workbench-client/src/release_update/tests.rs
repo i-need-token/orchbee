@@ -1,6 +1,8 @@
-use super::{Build, Launcher, UpdateControl, Updater, control, depart, joins};
+use super::{
+    Build, Launcher, SessionMove, UpdateControl, Updater, control, depart, joins, restart,
+};
 use crate::localization::Locale;
-use crate::update_status::UpdateSwitch;
+use crate::update_status::{LeftTerminals, UpdateSwitch};
 use orchbee_connection_handshake::{Generation, GenerationRange};
 use orchbee_local_runtime::EnvironmentKind;
 
@@ -115,4 +117,37 @@ fn update_leaves_with_status_75_or_the_hint() {
         alone.line.as_deref(),
         Some("Run orchbee to open version 9.0.0.\n")
     );
+}
+
+/// Moves that ended with terminals left on an older Host while the Session runs the store's active
+/// version hand those terminals over once: Update offers nothing for them, and a click starts no
+/// `server restart`, so pressing it cannot repeat a move that failed the same way.
+#[test]
+fn terminals_left_by_ended_moves_offer_no_update_and_no_restart() {
+    let mut updater = Updater::ready(crate::client_version::CLIENT_VERSION, Box::new(|_| None));
+    let left = LeftTerminals {
+        terminals: vec![orchbee_workbench_protocol::TerminalId::parse(&"ab".repeat(16)).unwrap()],
+        version: "0.1.0-beta.29".to_owned(),
+    };
+    updater.session_move = SessionMove::Watching(
+        restart::Job::reporting(restart::Progress::Left(left.clone())).unwrap(),
+    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while matches!(updater.session_move, SessionMove::Watching(_)) {
+        assert_eq!(updater.take_restart(), None);
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the watch never reported"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert_eq!(updater.offered(), None);
+    assert_eq!(
+        updater.switch(true, None, Some("session")),
+        UpdateSwitch::Unavailable
+    );
+    assert!(updater.restart.is_none());
+    assert!(matches!(updater.session_move, SessionMove::Done));
+    assert_eq!(updater.take_left_terminals(), Some(left));
+    assert_eq!(updater.take_left_terminals(), None);
 }

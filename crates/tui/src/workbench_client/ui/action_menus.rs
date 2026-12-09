@@ -1119,6 +1119,10 @@ impl WorkbenchClientUi {
             // The switch exists only while a newer version is active.
             actions.retain(|action| *action != MenuAction::Update);
         }
+        if !self.left_restart_offered() {
+            // The restart exists only while terminals the moves left on older Hosts run.
+            actions.retain(|action| *action != MenuAction::RestartLeftTerminals);
+        }
         let answerable = match &target {
             Target::Agent { target } => self.agent_confirmation(&target.member).is_some(),
             Target::Global => self.confirmation_subject().is_some(),
@@ -2478,6 +2482,12 @@ impl WorkbenchClientUi {
             if let Some(change) = change {
                 self.change_machine(change);
             }
+            return None;
+        }
+        if action == MenuAction::RestartLeftTerminals {
+            self.menus.menu.take()?;
+            self.menus.end();
+            self.ask_left_restart();
             return None;
         }
         if action == MenuAction::ManageMachines {

@@ -277,6 +277,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::Detach,
     MenuAction::Settings,
     MenuAction::Update,
+    MenuAction::RestartLeftTerminals,
     MenuAction::OpenSearch,
     MenuAction::Machines,
     MenuAction::BrowseMachines,
