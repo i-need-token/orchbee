@@ -16,6 +16,7 @@ import { useRef, useState, type ReactNode } from 'react';
 
 import type { WorkbenchSessionSwitcherView } from '../../hooks/useWorkbenchSessionSwitcher';
 import { matchingSessions } from '../../model/workbench-session-rows';
+import { isTextCutShort } from '../../utils/isTextCutShort';
 import { SessionSwitcherRow } from './components/session-switcher-row/SessionSwitcherRow';
 import styles from './WorkbenchSessionSwitcher.module.css';
 
@@ -46,10 +47,7 @@ export function WorkbenchSessionSwitcher({
 	return (
 		<Tooltip
 			open={tooltipOpen}
-			onOpenChange={(open) => {
-				const shown = name.current;
-				setTooltipOpen(open && shown !== null && shown.scrollWidth > shown.clientWidth);
-			}}
+			onOpenChange={(open) => setTooltipOpen(open && isTextCutShort(name.current))}
 		>
 			<DropdownMenu
 				open={switcher.menuOpen}

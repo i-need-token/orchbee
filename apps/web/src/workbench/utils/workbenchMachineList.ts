@@ -1,6 +1,6 @@
 import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 
-/** A level's Change machine list as the whole of a menu that a mark or a button opens. */
+/** A level's Change machine list as the whole of a menu that a button opens. */
 interface WorkbenchMachineList {
 	readonly entries: readonly WorkbenchActionMenuEntry[];
 	readonly label: string;

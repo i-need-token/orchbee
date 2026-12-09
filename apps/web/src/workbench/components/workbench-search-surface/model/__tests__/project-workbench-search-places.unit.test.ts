@@ -119,13 +119,10 @@ function overview(
 			foldLabel: 'Fold',
 			main: row,
 			mainGlyph: {
-				accessibleLabel: row.accessibleLabel,
 				current: row.current,
-				identity: row.agentLabel,
 				kind: 'agent',
 				presentationId: row.presentationId,
 				shape: row.status.shape,
-				status: row.status.status,
 				tone: row.status.tone,
 			},
 			panelId: row.panelId,

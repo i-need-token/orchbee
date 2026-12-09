@@ -5,6 +5,7 @@ import {
 	type MouseEvent as ReactMouseEvent,
 	type PointerEvent as ReactPointerEvent,
 	type ReactNode,
+	useState,
 } from 'react';
 import { type TabData, type TabGroupData } from '../../../../model/tab-model';
 import { TabStripOrientation } from '../../../../types/tab-strip-types';
@@ -21,6 +22,12 @@ import {
 } from '../../../../utils/tab-strip-internals';
 import { useGroupHeader } from './hooks/useGroupHeader';
 import { useTabStripMessages } from '../../../../hooks/useTabStripMessages';
+
+/** Whether the header cuts its group's title short; a title it hides or lacks counts as cut. */
+function groupTitleCutShort(header: HTMLElement | null): boolean {
+	const title = header?.querySelector<HTMLElement>('[data-group-title]');
+	return title === null || title === undefined || title.scrollWidth > title.clientWidth;
+}
 
 export function GroupHeader({
 	group,
@@ -59,6 +66,10 @@ export function GroupHeader({
 }): ReactNode {
 	const messages = useTabStripMessages();
 	const { editorOpenedOnPress, headerRef, lastPointerType } = useGroupHeader();
+	const [tooltipOpen, setTooltipOpen] = useState(false);
+	// A collapsed vertical strip hides every group's title.
+	const titleShown =
+		group.title !== '' && !(collapsedStrip && orientation === TabStripOrientation.Vertical);
 	const applyMacEmojiCentering =
 		orientation === TabStripOrientation.Horizontal &&
 		getTabGroupTitleVisualCenteringOffset(group.title, {
@@ -140,6 +151,7 @@ export function GroupHeader({
 						{group.title ? (
 							<span
 								className={styles['ct-group-header__title']}
+								data-group-title=''
 								data-mac-emoji-center={applyMacEmojiCentering || undefined}
 							>
 								{group.title}
@@ -154,7 +166,9 @@ export function GroupHeader({
 				</span>
 			) : (
 				<>
-					<span className={styles['ct-group-header__title']}>{group.title}</span>
+					<span className={styles['ct-group-header__title']} data-group-title=''>
+						{group.title}
+					</span>
 					{group.collapsed && group.attention && tabs.length > 0 ? (
 						<span className={styles['ct-group-header__attention']} data-group-attention=''>
 							<TabStripIcon name='group-attention' />
@@ -197,8 +211,15 @@ export function GroupHeader({
 	);
 	if (showHoverCard) return headerView;
 	const { side, align } = getTabStripTooltipPlacement(orientation, collapsedStrip);
+	// Only a group whose title the header lacks, hides or cuts short names itself and its Tabs.
 	return (
-		<Tooltip disabled={dragging}>
+		<Tooltip
+			disabled={dragging}
+			open={tooltipOpen}
+			onOpenChange={(next) =>
+				setTooltipOpen(next && (!titleShown || groupTitleCutShort(headerRef.current)))
+			}
+		>
 			<TooltipTrigger render={headerView} />
 			<TooltipContent side={side} align={align}>
 				{messages.formatGroupTooltip(group, tabs)}

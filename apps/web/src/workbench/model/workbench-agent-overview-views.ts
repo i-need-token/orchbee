@@ -25,7 +25,6 @@ import {
 	type WorkbenchAgentRowOverview,
 	type WorkbenchWorkspaceAgentOverview,
 } from './project-workbench-agent-overview';
-import { WORKBENCH_AGENT_CONFIRMATION_WAITS } from './workbench-agent-confirmation-news';
 
 interface WorkbenchAgentOverviewViewInput {
 	readonly agentNames: ReadonlyMap<string, WorkbenchAgentNames>;
@@ -200,28 +199,16 @@ export function buildWorkbenchAgentOverviewViews({
 			primary: destination.terminalPosition.kind === 'primary',
 			providerId: observation.agent,
 			status,
-			statusReason:
-				confirmation === undefined || confirmation.wait === null
-					? undefined
-					: intl.formatMessage(workbenchMessages.agentConfirmationWaitStatus, {
-							reason: intl.formatMessage(WORKBENCH_AGENT_CONFIRMATION_WAITS[confirmation.wait]),
-							status: status.status,
-						}),
 			tabId: destination.tabId,
 			terminalContextId: destination.terminalContextId,
 			titleLabel,
 		};
 	};
-	// A glyph that stands in for a row is named as that row is.
 	const statusGlyph = (view: WorkbenchWorkspaceAgentRowView): WorkbenchAgentStatusGlyphView => ({
-		accessibleLabel: view.accessibleLabel,
 		current: view.current,
-		identity: view.titleLabel === '' ? view.agentLabel : `${view.titleLabel} · ${view.agentLabel}`,
 		kind: 'agent',
 		presentationId: view.presentationId,
 		shape: view.status.shape,
-		status: view.status.status,
-		statusReason: view.statusReason,
 		tone: view.status.tone,
 	});
 	const mainAgentRow = (
@@ -247,9 +234,7 @@ export function buildWorkbenchAgentOverviewViews({
 			};
 			main = terminal;
 			mainGlyph = {
-				accessibleLabel: terminal.accessibleLabel,
 				current: terminal.current,
-				identity: terminal.title,
 				kind: 'terminal',
 				presentationId: terminal.presentationId,
 			};

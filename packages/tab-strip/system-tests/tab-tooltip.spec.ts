@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('a Tab, group heading, and alert indicator use the shared tooltip after the delay', async ({
+test('a Tab and an alert indicator use the shared tooltip after the delay, and a whole group heading has none', async ({
 	page,
 }) => {
 	await page.goto('/?tabTooltips');
@@ -32,9 +32,8 @@ test('a Tab, group heading, and alert indicator use the shared tooltip after the
 	await page.mouse.move(700, 600);
 	await expect(tooltip).toHaveCount(0);
 	await page.locator('[data-tab-strip-group-header][data-group-id="research"]').hover();
-	await page.waitForTimeout(150);
+	await page.waitForTimeout(1000);
 	await expect(tooltip).toHaveCount(0);
-	await expect(tooltip).toHaveText('Research - orchbee / orchbee and 1 other tab');
 
 	await page.mouse.move(700, 600);
 	await expect(tooltip).toHaveCount(0);

@@ -397,7 +397,7 @@ export function Workbench({
 	const chooseAgentConfirmationFromMenu = useMemoizedFn(
 		(input: WorkbenchAgentConfirmationChooseInput) => view.chooseAgentConfirmation(input, 'menu'),
 	);
-	// A press on a Tab's mark opens the Tab's Change machine list, as its menu's row does.
+	// A Tab's mark only names its machine; Change machine stays in the Tab's menu.
 	const tabTitleMarks = React.useMemo(
 		() =>
 			machineMarks === null
@@ -405,26 +405,10 @@ export function Workbench({
 				: new Map(
 						Object.entries(machineMarks.tabs).map(([tabId, mark]): [string, TabTitleMark] => [
 							tabId,
-							{
-								content: (
-									<WorkbenchMachineMarkText
-										mark={mark}
-										menu={
-											terminalContext === null
-												? undefined
-												: machineMenu?.({
-														kind: 'tab',
-														tabId,
-														terminalContextId: terminalContext.terminalContextId,
-													})
-										}
-									/>
-								),
-								label: `@${mark.name}`,
-							},
+							{ content: <WorkbenchMachineMarkText mark={mark} />, label: `@${mark.name}` },
 						]),
 					),
-		[machineMarks, machineMenu, terminalContext],
+		[machineMarks],
 	);
 	const tabMenuItems = React.useMemo(() => {
 		if (machineMenu === undefined || terminalContext === null) return undefined;

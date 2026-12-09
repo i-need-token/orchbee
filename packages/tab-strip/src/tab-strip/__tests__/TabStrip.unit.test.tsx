@@ -1403,7 +1403,7 @@ describe('TabStrip', () => {
 		expect(card.querySelector('img')).toBeNull();
 	});
 
-	it('shows the shared group tooltip without native titles when group hover cards are disabled', () => {
+	it('names a group in the shared tooltip only while its title is cut short when group hover cards are disabled', () => {
 		vi.useFakeTimers();
 		const model = createModel();
 		render(
@@ -1417,8 +1417,15 @@ describe('TabStrip', () => {
 		expect(group.getAttribute('title')).toBeNull();
 
 		fireEvent.mouseEnter(group);
-		act(() => vi.advanceTimersByTime(500));
+		act(() => vi.advanceTimersByTime(1000));
 		expect(document.querySelector('[data-tab-strip-hover-card]')).toBeNull();
+		fireEvent.focus(group);
+		expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
+
+		fireEvent.blur(group);
+		const title = requireDefined(group.querySelector('[data-group-title]'));
+		Object.defineProperty(title, 'scrollWidth', { configurable: true, value: 80 });
+		Object.defineProperty(title, 'clientWidth', { configurable: true, value: 40 });
 		fireEvent.focus(group);
 		expect(document.querySelector('[data-tab-strip-hover-card]')).toBeNull();
 		expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toBe(

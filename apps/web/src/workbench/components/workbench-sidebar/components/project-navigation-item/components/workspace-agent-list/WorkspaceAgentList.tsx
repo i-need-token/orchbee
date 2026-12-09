@@ -1,11 +1,4 @@
-import {
-	ContextMenu,
-	ContextMenuTrigger,
-	ProductIcon,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@orchbee/ui/components';
+import { ContextMenu, ContextMenuTrigger, ProductIcon } from '@orchbee/ui/components';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import { useId, type MouseEvent, type ReactNode } from 'react';
 
@@ -20,10 +13,8 @@ import type {
 	WorkbenchWorkspaceAgentRowView,
 	WorkbenchWorkspaceTerminalRowView,
 } from '../../../../../../types/workbench-agent-overview';
-import type { WorkbenchActionMenuEntry } from '../../../../../../types/workbench-action-menu';
 import {
 	buildWorkbenchAgentRowMenu,
-	workbenchAgentRowMachineEntry,
 	workbenchAgentRowMenuSubject,
 	type WorkbenchAgentRowMenuEntry,
 	type WorkbenchAgentRowMenuHandlers,
@@ -94,10 +85,6 @@ export function WorkspaceAgentList({
 							current={row.current}
 							level={entry.kind}
 							machine={marks?.[row.presentationId]}
-							machineMenu={workbenchAgentRowMachineEntry(
-								workbenchAgentRowMenuSubject(row),
-								menuHandlers.machineMenu,
-							)}
 							menuEntries={buildWorkbenchAgentRowMenu(
 								workbenchAgentRowMenuSubject(row),
 								messages,
@@ -130,24 +117,13 @@ export function WorkspaceAgentList({
 						}
 						level='agent'
 						machine={marks?.[row.main.presentationId]}
-						machineMenu={workbenchAgentRowMachineEntry(
-							workbenchAgentRowMenuSubject(row.main),
-							menuHandlers.machineMenu,
-						)}
 						menuEntries={buildWorkbenchAgentRowMenu(
 							workbenchAgentRowMenuSubject(row.main),
 							messages,
 							menuHandlers,
 						)}
 						row={row.main}
-						statusLine={
-							folded ? (
-								<WorkspaceAgentStatusLine
-									glyphs={row.subGlyphs}
-									navigate={(glyph) => navigate(glyph.presentationId, glyph.kind === 'terminal')}
-								/>
-							) : undefined
-						}
+						statusLine={folded ? <WorkspaceAgentStatusLine glyphs={row.subGlyphs} /> : undefined}
 					/>
 				);
 			})}
@@ -171,8 +147,6 @@ interface WorkspaceAgentRowProps {
 	readonly level: 'agent' | 'sub-agent';
 	/** The machine its terminal runs on, where that differs from the level above it. */
 	readonly machine: WorkbenchMachineMark | undefined;
-	/** The Change machine entry of its menu, which a press on its machine mark opens. */
-	readonly machineMenu: WorkbenchActionMenuEntry | undefined;
 	readonly markPrefix: string;
 	readonly menuEntries: readonly WorkbenchAgentRowMenuEntry[];
 	readonly navigate: WorkspaceAgentNavigate;
@@ -185,12 +159,11 @@ interface WorkspaceAgentRowProps {
  * One row, as in the TUI: the state glyph, or the terminal icon, the title, the machine it runs on
  * where that differs from the level above it, and the provider's product mark at the row's end,
  * whether its Agent sets a title or not; a product without a mark is named after the title instead,
- * unless the title is that name already. A press on the machine mark opens the row's Change machine
- * list beneath it, where its menu offers one. The current row takes the current fill across its
- * whole width, as the Workspace above it does. The glyph names its state under the pointer, with why
- * a confirmation waits where one does, and the product mark names its product. A double-click on a
- * finished Agent marks its turn as seen, as typing into it does, where the Server takes that. A
- * right-click opens the row's menu, where it has one.
+ * unless the title is that name already. A press anywhere on the row but its fold opens its
+ * terminal. The current row takes the current fill across its whole width, as the Workspace above it
+ * does. A title the row cuts short shows whole in a tooltip; nothing else on the row has one. A
+ * double-click on a finished Agent marks its turn as seen, as typing into it does, where the Server
+ * takes that. A right-click opens the row's menu, where it has one.
  */
 function WorkspaceAgentRow({
 	accessibleLabel,
@@ -201,7 +174,6 @@ function WorkspaceAgentRow({
 	last,
 	level,
 	machine,
-	machineMenu,
 	markPrefix,
 	menuEntries,
 	navigate,
@@ -222,7 +194,7 @@ function WorkspaceAgentRow({
 	// A product with a mark shows it at the row's end whether its Agent sets a title or not; an
 	// untitled row's title is the product's name already, so the row names the product once.
 	const marked = agent !== null && hasAgentProductMark(agent.providerId);
-	// Portaled tooltips and menus are not inside the row, so only a click within it opens the terminal.
+	// Portaled menus are not inside the row, so only a click within it opens the terminal.
 	const within = (event: MouseEvent<HTMLLIElement>) =>
 		event.target instanceof Node && event.currentTarget.contains(event.target);
 	const open = (event: MouseEvent<HTMLLIElement>) => {
@@ -231,19 +203,15 @@ function WorkspaceAgentRow({
 	const acknowledge = (event: MouseEvent<HTMLLIElement>) => {
 		if (agent?.finished === true && within(event)) acknowledgeAgentCompletion?.(row.presentationId);
 	};
-	const glyph =
-		agent === null ? (
-			<span className={styles['glyph']}>
+	const glyph = (
+		<span className={styles['glyph']}>
+			{agent === null ? (
 				<ProductIcon name='terminal' />
-			</span>
-		) : (
-			<Tooltip>
-				<TooltipTrigger render={<span className={styles['glyph']} />}>
-					<WorkbenchAgentStateGlyph status={agent.status} />
-				</TooltipTrigger>
-				<TooltipContent side='bottom'>{agent.statusReason ?? agent.status.status}</TooltipContent>
-			</Tooltip>
-		);
+			) : (
+				<WorkbenchAgentStateGlyph status={agent.status} />
+			)}
+		</span>
+	);
 	const content = (
 		<>
 			<button
@@ -260,59 +228,47 @@ function WorkspaceAgentRow({
 			) : (
 				<span className={styles['lead']}>
 					{glyph}
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<button
-									aria-expanded={fold.expanded}
-									data-sidebar-fold=''
-									aria-label={fold.label}
-									className={styles['fold']}
-									data-navigation-reorder-excluded='true'
-									tabIndex={-1}
-									type='button'
-									onClick={(event) => {
-										event.stopPropagation();
-										fold.toggle();
-									}}
-									onDoubleClick={(event) => event.stopPropagation()}
-								/>
-							}
-						>
-							<span className={styles['foldIcon']} data-open={fold.expanded || undefined}>
-								<ProductIcon name='chevron-right' size='disclosure' />
-							</span>
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>{fold.label}</TooltipContent>
-					</Tooltip>
+					<button
+						aria-expanded={fold.expanded}
+						data-sidebar-fold=''
+						aria-label={fold.label}
+						className={styles['fold']}
+						data-navigation-reorder-excluded='true'
+						tabIndex={-1}
+						type='button'
+						onClick={(event) => {
+							event.stopPropagation();
+							fold.toggle();
+						}}
+						onDoubleClick={(event) => event.stopPropagation()}
+					>
+						<span className={styles['foldIcon']} data-open={fold.expanded || undefined}>
+							<ProductIcon name='chevron-right' size='disclosure' />
+						</span>
+					</button>
 				</span>
 			)}
 			<SidebarTruncationTooltip
 				content={[
 					machine === undefined ? title : `${title} @${machine.name}`,
-					...(provider === null ? [] : [provider]),
+					...(provider === null || marked ? [] : [provider]),
 				].join(' · ')}
 				render={<span className={styles['text']} />}
 			>
 				<span className={styles['title']}>{title}</span>
-				{machine === undefined ? null : (
-					<WorkbenchMachineMarkText besideGlyph mark={machine} menu={machineMenu} />
-				)}
+				{machine === undefined ? null : <WorkbenchMachineMarkText besideGlyph mark={machine} />}
 				{provider === null || marked ? null : (
 					<span className={styles['provider']}>{provider}</span>
 				)}
 			</SidebarTruncationTooltip>
 			<span className={styles['end']}>
 				{marked ? (
-					<Tooltip>
-						<TooltipTrigger render={<span className={styles['mark']} />}>
-							<AgentProviderMark
-								gradientPrefix={`${markPrefix}-${row.presentationId}`}
-								providerId={agent.providerId}
-							/>
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>{agent.agentLabel}</TooltipContent>
-					</Tooltip>
+					<span className={styles['mark']}>
+						<AgentProviderMark
+							gradientPrefix={`${markPrefix}-${row.presentationId}`}
+							providerId={agent.providerId}
+						/>
+					</span>
 				) : null}
 			</span>
 			{statusLine === undefined ? null : <span className={styles['statusLine']}>{statusLine}</span>}

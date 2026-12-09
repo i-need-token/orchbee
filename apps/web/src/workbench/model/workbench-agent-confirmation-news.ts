@@ -4,25 +4,8 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 import type {
 	WorkbenchAgentConfirmation,
 	WorkbenchAgentConfirmationPress,
-	WorkbenchAgentConfirmationWait,
 } from '../types/workbench-agent-confirmations';
 import type { WorkbenchAuthorityNotice } from './workbench-authority-notice';
-
-/** Why a confirmation waits for the person, in the TUI's words. */
-export const WORKBENCH_AGENT_CONFIRMATION_WAITS = {
-	answered: workbenchMessages.agentConfirmationWaitAnswered,
-	changing: workbenchMessages.agentConfirmationWaitChanging,
-	'home-workspace': workbenchMessages.agentConfirmationWaitHomeWorkspace,
-	'host-too-old': workbenchMessages.agentConfirmationWaitHostTooOld,
-	'leaves-workspace': workbenchMessages.agentConfirmationWaitLeavesWorkspace,
-	'marked-dangerous': workbenchMessages.agentConfirmationWaitMarkedDangerous,
-	'not-answered': workbenchMessages.agentConfirmationWaitNotAnswered,
-	'not-understood': workbenchMessages.agentConfirmationWaitNotUnderstood,
-	'not-visible': workbenchMessages.agentConfirmationWaitNotVisible,
-	person: workbenchMessages.agentConfirmationWaitPerson,
-	'protected-file': workbenchMessages.agentConfirmationWaitProtectedFile,
-	repeating: workbenchMessages.agentConfirmationWaitRepeating,
-} as const satisfies Record<WorkbenchAgentConfirmationWait, WorkbenchAuthorityNotice['descriptor']>;
 
 const ALLOWED = {
 	command: workbenchMessages.agentConfirmationAllowedCommand,

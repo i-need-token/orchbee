@@ -60,11 +60,8 @@ export interface WorkbenchAgentRowMenuHandlers {
 
 export type WorkbenchAgentRowMenuEntry = WorkbenchActionMenuChoice | WorkbenchActionMenuEntry;
 
-/**
- * The Change machine entry of a row's menu, where the Session offers it: a press on the machine mark
- * the row or simple mode's second line shows opens the same list.
- */
-export function workbenchAgentRowMachineEntry(
+/** The Change machine entry of a row's menu, where the Session offers it. */
+function workbenchAgentRowMachineEntry(
 	{ main, panelId, presentationId, tabId, terminalContextId }: WorkbenchAgentRowMenuSubject,
 	machineMenu: WorkbenchMachineMenu | undefined,
 ): WorkbenchActionMenuEntry | undefined {

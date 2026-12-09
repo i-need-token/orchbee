@@ -577,23 +577,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.agentConfirmation.stopped':
 		'Stopped allowing: the same confirmation keeps coming back.',
 	'workbench.agentConfirmation.notChanged': "Couldn't apply the change.",
-	'workbench.agentConfirmation.waitStatus': '{status} · {reason}',
-	'workbench.agentConfirmation.wait.leavesWorkspace': 'file outside the Workspace, waiting for you',
-	'workbench.agentConfirmation.wait.answered': 'Orchbee answered, but it is still on screen',
-	'workbench.agentConfirmation.wait.homeWorkspace':
-		'Workspace includes your home folder, waiting for you',
-	'workbench.agentConfirmation.wait.protectedFile': 'protected file, waiting for you',
-	'workbench.agentConfirmation.wait.notUnderstood': 'path Orchbee cannot read, waiting for you',
-	'workbench.agentConfirmation.wait.notVisible': 'path not fully shown, waiting for you',
-	'workbench.agentConfirmation.wait.markedDangerous':
-		'marked dangerous by the Agent, waiting for you',
-	'workbench.agentConfirmation.wait.notAnswered': 'not a routine confirmation, waiting for you',
-	'workbench.agentConfirmation.wait.person': 'you typed in this terminal, waiting for you',
-	'workbench.agentConfirmation.wait.changing': 'screen keeps changing, waiting for you',
-	'workbench.agentConfirmation.wait.repeating':
-		'same confirmation keeps coming back, waiting for you',
-	'workbench.agentConfirmation.wait.hostTooOld':
-		'terminal started by an older Orchbee, waiting for you',
 	'workbench.panels.actions.newChildTerminal': 'New child terminal',
 	'workbench.panels.actions.newChildTerminalMenu': 'New child terminal menu',
 	'workbench.panels.actions.startInNewChildTerminal': 'Start in new child terminal',

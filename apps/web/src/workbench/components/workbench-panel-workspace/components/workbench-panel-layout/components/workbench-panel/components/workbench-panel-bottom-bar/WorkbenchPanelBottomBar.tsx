@@ -23,6 +23,7 @@ import {
 	type PanelLeaf,
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
+import { isTextCutShort } from '../../../../../../../../utils/isTextCutShort';
 import { usePanelBottomBarWidth } from './hooks/usePanelBottomBarWidth';
 import { layoutPanelBottomBar, type PanelBottomBarAddControl } from './utils/layoutPanelBottomBar';
 import styles from './WorkbenchPanelBottomBar.module.css';
@@ -51,7 +52,7 @@ function markedTitle(terminal: BottomBarTerminal): string {
  * order, then +. The main terminal has no item: it is what the Panel shows while its drawer is
  * collapsed. An item shows its terminal's state glyph, or the terminal icon where it runs no Agent,
  * its name, and the machine it runs on where that differs from its main terminal's; an item too
- * narrow for its name leaves both name and machine to its tooltip. The item of the child
+ * narrow for its name, or one that cuts it short, shows both in its tooltip. The item of the child
  * the drawer shows is selected, and none is while the drawer is collapsed. A click opens the drawer
  * on that child, or swaps the open drawer to it, and a click on the selected item collapses the
  * drawer; the keyboard follows to the terminal shown. A right-click opens the menu of the Sidebar
@@ -66,6 +67,8 @@ export function WorkbenchPanelBottomBar({
 	view,
 }: WorkbenchPanelBottomBarProps): React.ReactNode {
 	const rootReference = React.useRef<HTMLDivElement>(null);
+	// The item whose tooltip shows; only an item that hides or cuts its name short shows one.
+	const [tooltipShown, setTooltipShown] = React.useState<TerminalPresentationId | null>(null);
 	// The bar's content width: what its items, +N and + share.
 	const barWidth = usePanelBottomBarWidth(rootReference);
 	const marks = view.machineMarks?.terminals;
@@ -116,6 +119,7 @@ export function WorkbenchPanelBottomBar({
 				aria-label={describe(terminal)}
 				aria-pressed={selected}
 				className={styles['item']}
+				data-child-terminal={terminal.presentationId}
 				data-selected={selected || undefined}
 				type='button'
 				onClick={() => showAndFocus(terminal)}
@@ -146,7 +150,23 @@ export function WorkbenchPanelBottomBar({
 				</ContextMenu>
 			);
 		const itemTooltip = (
-			<Tooltip>
+			<Tooltip
+				open={tooltipShown === terminal.presentationId}
+				onOpenChange={(open) => {
+					const shown =
+						open &&
+						(!named ||
+							isTextCutShort(
+								rootReference.current?.querySelector(
+									`[data-child-terminal="${CSS.escape(terminal.presentationId)}"]`,
+								),
+							));
+					setTooltipShown((current) => {
+						if (shown) return terminal.presentationId;
+						return current === terminal.presentationId ? null : current;
+					});
+				}}
+			>
 				{trigger}
 				<TooltipContent side='top'>{markedTitle(terminal)}</TooltipContent>
 			</Tooltip>

@@ -31,19 +31,12 @@
 	gap: var(--ob-ref-space-0-5);
 }
 
-/* One Agent's glyph, which opens its terminal; a press fills it as a pressed row is filled. */
+/* One terminal's glyph. */
 .glyph {
 	display: inline-flex;
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	margin: 0;
-	padding: 0;
-	border: none;
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: none;
-	color: inherit;
-	cursor: default;
 }
 
 /* The shown terminal's glyph while its row is hidden: a short underline in the selection accent. */
@@ -59,46 +52,4 @@
 	border-radius: var(--ob-ref-radius-full);
 	background: var(--ob-sys-color-border-selected);
 	content: '';
-}
-
-.glyph:active {
-	background: var(--ob-sys-color-surface-pressed);
-}
-
-.glyph:focus-visible {
-	outline: none;
-	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
-}
-
-/* The tooltip names one Agent within the menu width; its identity is the part a short one cuts. */
-.agent {
-	display: flex;
-	max-inline-size: var(--ob-ref-size-menu);
-	align-items: center;
-	gap: var(--ob-ref-space-1-5);
-	white-space: nowrap;
-}
-
-/* The state word keeps its whole text. */
-.agentState {
-	flex: none;
-}
-
-/* Secondary text on the inverse surface, quieted just enough to keep 4.5:1 across all themes. */
-.agentIdentity {
-	min-inline-size: 0;
-	overflow: hidden;
-	color: color-mix(in srgb, var(--ob-sys-color-text-inverse) 80%, transparent);
-	text-overflow: ellipsis;
-}
-
-/* The tooltip's inverse surface draws the neutral states in its own text color. */
-.agent [data-tone='working'],
-.agent [data-tone='idle'],
-.agent [data-tone='neutral'] {
-	color: currentColor;
-}
-
-.agent [data-agent-state-glyph] {
-	animation: none;
 }

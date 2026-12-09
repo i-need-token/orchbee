@@ -88,16 +88,9 @@ export function WorkbenchChildTerminalDrawer({
 			<div className={styles['start']} />
 			<div className={styles['titleGroup']}>
 				{agentStatus === undefined ? null : (
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img' />
-							}
-						>
-							<WorkbenchAgentStateGlyph status={agentStatus} />
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>{agentStatus.status}</TooltipContent>
-					</Tooltip>
+					<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
+						<WorkbenchAgentStateGlyph status={agentStatus} />
+					</span>
 				)}
 				<div className={styles['title']}>{title}</div>
 				{machine === undefined ? null : (

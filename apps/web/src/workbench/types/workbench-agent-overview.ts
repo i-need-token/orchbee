@@ -35,8 +35,6 @@ export interface WorkbenchWorkspaceAgentRowView {
 	/** Whether the terminal is its Panel's primary one, the only one Panel rename names. */
 	readonly primary: boolean;
 	readonly status: WorkbenchAgentStatusView;
-	/** The state with why the confirmation the Agent shows waits for the person, where one does. */
-	readonly statusReason?: string | undefined;
 	readonly tabId: string;
 	readonly terminalContextId: string;
 	/** What names the Agent before its provider, by the TUI's rule; empty leaves the provider alone. */
@@ -56,29 +54,20 @@ export interface WorkbenchWorkspaceTerminalRowView {
 	readonly title: string;
 }
 
-/** A state glyph that stands in for a folded row and opens its terminal. */
+/** A state glyph that stands in for a folded row. */
 export interface WorkbenchAgentStatusGlyphView extends Pick<
 	WorkbenchAgentStatusView,
-	'shape' | 'status' | 'tone'
+	'shape' | 'tone'
 > {
-	/** What the glyph that opens the Agent's terminal is named, as its row is. */
-	readonly accessibleLabel: string;
 	/** Whether it stands for the shown terminal, which a status line underlines while its row is hidden. */
 	readonly current: boolean;
-	/** The Agent's identity as its row shows it: its title and provider. */
-	readonly identity: string;
 	readonly kind: 'agent';
 	readonly presentationId: TerminalPresentationId;
-	/** Why a confirmation waits, which the glyph's tooltip names in place of the state word, as its row's does. */
-	readonly statusReason?: string | undefined;
 }
 
 /** The terminal icon that stands in a folded line for a main terminal that runs no Agent. */
 export interface WorkbenchTerminalGlyphView {
-	readonly accessibleLabel: string;
 	readonly current: boolean;
-	/** The terminal's name. */
-	readonly identity: string;
 	readonly kind: 'terminal';
 	readonly presentationId: TerminalPresentationId;
 }

@@ -196,36 +196,25 @@ export function ProjectNavigationItem({
 			<SidebarTruncationTooltip content={name} render={<span className={styles['headingName']} />}>
 				{name}
 			</SidebarTruncationTooltip>
-			<Tooltip>
-				<TooltipTrigger
-					render={
-						<button
-							aria-expanded={expanded}
-							aria-keyshortcuts={project === null ? undefined : navigationRowAriaKeyShortcuts}
-							aria-label={chevronLabel}
-							className={styles['chevron']}
-							data-holds-active-workspace={holdsHiddenActiveWorkspace || undefined}
-							data-navigation-reorder-excluded='true'
-							data-sidebar-nav='heading'
-							data-slot={
-								project === null ? 'workbench-sidebar-recents' : 'workbench-sidebar-project'
-							}
-							tabIndex={-1}
-							type='button'
-							onClick={() =>
-								project === null ? toggleRecentsExpansion() : toggleProjectExpansion(project.id)
-							}
-						/>
-					}
-				>
-					<span className={styles['chevronIcon']} data-open={expanded || undefined}>
-						<ProductIcon name='chevron-right' size='disclosure' />
-					</span>
-				</TooltipTrigger>
-				<TooltipContent side='bottom'>
-					{project === null ? recentsFoldLabel : projectFoldLabel}
-				</TooltipContent>
-			</Tooltip>
+			<button
+				aria-expanded={expanded}
+				aria-keyshortcuts={project === null ? undefined : navigationRowAriaKeyShortcuts}
+				aria-label={chevronLabel}
+				className={styles['chevron']}
+				data-holds-active-workspace={holdsHiddenActiveWorkspace || undefined}
+				data-navigation-reorder-excluded='true'
+				data-sidebar-nav='heading'
+				data-slot={project === null ? 'workbench-sidebar-recents' : 'workbench-sidebar-project'}
+				tabIndex={-1}
+				type='button'
+				onClick={() =>
+					project === null ? toggleRecentsExpansion() : toggleProjectExpansion(project.id)
+				}
+			>
+				<span className={styles['chevronIcon']} data-open={expanded || undefined}>
+					<ProductIcon name='chevron-right' size='disclosure' />
+				</span>
+			</button>
 		</>
 	);
 	return (

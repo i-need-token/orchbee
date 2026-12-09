@@ -101,27 +101,15 @@ export function WorkbenchPanelHeader({
 			<div className={styles['left']} data-slot='workbench-panel-header-leading' />
 			<div className={styles['titleGroup']}>
 				{agentStatus === undefined ? null : (
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img' />
-							}
-						>
-							<WorkbenchAgentStateGlyph status={agentStatus} />
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>{agentStatus.status}</TooltipContent>
-					</Tooltip>
+					<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
+						<WorkbenchAgentStateGlyph status={agentStatus} />
+					</span>
 				)}
 				<div className={styles['title']} data-slot='workbench-panel-header-title'>
 					{getTerminalDisplayTitle(panel.primaryPresentation)}
 				</div>
 				{machine === undefined ? null : (
-					<WorkbenchMachineMarkText
-						besideGlyph={agentStatus !== undefined}
-						mark={machine}
-						// The mark opens the Panel's Change machine list.
-						menu={view.panelMachineMenu(panel.id)}
-					/>
+					<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />
 				)}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
