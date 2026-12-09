@@ -51,7 +51,6 @@ pub enum Role {
     StatusPending,
     StatusWorking,
     StatusIdle,
-    StatusUnread,
     AgentAttention,
     AgentDone,
     AgentError,
@@ -86,7 +85,7 @@ impl Role {
     /// Test/validator helper for totality checks; production consumes roles
     /// individually.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 44] = [
+    pub(crate) const ALL: [Self; 43] = [
         Self::TextPrimary,
         Self::TextSecondary,
         Self::TextMuted,
@@ -104,7 +103,6 @@ impl Role {
         Self::StatusPending,
         Self::StatusWorking,
         Self::StatusIdle,
-        Self::StatusUnread,
         Self::AgentAttention,
         Self::AgentDone,
         Self::AgentError,
@@ -144,7 +142,6 @@ impl Role {
                 | Self::StatusPending
                 | Self::StatusWorking
                 | Self::StatusIdle
-                | Self::StatusUnread
                 | Self::AgentAttention
                 | Self::AgentDone
                 | Self::AgentError
@@ -362,7 +359,6 @@ pub(crate) struct RoleStyles {
     pub(crate) status_pending: Style,
     pub(crate) status_working: Style,
     pub(crate) status_idle: Style,
-    pub(crate) status_unread: Style,
     pub(crate) agent_attention: Style,
     pub(crate) agent_done: Style,
     pub(crate) agent_error: Style,
@@ -412,7 +408,6 @@ impl RoleStyles {
             Role::StatusPending => self.status_pending,
             Role::StatusWorking => self.status_working,
             Role::StatusIdle => self.status_idle,
-            Role::StatusUnread => self.status_unread,
             Role::AgentAttention => self.agent_attention,
             Role::AgentDone => self.agent_done,
             Role::AgentError => self.agent_error,
@@ -461,7 +456,6 @@ impl RoleStyles {
             status_pending: apply(self.status_pending),
             status_working: apply(self.status_working),
             status_idle: apply(self.status_idle),
-            status_unread: apply(self.status_unread),
             agent_attention: apply(self.agent_attention),
             agent_done: apply(self.agent_done),
             agent_error: apply(self.agent_error),
@@ -563,7 +557,6 @@ struct SelectionAccents {
     status_warning: Color,
     status_error: Color,
     status_info: Color,
-    status_unread: Color,
 }
 
 impl SelectionAccents {
@@ -578,7 +571,6 @@ impl SelectionAccents {
             Role::StatusWarning => Some(self.status_warning),
             Role::StatusError => Some(self.status_error),
             Role::StatusInfo => Some(self.status_info),
-            Role::StatusUnread => Some(self.status_unread),
             _ => None,
         }
     }
@@ -594,7 +586,6 @@ impl SelectionAccents {
             status_warning: quantize_color(self.status_warning, level),
             status_error: quantize_color(self.status_error, level),
             status_info: quantize_color(self.status_info, level),
-            status_unread: quantize_color(self.status_unread, level),
         }
     }
 }
@@ -905,7 +896,6 @@ impl Theme {
                 // Working follows the host foreground so it reads on either polarity.
                 status_working: reset,
                 status_idle: dim,
-                status_unread: Style::new().fg(Color::LightBlue),
                 agent_attention: attention,
                 agent_done: done,
                 agent_error: error,
@@ -988,7 +978,6 @@ impl Theme {
                 status_info: Style::new().fg(Color::Rgb(125, 207, 255)),
                 status_working: Style::new().fg(Color::Rgb(229, 229, 229)),
                 status_idle: Style::new().fg(Color::Rgb(88, 88, 88)),
-                status_unread: Style::new().fg(Color::Rgb(96, 165, 250)),
                 agent_attention: attention,
                 agent_done: done,
                 agent_error: error,
@@ -1615,7 +1604,6 @@ impl Theme {
                 (&mut styles.status_pending, self.styles.status_pending),
                 (&mut styles.status_working, self.styles.status_working),
                 (&mut styles.status_idle, self.styles.status_idle),
-                (&mut styles.status_unread, self.styles.status_unread),
                 (&mut styles.agent_attention, self.styles.agent_attention),
                 (&mut styles.agent_done, self.styles.agent_done),
                 (&mut styles.agent_error, self.styles.agent_error),

@@ -35,11 +35,11 @@ A background read lane drains retained changes and obtains a coherent session li
 | Failed, stale, overlaid, zero-sized or scrollback paint | No acknowledgement.                                                                                                              |
 | Known outer focus loss                                  | No acknowledgement even if output is painted.                                                                                    |
 
-When outer focus is unknown, a complete valid paint may acknowledge until the host reports loss. This is not an operating-system foreground guarantee; supported focus reporting supplies the stronger distinction. A focus event alone does not acknowledge. Pane identity, current presentation binding and exact observation versions are checked again after drawing; siblings hidden by maximization do not count as viewed panes. Only the focused Panel and its selected presentation may acknowledge, independently in each Client; visible split siblings stay unread. Query consumers must distinguish unavailable observation from seen or unseen.
+When outer focus is unknown, a complete valid paint may acknowledge until the host reports loss. This is not an operating-system foreground guarantee; supported focus reporting supplies the stronger distinction. A focus event alone does not acknowledge. Pane identity, current presentation binding and exact observation versions are checked again after drawing; siblings hidden by maximization do not count as viewed panes. Only the focused Panel and its selected presentation may acknowledge, independently in each Client; visible split siblings stay unseen. Query consumers must distinguish unavailable observation from seen or unseen.
 
 The renderer returns bounded concrete paint proofs; a receipt for an earlier snapshot cannot
-acknowledge a newer event. Acknowledgement may request one follow-up redraw to remove the unseen
-indicator, without starting an unbounded redraw loop. The Client query below exposes this
+acknowledge a newer event. Acknowledgement may request one follow-up redraw, so what reads `seen`
+shows the new fact, without starting an unbounded redraw loop. The Client query below exposes this
 observation without acknowledging it.
 
 Explicit `agent focus` has a separate command effect: after validated navigation and draw it marks
@@ -81,18 +81,16 @@ unavailable canonical observations cannot be used as physical evidence or vice v
 | Successful visible paint                                        | Acknowledge only the exact binding/sequence, Host frame route and paint serial still current after drawing.                            |
 
 The existing overlay, scrollback, maximization, geometry and outer-focus gates apply to physical paint too.
-An old Host frame cannot acknowledge a replacement terminal. Canonical and physical observations of
-one presentation do not create duplicate unseen badges. An ordinary terminal without a reported
-Agent does not create an Agent badge. A read never counts as a paint.
+An old Host frame cannot acknowledge a replacement terminal. A read never counts as a paint.
 
 A state change hands over when it gives the person something new to look at: a change into done,
 error or blocked, or working becoming idle, which is a finished turn. A complete sample may skip
 versions, so idle after idle at a newer sequence also counts as a finished turn, and so does an
 idle version that newly awaits input, which covers a turn that ended while the screen was
 unrecognised or its process samples failed. Entering working or opening starts seen, even after
-a finished turn nobody has read: the work ends in another hand-over, which marks the Agent again,
-so no unread marker sits on an Agent that is still working, and an Agent that resumes by itself,
-such as when a background command or monitor it started reports, gains none. An unknown version
+a finished turn nobody has read: the work ends in another hand-over, which marks the Agent unseen
+again, so an Agent that is still working is never unseen, nor is one that resumes by itself, such as
+when a background command or monitor it started reports. An unknown version
 shows nothing new and keeps the previous acknowledgement. The machine Agent rows and the GUI Client
 apply the same rule to their own acknowledgements.
 
@@ -184,7 +182,6 @@ Done (including the OSC 7501 program-status path) uses the same Server completio
 Native pane titles and sidebar rows consume this fact without Client transition
 synthesis or cross-lane input-acknowledgement copies.
 
-Unread acknowledgement remains per Client and per exact painted version. A focused live paint
-candidate omits its unread marker while rendering, so completion does not introduce a one-frame
-dot. This visual projection does not change `seen`: only successful draw receipts acknowledge it.
-Hidden, covered, history and unfocused panes retain unread attention.
+Acknowledgement remains per Client and per exact painted version: only successful draw receipts
+change `seen`. Hidden, covered, history and unfocused panes stay unseen. No client draws a marker
+for an unseen Agent: notifications, Agent views' `seen` field and the Client query read it.

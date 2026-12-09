@@ -405,14 +405,7 @@ fn paint_title(
         let glyph = current
             .agent
             .map(|agent| state_glyph(agent.state, theme, working_frame));
-        let unread = current.agent.is_some_and(|agent| agent.unread);
-        let fixed = 2
-            + glyph.map_or(0, |glyph| display_width(glyph) + 1)
-            + if unread {
-                1 + display_width(theme.glyphs.status_bullet)
-            } else {
-                0
-            };
+        let fixed = 2 + glyph.map_or(0, |glyph| display_width(glyph) + 1);
         let full = sanitize_terminal_text(&current.label);
         let room = usize::from(maximum).saturating_sub(fixed);
         let name = truncate_display(&full, room, theme.glyphs.ellipsis);
@@ -457,18 +450,6 @@ fn paint_title(
             pieces.push((" ", primary));
         }
         pieces.push((&name, primary));
-        if unread {
-            pieces.push((" ", primary));
-            pieces.push((
-                theme.glyphs.status_bullet,
-                fill_style(
-                    theme,
-                    Some(fill),
-                    Some(Role::StatusUnread),
-                    theme.style(Role::StatusUnread),
-                ),
-            ));
-        }
         let mut column = band.x + 1;
         for (text, style) in pieces {
             let (next, _) = frame.buffer_mut().set_stringn(

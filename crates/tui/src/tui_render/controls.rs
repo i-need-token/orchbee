@@ -100,7 +100,6 @@ fn is_content_role(role: Role) -> bool {
         | Role::StatusInfo
         | Role::StatusPending
         | Role::StatusWorking
-        | Role::StatusUnread
         | Role::HintKey
         | Role::HintLabel => true,
         #[cfg(any(test, feature = "test-support"))]

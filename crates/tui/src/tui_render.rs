@@ -297,9 +297,6 @@ pub fn render_terminal_shell_with_resize<'a>(
         && areas.sidebar.is_none_or(|sidebar| !sidebar.covers());
     let graphics_uncovered = position_uncovered
         && !status_overlay_visible(view, workbench_client.as_ref(), capture_owner);
-    if let Some(native) = workbench_client.as_mut() {
-        native.set_attention_visible(position_uncovered);
-    }
     if !graphics_uncovered && let Some(native) = workbench_client.as_ref() {
         native.cover_graphics();
     }
@@ -3315,7 +3312,6 @@ fn clear_crossing_wide_buffer_cells(buffer: &mut ratatui::buffer::Buffer, area: 
     }
 }
 
-/// Join the state and unread cue to the exact bound member that the active Session projects.
 /// The mark of each folder row of `actions` whose folder is on another machine than this computer,
 /// by action index: a Project's folders are one row per machine, and the mark tells rows that share
 /// a folder's name apart.
@@ -3339,6 +3335,7 @@ fn folder_marks(
         .collect()
 }
 
+/// Join the state cue to the exact bound member that the active Session projects.
 fn panel_terminal_cues(
     source: &crate::action_menu::MenuTarget,
     native: &WorkbenchClientView<'_>,
@@ -3382,9 +3379,6 @@ fn panel_terminal_cues(
                 presentation: member.presentation_id().clone(),
                 state: panel_reports::agent_state(native.presentation_report(panel, member))
                     .or_else(|| agent.map(crate::machine_agents::Row::display_state)),
-                unread: agent.is_some_and(|agent| {
-                    !agent.seen && !native.will_see_agent(&agent.target.physical, agent.sequence)
-                }),
             }
         })
         .collect()

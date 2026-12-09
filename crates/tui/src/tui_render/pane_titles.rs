@@ -78,12 +78,11 @@ pub(super) fn paint(
     } else {
         name_style
     };
-    let (state, unread) = match (ended, panel) {
-        (None, Some(panel)) => (
-            super::panel_reports::agent_state(native.panel_report(panel)).filter(|_| main_shown),
-            native.panel_unseen_count(panel.panel_id()) > 0,
-        ),
-        _ => (None, false),
+    let state = match (ended, panel) {
+        (None, Some(panel)) => {
+            super::panel_reports::agent_state(native.panel_report(panel)).filter(|_| main_shown)
+        }
+        _ => None,
     };
     let glyph = state.map(|state| {
         (
@@ -93,10 +92,7 @@ pub(super) fn paint(
                 .remove_modifier(Modifier::BOLD),
         )
     });
-    let unread = unread.then(|| format!(" {}", theme.glyphs.status_bullet));
-    let fixed = 2
-        + glyph.map_or(0, |(glyph, _)| display_width(glyph) + 1)
-        + unread.as_deref().map_or(0, display_width);
+    let fixed = 2 + glyph.map_or(0, |(glyph, _)| display_width(glyph) + 1);
     let mut badge =
         (title.zoomed && selector.is_none()).then(|| format!(" {} ", locale.zoomed_panes()));
     let width = usize::from(line.width);
@@ -111,7 +107,7 @@ pub(super) fn paint(
     }
     let room = width.saturating_sub(fixed + right(&badge));
     let mut spans = vec![Span::styled(" ", name_style)];
-    // Where the state glyph and unread dot land, the only cells that name them.
+    // Where the state glyph lands, the only cells that name it.
     let cells = |offset: usize, text: &str| {
         let x = line.x.saturating_add(u16::try_from(offset).ok()?);
         let width = u16::try_from(display_width(text)).ok()?;
@@ -139,56 +135,29 @@ pub(super) fn paint(
         ),
         middle: false,
     });
-    let dot_cells = unread.as_ref().and_then(|_| {
-        let lead: usize = spans.iter().map(|span| display_width(&span.content)).sum();
-        let marked: usize = mark_spans
-            .iter()
-            .map(|span| display_width(&span.content))
-            .sum();
-        cells(
-            lead + display_width(&shown) + marked + 1,
-            theme.glyphs.status_bullet,
-        )
-    });
     spans.push(Span::styled(shown, name_style));
     spans.extend(mark_spans);
-    if let Some(unread) = unread {
-        spans.push(Span::styled(unread, flat(Role::StatusUnread)));
-    }
     spans.push(Span::styled(" ", name_style));
     let left = Line::from(spans);
     frame
         .buffer_mut()
         .set_line(line.x, line.y, &left, line.width);
-    // The state glyph names its state and the unread dot unread activity, each from its own
-    // cells; the rest of the title gives only a cut name, in full. Neither records a target, so a
-    // press there still reaches the divider beneath.
+    // The state glyph names its state from its own cells; the rest of the title gives only a cut
+    // name, in full. Neither records a target, so a press there still reaches the divider beneath.
     if let Some(pane) = panel.and_then(|panel| native.pane_ref_for_panel(panel.panel_id())) {
         let width = u16::try_from(line_display_width(&left))
             .unwrap_or(u16::MAX)
             .min(line.width);
         let text = Rect::new(line.x, line.y, width, 1);
-        let legends = [
-            glyph_cells.map(|rect| {
-                (
-                    rect,
-                    super::tooltip::legend(state, false, title.working_frame, locale, theme),
-                )
-            }),
-            dot_cells.map(|rect| {
-                (
-                    rect,
-                    super::tooltip::legend(None, true, title.working_frame, locale, theme),
-                )
-            }),
-        ];
-        // The glyphs record first, so they win within their own cells.
-        for (rect, legend) in legends.into_iter().flatten() {
-            if text.intersection(rect) == rect
-                && let Some(content) = super::tooltip::describe(None, legend)
-            {
-                hits.record_pane_title_tooltip(rect, pane.clone(), content);
-            }
+        // The glyph records first, so it wins within its own cells.
+        if let Some(rect) = glyph_cells
+            && text.intersection(rect) == rect
+            && let Some(content) = super::tooltip::describe(
+                None,
+                super::tooltip::legend(state, title.working_frame, locale, theme),
+            )
+        {
+            hits.record_pane_title_tooltip(rect, pane.clone(), content);
         }
         if let Some(content) = super::tooltip::describe(cut, Vec::new()) {
             hits.record_pane_title_tooltip(text, pane, content);

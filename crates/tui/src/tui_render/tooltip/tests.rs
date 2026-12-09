@@ -129,7 +129,7 @@ fn a_legend_keeps_two_cells_between_items_and_ends_a_cut_line_with_a_secondary_e
         item("!", "Needs attention"),
         item("x", "Failed"),
         item("v", "Completed"),
-        item("*", "Unread activity"),
+        item("o", "Idle"),
     ];
     let content = TooltipContent::Describe {
         text: None,
@@ -137,10 +137,7 @@ fn a_legend_keeps_two_cells_between_items_and_ends_a_cut_line_with_a_secondary_e
     };
     assert_eq!(
         text(&lines(&content, 40, &theme)),
-        [
-            "! Needs attention  x Failed  v Completed",
-            "* Unread activity"
-        ]
+        ["! Needs attention  x Failed  v Completed", "o Idle"]
     );
     // A cut name keeps its line; the legend takes the one left and says more were left out.
     let content = TooltipContent::Describe {

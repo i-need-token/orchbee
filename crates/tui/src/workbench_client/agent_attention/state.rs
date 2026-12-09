@@ -186,6 +186,9 @@ impl AttentionState {
         Ok(changed)
     }
 
+    /// How many Agents attached to `presentation` changed since a paint showed them, as the tests
+    /// read the seen state notifications follow.
+    #[cfg(test)]
     pub(super) fn unseen_in(&self, presentation: &str) -> usize {
         if !self.readable {
             return 0;

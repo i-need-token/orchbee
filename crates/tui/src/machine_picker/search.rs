@@ -33,8 +33,6 @@ pub(crate) struct AgentPlace {
     /// The word its Agent reports for its state; else `state_key` names the state.
     pub(crate) state_label: Option<String>,
     pub(crate) state_key: &'static str,
-    /// It changed since the person last looked at it.
-    pub(crate) unseen: bool,
     /// Its terminal is the one in focus.
     pub(crate) current: bool,
     /// The machine it runs on, and the one whose Workspace list holds it, are connected.
@@ -170,7 +168,6 @@ impl Picker {
                 .map(display_label)
                 .filter(|label| !label.is_empty()),
             state_key: agent.state_word_key(),
-            unseen: !agent.seen,
             current: self.current_agent(machine, agent),
             connected: self.unconnected_state(machine).is_none()
                 && runs_on.is_none_or(|machine| self.runs_connected(machine)),

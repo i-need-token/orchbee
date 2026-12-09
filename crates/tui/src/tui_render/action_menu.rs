@@ -1518,7 +1518,6 @@ fn render_row(
     } else {
         truncate_display
     };
-    let unread = terminal_cue.is_some_and(|cue| cue.unread);
     let whole = action_label(
         locale,
         menu.source,
@@ -1528,8 +1527,7 @@ fn render_row(
         theme.glyphs.middle_dot,
         theme.glyphs.disclosure_closed,
     );
-    let room = usize::from(primary_right.min(content_right).saturating_sub(label_left))
-        .saturating_sub(if unread { 2 } else { 0 });
+    let room = usize::from(primary_right.min(content_right).saturating_sub(label_left));
     // A terminal on another machine than the one above it, and a folder on another machine than
     // this computer, names that machine after its name, which gives way first.
     let mark = terminal_cue
@@ -1553,31 +1551,16 @@ fn render_row(
         .collect();
     let label_width = u16::try_from(display_width(&label)).unwrap_or(u16::MAX);
     let split_mark = action.split() && label.ends_with(theme.glyphs.disclosure_closed);
-    // An unread terminal's bullet follows its name in a band of its own, so the primary track ends
-    // before it.
-    let bullet = unread
-        .then(|| label_left.saturating_add(label_width).saturating_add(1))
-        .filter(|x| *x < primary_right.min(content_right))
-        .map(|x| Rect::new(x, row.y, 1, 1));
     let primary = Rect::new(
         label_left,
         row.y,
-        bullet
-            .map_or(primary_right, |rect| rect.x)
-            .saturating_sub(label_left),
+        primary_right.saturating_sub(label_left),
         1,
     );
     frame.render_widget(
         Paragraph::new(label).style(theme.style(primary_role)),
         primary,
     );
-    if let Some(rect) = bullet {
-        frame.render_widget(
-            Paragraph::new(theme.glyphs.status_bullet).style(theme.style(Role::StatusUnread)),
-            rect,
-        );
-        bands.push(RowContentBand::semantic(rect, Role::StatusUnread));
-    }
     if let Some(rect) = swatch {
         bands.push(RowContentBand::explicit(rect));
     }

@@ -50,12 +50,8 @@ pub(in crate::tui_render) struct PartCue<'a> {
     /// The Agent states behind the token's glyph, most urgent first: a Tab's own, or each state
     /// among a collapsed group's hidden members.
     pub(in crate::tui_render) states: &'a [MetadataState],
-    /// The token shows the unread dot.
-    pub(in crate::tui_render) unread: bool,
     /// Where the token paints its state glyph, the only cells that name its states.
     pub(in crate::tui_render) glyph: Option<Rect>,
-    /// Where the token paints the unread dot, the only cells that name unread activity.
-    pub(in crate::tui_render) dot: Option<Rect>,
     /// The whole name the token cuts.
     pub(in crate::tui_render) name: Option<&'a str>,
     /// The edge marker pages toward later Tabs rather than earlier ones.
@@ -130,7 +126,6 @@ enum Piece {
     MarkLead,
     /// The machine's name in a Tab's mark.
     MarkName,
-    Unread,
     Arrow,
     Close,
 }
@@ -200,13 +195,7 @@ impl Token {
         let glyph = self
             .agent
             .map(|agent| state_glyph(agent.state, theme, working_frame).to_owned());
-        let unread = self.agent.is_some_and(|agent| agent.unread);
         let lead = 1 + glyph.as_ref().map_or(0, |glyph| display_width(glyph) + 1);
-        let trail = if unread {
-            1 + display_width(theme.glyphs.status_bullet)
-        } else {
-            0
-        };
         let (tail, closes): (usize, &[bool]) = if self.is_tab() {
             if budget >= MINIMUM_CLOSE_TOKEN {
                 (1, &[true, false])
@@ -221,7 +210,7 @@ impl Token {
             .min(MINIMUM_LABEL_CELLS + display_width(theme.glyphs.ellipsis))
             .max(1);
         for &close in closes {
-            let fixed = lead + trail + tail + usize::from(close) * CLOSE_WIDTH;
+            let fixed = lead + tail + usize::from(close) * CLOSE_WIDTH;
             let Some(room) = budget.checked_sub(fixed).filter(|room| *room >= least) else {
                 continue;
             };
@@ -252,11 +241,6 @@ impl Token {
                     truncate_machine_name(mark.name(), cells, theme.glyphs.ellipsis),
                     Piece::MarkName,
                 ));
-            }
-            if unread {
-                // The gap stays in the token's band; only the bullet carries the unread hue.
-                pieces.push((" ".to_owned(), Piece::Pad));
-                pieces.push((theme.glyphs.status_bullet.to_owned(), Piece::Unread));
             }
             if self.is_tab() {
                 pieces.push((" ".to_owned(), Piece::Pad));
@@ -367,12 +351,10 @@ pub(super) fn tokens(
     tokens
 }
 
-/// The most urgent member state, and whether any member is unread.
+/// The most urgent member state.
 fn summarize(agents: impl Iterator<Item = TabAgent>) -> Option<TabAgent> {
-    let agents: Vec<_> = agents.collect();
     Some(TabAgent {
-        state: crate::machine_picker::most_urgent(agents.iter().map(|agent| agent.state))?,
-        unread: agents.iter().any(|agent| agent.unread),
+        state: crate::machine_picker::most_urgent(agents.map(|agent| agent.state))?,
     })
 }
 
@@ -815,7 +797,7 @@ fn paint_token<C, P, R>(
         )
     };
     let mut x = rect.x;
-    let (mut glyph, mut dot) = (None, None);
+    let mut glyph = None;
     for (text, piece) in pieces {
         let text = match piece {
             Piece::Close if revealed => "[x]",
@@ -836,10 +818,8 @@ fn paint_token<C, P, R>(
             style(*piece),
         );
         let painted = Rect::new(x, rect.y, next.saturating_sub(x), 1);
-        match piece {
-            Piece::Glyph => glyph = Some(painted),
-            Piece::Unread => dot = Some(painted),
-            _ => {}
+        if *piece == Piece::Glyph {
+            glyph = Some(painted);
         }
         x = next;
     }
@@ -861,10 +841,8 @@ fn paint_token<C, P, R>(
         .map(|mark| format!("{}{}", token.full_text(), mark.text()));
     let cue = PartCue {
         states: &token.states,
-        unread: token.agent.is_some_and(|agent| agent.unread),
         glyph: glyph
             .filter(|glyph| !token.states.is_empty() && body.intersection(*glyph) == *glyph),
-        dot: dot.filter(|dot| body.intersection(*dot) == *dot),
         name: cut.then(|| marked.as_deref().unwrap_or(token.full_text())),
         later: false,
         group: matches!(token.kind, Kind::Header { .. }).then(|| token.full_text()),
@@ -880,11 +858,7 @@ fn paint_token<C, P, R>(
         } else {
             StripPart::Tab
         };
-        let cue = PartCue {
-            glyph: None,
-            dot: None,
-            ..cue
-        };
+        let cue = PartCue { glyph: None, ..cue };
         interactions.record(token.index, close_part, close, cue);
     }
 }
@@ -973,7 +947,6 @@ fn piece_style(
                         theme.agent_style(agent.state, working_frame),
                     )
                 }),
-                Piece::Unread => (Some(Role::StatusUnread), theme.style(Role::StatusUnread)),
                 Piece::Close if revealed => {
                     return match close_pointer {
                         ProjectedPointer::Rest => theme.content_on_surface(
@@ -1019,7 +992,6 @@ fn piece_style(
                         theme.agent_style(agent.state, working_frame),
                     )
                 }),
-                Piece::Unread => Some((Some(Role::StatusUnread), theme.style(Role::StatusUnread))),
                 _ => None,
             };
             // At rest the header is a solid block of the accent with black or white text; a

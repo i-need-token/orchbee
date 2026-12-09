@@ -138,7 +138,7 @@ source or changed painted rectangles cancels without a write. Cancelled gestures
 remaining release. Ordinary clicks activate or disclose on release. As with native marking,
 dragging preserves the current terminal; the GUI may activate a dragged member on press.
 Headers carry no member count or brackets: the chip, the band and adjacency mark membership. A collapsed header retains name, color and disclosure, takes the current surface while
-it hides the active Tab, and carries its members' most urgent Agent state and unread dot.
+it hides the active Tab, and carries its members' most urgent Agent state.
 
 The Rust selection/boundary matrix checks pinned prefix, contiguous groups and preserved terminal
 data. The existing setup transaction owns stale/unknown outcomes; no drag-specific retry, ledger,

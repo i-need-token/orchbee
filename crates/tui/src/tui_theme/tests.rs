@@ -524,7 +524,6 @@ fn shipped_palettes_have_declared_polarity_complete_roles_and_visible_text() {
             Role::StatusError,
             Role::StatusInfo,
             Role::StatusPending,
-            Role::StatusUnread,
         ] {
             let contrast = contrast_ratio(theme.color(role), chrome);
             assert!(contrast >= 3.0, "{name} {role:?}: {contrast}");
@@ -1444,7 +1443,6 @@ fn selected_named_semantic_hues_pending_and_tab_groups_keep_contrast_without_des
         for (role, floor) in [
             (Role::AccentAction, 3.0),
             (Role::AccentFocus, 3.0),
-            (Role::StatusUnread, 3.0),
             (Role::AccentDestructive, 4.5),
             (Role::AccentLink, 4.5),
             (Role::StatusSuccess, 4.5),

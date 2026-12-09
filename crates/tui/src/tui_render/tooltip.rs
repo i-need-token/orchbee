@@ -51,11 +51,10 @@ pub(super) fn binding_key(
         .next()
 }
 
-/// Each distinct Agent state in the order its target shows them, then unread when the target
-/// shows the unread dot. A legend names states, not Agents, so it draws every glyph hollow.
+/// Each distinct Agent state in the order its target shows them. A legend names states, not
+/// Agents, so it draws every glyph hollow.
 pub(super) fn legend(
     states: impl IntoIterator<Item = MetadataState>,
-    unread: bool,
     working_frame: usize,
     locale: Locale,
     theme: &Theme,
@@ -67,9 +66,6 @@ pub(super) fn legend(
             seen.push(state);
             items.push(agent_state(state, working_frame, locale, theme));
         }
-    }
-    if unread {
-        items.push(self::unread(locale, theme));
     }
     items
 }
@@ -128,16 +124,6 @@ fn state_item(
         role: Theme::agent_role(state),
         style: theme.agent_style(state, working_frame),
         label,
-    }
-}
-
-/// The unread dot and its word.
-fn unread(locale: Locale, theme: &Theme) -> LegendItem {
-    LegendItem {
-        glyph: theme.glyphs.status_bullet.to_owned(),
-        role: Role::StatusUnread,
-        style: theme.style(Role::StatusUnread),
-        label: locale.unread_label().to_owned(),
     }
 }
 

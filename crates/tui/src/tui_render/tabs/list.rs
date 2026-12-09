@@ -498,13 +498,11 @@ fn paint_row(
     }
 
     let working_frame = view.machines.working_frame();
-    let unread = token.agent.is_some_and(|agent| agent.unread);
     let glyph = token
         .agent
         .map(|agent| (state_glyph(agent.state, theme, working_frame), agent));
     let mut cue = PartCue {
         states: &token.states,
-        unread,
         ..PartCue::default()
     };
     let mut cut = None;
@@ -539,7 +537,7 @@ fn paint_row(
                 });
             // A collapsed group carries its hidden members' cue after its name, as on the strip.
             let cue_width = if *collapsed {
-                u16::from(glyph.is_some()) * 2 + u16::from(unread) * 2
+                u16::from(glyph.is_some()) * 2
             } else {
                 0
             };
@@ -550,7 +548,7 @@ fn paint_row(
             if label != *full {
                 cut = Some(full.clone());
             }
-            let mut x = write(
+            let x = write(
                 frame,
                 inner.x + 1,
                 &label,
@@ -558,31 +556,18 @@ fn paint_row(
                 arrow_x,
             )
             .right();
-            if *collapsed {
-                if let Some((glyph, agent)) = glyph {
-                    let rect = write(
-                        frame,
-                        x + 1,
-                        glyph,
-                        on(
-                            Some(Theme::agent_role(agent.state)),
-                            theme.agent_style(agent.state, working_frame),
-                        ),
-                        arrow_x,
-                    );
-                    cue.glyph = (!rect.is_empty()).then_some(rect);
-                    x = rect.right();
-                }
-                if unread {
-                    let rect = write(
-                        frame,
-                        x + 1,
-                        theme.glyphs.status_bullet,
-                        on(Some(Role::StatusUnread), theme.style(Role::StatusUnread)),
-                        arrow_x,
-                    );
-                    cue.dot = (!rect.is_empty()).then_some(rect);
-                }
+            if *collapsed && let Some((glyph, agent)) = glyph {
+                let rect = write(
+                    frame,
+                    x + 1,
+                    glyph,
+                    on(
+                        Some(Theme::agent_role(agent.state)),
+                        theme.agent_style(agent.state, working_frame),
+                    ),
+                    arrow_x,
+                );
+                cue.glyph = (!rect.is_empty()).then_some(rect);
             }
             // The arrow names the state in both states, and rises to primary text under the
             // pointer as on the strip.
@@ -628,11 +613,8 @@ fn paint_row(
                 );
                 cue.glyph = (!rect.is_empty()).then_some(rect);
             }
-            let dot = close_x.is_none() && unread;
-            let end = close_x.map_or_else(
-                || inner.right().saturating_sub(1 + if dot { 2 } else { 0 }),
-                |x| x.saturating_sub(2),
-            );
+            let end =
+                close_x.map_or_else(|| inner.right().saturating_sub(1), |x| x.saturating_sub(2));
             let room = usize::from(end.saturating_sub(gx).saturating_sub(1)).max(1);
             let (room, mark_cells) = mark.as_ref().map_or((room, 0), |mark| {
                 mark.split(crate::terminal_text::display_width(full), room)
@@ -671,16 +653,6 @@ fn paint_row(
                         .map(super::super::machine_marks::Mark::text)
                         .unwrap_or_default()
                 ));
-            }
-            if dot {
-                let rect = write(
-                    frame,
-                    inner.right().saturating_sub(1),
-                    theme.glyphs.status_bullet,
-                    on(Some(Role::StatusUnread), theme.style(Role::StatusUnread)),
-                    inner.right(),
-                );
-                cue.dot = (!rect.is_empty()).then_some(rect);
             }
         }
         Kind::Divider => {}

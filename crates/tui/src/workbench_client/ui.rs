@@ -350,8 +350,6 @@ struct NewTabMenu<'a> {
 }
 
 pub struct WorkbenchClientView<'a> {
-    outer_focused: bool,
-    attention_visible: bool,
     resize: Option<&'a crate::tui_layout::ResizeProjection>,
     /// Where every child terminal drawer starts, as this Client keeps it.
     child_drawer_start: crate::child_drawer::DrawerStart,
@@ -1562,8 +1560,6 @@ impl<'a> WorkbenchClientView<'a> {
     /// Empty, unobstructed Native surface for consumers whose test owns no Client state.
     pub fn notification_test_view() -> Self {
         Self {
-            outer_focused: false,
-            attention_visible: false,
             child_drawer_start: crate::child_drawer::DrawerStart::Initial,
             worktree: None,
             menu: None,
@@ -1616,8 +1612,6 @@ impl<'a> WorkbenchClientView<'a> {
         projection_status: ClientProjectionStatus,
     ) -> Self {
         Self {
-            outer_focused: false,
-            attention_visible: false,
             child_drawer_start: crate::child_drawer::DrawerStart::Initial,
             worktree: None,
             menu: None,
@@ -2109,8 +2103,6 @@ impl WorkbenchClientUi {
                 projection.status
             });
         WorkbenchClientView {
-            outer_focused: self.outer_focused == Some(true),
-            attention_visible: false,
             resize: None,
             child_drawer_start: self.child_drawer_start,
             state: state.map(WorkbenchClientState::view),

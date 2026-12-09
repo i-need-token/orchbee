@@ -1,31 +1,8 @@
 //! Join Client-local Agent versions to the exact live panes actually painted.
 use super::{ClientProjectionStatus, PaneRef, WorkbenchClientUi, WorkbenchClientView};
 use crate::workbench_client::agent_attention::{AgentAttentionDraw, PaintedPane};
-use orchbee_workbench_protocol::WorkbenchPanelId;
 
 impl WorkbenchClientView<'_> {
-    pub(crate) fn set_attention_visible(&mut self, visible: bool) {
-        self.attention_visible = visible;
-    }
-
-    /// Visual acknowledgement of the current paint candidate, without advancing Client seen state.
-    pub(crate) fn will_see_agent(
-        &self,
-        binding: &orchbee_agent_observation_protocol::AgentLaunchBinding,
-        sequence: orchbee_workbench_protocol::WorkbenchRevision,
-    ) -> bool {
-        self.attention_visible
-            && self.outer_focused
-            && self.attention_uncovered()
-            && self
-                .focus_panel_id()
-                .and_then(|panel| self.pane_ref_for_panel(panel))
-                .and_then(|pane| self.painted_attention_pane(&pane))
-                .is_some_and(|pane| pane.matches(binding))
-            && self
-                .attention
-                .is_some_and(|attention| attention.physical_current(binding, sequence))
-    }
     pub fn machine_attention_version(&self) -> Option<(u64, usize)> {
         if self.retirement.is_some() {
             return None;
@@ -110,36 +87,6 @@ impl WorkbenchClientView<'_> {
             self.focus_panel_id()
                 .and_then(|panel| self.pane_ref_for_panel(panel)),
         )
-    }
-
-    pub(crate) fn panel_unseen_count(&self, panel: &WorkbenchPanelId) -> usize {
-        let Some(attention) = self.attention else {
-            return 0;
-        };
-        let Some(tab) = self
-            .active_position()
-            .and_then(|position| position.checked_sub(1))
-            .and_then(|index| self.tab(index))
-        else {
-            return 0;
-        };
-        (0..tab.panel_count())
-            .filter_map(|index| tab.panel(index))
-            .find(|entry| entry.panel_id() == panel)
-            .map_or(0, |entry| {
-                if self.attention_visible
-                    && self.outer_focused
-                    && self.attention_uncovered()
-                    && self.focus_panel_id() == Some(panel)
-                    && self
-                        .pane_ref_for_panel(panel)
-                        .and_then(|pane| self.painted_attention_pane(&pane))
-                        .is_some_and(|pane| pane.presentation == entry.presentation_id().as_str())
-                {
-                    return 0;
-                }
-                attention.unseen_in(entry.presentation_id().as_str())
-            })
     }
 }
 

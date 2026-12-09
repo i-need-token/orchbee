@@ -23,25 +23,15 @@ fn enable_shared_notifications(
 }
 
 #[test]
-fn focused_completion_first_paint_has_no_unread_flash_and_seen_still_waits_for_the_draw() {
+fn a_focused_completion_is_seen_only_once_its_draw_lands() {
     use orchbee_workbench_protocol::{AgentCompletion, PanelAgentState, WorkbenchRevision};
-    let (mut ui, pane, mut state, _) = physical_fixture();
+    let (mut ui, _, mut state, _) = physical_fixture();
     ui.observe_focus(true);
     state.sequence = WorkbenchRevision::new(2);
     state.state = PanelAgentState::Idle;
     state.completion = AgentCompletion::AwaitingInput;
     publish_physical(&mut ui, &state);
     assert!(!physical_seen(&ui, &state));
-    {
-        let mut view = ui.view();
-        view.set_attention_visible(true);
-        assert!(view.will_see_agent(&state.binding, state.sequence));
-        assert_eq!(view.panel_unseen_count(pane.pane().panel()), 0);
-    }
-    assert!(
-        !physical_seen(&ui, &state),
-        "visual suppression must not pre-acknowledge a failed draw"
-    );
     ui.after_close_draw(draw(&ui, 120, 40, &ClientView::new(120)));
     assert!(physical_seen(&ui, &state));
 }
@@ -104,6 +94,18 @@ fn fixture() -> (WorkbenchClientUi, PaneRef) {
         reset: true,
     });
     (ui, pane)
+}
+
+/// Whether the fixture's Agent changed since a paint showed it, as the Client answers its Server.
+fn unseen(ui: &WorkbenchClientUi) -> bool {
+    let session = orchbee_agent_observation_protocol::AgentSessionId::parse("agent-1").unwrap();
+    !ui.read_agent_attention(std::slice::from_ref(&session))
+        .unwrap()
+        .entries[0]
+        .state
+        .as_ref()
+        .unwrap()
+        .seen
 }
 
 fn draw(ui: &WorkbenchClientUi, width: u16, height: u16, shell: &ClientView) -> DrawReceipt {
@@ -507,13 +509,9 @@ fn explicit_agent_focus_acknowledges_an_already_focused_agent_despite_outer_focu
     ));
     let shell = ClientView::new(120);
     ui.after_close_draw(draw(&ui, 120, 40, &shell));
-    assert_eq!(
-        ui.view().panel_unseen_count(pane.pane().panel()),
-        1,
-        "ordinary unfocused paint never acknowledges"
-    );
+    assert!(unseen(&ui), "ordinary unfocused paint never acknowledges");
     ui.finish_focus(&command).unwrap();
-    assert_eq!(ui.view().panel_unseen_count(pane.pane().panel()), 0);
+    assert!(!unseen(&ui));
 
     let (mut ui, _, mut state, _) = physical_fixture();
     let command = focus_command(
@@ -641,7 +639,7 @@ fn ordinary_panel_focus_marks_only_the_focused_panel_current_version() {
 
 #[test]
 fn physical_paint_requires_exact_terminal_and_current_visible_frame() {
-    let (mut ui, pane, mut state, _) = physical_fixture();
+    let (mut ui, _, mut state, _) = physical_fixture();
     let shell = ClientView::new(120);
     assert!(!physical_seen(&ui, &state), "reading does not acknowledge");
     ui.board.open_picker(None, false, Default::default());
@@ -664,7 +662,6 @@ fn physical_paint_requires_exact_terminal_and_current_visible_frame() {
     install_projection(&mut ui, Some((9, false, 24)), 0);
     ui.after_close_draw(draw(&ui, 120, 40, &shell));
     assert!(!physical_seen(&ui, &state));
-    assert_eq!(ui.view().panel_unseen_count(pane.pane().panel()), 1);
 }
 
 #[test]
@@ -686,14 +683,13 @@ fn physical_terminal_replacement_under_same_epoch_cannot_consume_old_frame() {
 
 #[test]
 fn attention_render_receipts_only_acknowledge_visible_live_panes_after_success() {
-    let (mut ui, pane) = fixture();
+    let (mut ui, _) = fixture();
     let shell = ClientView::new(120);
-    let count = |ui: &WorkbenchClientUi| ui.view().panel_unseen_count(pane.pane().panel());
     let receipt = draw(&ui, 120, 40, &shell);
-    assert_eq!(count(&ui), 1, "rendering alone never acknowledges");
+    assert!(unseen(&ui), "rendering alone never acknowledges");
     ui.observe_focus(false);
     ui.after_close_draw(receipt);
-    assert_eq!(count(&ui), 1);
+    assert!(unseen(&ui));
     ui.observe_focus(true);
     assert!(ui.attention.tick(), "focus gain requests a fresh paint");
     assert!(
@@ -701,9 +697,9 @@ fn attention_render_receipts_only_acknowledge_visible_live_panes_after_success()
         "one focus event cannot sustain a redraw loop"
     );
     ui.after_close_draw(draw(&ui, 8, 2, &shell));
-    assert_eq!(count(&ui), 1, "too small has no visible pane content");
+    assert!(unseen(&ui), "too small has no visible pane content");
     ui.after_close_draw(draw(&ui, 120, 40, &shell));
-    assert_eq!(count(&ui), 0);
+    assert!(!unseen(&ui));
 }
 
 #[test]
@@ -712,23 +708,23 @@ fn attention_hidden_history_overlay_and_changed_pane_reject_receipts() {
     let shell = ClientView::new(120);
     ui.board.open_picker(None, false, Default::default());
     ui.after_close_draw(draw(&ui, 120, 40, &shell));
-    assert_eq!(ui.view().panel_unseen_count(pane.pane().panel()), 1);
+    assert!(unseen(&ui));
     ui.board.close();
     let receipt = draw(&ui, 120, 40, &shell);
     ui.projections[0].status = ClientProjectionStatus::Empty;
     ui.after_close_draw(receipt);
-    assert_eq!(ui.view().panel_unseen_count(pane.pane().panel()), 1);
+    assert!(unseen(&ui));
     ui.projections[0].status = ClientProjectionStatus::FrameAvailable;
     ui.enter_history();
     assert!(ui.view().pane_viewport(pane.pane().panel()).is_some());
     ui.after_close_draw(draw(&ui, 120, 40, &shell));
-    assert_eq!(ui.view().panel_unseen_count(pane.pane().panel()), 1);
+    assert!(unseen(&ui));
 }
 
 #[test]
 fn attention_query_preserves_unseen_state_and_distinguishes_missing_sessions() {
     use orchbee_agent_observation_protocol::AgentSessionId;
-    let (mut ui, pane) = fixture();
+    let (mut ui, _) = fixture();
     let sessions = [
         AgentSessionId::parse("missing").unwrap(),
         AgentSessionId::parse("agent-1").unwrap(),
@@ -739,7 +735,7 @@ fn attention_query_preserves_unseen_state_and_distinguishes_missing_sessions() {
     assert_eq!(snapshot.outer_focused, None);
     assert_eq!(snapshot.entries[0].state, None);
     assert!(!snapshot.entries[1].state.as_ref().unwrap().seen);
-    assert_eq!(ui.view().panel_unseen_count(pane.pane().panel()), 1);
+    assert!(unseen(&ui));
     ui.attention.close();
     assert!(ui.read_agent_attention(&sessions).is_none());
 }

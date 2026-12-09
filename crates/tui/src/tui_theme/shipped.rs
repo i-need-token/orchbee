@@ -125,7 +125,6 @@ impl Theme {
                 status_pending: fg(roles.status_pending).add_modifier(Modifier::DIM),
                 status_working: fg(roles.status_working),
                 status_idle: fg(roles.status_idle),
-                status_unread: fg(roles.status_unread),
                 agent_attention: fg(roles.agent_attention),
                 agent_done: fg(roles.agent_done),
                 agent_error: fg(roles.agent_error),
@@ -163,7 +162,6 @@ impl Theme {
                 status_warning: rgb(roles.selection.status_warning),
                 status_error: rgb(roles.selection.status_error),
                 status_info: rgb(roles.selection.status_info),
-                status_unread: rgb(roles.selection.status_unread),
             }),
             tab_groups: TabGroupPalette::named(
                 group_channels(roles.tab_groups),

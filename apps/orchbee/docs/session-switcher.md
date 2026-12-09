@@ -53,12 +53,9 @@ A switch never reaches the process: Main carries it out, as the
 
 ## Sessions in the background
 
-A Session the window or TUI does not show is in the background. While one of its Agents needs
-attention, failed, or finished a turn no one has looked at since, as its Server's `agents` say, the
-TUI's switcher shows the unread dot after the Session's label in the menu and after the current
-Session's label on the switcher itself; the desktop switcher shows nothing for them. The dot follows the Agents, so it goes once they no longer ask, and a
-Session the window or TUI shows marks its Agents on its sidebar and Tabs instead. A stopped Session
-has no Agents to list.
+A Session the window or TUI does not show is in the background. Neither switcher marks one whose
+Agents wait for the person; a Session the window or TUI shows marks its Agents on its sidebar and
+Tabs. A stopped Session has no Agents to list.
 
 Their Agents notify as the shown Session's do, under the same profile, delay and transitions, read
 from each reading's `agents`: a finished turn, or a new request for input. The body begins with the

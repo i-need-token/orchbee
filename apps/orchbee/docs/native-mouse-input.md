@@ -514,8 +514,8 @@ owners and no thread or timer of its own.
   region, plus its `TooltipContent`. The published `FrameHitMap` keeps only which regions offer
   one; content stays with the candidate frame, so the box shows that frame's words, Working phase,
   and effective binding. `record_part_tooltip` offers one on a glyph inside such a region, such as
-  a sidebar row's state glyph or unread dot, and `record_target_part_tooltip` does the same inside a
-  region recorded by its `HitTarget`, such as a Tab's glyph or dot; recorded before the region's own
+  a sidebar row's state glyph, and `record_target_part_tooltip` does the same inside a region
+  recorded by its `HitTarget`, such as a Tab's glyph; recorded before the region's own
   tooltip, it wins only within the glyph's cells. A pane title's text records no target, so pressing
   it still reaches the divider beneath: `record_pane_title_tooltip` offers its tooltip by rectangle
   and `PaneRef` wherever the frontmost region there is a `Foreground` region without a tooltip of its
@@ -606,7 +606,7 @@ When the Session is ready or has selected an unbound terminal, a Panel with chil
 `[<] [position/count] [>]` at the end of its border title, or in the top strip for a bare Panel.
 The count is the Panel's child terminals and the position the shown child's place among them, `-`
 while the Panel shows its main terminal. Each arrow has a three-cell target. The count opens a list of the Panel's child terminals in
-canonical order, with their names, Agent states, unread activity and the shown child marked;
+canonical order, with their names, Agent states and the shown child marked;
 choosing the shown child returns to the main terminal. For the focused Panel the list then offers
 New child terminal and Start in new child terminal ▸ as a group, and Close child terminal while a
 child is shown.

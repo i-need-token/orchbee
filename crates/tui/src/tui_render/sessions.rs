@@ -127,11 +127,9 @@ fn bottom_note(frame: &mut Frame<'_>, area: Rect, note: &str, theme: &Theme) {
 }
 
 /// One row of a switcher list inside its frame: the navigation marker, the check track when the
-/// list has one, the label and the dot of a Session in the background whose Agent asks for the
-/// person, the state word, and the trailing ▸ of a row with actions.
+/// list has one, the label, the state word, and the trailing ▸ of a row with actions.
 struct ListRow<'a> {
     label: &'a str,
-    dot: bool,
     /// Whether the list reserves the check track, and whether this row is checked.
     checked: Option<bool>,
     state: Option<&'a str>,
@@ -202,17 +200,8 @@ fn paint_row(
     } else {
         Role::TextPrimary
     };
-    // The dot follows the label after one blank.
-    let dot = if row.dot {
-        1 + width_of(theme.glyphs.status_bullet)
-    } else {
-        0
-    };
-    let budget = limit
-        .checked_sub(label_x)
-        .and_then(|room| room.checked_sub(dot))
-        .filter(|&budget| budget > 0)?;
-    let end = put(
+    let budget = limit.checked_sub(label_x).filter(|&budget| budget > 0)?;
+    put(
         frame,
         theme,
         label_x,
@@ -221,22 +210,6 @@ fn paint_row(
         budget,
         theme.style(role),
     );
-    if row.dot {
-        let width = dot - 1;
-        put(
-            frame,
-            theme,
-            end + 1,
-            y,
-            theme.glyphs.status_bullet,
-            width,
-            theme.style(Role::StatusUnread),
-        );
-        bands.push(RowContentBand::semantic(
-            Rect::new(end + 1, y, width, 1),
-            Role::StatusUnread,
-        ));
-    }
     let mut tracks = RowTracks::new(
         RowFocusCue::EnclosingFrame,
         Rect::new(label_x, y, budget, 1),
@@ -412,11 +385,11 @@ fn paint_menu(
         Some(Request::Switch(name)) => Some(name.as_str()),
         _ => None,
     };
-    // Every Session sizes the menu, so filtering never changes its width; a dot takes two cells.
+    // Every Session sizes the menu, so filtering never changes its width.
     let label = switcher
         .rows()
         .iter()
-        .map(|row| display_width(shown(row, locale)) + if switcher.calls(row) { 2 } else { 0 })
+        .map(|row| display_width(shown(row, locale)))
         .max()
         .unwrap_or(0)
         .max(10);
@@ -521,7 +494,6 @@ fn paint_menu(
             y,
             &ListRow {
                 label: shown(row, locale),
-                dot: switcher.calls(row),
                 checked: Some(row.name == switcher.current()),
                 state: state_word(row, opening == Some(row.name.as_str()), locale),
                 actions: true,
@@ -554,7 +526,6 @@ fn paint_menu(
         bottom + 1,
         &ListRow {
             label: locale.sessions_new(),
-            dot: false,
             checked: Some(false),
             state: None,
             actions: false,
@@ -656,7 +627,6 @@ fn paint_actions(
             line,
             &ListRow {
                 label: label(*action),
-                dot: false,
                 checked: None,
                 state: None,
                 actions: false,
@@ -740,7 +710,6 @@ fn paint_starting_points(
             y,
             &ListRow {
                 label,
-                dot: false,
                 checked: Some(*checked),
                 state: None,
                 actions: false,
@@ -1188,9 +1157,8 @@ const fn rest() -> InteractionState {
     )
 }
 
-/// The switcher control's label, its current Session, the dot while a Session in the background has
-/// an Agent that asks for the person, and the ▾, shortened so the whole control takes at most
-/// `width` cells on `surface`; `None` where the build offers no switcher or nothing fits.
+/// The switcher control's label, its current Session and the ▾, shortened so the whole control takes
+/// at most `width` cells on `surface`; `None` where the build offers no switcher or nothing fits.
 pub(super) fn control_label(
     frame: &Frame<'_>,
     view: &ClientView,
@@ -1211,12 +1179,7 @@ pub(super) fn control_label(
     } else {
         label
     };
-    let dot = if switcher.background_calls() {
-        format!(" {}", theme.glyphs.status_bullet)
-    } else {
-        String::new()
-    };
-    let marker = format!("{dot} {}", theme.glyphs.disclosure_open);
+    let marker = format!(" {}", theme.glyphs.disclosure_open);
     // The cells the control's own frame adds around a one-cell label.
     let viewport = frame.area();
     let probe = Rect::new(viewport.x, viewport.y, viewport.width, 1);
@@ -1350,28 +1313,10 @@ pub(super) fn render_control(
     if painted != rect {
         return None;
     }
-    tint_dot(frame, painted, view, theme);
     if let Some(hits) = hits {
         hits.record_interaction(layer, rect, rect, target, interaction);
     }
     Some(painted)
-}
-
-/// Gives the switcher control's dot, the last `•` on its painted line `area`, the unread role.
-pub(super) fn tint_dot(frame: &mut Frame<'_>, area: Rect, view: &ClientView, theme: &Theme) {
-    if !view.sessions.background_calls() {
-        return;
-    }
-    let glyph = theme.glyphs.status_bullet;
-    let buffer = frame.buffer_mut();
-    let dot = (area.x..area.right()).rev().find(|&x| {
-        buffer
-            .cell((x, area.y))
-            .is_some_and(|cell| cell.symbol() == glyph)
-    });
-    if let Some(cell) = dot.and_then(|x| buffer.cell_mut((x, area.y))) {
-        cell.set_style(theme.style(Role::StatusUnread));
-    }
 }
 
 /// The cells the stopped page keeps clear on each side of its text.

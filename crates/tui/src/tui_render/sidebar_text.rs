@@ -56,7 +56,6 @@ fn semantic_role(style: Style, theme: &Theme) -> Option<Role> {
         Role::StatusInfo,
         Role::StatusPending,
         Role::StatusWorking,
-        Role::StatusUnread,
     ]
     .into_iter()
     .find(|role| {

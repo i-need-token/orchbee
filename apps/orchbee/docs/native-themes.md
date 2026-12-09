@@ -179,8 +179,8 @@ clears inherited whole-row bold before applying identity emphasis, so supporting
 hierarchy. Monochrome's provisional selection is the exception: it is a bold reverse band, so every
 cell that is not explicitly plain shares its bold and drops DIM, and Windows Terminal, which
 brightens bold text and applies DIM before reverse video, still shows one background. Pressed,
-provisional, hover, current and base surfaces retain that order; focus,
-operational state and unread markers remain independent. Hover and press do not select an entity.
+provisional, hover, current and base surfaces retain that order; focus and
+operational state remain independent. Hover and press do not select an entity.
 
 The theme's `paired_pointer_surfaces` projection, consumed by the sidebar and Settings, pairs
 reverse-video pointer fallbacks with primary text on chrome. In terminal-native and Monochrome that
@@ -215,7 +215,7 @@ named theme's fill onto chrome, the current row is underlined instead, as in Mon
 configured token modifiers remain unchanged. Keyboard navigation uses `surface-selection`, its paired text and the separate navigation
 marker. When the provisional target is also current, `surface-selection` wins the row background
 until navigation leaves that row, and pointer hover likewise replaces the current fill on its own
-row; Agent state and unread glyphs remain in their own cells. Explicit token colors and modifiers
+row; Agent state glyphs remain in their own cells. Explicit token colors and modifiers
 apply after the focus style. This does not infer host polarity or change a terminal's palette.
 
 ## Color capabilities
@@ -264,7 +264,7 @@ the same reverse-video fallback. Monochrome does likewise. It does not make an a
 action bold or reversed: the control's stable action grammar, verb and grouping preserve its
 affordance while focus and press keep independent cues.
 Inside that band, the resolver takes reversal off a glyph whose status or Agent role has a sampled
-color, such as a Tab's traffic-light state glyph or its unread bullet, and backs that foreground
+color, such as a Tab's traffic-light state glyph, and backs that foreground
 with ANSI black or white, whichever contrasts more. The glyph keeps its hue instead of becoming a
 block of it; host-relative Working and Idle glyphs, and monochrome, reverse with the band. Gaps
 beside such a glyph stay in the band.

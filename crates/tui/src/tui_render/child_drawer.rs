@@ -285,7 +285,7 @@ fn paint_title(
     if let Some(rect) = glyph_cells.filter(|rect| text.intersection(*rect) == *rect)
         && let Some(content) = tooltip::describe(
             None,
-            tooltip::legend(state, false, title.working_frame, locale, theme),
+            tooltip::legend(state, title.working_frame, locale, theme),
         )
     {
         hits.record_pane_title_tooltip(rect, pane.clone(), content);

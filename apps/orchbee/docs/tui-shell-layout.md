@@ -185,15 +185,11 @@ line or the gap before its first Agent. Guides use the low-contrast `frame-guide
 beside the current Agent's lines the guide turns heavy (`┃`; ASCII `#`) in `text-primary`. An
 Agent row's surface starts one cell before its state glyph, so hover, press and navigation fills
 include that blank padding while leaving the guide and its adjacent chrome gap unfilled. Eligible disclosures follow the displayed first-line identity.
-The unread marker is the only trailing marker: a small `•` in `status-unread` (ASCII `*`), shared
-with the Tab and pane title cues, in the row's last list cell after one blank cell. A Workspace shows
-its Agents' unread marker only while they are folded; open Agent rows carry their own. An Agent title
-leaves those two cells only while the Agent is unread. As in common Git tools, the ahead count
+As in common Git tools, the ahead count
 (commits to push) uses `status-success` and the behind count (commits to pull) `status-warning`;
 their `↑`/`↓` arrows keep them apart where no color shows, as in Monochrome.
-On the identity line they end at the row's trailing edge, where the close control appears, or
-before the unread marker's two cells; on other lines they right-align at the end of the primary
-track. The default layout places them on the identity line and shows the Workspace location on the
+On the identity line they end at the row's trailing edge, where the close control appears; on other
+lines they right-align at the end of the primary track. The default layout places them on the identity line and shows the Workspace location on the
 second line: its Git branch, or without one its folder's name. A location never shows a whole
 directory: the folder reads as its last name, such as `Desktop`, a local home folder itself as `~`,
 and only a drive or file-system root keeps its own spelling. A branch that equals the Workspace
@@ -229,7 +225,7 @@ hover or keyboard navigation. Secondary click and the existing keyboard menu rou
 context menu. Ineligible create controls reserve no space and publish no hit regions.
 Current-site Workspace rows reveal a three-cell `[x]` close icon action flush with the row's
 trailing edge on the identity line while the row or one of its controls is hovered or pressed. It
-replaces that line's Git counts and unread marker. The identity always leaves four cells for it, so
+replaces that line's Git counts. The identity always leaves four cells for it, so
 it truncates the same at rest and under the pointer, and nothing shifts. It uses secondary
 text on the row surface, turns `accent-destructive` on its own hover or press, and requests the
 existing Close Workspace confirmation. Remote-machine, other-site and Agent rows never
@@ -254,8 +250,7 @@ while typing. Agent rows take no current fill: the current Workspace's fill sits
 them, and a second one would join the two into one block. The current Agent shows the guide's heavy
 stretch, a solid state glyph and a bold `text-primary` title with its provider in `text-secondary`;
 every other Agent row is `text-muted`, and its title rises to `text-primary` under the pointer.
-When the Agents are folded away, the Workspace keeps the current fill and repeats the hidden Agents'
-unread marker. A
+When the Agents are folded away, the Workspace keeps the current fill. A
 noncurrent Workspace receives the quieter `surface-related` background while one of its Agents
 owns provisional keyboard navigation, so that tint never reads as current. Direct press, navigation and hover feedback on the Workspace takes precedence over its
 current and related backgrounds. This presentation never activates or focuses a second target.
@@ -279,8 +274,8 @@ alone marks the current Workspace in the named themes: its name keeps its normal
 marker is added. Terminal-native also underlines the complete current row over its ANSI gray fill.
 Where no fill can show, because quantization collapses it onto chrome or the host is Monochrome, the
 current row is underlined instead. While keyboard navigation or the pointer is on the current row, its
-selection or hover surface replaces the current fill until it leaves; Agent state and unread glyphs
-remain in their own cells. Agent continuations retain the same whole-row surface as their identity.
+selection or hover surface replaces the current fill until it leaves; Agent state glyphs remain in
+their own cells. Agent continuations retain the same whole-row surface as their identity.
 Project, Recents and eligible Context disclosure use one glyph (`▾`/`▸`, with `v`/`>` ASCII fallbacks) after
 one blank cell following the displayed first-line identity. Text measurement and painting reserve
 these two cells on the identity line before truncation, using display width for wide glyphs; other
@@ -361,7 +356,7 @@ and the hidden sidebar's [toggle](#sidebar-toggle-and-help) when needed. It rest
 `surface-strip`, one step lighter than the terminal in named themes and derived from the
 observed host colors under System, so a bare pane
 below it stays distinct. Each Tab leads with the state glyph
-of the Agent the current machine observation places in it and follows with an unread dot; a
+of the Agent the current machine observation places in it; a
 collapsed group carries its members' most urgent state. While the sidebar is hidden, the attached
 machine alone stays observed for this purpose. Summaries stay in the sidebar.
 Global actions are available through `Ctrl+b Space` and configured menu bindings. Every platform
@@ -388,7 +383,7 @@ Leaf titles sit on the frame or divider line above each leaf, after one rule cel
 terminal row. They name the Panel as [Panel labels](native-panel-labels.md#client-projection)
 describe, whichever of its terminals it shows; a shown child names itself on its
 [drawer](#child-terminal-drawer). While the main terminal shows, a reported Agent's state glyph
-leads the title; an unread dot for the main terminal follows it. The focused title uses the bold focus accent without a
+leads the title. The focused title uses the bold focus accent without a
 marker; its complete perimeter is emphasized after divider glyphs are painted, including shared
 edges, and every title paints after that emphasis. Sidebar navigation suppresses terminal focus cues.
 Multiple-Presentation arrows and their count end the leaf's title line in split and maximized views.
@@ -398,8 +393,8 @@ a bare pane's stands at the strip's end, before the selector. The mark only name
 Change machine stays in the pane menu. Selectors on a divider line take pointer precedence over
 that divider; other title cells, the mark's included, keep the divider's drag target. A pointer resting on a title's
 text opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives
-a cut name in full; its state glyph names its state and its unread dot unread activity, each only
-while the pointer rests on its cells, and the rest of the title names no glyph. The title records no
+a cut name in full; its state glyph names its state only while the pointer rests on its cells, and
+the rest of the title names no glyph. The title records no
 target for them, so those cells still drag the divider.
 The renderer, PTY dimensions, popups and read-only layout queries share
 this geometry; maximized hidden leaves retain their canonical unmaximized dimensions.
@@ -472,13 +467,12 @@ glyph, its name and provider, and the mark its row writes. Selecting a Workspace
 opens the Workspace, never one of its terminals. Loading, unavailable, empty and no-match
 placeholders never become sidebar rows.
 
-Agent, Workspace status-line and Tab state glyphs keep completed turns green after focus or reading; only the
-independent unread marker clears. Accepted terminal text, paste, deletion, completion or line-editing
+Agent, Workspace status-line and Tab state glyphs keep completed turns green after focus or reading.
+Accepted terminal text, paste, deletion, completion or line-editing
 input changes the exact observed completion to a Client-local idle presentation. Focus, hover,
 scrolling, cursor movement, copy and rejected input do not. The observation, outcome and notification
 inputs remain canonical; a newer state or terminal incarnation cannot inherit the edited version.
-A double-click on a Done Agent's sidebar row, or on a Workspace row that takes its place, two
-clicks on it within 350 ms, also asks this
+A double-click on a Done Agent's sidebar row, two clicks on it within 350 ms, also asks this
 computer's Session to acknowledge that exact terminal binding, as the GUI's double-click does; the
 row still opens the Agent, and a Session without that capability is left to typed input.
 Sidebar, Tab and pane-title state glyphs are hexagons echoing the honeycomb mark: color names the
@@ -612,8 +606,7 @@ continuation rows align with the Workspace name. Secondary rows use metadata tex
 explicit token overrides. Current Contexts and Agents use the same neutral current surface, including a
 current Workspace whose current Agent is visible. The fill alone marks current
 identity in the named themes; terminal-native also underlines it, and so does any collapsed palette
-or Monochrome that leaves no fill. Agent state, unread state and keyboard navigation remain in
-separate cells.
+or Monochrome that leaves no fill. Agent state and keyboard navigation remain in separate cells.
 
 Project, Recents and Context disclosure glyphs, identity text and row menus have disjoint painted extents.
 The primary row target covers every continuation, internal configured leading space and all cells
@@ -745,9 +738,7 @@ the same marker after Settings, before Update while it shows.
 
 Where the TUI offers the [Session switcher](session-switcher.md#in-the-tui), its control names the
 Session this TUI shows, by its display name, `Default` (`默认`) for an unnamed `default`, or its
-name, followed by `▾`. While a [Session in the background](session-switcher.md#sessions-in-the-background)
-asks for the person, the unread `•` precedes the `▾` after a blank, as it follows that Session's
-label in the menu. It is an ordinary standing-chrome button whose name truncates with an
+name, followed by `▾`. It is an ordinary standing-chrome button whose name truncates with an
 ellipsis; a press opens the switcher as `Ctrl+b s` does, and it shows pressed while the menu is
 open.
 
@@ -833,7 +824,7 @@ height. At 60 columns and wider the strip is unchanged.
 - `[ Tabs 8 ]` (`[ 标签页 8 ]`) ends it, the count in the secondary text color, and opens the
   [Tab list](#tab-list). When keeping the word would leave the centered current Tab fewer than 8
   name cells, the button shows only the count, `[ 8 ]`.
-- The current Tab, with its state glyph and unread dot, is centered on the whole bar in the bold
+- The current Tab, with its state glyph, is centered on the whole bar in the bold
   current fill. Its fill keeps at least 3 blank cells from each button; the wider button constrains
   both sides of the title so truncation preserves the whole-bar center. A name that does not fit
   ends in `…` and shows in full in the pointer tooltip. While a new Workspace replaces the content,
@@ -869,9 +860,9 @@ At 24 rows or more, with column R the window's last and line B its last:
   column 1 and `▾` or `▸` in the current Tab's close-glyph column. Its member Tabs are indented by
   two cells beside a bar `│` of its color at column 1 that runs from the first member's line through
   the last's, touch lines included. A collapsed group's row carries its hidden members' state glyph
-  and dot after the name, as its strip header does, and takes the current fill while it hides the
+  after the name, as its strip header does, and takes the current fill while it hides the
   current Tab, which then shows no row and no `[ x ]`, as on the strip.
-- Row content follows the strip token: state glyph, name cut with `…`, unread dot. The current
+- Row content follows the strip token: state glyph, then name cut with `…`. The current
   Tab's row has the current fill across the width and ends with `[ x ]` at R-5..R-1, a seven-cell
   target that requests its close as the strip's close button does.
 - Hover and press fill a row's text line; a selected row keeps the selection fill.
@@ -1104,4 +1095,4 @@ Pending and canonical Workspace rows reserve the same nonempty configured token 
 
 ## Sidebar symbol discovery
 
-A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning. A line that cuts its Workspace name, branch, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. A folder's name gives its full directory, cut in the middle if it is still too long, only while the pointer rests on the cells that name it. Glyphs name themselves only under the pointer: an Agent's state glyph names its state, and an unread dot unread activity. The rest of the row names no glyph, and neither a machine mark nor a folded Workspace's status line offers a tooltip. A Workspace's disclosure names Hide Agents or Show Agents. Its `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. A Project's disclosure offers none, group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.
+A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning. A line that cuts its Workspace name, branch, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. A folder's name gives its full directory, cut in the middle if it is still too long, only while the pointer rests on the cells that name it. Glyphs name themselves only under the pointer: an Agent's state glyph names its state. The rest of the row names no glyph, and neither a machine mark nor a folded Workspace's status line offers a tooltip. A Workspace's disclosure names Hide Agents or Show Agents. Its `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. A Project's disclosure offers none, group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.

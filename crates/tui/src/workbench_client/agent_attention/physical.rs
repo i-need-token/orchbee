@@ -183,6 +183,9 @@ impl PhysicalAttentionState {
         Some(snapshot)
     }
 
+    /// Whether the Agent in `presentation` changed since a paint showed it, as the tests read the
+    /// seen state notifications and Agent views follow.
+    #[cfg(test)]
     pub(super) fn unseen_in(&self, presentation: &str) -> usize {
         usize::from(
             self.readable

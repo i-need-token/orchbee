@@ -564,7 +564,8 @@ impl Picker {
     pub fn wants_agents(&self) -> bool {
         self.spaces.visible() || self.search_reads || self.pending_navigation.is_some()
     }
-    /// The shared Tab strip shows unread Agents even while the Sidebar is hidden.
+    /// The shared Tab strip shows Agent states, whose finished turns follow attention, even while
+    /// the Sidebar is hidden.
     pub(crate) fn wants_agent_attention(&self) -> bool {
         self.available
     }

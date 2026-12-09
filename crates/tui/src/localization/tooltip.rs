@@ -22,14 +22,6 @@ pub(crate) enum TooltipLabel {
 }
 
 impl Locale {
-    /// The word beside the unread dot in the sidebar's state legend.
-    pub(crate) const fn unread_label(self) -> &'static str {
-        match self {
-            Self::EnUs => "Unread activity",
-            Self::ZhCn => "未读动态",
-        }
-    }
-
     pub(crate) const fn tooltip_label(self, label: TooltipLabel) -> &'static str {
         match (self, label) {
             (Self::EnUs, TooltipLabel::HideAgents) => "Hide Agents",

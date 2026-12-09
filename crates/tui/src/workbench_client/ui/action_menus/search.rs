@@ -152,13 +152,13 @@ fn place_entries(places: &SearchPlaces, locale: Locale) -> Vec<SearchEntry> {
             ),
             None => (agent.provider.clone(), place, Vec::new()),
         };
-        // Stopped on a prompt first, then failed and done while unseen; an Agent on a machine
+        // Stopped on a prompt first, then failed, then a finished turn; an Agent on a machine
         // that is not connected waits for nobody.
         let waiting = match agent.state {
             _ if !agent.connected => None,
             MetadataState::Blocked => Some(0),
-            MetadataState::Error if agent.unseen => Some(1),
-            MetadataState::Done if agent.unseen => Some(2),
+            MetadataState::Error => Some(1),
+            MetadataState::Done => Some(2),
             _ => None,
         };
         let end = if agent.connected {

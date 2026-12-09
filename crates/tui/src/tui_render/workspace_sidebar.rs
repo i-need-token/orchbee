@@ -38,8 +38,6 @@ const CLOSE_WIDTH: u16 = 3;
 /// Cells a closeable identity always leaves free: the close extent and one blank cell before it,
 /// so the name truncates the same at rest and while close shows.
 const CLOSE_RESERVE: usize = 4;
-/// The trailing unread marker and the blank cell before it.
-const UNREAD_CELLS: usize = 2;
 
 pub(in crate::tui_render) struct ProjectedSidebarLines {
     lines: Vec<Line<'static>>,
@@ -138,8 +136,6 @@ struct LineShape {
     /// Cells only the identity line keeps for the disclosure that follows the name; continuation
     /// lines use the whole width.
     disclosure: usize,
-    /// Cells the identity line gives a shown unread marker.
-    markers: usize,
     /// Cells the identity line keeps free at rest, so a revealed close never re-truncates it.
     reserve: usize,
     /// The status lines a folded Workspace's Agents take after its configured lines; zero while
@@ -311,12 +307,12 @@ fn lines(
     let identity_width = width.saturating_sub(shape.disclosure);
     let text_style = |role| theme.workspace_token_style(role, Default::default(), false, false);
     let (marker, marker_color) = workspace_mark(view, &context);
-    // Metadata keeps one blank cell before it; the identity line also leaves the unread cells.
+    // Metadata keeps one blank cell before it.
     let slot = |metadata: usize| match metadata {
         0 => 0,
         cells => cells + 1,
     };
-    let first_slot = |metadata: usize| (slot(metadata) + shape.markers).max(shape.reserve);
+    let first_slot = |metadata: usize| slot(metadata).max(shape.reserve);
     let mut lines = Vec::new();
     let mut trailing = Vec::new();
     let mut slots = Vec::new();
@@ -1558,23 +1554,6 @@ pub(super) fn render(
                 view.machines.sidebar_main_expanded(&target)
             }
         };
-        // A Workspace repeats its Agents' unread marker only while those Agent rows are hidden.
-        let unread_agent = |agent: &crate::machine_agents::Row| {
-            !agent.seen
-                && !native.is_some_and(|native| {
-                    native.will_see_agent(&agent.target.physical, agent.sequence)
-                })
-        };
-        let hidden_unread = status[row_index]
-            .glyphs
-            .iter()
-            .any(|(_, _, row)| row.agent().is_some_and(unread_agent));
-        let unread = hidden_unread
-            || row.agent().is_some_and(unread_agent)
-            || matches!(row, SidebarRow::Context { row, .. } if expanded == Some(false)
-                && view.machines.workspace_unread(row, |agent| !unread_agent(agent)));
-        let markers = if unread { UNREAD_CELLS } else { 0 };
-
         let closeable = source.has_part(&target, SidebarPart::Close);
         let has_disclosure = source.has_part(&target, SidebarPart::Disclosure);
         // Only the identity line leaves room for the disclosure after the name.
@@ -1594,7 +1573,6 @@ pub(super) fn render(
                 continuation_width,
                 LineShape {
                     disclosure: continuation_width - text_width,
-                    markers,
                     reserve: if closeable { CLOSE_RESERVE } else { 0 },
                     status: status[row_index].rows,
                     quiet: !current && !current_agent_below && !focused,
@@ -1602,25 +1580,16 @@ pub(super) fn render(
             ),
             SidebarRow::Agent { machine, agent } => {
                 let mark = agent_mark(view, agent.mark.as_ref());
-                let mut projected = agent_tokens::default_row(
-                    agent,
-                    mark.as_ref(),
-                    text_width.saturating_sub(markers),
-                    theme,
-                    current,
-                );
+                let mut projected =
+                    agent_tokens::default_row(agent, mark.as_ref(), text_width, theme, current);
                 if view.machines.unconnected_state(machine).is_some() {
                     projected.mute(theme);
                 }
                 projected
             }
-            SidebarRow::MainTerminal { .. } => ProjectedSidebarLines::new(vec![main_line(
-                view,
-                row,
-                text_width.saturating_sub(markers),
-                locale,
-                theme,
-            )]),
+            SidebarRow::MainTerminal { .. } => {
+                ProjectedSidebarLines::new(vec![main_line(view, row, text_width, locale, theme)])
+            }
         };
         if row.is_terminal() && status[row_index].rows > 0 {
             projected_lines
@@ -1642,17 +1611,6 @@ pub(super) fn render(
         let folder = projected_lines.folder.take();
         let raise_name = projected_lines.raise_name.take();
         let (mut row_lines, mut trailing) = projected_lines.into_parts();
-        // An Agent title leaves the trailing unread cells only while that marker shows.
-        if row.is_terminal() && markers > 0 {
-            if row_lines.is_empty() {
-                row_lines.push(Line::default());
-            }
-            row_lines[0] = fit(
-                std::mem::take(&mut row_lines[0]),
-                text_width.saturating_sub(markers),
-                theme.glyphs.ellipsis,
-            );
-        }
         for (index, line) in row_lines.iter_mut().enumerate() {
             let width = if index == 0 {
                 text_width
@@ -1739,14 +1697,14 @@ pub(super) fn render(
             })
             .collect();
 
-        // Close sits flush with the row's trailing edge, over the first line's trailing metadata
-        // or unread marker, which it hides while revealed.
+        // Close sits flush with the row's trailing edge, over the first line's trailing metadata,
+        // which it hides while revealed.
         let close_spec = interaction_spec(PrimaryContract::ActivateOnRelease, true);
         let close_target = source
             .drawn(target.clone(), SidebarPart::Close, window)
             .and_then(|drawn| {
                 let offered = Rect::new(
-                    tracks.unread.right().checked_sub(CLOSE_WIDTH)?,
+                    tracks.primary.right().checked_sub(CLOSE_WIDTH)?,
                     tracks.content_y,
                     CLOSE_WIDTH,
                     1,
@@ -1924,14 +1882,8 @@ pub(super) fn render(
                 content_height,
             ),
         );
-        let unread_marker = unread && close.is_none();
-        // First-line metadata sits flush with the row's trailing edge, where close appears,
-        // unless the unread marker and its blank cell occupy the last two cells.
-        let first_metadata_right = if unread_marker {
-            tracks.primary.right().saturating_sub(UNREAD_CELLS as u16)
-        } else {
-            tracks.primary.right()
-        };
+        // First-line metadata sits flush with the row's trailing edge, where close appears.
+        let first_metadata_right = tracks.primary.right();
         sidebar_text::compose_lines(&mut trailing, interaction, false, theme);
         for (index, metadata) in trailing.into_iter().enumerate() {
             let Ok(offset) = u16::try_from(index) else {
@@ -2014,17 +1966,6 @@ pub(super) fn render(
                     theme.agent_style(state, view.machines.working_frame()),
                 )),
                 tracks.first_line(tracks.state),
-            );
-        }
-        if unread_marker {
-            frame.render_widget(
-                Paragraph::new(theme.glyphs.status_bullet).style(theme.content_on_surface(
-                    Role::SurfaceChrome,
-                    interaction,
-                    Some(Role::StatusUnread),
-                    theme.style(Role::StatusUnread),
-                )),
-                tracks.first_line(tracks.unread),
             );
         }
 
@@ -2249,40 +2190,28 @@ pub(super) fn render(
         if painted.is_some()
             && let (Some(hits), Some(target)) = (hits.as_deref_mut(), row_target)
         {
-            // Each glyph names itself only under the pointer: an Agent's state glyph its state, and
-            // the unread dot unread activity. The rest of the row gives only the name it cuts, in
-            // full.
+            // An Agent's state glyph names its state only under the pointer. The rest of the row
+            // gives only the name it cuts, in full.
             // While Orchbee answers this Agent's confirmations, the one it left says why.
             let waiting = row.agent().and_then(|agent| {
                 native?.confirmation_wait(&agent.target.member, &agent.target.terminal)
             });
-            let parts = [
-                agent_state.map(|state| {
-                    (
-                        tracks.first_line(tracks.state),
-                        match waiting {
-                            Some(wait) => Some(tooltip::waiting(state, wait, locale, theme)),
-                            None => tooltip::describe(
-                                None,
-                                tooltip::legend([state], false, working_frame, locale, theme),
-                            ),
-                        },
-                    )
-                }),
-                unread_marker.then(|| {
-                    (
-                        tracks.first_line(tracks.unread),
-                        tooltip::describe(
-                            None,
-                            tooltip::legend([], true, working_frame, locale, theme),
-                        ),
-                    )
-                }),
-            ];
-            for (rect, content) in parts.into_iter().flatten() {
-                if let Some(content) = content {
-                    hits.record_part_tooltip(layer, rect, hit_band, &target, content);
+            if let Some(state) = agent_state
+                && let Some(content) = match waiting {
+                    Some(wait) => Some(tooltip::waiting(state, wait, locale, theme)),
+                    None => tooltip::describe(
+                        None,
+                        tooltip::legend([state], working_frame, locale, theme),
+                    ),
                 }
+            {
+                hits.record_part_tooltip(
+                    layer,
+                    tracks.first_line(tracks.state),
+                    hit_band,
+                    &target,
+                    content,
+                );
             }
             if let Some((rect, directory)) = folder
                 && let Some(content) = tooltip::describe(Some(directory), Vec::new())

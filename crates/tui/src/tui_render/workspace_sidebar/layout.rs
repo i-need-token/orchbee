@@ -9,7 +9,6 @@ const DISCLOSURE_GAP: u16 = 1;
 /// A single vertical guide runs down under the Workspace's disclosure, before the Agents' state.
 const GUIDE_WIDTH: u16 = 1;
 const STATE_WIDTH: u16 = 1;
-const UNREAD_WIDTH: u16 = 1;
 /// One blank cell separates the identity from a trailing auxiliary control.
 const AUXILIARY_GAP: u16 = 1;
 const COMFORTABLE_MINIMUM: u16 = 52;
@@ -107,8 +106,6 @@ pub(super) struct Tracks {
     pub(super) guide: Rect,
     /// The Agent state glyph; empty on headings and Workspaces.
     pub(super) state: Rect,
-    /// The last primary cell, which an unread marker takes after a blank cell when shown.
-    pub(super) unread: Rect,
     pub(super) primary: Rect,
     pub(super) auxiliary: Rect,
     pub(super) create: Option<Rect>,
@@ -189,7 +186,6 @@ impl Tracks {
             return None;
         }
         let primary = Rect::new(primary_x, band.y, primary_right - primary_x, band.height);
-        let unread = clipped_track(band, primary.right() - UNREAD_WIDTH, UNREAD_WIDTH);
         let disclosure = leading_disclosure.map_or_else(
             || Rect::new(primary.right(), content_y, 0, 0),
             |disclosure| Rect::new(disclosure.x, content_y, disclosure.width, 1),
@@ -204,7 +200,6 @@ impl Tracks {
             disclosure,
             guide,
             state,
-            unread,
             primary,
             auxiliary,
             create,

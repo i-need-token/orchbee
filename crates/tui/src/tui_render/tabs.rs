@@ -187,8 +187,8 @@ pub(super) fn strip_tooltip(
     }
 }
 
-/// A Tab's or collapsed header's state glyph names its states, and its unread dot unread activity,
-/// each only while the pointer rests on its cells.
+/// A Tab's or collapsed header's state glyph names its states, only while the pointer rests on its
+/// cells.
 pub(super) fn strip_glyph_tooltips(
     view: &ClientView,
     cue: groups::PartCue<'_>,
@@ -196,29 +196,13 @@ pub(super) fn strip_glyph_tooltips(
     theme: &Theme,
 ) -> impl Iterator<Item = (ratatui::layout::Rect, TooltipContent)> {
     let working_frame = view.machines.working_frame();
-    [
-        cue.glyph.map(|rect| {
-            (
-                rect,
-                super::tooltip::legend(
-                    cue.states.iter().copied(),
-                    false,
-                    working_frame,
-                    locale,
-                    theme,
-                ),
-            )
-        }),
-        cue.dot.filter(|_| cue.unread).map(|rect| {
-            (
-                rect,
-                super::tooltip::legend([], true, working_frame, locale, theme),
-            )
-        }),
-    ]
-    .into_iter()
-    .flatten()
-    .filter_map(|(rect, legend)| Some((rect, super::tooltip::describe(None, legend)?)))
+    cue.glyph
+        .and_then(|rect| {
+            let legend =
+                super::tooltip::legend(cue.states.iter().copied(), working_frame, locale, theme);
+            Some((rect, super::tooltip::describe(None, legend)?))
+        })
+        .into_iter()
 }
 
 /// The create control names its action and the key that does the same.

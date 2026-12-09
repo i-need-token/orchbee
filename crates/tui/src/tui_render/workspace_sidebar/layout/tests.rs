@@ -31,10 +31,6 @@ fn group_owner_and_agent_tracks_align_the_tree_across_width_modes() {
         assert_eq!(agent.navigation.right(), agent.primary.x);
         assert!(group.disclosure.is_empty() && agent.disclosure.is_empty());
         for tracks in [group, owner, agent] {
-            assert_eq!(
-                tracks.unread,
-                Rect::new(tracks.primary.right() - 1, 4, 1, 3)
-            );
             assert_eq!(tracks.primary.right() + AUXILIARY_GAP, tracks.auxiliary.x);
         }
     }

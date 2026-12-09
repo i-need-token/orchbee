@@ -479,21 +479,6 @@ impl Picker {
         let rows = || cp.rows.iter().filter(|r| &r.target.tab == tab);
         Some(TabAgent {
             state: most_urgent(rows().map(crate::machine_agents::checkpoint::Row::display_state))?,
-            unread: rows().any(|r| !r.seen),
-        })
-    }
-    pub(crate) fn workspace_unread(
-        &self,
-        row: &Row,
-        painted: impl Fn(&crate::machine_agents::Row) -> bool,
-    ) -> bool {
-        row.context.as_ref().is_some_and(|context| {
-            self.agent_observations.iter().any(|(choice, observation)| {
-                *choice == row.choice
-                    && matches!(observation, crate::machine_agents::checkpoint::Observation::Ready(cp)
-                        if cp.session_id == context.target.session_id
-                            && cp.rows.iter().any(|agent| agent.target.context == context.target && !agent.seen && !painted(agent)))
-            })
         })
     }
     pub(crate) fn current_workspace(&self, row: &Row) -> bool {
@@ -710,11 +695,10 @@ pub(crate) fn location_line<'a>(
         .or_else(|| folder.filter(|folder| !repeats_name(name, folder)))
 }
 
-/// One Tab's Agent cue: the most urgent sidebar state and whether any Agent is unread.
+/// One Tab's Agent cue: the most urgent sidebar state.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct TabAgent {
     pub(crate) state: MetadataState,
-    pub(crate) unread: bool,
 }
 
 /// Blocked, error, done, working, then idle: the order a person needs to act on them.

@@ -74,7 +74,7 @@ fall back to the Panel's own position; they never borrow another Panel's focused
 
 Compact Tabs show the active Tab as a bold label on the current surface, without a marker,
 and end labels longer than 24 cells in an ellipsis. A Tab with a reported Agent leads with its state
-glyph and follows with an unread dot. Each wide enough token reserves a stable three-cell close track
+glyph. Each wide enough token reserves a stable three-cell close track
 that shows `[x]` on the active Tab and while the pointer is on the token, so revealing it never
 moves the strip; a hovered `[x]` uses the destructive accent. A hidden track still selects its Tab,
 and narrow tokens keep their whole label selectable. Pinned Tabs are separated from the rest by one
@@ -116,7 +116,7 @@ Both Clients name each Presentation by one rule:
   own frame is pending, blocked or faulted.
 - A Disconnected Client keeps the names it last showed. It draws no live frame and receives no
   row, so no name changes until the person leaves or a new connection replaces the view.
-- A title marks nothing unread and changes no notification or Agent state.
+- A title changes no notification or Agent state.
 
 The window title's `{terminal_title}` placeholder still reads the live frame only; `{tab}` names the Tab as the strip does.
 
@@ -150,4 +150,4 @@ numeric labels occurs. Rolling back an unpersisted test Session requires restart
 
 An overflowing compact strip preserves the active token and its group context and, when space permits, paints an ellipsis marker at each hidden edge. Each marker is a glyph action that pages the strip once on release: the trailing marker opens the window at the first token the current window leaves out or shortens, and the leading marker opens the window that ends just before the current one. A paged window starts at that token wherever the current Tab is, without a group prefix. It holds while the current Tab is unchanged or changes through a pointer activation of a Tab painted in it; any other change of the current Tab, such as keyboard navigation or Tab creation, returns the strip to the window around the current Tab. Closing the Tab that opens the window moves its start to the next surviving Tab, then the previous one. Paging is client-local and changes no canonical state. Close tracks remain separate from those markers. A truncated label keeps at least its first three cells before the ellipsis, or the whole of a shorter label; a token that cannot keep that minimum beside its state glyph is not painted as a clipped stub, and the edge marker stands for it.
 
-A pointer resting on the strip opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning or a label is cut. A Tab or group header whose label the strip cuts gives the whole name; a whole label offers nothing. Glyphs name themselves only under the pointer: a Tab's state glyph names its Agent state, a collapsed group header's glyph each distinct state among its hidden Tabs, most urgent first, and an unread dot unread activity. The rest of the token names no glyph. `[x]` names Close Tab…, and only the current Tab's adds the key that closes it, from the binding table. `[+]` names New Tab and its key. The leading edge marker names Show earlier Tabs, and the trailing one Show later Tabs.
+A pointer resting on the strip opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning or a label is cut. A Tab or group header whose label the strip cuts gives the whole name; a whole label offers nothing. Glyphs name themselves only under the pointer: a Tab's state glyph names its Agent state, a collapsed group header's glyph each distinct state among its hidden Tabs, most urgent first. The rest of the token names no glyph. `[x]` names Close Tab…, and only the current Tab's adds the key that closes it, from the binding table. `[+]` names New Tab and its key. The leading edge marker names Show earlier Tabs, and the trailing one Show later Tabs.

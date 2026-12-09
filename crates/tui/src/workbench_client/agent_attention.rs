@@ -68,13 +68,6 @@ pub(super) struct AgentAttention {
 }
 
 impl AgentAttention {
-    pub(super) fn physical_current(
-        &self,
-        binding: &orchbee_agent_observation_protocol::AgentLaunchBinding,
-        sequence: orchbee_workbench_protocol::WorkbenchRevision,
-    ) -> bool {
-        self.physical.state.current(binding, sequence)
-    }
     pub(super) fn agent_in_terminal(
         &self,
         presentation: &str,
@@ -360,12 +353,6 @@ impl AgentAttention {
             changed |= self.state.unavailable();
         }
         changed
-    }
-
-    pub(super) fn unseen_in(&self, presentation: &str) -> usize {
-        self.state
-            .unseen_in(presentation)
-            .max(self.physical.state.unseen_in(presentation))
     }
 
     pub(super) fn paint(

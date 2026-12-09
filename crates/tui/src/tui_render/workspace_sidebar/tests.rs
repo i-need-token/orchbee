@@ -1951,15 +1951,6 @@ fn colored_current_context_and_agent_keep_plain_identity_state_and_unread_cues_i
                     theme.agent_glyph(orchbee_workbench_protocol::MetadataState::Done)
                 );
             }
-            // An expanded Workspace leaves the unread cue to its visible Agent row.
-            assert_eq!(
-                candidate[(tracks.unread.x, y)].symbol(),
-                if target == &context {
-                    " "
-                } else {
-                    theme.glyphs.status_bullet
-                }
-            );
             let identity_x = (tracks.primary.x..tracks.primary.right())
                 .find(|x| candidate[(*x, y)].symbol() != " ")
                 .unwrap();
@@ -2046,10 +2037,6 @@ fn monochrome_current_workspace_underlines_without_bold_or_text_marker_beside_fo
         assert_eq!(
             buffer[(tracks.primary.x + 2, y + 1)].symbol(),
             theme.agent_glyph(orchbee_workbench_protocol::MetadataState::Done)
-        );
-        assert_eq!(
-            buffer[(tracks.unread.x, y)].symbol(),
-            theme.glyphs.status_bullet
         );
         let identity = &buffer[(tracks.primary.x, y)];
         assert!(!identity.modifier.contains(Modifier::BOLD), "{focused}");

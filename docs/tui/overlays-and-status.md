@@ -487,11 +487,11 @@ pointer through help, menus, or the binding table.
 - Failure feedback stays beside the affected task or control, preserves retryable non-secret draft
   state, and provides a localized recovery action. Raw errors remain outside product copy.
 - Attention is ordered as: a decision currently captured from the person, recovery for the current
-  task, other current-task status, then background or unread state. Lower-priority feedback never
+  task, other current-task status, then background state. Lower-priority feedback never
   displaces a required decision or persistent failure.
 - Progress and completion that can continue in the background do not open an overlay, move focus or
-  selection, replace the current draft, or switch context. They update their owning region or an
-  unread/status indication until the person navigates to them.
+  selection, replace the current draft, or switch context. They update their owning region or its
+  status indication until the person navigates to them.
 
 ## Empty states
 

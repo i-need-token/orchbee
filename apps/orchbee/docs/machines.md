@@ -2238,7 +2238,7 @@ Newer metadata replaces the prior value; identical replay is a no-op; a decreasi
 
 No new public CLI command, persisted title registry, Host protocol, input authority, or independent terminal acknowledgement follows from these presentation tokens.
 
-Agent rows retain a fixed leading state symbol independently of configured text tokens. `state_icon` remains accepted for configuration compatibility but cannot hide, duplicate, move or recolor that fixed status slot. A trailing blue dot independently reports any unread Agent version; the existing Client acknowledgement owner clears it without rewriting state.
+Agent rows retain a fixed leading state symbol independently of configured text tokens. `state_icon` remains accepted for configuration compatibility but cannot hide, duplicate, move or recolor that fixed status slot.
 
 ## Workspace sidebar model
 

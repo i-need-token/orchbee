@@ -147,12 +147,8 @@ fn the_current_agent_takes_the_current_fill_and_its_collapsed_workspace_keeps_it
                 focused[(tracks.primary.x, y)].bg,
                 theme.color(Role::SurfaceSelection)
             );
-            // The fill alone marks current identity; the folded Workspace repeats unread.
+            // The fill alone marks current identity.
             assert!((0..40).all(|x| focused[(x, y)].symbol() != theme.glyphs.active_marker));
-            assert_eq!(
-                focused[(tracks.unread.x, y)].symbol(),
-                theme.glyphs.status_bullet
-            );
             // Provisional Agent navigation also reveals its parent without activating either.
             assert!(view.machines.toggle_sidebar_context_agents(&workspace));
             let SidebarTarget::Context { target, .. } = &workspace else {
@@ -667,8 +663,7 @@ fn only_an_agent_state_glyph_explains_its_state_under_the_pointer() {
                 render_terminal_shell(frame, &view, locale, None, &theme, &mut hits);
             })
             .unwrap();
-        // The row's whole title is painted, so only its glyphs offer words: the state glyph its
-        // state, and the unread dot at the row's end unread activity.
+        // The row's whole title is painted, so only its state glyph offers words: its state.
         let legends: Vec<_> = hits
             .tooltip_contents()
             .filter_map(|content| match content {
@@ -689,24 +684,14 @@ fn only_an_agent_state_glyph_explains_its_state_under_the_pointer() {
                 buffer[(*x, y)].symbol().to_owned()
             })
             .collect();
-        assert_eq!(
-            glyphs,
-            [
-                theme.agent_glyph(orchbee_workbench_protocol::MetadataState::Done),
-                theme.glyphs.status_bullet
-            ]
+        let done = theme.agent_glyph(orchbee_workbench_protocol::MetadataState::Done);
+        assert_eq!(glyphs, [done]);
+        // A legend draws the state as the row does.
+        assert!(
+            legends
+                .iter()
+                .any(|legend| legend.len() == 1 && legend[0].glyph == done),
+            "{legends:?}"
         );
-        // A legend draws each state as the rows do.
-        for glyph in [
-            theme.agent_glyph(orchbee_workbench_protocol::MetadataState::Done),
-            theme.glyphs.status_bullet,
-        ] {
-            assert!(
-                legends
-                    .iter()
-                    .any(|legend| legend.len() == 1 && legend[0].glyph == glyph),
-                "{legends:?}"
-            );
-        }
     }
 }
