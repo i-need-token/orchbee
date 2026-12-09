@@ -458,7 +458,7 @@ fn a_key_closes_the_pointer_tooltip_and_still_reaches_its_owner() {
         assert!(frame(&dispatcher).open_tooltip().is_none());
         assert!(
             dispatcher
-                .synchronize(&mut view, &mut port, at(base + 300), &mut |_| Ok::<
+                .synchronize(&mut view, &mut port, at(base + 700), &mut |_| Ok::<
                     (),
                     io::Error,
                 >(
@@ -475,14 +475,14 @@ fn a_key_closes_the_pointer_tooltip_and_still_reaches_its_owner() {
                 &mut view,
                 key,
                 &mut port,
-                at(base + 310),
+                at(base + 710),
                 |_, _| Ok::<bool, io::Error>(false),
                 &mut |_| Ok(()),
             )
             .unwrap();
         // A lone Esc waits out its bounded disambiguation before it is a key.
         dispatcher
-            .synchronize(&mut view, &mut port, at(base + 500), &mut |_| {
+            .synchronize(&mut view, &mut port, at(base + 900), &mut |_| {
                 Ok::<(), io::Error>(())
             })
             .unwrap();
@@ -493,7 +493,7 @@ fn a_key_closes_the_pointer_tooltip_and_still_reaches_its_owner() {
                 &mut view,
                 b"[<35;1;1M",
                 &mut port,
-                at(base + 510),
+                at(base + 910),
                 |_, _| Ok::<bool, io::Error>(false),
                 &mut |_| Ok(()),
             )

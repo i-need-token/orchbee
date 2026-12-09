@@ -64,21 +64,21 @@ fn only_a_rest_after_real_motion_opens_and_the_box_stays_while_the_pointer_moves
     let start = Instant::now();
     let mut state = State::default();
     state.motion(Some(&map), (2, 4), start);
-    assert!(!state.tick(Some(&map), ms(start, 299), true));
+    assert!(!state.tick(Some(&map), ms(start, 699), true));
     assert_eq!(shown(&state), None);
-    assert!(state.tick(Some(&map), ms(start, 300), true));
+    assert!(state.tick(Some(&map), ms(start, 700), true));
     assert_eq!(shown(&state), Some((ROW, (2, 4))));
 
     // Movement within the target keeps the box where it opened.
-    state.motion(Some(&map), (9, 4), ms(start, 400));
-    assert!(!state.tick(Some(&map), ms(start, 800), true));
+    state.motion(Some(&map), (9, 4), ms(start, 800));
+    assert!(!state.tick(Some(&map), ms(start, 1600), true));
     assert_eq!(shown(&state), Some((ROW, (2, 4))));
 
     // Nothing opens while the screen belongs to another owner, and the rest does not survive it.
     let mut state = State::default();
     state.motion(Some(&map), (2, 4), start);
-    assert!(!state.tick(Some(&map), ms(start, 300), false));
-    assert!(!state.tick(Some(&map), ms(start, 600), true));
+    assert!(!state.tick(Some(&map), ms(start, 700), false));
+    assert!(!state.tick(Some(&map), ms(start, 1400), true));
     assert_eq!(shown(&state), None);
 
     // A rest spent over dead space is consumed: content that later moves under the still pointer
@@ -86,59 +86,65 @@ fn only_a_rest_after_real_motion_opens_and_the_box_stays_while_the_pointer_moves
     let mut state = State::default();
     let empty = regions(&[]);
     state.motion(Some(&empty), (2, 4), start);
-    assert!(!state.tick(Some(&empty), ms(start, 300), true));
+    assert!(!state.tick(Some(&empty), ms(start, 700), true));
     state.publish(&map);
-    assert!(!state.tick(Some(&map), ms(start, 900), true));
+    assert!(!state.tick(Some(&map), ms(start, 2000), true));
     assert_eq!(shown(&state), None);
 }
 
 #[test]
-fn leaving_a_target_opens_the_next_at_once_but_a_press_quiets_it_until_the_pointer_leaves() {
+fn each_next_target_waits_the_whole_rest_and_a_press_quiets_it_until_the_pointer_leaves() {
     let map = sidebar();
     let start = Instant::now();
     let mut state = State::default();
     state.motion(Some(&map), (2, 4), start);
-    state.tick(Some(&map), ms(start, 300), true);
+    state.tick(Some(&map), ms(start, 700), true);
+    assert_eq!(shown(&state), Some((ROW, (2, 4))));
 
-    // The adjacent close opens at once, from where the pointer arrived.
-    state.motion(Some(&map), (17, 4), ms(start, 310));
+    // The adjacent close never opens at once: leaving closes the open one, and the close waits
+    // its own rest from where the pointer arrived.
+    state.motion(Some(&map), (17, 4), ms(start, 710));
+    assert_eq!(shown(&state), None);
+    assert!(state.tick(Some(&map), ms(start, 1409), true));
+    assert_eq!(shown(&state), None);
+    assert!(state.tick(Some(&map), ms(start, 1410), true));
     assert_eq!(shown(&state), Some((CLOSE, (17, 4))));
-    // Off every target, the grace runs out after 400 ms.
-    state.motion(Some(&map), (30, 9), ms(start, 320));
+    // Moving on within the wait starts it again.
+    state.motion(Some(&map), (2, 5), ms(start, 1500));
+    assert!(state.tick(Some(&map), ms(start, 1600), true));
+    state.motion(Some(&map), (3, 5), ms(start, 1800));
+    assert!(!state.tick(Some(&map), ms(start, 2400), true));
     assert_eq!(shown(&state), None);
-    assert!(state.tick(Some(&map), ms(start, 730), true));
-    state.motion(Some(&map), (2, 5), ms(start, 731));
-    assert_eq!(shown(&state), None);
-    assert!(state.tick(Some(&map), ms(start, 1031), true));
-    assert_eq!(shown(&state), Some((NEXT, (2, 5))));
-
-    // A press closes it and keeps that target quiet, however long the pointer rests there.
-    state.press(Some(&map), (2, 5));
-    assert_eq!(shown(&state), None);
-    state.motion(Some(&map), (3, 5), ms(start, 1100));
-    // The pending redraw removes the closed box; nothing reopens.
-    assert!(state.tick(Some(&map), ms(start, 2000), true));
-    assert!(!state.tick(Some(&map), ms(start, 2100), true));
-    assert_eq!(shown(&state), None);
-    // Leaving and returning restores it.
-    state.motion(Some(&map), (3, 4), ms(start, 2001));
-    state.motion(Some(&map), (3, 5), ms(start, 2002));
-    state.tick(Some(&map), ms(start, 2302), true);
+    assert!(state.tick(Some(&map), ms(start, 2500), true));
     assert_eq!(shown(&state), Some((NEXT, (3, 5))));
 
-    // A key closes it without warming the next target.
+    // A press closes it and keeps that target quiet, however long the pointer rests there.
+    state.press(Some(&map), (3, 5));
+    assert_eq!(shown(&state), None);
+    state.motion(Some(&map), (4, 5), ms(start, 2600));
+    // The pending redraw removes the closed box; nothing reopens.
+    assert!(state.tick(Some(&map), ms(start, 4000), true));
+    assert!(!state.tick(Some(&map), ms(start, 4100), true));
+    assert_eq!(shown(&state), None);
+    // Leaving and returning restores it.
+    state.motion(Some(&map), (4, 4), ms(start, 4200));
+    state.motion(Some(&map), (4, 5), ms(start, 4201));
+    state.tick(Some(&map), ms(start, 4901), true);
+    assert_eq!(shown(&state), Some((NEXT, (4, 5))));
+
+    // A key closes it, and the next target still waits its rest.
     state.dismiss();
-    state.motion(Some(&map), (3, 4), ms(start, 2310));
+    state.motion(Some(&map), (4, 4), ms(start, 4910));
     assert_eq!(shown(&state), None);
 }
 
 #[test]
-fn a_published_frame_closes_a_moved_target_but_retargets_what_the_same_arrival_reveals() {
+fn a_published_frame_closes_a_moved_target_and_what_the_arrival_reveals_waits_its_rest() {
     let start = Instant::now();
     let mut state = State::default();
     let map = sidebar();
     state.motion(Some(&map), (2, 4), start);
-    state.tick(Some(&map), ms(start, 300), true);
+    state.tick(Some(&map), ms(start, 700), true);
     state.publish(&map);
     assert!(!state.take_redraw_after_publish());
 
@@ -151,23 +157,27 @@ fn a_published_frame_closes_a_moved_target_but_retargets_what_the_same_arrival_r
     assert!(state.take_redraw_after_publish());
     assert_eq!(shown(&state), None);
 
-    // Arriving on the row reveals its close beneath the pointer in the next frame.
+    // Moving within the row reveals its close beneath the pointer in the next frame: the row's
+    // closes, and the close waits its rest from that arrival.
     let mut state = State::default();
     let unrevealed = regions(&[(ROW, Probe::Previous)]);
     state.motion(Some(&unrevealed), (2, 4), start);
-    state.tick(Some(&unrevealed), ms(start, 300), true);
-    state.motion(Some(&unrevealed), (17, 4), ms(start, 350));
+    state.tick(Some(&unrevealed), ms(start, 700), true);
+    state.motion(Some(&unrevealed), (17, 4), ms(start, 750));
     assert_eq!(shown(&state), Some((ROW, (2, 4))));
     state.publish(&map);
-    assert_eq!(shown(&state), Some((CLOSE, (17, 4))));
+    assert_eq!(shown(&state), None);
     assert!(state.take_redraw_after_publish());
+    assert!(!state.tick(Some(&map), ms(start, 1449), true));
+    assert!(state.tick(Some(&map), ms(start, 1450), true));
+    assert_eq!(shown(&state), Some((CLOSE, (17, 4))));
 
     // Losing focus, capture or any-motion reporting forgets the pointer altogether.
     state.clear_transport();
     assert_eq!(shown(&state), None);
     state.publish(&map);
     assert!(state.tick(Some(&map), ms(start, 2000), true));
-    assert!(!state.tick(Some(&map), ms(start, 2400), true));
+    assert!(!state.tick(Some(&map), ms(start, 3000), true));
     assert_eq!(shown(&state), None);
 }
 

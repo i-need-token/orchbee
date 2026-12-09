@@ -445,9 +445,10 @@ pointer through help, menus, or the binding table.
   not open. It starts at the pointer's column and shifts left to stay on screen. It never covers its
   target, the pointer, or the floating status, and it stays put while the pointer moves within its
   target.
-- It opens after the pointer rests 300 ms, counted from a real button-free movement report; content
-  moving beneath a still pointer never opens one. While one is open, or within 400 ms after the
-  pointer left one, the next target's opens at once. It never times out, and its content follows its
+- It opens after the pointer rests 700 ms, counted from a real button-free movement report; content
+  moving beneath a still pointer never opens one. Every target waits the whole rest: moving on from
+  one that is open, or just closed, to the next starts the wait again, and so does a target that the
+  frame after a movement reveals beneath the pointer. It never times out, and its content follows its
   target.
 - Leaving the target closes it. So does any key, which still reaches its owner unchanged; `Esc` is
   not consumed. A press or wheel notch closes it and keeps that target quiet until the pointer leaves

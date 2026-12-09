@@ -11,10 +11,9 @@ use std::time::Duration;
 use super::FrameHitMap;
 use crate::tui_hit_map::tooltip::{Key, Shown};
 
-/// How long the pointer rests on a target before its tooltip opens.
-const OPEN_DELAY: Duration = Duration::from_millis(300);
-/// After a tooltip closes because the pointer left its target, the next target's opens at once.
-const ADJACENT_GRACE: Duration = Duration::from_millis(400);
+/// How long the pointer rests on a target before its tooltip opens. Every target waits the whole
+/// time, a neighbor of one just open included.
+const OPEN_DELAY: Duration = Duration::from_millis(700);
 
 /// Tooltip state owned by `PointerState`. Every transition that changes what is painted asks for
 /// one redraw, which the dispatcher's next tick reports.
@@ -23,16 +22,12 @@ pub(super) struct State {
     /// The cell of the last real movement report.
     position: Option<(u16, u16)>,
     /// When the pointer last moved. One open attempt consumes it, so content that later moves
-    /// under a still pointer never opens a tooltip.
+    /// under a still pointer never opens a tooltip, while what the frame after a movement reveals
+    /// beneath the pointer waits from that arrival.
     rest_since: Option<Instant>,
     open: Option<Shown>,
-    /// Until then the next target's tooltip opens without the rest.
-    warm_until: Option<Instant>,
     /// A pressed target stays quiet until the pointer leaves it.
     quiet: Option<Key>,
-    /// A movement report has not met a published frame yet: what that frame reveals beneath the
-    /// pointer is the same arrival, not content moving under a still pointer.
-    unsettled: bool,
     /// The painted tooltip changed outside a frame: the next tick asks for one.
     redraw: bool,
     /// A presented frame showed a tooltip that has since closed or changed target.
@@ -50,33 +45,21 @@ impl State {
         }
     }
 
-    fn warm(&self, now: Instant) -> bool {
-        self.warm_until.is_some_and(|until| now < until)
-    }
-
     /// A real button-free movement report.
     pub(super) fn motion(&mut self, map: Option<&FrameHitMap>, cell: (u16, u16), now: Instant) {
         self.position = Some(cell);
-        self.unsettled = true;
+        self.rest_since = Some(now);
         let at = map.and_then(|map| map.tooltip_at(cell.0, cell.1));
         if self.quiet.is_some() && self.quiet != at {
             self.quiet = None;
         }
-        if let Some(open) = &self.open {
-            if Some(&open.key) == at.as_ref() {
-                // It stays put while the pointer moves within its target.
-                return;
-            }
+        // It stays put while the pointer moves within its target, and closes when it leaves.
+        if self
+            .open
+            .as_ref()
+            .is_some_and(|open| Some(&open.key) != at.as_ref())
+        {
             self.close();
-            self.warm_until = Some(now + ADJACENT_GRACE);
-        }
-        match at.filter(|key| self.quiet.as_ref() != Some(key)) {
-            Some(key) if self.warm(now) => {
-                self.open = Some(Shown { key, pointer: cell });
-                self.redraw = true;
-                self.rest_since = None;
-            }
-            _ => self.rest_since = Some(now),
         }
     }
 
@@ -86,11 +69,10 @@ impl State {
         self.dismiss();
     }
 
-    /// A key, a drag, or a structural change: nothing stays open, pending or warm.
+    /// A key, a drag, or a structural change: nothing stays open or pending.
     pub(super) fn dismiss(&mut self) {
         self.close();
         self.rest_since = None;
-        self.warm_until = None;
     }
 
     /// Focus, capture, or any-motion loss: the old position no longer describes the pointer.
@@ -98,7 +80,6 @@ impl State {
         self.dismiss();
         self.position = None;
         self.quiet = None;
-        self.unsettled = false;
     }
 
     /// Opens the tooltip under a pointer that has rested long enough, while nothing else owns the
@@ -119,39 +100,23 @@ impl State {
                 self.redraw = true;
             }
         }
-        if !self.warm(now) {
-            self.warm_until = None;
-        }
         std::mem::take(&mut self.redraw)
     }
 
     /// Reconciles the open tooltip with a successfully presented frame: it closes once its target
-    /// moved, went away or changed what it does.
+    /// moved, went away or changed what it does. What the frame reveals beneath the pointer in its
+    /// place waits for its own rest.
     pub(super) fn publish(&mut self, map: &FrameHitMap) {
-        let unsettled = std::mem::take(&mut self.unsettled);
-        let Some(open) = &mut self.open else {
+        let Some(open) = &self.open else {
             return;
         };
-        let Some(position) = self.position else {
+        let at = self
+            .position
+            .and_then(|position| map.tooltip_at(position.0, position.1));
+        if at.as_ref() != Some(&open.key) {
             self.open = None;
             self.redraw_after_publish = true;
-            return;
-        };
-        let at = map.tooltip_at(position.0, position.1);
-        if at.as_ref() == Some(&open.key) {
-            return;
         }
-        // What the frame after a movement reveals beneath the pointer is where it arrived.
-        match at.filter(|key| unsettled && self.quiet.as_ref() != Some(key)) {
-            Some(key) => {
-                *open = Shown {
-                    key,
-                    pointer: position,
-                };
-            }
-            None => self.open = None,
-        }
-        self.redraw_after_publish = true;
     }
 
     pub(super) fn take_redraw_after_publish(&mut self) -> bool {

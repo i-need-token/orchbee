@@ -521,18 +521,18 @@ owners and no thread or timer of its own.
   and `PaneRef` wherever the frontmost region there is a `Foreground` region without a tooltip of its
   own, or dead space. The title's glyph and dot record theirs first, so each wins within its cells.
 - `tui_pointer/tooltip.rs` keeps the state on `PointerState`: the last real movement cell, a
-  one-shot rest start, the open target's layer, rectangle, and `HitTarget` with the cell it opened
-  at, a 400 ms warm window, and the target a press quieted. The ordinary pointer `tick`, driven by
-  the event loop's existing poll cadence, opens it 300 ms after real motion only while capture is
-  armed, the host is focused, `AnyMotion` is observable, no capture owner or captured input is
-  active, no overlay other than the business sidebar is open, and no prefix, Navigator, sidebar
-  keyboard navigation, or gesture is active.
+  one-shot rest start that every movement restarts, the open target's layer, rectangle, and
+  `HitTarget` with the cell it opened at, and the target a press quieted. The ordinary pointer
+  `tick`, driven by the event loop's existing poll cadence, opens it 700 ms after real motion only
+  while capture is armed, the host is focused, `AnyMotion` is observable, no capture owner or
+  captured input is active, no overlay other than the business sidebar is open, and no prefix,
+  Navigator, sidebar keyboard navigation, or gesture is active.
 - The dispatcher calls `dismiss_tooltip` for every key, paste, and rejected paste, then routes the
   item unchanged. A press, wheel notch, or drag closes it inside `PointerState::event`;
   `invalidate_map`, `stale_map`, released capture, focus loss, and observability downgrade clear it.
-  A published map closes it when the frontmost tooltip region under the pointer changed. The one
-  exception is the frame after a movement revealing a child beneath the arrival cell, such as a
-  row's `[x]`: the tooltip moves to that child at the pointer cell.
+  A published map closes it when the frontmost tooltip region under the pointer changed. A child
+  that the frame after a movement reveals beneath the arrival cell, such as a row's `[x]`, waits
+  its own rest from that movement.
 - `tui_render/tooltip.rs` lays the box out and paints it after the floating status and recovery
   chips and before the cursor is placed, only without a capture owner, an overlay other than the
   business sidebar, an armed prefix, or the too-small tier. It reuses `overlay_surface` and the
