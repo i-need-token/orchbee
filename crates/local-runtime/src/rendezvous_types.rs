@@ -14,7 +14,8 @@ pub const MAXIMUM_HOSTS: usize = 4;
 
 /// One of a Session's Host slots. Each slot has its own registration, endpoint and runtime folder;
 /// the first keeps the names a Session's one Host had before several could run, so a Host
-/// released earlier runs in it. Only a Windows Session uses a slot other than the first.
+/// released earlier runs in it. A Worker that adopted older Hosts, the Session's own or a remote
+/// node's, starts its own Host in the lowest free slot, on every platform.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct HostSlot(u8);
 
