@@ -6,6 +6,16 @@ use orchbee_local_ipc::LocalIo;
 use orchbee_local_runtime::compare_product_versions;
 use std::{cmp::Ordering, path::Path, time::Instant};
 
+/// The `query` member that lists the restart helper's runs, which only a Server that runs a
+/// person's restart itself lists.
+pub(super) const RESTARTS: &str = "restarts";
+
+/// Whether the Server whose `query` answered `result` runs a person's restart itself, so that
+/// `server restart` relays the restart to it rather than run it from where it was typed.
+pub(super) fn relays(result: &QueryResult) -> bool {
+    result.extensions().get(RESTARTS).is_some()
+}
+
 /// Asks the Server at `endpoint` for its processes, as this build's environment.
 pub(super) fn read(
     endpoint: &Path,

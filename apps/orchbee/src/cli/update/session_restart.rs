@@ -75,7 +75,7 @@ pub(super) fn observe(wake: Option<orchbee_local_ipc::LocalIo<'_>>) -> Vec<Sessi
             Some(SessionRestart {
                 name: entry.name.as_str().to_owned(),
                 moves: moves_itself(&result, &restart),
-                outside: kept && !crate::cli::server_restart::relays(&result),
+                outside: kept && !super::super::server_query::relays(&result),
                 restart,
             })
         })

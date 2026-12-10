@@ -9,7 +9,8 @@
 //! refuses where a Terminal Host needs replacing, asks once more for a restart of its own.
 use super::{Endpoint, MACHINES, cancelled, entropy, look, running_server};
 use crate::cli::console_interrupt::ArmedSignals;
-use crate::cli::server_restart::{DEADLINE, FailedPhase, RESTARTS, Refusal, Restart, reply};
+use crate::cli::server_query::RESTARTS;
+use crate::cli::server_restart::{DEADLINE, FailedPhase, Refusal, Restart, reply};
 use orchbee_connection_handshake::{
     EnvironmentName, HandoverOutcome, HandoverRefusal, HandoverTicket, ProcessEntry, QueryResult,
 };

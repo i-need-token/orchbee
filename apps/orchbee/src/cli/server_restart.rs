@@ -13,16 +13,6 @@ use crate::{invocation::OutputFormat, localization::Locale};
 use std::{io::Write, time::Duration};
 use workflow::restart;
 
-/// The `query` member that lists the restart helper's runs, which only a Server that runs a
-/// person's restart itself lists.
-const RESTARTS: &str = "restarts";
-
-/// Whether the Server whose `query` answered `result` runs a person's restart itself, so that
-/// `server restart` relays the restart to it rather than run it from where it was typed.
-pub(super) fn relays(result: &orchbee_connection_handshake::QueryResult) -> bool {
-    result.extensions().get(RESTARTS).is_some()
-}
-
 /// How long one `server restart` waits for its outcome, after any wait for managed machines.
 const DEADLINE: Duration = Duration::from_secs(150);
 
