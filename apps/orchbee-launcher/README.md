@@ -84,6 +84,18 @@ as above and sets no variable. The npm launcher follows the same rule on Windows
 The release packaging builds it with the cohort and lists it in the signed manifest outside every
 component, because it speaks no generation contract; `cohort.json` does not list it.
 
+## Frozen trampoline
+
+The launcher lives as long as the command a shell started, because the shell waits on its process
+and its Job holds the Client. A TUI that runs for weeks therefore keeps the launcher of the version
+that started it: an update renames the running copy aside and puts the new launcher in its place for
+the next command, but never replaces the running process. The npm launcher is held the same way.
+Both are frozen trampolines: each relaunch reads the pointer again, and what a launcher of any
+published version relies on never changes, so a newer Client keeps speaking it to every older
+launcher. That is the format-1 pointer, the `versions\<product>\<name>.exe` layout, the relaunch
+variables, the statuses `75` and `76` and how every other status reads, and the Client-failure
+helper's spellings.
+
 ## Verification
 
 Run from the repository root:
