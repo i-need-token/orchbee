@@ -61,7 +61,9 @@ impl RuntimeText for Locale {
                 "正在运行的会话由早于版本检查的 Orchbee 启动。请用启动它的那个 Orchbee 运行 `server stop`，然后重试；其中的终端会在原来的文件夹中重新启动。\n".into()
             }
             // The TUI already tried to restart the Session onto its own version, keeping every
-            // terminal, which a restart elsewhere may only have delayed.
+            // terminal, which a restart elsewhere may only have delayed, and offered the stop of the
+            // Orchbee that started it where the store holds that version; this follows a store
+            // without it, a declined question, or a stop that failed.
             (Self::EnUs, StartupFailure::SessionTooOld(versions)) => {
                 format!(
                     "{} is too old for Orchbee {}, and Orchbee couldn't update it. Try again in a moment. If it still fails, run `server stop` with the Orchbee that started it, then try again; its terminals start again in their folders.\n",

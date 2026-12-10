@@ -5,6 +5,7 @@
 // module-layer: composition
 
 use crate::{
+    cli::StartRestart,
     client_view::{Bindings, ClientView},
     local_activation,
     localization::Locale,
@@ -31,9 +32,10 @@ use std::{
 pub(crate) use crate::local_activation::StartupFailure;
 
 mod fallback;
+mod older_session;
 
-/// How long the start may take before the TUI shows, counted again after a restart of a Session
-/// too old to join.
+/// How long the start may take before the TUI shows, counted again once a Session too old to join
+/// was restarted or stopped.
 const STARTUP: Duration = Duration::from_secs(20);
 
 /// Runs the TUI until it closes, answering the version a click on Update left for. Its start is
@@ -70,19 +72,12 @@ fn run_tui(locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
         .ok()
         .flatten()
         .ok_or(StartupFailure::Terminal)?;
-    let progress = DelayedProgress::start(locale).map_err(|_| StartupFailure::Runtime)?;
+    let mut progress = DelayedProgress::start(locale).map_err(|_| StartupFailure::Runtime)?;
     // The shared activation core owns cohort validation, rendezvous, the
     // socket-path budget, and the connect-or-activate loop; the TUI verdict
     // is exactly the `StartupFailure` it always derived.
-    // A Session too old to join moves onto this version by itself where a restart keeps every
-    // terminal, as Desktop does, unless the store holds this version back; its refusal stands when
-    // the restart does not happen.
     let started = match local_activation::activate_local_session(deadline) {
-        Err(failure)
-            if matches!(failure.failure, StartupFailure::SessionTooOld(_))
-                && !crate::release_update::holds_back_own_version()
-                && restart_older_session(locale) =>
-        {
+        Err(failure) if move_older_session(&failure.failure, &mut progress, locale) => {
             deadline = Instant::now() + STARTUP;
             local_activation::activate_local_session(deadline)
         }
@@ -162,10 +157,39 @@ fn run_tui(locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
     Ok(departure.take())
 }
 
-/// Hands the selected Session to this build's Server and Worker, as `server restart` does, keeping
-/// every terminal; true once they serve it.
-fn restart_older_session(locale: Locale) -> bool {
-    crate::cli::server_restart(crate::invocation::OutputFormat::Json, locale).status == 0
+/// Moves a Session too old to join onto this version, unless the store holds this version back:
+/// by itself where a restart keeps every terminal, as Desktop does, and where its terminals cannot
+/// move at all, through the stop the Orchbee that started it makes once the person agrees. True
+/// once the start may try again; the refusal stands otherwise.
+fn move_older_session(
+    failure: &StartupFailure,
+    progress: &mut DelayedProgress,
+    locale: Locale,
+) -> bool {
+    let StartupFailure::SessionTooOld(versions) = failure else {
+        return false;
+    };
+    if crate::release_update::holds_back_own_version() {
+        return false;
+    }
+    // The restart hands the Session to this build's Server and Worker, as `server restart` does,
+    // keeping every terminal.
+    match crate::cli::restart_for_start(locale) {
+        StartRestart::Moved => return true,
+        StartRestart::HostRequired => {}
+        StartRestart::Stayed => return false,
+    }
+    // A Session from before version checks names no version whose Client could stop it.
+    let Some(session) = versions.session.as_deref() else {
+        return false;
+    };
+    // The question must not share its lines with a progress line still to come.
+    progress.settle();
+    let stopped = older_session::stop(session, &versions.client, locale);
+    if stopped && let Ok(restarting) = DelayedProgress::start(locale) {
+        *progress = restarting;
+    }
+    stopped
 }
 
 fn await_geometry(inherited: &InheritedTerminal, locale: Locale, deadline: Instant) -> StartupWait {
@@ -235,12 +259,17 @@ impl DelayedProgress {
             task: Some(task),
         })
     }
-}
-impl Drop for DelayedProgress {
-    fn drop(&mut self) {
+
+    /// Ends the wait for the progress line; once this returns, the line no longer appears.
+    fn settle(&mut self) {
         self.cancel.take();
         if let Some(task) = self.task.take() {
             let _joined = task.join();
         }
+    }
+}
+impl Drop for DelayedProgress {
+    fn drop(&mut self) {
+        self.settle();
     }
 }

@@ -87,33 +87,49 @@ pub(super) enum FailedPhase {
     Open,
 }
 
+/// What the restart a TUI start runs for a Session too old to join leaves that start to do.
+pub(crate) enum StartRestart {
+    /// The new Server serves the Session; every terminal kept running.
+    Moved,
+    /// No Server of this build can take the Session's terminals over, as the Desktop's
+    /// `host-required` reads it, so only a stop moves the Session.
+    HostRequired,
+    /// Anything else, which a later try may clear.
+    Stayed,
+}
+
 /// `server restart` from the command line: one restart workflow under one fixed deadline, after a
 /// bounded wait for the Session's managed machines that text mode reports on standard error.
 /// Ctrl+C before the successor starts ends the command with nothing changed; after, it stops the
 /// wait only, and the restart continues by itself.
 pub(crate) fn run(format: OutputFormat, locale: Locale) -> Output {
-    run_as(Requester::Person, format, locale)
+    run_as(Requester::Person, format, locale).0
 }
 
 /// The restart helper a Session's Server runs: the same restart, from the Server's place and
 /// without the relay, answering with the `orchbee.server.restart` document.
 pub(crate) fn run_helper(automatic: bool, locale: Locale) -> Output {
-    run_as(Requester::Helper { automatic }, OutputFormat::Json, locale)
+    run_as(Requester::Helper { automatic }, OutputFormat::Json, locale).0
 }
 
-fn run_as(requester: Requester, format: OutputFormat, locale: Locale) -> Output {
+/// `server restart` as a TUI start runs it for a Session too old to join.
+pub(crate) fn run_for_start(locale: Locale) -> StartRestart {
+    run_as(Requester::Person, OutputFormat::Json, locale).1
+}
+
+fn run_as(requester: Requester, format: OutputFormat, locale: Locale) -> (Output, StartRestart) {
+    let failed = |failure| {
+        (
+            failure_output(failure, Some(format), locale),
+            StartRestart::Stayed,
+        )
+    };
     if let Err(failure) = super::execution::admit(super::execution::Capability::ServerRestart) {
-        return failure_output(failure, Some(format), locale);
+        return failed(failure);
     }
     let mut signals = match ArmedSignals::arm_interrupts_or_inherit() {
         Ok(signals) => signals,
-        Err(_) => {
-            return failure_output(
-                Failure::new(FailureKind::InternalFailure),
-                Some(format),
-                locale,
-            );
-        }
+        Err(_) => return failed(Failure::new(FailureKind::InternalFailure)),
     };
     let mut progress = |pending: u32| {
         if format == OutputFormat::Text {
@@ -129,13 +145,14 @@ fn run_as(requester: Requester, format: OutputFormat, locale: Locale) -> Output 
     let (interrupted, finalization) = match signals.finish() {
         Ok(Finish::Clear) => (false, None),
         Ok(Finish::Cancelled { finalization, .. }) => (true, Some(finalization)),
-        Err(_) => {
-            return failure_output(
-                Failure::new(FailureKind::InternalFailure),
-                Some(format),
-                locale,
-            );
+        Err(_) => return failed(Failure::new(FailureKind::InternalFailure)),
+    };
+    let start = match outcome.restart {
+        Restart::Restarted => StartRestart::Moved,
+        Restart::SessionTooOld | Restart::Refused(Refusal::Host | Refusal::HostsFull) => {
+            StartRestart::HostRequired
         }
+        _ => StartRestart::Stayed,
     };
     let mut output = reply::render(
         outcome.restart,
@@ -145,5 +162,5 @@ fn run_as(requester: Requester, format: OutputFormat, locale: Locale) -> Output 
         locale,
     );
     output.finalization = finalization;
-    output
+    (output, start)
 }

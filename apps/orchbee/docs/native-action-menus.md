@@ -277,9 +277,17 @@ the status line says Updating the Session. Terminals keep running. (`正在更�
 or Updating Orchbee on {n} machines… while the restart first waits for managed machines, which it
 does only for a Server of another version than the program that restarts it,
 and the TUI's connection reconnects to the new Server. A start the Session refuses as too old runs
-the same restart first and joins once it succeeded; when it does not, the TUI says to run `server
-stop` with the Orchbee that started that Session, since no other build can stop it while its
-terminals run. A running background program, an older Client that cannot reconnect by itself,
+the same restart first and joins once it succeeded. When the restart answers that the Session's
+terminals cannot move (`session-too-old`, `host` or `hosts-full`) and the store holds the Client of
+the Session's version, the start asks Restart terminals to update? in its console, since no other
+build can stop that Session while its terminals run: that Client runs `server stop` for the Session
+there, which a release does only once the person types the Session's name at its prompt, and the
+start then begins again on this version with every terminal restarted. Where that Client requires
+`--confirm` instead, as a development or test build does and a macOS release before 0.1.0-beta.14 or
+a Linux release before 0.1.0-beta.25 did, the start asks for the name itself, in the same words, and
+passes `--confirm`. In every other case, and once the question is declined or the stop fails, the
+TUI says to run `server stop` with the Orchbee that started that Session.
+A running background program, an older Client that cannot reconnect by itself,
 another update of the Session still under way, or a failed restart leaves the Session on its
 version: the status line says why, and the Update row and control offer the move, Update · Update
 the Session to Orchbee {version}. Terminals keep running. Choosing it, or a reconnect, tries again.
