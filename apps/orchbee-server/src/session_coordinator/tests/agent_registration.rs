@@ -792,6 +792,55 @@ mod process_samples {
             PanelAgentState::Idle
         );
     }
+    /// An updater may rename the file a running Agent runs from to a form no registry entry lists.
+    /// The settled run's anchor keeps the recognition it was proven with while its command line stays
+    /// the same, so the Session and screen capture both still read its screen; a new command line
+    /// proves nothing, and the run then reads unknown once that outlasts the hold.
+    #[test]
+    fn a_renamed_running_image_keeps_its_run_read_while_its_command_line_stays() {
+        use crate::agent_screen::Detection;
+        use crate::session_coordinator::{PROCESS_IDENTITY_STALE as STALE, identify_host_agent};
+        use PanelAgentState::{Idle, Unknown, Working};
+        use orchbee_agent_observation_protocol::AgentReportProvider;
+        let (mut session, target, mut sample) = fixture();
+        let now = Instant::now();
+        let ms = Duration::from_millis;
+        let observe = |session: &mut SessionCoordinator,
+                       sample: &TerminalProcessInfo,
+                       after: Duration,
+                       state| {
+            let at = now + after;
+            let shown = Detection {
+                state,
+                skip: false,
+                visible_working: state == Working,
+                visible_idle: state == Idle,
+                visible_blocker: false,
+            };
+            assert!(session.observe_host_screen(target, sample, Some(shown), at, at));
+            read(session).1.state
+        };
+        let captured = |session: &SessionCoordinator, sample: &TerminalProcessInfo| {
+            identify_host_agent(sample, session.settled_host_agent_run(target).as_ref())
+                .map(|run| (run.pid(), run.provider))
+        };
+        assert!(session.observe_host_process(target, &sample, now - SETTLE, now - SETTLE));
+        assert_eq!(observe(&mut session, &sample, ms(0), Working), Working);
+        sample.processes[1].image = Some("C:/tools/claude.exe.1796449358063728300.old".into());
+        assert_eq!(
+            captured(&session, &sample),
+            Some((20, AgentReportProvider::Claude))
+        );
+        assert_eq!(observe(&mut session, &sample, ms(100), Idle), Idle);
+        assert_eq!(observe(&mut session, &sample, ms(200), Working), Working);
+        sample.processes[1].command_line = Some("claude.exe --continue".into());
+        assert_eq!(captured(&session, &sample), None);
+        let held = ms(300) + STALE;
+        for after in [ms(300), held - ms(1)] {
+            assert_eq!(observe(&mut session, &sample, after, Idle), Working);
+        }
+        assert_eq!(observe(&mut session, &sample, held, Idle), Unknown);
+    }
     #[test]
     fn screen_grace_idle_hold_missing_samples_and_generation_reset() {
         use crate::agent_screen::Detection;

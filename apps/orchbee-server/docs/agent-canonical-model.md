@@ -292,7 +292,12 @@ anchor can be named. The state turns verdicts into one result: `agent` with grad
   Terminal's console within the window settles normally.
 - Runs: each run has a per-generation sequence that is never reused, and a restart is a new run. A
   run continues while a successful sample contains its exact anchor; a reused identifier with
-  another creation time ends it and never inherits it.
+  another creation time ends it and never inherits it. The anchor's row keeps the recognition that
+  last named the run's provider while it stays readable with the same command line, though its
+  image no longer names it: an updater may rename the file a running Agent runs from to a form no
+  registry entry lists, and exec, the only way one process runs another program, replaces its
+  command line. A new identity state, after a Server restart, a Worker replacement or a Host move,
+  recognises a running Agent only by what its process shows then.
 - Hand-off: when the anchor departs and the outermost candidate is a same-provider descendant whose
   nearest departed ancestor is that anchor, the run moves to it.
 - Ambiguity: while the anchor lives, a sibling candidate or an unresolved row outside the anchor's

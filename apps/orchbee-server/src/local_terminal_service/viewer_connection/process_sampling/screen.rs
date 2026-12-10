@@ -9,7 +9,7 @@ use crate::{
     local_terminal_service::agent_confirmation::ConfirmationScreen,
     local_terminal_service::agent_quota_resume::QuotaResumes,
     local_terminal_service::tab_close::evidence::{CloseFacts, CloseSample, ShellReport},
-    session_coordinator::{host_time_as_creation, identify_host_agent},
+    session_coordinator::host_time_as_creation,
 };
 use orchbee_capability_node_protocol::{
     MAXIMUM_READ_ROWS_BYTES, OperationId, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerRowDetail,
@@ -564,11 +564,11 @@ pub(super) fn explain(
     detector: &ScreenDetector,
     provider: orchbee_agent_observation_protocol::AgentReportProvider,
 ) -> Option<super::CapturedAgentExplanation> {
-    let run = viewer.service.settled_agent_run(viewer.target);
+    let identify = viewer.service.agent_run_identifier(viewer.target);
     let before = process(viewer, template, stop)?;
     let screen = capture(viewer, template, stop)?;
     let after = process(viewer, template, stop)?;
-    let selected = identify_host_agent(&before, run);
+    let selected = identify(&before);
     let root = |p: &TerminalProcessInfo| {
         p.processes
             .iter()
@@ -576,10 +576,7 @@ pub(super) fn explain(
             .map(|p0| (p0.pid, p0.creation_time))
             .filter(|(_, created)| *created != 0)
     };
-    if root(&before).is_none()
-        || root(&before) != root(&after)
-        || selected != identify_host_agent(&after, run)
-    {
+    if root(&before).is_none() || root(&before) != root(&after) || selected != identify(&after) {
         return None;
     }
     if selected.is_none() {
@@ -685,8 +682,8 @@ pub(super) fn observe(
         }
         return;
     };
-    let run = viewer.service.settled_agent_run(viewer.target);
-    let selected = identify_host_agent(&before, run);
+    let identify = viewer.service.agent_run_identifier(viewer.target);
+    let selected = identify(&before);
     // The run both samples name and the screen captured between them, for a confirmation decision.
     let mut bracketed = None;
     let (sample, detection) = if let Some(selected) = selected {
@@ -721,7 +718,7 @@ pub(super) fn observe(
         });
         match process(viewer, template, stop) {
             Some(after) => {
-                let same = identify_host_agent(&after, run) == Some(selected);
+                let same = identify(&after) == Some(selected);
                 bracketed = same.then_some((selected, captured));
                 (after, detection.filter(|_| same))
             }

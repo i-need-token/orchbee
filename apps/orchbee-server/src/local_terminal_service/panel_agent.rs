@@ -170,13 +170,22 @@ impl LocalTerminalService {
         );
     }
 
-    /// The settled Agent run of `target`'s Terminal, which screen capture places its samples
-    /// against.
-    pub(super) fn settled_agent_run(
+    /// Names the Agent run each process sample of `target`'s Terminal shows, placed against the
+    /// Terminal's settled run as the Session's identity state places its own; screen capture counts
+    /// only between two samples it names alike.
+    pub(super) fn agent_run_identifier(
         &self,
         target: crate::terminal_coordinator::BindingViewerTarget,
-    ) -> Option<crate::session_coordinator::HostAgentRun> {
-        self.coordinator.lock().ok()?.settled_host_agent_run(target)
+    ) -> impl Fn(
+        &orchbee_terminal_protocol::TerminalProcessInfo,
+    ) -> Option<crate::session_coordinator::HostAgentRun>
+    + use<> {
+        let settled = self
+            .coordinator
+            .lock()
+            .ok()
+            .and_then(|coordinator| coordinator.settled_host_agent_run(target));
+        move |sample| crate::session_coordinator::identify_host_agent(sample, settled.as_ref())
     }
 
     pub(super) fn observe_host_process_failure(

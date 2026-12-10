@@ -3,12 +3,12 @@ use super::SessionCoordinator;
 use crate::agent_screen::{Detection, Stability};
 use crate::terminal_coordinator::BindingViewerTarget;
 use orchbee_agent_observation_protocol::{
-    AgentProcessRow, AgentReportProvider, AgentSampleVerdict, ShellRoot, classify_agent_process,
-    evaluate_agent_sample_for_run,
+    AgentProcessRecognition, AgentProcessRow, AgentReportProvider, AgentSampleVerdict, ShellRoot,
+    classify_agent_process, evaluate_agent_sample_for_run,
 };
 use orchbee_server::{TerminalAgentBinding, TerminalAgentProcessObservation};
 use orchbee_terminal_protocol::{
-    MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalProcessConsole, TerminalProcessInfo,
+    MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalProcess, TerminalProcessConsole, TerminalProcessInfo,
 };
 use orchbee_workbench_protocol::PresentationBinding;
 use std::{
@@ -47,6 +47,65 @@ impl Selected {
         Some(self.created.checked_sub(UNIX_EPOCH_FILETIME)? / 10_000)
     }
 }
+/// A Terminal's settled run, which samples are placed against, with what last recognised its anchor.
+#[derive(Clone, Debug)]
+pub(crate) struct SettledRun {
+    run: Selected,
+    proof: Option<Proof>,
+}
+/// What last recognised a settled run's anchor row as the run's provider: the row's command line as
+/// the Host reported it, and the recognition the row had then. The row keeps that recognition while
+/// it stays readable with the same command line, though its image no longer names the provider: an
+/// image path follows the file the process runs from, which an updater may rename to a form no
+/// registry entry lists, while exec, the only way one process runs another program, replaces its
+/// command line.
+#[derive(Clone, Debug)]
+struct Proof {
+    anchor: Selected,
+    command_line: String,
+    recognition: AgentProcessRecognition,
+}
+impl Proof {
+    /// What recognises `run`'s anchor row in `sample`: the row itself when it is readable and names
+    /// the run's provider, else `kept` when it proved the same anchor.
+    fn of(sample: &TerminalProcessInfo, run: Selected, kept: Option<Self>) -> Option<Self> {
+        let fresh = sample
+            .processes
+            .iter()
+            .find(|process| process.pid == run.pid && process.creation_time == run.created)
+            .and_then(|process| {
+                let read = row(process);
+                if read.opaque || read.anchor_provider() != Some(run.provider) {
+                    return None;
+                }
+                Some(Self {
+                    anchor: run,
+                    command_line: process.command_line.clone()?,
+                    recognition: read.recognition,
+                })
+            });
+        fresh.or_else(|| kept.filter(|proof| proof.anchor == run))
+    }
+
+    /// The recognition of `process`, which reads as `read` on its own: the proven one when it is the
+    /// proven anchor, readable with the proven command line, and no longer names the run's provider.
+    fn recognition(
+        &self,
+        process: &TerminalProcess,
+        read: AgentProcessRow,
+    ) -> AgentProcessRecognition {
+        let holds = process.pid == self.anchor.pid
+            && process.creation_time == self.anchor.created
+            && !read.opaque
+            && process.command_line.as_deref() == Some(self.command_line.as_str())
+            && read.anchor_provider() != Some(self.anchor.provider);
+        if holds {
+            self.recognition
+        } else {
+            read.recognition
+        }
+    }
+}
 pub(super) struct Sample {
     target: TerminalAgentBinding,
     started: Instant,
@@ -64,6 +123,8 @@ pub(super) struct Sample {
     /// The published run's processes and directory as this sample's rows gave them, which the
     /// process source read before a capture looks up.
     run_processes: Option<RunProcesses>,
+    /// What last recognised the settled run's anchor row.
+    proof: Option<Proof>,
 }
 pub(super) type Samples = BTreeMap<(String, String), Sample>;
 
@@ -89,32 +150,42 @@ pub(crate) fn decoded_argv(command_line: Option<&str>) -> Option<Vec<String>> {
 pub(crate) fn root_shell(image: Option<&str>, command_line: Option<&str>) -> ShellRoot {
     host_conventions::shell_root(image, decoded_argv(command_line).as_deref())
 }
-/// Decodes one complete Host sample into identity rows.
-fn rows(sample: &TerminalProcessInfo) -> Vec<AgentProcessRow> {
+/// Decodes one complete Host sample into identity rows, where a settled run's anchor row keeps the
+/// recognition `proof` holds for it.
+fn rows(sample: &TerminalProcessInfo, proof: Option<&Proof>) -> Vec<AgentProcessRow> {
     sample
         .processes
         .iter()
-        .map(|p| {
-            let argv = decoded_argv(p.command_line.as_deref());
+        .map(|process| {
+            let read = row(process);
             AgentProcessRow {
-                pid: p.pid,
-                parent_pid: p.parent_pid,
-                creation_time: p.creation_time,
-                opaque: p.image.is_none(),
-                detached: matches!(
-                    p.console,
-                    TerminalProcessConsole::Detached | TerminalProcessConsole::None
-                ),
-                recognition: classify_agent_process(p.image.as_deref(), argv.as_deref()),
+                recognition: proof
+                    .map_or(read.recognition, |proof| proof.recognition(process, read)),
+                ..read
             }
         })
         .collect()
+}
+/// One sampled process's identity row, as its own image and command line read.
+fn row(process: &TerminalProcess) -> AgentProcessRow {
+    let argv = decoded_argv(process.command_line.as_deref());
+    AgentProcessRow {
+        pid: process.pid,
+        parent_pid: process.parent_pid,
+        creation_time: process.creation_time,
+        opaque: process.image.is_none(),
+        detached: matches!(
+            process.console,
+            TerminalProcessConsole::Detached | TerminalProcessConsole::None
+        ),
+        recognition: classify_agent_process(process.image.as_deref(), argv.as_deref()),
+    }
 }
 
 /// Whether a row of one complete Host sample names `provider` on its own, as a Client's Agent start
 /// reads a new terminal.
 pub(crate) fn names_provider(sample: &TerminalProcessInfo, provider: &str) -> bool {
-    rows(sample).iter().any(|row| {
+    rows(sample, None).iter().any(|row| {
         row.anchor_provider()
             .map(AgentReportProvider::native_provider_id)
             == Some(provider)
@@ -152,10 +223,11 @@ pub(crate) fn host_time_as_creation(unix_nanoseconds: std::num::NonZeroU64) -> O
 /// anchor is still in the sample.
 fn evaluate(
     sample: &TerminalProcessInfo,
-    run: Option<Selected>,
+    run: Option<&SettledRun>,
 ) -> (Vec<AgentProcessRow>, AgentSampleVerdict) {
-    let rows = rows(sample);
+    let rows = rows(sample, run.and_then(|run| run.proof.as_ref()));
     let run = run
+        .map(|run| run.run)
         .filter(|run| {
             rows.iter()
                 .any(|row| row.pid == run.pid && row.creation_time == run.created)
@@ -170,7 +242,7 @@ fn evaluate(
 }
 /// The anchor one sample names, placed against `run`, the Terminal's settled run; it only brackets
 /// screen capture, while the identity state alone decides which run Panel reports attribute.
-pub(crate) fn identify(sample: &TerminalProcessInfo, run: Option<Selected>) -> Option<Selected> {
+pub(crate) fn identify(sample: &TerminalProcessInfo, run: Option<&SettledRun>) -> Option<Selected> {
     selection(evaluate(sample, run).1)
 }
 fn selection(verdict: AgentSampleVerdict) -> Option<Selected> {
@@ -201,6 +273,14 @@ impl From<identity::Run> for Selected {
 impl Sample {
     fn published(&self) -> Option<Selected> {
         self.identity.published().map(Selected::from)
+    }
+
+    fn settled(&self) -> Option<SettledRun> {
+        let run = Selected::from(self.identity.run()?);
+        Some(SettledRun {
+            run,
+            proof: self.proof.clone().filter(|proof| proof.anchor == run),
+        })
     }
 }
 impl SessionCoordinator {
@@ -283,16 +363,24 @@ impl SessionCoordinator {
             return false;
         };
         let input_revision = workbench.terminal_agent_input_revision(&physical);
-        let mut identity = prior
-            .filter(|p| p.target == physical)
-            .map_or_else(identity::IdentityState::default, |p| p.identity.clone());
-        let (rows, verdict) = evaluate(sample, identity.run().map(Selected::from));
+        let tracked = prior.filter(|p| p.target == physical);
+        let mut identity =
+            tracked.map_or_else(identity::IdentityState::default, |p| p.identity.clone());
+        let settled = tracked.and_then(Sample::settled);
+        let (rows, verdict) = evaluate(sample, settled.as_ref());
         let old = prior.and_then(Sample::published);
         let departed = identity
             .observe(started, &rows, verdict, open)
             .filter(|run| run.published)
             .map(Selected::from);
         let retained = identity.published().map(Selected::from);
+        let proof = identity.run().and_then(|run| {
+            Proof::of(
+                sample,
+                Selected::from(run),
+                settled.and_then(|settled| settled.proof),
+            )
+        });
         // The sample's own anchor must still be the published run's for screen evidence.
         let selected = selection(verdict).filter(|selected| Some(*selected) == retained);
         let event = if let Some(old) = departed {
@@ -428,6 +516,7 @@ impl SessionCoordinator {
                 directory,
                 command_line,
                 run_processes,
+                proof,
             },
         );
         true
@@ -615,23 +704,22 @@ impl SessionCoordinator {
         }
     }
 
-    /// A failed sample of an exactly tracked physical target ages its identity; it never ends a run.
-    /// Screen evidence counts only between two samples that name the run, so the screen goes unread
-    /// while samples fail. Once they have failed for the identity's stale window, the published
-    /// run's state is reported unknown instead of its last observation, until a sample succeeds.
     /// The settled run of the Terminal `target` names, which screen capture places its samples
     /// against as this identity state does.
-    pub(crate) fn settled_host_agent_run(&self, target: BindingViewerTarget) -> Option<Selected> {
+    pub(crate) fn settled_host_agent_run(&self, target: BindingViewerTarget) -> Option<SettledRun> {
         self.process_samples
             .values()
             .find(|sample| {
                 sample.target.worker_generation == target.worker.generation
                     && sample.target.identity == target.identity
             })
-            .and_then(|sample| sample.identity.run())
-            .map(Selected::from)
+            .and_then(Sample::settled)
     }
 
+    /// A failed sample of an exactly tracked physical target ages its identity; it never ends a run.
+    /// Screen evidence counts only between two samples that name the run, so the screen goes unread
+    /// while samples fail. Once they have failed for the identity's stale window, the published
+    /// run's state is reported unknown instead of its last observation, until a sample succeeds.
     pub(crate) fn observe_host_process_failure(
         &mut self,
         target: BindingViewerTarget,
