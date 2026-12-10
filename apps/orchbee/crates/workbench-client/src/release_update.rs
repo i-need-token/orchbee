@@ -912,9 +912,10 @@ impl StoreWatcher {
     }
 }
 
-/// The store as its pointer names it now: an empty reading when the store has no root or pointer,
-/// or its pointer is not one this Client reads; `None` when the pointer cannot be read now, as
-/// during its replacement, so the last reading stands until the next poll.
+/// The store as its pointer and its ready record name it now, the ready version as the store's
+/// own reader counts it: an empty reading when the store has no root or pointer, or its pointer is
+/// not one this Client reads; `None` when the pointer cannot be read now, as during its
+/// replacement, so the last reading stands until the next poll.
 fn read_store() -> Option<StoreReading> {
     let Ok(root) = orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)) else {
         return Some(StoreReading::default());
@@ -934,7 +935,10 @@ fn read_store() -> Option<StoreReading> {
     let versions = root.join(orchbee_local_runtime::RELEASE_VERSIONS);
     Some(StoreReading {
         held: orchbee_local_runtime::held_versions(&pointer),
-        ready: ready_version(&bytes),
+        ready: orchbee_local_runtime::ready_release(&root)
+            .ok()
+            .flatten()
+            .map(|ready| ready.version),
         holds_own: versions
             .join(crate::client_version::CLIENT_VERSION)
             .is_dir(),
@@ -943,14 +947,6 @@ fn read_store() -> Option<StoreReading> {
             version: pointer.active.product,
         }),
     })
-}
-
-/// The version the store records as staged ready to install, from the pointer's bytes `pointer`:
-/// its `ready` extension's `product`. The one place that knows where the store records it.
-fn ready_version(pointer: &[u8]) -> Option<String> {
-    let pointer: serde_json::Value = serde_json::from_slice(pointer).ok()?;
-    let version = pointer["extensions"]["ready"]["product"].as_str()?;
-    orchbee_release_records::valid_version(version).then(|| version.to_owned())
 }
 
 mod check;
