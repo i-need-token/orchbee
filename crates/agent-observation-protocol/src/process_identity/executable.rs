@@ -3,7 +3,7 @@
 
 use super::native_agent_basename as basename;
 use super::registry::{
-    AGENT_PROVIDER_REGISTRY, AgentAliasClass, AgentInstallShape, ends_with_entry,
+    AGENT_PROVIDER_REGISTRY, AgentAliasClass, AgentInstallShape, AgentRenamedImage, ends_with_entry,
 };
 use super::{AgentIdentityUnknownReason, AgentInvocationMode, POSIX_SHELLS, names_posix_shell};
 use crate::AgentReportProvider;
@@ -324,29 +324,18 @@ fn versioned_image(image: &str) -> Option<AgentReportProvider> {
 }
 
 /// The provider whose running native image an updater renamed: to `<image>.old.<digits>` inside one
-/// of its renamed-image roots, or to a hidden `.<image>.old.<hex>.tmp` anywhere when its updater
-/// hides the image it replaces that way. The name before the suffix must be one of the provider's
-/// unique aliases, so the rename keeps the program's own name.
+/// of its renamed-image roots, or anywhere to a form its own updater gives the image it replaces.
+/// The name inside the form must be one of the provider's unique aliases, so the rename keeps the
+/// program's own name.
 fn renamed_image(image: &str) -> Option<AgentReportProvider> {
     let name = basename_with_suffix(image);
-    let hidden = name
-        .strip_prefix('.')
-        .and_then(|rest| rest.strip_suffix(".tmp"));
-    let (original, stamp) = hidden.unwrap_or(name.as_str()).rsplit_once(".old.")?;
-    let stamped = !stamp.is_empty()
-        && stamp.bytes().all(|byte| match hidden {
-            Some(_) => byte.is_ascii_hexdigit(),
-            None => byte.is_ascii_digit(),
-        });
-    if !stamped {
-        return None;
-    }
+    let (original, form) = renamed_form(&name)?;
     let program = basename(original);
     AGENT_PROVIDER_REGISTRY
         .iter()
         .find(|entry| {
-            let renamed = match hidden {
-                Some(_) => entry.hidden_renamed_image,
+            let renamed = match form {
+                Some(form) => entry.updater_renames.contains(&form),
                 None => entry
                     .renamed_image_roots
                     .iter()
@@ -359,6 +348,29 @@ fn renamed_image(image: &str) -> Option<AgentReportProvider> {
                     .any(|alias| alias.class == AgentAliasClass::Unique && alias.matches(&program))
         })
         .map(|entry| entry.provider)
+}
+
+/// The image name inside a renamed image's basename, with the updater form that names it; `None`
+/// for the form a renamed-image root must prove, `<image>.old.<digits>`.
+fn renamed_form(name: &str) -> Option<(&str, Option<AgentRenamedImage>)> {
+    let stamp = |stamp: &str, digit: fn(&u8) -> bool| {
+        !stamp.is_empty() && stamp.bytes().all(|byte| digit(&byte))
+    };
+    if let Some(hidden) = name
+        .strip_prefix('.')
+        .and_then(|rest| rest.strip_suffix(".tmp"))
+    {
+        let (original, hex) = hidden.rsplit_once(".old.")?;
+        return stamp(hex, u8::is_ascii_hexdigit)
+            .then_some((original, Some(AgentRenamedImage::Hidden)));
+    }
+    if let Some(stamped) = name.strip_suffix(".old") {
+        let (original, digits) = stamped.rsplit_once('.')?;
+        return stamp(digits, u8::is_ascii_digit)
+            .then_some((original, Some(AgentRenamedImage::Stamped)));
+    }
+    let (original, digits) = name.rsplit_once(".old.")?;
+    stamp(digits, u8::is_ascii_digit).then_some((original, None))
 }
 
 /// SSH, mosh, and WSL are remote clients outright; container tools only for exec, run, and attach.

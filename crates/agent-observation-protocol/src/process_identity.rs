@@ -16,6 +16,7 @@ pub use mode::{AgentInvocationMode, AgentModeGrammar};
 pub use registry::{
     AGENT_PROVIDER_REGISTRY, AGENT_PROVIDER_REGISTRY_VERSION, AgentAlias, AgentAliasClass,
     AgentBundledRuntime, AgentInstallRoot, AgentInstallShape, AgentProviderEntry,
+    AgentRenamedImage,
 };
 pub use result::{
     AgentIdentityGrade, AgentIdentityUnknownReason, AgentIdentityUnsupportedReason,

@@ -675,6 +675,38 @@ fn recognition_matrix_rows_and_counterexamples() {
             Some(vec!["agy"]),
             NOT,
         ),
+        // Its updater also leaves the image it replaces as `<name>.<UnixNano>.old`, as a real
+        // update left `agy.exe.1796449358063728300.old` beside the new `agy.exe`.
+        (
+            "stamped by updater",
+            r"{home}\AppData\Local\agy\bin\agy.exe.1796449358063728300.old",
+            Some(vec!["agy", "--conversation=151a8a4"]),
+            interactive(P::Antigravity, S::NativeImage),
+        ),
+        (
+            "stamped by updater",
+            r"{home}\AppData\Local\agy\bin\agy.exe.1796449358063728300.old",
+            Some(vec!["agy", "-p", "task"]),
+            noninteractive(P::Antigravity, S::NativeImage),
+        ),
+        (
+            "stamped by another updater",
+            r"C:\demo\node_modules\@anthropic-ai\claude-code\bin\claude.exe.1796449358063728300.old",
+            Some(vec!["claude"]),
+            NOT,
+        ),
+        (
+            "stamped without digits",
+            r"{home}\AppData\Local\agy\bin\agy.exe.backup.old",
+            Some(vec!["agy"]),
+            NOT,
+        ),
+        (
+            "stamp without a name",
+            r"{home}\AppData\Local\agy\bin\1796449358063728300.old",
+            Some(vec!["agy"]),
+            NOT,
+        ),
         // Unreadable command lines never default to interactive.
         (
             "unreadable",
@@ -1488,7 +1520,7 @@ fn posix_launch_shapes_name_providers_as_windows_shapes_do() {
     const CLAUDE_RELEASE: &str = "/Users/u/.local/share/claude/versions/2.0.14";
     const PYTHON: &str = "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python";
     let unreadable = |provider| unresolved(Some(provider), U::CommandLineUnreadable);
-    let rows: [(&str, &str, Option<&[&str]>, AgentProcessRecognition); 27] = [
+    let rows: [(&str, &str, Option<&[&str]>, AgentProcessRecognition); 28] = [
         // A shebang run through a package manager's bin link: the link path is the script.
         (
             "node bin link",
@@ -1633,11 +1665,17 @@ fn posix_launch_shapes_name_providers_as_windows_shapes_do() {
             Some(&["codex"]),
             NOT,
         ),
-        // The image an updater hid while it ran, as a POSIX Host reports it.
+        // The image an updater hid or stamped while it ran, as a POSIX Host reports it.
         (
             "hidden by updater",
             "/home/u/bin/.agy.old.18a2f3c4d5e.tmp",
             Some(&["agy"]),
+            interactive(P::Antigravity, S::NativeImage),
+        ),
+        (
+            "stamped by updater",
+            "/Users/u/.local/bin/agy.1796449358063728300.old",
+            Some(&["agy", "--conversation=151a8a4"]),
             interactive(P::Antigravity, S::NativeImage),
         ),
     ];
