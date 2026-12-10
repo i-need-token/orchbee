@@ -143,13 +143,16 @@ function SetEnvironmentVariable(Name, Value: String): BOOL;
 
 // Whether `Configured`, a set ORCHBEE_INSTALL_DIR, names a store root by the rule every Orchbee
 // program reads (`release_store_root` in crates/local-runtime): an absolute path, a drive's or a
-// share's, of at most 2048 characters without `;`, `%`, a quote or a line break. Every program
-// refuses any other value, so Setup refuses it too instead of installing where none of them looks.
+// share's, with either separator, of at most 2048 characters without `;`, `%`, a quote or a line
+// break. Every program refuses any other value, so Setup refuses it too instead of installing where
+// none of them looks.
 function InstallDirUsable(const Configured: String): Boolean;
 begin
   Result := (Length(Configured) <= 2048)
-    and (((Length(Configured) >= 3) and (Configured[2] = ':') and (Configured[3] = '\'))
-      or ((Length(Configured) >= 3) and (Copy(Configured, 1, 2) = '\\')))
+    and (((Length(Configured) >= 3) and (Configured[2] = ':')
+        and ((Configured[3] = '\') or (Configured[3] = '/')))
+      or ((Length(Configured) >= 3)
+        and ((Copy(Configured, 1, 2) = '\\') or (Copy(Configured, 1, 2) = '//'))))
     and (Pos(';', Configured) = 0) and (Pos('%', Configured) = 0) and (Pos('"', Configured) = 0)
     and (Pos(#13, Configured) = 0) and (Pos(#10, Configured) = 0);
 end;
@@ -172,14 +175,14 @@ end;
 // it names none: the `product` of its `active` member, the first member that follows `version`.
 function ActiveVersion(const Root: String): String;
 var
-  Text: AnsiString;
+  Contents: AnsiString;
   Rest: String;
   Start: Integer;
 begin
   Result := '';
-  if not LoadStringFromFile(AddBackslash(Root) + 'active.json', Text) then
+  if not LoadStringFromFile(AddBackslash(Root) + 'active.json', Contents) then
     Exit;
-  Rest := String(Text);
+  Rest := String(Contents);
   Start := Pos('"active"', Rest);
   if Start = 0 then
     Exit;
@@ -404,7 +407,7 @@ end;
 procedure InstallCommand(const Client: String);
 var
   Code, Attempt: Integer;
-  StdOut, Error: String;
+  StdOut, Answer: String;
 begin
   WizardForm.StatusLabel.Caption := FmtMessage(CustomMessage('SettingUpCommand'), ['{#ClientName}']);
   for Attempt := 1 to CommandAttempts do
@@ -412,13 +415,13 @@ begin
     CommandDetail := RunClient(Client, 'install --format json', Code, StdOut);
     if Code = 0 then
       Exit;
-    Error := DocumentError(StdOut);
-    if (Code = 3) and (Error = 'downgrade-refused') then
+    Answer := DocumentError(StdOut);
+    if (Code = 3) and (Answer = 'downgrade-refused') then
     begin
       Log('A higher version is active and stays active.');
       Exit;
     end;
-    if (Code = 3) and (Error = 'version-held') then
+    if (Code = 3) and (Answer = 'version-held') then
     begin
       Log('This version fell back after a failed move and stays held; the active version stays active.');
       Exit;
@@ -428,7 +431,7 @@ begin
       Log('Another install made this version active.');
       Exit;
     end;
-    if (Error <> 'busy') and (Error <> 'activation') and (Error <> 'activation-unknown') then
+    if (Answer <> 'busy') and (Answer <> 'activation') and (Answer <> 'activation-unknown') then
       Break;
     if Attempt < CommandAttempts then
       Sleep(CommandRetryPause);
