@@ -28,6 +28,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod follow;
 #[cfg(unix)]
 mod forced_end;
 mod handover;
@@ -113,9 +114,13 @@ pub(super) fn run(
     startup_deadline: Instant,
     configuration: orchbee_local_runtime::UserSettingsLoad,
 ) -> io::Result<()> {
+    let restarts = Arc::new(crate::restart_helper::RestartHelper::new(
+        owners.session.runtime_directory(),
+    ));
     let started = start(
         &mut owners,
         &shutdown,
+        &restarts,
         cohort,
         restored,
         startup_deadline,
@@ -135,6 +140,7 @@ pub(super) fn run(
     );
     #[cfg(windows)]
     let mut idle = idle::IdleMove::default();
+    let mut follow = follow::Follow::new(restarts, owners.worker_ticket.is_some());
     let mut loss = worker_loss::WorkerLoss::default();
     let mut supervision = super::replacement::Supervision::new(cohort);
     #[cfg(windows)]
@@ -159,7 +165,10 @@ pub(super) fn run(
                 &mut owners,
                 &shutdown,
                 &clients,
-                &mut idle,
+                Moves {
+                    idle: &mut idle,
+                    follow: &mut follow,
+                },
                 watch,
                 &mut restart,
             ) else {
@@ -204,7 +213,10 @@ pub(super) fn run(
             &shutdown,
             &clients,
             own,
-            &mut idle,
+            Moves {
+                idle: &mut idle,
+                follow: &mut follow,
+            },
             watch,
             &mut restart,
         ) else {
@@ -287,6 +299,7 @@ pub(super) fn run(
 fn start(
     owners: &mut Owners,
     shutdown: &Arc<SessionShutdown>,
+    restarts: &Arc<crate::restart_helper::RestartHelper>,
     cohort: &str,
     restored: crate::local_terminal_service::CheckpointRestore,
     startup_deadline: Instant,
@@ -342,8 +355,11 @@ fn start(
         identity,
         Arc::clone(&owners.terminals),
         Arc::clone(&owners.agents),
-        Arc::clone(shutdown),
-        Arc::clone(&owners.update_job),
+        local_client_service::ManagedOwner {
+            shutdown: Arc::clone(shutdown),
+            updates: Arc::clone(&owners.update_job),
+            restarts: Arc::clone(restarts),
+        },
     )
 }
 
@@ -509,6 +525,26 @@ fn settle(
     Ok(())
 }
 
+/// The Session's moves the stop loop feeds: the idle move, and its own move after an activation.
+struct Moves<'a> {
+    idle: &'a mut idle::IdleMove,
+    follow: &'a mut follow::Follow,
+}
+
+impl Moves<'_> {
+    /// One look for each move; the move after an activation first, whose helper the idle move
+    /// counts as activity.
+    fn tick(
+        &mut self,
+        owners: &Owners,
+        shutdown: &SessionShutdown,
+        clients: &local_client_service::ManagedClients,
+    ) {
+        self.follow.tick(owners, shutdown, clients);
+        self.idle.tick(owners, shutdown, self.follow.restarts());
+    }
+}
+
 /// What the stop loop watches its Worker with: the loss the fallback counts, and the supervision
 /// that replaces a lost Worker.
 struct Watch<'a> {
@@ -530,16 +566,16 @@ impl Watch<'_> {
 }
 
 /// Waits for a stop request or an `exit`, answering the `handover` steps of a restart meanwhile.
-/// Each tick looks at the Worker, which replaces a lost one, and feeds the idle move; a Worker exit
-/// no stop explains is recorded as this generation's failure first. A stop that failed and was not
-/// retried within [`FAILED_STOP_GRACE`] becomes an `exit`. While a restart holds the Session it
+/// Each tick looks at the Worker, which replaces a lost one, and feeds the Session's moves; a Worker
+/// exit no stop explains is recorded as this generation's failure first. A stop that failed and was
+/// not retried within [`FAILED_STOP_GRACE`] becomes an `exit`. While a restart holds the Session it
 /// watches only the restart. `None` means the Session record names the successor.
 #[cfg(windows)]
 fn next_work(
     owners: &mut Owners,
     shutdown: &SessionShutdown,
     clients: &local_client_service::ManagedClients,
-    idle: &mut idle::IdleMove,
+    mut moves: Moves<'_>,
     mut watch: Watch<'_>,
     restart: &mut handover::Restart,
 ) -> Option<Work> {
@@ -582,7 +618,7 @@ fn next_work(
         {
             shutdown.begin(id);
         }
-        idle.tick(owners, shutdown);
+        moves.tick(owners, shutdown, clients);
     }
 }
 
@@ -595,7 +631,7 @@ fn next_work(
     shutdown: &SessionShutdown,
     clients: &local_client_service::ManagedClients,
     own: StopId,
-    idle: &mut idle::IdleMove,
+    mut moves: Moves<'_>,
     mut watch: Watch<'_>,
     restart: &mut handover::Restart,
 ) -> Option<Work> {
@@ -629,7 +665,7 @@ fn next_work(
         if watch.look(owners, shutdown) {
             shutdown.begin(own);
         }
-        idle.tick(owners, shutdown);
+        moves.tick(owners, shutdown, clients);
     }
 }
 

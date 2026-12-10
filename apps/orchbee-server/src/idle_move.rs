@@ -21,7 +21,7 @@ pub(crate) const MACHINES: Duration = Duration::from_secs(300);
 pub(crate) struct Activity {
     /// A terminal runs, or a launch has not settled.
     pub(crate) terminal: bool,
-    /// The update helper runs.
+    /// The update helper or the restart helper runs.
     pub(crate) helper: bool,
     /// A Workbench operation is pending.
     pub(crate) operation: bool,

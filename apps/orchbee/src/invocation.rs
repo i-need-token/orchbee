@@ -915,6 +915,14 @@ pub(crate) enum Request {
     /// The automatic helper the Session Server runs on its schedule: `update` without the PATH
     /// step, printing only its JSON document; hidden from help, completion and the Agent guide.
     AutomaticUpdate,
+    /// The restart helper a Session's Server runs to restart that Session, which the selected
+    /// Session names: `server restart` from the Server's place, without its relay, printing only
+    /// its JSON document. `automatic` marks the Server's own move after an activation, which
+    /// refuses rather than leave a Terminal Host the active version requires replacing; hidden from
+    /// help, completion and the Agent guide.
+    RestartSession {
+        automatic: bool,
+    },
     /// The Client-failure helper a launcher runs through the previous version after a Client of
     /// `version` failed: records that failure and prints nothing; hidden from help, completion and
     /// the Agent guide.

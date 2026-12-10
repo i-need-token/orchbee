@@ -90,8 +90,13 @@ fn one_failed_accept_and_one_failed_handler_start_drop_only_their_candidates() {
         ServerIdentity::local(None, None),
         terminals,
         agents,
-        Arc::new(SessionShutdown::default()),
-        Arc::default(),
+        super::Owner {
+            shutdown: Arc::new(SessionShutdown::default()),
+            updates: Arc::default(),
+            restarts: Arc::new(crate::restart_helper::RestartHelper::new(
+                std::path::Path::new("default"),
+            )),
+        },
         faulty_steps(Arc::clone(&accept_fault), Arc::clone(&spawn_fault)),
     )
     .unwrap();
@@ -134,8 +139,13 @@ fn control_fences_admission_freezes_new_hellos_and_joins_idle_and_partial_client
         ServerIdentity::local(None, None),
         terminals,
         agents,
-        Arc::clone(&shutdown),
-        Arc::default(),
+        super::Owner {
+            shutdown: Arc::clone(&shutdown),
+            updates: Arc::default(),
+            restarts: Arc::new(crate::restart_helper::RestartHelper::new(
+                std::path::Path::new("default"),
+            )),
+        },
     )
     .unwrap();
     let mut admitted = connect(&endpoint);

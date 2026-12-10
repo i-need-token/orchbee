@@ -257,6 +257,12 @@ fn main() -> ExitCode {
                 diagnostic_events::activation_finished("server-restart-finished", output.status);
                 output
             }
+            Ok(invocation::Request::RestartSession { automatic }) => {
+                diagnostic_events::restart_started();
+                let output = cli::restart_session(automatic, locale);
+                diagnostic_events::activation_finished("server-restart-finished", output.status);
+                output
+            }
             Ok(invocation::Request::ServerConnect) => {
                 diagnostic_events::activation_started("relay-started");
                 let output = cli::server_connect(locale);

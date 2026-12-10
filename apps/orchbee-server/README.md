@@ -64,6 +64,16 @@ and when an [idle move](#idle-move) begins after managed machines held it. Its f
 `failed` and `unreachable`, how many of them are in each state; and `waitedMs`, how long the
 machines alone held the move, only in the record of a move.
 
+The [restart helper](#restart-helper) writes `session-restart-helper` when a run starts or cannot
+start and when it ends, with `run` (`relay` or `automatic`), `step` (`started`, `not-started` or
+`ended`) and, for an end, `outcome`, `reason` and `phase` as the run's document names them, or
+`other`; it is `info` for a start and for an end that restarted the Session, and `warning`
+otherwise. The [move after an activation](#move-after-an-activation) writes `session-follow` when
+the Server owes its Session a move (`owed`), starts its run (`started`), cannot start it
+(`not-started`), and when that run ends (`ended`), with `step`, `version`, the active version it
+moves to, `attempts`, the attempts so far that ended without the move, and for an end `outcome` and
+`reason`; it is `warning` for `not-started` and for an end other than `restarted`.
+
 `listener-fault`, `candidate-dropped`, `worker-request-failed`, `worker-reply-dropped`,
 `client-stream-failed` and `panicked` are written at most once a minute per site, and `suppressed`
 counts the records left out since the last one. The Agent state writes `agent-change-refused`
@@ -257,25 +267,27 @@ A managed Server that schedules automatic updates
 [moves its Session](../../proposals/platform/automatic-updates.md#how-the-session-moves) once it is
 older than the store's active version and the Session has stayed idle for one unbroken minute; the
 switch and the store version folder therefore gate it as they gate the schedule, and
-`update.automatic` does not. The stop loop looks once a second. Idle means no terminal that `query`
-counts and no launch that has not settled (creating, awaiting its start, starting, or with an
-unknown outcome), no helper run, no pending Workbench operation: a terminal Tab or Panel
-creation, a Worktree operation, a Workspace group close, a Tab set close or a Tab duplication,
-and no [managed machine](#managed-machines-follow-this-computer) still installing the store's
-active version. Those machines count only while one is queued or installing it, or the hub has not
-answered its follow yet, and for at most 300 seconds from when the Server began to follow that
-version; a machine not finished by then is installed when it comes back.
-Anything found starts the minute again. A connected Client does not keep the Session: it finds the
-version the Session moved to in the stop's record and starts that version.
+`update.automatic` does not. The [move after an activation](#move-after-an-activation) also moves
+a Session that runs terminals. The stop loop looks once a second. Idle means no terminal that
+`query` counts and no launch that has not settled (creating, awaiting its start, starting, or with
+an unknown outcome), no update or restart helper run, no pending Workbench operation: a terminal Tab
+or Panel creation, a Worktree operation, a Workspace group close, a Tab set close or a Tab
+duplication, and no [managed machine](#managed-machines-follow-this-computer) still installing the
+store's active version. Those machines count only while one is queued or installing it, or the hub
+has not answered its follow yet, and for at most 300 seconds from when the Server began to follow
+that version; a machine not finished by then is installed when it comes back. Anything found starts
+the minute again. A connected Client does not keep the Session: it finds the version the Session
+moved to in the stop's record and starts that version.
 
 After the minute the Server compares the name of the version folder it runs from with the store's
 active version, found by the same rule as a run; only an older Server goes on. It then asks its
-Worker how many plugin jobs and configured commands still run, its Terminal Host's included, with
-[OBPJ action 6](../../crates/capability-node-protocol/README.md#configured-background-commands).
-Anything but a correlated answer of zero counts as running: no Worker, backpressure, a refusal, and
-a reply that is lost, late or uncorrelated. Nothing about the query ends the Worker or its carrier.
-Last, the Server looks again, managed machines included, and records its own stop only if no record lease is held, under the
-lock every Client admission passes first, so a Client admitted afterwards is refused with
+Worker how many plugin jobs and configured commands
+still run, its Terminal Host's included, with [OBPJ action
+6](../../crates/capability-node-protocol/README.md#configured-background-commands). Anything but a
+correlated answer of zero counts as running: no Worker, backpressure, a refusal, and a reply that is
+lost, late or uncorrelated. Nothing about the query ends the Worker or its carrier. Last, the Server
+looks again, managed machines included, and records its own stop only if no record lease is held,
+under the lock every Client admission passes first, so a Client admitted afterwards is refused with
 `stopping`. A check that fails waits a new minute, so the store and the Worker are read at most once
 a minute.
 
@@ -606,13 +618,15 @@ and the next activation tries again. `host-adopted` records the attempt.
 The managed lifecycle owner serves `handover`, the old side of a
 [Server and Worker restart](../../proposals/platform/versioning-and-upgrade.md#server-and-worker-restart),
 and its `query` answer reports `restartKeepsTerminals` true; every other Server reports false and
-answers `handover` `unsupported`. `orchbee server restart` requests a restart, after it waited, for
-a Server of another version, while that Server's `machine-updates` says
-[managed machines](#managed-machines-follow-this-computer) are still installing
-([its workflow](../orchbee/docs/cli-workflows.md#restart-the-server)), and the
-[successor](#successor) sends the steps. The owner answers each step within a 40-second window or
-not at all, so the successor waits longer for `prepared`; a step that arrives while another waits is
-answered `busy`. The decisions the code does not state:
+answers `handover` `unsupported`. `orchbee server restart` relays its request to the owner, which
+runs it as its [restart helper](#restart-helper); a Server that does not run the helper leaves the
+request to the command. The requester asks for the restart after it waited, for a Server of another
+version, while that Server's `machine-updates` says [managed
+machines](#managed-machines-follow-this-computer) are still installing ([its
+workflow](../orchbee/docs/cli-workflows.md#restart-the-server)), and the [successor](#successor)
+sends the steps. The owner answers each step within a 40-second window or not at all, so the
+successor waits longer for `prepared`; a step that arrives while another waits is answered `busy`.
+The decisions the code does not state:
 
 - `prepare` holds the Session only for the ticket of a `successor` entry in `session.json` that
   names the successor's Worker as well as its Server, and only once the owner has opened both on
@@ -655,6 +669,49 @@ answered `busy`. The decisions the code does not state:
   never reached `prepare`, ending what it names by verified identity, the Worker first; a start after
   both Servers ended does the same before it recovers
   ([successor entry](../../crates/local-runtime/docs/windows-crash-recovery.md#successor-entry)).
+
+### Restart helper
+
+The owner runs a Client as `<client> --restart-session <session> [--automatic]`, where `<session>`
+is the Session's name as its runtime folder spells it: the restart workflow of `server restart`,
+answering only with its `orchbee.server.restart` document. The helper runs from the Server's place,
+so it and the successor it starts stay outside every Job a terminal's programs run in, and with the
+Server's environment, so the successor keeps the environment and configuration location the Session
+started with, whichever process asked. A `handover` `restart` step
+([messages](../../schemas/connection/README.md#messages)) names the requester's Client in its
+`client` extension; the owner runs it when it is an absolute path to a file named as this build's
+Client, and answers `started`, joining a run already under way, `unavailable` when it cannot start
+it, and `busy` while a stop is recorded or the run reports to eight requests. One run goes at a
+time. On Windows the helper asks to leave the Server's Job and stays inside only a Job that keeps
+its processes; on macOS and Linux it leads a process group of its own. Either way it gets null
+standard input and error, standard output kept to 64 KiB, the system folder or `/` as its working
+folder, and no relaunch variable. The Server keeps its last four runs and lists those that report to
+a request, with their tickets and how they ended, in the `restarts` member of its `query` answer,
+which the requester reads; a run is watched for at most ten minutes. A helper outlives the Server it
+replaces, which leaves once the restart commits, and then reports to no one. A Client that predates
+the helper answers it as a usage failure without a document, and is asked again as `--session
+<session> server restart --format json`. `--automatic` marks the Server's own [move after an
+activation](#move-after-an-activation): it refuses `host` rather than leave a Terminal Host the
+active release requires replacing, which only a person's restart may leave running, and a requester
+whose request joined such a refused run asks once more for a run of its own.
+
+### Move after an activation
+
+A managed Server that schedules automatic updates reads the store's `active.json` every two seconds
+while no restart holds the Session, and owes its Session a move onto the active version once that
+version changed to one the Server does not run, in either direction, since every activation, a
+fallback included, switches every Session; or once its own version is held. The first read of a
+Server an activation started also owes a move when that Server is older than the active version or,
+outside the store, not newer than it, which brings a window's bundled Server into the store. The
+first read of a restart's successor only sets what later reads compare with, so a Session a person
+moved to another version by hand stays there until the next activation. The move waits 30 seconds
+while a Client is connected, which may already drive it, and two seconds otherwise; it has the
+managed machines follow a newer version at once and waits while they hold the move, as the [idle
+move](#idle-move) does. It then runs the active version's Client as the [restart
+helper](#restart-helper) with `--automatic`, unless a helper already runs. A refused run is tried
+again after 30 seconds, doubling up to ten minutes; a failed one too, and after four failures in a
+row, a `host` or `not-running` refusal, or a Session too old to hand over, the move waits for the
+next activation. `update.automatic` does not gate it.
 
 ### Successor
 

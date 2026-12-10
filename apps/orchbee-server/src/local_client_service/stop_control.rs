@@ -1,6 +1,6 @@
 //! Client admission adapter: only the managed Session composition supplies a lifecycle owner, which
-//! records Session stops and serves the `drain` and `exit` control requests, and the update job,
-//! which answers a Client's check for updates.
+//! records Session stops and serves the `drain` and `exit` control requests, the update job, which
+//! answers a Client's check for updates, and the restart helper, which runs a relayed restart.
 use super::application_connection::{Effect, Refusal};
 use crate::agent_service::AgentService;
 use orchbee_connection_handshake::ProcessState;
@@ -18,6 +18,8 @@ pub(super) struct StopControl<'a> {
     pub(super) shutdown: Option<&'a crate::session_shutdown::SessionShutdown>,
     /// The update job a check for updates reaches; none where the Server runs no such job.
     pub(super) updates: Option<&'a crate::update_job::UpdateJob>,
+    /// The helper a relayed restart runs; none without a lifecycle owner.
+    pub(super) restarts: Option<&'a crate::restart_helper::RestartHelper>,
 }
 
 pub(super) struct Lease<'a> {
@@ -91,11 +93,35 @@ impl<'a> StopControl<'a> {
             .map(|owner| owner.handover(step, ticket, deadline))
     }
 
+    /// Answers a relayed `restart` for the request `ticket`, whose `client` extension names the
+    /// Client to run: `None` without a lifecycle owner, and `busy` once the Session stops.
+    pub(super) fn restart(
+        &self,
+        ticket: orchbee_connection_handshake::HandoverTicket,
+        client: Option<&str>,
+    ) -> Option<orchbee_connection_handshake::HandoverOutcome> {
+        let (owner, restarts) = self.shutdown.zip(self.restarts)?;
+        if owner.stopping() {
+            return Some(orchbee_connection_handshake::HandoverOutcome::Refused(
+                orchbee_connection_handshake::HandoverRefusal::Busy,
+            ));
+        }
+        Some(restarts.relay(ticket, client))
+    }
+
+    /// The `restarts` member a `query` reply carries while the restart helper has runs to report.
+    pub(super) fn restarts(&self) -> Option<serde_json::Value> {
+        self.restarts
+            .map(crate::restart_helper::RestartHelper::report)
+            .filter(|runs| runs.as_array().is_some_and(|runs| !runs.is_empty()))
+    }
+
     pub(super) fn unmanaged(agents: &'a AgentService) -> Self {
         Self {
             agents,
             shutdown: None,
             updates: None,
+            restarts: None,
         }
     }
 

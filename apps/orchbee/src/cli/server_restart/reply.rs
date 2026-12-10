@@ -31,6 +31,35 @@ fn phase_token(phase: FailedPhase) -> &'static str {
     }
 }
 
+/// The refusal a document's `reason` token names; `None` for a token this build does not render.
+pub(super) fn refusal_named(reason: &str) -> Option<Refusal> {
+    [
+        Refusal::NotRunning,
+        Refusal::Busy,
+        Refusal::BackgroundPrograms,
+        Refusal::Clients,
+        Refusal::WorkerUnavailable,
+        Refusal::Host,
+        Refusal::HostsFull,
+        Refusal::Records,
+        Refusal::NotRecorded,
+    ]
+    .into_iter()
+    .find(|refusal| refusal_token(*refusal).0 == reason)
+}
+
+/// The phase a document's `phase` token names; `None` for a token this build does not render.
+pub(super) fn phase_named(phase: &str) -> Option<FailedPhase> {
+    [
+        FailedPhase::Start,
+        FailedPhase::Check,
+        FailedPhase::Takeover,
+        FailedPhase::Open,
+    ]
+    .into_iter()
+    .find(|named| phase_token(*named) == phase)
+}
+
 /// Renders one restart answer. `machines_pending` counts the managed machines still installing
 /// when the restart's wait for them ended, `None` when it did not wait. `interrupted` says Ctrl+C
 /// ended the wait: an in-progress result becomes `cancelled`, and a definitive result stands. A

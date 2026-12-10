@@ -52,8 +52,11 @@ pub(crate) struct AutomaticUpdates {
     thread: Option<JoinHandle<()>>,
     /// Whether the helper runs now.
     helper: Arc<AtomicBool>,
-    /// The name of the store version folder this Server runs from.
+    /// The version this Server runs: the name of the store version folder it runs from, or this
+    /// build's outside the store.
     own_version: String,
+    /// Whether this Server runs from a store version folder.
+    in_store: bool,
 }
 
 impl AutomaticUpdates {
@@ -89,13 +92,20 @@ impl AutomaticUpdates {
             // switch leave no trace, so a dark build writes nothing about automatic updates.
             Decision::Unscheduled(_) => return None,
         }
-        // The rule schedules only a Server that runs from a store version folder, which a valid
-        // version names.
-        let own_version = own_directory
+        // A store version folder's name is its version; a Server outside the store runs this
+        // build's.
+        let in_store = own_directory
             .as_deref()
-            .and_then(Path::file_name)
-            .and_then(|name| name.to_str())?
-            .to_owned();
+            .is_some_and(orchbee_local_runtime::is_release_version_directory);
+        let own_version = if in_store {
+            own_directory
+                .as_deref()
+                .and_then(Path::file_name)
+                .and_then(|name| name.to_str())?
+                .to_owned()
+        } else {
+            orchbee_local_runtime::PRODUCT_VERSION.to_owned()
+        };
         let owner = Arc::clone(&job);
         let helper = Arc::new(AtomicBool::new(false));
         let running = Arc::clone(&helper);
@@ -133,6 +143,7 @@ impl AutomaticUpdates {
                     thread: Some(thread),
                     helper,
                     own_version,
+                    in_store,
                 })
             }
             Err(_) => {
@@ -169,15 +180,20 @@ impl AutomaticUpdates {
     }
 
     /// The store's active version, found as a run and the next Client start find it, when it is
-    /// newer than the version folder this Server runs from. A store whose active version cannot be
-    /// read answers `None`.
+    /// newer than the version this Server runs. A store whose active version cannot be read
+    /// answers `None`.
     pub(crate) fn superseding(&self) -> Option<String> {
         superseding(&self.own_version)
     }
+
+    /// The version this Server runs, and whether it runs from a store version folder.
+    pub(crate) fn own_version(&self) -> (&str, bool) {
+        (&self.own_version, self.in_store)
+    }
 }
 
-/// The store's active version when it is newer than `own`, the version folder a Server runs from;
-/// `None` when the store's active version cannot be read.
+/// The store's active version when it is newer than `own`, the version a Server runs; `None` when
+/// the store's active version cannot be read.
 fn superseding(own: &str) -> Option<String> {
     let root = orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)).ok()?;
     orchbee_local_runtime::active_release(&root)

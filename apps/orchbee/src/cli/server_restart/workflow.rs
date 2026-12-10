@@ -1,8 +1,12 @@
 //! The requester of a Server restart that keeps terminals. It asks the running
-//! Server whether its restart keeps terminals, then, holding the Session's activation lock so that no
-//! activation starts a Server beside the restart, starts the successor Server suspended (on Windows
-//! outside its own Job), names it in the Session record with a fresh ticket and the activation identifier it
-//! commits, and resumes it. It waits until the Session's Client endpoint answers from that
+//! Server whether its restart keeps terminals. A person's restart then relays the request to that
+//! Server, which runs it as its restart helper from its own place, outside every Job a terminal's
+//! programs run in and with the Session's own environment; only a Server that does not run it for
+//! this Client leaves the restart to this program. The helper's automatic move refuses rather than
+//! leave a Terminal Host the store's active release requires replacing. The requester, holding the
+//! Session's activation lock so that no activation starts a Server beside the restart, starts the
+//! successor Server suspended (on Windows outside its own Job), names it in the Session record with a
+//! fresh ticket and the activation identifier it commits, and resumes it. It waits until the Session's Client endpoint answers from that
 //! successor. A successor that ended names a refusal in its exit code; otherwise, once what the
 //! attempt left in the record is cleared, the record and the Client endpoint tell where the restart
 //! ended: in the successor's Check, after it started its Worker with the running Server keeping or
@@ -17,7 +21,9 @@
 //! back. The wait watches that Server: a Session that stopped, or that another Server took over,
 //! meanwhile ends the restart without starting anything.
 
-use super::{DEADLINE, FailedPhase, Refusal, Restart};
+mod relay;
+
+use super::{DEADLINE, FailedPhase, Refusal, Requester, Restart};
 use crate::cli::console_interrupt::ArmedSignals;
 use orchbee_connection_handshake::{
     EnvironmentName, ProcessEntry, ProcessRole, ProcessState, QueryResult,
@@ -74,14 +80,19 @@ pub(super) struct Restarted {
     pub(super) machines_pending: Option<u32>,
 }
 
-/// Runs one restart: the first look at the Session, the wait for its managed machines, then the
-/// restart itself under [`DEADLINE`]. `progress` hears how many machines still install each time
-/// that count changes. A signal before the successor starts ends the command as
-/// [`Restart::Cancelled`] with nothing changed; once it runs, a signal ends only the wait for it, as
-/// [`Restart::TimedOut`], which the caller reports as cancelled.
-pub(super) fn restart(signals: &mut ArmedSignals, progress: &mut dyn FnMut(u32)) -> Restarted {
+/// Runs one restart for `requester`: the first look at the Session, the relay of a person's
+/// restart, the wait for its managed machines, then the restart itself under [`DEADLINE`].
+/// `progress` hears how many machines still install each time that count changes. A signal before
+/// the successor starts ends the command as [`Restart::Cancelled`] with nothing changed; once it
+/// runs, a signal ends only the wait for it, as [`Restart::TimedOut`], which the caller reports as
+/// cancelled.
+pub(super) fn restart(
+    requester: Requester,
+    signals: &mut ArmedSignals,
+    progress: &mut dyn FnMut(u32),
+) -> Restarted {
     let mut machines_pending = None;
-    let restart = restart_within(signals, progress, &mut machines_pending);
+    let restart = restart_within(requester, signals, progress, &mut machines_pending);
     Restarted {
         restart,
         machines_pending,
@@ -89,6 +100,7 @@ pub(super) fn restart(signals: &mut ArmedSignals, progress: &mut dyn FnMut(u32))
 }
 
 fn restart_within(
+    requester: Requester,
     signals: &mut ArmedSignals,
     progress: &mut dyn FnMut(u32),
     machines_pending: &mut Option<u32>,
@@ -105,6 +117,25 @@ fn restart_within(
     let environment = orchbee_local_runtime::environment_name();
     match look(&session, &environment, deadline, Some(&mut *signals)) {
         Endpoint::Answered(answer) if answer.restart_keeps_terminals() == Some(true) => {
+            match requester {
+                Requester::Person => {
+                    if let Some(relayed) = relay::relay(
+                        &session,
+                        &environment,
+                        &answer,
+                        deadline,
+                        signals,
+                        progress,
+                        machines_pending,
+                    ) {
+                        return relayed;
+                    }
+                }
+                Requester::Helper { automatic: true } if replaces_host(&answer) => {
+                    return Restart::Refused(Refusal::Host);
+                }
+                Requester::Helper { .. } => {}
+            }
             match await_machines(
                 &session,
                 &environment,
@@ -244,6 +275,22 @@ fn restart_within(
     }
 }
 
+/// The cohort a restart's new Server comes from: the store's folder of this build's version when
+/// this program runs outside the store, as a window's bundled Client does, so the Session keeps
+/// running from the store; otherwise this program's own. `None` for a folder that goes away while the
+/// Session lives, as a Linux AppImage's mount.
+fn restart_cohort(deadline: Instant) -> Option<Cohort> {
+    let own = Cohort::current(deadline).ok()?;
+    let cohort = crate::local_activation::restart_cohort_directory(
+        &own.executable(CohortArtifact::Client),
+        deadline,
+    )
+    .and_then(|directory| Cohort::load(&directory, deadline).ok())
+    .unwrap_or(own);
+    let server = cohort.executable(CohortArtifact::Server);
+    (!orchbee_local_runtime::cohort_disappears(server.parent()?)).then_some(cohort)
+}
+
 /// What starting the successor needs, read before any lock is taken.
 struct Start {
     root: DataRoot,
@@ -257,23 +304,10 @@ struct Start {
 }
 
 impl Start {
-    /// The new Server comes from the store's folder of this build's version when this program runs
-    /// outside the store, as a window's bundled Client does, so the Session keeps running from the
-    /// store; otherwise from this program's own cohort.
+    /// The new Server comes from the [`restart_cohort`].
     fn prepare(deadline: Instant) -> Option<Self> {
         let root = DataRoot::resolve(|name| std::env::var_os(name)).ok()?;
-        let own = Cohort::current(deadline).ok()?;
-        let cohort = crate::local_activation::restart_cohort_directory(
-            &own.executable(CohortArtifact::Client),
-            deadline,
-        )
-        .and_then(|directory| Cohort::load(&directory, deadline).ok())
-        .unwrap_or(own);
-        let executable = cohort.executable(CohortArtifact::Server);
-        // Never from a folder that goes away while the Session lives, as a Linux AppImage's mount.
-        if orchbee_local_runtime::cohort_disappears(executable.parent()?) {
-            return None;
-        }
+        let executable = restart_cohort(deadline)?.executable(CohortArtifact::Server);
         let settings =
             orchbee_local_runtime::settings_location(|name| std::env::var_os(name), None).ok()?;
         let reservation = RestartReservation {
@@ -390,6 +424,14 @@ fn await_machines(
         }
     }
     Ok(true)
+}
+
+/// Whether the store's active release requires replacing a Terminal Host the Session `answer`
+/// describes runs, which only a person's restart may leave running.
+fn replaces_host(answer: &QueryResult) -> bool {
+    use crate::cli::update::restart_tier::{Tier, active};
+    active(answer)
+        .is_some_and(|restart| restart.hosts.iter().any(|host| host.tier == Tier::Required))
 }
 
 /// The Server a `query` answer names.

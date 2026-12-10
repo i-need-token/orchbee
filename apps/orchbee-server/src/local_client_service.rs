@@ -50,7 +50,7 @@ mod multiplex;
 mod query;
 mod record_stream;
 mod stop_control;
-pub(crate) use managed::{ManagedClients, start as start_managed};
+pub(crate) use managed::{ManagedClients, Owner as ManagedOwner, start as start_managed};
 
 const MAXIMUM_CLIENT_CONNECTIONS: usize = 48;
 
@@ -457,7 +457,10 @@ fn handle_candidate_control(
                 terminals,
                 accepted,
                 &clients,
-                control.serves_handover(),
+                &query::Served {
+                    keeps_terminals: control.serves_handover(),
+                    restarts: control.restarts(),
+                },
             );
             return;
         }
@@ -487,6 +490,34 @@ fn handle_candidate_control(
             });
             if !served {
                 send_unsupported(&mut stream, RequestKind::Exit);
+            }
+            return;
+        }
+        // A managed Server runs a relayed restart as its helper at once, naming the request's
+        // ticket in its `restarts` report; any other answers as an older one does.
+        Decision::Serve(
+            kind @ RequestKind::Handover {
+                step: orchbee_connection_handshake::HandoverStep::Restart,
+                ticket,
+            },
+        ) => {
+            let client = match &message {
+                orchbee_connection_handshake::InitiatorMessage::Request(request) => request
+                    .extensions
+                    .get(orchbee_connection_handshake::RESTART_CLIENT)
+                    .and_then(serde_json::Value::as_str),
+                _ => None,
+            };
+            match control.restart(ticket, client) {
+                Some(outcome) => {
+                    let result = orchbee_connection_handshake::HandoverResult {
+                        outcome,
+                        extensions: Extensions::new(),
+                    };
+                    let _delivered =
+                        send_handshake(&mut stream, &AcceptorMessage::HandoverResult(result));
+                }
+                None => send_unsupported(&mut stream, kind),
             }
             return;
         }

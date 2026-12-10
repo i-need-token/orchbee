@@ -3,6 +3,7 @@ use super::{
     AgentRuntimeOwner, ConnectionSlots, ManagedEndpoint, ServerIdentity, bind_managed,
     handle_candidate_control,
 };
+use crate::restart_helper::RestartHelper;
 use crate::session_shutdown::SessionShutdown;
 use crate::update_job::UpdateJob;
 use crate::{
@@ -75,6 +76,14 @@ impl ManagedClients {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .all_offer(orchbee_connection_handshake::RECONNECT)
+    }
+
+    /// Whether any Client connection is admitted now.
+    pub(crate) fn connected(&self) -> bool {
+        self.registry
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .connected()
     }
 }
 
@@ -156,18 +165,24 @@ pub(crate) fn start(
     identity: ServerIdentity,
     terminals: Arc<LocalTerminalService>,
     agents: Arc<AgentService>,
-    shutdown: Arc<SessionShutdown>,
-    updates: Arc<UpdateJob>,
+    owner: Owner,
 ) -> io::Result<ManagedClients> {
     start_with(
         endpoint,
         identity,
         terminals,
         agents,
-        shutdown,
-        updates,
+        owner,
         Steps::system(),
     )
+}
+
+/// What the managed Session's lifecycle owner lends the Client listener: its stop, the update job
+/// a check for updates reaches, and the helper a relayed restart runs.
+pub(crate) struct Owner {
+    pub(crate) shutdown: Arc<SessionShutdown>,
+    pub(crate) updates: Arc<UpdateJob>,
+    pub(crate) restarts: Arc<RestartHelper>,
 }
 
 /// One failed accept or handler start drops only that candidate, records it, and pauses the
@@ -177,8 +192,11 @@ fn start_with(
     identity: ServerIdentity,
     terminals: Arc<LocalTerminalService>,
     agents: Arc<AgentService>,
-    shutdown: Arc<SessionShutdown>,
-    updates: Arc<UpdateJob>,
+    Owner {
+        shutdown,
+        updates,
+        restarts,
+    }: Owner,
     mut steps: Steps,
 ) -> io::Result<ManagedClients> {
     terminals.bind_agent_names(&agents)?;
@@ -254,6 +272,7 @@ fn start_with(
                         let agents = Arc::clone(&agents);
                         let shutdown = Arc::clone(&shutdown);
                         let updates = Arc::clone(&updates);
+                        let restarts = Arc::clone(&restarts);
                         let handler: Handler = Box::new(move || {
                             let _registration = registration;
                             handle_candidate_control(
@@ -267,6 +286,7 @@ fn start_with(
                                     agents: &agents,
                                     shutdown: Some(&shutdown),
                                     updates: Some(&updates),
+                                    restarts: Some(&restarts),
                                 },
                             );
                         });

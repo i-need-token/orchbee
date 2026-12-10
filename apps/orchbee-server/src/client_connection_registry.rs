@@ -79,6 +79,11 @@ impl ClientConnectionRegistry {
         }
     }
 
+    /// Whether any Client connection is admitted.
+    pub(crate) fn connected(&self) -> bool {
+        !self.active_generations.is_empty()
+    }
+
     /// What every connected Client offered, in admission order.
     pub(crate) fn offers(&self) -> Vec<ClientOffer> {
         self.offers.values().cloned().collect()

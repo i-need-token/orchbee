@@ -10,6 +10,7 @@ use super::Owners;
 use crate::{
     automatic_updates::AutomaticUpdates,
     idle_move::{Activity, Closing, Countdown},
+    restart_helper::RestartHelper,
     session_shutdown::SessionShutdown,
 };
 use orchbee_local_client_protocol::{SessionStopRequest, StopAction, StopId};
@@ -47,8 +48,13 @@ impl IdleMove {
 
 impl IdleMove {
     /// One tick. Only a Server that schedules automatic updates moves, so the build's switch and
-    /// its store version folder decide here too.
-    pub(super) fn tick(&mut self, owners: &Owners, shutdown: &SessionShutdown) {
+    /// its place decide here too. A restart helper that runs counts as the update helper does.
+    pub(super) fn tick(
+        &mut self,
+        owners: &Owners,
+        shutdown: &SessionShutdown,
+        restarts: &RestartHelper,
+    ) {
         if let Some((id, _)) = &self.began {
             let id = *id;
             // A retry queues only a failed attempt; one that is pending or running stays as it is.
@@ -77,7 +83,7 @@ impl IdleMove {
         }
         let activity = Activity {
             terminal: owners.terminals.terminal_activity(),
-            helper: updates.helper_running(),
+            helper: updates.helper_running() || restarts.running(),
             operation: owners.terminals.operation_pending(),
             machines: owners.terminals.machines_hold(now),
         };
@@ -97,6 +103,7 @@ impl IdleMove {
         let mut closing = Close {
             owners,
             updates,
+            restarts,
             shutdown,
             identity: self.identity,
             version: None,
@@ -124,6 +131,7 @@ impl IdleMove {
 struct Close<'a> {
     owners: &'a Owners,
     updates: &'a AutomaticUpdates,
+    restarts: &'a RestartHelper,
     shutdown: &'a SessionShutdown,
     identity: Option<StopId>,
     /// The newer active version the supersession check found.
@@ -156,6 +164,7 @@ impl Closing for Close<'_> {
         if terminals.terminal_activity()
             || terminals.operation_pending()
             || self.updates.helper_running()
+            || self.restarts.running()
             || terminals.machines_hold(Instant::now())
         {
             return false;

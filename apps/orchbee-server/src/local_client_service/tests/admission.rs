@@ -303,6 +303,7 @@ fn managed_candidate(
                 agents: &agents,
                 shutdown: Some(&shutdown),
                 updates: None,
+                restarts: None,
             },
         );
     });

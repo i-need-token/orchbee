@@ -102,7 +102,7 @@ mod workbench_terminals;
 mod workbench_viewports;
 mod workbench_worktrees;
 pub(crate) use server_connect::run as server_connect;
-pub(crate) use server_restart::run as server_restart;
+pub(crate) use server_restart::{run as server_restart, run_helper as restart_session};
 pub(crate) use server_stop::run as server_stop;
 pub(crate) use server_stop::run_command as server_stop_command;
 mod workspace_group_close;

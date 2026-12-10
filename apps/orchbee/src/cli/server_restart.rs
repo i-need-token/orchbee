@@ -1,5 +1,6 @@
 //! `server restart`: hands this Session to a new Server and Worker of this build while every
-//! terminal keeps running.
+//! terminal keeps running. A person's restart is relayed to the Session's own Server, which runs it
+//! as the restart helper; the helper runs the same workflow from the Server's place.
 mod reply;
 #[cfg(test)]
 mod tests;
@@ -32,7 +33,18 @@ pub(super) enum Restart {
     Cancelled,
 }
 
+/// Who asks for a restart.
+#[derive(Clone, Copy)]
+pub(super) enum Requester {
+    /// A person's `server restart`, which relays the restart to the Session's own Server first.
+    Person,
+    /// The restart helper the Session's Server runs; `automatic` marks the Server's own move after
+    /// an activation.
+    Helper { automatic: bool },
+}
+
 /// Why a restart was refused before it changed anything.
+#[derive(Clone, Copy)]
 pub(super) enum Refusal {
     NotRunning,
     Busy,
@@ -49,6 +61,7 @@ pub(super) enum Refusal {
 }
 
 /// Where a restart failed.
+#[derive(Clone, Copy)]
 pub(super) enum FailedPhase {
     /// The new Server could not be started.
     Start,
@@ -66,6 +79,16 @@ pub(super) enum FailedPhase {
 /// Ctrl+C before the successor starts ends the command with nothing changed; after, it stops the
 /// wait only, and the restart continues by itself.
 pub(crate) fn run(format: OutputFormat, locale: Locale) -> Output {
+    run_as(Requester::Person, format, locale)
+}
+
+/// The restart helper a Session's Server runs: the same restart, from the Server's place and
+/// without the relay, answering with the `orchbee.server.restart` document.
+pub(crate) fn run_helper(automatic: bool, locale: Locale) -> Output {
+    run_as(Requester::Helper { automatic }, OutputFormat::Json, locale)
+}
+
+fn run_as(requester: Requester, format: OutputFormat, locale: Locale) -> Output {
     if let Err(failure) = super::execution::admit(super::execution::Capability::ServerRestart) {
         return failure_output(failure, Some(format), locale);
     }
@@ -89,7 +112,7 @@ pub(crate) fn run(format: OutputFormat, locale: Locale) -> Output {
                 .and_then(|()| stderr.flush());
         }
     };
-    let outcome = restart(&mut signals, &mut progress);
+    let outcome = restart(requester, &mut signals, &mut progress);
     let (interrupted, finalization) = match signals.finish() {
         Ok(Finish::Clear) => (false, None),
         Ok(Finish::Cancelled { finalization, .. }) => (true, Some(finalization)),

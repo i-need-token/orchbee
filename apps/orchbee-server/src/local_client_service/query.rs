@@ -48,10 +48,18 @@ const MACHINE_ROWS: usize = 64;
 /// The extension that says how far the Session's managed machines are in installing the version
 /// its Server follows.
 const MACHINE_UPDATES: &str = "machine-updates";
+/// The extension that lists the restart helper's runs that relayed requests wait on.
+const RESTARTS: &str = "restarts";
+
+/// What the Server's lifecycle owner adds to the reply: whether this Server answers `handover`, so
+/// that a restart keeps its terminals, and its restart helper's runs, while it has a helper.
+pub(super) struct Served {
+    pub(super) keeps_terminals: bool,
+    pub(super) restarts: Option<serde_json::Value>,
+}
 
 /// Sends the `query-result` for the connection accepted at `accepted`; the caller closes the
-/// connection. `clients` is what each connected Client offered, and `keeps_terminals` whether this
-/// Server answers `handover`, so that a restart keeps its terminals.
+/// connection. `clients` is what each connected Client offered.
 pub(super) fn respond(
     stream: &mut LocalStream,
     identity: &ServerIdentity,
@@ -59,7 +67,7 @@ pub(super) fn respond(
     terminals: &LocalTerminalService,
     accepted: Instant,
     clients: &[ClientOffer],
-    keeps_terminals: bool,
+    served: &Served,
 ) {
     // Hosts follow the Worker they are connected to, so a Server that lists no Worker lists none.
     let hosts = if identity.worker.get().is_some() {
@@ -91,16 +99,23 @@ pub(super) fn respond(
         machines: &machines,
         machine_updates: machine_updates.as_ref(),
     };
-    let built = extensions(clients, &facts).and_then(|extensions| {
-        result(
-            identity,
-            state,
-            terminals.terminal_count(),
-            hosts.into_iter().map(|host| host.entry).collect(),
-            extensions,
-            keeps_terminals,
-        )
-    });
+    let built = extensions(clients, &facts)
+        .and_then(|mut extensions| {
+            if let Some(restarts) = &served.restarts {
+                extensions.insert(CapabilityName::new(RESTARTS)?, restarts.clone())?;
+            }
+            Ok(extensions)
+        })
+        .and_then(|extensions| {
+            result(
+                identity,
+                state,
+                terminals.terminal_count(),
+                hosts.into_iter().map(|host| host.entry).collect(),
+                extensions,
+                served.keeps_terminals,
+            )
+        });
     match built {
         Ok(result) => {
             let _delivered = send_handshake(stream, &AcceptorMessage::QueryResult(result));

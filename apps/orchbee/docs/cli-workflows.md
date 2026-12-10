@@ -114,8 +114,15 @@ a later invocation then answers `rejected` with a recovery-required reason.
 ### Restart the Server
 
 `server restart` hands this Session to a new Server and Worker of this build while every terminal
-keeps running. The declared
-workflow, in phase order:
+keeps running. A running Server whose restart keeps terminals runs the restart itself, as its
+[restart helper](../../orchbee-server/README.md#restart-helper): the command names a fresh ticket
+and the Client of the folder step 2 takes the new Server from, and the Server runs that Client from
+its own place, outside every Job a terminal's programs run in and with the environment and
+configuration location the Session started with, whichever process asked. The command then watches
+the run its ticket joined through the Server's `query` answer for at most the run's longest wait
+and deadline with 30 seconds to spare, writes the managed machines that run waits for as step 1
+describes, and answers with the run's outcome. A Server that predates the relay, or cannot start
+that Client, leaves the restart to the command. Either way the declared workflow, in phase order:
 
 1. Wait for managed machines: when the running Server is of another version than this build and
    its `query` answer's `machine-updates` counts machines still queued or installing the version
@@ -168,9 +175,9 @@ workflow, in phase order:
 - The fixed 150-second deadline covers the whole command after any wait for managed machines; a
   timed-out wait (exit 7) leaves the restart running.
 - Ctrl+C before the successor starts, during the wait for managed machines included, ends the
-  command as `cancelled` (exit 130) with nothing changed. Once the successor runs, Ctrl+C stops the
-  wait only (exit 130); the restart continues by itself, and its successor or the running Server
-  clears its entry.
+  command as `cancelled` (exit 130) with nothing changed. Once the successor runs, or the Server
+  runs the restart, Ctrl+C stops the wait only (exit 130); the restart continues by itself, and its
+  successor or the running Server clears its entry.
 - A connected Client too old to come back to a new Server by itself refuses the restart (`clients`).
 - A Session whose every Terminal Host slot holds a Host, none of which runs this build's Host
   program, refuses the restart (`hosts-full`): the new Worker would have no slot for a Host of its

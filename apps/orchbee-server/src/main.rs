@@ -39,6 +39,8 @@ mod localization;
 #[cfg(any(unix, windows))]
 mod notification_registry;
 #[cfg(any(unix, windows))]
+mod restart_helper;
+#[cfg(any(unix, windows))]
 mod session_coordinator;
 #[cfg(any(unix, windows))]
 mod session_shutdown;

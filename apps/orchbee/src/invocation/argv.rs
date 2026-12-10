@@ -7,7 +7,8 @@ use super::{
     UsageReason, machine_routing, usage_with,
 };
 use orchbee_local_runtime::{
-    AUTOMATIC_UPDATE_HELPER, CLIENT_FAILURE_HELPER, WINDOW_INSTALLER_HELPER,
+    AUTOMATIC_UPDATE_HELPER, CLIENT_FAILURE_HELPER, RESTART_SESSION_AUTOMATIC,
+    RESTART_SESSION_HELPER, SessionName, WINDOW_INSTALLER_HELPER,
 };
 use orchbee_release_records::CrossBuildName;
 use std::ffi::OsString;
@@ -84,6 +85,15 @@ pub(crate) fn parse_selected_request(
             session: None,
         });
     }
+    if let Some((session, automatic)) = restart_session(&tokens) {
+        // Its only reader is the Server, so a refusal before the restart is a JSON document too.
+        return Ok(SelectedRequest {
+            availability: super::grammar::Availability::Portable,
+            format: Some(OutputFormat::Json),
+            request: super::Request::RestartSession { automatic },
+            session: Some(session),
+        });
+    }
     if let Some(request) = installer_window(&tokens) {
         // Setup and install.sh read its answer, so a refusal before the install is a JSON document.
         return Ok(SelectedRequest {
@@ -145,6 +155,22 @@ fn automatic_update(tokens: &[String]) -> Option<super::Request> {
     (orchbee_local_runtime::automatic_updates_live()
         && matches!(tokens, [only] if AUTOMATIC_UPDATE_HELPER.is(only.as_str())))
     .then_some(super::Request::AutomaticUpdate)
+}
+
+/// The restart helper `--restart-session <session> [--automatic]`, which a Session's Server runs
+/// with the name its runtime folder spells. This helper grammar is permanent; a change adds a new
+/// helper name.
+fn restart_session(tokens: &[String]) -> Option<(SessionName, bool)> {
+    let (session, automatic) = match tokens {
+        [first, session] if first == RESTART_SESSION_HELPER => (session, false),
+        [first, session, flag]
+            if first == RESTART_SESSION_HELPER && flag == RESTART_SESSION_AUTOMATIC =>
+        {
+            (session, true)
+        }
+        _ => return None,
+    };
+    Some((SessionName::parse(session).ok()?, automatic))
 }
 
 /// The Client-failure helper `--record-client-failure <version>`, with exactly one version. A
