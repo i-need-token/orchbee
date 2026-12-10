@@ -322,6 +322,13 @@ impl super::CliText {
             (Locale::ZhCn, "remote-not-installed") => {
                 "远程机器上没有这个环境的 Orchbee。加上 --install 再运行一次，即可把这台电脑上的装过去。"
             }
+            // The hub already installs there, as for a machine that follows this computer.
+            (Locale::EnUs, "installing") => {
+                "This computer is installing Orchbee on the machine. Once that finishes, the machine connects by itself."
+            }
+            (Locale::ZhCn, "installing") => {
+                "这台电脑正在给那台机器安装 Orchbee，装好后它会自动连接。"
+            }
             (Locale::EnUs, "remote-other-environment") => {
                 "The remote Orchbee belongs to another environment. Use release on both machines, or builds from the same checkout path on both."
             }
@@ -756,6 +763,8 @@ Catalog revision: {revision}
             (Locale::ZhCn, N::KeyChanged) => "密钥已变",
             (Locale::EnUs, N::NotInstalled) => "not installed",
             (Locale::ZhCn, N::NotInstalled) => "未安装",
+            (Locale::EnUs, N::Installing) => "installing",
+            (Locale::ZhCn, N::Installing) => "安装中",
             (Locale::EnUs, N::NeedsUpdate) => "needs update",
             (Locale::ZhCn, N::NeedsUpdate) => "需更新",
             (Locale::EnUs, N::LocalNeedsUpdate) => "this computer needs update",

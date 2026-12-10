@@ -502,11 +502,22 @@ fn emit(
         Ok(stdout) => {
             let mut stderr = String::new();
             if let Some(error) = error {
-                stderr.push_str(CliText::new(locale).cli_machine_message(error.message()));
+                let text = CliText::new(locale);
+                // An install already under way there, as a machine that follows this computer
+                // takes, brings the machine online by itself: no advice to install it.
+                let installing = report.machine_state == Some("installing")
+                    && matches!(
+                        error,
+                        Error::VersionIncompatible | Error::RemoteNotInstalled
+                    );
+                stderr.push_str(text.cli_machine_message(if installing {
+                    "installing"
+                } else {
+                    error.message()
+                }));
                 stderr.push('\n');
                 // Which side is older, and why each way of an install failed and how to install
                 // by hand, where the hub said.
-                let text = CliText::new(locale);
                 let details = match error {
                     Error::VersionIncompatible => report
                         .machine_state

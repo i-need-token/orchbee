@@ -198,7 +198,11 @@ method `unknown` where the hub named none; both are null otherwise. These names 
 that grow, read as `unknown` when not known. In text, a line after the error's own says which side
 is older for `version-incompatible` and how to update it: the machine with `--install`, or this
 computer, in a release with `orchbee update`; for `remote-install-failed`, a line for each way tried says why it failed, and a
-last line how to install Orchbee on the machine by hand.
+last line how to install Orchbee on the machine by hand. A `connect` that ends as an install begins
+there, such as the install a machine that [follows](#following-this-computer) this computer takes,
+reads `machineState` `installing`; for `version-incompatible` and `remote-not-installed` the text
+then says, in place of the error's own line, that the install is under way and that the machine
+connects by itself once it finishes.
 
 ## Adding a machine
 

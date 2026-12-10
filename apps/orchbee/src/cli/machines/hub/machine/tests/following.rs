@@ -1,11 +1,12 @@
 //! A managed Machine following the version the hub follows: staged over the link that is up, which
 //! stays, or installed through the copy line where an attempt finds the remote too old, or moved
-//! past it, beside its active version; a manual Machine left alone; and a failed install of the
-//! version tried again only when transient, once.
+//! past it, beside its active version, while the request that found it reads `installing`; a
+//! manual Machine left alone; and a failed install of the version tried again only when
+//! transient, once.
 
 use super::*;
 use orchbee_machine_protocol::{
-    hub::{FollowPhase, InstallFailure},
+    hub::{FollowPhase, InstallFailure, MachineStateName},
     link::{InstallFact, Outcome},
 };
 use std::collections::BTreeMap;
@@ -59,6 +60,26 @@ fn phase(machine: &Machine) -> Option<FollowPhase> {
         assert_eq!(follow.version, followed());
         follow.phase
     })
+}
+
+/// The replies `effects` give, each with its request, its outcome and the state it reads.
+fn answers(effects: &[Effect]) -> Vec<(u32, &'static str, Option<MachineStateName>)> {
+    effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::Reply { waiters, result } => Some((waiters, result)),
+            _ => None,
+        })
+        .flat_map(|(waiters, result)| {
+            let outcome = match &result.outcome {
+                ConnectOutcome::Online { .. } => "online",
+                ConnectOutcome::NotOnline(failure) => failure.as_str(),
+            };
+            waiters
+                .iter()
+                .map(move |waiter| (waiter.request.get(), outcome, result.state))
+        })
+        .collect()
 }
 
 fn staged(effects: &[Effect]) -> Option<u64> {
@@ -169,6 +190,41 @@ fn an_attempt_that_finds_the_remote_too_old_installs_the_followed_version_throug
     )));
     assert!(matches!(machine.state(), MachineState::Installing { .. }));
     assert_eq!(phase(&machine), Some(FollowPhase::Installing));
+}
+
+/// A managed Machine whose attempt, which request 1 asked for without consent, found the remote
+/// too old while the hub follows this computer's own version, which the remote can install
+/// itself; the effects of its facts and the launch carrier.
+fn behind(hub: &mut Hub) -> (Machine, Vec<Effect>, u64) {
+    hub.follow = Some(Offers::new(own(), BTreeMap::new(), true, false));
+    let mut machine = machine().following(true);
+    machine.retarget(Some(&own()));
+    let (effects, launch) = reach(
+        &mut machine,
+        hub,
+        ProductVersion::new("0.1.0-beta.1").unwrap(),
+    );
+    (machine, effects, launch)
+}
+
+/// The follow installs this computer's own version on a remote found too old: the request that
+/// found it, which did not consent, ends with that outcome but reads `installing`, since the
+/// install brings the Machine online by itself, not `needs-update`, which asks a person for one.
+#[test]
+fn a_request_without_consent_reads_installing_while_the_follow_installs() {
+    let mut hub = Hub::new(false);
+    let (machine, effects, launch) = behind(&mut hub);
+    assert!(ends(&effects, launch));
+    assert!(started(&effects).is_some(), "{effects:?}");
+    assert_eq!(
+        answers(&effects),
+        vec![(
+            1,
+            "version-incompatible",
+            Some(MachineStateName::Installing)
+        )]
+    );
+    assert_eq!(machine.state().name(), MachineStateName::Installing);
 }
 
 #[test]

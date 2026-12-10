@@ -4,8 +4,8 @@
 //! the rule that finds a remote's release older than this computer's. It installs this computer's
 //! version for a consenting request, or the version the hub follows. Each way the install tries
 //! and why it did not install is kept for the reply. The requests that consent wait through the
-//! install and the start; the others end as the attempt found the Machine. A staging's link events
-//! arrive here too and go to the follow.
+//! install and the start; the others end with the outcome the attempt found, reading `installing`.
+//! A staging's link events arrive here too and go to the follow.
 //! `docs/machines.md#installing-on-a-machine` owns the rules.
 
 use super::{
@@ -223,10 +223,12 @@ pub(super) fn compare(version: &ProductVersion, commit: Option<&SourceCommit>) -
 
 impl Machine {
     /// Starts installing `version` on the Machine, which the attempt of `old` found lacking as
-    /// `found`: that carrier ends, its login having succeeded, the requests that do not consent
-    /// end as the attempt found the Machine, and a copy carrier starts. A remote found running a
-    /// version above `version` does not install the release itself, as its installer refuses a
-    /// lower one: the copy's helper publishes it beside that version.
+    /// `found`: that carrier ends, its login having succeeded, a copy carrier starts, and the
+    /// requests that do not consent end with the outcome the attempt found but read `installing`,
+    /// the state the Machine reads from then on, since the install under way brings it online by
+    /// itself. A remote found running a version above `version` does not install the release
+    /// itself, as its installer refuses a lower one: the copy's helper publishes it beside that
+    /// version.
     pub(super) fn begin_install(
         &mut self,
         old: Option<u64>,
@@ -243,17 +245,7 @@ impl Machine {
             .into_iter()
             .partition(|waiter| waiter.install);
         self.waiters = consenting;
-        if !others.is_empty() {
-            effects.push(Effect::Reply {
-                waiters: others,
-                result: ConnectResult {
-                    outcome: not_online(found.outcome()),
-                    state: Some(found.state().name()),
-                    install: None,
-                    tried: Vec::new(),
-                },
-            });
-        }
+        let outcome = not_online(found.outcome());
         let ahead = matches!(found, Failure::LocalNeedsUpdate)
             && self
                 .version
@@ -268,6 +260,9 @@ impl Machine {
             ..Attempt::new(cx)
         };
         effects.extend(self.begin(attempt, program, cx));
+        if !others.is_empty() {
+            effects.push(self.reply(others, outcome));
+        }
         effects
     }
 
