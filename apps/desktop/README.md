@@ -217,7 +217,12 @@ anywhere else, such as an AppImage's mount or the Debian package's `/opt/<stem>/
 precedence there, and switches through the store's entry, `desktop/<stem>-desktop`, after the same
 start check; it never moves to the store unasked. Its bundled Client brings its runtime version into
 the store and makes an empty window store as an application dragged from the macOS disk image does,
-so the window part of each later update installs window versions there.
+so the window part of each later update installs window versions there. The Debian package's
+bundled Client also stores the package's window as a window version, so the store's menu entry,
+which shadows the package's own under the same file name, starts the package's version; after a
+package upgrade, the next window start runs the newer package's install once, so the upgrade
+reaches the store. An AppImage's mount ends when its window quits, so no Session runs from it: its
+start goes to the store, and is refused with a message when the store has no version to start.
 
 The page has the Client authority of the Session it joined. That adds nothing to what it could
 already do by typing into a terminal. A link the page opens asks for a window, which Main refuses,
@@ -276,7 +281,8 @@ then moves the Session onto the window's version by itself once the document has
 with nothing to confirm: it runs the bundled Client's `server restart --format json` whatever the
 Session's restart tier says, because that tier reads the store's active version, which an
 application copied from the disk image may still be installing.
-The restart's new Server runs from the store's folder of this version once that version is active.
+The restart's new Server runs from the store's folder of this version once that version is active,
+and never from an AppImage's mount: there the restart fails and the Session keeps running.
 Meanwhile the page's notice says the Session is updating, and Update hides. The restart ends the
 document's connection as any Server end does, and the window reloads once the new Server serves the
 Session, as [Server connection](#server-connection) describes.
@@ -588,7 +594,7 @@ Server, Worker, Terminal Host, the observation Capsule, the platform's terminal 
 macOS and Linux the window launcher that a relaunch runs ([Window Update](#window-update)). The
 application carries it because the window's Session may run it: on every system the bundled
 Client of a test or release package hands a Session start to the store's active version, and starts
-this cohort only when the store holds no usable version
+this cohort only when the store holds no usable version, which an AppImage's Client refuses instead
 ([store start](../orchbee/docs/windows-cli-configuration.md#windows-release-installation)); a
 development package runs this cohort. The cohort and the Web resources stay
 outside `app.asar` as `resources/cohort` and `resources/dist`.
@@ -812,8 +818,9 @@ restricts unprivileged user namespaces. The Debian package needs `dpkg-deb`, ins
 application under `/opt/<stem>/` with its menu entry and icons under `/usr/share/`, and keeps
 Chromium's sandbox: its `postinst` loads an AppArmor profile that lets `/opt/<stem>/<stem>-desktop`
 create user namespaces when `apparmor_parser` accepts it, and makes `chrome-sandbox` setuid root
-only where user namespaces are disabled outright. Neither stores its own window version; the
-[Window Update](#window-update) section says how they reach the store.
+only where user namespaces are disabled outright. The AppImage stores no window version of its own,
+while the Debian package's bundled Client stores its window; the [Window Update](#window-update)
+section says how both reach the store.
 
 ### Verification
 

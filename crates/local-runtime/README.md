@@ -1820,10 +1820,17 @@ window only while `desktop/versions/<version>` exists; a missing or stale record
 no record, mean no ready version. The record is a file of its own because shipped Clients refuse a
 pointer with members they do not know. `window_of_cohort` answers whether a folder is a window's bundled
 release directory, `<window>/<name>.app/Contents/Resources/cohort` on macOS and
-`<window>/resources/cohort` elsewhere, and names the window directory; on macOS and Linux the
-Session start installs from such a folder when the store has no active version or a lower one, and
-`install` then also makes the window store. The Client's install, update and uninstall commands and its Session
-start read the store through these, and the CLI's `release_store` writer takes the folder and
+`<window>/resources/cohort` elsewhere, and names the window directory; the Session start installs
+from such a folder when the store has no active version or a lower one, and `install` then also
+makes the window store. `store_standing` reads what that start decides from: the active version
+and its folder, the versions a fallback holds above it where the
+[automatic-update switch](#automatic-update-switch) is on, and `left`, the pointer's `previous`
+when it is above the active version, as a person's `install` of a lower version leaves it; a
+pointer that records another environment's stem is an error. `release_store_of` names the store
+root of a program in `<root>/versions/<version>/`, so a program acts on the store it runs from
+rather than the one its environment names, and `cohort_disappears` answers whether a folder lies
+below a Linux AppImage's mount (`APPDIR`), which ends when its window quits. The Client's install,
+update and uninstall commands and its Session start read the store through these, and the CLI's `release_store` writer takes the folder and
 pointer names and the bound from here. Reading takes no lock, creates nothing and starts no
 process.
 
@@ -1855,8 +1862,10 @@ longer counts.
   a Session failure counts once, for a generation in `starts`.
 - A role's third failure inside its window falls back when the version folder `previous` names
   exists: `previous` becomes active and is removed, the failed version joins `held`, and a fresh
-  move with `back` false and `restore` true keeps that version from falling back further. The
-  committing process logs `fallback` with both versions. Without that folder the failure is
+  move with `back` false and `restore` true keeps that version from falling back further. Under the
+  same lock the fallback then moves the store's links and the window store after the pointer, as
+  [below](#store-links-and-the-window-store). The committing process logs `fallback` with both
+  versions. Without that folder the failure is
   recorded, nothing falls back, and the role records nothing more for the move.
 - `held_versions` lists the held versions above the active one. Nothing makes them active until a
   higher version has been, which drops them.
@@ -1904,6 +1913,29 @@ mutation suite therefore leaves out; with that guard off, the deep configuration
 `java -jar tla2tools-1.7.4.jar -workers 4 -fp 0 -lncheck final -config deep/ReleaseStoreFallback.cfg ReleaseStoreFallback.tla`.
 It is long: four workers at low priority had found 21,066,825 distinct states, with 4,735,140
 still queued at depth 23, when they were stopped after 90 minutes.
+
+### Store links and the window store
+
+Every writer that moves the pointer, the CLI's completion and the fallback alike, moves what follows
+the active version after it, under the same `install.lock`; the pointer stays the commit point, and
+the model above covers only its transitions. On macOS and Linux `release_store::links` keeps two
+relative links to the active version's Client: `<root>/bin/<stem>` in the private folder `bin`,
+which exists whatever the PATH step did, and the person's command link `~/.local/bin/<stem>`, moved
+only while it names a version's Client in this store. A move stages each replacement beside its
+name before the pointer is written and renames it into place after (`stage_store_links`,
+`StagedLink::commit`), so a link never names a version the pointer does not and its name never
+stands empty. A link that a crash or a failed rename leaves behind keeps naming the version active
+before; `links_behind` finds it and `follow_pointer` moves it at the next completion or fallback.
+
+`release_store::window_follow` keeps the window store `desktop/` from staying on a window version
+whose runtime a fallback holds. `window_after_fallback` makes the window's `previous` active when
+that version is not above the runtime's active one and its folder exists; otherwise the held window
+version stays, and its bundled Client hands every Session start to the store's active Client.
+`follow_window` applies it under `desktop/install.lock`, taken after the root's and tried every 50 ms
+for at most 2 s, and the window store's arrangement applies it again on every run, so a busy window
+store catches up there. `follow_fallback` repairs a fallback an earlier build committed without
+moving either: a start of a held version runs it, and it moves the links and the window store when
+it can take `install.lock` at once.
 
 ## Update channel writes
 
