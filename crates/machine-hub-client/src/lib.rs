@@ -28,7 +28,7 @@ pub use owner::{
     ChannelDelivery, ChannelFailure, ChannelHandle, HubClient, Notice, OpenCancel, Opening,
     RequestFailure,
 };
-pub use sessions::{SessionRead, read_sessions, runtime_base};
+pub use sessions::{SessionRead, read_holding_sessions, runtime_base};
 
 use orchbee_local_runtime::{DataRoot, SessionName};
 use orchbee_machine_protocol::hub::HubState;

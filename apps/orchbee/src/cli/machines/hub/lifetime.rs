@@ -1,6 +1,7 @@
 //! The hub's lifetime as a state machine over its holders, with the time and the count of open
 //! routes as arguments: `held` while a `presence` connection is attached or the last Session read
-//! found a live Session, `expiring` from the moment the hub learned that nothing holds it, and
+//! found a live Session, which here is one whose Server is not newer than the hub, `expiring` from
+//! the moment the hub learned that nothing holds it, and
 //! `closing` once and for ever, entered by `drain` or by a Session read at or after the expiry
 //! deadline that finds no live Session and no open route. Expiry never ends work in flight: past
 //! the deadline the hub stays `expiring`, its `expiresAt` unchanged, until the last route ends. A

@@ -4,13 +4,16 @@
 //! folder names in the runtime base, then probes each folder's existing activation lock and, under
 //! it, the lifetime lock, so that it never takes a free lifetime lock at the instant a Server takes
 //! it. A read that cannot finish says so, and each caller decides what that means: the hub finds no
-//! live Session, and the replacement check counts the hub held. The replacement check of an older
-//! hub that cannot name the Sessions it carries nodes for reads the Sessions other than the
-//! client's own.
+//! live Session, and the replacement check counts the hub held. The hub counts a live Session only
+//! while its Server, asked through `query`, is not newer than the hub, so a hub an update left
+//! behind expires; a Server that does not answer counts. The replacement check of an older hub
+//! that cannot name the Sessions it carries nodes for reads the Sessions other than the client's
+//! own.
 
+use super::control;
 use orchbee_local_runtime::{
-    ModeCheckedLocalSessionRendezvous, SessionHolderObservation, SessionLifetimeObservation,
-    SessionScope,
+    ModeCheckedLocalSessionRendezvous, PRODUCT_VERSION, SessionHolderObservation,
+    SessionLifetimeObservation, SessionScope, compare_product_versions,
 };
 use std::{
     ffi::OsString,
@@ -45,8 +48,32 @@ pub fn runtime_base(environment: impl Fn(&str) -> Option<OsString>) -> Option<Pa
 }
 
 /// Reads whether any Session in `base` lives, within `deadline`.
-pub fn read_sessions(base: &Path, deadline: Instant) -> SessionRead {
+pub(crate) fn read_sessions(base: &Path, deadline: Instant) -> SessionRead {
     probe(base, None, deadline, |_, _| true)
+}
+
+/// Reads whether a Session in `base` holds the hub of this build, within `deadline`: `Live` when a
+/// Session lives whose Server is not newer than this build. Each live Session's Server is asked its
+/// version through `query` on its client endpoint, within two seconds and `deadline`, until one
+/// holds the hub; a Server that does not answer holds it, and so does one the deadline leaves
+/// unasked. Only a Session whose Server moved past this build's version does not.
+pub fn read_holding_sessions(base: &Path, deadline: Instant) -> SessionRead {
+    let mut endpoints = Vec::new();
+    let read = probe(base, None, deadline, |_, session| {
+        endpoints.push(session.client_socket_path().to_owned());
+        false
+    });
+    let holds = |endpoint: &PathBuf| {
+        control::server_version(endpoint, deadline)
+            .is_none_or(|version| compare_product_versions(&version, PRODUCT_VERSION).is_le())
+    };
+    if endpoints.iter().any(holds) {
+        SessionRead::Live
+    } else if read == SessionRead::Unknown {
+        SessionRead::Unknown
+    } else {
+        SessionRead::NoneLive
+    }
 }
 
 /// The name and client endpoint of each Session in `base` but `skip` that lives, within

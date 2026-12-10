@@ -358,12 +358,13 @@ control moves the Session there with the restart that keeps every terminal. The 
 the newer version to reach an older hub replaces it at once, unless a sign-in question waits for
 its answer there or it carries the remote nodes of a Session still on the older release
 ([incompatible hubs](#incompatible-hubs)), and the new hub connects the Machine on matching
-releases; nothing has to restart for the update to take effect. A development build has no store
-and is built again from a newer checkout. A machine lent to two computers on different releases
-serves both while its store holds both: the newer one installs its release there, the store keeps
-the version that release replaced, and the [launch line](#adding-a-machine) runs each hub's own
-version. Once the store no longer holds the older computer's release, that computer reads
-`local-needs-update` and updates itself.
+releases; nothing has to restart for the update to take effect. An older hub that no such client
+reaches ends by itself: once every live Session runs a newer release, none holds it, and it
+[expires](#lifetime). A development build has no store and is built again from a newer checkout. A
+machine lent to two computers on different releases serves both while its store holds both: the
+newer one installs its release there, the store keeps the version that release replaced, and the
+[launch line](#adding-a-machine) runs each hub's own version. Once the store no longer holds the
+older computer's release, that computer reads `local-needs-update` and updates itself.
 
 ### Releases to install
 
@@ -832,13 +833,14 @@ behind; whether the canonical path stays stable on macOS is unverified.
 
 ### Lifetime
 
-A holder is a connection attached with `presence` or a live local Session of the data root. The
-hub's state follows the contract's [hub lifetime](../../../schemas/machine/README.md#hub-lifetime).
+A holder is a connection attached with `presence` or a live local Session of the data root whose
+Server is not newer than the hub. The hub's state follows the contract's
+[hub lifetime](../../../schemas/machine/README.md#hub-lifetime).
 
 - **Start.** The hub takes the lock and binds its endpoint at once, then reads the catalog and
   every Session before it accepts a connection, so its first client sees `held` or `expiring`; a
-  client that connects meanwhile waits in the pipe within its own deadline. With no live Session
-  the expiry counts from that read.
+  client that connects meanwhile waits in the pipe within its own deadline. With no Session holding
+  it the expiry counts from that read.
 - **Session reads.** A Session is live while its Server holds its lifetime lock. The hub reads every
   Session folder in the runtime base of the environment it started in, where every Session started
   in that environment keeps its runtime. It reads once when the last `presence` connection closes
@@ -847,6 +849,12 @@ hub's state follows the contract's [hub lifetime](../../../schemas/machine/READM
   is attached. One read covers every Session within 5 seconds; a read that fails or runs out of time
   finds no live Session. The read at `expiresAt` sees a Session started without an interface since
   the last periodic read, so the hub never closes under it.
+- **Versions.** A live Session holds the hub only while its Server is not newer than the hub, so a
+  hub an update left behind expires once every live Session runs a newer release and no `presence`
+  connection holds it, while a Session still on the hub's release keeps it. After its probes, a read
+  asks each live Session's Server its version through `query` on its client endpoint, within 2
+  seconds and the read's 5, until one holds the hub; a Server that does not answer holds it, and so
+  does one left unasked when the read's time ends.
 - **What a read opens.** A read opens no Session record and nothing in the data root's
   `sessions/`. First it lists the runtime base, holding the listing open only while it reads it,
   and keeps the folders whose names are Session names; a base with more than 256 of them is not
@@ -860,9 +868,9 @@ hub's state follows the contract's [hub lifetime](../../../schemas/machine/READM
   checked as a Session start checks it. Neither lock file is replaced by rename: each is created once and removed only with its
   folder. A probe takes a few system calls and never waits; a Session operation that meets it tries
   again, as the next race below describes.
-- **A read never meets a Server.** A Server takes its lifetime lock once, at start, while its
-  activator holds the activation lock, and releases it during its stop under the same lock, so the
-  read can never take a free lifetime lock at the moment a Server takes it. The bare
+- **A probe never meets a Server.** A Server takes its lifetime lock once, at start, while its
+  activator holds the activation lock, and releases it during its stop under the same lock, so a
+  probe can never take a free lifetime lock at the moment a Server takes it. The bare
   `observe_session_lifetime_lock` that `session list` uses could.
 - **Time.** The lifetime state machine takes the time as an argument; only the hub's supervisor
   reads the clocks, monotonic for deadlines and the wall clock for `expiresAt`. The Windows
@@ -1479,6 +1487,9 @@ wakes only the threads of the two sides it touches.
   answers `query` with an older version, or does not answer, keeps it, whether or not that Session
   has remote nodes, until that Session runs the newer release or stops; a Server skips only its
   own Session.
+- **A hub of 0.1.0-beta.30 or earlier stays for any live Session.** Such a hub counts every live
+  Session as a holder whatever its Server's version, so after an update it stays, with its links,
+  until a client of the newer release attaches and replaces it, or every Session stops.
 - **A carrier child keeps the hub's `PATH`.** `ssh` reads its own configuration, and an askpass,
   `ProxyCommand` or `Match exec` program it starts finds programs through `PATH`, so the child
   keeps the `PATH` of the client that started the hub, which may be a terminal's or an Agent's.
@@ -1684,14 +1695,15 @@ the caller cannot use it and its successor replaces a hub rather than one a pers
    so a later attachment asks again, and one gone meanwhile leaves nothing to replace.
 
 3. For any other hub, of a later version or of this version's other build, the holder check reads
-   every Session as the hub does, in the same runtime base; a live Session, or a read that cannot
-   finish, counts as a holder. It then scans the processes whose program file name equals the
-   hub's: each may be a client of that version attached with `presence`, so it counts as a holder,
-   except the hub, the caller and the caller's ancestors, a launcher in a store's `bin\` folder,
-   which only waits for the client it started, and any process running the caller's own program
-   file. A process whose program file cannot be read, a scan that fails, or a `query` that cannot
-   be read counts as a holder. A holder fails the owner `incompatible` `held` with the running
-   version and leaves the hub alone, so an older client never replaces a newer hub that is in use.
+   every Session as the hub does, in the same runtime base; a live Session, whatever its Server's
+   version, or a read that cannot finish, counts as a holder. It then scans the processes whose
+   program file name equals the hub's: each may be a client of that version attached with
+   `presence`, so it counts as a holder, except the hub, the caller and the caller's ancestors, a
+   launcher in a store's `bin\` folder, which only waits for the client it started, and any process
+   running the caller's own program file. A process whose program file cannot be read, a scan that
+   fails, or a `query` that cannot be read counts as a holder. A holder fails the owner
+   `incompatible` `held` with the running version and leaves the hub alone, so an older client never
+   replaces a newer hub that is in use.
 4. With no holder, the owner sends `drain` once and continues attach or start: `stopping`, then no
    endpoint, then a start of its own version's hub.
 

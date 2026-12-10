@@ -119,8 +119,8 @@ pub(super) fn serve() -> u8 {
     };
     let persister = drafts.persister();
     let base = machine_hub::runtime_base(|name| environment.get(name));
-    let live = any_live(base.as_deref());
-    let lifetime = Lifetime::start(environment.expiry().unwrap_or(EXPIRY), live, Moment::now());
+    let held = any_holding(base.as_deref());
+    let lifetime = Lifetime::start(environment.expiry().unwrap_or(EXPIRY), held, Moment::now());
     // Every carrier's `ssh` asks through this endpoint, so none starts without it.
     let Some((asking, questions)) = askpass::bind() else {
         return CANNOT_SERVE;
@@ -195,11 +195,12 @@ pub(super) fn serve() -> u8 {
     CLOSED
 }
 
-/// Whether any Session in the runtime base lives, within the read's bound; a read that cannot tell
-/// finds none, an accepted limit of the lifetime.
-fn any_live(base: Option<&Path>) -> bool {
+/// Whether a Session in the runtime base holds this hub, one that lives while its Server is not
+/// newer than this hub, within the read's bound; a read that cannot tell finds none, an accepted
+/// limit of the lifetime.
+fn any_holding(base: Option<&Path>) -> bool {
     base.is_some_and(|base| {
-        machine_hub::read_sessions(base, Instant::now() + SESSION_READ)
+        machine_hub::read_holding_sessions(base, Instant::now() + SESSION_READ)
             == machine_hub::SessionRead::Live
     })
 }
@@ -536,12 +537,12 @@ fn supervise(shared: &Arc<Shared>, launch: &Arc<Launch>, base: Option<&Path>) {
         if read_now {
             let ticket = hub.lifetime.begin_read();
             drop(hub);
-            let live = any_live(base);
+            let held = any_holding(base);
             hub = shared.lock();
             let routes = hub.relays.routes();
             if hub
                 .lifetime
-                .finish_read(ticket, live, routes, Moment::now())
+                .finish_read(ticket, held, routes, Moment::now())
             {
                 hub.announce();
             }
