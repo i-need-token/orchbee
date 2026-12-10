@@ -1,5 +1,6 @@
 import {
 	DesktopWindowUpdateMainMessageSchema,
+	type DesktopOlderSessionStop,
 	type DesktopRelaunchPlace,
 	type DesktopWindowUpdateOffer,
 	type DesktopWindowUpdateRendererMessage,
@@ -17,8 +18,10 @@ import type {
  * the ready version a click installs, or a move of an older Session onto this window's version, or
  * nothing; the request to carry it out with the place the window shows; how a clicked install
  * runs; Main's answer when it has to wait, and how many managed machines it first waits for; the
- * Host replacement question and its withdrawal; the place it answers when Main asks for one; and
- * the reload Main asks for once a confirmed Host replacement stopped the Session.
+ * Host replacement question and its withdrawal; the place it answers when Main asks for one; the
+ * reload Main asks for once a confirmed Host replacement, or the Orchbee that started a Session too
+ * old to join, stopped the Session; and where the restart of that Session's terminals stands, with
+ * the request that opens the window where it stops.
  */
 export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	#disposed = false;
@@ -28,6 +31,8 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	readonly #installListeners = new Set<(state: WorkbenchUpdateInstallState) => void>();
 	readonly #listeners = new Set<() => void>();
 	readonly #machinesListeners = new Set<(pending: number) => void>();
+	#olderSessionStop: DesktopOlderSessionStop | null = null;
+	readonly #olderSessionStopListeners = new Set<() => void>();
 	readonly #port: MessagePort;
 	readonly #readPlace: () => DesktopRelaunchPlace | null;
 	readonly #reload: () => void;
@@ -121,6 +126,23 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		return () => this.#machinesListeners.delete(listener);
 	};
 
+	/** Where the restart of a too-old Session's terminals stands, or null while Main offers none. */
+	readonly getOlderSessionStop = (): DesktopOlderSessionStop | null => this.#olderSessionStop;
+
+	readonly subscribeOlderSessionStop = (listener: () => void): (() => void) => {
+		this.#olderSessionStopListeners.add(listener);
+		return () => this.#olderSessionStopListeners.delete(listener);
+	};
+
+	/** Asks Main to open the window where the Orchbee that started the Session stops it. */
+	readonly stopOlderSession = (): void => {
+		if (this.#disposed) return;
+		const message: DesktopWindowUpdateRendererMessage = {
+			type: 'desktop-window-update-older-session-stop',
+		};
+		this.#port.postMessage(message);
+	};
+
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
@@ -129,6 +151,7 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		this.#installListeners.clear();
 		this.#listeners.clear();
 		this.#machinesListeners.clear();
+		this.#olderSessionStopListeners.clear();
 		this.#waitingListeners.clear();
 		this.#withdrawnListeners.clear();
 		this.#port.close();
@@ -180,6 +203,11 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		}
 		if (message.data.type === 'desktop-window-update-reload') {
 			this.#reload();
+			return;
+		}
+		if (message.data.type === 'desktop-window-update-older-session') {
+			this.#olderSessionStop = message.data.stop;
+			for (const listener of this.#olderSessionStopListeners) listener();
 			return;
 		}
 		const offer = projectOffer(message.data.offer);

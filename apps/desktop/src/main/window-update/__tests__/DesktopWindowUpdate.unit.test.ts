@@ -126,6 +126,11 @@ function options(overrides: Partial<DesktopWindowUpdateOptions> = {}): DesktopWi
 		fallbackFrom: null,
 		holdsEdits: () => false,
 		installReady: () => Promise.resolve(false),
+		olderSessionStop: {
+			locateClient: () => Promise.resolve(null),
+			openConsole: () => Promise.resolve({ kind: 'opened' }),
+			readEnded: () => Promise.resolve(false),
+		},
 		onJoinable: () => Promise.resolve(),
 		ownVersion: '0.2.0',
 		readSessionMoves: noMoves,

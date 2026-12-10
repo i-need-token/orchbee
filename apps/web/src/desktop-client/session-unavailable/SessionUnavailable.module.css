@@ -49,6 +49,10 @@
 	font: var(--ob-sys-typography-code-sm);
 }
 
-.action {
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
 	margin-block-start: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-2);
 }

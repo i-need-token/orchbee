@@ -48,6 +48,7 @@ import {
 } from '../secure-keyboard-entry';
 import {
 	readServerStartAnswer,
+	readServerState,
 	readServerStopStatus,
 	readSessionMoves,
 	readSessionVersion,
@@ -65,7 +66,9 @@ import {
 	discardSetupLaunch,
 	givesWayToReplacedVersion,
 	installReadyVersion,
+	locateStopClient,
 	locateWindowDesktopRoot,
+	openStopConsole,
 	readFallbackFromVersion,
 	readReleaseStore,
 	readRelaunchPlace,
@@ -417,7 +420,9 @@ function startDetached(
  * that holds `desktop`. The join check runs a window version's bundled Client with this window's
  * Session arguments and environment; a version that joins starts through the window launcher at the
  * place the asking document shows, and this window then quits as Quit Orchbee does. Unsaved edits
- * hold a switch nobody clicked for.
+ * hold a switch nobody clicked for. A Session too old to join is stopped through the store's Client
+ * of its version, in a console window that has Main's environment and the window's Session
+ * arguments, and this window's own Client reads whether it stopped.
  */
 function createWindowUpdate(): DesktopWindowUpdate {
 	const desktopRoot = windowDesktopRoot;
@@ -464,6 +469,33 @@ function createWindowUpdate(): DesktopWindowUpdate {
 			if (started) recordEvent('info', 'window-relaunch-started');
 			else recordEvent('error', 'window-relaunch-failed');
 			return started;
+		},
+		olderSessionStop: {
+			locateClient: (version) =>
+				desktopRoot === null
+					? Promise.resolve(null)
+					: locateStopClient({ clientName, desktopRoot, platform: process.platform, version }),
+			openConsole: (program) => {
+				const intl = createOrchbeeIntl(resolveOrchbeeLocale(app.getPreferredSystemLanguages()));
+				return openStopConsole({
+					closeHint: intl.formatMessage(desktopWindowMessages.olderSessionConsoleClose, {
+						system: process.platform === 'darwin' ? 'macos' : 'linux',
+					}),
+					environment: resolveClientEnvironment(),
+					platform: process.platform,
+					program,
+					sessionArguments: sessionArguments(),
+					title: distribution.applicationName,
+				});
+			},
+			readEnded: async () => {
+				const state = await readServerState(
+					resolveClientExecutable(),
+					sessionArguments(),
+					resolveClientEnvironment(),
+				);
+				return state === 'absent' || state === 'moved';
+			},
 		},
 		ownVersion,
 		readSessionMoves: () =>

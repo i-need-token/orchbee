@@ -79,7 +79,11 @@ import { receiveDesktopFileDrops } from '../file-drop';
 import { DesktopFileHostClient } from '../file-host';
 import { DesktopNotificationClaimClient } from '../notification-claims';
 import { DesktopProjectFolderAcquisitionClient } from '../project-folder-acquisition';
-import { SessionUnavailable, type DesktopSystem } from '../session-unavailable';
+import {
+	SessionUnavailable,
+	type DesktopSystem,
+	type OlderSessionStopSource,
+} from '../session-unavailable';
 import { DesktopSessionsClient, sessionsAskingToLeave } from '../sessions';
 import { WorkbenchFailure } from '../workbench-failure';
 import { followDesktopWindowCaption } from '../window-caption';
@@ -208,7 +212,8 @@ function browserPlatformEffects(targetWindow: Window): ProjectedTerminalPlatform
 /**
  * The Session holds the person's language and theme, so a window that cannot reach it follows the
  * system's. Trying again reloads the document, which has Main start the Session again; the Session
- * switcher, where the build offers it, shows another Session instead.
+ * switcher, where the build offers it, shows another Session instead, and Main's restart of a
+ * too-old Session's terminals, where it offers one, stops that Session first.
  */
 function showSessionUnavailable(
 	targetWindow: Window,
@@ -218,6 +223,7 @@ function showSessionUnavailable(
 	system: DesktopSystem,
 	refusal: DesktopSessionRefusal | null,
 	sessions?: WorkbenchSessions,
+	olderSessionStop?: OlderSessionStopSource,
 ): void {
 	const locale = resolveOrchbeeLocale(preferredLocales);
 	documentElement.lang = locale;
@@ -233,6 +239,7 @@ function showSessionUnavailable(
 				TooltipProvider,
 				null,
 				createElement(SessionUnavailable, {
+					olderSessionStop,
 					onTryAgain: () => targetWindow.location.reload(),
 					refusal,
 					sessions,
@@ -317,6 +324,11 @@ async function run(
 			system,
 			bootstrap.sessionRefusal,
 			sessions,
+			{
+				getSnapshot: windowUpdate.getOlderSessionStop,
+				request: windowUpdate.stopOlderSession,
+				subscribe: windowUpdate.subscribeOlderSessionStop,
+			},
 		);
 		return;
 	}

@@ -80,6 +80,7 @@ export {
 	DesktopWindowUpdateRendererMessageSchema,
 } from './desktop-window-update-contract';
 export type {
+	DesktopOlderSessionStop,
 	DesktopRelaunchPlace,
 	DesktopSessionUpdateState,
 	DesktopUpdateWait,

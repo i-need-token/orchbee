@@ -13,6 +13,15 @@ export const enUSSessionConnectionMessages = {
 		'This development build cannot join the running Session. Stop it with <command>orchbee server stop</command>, then try again.',
 	'session.connection.unavailable.otherEnvironment':
 		'This copy of Orchbee Desktop belongs to another environment and cannot join the running Session.',
+	'session.connection.unavailable.olderSession.command':
+		"Orchbee couldn't open a terminal window. Run this command in a terminal and type the Session's name when it asks; once Orchbee {sessionVersion} stops the Session, this window starts it again.",
+	'session.connection.unavailable.olderSession.copied': 'Copied',
+	'session.connection.unavailable.olderSession.copy': 'Copy Command',
+	'session.connection.unavailable.olderSession.offered':
+		"Orchbee {sessionVersion} runs this Session, and Orchbee Desktop {desktopVersion} can't join it or keep its terminals running. Restart Terminals opens a {system, select, windows {console window} macos {Terminal window} other {terminal window}} where Orchbee {sessionVersion} stops the Session once you type its name, and this window then starts it again: each terminal restarts in its folder, and the programs running in them end.",
+	'session.connection.unavailable.olderSession.opened':
+		"Type the Session's name in the {system, select, windows {console window} macos {Terminal window} other {terminal window}} that opened. Once Orchbee {sessionVersion} stops the Session, this window starts it again.",
+	'session.connection.unavailable.olderSession.restart': 'Restart Terminals…',
 	'session.connection.unavailable.pathRefused.accessControlList':
 		"{system, select, windows {Orchbee can't use {path}: its permissions hold an entry Orchbee can't check. Remove that entry under Properties > Security > Advanced, or set ORCHBEE_HOME to a folder only you can open.} other {Orchbee can't use {path}: it has an access control list that can let other users in. Run <command>chmod -RN {path}</command>, then start Orchbee again.}}",
 	'session.connection.unavailable.pathRefused.locksUnsupported':

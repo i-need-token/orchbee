@@ -9,6 +9,10 @@ const message = createMessageDescriptorFactory(enUSSessionConnectionMessages);
 const REFUSED_VERSIONS =
 	'desktopVersion is this Desktop’s product version; hasSessionVersion is true when the running Session stated its product version, sessionVersion.';
 
+/** The variable that names where the Orchbee that started a Session asks for its name. */
+const STOP_WINDOW =
+	'system is windows, macos or linux and names the window: a console window on Windows, a window of the Terminal app on macOS, a terminal program’s window on Linux.';
+
 export const sessionConnectionMessages = defineMessages({
 	disconnected: message('session.connection.disconnected'),
 	editsHeldBack: message(
@@ -25,6 +29,30 @@ export const sessionConnectionMessages = defineMessages({
 	unavailableDevelopmentBuildMismatch: message(
 		'session.connection.unavailable.developmentBuildMismatch',
 		'A development build whose protocol differs from the running Session’s was refused. Matches the TUI and CLI refusal. The <command> tag holds a command, which is not translated.',
+	),
+	unavailableOlderSessionCommand: message(
+		'session.connection.unavailable.olderSession.command',
+		'Shown after Restart Terminals when Orchbee found no terminal program to open, above the command that stops the Session, which is not translated. sessionVersion is the product version of the Orchbee that started the Session.',
+	),
+	unavailableOlderSessionCopied: message(
+		'session.connection.unavailable.olderSession.copied',
+		'Replaces Copy Command once the command is on the clipboard.',
+	),
+	unavailableOlderSessionCopy: message(
+		'session.connection.unavailable.olderSession.copy',
+		'Copies the command that stops the Session.',
+	),
+	unavailableOlderSessionOffered: message(
+		'session.connection.unavailable.olderSession.offered',
+		`The running Session is too old for this Desktop to join or update, and only the Orchbee that started it can end its terminals. Shown above the Restart Terminals button, whose window asks for the Session’s name, as the TUI asks in the same case. sessionVersion and desktopVersion are product versions. ${STOP_WINDOW}`,
+	),
+	unavailableOlderSessionOpened: message(
+		'session.connection.unavailable.olderSession.opened',
+		`Shown once Restart Terminals opened its window, while Desktop waits for the Session to stop. sessionVersion is the product version of the Orchbee that started the Session. ${STOP_WINDOW}`,
+	),
+	unavailableOlderSessionRestart: message(
+		'session.connection.unavailable.olderSession.restart',
+		'The button that opens a window where the Orchbee that started the Session stops it once the person types its name; the ellipsis says that window asks for more.',
 	),
 	unavailableOtherEnvironment: message(
 		'session.connection.unavailable.otherEnvironment',

@@ -219,6 +219,20 @@ export function locateWindowDesktopRoot(input: {
 }
 
 /**
+ * Where the release store whose window store is `desktopRoot` keeps the Client `clientName` of
+ * runtime version `version`; null for a version the store never writes, which names no folder.
+ */
+export function storedVersionClient(
+	desktopRoot: string,
+	version: string,
+	clientName: string,
+): string | null {
+	return ReleaseVersionSchema.safeParse(version).success
+		? path.join(path.dirname(desktopRoot), VERSIONS_DIRECTORY, version, clientName)
+		: null;
+}
+
+/**
  * The version the first `--fallback-from=<version>` argument, in either spelling, names, or null
  * without a valid one.
  */

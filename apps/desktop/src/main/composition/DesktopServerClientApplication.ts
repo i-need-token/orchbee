@@ -680,7 +680,7 @@ export class DesktopServerClientApplication {
 			}
 			// A switch that restarted the Session relaunches this window itself, or waits; the reload
 			// follows only once it settled without leaving.
-			if (state !== 'absent' && !options.windowUpdate.checking) {
+			if ((state === 'running' || state === 'moved') && !options.windowUpdate.checking) {
 				const proceed = await document.fileHost.askReload();
 				if (!current()) return;
 				if (proceed && !options.windowUpdate.checking) {

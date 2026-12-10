@@ -72,6 +72,26 @@ const DesktopWindowUpdateOfferSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
+ * Restart terminals for a Session too old for this window to join, whose terminals only the Orchbee
+ * that started it can end, offered once the Session's restart answered that they cannot move and
+ * while the release store holds that Orchbee: `offered` until the person asks; `opened` once a
+ * console window runs that Orchbee's `server stop`, which asks for the Session's name, while Main
+ * waits for the Session to stop; or `command`, the command that stops it, when no console window
+ * could open.
+ */
+const DesktopOlderSessionStopSchema = z.discriminatedUnion('state', [
+	z.strictObject({ state: z.literal('offered') }),
+	z.strictObject({ state: z.literal('opened') }),
+	z.strictObject({
+		command: z
+			.string()
+			.min(1)
+			.max(64 * 1024),
+		state: z.literal('command'),
+	}),
+]);
+
+/**
  * What Main sends the page over the window-update port: what Update offers, or null while it offers
  * nothing, whenever that changes and once when the port opens; while a clicked install runs, that
  * it runs, then that it ended (`installed`) or failed; after a switch or move it could not carry
@@ -80,11 +100,12 @@ const DesktopWindowUpdateOfferSchema = z.discriminatedUnion('kind', [
  * confirmed Host replacement had stopped the Session first (`sessionStopped`), which Reconnect
  * starts again; when a Terminal Host must be replaced, the question the page asks before every
  * terminal restarts, and its withdrawal once the Session runs the version after all, so nothing
- * restarts; once a confirmed replacement stopped the Session for this window's own version, that
- * the page loads again, which starts the Session; while a switch or Session move first waits for
- * the Session's managed machines to install the version, how many still do (`pending`), and 0 once
- * none does or the wait ended; or a request for the place the window shows, which the page answers
- * with a reply naming the same `requestId`.
+ * restarts; once a confirmed replacement, or the console a Session too old to join was stopped
+ * from, stopped the Session for this window's own version, that the page loads again, which starts
+ * the Session; while a switch or Session move first waits for the Session's managed machines to
+ * install the version, how many still do (`pending`), and 0 once none does or the wait ended; a
+ * request for the place the window shows, which the page answers with a reply naming the same
+ * `requestId`; or, for a Session too old to join, where its terminals' restart stands (`stop`).
  */
 export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -115,6 +136,10 @@ export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type',
 		requestId: DesktopWindowRequestIdSchema,
 		type: z.literal('desktop-window-update-place-requested'),
 	}),
+	z.strictObject({
+		stop: DesktopOlderSessionStopSchema,
+		type: z.literal('desktop-window-update-older-session'),
+	}),
 ]);
 
 /**
@@ -122,8 +147,9 @@ export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type',
  * naming its version so a request made for an earlier offer does nothing else, with the place the
  * window shows, which a relaunched window opens at; a request to read the offer again, the release
  * store from disk once an update check settles and the terminals left once the page restarted them;
- * the person's answer to a Host replacement's question; or the reply to a place request, with the
- * place the window shows (null for none), naming that request by `requestId`.
+ * the person's answer to a Host replacement's question; the reply to a place request, with the
+ * place the window shows (null for none), naming that request by `requestId`; or, for a Session too
+ * old to join, the request to open the console that stops it, again after it opened.
  */
 export const DesktopWindowUpdateRendererMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -143,8 +169,10 @@ export const DesktopWindowUpdateRendererMessageSchema = z.discriminatedUnion('ty
 		requestId: DesktopWindowRequestIdSchema,
 		type: z.literal('desktop-window-update-place'),
 	}),
+	z.strictObject({ type: z.literal('desktop-window-update-older-session-stop') }),
 ]);
 
+export type DesktopOlderSessionStop = z.infer<typeof DesktopOlderSessionStopSchema>;
 export type DesktopRelaunchPlace = z.infer<typeof DesktopRelaunchPlaceSchema>;
 export type DesktopSessionUpdateState = z.infer<typeof DesktopSessionUpdateStateSchema>;
 export type DesktopUpdateWait = z.infer<typeof DesktopUpdateWaitSchema>;

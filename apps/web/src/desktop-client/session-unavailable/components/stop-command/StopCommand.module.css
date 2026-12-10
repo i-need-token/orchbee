@@ -1,0 +1,23 @@
+.root {
+	display: grid;
+	inline-size: 100%;
+	gap: var(--ob-ref-space-2);
+	justify-items: center;
+}
+
+.command {
+	box-sizing: border-box;
+	inline-size: 100%;
+	margin: 0;
+	padding: var(--ob-ref-space-3);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+	text-align: start;
+	/* A program path is one long word; it breaks where it must rather than widening the page. */
+	overflow-wrap: anywhere;
+	user-select: text;
+	white-space: pre-wrap;
+}

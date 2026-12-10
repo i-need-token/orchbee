@@ -19,6 +19,8 @@ export const enUSDesktopWindowMessages = {
 		"ORCHBEE_HOME doesn't hold a path Orchbee can use. Set it to a full path that starts with {system, select, windows {a drive letter, such as C:\\Users\\you\\.orchbee} macos {/, such as /Users/you/.orchbee} other {/, such as /home/you/.orchbee}}, then start Orchbee again.",
 	'desktop.window.homeVariableInvalid':
 		"{variable} doesn't hold a path Orchbee can use. Set it to the full path of your home folder, starting with {system, select, windows {a drive letter, such as C:\\Users\\you} macos {/, such as /Users/you} other {/, such as /home/you}}, then start Orchbee again.",
+	'desktop.window.olderSessionConsoleClose':
+		'{system, select, macos {Press Return to close this window.} other {Press Enter to close this window.}}',
 	'desktop.window.placementNewer':
 		"The window placement was saved by a newer version of Orchbee, so this version won't change it. The window opens at its default size and doesn't remember where you put it.",
 	'desktop.window.placementNotUpdated':

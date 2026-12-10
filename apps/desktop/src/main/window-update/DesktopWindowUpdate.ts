@@ -17,6 +17,7 @@ import type {
 	UpdateRestart,
 	UpdateRestartRequest,
 } from '../server-connection';
+import { OlderSessionStop, type OlderSessionStopOptions } from './OlderSessionStop';
 import {
 	resolveWindowInstallOffer,
 	resolveWindowSwitchTarget,
@@ -113,6 +114,11 @@ export interface DesktopWindowUpdateOptions {
 		version: string,
 		place: DesktopRelaunchPlace | null,
 	) => Promise<boolean | void>;
+	/**
+	 * For a Session too old for the window to join: the release store's Client that started it, the
+	 * console where that Client stops it, and whether it stopped.
+	 */
+	readonly olderSessionStop: Omit<OlderSessionStopOptions, 'recordEvent' | 'tell'>;
 	readonly ownVersion: string;
 	/**
 	 * Through this window's own Client, reads the product terminals that Terminal Hosts older than
@@ -261,6 +267,7 @@ export class DesktopWindowUpdate {
 	#left: TerminalsLeft | null = null;
 	/** The latest watch of the moves off older Hosts: an earlier one ends at its next step. */
 	#movesWatch = 0;
+	readonly #olderSessionStop: OlderSessionStop;
 	readonly #options: DesktopWindowUpdateOptions;
 	readonly #ports = new Set<ServedPort>();
 	/** The offer every served document was last sent. */
@@ -282,6 +289,11 @@ export class DesktopWindowUpdate {
 
 	constructor(options: DesktopWindowUpdateOptions) {
 		this.#options = options;
+		this.#olderSessionStop = new OlderSessionStop({
+			...options.olderSessionStop,
+			recordEvent: options.recordEvent,
+			tell: (message) => this.#tellAll(message),
+		});
 	}
 
 	/** Whether this window can ever be offered a newer version: only from a release store's folder. */
@@ -305,9 +317,11 @@ export class DesktopWindowUpdate {
 	 * everything to it. A Session as new as this window or newer then has its moves of terminals off
 	 * older Terminal Hosts watched, which alone settles the terminals left on them; another
 	 * document's connect keeps those until its own read says otherwise. A connect also tries again a
-	 * switch that waited.
+	 * switch that waited. A start refused because the Session is too old to join offers instead the
+	 * stop through the Orchbee that started it ({@link OlderSessionStop}).
 	 */
 	async moveSession(answer: ServerStartAnswer): Promise<void> {
+		void this.#olderSessionStop.follow(answer);
 		this.#connects += 1;
 		this.#latest = answer;
 		this.#tried = null;
@@ -480,6 +494,9 @@ export class DesktopWindowUpdate {
 				case 'desktop-window-update-host-replacement-answer':
 					void this.#replaceHost(served, message.data.confirmed);
 					return;
+				case 'desktop-window-update-older-session-stop':
+					void this.#olderSessionStop.request();
+					return;
 			}
 		});
 		port.start();
@@ -496,6 +513,7 @@ export class DesktopWindowUpdate {
 
 	dispose(): void {
 		this.#disposed = true;
+		this.#olderSessionStop.dispose();
 		this.#stopWatching?.();
 		this.#stopWatching = undefined;
 		clearTimeout(this.#watchRetry);

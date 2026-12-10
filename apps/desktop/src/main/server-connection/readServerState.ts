@@ -17,10 +17,11 @@ const ServerStatusDocumentSchema = z.looseObject({
 
 /**
  * What `status server` says of the selected Session: `running` when a Server answers, `moved` when
- * the automatic update ended it to run a newer installed version, which the next start runs, and
- * `absent` otherwise, an answer that cannot be read included.
+ * the automatic update ended it to run a newer installed version, which the next start runs,
+ * `absent` when no Server runs, and `unknown` for an answer that cannot be read, which a Client
+ * gives for a Session too old for it.
  */
-export type ServerState = 'absent' | 'moved' | 'running';
+export type ServerState = 'absent' | 'moved' | 'running' | 'unknown';
 
 /** Reads the selected Session's state with `status server`, which never starts a Session. */
 export function readServerState(
@@ -43,11 +44,12 @@ function interpretServerState(stdout: string): ServerState {
 	try {
 		document = JSON.parse(stdout);
 	} catch {
-		return 'absent';
+		return 'unknown';
 	}
 	const answer = ServerStatusDocumentSchema.safeParse(document);
-	if (!answer.success) return 'absent';
+	if (!answer.success) return 'unknown';
 	const { movedTo, state } = answer.data.result.server;
 	if (state === 'running') return 'running';
+	if (state !== 'not-running') return 'unknown';
 	return movedTo === undefined ? 'absent' : 'moved';
 }

@@ -4,6 +4,7 @@ export {
 	type DesktopWindowUpdatePort,
 } from './DesktopWindowUpdate';
 export { installReadyVersion } from './installReadyVersion';
+export { locateStopClient, openStopConsole } from './older-session-console';
 export { readReleaseStore } from './readReleaseStore';
 export { watchReleaseStore } from './watchReleaseStore';
 export {

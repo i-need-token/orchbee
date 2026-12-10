@@ -13,6 +13,15 @@ export const zhCNSessionConnectionMessages = {
 		'此开发构建无法加入正在运行的会话。请运行 <command>orchbee server stop</command> 停止它，然后重试。',
 	'session.connection.unavailable.otherEnvironment':
 		'此 Orchbee Desktop 属于另一个环境，无法加入正在运行的会话。',
+	'session.connection.unavailable.olderSession.command':
+		'Orchbee 无法打开终端窗口。请在终端中运行以下命令，并在提示时输入会话名称；Orchbee {sessionVersion} 停止此会话后，此窗口会重新启动它。',
+	'session.connection.unavailable.olderSession.copied': '已复制',
+	'session.connection.unavailable.olderSession.copy': '复制命令',
+	'session.connection.unavailable.olderSession.offered':
+		'此会话由 Orchbee {sessionVersion} 运行，Orchbee Desktop {desktopVersion} 无法加入它，也无法让其中的终端继续运行。“重启终端”会打开一个{system, select, windows {控制台窗口} macos {“终端”窗口} other {终端窗口}}，在其中输入会话名称后，Orchbee {sessionVersion} 会停止此会话，再由此窗口重新启动：每个终端会在原来的文件夹中重新启动，其中运行的程序会结束。',
+	'session.connection.unavailable.olderSession.opened':
+		'请在打开的{system, select, windows {控制台窗口} macos {“终端”窗口} other {终端窗口}}中输入会话名称。Orchbee {sessionVersion} 停止此会话后，此窗口会重新启动它。',
+	'session.connection.unavailable.olderSession.restart': '重启终端…',
 	'session.connection.unavailable.pathRefused.accessControlList':
 		'{system, select, windows {Orchbee 无法使用 {path}：其权限中有 Orchbee 无法核对的条目。请在“属性 > 安全 > 高级”中移除该条目，或将 ORCHBEE_HOME 设为只有你能打开的文件夹。} other {Orchbee 无法使用 {path}：它的访问控制列表可能允许其他用户访问。请运行 <command>chmod -RN {path}</command>，然后重新启动 Orchbee。}}',
 	'session.connection.unavailable.pathRefused.locksUnsupported':

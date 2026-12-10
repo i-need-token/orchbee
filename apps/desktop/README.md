@@ -380,10 +380,26 @@ A start refused with `session-too-old` runs the same restart first and starts ag
 the window cannot join at all moves too where its Server can hand over its terminals. A window that
 switches to the store's active version, or whose version the store holds back, restarts nothing:
 it switches to the active version, whose Client serves the Session instead. Only a
-refusal that remains reaches the page: it says Orchbee could not update the Session, to try again
-in a moment, and otherwise to run `server stop` with the Orchbee that started it and try again,
-after which its terminals start again in their folders; a Session from before version checks gets
-that advice alone. Try Again runs the start, and so the restart, again. A start refused with
+refusal that remains reaches the page. Where the release store holds the Client of the Session's
+version and that release's `server stop` asks for the Session's name itself (every Windows
+release, macOS from 0.1.0-beta.14, Linux from 0.1.0-beta.25), the page offers Restart Terminals,
+as the TUI asks in the same case. It opens a console window, through `cmd.exe` on Windows, in
+Terminal on macOS, and in the first terminal program found on Linux, where that Client runs
+`server stop` with the window's Session arguments and Main's environment; on macOS and Linux a
+script in a private temporary folder, which removes itself, sets or unsets the Session's identity
+variables as Main has them. The person types the Session's name there, and nothing types it for
+them; a refused stop keeps the window open until the person closes it. Main then reads
+`status server` through the window's own Client every two seconds, and once no Server runs, the
+window loads again, whose start runs the Session on the window's version with each terminal again
+in its folder. Where no window opens, as on a Linux system with no terminal program, the page
+shows the command with the program's full path and the identity variables Main sets, to copy and
+run in a terminal, and Main follows the stop the same way. After 15 minutes without a stop the
+offer returns. The diagnostic log records `older-session-console-opened`,
+`older-session-console-unavailable`, `older-session-console-failed` and `older-session-stopped`.
+Without that offer the page says Orchbee could not update the Session, to try again in a moment,
+and otherwise to run `server stop` with the Orchbee that started it and try again, after which its
+terminals start again in their folders; a Session from before version checks gets that advice
+alone. Try Again runs the start, and so the restart, again. A start refused with
 `desktop-too-old` switches the window to the newer version the store names active once that version
 joins the Session; otherwise the page says to update Orchbee with `orchbee update` and try again,
 and the window then switches by itself.

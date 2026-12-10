@@ -27,6 +27,10 @@ export const desktopWindowMessages = defineMessages({
 		'desktop.window.homeVariableInvalid',
 		'Shown when variable, the environment variable that names the home folder the data folder sits in (USERPROFILE on Windows, HOME elsewhere), holds no path Orchbee can use. system is windows, macos or linux; variable and the example paths are not translated.',
 	),
+	olderSessionConsoleClose: message(
+		'desktop.window.olderSessionConsoleClose',
+		'The last line of the window where the Orchbee that started a Session too old for this Desktop stops it, once that Orchbee refused, as after a mistyped Session name; the key closes the window. system is macos, where the key is Return, or linux.',
+	),
 	placementNewer: message('desktop.window.placementNewer'),
 	placementNotUpdated: message('desktop.window.placementNotUpdated'),
 	recordNoticeClose: message('desktop.window.recordNoticeClose'),
