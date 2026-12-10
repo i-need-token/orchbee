@@ -2,9 +2,10 @@
 //! there: disconnected while a person disconnected the machine, updating while Orchbee is installed
 //! there or the hub's follow queues an install, needs-update while the machine's Orchbee is older
 //! than this computer's and nothing installs it there by itself, local-needs-update while it is
-//! newer, and reconnecting otherwise. While an older Session keeps the hub, a lost node that is not
-//! disconnected is held by that Session instead. A node given up on stays so until a terminal
-//! created there reaches it, and a node that serves is not named.
+//! newer or the helper there refused this Session's older release, and reconnecting otherwise.
+//! While an older Session keeps the hub, a lost node that is not disconnected is held by that
+//! Session instead. A node given up on stays so until a terminal created there reaches it, and a
+//! node that serves is not named.
 
 use crate::terminal_runtime::MachineRuntimeState;
 use orchbee_machine_protocol::hub::{FollowPhase, MachineEvent, MachineState, NeedsUpdateCause};
@@ -59,6 +60,16 @@ impl Reading {
         Self {
             disconnected: event.state == MachineState::Disabled,
             update,
+        }
+    }
+
+    /// This reading once the machine's helper refused this Session's release, which is older than
+    /// the release the hub runs there: a lost node reads local-needs-update unless a person
+    /// disconnected the machine.
+    pub(super) const fn refusing(self) -> Self {
+        Self {
+            disconnected: self.disconnected,
+            update: Some(Update::Local),
         }
     }
 

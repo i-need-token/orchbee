@@ -10,27 +10,28 @@
 //! connects the machine. While a node serves none of its terminals, the Session's terminal runtime
 //! names its machine: reconnecting, disconnected while a person disconnected it, updating while
 //! Orchbee is installed there, needs-update or local-needs-update while the hub reads the
-//! machine's Orchbee or this computer's too old, or given up once nothing reaches the node again
-//! until a terminal is created there. Before it serves, a returning node's Worker carries out the
-//! stops that Closes recorded while the machine was unreachable and those a Session stop left
-//! there; no terminal of a gone Host is restored. Once it serves, the
-//! Session starts there again each terminal its stop ended, unless the Host it adopted keeps a
-//! terminal no binding names, which may be one of them. A Server that starts after its
-//! predecessor ended, by the Session's stop or not, reaches each node whose terminals or recorded
-//! stops it restored from the binding record, or whose terminals it starts there again, as after
-//! a loss, since that predecessor's channel ended with it. While a node serves, the commands its
-//! terminals run reach the Session through `relay` channels. A machine whose person reclaimed the
-//! node ended all of its terminals there and refuses to start it again until a start says the
-//! Session recorded that: every Presentation that would start there again is recorded stopped,
-//! nothing reaches the node again on its own, and once a saved checkpoint holds the stops the
-//! next start a terminal created there makes says so, which starts the node afresh. A machine a
-//! person removes from the Session is released first: every Presentation that ran there or would
-//! start there again is recorded stopped by the removal, a node that serves ends the Session's
-//! terminals there and leaves, and nothing reaches the machine again while this Server runs. A
-//! node that does not serve keeps its terminals running there until its person reclaims them or
-//! the machine restarts. A start that finds the machine gone from the hub's catalog takes in the
-//! removal the same way. The Session's managed machines follow this computer's version through
-//! the same hub attachment, which the `follow` module owns.
+//! machine's Orchbee or this computer's too old, local-needs-update too once the machine's helper
+//! refused this Session's older release, until the hub is attached again, or given up once nothing
+//! reaches the node again until a terminal is created there. Before it serves, a returning node's
+//! Worker carries out the stops that Closes recorded while the machine was unreachable and those a
+//! Session stop left there; no terminal of a gone Host is restored. Once it serves, the Session
+//! starts there again each terminal its stop ended, unless the Host it adopted keeps a terminal no
+//! binding names, which may be one of them. A Server that starts after its predecessor ended, by
+//! the Session's stop or not, reaches each node whose terminals or recorded stops it restored from
+//! the binding record, or whose terminals it starts there again, as after a loss, since that
+//! predecessor's channel ended with it. While a node serves, the commands its terminals run reach
+//! the Session through `relay` channels. A machine whose person reclaimed the node ended all of its
+//! terminals there and refuses to start it again until a start says the Session recorded that:
+//! every Presentation that would start there again is recorded stopped, nothing reaches the node
+//! again on its own, and once a saved checkpoint holds the stops the next start a terminal created
+//! there makes says so, which starts the node afresh. A machine a person removes from the Session
+//! is released first: every Presentation that ran there or would start there again is recorded
+//! stopped by the removal, a node that serves ends the Session's terminals there and leaves, and
+//! nothing reaches the machine again while this Server runs. A node that does not serve keeps its
+//! terminals running there until its person reclaims them or the machine restarts. A start that
+//! finds the machine gone from the hub's catalog takes in the removal the same way. The Session's
+//! managed machines follow this computer's version through the same hub attachment, which the
+//! `follow` module owns.
 
 mod commands;
 mod files;
@@ -105,6 +106,10 @@ const DISCONNECTED: &str = "disconnected";
 const RECLAIMED: &str = "reclaimed";
 /// How a node start fails on a machine a person removed from the Session.
 const REMOVED: &str = "removed";
+/// How a node start fails when the machine's helper runs another release than this Session's. The
+/// hub runs its own release there, and an attached hub is never older than this Server, so this
+/// Session is the older side, which a hub of its own release alone serves.
+const VERSION_MISMATCH: &str = "version-mismatch";
 /// How long a reclaim waits for a saved checkpoint to hold the terminals it stopped; one that waits
 /// longer is told to the machine at a later start.
 const RECORDING: Duration = Duration::from_secs(10);
@@ -173,6 +178,23 @@ struct Readings {
     /// The Session that keeps the hub, an older one, while the last attach found one: a lost node
     /// waits for its update.
     held: Option<TerminalRuntimeHolder>,
+    /// The machines whose helper refused this Session's release since the hub was last attached:
+    /// a lost node there reads local-needs-update and is not reached again before the next
+    /// attach, which may find a hub of another release.
+    refused: BTreeSet<MachineId>,
+}
+
+impl Readings {
+    /// What names `machine`'s lost node: what the hub last said of the machine, with its helper
+    /// refusing this Session's release where it did.
+    fn of(&self, machine: &MachineId) -> Reading {
+        let reading = self.machines.get(machine).copied().unwrap_or_default();
+        if self.refused.contains(machine) {
+            reading.refusing()
+        } else {
+            reading
+        }
+    }
 }
 
 /// A change of what the Session's terminal runtime says of one machine's node.
@@ -186,6 +208,9 @@ enum RuntimeNaming {
     Read(Reading),
     /// The Server stopped reaching the node whose terminals that Worker served.
     GivenUp(WorkerPlacement),
+    /// The machine's helper refused this Session's release for the node whose terminals that
+    /// Worker served: nothing reaches it again before the hub is attached again.
+    Refused(WorkerPlacement),
     /// The node serves its terminals again, or keeps none there.
     Unnamed,
 }
@@ -443,6 +468,7 @@ impl Nodes {
                         Some(Notice::Reattached(_)) => {
                             if let Some(nodes) = own.upgrade() {
                                 nodes.follow.attached();
+                                nodes.attached_again();
                             }
                             Self::woken(&own);
                         }
@@ -454,7 +480,26 @@ impl Nodes {
         *hub = Some(Arc::clone(&client));
         // Every attach tells the hub the version the managed machines follow.
         self.follow.attached();
+        self.attached_again();
         Ok(client)
+    }
+
+    /// Reaches again each lost node whose machine's helper refused this Session's release, now
+    /// that the hub was attached again, possibly to a hub of another release.
+    fn attached_again(&self) {
+        let refused = self
+            .readings
+            .lock()
+            .map(|mut readings| std::mem::take(&mut readings.refused))
+            .unwrap_or_default();
+        let Some(nodes) = self.own.upgrade() else {
+            return;
+        };
+        for machine in refused {
+            if let Some(lost) = self.served(&machine) {
+                Arc::clone(&nodes).reach_again_later(machine, lost);
+            }
+        }
     }
 
     /// Opens `machine`'s `node` channel, connecting the machine once when it is not online unless a
@@ -487,6 +532,9 @@ impl Nodes {
                     if self.catalog_lacks(machine) =>
                 {
                     return Err(REMOVED);
+                }
+                Some(ChannelDelivery::Reset(ResetReason::VersionMismatch)) => {
+                    return Err(VERSION_MISMATCH);
                 }
                 Some(ChannelDelivery::Reset(_)) => return Err("refused"),
                 Some(ChannelDelivery::Lost) => return Err("lost"),
@@ -554,7 +602,7 @@ impl Nodes {
             .open_channel(machine, &channel, deadline)
             .map_err(|failure| NotStarted {
                 failure,
-                again: failure != RECLAIMED && failure != REMOVED,
+                again: ![RECLAIMED, REMOVED, VERSION_MISMATCH].contains(&failure),
             })?;
         // The machine took the reclaim as recorded, or had none to take.
         if reclaimed && let Ok(mut acknowledging) = self.acknowledging.lock() {
@@ -1079,6 +1127,12 @@ impl Nodes {
                     {
                         self.forget(machine, prior, &terminals);
                     }
+                } else if not_started.failure == VERSION_MISMATCH {
+                    // Nothing reaches the node again before the hub is attached again, or a
+                    // terminal is created there; the Session's update reaches it at once.
+                    if let Some(lost) = self.served(machine) {
+                        self.name(machine, RuntimeNaming::Refused(lost));
+                    }
                 } else if !not_started.again
                     && let Some(lost) = self.served(machine)
                 {
@@ -1237,31 +1291,33 @@ impl Nodes {
         let Ok(mut readings) = self.readings.lock() else {
             return;
         };
-        if let RuntimeNaming::Lost(lost) | RuntimeNaming::GivenUp(lost) = naming
+        if let RuntimeNaming::Lost(lost)
+        | RuntimeNaming::GivenUp(lost)
+        | RuntimeNaming::Refused(lost) = naming
             && self.served(machine) != Some(lost)
         {
             return;
         }
         let runtime = terminals.terminal_runtime();
         let state = match naming {
-            RuntimeNaming::Lost(_) => Some(
-                readings
-                    .machines
-                    .get(machine)
-                    .copied()
-                    .unwrap_or_default()
-                    .lost(),
-            ),
+            RuntimeNaming::Lost(_) => Some(readings.of(machine).lost()),
             RuntimeNaming::Read(reading) => {
                 if reading == Reading::default() {
                     readings.machines.remove(machine);
                 } else {
                     readings.machines.insert(machine.clone(), reading);
                 }
-                reading.follows(runtime.machine(&id))
+                readings.of(machine).follows(runtime.machine(&id))
+            }
+            RuntimeNaming::Refused(_) => {
+                readings.refused.insert(machine.clone());
+                Some(readings.of(machine).lost())
             }
             RuntimeNaming::GivenUp(_) => Some(MachineRuntimeState::GivenUp),
-            RuntimeNaming::Unnamed => None,
+            RuntimeNaming::Unnamed => {
+                readings.refused.remove(machine);
+                None
+            }
         };
         runtime.set_machine(&id, naming::held(state, readings.held.as_ref()));
     }
@@ -1283,8 +1339,7 @@ impl Nodes {
         let runtime = terminals.terminal_runtime();
         for (id, named) in runtime.current().machines {
             let reading = MachineId::new(id.as_str())
-                .ok()
-                .and_then(|machine| readings.machines.get(&machine).copied())
+                .map(|machine| readings.of(&machine))
                 .unwrap_or_default();
             let state = naming::held(reading.follows(Some(named)), readings.held.as_ref());
             runtime.set_machine(&id, state);
