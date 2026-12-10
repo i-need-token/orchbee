@@ -143,9 +143,12 @@ pub(super) enum Program {
     /// The launch line: the link helper of this build's version where the remote store holds it,
     /// and of its active version otherwise.
     Launch,
-    /// The copy line of an install of this version: a Client of its release, copied there and
-    /// run as the helper.
-    Copy(ProductVersion),
+    /// The copy line of an install of `version`: a Client of its release, copied there and run as
+    /// the helper. With `itself` the remote first installs the release itself where it can.
+    Copy {
+        version: ProductVersion,
+        itself: bool,
+    },
 }
 
 /// What the hub does for a transition.

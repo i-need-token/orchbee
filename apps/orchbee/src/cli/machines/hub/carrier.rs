@@ -239,7 +239,7 @@ impl Handle {
         self.line.wake();
         // A copy already counted the Client it placed; a staging sends the listed files alone.
         let placed = match self.program {
-            Program::Copy(_) => source.client().1,
+            Program::Copy { .. } => source.client().1,
             Program::Launch => 0,
         };
         // A staging's sender stops reporting once the staging is given up; a copy's, once the
@@ -417,9 +417,10 @@ impl Launch {
         // The launch line runs this build's own version's helper where the remote holds it.
         let remote = match program {
             Program::Launch => Some(machine_ssh::link_program(env!("CARGO_PKG_VERSION"))),
-            Program::Copy(version) => {
-                machine_ssh::copy_program(version.as_str(), self.remote.as_ref())
-            }
+            Program::Copy { version, itself } => machine_ssh::copy_program(
+                version.as_str(),
+                self.remote.as_ref().filter(|_| *itself),
+            ),
         };
         let mut command = match (&self.stand_in, program) {
             (StandIn::Program(program), Program::Launch) => {
@@ -429,12 +430,12 @@ impl Launch {
             }
             // The stand-in runs this computer's own shell with the copy line, as `ssh` runs the
             // copy line on the remote, so a stand-in may set the remote's environment first.
-            (StandIn::Program(program), Program::Copy(version)) => {
+            (StandIn::Program(program), Program::Copy { version, itself }) => {
                 let system = self.view("SystemRoot").map(PathBuf::from);
                 let copy = machine_ssh::local_copy(
                     system.as_deref(),
                     version.as_str(),
-                    self.remote.as_ref(),
+                    self.remote.as_ref().filter(|_| *itself),
                 )
                 .ok_or(End::NotStarted { missing: true })?;
                 let mut command = Command::new(program);
@@ -622,11 +623,11 @@ fn start_threads(
         .ok()?;
     let placed = match program {
         Program::Launch => Some((input, output)),
-        Program::Copy(version) => copy::place(
+        Program::Copy { version, itself } => copy::place(
             shared,
             launch,
             carrier,
-            (version, releases.as_deref()),
+            (version, *itself, releases.as_deref()),
             (line, ended),
             input,
             output,

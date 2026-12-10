@@ -1,8 +1,9 @@
-//! A managed Machine following the version the hub follows: while the Machine runs an older one,
-//! the hub stages the version on its link that is up, or installs it through the copy line when an
-//! attempt finds the Machine lacking it or the hub finds it so while it is idle. What became of
-//! the latest install of a followed version is kept for the Machine's `follow` member and its one
-//! retry. `docs/machines.md#following-this-computer` owns the rules.
+//! A managed Machine following the version the hub follows: while the Machine runs another one, the
+//! hub stages the version on its link that is up, or installs it through the copy line when an
+//! attempt finds the Machine lacking it or the hub finds it so while it is idle. A remote that
+//! another computer moved to a newer version keeps it active and stores the followed one beside
+//! it. What became of the latest install of a followed version is kept for the Machine's `follow`
+//! member and its one retry. `docs/machines.md#following-this-computer` owns the rules.
 
 use super::{
     ATTEMPT, Context, Effect, Failure, Kind, Machine, Phase, install,
@@ -43,9 +44,9 @@ pub(super) struct Staging {
     sent: bool,
 }
 
-/// Whether a remote running `running` runs `version` or a newer one.
+/// Whether a remote running `running` runs `version`.
 fn runs(running: &ProductVersion, version: &ProductVersion) -> bool {
-    compare_product_versions(running.as_str(), version.as_str()).is_ge()
+    compare_product_versions(running.as_str(), version.as_str()).is_eq()
 }
 
 impl Machine {
@@ -79,7 +80,7 @@ impl Machine {
     }
 
     /// Whether this Machine should install the version the hub follows: a managed catalog record
-    /// of the hub's SSH Machines whose remote does not run it or a newer one.
+    /// of the hub's SSH Machines whose remote runs another version, older or newer.
     fn follows_to(&self, version: &ProductVersion) -> bool {
         self.follows
             && self.owner.is_none()
@@ -170,7 +171,8 @@ impl Machine {
         }
     }
 
-    /// An install of `version` on the Machine succeeded: it is the remote's active version.
+    /// An install of `version` on the Machine succeeded: it is the remote's active version, or
+    /// stored beside a newer one.
     pub(super) fn installed_version(&mut self, version: &ProductVersion) {
         self.record(version, Settled::Installed);
     }
@@ -248,8 +250,8 @@ impl Machine {
     }
 
     /// What an attempt that found the Machine as `failure` installs instead, as the follow asks: the
-    /// followed version where the remote lacks this computer's release or runs an older one than
-    /// that version, and an install of it may start.
+    /// followed version where the remote lacks this computer's release or runs another version
+    /// than that one, and an install of it may start.
     pub(super) fn follows_from(
         &self,
         failure: &Failure,
@@ -342,7 +344,9 @@ impl Machine {
         }
         let staging = link.staging.take()?;
         match outcome {
-            Ok(Outcome::Installed | Outcome::Present) => self.installed_version(&staging.version),
+            Ok(Outcome::Installed | Outcome::Present | Outcome::Beside) => {
+                self.installed_version(&staging.version);
+            }
             Ok(outcome) => self.failed_version(&staging.version, failure(outcome)),
             Err(failure) => self.failed_version(&staging.version, failure),
         }

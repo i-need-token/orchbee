@@ -38,16 +38,16 @@ const PROGRESS_BYTES: u64 = 1024 * 1024;
 /// so its deadline passes only once the transfer stalled.
 const DOWNLOAD_EVERY: Duration = Duration::from_secs(5);
 
-/// Has the remote install `version` itself or places the Client of its release there, from
-/// `releases`, and returns the carrier's input and output once the copy line runs the installed
-/// release's helper or the Client; `None` when the copy ended first, after which the carrier's end
-/// says why, when it failed here, which the Machine has heard, or when the carrier `ended` during
-/// a download.
+/// Has the remote install `version` itself, where `itself` allows it, or places the Client of its
+/// release there, from `releases`, and returns the carrier's input and output once the copy line
+/// runs the installed release's helper or the Client; `None` when the copy ended first, after
+/// which the carrier's end says why, when it failed here, which the Machine has heard, or when the
+/// carrier `ended` during a download.
 pub(super) fn place(
     shared: &Arc<Shared>,
     launch: &Launch,
     carrier: u64,
-    (version, releases): (&ProductVersion, Option<&Releases>),
+    (version, itself, releases): (&ProductVersion, bool, Option<&Releases>),
     (line, ended): (&LinkLine, &Arc<AtomicBool>),
     mut input: PipeWriter,
     mut output: PipeReader,
@@ -65,6 +65,7 @@ pub(super) fn place(
     if let Some(program) = launch
         .remote
         .as_ref()
+        .filter(|_| itself)
         .and_then(|remote| remote.program(version.as_str(), &report))
     {
         let (named, kind) = (platform.clone(), architecture.clone());

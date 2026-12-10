@@ -673,8 +673,8 @@ The event `machine` replaces everything known about one Machine.
   one before failed; a copy goes over the link's [`install` channel](#install-channel). Without
   consent the request ends with that state's outcome. When every way failed the request ends with
   `remote-install-failed` and the Machine returns to the state the attempt found; a remote whose
-  active version is higher refuses a copy with `downgrade`, and the Machine reads
-  `local-needs-update`.
+  active version is higher takes a copy `beside` it, on which the Machine comes online, and one
+  that refuses it with `downgrade` leaves the Machine reading `local-needs-update`.
 - **`connect-result` member `install`** is a name that _grows_ with fallback `unknown`: why the
   last way tried did not install. It is the remote's own `install` outcome `verification-failed`,
   `platform-mismatch`, `foreign-architecture`, `store-unwritable`, `disk-full`, `in-use`,
@@ -843,7 +843,7 @@ managed, enabled Machine, the ones whose catalog record reads `remoteInstall` `m
 | ------------- | ------------------------------------------------------------------------------------------------------------ |
 | `queued`      | The install starts now or as soon as the attempt under way reaches the Machine                               |
 | `installing`  | An install of the version runs                                                                               |
-| `installed`   | The version is installed and active there; reported until the Machine runs it                                |
+| `installed`   | The version is installed there, active or beside a higher one; reported until the Machine runs it            |
 | `failed`      | The install failed with `failure`, a name as the `connect-result` member `install` gives it                  |
 | `unreachable` | No attempt reaches the Machine now: it is offline, waits for a retry or a person, or is not attempted at all |
 

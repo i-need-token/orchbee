@@ -260,9 +260,10 @@ The launch line resolves the remote program through the remote store, never thro
 store root (`ORCHBEE_INSTALL_DIR`, or a folder under `%LOCALAPPDATA%\Programs` on Windows and under
 `$HOME/.local/share` on macOS and Linux) it runs `versions/<version>/<name>` of the hub's own
 version where the store holds it, so a remote that [follows](#following-this-computer) this
-computer ahead of the hub still serves the hub's release, and otherwise of the active version that
-`active.json` names, with the [link helper](#link-helper)'s word, `--machine-link-v1` for a release
-up to 0.1.0-beta.24 and `--machine-link` for any other version, and exits 125, read as
+computer ahead of the hub, or that holds the hub's release beside a newer active one, still serves
+the hub's release, and otherwise of the active version that `active.json` names, with the
+[link helper](#link-helper)'s word, `--machine-link-v1` for a release up to 0.1.0-beta.24 and
+`--machine-link` for any other version, and exits 125, read as
 `remote-not-installed`, when it resolves no program or cannot start it. Each build looks only for its own environment's
 installation, so builds never meet on the remote either: a release build reads the `Orchbee` store
 and looks for `orchbee.exe` on Windows, and the `orchbee` store and `orchbee` elsewhere, and a
@@ -296,7 +297,8 @@ consent.
   copy, or while the remote can install the release itself or this computer can download it, with
   the version alone; otherwise it says that this computer has none for that system, and how to
   install Orchbee there by hand. A machine whose release is newer reads `local-needs-update`, which
-  this computer's own update answers.
+  this computer's own update answers; a machine that [follows](#following-this-computer) this
+  computer also takes this computer's release beside its own.
 - **Consent.** Only the person's act installs, and each act sends `connect` with `install` true:
   Install or Update on the machine's Status row in Settings › Machines, in the TUI and on the
   desktop page; the add form's button once a check ended in either state with an offer, which then
@@ -310,7 +312,8 @@ consent.
   the scripts from orchbee.com, which read the feed published with that version, and from a test
   hub only where the hub names the installer scripts and their feed ([environment](#environment)).
   A remote that cannot download it goes on to the next way, and any other failure ends the install.
-  A development hub skips this way, since `orchbee install` refuses a development release. Then the
+  A development hub skips this way, since `orchbee install` refuses a development release, and so
+  does an install below the release a remote was found running, which it refuses too. Then the
   hub copies the release this computer holds for the remote's system; where it holds none, this
   computer first downloads its own version for that system and copies that, a release from the feed
   published with that version and a development or test hub only from a feed it names
@@ -324,25 +327,29 @@ consent.
   seconds, and the copy when a mebibyte takes longer than 60 seconds to move, and after the copy's
   last byte it waits up to 11 minutes for the remote to publish the release.
 - **Result.** The Machine comes `online` on the installed release, which stays the remote's active
-  one for every later connection. Otherwise the request ends `remote-install-failed`, the Machine
-  returns to the state the attempt found, and until the person asks again the Status row and the
-  add form say why each way tried failed, then how to install Orchbee there by hand: the remote
-  could not download the release, or could not install it itself, this computer could not download
-  it, this version is not published for that system, the release this computer downloaded did not
-  match its signature, the files that arrived did not match the signed list, this computer has no
-  release for that system, the store there holds Orchbee for another processor, the store cannot be
-  written, the disk is full, another build of this version holds its files there, or the install
-  may not have finished, which the next connection finds out. A remote whose active release is
-  higher refuses the copy with `downgrade`, or its own install with `orchbee install`'s refusal,
-  and the Machine reads `local-needs-update`.
+  one for every later connection. Where the remote's active release is higher, it stays active, and
+  the installed one is published beside it for this computer's nodes alone; the remote's store
+  removes it as it removes any version nothing runs from. Otherwise the request ends
+  `remote-install-failed`, the Machine returns to the state the attempt found, and until the person
+  asks again the Status row and the add form say why each way tried failed, then how to install
+  Orchbee there by hand: the remote could not download the release, or could not install it itself,
+  this computer could not download it, this version is not published for that system, the release
+  this computer downloaded did not match its signature, the files that arrived did not match the
+  signed list, this computer has no release for that system, the store there holds Orchbee for
+  another processor, the store cannot be written, the disk is full, another build of this version
+  holds its files there, or the install may not have finished, which the next connection finds out.
+  A remote whose own install refuses the release because its active release is higher is installed
+  again with the copy alone, and a helper of 0.1.0-beta.30 or earlier that refuses the copy with
+  `downgrade` leaves the Machine reading `local-needs-update`.
 - **Isolation.** The release goes only into the remote's store for this environment, the one the
   [launch line](#adding-a-machine) reads: the `<stem>` folder under `%LOCALAPPDATA%\Programs` on
   Windows and under `$HOME/.local/share` on macOS and Linux, or `ORCHBEE_INSTALL_DIR` where the
-  remote's environment sets it. The [link helper](#link-helper) publishes and activates it through
-  the same verified steps and store lock as `orchbee update`; nothing reaches the store before the
-  manifest's signature verifies, and a transfer that ends early leaves only the store's private
-  download folder, which is emptied again. The release installation and other environments' stores
-  and data roots on the remote stay untouched.
+  remote's environment sets it. The [link helper](#link-helper) publishes it, and activates it
+  unless the active release is higher, through the same verified steps and store lock as
+  `orchbee update`; nothing reaches the store before the manifest's signature verifies, and a
+  transfer that ends early leaves only the store's private download folder, which is emptied again.
+  The release installation and other environments' stores and data roots on the remote stay
+  untouched.
 
 ### Versions
 
@@ -365,7 +372,9 @@ reaches ends by itself: once every live Session runs a newer release, none holds
 machine lent to two computers on different releases serves both while its store holds both: the
 newer one installs its release there, the store keeps the version that release replaced, and the
 [launch line](#adding-a-machine) runs each hub's own version. Once the store no longer holds the
-older computer's release, that computer reads `local-needs-update` and updates itself.
+older computer's release, that computer reads `local-needs-update` and updates itself, unless the
+machine [follows](#following-this-computer) it, when its hub puts its release back beside the
+newer one.
 
 ### Releases to install
 
@@ -444,12 +453,12 @@ no Orchbee, or an older one, can take the release.
    `.part` file.
 5. On `OBLR1 ready` the hub writes its `OBHS` offer, and the link runs as any other: after `facts`
    the hub opens the `install` channel and sends the release.
-6. When the helper answers `installed` or `present`, the hub ends the link with `bye` `done`, and
-   the helper answers with its own `bye`, its last frame, reads nothing more and exits 0. The copy
-   line then runs `versions/<version>/<stem>` of the version it installed, with `.exe` on Windows,
-   with `--machine-link` on the same standard streams, on macOS and Linux under the login's own
-   file mode mask rather than the copy's; it exits 125 when that program is missing. A Client that
-   exits otherwise ends the line with its status.
+6. When the helper answers `installed`, `present` or `beside`, the hub ends the link with `bye`
+   `done`, and the helper answers with its own `bye`, its last frame, reads nothing more and
+   exits 0. The copy line then runs `versions/<version>/<stem>` of the version it installed, with
+   `.exe` on Windows, with `--machine-link` on the same standard streams, on macOS and Linux under
+   the login's own file mode mask rather than the copy's; it exits 125 when that program is
+   missing. A Client that exits otherwise ends the line with its status.
 7. On the helper's `bye` the hub writes its offer again, and the installed release's helper answers
    it as a launch carrier's would, so the copy's one login also starts the release.
 
@@ -465,7 +474,8 @@ the archive, or when no byte arrived for 60 seconds, `no-release` and `verificat
 above, and `failed` otherwise. A remote's own install that has not answered within 15 minutes reads
 `unknown`, and its `OBLR1 failed` reads `unknown` for status 8, with which `orchbee install` leaves
 the release's activation unsettled, and `failed` otherwise, except that status 3, its refusal, with
-an active version above the one the hub installs ends the attempt as a helper's `downgrade` does.
+an active version above the one the hub installs starts the install again with the copy alone,
+whose helper publishes the release beside that version.
 `facts` that offer no install read `foreign-architecture` or `store-unwritable` by their reason.
 Once the installed release's helper follows, the carrier reads as a launch carrier's attempt does,
 except that a release it then finds missing or older fails the install.
@@ -487,23 +497,24 @@ moves to. Each Session's Server tells the hub the version it follows with the
 version once that is newer ([the Server's side](../../orchbee-server/README.md#managed-machines-follow-this-computer)).
 The hub follows the newest of them, and nothing older than its own version. While it follows a
 version it installs that version, without a person's consent, on each enabled SSH Machine of a
-catalog whose record is `managed` and whose remote runs an older one; a Manual Machine and an add's
-draft are never installed this way.
+catalog whose record is `managed` and whose remote runs another one; a Manual Machine and an add's
+draft are never installed this way. A remote that another computer moved to a newer version keeps
+it active and takes the followed version beside it, for this computer's nodes alone.
 
 - **Over the link that is up.** A Machine that is `online` is sent the release on its link's
   [`install` channel](../../../schemas/machine/README.md#install-channel), the staging, which this
   computer downloads first where it holds none for the remote's system
   ([releases to install](#releases-to-install)). The Machine stays `online` on the release it runs,
-  and its terminals and other channels go on; the release becomes the remote's active version,
-  which the next link of a hub of that version runs. The hub gives the staging up when no byte
-  moves for 60 seconds, and after its last byte waits up to 11 minutes for the remote to publish
-  it, as for a copy; a lost link ends it unsettled.
+  and its terminals and other channels go on; the release becomes the remote's active version, or
+  is published beside a newer one, and the next link of a hub of that version runs it. The hub
+  gives the staging up when no byte moves for 60 seconds, and after its last byte waits up to 11
+  minutes for the remote to publish it, as for a copy; a lost link ends it unsettled.
 - **Through the copy line.** A Machine without this computer's release, `not-installed` or
-  `needs-update` with cause `remote-too-old`, and one whose remote runs a version between the hub's
-  and the followed one, which reads `local-needs-update`, is installed through the
+  `needs-update` with cause `remote-too-old`, and one whose remote runs a newer version than the
+  hub's other than the followed one, which reads `local-needs-update`, is installed through the
   [copy line](#the-copy-line), as a `connect` with `install` installs it, when an attempt finds it
   so, or at once while it is idle in that state. It reads `installing` meanwhile, and once the
-  release is active its helper answers with the followed version, so it reads
+  release is installed its helper answers with the followed version, so it reads
   `local-needs-update` until this computer moves to that version.
 - **Once each.** The hub installs a followed version once per Machine in its life. A failure that
   met no connection, ended unsettled or met another install, `offline`, `unknown` or `busy`, is

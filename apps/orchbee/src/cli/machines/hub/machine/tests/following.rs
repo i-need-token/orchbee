@@ -1,6 +1,7 @@
 //! A managed Machine following the version the hub follows: staged over the link that is up, which
-//! stays, or installed through the copy line where an attempt finds the remote too old; a manual
-//! Machine left alone; and a failed install of the version tried again only when transient, once.
+//! stays, or installed through the copy line where an attempt finds the remote too old, or moved
+//! past it, beside its active version; a manual Machine left alone; and a failed install of the
+//! version tried again only when transient, once.
 
 use super::*;
 use orchbee_machine_protocol::{
@@ -158,8 +159,41 @@ fn an_attempt_that_finds_the_remote_too_old_installs_the_followed_version_throug
     assert!(ends(&effects, launch));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Start { program: Program::Copy(version), .. } if *version == followed()
+        Effect::Start {
+            program: Program::Copy {
+                version,
+                itself: true
+            },
+            ..
+        } if *version == followed()
     )));
     assert!(matches!(machine.state(), MachineState::Installing { .. }));
+    assert_eq!(phase(&machine), Some(FollowPhase::Installing));
+}
+
+#[test]
+fn an_attempt_that_finds_the_remote_moved_past_the_followed_version_installs_it_beside() {
+    let mut hub = Hub::new(false);
+    let mut machine = following(&mut hub, true);
+    let (effects, launch) = reach(
+        &mut machine,
+        &mut hub,
+        ProductVersion::new("9999.0.0").unwrap(),
+    );
+    assert!(ends(&effects, launch));
+    // The remote's own installer refuses a version below its active one, so the copy comes first.
+    assert!(
+        effects.iter().any(|effect| matches!(
+            effect,
+            Effect::Start {
+                program: Program::Copy {
+                    version,
+                    itself: false
+                },
+                ..
+            } if *version == followed()
+        )),
+        "{effects:?}"
+    );
     assert_eq!(phase(&machine), Some(FollowPhase::Installing));
 }

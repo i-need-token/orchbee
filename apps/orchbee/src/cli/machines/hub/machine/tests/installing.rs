@@ -71,8 +71,8 @@ fn tried(effects: &[Effect]) -> Option<&[Tried]> {
 /// installed, the same login starts the release and the Machine comes online. A remote that could
 /// not download goes on with a copy, so a failed install names both ways; an installer that leaves
 /// the release's activation unsettled, or no answer in time, reads `unknown`, and any other status
-/// `failed`, except a refusal while a higher version is active there, which reads
-/// `local-needs-update`.
+/// `failed`, except a refusal while a higher version is active there, which installs again without
+/// the remote's own installer, the copy's helper publishing the release beside that version.
 #[test]
 fn a_remote_that_installs_itself_says_why_each_way_did_not_install() {
     let (mut hub, mut online) = (Hub::new(false), machine());
@@ -136,7 +136,7 @@ fn a_remote_that_installs_itself_says_why_each_way_did_not_install() {
                 machine.install_failed(copy, InstallFailure::NoRelease, &hub.cx())
             }
             Answer::Failed(status, active) => {
-                machine.failed_itself(copy, status, active, &hub.cx())
+                machine.failed_itself(copy, status, active, &mut hub.cx())
             }
             Answer::Silent => {
                 let deadline = machine.next_wake().unwrap() - hub.start;
@@ -157,15 +157,33 @@ fn a_remote_that_installs_itself_says_why_each_way_did_not_install() {
 
     let (mut hub, mut machine) = (Hub::new(false), machine());
     let copy = installing(&mut hub, &mut machine);
-    let effects = machine.failed_itself(copy, 3, Some("999.0.0"), &hub.cx());
+    let effects = machine.failed_itself(copy, 3, Some("999.0.0"), &mut hub.cx());
     assert!(ends(&effects, copy), "{effects:?}");
-    assert_eq!(
-        replies(&effects),
-        [ConnectOutcome::NotOnline(
-            ConnectFailure::VersionIncompatible
-        )]
+    assert!(replies(&effects).is_empty(), "{effects:?}");
+    let again = effects
+        .iter()
+        .find_map(|effect| match effect {
+            Effect::Start {
+                carrier,
+                program:
+                    Program::Copy {
+                        version,
+                        itself: false,
+                    },
+                ..
+            } if *version == own() => Some(*carrier),
+            _ => None,
+        })
+        .unwrap();
+    machine.copying(again, token("linux"), token("x86_64"), 20, &hub.cx());
+    let effects = machine.installed(again, Outcome::Beside, &mut hub.cx());
+    assert_eq!(effects, vec![Effect::StartInstalled { carrier: again }]);
+    machine.answered(again, own(), None);
+    let effects = machine.facts(again, token("linux"), token("x86_64"), None, &mut hub.cx());
+    assert!(
+        matches!(replies(&effects)[..], [ConnectOutcome::Online { .. }]),
+        "{effects:?}"
     );
-    assert_eq!(machine.state(), &MachineState::LocalNeedsUpdate);
 }
 
 /// How an install whose release this computer downloads ends.

@@ -645,7 +645,7 @@ impl Hub {
                 if let Some((session, machine)) = self.machines.owner(carrier) {
                     // A copy sends the releases of the version it installs that the hub holds.
                     let releases = match &program {
-                        Program::Copy(version) => self.held_releases(version),
+                        Program::Copy { version, .. } => self.held_releases(version),
                         Program::Launch => None,
                     };
                     self.carriers

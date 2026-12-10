@@ -224,7 +224,9 @@ pub(super) fn compare(version: &ProductVersion, commit: Option<&SourceCommit>) -
 impl Machine {
     /// Starts installing `version` on the Machine, which the attempt of `old` found lacking as
     /// `found`: that carrier ends, its login having succeeded, the requests that do not consent
-    /// end as the attempt found the Machine, and a copy carrier starts.
+    /// end as the attempt found the Machine, and a copy carrier starts. A remote found running a
+    /// version above `version` does not install the release itself, as its installer refuses a
+    /// lower one: the copy's helper publishes it beside that version.
     pub(super) fn begin_install(
         &mut self,
         old: Option<u64>,
@@ -252,7 +254,15 @@ impl Machine {
                 },
             });
         }
-        let program = Program::Copy(version.clone());
+        let ahead = matches!(found, Failure::LocalNeedsUpdate)
+            && self
+                .version
+                .as_ref()
+                .is_some_and(|running| ahead_of(running.as_str(), &version));
+        let program = Program::Copy {
+            version: version.clone(),
+            itself: !ahead,
+        };
         let attempt = Attempt {
             install: Some(Box::new(Install::new(found, version))),
             ..Attempt::new(cx)
@@ -331,14 +341,14 @@ impl Machine {
     /// The remote of `carrier` could not install the release itself, its installer exiting with
     /// `status` while its store makes `active` the active version: the install ends, reading
     /// `unknown` where the release may or may not be active. A refusal while a higher version is
-    /// active there ends it as the helper's `downgrade` does, since another computer moved the
-    /// remote ahead.
+    /// active there, since another computer moved the remote ahead, starts the install again as
+    /// one found `local-needs-update`, whose copy publishes the release beside that version.
     pub(in super::super) fn failed_itself(
         &mut self,
         carrier: u64,
         status: i32,
         active: Option<&str>,
-        cx: &Context<'_>,
+        cx: &mut Context<'_>,
     ) -> Vec<Effect> {
         let installing = match &self.phase {
             Phase::Attempting(attempt) if attempt.carrier == carrier => attempt.install.as_deref(),
@@ -350,8 +360,9 @@ impl Machine {
                 status == REFUSED && active.is_some_and(|active| ahead_of(active, version))
             });
         if let Some(version) = ahead {
-            self.failed_version(&version, InstallFailure::Downgrade);
-            return self.fail(carrier, Failure::LocalNeedsUpdate, cx);
+            // Without this computer's release there, the remote runs its active one.
+            self.version = active.and_then(|active| ProductVersion::new(active).ok());
+            return self.begin_install(Some(carrier), Failure::LocalNeedsUpdate, version, cx);
         }
         let failure = if status == UNSETTLED {
             InstallFailure::Unknown
@@ -514,10 +525,11 @@ impl Machine {
     }
 
     /// The helper of `carrier` settled the release with `outcome`. Once it is the remote's active
-    /// version the copy carrier's link ends and the same carrier starts it: the attempt begins
-    /// again on that carrier, whose next helper answers as a launch carrier's would, with no
-    /// further login. A higher active version there makes this computer the one to update. A
-    /// staging's outcome goes to the follow, and the link stays.
+    /// version, or stored beside a higher one, the copy carrier's link ends and the same carrier
+    /// starts it: the attempt begins again on that carrier, whose next helper answers as a launch
+    /// carrier's would, with no further login. A higher version that became active there meanwhile
+    /// makes this computer the one to update. A staging's outcome goes to the follow, and the link
+    /// stays.
     pub(in super::super) fn installed(
         &mut self,
         carrier: u64,
@@ -540,7 +552,7 @@ impl Machine {
         let (found, version) = (install.found.clone(), install.version.clone());
         let (method, tried) = (install.method, install.tried.clone());
         match outcome {
-            Outcome::Installed | Outcome::Present => {
+            Outcome::Installed | Outcome::Present | Outcome::Beside => {
                 self.installed_version(&version);
                 let attempt = Attempt {
                     carrier,
