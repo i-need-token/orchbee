@@ -56,7 +56,7 @@ consumer's suite or a client test target witnesses, run that target with a focus
 consumers and test witnesses included; CI selects its native jobs with the same plan.
 `pnpm verify --changed-since <base>` is equivalent; add `--plan` to print the plan without running checks. `scripts/verification-scope.mjs`
 computes one immutable plan from the changed paths and the current pnpm and Cargo workspace graphs,
-and `scripts/run-checks.mjs` turns it into steps. `pnpm verify`, `pnpm test` and CI run every host
+and `scripts/run-checks.mjs` turns it into steps. `pnpm verify` and `pnpm test` run every host
 check and suite and catch what a mapping here leaves out.
 
 ### Base and changed paths
