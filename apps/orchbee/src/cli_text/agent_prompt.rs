@@ -53,10 +53,10 @@ impl super::CliText {
             ),
             (Locale::ZhCn, "agent-blocked") => Some("智能体需要处理待决请求。处理后再提交提示。"),
             (Locale::EnUs, "agent-not-ready") => Some(
-                "Agent state is not fresh and known. Inspect agent get/explain before submitting.",
+                "Agent state is not fresh and known. Inspect agent get --format json before submitting.",
             ),
             (Locale::ZhCn, "agent-not-ready") => {
-                Some("智能体状态不够新鲜或仍未知。提交前请检查 agent get/explain。")
+                Some("智能体状态不够新鲜或仍未知。提交前请检查 agent get --format json。")
             }
             (Locale::EnUs, "prompt-stalled" | "effect-deadline") => Some(
                 "Input was accepted but no new Agent activity was observed. Inspect the terminal; do not blindly resend.",
