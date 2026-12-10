@@ -836,8 +836,9 @@ and a Host socket stays while that Host holds its own lock. It then detaches fro
 terminal session with `setsid`. On Linux it binds the 0600 Worker socket with no-replace
 publication; on macOS it binds the final socket path inside the private runtime directory, applies
 mode `0600`, and verifies the path is a single-link socket owned by the effective user. It starts
-one exact cohort Worker. After registration it permanently closes Worker admission, so no
-replacement generation can enroll, then atomically publishes the permission-complete Client
+one exact cohort Worker. After registration it admits no Worker but a
+[replacement](#managed-worker-replacement) it starts itself, then atomically publishes the
+permission-complete Client
 listener, the same listener Windows retains. Server startup has its own 20-second budget; the
 Client retains its independent total startup deadline. This readiness means registered Server +
 Worker, not an existing Host or terminal. Managed standard streams are null; this mode emits no
@@ -921,8 +922,7 @@ A macOS or Linux Session keeps the
 [checkpoint](docs/workbench-checkpoint.md#managed-startup-and-clean-stop) and
 [kept terminal output](docs/workbench-checkpoint.md#terminal-output-replay) in the Session folder
 under its POSIX data root and holds a Panel whose saved directory is gone until
-`panel.restore-terminal`. Handoff remains Windows-only because only the Windows
-startup constructs its owner.
+`panel.restore-terminal`.
 
 ## Local Worker service
 
