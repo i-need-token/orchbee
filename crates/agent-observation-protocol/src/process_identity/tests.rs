@@ -1311,6 +1311,12 @@ fn recognition_matrix_rows_and_counterexamples() {
             interactive(P::Doubao, S::NativeImage),
         ),
         (
+            "resumed session",
+            "doubao.exe",
+            Some(vec!["doubao", "--resume", "c0ffee12"]),
+            interactive(P::Doubao, S::NativeImage),
+        ),
+        (
             "print mode",
             "doubao.exe",
             Some(vec!["doubao", "-p", "prompt"]),

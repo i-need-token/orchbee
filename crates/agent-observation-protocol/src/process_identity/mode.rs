@@ -160,8 +160,10 @@ pub(super) mod grammar {
         ],
         interactive_options: &["-C", "--model", "--effort", "--permission-mode"],
         interactive_optional_options: &["--resume"],
-        // A bare --resume opens the picker. The optional session id is a separate argument.
-        ..base(M::Unclassified)
+        // A bare --resume opens the picker, and a session id follows it as a separate argument.
+        // Doubao refuses every other positional argument, so one is that id or the `resume`
+        // command word that stands for --resume.
+        ..base(M::Interactive)
     };
 
     pub const CLAUDE: AgentModeGrammar = AgentModeGrammar {
