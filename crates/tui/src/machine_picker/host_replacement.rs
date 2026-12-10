@@ -57,6 +57,13 @@ impl Picker {
         });
     }
 
+    /// Closes the shown question, and drops an answer the shell has not taken, once another update
+    /// made the move it asks about needless.
+    pub const fn withdraw_host_replacement(&mut self) {
+        self.host_replacement.question = None;
+        self.host_replacement.answer = None;
+    }
+
     /// Whether the person confirmed the shown question, once.
     pub fn take_host_replacement_answer(&mut self) -> Option<bool> {
         self.host_replacement.answer.take()

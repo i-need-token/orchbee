@@ -141,6 +141,9 @@ pub struct Updater {
     /// The version a Host replacement leaves for while the person has not answered.
     replacing: Option<String>,
     session_move: SessionMove,
+    /// What a move that waited or asked says once it ended because the Session came to run this
+    /// version or a newer one by another update, such as another Client's.
+    overtaken: Option<UpdateSwitch>,
     /// The terminals the moves left on older Hosts, until the Workbench takes them.
     left: Option<LeftTerminals>,
 }
@@ -189,6 +192,7 @@ impl Updater {
             restart: None,
             replacing: None,
             session_move: SessionMove::Untried,
+            overtaken: None,
             left: None,
         }
     }
@@ -211,6 +215,7 @@ impl Updater {
             restart: None,
             replacing: None,
             session_move: SessionMove::Untried,
+            overtaken: None,
             left: None,
         };
         updater.observe(Some(ActiveRelease {
@@ -285,8 +290,25 @@ impl Updater {
     /// `older`, an older version; [`Self::take_restart`] reports the move, which keeps every
     /// terminal. A Session that runs this version, first or after such a move, has its moves of
     /// terminals off older Hosts watched once, and [`Self::take_left_terminals`] hands over the
-    /// terminals they left there.
-    pub(crate) fn move_older_session(&mut self, older: bool, session: Option<&str>) {
+    /// terminals they left there. A move that waits, or asks first, ends once the connection
+    /// reads the Session on this version or a newer one (`older` `Some(false)`), as another
+    /// Client's update leaves it, so no click moves it back: [`Self::take_restart`] then reports
+    /// [`UpdateSwitch::SessionUpdated`], or for a question still shown
+    /// [`UpdateSwitch::HostReplacementWithdrawn`]. `None`, while no connection reads a version,
+    /// changes nothing that waits.
+    pub(crate) fn move_older_session(&mut self, older: Option<bool>, session: Option<&str>) {
+        if older == Some(false) {
+            let overtaken = match self.session_move {
+                SessionMove::Waiting(_) => Some(UpdateSwitch::SessionUpdated),
+                SessionMove::Asking => Some(UpdateSwitch::HostReplacementWithdrawn),
+                _ => None,
+            };
+            if overtaken.is_some() {
+                self.session_move = SessionMove::Rewatch;
+                self.overtaken = overtaken;
+            }
+        }
+        let older = older == Some(true);
         let job = match self.session_move {
             SessionMove::Untried if older => session.and_then(restart::Job::move_session),
             SessionMove::Untried | SessionMove::Rewatch if !older => {
@@ -404,6 +426,9 @@ impl Updater {
     /// moves are watched once the Session runs this version. A watch reports nothing here: the
     /// terminals it found left wait for [`Self::take_left_terminals`].
     fn take_session_move(&mut self) -> Option<UpdateSwitch> {
+        if let Some(overtaken) = self.overtaken.take() {
+            return Some(overtaken);
+        }
         if let SessionMove::Watching(job) = &self.session_move {
             if let restart::Progress::Left(left) = job.poll()? {
                 self.left = Some(left);

@@ -835,6 +835,10 @@ impl ClientView {
                 }
                 return;
             }
+            crate::update_status::UpdateSwitch::HostReplacementWithdrawn => {
+                self.machines.withdraw_host_replacement();
+                Notice::SessionUpdatedMeanwhile
+            }
             crate::update_status::UpdateSwitch::SessionUpdating => Notice::SessionUpdating,
             crate::update_status::UpdateSwitch::SessionWaiting(wait) => {
                 Notice::SessionUpdateWaiting(wait)

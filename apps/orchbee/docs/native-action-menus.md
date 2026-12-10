@@ -255,7 +255,8 @@ A TUI that joins a local Session whose Server named an older product version in 
 moves that Session onto its own version by itself, once, with nothing to confirm:
 its own `orchbee` runs `server restart` in the background, whatever the restart tier says, while
 the status line says Updating the Session. Terminals keep running. (`正在更新会话，终端继续运行。`),
-or Updating Orchbee on {n} machines… while the restart first waits for managed machines,
+or Updating Orchbee on {n} machines… while the restart first waits for managed machines, which it
+does only for a Server of another version than the program that restarts it,
 and the TUI's connection reconnects to the new Server. A start the Session refuses as too old runs
 the same restart first and joins once it succeeded. A running background program, an older Client
 that cannot reconnect by itself, a Terminal Host that version's Worker cannot adopt, or a failed
@@ -264,6 +265,12 @@ offer the move, Update · Update the Session to Orchbee {version}. Terminals kee
 it tries again; a Host that must be replaced asks Restart terminals to update? first, and Restart
 stops the Session through the TUI's own connection and starts it with this version, which the TUI
 rejoins with every terminal restarted. A newer version in the store takes the row's place.
+Another Client, such as a Desktop window of another version, may move the Session meanwhile: once
+the TUI's connection reads it on the TUI's version or a newer one, the move it offered ends and its
+notice clears, and a Restart terminals to update? question still shown closes with The Session was
+updated in the meantime. No terminals restart. (`会话已在此期间更新，无需重启终端。`). The move and
+the confirmed Host replacement first read `status server` and change nothing when the Session runs
+that version or a newer one, so nothing moves a newer Session back.
 
 A local Session that runs the TUI's version, from the start or once such a move succeeded, can
 still run terminals on a Terminal Host of an older version. Its own `orchbee` then reads

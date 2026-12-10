@@ -67,6 +67,10 @@ pub enum UpdateSwitch {
     SessionUpdating,
     /// The Session runs this Client's version now.
     SessionUpdated,
+    /// Another update, such as another Client's, brought the Session to this Client's version or
+    /// a newer one while the person was asked whether to restart every terminal for the move: the
+    /// question no longer applies and closes, and nothing restarts.
+    HostReplacementWithdrawn,
     /// The Session still runs an older version; Update offers the move again.
     SessionWaiting(SessionWait),
 }

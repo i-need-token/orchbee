@@ -60,6 +60,9 @@ pub enum Notice {
     SessionUpdating,
     /// The Session's move onto this Client's version waits, for the reason named.
     SessionUpdateWaiting(crate::update_status::SessionWait),
+    /// The move's question whether to restart every terminal closed, since another update brought
+    /// the Session to this version or a newer one; nothing restarted.
+    SessionUpdatedMeanwhile,
     NavigatorChanged,
     NavigatorTooSmall,
     ResizeBusy,

@@ -130,11 +130,25 @@ impl Job {
     /// Starts the confirmed Host replacement for an older Session's move: stops the Session whose
     /// runtime folder is `runtime`, named `session`, as [`Self::replace_host`] does, then starts it
     /// with this Client's program, so it runs this version with every terminal restarted. This
-    /// TUI's connection waits for that Server and joins it.
+    /// TUI's connection waits for that Server and joins it. A Session that runs this version or a
+    /// newer one by then, as another Client's update leaves it, is not stopped: the job reports
+    /// [`Progress::Leave`] at once.
     pub(super) fn replace_host_for_move(runtime: PathBuf, session: String) -> Option<Self> {
         let executable = std::env::current_exe().ok()?;
         Self::spawn(move |report| {
             report(Progress::Restarting);
+            if command_json(
+                &executable,
+                &session,
+                &["status", "server", "--format", "json"],
+                STATUS_BUDGET,
+                &mut || {},
+            )
+            .is_some_and(|document| current(&document))
+            {
+                report(Progress::Leave);
+                return;
+            }
             let started = stop(&runtime)
                 && command_json(
                     &executable,
@@ -259,7 +273,8 @@ fn run(executable: &Path, session: &str, joins: bool, report: &dyn Fn(Progress))
 /// Reports one older Session's move onto this Client's version. A Host this version's Worker
 /// cannot adopt asks the person first; otherwise the Session restarts whatever its tier says, and
 /// the move ends once the restart answers, since the terminals its Worker could not move from a
-/// Host keep running there.
+/// Host keep running there. A Session that runs this version or a newer one by then, as another
+/// Client's update leaves it, ends the move at once: a restart would move it back.
 fn run_move(executable: &Path, session: &str, report: &dyn Fn(Progress)) {
     report(Progress::Restarting);
     let status = command_json(
@@ -269,6 +284,10 @@ fn run_move(executable: &Path, session: &str, report: &dyn Fn(Progress)) {
         STATUS_BUDGET,
         &mut || {},
     );
+    if status.as_ref().is_some_and(current) {
+        report(Progress::Leave);
+        return;
+    }
     let hosts = status
         .as_ref()
         .and_then(|document| document["result"]["server"]["restart"]["hosts"].as_array());
@@ -316,14 +335,17 @@ struct Machines<'a> {
 }
 
 impl<'a> Machines<'a> {
-    /// The machines `status`, the job's first read, names, reported when any is pending.
+    /// The machines `status`, the job's first read, names, reported when any is pending and the
+    /// restart waits for them.
     fn new(
         executable: &'a Path,
         session: &'a str,
         status: Option<&serde_json::Value>,
         report: &'a dyn Fn(Progress),
     ) -> Self {
-        let pending = status.map_or(0, pending_machines);
+        let pending = status
+            .filter(|document| waits(document))
+            .map_or(0, pending_machines);
         if pending > 0 {
             report(Progress::UpdatingMachines(pending));
         }
@@ -370,6 +392,30 @@ impl<'a> Machines<'a> {
             });
         }
     }
+}
+
+/// The Server's and the reading program's versions a `status server` document names.
+fn versions(document: &serde_json::Value) -> Option<(&str, &str)> {
+    let server = document["result"]["server"]["processes"]
+        .as_array()?
+        .iter()
+        .find(|process| process["role"] == "server")?["version"]
+        .as_str()?;
+    Some((server, document["result"]["clientVersion"].as_str()?))
+}
+
+/// Whether a `status server` document names a Server that runs the reading program's version or a
+/// newer one.
+fn current(document: &serde_json::Value) -> bool {
+    versions(document).is_some_and(|(server, client)| {
+        orchbee_local_runtime::compare_product_versions(server, client).is_ge()
+    })
+}
+
+/// Whether `server restart`, run by the program that read `document`, first waits for managed
+/// machines: only a Server of another version than that program makes it wait.
+fn waits(document: &serde_json::Value) -> bool {
+    versions(document).is_some_and(|(server, client)| server != client)
 }
 
 /// How many managed machines a `status server` document says are still queued or installing the

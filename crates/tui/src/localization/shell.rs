@@ -496,6 +496,12 @@ impl Locale {
                 }
                 SessionWait::Other => "会话仍在运行旧版 Orchbee，此版本的部分功能暂不可用。",
             },
+            (Self::EnUs, Some(Notice::SessionUpdatedMeanwhile)) => {
+                "The Session was updated in the meantime. No terminals restart."
+            }
+            (Self::ZhCn, Some(Notice::SessionUpdatedMeanwhile)) => {
+                "会话已在此期间更新，无需重启终端。"
+            }
             (Self::EnUs, Some(Notice::PointerInputDropped)) => "Couldn't handle the click.",
             (Self::ZhCn, Some(Notice::PointerInputDropped)) => "没能处理这次点击。",
             (Self::EnUs, Some(Notice::NavigatorChanged)) => "Couldn't go there.",
@@ -584,6 +590,10 @@ impl Locale {
             Notice::SessionUpdateWaiting(SessionWait::Other) => (
                 "Session still runs an older Orchbee.",
                 "会话仍在运行旧版 Orchbee。",
+            ),
+            Notice::SessionUpdatedMeanwhile => (
+                "Session updated; nothing restarts.",
+                "会话已更新，无需重启。",
             ),
             Notice::ResizeUnknown
             | Notice::NotificationUnavailable

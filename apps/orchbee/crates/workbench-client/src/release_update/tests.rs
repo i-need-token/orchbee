@@ -151,3 +151,36 @@ fn terminals_left_by_ended_moves_offer_no_update_and_no_restart() {
     assert_eq!(updater.take_left_terminals(), Some(left));
     assert_eq!(updater.take_left_terminals(), None);
 }
+
+/// A move of an older Session that waits ends once the connection reads the Session on this
+/// Client's version or a newer one, as another Client's update leaves it: Update offers it no more,
+/// and a click starts no restart that would move that Session back. While no connection reads a
+/// version, the move keeps waiting.
+#[test]
+fn a_waiting_move_ends_once_the_session_runs_this_version_or_a_newer_one() {
+    let mut updater = Updater::ready(crate::client_version::CLIENT_VERSION, Box::new(|_| None));
+    updater.session_move = SessionMove::Waiting(crate::update_status::SessionWait::Other);
+    updater.move_older_session(None, None);
+    assert_eq!(
+        updater.offered(),
+        Some(crate::client_version::CLIENT_VERSION)
+    );
+    updater.move_older_session(Some(false), None);
+    assert_eq!(updater.offered(), None);
+    assert_eq!(updater.take_restart(), Some(UpdateSwitch::SessionUpdated));
+    assert_eq!(updater.take_restart(), None);
+    assert_eq!(
+        updater.switch(true, None, Some("session")),
+        UpdateSwitch::Unavailable
+    );
+    assert!(updater.restart.is_none());
+
+    // A question still shown for the move closes, and nothing restarts.
+    updater.session_move = SessionMove::Asking;
+    updater.move_older_session(Some(false), None);
+    assert_eq!(
+        updater.take_restart(),
+        Some(UpdateSwitch::HostReplacementWithdrawn)
+    );
+    assert!(updater.restart.is_none());
+}

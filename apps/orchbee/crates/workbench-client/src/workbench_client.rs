@@ -167,7 +167,7 @@ impl NativeClientHost {
             .origin
             .as_ref()
             .and_then(crate::local_client::LocalClientOrigin::session_version)
-            .is_some_and(|version| {
+            .map(|version| {
                 orchbee_local_runtime::compare_product_versions(
                     version.as_str(),
                     crate::client_version::CLIENT_VERSION,

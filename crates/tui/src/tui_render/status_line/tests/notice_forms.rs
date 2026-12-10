@@ -322,6 +322,7 @@ fn every_client_notice() -> Vec<Notice> {
         Notice::UpdateWaiting,
         Notice::UpdateUnavailable,
         Notice::SessionUpdating,
+        Notice::SessionUpdatedMeanwhile,
         Notice::SessionSwitchFailed,
         Notice::SessionHostsTui,
     ];
@@ -412,6 +413,7 @@ fn every_client_notice() -> Vec<Notice> {
             | Notice::UpdateWaiting
             | Notice::UpdateUnavailable
             | Notice::SessionUpdating
+            | Notice::SessionUpdatedMeanwhile
             | Notice::SessionSwitchFailed
             | Notice::SessionHostsTui
             | Notice::SessionUpdateWaiting(_) => {}
