@@ -123,8 +123,8 @@ fn drive(mut command: Command, first: &[u8], then: &[u8]) -> (Option<i32>, Vec<u
 /// The launch line's and the copy line's PowerShell programs toward a store under a temporary
 /// `LOCALAPPDATA`: the launch line reports the system even when it finds no Client, and a copy
 /// places exactly the counted bytes and runs them as the link helper on the same input, whose later
-/// bytes reach it untouched. The copied program is the system's `cmd.exe`, which ignores the
-/// helper's word and runs its input.
+/// bytes reach it untouched, while one whose bytes end early leaves no partial file. The copied
+/// program is the system's `cmd.exe`, which ignores the helper's word and runs its input.
 #[cfg(windows)]
 #[test]
 fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
@@ -203,7 +203,18 @@ fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
         .join(stem)
         .join(COPY_FOLDER)
         .join(format!("{stem}.exe"));
-    assert_eq!(std::fs::read(placed).unwrap(), client);
+    assert_eq!(std::fs::read(&placed).unwrap(), client);
+
+    let mut short = powershell(copy_program(VERSION, None).unwrap())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let counted = [format!("{}\n", client.len() + 1).as_bytes(), &client].concat();
+    std::io::Write::write_all(&mut short.stdin.take().unwrap(), &counted).unwrap();
+    assert_eq!(short.wait().unwrap().code(), Some(PROGRAM_NOT_FOUND));
+    assert!(!placed.with_extension("exe.part").exists());
     std::fs::remove_dir_all(&local).unwrap();
 }
 

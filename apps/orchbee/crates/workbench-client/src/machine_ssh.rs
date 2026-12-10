@@ -17,6 +17,9 @@ use std::{
 
 /// The exit status of the remote launch line when it finds no Orchbee to run or cannot start it.
 pub const PROGRAM_NOT_FOUND: i32 = 125;
+/// The exit status of a copy line that could not place the Client because the remote volume is
+/// full.
+pub const DISK_FULL: i32 = 123;
 /// The exit status of the remote launch line on a system or processor no release of Orchbee runs
 /// on.
 pub const PLATFORM_UNSUPPORTED: i32 = 124;
@@ -338,10 +341,11 @@ pub fn link_program(own: &str) -> String {
 /// 0, as it does after the hub's `bye`, the line runs the link helper of `version`, the release
 /// the copy installs, from the store's `versions` folder on the same input and output, so the
 /// copy's login also starts what it installed. It exits 124 on a system or processor no release
-/// runs on, 125 when it cannot place or start the Client or finds no installed program, and
-/// otherwise as the program it ran last. Reading only the stated count before it answers keeps
-/// every later byte for the helpers, so the hub sends its offer only after [`READY`]. None for a
-/// `version` a release store could not name.
+/// runs on, 123 when the remote volume is full as it places the Client, 125 when it cannot place
+/// or start the Client otherwise or finds no installed program, and otherwise as the program it
+/// ran last. A Client it could not place leaves no partial file. Reading only the stated count
+/// before it answers keeps every later byte for the helpers, so the hub sends its offer only after
+/// [`READY`]. None for a `version` a release store could not name.
 pub fn copy_program(version: &str, remote: Option<&RemoteInstall>) -> Option<String> {
     store_version(version).then(|| {
         line(
@@ -510,14 +514,17 @@ const POWERSHELL_ARCHITECTURE: &str = "$m=$env:PROCESSOR_ARCHITEW6432;if(!$m){$m
 /// Win32-OpenSSH hands its programs overlapped pipes, and on those Windows PowerShell's console
 /// stream never finishes a read begun before the bytes arrive, which the hub sends only after the
 /// report. With `remote` the report adds [`POWERSHELL_READS`], and the line first reads and runs
-/// the [program](RemoteInstall::program) with which the remote installs `version` itself.
+/// the [program](RemoteInstall::program) with which the remote installs `version` itself. It
+/// reserves the Client's whole size before it writes a byte, so a volume without room refuses at
+/// once and the line exits [`DISK_FULL`], and a Client it could not place is removed.
 fn copy_powershell(version: &str, remote: bool) -> String {
     let (folder, stem) = store_names();
     let (folder, client) = (literal(folder), literal(&format!("{stem}.exe")));
-    let (copy, helper) = (literal(COPY_FOLDER), literal(LINK_HELPER));
-    let installed = literal(&format!("versions\\{version}\\"));
+    let helper = literal(LINK_HELPER);
+    // What a refused reservation, `$z`, takes off the status the line otherwise exits.
+    let reserve = PROGRAM_NOT_FOUND - DISK_FULL;
     let (reads, itself) = if remote {
-        (format!("+' {POWERSHELL_READS}'"), "iex(l);")
+        (format!(" {POWERSHELL_READS}"), "iex(l);")
     } else {
         (String::new(), "")
     };
@@ -528,18 +535,19 @@ fn copy_powershell(version: &str, remote: bool) -> String {
         $i=[Console]::OpenStandardInput();\
         $i=New-Object IO.FileStream($i.GetType().GetField('_handle',36).GetValue($i),'Read',1);\
         $o=[Console]::OpenStandardOutput();\
-        function w($t){{$b=[Text.Encoding]::ASCII.GetBytes($t+[char]10);$o.Write($b,0,$b.Length);$o.Flush()}};\
+        function w($t){{$b=[Text.Encoding]::ASCII.GetBytes(\"$t`n\");$o.Write($b,0,$b.Count);$o.Flush()}};\
         function l{{$t='';while(($c=$i.ReadByte()) -ne 10){{if($c -lt 0){{exit {PROGRAM_NOT_FOUND}}};$t+=[char]$c}};$t}};\
-        w ('{REPORT} windows '+$a{reads});{itself}\
+        w \"{REPORT} windows $a{reads}\";{itself}\
         $s=l;if($s -notmatch '^\\d{{1,10}}$'){{exit {PROGRAM_NOT_FOUND}}};\
-        $e={client};$d=Join-Path $r {copy};[void][IO.Directory]::CreateDirectory($d);\
-        $f=Join-Path $d $e;$p=$f+'.part';$h=[IO.File]::Create($p);\
-        try{{$u=New-Object byte[] 65536;$l=[long]$s;while($l -gt 0){{\
-        $n=$i.Read($u,0,[Math]::Min($l,65536));if($n -le 0){{exit {PROGRAM_NOT_FOUND}}};\
+        $e={client};$d=\"$r\\{COPY_FOLDER}\";[void][IO.Directory]::CreateDirectory($d);\
+        $f=\"$d\\$e\";$p=\"$f.part\";$h=[IO.File]::Create($p);\
+        try{{$l=[long]$s;$z={reserve};$h.SetLength($l);$z=0;$u=New-Object byte[] 65536;\
+        while($l -gt 0){{$n=$i.Read($u,0,[Math]::Min($l,65536));if(!$n){{throw}};\
         $h.Write($u,0,$n);$l-=$n}}}}finally{{$h.Close()}};\
-        Move-Item -LiteralPath $p -Destination $f -Force;w '{READY}';\
+        Move-Item -LiteralPath $p $f -Force;w '{READY}';\
         & $f {helper};if($LASTEXITCODE){{exit $LASTEXITCODE}};\
-        & (Join-Path $r ({installed}+$e)) {helper};exit $LASTEXITCODE}}catch{{exit {PROGRAM_NOT_FOUND}}}"
+        & \"$r\\versions\\{version}\\$e\" {helper};exit $LASTEXITCODE}}\
+        catch{{try{{[IO.File]::Delete($p)}}catch{{}};exit ({PROGRAM_NOT_FOUND}-$z)}}"
     )
 }
 /// The `sh` program that resolves the program on macOS and Linux, and on a Windows whose OpenSSH
@@ -592,7 +600,9 @@ fn posix_store() -> String {
 /// installed release's helper starts with the mask of files the login began with, as the launch
 /// line's does, rather than the copy's own. With `remote`, on macOS and Linux, `read` first takes
 /// the program with which the remote installs the release itself, which the hub writes once it
-/// read the report, so that program and its addresses stay out of the line `cmd.exe` bounds.
+/// read the report, so that program and its addresses stay out of the line `cmd.exe` bounds. A
+/// Client it could not place is removed, and one `head` could not write because the volume is
+/// full, as its message in the C locale says, exits [`DISK_FULL`].
 fn copy_posix(version: &str, remote: Option<&RemoteInstall>) -> String {
     let store = posix_store();
     let itself = if remote.is_some() {
@@ -605,7 +615,7 @@ fn copy_posix(version: &str, remote: Option<&RemoteInstall>) -> String {
         echo {REPORT} $o $a;{itself}read -r s || exit {PROGRAM_NOT_FOUND};\
         [ ${{#s}} -ge 1 ] && [ ${{#s}} -le 10 ] && [ x$(printf %s $s | tr -cd 0-9) = x$s ] || exit {PROGRAM_NOT_FOUND};\
         d=$r/{COPY_FOLDER};mkdir -p $d || exit {PROGRAM_NOT_FOUND};f=$d/$n;rm -f $f.part;\
-        head -c $s >$f.part && [ $(($(wc -c <$f.part))) -eq $s ] && chmod 700 $f.part && mv -f $f.part $f || {{ rm -f $f.part;exit {PROGRAM_NOT_FOUND}; }};\
+        e=$(LC_ALL=C head -c $s 2>&1 >$f.part) && [ $(($(wc -c <$f.part))) -eq $s ] && chmod 700 $f.part && mv -f $f.part $f || {{ rm -f $f.part;case $e in *No?space?left*) exit {DISK_FULL};; esac;exit {PROGRAM_NOT_FOUND}; }};\
         echo {READY};$f {LINK_HELPER} || exit $?;\
         c=$r/versions/{version}/$n;[ -f $c ] && [ -x $c ] || exit {PROGRAM_NOT_FOUND};umask $u;exec $c {LINK_HELPER}"
     )

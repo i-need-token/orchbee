@@ -969,6 +969,13 @@ impl Machine {
                     return self.settle(carrier, failure, cx);
                 }
                 let copies = attempt.copies();
+                let disk_full = matches!(
+                    end,
+                    End::Exited {
+                        code: Some(machine_ssh::DISK_FULL),
+                        ..
+                    }
+                );
                 let failure = match classify(end) {
                     _ if copies && attempt.answered.is_some() => {
                         let lost = attempt.install.as_deref().and_then(Install::lost);
@@ -979,6 +986,9 @@ impl Machine {
                     }
                     Failure::NotInstalled if copies => {
                         return self.give_up(carrier, InstallFailure::StoreUnwritable, cx);
+                    }
+                    _ if copies && disk_full => {
+                        return self.give_up(carrier, InstallFailure::DiskFull, cx);
                     }
                     Failure::Offline(OfflineCause::RemoteProtocol) if copies => {
                         return self.give_up(carrier, InstallFailure::Failed, cx);

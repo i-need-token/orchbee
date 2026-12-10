@@ -435,8 +435,11 @@ no Orchbee, or an older one, can take the release.
    and an LF, then the Client.
 4. The copy line reads exactly that many bytes into `.bootstrap/<stem>`, with `.exe` on Windows,
    under the store root, through a `.part` file it then renames, writes `OBLR1 ready`, and runs that
-   Client with `--machine-link` on the same standard streams; it exits 125 when it cannot place or
-   start it.
+   Client with `--machine-link` on the same standard streams. It exits 123 when the volume has no
+   room for the Client: on Windows the volume refuses to reserve the Client's size before a byte is
+   written, and elsewhere `head`'s message in the C locale says the volume is full. It exits 125
+   when it cannot place or start the Client otherwise, and a Client it could not place leaves no
+   `.part` file.
 5. On `OBLR1 ready` the hub writes its `OBHS` offer, and the link runs as any other: after `facts`
    the hub opens the `install` channel and sends the release.
 6. When the helper answers `installed` or `present`, the hub ends the link with `bye` `done`, and
@@ -453,16 +456,16 @@ install. The Client in `.bootstrap` stays until the next copy replaces it; only 
 `active.json` make an installation.
 
 Until its helper answers, a copy carrier that ends reads as a launch carrier would where `ssh`
-failed or the copy line exited 124, `store-unwritable` where the copy line exited 125, and `failed`
-otherwise; after that it reads `failed` before the release's last byte went and `unknown` after.
-A download here reads `offline` when it could not reach the feed or the archive, or when no byte
-arrived for 60 seconds, `no-release` and `verification-failed` as above, and `failed` otherwise.
-A remote's own install that has not answered within 15 minutes reads `unknown`, and its
-`OBLR1 failed` reads `unknown` for status 8, with which `orchbee install` leaves the release's
-activation unsettled, and `failed` otherwise.
-`facts` that offer no install read `foreign-architecture` or `store-unwritable` by their reason.
-Once the installed release's helper follows, the carrier reads as a launch carrier's attempt does,
-except that a release it then finds missing or older fails the install.
+failed or the copy line exited 124, `store-unwritable` where the copy line exited 125, `disk-full`
+where it exited 123, and `failed` otherwise; after that it reads `failed` before the release's last
+byte went and `unknown` after. A download here reads `offline` when it could not reach the feed or
+the archive, or when no byte arrived for 60 seconds, `no-release` and `verification-failed` as
+above, and `failed` otherwise. A remote's own install that has not answered within 15 minutes reads
+`unknown`, and its `OBLR1 failed` reads `unknown` for status 8, with which `orchbee install` leaves
+the release's activation unsettled, and `failed` otherwise. `facts` that offer no install read
+`foreign-architecture` or `store-unwritable` by their reason. Once the installed release's helper
+follows, the carrier reads as a launch carrier's attempt does, except that a release it then finds
+missing or older fails the install.
 
 A development or test hub's [stand-in](#the-carrier-child) runs in place of `ssh` and the copy line
 with this computer's own shell and the copy line as arguments,
