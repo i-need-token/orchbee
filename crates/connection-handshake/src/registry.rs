@@ -38,9 +38,11 @@ pub const SCREEN_GATED_PROMPT: &str = "screen-gated-prompt";
 pub const AGENT_INPUT_AREA: &str = "agent-input-area";
 
 /// The `client-server` capability before a Server names Doubao CLI, which joined the startable
-/// Agent catalog after a release sealed it, in a row or the Recent list of
-/// `workbench.agent-catalog`. A Client without it reads the catalog without Doubao CLI, as its own
-/// release did.
+/// Agent catalog after a release sealed it: in a row or the Recent list of
+/// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
+/// `workbench.panel-agent` identity, anchor or screen explanation. A Client without it reads each
+/// as its own release did: no such row or failure, no Agent in a Doubao CLI process, and no
+/// explanation of its screen.
 pub const AGENT_PROVIDER_DOUBAO: &str = "agent-provider-doubao";
 
 /// The `client-server` capability that marks a Session of the first automatic-update release or

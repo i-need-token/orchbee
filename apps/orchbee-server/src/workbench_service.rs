@@ -1493,8 +1493,8 @@ impl Drop for WorkbenchClientConnection<'_> {
 /// What a Client can decode only when its handshake answer lists the capability of the same name:
 /// two `unavailable` reasons, a terminal runtime's machines, their update states and stops, a
 /// Panel's child terminals past the first 16, a control that focuses one exact terminal, a launch
-/// failure's cause, a restore's hold of a terminal that had ended before the restart, and an Agent
-/// catalog's rows of providers that joined it after a release sealed it.
+/// failure's cause, a restore's hold of a terminal that had ended before the restart, and each
+/// Agent provider that joined the startable catalog after a release sealed it.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -1576,15 +1576,19 @@ fn earlier_client_children(context: &mut orchbee_workbench_protocol::TerminalCon
 /// so every Snapshot, Delta and layout event it reads carries each such failure without its cause
 /// and directory. One without `ended-before-restart` would refuse a Presentation held because its
 /// terminal had ended before the restart, so it reads that Presentation without a launch failure,
-/// as one whose terminal has not started. One without `agent-provider-doubao` would refuse an Agent
-/// catalog that names Doubao CLI, so it reads the catalog without its row and Recent entry, as its
-/// own release published it.
+/// as one whose terminal has not started. One without `agent-provider-doubao` would refuse any
+/// answer that names Doubao CLI, so it reads Doubao CLI as its own release did: an Agent catalog
+/// without its row and Recent entry, a Presentation without an Agent start failure of it, no Agent
+/// and no anchor in an identity, and an explanation of its screen as unavailable.
 fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
     use orchbee_workbench_protocol::{
         DeltaChange, PresentationLaunchFailureReason as Failure, WorkbenchPublicationDocument,
     };
-    let execution = if named.launch_failure_cause && named.ended_before_restart {
+    let execution = if named.launch_failure_cause
+        && named.ended_before_restart
+        && named.agent_provider_doubao
+    {
         execution
     } else {
         each_presentation(execution, &mut |presentation| {
@@ -1598,6 +1602,13 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                 && let Some(failure) = &mut presentation.launch_failure
             {
                 failure.forget_cause();
+            }
+            if presentation
+                .agent_start_failure
+                .as_ref()
+                .is_some_and(|failure| !names_provider(named, failure.provider_id.agent().id()))
+            {
+                presentation.agent_start_failure = None;
             }
         })
     };
@@ -1699,6 +1710,45 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                     .retain(|provider| names_provider(named, provider.agent().id()));
             }
             WorkbenchExecution::Response(WorkbenchResponse::AgentCatalog(result))
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(mut result))
+            if !named.agent_provider_doubao =>
+        {
+            use orchbee_agent_observation_protocol::{
+                AgentProcessIdentity as Identity, AgentReportProvider,
+            };
+            use orchbee_workbench_protocol::{PanelAgentFailure, PanelAgentOutcome as Outcome};
+            let names = |provider: AgentReportProvider| {
+                names_provider(named, provider.native_provider_id())
+            };
+            let unnamed = |identity: &mut Identity| {
+                if let Identity::Agent { provider, .. } = identity
+                    && !names(*provider)
+                {
+                    *identity = Identity::None;
+                }
+            };
+            if let Outcome::Explained { explanation, .. } = &result.outcome
+                && AgentReportProvider::lookup(&explanation.explanation.agent)
+                    .is_some_and(|provider| !names(provider))
+            {
+                result.outcome = Outcome::Failed {
+                    reason: PanelAgentFailure::Unavailable,
+                };
+            }
+            match &mut result.outcome {
+                Outcome::Identified {
+                    identity, anchor, ..
+                } => {
+                    unnamed(identity);
+                    if anchor.is_some_and(|anchor| !names(anchor.provider)) {
+                        *anchor = None;
+                    }
+                }
+                Outcome::Explained { explanation, .. } => unnamed(&mut explanation.identity),
+                _ => {}
+            }
+            WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(result))
         }
         execution => execution,
     }

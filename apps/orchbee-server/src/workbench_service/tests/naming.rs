@@ -637,3 +637,206 @@ fn an_agent_catalog_names_a_later_provider_only_to_a_client_that_negotiated_it()
         answer(&earlier)
     );
 }
+
+/// A Presentation names an Agent start failure of a provider that joined the catalog after a
+/// release sealed it, such as Doubao CLI, only to a Client whose handshake answer lists that
+/// provider's capability: one such as 0.1.0-beta.30 refuses a projection that names a provider it
+/// does not know, so it reads that Presentation without the failure, and every other failure stays.
+#[test]
+fn an_agent_start_failure_names_a_later_provider_only_to_a_client_that_negotiated_it() {
+    use orchbee_workbench_protocol::{
+        Navigation, Snapshot, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult,
+    };
+    // A split whose first Panel's terminal failed to start Doubao CLI and whose second Panel's
+    // failed to start Codex.
+    let snapshot = |doubao: bool| {
+        let presentation = |id: char, provider: Option<&str>| {
+            let mut presentation = serde_json::json!({
+                "binding": {
+                    "terminalId": id.to_string().repeat(32),
+                    "workerId": "b".repeat(32),
+                },
+                "customLabel": null,
+                "label": "Shell",
+                "presentationId": id.to_string().repeat(32),
+            });
+            if let Some(provider) = provider {
+                presentation["agentStartFailure"] =
+                    serde_json::json!({ "at": 1, "providerId": provider, "reason": "not-found" });
+            }
+            presentation
+        };
+        let panel = |id: char, primary| {
+            serde_json::json!({
+                "childPresentations": [],
+                "kind": "panel",
+                "panelId": id.to_string().repeat(32),
+                "primaryPresentation": primary,
+            })
+        };
+        let context = serde_json::from_value(serde_json::json!({
+            "groups": [],
+            "tabs": [{
+                "groupId": null,
+                "label": "Shell",
+                "pinned": false,
+                "root": {
+                    "children": [
+                        {
+                            "node": panel('1', presentation('a', doubao.then_some("doubao"))),
+                            "slotId": "6".repeat(32),
+                        },
+                        {
+                            "node": panel('2', presentation('c', Some("codex"))),
+                            "slotId": "5".repeat(32),
+                        },
+                    ],
+                    "kind": "split",
+                    "orientation": "horizontal",
+                    "splitId": "7".repeat(32),
+                },
+                "tabId": "8".repeat(32),
+            }],
+            "terminalContextId": "3".repeat(32),
+        }))
+        .unwrap();
+        WorkbenchExecution::Response(WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
+            outcome: WorkbenchSnapshotOutcome::Available {
+                snapshot: Snapshot {
+                    navigation: Navigation {
+                        directories: Vec::new(),
+                        projects: Vec::new(),
+                        workspaces: Vec::new(),
+                        workspace_order: Vec::new(),
+                        project_order: Vec::new(),
+                    },
+                    protocol_version: ProtocolVersion,
+                    revision: WorkbenchRevision::new(2),
+                    session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
+                    terminal_contexts: vec![context],
+                },
+            },
+        }))
+    };
+    let earlier = Naming {
+        launch_failure_cause: true,
+        ended_before_restart: true,
+        ..Naming::default()
+    };
+    let named = Naming {
+        agent_provider_doubao: true,
+        ..earlier
+    };
+    assert_eq!(named_for_client(snapshot(true), named), snapshot(true));
+    assert_eq!(named_for_client(snapshot(true), earlier), snapshot(false));
+}
+
+/// A process identity or screen explanation names a provider that joined the catalog after a
+/// release sealed it, such as Doubao CLI, only to a Client whose handshake answer lists that
+/// provider's capability. Any other Client reads the answer its own release gave a process it did
+/// not recognize: no Agent and no anchor in an identity, and an unavailable explanation.
+#[test]
+fn an_identity_or_explanation_names_a_later_provider_only_to_a_client_that_negotiated_it() {
+    use orchbee_workbench_protocol::PanelAgentResult;
+    let binding = serde_json::json!({
+        "presentationId": "3".repeat(32),
+        "generation": "4".repeat(32),
+        "hostEpoch": "5".repeat(32),
+        "hostTerminalId": "6".repeat(32),
+    });
+    let answer = |outcome: serde_json::Value| {
+        WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(
+            serde_json::from_value::<PanelAgentResult>(serde_json::json!({
+                "protocolVersion": 1,
+                "requestId": "1".repeat(32),
+                "sessionId": "2".repeat(32),
+                "outcome": outcome,
+            }))
+            .unwrap(),
+        ))
+    };
+    let identified = |identity: serde_json::Value, anchor: serde_json::Value| {
+        answer(serde_json::json!({
+            "kind": "identified",
+            "workbenchRevision": "7",
+            "binding": binding,
+            "identity": identity,
+            "anchor": anchor,
+        }))
+    };
+    let explained = |agent: &str, identity: serde_json::Value| {
+        answer(serde_json::json!({
+            "kind": "explained",
+            "workbenchRevision": "1",
+            "reportRevision": "2",
+            "explanation": {
+                "binding": binding,
+                "view": {
+                    "agent": "Custom Team",
+                    "state": "working",
+                    "authoritySource": null,
+                    "message": null,
+                },
+                "explanation": {
+                    "agent": agent,
+                    "state": "unknown",
+                    "manifestSource": null,
+                    "manifestVersion": null,
+                    "matchedRule": null,
+                    "visibleIdle": false,
+                    "visibleBlocker": false,
+                    "visibleWorking": false,
+                    "skipStateUpdate": false,
+                    "skippedUpdateReason": null,
+                    "fallbackReason": "no-matching-state-evidence",
+                    "evaluatedRules": [],
+                },
+                "sample": {
+                    "frameSequence": "2",
+                    "frameGeneration": "1",
+                    "frameRevision": "0",
+                    "rootPid": 123,
+                    "agentPid": 456,
+                },
+                "identity": identity,
+            },
+        }))
+    };
+    let agent = |provider: &str| serde_json::json!({ "result": "agent", "providerId": provider, "grade": "recognized" });
+    let anchor = |provider: &str| serde_json::json!({ "pid": 4242, "providerId": provider });
+    let none = serde_json::json!({ "result": "none" });
+    let settling = serde_json::json!({ "result": "unknown", "reason": "settling" });
+    let unavailable = answer(serde_json::json!({ "kind": "failed", "reason": "unavailable" }));
+    let named = Naming {
+        agent_provider_doubao: true,
+        ..Naming::default()
+    };
+    for (every, earlier) in [
+        (
+            identified(agent("doubao"), anchor("doubao")),
+            identified(none.clone(), serde_json::Value::Null),
+        ),
+        (
+            identified(settling.clone(), anchor("doubao")),
+            identified(settling, serde_json::Value::Null),
+        ),
+        (
+            identified(agent("codex"), anchor("codex")),
+            identified(agent("codex"), anchor("codex")),
+        ),
+        (explained("doubao", agent("doubao")), unavailable),
+        (
+            explained("codex", agent("doubao")),
+            explained("codex", none),
+        ),
+        (
+            explained("codex", agent("claude-code")),
+            explained("codex", agent("claude-code")),
+        ),
+    ] {
+        assert_eq!(named_for_client(every.clone(), named), every);
+        assert_eq!(named_for_client(every, Naming::default()), earlier);
+    }
+}

@@ -139,7 +139,9 @@ Workspace creation carried did not happen in the current binding's terminal: `at
 milliseconds the Server found it, from 1 through 2^53 − 1, the startable `providerId` the creation
 named, and the closed `reason`, `not-found`, `exited`, `unsupported-shell`, `prompt-unconfirmed` or
 `terminal-too-old`. Its `providerId` uses the same closed startable catalog as the creation's
-`agentStart`, so this schema keeps its own copy of that enum. It requires a binding and follows
+`agentStart`, so this schema keeps its own copy of that enum. One that names `doubao` reaches only a
+Client whose `client-server` answer lists `agent-provider-doubao`; a Server drops it from every
+Snapshot, Delta and layout event for any other Client. It requires a binding and follows
 `agentNotResumed` in everything else: runtime-only, gone with its binding, no timer, one revision per
 fact, shown once while fresh, as the
 [start delivery owner](../../apps/orchbee-server/docs/agent-start-delivery.md#what-clients-show)
@@ -730,8 +732,11 @@ revision, the full binding of the presentation's current Terminal generation, it
 required nullable `anchor` (`{pid, providerId}`, the `AgentProcessAnchor` of the run Panel reports
 attribute to it). An `agent` identity requires an anchor with the same provider; Rust and
 TypeScript check that pairing beyond the JSON shape. Missing membership refuses and an unbound
-presentation is `unbound`. The Server answers both from
-its process identity state under one coordinator lock. This unpublished cohort changes together.
+presentation is `unbound`. A Client whose `client-server` answer lacks `agent-provider-doubao` reads
+Doubao CLI as its own release did: an `agent` identity of it as `none`, an anchor naming it as
+`null`, and an `explain` under its screen rules as `failed` with `unavailable`. The Server answers
+both from its process identity state under one coordinator lock. This unpublished cohort changes
+together.
 
 Compact physical `states` reads accept 0–64 unique presentation IDs and return rows in request order,
 with Workbench/report revisions and a required nullable full binding/sequence/Agent/state snapshot.
