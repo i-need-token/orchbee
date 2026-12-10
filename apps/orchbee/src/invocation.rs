@@ -881,7 +881,7 @@ pub(crate) enum Request {
     ServerStart {
         format: OutputFormat,
     },
-    /// `server restart`: hands this Session to a new Server and Worker of this build; Windows only.
+    /// `server restart`: hands this Session to a new Server and Worker of this build.
     ServerRestart {
         format: OutputFormat,
     },

@@ -180,7 +180,7 @@ orchbee workspace list --format json | ConvertFrom-Json
 
 元数据报告、关注／确认、终端图形、布局导出／应用、通知、配置命令、清单维护、配置重载均可通过帮助发现。部分能力仅支持 Windows；准入与效果细节由已安装语法规定。
 
-`update` 把所在频道的最新版本安装在当前版本旁边；运行中的终端和智能体保持原版本。其 JSON 中 `upToDate` 为 true 表示没有更新的版本，未做任何改动。
+`update` 把所在频道的最新版本安装在当前版本旁边；运行中的终端和智能体继续运行。其 JSON 中 `upToDate` 为 true 表示没有更新的版本，未做任何改动。
 <!-- unreleased -->
 
 channel 选择也可通过帮助发现。`channel set` 保存选择并发起更新，因此应同时检查保存的设置和更新结果。

@@ -6,8 +6,8 @@ impl super::CliText {
         let pair = match code {
             "updated-to" => ("Updated to ", "已更新到 "),
             "complete" => (
-                "Running terminals and Agents keep their version; open Orchbee again to use the new one.",
-                "运行中的终端和智能体保持原版本；重新打开 Orchbee 即可使用新版本。",
+                "Running terminals and Agents keep running; open Orchbee again to use the new one.",
+                "运行中的终端和智能体会继续运行；重新打开 Orchbee 即可使用新版本。",
             ),
             "up-to-date" => ("Up to date: ", "已是最新版本："),
             "window-updated-to" => ("Window updated to ", "窗口程序已更新到 "),
