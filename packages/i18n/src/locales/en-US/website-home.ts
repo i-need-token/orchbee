@@ -5,6 +5,8 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.title': '<lead>Orchestrate all your agents.</lead> <rest>One space.</rest>',
 	'website.home.lead':
 		'Run Claude Code, Codex, Antigravity CLI and 30 more at once, and let them orchestrate each other.',
+	'website.home.starOnGitHub': 'Star on GitHub',
+	'website.home.star': 'Star',
 	'website.home.facts': 'Free and <repo>open source</repo> · Windows · No\u00A0telemetry',
 	'website.home.factsMacos':
 		'Free and <repo>open source</repo> · Windows and macOS · No\u00A0telemetry',
@@ -16,6 +18,7 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.story.steps': 'Steps',
 	'website.home.story.step': 'Step {number}',
 	'website.home.story.dark': 'Dark window',
+	'website.home.story.starLead': 'Like it?',
 	'website.home.story.onePrompt':
 		'<b>One prompt to Claude Code.</b> Three lead Agents, a Tab each, start 48 sub-Agents.',
 	'website.home.story.work':

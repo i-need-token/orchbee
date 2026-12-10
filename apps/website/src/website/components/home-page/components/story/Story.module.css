@@ -1,20 +1,25 @@
-/* The stage is the column's width and as tall as the screen leaves above the 100 px band under it
-   and between 16 px margins, up to a limit. The demo's frame fills it at the page's own scale, so
-   its windows read at their real size, cropped rather than shrunk. */
+/* The stage is the column's width and as tall as the screen leaves under the home page's bar and
+   above the 100 px band under the stage, between 16 px margins, up to a limit. The demo's frame
+   fills it at the page's own scale, so its windows read at their real size, cropped rather than
+   shrunk. */
 .story {
 	composes: homeColumn from '../../../page-shell/PageShell.module.css';
 }
 
-/* With script the stage stays in the middle of the screen while the steps' stretches pass under it. */
+/* With script the stage stays in the middle of what the bar leaves of the screen while the steps'
+   stretches pass under it. */
 :global(html[data-js]) .pin {
 	position: sticky;
-	top: max(
-		var(--ob-ref-length-website-16),
-		calc(
-			(var(--ob-ref-length-website-small-viewport-height) -
-					var(--ob-ref-length-website-story-stage) - var(--ob-ref-length-website-100)) /
-				2
-		)
+	top: calc(
+		var(--ob-ref-length-website-64) +
+			max(
+				var(--ob-ref-length-website-16),
+				calc(
+					(var(--ob-ref-length-website-small-viewport-height) - var(--ob-ref-length-website-64) -
+							var(--ob-ref-length-website-story-stage) - var(--ob-ref-length-website-100)) /
+						2
+				)
+			)
 	);
 }
 
@@ -269,6 +274,27 @@
 .dot[aria-current] {
 	width: var(--ob-ref-length-website-30);
 }
+/* The line that asks for a star stands at the end of the row, before the dark-window button, and
+   rises into view as the story ends. A phone keeps only the link, drawn as its star. */
+.invite {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-length-website-10);
+	margin-left: auto;
+	color: var(--ob-sys-color-website-fg3);
+	font: var(--ob-sys-typography-website-story-invite);
+}
+@keyframes invite {
+	from {
+		opacity: 0;
+		translate: 0 var(--ob-ref-length-website-6);
+	}
+}
+:global(html[data-motion]) .invite {
+	animation: invite var(--ob-sys-motion-duration-website-450)
+		var(--ob-sys-motion-easing-website-settle);
+}
 .dark {
 	display: grid;
 	flex: none;
@@ -315,8 +341,33 @@
 	height: var(--ob-ref-length-website-story-stretch);
 	overflow: hidden;
 }
+/* The opening's stretch is longer, so a visitor who scrolls down to the demo in one go lands in it. */
+:global(html[data-js]) .step:first-child {
+	height: var(--ob-ref-length-website-story-opening-stretch);
+}
+/* Where the home page's bar is lower, the stage rests that much higher. */
+@media (max-width: 48rem), (max-height: 48rem) {
+	:global(html[data-js]) .pin {
+		top: calc(
+			var(--ob-ref-length-website-56) +
+				max(
+					var(--ob-ref-length-website-16),
+					calc(
+						(var(--ob-ref-length-website-small-viewport-height) - var(--ob-ref-length-website-56) -
+								var(--ob-ref-length-website-story-stage) - var(--ob-ref-length-website-100)) /
+							2
+					)
+				)
+		);
+	}
+}
 @media (max-width: 48rem) {
 	.caption {
 		min-height: 2lh;
+	}
+}
+@media (max-width: 40rem) {
+	.ask {
+		display: none;
 	}
 }

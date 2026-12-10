@@ -49,6 +49,7 @@ export class DemoClock {
 		| { readonly kind: 'frame'; readonly value: number }
 		| { readonly kind: 'timeout'; readonly value: ReturnType<typeof globalThis.setTimeout> }
 		| null = null;
+	#hurry = 1;
 	#lastFrame: number | null = null;
 	#now = 0;
 	#order = 0;
@@ -78,6 +79,18 @@ export class DemoClock {
 
 	public set rate(rate: number) {
 		this.#rate = Math.max(1, rate);
+	}
+
+	/**
+	 * How many times faster than its rate the Session plays for the visitor: 1 but while the tour
+	 * hurries a step to its end, which a time-lapse inside the step leaves in force.
+	 */
+	public get hurry(): number {
+		return this.#hurry;
+	}
+
+	public set hurry(hurry: number) {
+		this.#hurry = Math.max(1, hurry);
 	}
 
 	/** Milliseconds of simulated time since the Session began. */
@@ -195,7 +208,7 @@ export class DemoClock {
 				? 0
 				: Math.min(MAXIMUM_FRAME_STEP_MILLISECONDS, time - this.#lastFrame);
 		this.#lastFrame = time;
-		this.#due += Math.max(0, step) * this.#rate;
+		this.#due += Math.max(0, step) * this.#rate * this.#hurry;
 		if (!this.#ticking) {
 			this.#ticking = true;
 			this.#ticks.port2.postMessage(null);

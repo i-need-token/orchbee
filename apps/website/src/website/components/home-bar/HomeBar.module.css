@@ -1,4 +1,23 @@
+/* The bar stays at the top of the screen. It is clear over the top of the page, and once the page
+   scrolls, which activation marks with data-stuck, it stands on a blurred white ground over a line.
+   Without script it always has the ground. The faint lines down the column's edges run through it. */
 .header {
+	composes: edges from '../page-shell/PageShell.module.css';
+	position: sticky;
+	top: 0;
+	z-index: var(--ob-ref-layer-website-navigation);
+	transition:
+		background var(--ob-sys-motion-duration-website-250) var(--ob-sys-motion-easing-website-ease),
+		box-shadow var(--ob-sys-motion-duration-website-250) var(--ob-sys-motion-easing-website-ease);
+}
+.header[data-stuck],
+:global(html:not([data-js])) .header {
+	background: var(--ob-sys-color-website-navigation);
+	-webkit-backdrop-filter: blur(var(--ob-ref-length-website-14));
+	backdrop-filter: blur(var(--ob-ref-length-website-14));
+	box-shadow: inset 0 calc(-1 * var(--ob-ref-length-website-1)) 0 var(--ob-sys-color-website-line);
+}
+.column {
 	composes: homeColumn from '../page-shell/PageShell.module.css';
 }
 .bar {
@@ -6,10 +25,17 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	gap: var(--ob-ref-length-website-12);
 	height: var(--ob-ref-length-website-64);
+}
+.end {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-length-website-8);
 }
 .language {
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	height: var(--ob-ref-length-website-32);
 	padding: 0 var(--ob-ref-length-website-13);
@@ -25,8 +51,43 @@
 	color: var(--ob-sys-color-website-fg);
 	background: var(--ob-sys-color-website-hover-soft);
 }
+.download {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-length-website-7);
+	height: var(--ob-ref-length-website-32);
+	padding: 0 var(--ob-ref-length-website-14);
+	border-radius: var(--ob-ref-length-website-999);
+	background: var(--ob-sys-color-website-fg);
+	color: var(--ob-sys-color-website-on-button);
+	font: var(--ob-sys-typography-website-pill-small);
+	white-space: nowrap;
+	transition: background var(--ob-sys-motion-duration-website-150)
+		var(--ob-sys-motion-easing-website-ease);
+}
+.download:hover {
+	background: var(--ob-sys-color-website-button-hover);
+}
 @media (max-width: 48rem), (max-height: 48rem) {
 	.bar {
 		height: var(--ob-ref-length-website-56);
+	}
+}
+/* A phone draws the Download button as its icon alone, in a circle; its words stay its name. */
+@media (max-width: 40rem) {
+	.download {
+		width: var(--ob-ref-length-website-32);
+		padding: 0;
+	}
+	.download .words {
+		position: absolute;
+		width: var(--ob-ref-length-website-1);
+		height: var(--ob-ref-length-website-1);
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 }

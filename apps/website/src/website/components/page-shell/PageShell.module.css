@@ -107,11 +107,9 @@
 			)
 	);
 }
-/* The home page above its footer. Its bright look draws faint lines down the edges of the column. */
-.home {
-	position: relative;
-}
-.home::before {
+/* The faint lines the home page's bright look draws down the edges of the column, the whole height of
+   a positioned element as wide as the page. */
+.edges::before {
 	content: '';
 	position: absolute;
 	inset-block: 0;
@@ -121,6 +119,11 @@
 	);
 	border-inline: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-stage-edge);
 	pointer-events: none;
+}
+/* The home page under its bar and above its footer. */
+.home {
+	composes: edges;
+	position: relative;
 }
 /* A section of the home page, in the home column. */
 .section {

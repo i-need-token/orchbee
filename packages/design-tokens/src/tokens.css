@@ -1541,6 +1541,7 @@
 	--ob-ref-color-website-bright-line: rgba(10, 10, 11, 0.08);
 	--ob-ref-color-website-bright-line-hover: rgba(10, 10, 11, 0.26);
 	--ob-ref-color-website-bright-line-strong: rgba(10, 10, 11, 0.15);
+	--ob-ref-color-website-bright-navigation: rgba(255, 255, 255, 0.82);
 	--ob-ref-color-website-bright-pressed: rgba(10, 10, 11, 0.06);
 	--ob-ref-color-website-bright-scrim: rgba(10, 10, 11, 0.32);
 	--ob-ref-color-website-bright-stage: #f4f4f6;
@@ -1871,6 +1872,8 @@
 	--ob-sys-typography-website-stage-hint: 400 13.5px / 1.3 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-story-caption: 450 clamp(16px, 1.3vw, 19px) / 1.42
 		var(--ob-ref-font-family-website-sans);
+	/* The question beside the link that asks for a star once the story ends. */
+	--ob-sys-typography-website-story-invite: 450 14px / 1 var(--ob-ref-font-family-website-sans);
 	/* A feature's words under the demo: a bold lead, then the rest in grey. */
 	--ob-sys-typography-website-feature: 450 clamp(17px, 1.35vw, 20px) / 1.4
 		var(--ob-ref-font-family-website-sans);
@@ -1996,9 +1999,12 @@
 	--ob-ref-length-website-stage-radius: clamp(14px, 1.5vw, 22px);
 	/* The scroll that moves the home page's story on by one step. */
 	--ob-ref-length-website-story-stretch: 60svh;
-	/* The story's stage: as tall as the screen leaves above the band under it and between 16 px
-	   margins, up to a limit. */
-	--ob-ref-length-website-story-stage: min(calc(100svh - 132px), 48rem);
+	/* The opening step's longer stretch, so a visitor who scrolls down to the demo in one go lands
+	   in it. */
+	--ob-ref-length-website-story-opening-stretch: 140svh;
+	/* The story's stage: as tall as the screen leaves under the home page's 64 px bar and above the
+	   100 px band under the stage, between 16 px margins, up to a limit. */
+	--ob-ref-length-website-story-stage: min(calc(100svh - 196px), 48rem);
 	/* The narrowest the story lays its demo out: past the desktop app's narrow-window width (731 px),
 	   and as narrow as the demo's frame gets before it shows one window at a time. A phone's stage
 	   crops it to that window's left side, Sidebar and all, rather than show the app's phone layout. */
@@ -2108,6 +2114,7 @@
 	--ob-sys-color-website-line: var(--ob-ref-color-website-bright-line);
 	--ob-sys-color-website-line-hover: var(--ob-ref-color-website-bright-line-hover);
 	--ob-sys-color-website-line-strong: var(--ob-ref-color-website-bright-line-strong);
+	--ob-sys-color-website-navigation: var(--ob-ref-color-website-bright-navigation);
 	--ob-sys-color-website-on-button: var(--ob-ref-color-website-white);
 	--ob-sys-color-website-pressed: var(--ob-ref-color-website-bright-pressed);
 	--ob-sys-color-website-scrim: var(--ob-ref-color-website-bright-scrim);

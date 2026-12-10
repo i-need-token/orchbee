@@ -11,26 +11,36 @@ const STEERING_MILLISECONDS = 2_000;
 
 type DemoCommand =
 	| { readonly command: 'shown'; readonly width: number }
-	| { readonly command: 'step'; readonly step: number }
+	| { readonly command: 'step'; readonly step: number; readonly jump: boolean }
 	| { readonly command: 'theme'; readonly theme: 'dark' | 'light' };
 
 /** The demo's report of where its story stands, or null for any other message. */
-function demoReport(data: unknown): { readonly loading: boolean; readonly step: number } | null {
+function demoReport(
+	data: unknown,
+): { readonly loading: boolean; readonly ended: boolean; readonly step: number } | null {
 	if (typeof data !== 'object' || data === null) return null;
 	if (!('type' in data) || data.type !== MESSAGE_TYPE) return null;
 	if (!('state' in data) || typeof data.state !== 'string') return null;
 	if (!('step' in data) || typeof data.step !== 'number') return null;
 	if (!Number.isInteger(data.step) || data.step < 0) return null;
-	return { loading: data.state === 'loading', step: data.step };
+	const steps = 'steps' in data && typeof data.steps === 'number' ? data.steps : null;
+	return {
+		loading: data.state === 'loading',
+		ended: data.state === 'settled' && data.step === steps,
+		step: data.step,
+	};
 }
 
-// Plays the demo as the visitor scrolls. The stage stays in the middle of the screen while the
-// steps' stretches pass under it: the whole stage coming into view asks for step 1, each stretch
-// after that for the next step, and scrolling back up for the earlier ones; a scroll across several
-// steps asks only for the last, which the demo reaches at once. Nothing takes over the wheel, the
-// keys or touch. The caption and the dots follow the step the demo reports; a dot scrolls to its
-// step's stretch, and the dark-window button switches the window's theme. Under reduced motion the
-// demo shows each step's end, the caption changes without a fade, and a dot jumps.
+// Plays the demo as the visitor scrolls. The stage stays in the middle of what the home page's bar
+// leaves of the screen while the steps' stretches pass under it: the whole stage coming into view
+// asks for step 1, each stretch after that for the next step, and scrolling back up for the earlier
+// ones; a scroll across several steps asks only for the last, which the demo reaches at once. The
+// opening's stretch is longer, and the demo plays the opening to its end, faster, when the scroll
+// moves on before it ends. Nothing takes over the wheel, the keys or touch. The caption and the
+// dots follow the step the demo reports; a dot scrolls to its step's stretch and asks for the step
+// at once, and the dark-window button switches the window's theme. Once the demo has played its
+// last step, the line that asks for a star shows. Under reduced motion the demo shows each step's
+// end, the caption changes without a fade, and a dot jumps.
 export function activateStory({ document, reducedMotion }: ActivationContext): void {
 	const view = document.defaultView;
 	const section = document.querySelector<HTMLElement>('[data-story]');
@@ -43,6 +53,7 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 	const was = section.querySelector<HTMLElement>('[data-story-was]');
 	const controls = section.querySelector<HTMLElement>('[data-story-controls]');
 	const dark = section.querySelector<HTMLButtonElement>('[data-story-dark]');
+	const invite = section.querySelector<HTMLElement>('[data-story-invite]');
 	const stretches = [...section.querySelectorAll<HTMLElement>('[data-story-steps] > li')];
 	const dots = [...section.querySelectorAll<HTMLButtonElement>('[data-story-dot]')];
 	const source = stage?.dataset['storySource'];
@@ -55,6 +66,7 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 		was === null ||
 		controls === null ||
 		dark === null ||
+		invite === null ||
 		source === undefined
 	)
 		return;
@@ -109,32 +121,41 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 		}
 	};
 
-	const ask = (step: number): void => {
+	// The scroll asks for a step as it passes; `jump` asks for it at once, as a dot does, even past
+	// the opening while it plays.
+	const ask = (step: number, jump = false): void => {
 		wanted = step;
 		if (!heard) {
 			// Until the demo answers, the caption follows the scroll.
 			show(step);
 			return;
 		}
-		if (step === sent) return;
+		if (step === sent && !jump) return;
 		sent = step;
-		send({ command: 'step', step });
+		send({ command: 'step', step, jump });
 	};
 
-	/** Where the story stands: the section's top on screen, the stage's resting top, and a stretch. */
-	const measure = (): { top: number; rest: number; stretch: number } => ({
-		top: section.getBoundingClientRect().top,
-		rest: Number.parseFloat(view.getComputedStyle(pin).top) || 0,
-		stretch: stretches[0]?.getBoundingClientRect().height ?? 0,
-	});
+	/**
+	 * Where the story stands: the section's top on screen, the stage's resting top, and how far past
+	 * that rest the scroll is when each step's stretch ends.
+	 */
+	const measure = (): { top: number; rest: number; ends: number[] } => {
+		const start = stretches[0]?.getBoundingClientRect().top ?? 0;
+		return {
+			top: section.getBoundingClientRect().top,
+			rest: Number.parseFloat(view.getComputedStyle(pin).top) || 0,
+			ends: stretches.map((stretch) => stretch.getBoundingClientRect().bottom - start),
+		};
+	};
 
 	const stepAtScroll = (): number => {
-		const { top, rest, stretch } = measure();
+		const { top, rest, ends } = measure();
 		const past = rest - top;
 		const windowShown = top + stage.offsetHeight <= document.documentElement.clientHeight + 1;
 		if (past < 0 && !windowShown) return 0;
-		if (stretch <= 0) return 1;
-		return Math.min(stretches.length, Math.max(1, Math.floor(past / stretch) + 1));
+		if ((ends.at(-1) ?? 0) <= 0) return 1;
+		const passed = ends.filter((end) => past >= end).length;
+		return Math.min(stretches.length, passed + 1);
 	};
 
 	let scheduled = false;
@@ -167,13 +188,15 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 	for (const dot of dots)
 		dot.addEventListener('click', () => {
 			const step = Number(dot.dataset['storyDot']);
-			const { top, rest, stretch } = measure();
+			const { top, rest, ends } = measure();
+			const start = ends[step - 2] ?? 0;
+			const end = ends[step - 1] ?? start;
 			steering = step;
-			ask(step);
+			ask(step, true);
 			view.clearTimeout(steeringTimer);
 			steeringTimer = view.setTimeout(stopSteering, STEERING_MILLISECONDS);
 			view.scrollTo({
-				top: view.scrollY + top - rest + (step - STEP_MIDDLE) * stretch,
+				top: view.scrollY + top - rest + start + (end - start) * STEP_MIDDLE,
 				behavior: reducedMotion ? 'instant' : 'smooth',
 			});
 		});
@@ -194,19 +217,21 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 			tellWidth();
 			send({ command: 'theme', theme: darkWindow ? 'dark' : 'light' });
 			sent = wanted;
-			send({ command: 'step', step: wanted });
+			send({ command: 'step', step: wanted, jump: false });
 		}
 		if (!report.loading) stage.toggleAttribute('data-ready', true);
 		show(report.step);
+		if (report.ended) invite.hidden = false;
 	});
 
-	// The frame opens at the step the scroll already stands at, in the window's theme; the page's
-	// language passes with the address.
+	// The frame opens at the end of the step the scroll already stands at, once that is past the
+	// opening, and otherwise before the opening, which then plays. It opens in the window's theme,
+	// with the page's language in the address.
 	const open = (): void => {
 		if (frame !== null) return;
 		const address = new URL(source, view.location.href);
 		address.searchParams.set('theme', darkWindow ? 'dark' : 'light');
-		if (wanted > 0) address.searchParams.set('step', String(wanted));
+		if (wanted > 1) address.searchParams.set('step', String(wanted));
 		frame = document.createElement('iframe');
 		frame.src = `${address.pathname}${address.search}`;
 		frame.title = stage.dataset['storyTitle'] ?? '';

@@ -1,0 +1,195 @@
+/* An outlined pill in the home page's look, over the small stars around it. */
+.link {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-length-website-9);
+	height: var(--ob-ref-length-website-pill-height);
+	padding: 0 var(--ob-ref-length-website-22);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
+	border-radius: var(--ob-ref-length-website-999);
+	background: var(--ob-sys-color-website-bg);
+	box-shadow: var(--ob-sys-shadow-website-pill-secondary);
+	color: var(--ob-sys-color-website-fg);
+	font: var(--ob-sys-typography-website-pill);
+	white-space: nowrap;
+	transition:
+		background var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease),
+		border-color var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease);
+}
+.link:hover {
+	border-color: var(--ob-sys-color-website-line-hover);
+	background: var(--ob-sys-color-website-hover-faint);
+}
+.small {
+	gap: var(--ob-ref-length-website-7);
+	height: var(--ob-ref-length-website-32);
+	padding: 0 var(--ob-ref-length-website-13);
+	box-shadow: none;
+	font: var(--ob-sys-typography-website-pill-small);
+}
+
+/* The star is drawn in the text's color and turns gold, with a small turn, under the pointer or the
+   keyboard's focus. */
+.star {
+	flex: none;
+	width: var(--ob-ref-length-website-15);
+	height: var(--ob-ref-length-website-15);
+	fill: none;
+	stroke: currentColor;
+	transition:
+		fill var(--ob-sys-motion-duration-website-250) var(--ob-sys-motion-easing-website-ease),
+		stroke var(--ob-sys-motion-duration-website-250) var(--ob-sys-motion-easing-website-ease),
+		transform var(--ob-sys-motion-duration-website-300) var(--ob-sys-motion-easing-website-pop);
+}
+.link:hover .star,
+.link:focus-visible .star {
+	fill: var(--ob-sys-color-website-honey);
+	stroke: var(--ob-sys-color-website-honey);
+	transform: scale(1.15) rotate(-12deg);
+}
+
+/* GitHub's mark, beside the short word; with the star, only on a phone. */
+.mark {
+	display: inline-flex;
+}
+.phoneMark {
+	display: none;
+}
+
+/* Five four-pointed stars in gold just outside the pill, above, beside and below it, each its own
+   size. They show only while they twinkle. */
+.sparkles {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.sparkle {
+	position: absolute;
+	width: var(--ob-ref-length-website-8);
+	height: var(--ob-ref-length-website-8);
+	background: var(--ob-sys-color-website-honey);
+	clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+	opacity: 0;
+	animation-duration: var(--ob-sys-motion-duration-website-1100);
+	animation-timing-function: var(--ob-sys-motion-easing-website-ease-in-out);
+	animation-fill-mode: backwards;
+}
+.first {
+	top: calc(-1 * var(--ob-ref-length-website-12));
+	left: 9%;
+	width: var(--ob-ref-length-website-13);
+	height: var(--ob-ref-length-website-13);
+}
+.second {
+	top: calc(-1 * var(--ob-ref-length-website-8));
+	left: 64%;
+	width: var(--ob-ref-length-website-9);
+	height: var(--ob-ref-length-website-9);
+	animation-delay: var(--ob-sys-motion-duration-website-350);
+	animation-duration: var(--ob-sys-motion-duration-website-1000);
+}
+.third {
+	top: 16%;
+	left: calc(100% + var(--ob-ref-length-website-5));
+	width: var(--ob-ref-length-website-12);
+	height: var(--ob-ref-length-website-12);
+	animation-delay: var(--ob-sys-motion-duration-website-600);
+}
+.fourth {
+	top: calc(100% + var(--ob-ref-length-website-1));
+	left: 34%;
+	width: var(--ob-ref-length-website-10);
+	height: var(--ob-ref-length-website-10);
+	animation-delay: var(--ob-sys-motion-duration-website-200);
+	animation-duration: var(--ob-sys-motion-duration-website-1000);
+}
+.fifth {
+	top: calc(100% - var(--ob-ref-length-website-4));
+	left: 86%;
+	width: var(--ob-ref-length-website-9);
+	height: var(--ob-ref-length-website-9);
+	animation-delay: var(--ob-sys-motion-duration-website-800);
+}
+/* A small link stands close to what follows it in its row, so the star beside it moves above its
+   end instead. */
+.small .third {
+	top: calc(-1 * var(--ob-ref-length-website-10));
+	left: 90%;
+}
+
+@keyframes twinkle {
+	from {
+		opacity: 0;
+		rotate: 0deg;
+		scale: 0;
+	}
+	50% {
+		opacity: var(--ob-ref-opacity-website-100);
+		scale: 1;
+	}
+	to {
+		opacity: 0;
+		rotate: 90deg;
+		scale: 0;
+	}
+}
+
+/* As it appears, once: the stars wait while the link settles in, then twinkle. */
+@keyframes arrive {
+	from,
+	40% {
+		opacity: 0;
+		rotate: 0deg;
+		scale: 0;
+	}
+	70% {
+		opacity: var(--ob-ref-opacity-website-100);
+		scale: 1;
+	}
+	to {
+		opacity: 0;
+		rotate: 90deg;
+		scale: 0;
+	}
+}
+
+:global(html[data-motion]) .link:focus-visible .sparkle {
+	animation-name: twinkle;
+	animation-iteration-count: infinite;
+}
+@media (hover: hover) {
+	:global(html[data-motion]) .link:hover .sparkle {
+		animation-name: twinkle;
+		animation-iteration-count: infinite;
+	}
+}
+@media (hover: none) {
+	:global(html[data-motion]) .arriving .sparkle {
+		animation-name: arrive;
+		animation-duration: var(--ob-sys-motion-duration-website-1500);
+	}
+}
+
+/* A small link on a phone shows GitHub's mark alone, in a circle; its words stay its name. */
+@media (max-width: 40rem) {
+	.small {
+		width: var(--ob-ref-length-website-32);
+		padding: 0;
+	}
+	.small .star {
+		display: none;
+	}
+	.small .phoneMark {
+		display: inline-flex;
+	}
+	.small .words {
+		position: absolute;
+		width: var(--ob-ref-length-website-1);
+		height: var(--ob-ref-length-website-1);
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}

@@ -19,21 +19,29 @@ export const websiteHomeMessages = defineMessages({
 		'Headline of the home page: the slogan over the demo, two short sentences, each on its own line; <lead> marks the first, in bold, and <rest> the second, in grey.',
 	),
 	lead: message('website.home.lead', 'Paragraph under the headline.'),
+	starOnGitHub: message(
+		'website.home.starOnGitHub',
+		'Label of the link that invites the visitor to star the Orchbee repository on GitHub: beside the Download button under the headline, and under the demo once its story ends.',
+	),
+	star: message(
+		'website.home.star',
+		"Short word beside GitHub's mark on the link in the home page's bar that invites the visitor to star the repository on GitHub; the Star on GitHub label, which must contain it, names the link.",
+	),
 	facts: message(
 		'website.home.facts',
-		'Line beside the Download and GitHub buttons while only Windows is published; <repo> marks the words that link to the source repository.',
+		'Line beside the Download and Star on GitHub buttons while only Windows is published; <repo> marks the words that link to the source repository.',
 	),
 	factsMacos: message(
 		'website.home.factsMacos',
-		'Line beside the Download and GitHub buttons once a release offers macOS; <repo> marks the words that link to the source repository.',
+		'Line beside the Download and Star on GitHub buttons once a release offers macOS; <repo> marks the words that link to the source repository.',
 	),
 	factsLinux: message(
 		'website.home.factsLinux',
-		'Line beside the Download and GitHub buttons once a release offers Linux but not macOS; <repo> marks the words that link to the source repository.',
+		'Line beside the Download and Star on GitHub buttons once a release offers Linux but not macOS; <repo> marks the words that link to the source repository.',
 	),
 	factsAll: message(
 		'website.home.factsAll',
-		'Line beside the Download and GitHub buttons once a release offers macOS and Linux; <repo> marks the words that link to the source repository.',
+		'Line beside the Download and Star on GitHub buttons once a release offers macOS and Linux; <repo> marks the words that link to the source repository.',
 	),
 	storyLabel: message(
 		'website.home.story.label',
@@ -50,6 +58,10 @@ export const websiteHomeMessages = defineMessages({
 	storyDark: message(
 		'website.home.story.dark',
 		'Toggle button under the demo that shows its window in the dark theme.',
+	),
+	storyStarLead: message(
+		'website.home.story.starLead',
+		'Short question before the Star on GitHub link that shows under the demo once its story ends.',
 	),
 	storyOnePrompt: message(
 		'website.home.story.onePrompt',

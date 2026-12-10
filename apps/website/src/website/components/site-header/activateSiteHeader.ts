@@ -3,8 +3,9 @@ import type { ActivationContext } from '../../activation';
 // Past this scroll position the bar takes its background.
 const STUCK_AFTER_SCROLL = 8;
 
-// Gives the bar its background once the page scrolls, and shows the menu button that opens the
-// sheet of links at narrow widths. Choosing a link or pressing Escape closes the sheet.
+// Gives the bar its background once the page scrolls: the navigation bar, or the home page's own.
+// The navigation bar's menu button, shown here, opens the sheet of links at narrow widths; choosing a
+// link or pressing Escape closes the sheet.
 export function activateSiteHeader({ document }: ActivationContext): void {
 	const header = document.querySelector<HTMLElement>('[data-site-header]');
 	const view = document.defaultView;

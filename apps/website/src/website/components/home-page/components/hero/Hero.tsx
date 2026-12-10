@@ -15,6 +15,7 @@ import {
 	type Release,
 } from '../../../../release';
 import { Icon } from '../../../icon/Icon';
+import { StarLink } from '../../../star-link/StarLink';
 import styles from './Hero.module.css';
 
 // The line of facts, by the platforms besides Windows the release offers.
@@ -26,9 +27,9 @@ const FACTS = {
 } as const satisfies Record<OfferedPlatforms, unknown>;
 
 // The head of the home page: the slogan in two tones, a line each, the lead, the Download button
-// that opens the download dialog (before a release, the source build), the GitHub button, and the
-// line of facts. It fills the first screen down to the top of the demo, which the story section
-// below it draws.
+// that opens the download dialog (before a release, the source build), the link that asks for a
+// star on GitHub, and the line of facts. It fills the first screen down to the top of the demo,
+// which the story section below it draws.
 export function Hero({
 	locale,
 	release,
@@ -69,10 +70,7 @@ export function Hero({
 							{t(shellMessages.getSource)}
 						</a>
 					)}
-					<a className={styles['pill']} href={REPOSITORY_URL} target='_blank' rel='noreferrer'>
-						<Icon name='github' />
-						GitHub
-					</a>
+					<StarLink label={t(messages.starOnGitHub)} />
 					<p className={styles['facts']}>
 						{t(FACTS[offeredPlatforms(release)], {
 							repo: (chunks: readonly ReactNode[]) => (

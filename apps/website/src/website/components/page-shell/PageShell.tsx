@@ -12,7 +12,8 @@ import styles from './PageShell.module.css';
 
 // The chrome every page shares: the navigation bar, the hexagon lattice behind the top of the page,
 // and the footer. The page's own content goes between them. The home page, in its bright look, has
-// a bar of its own instead of the navigation bar and the lattice.
+// a bar of its own instead of the navigation bar and the lattice, which stays at the top of the
+// screen down to the end of the page.
 export function PageShell({
 	locale,
 	page,
@@ -27,8 +28,8 @@ export function PageShell({
 	if (page === 'home')
 		return (
 			<div className={styles['root']}>
+				<HomeBar locale={locale} page={page} release={release} />
 				<div className={styles['home']}>
-					<HomeBar locale={locale} page={page} />
 					<main id='main'>{children}</main>
 				</div>
 				<SiteFooter locale={locale} page={page} />

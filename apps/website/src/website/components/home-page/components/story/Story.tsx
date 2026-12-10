@@ -2,6 +2,7 @@ import { useOrchbeeIntl, websiteHomeMessages as messages, type OrchbeeLocale } f
 import type { ReactElement, ReactNode } from 'react';
 
 import { Icon } from '../../../icon/Icon';
+import { StarLink } from '../../../star-link/StarLink';
 import styles from './Story.module.css';
 
 // One caption per step of the demo's story, in the story's order.
@@ -26,8 +27,9 @@ const bold = (chunks: readonly ReactNode[]): ReactNode => <strong>{chunks}</stro
 // frames once the section nears the screen; until then, and without script, two quiet panels and
 // windows stand in for them. They settle into place as the page opens. Every caption is a stretch of the
 // scroll: with script the stage stays put while the stretches pass, the step under the screen plays
-// in both windows, and its caption shows under them beside the dots that lead to each step. Without
-// script the captions are a list under the stage.
+// in both windows, and its caption shows under them beside the dots that lead to each step. Once the
+// story has played to its end, a line beside the dots asks for a star on GitHub. Without script the
+// captions are a list under the stage.
 export function Story({ locale }: { locale: OrchbeeLocale }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
@@ -67,6 +69,10 @@ export function Story({ locale }: { locale: OrchbeeLocale }): ReactElement {
 								/>
 							))}
 						</div>
+						<p className={styles['invite']} data-story-invite='' hidden>
+							<span className={styles['ask']}>{t(messages.storyStarLead)}</span>
+							<StarLink label={t(messages.starOnGitHub)} size='small' />
+						</p>
 						<button
 							className={styles['dark']}
 							type='button'

@@ -43,6 +43,12 @@ interface DemoStep {
 	/** Whether it opens a file in the code editor, which then starts while the step before stands. */
 	readonly codeEditor?: boolean;
 	play(cues: DemoCues): Promise<void>;
+	/**
+	 * Whether it plays to its end, faster, when a page that scrolls the story asks for a later step
+	 * while it plays, rather than stopping at once: the opening, which a visitor who scrolls down to
+	 * the demo in one go would otherwise never see.
+	 */
+	readonly whole?: boolean;
 }
 
 /** The Session's story, told in steps over one simulated machine. */
@@ -987,14 +993,16 @@ export function buildDemoStory(
 
 	const steps: DemoStep[] = [
 		{
-			// One prompt: a worktree, a Tab and a lead for each part, and 48 sub-Agents.
+			// One prompt: a worktree, a Tab and a lead for each part, and 48 sub-Agents. The prompt
+			// stands long enough to read before Claude Code takes it.
 			chapter: 0,
+			whole: true,
 			play: async (cues) => {
 				await cues.wait(300);
 				await cues.note(
 					websiteDemoMessages.noteOnePrompt,
 					{ kind: 'panel', presentationId: lead },
-					1_800,
+					2_000,
 				);
 				await cues.press(lead, 'enter');
 				await cues.until(() => port !== null);

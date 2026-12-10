@@ -133,9 +133,13 @@ const ARRIVAL_MILLISECONDS = 360;
 const ARRIVAL_EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 /** The furthest step a framing page may ask for; the story's own count bounds it further. */
 const STEP_LIMIT = 99;
+/** How many times faster a step that plays whole goes on once the framing page asked past it. */
+const HURRY = 3;
 const ParentCommandSchema = z.union([
 	z.object({
 		command: z.literal('step'),
+		/** The page wants the step at once, as a dot asks for it, even past a step that plays whole. */
+		jump: z.boolean().optional(),
 		step: z.number().int().min(0).max(STEP_LIMIT),
 		type: z.literal(MESSAGE_TYPE),
 	}),
@@ -182,8 +186,9 @@ function arrivals(node: Element): Element[] {
  * tour moves on by itself; the step after the one shown plays for the visitor, with the tour's
  * cursor and notes, then stands still at its end. Any other step opens a fresh Session that played
  * ahead to it with no time to see it: back to an earlier step's end, or forward to the start of the
- * step asked for, which then plays. Steps passed quickly never queue. The visitor only watches:
- * neither window takes their pointer or keys.
+ * step asked for, which then plays. Steps passed quickly never queue, except that a step that
+ * plays whole, which the page's scroll asks past, first plays on to its end, faster. The visitor
+ * only watches: neither window takes their pointer or keys.
  */
 export class DemoTour {
 	readonly #listeners = new Set<() => void>();
@@ -224,6 +229,11 @@ export class DemoTour {
 	#goal: number;
 	#hold: number | null = null;
 	#interfaceElement: HTMLElement | null = null;
+	/**
+	 * Whether the goal is wanted at once, which a step that plays whole yields to: always but when the
+	 * framing page's scroll asked for it.
+	 */
+	#jump = true;
 	/** How much of the stage, from its left edge, the framing page shows, when it crops the frame. */
 	#shownWidth: number | null = null;
 	/** How the step playing now is abandoned. */
@@ -421,14 +431,16 @@ export class DemoTour {
 
 	/**
 	 * Asks for the end of step `goal`. The step after the one shown plays; any other opens a fresh
-	 * Session there, which stands before it once `animate` says the step should play.
+	 * Session there, which stands before it once `animate` says the step should play. Unless `jump`
+	 * is false, a step that plays whole stops for it too.
 	 */
-	#setGoal(goal: number, animate?: boolean): void {
+	#setGoal(goal: number, animate?: boolean, jump = true): void {
 		const count = this.#episode?.runtime.story.steps.length ?? STEP_LIMIT;
 		const next = Math.max(0, Math.min(goal, count));
 		const from = this.#building?.steps ?? this.#position;
 		this.#animateJump = animate ?? next > from;
 		this.#goal = next;
+		this.#jump = jump;
 		this.#clearHold();
 		const building = this.#building;
 		if (building !== null && building.steps !== this.#buildTarget()) {
@@ -555,7 +567,15 @@ export class DemoTour {
 			await Promise.race([ended, woken]);
 			this.#wake = null;
 			if (finished) break;
-			if (this.#goal === index + 1 && !this.#disposed) continue;
+			if (!this.#disposed) {
+				// A step that plays whole goes on, faster, past a later step the page's scroll asks for,
+				// and at its own pace again once the page asks for it again.
+				const hurry = step.whole === true && !this.#jump && this.#goal > index + 1;
+				if (hurry || this.#goal === index + 1) {
+					clock.hurry = hurry ? HURRY : 1;
+					continue;
+				}
+			}
 			// Asked for another step: this one stops where it is, and a fresh Session takes over.
 			controller.abort();
 			await ended;
@@ -565,6 +585,7 @@ export class DemoTour {
 		arriving?.disconnect();
 		clock.pause();
 		clock.rate = 1;
+		clock.hurry = 1;
 		this.#stopDrift();
 		if (this.#abandoned || this.#disposed) return;
 		if (failure !== null && !isAbort(failure)) this.#options.view.reportError(failure);
@@ -734,7 +755,8 @@ export class DemoTour {
 		if (!parsed.success) return;
 		const message = parsed.data;
 		if (message.command === 'step') {
-			this.#setGoal(message.step);
+			// The page's scroll lets a step that plays whole finish first; a dot does not wait.
+			this.#setGoal(message.step, undefined, message.jump === true);
 			return;
 		}
 		if (message.command === 'theme') {

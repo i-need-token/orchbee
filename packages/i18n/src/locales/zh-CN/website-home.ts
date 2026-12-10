@@ -7,6 +7,8 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.title': '<lead>所有 Agent，</lead><rest>一处编排。</rest>',
 	'website.home.lead':
 		'Claude Code、Codex、Antigravity CLI 等 30 多种 Agent 同时开工，还能互相调度。',
+	'website.home.starOnGitHub': '在 GitHub 点 Star',
+	'website.home.star': 'Star',
 	'website.home.facts': '免费<repo>开源</repo> · Windows · 不做遥测',
 	'website.home.factsMacos': '免费<repo>开源</repo> · Windows 与 macOS · 不做遥测',
 	'website.home.factsLinux': '免费<repo>开源</repo> · Windows 与 Linux · 不做遥测',
@@ -15,6 +17,7 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.story.steps': '步骤',
 	'website.home.story.step': '第 {number} 步',
 	'website.home.story.dark': '深色窗口',
+	'website.home.story.starLead': '喜欢吗？',
 	'website.home.story.onePrompt':
 		'<b>给 Claude Code 一个提示。</b>三个带队的 Agent 各用一个标签页，共启动 48 个子 Agent。',
 	'website.home.story.work': '<b>每个子 Agent 一个终端。</b>各自把一个模块从 Zig 移植到 Rust。',
