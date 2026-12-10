@@ -159,6 +159,9 @@ pub(super) struct Nodes {
     channels: Mutex<BTreeMap<MachineId, Arc<AtomicBool>>>,
     /// The managed machines' follow of this computer's version.
     follow: Arc<follow::Follow>,
+    /// The move turns of each node's Worker that adopted the node's Hosts, where the Session keeps
+    /// a binding record, with the Session's own Worker id, whose record they write.
+    moves: Option<(Arc<super::checkpoint::NodeTurns>, WorkerId)>,
 }
 
 /// What names the nodes of the Session's machines besides their channels.
@@ -267,7 +270,12 @@ struct ChannelLife {
 impl Nodes {
     /// The Session's remote nodes: named on each machine by `root`'s installation ID and the
     /// Session's ID, drawn now when either is unnamed, and reached through the hub `program`
-    /// starts. None where a name cannot be read, which the log records.
+    /// starts. None where a name cannot be read, which the log records. A node's Worker that
+    /// adopted the node's Hosts gets `moves`' turns.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each argument is a separate owner of the starting Session that the nodes borrow"
+    )]
     pub(super) fn open(
         root: &DataRoot,
         record: &RetainedSessionRecord,
@@ -276,6 +284,7 @@ impl Nodes {
         registry: &Arc<Mutex<WorkerRegistry>>,
         terminals: &Arc<LocalTerminalService>,
         shutdown: &Arc<SessionShutdown>,
+        moves: Option<Arc<super::checkpoint::NodeTurns>>,
     ) -> Option<Arc<Self>> {
         let named = (|| {
             let installation = root.installation_id(fresh()?)?;
@@ -301,6 +310,11 @@ impl Nodes {
                 return None;
             }
         };
+        let worker = registry
+            .lock()
+            .ok()
+            .and_then(|registry| registry.request_handle())
+            .and_then(|handle| super::stop::checkpoint_worker(&handle).ok());
         let nodes = Arc::new_cyclic(|own| Self {
             target: Target {
                 root: root.clone(),
@@ -330,6 +344,7 @@ impl Nodes {
             catalog: Mutex::default(),
             channels: Mutex::default(),
             follow: Arc::new(follow::Follow::new(orchbee_local_runtime::PRODUCT_VERSION)),
+            moves: moves.zip(worker),
         });
         follow::Follow::serve(&nodes);
         Some(nodes)
@@ -617,6 +632,7 @@ impl Nodes {
             Some(Err(_)) => return failed("unavailable".into()),
         };
         let (target, bindings) = node_target(bindings);
+        let adopts = !target.is_none();
         let (sent, outcome) = match send_pages(&adopting, target, bindings, || self.ending()) {
             Adoption::Adopted { sent, outcome } => (sent, outcome),
             Adoption::Ended => return failed("ended".into()),
@@ -727,6 +743,16 @@ impl Nodes {
                     )],
                 );
             }
+        }
+        // A Host the Worker adopted may be older than it, as this computer's update leaves one, so
+        // its terminals move into the Worker's own Host and it drains, as on this computer.
+        if adopts && let Some((moves, session_worker)) = &self.moves {
+            moves.start(
+                machine.as_str(),
+                &handle,
+                &terminals,
+                session_worker.clone(),
+            );
         }
         Ok(handle)
     }

@@ -19,6 +19,7 @@ use std::{thread, time::Duration};
 pub(super) mod autosave;
 mod bindings;
 mod moves;
+pub(super) use moves::NodeTurns;
 
 /// The store a Session's saves publish to and, once the Session runs, the saver that publishes
 /// while it runs.
@@ -33,6 +34,9 @@ pub(super) struct Kept {
     /// The move turns of a Worker that adopted its Hosts, which record each rebinding through the
     /// binding record before the next turn.
     turns: Option<moves::Turns>,
+    /// The move turns of the remote nodes' Workers, which stop with these and start again with
+    /// the saver.
+    nodes: Arc<NodeTurns>,
 }
 
 impl Kept {
@@ -49,6 +53,7 @@ impl Kept {
             self.suppress_initial_empty,
             Arc::clone(&self.bindings),
         )?);
+        self.nodes.resume();
         Ok(())
     }
 
@@ -65,7 +70,13 @@ impl Kept {
             Arc::clone(terminals),
             Arc::clone(&self.bindings),
             worker,
+            true,
         );
+    }
+
+    /// The move turns of the Session's remote nodes' Workers, which write this binding record.
+    pub(super) fn node_turns(&self) -> Arc<NodeTurns> {
+        Arc::clone(&self.nodes)
     }
 
     /// Whether move turns were started for this Session's Worker, even if they ended since.
@@ -73,11 +84,13 @@ impl Kept {
         self.turns.is_some()
     }
 
-    /// Stops the move turns and the background writer; a write in progress returns first.
+    /// Stops the move turns, the remote nodes' as well, and the background writer; a write in
+    /// progress returns first.
     pub(super) fn stop_saver_before(&mut self, deadline: Instant) -> io::Result<()> {
         if let Some(turns) = &self.turns {
             turns.stop();
         }
+        self.nodes.stop();
         match &mut self.saver {
             Some(saver) => saver.stop_before(deadline),
             None => Ok(()),
@@ -250,6 +263,7 @@ pub(super) fn load(
         store,
         saver: None,
         suppress_initial_empty,
+        nodes: Arc::new(NodeTurns::new(Arc::clone(&bindings))),
         bindings,
         turns: None,
     };
@@ -275,15 +289,16 @@ pub(super) fn take(
     // Before this successor serves anything; Workers and terminals name no Project.
     let checkpoint = upgraded(root, &mut store, checkpoint);
     let store = Arc::new(Mutex::new(store));
-    let bindings = bindings::Writer::new(
+    let bindings = Arc::new(Mutex::new(bindings::Writer::new(
         Arc::clone(&store),
         RetainedSessionRecord::retain(root, session)?,
-    );
+    )));
     let kept = Kept {
         store,
         saver: None,
         suppress_initial_empty: false,
-        bindings: Arc::new(Mutex::new(bindings)),
+        nodes: Arc::new(NodeTurns::new(Arc::clone(&bindings))),
+        bindings,
         turns: None,
     };
     Ok((record, kept, checkpoint))

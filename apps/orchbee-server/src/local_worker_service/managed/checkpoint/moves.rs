@@ -9,9 +9,10 @@
 //! after which they never write the record.
 
 use std::{
+    collections::BTreeMap,
     io,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, Weak,
         atomic::{AtomicBool, Ordering},
         mpsc,
     },
@@ -44,13 +45,15 @@ pub(in crate::local_worker_service::managed) struct Turns {
 }
 
 impl Turns {
-    /// Starts the turns of the Worker `handle` names. A thread that cannot start leaves every
-    /// terminal where it runs.
+    /// Starts the turns of the Worker `handle` names, which write the binding record of the
+    /// Session's Worker `worker` and, where `reports` says so, record how they end. A thread that
+    /// cannot start leaves every terminal where it runs.
     pub(super) fn start(
         handle: WorkerRequestHandle,
         terminals: Arc<LocalTerminalService>,
         writer: Arc<Mutex<Writer>>,
         worker: orchbee_workbench_protocol::WorkerId,
+        reports: bool,
     ) -> Option<Self> {
         let placement = WorkerPlacement::of(&handle)?;
         let (wake, wait) = mpsc::channel();
@@ -62,6 +65,7 @@ impl Turns {
             writer,
             worker,
             stopped: Arc::clone(&stopped),
+            reports,
         };
         thread::Builder::new()
             .name("move-turns".into())
@@ -90,6 +94,9 @@ struct Turn {
     writer: Arc<Mutex<Writer>>,
     worker: orchbee_workbench_protocol::WorkerId,
     stopped: Arc<AtomicBool>,
+    /// Whether the Session's `query` reports how these turns end: the Session's own Worker's do,
+    /// and a remote node's Worker's do not.
+    reports: bool,
 }
 
 impl Turn {
@@ -157,7 +164,9 @@ impl Turn {
 
     /// Records that no later turn moves a terminal of this generation.
     fn ended(&self, end: MovesEnd) {
-        self.terminals.record_moves_end(self.placement, end);
+        if self.reports {
+            self.terminals.record_moves_end(self.placement, end);
+        }
     }
 
     /// Writes the binding record: whether it was written, or `None` once the turns stopped.
@@ -177,5 +186,101 @@ impl Turn {
             worker_id: self.placement.worker_id,
             worker_generation: self.placement.generation,
         })
+    }
+}
+
+/// The move turns of the Session's remote nodes' Workers: on each machine, those of the Worker that
+/// serves the node after adopting its Hosts, in place of an earlier generation's. They stop with the
+/// Session's own turns before a capture, so none writes the binding record after it, and start again
+/// with its saver.
+pub(in crate::local_worker_service::managed) struct NodeTurns {
+    writer: Arc<Mutex<Writer>>,
+    state: Mutex<NodeTurnsState>,
+}
+
+#[derive(Default)]
+struct NodeTurnsState {
+    /// Whether the turns stopped until the saver starts again; none begins meanwhile.
+    stopped: bool,
+    machines: BTreeMap<String, NodeTurn>,
+}
+
+/// What one node Worker's turns start from, and those turns while they run.
+struct NodeTurn {
+    handle: WorkerRequestHandle,
+    terminals: Weak<LocalTerminalService>,
+    /// The Session's Worker id, whose binding record the turns write.
+    worker: orchbee_workbench_protocol::WorkerId,
+    turns: Option<Turns>,
+}
+
+impl NodeTurn {
+    fn begin(&mut self, writer: &Arc<Mutex<Writer>>) {
+        self.turns = self.terminals.upgrade().and_then(|terminals| {
+            Turns::start(
+                self.handle.clone(),
+                terminals,
+                Arc::clone(writer),
+                self.worker.clone(),
+                false,
+            )
+        });
+    }
+}
+
+impl NodeTurns {
+    pub(super) fn new(writer: Arc<Mutex<Writer>>) -> Self {
+        Self {
+            writer,
+            state: Mutex::default(),
+        }
+    }
+
+    /// Starts the turns of the node Worker `handle` names, which serves `machine`'s node after
+    /// adopting its Hosts, in place of that machine's earlier ones: at once, unless the Session's
+    /// turns stopped. `worker` is the Session's Worker id.
+    pub(in crate::local_worker_service::managed) fn start(
+        &self,
+        machine: &str,
+        handle: &WorkerRequestHandle,
+        terminals: &Arc<LocalTerminalService>,
+        worker: orchbee_workbench_protocol::WorkerId,
+    ) {
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
+        let mut turn = NodeTurn {
+            handle: handle.clone(),
+            terminals: Arc::downgrade(terminals),
+            worker,
+            turns: None,
+        };
+        if !state.stopped {
+            turn.begin(&self.writer);
+        }
+        // The earlier generation's turns end as they are replaced.
+        state.machines.insert(machine.to_owned(), turn);
+    }
+
+    /// Ends every node's turns as [`Turns::stop`] does; none begins until [`Self::resume`].
+    pub(super) fn stop(&self) {
+        if let Ok(mut state) = self.state.lock() {
+            state.stopped = true;
+            for turn in state.machines.values_mut() {
+                turn.turns = None;
+            }
+        }
+    }
+
+    /// Starts again the turns [`Self::stop`] ended. A generation that no longer serves declines
+    /// the first turn, which ends them.
+    pub(super) fn resume(&self) {
+        if let Ok(mut state) = self.state.lock()
+            && std::mem::replace(&mut state.stopped, false)
+        {
+            for turn in state.machines.values_mut() {
+                turn.begin(&self.writer);
+            }
+        }
     }
 }

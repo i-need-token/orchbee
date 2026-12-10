@@ -493,9 +493,12 @@ brings, or 5 minutes in case the hub's notices ended. The node's next Worker, wh
 the same Worker ID, adopts every Host the node's record registers, which only that Worker reads, so
 the Server names every slot with no process; after this computer's update those can be the older
 Host its predecessor adopted and the one that predecessor started. It adopts them with the bindings
-its predecessor settled, and moved ones are rebound. A Host gone
-while the node's record names a running Keeper, which kept that Host's programs, is recovered
-there as a local Host is: the Worker adopts that Keeper and
+its predecessor settled, and moved ones are rebound. Once that Worker serves, the Server sends it
+[move turns](#managed-worker-replacement) as it sends a replacement, so the terminals of a Host older
+than the Worker move into the Worker's own Host and the older Host drains; `query` does not report
+how a node's turns end, and they stop and start again with the Session's own around a capture. A
+Host gone while the node's record names a running Keeper, which kept that Host's programs, is
+recovered there as a local Host is: the Worker adopts that Keeper and
 [recovers those programs](../orchbee-worker/README.md#replacement-adoption) into a recovery Host in
 that slot, and a Keeper that runs but cannot be adopted fails the attempt as `recovery-failed`, which
 the Server retries. Before that

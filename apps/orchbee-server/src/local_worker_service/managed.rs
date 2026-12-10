@@ -33,9 +33,7 @@ mod stop;
 mod successor;
 pub(super) use successor::{Refused, run as run_successor};
 
-/// Lets `terminals` place work on the Session's remote nodes, where this build runs them, whose
-/// terminals' commands reach `session`'s Client endpoint, and reaches each node of `restored` again
-/// for the terminals the start bound there under the generation it names.
+/// [`configure_moving_nodes`] without moves on the nodes.
 #[expect(
     clippy::too_many_arguments,
     reason = "each argument is a separate owner of the starting Session that the nodes borrow"
@@ -53,10 +51,37 @@ fn configure_nodes(
         crate::terminal_coordinator::WorkerPlacement,
     )>,
 ) {
+    configure_moving_nodes(
+        terminals, shutdown, root, record, session, cohort, registry, restored, None,
+    );
+}
+
+/// Lets `terminals` place work on the Session's remote nodes, where this build runs them, whose
+/// terminals' commands reach `session`'s Client endpoint, and reaches each node of `restored` again
+/// for the terminals the start bound there under the generation it names. `moves`, the node turns
+/// of the Session's checkpoint, moves the terminals of an older Host a node's Worker adopted.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate owner of the starting Session that the nodes borrow"
+)]
+fn configure_moving_nodes(
+    terminals: &Arc<LocalTerminalService>,
+    shutdown: &Arc<SessionShutdown>,
+    root: &orchbee_local_runtime::DataRoot,
+    record: &orchbee_local_runtime::RetainedSessionRecord,
+    session: &ModeCheckedLocalSessionRendezvous,
+    cohort: &Cohort,
+    registry: &Arc<Mutex<WorkerRegistry>>,
+    restored: Vec<(
+        orchbee_workbench_protocol::WorkbenchMachineId,
+        crate::terminal_coordinator::WorkerPlacement,
+    )>,
+    moves: Option<Arc<checkpoint::NodeTurns>>,
+) {
     let program = cohort.executable(CohortArtifact::Client);
     let commands = session.client_socket_path().to_owned();
     if let Some(nodes) = nodes::Nodes::open(
-        root, record, program, commands, registry, terminals, shutdown,
+        root, record, program, commands, registry, terminals, shutdown, moves,
     ) {
         terminals.configure_remote_nodes(Arc::clone(&nodes) as _);
         for (machine, lost) in restored {
@@ -239,7 +264,7 @@ pub(super) fn run(
             return Err(checkpoint::abort_before_launch(worker, carrier, error));
         }
     };
-    configure_nodes(
+    configure_moving_nodes(
         &terminals,
         &shutdown,
         &root,
@@ -248,6 +273,7 @@ pub(super) fn run(
         &cohort,
         &registry,
         pending.take_restored_nodes(),
+        kept.as_ref().map(checkpoint::Kept::node_turns),
     );
     let Some(carrier) = carrier else {
         return Err(checkpoint::abort_before_launch(
