@@ -25,6 +25,15 @@ use std::{
 /// How long a step waits for a child it created and could not record to end.
 const CLEANUP: Duration = Duration::from_secs(5);
 
+/// The hidden helper with which a Session's Server runs that Session's restart through a Client:
+/// `<client> --restart-session <session> [--automatic]`, answering with the
+/// `orchbee.server.restart` document. `--automatic` marks a restart the Server starts by itself
+/// after an activation, which never replaces a Terminal Host. This helper grammar is permanent; a
+/// change adds a new helper name.
+pub const RESTART_SESSION_HELPER: &str = "--restart-session";
+/// The flag of [`RESTART_SESSION_HELPER`] that marks a restart the Server starts by itself.
+pub const RESTART_SESSION_AUTOMATIC: &str = "--automatic";
+
 /// Why a successor Server ended before the Server it replaces answered `prepared`, as its exit code
 /// tells the `orchbee` that requested the restart. Both come from one build.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

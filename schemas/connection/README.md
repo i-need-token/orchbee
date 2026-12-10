@@ -98,10 +98,16 @@ decoders only.
   `ready`, `draining`, and `stopping`.
 - `handover` is the only control request with members besides `environment`. Only a Server may serve
   it, for a restart that keeps terminals; any other acceptor, and a Server that cannot hand its
-  Session over, answers `unsupported`. `step` is `prepare`, `commit`, or `abort`. The result's
-  `state` is `prepared`, `committed`, `aborted`, or `refused`, and its `reason` is `busy`,
-  `background-programs`, `worker-unavailable`, `clients`, `not-recorded`, or `unknown-step`. All
-  three grow like `reason`.
+  Session over, answers `unsupported`. `step` is `prepare`, `commit`, `abort`, or `restart`. The
+  result's `state` is `prepared`, `committed`, `aborted`, `started`, or `refused`, and its `reason`
+  is `busy`, `background-programs`, `worker-unavailable`, `clients`, `not-recorded`, `unavailable`,
+  or `unknown-step`. All three grow like `reason`.
+- A `restart` step asks the Server to run its Session's restart itself, as its restart helper. Its
+  `extensions` hold `client`, the absolute path of the Client the helper runs, and its `ticket`
+  names the request. The Server answers `started` once a run reports to the ticket, joining a run
+  already under way; `unavailable` when it cannot start that Client; and `busy` while its Session
+  stops or once the run reports to eight requests. A Server that predates the step answers
+  `unknown-step`, and one without a lifecycle owner answers `unsupported`.
 - `processes` lists 1 to 258 entries: the answering process first, then for a Server its Worker
   and up to 256 connected Hosts. Each entry has exactly `role`, `productVersion`, `build`,
   `environment`, `pid` (integer from 1 to 4,294,967,295), `state`, `terminals` (integer from 0 to
@@ -155,8 +161,13 @@ decoders only.
   `installing` it; and `machines`, at most 64 objects in machine order, each with exactly
   `machine`, the machine's 32 lowercase hexadecimal ID, and `state`, `queued`, `installing`,
   `installed`, `failed` or `unreachable`. A machine that is offline reads `unreachable`, so
-  `pending` counts only installs that can finish now. A reader that does not know them ignores
-  them.
+  `pending` counts only installs that can finish now. While its restart helper keeps a run that
+  reports to a `restart` request, it adds `restarts`: at most four objects, oldest first, each with
+  `tickets`, the one to eight tickets the run reports to; `automatic`, true for the Server's own
+  move after an activation; `state`, `running` or `ended`; and once ended, `outcome` and, when the
+  run's `orchbee.server.restart` document names them, `reason`, `phase` and `machinesPending`, as
+  that document spells them. `outcome` is `session-too-old` for a Session too old to hand over and
+  `unanswered` for a run that gave no document. A reader that does not know them ignores them.
 
 ## Admission
 

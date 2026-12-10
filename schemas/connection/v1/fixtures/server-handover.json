@@ -16,6 +16,11 @@
 			"payload": "{\"type\":\"handover\",\"environment\":\"orchbee\",\"step\":\"abort\",\"ticket\":\"00000000000000000000000000000000\",\"extensions\":{\"later\":true}}"
 		},
 		{
+			"name": "handover-restart-client",
+			"direction": "initiator",
+			"payload": "{\"type\":\"handover\",\"environment\":\"orchbee\",\"step\":\"restart\",\"ticket\":\"0123456789abcdef0123456789abcdef\",\"extensions\":{\"client\":\"/home/user/.local/share/orchbee/versions/0.1.0/orchbee\"}}"
+		},
+		{
 			"name": "handover-unknown-step",
 			"direction": "initiator",
 			"payload": "{\"type\":\"handover\",\"environment\":\"orchbee\",\"step\":\"rewind\",\"ticket\":\"0123456789abcdef0123456789abcdef\"}"
@@ -34,6 +39,11 @@
 			"name": "handover-result-aborted-extensions",
 			"direction": "acceptor",
 			"payload": "{\"type\":\"handover-result\",\"state\":\"aborted\",\"extensions\":{\"later\":1}}"
+		},
+		{
+			"name": "handover-result-started",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"handover-result\",\"state\":\"started\"}"
 		},
 		{
 			"name": "handover-result-refused-busy",
@@ -64,6 +74,11 @@
 			"name": "handover-result-refused-unknown-step",
 			"direction": "acceptor",
 			"payload": "{\"type\":\"handover-result\",\"state\":\"refused\",\"reason\":\"unknown-step\"}"
+		},
+		{
+			"name": "handover-result-refused-unavailable",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"handover-result\",\"state\":\"refused\",\"reason\":\"unavailable\"}"
 		},
 		{
 			"name": "handover-result-refused-unknown-reason",

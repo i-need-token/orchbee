@@ -109,15 +109,17 @@ pub(super) fn exit_reply(
 pub(super) fn request_handover(
     transport: &mut impl Write,
     environment: EnvironmentName,
-    step: orchbee_connection_handshake::HandoverStep,
-    ticket: orchbee_connection_handshake::HandoverTicket,
+    (step, ticket, extensions): &super::HandoverRequest,
 ) -> Result<(), ConnectClientError> {
     send(
         transport,
         &InitiatorMessage::Request(ControlRequest {
-            kind: RequestKind::Handover { step, ticket },
+            kind: RequestKind::Handover {
+                step: *step,
+                ticket: *ticket,
+            },
             environment,
-            extensions: Extensions::new(),
+            extensions: extensions.clone(),
         }),
     )
 }

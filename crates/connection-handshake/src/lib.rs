@@ -35,8 +35,8 @@ pub use identity::{
 };
 pub use message::{
     AcceptorMessage, Answer, ControlRequest, DrainResult, ExitResult, HandoverOutcome,
-    HandoverRefusal, HandoverResult, HandoverStep, InitiatorMessage, Offer, Rejection,
-    RejectionReason, RequestKind, UnknownRequest, Unsupported,
+    HandoverRefusal, HandoverResult, HandoverStep, InitiatorMessage, Offer, RESTART_CLIENT,
+    Rejection, RejectionReason, RequestKind, UnknownRequest, Unsupported,
 };
 pub use name::{CapabilityName, ContractName, EnvironmentName, RELEASE_ENVIRONMENT, RequestName};
 pub use process::{ProcessRole, ProcessState};

@@ -123,8 +123,7 @@ pub(super) fn exit_before_cancellable(
 pub(super) fn handover_before_cancellable(
     endpoint: &Path,
     environment: EnvironmentName,
-    step: orchbee_connection_handshake::HandoverStep,
-    ticket: orchbee_connection_handshake::HandoverTicket,
+    request: super::HandoverRequest,
     expires_at: Instant,
     wake: Option<BorrowedFd<'_>>,
 ) -> Result<super::HandoverReply, super::SessionStopExchangeError> {
@@ -138,10 +137,10 @@ pub(super) fn handover_before_cancellable(
                 ..deadline
             },
         };
-        handshake::request_handover(&mut transport, environment, step, ticket)?;
+        handshake::request_handover(&mut transport, environment, &request)?;
         submitted = true;
         transport.deadline = deadline;
-        handshake::handover_reply(&mut transport, step, ticket)
+        handshake::handover_reply(&mut transport, request.0, request.1)
     })();
     result.map_err(|failure| super::SessionStopExchangeError {
         failure: translate_wake(failure),

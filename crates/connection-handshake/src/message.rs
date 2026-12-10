@@ -152,6 +152,10 @@ impl From<RequestKind> for RequestName {
     }
 }
 
+/// The `handover` request extension that names, as an absolute path, the Client a `restart` step
+/// runs.
+pub const RESTART_CLIENT: &str = "client";
+
 /// A step of a `handover` request.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum HandoverStep {
@@ -162,15 +166,20 @@ pub enum HandoverStep {
     Commit,
     /// Take back what `prepare` released.
     Abort,
+    /// Run the Session's restart as a helper of the Server: the Server starts the Client the
+    /// request's [`RESTART_CLIENT`] extension names, outside every Job and with the Session's own
+    /// environment, and `ticket` names this request, not a successor, in its `restarts` report.
+    Restart,
     /// A step this build does not know.
     Unknown,
 }
 
 impl HandoverStep {
-    const NAMES: [(Self, &'static str); 4] = [
+    const NAMES: [(Self, &'static str); 5] = [
         (Self::Prepare, "prepare"),
         (Self::Commit, "commit"),
         (Self::Abort, "abort"),
+        (Self::Restart, "restart"),
         (Self::Unknown, "unknown"),
     ];
 
@@ -203,18 +212,21 @@ pub enum HandoverRefusal {
     NotRecorded,
     /// The step is one the Server does not know.
     UnknownStep,
+    /// The Server cannot start the Client a `restart` names.
+    Unavailable,
     /// A reason this build does not know.
     Unknown,
 }
 
 impl HandoverRefusal {
-    const NAMES: [(Self, &'static str); 7] = [
+    const NAMES: [(Self, &'static str); 8] = [
         (Self::Busy, "busy"),
         (Self::BackgroundPrograms, "background-programs"),
         (Self::WorkerUnavailable, "worker-unavailable"),
         (Self::Clients, "clients"),
         (Self::NotRecorded, "not-recorded"),
         (Self::UnknownStep, "unknown-step"),
+        (Self::Unavailable, "unavailable"),
         (Self::Unknown, "unknown"),
     ];
 
@@ -237,15 +249,17 @@ pub(crate) enum HandoverState {
     Prepared,
     Committed,
     Aborted,
+    Started,
     Refused,
     Unknown,
 }
 
 impl HandoverState {
-    const NAMES: [(Self, &'static str); 5] = [
+    const NAMES: [(Self, &'static str); 6] = [
         (Self::Prepared, "prepared"),
         (Self::Committed, "committed"),
         (Self::Aborted, "aborted"),
+        (Self::Started, "started"),
         (Self::Refused, "refused"),
         (Self::Unknown, "unknown"),
     ];
@@ -343,6 +357,8 @@ pub enum HandoverOutcome {
     Committed,
     /// `abort` took back what `prepare` released, or found nothing released.
     Aborted,
+    /// `restart` started its helper, or found one running, which then runs this request too.
+    Started,
     /// The Server refused the step and changed nothing.
     Refused(HandoverRefusal),
     /// A state this build does not know.

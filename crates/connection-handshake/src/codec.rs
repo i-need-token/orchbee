@@ -610,6 +610,7 @@ impl From<&HandoverResult> for WireHandoverResult {
             HandoverOutcome::Prepared => (HandoverState::Prepared, None),
             HandoverOutcome::Committed => (HandoverState::Committed, None),
             HandoverOutcome::Aborted => (HandoverState::Aborted, None),
+            HandoverOutcome::Started => (HandoverState::Started, None),
             HandoverOutcome::Refused(reason) => (HandoverState::Refused, Some(reason)),
             HandoverOutcome::Unknown => (HandoverState::Unknown, None),
         };
@@ -630,6 +631,7 @@ impl TryFrom<WireHandoverResult> for HandoverResult {
             (HandoverState::Prepared, None) => HandoverOutcome::Prepared,
             (HandoverState::Committed, None) => HandoverOutcome::Committed,
             (HandoverState::Aborted, None) => HandoverOutcome::Aborted,
+            (HandoverState::Started, None) => HandoverOutcome::Started,
             (HandoverState::Refused, Some(reason)) => HandoverOutcome::Refused(reason),
             (HandoverState::Unknown, None) => HandoverOutcome::Unknown,
             _ => return Err(DecodeError::Message),

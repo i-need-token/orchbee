@@ -194,8 +194,7 @@ pub(super) fn exit(
 pub(super) fn handover(
     endpoint: &Path,
     environment: orchbee_connection_handshake::EnvironmentName,
-    step: orchbee_connection_handshake::HandoverStep,
-    ticket: orchbee_connection_handshake::HandoverTicket,
+    request: super::HandoverRequest,
     deadline: Instant,
     wake: Option<LocalIo<'_>>,
 ) -> Result<super::HandoverReply, super::SessionStopExchangeError> {
@@ -204,12 +203,12 @@ pub(super) fn handover(
         let mut transport =
             Admission::candidate(connect_stream(endpoint, deadline, wake)?, deadline, wake);
         let exchange = (|| {
-            handshake::request_handover(&mut transport, environment, step, ticket)?;
+            handshake::request_handover(&mut transport, environment, &request)?;
             submitted = true;
             // The Server replies once it has done the step, so the reply is due by the caller's
             // deadline.
             transport.deadline = deadline;
-            handshake::handover_reply(&mut transport, step, ticket)
+            handshake::handover_reply(&mut transport, request.0, request.1)
         })();
         if exchange.is_err()
             && let Some(cancelled) = transport.cancelled

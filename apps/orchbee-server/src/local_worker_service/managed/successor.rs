@@ -609,7 +609,10 @@ fn refusal_of(reason: HandoverRefusal) -> RestartRefusal {
         HandoverRefusal::WorkerUnavailable => RestartRefusal::WorkerUnavailable,
         HandoverRefusal::Clients => RestartRefusal::Clients,
         HandoverRefusal::NotRecorded => RestartRefusal::NotRecorded,
-        HandoverRefusal::UnknownStep | HandoverRefusal::Unknown => RestartRefusal::Unsupported,
+        // `unavailable` answers only a relayed `restart`, never a `prepare`.
+        HandoverRefusal::UnknownStep | HandoverRefusal::Unavailable | HandoverRefusal::Unknown => {
+            RestartRefusal::Unsupported
+        }
     }
 }
 

@@ -1985,6 +1985,12 @@ spelling and its earlier one, with a `-v1` suffix (`_V1` for the variable), the 
 up to 0.1.0-beta.24 know, and whatever hands one to another release's program spells it as that
 release reads it.
 
+`RESTART_SESSION_HELPER` is `--restart-session`, followed by the Session's name as its runtime
+folder spells it and, for the Server's own move after an activation, `RESTART_SESSION_AUTOMATIC`,
+`--automatic`: the words with which a Session's Server runs a Client as its
+[restart helper](../../apps/orchbee-server/README.md#restart-helper). They have one spelling, which
+never changes; a Client that predates them answers them as a usage failure.
+
 `Cohort::artifact_sha256` retains each executable digest from successful admission. Installation provenance compares its declared digests against these observations, so a cohort change between reads cannot be presented as the previously admitted release.
 
 ## Sidebar presentation settings

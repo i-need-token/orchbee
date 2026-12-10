@@ -128,6 +128,13 @@ pub fn exchange_exit_before(
     return admission_deadline::exit_before_cancellable(endpoint, environment, deadline, wake);
 }
 
+/// One `handover` request: its step, its ticket and its extensions.
+type HandoverRequest = (
+    orchbee_connection_handshake::HandoverStep,
+    orchbee_connection_handshake::HandoverTicket,
+    orchbee_connection_handshake::Extensions,
+);
+
 /// What a Server answered one `handover` step.
 #[derive(Clone, Debug, PartialEq)]
 pub enum HandoverReply {
@@ -149,14 +156,55 @@ pub fn exchange_handover_before(
     deadline: std::time::Instant,
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
 ) -> Result<HandoverReply, SessionStopExchangeError> {
+    let request = (
+        step,
+        ticket,
+        orchbee_connection_handshake::Extensions::new(),
+    );
     #[cfg(windows)]
-    return windows_admission::handover(endpoint, environment, step, ticket, deadline, wake);
+    return windows_admission::handover(endpoint, environment, request, deadline, wake);
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     return admission_deadline::handover_before_cancellable(
         endpoint,
         environment,
-        step,
+        request,
+        deadline,
+        wake,
+    );
+}
+
+/// Asks the Server to run the Session's restart that keeps terminals as its helper, with the
+/// Client at the absolute path `client`, under the request identity `ticket`, with one `handover`
+/// control request whose step is `restart`. The Server answers `started` once the helper runs, or
+/// once it found one running that now runs this request too; a Server that cannot start `client`
+/// answers `refused` with `unavailable`, and an older one `unknown-step`.
+pub fn exchange_restart_relay_before(
+    endpoint: &Path,
+    environment: orchbee_connection_handshake::EnvironmentName,
+    ticket: orchbee_connection_handshake::HandoverTicket,
+    client: &str,
+    deadline: std::time::Instant,
+    wake: Option<orchbee_local_ipc::LocalIo<'_>>,
+) -> Result<HandoverReply, SessionStopExchangeError> {
+    let mut extensions = orchbee_connection_handshake::Extensions::new();
+    // The name is a valid capability name, and a string member fits any extensions map.
+    if let Ok(name) = orchbee_connection_handshake::CapabilityName::new(
+        orchbee_connection_handshake::RESTART_CLIENT,
+    ) {
+        let _ = extensions.insert(name, client.into());
+    }
+    let request = (
+        orchbee_connection_handshake::HandoverStep::Restart,
         ticket,
+        extensions,
+    );
+    #[cfg(windows)]
+    return windows_admission::handover(endpoint, environment, request, deadline, wake);
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    return admission_deadline::handover_before_cancellable(
+        endpoint,
+        environment,
+        request,
         deadline,
         wake,
     );

@@ -212,7 +212,8 @@ pub use remote_node::{
 };
 mod successor_record;
 pub use successor_record::{
-    RestartCleared, RestartRefusal, RestartReservation, SuccessorRecord, clear_restart,
+    RESTART_SESSION_AUTOMATIC, RESTART_SESSION_HELPER, RestartCleared, RestartRefusal,
+    RestartReservation, SuccessorRecord, clear_restart,
 };
 mod checkpoint_rotation;
 mod layout_history;

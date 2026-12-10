@@ -160,7 +160,8 @@ impl Restart {
                 Fence::Undecided => (HandoverOutcome::Refused(HandoverRefusal::Busy), None),
             },
             (HandoverStep::Abort, None) => (HandoverOutcome::Aborted, None),
-            (HandoverStep::Unknown, _) => {
+            // The Client endpoint answers a `restart` itself, so none reaches this owner.
+            (HandoverStep::Restart | HandoverStep::Unknown, _) => {
                 (HandoverOutcome::Refused(HandoverRefusal::UnknownStep), None)
             }
         };

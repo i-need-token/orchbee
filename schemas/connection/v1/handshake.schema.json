@@ -99,7 +99,7 @@
 			}
 		},
 		"handover": {
-			"description": "One step of a Server restart for the successor the ticket names; an acceptor that does not serve it answers unsupported.",
+			"description": "One step of a Server restart for the successor the ticket names, or a restart the Server runs as its helper for the request the ticket names; an acceptor that does not serve it answers unsupported.",
 			"type": "object",
 			"additionalProperties": false,
 			"required": ["type", "environment", "step", "ticket"],
@@ -107,7 +107,7 @@
 				"type": { "const": "handover" },
 				"environment": { "$ref": "#/$defs/name" },
 				"step": {
-					"description": "prepare, commit, or abort; a receiver reads any other name as unknown.",
+					"description": "prepare, commit, abort, or restart; a receiver reads any other name as unknown.",
 					"$ref": "#/$defs/name"
 				},
 				"ticket": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
@@ -294,11 +294,11 @@
 			"properties": {
 				"type": { "const": "handover-result" },
 				"state": {
-					"description": "prepared, committed, aborted, or refused; a receiver reads any other name as unknown.",
+					"description": "prepared, committed, aborted, started, or refused; a receiver reads any other name as unknown.",
 					"$ref": "#/$defs/name"
 				},
 				"reason": {
-					"description": "busy, background-programs, worker-unavailable, clients, not-recorded, or unknown-step; a receiver reads any other name as unknown.",
+					"description": "busy, background-programs, worker-unavailable, clients, not-recorded, unknown-step, or unavailable; a receiver reads any other name as unknown.",
 					"$ref": "#/$defs/name"
 				},
 				"extensions": { "$ref": "#/$defs/extensions" }
