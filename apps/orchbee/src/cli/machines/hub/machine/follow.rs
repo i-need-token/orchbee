@@ -6,7 +6,7 @@
 
 use super::{
     ATTEMPT, Context, Effect, Failure, Kind, Machine, Phase, install,
-    install::{PUBLISH, found},
+    install::{PUBLISH, failure, found},
 };
 use crate::cli::machines::hub::sources::Offers;
 use orchbee_connection_handshake::ProductVersion;
@@ -46,22 +46,6 @@ pub(super) struct Staging {
 /// Whether a remote running `running` runs `version` or a newer one.
 fn runs(running: &ProductVersion, version: &ProductVersion) -> bool {
     compare_product_versions(running.as_str(), version.as_str()).is_ge()
-}
-
-/// The failure a helper's `install` outcome other than success names, `downgrade` included.
-pub(super) const fn failure(outcome: Outcome) -> InstallFailure {
-    match outcome {
-        Outcome::VerificationFailed => InstallFailure::VerificationFailed,
-        Outcome::PlatformMismatch => InstallFailure::PlatformMismatch,
-        Outcome::ForeignArchitecture => InstallFailure::ForeignArchitecture,
-        Outcome::StoreUnwritable => InstallFailure::StoreUnwritable,
-        Outcome::DiskFull => InstallFailure::DiskFull,
-        Outcome::InUse => InstallFailure::InUse,
-        Outcome::Busy => InstallFailure::Busy,
-        Outcome::Downgrade => InstallFailure::Downgrade,
-        Outcome::Failed => InstallFailure::Failed,
-        _ => InstallFailure::Unknown,
-    }
 }
 
 impl Machine {

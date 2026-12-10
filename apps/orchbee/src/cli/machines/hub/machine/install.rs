@@ -9,8 +9,8 @@
 //! `docs/machines.md#installing-on-a-machine` owns the rules.
 
 use super::{
-    ATTEMPT, Attempt, Context, Effect, Failure, Machine, PING_INTERVAL, Phase, Program,
-    follow::failure, not_online, time,
+    ATTEMPT, Attempt, Context, Effect, Failure, Machine, PING_INTERVAL, Phase, Program, not_online,
+    time,
 };
 use crate::cli::machines::shared_carrier::other_source;
 use orchbee_connection_handshake::{ProductVersion, SourceCommit};
@@ -172,6 +172,22 @@ pub(super) const fn found(state: &MachineState) -> Option<Failure> {
             cause: Some(NeedsUpdateCause::RemoteTooOld),
         } => Some(Failure::NeedsUpdate(NeedsUpdateCause::RemoteTooOld)),
         _ => None,
+    }
+}
+
+/// The failure a helper's `install` outcome other than success names, `downgrade` included.
+pub(super) const fn failure(outcome: Outcome) -> InstallFailure {
+    match outcome {
+        Outcome::VerificationFailed => InstallFailure::VerificationFailed,
+        Outcome::PlatformMismatch => InstallFailure::PlatformMismatch,
+        Outcome::ForeignArchitecture => InstallFailure::ForeignArchitecture,
+        Outcome::StoreUnwritable => InstallFailure::StoreUnwritable,
+        Outcome::DiskFull => InstallFailure::DiskFull,
+        Outcome::InUse => InstallFailure::InUse,
+        Outcome::Busy => InstallFailure::Busy,
+        Outcome::Downgrade => InstallFailure::Downgrade,
+        Outcome::Failed => InstallFailure::Failed,
+        _ => InstallFailure::Unknown,
     }
 }
 
