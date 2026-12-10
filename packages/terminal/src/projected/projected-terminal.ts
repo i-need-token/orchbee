@@ -714,6 +714,15 @@ type ProjectedVisibleSource =
 	| PackedTerminalTailComposition
 	| PackedTerminalViewport;
 
+/**
+ * Whether a grid's cursor lies on one of its cells. The Host keeps the cursor's place while a
+ * program hides it, so a hidden cursor on the grid still marks that program's input.
+ */
+function cursorOnGrid(metadata: ProjectedTerminalMetadata): boolean {
+	const { column, row } = metadata.cursor;
+	return row >= 0 && row < metadata.rows && column >= 0 && column < metadata.columns;
+}
+
 /** Live metadata seen through a tail window that starts at `startRow`, cursor included. */
 function tailPresentationMetadata(
 	live: ProjectedTerminalMetadata,
@@ -6028,7 +6037,7 @@ export class ProjectedTerminal {
 
 	#syncPreeditPresentation(force = false): void {
 		const state = this.#preeditState;
-		const shouldPresent = state !== undefined && this.#canPresentLiveCursor();
+		const shouldPresent = state !== undefined && this.#canPresentPreedit();
 		if (shouldPresent && state !== undefined) {
 			if (force || !this.#preeditPresented) {
 				this.#renderer?.setPreedit(state.cells, state.selection);
@@ -6041,19 +6050,21 @@ export class ProjectedTerminal {
 		this.#updateInputPosition();
 	}
 
-	#canPresentLiveCursor(): boolean {
-		return (
-			this.#historyPhase === ProjectedHistoryPhase.followingBottom &&
-			this.#visibleStore().metadata?.cursor.visible === true
-		);
+	#canPresentPreedit(): boolean {
+		if (this.#historyPhase !== ProjectedHistoryPhase.followingBottom) return false;
+		const metadata = this.#visibleStore().metadata;
+		return metadata !== null && cursorOnGrid(metadata);
 	}
 
+	/**
+	 * The live grid whose cursor anchors input. The cursor anchors whether it is shown or hidden: a
+	 * program that hides it to draw its own still leaves it at its input, as Orchbee's TUI does with
+	 * the outer cursor, so preedit and the platform candidate window open there, as in Ghostty.
+	 */
 	#inputAnchorMetadata(): ProjectedTerminalMetadata | null {
 		if (this.#historyPhase !== ProjectedHistoryPhase.followingBottom) return null;
-		const visibleMetadata = this.#visibleStore().metadata;
-		if (visibleMetadata !== null) return visibleMetadata.cursor.visible ? visibleMetadata : null;
-		const presentedMetadata = this.#lastPresentedMetadata;
-		return presentedMetadata?.cursor.visible === true ? presentedMetadata : null;
+		const metadata = this.#visibleStore().metadata ?? this.#lastPresentedMetadata ?? null;
+		return metadata !== null && cursorOnGrid(metadata) ? metadata : null;
 	}
 
 	#synchronizeNativeInputAnchor(): void {
@@ -6097,14 +6108,24 @@ export class ProjectedTerminal {
 						metadata.columns,
 						metadata.rows,
 					);
+		// A cropped surface follows only a shown cursor; a hidden one anchors at the nearest cell shown.
+		const crop = this.#liveCrop?.clipped === true ? this.#liveCrop : undefined;
+		const caretColumn = preeditLayout?.caret.column ?? metadata.cursor.column;
+		const caretRow = preeditLayout?.caret.row ?? metadata.cursor.row;
 		const anchor = calculateInputAnchor({
 			canvasLeft: surfaceOffset.left,
 			canvasTop: surfaceOffset.top,
 			cellHeight: metrics.height,
 			cellWidth: metrics.width,
 			columns: metadata.columns,
-			cursorColumn: preeditLayout?.caret.column ?? metadata.cursor.column,
-			cursorRow: preeditLayout?.caret.row ?? metadata.cursor.row,
+			cursorColumn:
+				crop === undefined
+					? caretColumn
+					: Math.min(Math.max(caretColumn, crop.column), crop.column + crop.columns - 1),
+			cursorRow:
+				crop === undefined
+					? caretRow
+					: Math.min(Math.max(caretRow, crop.row), crop.row + crop.rows - 1),
 			elementLeft: 0,
 			elementTop: 0,
 			preeditCaretPixelOffset: this.#preeditCaretPixelOffset,

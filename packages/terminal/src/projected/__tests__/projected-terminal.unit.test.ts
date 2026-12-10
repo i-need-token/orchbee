@@ -218,7 +218,10 @@ function terminalFrame(
 	rowIndices: readonly number[] = text.map((_value, index) => index),
 	scrollbackRows = 0n,
 	frameInteraction: TerminalFrame['interaction'] = interaction,
-	cursor: { readonly column: number; readonly row: number } = { column: 0, row: 0 },
+	cursor: { readonly column: number; readonly row: number; readonly visible?: boolean } = {
+		column: 0,
+		row: 0,
+	},
 	generation = 1n,
 	columns = 2,
 	activeScreen: TerminalFrame['activeScreen'] = ActiveScreen.primary,
@@ -241,7 +244,7 @@ function terminalFrame(
 			column: cursor.column,
 			row: cursor.row,
 			shape: CursorShape.block,
-			visible: true,
+			visible: cursor.visible ?? true,
 			wideTail: false,
 		},
 		currentDirectory: '/tmp',
@@ -2528,6 +2531,49 @@ describe('ProjectedTerminal', () => {
 			);
 		});
 		expect(browser.frames.size).toBe(1);
+		terminal.dispose();
+	});
+
+	it('anchors composition at the cursor a program hides to draw its own', async () => {
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', {});
+		const setPreedit = vi.spyOn(WebGPURenderer.prototype, 'setPreedit');
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			creationId,
+			hostEpoch,
+			labels: { input: 'input', screen: 'screen' },
+			port: { send: () => {} },
+			terminalId,
+		});
+		await terminal.open(browser.root);
+		terminal.applyFrame(
+			terminalFrame('snapshot', 1n, 1n, ['a', 'b'], null, [0, 1], 0n, interaction, {
+				column: 1,
+				row: 1,
+				visible: false,
+			}),
+		);
+		const input = terminal.textarea as unknown as FakeElement & {
+			selectionEnd: number;
+			selectionStart: number;
+		};
+		input.selectionStart = 1;
+		input.selectionEnd = 1;
+
+		input.dispatch('compositionstart', {
+			data: '你',
+			type: 'compositionstart',
+		} as unknown as CompositionEvent);
+
+		expect(setPreedit).toHaveBeenLastCalledWith([{ text: '你', width: 2 }], {
+			start: 2,
+			end: 2,
+		});
+		expect(input.style['left']).toBe('4px');
+		expect(input.style['top']).toBe('16px');
 		terminal.dispose();
 	});
 

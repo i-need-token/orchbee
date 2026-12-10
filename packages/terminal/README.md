@@ -86,7 +86,9 @@ Live preedit is a reversible presentation that begins at the projected Host curs
 row-major order across the visible grid. Narrow and wide cells remain atomic, overflow beyond the
 last visible row is clipped without scrolling or mutating Host state, and the hidden native input
 anchor follows the same wrapped caret inside a positioned helper stacking context so the platform
-IME candidate window remains aligned.
+IME candidate window remains aligned. The Host cursor anchors both whether a program shows it or
+hides it to draw its own, as Ghostty places them; a cropped surface anchors a hidden cursor at the
+nearest cell it shows.
 
 Normal deduplication records are single-use. The first `beforeinput` check consumes the preceding
 key record even when it does not match; matching composition, `beforeinput`, and opposite-source
