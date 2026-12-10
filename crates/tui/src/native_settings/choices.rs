@@ -27,7 +27,7 @@ pub enum Choice {
     MachineCustomColor,
     /// Whether a saved machine is kept on this computer's version, which its page sets in the
     /// machine catalog, not in settings.
-    MachineUpdates(crate::machines::RemoteInstall),
+    MachineUpdates(crate::machine_updates::RemoteInstall),
 }
 
 /// What Add profile adds: a shell installed here, or a system-shell profile to fill in.
@@ -107,8 +107,8 @@ impl Choice {
             Row::AddProfile => &NEW_PROFILE_CHOICES,
             Row::MachineColor => &MACHINE_COLORS,
             Row::MachineUpdates => &[
-                Self::MachineUpdates(crate::machines::RemoteInstall::Managed),
-                Self::MachineUpdates(crate::machines::RemoteInstall::Manual),
+                Self::MachineUpdates(crate::machine_updates::RemoteInstall::Managed),
+                Self::MachineUpdates(crate::machine_updates::RemoteInstall::Manual),
             ],
             Row::Language => &[
                 Self::Locale(SettingsLocale::System),

@@ -93,7 +93,7 @@ pub struct Machine {
     /// The color its name is shown in.
     pub color: crate::machine_color::MachineColor,
     /// Whether Orchbee keeps it on this computer's version or asks before installing there.
-    pub remote_install: crate::machines::RemoteInstall,
+    pub remote_install: crate::machine_updates::RemoteInstall,
     /// Where remote nodes run, this Session's terminals on it, as the interface that shows the
     /// page counts them from its own Session; `None` where it does not count them.
     pub session_terminals: Option<SessionTerminals>,
@@ -218,7 +218,7 @@ pub enum Request {
     /// Keeps the machine on this computer's version, or asks before installing there.
     SetRemoteInstall {
         machine: String,
-        remote_install: crate::machines::RemoteInstall,
+        remote_install: crate::machine_updates::RemoteInstall,
     },
     /// Removes the record, after the Session's release of the machine where it can release one.
     Remove {

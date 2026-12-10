@@ -44,6 +44,7 @@ pub mod machine_refusal;
 pub mod machine_settings;
 pub mod machine_spaces;
 pub mod machine_status;
+pub mod machine_updates;
 pub mod machines;
 pub mod native_settings;
 pub mod notifications;

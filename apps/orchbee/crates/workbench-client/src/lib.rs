@@ -10,13 +10,13 @@ use orchbee_tui::{
     client_view, environment_marker, graphics_surface_port, host_appearance, host_graphics,
     localization, machine_add, machine_capacity, machine_change, machine_color, machine_host_read,
     machine_login, machine_overview, machine_picker, machine_port, machine_question,
-    machine_refusal, machine_settings, machine_status, machines, native_settings, pane_canvas,
-    remembered_answers, session_capabilities, shell_step, startup_directory, terminal_buffer_text,
-    terminal_copy, terminal_grapheme_admission, terminal_graphics, terminal_host_appearance,
-    terminal_input, terminal_links, terminal_notification, terminal_pointer_admission,
-    terminal_projection, terminal_text, terminal_viewport, time, tui_capabilities, tui_hit_map,
-    tui_layout, tui_render, tui_theme, update_status, versioned_records, workbench_port,
-    workbench_projection, workbench_state, worktree_destination,
+    machine_refusal, machine_settings, machine_status, machine_updates, machines, native_settings,
+    pane_canvas, remembered_answers, session_capabilities, shell_step, startup_directory,
+    terminal_buffer_text, terminal_copy, terminal_grapheme_admission, terminal_graphics,
+    terminal_host_appearance, terminal_input, terminal_links, terminal_notification,
+    terminal_pointer_admission, terminal_projection, terminal_text, terminal_viewport, time,
+    tui_capabilities, tui_hit_map, tui_layout, tui_render, tui_theme, update_status,
+    versioned_records, workbench_port, workbench_projection, workbench_state, worktree_destination,
 };
 #[cfg(any(test, feature = "test-support"))]
 use orchbee_tui::{terminal_events, tui_composition, tui_pointer};
@@ -321,9 +321,10 @@ pub mod application {
     pub mod machines {
         pub use crate::machine_color::{MachineColor, Preset};
         pub use crate::machine_store::{Store, hub_target, new_profile_id, still_saved};
+        pub use crate::machine_updates::RemoteInstall;
         pub use crate::machines::{
-            Catalog, Connection, Draft, Edit, Error, LOCAL, Profile, ProfileId, RemoteInstall,
-            default_label, names_this_computer, valid_label, valid_target,
+            Catalog, Connection, Draft, Edit, Error, LOCAL, Profile, ProfileId, default_label,
+            names_this_computer, valid_label, valid_target,
         };
     }
 

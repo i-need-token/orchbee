@@ -3,6 +3,7 @@
 // module-layer: state
 
 use crate::machine_color::MachineColor;
+use crate::machine_updates::RemoteInstall;
 use orchbee_user_settings::session_name::SessionName;
 use serde_json::{Value, json};
 
@@ -92,37 +93,15 @@ fn valid_kind(value: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// Whether Orchbee keeps the machine on this computer's version, installing it there before this
-/// computer moves to it, or asks the person before it installs anything there.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RemoteInstall {
-    Managed,
-    Manual,
-}
-impl RemoteInstall {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Managed => "managed",
-            Self::Manual => "manual",
+/// The person's [`RemoteInstall`] choice, taken out of a profile's `extensions`: Manual only where
+/// [`REMOTE_INSTALL`] says so, since the record's top-level member was written `manual` by default
+/// before any person could choose.
+fn chosen_remote_install(extensions: &mut serde_json::Map<String, Value>) -> RemoteInstall {
+    match extensions.remove(REMOTE_INSTALL) {
+        Some(Value::String(value)) if value == RemoteInstall::Manual.as_str() => {
+            RemoteInstall::Manual
         }
-    }
-    /// The person's choice, taken out of a profile's `extensions`: Manual only where
-    /// [`REMOTE_INSTALL`] says so, since the record's top-level member was written `manual` by
-    /// default before any person could choose.
-    fn chosen(extensions: &mut serde_json::Map<String, Value>) -> Self {
-        match extensions.remove(REMOTE_INSTALL) {
-            Some(Value::String(value)) if value == Self::Manual.as_str() => Self::Manual,
-            _ => Self::Managed,
-        }
-    }
-    /// The value [`Self::as_str`] spells, as the record's top-level member, the receipt and every
-    /// interface's choice carry it.
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "managed" => Some(Self::Managed),
-            "manual" => Some(Self::Manual),
-            _ => None,
-        }
+        _ => RemoteInstall::Managed,
     }
 }
 
@@ -326,7 +305,7 @@ impl Profile {
             .filter(|exact| color.is_none_or(|color| color == exact.legacy()))
             .or(color)
             .unwrap_or_else(default);
-        let remote_install = RemoteInstall::chosen(&mut extensions);
+        let remote_install = chosen_remote_install(&mut extensions);
         if !keys(
             &value,
             &[

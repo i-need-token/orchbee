@@ -7,7 +7,7 @@ use crate::{
     localization::Locale,
     machine_color::MachineColor,
     machine_settings::{Action, Release, Request},
-    machines::RemoteInstall,
+    machine_updates::RemoteInstall,
 };
 use orchbee_machine_protocol::{MAXIMUM_ANSWER_BYTES, wipe};
 use serde_json::Value;

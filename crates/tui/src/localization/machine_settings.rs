@@ -7,7 +7,7 @@ use super::{Locale, RememberText};
 use crate::machine_capacity::{UNKNOWN, gigabyte_number};
 use crate::machine_settings::{Action, Machine, Outcome, SessionTerminals, State};
 use crate::machine_status::Here;
-use crate::machines::RemoteInstall;
+use crate::machine_updates::RemoteInstall;
 use crate::terminal_text::sanitize_terminal_text;
 use orchbee_machine_protocol::capacity::Capacity;
 

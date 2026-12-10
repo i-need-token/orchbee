@@ -584,7 +584,7 @@ impl Editor {
     /// Choosing `remote_install` in the open machine's Updates list asks for it when it differs.
     pub(in crate::native_settings) fn choose_machine_updates(
         &mut self,
-        remote_install: crate::machines::RemoteInstall,
+        remote_install: crate::machine_updates::RemoteInstall,
     ) {
         let State::Open(page) = &self.state else {
             return;
