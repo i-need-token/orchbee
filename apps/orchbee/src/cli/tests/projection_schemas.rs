@@ -23,8 +23,8 @@ fn listed(rows: Vec<crate::agent_projection::Row>, with_client: bool) -> Value {
         .enumerate()
         .map(|(index, row)| Item {
             ordinal: index + 1,
+            handle: crate::cli::agent_projection::handle(&snapshot, &row),
             row,
-            panel_handle: None,
             name: None,
             cwd: None,
             client: with_client.then(|| json!({"canonical":null,"terminal":null})),

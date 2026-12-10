@@ -25,7 +25,7 @@ pub(super) const FAILURE_SCHEMA: &str = "orchbee.cli.failure.agent-projection";
 pub(crate) struct Item {
     pub(super) ordinal: usize,
     pub(super) row: model::Row,
-    pub(super) panel_handle: Option<String>,
+    pub(super) handle: Option<String>,
     pub(super) name: Option<String>,
     pub(super) cwd: Option<String>,
     pub(super) client: Option<Value>,
@@ -285,6 +285,14 @@ pub(super) fn inspection_row(
         .find(|row| identifies(row, target))
         .cloned()
         .ok_or_else(|| failure(FailureKind::NotFound, "target-not-found"))
+}
+/// The handle that selects this row's Agent alone, as `agent prompt` and `agent wait` name it. A
+/// sub-Agent shares its Panel with the main Agent and a Panel selects only its main terminal, so a
+/// child terminal's Agent is named by its own terminal.
+pub(super) fn handle(snapshot: &Snapshot, row: &model::Row) -> Option<String> {
+    row.placement
+        .as_ref()
+        .and_then(|placement| results::presentation_handle(snapshot, &placement.presentation))
 }
 /// A row's name: its own target's first, so a terminal's name wins over its Session's.
 pub(super) fn name(row: &model::Row, names: &[AgentNamedTarget]) -> Option<String> {

@@ -3,11 +3,11 @@
 //! attention per row.
 use super::{
     Failure, FailureKind, Output,
-    agent_projection::{Item, List, classify, confirm, failure, name, read, source},
+    agent_projection::{Item, List, classify, confirm, failure, handle, name, read, source},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
     failure_output, query,
-    results::{self, Projection},
+    results::Projection,
     stale_retry::{Ended, StaleRetry},
     success_output,
 };
@@ -81,39 +81,13 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
             .transpose()?
             .unwrap_or(0);
         let end = (offset + *limit as usize).min(checkpoint.rows.len());
-        let Projection::PanelList(panels) = results::project(
-            &QueryCommand::PanelList {
-                tab: None,
-                workspace: None,
-            },
-            &snapshot,
-        )?
-        else {
-            return Err(classify(Error::Invalid));
-        };
-        let handles = crate::invocation::handles::stable(
-            "panel",
-            &panels
-                .iter()
-                .map(|p| p.panel_id.as_str())
-                .collect::<Vec<_>>(),
-        );
-        let handles = panels
-            .into_iter()
-            .zip(handles)
-            .map(|(p, h)| (p.panel_id, h))
-            .collect::<BTreeMap<_, _>>();
         let mut items = checkpoint.rows[offset..end]
             .iter()
             .cloned()
             .enumerate()
             .map(|(i, row)| Item {
                 ordinal: offset + i + 1,
-                panel_handle: row
-                    .placement
-                    .as_ref()
-                    .and_then(|p| handles.get(&p.panel))
-                    .cloned(),
+                handle: handle(&snapshot, &row),
                 name: name(&row, &names),
                 row,
                 cwd: None,
