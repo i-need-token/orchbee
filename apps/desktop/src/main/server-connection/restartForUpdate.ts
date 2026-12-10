@@ -4,8 +4,15 @@ import { z } from 'zod';
 
 /** A tier read answers from the Server within seconds; this bounds one that hangs. */
 const STATUS_DEADLINE_MILLISECONDS = 15_000;
-/** The restart's successor has its own budget, and the wait for its endpoint follows it. */
-const RESTART_DEADLINE_MILLISECONDS = 120_000;
+/** How long `server restart` waits for managed machines before it restarts anyway. */
+const MACHINES_WAIT_MILLISECONDS = 300_000;
+/** How often the machines' progress is read while the restart waits for them. */
+const MACHINES_PERIOD_MILLISECONDS = 2_000;
+/**
+ * The restart's wait for managed machines, its own 150-second deadline, which covers its successor
+ * and the wait for its endpoint, and a margin for the processes.
+ */
+const RESTART_DEADLINE_MILLISECONDS = MACHINES_WAIT_MILLISECONDS + 150_000 + 15_000;
 
 const RestartTierSchema = z.looseObject({
 	hosts: z
@@ -21,12 +28,24 @@ const RestartTierSchema = z.looseObject({
 
 type RestartTier = z.infer<typeof RestartTierSchema>;
 
-const RestartTierDocumentSchema = z.looseObject({
+const StatusDocumentSchema = z.looseObject({
 	result: z.looseObject({
-		server: z.looseObject({ restart: RestartTierSchema.optional() }),
+		server: z.looseObject({
+			machineUpdates: z.looseObject({ pending: z.number().int().nonnegative() }).optional(),
+			restart: RestartTierSchema.optional(),
+		}),
 	}),
 	schema: z.literal('orchbee.status.server'),
 });
+
+/**
+ * What the restart reads from `status server`: its tier, and how many machines it waits for, which
+ * a read that failed does not know.
+ */
+interface RestartStatus {
+	readonly pending: number | undefined;
+	readonly restart: RestartTier | undefined;
+}
 
 const RestartDocumentSchema = z.looseObject({
 	result: z.looseObject({ outcome: z.string(), reason: z.string().optional() }),
@@ -74,25 +93,36 @@ export interface UpdateRestartRequest {
  * Decides and runs the Session restart a switch to the active version needs, through that version's
  * Client `executable`: the newer side reads the tier with `status server` and restarts with
  * `server restart`, as it also does when `request` says the Session runs an older version than that
- * Client.
+ * Client. While the restart first waits for managed machines to install the version, `onMachines`
+ * hears how many still do whenever that changes, and 0 once none does or the restart settled.
  */
 export async function restartForUpdate(
 	executable: string,
 	sessionArguments: readonly string[],
 	environment: NodeJS.ProcessEnv,
 	{ joins, sessionOlder }: UpdateRestartRequest,
+	onMachines?: (pending: number) => void,
 ): Promise<UpdateRestart> {
-	const restart = await readRestart(executable, sessionArguments, environment);
+	const { pending, restart } = await readStatus(executable, sessionArguments, environment);
 	const hosts = restart?.hosts ?? [];
 	if (hosts.some((host) => host.tier === 'required' && host.moves !== true)) return 'host-required';
 	const tierAsks = restart?.tier === 'recommended' || restart?.tier === 'required';
 	if (joins && !sessionOlder && !tierAsks) return 'not-needed';
+	const machines =
+		onMachines !== undefined && pending !== undefined && pending > 0
+			? watchMachines(
+					pending,
+					async () => (await readStatus(executable, sessionArguments, environment)).pending,
+					onMachines,
+				)
+			: undefined;
 	const outcome = await run(
 		executable,
 		[...sessionArguments, 'server', 'restart', '--format', 'json'],
 		environment,
 		RESTART_DEADLINE_MILLISECONDS,
 	);
+	machines?.stop();
 	const answer = RestartDocumentSchema.safeParse(outcome);
 	if (!answer.success) return 'failed';
 	const { outcome: ended, reason } = answer.data.result;
@@ -105,19 +135,56 @@ function refusalReason(reason: string | undefined): RestartRefused['reason'] {
 	return reason === 'background-programs' || reason === 'clients' ? reason : 'other';
 }
 
-async function readRestart(
+/** The tier and the machines `status server` names; a read that fails knows neither. */
+async function readStatus(
 	executable: string,
 	sessionArguments: readonly string[],
 	environment: NodeJS.ProcessEnv,
-): Promise<RestartTier | undefined> {
+): Promise<RestartStatus> {
 	const document = await run(
 		executable,
 		[...sessionArguments, 'status', 'server', '--format', 'json'],
 		environment,
 		STATUS_DEADLINE_MILLISECONDS,
 	);
-	const answer = RestartTierDocumentSchema.safeParse(document);
-	return answer.success ? answer.data.result.server.restart : undefined;
+	const answer = StatusDocumentSchema.safeParse(document);
+	if (!answer.success) return { pending: undefined, restart: undefined };
+	const { machineUpdates, restart } = answer.data.result.server;
+	return { pending: machineUpdates?.pending ?? 0, restart };
+}
+
+/**
+ * Reports `first`, the machines the restart waits for, then reads the count again every two
+ * seconds and reports each change, for at most the restart's own wait; `stop`, once the restart
+ * settled, reports 0 when any was still pending. A read that fails changes nothing.
+ */
+function watchMachines(
+	first: number,
+	read: () => Promise<number | undefined>,
+	report: (pending: number) => void,
+): { readonly stop: () => void } {
+	let pending = first;
+	let stopped = false;
+	const began = Date.now();
+	report(pending);
+	const watch = async (): Promise<void> => {
+		while (!stopped && pending > 0) {
+			await new Promise((resolve) => setTimeout(resolve, MACHINES_PERIOD_MILLISECONDS));
+			if (stopped) return;
+			const next = Date.now() - began >= MACHINES_WAIT_MILLISECONDS ? 0 : await read();
+			if (stopped || next === undefined || next === pending) continue;
+			pending = next;
+			report(pending);
+		}
+	};
+	void watch();
+	return {
+		stop: () => {
+			if (stopped) return;
+			stopped = true;
+			if (pending > 0) report(0);
+		},
+	};
 }
 
 /** Runs one command and parses its standard output as JSON; anything unreadable is `undefined`. */

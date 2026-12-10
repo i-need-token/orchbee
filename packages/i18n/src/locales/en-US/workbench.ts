@@ -95,6 +95,8 @@ export const enUSWorkbenchMessages = {
 		'Update the Session to Orchbee {version}. Terminals keep running.',
 	'workbench.update.unavailable': "Couldn't update here. Quit Orchbee and open it again.",
 	'workbench.update.waiting': 'This update applies when no terminal is running.',
+	'workbench.update.machines':
+		'Updating Orchbee on {count, plural, one {# machine} other {# machines}}…',
 	'workbench.update.session.updating':
 		'Updating the Session to Orchbee {version}. Terminals keep running.',
 	'workbench.update.session.backgroundPrograms':

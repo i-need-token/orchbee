@@ -1696,6 +1696,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Status notice after Update when the new version cannot join the running terminals yet; it takes effect once no terminal runs.',
 	},
+	updateMachines: {
+		id: 'workbench.update.machines',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.machines'],
+		description:
+			'Status notice after Update while the Session first waits, up to five minutes, for {count} of its remote machines to install the new Orchbee version; the update goes on once they are done.',
+	},
 	updateHostReplacementTitle: {
 		id: 'workbench.update.hostReplacement.title',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.hostReplacement.title'],

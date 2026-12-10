@@ -56,6 +56,11 @@ export interface WorkbenchClientUpdate {
 	 */
 	readonly subscribeWaiting: (listener: () => void) => () => void;
 	/**
+	 * Calls back while a request first waits for the Session's managed machines to install the
+	 * version, with how many still do, and with 0 once none does or the wait ended.
+	 */
+	readonly subscribeMachines?: ((listener: (pending: number) => void) => () => void) | undefined;
+	/**
 	 * Calls back when a requested switch needs a new Terminal Host, which restarts every terminal;
 	 * the window asks the person and answers with {@link answerHostReplacement}.
 	 */

@@ -10,8 +10,9 @@ import type { WorkbenchClientUpdate, WorkbenchUpdateOffer } from '../../workbenc
 /**
  * This document's window-update port: what Main offers, a newer window version or a move of an
  * older Session onto this window's version, or nothing; the request to carry it out with the place
- * the window shows; Main's answer when it has to wait; the place it answers when Main asks for one;
- * and the reload Main asks for once a confirmed Host replacement stopped the Session.
+ * the window shows; Main's answer when it has to wait, and how many managed machines it first waits
+ * for; the place it answers when Main asks for one; and the reload Main asks for once a confirmed
+ * Host replacement stopped the Session.
  */
 export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	#disposed = false;
@@ -19,6 +20,7 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	readonly #failedListeners = new Set<() => void>();
 	readonly #hostReplacementListeners = new Set<() => void>();
 	readonly #listeners = new Set<() => void>();
+	readonly #machinesListeners = new Set<(pending: number) => void>();
 	readonly #port: MessagePort;
 	readonly #readPlace: () => DesktopRelaunchPlace | null;
 	readonly #reload: () => void;
@@ -90,12 +92,18 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		return () => this.#waitingListeners.delete(listener);
 	};
 
+	readonly subscribeMachines = (listener: (pending: number) => void): (() => void) => {
+		this.#machinesListeners.add(listener);
+		return () => this.#machinesListeners.delete(listener);
+	};
+
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
 		this.#failedListeners.clear();
 		this.#hostReplacementListeners.clear();
 		this.#listeners.clear();
+		this.#machinesListeners.clear();
 		this.#waitingListeners.clear();
 		this.#port.close();
 	}
@@ -127,6 +135,10 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		}
 		if (message.data.type === 'desktop-window-update-waiting') {
 			for (const listener of this.#waitingListeners) listener();
+			return;
+		}
+		if (message.data.type === 'desktop-window-update-machines') {
+			for (const listener of this.#machinesListeners) listener(message.data.pending);
 			return;
 		}
 		if (message.data.type === 'desktop-window-update-reload') {

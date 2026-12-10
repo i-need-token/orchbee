@@ -122,6 +122,7 @@ function create(options: {
 		root: string,
 		version: string,
 		request: UpdateRestartRequest,
+		onMachines: (pending: number) => void,
 	) => Promise<UpdateRestart>;
 	readonly restartSession?: (request: UpdateRestartRequest) => Promise<UpdateRestart>;
 	readonly startVersionClient?: (root: string, version: string) => Promise<ServerStartAnswer>;
@@ -218,7 +219,12 @@ describe('DesktopWindowUpdate', () => {
 
 	it('switches once the new version restarted a Session it could not join', async () => {
 		const restartForVersion = vi.fn<
-			(root: string, version: string, request: UpdateRestartRequest) => Promise<UpdateRestart>
+			(
+				root: string,
+				version: string,
+				request: UpdateRestartRequest,
+				onMachines: (pending: number) => void,
+			) => Promise<UpdateRestart>
 		>(() => Promise.resolve('restarted'));
 		const { onJoinable, update } = create({
 			active: '0.3.0',
@@ -230,10 +236,12 @@ describe('DesktopWindowUpdate', () => {
 		update.serve(document.port, document.focus);
 		document.request('0.3.0', PLACE);
 		await settle();
-		expect(restartForVersion).toHaveBeenCalledWith(ROOT, '0.3.0', {
-			joins: false,
-			sessionOlder: false,
-		});
+		expect(restartForVersion).toHaveBeenCalledWith(
+			ROOT,
+			'0.3.0',
+			{ joins: false, sessionOlder: false },
+			expect.any(Function),
+		);
 		expect(onJoinable).toHaveBeenCalledWith('0.3.0', PLACE);
 	});
 

@@ -78,18 +78,24 @@ export interface DesktopWindowUpdateOptions {
 	readonly recordEvent: DesktopDiagnosticRecorder;
 	/**
 	 * Through the bundled Client of window version `version`, restarts the Session's Server and Worker
-	 * when that version asks for it or cannot join (`joins` false), keeping every terminal.
+	 * when that version asks for it or cannot join (`joins` false), keeping every terminal;
+	 * `onMachines` hears how many managed machines the restart first waits for.
 	 */
 	readonly restartForVersion: (
 		desktopRoot: string,
 		version: string,
 		request: UpdateRestartRequest,
+		onMachines: (pending: number) => void,
 	) => Promise<UpdateRestart>;
 	/**
 	 * Through this window's own Client, restarts the Session's Server and Worker onto this window's
-	 * version, keeping every terminal.
+	 * version, keeping every terminal; `onMachines` hears how many managed machines the restart first
+	 * waits for.
 	 */
-	readonly restartSession: (request: UpdateRestartRequest) => Promise<UpdateRestart>;
+	readonly restartSession: (
+		request: UpdateRestartRequest,
+		onMachines: (pending: number) => void,
+	) => Promise<UpdateRestart>;
 	/** Runs `server start --format json` through the bundled Client of window version `version`. */
 	readonly startVersionClient: (desktopRoot: string, version: string) => Promise<ServerStartAnswer>;
 	/** This window stays after `askToLeave` let it leave, so its next leave asks again. */
@@ -230,10 +236,13 @@ export class DesktopWindowUpdate {
 		try {
 			this.#setSession({ sessionVersion, state: 'updating' });
 			const restart = await this.#options
-				.restartSession({
-					joins: answer.negotiatedCapabilities.includes(COMPATIBILITY_WINDOW),
-					sessionOlder: true,
-				})
+				.restartSession(
+					{
+						joins: answer.negotiatedCapabilities.includes(COMPATIBILITY_WINDOW),
+						sessionOlder: true,
+					},
+					this.#reportMachines,
+				)
 				.catch((): UpdateRestart => 'failed');
 			if (this.#disposed) return;
 			this.#settleSession(sessionVersion, restart);
@@ -260,7 +269,7 @@ export class DesktopWindowUpdate {
 		this.#checking = true;
 		try {
 			const restart = await this.#options
-				.restartSession({ joins: false, sessionOlder: true })
+				.restartSession({ joins: false, sessionOlder: true }, this.#reportMachines)
 				.catch((): UpdateRestart => 'failed');
 			const restarted = restart === 'restarted';
 			this.#options.recordEvent(
@@ -395,6 +404,17 @@ export class DesktopWindowUpdate {
 		const served = this.#placeTarget();
 		return served === undefined ? Promise.resolve(null) : this.#requestPlace(served);
 	}
+
+	/**
+	 * Tells every open document how many managed machines a restart still waits for, 0 once none
+	 * does; each document shows it in its notice.
+	 */
+	readonly #reportMachines = (pending: number): void => {
+		if (this.#disposed) return;
+		for (const served of this.#ports) {
+			if (served.open) served.port.postMessage({ pending, type: 'desktop-window-update-machines' });
+		}
+	};
 
 	/** The served document a place is asked of: the one whose window has focus, else the latest focused. */
 	#placeTarget(): ServedPort | undefined {
@@ -598,7 +618,7 @@ export class DesktopWindowUpdate {
 	): Promise<'host-required' | 'ready' | 'waiting'> {
 		const joins = answer?.negotiatedCapabilities.includes(COMPATIBILITY_WINDOW) === true;
 		const restart = await this.#options
-			.restartForVersion(root, version, { joins, sessionOlder: false })
+			.restartForVersion(root, version, { joins, sessionOlder: false }, this.#reportMachines)
 			.catch((): UpdateRestart => 'failed');
 		if (this.#disposed) return 'waiting';
 		if (restart === 'restarted') {
@@ -726,7 +746,7 @@ export class DesktopWindowUpdate {
 		try {
 			this.#setSession({ sessionVersion, state: 'updating' });
 			const restart = await this.#options
-				.restartSession({ joins: true, sessionOlder: true })
+				.restartSession({ joins: true, sessionOlder: true }, this.#reportMachines)
 				.catch((): UpdateRestart => 'failed');
 			if (this.#disposed) return;
 			if (this.#settleSession(sessionVersion, restart) || !served.open) return;

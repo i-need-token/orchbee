@@ -68,7 +68,9 @@ const DesktopWindowUpdateOfferSchema = z.discriminatedUnion('kind', [
  * Session offer names, or that launching the newer window failed; after a request whose Terminal
  * Host must be replaced, the question the page asks before every terminal restarts; once a
  * confirmed replacement stopped the Session for this window's own version, that the page loads
- * again, which starts the Session; or a request for the place the window shows, which the page
+ * again, which starts the Session; while a requested switch or Session move first waits for the
+ * Session's managed machines to install the version, how many still do (`pending`), and 0 once
+ * none does or the wait ended; or a request for the place the window shows, which the page
  * answers with a reply naming the same `requestId`.
  */
 export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type', [
@@ -77,6 +79,10 @@ export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type',
 		type: z.literal('desktop-window-update-offered'),
 	}),
 	z.strictObject({ type: z.literal('desktop-window-update-waiting') }),
+	z.strictObject({
+		pending: z.number().int().nonnegative(),
+		type: z.literal('desktop-window-update-machines'),
+	}),
 	z.strictObject({ type: z.literal('desktop-window-update-reload') }),
 	z.strictObject({ type: z.literal('desktop-window-update-failed') }),
 	z.strictObject({ type: z.literal('desktop-window-update-host-replacement') }),

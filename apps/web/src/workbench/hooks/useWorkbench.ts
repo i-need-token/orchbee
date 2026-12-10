@@ -962,6 +962,7 @@ export function useWorkbench({
 		registrationScope: hostActionScope ?? actions.scope,
 		reportSessionUpdate: authorityNotice.reportSessionUpdate,
 		reportUnavailable: authorityNotice.reportUpdateUnavailable,
+		reportUpdatingMachines: authorityNotice.reportUpdatingMachines,
 		reportWaiting: authorityNotice.reportUpdateWaiting,
 		runtime: actionRuntime,
 		scope: actions.scope,

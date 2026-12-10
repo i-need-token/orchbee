@@ -457,19 +457,21 @@ function createWindowUpdate(): DesktopWindowUpdate {
 		readSessionMoves: () =>
 			readSessionMoves(resolveClientExecutable(), sessionArguments(), resolveClientEnvironment()),
 		recordEvent,
-		restartForVersion: (root, version, request) =>
+		restartForVersion: (root, version, request, onMachines) =>
 			restartForUpdate(
 				path.join(versionCohort(root, version), clientName),
 				sessionArguments(),
 				resolveClientEnvironment(),
 				request,
+				onMachines,
 			),
-		restartSession: (request) =>
+		restartSession: (request, onMachines) =>
 			restartForUpdate(
 				resolveClientExecutable(),
 				sessionArguments(),
 				resolveClientEnvironment(),
 				request,
+				onMachines,
 			),
 		startVersionClient: (root, version) =>
 			readServerStartAnswer(

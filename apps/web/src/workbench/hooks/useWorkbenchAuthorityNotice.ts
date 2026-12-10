@@ -81,6 +81,11 @@ export interface WorkbenchAuthorityNoticeView {
 	readonly reportUpdateUnavailable: () => void;
 	/** Update could not switch yet; the TUI says the same. */
 	readonly reportUpdateWaiting: () => void;
+	/**
+	 * Update first waits for `pending` managed machines to install the version, until it changes;
+	 * 0 withdraws what it said. The TUI says the same.
+	 */
+	readonly reportUpdatingMachines: (pending: number) => void;
 	/** A folder field now shows why its folder was refused, so the status line no longer says it. */
 	readonly withdrawDirectoryRefusal: () => void;
 }
@@ -496,6 +501,19 @@ export function useWorkbenchAuthorityNotice(
 	const reportUpdateWaiting = useMemoizedFn(() => {
 		setNotice({ descriptor: workbenchMessages.updateWaiting, lifetime: 'timed' });
 	});
+	const reportUpdatingMachines = useMemoizedFn((pending: number) => {
+		if (pending === 0) {
+			setNotice((current) =>
+				current?.descriptor === workbenchMessages.updateMachines ? null : current,
+			);
+			return;
+		}
+		setNotice({
+			descriptor: workbenchMessages.updateMachines,
+			lifetime: 'until-replaced',
+			values: { count: pending },
+		});
+	});
 	const reportTerminalsRestartFailed = useMemoizedFn((count: number, version: string) => {
 		setNotice({
 			descriptor: workbenchMessages.updateTerminalsLeftFailed,
@@ -609,6 +627,7 @@ export function useWorkbenchAuthorityNotice(
 		reportTerminalsRestartFailed,
 		reportUpdateUnavailable,
 		reportUpdateWaiting,
+		reportUpdatingMachines,
 		withdrawDirectoryRefusal,
 	};
 }

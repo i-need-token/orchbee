@@ -353,6 +353,7 @@ async function run(
 		subscribe: windowUpdate.subscribe,
 		subscribeFailed: windowUpdate.subscribeFailed,
 		subscribeHostReplacement: windowUpdate.subscribeHostReplacement,
+		subscribeMachines: windowUpdate.subscribeMachines,
 		subscribeWaiting: windowUpdate.subscribeWaiting,
 	};
 

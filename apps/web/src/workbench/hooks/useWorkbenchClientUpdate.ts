@@ -34,6 +34,11 @@ interface UseWorkbenchClientUpdateOptions {
 	readonly reportUnavailable: () => void;
 	/** Shows that the update waits until no terminal runs, in the window's status notice. */
 	readonly reportWaiting: () => void;
+	/**
+	 * Shows how many managed machines the update first waits for, in the window's status notice; 0
+	 * withdraws it.
+	 */
+	readonly reportUpdatingMachines: (pending: number) => void;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 	/** Suppresses the window notice on async launch failure while Settings presents its own. */
@@ -55,6 +60,7 @@ export function useWorkbenchClientUpdate({
 	registrationScope,
 	reportSessionUpdate,
 	reportUnavailable,
+	reportUpdatingMachines,
 	reportWaiting,
 	runtime,
 	scope,
@@ -89,6 +95,17 @@ export function useWorkbenchClientUpdate({
 				else reportWaiting();
 			}),
 		[clientUpdate, reportSessionUpdate, reportWaiting],
+	);
+	React.useEffect(
+		() =>
+			clientUpdate?.subscribeMachines?.((pending) => {
+				// Once no machine holds it, a Session move says again that it runs.
+				const current = clientUpdate.getSnapshot();
+				if (pending === 0 && current?.kind === 'session' && current.state === 'updating') {
+					reportSessionUpdate(current);
+				} else reportUpdatingMachines(pending);
+			}),
+		[clientUpdate, reportSessionUpdate, reportUpdatingMachines],
 	);
 	React.useEffect(() => {
 		if (suppressFailureNotice) return undefined;

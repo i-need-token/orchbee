@@ -281,6 +281,12 @@ Meanwhile the page's notice says the Session is updating, and Update hides. The 
 document's connection as any Server end does, and the window reloads once the new Server serves the
 Session, as [Server connection](#server-connection) describes.
 
+This restart, and a window switch's, first waits up to five minutes while the Session's managed
+machines install the version. Main reads how many still do from `status server`'s `machineUpdates`
+every two seconds and sends the count over each document's window-update port. The page's notice
+says Updating Orchbee on {n} machines… until none does; a move's notice then says again that the
+Session is updating.
+
 A restart the Session refuses, or one that fails, leaves it on the older version. The window-update
 port then offers the move, and the page shows Update in the sidebar footer and About with a notice
 that names why it waits: a configured command or plugin job runs, an older Client that cannot

@@ -92,6 +92,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.sidebar.items.updateSessionTooltip': '将会话更新到 Orchbee {version}，终端继续运行。',
 	'workbench.update.unavailable': '无法在此更新。请退出 Orchbee 后重新打开。',
 	'workbench.update.waiting': '此更新将在没有终端运行时生效。',
+	'workbench.update.machines': '正在更新 {count} 台机器上的 Orchbee…',
 	'workbench.update.session.updating': '正在将会话更新到 Orchbee {version}，终端继续运行。',
 	'workbench.update.session.backgroundPrograms':
 		'会话仍在运行 Orchbee {sessionVersion}，因为其中有配置命令或插件任务正在运行。等它结束后点击“更新”。',
