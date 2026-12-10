@@ -22,6 +22,10 @@ pub(super) struct SessionRestart {
     restart: Restart,
     /// Whether the Session's Server moves it onto the active release by itself.
     moves: bool,
+    /// Whether a `server restart` typed where this command runs would be refused: its Server does
+    /// not run a person's restart itself, so the command would, from a Job that keeps its new
+    /// Server.
+    outside: bool,
 }
 
 impl SessionRestart {
@@ -37,6 +41,7 @@ impl SessionRestart {
                 &self.name,
                 self.restart.tier == Tier::Required,
                 self.moves,
+                self.outside,
             )
         })
     }
@@ -57,6 +62,7 @@ pub(super) fn observe(wake: Option<orchbee_local_ipc::LocalIo<'_>>) -> Vec<Sessi
     let Ok(entries) = SessionCatalog::list(&base, &root, deadline) else {
         return Vec::new();
     };
+    let kept = in_kept_job();
     entries
         .into_iter()
         .filter(|entry| !entry.deleting && !entry.unreadable && !entry.conflicted)
@@ -69,10 +75,17 @@ pub(super) fn observe(wake: Option<orchbee_local_ipc::LocalIo<'_>>) -> Vec<Sessi
             Some(SessionRestart {
                 name: entry.name.as_str().to_owned(),
                 moves: moves_itself(&result, &restart),
+                outside: kept && !crate::cli::server_restart::relays(&result),
                 restart,
             })
         })
         .collect()
+}
+
+/// Whether this command runs in a Job that keeps its processes, so that a `server restart` typed
+/// here and run by itself would be refused: an Orchbee terminal on Windows.
+fn in_kept_job() -> bool {
+    cfg!(windows) && std::env::var_os("ORCHBEE_TERMINAL_ID").is_some_and(|id| !id.is_empty())
 }
 
 /// Whether the Server the answer `result` names moves its Session onto the active release by

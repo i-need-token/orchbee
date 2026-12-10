@@ -265,9 +265,9 @@ pub use rendezvous::{
     MAXIMUM_HOSTS, ModeCheckedLocalSessionRendezvous, ModeCheckedSessionLock, RendezvousError,
     SessionHolderObservation, SessionLifetimeObservation, SessionScope, acquire_past_probes,
 };
-#[cfg(windows)]
-pub use retained_child::JobPlacement;
 pub use retained_child::RetainedChild;
+#[cfg(windows)]
+pub use retained_child::{JobDeparture, JobKept, JobPlacement};
 
 /// Spawns an exact cohort executable with inherited environment, no inherited
 /// stdio or handles, and a neutral working directory (the system directory on

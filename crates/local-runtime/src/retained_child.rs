@@ -10,4 +10,4 @@ mod windows;
 #[cfg(unix)]
 pub use unix::RetainedChild;
 #[cfg(windows)]
-pub use windows::{JobPlacement, RetainedChild};
+pub use windows::{JobDeparture, JobKept, JobPlacement, RetainedChild};

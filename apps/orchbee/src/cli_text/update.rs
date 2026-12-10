@@ -258,11 +258,22 @@ impl super::CliText {
         name: &str,
         required: bool,
         moves: bool,
+        outside: bool,
     ) -> String {
         let option = if name == "default" {
             String::new()
         } else {
             format!(" --session {name}")
+        };
+        let run = match (self.locale, outside) {
+            (Locale::EnUs, false) => format!("run `orchbee server restart{option}`"),
+            (Locale::EnUs, true) => {
+                format!("run `orchbee server restart{option}` outside an Orchbee terminal")
+            }
+            (Locale::ZhCn, false) => format!("运行 `orchbee server restart{option}`"),
+            (Locale::ZhCn, true) => {
+                format!("在 Orchbee 终端之外运行 `orchbee server restart{option}`")
+            }
         };
         match (self.locale, moves, required) {
             (Locale::EnUs, true, _) => {
@@ -271,17 +282,17 @@ impl super::CliText {
                 )
             }
             (Locale::EnUs, false, false) => format!(
-                "Session {name} should restart to finish the update: click Update in Orchbee, or run `orchbee server restart{option}`. Terminals keep running."
+                "Session {name} should restart to finish the update: click Update in Orchbee, or {run}. Terminals keep running."
             ),
             (Locale::EnUs, false, true) => format!(
-                "Session {name} must restart before the new version can join it: click Update in Orchbee, or run `orchbee server restart{option}`. Terminals keep running."
+                "Session {name} must restart before the new version can join it: click Update in Orchbee, or {run}. Terminals keep running."
             ),
             (Locale::ZhCn, true, _) => format!("会话 {name} 会自行切换到新版本。终端会继续运行。"),
             (Locale::ZhCn, false, false) => format!(
-                "会话 {name} 建议重启以完成更新：在 Orchbee 中点击“更新”，或运行 `orchbee server restart{option}`。终端会继续运行。"
+                "会话 {name} 建议重启以完成更新：在 Orchbee 中点击“更新”，或{run}。终端会继续运行。"
             ),
             (Locale::ZhCn, false, true) => format!(
-                "会话 {name} 需要重启，新版本才能加入：在 Orchbee 中点击“更新”，或运行 `orchbee server restart{option}`。终端会继续运行。"
+                "会话 {name} 需要重启，新版本才能加入：在 Orchbee 中点击“更新”，或{run}。终端会继续运行。"
             ),
         }
     }

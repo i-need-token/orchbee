@@ -539,9 +539,15 @@ impl SessionCatalog {
     /// Creates the successor Server of a restart that keeps terminals and names it in the Session
     /// record as the successor `reservation` names, then resumes it; the namespace owner and
     /// matching activation guard are the creation capability, as for
-    /// [`Self::spawn_server_outside_job`], and the Server leaves the creator's Job the same way. A
-    /// restart whose successor still runs refuses with `AlreadyExists`.
+    /// [`Self::spawn_server_outside_job`], and the Server leaves the creator's Job the same way,
+    /// or, when `departure` requires it and that Job keeps it, is never created and nothing is
+    /// recorded: the creation fails with [`crate::JobKept`]. A restart whose successor still runs
+    /// refuses with `AlreadyExists`.
     #[cfg(windows)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each argument is a separate fact of the one successor this creation records"
+    )]
     pub fn spawn_successor_outside_job(
         &self,
         session: &Rendezvous,
@@ -549,6 +555,7 @@ impl SessionCatalog {
         reservation: crate::RestartReservation,
         executable: &Path,
         arguments: &[&std::ffi::OsStr],
+        departure: crate::JobDeparture,
         deadline: Instant,
     ) -> io::Result<(crate::RetainedChild, crate::JobPlacement)> {
         session.require_lock(activation, crate::LockKind::Activation)?;
@@ -561,7 +568,7 @@ impl SessionCatalog {
             reservation,
             (executable, arguments),
             deadline,
-            crate::RetainedChild::spawn_suspended_outside_job,
+            |path, words| crate::RetainedChild::spawn_suspended_leaving_job(path, words, departure),
         )
     }
 

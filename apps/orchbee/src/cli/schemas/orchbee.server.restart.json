@@ -58,7 +58,8 @@
 								"host",
 								"hosts-full",
 								"records",
-								"not-recorded"
+								"not-recorded",
+								"job"
 							]
 						}
 					}

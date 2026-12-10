@@ -19,6 +19,7 @@ fn refusal_token(refusal: Refusal) -> (&'static str, u8) {
         Refusal::HostsFull => ("hosts-full", 3),
         Refusal::Records => ("records", 3),
         Refusal::NotRecorded => ("not-recorded", 3),
+        Refusal::Job => ("job", 3),
     }
 }
 
@@ -43,6 +44,7 @@ pub(super) fn refusal_named(reason: &str) -> Option<Refusal> {
         Refusal::HostsFull,
         Refusal::Records,
         Refusal::NotRecorded,
+        Refusal::Job,
     ]
     .into_iter()
     .find(|refusal| refusal_token(*refusal).0 == reason)

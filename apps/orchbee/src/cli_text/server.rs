@@ -251,6 +251,12 @@ impl super::CliText {
             (Locale::ZhCn, "refused", Some("not-recorded"), _) => {
                 "正在运行的 Server 无法在会话记录中确认此次重启；没有任何改变。请重试。"
             }
+            (Locale::EnUs, "refused", Some("job"), _) => {
+                "This restart cannot run from here: the Session's new Server would stay tied to this terminal and stop when it closes. Click Update in Orchbee, or run `orchbee server restart` outside an Orchbee terminal. Nothing changed."
+            }
+            (Locale::ZhCn, "refused", Some("job"), _) => {
+                "无法从这里重启：此会话的新 Server 会绑定在这个终端上，并在终端关闭时停止。请在 Orchbee 中点击“更新”，或在 Orchbee 终端之外运行 `orchbee server restart`。没有任何改变。"
+            }
             (Locale::EnUs, "failed", _, Some("start")) => {
                 "The new Server could not be started; nothing changed."
             }

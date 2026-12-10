@@ -5,7 +5,9 @@
 //! this Client leaves the restart to this program. The helper's automatic move refuses rather than
 //! leave a Terminal Host the store's active release requires replacing. The requester, holding the
 //! Session's activation lock so that no activation starts a Server beside the restart, starts the
-//! successor Server suspended (on Windows outside its own Job), names it in the Session record with a
+//! successor Server suspended (on Windows outside its own Job; a person's restart whose Job keeps
+//! its processes, as an Orchbee terminal's does, is refused instead, since that Job would end the
+//! new Server with it), names it in the Session record with a
 //! fresh ticket and the activation identifier it commits, and resumes it; the successor's arguments
 //! name the store's active version the restart began from, which the successor's first look at the
 //! store compares with. It waits until the Session's Client endpoint answers from that
@@ -38,7 +40,7 @@ use orchbee_local_runtime::{
     activation_text,
 };
 #[cfg(windows)]
-use orchbee_local_runtime::{JobPlacement, LogLevel, LogValue};
+use orchbee_local_runtime::{JobDeparture, JobKept, JobPlacement, LogLevel, LogValue};
 use std::{
     ffi::OsStr,
     io,
@@ -176,6 +178,13 @@ fn restart_within(
         return Restart::Cancelled;
     }
     let arguments = start.arguments(&session);
+    // A person's restart may run in a terminal's Job, which keeps its processes and would end the
+    // new Server with that terminal, so it must leave; the helper already runs outside them.
+    #[cfg(windows)]
+    let departure = match requester {
+        Requester::Person => JobDeparture::Required,
+        Requester::Helper { .. } => JobDeparture::Preferred,
+    };
     #[cfg(windows)]
     let spawned = catalog.spawn_successor_outside_job(
         &session,
@@ -183,6 +192,7 @@ fn restart_within(
         start.reservation,
         &start.executable,
         &arguments,
+        departure,
         deadline,
     );
     #[cfg(unix)]
@@ -199,6 +209,7 @@ fn restart_within(
     #[cfg(windows)]
     let (mut successor, placement) = match spawned {
         Ok(spawned) => spawned,
+        Err(error) if JobKept::is(&error) => return Restart::Refused(Refusal::Job),
         // Another restart's successor still runs.
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
             return Restart::Refused(Refusal::Busy);

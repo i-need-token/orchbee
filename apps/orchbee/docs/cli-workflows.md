@@ -137,7 +137,13 @@ that Client, leaves the restart to the command. Either way the declared workflow
 2. Reserve: holding the Session's activation lock until it answers, so that no start runs beside
    the restart, the command creates this build's Server suspended (on Windows outside the caller's
    Job), records it in the Session record as the restart's successor with a fresh ticket and activation
-   identifier, then resumes it. Run from outside the store, as a window's bundled Client runs it,
+   identifier, then resumes it. Its arguments name the store's active version when the restart
+   began, which the new Server's [move after an
+   activation](../../orchbee-server/README.md#move-after-an-activation) compares with first. A
+   person's restart typed in a Job that keeps its processes, as an Orchbee terminal's does on
+   Windows, is refused (`job`) with nothing created, since that Job would end the new Server with
+   the terminal: Update in the window, or the command outside an Orchbee terminal, runs it. Run
+   from outside the store, as a window's bundled Client runs it,
    the command takes that Server from the store's folder of this version once that version is
    active, which a window's bundled Client first installs or waits for, so the Session keeps running
    from the store; otherwise from its own folder, unless that folder is a Linux AppImage's mount,

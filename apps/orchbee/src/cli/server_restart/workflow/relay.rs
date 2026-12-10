@@ -9,7 +9,7 @@
 //! refuses where a Terminal Host needs replacing, asks once more for a restart of its own.
 use super::{Endpoint, MACHINES, cancelled, entropy, look, running_server};
 use crate::cli::console_interrupt::ArmedSignals;
-use crate::cli::server_restart::{DEADLINE, FailedPhase, Refusal, Restart, reply};
+use crate::cli::server_restart::{DEADLINE, FailedPhase, RESTARTS, Refusal, Restart, reply};
 use orchbee_connection_handshake::{
     EnvironmentName, HandoverOutcome, HandoverRefusal, HandoverTicket, ProcessEntry, QueryResult,
 };
@@ -22,8 +22,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The `query` extension that lists the restart helper's runs that requests wait on.
-const RESTARTS: &str = "restarts";
 /// How long the relayed request may take.
 const ASK: Duration = Duration::from_secs(2);
 /// How often the Session is looked at while its Server's helper runs.

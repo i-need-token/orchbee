@@ -12,6 +12,9 @@ use winsafe::{co, guard::CloseHandlePiGuard};
 /// this handle releases observation ownership and never terminates the Session.
 pub struct RetainedChild(CloseHandlePiGuard);
 
+/// How long a suspended child that proved its creator's Job keeps it has to end.
+const KEPT_END: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// Where a child asked to leave its creator's Job was created.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum JobPlacement {
@@ -19,6 +22,35 @@ pub enum JobPlacement {
     Outside,
     /// Inside the creator's Job, which refused the departure with this error.
     Inside(io::ErrorKind),
+}
+
+/// Whether a child its creator's Job keeps from leaving is still created.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum JobDeparture {
+    /// It is created inside that Job, as [`JobPlacement::Inside`] reports.
+    Preferred,
+    /// It is not created, and the creation fails with [`JobKept`].
+    Required,
+}
+
+/// Why a creation whose child had to leave its creator's Job failed: that Job keeps its
+/// processes. The error's kind is the one the departure was refused with.
+#[derive(Debug)]
+pub struct JobKept;
+
+impl std::fmt::Display for JobKept {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("the creator's Job keeps its processes")
+    }
+}
+
+impl std::error::Error for JobKept {}
+
+impl JobKept {
+    /// Whether `error` is a creation that failed because the creator's Job kept the child.
+    pub fn is(error: &io::Error) -> bool {
+        error.get_ref().is_some_and(|inner| inner.is::<Self>())
+    }
 }
 impl RetainedChild {
     /// Terminates this exact process and waits for exit; descendants remain caller-owned.
@@ -69,6 +101,33 @@ impl RetainedChild {
             Ok(child) => Ok((child, JobPlacement::Outside)),
             Err(refused) => Self::spawn_suspended(executable, arguments)
                 .map(|child| (child, JobPlacement::Inside(refused.kind()))),
+        }
+    }
+    /// [`Self::spawn_suspended_outside_job`] for a child that must not stay in a Job that keeps
+    /// it, as [`JobDeparture`] chooses. A required departure the Job refuses creates nothing and
+    /// fails with [`JobKept`]; a creation that fails for any other reason fails as it did.
+    pub(crate) fn spawn_suspended_leaving_job(
+        executable: &Path,
+        arguments: &[&OsStr],
+        departure: JobDeparture,
+    ) -> io::Result<(Self, JobPlacement)> {
+        if departure == JobDeparture::Preferred {
+            return Self::spawn_suspended_outside_job(executable, arguments);
+        }
+        match Self::create(
+            executable,
+            arguments,
+            co::CREATE::SUSPENDED | co::CREATE::BREAKAWAY_FROM_JOB,
+        ) {
+            Ok(child) => Ok((child, JobPlacement::Outside)),
+            // Only a creation that succeeds without the departure proves the Job refused it.
+            Err(refused) => match Self::spawn_suspended(executable, arguments) {
+                Ok(mut kept) => {
+                    let _ = kept.terminate_before(Instant::now() + KEPT_END);
+                    Err(io::Error::new(refused.kind(), JobKept))
+                }
+                Err(_) => Err(refused),
+            },
         }
     }
     pub(crate) fn identity(&self) -> io::Result<crate::process_registration::ProcessIdentity> {
