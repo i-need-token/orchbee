@@ -21,7 +21,7 @@ use std::{
 };
 
 use orchbee_capability_node_protocol::{
-    OperationId, TerminalMoveTurnOutcome, TerminalMoveTurnRequest,
+    OperationId, TerminalMoveToken, TerminalMoveTurnOutcome, TerminalMoveTurnRequest,
 };
 
 use super::bindings::Writer;
@@ -46,8 +46,8 @@ pub(in crate::local_worker_service::managed) struct Turns {
 
 impl Turns {
     /// Starts the turns of the Worker `handle` names, which write the binding record of the
-    /// Session's Worker `worker` and, where `reports` says so, record how they end. A thread that
-    /// cannot start leaves every terminal where it runs.
+    /// Session's Worker `worker` and, where `reports` says so, record what they wait for and how
+    /// they end. A thread that cannot start leaves every terminal where it runs.
     pub(super) fn start(
         handle: WorkerRequestHandle,
         terminals: Arc<LocalTerminalService>,
@@ -94,8 +94,8 @@ struct Turn {
     writer: Arc<Mutex<Writer>>,
     worker: orchbee_workbench_protocol::WorkerId,
     stopped: Arc<AtomicBool>,
-    /// Whether the Session's `query` reports how these turns end: the Session's own Worker's do,
-    /// and a remote node's Worker's do not.
+    /// Whether the Session's `query` reports what these turns wait for and how they end: the
+    /// Session's own Worker's do, and a remote node's Worker's do not.
     reports: bool,
 }
 
@@ -129,7 +129,7 @@ impl Turn {
                         from,
                         to,
                     } => {
-                        self.terminals.record_moves_waiting(self.placement, None);
+                        self.waited(None);
                         // A binding closed meanwhile keeps nothing to rebind; the turn still
                         // counts, and the Worker drops the old copy at the next.
                         if self
@@ -140,10 +140,7 @@ impl Turn {
                             return;
                         }
                     }
-                    TerminalMoveTurnOutcome::Waiting { reason } => {
-                        self.terminals
-                            .record_moves_waiting(self.placement, Some(reason));
-                    }
+                    TerminalMoveTurnOutcome::Waiting { reason } => self.waited(Some(reason)),
                     TerminalMoveTurnOutcome::Done => return self.ended(MovesEnd::Settled),
                     TerminalMoveTurnOutcome::Stopped { step, reason } => {
                         return self.ended(MovesEnd::Stopped { step, reason });
@@ -159,6 +156,13 @@ impl Turn {
             if self.record().is_none() {
                 return;
             }
+        }
+    }
+
+    /// Records what this turn waited for, or `None` when it did not wait.
+    fn waited(&self, reason: Option<TerminalMoveToken>) {
+        if self.reports {
+            self.terminals.record_moves_waiting(self.placement, reason);
         }
     }
 
