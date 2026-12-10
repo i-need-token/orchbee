@@ -365,9 +365,10 @@ impl Updater {
         UpdateSwitch::Unavailable
     }
 
-    /// The next report of the restart a click started, once: [`UpdateSwitch::Restarting`] when it
-    /// began, then [`UpdateSwitch::Leave`] with the version recorded, or [`UpdateSwitch::Waiting`]
-    /// when nothing changed; else the next report of an older Session's move.
+    /// The next report of the restart a click started, once: [`UpdateSwitch::UpdatingMachines`]
+    /// while it first waits for managed machines, [`UpdateSwitch::Restarting`] when it began, then
+    /// [`UpdateSwitch::Leave`] with the version recorded, or [`UpdateSwitch::Waiting`] when nothing
+    /// changed; else the next report of an older Session's move.
     pub(crate) fn take_restart(&mut self) -> Option<UpdateSwitch> {
         {
             let Some((_, job)) = &self.restart else {
@@ -376,6 +377,7 @@ impl Updater {
             let progress = job.poll()?;
             Some(match progress {
                 restart::Progress::Restarting => UpdateSwitch::Restarting,
+                restart::Progress::UpdatingMachines(count) => UpdateSwitch::UpdatingMachines(count),
                 restart::Progress::Leave => {
                     let (version, _) = self.restart.take()?;
                     self.leaving.set(version);
@@ -414,6 +416,9 @@ impl Updater {
         };
         let (next, report) = match job.poll()? {
             restart::Progress::Restarting => return Some(UpdateSwitch::SessionUpdating),
+            restart::Progress::UpdatingMachines(count) => {
+                return Some(UpdateSwitch::UpdatingMachines(count));
+            }
             restart::Progress::Leave => (SessionMove::Rewatch, UpdateSwitch::SessionUpdated),
             restart::Progress::HostRequired => (
                 SessionMove::Waiting(SessionWait::HostRequired),

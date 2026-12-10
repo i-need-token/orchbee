@@ -1161,6 +1161,7 @@ pub fn render_terminal_shell_with_resize<'a>(
             matches!(
                 notice,
                 crate::client_view::Notice::UpdateRestarting
+                    | crate::client_view::Notice::UpdatingMachines(_)
                     | crate::client_view::Notice::UpdateWaiting
                     | crate::client_view::Notice::UpdateUnavailable
                     | crate::client_view::Notice::SessionUpdating
@@ -1216,6 +1217,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         } else {
             native.settings_notice()
         };
+        let update_text = update_notice.map(|notice| locale.client_notice(notice));
         // Settings owns its complete local return and shortcut hint inside the
         // surface. The status chip carries only a distinct notice or recovery.
         let line: Option<(&str, Vec<String>, Role)> = notice.map(|notice| {
@@ -1246,15 +1248,17 @@ pub fn render_terminal_shell_with_resize<'a>(
                     .map(|(text, role)| (text.as_str(), Vec::new(), *role))
             })
             .or_else(|| {
-                update_notice.map(|notice| {
-                    let role = match notice {
-                        crate::client_view::Notice::UpdateUnavailable => Role::StatusError,
-                        _ => Role::StatusWarning,
-                    };
-                    let shorter =
-                        Vec::from_iter(locale.shell_notice_shorter(notice).map(str::to_owned));
-                    (locale.shell_notice(Some(notice)), shorter, role)
-                })
+                update_notice
+                    .zip(update_text.as_deref())
+                    .map(|(notice, text)| {
+                        let role = match notice {
+                            crate::client_view::Notice::UpdateUnavailable => Role::StatusError,
+                            _ => Role::StatusWarning,
+                        };
+                        let shorter =
+                            Vec::from_iter(locale.shell_notice_shorter(notice).map(str::to_owned));
+                        (text, shorter, role)
+                    })
             })
             .or_else(|| {
                 deferred

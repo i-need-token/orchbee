@@ -6,6 +6,7 @@ use super::agent_board::{AgentBoardText, START_AGENT_KEY_SLOT};
 use super::prefix::{en_us_prefix_desc, zh_cn_prefix_desc};
 use super::{BackendAction, Notice};
 use crate::update_status::SessionWait;
+use std::borrow::Cow;
 
 const EN_US_TUI_UNAVAILABLE: &str = "The Orchbee TUI is unavailable in this development slice.\n";
 
@@ -452,6 +453,9 @@ impl Locale {
             (Self::ZhCn, Some(Notice::NoNotificationTarget)) => "没有智能体通知",
             (Self::EnUs, Some(Notice::UpdateRestarting)) => "Restarting Session…",
             (Self::ZhCn, Some(Notice::UpdateRestarting)) => "正在重启会话…",
+            // The count's sentence is `client_notice`'s; this is its shorter form.
+            (Self::EnUs, Some(Notice::UpdatingMachines(_))) => "Updating machines…",
+            (Self::ZhCn, Some(Notice::UpdatingMachines(_))) => "正在更新机器…",
             (Self::EnUs, Some(Notice::UpdateWaiting)) => {
                 "This update applies when no terminal is running."
             }
@@ -502,10 +506,28 @@ impl Locale {
         }
     }
 
+    /// A Client notice as the status line and About draw it: [`Self::shell_notice`]'s text, or for
+    /// a notice that carries a count, the sentence with it.
+    pub(crate) fn client_notice(self, notice: Notice) -> Cow<'static, str> {
+        match (self, notice) {
+            (Self::EnUs, Notice::UpdatingMachines(1)) => {
+                Cow::Borrowed("Updating Orchbee on 1 machine…")
+            }
+            (Self::EnUs, Notice::UpdatingMachines(count)) => {
+                Cow::Owned(format!("Updating Orchbee on {count} machines…"))
+            }
+            (Self::ZhCn, Notice::UpdatingMachines(count)) => {
+                Cow::Owned(format!("正在更新 {count} 台机器上的 Orchbee…"))
+            }
+            _ => Cow::Borrowed(self.shell_notice(Some(notice))),
+        }
+    }
+
     /// The status line's shorter form of a Client notice too wide for it at the Compact minimum
     /// width, for the notices that can be; it keeps the outcome and drops the advice.
     pub(crate) const fn shell_notice_shorter(self, notice: Notice) -> Option<&'static str> {
         let (english, chinese) = match notice {
+            Notice::UpdatingMachines(_) => ("Updating machines…", "正在更新机器…"),
             Notice::CheckpointRecovered => (
                 "Workspace snapshot restored; some unreadable",
                 "已使用有效存档恢复；部分工作区存档不可读",

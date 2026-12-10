@@ -15,6 +15,9 @@
 //! replace asks first, and the confirmed replacement starts the Session again with this program.
 //! Once the Session runs this version, its own program watches the moves of terminals off older
 //! Hosts until they end, and reports the terminals they left there, which keep running.
+//!
+//! A restart first waits, inside `server restart`, while the Session's managed machines install
+//! the version it moves to; the job reads how many still do from `status server` and reports it.
 use super::SessionWait;
 use crate::background_thread::BackgroundThread;
 use orchbee_local_client_protocol::{
@@ -35,8 +38,13 @@ use std::{
 
 /// How long the tier read may take.
 const STATUS_BUDGET: Duration = Duration::from_secs(15);
-/// How long the restart may take: its successor's own budget and the wait for its endpoint.
-const RESTART_BUDGET: Duration = Duration::from_secs(120);
+/// How long `server restart` waits for managed machines before it restarts anyway.
+const MACHINES_WAIT: Duration = Duration::from_secs(300);
+/// How often the machines' progress is read while the restart waits for them.
+const MACHINES_PERIOD: Duration = Duration::from_secs(2);
+/// How long the restart may take: its wait for managed machines, its own 150-second deadline and
+/// a margin for the processes.
+const RESTART_BUDGET: Duration = Duration::from_secs(300 + 150 + 15);
 /// The most standard output read from either command; a status document is a few kilobytes.
 const OUTPUT_LIMIT: u64 = 256 * 1024;
 /// How long the stop's request may take to be answered.
@@ -60,6 +68,9 @@ const WATCH_BUDGET: Duration = Duration::from_secs(12 * 60);
 pub(super) enum Progress {
     /// The restart started; the Session is unavailable for a moment.
     Restarting,
+    /// The restart waits for this many managed machines to install the version first;
+    /// [`Progress::Restarting`] follows once none does or the wait ends.
+    UpdatingMachines(u32),
     /// The new version can serve this TUI: leave for it.
     Leave,
     /// Nothing changed; the update waits for the Session to move.
@@ -130,6 +141,7 @@ impl Job {
                     &session,
                     &["server", "start", "--format", "json"],
                     RESTART_BUDGET,
+                    &mut || {},
                 )
                 .is_some_and(|document| {
                     matches!(
@@ -202,6 +214,7 @@ fn run(executable: &Path, session: &str, joins: bool, report: &dyn Fn(Progress))
         session,
         &["status", "server", "--format", "json"],
         STATUS_BUDGET,
+        &mut || {},
     );
     let restart = status
         .as_ref()
@@ -224,12 +237,16 @@ fn run(executable: &Path, session: &str, joins: bool, report: &dyn Fn(Progress))
             return;
         }
     }
-    report(Progress::Restarting);
+    let mut machines = Machines::new(executable, session, status.as_ref(), report);
+    if machines.pending == 0 {
+        report(Progress::Restarting);
+    }
     let restarted = command_json(
         executable,
         session,
         &["server", "restart", "--format", "json"],
         RESTART_BUDGET,
+        &mut || machines.read(),
     )
     .is_some_and(|document| document["result"]["outcome"] == "restarted");
     report(if restarted {
@@ -250,6 +267,7 @@ fn run_move(executable: &Path, session: &str, report: &dyn Fn(Progress)) {
         session,
         &["status", "server", "--format", "json"],
         STATUS_BUDGET,
+        &mut || {},
     );
     let hosts = status
         .as_ref()
@@ -262,11 +280,13 @@ fn run_move(executable: &Path, session: &str, report: &dyn Fn(Progress)) {
         report(Progress::HostRequired);
         return;
     }
+    let mut machines = Machines::new(executable, session, status.as_ref(), report);
     let answer = command_json(
         executable,
         session,
         &["server", "restart", "--format", "json"],
         RESTART_BUDGET,
+        &mut || machines.read(),
     );
     let result = answer.as_ref().map(|document| &document["result"]);
     report(
@@ -284,6 +304,82 @@ fn run_move(executable: &Path, session: &str, report: &dyn Fn(Progress)) {
     );
 }
 
+/// How many managed machines the restart waits for, as `status server` reads them, which the job
+/// reports whenever the count changes, until none does or `server restart` stops waiting.
+struct Machines<'a> {
+    executable: &'a Path,
+    session: &'a str,
+    report: &'a dyn Fn(Progress),
+    pending: u32,
+    began: Instant,
+    next: Instant,
+}
+
+impl<'a> Machines<'a> {
+    /// The machines `status`, the job's first read, names, reported when any is pending.
+    fn new(
+        executable: &'a Path,
+        session: &'a str,
+        status: Option<&serde_json::Value>,
+        report: &'a dyn Fn(Progress),
+    ) -> Self {
+        let pending = status.map_or(0, pending_machines);
+        if pending > 0 {
+            report(Progress::UpdatingMachines(pending));
+        }
+        let began = Instant::now();
+        Self {
+            executable,
+            session,
+            report,
+            pending,
+            began,
+            next: began + MACHINES_PERIOD,
+        }
+    }
+
+    /// Reads the count again once [`MACHINES_PERIOD`] passed, while any machine was pending: a
+    /// changed count is reported, and [`Progress::Restarting`] once none is or the wait ended. A
+    /// read that fails changes nothing.
+    fn read(&mut self) {
+        let now = Instant::now();
+        if self.pending == 0 || now < self.next {
+            return;
+        }
+        self.next = now + MACHINES_PERIOD;
+        let pending = if self.began.elapsed() >= MACHINES_WAIT {
+            0
+        } else {
+            match command_json(
+                self.executable,
+                self.session,
+                &["status", "server", "--format", "json"],
+                STATUS_BUDGET,
+                &mut || {},
+            ) {
+                Some(document) => pending_machines(&document),
+                None => return,
+            }
+        };
+        if pending != self.pending {
+            self.pending = pending;
+            (self.report)(if pending == 0 {
+                Progress::Restarting
+            } else {
+                Progress::UpdatingMachines(pending)
+            });
+        }
+    }
+}
+
+/// How many managed machines a `status server` document says are still queued or installing the
+/// version the Session follows; 0 when it names none.
+fn pending_machines(document: &serde_json::Value) -> u32 {
+    document["result"]["server"]["machineUpdates"]["pending"]
+        .as_u64()
+        .map_or(0, |pending| u32::try_from(pending).unwrap_or(u32::MAX))
+}
+
 /// The terminals the Session's Worker left on Hosts older than it once its moves ended: reads
 /// `status server` every [`WATCH_PERIOD`], and every [`WATCH_SLOW_PERIOD`] after [`WATCH_BRISK`],
 /// while its `moves` state is `running`, for at most [`WATCH_BUDGET`]. `None` when the moves ended
@@ -298,6 +394,7 @@ fn moves_left(executable: &Path, session: &str) -> Option<crate::update_status::
             session,
             &["status", "server", "--format", "json"],
             STATUS_BUDGET,
+            &mut || {},
         ) {
             let server = &document["result"]["server"];
             let moves = &server["moves"];
@@ -400,13 +497,14 @@ fn stop(runtime: &Path) -> bool {
 }
 
 /// Runs `executable --session <session> <arguments>` without a window or input and reads its
-/// standard output as one JSON document; `None` when it cannot start, outlives `budget`, which
-/// ends it, or prints no document.
+/// standard output as one JSON document, calling `meanwhile` as it waits; `None` when it cannot
+/// start, outlives `budget`, which ends it, or prints no document.
 fn command_json(
     executable: &Path,
     session: &str,
     arguments: &[&str],
     budget: Duration,
+    meanwhile: &mut dyn FnMut(),
 ) -> Option<serde_json::Value> {
     let mut command = Command::new(executable);
     command
@@ -436,7 +534,10 @@ fn command_json(
     let finished = loop {
         match child.try_wait() {
             Ok(Some(_)) => break true,
-            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(100)),
+            Ok(None) if Instant::now() < deadline => {
+                meanwhile();
+                thread::sleep(Duration::from_millis(100));
+            }
             _ => {
                 let _killed = child.kill();
                 let _waited = child.wait();

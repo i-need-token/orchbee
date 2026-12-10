@@ -317,6 +317,8 @@ fn every_client_notice() -> Vec<Notice> {
         Notice::PointerInputDropped,
         Notice::PasswordNotSaved,
         Notice::UpdateRestarting,
+        Notice::UpdatingMachines(1),
+        Notice::UpdatingMachines(u32::MAX),
         Notice::UpdateWaiting,
         Notice::UpdateUnavailable,
         Notice::SessionUpdating,
@@ -406,6 +408,7 @@ fn every_client_notice() -> Vec<Notice> {
             | Notice::PointerInputDropped
             | Notice::PasswordNotSaved
             | Notice::UpdateRestarting
+            | Notice::UpdatingMachines(_)
             | Notice::UpdateWaiting
             | Notice::UpdateUnavailable
             | Notice::SessionUpdating
@@ -507,9 +510,8 @@ fn every_notice_shows_whole_at_the_compact_minimum_and_is_cut_below_it() {
             for notice in every_client_notice() {
                 let mut view = ClientView::new(columns);
                 view.startup_notice(notice);
-                let forms = std::iter::once(locale.shell_notice(Some(notice)))
-                    .chain(locale.shell_notice_shorter(notice))
-                    .map(str::to_owned)
+                let forms = std::iter::once(locale.client_notice(notice).into_owned())
+                    .chain(locale.shell_notice_shorter(notice).map(str::to_owned))
                     .collect::<Vec<_>>();
                 let row = painted(&view, columns, facts("fact"), locale, &theme);
                 assert!(

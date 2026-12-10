@@ -50,6 +50,8 @@ pub enum Notice {
     NoNotificationTarget,
     /// Update restarts the Session's Server and Worker for the active version first.
     UpdateRestarting,
+    /// The restart first waits for this many managed machines to install the version.
+    UpdatingMachines(u32),
     /// Update found that the active version cannot join this Session yet; nothing switched.
     UpdateWaiting,
     /// Update found the control no longer Ready, as after the store moved back; nothing switched.

@@ -825,7 +825,11 @@ impl ClientView {
             crate::update_status::UpdateSwitch::SessionUpdated => {
                 if matches!(
                     self.notice,
-                    Some(Notice::SessionUpdating | Notice::SessionUpdateWaiting(_))
+                    Some(
+                        Notice::SessionUpdating
+                            | Notice::SessionUpdateWaiting(_)
+                            | Notice::UpdatingMachines(_)
+                    )
                 ) {
                     self.notice = None;
                 }
@@ -840,6 +844,9 @@ impl ClientView {
                 return;
             }
             crate::update_status::UpdateSwitch::Restarting => Notice::UpdateRestarting,
+            crate::update_status::UpdateSwitch::UpdatingMachines(count) => {
+                Notice::UpdatingMachines(count)
+            }
             crate::update_status::UpdateSwitch::Waiting => Notice::UpdateWaiting,
             crate::update_status::UpdateSwitch::Unavailable
             | crate::update_status::UpdateSwitch::Leave => Notice::UpdateUnavailable,

@@ -56,6 +56,9 @@ pub enum UpdateSwitch {
     Started,
     /// The Session's Server and Worker restart for the active version, keeping every terminal.
     Restarting,
+    /// The restart, a click's or an older Session's move, first waits for this many managed
+    /// machines to install the version; `Restarting` or `SessionUpdating` follows.
+    UpdatingMachines(u32),
     /// A Terminal Host of the Session must be replaced before the restart, which restarts every
     /// terminal: the TUI asks the person, and only a confirmed `Updater::replace_host` goes on.
     HostReplacement,

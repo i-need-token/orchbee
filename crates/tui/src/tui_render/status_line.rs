@@ -179,7 +179,8 @@ pub(super) fn render(
     let client_notice = view
         .notice()
         .filter(|notice| !(facts.read_only && *notice == Notice::TerminalInputUnavailable));
-    let primary = client_notice.map_or(facts.primary, |notice| locale.shell_notice(Some(notice)));
+    let client_text = client_notice.map(|notice| locale.client_notice(notice));
+    let primary = client_text.as_deref().unwrap_or(facts.primary);
     let client_shorter = client_shorter(locale, client_notice);
     let secondary_notice = secondary_notice(view, primary, facts.secondary_notice);
     let glyphs = theme.glyphs.key_labels();
@@ -783,7 +784,8 @@ fn render_row(
     let client_notice = view
         .notice()
         .filter(|notice| !(facts.read_only && *notice == Notice::TerminalInputUnavailable));
-    let primary = client_notice.map_or(facts.primary, |notice| locale.shell_notice(Some(notice)));
+    let client_text = client_notice.map(|notice| locale.client_notice(notice));
+    let primary = client_text.as_deref().unwrap_or(facts.primary);
     let client_shorter = client_shorter(locale, client_notice);
     let primary_shorter = client_shorter.as_deref().unwrap_or(facts.primary_shorter);
     let primary_notice = client_notice.is_some() || facts.primary_notice;

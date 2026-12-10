@@ -227,7 +227,10 @@ active manifest's `client` component lists the `client-server` generation this c
 negotiated. The active version's own `orchbee` then decides in the background whether
 the Session restarts first: it reads the Session's restart tier with `status server`, and when that
 tier is `recommended` or `required`, or the version cannot join, it runs `server restart`, which
-keeps every terminal, while the status line says Restarting Session… (`正在重启会话…`). A restart
+keeps every terminal, while the status line says Restarting Session… (`正在重启会话…`). While that
+restart first waits for the Session's managed machines to install the version, which `status server`
+reads as `machineUpdates`, the status line says Updating Orchbee on {n} machines…
+(`正在更新 {n} 台机器上的 Orchbee…`) instead, read again every two seconds for at most five minutes. A restart
 that answers `restarted` switches as a joining Session does; any other outcome switches nothing. A
 Terminal Host whose own tier is `required` cannot move to the new Worker, so no restart keeps its
 terminals: the TUI asks Restart terminals to update? (`重启终端以完成更新？`) and arms Restart as a
@@ -252,6 +255,7 @@ A TUI that joins a local Session whose Server named an older product version in 
 moves that Session onto its own version by itself, once, with nothing to confirm:
 its own `orchbee` runs `server restart` in the background, whatever the restart tier says, while
 the status line says Updating the Session. Terminals keep running. (`正在更新会话，终端继续运行。`),
+or Updating Orchbee on {n} machines… while the restart first waits for managed machines,
 and the TUI's connection reconnects to the new Server. A start the Session refuses as too old runs
 the same restart first and joins once it succeeded. A running background program, an older Client
 that cannot reconnect by itself, a Terminal Host that version's Worker cannot adopt, or a failed
