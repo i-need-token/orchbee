@@ -8,7 +8,7 @@ export const enUSSessionConnectionMessages = {
 	'session.connection.unavailable.description':
 		'This window couldn’t connect to the Orchbee Session.',
 	'session.connection.unavailable.desktopTooOld':
-		'Orchbee Desktop {desktopVersion} is too old for {hasSessionVersion, select, true {the running Session ({sessionVersion})} other {the running Session}}. Update Desktop, then try again.',
+		'Orchbee Desktop {desktopVersion} is too old for {hasSessionVersion, select, true {the running Session ({sessionVersion})} other {the running Session}}. Update Orchbee with <command>orchbee update</command>, then try again.',
 	'session.connection.unavailable.developmentBuildMismatch':
 		'This development build cannot join the running Session. Stop it with <command>orchbee server stop</command>, then try again.',
 	'session.connection.unavailable.otherEnvironment':
@@ -36,7 +36,7 @@ export const enUSSessionConnectionMessages = {
 	'session.connection.unavailable.serverNotStarted':
 		"{cause, select, missing {Orchbee couldn't start this Session: the system couldn't find its program file. Reinstall Orchbee, or check whether security software removed the file.} denied {Orchbee couldn't start this Session: the system denied access to its program file. Security software or a system policy may be blocking it.} code {Orchbee couldn't start this Session: the system refused to run its program (error {code}).} other {Orchbee couldn't start this Session: the system refused to run its program.}}",
 	'session.connection.unavailable.sessionTooOld':
-		"{hasSessionVersion, select, true {The running Session ({sessionVersion}) is too old for Orchbee Desktop {desktopVersion}, and Orchbee couldn't update it.} other {The running Session was started by an Orchbee from before version checks, and Orchbee couldn't update it.}} Try again in a moment. If it still fails, restart the computer, or end the Orchbee Server, Worker and Terminal Host processes {system, select, linux {with <command>kill</command>} macos {in Activity Monitor} other {in Task Manager}}; the terminals running in that Session end. Then try again.",
+		"{hasSessionVersion, select, true {The running Session ({sessionVersion}) is too old for Orchbee Desktop {desktopVersion}, and Orchbee couldn't update it. Try again in a moment. If it still fails, run} other {The running Session was started by an Orchbee from before version checks. Run}} <command>server stop</command> with the Orchbee that started it, then try again; its terminals start again in their folders.",
 	'session.connection.unavailable.title': 'The Orchbee Session isn’t available',
 	'session.connection.unavailable.tryAgain': 'Try Again',
 	'session.connection.workbenchFailed.description':

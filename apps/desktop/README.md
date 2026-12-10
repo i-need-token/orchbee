@@ -371,10 +371,13 @@ every terminal restarts.
 
 A start refused with `session-too-old` runs the same restart first and starts again, so a Session
 the window cannot join at all moves too where its Server can hand over its terminals. Only a
-refusal that remains reaches the page: it says Orchbee could not update the Session and that
-restarting the computer, or ending the Session's Orchbee processes in Activity Monitor, in Task
-Manager or with `kill` on Linux, ends it with its terminals, and Try Again runs the start, and so
-the restart, again.
+refusal that remains reaches the page: it says Orchbee could not update the Session, to try again
+in a moment, and otherwise to run `server stop` with the Orchbee that started it and try again,
+after which its terminals start again in their folders; a Session from before version checks gets
+that advice alone. Try Again runs the start, and so the restart, again. A start refused with
+`desktop-too-old` switches the window to the newer version the store names active once that version
+joins the Session; otherwise the page says to update Orchbee with `orchbee update` and try again,
+and the window then switches by itself.
 
 ## Window
 

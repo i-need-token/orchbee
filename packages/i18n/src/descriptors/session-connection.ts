@@ -20,7 +20,7 @@ export const sessionConnectionMessages = defineMessages({
 	unavailableDescription: message('session.connection.unavailable.description'),
 	unavailableDesktopTooOld: message(
 		'session.connection.unavailable.desktopTooOld',
-		`The running Session refused this Desktop as too old. Matches the TUI and CLI refusal. ${REFUSED_VERSIONS}`,
+		`The running Session refused this Desktop as too old, and the Desktop found no newer version of itself to switch to. Matches the TUI and CLI refusal; once orchbee update installs a newer version, the window switches to it by itself. The <command> tag holds a command, which is not translated. ${REFUSED_VERSIONS}`,
 	),
 	unavailableDevelopmentBuildMismatch: message(
 		'session.connection.unavailable.developmentBuildMismatch',
@@ -44,7 +44,7 @@ export const sessionConnectionMessages = defineMessages({
 	),
 	unavailableSessionTooOld: message(
 		'session.connection.unavailable.sessionTooOld',
-		`The running Session is too old for this Desktop, which could not update it: without a version it predates version checks. Desktop already tried to restart it keeping every terminal, so trying again may still work. Server, Worker and Terminal Host stay in English. system is linux, macos or windows and picks how the system ends a process: kill on Linux, Activity Monitor on macOS, Task Manager on Windows. command marks the kill command, which stays as written. ${REFUSED_VERSIONS}`,
+		`The running Session is too old for this Desktop, which could not update it: without a version it predates version checks. Desktop already tried to restart it keeping every terminal, so trying again may still work; otherwise only the Orchbee that started the Session can stop it, after which its terminals start again in their folders. Matches the TUI. The <command> tag holds a command, which is not translated. ${REFUSED_VERSIONS}`,
 	),
 	unavailableTitle: message('session.connection.unavailable.title'),
 	unavailableTryAgain: message('session.connection.unavailable.tryAgain'),

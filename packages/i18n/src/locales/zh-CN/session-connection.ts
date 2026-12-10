@@ -8,7 +8,7 @@ export const zhCNSessionConnectionMessages = {
 		'重新连接此窗口；如 Orchbee 会话已停止，会先重新启动它。',
 	'session.connection.unavailable.description': '此窗口无法连接到 Orchbee 会话。',
 	'session.connection.unavailable.desktopTooOld':
-		'Orchbee Desktop {desktopVersion} 版本过旧，无法加入{hasSessionVersion, select, true {正在运行的会话（{sessionVersion}）} other {正在运行的会话}}。请更新 Desktop 后重试。',
+		'Orchbee Desktop {desktopVersion} 版本过旧，无法加入{hasSessionVersion, select, true {正在运行的会话（{sessionVersion}）} other {正在运行的会话}}。请用 <command>orchbee update</command> 更新 Orchbee 后重试。',
 	'session.connection.unavailable.developmentBuildMismatch':
 		'此开发构建无法加入正在运行的会话。请运行 <command>orchbee server stop</command> 停止它，然后重试。',
 	'session.connection.unavailable.otherEnvironment':
@@ -36,7 +36,7 @@ export const zhCNSessionConnectionMessages = {
 	'session.connection.unavailable.serverNotStarted':
 		'{cause, select, missing {Orchbee 无法启动此会话：系统找不到它的程序文件。请重新安装 Orchbee，或检查该文件是否被安全软件移除。} denied {Orchbee 无法启动此会话：系统拒绝访问它的程序文件，可能是安全软件或系统策略阻止了它。} code {Orchbee 无法启动此会话：系统拒绝运行它的程序（错误 {code}）。} other {Orchbee 无法启动此会话：系统拒绝运行它的程序。}}',
 	'session.connection.unavailable.sessionTooOld':
-		'{hasSessionVersion, select, true {正在运行的会话（{sessionVersion}）版本过旧，Orchbee Desktop {desktopVersion} 无法更新它。} other {正在运行的会话由早于版本检查的 Orchbee 启动，Orchbee 无法更新它。}}请稍后重试；如果仍然失败，请重启电脑，或{system, select, linux {用 <command>kill</command> 结束} macos {在活动监视器中结束} other {在任务管理器中结束}} Orchbee 的 Server、Worker 和 Terminal Host 进程；该会话中运行的终端会随之结束。然后重试。',
+		'{hasSessionVersion, select, true {正在运行的会话（{sessionVersion}）版本过旧，Orchbee Desktop {desktopVersion} 无法更新它。请稍后重试；如果仍然失败，请} other {正在运行的会话由早于版本检查的 Orchbee 启动。请}}用启动它的那个 Orchbee 运行 <command>server stop</command>，然后重试；其中的终端会在原来的文件夹中重新启动。',
 	'session.connection.unavailable.title': 'Orchbee 会话不可用',
 	'session.connection.unavailable.tryAgain': '重试',
 	'session.connection.workbenchFailed.description':

@@ -74,6 +74,7 @@ function describe(
 			);
 		case 'desktop-too-old':
 			return intl.formatMessage(sessionConnectionMessages.unavailableDesktopTooOld, {
+				command,
 				desktopVersion: refusal.desktopVersion,
 				hasSessionVersion: String(refusal.sessionVersion !== null),
 				sessionVersion: refusal.sessionVersion ?? '',
@@ -84,7 +85,6 @@ function describe(
 				desktopVersion: refusal.desktopVersion,
 				hasSessionVersion: String(refusal.sessionVersion !== null),
 				sessionVersion: refusal.sessionVersion ?? '',
-				system,
 			});
 		case 'other-environment':
 			return intl.formatMessage(sessionConnectionMessages.unavailableOtherEnvironment);
@@ -103,10 +103,12 @@ function describe(
 
 /**
  * Takes the place of a window that never reached its Session, as a TUI that cannot start says why
- * and stops. A refusal names its own remedy; a Session too old to join was already restarted where
- * that keeps its terminals, so its remedy names only what the person can do on the system. Trying
- * again is the only effect here, besides the Session switcher's, which shows another Session. The
- * window keeps a title-bar strip to be moved by, since no Workbench draws one.
+ * and stops. A refusal names its own remedy, without quitting Desktop: a Session too old to join
+ * was already restarted where that keeps its terminals, so its remedy is the stop only the Orchbee
+ * that started it can make; a Desktop too old for the Session already switched where the store
+ * held a newer version, and one installed later switches to by itself. Trying again is the only
+ * effect here, besides the Session switcher's, which shows another Session. The window keeps a
+ * title-bar strip to be moved by, since no Workbench draws one.
  */
 export function SessionUnavailable({
 	onTryAgain,
