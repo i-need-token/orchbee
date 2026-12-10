@@ -288,6 +288,7 @@ try {
 				force: false,
 			});
 			runNode('third-party-notices.mjs', ['window', '--output', resources]);
+			await fillLocalizationFolders(resources);
 			signMacApplication(application);
 			await verifyBundledCohort(
 				path.join(application, 'Contents', 'Resources', cohortDirectoryName),
@@ -367,6 +368,24 @@ function signingKeys() {
 				),
 			]
 		: ['--key-env', 'ORCHBEE_RELEASE_SIGNING_KEY'];
+}
+
+/**
+ * Gives each empty localization folder in the bundle's `resources` an empty `InfoPlist.strings`,
+ * which localizes no property. macOS reads the languages an application offers from these folders
+ * and the window's language follows them, while the window file list names files and links alone:
+ * a bundle an update rebuilds from it would lack every empty folder and open in English.
+ */
+async function fillLocalizationFolders(resources) {
+	for (const entry of await readdir(resources, { withFileTypes: true })) {
+		const folder = path.join(resources, entry.name);
+		if (
+			entry.isDirectory() &&
+			entry.name.endsWith('.lproj') &&
+			(await readdir(folder)).length === 0
+		)
+			await writeFile(path.join(folder, 'InfoPlist.strings'), '', { flag: 'wx' });
+	}
 }
 
 /**

@@ -18,7 +18,8 @@
 // a file carries the same executable mark; and the bundle's symbolic links form the optional member
 // `links: [{"path", "target"}]`, each target relative, inside the bundle, and naming a listed file,
 // a listed link or a folder holding listed entries. Files and links share the 4096 entries and
-// their uniqueness ignoring case. Windows lists carry none of these.
+// their uniqueness ignoring case. A folder of the bundle that holds nothing is refused, since no
+// entry would bring it back. Windows lists carry none of these.
 //
 //   node scripts/desktop-files.mjs write <absolute packaged window directory> <version> [<name>.app]
 //
@@ -106,13 +107,17 @@ function validBundlePath(value) {
 /**
  * The regular files and symbolic links of the bundle `application` inside `directory`, by
  * `<application>/`-prefixed paths in path order; folders are walked, never followed through a link.
+ * An empty folder is refused: the list names files and links alone, so a store would lack it.
  */
 function bundleEntries(directory, application) {
 	const files = [];
 	const links = [];
 	let count = 0;
 	function visit(folder, prefix) {
-		for (const entry of readdirSync(folder, { withFileTypes: true })) {
+		const entries = readdirSync(folder, { withFileTypes: true });
+		if (entries.length === 0)
+			throw new Error(`${prefix} is an empty folder, which the list cannot carry`);
+		for (const entry of entries) {
 			const relative = `${prefix}/${entry.name}`;
 			if (++count > 2 * fileCountLimit) throw new Error('The bundle holds too many entries');
 			const filename = path.join(folder, entry.name);
