@@ -156,8 +156,8 @@ nothing to activate, so the status line names no primary key on it, nor on Updat
 under way or none can.
 
 Updates ends in a button drawn by the shared button control: Check for updates, or the Update
-control's Update while the release store names a newer version or the move of an older Session
-waits, with the control's own sentence as its description. The button takes the ordinary fill, or `[ Label ]` brackets in monochrome and
+control's Update while Update is offered, for a staged version to install, the version the TUI
+switches to, or the move of an older Session, with the control's own sentence as its description. The button takes the ordinary fill, or `[ Label ]` brackets in monochrome and
 NO_COLOR, and stays whole: the row's name gives up cells to it. The whole row is the button's target,
 so the pointer anywhere on the row shows hover and press on the button and the row takes no pointer
 surface. A row too narrow for the whole button beside two cells of its name shows the label as cut
@@ -172,7 +172,8 @@ second while About shows; a Session that does not list `update-phases` is never 
 shows Checking… until its run ends. A run that ends up to date or failed says so on the description
 line, in `status-success` or `status-error`, a failure named by the phase it ended in (the check,
 the download, or the install); a run that installed a version shows Installing… until the store
-watcher, asked to read at once, makes the Update control Ready, and the row then offers Update. Only
+watcher, asked to read at once, reads the store, and the row then offers Update when the store
+records a version to offer. Only
 a run this TUI asked for reports its end: a scheduled run About saw under way returns the row to its
 idle description, and returning to About clears an earlier result. A lost or unmatched answer ends
 an asked check as a failed check and never closes the TUI or the connection. The row is unavailable,

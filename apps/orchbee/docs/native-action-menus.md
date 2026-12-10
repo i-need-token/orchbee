@@ -217,27 +217,45 @@ This differs from closing a Panel, Tab or Workspace; the existing detach/reconne
 confirmation policy remain unchanged.
 
 The global Update row, identity `workbench.client.update` as in the window, has no default key and
-appears only while the
-[Update control](../../../proposals/platform/automatic-updates.md#the-update-control) is Ready:
-the release store, read every ten seconds, names a version newer than this Client active, on Windows,
-macOS or Linux in a test or release build that the automatic-update switch admits. Its row carries the control's
-sentence, Update · Switch to Orchbee {version}. Terminals keep running. Choosing it checks that the
-new version joins the running Session: the Session's answer lists `compatibility-window` and the
-active manifest's `client` component lists the `client-server` generation this connection
-negotiated. The active version's own `orchbee` then decides in the background whether
-the Session restarts first: it reads the Session's restart tier with `status server`, and when that
-tier is `recommended` or `required`, or the version cannot join, it runs `server restart`, which
-keeps every terminal, while the status line says Restarting Session… (`正在重启会话…`). While that
-restart first waits for the Session's managed machines to install the version, which `status server`
-reads as `machineUpdates`, the status line says Updating Orchbee on {n} machines…
+appears only while Update is offered, on Windows, macOS or Linux in a test or release build that
+the automatic-update switch admits. Automatic runs only download and stage a version, which the
+release store, read every ten seconds, records as ready; only a person's action, or a fallback,
+makes a version active. The row offers the ready version while it is newer than both the store's
+active version and this Client and the store does not hold it back, with the control's sentence,
+Update · Update to Orchbee {version}. Terminals keep running. Choosing it runs the store's active
+Client as `<stem> install <version> --format json`, which makes the staged version active without a
+download, while the status line says Installing the update… (`正在安装更新…`). An install that
+fails changes nothing and says Couldn't install the update. Try again, or run orchbee update.; a row
+chosen once nothing is offered says There's nothing to update right now.
+
+Once the store's active version is newer than this Client, or the store moved off this Client's
+version, which it holds or holds back after a fallback, the TUI switches to that version by itself,
+with nothing to confirm, whichever action made it active; until it leaves, the row offers that
+version. The switch checks that the version joins the running Session: the Session's answer lists
+`compatibility-window` and the active manifest's `client` component lists the `client-server`
+generation this connection negotiated. A version that joins switches at once, and the Session's own
+Server moves the Session. The TUI whose Update made the version active, and a switch whose version
+cannot join, first let the active version's own `orchbee` decide in the background whether the
+Session restarts: it reads the Session with `status server`, and a Session that runs that version
+or a newer one, or one the version joins whose restart tier is neither `recommended` nor
+`required`, needs nothing. Otherwise it runs `server restart`, which keeps every terminal, while
+the status line says Restarting Session… (`正在重启会话…`). While that restart first waits for the
+Session's managed machines to install the version, which `status server` reads as
+`machineUpdates`, the status line says Updating Orchbee on {n} machines…
 (`正在更新 {n} 台机器上的 Orchbee…`) instead, read again every two seconds for at most five minutes. A restart
-that answers `restarted` switches as a joining Session does; any other outcome switches nothing. A
-Terminal Host whose own tier is `required` cannot move to the new Worker, so no restart keeps its
-terminals: the TUI asks Restart terminals to update? (`重启终端以完成更新？`) and arms Restart as a
-move's question does. Cancel leaves the update waiting; Restart stops
-the Session through the TUI's own connection, as a stop action does, and once the stop has ended
-switches as a joining Session does, so the new version starts the Session and every terminal
-restarts in its folder from the final capture. When it joins, the TUI
+already running in the Session, such as the Server's own move, answers `busy`: the decision waits
+five seconds and decides again, for as long as such a restart may take. A restart that answers
+`restarted` switches as a joining Session does. A Terminal Host whose own tier is `required`, a
+restart refused `host` or `hosts-full`, or a Session too old to hand its terminals over keeps no
+terminal: the TUI asks Restart terminals to update? (`重启终端以完成更新？`) and arms Restart as a
+move's question does. Restart reads the Session again, and only while its terminals still cannot
+be kept stops it through the TUI's own connection, as a stop action does; once the stop has ended
+it switches as a joining Session does, so the new version starts the Session and every terminal
+restarts in its folder from the final capture. A Session that meanwhile runs that version or a
+newer one closes a question still shown with The Session was updated in the meantime. No terminals
+restart. Cancel, or any other refusal, still switches to a version that joins, whose own move of
+the Session then waits as below; a version that cannot join leaves the TUI on its version, the
+status line says why, and Update or a reconnect tries the switch again. When it switches, the TUI
 restores the console and exits with status `75` to an announcing
 [launcher](../../orchbee-launcher/README.md#relaunch-protocol). Without one, a macOS or Linux TUI
 replaces its own process with the store's active Client, read again, with the same arguments and
@@ -246,25 +264,31 @@ parent; on Windows, or when that replacement cannot start, it exits with `0` and
 command that opens that version. A macOS or Linux TUI that no launcher started, the replacement included,
 [records its own failure](../../../proposals/platform/automatic-updates.md#what-counts-and-who-records-it)
 as a launcher would: a replacement that cannot start, a failed join that a launcher would see as
-status `76`, and a panic each run the previous version's Client-failure helper. When it does not,
-nothing switches and
-the status line says the update applies when no terminal is running; a row chosen after the store
-moved back says there is no update to switch to.
+status `76`, and a panic each run the previous version's Client-failure helper. A Windows TUI that
+no launcher started exits rather than waiting for the new version: the process it would wait in
+runs the old version's program, which then stays until the new one ends.
 
 A TUI that joins a local Session whose Server named an older product version in its handshake
-moves that Session onto its own version by itself, once, with nothing to confirm:
+moves that Session onto its own version by itself, once, with nothing to confirm, unless the
+store's active version is newer, which the TUI switches to instead, or the store holds this
+Client's version back:
 its own `orchbee` runs `server restart` in the background, whatever the restart tier says, while
 the status line says Updating the Session. Terminals keep running. (`正在更新会话，终端继续运行。`),
 or Updating Orchbee on {n} machines… while the restart first waits for managed machines, which it
 does only for a Server of another version than the program that restarts it,
 and the TUI's connection reconnects to the new Server. A start the Session refuses as too old runs
-the same restart first and joins once it succeeded. A running background program, an older Client
-that cannot reconnect by itself, a Terminal Host that version's Worker cannot adopt, or a failed
-restart leaves the Session on its version: the status line says why, and the Update row and control
-offer the move, Update · Update the Session to Orchbee {version}. Terminals keep running. Choosing
-it tries again; a Host that must be replaced asks Restart terminals to update? first, and Restart
-stops the Session through the TUI's own connection and starts it with this version, which the TUI
-rejoins with every terminal restarted. A newer version in the store takes the row's place.
+the same restart first and joins once it succeeded; when it does not, the TUI says to run `server
+stop` with the Orchbee that started that Session, since no other build can stop it while its
+terminals run. A running background program, an older Client that cannot reconnect by itself,
+another update of the Session still under way, or a failed restart leaves the Session on its
+version: the status line says why, and the Update row and control offer the move, Update · Update
+the Session to Orchbee {version}. Terminals keep running. Choosing it, or a reconnect, tries again.
+A Host that must be replaced, every Host slot taken by older Hosts, or a Session too old to hand its
+terminals over keeps no terminal: the status line says so, and choosing Update asks Restart
+terminals to update? first. Restart reads the Session again, and only while its terminals still
+cannot be kept stops it through the TUI's own connection and starts it with this version, which the
+TUI rejoins with every terminal restarted. A version the store makes active switches the TUI
+instead.
 Another Client, such as a Desktop window of another version, may move the Session meanwhile: once
 the TUI's connection reads it on the TUI's version or a newer one, the move it offered ends and its
 notice clears, and a Restart terminals to update? question still shown closes with The Session was
@@ -276,8 +300,8 @@ A local Session that runs the TUI's version, from the start or once such a move 
 still run terminals on a Terminal Host of an older version. Its own `orchbee` then reads
 `status server` every two seconds for three minutes, then every fifteen, for at most twelve
 minutes, while [`server.moves`](native-runtime-status.md#status-server) says `running`. Once the
-moves end, `stopped` or `settled`, with terminals in `left`, and the Session runs the store's active
-version, the status line says {count} terminals still run on Orchbee {version}. They keep running;
+moves end, `stopped` or `settled`, with terminals in `left`, while Update offers nothing newer,
+the status line says {count} terminals still run on Orchbee {version}. They keep running;
 restart them to use this version. (`有 {count} 个终端仍在 Orchbee {version} 上运行。它们会继续运行；重启后即可使用当前版本。`),
 naming the oldest Host's version, until the person's next action. No Update is offered for them and
 nothing restarts the Session, whose Worker does not move them again. The global Restart terminals…
@@ -285,13 +309,14 @@ row (`重启这些终端…`), identity `orchbee.native.update.restart-left-term
 appears while such terminals still run, no Update is offered and no machine change runs. It asks
 Restart these {count} terminals? (`重启这 {count} 个终端？`), listing up to eight by their Tab's
 label, then, where the Tab holds more than that terminal, its pane title or its own name, and
-counting the rest, then says Each one starts again in its folder on Orchbee {version}. The program
-running in it ends. Restart, armed as a move's question, places each terminal on This computer
+counting the rest, then says Each one starts again in its folder on Orchbee {version}, the
+Session's version. The program running in it ends. Restart, armed as a move's question, places each
+terminal on This computer
 again, one at a time, without asking whether it is idle, which restarts it in its folder on the
 Session's own Host; Cancel closes the question and leaves the row offered.
 Restarts that fail say {count} terminals couldn't restart. They keep running on Orchbee {version}.
-(`有 {count} 个终端未能重启，它们仍在 Orchbee {version} 上运行。`). With a newer version active, the
-Update row offers it instead, and that version's Worker moves those terminals again.
+(`有 {count} 个终端未能重启，它们仍在 Orchbee {version} 上运行。`). While Update offers a newer
+version, the row is not offered, and that version's Worker moves those terminals again.
 
 Each displayed chord occupies a separate right-aligned slot after the navigation track and localized
 label, with at least one blank cell between the label and chord. The chord remains complete;

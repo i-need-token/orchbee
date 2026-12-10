@@ -544,11 +544,20 @@ impl WorkbenchClientUi {
     }
 
     /// Restart terminals…: asks once, naming every terminal it restarts as the Workbench shows
-    /// it; nothing restarts until the person confirms.
+    /// it and the Session's version, on whose Host they start again; nothing restarts until the
+    /// person confirms.
     pub(super) fn ask_left_restart(&mut self) {
         if self.machine_placement.busy() {
             return;
         }
+        let Some(version) = self
+            .machine_placement
+            .left
+            .as_ref()
+            .map(|left| left.session_version.clone())
+        else {
+            return;
+        };
         let (queue, names): (VecDeque<Level>, Vec<LeftName>) =
             self.left_names(self.left_levels()).into_iter().unzip();
         if queue.is_empty() {
@@ -556,10 +565,7 @@ impl WorkbenchClientUi {
         }
         self.machine_placement.question = Some(Question {
             to: String::new(),
-            stops: Stops::Left {
-                names,
-                version: crate::client_version::CLIENT_VERSION.to_owned(),
-            },
+            stops: Stops::Left { names, version },
         });
         self.machine_placement.restarts = Some(Restarts {
             queue,

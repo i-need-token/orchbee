@@ -1167,7 +1167,8 @@ pub fn render_terminal_shell_with_resize<'a>(
                 notice,
                 crate::client_view::Notice::UpdateRestarting
                     | crate::client_view::Notice::UpdatingMachines(_)
-                    | crate::client_view::Notice::UpdateWaiting
+                    | crate::client_view::Notice::UpdateInstalling
+                    | crate::client_view::Notice::UpdateInstallFailed
                     | crate::client_view::Notice::UpdateUnavailable
                     | crate::client_view::Notice::SessionUpdating
                     | crate::client_view::Notice::SessionUpdateWaiting(_)

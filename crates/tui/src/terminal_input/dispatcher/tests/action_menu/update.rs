@@ -26,14 +26,17 @@ fn click_update(switch: UpdateSwitch) -> (DispatchOutcome, ClientView, Port) {
     (outcome, view, port)
 }
 
-/// A switch that waits for the Session keeps this TUI and says when the update applies.
+/// An update that waits for the Session keeps this TUI and says why.
 #[test]
-fn update_waits_for_a_session_without_the_marker() {
-    let (outcome, view, port) = click_update(UpdateSwitch::Waiting);
+fn update_waits_for_a_session_that_does_not_move() {
+    let waiting = UpdateSwitch::SessionWaiting(crate::update_status::SessionWait::Other);
+    let (outcome, view, port) = click_update(waiting);
     assert_eq!(outcome, DispatchOutcome::Continue);
     assert_eq!(
         view.notice(),
-        Some(crate::client_view::Notice::UpdateWaiting)
+        Some(crate::client_view::Notice::SessionUpdateWaiting(
+            crate::update_status::SessionWait::Other
+        ))
     );
     assert_eq!(port.update.map(|(_, runs)| runs), Some(1));
     assert!(forwarded_bytes(&port.calls).is_empty());
@@ -61,9 +64,13 @@ fn a_click_on_the_control_switches_as_the_menu_row_does() {
     for (update, outcome, notice) in [
         (Some(UpdateSwitch::Leave), DispatchOutcome::Exit, None),
         (
-            Some(UpdateSwitch::Waiting),
+            Some(UpdateSwitch::SessionWaiting(
+                crate::update_status::SessionWait::Other,
+            )),
             DispatchOutcome::Continue,
-            Some(crate::client_view::Notice::UpdateWaiting),
+            Some(crate::client_view::Notice::SessionUpdateWaiting(
+                crate::update_status::SessionWait::Other,
+            )),
         ),
         (
             None,

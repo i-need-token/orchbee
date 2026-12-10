@@ -1020,14 +1020,14 @@ trait TerminalSurface: crate::workbench_client::ShellSurface {
     fn leaves_for_update(&self) -> bool {
         false
     }
-    /// The next report of a restart a click on Update started, once.
+    /// The update's next report, once.
     fn take_update_progress(&mut self) -> Option<crate::release_update::UpdateSwitch> {
         None
     }
     /// The person's answer to a Host replacement's question: `Started` when the replacement
     /// started, else what the update says instead.
     fn replace_host_for_update(&mut self, _confirmed: bool) -> crate::release_update::UpdateSwitch {
-        crate::release_update::UpdateSwitch::Waiting
+        crate::release_update::UpdateSwitch::Unavailable
     }
 
     /// `None` while Settings is closed; otherwise whether Settings › Machines shows.

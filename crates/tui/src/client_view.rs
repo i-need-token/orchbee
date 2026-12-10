@@ -817,7 +817,7 @@ impl ClientView {
     pub fn password_not_saved(&mut self) {
         self.notice = Some(Notice::PasswordNotSaved);
     }
-    /// A click on Update that did not switch says why, and its restart says what it reached; a
+    /// A click on Update that changed nothing says why, and an update says what it reached; a
     /// click whose decision is still to come says nothing yet.
     pub fn update_refused(&mut self, switch: crate::update_status::UpdateSwitch) {
         self.notice = Some(match switch {
@@ -851,7 +851,8 @@ impl ClientView {
             crate::update_status::UpdateSwitch::UpdatingMachines(count) => {
                 Notice::UpdatingMachines(count)
             }
-            crate::update_status::UpdateSwitch::Waiting => Notice::UpdateWaiting,
+            crate::update_status::UpdateSwitch::Installing => Notice::UpdateInstalling,
+            crate::update_status::UpdateSwitch::InstallFailed => Notice::UpdateInstallFailed,
             crate::update_status::UpdateSwitch::Unavailable
             | crate::update_status::UpdateSwitch::Leave => Notice::UpdateUnavailable,
         });

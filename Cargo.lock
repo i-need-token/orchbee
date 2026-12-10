@@ -1907,6 +1907,7 @@ dependencies = [
  "orchbee-local-runtime",
  "orchbee-machine-hub-client",
  "orchbee-machine-protocol",
+ "orchbee-release-records",
  "orchbee-terminal-protocol",
  "orchbee-tui",
  "orchbee-user-settings",

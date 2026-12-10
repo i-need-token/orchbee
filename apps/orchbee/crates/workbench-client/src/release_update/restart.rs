@@ -1,30 +1,35 @@
-//! A click's Session restart for the active version, which keeps every terminal. The newer side
-//! decides: the active version's own `orchbee` reads the Session's restart tier with
-//! `status server`, and when that tier, or a failed join, asks for it, restarts the Session's
-//! Server and Worker with `server restart`. Both run on one background thread, each as a
-//! child without a window, bounded in time. A Terminal Host that version's Worker cannot adopt rules
-//! out a restart that keeps terminals: the person confirms first, and the confirmed replacement stops
-//! the Session through this TUI's own connection, so the active version starts it again with every
-//! terminal restarted from the Session's final capture. A Host that version must replace but whose
-//! terminals its Worker moves asks nothing: the TUI leaves for that version, whose own watch
-//! reports the terminals the moves leave on it.
+//! The background work of an update: the install of the ready version a click asks for, and the
+//! decision on a Session restart, which keeps every terminal, for the TUI's switch to the store's
+//! active version and for the move of an older Session onto this Client's version. Each runs on
+//! one background thread, its commands as children without a window, bounded in time.
 //!
-//! A TUI that joined a Session running an older version moves it onto its own version the same
-//! way, with its own program and whatever the Session's tier says, since that tier reads the
-//! store's active version, which a macOS bundle may still be installing. A Host that version must
-//! replace asks first, and the confirmed replacement starts the Session again with this program.
+//! The newer side decides. For a switch the active version's own `orchbee` reads the Session with
+//! `status server`: a Session that already runs that version or a newer one, as its own Server's
+//! move or another Client's update leaves it, needs nothing, and the TUI leaves; one that version
+//! joins, whose restart tier asks for nothing, needs nothing either. Otherwise `server restart`
+//! restarts the Session's Server and Worker, first waiting while the Session's managed machines
+//! install the version, which the job reports. A restart already running elsewhere answers `busy`:
+//! the job waits a moment and decides again, so the person never clicks twice. A move of an older
+//! Session decides the same way with this Client's own program, whatever the Session's tier says,
+//! since that tier reads the store's active version.
+//!
+//! The terminals cannot always be kept: a Terminal Host that version's Worker cannot adopt, every
+//! Host slot taken by older Hosts, or a Session too old to hand its terminals over. The person then
+//! confirms that every terminal restarts, and the confirmed decision reads the Session again first:
+//! it stops the Session through this TUI's own connection only while that is still so, and a
+//! Session that meanwhile moved, or no longer needs it, restarts or leaves as above instead. The
+//! stopped Session starts again on the new version, with every terminal restarted from its final
+//! capture. A Host that version must replace but whose terminals its Worker moves asks nothing.
+//!
 //! Once the Session runs this version, its own program watches the moves of terminals off older
 //! Hosts until they end, and reports the terminals they left there, which keep running.
-//!
-//! A restart first waits, inside `server restart`, while the Session's managed machines install
-//! the version it moves to; the job reads how many still do from `status server` and reports it.
 use super::SessionWait;
 use crate::background_thread::BackgroundThread;
 use orchbee_local_client_protocol::{
     SessionStopRequest, SessionStopStatus, StopAction, StopId, exchange_session_stop_before,
 };
 use orchbee_local_runtime::{
-    ActivationState, ActiveRelease, Cohort, ModeCheckedLocalSessionRendezvous,
+    ActivationState, ActiveRelease, Cohort, CohortArtifact, ModeCheckedLocalSessionRendezvous,
     SessionLifetimeObservation, SessionScope,
 };
 use std::{
@@ -45,7 +50,14 @@ const MACHINES_PERIOD: Duration = Duration::from_secs(2);
 /// How long the restart may take: its wait for managed machines, its own 150-second deadline and
 /// a margin for the processes.
 const RESTART_BUDGET: Duration = Duration::from_secs(300 + 150 + 15);
-/// The most standard output read from either command; a status document is a few kilobytes.
+/// How long a decision waits out another restart of the Session, which may itself first wait for
+/// managed machines, and how long it rests between two tries.
+const BUSY_BUDGET: Duration = RESTART_BUDGET;
+const BUSY_PERIOD: Duration = Duration::from_secs(5);
+/// How long the install of a staged version may take; it needs no network, but may first wait
+/// for the store's install lock.
+const INSTALL_BUDGET: Duration = Duration::from_secs(300);
+/// The most standard output read from any command; a status document is a few kilobytes.
 const OUTPUT_LIMIT: u64 = 256 * 1024;
 /// How long the stop's request may take to be answered.
 const STOP_REQUEST_BUDGET: Duration = Duration::from_secs(10);
@@ -71,18 +83,23 @@ pub(super) enum Progress {
     /// The restart waits for this many managed machines to install the version first;
     /// [`Progress::Restarting`] follows once none does or the wait ends.
     UpdatingMachines(u32),
-    /// The new version can serve this TUI: leave for it.
+    /// The Session runs the version decided on, or the new version can serve this TUI: leave
+    /// for it, or for a move, the move ended.
     Leave,
-    /// Nothing changed; the update waits for the Session to move.
+    /// The job ended without a last word; the update waits.
     Waiting,
-    /// The Session refused to move onto this Client's version, for the reason named; only an
-    /// older Session's move reports it.
+    /// The Session does not move, for the reason named.
     Refused(SessionWait),
-    /// A Terminal Host of the Session must be replaced, which restarts every terminal, since the
-    /// active version's Worker cannot adopt it: the person confirms first.
+    /// The terminals cannot be kept, so every terminal restarts: the person confirms first.
     HostRequired,
     /// A watch of the moves found them ended with these terminals left on older Hosts.
     Left(crate::update_status::LeftTerminals),
+    /// The store's active Client installs the ready version.
+    Installing,
+    /// The install made that version active; the store as read right after, when it read.
+    Installed(Option<super::StoreReading>),
+    /// The install failed; nothing changed.
+    InstallFailed,
 }
 
 pub(super) struct Job {
@@ -90,84 +107,85 @@ pub(super) struct Job {
     _thread: BackgroundThread,
 }
 
+/// What a decision is for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Kind {
+    /// This TUI's switch to the store's active version, whose program decides; `joins` is whether
+    /// that program can join the Session as it runs now.
+    Switch { joins: bool },
+    /// The move of a Session that runs an older version onto this Client's own, which this
+    /// program decides.
+    Move,
+}
+
+/// One decision: the program that reads and restarts the Session `session`, what it is for, and,
+/// once the person confirmed that every terminal restarts, the Session's runtime folder.
+struct Plan {
+    executable: PathBuf,
+    session: String,
+    kind: Kind,
+    confirmed: Option<PathBuf>,
+}
+
 impl Job {
-    /// Starts the job for the Session `session` with the active version's program, which shares
-    /// this program's file name; `None` when that program is missing, so the click decides as
-    /// before. `joins` is whether that version can join the Session at all.
+    /// Starts the switch's decision for the Session `session` with the active version's program,
+    /// which shares this program's file name; `None` when that program is missing, so the switch
+    /// decides without it. `joins` is whether that version can join the Session at all.
     pub(super) fn start(active: &ActiveRelease, session: String, joins: bool) -> Option<Self> {
-        let name = std::env::current_exe().ok()?.file_name()?.to_owned();
-        let executable = active.directory.join(name);
-        if !executable.is_file() {
-            return None;
-        }
-        Self::spawn(move |report| run(&executable, &session, joins, report))
+        let executable = active_program(active)?;
+        Self::decide(Plan {
+            executable,
+            session,
+            kind: Kind::Switch { joins },
+            confirmed: None,
+        })
     }
 
-    /// Starts the confirmed Host replacement: stops the Session whose runtime folder is `runtime`
-    /// through this TUI's own connection and reports [`Progress::Leave`] once the stop ended, so the
-    /// active version starts the Session again, or [`Progress::Waiting`] when it did not.
-    pub(super) fn replace_host(runtime: PathBuf) -> Option<Self> {
-        Self::spawn(move |report| {
-            report(Progress::Restarting);
-            report(if stop(&runtime) {
-                Progress::Leave
-            } else {
-                Progress::Waiting
-            });
+    /// Starts the switch's decision once the person confirmed that every terminal restarts: the
+    /// Session whose runtime folder is `runtime` is stopped through this TUI's own connection only
+    /// while its terminals still cannot be kept, and the TUI then leaves, so the active version
+    /// starts it again.
+    pub(super) fn replace_host(
+        active: &ActiveRelease,
+        runtime: PathBuf,
+        joins: bool,
+    ) -> Option<Self> {
+        let executable = active_program(active)?;
+        let session = session_name(&runtime)?;
+        Self::decide(Plan {
+            executable,
+            session,
+            kind: Kind::Switch { joins },
+            confirmed: Some(runtime),
         })
     }
 
     /// Starts the move of the Session `session`, which runs an older version, onto this Client's
     /// own version: [`Progress::Restarting`] at once, then [`Progress::Leave`] once it runs this
-    /// version, [`Progress::HostRequired`] when a Host must be replaced first, or
+    /// version, [`Progress::HostRequired`] when its terminals cannot be kept, or
     /// [`Progress::Refused`].
     pub(super) fn move_session(session: &str) -> Option<Self> {
         let executable = std::env::current_exe().ok()?;
-        let session = session.to_owned();
-        Self::spawn(move |report| run_move(&executable, &session, report))
+        Self::decide(Plan {
+            executable,
+            session: session.to_owned(),
+            kind: Kind::Move,
+            confirmed: None,
+        })
     }
 
-    /// Starts the confirmed Host replacement for an older Session's move: stops the Session whose
-    /// runtime folder is `runtime`, named `session`, as [`Self::replace_host`] does, then starts it
-    /// with this Client's program, so it runs this version with every terminal restarted. This
-    /// TUI's connection waits for that Server and joins it. A Session that runs this version or a
-    /// newer one by then, as another Client's update leaves it, is not stopped: the job reports
-    /// [`Progress::Leave`] at once.
-    pub(super) fn replace_host_for_move(runtime: PathBuf, session: String) -> Option<Self> {
+    /// Starts the move once the person confirmed that every terminal restarts: a Session whose
+    /// terminals still cannot be kept is stopped, as [`Self::replace_host`] stops it, and started
+    /// again with this Client's program, so it runs this version with every terminal restarted.
+    /// This TUI's connection waits for that Server and joins it.
+    pub(super) fn replace_host_for_move(runtime: PathBuf) -> Option<Self> {
         let executable = std::env::current_exe().ok()?;
-        Self::spawn(move |report| {
-            report(Progress::Restarting);
-            if command_json(
-                &executable,
-                &session,
-                &["status", "server", "--format", "json"],
-                STATUS_BUDGET,
-                &mut || {},
-            )
-            .is_some_and(|document| current(&document))
-            {
-                report(Progress::Leave);
-                return;
-            }
-            let started = stop(&runtime)
-                && command_json(
-                    &executable,
-                    &session,
-                    &["server", "start", "--format", "json"],
-                    RESTART_BUDGET,
-                    &mut || {},
-                )
-                .is_some_and(|document| {
-                    matches!(
-                        document["result"]["outcome"].as_str(),
-                        Some("started" | "already-running")
-                    )
-                });
-            report(if started {
-                Progress::Leave
-            } else {
-                Progress::Refused(SessionWait::Other)
-            });
+        let session = session_name(&runtime)?;
+        Self::decide(Plan {
+            executable,
+            session,
+            kind: Kind::Move,
+            confirmed: Some(runtime),
         })
     }
 
@@ -184,10 +202,33 @@ impl Job {
         })
     }
 
+    /// Starts the install of `version`, the store's ready version, with the store's active
+    /// program: [`Progress::Installing`], then [`Progress::Installed`] or
+    /// [`Progress::InstallFailed`]. `None` when that program is missing.
+    pub(super) fn install(active: &ActiveRelease, version: &str) -> Option<Self> {
+        let executable = active.directory.join(CohortArtifact::Client.file_name());
+        if !executable.is_file() {
+            return None;
+        }
+        let version = version.to_owned();
+        Self::spawn(move |report| {
+            report(Progress::Installing);
+            report(if install_ready(&executable, &version) {
+                Progress::Installed(super::read_store())
+            } else {
+                Progress::InstallFailed
+            });
+        })
+    }
+
     /// A job that reports `progress` at once, as a test's background work would.
     #[cfg(test)]
     pub(super) fn reporting(progress: Progress) -> Option<Self> {
         Self::spawn(move |report| report(progress))
+    }
+
+    fn decide(plan: Plan) -> Option<Self> {
+        Self::spawn(move |report| decide(&plan, report))
     }
 
     /// Runs `steps` on the job's thread; each report reaches the TUI as it is made, so Restarting
@@ -216,111 +257,206 @@ impl Job {
     }
 }
 
-/// Reports one job's steps. A Host whose own tier is `required` and whose terminals the active
-/// version's Worker does not move asks the person first, since the restart's successor could not
-/// adopt it. A Session the active version joins without a tier, or whose tier does not read,
-/// switches as before; a restart that does not answer `restarted` changes nothing the TUI can use,
-/// so the update waits. A `required` Host whose terminals move changes nothing here: that
-/// version's own watch reports the terminals its moves leave.
-fn run(executable: &Path, session: &str, joins: bool, report: &dyn Fn(Progress)) {
-    let status = command_json(
+/// The active version's program, which shares this program's file name; `None` when it is
+/// missing.
+fn active_program(active: &ActiveRelease) -> Option<PathBuf> {
+    let name = std::env::current_exe().ok()?.file_name()?.to_owned();
+    let executable = active.directory.join(name);
+    executable.is_file().then_some(executable)
+}
+
+/// The name of the Session whose runtime folder is `runtime`.
+fn session_name(runtime: &Path) -> Option<String> {
+    Some(runtime.file_name()?.to_str()?.to_owned())
+}
+
+/// Installs the ready version `version` through the store's active program `executable`; true
+/// once its `orchbee.install` answer names no error. The one place that spells the request.
+fn install_ready(executable: &Path, version: &str) -> bool {
+    command_json(
         executable,
-        session,
-        &["status", "server", "--format", "json"],
-        STATUS_BUDGET,
+        None,
+        &["install", version, "--format", "json"],
+        INSTALL_BUDGET,
         &mut || {},
-    );
-    let restart = status
-        .as_ref()
-        .map(|document| &document["result"]["server"]["restart"]);
-    let hosts = restart.and_then(|restart| restart["hosts"].as_array());
-    if hosts.is_some_and(|hosts| {
-        hosts
-            .iter()
-            .any(|host| host["tier"] == "required" && host["moves"] != true)
-    }) {
-        report(Progress::HostRequired);
-        return;
+    )
+    .is_some_and(|document| {
+        document["schema"] == "orchbee.install" && document["result"]["error"].is_null()
+    })
+}
+
+/// What a `server restart` answer says for the decision.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum RestartAnswer {
+    /// The Session's Server and Worker restarted, keeping every terminal.
+    Restarted,
+    /// No Session runs, so none needs to move.
+    NotRunning,
+    /// Another restart, a stop or a Worker replacement runs in the Session now.
+    Busy,
+    /// No restart can keep the terminals: a Host cannot be adopted, every Host slot is taken, or
+    /// the Session is too old to hand them over.
+    KeepsNoTerminals,
+    Refused(SessionWait),
+    /// No answer says how it ended: it failed, timed out, was cancelled, or printed nothing.
+    Unsettled,
+}
+
+/// Reads one `server restart` answer, or the shared failure a Session too old to hand its
+/// terminals over answers with. Every refusal is named by its reason; one this build does not know
+/// waits like any other.
+fn restart_answer(document: Option<&serde_json::Value>) -> RestartAnswer {
+    let Some(document) = document else {
+        return RestartAnswer::Unsettled;
+    };
+    if document["failure"]["details"]["reason"] == "session-too-old" {
+        return RestartAnswer::KeepsNoTerminals;
     }
-    if joins {
-        let needed = restart
-            .and_then(|restart| restart["tier"].as_str())
-            .is_some_and(|tier| matches!(tier, "recommended" | "required"));
-        if !needed {
+    let result = &document["result"];
+    match (result["outcome"].as_str(), result["reason"].as_str()) {
+        (Some("restarted"), _) => RestartAnswer::Restarted,
+        (Some("refused"), Some("not-running")) => RestartAnswer::NotRunning,
+        (Some("refused"), Some("busy")) => RestartAnswer::Busy,
+        (Some("refused"), Some("host" | "hosts-full")) => RestartAnswer::KeepsNoTerminals,
+        (Some("refused"), Some("background-programs")) => {
+            RestartAnswer::Refused(SessionWait::BackgroundPrograms)
+        }
+        (Some("refused"), Some("clients")) => RestartAnswer::Refused(SessionWait::Clients),
+        (Some("refused"), _) => RestartAnswer::Refused(SessionWait::Other),
+        _ => RestartAnswer::Unsettled,
+    }
+}
+
+/// Reports one decision's steps. A Session that runs the deciding program's version or a newer
+/// one needs nothing. A Host whose own tier is `required` and whose terminals the deciding
+/// version's Worker does not move asks the person first, since the restart's successor could not
+/// adopt it. A switch to a version that joins the Session without a tier, or whose tier does not
+/// read, leaves as it is. Otherwise the Session restarts; a restart already running elsewhere is
+/// waited out and the decision made again, and a restart that cannot keep the terminals asks the
+/// person. Once the person confirmed, the Session is stopped and started instead, for as long as
+/// its terminals still cannot be kept.
+fn decide(plan: &Plan, report: &dyn Fn(Progress)) {
+    let confirmed = plan.confirmed.is_some();
+    if plan.kind == Kind::Move || confirmed {
+        report(Progress::Restarting);
+    }
+    let waits_until = Instant::now() + BUSY_BUDGET;
+    let mut busy = false;
+    loop {
+        let status = read_status(&plan.executable, &plan.session);
+        if status.as_ref().is_some_and(current) {
             report(Progress::Leave);
             return;
         }
+        if status.as_ref().is_some_and(host_required) {
+            replace_or_ask(plan, report);
+            return;
+        }
+        if plan.kind == (Kind::Switch { joins: true }) && !status.as_ref().is_some_and(tier_asks) {
+            report(Progress::Leave);
+            return;
+        }
+        let mut machines = Machines::new(&plan.executable, &plan.session, status.as_ref(), report);
+        if machines.pending == 0 && plan.kind != Kind::Move && !confirmed && !busy {
+            report(Progress::Restarting);
+        }
+        let answer = command_json(
+            &plan.executable,
+            Some(&plan.session),
+            &["server", "restart", "--format", "json"],
+            RESTART_BUDGET,
+            &mut || machines.read(),
+        );
+        match restart_answer(answer.as_ref()) {
+            RestartAnswer::Restarted | RestartAnswer::NotRunning => report(Progress::Leave),
+            RestartAnswer::Busy if Instant::now() < waits_until => {
+                busy = true;
+                thread::sleep(BUSY_PERIOD);
+                continue;
+            }
+            RestartAnswer::Busy => report(Progress::Refused(SessionWait::Busy)),
+            RestartAnswer::KeepsNoTerminals => replace_or_ask(plan, report),
+            RestartAnswer::Refused(wait) => report(Progress::Refused(wait)),
+            // How it ended is not known: what the Session runs now decides.
+            RestartAnswer::Unsettled => report(
+                if read_status(&plan.executable, &plan.session)
+                    .as_ref()
+                    .is_some_and(current)
+                {
+                    Progress::Leave
+                } else {
+                    Progress::Refused(SessionWait::Other)
+                },
+            ),
+        }
+        return;
     }
-    let mut machines = Machines::new(executable, session, status.as_ref(), report);
-    if machines.pending == 0 {
-        report(Progress::Restarting);
-    }
-    let restarted = command_json(
-        executable,
-        session,
-        &["server", "restart", "--format", "json"],
-        RESTART_BUDGET,
-        &mut || machines.read(),
-    )
-    .is_some_and(|document| document["result"]["outcome"] == "restarted");
-    report(if restarted {
-        Progress::Leave
-    } else {
-        Progress::Waiting
-    });
 }
 
-/// Reports one older Session's move onto this Client's version. A Host this version's Worker
-/// cannot adopt asks the person first; otherwise the Session restarts whatever its tier says, and
-/// the move ends once the restart answers, since the terminals its Worker could not move from a
-/// Host keep running there. A Session that runs this version or a newer one by then, as another
-/// Client's update leaves it, ends the move at once: a restart would move it back.
-fn run_move(executable: &Path, session: &str, report: &dyn Fn(Progress)) {
-    report(Progress::Restarting);
-    let status = command_json(
-        executable,
-        session,
-        &["status", "server", "--format", "json"],
-        STATUS_BUDGET,
-        &mut || {},
-    );
-    if status.as_ref().is_some_and(current) {
+/// The terminals cannot be kept: without the person's confirmation the decision asks; with it,
+/// the Session stops, and a switch leaves so the active version starts it again, while a move
+/// starts it again with this Client's program.
+fn replace_or_ask(plan: &Plan, report: &dyn Fn(Progress)) {
+    let Some(runtime) = &plan.confirmed else {
+        report(Progress::HostRequired);
+        return;
+    };
+    if !stop(runtime) {
+        report(Progress::Refused(SessionWait::Other));
+        return;
+    }
+    if let Kind::Switch { .. } = plan.kind {
         report(Progress::Leave);
         return;
     }
-    let hosts = status
-        .as_ref()
-        .and_then(|document| document["result"]["server"]["restart"]["hosts"].as_array());
-    if hosts.is_some_and(|hosts| {
-        hosts
-            .iter()
-            .any(|host| host["tier"] == "required" && host["moves"] != true)
-    }) {
-        report(Progress::HostRequired);
-        return;
-    }
-    let mut machines = Machines::new(executable, session, status.as_ref(), report);
-    let answer = command_json(
-        executable,
-        session,
-        &["server", "restart", "--format", "json"],
+    let started = command_json(
+        &plan.executable,
+        Some(&plan.session),
+        &["server", "start", "--format", "json"],
         RESTART_BUDGET,
-        &mut || machines.read(),
-    );
-    let result = answer.as_ref().map(|document| &document["result"]);
-    report(
-        match (
-            result.and_then(|result| result["outcome"].as_str()),
-            result.and_then(|result| result["reason"].as_str()),
-        ) {
-            (Some("restarted"), _) => Progress::Leave,
-            (Some("refused"), Some("background-programs")) => {
-                Progress::Refused(SessionWait::BackgroundPrograms)
-            }
-            (Some("refused"), Some("clients")) => Progress::Refused(SessionWait::Clients),
-            _ => Progress::Refused(SessionWait::Other),
-        },
-    );
+        &mut || {},
+    )
+    .is_some_and(|document| {
+        matches!(
+            document["result"]["outcome"].as_str(),
+            Some("started" | "already-running")
+        )
+    });
+    report(if started {
+        Progress::Leave
+    } else {
+        Progress::Refused(SessionWait::Other)
+    });
+}
+
+/// The Session's `status server` document, read with `executable`; `None` when it cannot be read.
+fn read_status(executable: &Path, session: &str) -> Option<serde_json::Value> {
+    command_json(
+        executable,
+        Some(session),
+        &["status", "server", "--format", "json"],
+        STATUS_BUDGET,
+        &mut || {},
+    )
+}
+
+/// Whether a `status server` document lists a Host whose own tier is `required` and whose
+/// terminals the reading program's Worker does not move.
+fn host_required(document: &serde_json::Value) -> bool {
+    document["result"]["server"]["restart"]["hosts"]
+        .as_array()
+        .is_some_and(|hosts| {
+            hosts
+                .iter()
+                .any(|host| host["tier"] == "required" && host["moves"] != true)
+        })
+}
+
+/// Whether a `status server` document's restart tier asks for a restart.
+fn tier_asks(document: &serde_json::Value) -> bool {
+    document["result"]["server"]["restart"]["tier"]
+        .as_str()
+        .is_some_and(|tier| matches!(tier, "recommended" | "required"))
 }
 
 /// How many managed machines the restart waits for, as `status server` reads them, which the job
@@ -372,13 +508,7 @@ impl<'a> Machines<'a> {
         let pending = if self.began.elapsed() >= MACHINES_WAIT {
             0
         } else {
-            match command_json(
-                self.executable,
-                self.session,
-                &["status", "server", "--format", "json"],
-                STATUS_BUDGET,
-                &mut || {},
-            ) {
+            match read_status(self.executable, self.session) {
                 Some(document) => pending_machines(&document),
                 None => return,
             }
@@ -396,12 +526,19 @@ impl<'a> Machines<'a> {
 
 /// The Server's and the reading program's versions a `status server` document names.
 fn versions(document: &serde_json::Value) -> Option<(&str, &str)> {
-    let server = document["result"]["server"]["processes"]
+    Some((
+        server_version(document)?,
+        document["result"]["clientVersion"].as_str()?,
+    ))
+}
+
+/// The version of the Session's Server a `status server` document names.
+fn server_version(document: &serde_json::Value) -> Option<&str> {
+    document["result"]["server"]["processes"]
         .as_array()?
         .iter()
         .find(|process| process["role"] == "server")?["version"]
-        .as_str()?;
-    Some((server, document["result"]["clientVersion"].as_str()?))
+        .as_str()
 }
 
 /// Whether a `status server` document names a Server that runs the reading program's version or a
@@ -435,17 +572,11 @@ fn pending_machines(document: &serde_json::Value) -> u32 {
 fn moves_left(executable: &Path, session: &str) -> Option<crate::update_status::LeftTerminals> {
     let began = Instant::now();
     loop {
-        if let Some(document) = command_json(
-            executable,
-            session,
-            &["status", "server", "--format", "json"],
-            STATUS_BUDGET,
-            &mut || {},
-        ) {
+        if let Some(document) = read_status(executable, session) {
             let server = &document["result"]["server"];
             let moves = &server["moves"];
             match moves["state"].as_str() {
-                Some("stopped" | "settled") => return left(moves),
+                Some("stopped" | "settled") => return left(&document),
                 Some(_) => {}
                 None if server["state"] == "running" && !moves.is_object() => return None,
                 None => {}
@@ -463,10 +594,10 @@ fn moves_left(executable: &Path, session: &str) -> Option<crate::update_status::
     }
 }
 
-/// The terminals `moves` lists as `left`, with the oldest version of their Hosts; `None` when it
-/// lists none this Client can name.
-fn left(moves: &serde_json::Value) -> Option<crate::update_status::LeftTerminals> {
-    let entries = moves["left"].as_array()?;
+/// The terminals a `status server` document's moves list as `left`, with the oldest version of
+/// their Hosts and the Server's own; `None` when it lists none this Client can name.
+fn left(document: &serde_json::Value) -> Option<crate::update_status::LeftTerminals> {
+    let entries = document["result"]["server"]["moves"]["left"].as_array()?;
     let terminals: Vec<_> = entries
         .iter()
         .filter_map(|entry| {
@@ -478,7 +609,12 @@ fn left(moves: &serde_json::Value) -> Option<crate::update_status::LeftTerminals
         .filter_map(|entry| entry["version"].as_str())
         .min_by(|left, right| orchbee_local_runtime::compare_product_versions(left, right))?
         .to_owned();
-    (!terminals.is_empty()).then_some(crate::update_status::LeftTerminals { terminals, version })
+    let session_version = server_version(document)?.to_owned();
+    (!terminals.is_empty()).then_some(crate::update_status::LeftTerminals {
+        terminals,
+        version,
+        session_version,
+    })
 }
 
 /// Stops the Session whose runtime folder is `runtime` as a TUI's stop does, under a fresh
@@ -542,20 +678,21 @@ fn stop(runtime: &Path) -> bool {
     }
 }
 
-/// Runs `executable --session <session> <arguments>` without a window or input and reads its
-/// standard output as one JSON document, calling `meanwhile` as it waits; `None` when it cannot
-/// start, outlives `budget`, which ends it, or prints no document.
+/// Runs `executable <arguments>`, after `--session <session>` when one is named, without a window
+/// or input, and reads its standard output as one JSON document, calling `meanwhile` as it waits;
+/// `None` when it cannot start, outlives `budget`, which ends it, or prints no document.
 fn command_json(
     executable: &Path,
-    session: &str,
+    session: Option<&str>,
     arguments: &[&str],
     budget: Duration,
     meanwhile: &mut dyn FnMut(),
 ) -> Option<serde_json::Value> {
     let mut command = Command::new(executable);
+    if let Some(session) = session {
+        command.arg("--session").arg(session);
+    }
     command
-        .arg("--session")
-        .arg(session)
         .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

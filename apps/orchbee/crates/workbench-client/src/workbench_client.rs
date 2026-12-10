@@ -99,8 +99,10 @@ impl NativeClientHost {
         Some((self.origin.clone()?, self.operation_clock.clone()))
     }
 
-    /// Gives this TUI its Update control, which watches the release store from now on.
-    pub fn offer_updates(&mut self, updater: crate::release_update::Updater) {
+    /// Gives this TUI its Update control, which watches the release store from now on; handed
+    /// over after a reconnect or a switch of Session, it tries again what waited.
+    pub fn offer_updates(&mut self, mut updater: crate::release_update::Updater) {
+        updater.rejoined();
         self.updater = Some(updater);
     }
 
@@ -114,15 +116,16 @@ impl NativeClientHost {
         self.updater.take()
     }
 
-    /// Leaves for the store's active version when this Client is older, as a click on Update does,
-    /// once the idle move ended its Session to run that version.
+    /// Leaves for the store's active version, read now, when this TUI switches to it, once the idle
+    /// move ended its Session to run that version.
     pub fn leave_for_moved_session(&mut self) -> bool {
         self.updater
             .as_mut()
             .is_some_and(crate::release_update::Updater::leave_for_move)
     }
 
-    /// The next report of a restart a click on Update started, once.
+    /// The update's next report, once: a switch's leave, and the steps of an install, a restart
+    /// or a Session's move.
     pub fn take_update_progress(&mut self) -> Option<crate::update_status::UpdateSwitch> {
         self.updater
             .as_mut()
@@ -138,21 +141,23 @@ impl NativeClientHost {
         confirmed: bool,
     ) -> crate::update_status::UpdateSwitch {
         let runtime = self.local_runtime.as_deref();
+        let facts = crate::release_update::session_facts(self.origin.as_ref(), runtime);
         self.updater
             .as_mut()
-            .map_or(crate::update_status::UpdateSwitch::Waiting, |updater| {
-                updater.replace_host(confirmed, runtime)
+            .map_or(crate::update_status::UpdateSwitch::Unavailable, |updater| {
+                updater.replace_host(confirmed, runtime, &facts)
             })
     }
 
-    /// Whether a click on Update chose to leave for a newer version.
+    /// Whether the TUI chose to leave for another version.
     pub fn leaves_for_update(&self) -> bool {
         self.updater
             .as_ref()
             .is_some_and(|updater| updater.departure().chosen())
     }
 
-    /// Mirrors a changed Update control into the action menu's offer, and follows About's check.
+    /// Follows the store and the Session, mirrors a changed offer into the action menu, and
+    /// follows About's check.
     fn update_tick(&mut self, native: &mut ui::WorkbenchClientUi) -> bool {
         let Some(updater) = self.updater.as_mut() else {
             // Nothing here can update, as in a TUI attached to a saved machine.
@@ -162,24 +167,12 @@ impl NativeClientHost {
             return native.observe_about(None, check);
         };
         let ticked = updater.tick();
-        // A local Session that runs an older version than this Client moves onto it by itself.
-        let older = self
-            .origin
-            .as_ref()
-            .and_then(crate::local_client::LocalClientOrigin::session_version)
-            .map(|version| {
-                orchbee_local_runtime::compare_product_versions(
-                    version.as_str(),
-                    crate::client_version::CLIENT_VERSION,
-                ) == std::cmp::Ordering::Less
-            });
-        updater.move_older_session(
-            older,
-            self.local_runtime
-                .as_deref()
-                .and_then(std::path::Path::file_name)
-                .and_then(std::ffi::OsStr::to_str),
-        );
+        // A version the store made active switches this TUI, and a local Session that runs an
+        // older version than this Client moves onto it by itself.
+        updater.follow(&crate::release_update::session_facts(
+            self.origin.as_ref(),
+            self.local_runtime.as_deref(),
+        ));
         let (session, visible) = native.about_context();
         updater.drive_check(&crate::release_update::CheckContext {
             origin: self.origin.as_ref(),
@@ -242,14 +235,10 @@ impl ClientHost for NativeClientHost {
         let Some(updater) = self.updater.as_mut() else {
             return crate::update_status::UpdateSwitch::Unavailable;
         };
-        let (marker, negotiated) = crate::release_update::session_facts(self.origin.as_ref());
-        // The local Session's runtime folder carries its name.
-        let session = self
-            .local_runtime
-            .as_deref()
-            .and_then(std::path::Path::file_name)
-            .and_then(std::ffi::OsStr::to_str);
-        updater.switch(marker, negotiated, session)
+        updater.switch(&crate::release_update::session_facts(
+            self.origin.as_ref(),
+            self.local_runtime.as_deref(),
+        ))
     }
 
     fn check_for_updates(&mut self, native: &mut ui::WorkbenchClientUi) {

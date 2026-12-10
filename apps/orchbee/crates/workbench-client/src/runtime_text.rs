@@ -52,17 +52,19 @@ impl RuntimeText for Locale {
                 session(versions, "正在运行的会话")
             )
             .into(),
+            // Only a build the Session admits can stop it while its terminals run, so the advice
+            // names the Orchbee that started it; Desktop says the same.
             (Self::EnUs, StartupFailure::SessionTooOld(versions)) if versions.session.is_none() => {
-                "The running Session was started by an Orchbee from before version checks. Run `server stop` with the Orchbee that started it, then try again.\n".into()
+                "The running Session was started by an Orchbee from before version checks. Run `server stop` with the Orchbee that started it, then try again; its terminals start again in their folders.\n".into()
             }
             (Self::ZhCn, StartupFailure::SessionTooOld(versions)) if versions.session.is_none() => {
-                "正在运行的会话由早于版本检查的 Orchbee 启动。请用启动它的那个 Orchbee 运行 `server stop`，然后重试。\n".into()
+                "正在运行的会话由早于版本检查的 Orchbee 启动。请用启动它的那个 Orchbee 运行 `server stop`，然后重试；其中的终端会在原来的文件夹中重新启动。\n".into()
             }
-            // A Session's Server restarts while its terminals run; the TUI and Desktop try that by
-            // themselves first.
+            // The TUI already tried to restart the Session onto its own version, keeping every
+            // terminal, which a restart elsewhere may only have delayed.
             (Self::EnUs, StartupFailure::SessionTooOld(versions)) => {
                 format!(
-                    "{} is too old for Orchbee {}. Run `orchbee server restart`, then try again. Terminals keep running.\n",
+                    "{} is too old for Orchbee {}, and Orchbee couldn't update it. Try again in a moment. If it still fails, run `server stop` with the Orchbee that started it, then try again; its terminals start again in their folders.\n",
                     session(versions, "The running Session"),
                     versions.client
                 )
@@ -70,7 +72,7 @@ impl RuntimeText for Locale {
             }
             (Self::ZhCn, StartupFailure::SessionTooOld(versions)) => {
                 format!(
-                    "{}版本过旧，无法与 Orchbee {} 配合。请运行 `orchbee server restart`，然后重试。终端会继续运行。\n",
+                    "{}版本过旧，Orchbee {} 无法更新它。请稍后重试；如果仍然失败，请用启动它的那个 Orchbee 运行 `server stop`，然后重试；其中的终端会在原来的文件夹中重新启动。\n",
                     session(versions, "正在运行的会话"),
                     versions.client
                 )

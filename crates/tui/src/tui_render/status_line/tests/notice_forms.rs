@@ -319,7 +319,8 @@ fn every_client_notice() -> Vec<Notice> {
         Notice::UpdateRestarting,
         Notice::UpdatingMachines(1),
         Notice::UpdatingMachines(u32::MAX),
-        Notice::UpdateWaiting,
+        Notice::UpdateInstalling,
+        Notice::UpdateInstallFailed,
         Notice::UpdateUnavailable,
         Notice::SessionUpdating,
         Notice::SessionUpdatedMeanwhile,
@@ -331,6 +332,7 @@ fn every_client_notice() -> Vec<Notice> {
             SessionWait::BackgroundPrograms,
             SessionWait::Clients,
             SessionWait::HostRequired,
+            SessionWait::Busy,
             SessionWait::Other,
         ]
         .map(Notice::SessionUpdateWaiting),
@@ -410,7 +412,8 @@ fn every_client_notice() -> Vec<Notice> {
             | Notice::PasswordNotSaved
             | Notice::UpdateRestarting
             | Notice::UpdatingMachines(_)
-            | Notice::UpdateWaiting
+            | Notice::UpdateInstalling
+            | Notice::UpdateInstallFailed
             | Notice::UpdateUnavailable
             | Notice::SessionUpdating
             | Notice::SessionUpdatedMeanwhile

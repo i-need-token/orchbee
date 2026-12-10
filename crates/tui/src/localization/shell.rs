@@ -462,16 +462,16 @@ impl Locale {
             // The count's sentence is `client_notice`'s; this is its shorter form.
             (Self::EnUs, Some(Notice::UpdatingMachines(_))) => "Updating machines…",
             (Self::ZhCn, Some(Notice::UpdatingMachines(_))) => "正在更新机器…",
-            (Self::EnUs, Some(Notice::UpdateWaiting)) => {
-                "This update applies when no terminal is running."
+            (Self::EnUs, Some(Notice::UpdateInstalling)) => "Installing the update…",
+            (Self::ZhCn, Some(Notice::UpdateInstalling)) => "正在安装更新…",
+            (Self::EnUs, Some(Notice::UpdateInstallFailed)) => {
+                "Couldn't install the update. Try again, or run orchbee update."
             }
-            (Self::ZhCn, Some(Notice::UpdateWaiting)) => "此更新将在没有终端运行时生效。",
-            (Self::EnUs, Some(Notice::UpdateUnavailable)) => {
-                "Couldn't update here. Quit Orchbee and open it again, or run orchbee update."
+            (Self::ZhCn, Some(Notice::UpdateInstallFailed)) => {
+                "无法安装更新。请重试，或运行 orchbee update。"
             }
-            (Self::ZhCn, Some(Notice::UpdateUnavailable)) => {
-                "无法在此更新。请退出 Orchbee 后重新打开，或运行 orchbee update。"
-            }
+            (Self::EnUs, Some(Notice::UpdateUnavailable)) => "There's nothing to update right now.",
+            (Self::ZhCn, Some(Notice::UpdateUnavailable)) => "目前没有需要更新的内容。",
             (Self::EnUs, Some(Notice::SessionUpdating)) => {
                 "Updating the Session. Terminals keep running."
             }
@@ -486,8 +486,11 @@ impl Locale {
                 SessionWait::HostRequired => {
                     "Updating the Session restarts every terminal, so it waits for you: choose Update when you're ready."
                 }
+                SessionWait::Busy => {
+                    "The Session runs an older Orchbee while another update of it is still under way. Choose Update once it ends."
+                }
                 SessionWait::Other => {
-                    "The Session still runs an older Orchbee, so some features of this version aren't available yet."
+                    "The Session still runs an older Orchbee because its update didn't finish. Choose Update to try again."
                 }
             },
             (Self::ZhCn, Some(Notice::SessionUpdateWaiting(wait))) => match wait {
@@ -500,7 +503,12 @@ impl Locale {
                 SessionWait::HostRequired => {
                     "更新会话会重启所有终端，所以在等你确认：准备好后选择“更新”。"
                 }
-                SessionWait::Other => "会话仍在运行旧版 Orchbee，此版本的部分功能暂不可用。",
+                SessionWait::Busy => {
+                    "会话仍在运行旧版 Orchbee，因为它的另一次更新还在进行。等它结束后选择“更新”。"
+                }
+                SessionWait::Other => {
+                    "会话仍在运行旧版 Orchbee，因为它的更新没有完成。选择“更新”再试一次。"
+                }
             },
             (Self::EnUs, Some(Notice::SessionUpdatedMeanwhile)) => {
                 "The Session was updated in the meantime. No terminals restart."
@@ -577,10 +585,7 @@ impl Locale {
                 "不支持宿主通知投递",
             ),
             Notice::NavigatorTooSmall => return Some(self.shell().overlay_refused_short),
-            Notice::UpdateUnavailable => (
-                "Quit Orchbee and open it again, or run orchbee update.",
-                "退出 Orchbee 并重新打开，或运行 orchbee update。",
-            ),
+            Notice::UpdateInstallFailed => ("Couldn't install the update.", "无法安装更新。"),
             Notice::SessionUpdateWaiting(SessionWait::BackgroundPrograms) => (
                 "Session update waits for a background job.",
                 "会话更新在等后台任务结束。",
@@ -593,9 +598,13 @@ impl Locale {
                 "Session update restarts terminals; choose Update.",
                 "更新会话会重启终端；准备好后选择“更新”。",
             ),
+            Notice::SessionUpdateWaiting(SessionWait::Busy) => (
+                "Session update waits for another update.",
+                "会话更新在等另一次更新结束。",
+            ),
             Notice::SessionUpdateWaiting(SessionWait::Other) => (
-                "Session still runs an older Orchbee.",
-                "会话仍在运行旧版 Orchbee。",
+                "Session update didn't finish; choose Update.",
+                "会话更新没有完成；请选择“更新”。",
             ),
             Notice::SessionUpdatedMeanwhile => (
                 "Session updated; nothing restarts.",
@@ -632,7 +641,8 @@ impl Locale {
             | Notice::SessionHostsTui
             | Notice::NoNotificationTarget
             | Notice::UpdateRestarting
-            | Notice::UpdateWaiting
+            | Notice::UpdateInstalling
+            | Notice::UpdateUnavailable
             | Notice::SessionUpdating
             | Notice::NavigatorChanged
             | Notice::ResizeBusy

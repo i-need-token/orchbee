@@ -52,16 +52,20 @@ pub enum Notice {
     UpdateRestarting,
     /// The restart first waits for this many managed machines to install the version.
     UpdatingMachines(u32),
-    /// Update found that the active version cannot join this Session yet; nothing switched.
-    UpdateWaiting,
-    /// Update found the control no longer Ready, as after the store moved back; nothing switched.
+    /// The store's active Client installs the version Update offered.
+    UpdateInstalling,
+    /// That install failed; nothing changed.
+    UpdateInstallFailed,
+    /// Update offered nothing by the time of the click, as after the store moved back; nothing
+    /// changed.
     UpdateUnavailable,
     /// The Session runs an older version than this Client, which moves it onto its own version.
     SessionUpdating,
-    /// The Session's move onto this Client's version waits, for the reason named.
+    /// The Session does not move yet, onto the store's active version or onto this Client's, for
+    /// the reason named.
     SessionUpdateWaiting(crate::update_status::SessionWait),
-    /// The move's question whether to restart every terminal closed, since another update brought
-    /// the Session to this version or a newer one; nothing restarted.
+    /// The question whether to restart every terminal closed, since another update brought the
+    /// Session to the version it asked about or a newer one; nothing restarted.
     SessionUpdatedMeanwhile,
     NavigatorChanged,
     NavigatorTooSmall,

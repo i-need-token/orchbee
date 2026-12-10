@@ -1982,8 +1982,10 @@ fn update_notice_shows_on_settings_status_line_in_both_locales() {
                 crate::client_view::Notice::UpdateUnavailable,
             ),
             (
-                UpdateSwitch::Waiting,
-                crate::client_view::Notice::UpdateWaiting,
+                UpdateSwitch::SessionWaiting(crate::update_status::SessionWait::Other),
+                crate::client_view::Notice::SessionUpdateWaiting(
+                    crate::update_status::SessionWait::Other,
+                ),
             ),
         ] {
             let mut view = ClientView::new(120);

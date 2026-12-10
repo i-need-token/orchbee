@@ -1,16 +1,27 @@
-//! The TUI's Update control under the automatic-update proposal: whether the release store names a
-//! version newer than this Client active, whether that version can join the running Session, and
-//! how the TUI leaves for it. The store is read on a background thread; the switch itself is the
+//! The TUI's update: what the release store offers, and how this TUI follows the version the store
+//! makes active. A background thread reads the store's pointer. Automatic runs only download and
+//! stage a version, which the store records as ready; Update offers that version while it is newer
+//! than the active one and this Client's own, and a click installs it through the store's active
+//! Client, with no download. Only a person's action, or a fallback, makes a version active.
+//!
+//! Once the store's active version is newer than this Client, or the store moved off this Client's
+//! version, as a downgrade or a fallback does, the TUI switches to it by itself. The switch is the
 //! TUI's exit: a launcher that announced the relaunch protocol starts the active version; without
 //! one a macOS or Linux TUI replaces itself with that version, and a TUI that cannot names the
-//! command that opens it. A click first restarts the Session for the active version when that
-//! version asks for it, keeping every terminal; see [`restart`]. A TUI that joined a Session running
-//! an older version also moves that Session onto its own version by itself, keeping every terminal,
-//! and Update offers the move again only when it could not happen. Once the Session runs this
-//! version, the moves of terminals off older Terminal Hosts are watched until they end, and the
-//! terminals they left there are reported once the Session runs the store's active version; no
-//! Update offers a move for them, and nothing restarts the Session for them. About's Check
-//! for updates asks the Session Server to run its update job now; see [`check`].
+//! command that opens it. A switch whose version joins the Session leaves at once, and the
+//! Session's own Server moves the Session. The TUI whose click installed the version, and a switch
+//! whose version cannot join the Session as it runs, first decide on a restart of the Session that
+//! keeps every terminal and show its progress; terminals that cannot be kept restart only once the
+//! person confirms. See [`restart`].
+//!
+//! A TUI that joined a Session running an older version moves that Session onto its own version by
+//! itself, keeping every terminal, unless the store's active version is newer, which the TUI
+//! switches to instead, or the store holds this Client's version back. Update offers the move again
+//! when it could not happen, and a reconnect tries it again. Once the Session runs this version or a
+//! newer one, the moves of terminals off older Terminal Hosts are watched until they end, and the
+//! terminals they left there are reported while nothing newer is offered; no Update offers a move
+//! for them. About's Check for updates asks the Session Server to run its update job now; see
+//! [`check`].
 
 use crate::background_thread::BackgroundThread;
 use crate::localization::Locale;
@@ -20,6 +31,8 @@ use orchbee_connection_handshake::{COMPATIBILITY_WINDOW, Generation, GenerationR
 use orchbee_local_runtime::{ActiveRelease, EnvironmentKind};
 use std::{
     cmp::Ordering,
+    collections::VecDeque,
+    path::Path,
     sync::{
         Arc, Mutex, PoisonError,
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
@@ -27,25 +40,15 @@ use std::{
     time::Duration,
 };
 
-/// How often the watcher reads the store's pointer. A background install moves it at most once an
-/// hour, so the control appears within this interval of it.
+/// How often the watcher reads the store's pointer, so a version made active elsewhere, or staged
+/// ready, shows within this interval of it.
 const STORE_POLL: Duration = Duration::from_secs(10);
 
 /// The status with which a TUI started by an announcing launcher asks that launcher to start the
 /// store's active version in the same console.
 pub const RELAUNCH_STATUS: u8 = 75;
 
-/// What the Update control shows. Switching has no state of its own: the TUI leaves at once.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum UpdateControl {
-    Absent,
-    /// The store names this version active, newer than this Client's own.
-    Ready {
-        version: String,
-    },
-}
-
-/// The facts about this build that decide whether the control can ever show.
+/// The facts about this build that decide whether it updates at all.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Build {
     /// The automatic-update switch, `automatic_updates_live`.
@@ -61,34 +64,72 @@ impl Build {
         }
     }
 
-    /// Whether any store state could make the control Ready: never behind the switch or in a
+    /// Whether any store state could offer or switch to a version: never behind the switch or in a
     /// development build, which has no store.
     const fn offers_updates(self) -> bool {
         self.live && !matches!(self.kind, EnvironmentKind::Development)
     }
 }
 
-/// The control for `build`, this Client's version `own`, and the version the store names active.
-/// A held version is never the active one, so it needs no check here.
-pub(crate) fn control(build: Build, own: &str, active: Option<&str>) -> UpdateControl {
-    match active {
-        Some(version)
-            if build.offers_updates()
-                && orchbee_local_runtime::compare_product_versions(version, own)
-                    == Ordering::Greater =>
-        {
-            UpdateControl::Ready {
-                version: version.to_owned(),
-            }
-        }
-        _ => UpdateControl::Absent,
+/// One reading of the release store.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct StoreReading {
+    /// The version the pointer names active, and its folder.
+    pub(crate) active: Option<ActiveRelease>,
+    /// The versions a fallback holds back, which nothing offers, switches to or moves onto.
+    pub(crate) held: Vec<String>,
+    /// The version an automatic run staged ready to install.
+    pub(crate) ready: Option<String>,
+    /// Whether the store holds this Client's own version, so a store whose active version moved off
+    /// it, even to an older one, takes this Client along.
+    pub(crate) holds_own: bool,
+}
+
+impl StoreReading {
+    fn holds_back(&self, version: &str) -> bool {
+        self.held.iter().any(|held| held == version)
     }
 }
 
-/// Whether the active version can join the running Session, as step 1 of a click checks: the
-/// Session runs the first automatic-update release or later, which its answer's
-/// `compatibility-window` capability marks, and the active manifest's `client` component lists the
-/// `client-server` generation this connection negotiated.
+/// Whether `version` is newer than `than`, by SemVer precedence.
+fn newer(version: &str, than: &str) -> bool {
+    orchbee_local_runtime::compare_product_versions(version, than) == Ordering::Greater
+}
+
+/// The version Update offers to install, for `build`, this Client's version `own` and the store
+/// as `store` reads: the ready version while it is newer than both the active version and `own`
+/// and is not held back.
+pub(crate) fn install_offer<'a>(
+    build: Build,
+    own: &str,
+    store: &'a StoreReading,
+) -> Option<&'a str> {
+    let ready = store.ready.as_deref()?;
+    let active = store.active.as_ref()?;
+    (build.offers_updates()
+        && newer(ready, &active.version)
+        && newer(ready, own)
+        && !store.holds_back(ready))
+    .then_some(ready)
+}
+
+/// The store's active version that this Client, of version `own`, switches to by itself: one
+/// newer than `own`, or any other once the store moved off `own`, which the store holds or holds
+/// back. A held version is never the active one.
+pub(crate) fn switch_target<'a>(
+    build: Build,
+    own: &str,
+    store: &'a StoreReading,
+) -> Option<&'a ActiveRelease> {
+    let active = store.active.as_ref()?;
+    let moved_off = active.version != own && (store.holds_own || store.holds_back(own));
+    (build.offers_updates() && (newer(&active.version, own) || moved_off)).then_some(active)
+}
+
+/// Whether the active version can join the running Session as it runs: the Session runs the first
+/// automatic-update release or later, which its answer's `compatibility-window` capability marks,
+/// and the active manifest's `client` component lists the `client-server` generation this
+/// connection negotiated.
 pub(crate) fn joins(
     marker: bool,
     negotiated: Option<Generation>,
@@ -105,50 +146,107 @@ pub(crate) fn joins(
 /// since it owns the manifest format.
 pub type ClientGenerations = Box<dyn Fn(&ActiveRelease) -> Option<GenerationRange> + Send>;
 
-/// The move of an older Session onto this Client's version: made once by itself, then on a click.
+/// What this TUI's connection says about its Session, which the update follows.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct SessionFacts {
+    /// The Session's handshake answer listed the slice 1 marker.
+    pub(crate) marker: bool,
+    /// The `client-server` generation the connection negotiated.
+    pub(crate) negotiated: Option<Generation>,
+    /// The local Session's name, which its runtime folder carries.
+    pub(crate) session: Option<String>,
+    /// The version the Session's Server runs; `None` while no connection reads one.
+    pub(crate) version: Option<String>,
+}
+
+/// The facts of the Session `origin` reaches, whose runtime folder, for a local Session, is
+/// `runtime`.
+pub(crate) fn session_facts(
+    origin: Option<&crate::local_client::LocalClientOrigin>,
+    runtime: Option<&Path>,
+) -> SessionFacts {
+    SessionFacts {
+        marker: origin.is_some_and(|origin| {
+            origin
+                .session_capabilities()
+                .is_some_and(|answer| answer.contains(COMPATIBILITY_WINDOW))
+        }),
+        negotiated: origin.and_then(crate::local_client::LocalClientOrigin::session_generation),
+        session: runtime
+            .and_then(Path::file_name)
+            .and_then(std::ffi::OsStr::to_str)
+            .map(str::to_owned),
+        version: origin
+            .and_then(crate::local_client::LocalClientOrigin::session_version)
+            .map(|version| version.as_str().to_owned()),
+    }
+}
+
+/// This Client's own update.
+#[derive(Default)]
+enum Update {
+    #[default]
+    Idle,
+    /// A click installs the ready version.
+    Installing(restart::Job),
+    /// The switch to `version` decides on the Session first; `joins` is whether that version can
+    /// join the Session as it ran when the decision began.
+    Deciding {
+        version: String,
+        joins: bool,
+        job: restart::Job,
+    },
+    /// The switch to `version` asked the person whether every terminal restarts.
+    Asking { version: String },
+    /// The switch to `version` waits. A click or a reconnect tries again, and so does a Session that
+    /// comes to run that version or a store that moves on.
+    Waiting { version: String },
+}
+
+/// The move of an older Session onto this Client's version: made once by itself, then on a click
+/// or a reconnect.
 #[derive(Default)]
 enum SessionMove {
     /// No move began: the Session is not known to run an older version.
     #[default]
     Untried,
     Running(restart::Job),
-    /// The Session runs this Client's version, and its moves off older Hosts are watched until
-    /// they end.
+    /// The Session runs this Client's version or a newer one, and its moves off older Hosts are
+    /// watched until they end.
     Watching(restart::Job),
     /// The Session moved, and its moves are watched once this connection reads its new version.
     Rewatch,
     /// The move could not happen, so Update offers it.
     Waiting(SessionWait),
-    /// A click asked the person whether to restart every terminal.
+    /// A click asked the person whether every terminal restarts.
     Asking,
-    /// The Session runs this Client's version.
+    /// The moves were watched to their end.
     Done,
 }
 
-/// The store watcher and the switch state of one TUI.
+/// The store watcher and the update state of one TUI.
 pub struct Updater {
     build: Build,
     watcher: Option<StoreWatcher>,
-    active: Option<ActiveRelease>,
-    control: UpdateControl,
+    store: StoreReading,
     generations: ClientGenerations,
     leaving: UpdateDeparture,
     check: check::Check,
     /// A store reading arrived since the check last looked.
     store_read: bool,
-    /// The restart a click started, with the version it leaves for.
-    restart: Option<(String, restart::Job)>,
-    /// The version a Host replacement leaves for while the person has not answered.
-    replacing: Option<String>,
+    update: Update,
+    /// A click installed the version the switch goes to, so this TUI drives the Session's restart
+    /// and shows its progress before it leaves.
+    clicked: bool,
     session_move: SessionMove,
-    /// What a move that waited or asked says once it ended because the Session came to run this
-    /// version or a newer one by another update, such as another Client's.
-    overtaken: Option<UpdateSwitch>,
+    /// What the update reports to the shell, in order.
+    reports: VecDeque<UpdateSwitch>,
     /// The terminals the moves left on older Hosts, until the Workbench takes them.
     left: Option<LeftTerminals>,
 }
 
-/// The version a click chose to leave for, readable after the TUI that owns the [`Updater`] ended.
+/// The version this TUI chose to leave for, readable after the TUI that owns the [`Updater`]
+/// ended.
 #[derive(Clone, Debug, Default)]
 pub struct UpdateDeparture(Arc<Mutex<Option<String>>>);
 
@@ -158,7 +256,7 @@ impl UpdateDeparture {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
 
-    /// Whether a click chose a version not yet taken.
+    /// Whether a version was chosen and not yet taken.
     pub fn chosen(&self) -> bool {
         self.0
             .lock()
@@ -172,69 +270,59 @@ impl UpdateDeparture {
 }
 
 impl Updater {
-    /// Starts watching the store when this build can offer updates at all; otherwise the control
-    /// stays Absent and nothing is read.
+    /// Starts watching the store when this build updates at all; otherwise nothing is read, and
+    /// only an older Session's move remains.
     pub fn start(generations: ClientGenerations) -> Self {
         let build = Build::current();
         let watcher = build
             .offers_updates()
             .then(StoreWatcher::start)
             .and_then(Result::ok);
+        Self::new(build, watcher, generations)
+    }
+
+    fn new(build: Build, watcher: Option<StoreWatcher>, generations: ClientGenerations) -> Self {
         Self {
             build,
             watcher,
-            active: None,
-            control: UpdateControl::Absent,
+            store: StoreReading::default(),
             generations,
             leaving: UpdateDeparture::default(),
             check: check::Check::default(),
             store_read: false,
-            restart: None,
-            replacing: None,
+            update: Update::Idle,
+            clicked: false,
             session_move: SessionMove::Untried,
-            overtaken: None,
+            reports: VecDeque::new(),
             left: None,
         }
     }
 
-    /// A Ready control for `version` without a watcher, as a test's store would show it.
+    /// An updater of a test build over `store`, without a watcher, as a test's store would show it.
     #[cfg(test)]
-    pub(crate) fn ready(version: &str, generations: ClientGenerations) -> Self {
-        let mut updater = Self {
-            build: Build {
-                live: true,
-                kind: EnvironmentKind::Test,
-            },
-            watcher: None,
-            active: None,
-            control: UpdateControl::Absent,
-            generations,
-            leaving: UpdateDeparture::default(),
-            check: check::Check::default(),
-            store_read: false,
-            restart: None,
-            replacing: None,
-            session_move: SessionMove::Untried,
-            overtaken: None,
-            left: None,
+    pub(crate) fn with_store(store: StoreReading, generations: ClientGenerations) -> Self {
+        let build = Build {
+            live: true,
+            kind: EnvironmentKind::Test,
         };
-        updater.observe(Some(ActiveRelease {
-            version: version.to_owned(),
-            directory: std::path::PathBuf::new(),
-        }));
+        let mut updater = Self::new(build, None, generations);
+        updater.store = store;
         updater
     }
 
-    /// Takes the watcher's newest reading. Answers whether the control changed.
+    /// Takes the watcher's newest reading. Answers whether the store changed.
     pub(crate) fn tick(&mut self) -> bool {
-        let Some(watcher) = &self.watcher else {
-            return false;
-        };
-        let Some(active) = watcher.latest() else {
+        let Some(reading) = self.watcher.as_ref().and_then(StoreWatcher::latest) else {
             return false;
         };
         self.store_read = true;
-        self.observe(active)
+        self.observe(reading)
+    }
+
+    fn observe(&mut self, reading: StoreReading) -> bool {
+        let changed = reading != self.store;
+        self.store = reading;
+        changed
     }
 
     /// What About's Updates row reports.
@@ -247,12 +335,12 @@ impl Updater {
         self.check.start(self.build, context);
     }
 
-    /// Follows the check on every tick; after a run installed a version, the store is read at
-    /// once rather than at its next poll.
+    /// Follows the check on every tick; after a run staged a version, the store is read at once
+    /// rather than at its next poll.
     pub(crate) fn drive_check(&mut self, context: &CheckContext<'_>) {
         let store = check::Store {
             read: std::mem::take(&mut self.store_read),
-            ready: matches!(self.control, UpdateControl::Ready { .. }),
+            ready: self.offered().is_some(),
         };
         if self.check.drive(self.build, context, store)
             && let Some(watcher) = &self.watcher
@@ -261,110 +349,364 @@ impl Updater {
         }
     }
 
-    fn observe(&mut self, active: Option<ActiveRelease>) -> bool {
-        let control = control(
+    fn target(&self) -> Option<&ActiveRelease> {
+        switch_target(
             self.build,
             crate::client_version::CLIENT_VERSION,
-            active.as_ref().map(|release| release.version.as_str()),
-        );
-        self.active = active;
-        let changed = control != self.control;
-        self.control = control;
-        changed
+            &self.store,
+        )
     }
 
-    /// The version Update offers: the store's active version while the control is Ready, else,
-    /// while the move of an older Session waits, this Client's own version, which only the Session
-    /// changes to.
+    fn install_offer(&self) -> Option<&str> {
+        install_offer(
+            self.build,
+            crate::client_version::CLIENT_VERSION,
+            &self.store,
+        )
+    }
+
+    /// The version Update offers: the store's active version while this TUI switches to it, else
+    /// the ready version a click installs, else, while the move of an older Session waits, this
+    /// Client's own version, which only the Session changes to.
     pub(crate) fn offered(&self) -> Option<&str> {
-        if let UpdateControl::Ready { version } = &self.control {
-            return Some(version);
+        if let Some(active) = self.target() {
+            return Some(&active.version);
         }
-        if matches!(self.session_move, SessionMove::Waiting(_)) {
-            return Some(crate::client_version::CLIENT_VERSION);
+        if let Some(ready) = self.install_offer() {
+            return Some(ready);
         }
-        None
+        matches!(self.session_move, SessionMove::Waiting(_))
+            .then_some(crate::client_version::CLIENT_VERSION)
     }
 
-    /// Moves the local Session `session` onto this Client's version by itself, once, when it runs
-    /// `older`, an older version; [`Self::take_restart`] reports the move, which keeps every
-    /// terminal. A Session that runs this version, first or after such a move, has its moves of
-    /// terminals off older Hosts watched once, and [`Self::take_left_terminals`] hands over the
-    /// terminals they left there. A move that waits, or asks first, ends once the connection
-    /// reads the Session on this version or a newer one (`older` `Some(false)`), as another
-    /// Client's update leaves it, so no click moves it back: [`Self::take_restart`] then reports
-    /// [`UpdateSwitch::SessionUpdated`], or for a question still shown
-    /// [`UpdateSwitch::HostReplacementWithdrawn`]. `None`, while no connection reads a version,
-    /// changes nothing that waits.
-    pub(crate) fn move_older_session(&mut self, older: Option<bool>, session: Option<&str>) {
+    /// Follows the store and the Session on every tick: a version the store made active switches
+    /// this TUI, a click's install and decision report their steps, and an older Session moves
+    /// onto this Client's version; [`Self::take_restart`] hands over what each reports.
+    pub(crate) fn follow(&mut self, facts: &SessionFacts) {
+        if self.leaving.chosen() {
+            return;
+        }
+        self.follow_update(facts);
+        if !self.leaving.chosen() {
+            self.follow_session(facts);
+        }
+    }
+
+    fn follow_update(&mut self, facts: &SessionFacts) {
+        match std::mem::take(&mut self.update) {
+            Update::Idle => {}
+            Update::Installing(job) => match job.poll() {
+                None => self.update = Update::Installing(job),
+                Some(restart::Progress::Installing) => {
+                    self.reports.push_back(UpdateSwitch::Installing);
+                    self.update = Update::Installing(job);
+                }
+                Some(restart::Progress::Installed(reading)) => {
+                    match reading {
+                        Some(reading) => {
+                            self.observe(reading);
+                        }
+                        None => {
+                            if let Some(watcher) = &self.watcher {
+                                watcher.read_now();
+                            }
+                        }
+                    }
+                    // The switch follows once the store names the version active.
+                    self.clicked = true;
+                }
+                Some(_) => self.reports.push_back(UpdateSwitch::InstallFailed),
+            },
+            Update::Deciding {
+                version,
+                joins,
+                job,
+            } => {
+                let Some(progress) = job.poll() else {
+                    self.update = Update::Deciding {
+                        version,
+                        joins,
+                        job,
+                    };
+                    return;
+                };
+                let report = match progress {
+                    restart::Progress::Restarting => UpdateSwitch::Restarting,
+                    restart::Progress::UpdatingMachines(count) => {
+                        UpdateSwitch::UpdatingMachines(count)
+                    }
+                    restart::Progress::Leave => {
+                        self.leave(version);
+                        return;
+                    }
+                    restart::Progress::HostRequired => {
+                        self.reports.push_back(UpdateSwitch::HostReplacement);
+                        self.update = Update::Asking { version };
+                        return;
+                    }
+                    // The version joins the Session as it runs, so the TUI leaves, and the
+                    // Session's move is decided again from the new version.
+                    _ if joins => {
+                        self.leave(version);
+                        return;
+                    }
+                    restart::Progress::Refused(wait) => {
+                        self.wait(version, wait);
+                        return;
+                    }
+                    _ => {
+                        self.wait(version, SessionWait::Other);
+                        return;
+                    }
+                };
+                self.reports.push_back(report);
+                self.update = Update::Deciding {
+                    version,
+                    joins,
+                    job,
+                };
+                return;
+            }
+            Update::Asking { version } => {
+                // Another update brought the Session to that version or a newer one, so the
+                // question no longer applies and nothing restarts.
+                if facts
+                    .version
+                    .as_deref()
+                    .is_some_and(|session| !newer(&version, session))
+                {
+                    self.reports
+                        .push_back(UpdateSwitch::HostReplacementWithdrawn);
+                } else {
+                    self.update = Update::Asking { version };
+                    return;
+                }
+            }
+            Update::Waiting { version } => {
+                let same = self
+                    .target()
+                    .is_some_and(|active| active.version == version);
+                let reached = facts
+                    .version
+                    .as_deref()
+                    .is_some_and(|session| !newer(&version, session));
+                if same && !reached {
+                    self.update = Update::Waiting { version };
+                    return;
+                }
+            }
+        }
+        let clicked = self.clicked;
+        if let Some(report) = self.start_switch(facts, clicked)
+            && report != UpdateSwitch::Leave
+            && report != UpdateSwitch::Started
+        {
+            self.reports.push_back(report);
+        }
+    }
+
+    /// Starts the switch to the store's active version when the TUI switches to one: a version
+    /// that joins the Session leaves at once, unless `clicked`, whose decision shows its progress
+    /// first, as a decision does for a version that cannot join. Answers [`UpdateSwitch::Leave`]
+    /// with the departure recorded and reported, [`UpdateSwitch::Started`] while a decision runs,
+    /// or what the switch waits for; `None` without a version to switch to.
+    fn start_switch(&mut self, facts: &SessionFacts, clicked: bool) -> Option<UpdateSwitch> {
+        let active = self.target()?.clone();
+        self.clicked = false;
+        let joins = joins(facts.marker, facts.negotiated, (self.generations)(&active));
+        if joins && !clicked {
+            self.leave(active.version);
+            return Some(UpdateSwitch::Leave);
+        }
+        match facts
+            .session
+            .as_ref()
+            .and_then(|session| restart::Job::start(&active, session.clone(), joins))
+        {
+            Some(job) => {
+                self.update = Update::Deciding {
+                    version: active.version,
+                    joins,
+                    job,
+                };
+                Some(UpdateSwitch::Started)
+            }
+            None if joins => {
+                self.leave(active.version);
+                Some(UpdateSwitch::Leave)
+            }
+            None => {
+                self.update = Update::Waiting {
+                    version: active.version,
+                };
+                Some(UpdateSwitch::SessionWaiting(SessionWait::Other))
+            }
+        }
+    }
+
+    /// Records `version` as the one the TUI leaves for, and reports the leave.
+    fn leave(&mut self, version: String) {
+        self.leaving.set(version);
+        self.reports.push_back(UpdateSwitch::Leave);
+    }
+
+    /// The switch to `version` waits for `wait`.
+    fn wait(&mut self, version: String, wait: SessionWait) {
+        self.reports.push_back(UpdateSwitch::SessionWaiting(wait));
+        self.update = Update::Waiting { version };
+    }
+
+    /// Moves the local Session onto this Client's version by itself, once, when it runs an older
+    /// version, this Client's version is not held back, and the store's active version is not
+    /// newer, which the TUI switches to instead. A Session that runs this version or a newer one has
+    /// its moves of terminals off older Hosts watched once, and [`Self::take_left_terminals`] hands
+    /// over the terminals they left there. A move that waits, or asks first, ends once the
+    /// connection reads the Session on this version or a newer one, as another update leaves it, so
+    /// no click moves it back: it reports [`UpdateSwitch::SessionUpdated`], or for a question still
+    /// shown [`UpdateSwitch::HostReplacementWithdrawn`]. While no connection reads a version,
+    /// nothing that waits changes.
+    fn follow_session(&mut self, facts: &SessionFacts) {
+        let older = facts
+            .version
+            .as_deref()
+            .map(|version| newer(crate::client_version::CLIENT_VERSION, version));
         if older == Some(false) {
             let overtaken = match self.session_move {
                 SessionMove::Waiting(_) => Some(UpdateSwitch::SessionUpdated),
                 SessionMove::Asking => Some(UpdateSwitch::HostReplacementWithdrawn),
                 _ => None,
             };
-            if overtaken.is_some() {
+            if let Some(overtaken) = overtaken {
                 self.session_move = SessionMove::Rewatch;
-                self.overtaken = overtaken;
+                self.reports.push_back(overtaken);
             }
         }
+        self.poll_session_move();
         let older = older == Some(true);
-        let job = match self.session_move {
-            SessionMove::Untried if older => session.and_then(restart::Job::move_session),
-            SessionMove::Untried | SessionMove::Rewatch if !older => {
-                session.and_then(restart::Job::watch_moves)
+        let moves = !self.store.holds_back(crate::client_version::CLIENT_VERSION)
+            && self.target().is_none();
+        let session = facts.session.as_deref();
+        match self.session_move {
+            SessionMove::Untried if older && moves => {
+                if let Some(job) = session.and_then(restart::Job::move_session) {
+                    self.session_move = SessionMove::Running(job);
+                }
             }
-            _ => return,
-        };
-        if let Some(job) = job {
-            self.session_move = if older {
-                SessionMove::Running(job)
-            } else {
-                SessionMove::Watching(job)
-            };
+            SessionMove::Untried | SessionMove::Rewatch if !older => {
+                if let Some(job) = session.and_then(restart::Job::watch_moves) {
+                    self.session_move = SessionMove::Watching(job);
+                }
+            }
+            _ => {}
         }
     }
 
-    /// Runs a click against the current control and the Session's handshake answer. With the local
-    /// Session `session` named, the active version decides on a restart first and
-    /// [`Self::take_restart`] reports what followed; a click during that restart changes nothing.
-    /// A switch records the version the TUI leaves for in its [`UpdateDeparture`].
-    pub(crate) fn switch(
-        &mut self,
-        marker: bool,
-        negotiated: Option<Generation>,
-        session: Option<&str>,
-    ) -> UpdateSwitch {
-        if matches!(
-            self.session_move,
-            SessionMove::Running(_) | SessionMove::Asking
-        ) {
+    /// Reports the next step of an older Session's move, or takes the terminals a watch found left.
+    /// A move that left terminals on a Host it must replace still moved the Session; those
+    /// terminals keep running on their Host, and the moves are watched once the Session runs this
+    /// version.
+    fn poll_session_move(&mut self) {
+        if let SessionMove::Watching(job) = &self.session_move {
+            let Some(progress) = job.poll() else {
+                return;
+            };
+            if let restart::Progress::Left(left) = progress {
+                self.left = Some(left);
+            }
+            self.session_move = SessionMove::Done;
+            return;
+        }
+        let SessionMove::Running(job) = &self.session_move else {
+            return;
+        };
+        let Some(progress) = job.poll() else {
+            return;
+        };
+        let (next, report) = match progress {
+            restart::Progress::Restarting => {
+                self.reports.push_back(UpdateSwitch::SessionUpdating);
+                return;
+            }
+            restart::Progress::UpdatingMachines(count) => {
+                self.reports
+                    .push_back(UpdateSwitch::UpdatingMachines(count));
+                return;
+            }
+            restart::Progress::Leave => (SessionMove::Rewatch, UpdateSwitch::SessionUpdated),
+            restart::Progress::HostRequired => (
+                SessionMove::Waiting(SessionWait::HostRequired),
+                UpdateSwitch::SessionWaiting(SessionWait::HostRequired),
+            ),
+            restart::Progress::Refused(wait) => (
+                SessionMove::Waiting(wait),
+                UpdateSwitch::SessionWaiting(wait),
+            ),
+            _ => (
+                SessionMove::Waiting(SessionWait::Other),
+                UpdateSwitch::SessionWaiting(SessionWait::Other),
+            ),
+        };
+        self.session_move = next;
+        self.reports.push_back(report);
+    }
+
+    /// A reconnect, or a switch to another Session, tries again what waits: the move of an older
+    /// Session, and a switch that waited.
+    pub(crate) fn rejoined(&mut self) {
+        if matches!(self.session_move, SessionMove::Waiting(_)) {
+            self.session_move = SessionMove::Untried;
+        }
+        if matches!(self.update, Update::Waiting { .. }) {
+            self.update = Update::Idle;
+        }
+    }
+
+    /// Runs a click against what Update offers and the Session's facts: a switch decides on the
+    /// Session first and shows its progress, a ready version installs, and a waiting move of an
+    /// older Session moves again, asking first when that restarts every terminal. A click while
+    /// any of these runs changes nothing. A switch records the version the TUI leaves for in its
+    /// [`UpdateDeparture`].
+    pub(crate) fn switch(&mut self, facts: &SessionFacts) -> UpdateSwitch {
+        if self.leaving.chosen()
+            || matches!(
+                self.session_move,
+                SessionMove::Running(_) | SessionMove::Asking
+            )
+            || !matches!(self.update, Update::Idle | Update::Waiting { .. })
+        {
             return UpdateSwitch::Started;
         }
-        let (UpdateControl::Ready { version }, Some(active)) = (&self.control, &self.active) else {
-            return self.switch_session(session);
-        };
-        let joins = joins(marker, negotiated, (self.generations)(active));
-        {
-            if self.restart.is_some() || self.replacing.is_some() {
-                return UpdateSwitch::Started;
-            }
-            if let Some(job) =
-                session.and_then(|session| restart::Job::start(active, session.to_owned(), joins))
-            {
-                self.restart = Some((version.clone(), job));
-                return UpdateSwitch::Started;
-            }
+        if self.target().is_some() {
+            self.update = Update::Idle;
+            return match self.start_switch(facts, true) {
+                Some(UpdateSwitch::Leave) => {
+                    // The click answers the leave itself.
+                    self.reports.retain(|report| *report != UpdateSwitch::Leave);
+                    UpdateSwitch::Leave
+                }
+                Some(answer) => answer,
+                None => UpdateSwitch::Unavailable,
+            };
         }
-        if !joins {
-            return UpdateSwitch::Waiting;
+        if let Some(ready) = self.install_offer() {
+            let job = self
+                .store
+                .active
+                .as_ref()
+                .and_then(|active| restart::Job::install(active, ready));
+            return match job {
+                Some(job) => {
+                    self.update = Update::Installing(job);
+                    UpdateSwitch::Started
+                }
+                None => UpdateSwitch::InstallFailed,
+            };
         }
-        self.leaving.set(version.clone());
-        UpdateSwitch::Leave
+        self.switch_session(facts.session.as_deref())
     }
 
-    /// A click while no newer version is offered: moves an older Session again when its move
-    /// waits, asking first when that restarts every terminal.
+    /// A click while only an older Session's move is offered: moves it again, asking first when
+    /// that restarts every terminal.
     fn switch_session(&mut self, session: Option<&str>) -> UpdateSwitch {
         match self.session_move {
             SessionMove::Waiting(SessionWait::HostRequired) => {
@@ -387,129 +729,76 @@ impl Updater {
         UpdateSwitch::Unavailable
     }
 
-    /// The next report of the restart a click started, once: [`UpdateSwitch::UpdatingMachines`]
-    /// while it first waits for managed machines, [`UpdateSwitch::Restarting`] when it began, then
-    /// [`UpdateSwitch::Leave`] with the version recorded, or [`UpdateSwitch::Waiting`] when nothing
-    /// changed; else the next report of an older Session's move.
+    /// The update's next report, once: the steps of a click's install and decision, the leave of
+    /// a switch, and the steps of an older Session's move.
     pub(crate) fn take_restart(&mut self) -> Option<UpdateSwitch> {
-        {
-            let Some((_, job)) = &self.restart else {
-                return self.take_session_move();
-            };
-            let progress = job.poll()?;
-            Some(match progress {
-                restart::Progress::Restarting => UpdateSwitch::Restarting,
-                restart::Progress::UpdatingMachines(count) => UpdateSwitch::UpdatingMachines(count),
-                restart::Progress::Leave => {
-                    let (version, _) = self.restart.take()?;
-                    self.leaving.set(version);
-                    UpdateSwitch::Leave
-                }
-                restart::Progress::Waiting
-                | restart::Progress::Refused(_)
-                // Only a watch of the moves reports terminals left.
-                | restart::Progress::Left(_) => {
-                    self.restart = None;
-                    UpdateSwitch::Waiting
-                }
-                restart::Progress::HostRequired => {
-                    let (version, _) = self.restart.take()?;
-                    self.replacing = Some(version);
-                    UpdateSwitch::HostReplacement
-                }
-            })
-        }
+        self.reports.pop_front()
     }
 
-    /// The next report of an older Session's move, once. A move that left terminals on a Host it
-    /// must replace still moved the Session; those terminals keep running on their Host, and the
-    /// moves are watched once the Session runs this version. A watch reports nothing here: the
-    /// terminals it found left wait for [`Self::take_left_terminals`].
-    fn take_session_move(&mut self) -> Option<UpdateSwitch> {
-        if let Some(overtaken) = self.overtaken.take() {
-            return Some(overtaken);
-        }
-        if let SessionMove::Watching(job) = &self.session_move {
-            if let restart::Progress::Left(left) = job.poll()? {
-                self.left = Some(left);
-            }
-            self.session_move = SessionMove::Done;
-            return None;
-        }
-        let SessionMove::Running(job) = &self.session_move else {
-            return None;
-        };
-        let (next, report) = match job.poll()? {
-            restart::Progress::Restarting => return Some(UpdateSwitch::SessionUpdating),
-            restart::Progress::UpdatingMachines(count) => {
-                return Some(UpdateSwitch::UpdatingMachines(count));
-            }
-            restart::Progress::Leave => (SessionMove::Rewatch, UpdateSwitch::SessionUpdated),
-            restart::Progress::HostRequired => (
-                SessionMove::Waiting(SessionWait::HostRequired),
-                UpdateSwitch::SessionWaiting(SessionWait::HostRequired),
-            ),
-            restart::Progress::Refused(wait) => (
-                SessionMove::Waiting(wait),
-                UpdateSwitch::SessionWaiting(wait),
-            ),
-            // Only a watch of the moves reports terminals left.
-            restart::Progress::Waiting | restart::Progress::Left(_) => (
-                SessionMove::Waiting(SessionWait::Other),
-                UpdateSwitch::SessionWaiting(SessionWait::Other),
-            ),
-        };
-        self.session_move = next;
-        Some(report)
-    }
-
-    /// The terminals the moves left on older Hosts, once, while the Session runs the store's
-    /// active version: with a newer version active, Update offers that version instead, and its
-    /// Worker moves them again.
+    /// The terminals the moves left on older Hosts, once, while nothing newer is offered: a newer
+    /// version's Worker moves them again.
     pub(crate) fn take_left_terminals(&mut self) -> Option<LeftTerminals> {
-        if matches!(self.control, UpdateControl::Ready { .. }) {
+        if self.target().is_some() || self.install_offer().is_some() {
             return None;
         }
         self.left.take()
     }
 
-    /// The person's answer to [`UpdateSwitch::HostReplacement`]. Confirmed, it stops the local
-    /// Session whose runtime folder is `runtime` and reports through [`Self::take_restart`] as a
-    /// restart does; declined, or with no question asked, nothing changes and the update waits.
-    /// Answers [`UpdateSwitch::Started`] when a job started, else what to say instead.
+    /// The person's answer to [`UpdateSwitch::HostReplacement`]. Confirmed, the decision reads the
+    /// Session whose runtime folder is `runtime` again and stops it only while its terminals still
+    /// cannot be kept, reporting through [`Self::take_restart`]. Declined, a version that joins the
+    /// Session as it runs still switches, and the Session's move waits for the person; otherwise
+    /// the switch waits. Answers what to say now; [`UpdateSwitch::Started`] says nothing.
     pub(crate) fn replace_host(
         &mut self,
         confirmed: bool,
-        runtime: Option<&std::path::Path>,
+        runtime: Option<&Path>,
+        facts: &SessionFacts,
     ) -> UpdateSwitch {
         if matches!(self.session_move, SessionMove::Asking) {
             return self.replace_host_for_move(confirmed, runtime);
         }
-        let Some(version) = self.replacing.take() else {
-            return UpdateSwitch::Waiting;
+        let Update::Asking { version } = &self.update else {
+            // No question of this update waits for an answer, as after its withdrawal.
+            return UpdateSwitch::Started;
         };
-        let Some(job) = runtime
+        let version = version.clone();
+        self.update = Update::Idle;
+        let Some(active) = self.target().cloned() else {
+            return UpdateSwitch::Unavailable;
+        };
+        let joins = joins(facts.marker, facts.negotiated, (self.generations)(&active));
+        let job = runtime
             .filter(|_| confirmed)
-            .and_then(|runtime| restart::Job::replace_host(runtime.to_owned()))
-        else {
-            return UpdateSwitch::Waiting;
-        };
-        self.restart = Some((version, job));
-        UpdateSwitch::Started
+            .and_then(|runtime| restart::Job::replace_host(&active, runtime.to_owned(), joins));
+        match job {
+            Some(job) => {
+                self.update = Update::Deciding {
+                    version: active.version,
+                    joins,
+                    job,
+                };
+                UpdateSwitch::Started
+            }
+            None if joins => {
+                self.leave(active.version);
+                UpdateSwitch::Started
+            }
+            None => {
+                self.update = Update::Waiting { version };
+                UpdateSwitch::SessionWaiting(SessionWait::HostRequired)
+            }
+        }
     }
 
-    /// The person's answer when moving an older Session restarts every terminal. Confirmed, it
-    /// stops the local Session whose runtime folder is `runtime` and starts it again with this
-    /// Client's version; declined, or when that cannot begin, the move waits.
-    fn replace_host_for_move(
-        &mut self,
-        confirmed: bool,
-        runtime: Option<&std::path::Path>,
-    ) -> UpdateSwitch {
-        let job = runtime.filter(|_| confirmed).and_then(|runtime| {
-            let session = runtime.file_name()?.to_str()?.to_owned();
-            restart::Job::replace_host_for_move(runtime.to_owned(), session)
-        });
+    /// The person's answer when moving an older Session restarts every terminal. Confirmed, the
+    /// decision reads the Session whose runtime folder is `runtime` again, and stops it and starts
+    /// it with this Client's version only while its terminals still cannot be kept; declined, or
+    /// when that cannot begin, the move waits.
+    fn replace_host_for_move(&mut self, confirmed: bool, runtime: Option<&Path>) -> UpdateSwitch {
+        let job = runtime
+            .filter(|_| confirmed)
+            .and_then(|runtime| restart::Job::replace_host_for_move(runtime.to_owned()));
         let Some(job) = job else {
             self.session_move = SessionMove::Waiting(SessionWait::HostRequired);
             return UpdateSwitch::SessionWaiting(SessionWait::HostRequired);
@@ -518,35 +807,26 @@ impl Updater {
         UpdateSwitch::Started
     }
 
-    /// Leaves for the store's active version when it is newer than this Client, as a click does,
-    /// once the Session this Client showed moved to it: no Session is left to join.
+    /// Leaves for the store's active version, read now rather than at the next poll, once the
+    /// Session this Client showed moved to it and this TUI switches to that version: no Session is
+    /// left to join.
     pub(crate) fn leave_for_move(&mut self) -> bool {
-        let UpdateControl::Ready { version } = &self.control else {
+        if self.watcher.is_some()
+            && let Some(reading) = read_store()
+        {
+            self.observe(reading);
+        }
+        let Some(version) = self.target().map(|active| active.version.clone()) else {
             return false;
         };
-        self.leaving.set(version.clone());
+        self.leaving.set(version);
         true
     }
 
-    /// Where a click records the version it leaves for.
+    /// Where the TUI records the version it leaves for.
     pub fn departure(&self) -> UpdateDeparture {
         self.leaving.clone()
     }
-}
-
-/// The Session's handshake facts a click checks: whether the answer listed the slice 1 marker,
-/// and the generation it chose.
-pub(crate) fn session_facts(
-    origin: Option<&crate::local_client::LocalClientOrigin>,
-) -> (bool, Option<Generation>) {
-    origin.map_or((false, None), |origin| {
-        (
-            origin
-                .session_capabilities()
-                .is_some_and(|answer| answer.contains(COMPATIBILITY_WINDOW)),
-            origin.session_generation(),
-        )
-    })
 }
 
 /// Whether the launcher that started this TUI announced the relaunch protocol.
@@ -584,7 +864,7 @@ pub fn depart(version: &str, launcher: Launcher, locale: Locale) -> Departure {
 
 /// Reads the store's pointer every [`STORE_POLL`] on its own thread and keeps the newest reading.
 struct StoreWatcher {
-    readings: Receiver<Option<ActiveRelease>>,
+    readings: Receiver<StoreReading>,
     // Each message asks for a reading now; dropping the sender ends the thread at its next wait.
     wake: Sender<()>,
     _thread: BackgroundThread,
@@ -627,18 +907,50 @@ impl StoreWatcher {
     }
 
     /// The newest reading since the last call, if any arrived.
-    fn latest(&self) -> Option<Option<ActiveRelease>> {
+    fn latest(&self) -> Option<StoreReading> {
         self.readings.try_iter().last()
     }
 }
 
-/// The active version, or none when the store has no root or pointer; `None` when the pointer
-/// cannot be read now, as during its replacement, so the last reading stands until the next poll.
-fn read_store() -> Option<Option<ActiveRelease>> {
+/// The store as its pointer names it now: an empty reading when the store has no root or pointer,
+/// or its pointer is not one this Client reads; `None` when the pointer cannot be read now, as
+/// during its replacement, so the last reading stands until the next poll.
+fn read_store() -> Option<StoreReading> {
     let Ok(root) = orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)) else {
-        return Some(None);
+        return Some(StoreReading::default());
     };
-    orchbee_local_runtime::active_release(&root).ok()
+    let bytes = match orchbee_local_runtime::PrivateCache::read_existing(
+        &root,
+        orchbee_local_runtime::RELEASE_POINTER,
+        orchbee_local_runtime::RELEASE_POINTER_LIMIT,
+    ) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return Some(StoreReading::default()),
+        Err(_) => return None,
+    };
+    let Some(pointer) = orchbee_release_records::Pointer::parse(&bytes) else {
+        return Some(StoreReading::default());
+    };
+    let versions = root.join(orchbee_local_runtime::RELEASE_VERSIONS);
+    Some(StoreReading {
+        held: orchbee_local_runtime::held_versions(&pointer),
+        ready: ready_version(&bytes),
+        holds_own: versions
+            .join(crate::client_version::CLIENT_VERSION)
+            .is_dir(),
+        active: Some(ActiveRelease {
+            directory: versions.join(&pointer.active.product),
+            version: pointer.active.product,
+        }),
+    })
+}
+
+/// The version the store records as staged ready to install, from the pointer's bytes `pointer`:
+/// its `ready` extension's `product`. The one place that knows where the store records it.
+fn ready_version(pointer: &[u8]) -> Option<String> {
+    let pointer: serde_json::Value = serde_json::from_slice(pointer).ok()?;
+    let version = pointer["extensions"]["ready"]["product"].as_str()?;
+    orchbee_release_records::valid_version(version).then(|| version.to_owned())
 }
 
 mod check;
