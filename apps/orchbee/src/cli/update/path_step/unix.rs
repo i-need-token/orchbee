@@ -14,8 +14,7 @@ mod profile;
 use super::super::{Error, PathStep};
 use super::Planned;
 use orchbee_local_runtime::{
-    LinkOccupant, StagedLink, command_link, command_link_occupant, stage_store_link,
-    version_client,
+    LinkOccupant, StagedLink, command_link, command_link_occupant, stage_store_link, version_client,
 };
 use std::{
     ffi::OsStr,
@@ -55,7 +54,11 @@ pub(in crate::cli::update) fn prepare(root: &Path, product: &str) -> Result<Prep
         Ok(LinkOccupant::Absent | LinkOccupant::Store | LinkOccupant::OtherStore) => {}
         Ok(LinkOccupant::Foreign) | Err(_) => return Err(Error::PathLauncher),
     }
-    let mut links: Vec<StagedLink> = stage_store_link(root, product).ok().flatten().into_iter().collect();
+    let mut links: Vec<StagedLink> = stage_store_link(root, product)
+        .ok()
+        .flatten()
+        .into_iter()
+        .collect();
     links.extend(
         StagedLink::stage(&link, &version_client(root, product))
             .map_err(|_| Error::PathLauncher)?,

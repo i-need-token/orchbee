@@ -382,7 +382,10 @@ fn install(
         .flatten()
         .and_then(|bytes| Pointer::parse(&bytes));
     // A store of another environment's builds is never written.
-    if runtime.as_ref().is_some_and(super::install::other_environment) {
+    if runtime
+        .as_ref()
+        .is_some_and(super::install::other_environment)
+    {
         return Err(Error::InstallLocation);
     }
     // A window of a version the runtime store holds after a failed move is never installed again.

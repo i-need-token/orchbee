@@ -21,8 +21,7 @@ pub use fallback::{
 #[cfg(unix)]
 pub use links::{
     LinkOccupant, RELEASE_BIN, StagedLink, command_link, command_link_occupant, follow_pointer,
-    follow_store, links_behind, stage_store_link, stage_store_links, store_link,
-    version_client,
+    follow_store, links_behind, stage_store_link, stage_store_links, store_link, version_client,
 };
 pub use ready::{RELEASE_READY, ReadyRecord, ReadyRelease, ready_release};
 pub use window_follow::{WINDOW_STORE, follow_window, window_after_fallback};
@@ -146,7 +145,10 @@ pub fn store_standing(root: &Path) -> io::Result<Option<StoreStanding>> {
     let Some(pointer) = read_pointer(root)? else {
         return Ok(None);
     };
-    if pointer.stem().is_some_and(|stem| stem != environment_stem()) {
+    if pointer
+        .stem()
+        .is_some_and(|stem| stem != environment_stem())
+    {
         return Err(io::ErrorKind::InvalidData.into());
     }
     let held = if automatic_updates_live() {

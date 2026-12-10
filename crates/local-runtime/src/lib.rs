@@ -57,8 +57,7 @@ pub use release_store::{
 #[cfg(unix)]
 pub use release_store::{
     LinkOccupant, RELEASE_BIN, StagedLink, command_link, command_link_occupant, follow_pointer,
-    follow_store, links_behind, stage_store_link, stage_store_links, store_link,
-    version_client,
+    follow_store, links_behind, stage_store_link, stage_store_links, store_link, version_client,
 };
 mod keeper;
 #[cfg(windows)]

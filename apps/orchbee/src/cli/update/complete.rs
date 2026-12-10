@@ -57,7 +57,10 @@ pub(super) fn activate(root: &Path, entry: &Entry, completion: Completion) -> Re
         .ok()
         .flatten()
         .and_then(|bytes| Pointer::parse(&bytes));
-    if current.as_ref().is_some_and(super::install::other_environment) {
+    if current
+        .as_ref()
+        .is_some_and(super::install::other_environment)
+    {
         return Err(Error::InstallLocation);
     }
     // A build whose switch is off only ever activates itself, and only a build with it on records,

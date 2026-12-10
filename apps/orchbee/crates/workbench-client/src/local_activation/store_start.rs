@@ -301,9 +301,7 @@ pub(super) fn start_if_absent(
     let client = match decision {
         Decision::Store(client) => client,
         // A Session started from a folder that goes away would lose its terminals with it.
-        Decision::Own(reason)
-            if reason != OwnStart::Development && own_facts(false).disappears =>
-        {
+        Decision::Own(reason) if reason != OwnStart::Development && own_facts(false).disappears => {
             record(LogLevel::Warning, "refused", Some(reason.token()), None);
             return Err(ActivationFailure::bare(StartupFailure::StoreUnavailable));
         }
