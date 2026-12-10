@@ -1027,16 +1027,13 @@ const windowUpdatePort = {
 		ORCHBEE_HOME: path.join(work, 'data'),
 		ORCHBEE_INSTALL_DIR: path.join(work, 'store'),
 	}),
-	storedCohort: (root, version) =>
-		path.join(root, 'desktop', 'versions', version, 'resources', 'cohort'),
-	// A Windows relaunch starts the window entry, which starts the active version.
-	relaunchStarter: (root, stem) => path.join(root, 'desktop', `${stem}-desktop.exe`),
 	startWindow({ env, stem, storeRoot }) {
 		const desktop = path.join(storeRoot, 'desktop');
 		const entry = path.join(desktop, `${stem}-desktop.exe`);
 		startDetached(entry, [], { cwd: desktop, env });
 		return entry;
 	},
+	// A Windows relaunch starts the window entry, which starts the active version.
 	relaunchedProgram: ({ stem, storeRoot, version }) =>
 		path.join(storeRoot, 'desktop', 'versions', version, `${stem}-desktop.exe`),
 	shell: (work) => ({

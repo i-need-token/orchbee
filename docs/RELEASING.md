@@ -72,7 +72,8 @@ repository>`. Print each public half with the command in
 2. Wait for the release candidate. Once Verify passed for the newest commit on `main`, the Release
    workflow starts a run named "Release candidate" for that commit by itself. It builds, signs and
    smoke-tests the release identity of the version the commit records on every row with `build`
-   set, presses Update in a real Test window of each of those rows, runs the release gate's paths a
+   set, checks that a real Test window of each of those rows switches to newer window versions by
+   itself, runs the release gate's paths a
    tag run would select, joins the rows the way a tag run would, and publishes nothing; a newer
    commit's candidate replaces one still waiting to start. A tag of that commit reuses the files of
    the rows it publishes for a week: the tag run checks and joins them again and publishes minutes
@@ -116,8 +117,8 @@ repository>`. Print each public half with the command in
    helper update both runtime and window to this release from the gate copy while a terminal keeps
    running; the job "Release version" names the older releases it selected, or says a gate runs no
    path when no qualifying release exists yet, which lets publication go on. Beside the build, each
-   job "Release window Update <platform>" builds a Test window and presses Update in it, in
-   Settings › About and in the sidebar footer, as the
+   job "Release window Update <platform>" builds a Test window and installs newer window versions
+   while it runs, which it must switch to by itself, as the
    [real-window Update check](../scripts/release-window-update.mjs) describes; publication waits for
    it as for the gate. Publication places the
    feed's signature beside it, then creates
@@ -172,9 +173,9 @@ repository>`. Print each public half with the command in
   name the stage that failed, the probe record's last line and the diagnostic log's tail. A download
   that failed for a passing reason, such as a timeout, is cleared by "Re-run failed jobs"; any
   other failure is fixed on `main` like any other failure before publication.
-- A failed job "Release window Update <platform>" means that pressing Update in a real window of
-  this build did not relaunch it into the newer version or did not show the expected notice, so
-  nothing was published. Its last lines name the stage that failed, the diagnostic log's tail and
+- A failed job "Release window Update <platform>" means that a real window of this build did not
+  switch by itself to a newer window version installed while it ran, so nothing was published.
+  Its last lines name the stage that failed, the diagnostic log's tail and
   the processes still running; the run's artifact `release-window-update-<platform>` holds the
   page's screenshot and DOM and the data root's logs.
 - A failed publication job is run again: "Re-run failed jobs" on the same run, within 14 days while
@@ -249,8 +250,9 @@ from the AppImage/type2-runtime commit `TYPE2_RUNTIME_COMMIT` pins, so moving th
 change like any other. `collect` adds the `.tar.gz`, the window archive
 `orchbee-desktop-<version>-linux-<cpu>.tar.gz`, the feed document and the platform package
 `@orchbee/cli-linux-<cpu>`. `release-smoke-linux.mjs` proves the archive, install.sh with
-`--desktop`, the two packages' contents and the npm route, and its `window-update` step presses
-Update in a real Test window on a virtual display. A new platform row is published only after a
+`--desktop`, the two packages' contents and the npm route, and its `window-update` step checks
+that a real Test window on a virtual display switches to newer window versions by itself. A new
+platform row is published only after a
 rehearsal in which its build, package, smoke and join jobs passed; then set `"publish": true` on its
 row of `RELEASE_PLATFORMS` in `.github/workflows/release.yml`.
 

@@ -643,16 +643,13 @@ const windowUpdatePort = {
 			ORCHBEE_INSTALL_DIR: storeRoot({ stem }, home),
 		};
 	},
-	storedCohort: (root, version) =>
-		path.join(root, 'desktop', 'versions', version, 'resources', 'cohort'),
-	// A Linux relaunch starts the window entry, which starts the active version.
-	relaunchStarter: (root, stem) => path.join(root, 'desktop', `${stem}-desktop`),
 	startWindow({ env, stem, storeRoot: root }) {
 		const desktop = path.join(root, 'desktop');
 		const entry = path.join(desktop, `${stem}-desktop`);
 		startDetached(entry, [], { cwd: desktop, env });
 		return entry;
 	},
+	// A Linux relaunch starts the window entry, which starts the active version.
 	relaunchedProgram: ({ stem, storeRoot: root, version }) =>
 		path.join(root, 'desktop', 'versions', version, `${stem}-desktop`),
 	shell: (work) => ({

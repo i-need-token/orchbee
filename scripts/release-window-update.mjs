@@ -1,25 +1,21 @@
 // The real-window Update check of the release path, `window-update` in
 // scripts/release-smoke-windows.mjs, scripts/release-smoke-macos.mjs and
-// scripts/release-smoke-linux.mjs. It presses Update in the real window of a packaged Test build as
-// a person whose window version is older does when a newer one is installed, in the steps of
-// apps/desktop/README.md (Window Update, Manual self-test):
+// scripts/release-smoke-linux.mjs. While the real window of a packaged Test build runs, it installs
+// a newer window version as a person's install does, and requires the window to switch to that
+// version by itself, with no press, in the steps of apps/desktop/README.md (Window Update, Manual
+// self-test):
 //
-// 1. Settings › About › Update relaunches the window into the newer version.
-// 2. With the newer version's bundled Client moved aside, the sidebar footer's Update shows the
-//    waiting notice, and the window keeps running.
-// 3. With the file the relaunch starts moved aside (Windows: the window entry
-//    `desktop\<stem>-desktop.exe`; Linux: the window entry `desktop/<stem>-desktop`; macOS: the
-//    newer version's `<stem>-desktop-launcher`), it shows the failure notice, and the window keeps
-//    running.
-// 4. The footer's Update relaunches the window into the newer version.
+// 1. Installing the older stand-in with its own `--installer-window` switches the window from the
+//    oldest stand-in to it.
+// 2. With the terminal's Workspace shown, installing the packaged Test window the same way switches
+//    the window again, to the newest version.
 //
-// A relaunch counts when the older window process exits, the data root's diagnostic log gains a
+// A switch counts when the older window process exits, the data root's diagnostic log gains a
 // `window-relaunch-started` record, one new window process runs (on Windows and Linux from
 // `desktop\versions\<newer>\`; on macOS from the bundle the person opened, which the launcher
-// replaced), it shows the Workspace the older window showed, and its Settings › About names the
-// newer version. A terminal the CLI opened prints `tick-<n>` every second throughout and must print
-// a new line after each relaunch. Each notice must read as a workbench catalog words it, in en-US or
-// zh-CN.
+// replaced), it shows the Workspace the older window showed, its Settings › About names the newer
+// version, and its sidebar footer offers no Update. A terminal the CLI opened prints `tick-<n>`
+// every second throughout and must print a new line after each switch.
 //
 // The page is driven through the Chromium DevTools protocol over Node's own WebSocket. A
 // development or Test window opens that port on the loopback interface when
@@ -35,9 +31,11 @@
 // `desktop-files.json` written again (on macOS after an ad hoc signature, as packaging signs),
 // stand in for older window versions, and each is installed by its own `--installer-window`
 // into a store root and data root inside the work folder. What the stand-ins cannot prove: that an
-// older published window, whose own code handles the press, hands over to this one, and that a
-// Session refuses an incompatible window, which the moved-aside Client only imitates; the release
-// gate proves the handover of published releases.
+// older published window, whose own code handles the switch, hands over to this one; that a Session
+// refuses an incompatible window; and anything of a ready version, since every stand-in carries
+// this build's runtime version: the automatic run that stages it, Update offering it and the press
+// that installs it. Main's unit tests cover the ready version, and the manual self-test a switch
+// that waits or fails; the release gate proves the handover of published releases.
 //
 // On a failure it writes a screenshot, the page's DOM and the data root's logs into
 // `--diagnostics`, and prints the diagnostic log's tail and the processes still running from the
@@ -51,12 +49,10 @@ import {
 	mkdirSync,
 	readFileSync,
 	readdirSync,
-	renameSync,
 	rmSync,
 	writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { DESKTOP_FILES, desktopFilesDocument, desktopRules } from './desktop-files.mjs';
 import { readRelease } from './package-npm.mjs';
@@ -84,24 +80,17 @@ const pageDeadline = 30_000;
 const terminalDeadline = 60_000;
 const stopDeadline = 60_000;
 const callDeadline = 15_000;
-// A window tends the store 15 seconds after it starts, which could put a moved-aside file back.
-const tendSettled = 25_000;
 const poll = 250;
 // Each selector names an attribute the web workbench keeps for exactly that element.
 const selectors = {
 	about: '[data-settings-category="about"]',
-	aboutUpdate: '[data-about-update]',
 	aboutVersion: '[data-about-version]',
 	footerUpdate: '[data-slot="workbench-sidebar-update"]',
-	notice: '[data-slot="workbench-status-notice"] span',
 	settings: '[data-slot="workbench-sidebar-settings"]',
 	settingsClose: '[data-settings-close]',
 	settingsSurface: '[data-slot="terminal-settings-surface"]',
 	shownWorkspace: '[data-sidebar-nav="workspace"][aria-current="page"]',
 };
-const catalogs = ['en-US', 'zh-CN'].map((locale) =>
-	fileURLToPath(new URL(`../packages/i18n/src/locales/${locale}/workbench.ts`, import.meta.url)),
-);
 
 function log(line) {
 	process.stdout.write(`${line}\n`);
@@ -150,21 +139,6 @@ async function until(read, what, deadline) {
 		if (Date.now() >= end) throw new StepFailure(`${what} did not happen within ${deadline} ms`);
 		await pause(poll);
 	}
-}
-
-/** The message `key` of one workbench catalog's source, whose line names it in single quotes. */
-function catalogMessage(source, key) {
-	const escaped = key.replaceAll('.', '\\.');
-	const match = new RegExp(`'${escaped}':\\s*(['"])((?:\\\\.|(?!\\1)[^\\\\])*)\\1`, 'u').exec(
-		source,
-	);
-	if (match === null) throw new StepFailure(`A workbench catalog holds no ${key}`);
-	return match[2].replaceAll(/\\(.)/gu, '$1');
-}
-
-/** Every locale's wording of the workbench message `key`. */
-function noticeTexts(key) {
-	return catalogs.map((file) => catalogMessage(readFileSync(file, 'utf8'), key));
 }
 
 /**
@@ -337,10 +311,9 @@ class WindowPage {
 
 	/**
 	 * Presses the element `selector` names with the left mouse button at its centre, once it shows
-	 * and nothing covers that point. With `mayClose`, a page that goes away during the press, as a
-	 * window that relaunches does, is no failure.
+	 * and nothing covers that point.
 	 */
-	async click(selector, what, { mayClose = false } = {}) {
+	async click(selector, what) {
 		const point = await until(
 			async () =>
 				(await this.evaluate(`(() => {
@@ -367,8 +340,7 @@ class WindowPage {
 					...point,
 				});
 		} catch (error) {
-			if (!mayClose) throw new StepFailure(`Pressing ${what} failed: ${error.message}`);
-			log(`The page went away during the press of ${what}: ${error.message}`);
+			throw new StepFailure(`Pressing ${what} failed: ${error.message}`);
 		}
 		log(`Pressed ${what}.`);
 	}
@@ -554,20 +526,22 @@ function expectTicking(context, terminal, what) {
 }
 
 /**
- * Presses with `press` and requires a relaunch into `version`: the window process ends, the
- * diagnostic log records `window-relaunch-started`, one new window process runs as
- * `port.relaunchedProgram` says and opens a page that shows `workspace`, and its About names
- * `version`. Leaves the new page and process in `context`.
+ * Installs the window `window` with its own `--installer-window` while the window runs, and
+ * requires the window to switch to that version by itself: the window process ends, the diagnostic
+ * log records `window-relaunch-started`, one new window process runs as `port.relaunchedProgram`
+ * says and opens a page that shows `workspace`, its About names the version, and its sidebar
+ * footer offers no Update. Leaves the new page and process in `context`.
  */
-async function expectRelaunch(context, { press, version, workspace }) {
+async function expectSwitch(context, { window, workspace }) {
+	const { version } = window;
 	const older = context.process;
 	const started = eventCount(context.dataRoot, 'window-relaunch-started');
 	rmSync(context.portFile, { force: true });
-	const pressedAt = Date.now();
-	await press();
+	const installedAt = Date.now();
+	installWindow(window, context);
 	await until(
 		() => (running(older.pid) ? undefined : true),
-		`The window process ${older.pid} to exit`,
+		`The window process ${older.pid} to exit by itself`,
 		relaunchDeadline,
 	);
 	context.page.close();
@@ -575,43 +549,24 @@ async function expectRelaunch(context, { press, version, workspace }) {
 	if (eventCount(context.dataRoot, 'window-relaunch-started') <= started)
 		throw new StepFailure('The diagnostic log holds no new window-relaunch-started record');
 	context.process = await windowProcess(context, older.pid, relaunchDeadline);
-	context.windowStartedAt = Date.now();
 	const expected = context.port.relaunchedProgram({ ...context, version });
 	if (!samePath(context.process.program, expected))
-		throw new StepFailure(`The relaunched window runs ${context.process.program}, not ${expected}`);
+		throw new StepFailure(`The switched window runs ${context.process.program}, not ${expected}`);
 	await openPage(context);
 	log(
-		`Window process ${older.pid} gave way to ${context.process.pid}, ${context.process.program}, ${Date.now() - pressedAt} ms after the press.`,
+		`Window process ${older.pid} gave way to ${context.process.pid}, ${context.process.program}, ${Date.now() - installedAt} ms after the install began, with no press.`,
 	);
 	const shown = await shownWorkspace(context.page);
 	if (shown !== workspace)
-		throw new StepFailure(`The relaunched window shows Workspace ${shown}, not ${workspace}`);
-	log(`The relaunched window shows Workspace ${workspace}, as the older one did.`);
+		throw new StepFailure(`The switched window shows Workspace ${shown}, not ${workspace}`);
+	log(`The switched window shows Workspace ${workspace}, as the older one did.`);
 	const shownVersion = await aboutVersion(context.page);
 	if (shownVersion !== version)
-		throw new StepFailure(`The relaunched window's About names ${shownVersion}, not ${version}`);
-	log(`The relaunched window runs ${version}: Settings › About names it.`);
-}
-
-/** Presses the footer's Update with `file` moved aside and requires the notice `key`. */
-async function expectNotice(context, { file, key, what }) {
-	const expected = noticeTexts(key);
-	await pause(Math.max(0, context.windowStartedAt + tendSettled - Date.now()));
-	const aside = `${file}.aside`;
-	renameSync(file, aside);
-	try {
-		await context.page.click(selectors.footerUpdate, 'Update in the sidebar footer');
-		const shown = await context.page.text(selectors.notice, `The ${what} notice`, (value) =>
-			expected.includes(value),
-		);
-		log(`The window shows the ${what} notice: ${JSON.stringify(shown)}.`);
-	} finally {
-		renameSync(aside, file);
-	}
-	await pause(1_000);
-	if (!running(context.process.pid))
-		throw new StepFailure(`The window process ${context.process.pid} ended after the ${what}`);
-	log(`The window keeps running after the ${what}.`);
+		throw new StepFailure(`The switched window's About names ${shownVersion}, not ${version}`);
+	log(`The switched window runs ${version}: Settings › About names it.`);
+	if (await context.page.has(selectors.footerUpdate))
+		throw new StepFailure(`The window ${version} still offers Update in the sidebar footer`);
+	log('Its sidebar footer offers no Update: the switch left nothing to press.');
 }
 
 /** Opens a terminal in a new Workspace through the CLI and starts the ticking line in it. */
@@ -714,9 +669,6 @@ async function keepDiagnostics(context, diagnostics, stage) {
  * - `environment(work, stem)`: the environment of every program the check runs, with no inherited
  *   `ORCHBEE_*` setting and with `ORCHBEE_INSTALL_DIR` and `ORCHBEE_HOME` naming a store root and
  *   a data root in `work`, whose temporary folders lie there too.
- * - `storedCohort(storeRoot, version, application)`: the bundled cohort of a stored window version.
- * - `relaunchStarter(storeRoot, stem, version, application)`: the file a relaunch into `version`
- *   starts.
  * - `startWindow(context)`: starts the store's active window version as a person does, where
  *   `context.window` is the window directory installed last; answers the entry it started.
  * - `relaunchedProgram(context)`: the program of a window relaunched into `context.version`.
@@ -750,7 +702,6 @@ export async function windowUpdateCheck(options, work, progress, port) {
 		process: undefined,
 		stem: built.stem,
 		storeRoot: env.ORCHBEE_INSTALL_DIR,
-		windowStartedAt: undefined,
 		work,
 	};
 	const startedAt = Date.now();
@@ -771,62 +722,31 @@ export async function windowUpdateCheck(options, work, progress, port) {
 		rmSync(context.portFile, { force: true });
 		context.entry = port.startWindow({ ...context, window: oldest });
 		context.process = await windowProcess(context, undefined, windowDeadline);
-		context.windowStartedAt = Date.now();
 		await openPage(context);
 		log(`The window ${oldest.version} runs as process ${context.process.pid}.`);
 
 		progress.stage = 'opening the terminal';
 		const { terminal, workspace } = await openTerminal(context);
 
-		progress.stage = `Settings › About › Update from ${oldest.version} to ${older.version}`;
-		installWindow(older, context);
-		await context.page.present(selectors.footerUpdate, 'Update in the sidebar footer');
+		progress.stage = `the switch from ${oldest.version} to ${older.version}`;
 		const firstPlace = await shownWorkspace(context.page);
-		await context.page.click(selectors.settings, 'Settings in the sidebar');
-		await context.page.click(selectors.about, 'About in Settings');
-		await expectRelaunch(context, {
-			press: () =>
-				context.page.click(selectors.aboutUpdate, 'Update in Settings › About', {
-					mayClose: true,
-				}),
-			version: older.version,
-			workspace: firstPlace,
-		});
-		expectTicking(context, terminal, 'after the first relaunch');
+		await expectSwitch(context, { window: older, workspace: firstPlace });
+		expectTicking(context, terminal, 'after the first switch');
 
-		progress.stage = `the waiting notice from ${older.version}`;
-		installWindow(built, context);
-		await context.page.present(selectors.footerUpdate, 'Update in the sidebar footer');
+		progress.stage = `the switch from ${older.version} to ${built.version}`;
 		// The row, not its button: the row's name lies above the button, and a press anywhere on the
 		// row opens its Workspace. Its Agent rows below it carry no reorder mark.
 		await context.page.click(
 			`[data-workspace-id=${JSON.stringify(workspace)}] [data-navigation-reorder-row]`,
 			"the terminal's Workspace in the sidebar",
 		);
-		const cohort = port.storedCohort(context.storeRoot, built.version, built.application);
-		await expectNotice(context, {
-			file: port.client(cohort, built.stem),
-			key: 'workbench.update.waiting',
-			what: 'waiting',
-		});
-
-		progress.stage = `the failure notice from ${older.version}`;
-		await expectNotice(context, {
-			file: port.relaunchStarter(context.storeRoot, built.stem, built.version, built.application),
-			key: 'workbench.update.unavailable',
-			what: 'failure',
-		});
-
-		progress.stage = `the footer's Update from ${older.version} to ${built.version}`;
-		await expectRelaunch(context, {
-			press: () =>
-				context.page.click(selectors.footerUpdate, 'Update in the sidebar footer', {
-					mayClose: true,
-				}),
-			version: built.version,
-			workspace,
-		});
-		expectTicking(context, terminal, 'after the second relaunch');
+		await until(
+			async () => ((await shownWorkspace(context.page)) === workspace ? true : undefined),
+			`The window to show Workspace ${workspace}`,
+			pageDeadline,
+		);
+		await expectSwitch(context, { window: built, workspace });
+		expectTicking(context, terminal, 'after the second switch');
 
 		progress.stage = 'stopping the window and the Session';
 		await stopEverything(context);

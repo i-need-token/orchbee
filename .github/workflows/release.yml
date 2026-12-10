@@ -1530,7 +1530,7 @@ jobs:
         run: pnpm desktop:package:test --build-id "${{ github.sha }}.${{ github.run_number }}"
 
       # The work folder lies in the profile, as a person's data root does.
-      - name: Press Update in the real window
+      - name: Switch the real window to newer versions
         run: |
           $windows = @(Get-ChildItem -LiteralPath 'apps\desktop\out\test' -Directory)
           if ($windows.Count -ne 1) { throw "apps\desktop\out\test holds $($windows.Count) folders, not one packaged window" }
@@ -1614,7 +1614,7 @@ jobs:
           target: ${{ matrix.platform }}
           save: 'true'
 
-      - name: Press Update in the real window
+      - name: Switch the real window to newer versions
         run: |
           shopt -s nullglob
           windows=(apps/desktop/out/test/*/)
@@ -1689,7 +1689,7 @@ jobs:
       - name: Build the Test window
         run: pnpm desktop:package:test --build-id "${{ github.sha }}.${{ github.run_number }}"
 
-      - name: Press Update in the real window
+      - name: Switch the real window to newer versions
         run: |
           shopt -s nullglob
           windows=(apps/desktop/out/test/*/)

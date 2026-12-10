@@ -904,14 +904,6 @@ const windowUpdatePort = {
 			ORCHBEE_INSTALL_DIR: storeRoot({ stem }, env.HOME),
 		};
 	},
-	storedCohort: (root, version, application) =>
-		path.join(root, 'desktop', 'versions', version, application, 'Contents', 'Resources', 'cohort'),
-	// A macOS relaunch starts the newer version's launcher, which replaces the opened bundle.
-	relaunchStarter: (root, stem, version, application) =>
-		path.join(
-			windowUpdatePort.storedCohort(root, version, application),
-			`${stem}-desktop-launcher`,
-		),
 	startWindow({ env, window, work }) {
 		const applications = path.join(work, 'Applications');
 		mkdirSync(applications, { recursive: true });
@@ -924,6 +916,7 @@ const windowUpdatePort = {
 		startDetached(bundleProgram(entry), [], { cwd: work, env });
 		return entry;
 	},
+	// A macOS relaunch starts the newer version's launcher, which replaces the opened bundle.
 	relaunchedProgram: ({ entry }) => bundleProgram(entry),
 	shell: (work) => ({
 		argv: ['--exec', '/bin/sh', '--arg', '-i', '--cwd', work],
