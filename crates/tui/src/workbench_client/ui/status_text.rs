@@ -201,6 +201,7 @@ impl WorkbenchClientView<'_> {
                 TerminalRuntimeMachineState::Updating => PersistentStatus::MachineUpdating,
                 TerminalRuntimeMachineState::NeedsUpdate => PersistentStatus::MachineNeedsUpdate,
                 TerminalRuntimeMachineState::LocalNeedsUpdate => PersistentStatus::LocalNeedsUpdate,
+                TerminalRuntimeMachineState::HeldBySession => PersistentStatus::MachineHeld,
             })
         } else {
             None
@@ -329,6 +330,9 @@ impl WorkbenchClientView<'_> {
                 .map_or_else(String::new, |update| {
                     locale.terminal_machine_update(label.as_deref(), update)
                 }),
+            TerminalRuntimeMachineState::HeldBySession => {
+                locale.terminal_machine_held(label.as_deref())
+            }
         }
     }
 
@@ -353,6 +357,39 @@ impl WorkbenchClientView<'_> {
             .machine_label(machine)
             .map(|label| crate::terminal_text::sanitize_terminal_text(&label).into_owned());
         locale.machine_update_notice(update, label.as_deref())
+    }
+
+    /// The status line's hint while the focused terminal's machine waits for an older Session that
+    /// the switcher lists, which names that Session as the switcher shows it and the key that opens
+    /// the switcher, longest form first; none where no switcher is offered or it does not list that
+    /// Session, or while the focused terminal's status names something else, as for
+    /// [`Self::machine_update_notice`].
+    pub(crate) fn held_session_notice(
+        &self,
+        locale: Locale,
+        sessions: &crate::client_view::sessions::Switcher,
+    ) -> Vec<String> {
+        let Some(session) = self
+            .focused_runtime_machine()
+            .filter(|_| {
+                sessions.offered()
+                    && self.retirement().is_none()
+                    && self.terminal_runtime() == TerminalRuntimeState::Serving
+                    && self.focused_machine_stop().is_none()
+            })
+            .and_then(|named| named.holder.as_ref()?.session.as_deref())
+            .filter(|session| {
+                sessions
+                    .rows()
+                    .iter()
+                    .any(|row| row.name.eq_ignore_ascii_case(session))
+            })
+        else {
+            return Vec::new();
+        };
+        locale.held_session_notice(&crate::terminal_text::sanitize_terminal_text(
+            sessions.shown(session),
+        ))
     }
 
     pub(crate) fn safe_tab_label(&self, locale: Locale) -> Option<String> {

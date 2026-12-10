@@ -111,6 +111,7 @@ fn a_runtime_names_machines_and_stops_only_to_a_client_that_negotiated_them() {
     let machines = Some(vec![TerminalRuntimeMachine {
         machine: machine.clone(),
         state: TerminalRuntimeMachineState::Disconnected,
+        holder: None,
     }]);
     let stops = Some(vec![TerminalRuntimeStop {
         presentation_id: TerminalPresentationId::parse(&format!("{:032x}", 10)).unwrap(),
@@ -136,12 +137,13 @@ fn a_runtime_names_machines_and_stops_only_to_a_client_that_negotiated_them() {
 }
 
 /// A Client whose handshake answer lacks `terminal-runtime-machine-updates`, such as a
-/// 0.1.0-beta.30 one, refuses a machine `updating`, `needs-update` or `local-needs-update`, so it
-/// reads each `reconnecting` as its own release named that node; every other state, and a Client
-/// that lists it, reads as named.
+/// 0.1.0-beta.30 one, refuses a machine `updating`, `needs-update`, `local-needs-update` or
+/// `held-by-session`, and the Session that holds the last, so it reads each `reconnecting` as its
+/// own release named that node; every other state, and a Client that lists it, reads as named.
 #[test]
 fn a_runtime_names_machine_updates_only_to_a_client_that_negotiated_them() {
     use TerminalRuntimeMachineState as State;
+    let holder = orchbee_workbench_protocol::TerminalRuntimeHolder::new("0.0.1", Some("work"));
     let runtime = |states: &[State]| {
         WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(TerminalRuntimeResult {
             protocol_version: ProtocolVersion,
@@ -158,6 +160,7 @@ fn a_runtime_names_machine_updates_only_to_a_client_that_negotiated_them() {
                             .map(|(state, id)| TerminalRuntimeMachine {
                                 machine: WorkbenchMachineId::parse(&format!("{id:032x}")).unwrap(),
                                 state: *state,
+                                holder: holder.clone().filter(|_| *state == State::HeldBySession),
                             })
                             .collect(),
                     ),
@@ -173,11 +176,13 @@ fn a_runtime_names_machine_updates_only_to_a_client_that_negotiated_them() {
         State::Updating,
         State::NeedsUpdate,
         State::LocalNeedsUpdate,
+        State::HeldBySession,
     ];
     let older = [
         State::Reconnecting,
         State::Disconnected,
         State::GivenUp,
+        State::Reconnecting,
         State::Reconnecting,
         State::Reconnecting,
         State::Reconnecting,

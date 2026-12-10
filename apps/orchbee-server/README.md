@@ -523,7 +523,12 @@ machine, as the hub's machine events and a start it refused as `disabled-machine
 while the hub's machine event reads `installing`, `needs-update` while it reads `needs-update` with
 cause `remote-too-old`, since the hub installs there only when a person asks, `local-needs-update`
 while it reads `local-needs-update`, and `given-up` once the attempts end, until placement next
-reaches the node; any other machine state keeps `reconnecting`. A Worker that serves the
+reaches the node; any other machine state keeps `reconnecting`. While the last attach of the
+machine hub was refused as `hub-carrying`, a node named `reconnecting`, `updating`, `needs-update`
+or `local-needs-update` reads `held-by-session` instead, with the version and, where the hub check
+named it, the name of the older Session whose update ends the hold; the next attach that is not so
+refused, which each attempt to reach the node makes, names them again as the hub's machine events
+say. A Worker that serves the
 node again removes the name once it carried out the recorded stops, and so does a node left with no
 terminal of the Session. Every change is made
 under one lock, and a loss or a give-up names the node only while the Worker it concerns is the
@@ -1917,8 +1922,9 @@ rereads the state once and sends a frame only when the bytes changed, so a slow 
 latest state rather than a backlog. The Server advertises the read as the `client-server`
 capability `terminal-runtime`, and names the machines only to a Client whose handshake answer lists
 `terminal-runtime-machines`; for any other Client the connection
-leaves them out. A machine named `updating`, `needs-update` or `local-needs-update` reads
-`reconnecting` to a Client whose answer lacks `terminal-runtime-machine-updates`. It also names
+leaves them out. A machine named `updating`, `needs-update`, `local-needs-update` or
+`held-by-session` reads `reconnecting`, without a holder, to a Client whose answer lacks
+`terminal-runtime-machine-updates`. It also names
 each Presentation whose terminal a machine stopped for good, at most
 1,024, which [remote node loss](#remote-node-loss) records on the Workbench: a change of them wakes
 the watchers and keeps the revision, and only a Client whose handshake answer lists

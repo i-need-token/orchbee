@@ -20,7 +20,7 @@ use super::{
     control::{self, NodeSession},
     sessions::{self, SessionRead},
 };
-use orchbee_local_runtime::{PRODUCT_VERSION, compare_product_versions};
+use orchbee_local_runtime::{PRODUCT_VERSION, SessionScope, compare_product_versions};
 use std::{path::Path, time::Instant};
 
 #[cfg(unix)]
@@ -55,16 +55,24 @@ pub(super) enum Hub<'a> {
 }
 
 /// What holds an incompatible hub.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum Holder {
     /// A sign-in question waits for its answer in a hub older than this client.
     LoginQuestion,
     /// A hub older than this client carries the remote nodes of a local Session of an older
-    /// version, or cannot say and a live Session's Server is older or does not answer.
-    Session,
+    /// version, or cannot say and a live Session's Server is older or does not answer: the first
+    /// Session of an older version the check finds, `None` where it names none.
+    Session(Option<Carrier>),
     /// A live Session or a client of the hub's version may use a hub that is not older, or that
     /// cannot be told.
     Client,
+}
+
+/// A local Session that keeps an older hub: its name and the version its Server runs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct Carrier {
+    pub(super) session: String,
+    pub(super) version: String,
 }
 
 /// What holds `hub`, if anything.
@@ -76,8 +84,10 @@ pub(super) fn held(hub: Hub<'_>, deadline: Instant) -> Option<Holder> {
             let endpoints = sessions::live_sessions(&base()?, server_of, deadline)?;
             Some(
                 endpoints
-                    .iter()
-                    .map(|endpoint| control::server_version(endpoint, deadline))
+                    .into_iter()
+                    .map(|(session, endpoint)| {
+                        (session, control::server_version(&endpoint, deadline))
+                    })
                     .collect(),
             )
         },
@@ -91,16 +101,24 @@ pub(super) fn held(hub: Hub<'_>, deadline: Instant) -> Option<Holder> {
 }
 
 /// The decision over `hub`. An older hub is held by its sign-in question, then by the Sessions it
-/// carries remote nodes for, or, when it cannot say, by the version of each live Session but
-/// `server_of` that `others` reads, `None` for a Session read that cannot finish and for a Server
-/// that does not answer. Any other hub is held by what `read` finds for its process: the Sessions
-/// and the processes the check measures, `None` standing for processes that could not be listed.
+/// carries remote nodes for, or, when it cannot say, by the name and version of each live Session
+/// but `server_of` that `others` reads, `None` for a Session read that cannot finish and for a
+/// Server that does not answer. A Session that holds it is named only with the older version it
+/// was found to run. Any other hub is held by what `read` finds for its process: the Sessions and
+/// the processes the check measures, `None` standing for processes that could not be listed.
 pub(super) fn decide<'a>(
     hub: Hub<'a>,
-    others: impl FnOnce(Option<&'a str>) -> Option<Vec<Option<String>>>,
+    others: impl FnOnce(Option<&'a str>) -> Option<Vec<(String, Option<String>)>>,
     read: impl FnOnce(u32) -> (SessionRead, Option<Scan>),
 ) -> Option<Holder> {
     let older = |version: &str| compare_product_versions(version, PRODUCT_VERSION).is_lt();
+    // A name the hub reports that no Session folder could have names none.
+    let carrier = |session: &str, version: &str| {
+        SessionScope::parse(session).is_ok().then(|| Carrier {
+            session: session.to_owned(),
+            version: version.to_owned(),
+        })
+    };
     match hub {
         Hub::Older {
             login_question: true,
@@ -112,19 +130,26 @@ pub(super) fn decide<'a>(
             ..
         } => node_sessions
             .iter()
-            .any(|node| Some(node.session.as_str()) != server_of && older(&node.version))
-            .then_some(Holder::Session),
+            .find(|node| Some(node.session.as_str()) != server_of && older(&node.version))
+            .map(|node| Holder::Session(carrier(&node.session, &node.version))),
         Hub::Older {
             server_of,
             node_sessions: None,
             ..
-        } => others(server_of)
-            .is_none_or(|versions| {
-                versions
-                    .iter()
-                    .any(|version| version.as_deref().is_none_or(older))
-            })
-            .then_some(Holder::Session),
+        } => match others(server_of) {
+            None => Some(Holder::Session(None)),
+            Some(sessions) => sessions
+                .iter()
+                .any(|(_, version)| version.as_deref().is_none_or(older))
+                .then(|| {
+                    Holder::Session(sessions.iter().find_map(|(session, version)| {
+                        version
+                            .as_deref()
+                            .filter(|version| older(version))
+                            .and_then(|version| carrier(session, version))
+                    }))
+                }),
+        },
         Hub::NotOlder(process_id) => {
             let (sessions, scan) = read(process_id);
             clients(sessions, scan.as_ref()).then_some(Holder::Client)

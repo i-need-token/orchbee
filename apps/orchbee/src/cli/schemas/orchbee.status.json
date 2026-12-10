@@ -103,7 +103,8 @@
 									"given-up",
 									"updating",
 									"needs-update",
-									"local-needs-update"
+									"local-needs-update",
+									"held-by-session"
 								]
 							}
 						}

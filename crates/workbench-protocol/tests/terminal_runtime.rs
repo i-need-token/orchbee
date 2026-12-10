@@ -64,10 +64,15 @@ fn terminal_runtime_longest_result_is_the_bound() {
             "runtime": {
                 "revision": u64::MAX.to_string(),
                 "state": "reconnecting",
+                // A quote takes two bytes in JSON, the longest a printable character takes.
                 "machines": (0..TERMINAL_RUNTIME_MACHINES_MAX)
                     .map(|index| serde_json::json!({
                         "machine": id(3, index),
-                        "state": "local-needs-update",
+                        "state": "held-by-session",
+                        "holder": {
+                            "version": "\"".repeat(64),
+                            "session": "s".repeat(64),
+                        },
                     }))
                     .collect::<Vec<_>>(),
                 "stops": (0..TERMINAL_RUNTIME_STOPS_MAX)

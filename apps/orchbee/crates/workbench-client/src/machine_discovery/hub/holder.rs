@@ -4,9 +4,10 @@ use super::{Ask, Hub, Reach, Reported, Settled, Shared, State};
 use crate::{
     background_thread::BackgroundThread,
     machine_login::{self, Answer, Delivery, Token},
-    machine_overview::Blocked,
+    machine_overview::{Blocked, CarryingSession},
     machine_retry::Backoff,
 };
+use orchbee_local_runtime::SessionName;
 use orchbee_machine_hub_client::{
     AttachFailure, Attachment, DeliveryFailure, HubClient, HubWatch, Incompatible, Notice, Opening,
     data_root, deliver as deliver_answer, present,
@@ -326,6 +327,25 @@ fn attach(
     }
 }
 
+/// The Session the check named as keeping an older hub, as this client tells it: its own, which the
+/// check counts like any other, or another with the display name a person gave it.
+fn carrying(session: Option<String>) -> CarryingSession {
+    let Some(name) = session.and_then(|session| SessionName::parse(&session).ok()) else {
+        return CarryingSession::Unnamed;
+    };
+    if crate::local_activation::target_session_name().is_some_and(|own| own == name) {
+        return CarryingSession::This;
+    }
+    let label = data_root()
+        .ok()
+        .and_then(|root| orchbee_local_runtime::session_label(&root, &name))
+        .map(|label| label.as_str().to_owned());
+    CarryingSession::Other {
+        name: name.as_str().to_owned(),
+        label,
+    }
+}
+
 /// What follows a failed attachment, or an owner's end, as `opening` attached.
 fn failed(failure: AttachFailure, opening: Opening) -> Next {
     let blocked = match failure {
@@ -333,8 +353,11 @@ fn failed(failure: AttachFailure, opening: Opening) -> Next {
         AttachFailure::Incompatible(Incompatible::Asking { version }) => {
             Blocked::Asking { version }
         }
-        AttachFailure::Incompatible(Incompatible::Carrying { version }) => {
-            Blocked::Carrying { version }
+        AttachFailure::Incompatible(Incompatible::Carrying { version, session }) => {
+            Blocked::Carrying {
+                version,
+                session: carrying(session),
+            }
         }
         AttachFailure::Incompatible(Incompatible::Environment { environment }) => {
             Blocked::Environment { environment }

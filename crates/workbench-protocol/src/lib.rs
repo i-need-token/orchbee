@@ -65,10 +65,10 @@ pub use command::{
 };
 pub use command::{
     MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES, TERMINAL_RUNTIME_MACHINES_MAX,
-    TERMINAL_RUNTIME_STOPS_MAX, TerminalRuntimeFailure, TerminalRuntimeMachine,
-    TerminalRuntimeMachineState, TerminalRuntimeOutcome, TerminalRuntimeRequest,
-    TerminalRuntimeResult, TerminalRuntimeState, TerminalRuntimeStop, TerminalRuntimeStopReason,
-    WorkbenchTerminalRuntime,
+    TERMINAL_RUNTIME_STOPS_MAX, TerminalRuntimeFailure, TerminalRuntimeHolder,
+    TerminalRuntimeMachine, TerminalRuntimeMachineState, TerminalRuntimeOutcome,
+    TerminalRuntimeRequest, TerminalRuntimeResult, TerminalRuntimeState, TerminalRuntimeStop,
+    TerminalRuntimeStopReason, WorkbenchTerminalRuntime,
 };
 pub use command::{
     MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES, WorkspaceIdleFailure, WorkspaceIdleMember,

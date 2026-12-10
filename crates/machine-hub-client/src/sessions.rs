@@ -46,31 +46,31 @@ pub fn runtime_base(environment: impl Fn(&str) -> Option<OsString>) -> Option<Pa
 
 /// Reads whether any Session in `base` lives, within `deadline`.
 pub fn read_sessions(base: &Path, deadline: Instant) -> SessionRead {
-    probe(base, None, deadline, |_| true)
+    probe(base, None, deadline, |_, _| true)
 }
 
-/// The client endpoint of each Session in `base` but `skip` that lives, within `deadline`; `None`
-/// when the read could not tell.
+/// The name and client endpoint of each Session in `base` but `skip` that lives, within
+/// `deadline`; `None` when the read could not tell.
 pub(crate) fn live_sessions(
     base: &Path,
     skip: Option<&str>,
     deadline: Instant,
-) -> Option<Vec<PathBuf>> {
+) -> Option<Vec<(String, PathBuf)>> {
     let mut endpoints = Vec::new();
-    let read = probe(base, skip, deadline, |session| {
-        endpoints.push(session.client_socket_path().to_owned());
+    let read = probe(base, skip, deadline, |name, session| {
+        endpoints.push((name.to_owned(), session.client_socket_path().to_owned()));
         false
     });
     (read != SessionRead::Unknown).then_some(endpoints)
 }
 
-/// Probes each Session in `base` but `skip`, handing each live one to `live`, which says whether
-/// the read may stop there.
+/// Probes each Session in `base` but `skip`, handing each live one to `live` with its name, which
+/// says whether the read may stop there.
 fn probe(
     base: &Path,
     skip: Option<&str>,
     deadline: Instant,
-    mut live: impl FnMut(&ModeCheckedLocalSessionRendezvous) -> bool,
+    mut live: impl FnMut(&str, &ModeCheckedLocalSessionRendezvous) -> bool,
 ) -> SessionRead {
     let names = match folder_names(base, deadline) {
         Listing::Absent => return SessionRead::NoneLive,
@@ -95,7 +95,7 @@ fn probe(
                 | SessionHolderObservation::Lifetime(SessionLifetimeObservation::Held),
             ) => {
                 found = true;
-                if live(&session) {
+                if live(name, &session) {
                     return SessionRead::Live;
                 }
             }

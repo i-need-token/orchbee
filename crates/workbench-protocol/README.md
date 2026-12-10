@@ -455,10 +455,13 @@ OBWP kinds 77/78. The request names only the Session; an outcome is `current` wi
 `reconnecting` or `given-up`, and, for a Client that negotiated them, `machines` of
 `TerminalRuntimeMachine` and `stops` of `TerminalRuntimeStop`) or `failed` with `denied` or
 `unavailable`. A `TerminalRuntimeMachineState` is `reconnecting`, `disconnected` or `given-up`,
-and, for a Client that negotiated `terminal-runtime-machine-updates`, `updating`, `needs-update` or
-`local-needs-update`; `TerminalRuntimeMachineState::without_updates` gives the `reconnecting` that
-any other Client reads for those three. `TerminalRuntimeResult::validate` refuses revision zero, more than
-`TERMINAL_RUNTIME_MACHINES_MAX` machines, a machine named twice, more than
+and, for a Client that negotiated `terminal-runtime-machine-updates`, `updating`, `needs-update`,
+`local-needs-update` or `held-by-session`, the last with a `TerminalRuntimeHolder`, the version
+and, where the hub named it, the Session that keeps the machine hub;
+`TerminalRuntimeMachine::without_updates` gives the `reconnecting` without a holder that any other
+Client reads for those four. `TerminalRuntimeResult::validate` refuses revision zero, more than
+`TERMINAL_RUNTIME_MACHINES_MAX` machines, a machine named twice, a holder on any machine but a
+`held-by-session` one or one missing there, more than
 `TERMINAL_RUNTIME_STOPS_MAX` stops and a Presentation stopped twice. The request keeps the 16 KiB
 intent cap, and the result `MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES`, its exact longest
 encoding, which a test builds. Exact request/Session

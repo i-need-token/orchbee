@@ -402,6 +402,24 @@ impl Switcher {
         changed
     }
 
+    /// What the switcher calls the Session `name`: the label of its row while it lists one, and
+    /// otherwise the label a row without a display name shows.
+    pub(crate) fn shown<'a>(&'a self, name: &'a str) -> &'a str {
+        match self
+            .rows
+            .iter()
+            .find(|row| row.name.eq_ignore_ascii_case(name))
+        {
+            Some(row) => Self::label(row, self.default_label),
+            None if name.eq_ignore_ascii_case(DEFAULT_SESSION)
+                && !self.default_label.is_empty() =>
+            {
+                self.default_label
+            }
+            None => name,
+        }
+    }
+
     /// The label a row shows: its display name, `Default` for an unnamed `default`, or its name.
     pub(crate) fn label<'a>(row: &'a Row, default_label: &'a str) -> &'a str {
         match &row.label {

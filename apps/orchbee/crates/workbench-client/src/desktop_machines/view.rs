@@ -37,7 +37,8 @@ pub(super) fn project(
 ) -> Value {
     json!({
         "catalog": if unreadable { "unreadable" } else { "read" },
-        "hub": hub.map(|key| locale.machine_picker_text(key)),
+        // One paragraph: the TUI's picker breaks the message where its two rows do.
+        "hub": hub.map(|key| locale.paragraph(locale.machine_picker_text(key).lines())),
         "local": capacity(locale, facts.local.as_ref()),
         "passwords": facts.passwords,
         "added": facts.added,

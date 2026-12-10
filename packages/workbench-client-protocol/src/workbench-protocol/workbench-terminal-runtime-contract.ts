@@ -14,10 +14,25 @@ const MACHINES_MAX = 64;
 const STOPS_MAX = 1024;
 /**
  * Exact encoded bound of a `workbench.terminal-runtime.result` document: the envelope at its longest
- * spelling with 64 machines, each `local-needs-update`, and 1024 stops, as the Rust binding declares
- * it.
+ * spelling with 64 machines, each `held-by-session` with a holder whose version and Session name are
+ * at their longest encoding, and 1024 stops, as the Rust binding declares it.
  */
-export const WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES = 128_023;
+export const WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES = 142_487;
+
+/**
+ * Another local Session that keeps this computer's machine connections in a hub of its own older
+ * version: the version it runs, or the hub's own where the hub cannot name it, and its name where the
+ * hub can.
+ */
+const TerminalRuntimeHolderSchema = z
+	.strictObject({
+		version: z.string().regex(/^[!-~]{1,64}$/u),
+		session: z
+			.string()
+			.regex(/^[A-Za-z0-9._-]{1,64}$/u)
+			.optional(),
+	})
+	.readonly();
 
 const TerminalRuntimeMachineSchema = z
 	.strictObject({
@@ -27,8 +42,9 @@ const TerminalRuntimeMachineSchema = z
 		 * person disconnected the machine, `given-up` once the Server stopped reaching the node.
 		 * To a Client whose handshake answer lists `terminal-runtime-machine-updates`, also
 		 * `updating` while Orchbee is installed there, `needs-update` while the machine's Orchbee is
-		 * older and nothing installs it by itself, and `local-needs-update` while it is newer than
-		 * this computer's.
+		 * older and nothing installs it by itself, `local-needs-update` while it is newer than this
+		 * computer's, and `held-by-session` while another local Session of an older version keeps
+		 * this computer's machine connections until it updates or ends.
 		 */
 		state: z.enum([
 			'reconnecting',
@@ -37,8 +53,12 @@ const TerminalRuntimeMachineSchema = z
 			'updating',
 			'needs-update',
 			'local-needs-update',
+			'held-by-session',
 		]),
+		/** The Session that keeps the machine connections, exactly while `held-by-session`. */
+		holder: TerminalRuntimeHolderSchema.optional(),
 	})
+	.refine((machine) => (machine.state === 'held-by-session') === (machine.holder !== undefined))
 	.readonly();
 
 const TerminalRuntimeStopSchema = z

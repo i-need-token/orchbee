@@ -37,6 +37,11 @@ export const enUSProjectedTerminalMessages = {
 		"Programs keep running there; anything you type isn't sent. To connect the machine, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
 	'terminal.projected.machine.givenUpDescription':
 		"Orchbee stopped reconnecting to this terminal's machine and can't reach its terminals. A new terminal on the machine tries again.",
+	'terminal.projected.machine.heldBySession': 'Waiting for another Session',
+	'terminal.projected.machine.heldBySessionDescription':
+		"The Session “{session}” still runs Orchbee {version} and keeps the machine connections. Programs keep running there; anything you type isn't sent. Once that Session updates, machines connect here by themselves. Switching to it updates it.",
+	'terminal.projected.machine.heldBySessionUnnamedDescription':
+		"Another Session still runs Orchbee {version} and keeps the machine connections. Programs keep running there; anything you type isn't sent. Once that Session updates, machines connect here by themselves. Switching to an older Session updates it.",
 	'terminal.projected.machine.localNeedsUpdate': 'This computer needs update',
 	'terminal.projected.machine.localNeedsUpdateDescription':
 		"Orchbee on this terminal's machine is newer than this computer's. Programs keep running there; anything you type isn't sent. To update this computer, open Settings › About › Updates.",
@@ -52,6 +57,7 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.machine.stoppedUnnamed': 'Stopped by its machine',
 	'terminal.projected.machine.stoppedUnnamedDescription':
 		'Their machine reclaimed these terminals, and the programs in them ended. A new terminal on that machine borrows it again.',
+	'terminal.projected.machine.switchToSession': 'Switch to {session}',
 	'terminal.projected.machine.update': 'Update',
 	'terminal.projected.machine.updateThisComputer': 'Update this computer',
 	'terminal.projected.machine.updating': 'Updating machine…',

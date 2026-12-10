@@ -38,6 +38,11 @@ export const zhCNProjectedTerminalMessages = {
 		'程序会在那里继续运行；输入的内容不会发送。要连接这台机器，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。',
 	'terminal.projected.machine.givenUpDescription':
 		'Orchbee 已停止重新连接此终端所在的机器，无法连接那里的终端。在这台机器上新建终端时会再试一次。',
+	'terminal.projected.machine.heldBySession': '正在等待另一个会话',
+	'terminal.projected.machine.heldBySessionDescription':
+		'会话「{session}」仍在运行 Orchbee {version}，并占用着机器连接。程序会在那里继续运行；输入的内容不会发送。该会话更新后，机器会自动连接到这里。切换到它即可更新它。',
+	'terminal.projected.machine.heldBySessionUnnamedDescription':
+		'另一个会话仍在运行 Orchbee {version}，并占用着机器连接。程序会在那里继续运行；输入的内容不会发送。该会话更新后，机器会自动连接到这里。切换到较旧的会话即可更新它。',
 	'terminal.projected.machine.localNeedsUpdate': '本机需要更新',
 	'terminal.projected.machine.localNeedsUpdateDescription':
 		'此终端所在机器上的 Orchbee 比本机的新。程序会在那里继续运行；输入的内容不会发送。要更新本机，请打开 设置 › 关于 › 更新。',
@@ -53,6 +58,7 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.machine.stoppedUnnamed': '被所在的机器停止',
 	'terminal.projected.machine.stoppedUnnamedDescription':
 		'所在的机器收回了这些终端，里面的程序已经结束。在那台机器上新开终端会再次借用它。',
+	'terminal.projected.machine.switchToSession': '切换到「{session}」',
 	'terminal.projected.machine.update': '更新',
 	'terminal.projected.machine.updateThisComputer': '更新这台电脑',
 	'terminal.projected.machine.updating': '正在更新机器…',

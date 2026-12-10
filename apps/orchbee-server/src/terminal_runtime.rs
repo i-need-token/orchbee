@@ -11,7 +11,9 @@
 //! after the lock is released and are held weakly, so a closed Client connection leaves nothing
 //! behind and a change never waits on one.
 use orchbee_server::{SessionChangeSignal, SessionChangeSource};
-use orchbee_workbench_protocol::{TERMINAL_RUNTIME_MACHINES_MAX, WorkbenchMachineId};
+use orchbee_workbench_protocol::{
+    TERMINAL_RUNTIME_MACHINES_MAX, TerminalRuntimeHolder, WorkbenchMachineId,
+};
 use std::{
     collections::BTreeMap,
     num::NonZeroU64,
@@ -32,7 +34,7 @@ pub(crate) enum TerminalRuntimeState {
 
 /// Why a machine's remote node serves none of the Session's terminals there; their programs keep
 /// running on the machine.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum MachineRuntimeState {
     /// The node's channel ended, and the Server reaches the node again.
     Reconnecting,
@@ -49,6 +51,10 @@ pub(crate) enum MachineRuntimeState {
     /// The node's channel ended, and the machine's Orchbee is newer than this computer's; the
     /// Server reaches the node again.
     LocalNeedsUpdate,
+    /// The node's channel ended, and the machine hub this computer runs is older than this Server
+    /// and kept by the remote nodes of the Session `holder` names, whose update replaces it; the
+    /// Server reaches the node again.
+    HeldBySession(TerminalRuntimeHolder),
 }
 
 /// The state, the revision that names it, and the machines whose node serves no terminal.
@@ -127,7 +133,7 @@ impl TerminalRuntime {
 
     /// Why `machine`'s remote node serves none of the terminals there, while it does not.
     pub(crate) fn machine(&self, machine: &WorkbenchMachineId) -> Option<MachineRuntimeState> {
-        self.lock().machines.get(machine).copied()
+        self.lock().machines.get(machine).cloned()
     }
 
     /// Wakes every watcher after the Workbench's stopped Presentations changed, which keeps the

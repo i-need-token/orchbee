@@ -191,10 +191,10 @@ pub use agent_catalog::{
 mod terminal_runtime;
 pub use terminal_runtime::{
     MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES, TERMINAL_RUNTIME_MACHINES_MAX,
-    TERMINAL_RUNTIME_STOPS_MAX, TerminalRuntimeFailure, TerminalRuntimeMachine,
-    TerminalRuntimeMachineState, TerminalRuntimeOutcome, TerminalRuntimeRequest,
-    TerminalRuntimeResult, TerminalRuntimeState, TerminalRuntimeStop, TerminalRuntimeStopReason,
-    WorkbenchTerminalRuntime,
+    TERMINAL_RUNTIME_STOPS_MAX, TerminalRuntimeFailure, TerminalRuntimeHolder,
+    TerminalRuntimeMachine, TerminalRuntimeMachineState, TerminalRuntimeOutcome,
+    TerminalRuntimeRequest, TerminalRuntimeResult, TerminalRuntimeState, TerminalRuntimeStop,
+    TerminalRuntimeStopReason, WorkbenchTerminalRuntime,
 };
 mod workspace_idle;
 pub use workspace_idle::{

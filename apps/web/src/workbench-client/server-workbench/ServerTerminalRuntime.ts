@@ -23,9 +23,19 @@ export type ServerTerminalRuntimeState = CurrentRuntime['state'];
  * Why a machine's remote node serves none of the Session's terminals: `reconnecting` while the
  * Server reaches it again, `disconnected` while a person disconnected the machine, `given-up`,
  * `updating` while Orchbee is installed there, `needs-update` while its Orchbee is older and nothing
- * installs it by itself, or `local-needs-update` while it is newer than this computer's.
+ * installs it by itself, `local-needs-update` while it is newer than this computer's, or
+ * `held-by-session` while another local Session of an older version keeps this computer's machine
+ * connections.
  */
 export type ServerTerminalMachineState = NonNullable<CurrentRuntime['machines']>[number]['state'];
+/**
+ * The other local Session that keeps this computer's machine connections while a machine is
+ * `held-by-session`: the version it runs, and its name where the hub can name it.
+ */
+export interface ServerTerminalHolder {
+	readonly session: string | null;
+	readonly version: string;
+}
 /**
  * The machine whose remote node ran a terminal it stopped for good, and why: `reclaimed` by its
  * person, or `removed` from the Session.
@@ -36,6 +46,8 @@ export type ServerTerminalStop = Pick<
 >;
 
 const NO_MACHINES: ReadonlyMap<string, ServerTerminalMachineState> = new Map();
+/** Each `held-by-session` machine, to the Session that holds it. */
+const NO_HOLDERS: ReadonlyMap<string, ServerTerminalHolder> = new Map();
 /** Each Presentation a machine stopped for good, to that stop. */
 const NO_STOPS: ReadonlyMap<string, ServerTerminalStop> = new Map();
 
@@ -66,6 +78,7 @@ export class ServerTerminalRuntime {
 	#revision: bigint | null = null;
 	#state: ServerTerminalRuntimeState = 'serving';
 	#machines = NO_MACHINES;
+	#holders = NO_HOLDERS;
 	#stops = NO_STOPS;
 
 	constructor({ connection, sessionId }: ServerTerminalRuntimeOptions) {
@@ -79,6 +92,12 @@ export class ServerTerminalRuntime {
 	/** Why `machine`'s remote node serves none of the Session's terminals, or null while it serves. */
 	getMachineState = (machine: string): ServerTerminalMachineState | null =>
 		this.#machines.get(machine) ?? null;
+
+	/**
+	 * The Session that keeps the machine connections while `machine` is `held-by-session`, or null.
+	 * The same object answers until the holder changes.
+	 */
+	getHolder = (machine: string): ServerTerminalHolder | null => this.#holders.get(machine) ?? null;
 
 	/** How a machine stopped `presentationId`'s terminal for good, or null while none did. */
 	getStop = (presentationId: string): ServerTerminalStop | null =>
@@ -101,12 +120,23 @@ export class ServerTerminalRuntime {
 	#set(
 		state: ServerTerminalRuntimeState,
 		machines: ReadonlyMap<string, ServerTerminalMachineState>,
+		holders: ReadonlyMap<string, ServerTerminalHolder>,
 		stops: ReadonlyMap<string, ServerTerminalStop>,
 	): void {
 		if (this.#disposed) return;
+		// A holder that names what the shown one does keeps the shown object.
+		const kept = new Map(
+			[...holders].map(([machine, holder]) => {
+				const shown = this.#holders.get(machine);
+				const same = shown?.version === holder.version && shown.session === holder.session;
+				return [machine, same ? shown : holder] as const;
+			}),
+		);
 		const machinesChanged =
 			machines.size !== this.#machines.size ||
-			[...machines].some(([machine, named]) => this.#machines.get(machine) !== named);
+			[...machines].some(([machine, named]) => this.#machines.get(machine) !== named) ||
+			kept.size !== this.#holders.size ||
+			[...kept].some(([machine, holder]) => this.#holders.get(machine) !== holder);
 		const stopsChanged =
 			stops.size !== this.#stops.size ||
 			[...stops].some(([presentationId, stop]) => {
@@ -116,6 +146,7 @@ export class ServerTerminalRuntime {
 		if (state === this.#state && !machinesChanged && !stopsChanged) return;
 		this.#state = state;
 		this.#machines = machines;
+		this.#holders = kept;
 		this.#stops = stops;
 		for (const listener of this.#listeners) listener();
 	}
@@ -131,24 +162,31 @@ export class ServerTerminalRuntime {
 			return;
 		}
 		if (response.outcome.kind !== 'current') {
-			this.#set('serving', NO_MACHINES, NO_STOPS);
+			this.#set('serving', NO_MACHINES, NO_HOLDERS, NO_STOPS);
 			return;
 		}
 		const { machines = [], revision, state, stops = [] } = response.outcome.runtime;
 		// A change of the machines or stops alone keeps the revision, so each frame names them as
 		// they stand.
 		const named = new Map(machines.map((entry) => [entry.machine, entry.state] as const));
+		const holders = new Map(
+			machines.flatMap(({ holder, machine }) =>
+				holder === undefined
+					? []
+					: [[machine, { session: holder.session ?? null, version: holder.version }] as const],
+			),
+		);
 		const stopped = new Map(
 			stops.map(
 				({ machine, presentationId, reason }) => [presentationId, { machine, reason }] as const,
 			),
 		);
 		if (this.#revision !== null && BigInt(revision) <= this.#revision) {
-			this.#set(this.#state, named, stopped);
+			this.#set(this.#state, named, holders, stopped);
 			return;
 		}
 		this.#revision = BigInt(revision);
-		this.#set(state, named, stopped);
+		this.#set(state, named, holders, stopped);
 	}
 
 	#observe(): void {
@@ -173,7 +211,7 @@ export class ServerTerminalRuntime {
 				onClosed: () => {
 					if (this.#observation !== observation) return;
 					this.#observation = null;
-					this.#set('serving', NO_MACHINES, NO_STOPS);
+					this.#set('serving', NO_MACHINES, NO_HOLDERS, NO_STOPS);
 					this.#reopen = setTimeout(() => {
 						this.#reopen = null;
 						this.#observe();

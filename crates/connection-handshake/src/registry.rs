@@ -57,8 +57,10 @@ pub const TERMINAL_RUNTIME_MACHINES: &str = "terminal-runtime-machines";
 pub const TERMINAL_RUNTIME_STOPS: &str = "terminal-runtime-stops";
 /// The `client-server` capability before a Server's `workbench.terminal-runtime` answers name a
 /// machine `updating` while Orchbee is installed there, `needs-update` while its Orchbee is older
-/// and nothing installs it by itself, or `local-needs-update` while it is newer than this
-/// computer's. A Client without it reads `reconnecting` for each.
+/// and nothing installs it by itself, `local-needs-update` while it is newer than this computer's,
+/// or `held-by-session`, with the version and Session that hold it, while another local Session
+/// of an older version keeps this computer's machine hub. A Client without it reads
+/// `reconnecting` for each, without a holder.
 pub const TERMINAL_RUNTIME_MACHINE_UPDATES: &str = "terminal-runtime-machine-updates";
 /// The `client-server` capability before a Client may send `workbench.update-check`, which asks the
 /// Session Server to run its automatic-update job now. A Client shows Check for updates as

@@ -31,6 +31,40 @@
 					}
 				}
 			}
+		},
+		{
+			"name": "held-by-session",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "held-by-session",
+								"holder": {
+									"version": "0.1.0-beta.30",
+									"session": "work"
+								}
+							},
+							{
+								"machine": "0000000000000000000000000000000b",
+								"state": "held-by-session",
+								"holder": {
+									"version": "0.1.0-beta.30"
+								}
+							}
+						]
+					}
+				}
+			}
 		}
 	],
 	"invalid": [
@@ -71,6 +105,140 @@
 					"runtime": {
 						"revision": "3",
 						"state": "updating"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "held-without-holder",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "held-by-session"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "holder-of-another-state",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "reconnecting",
+								"holder": {
+									"version": "0.1.0-beta.30"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "holder-without-version",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "held-by-session",
+								"holder": {
+									"session": "work"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "holder-session-name",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "held-by-session",
+								"holder": {
+									"version": "0.1.0-beta.30",
+									"session": "my work"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "holder-version-too-long",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "held-by-session",
+								"holder": {
+									"version": "00000000000000000000000000000000000000000000000000000000000000000",
+									"session": "work"
+								}
+							}
+						]
 					}
 				}
 			},

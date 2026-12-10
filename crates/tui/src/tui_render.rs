@@ -409,6 +409,11 @@ pub fn render_terminal_shell_with_resize<'a>(
             if secondary_notice.is_empty() {
                 secondary_notice = native.machine_update_notice(locale);
             }
+            // The focused terminal's machine waits for an older Session, which switching to it in
+            // the Session switcher updates.
+            if secondary_notice.is_empty() {
+                secondary_notice = native.held_session_notice(locale, &view.sessions);
+            }
             // A stopped Session's page says what became of its terminals, so their lost
             // connection names nothing.
             let status = if view.sessions.stopped() {
@@ -2158,6 +2163,7 @@ fn render_native_workbench(
             content_area,
             active_tab.and_then(|tab| tab.active_panel().and_then(|i| tab.panel(i))),
             native,
+            &client_view.sessions,
             phase_status,
             locale,
             theme,
@@ -2793,7 +2799,16 @@ fn render_leaf(
             content,
         );
     }
-    terminal_runtime::render(frame, content, panel, native, phase_status, locale, theme);
+    terminal_runtime::render(
+        frame,
+        content,
+        panel,
+        native,
+        &client_view.sessions,
+        phase_status,
+        locale,
+        theme,
+    );
     if active
         && input_enabled
         && !covered

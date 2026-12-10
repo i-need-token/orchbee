@@ -47,7 +47,7 @@ fn a_machine_change_wakes_watchers_and_keeps_the_revision() {
     let machine = |index: usize| WorkbenchMachineId::parse(&format!("{index:032x}")).unwrap();
     for state in [Some(Reconnecting), Some(Disconnected), Some(GivenUp), None] {
         let woken = signal.terminal_runtime_revision();
-        runtime.set_machine(&machine(1), state);
+        runtime.set_machine(&machine(1), state.clone());
         assert_eq!(runtime.machine(&machine(1)), state);
         assert_eq!(runtime.current().revision.get(), 1);
         assert_ne!(signal.terminal_runtime_revision(), woken);

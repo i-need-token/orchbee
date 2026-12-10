@@ -53,15 +53,52 @@
 			"properties": {
 				"machine": { "$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId" },
 				"state": {
-					"$comment": "reconnecting: the node's link ended and the Server is reaching it again. disconnected: a person disconnected the machine. given-up: the Server stopped reaching the node until a terminal is next created there. Sent only to a Client whose handshake answer lists terminal-runtime-machine-updates, which any other reads as reconnecting: updating: Orchbee is being installed on the machine. needs-update: the machine's Orchbee is older than this computer's and nothing installs it there by itself. local-needs-update: the machine's Orchbee is newer than this computer's.",
+					"$comment": "reconnecting: the node's link ended and the Server is reaching it again. disconnected: a person disconnected the machine. given-up: the Server stopped reaching the node until a terminal is next created there. Sent only to a Client whose handshake answer lists terminal-runtime-machine-updates, which any other reads as reconnecting: updating: Orchbee is being installed on the machine. needs-update: the machine's Orchbee is older than this computer's and nothing installs it there by itself. local-needs-update: the machine's Orchbee is newer than this computer's. held-by-session: another local Session of an older version keeps this computer's machine connections in a hub of its version, which the Server cannot use until that Session updates or ends.",
 					"enum": [
 						"reconnecting",
 						"disconnected",
 						"given-up",
 						"updating",
 						"needs-update",
-						"local-needs-update"
+						"local-needs-update",
+						"held-by-session"
 					]
+				},
+				"holder": {
+					"$comment": "The Session that keeps the machine connections, present exactly while the state is held-by-session: the version it runs, or the hub's own where the hub cannot name it, and its name where the hub can.",
+					"$ref": "#/$defs/holder"
+				}
+			},
+			"if": {
+				"properties": {
+					"state": {
+						"const": "held-by-session"
+					}
+				}
+			},
+			"then": {
+				"required": ["holder"]
+			},
+			"else": {
+				"not": {
+					"required": ["holder"]
+				}
+			}
+		},
+		"holder": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["version"],
+			"properties": {
+				"version": {
+					"description": "A release version: 1 to 64 printable ASCII characters, as a handshake's `productVersion`.",
+					"type": "string",
+					"pattern": "^[!-~]{1,64}$"
+				},
+				"session": {
+					"description": "A Session name: 1 to 64 ASCII letters, digits, `.`, `_` and `-`.",
+					"type": "string",
+					"pattern": "^[A-Za-z0-9._-]{1,64}$"
 				}
 			}
 		}

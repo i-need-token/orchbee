@@ -212,6 +212,9 @@ pub(super) fn render(
             PersistentStatus::LocalNeedsUpdate => {
                 (copy.local_needs_update.to_owned(), Role::StatusWarning)
             }
+            PersistentStatus::MachineHeld => {
+                (copy.waiting_for_session.to_owned(), Role::StatusWarning)
+            }
             PersistentStatus::TerminalEnded(TerminalEnd::Exited(_)) => {
                 (copy.terminal_exited.to_owned(), Role::StatusWarning)
             }

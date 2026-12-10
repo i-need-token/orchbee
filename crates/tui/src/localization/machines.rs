@@ -1,7 +1,8 @@
 //! Localized machine and sidebar descriptions; navigation/filter/drop owners select the facts.
 
 use super::Locale;
-use crate::machine_overview::{Blocked, HubStatus};
+use crate::machine_overview::{Blocked, CarryingSession, HubStatus};
+use crate::terminal_text::sanitize_terminal_text;
 /// Description of one sidebar command selected by its navigation owner.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SidebarActionLabel {
@@ -208,6 +209,12 @@ impl Locale {
                 "Machine connections cannot start; the machine's details say why."
             }
             (Self::ZhCn, "hub-message-blocked") => "机器连接无法开始，原因见机器详情。",
+            (Self::EnUs, "hub-message-carrying") => {
+                "Another Session still runs an older Orchbee and keeps the machine\nconnections. Once it updates, machines connect here by themselves."
+            }
+            (Self::ZhCn, "hub-message-carrying") => {
+                "另一个会话仍在运行较旧的 Orchbee，并占用着机器连接。\n它更新后，机器会自动连接到这里。"
+            }
             (Self::EnUs, "failed") => {
                 "Connection failed. Check SSH readiness, then choose to retry."
             }
@@ -258,6 +265,41 @@ impl Locale {
         }
     }
 
+    /// Why an older Session keeps the machine connections, naming it where the check could, and how
+    /// that Session updates: a newer Orchbee that switches to it moves it onto its own version.
+    fn machine_hub_carrying(self, version: &str, session: &CarryingSession) -> String {
+        let version = sanitize_terminal_text(version);
+        let named = |name: &str, label: &Option<String>| match label {
+            Some(label) => sanitize_terminal_text(label).into_owned(),
+            None if name.eq_ignore_ascii_case("default") => {
+                self.sessions_default_label().to_owned()
+            }
+            None => sanitize_terminal_text(name).into_owned(),
+        };
+        match (self, session) {
+            (Self::EnUs, CarryingSession::Other { name, label }) => format!(
+                "The Session “{}” still runs Orchbee {version}\nand keeps the machine connections. Once it updates,\nmachines connect here by themselves. Switching to it updates it.",
+                named(name, label)
+            ),
+            (Self::ZhCn, CarryingSession::Other { name, label }) => format!(
+                "会话「{}」仍在运行 Orchbee {version}，\n并占用着机器连接。它更新后，机器会自动连接到这里。\n切换到该会话即可更新它。",
+                named(name, label)
+            ),
+            (Self::EnUs, CarryingSession::This) => format!(
+                "This Session still runs Orchbee {version}\nand keeps the machine connections. Once it updates,\nmachines connect here by themselves."
+            ),
+            (Self::ZhCn, CarryingSession::This) => format!(
+                "这个会话仍在运行 Orchbee {version}，\n并占用着机器连接。它更新后，机器会自动连接到这里。"
+            ),
+            (Self::EnUs, CarryingSession::Unnamed) => format!(
+                "Another Session still runs Orchbee {version}\nand keeps the machine connections. Once it updates,\nmachines connect here by themselves.\nSwitching to an older Session updates it."
+            ),
+            (Self::ZhCn, CarryingSession::Unnamed) => format!(
+                "另一个会话仍在运行 Orchbee {version}，\n并占用着机器连接。它更新后，机器会自动连接到这里。\n切换到较旧的会话即可更新它。"
+            ),
+        }
+    }
+
     /// The selected row's explanation while no hub state holds: what happened and what the person
     /// can do. Each line fits the 70-column picker; the row itself shows one word.
     pub(crate) fn machine_hub_detail(self, status: &HubStatus) -> Option<String> {
@@ -285,12 +327,9 @@ impl Locale {
             (Self::ZhCn, HubStatus::Blocked(Blocked::Asking { version })) => format!(
                 "Orchbee {version} 正在等待登录回答。\n在 Orchbee {version} 中回答或取消后，这里即可连接机器。"
             ),
-            (Self::EnUs, HubStatus::Blocked(Blocked::Carrying { version })) => format!(
-                "Orchbee {version} still connects a Session's machines.\nMachines connect here once that Session updates."
-            ),
-            (Self::ZhCn, HubStatus::Blocked(Blocked::Carrying { version })) => format!(
-                "Orchbee {version} 仍在为一个会话连接机器。\n该会话更新后，这里即可连接机器。"
-            ),
+            (_, HubStatus::Blocked(Blocked::Carrying { version, session })) => {
+                self.machine_hub_carrying(version, session)
+            }
             (Self::EnUs, HubStatus::Blocked(Blocked::Environment { environment })) => format!(
                 "Orchbee of another environment holds machine connections:\n{environment}. Close it to connect machines here."
             ),

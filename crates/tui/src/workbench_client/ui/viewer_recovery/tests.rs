@@ -166,6 +166,7 @@ fn an_unreachable_machine_drops_typed_keys_and_its_return_reattaches_at_once() {
         .observe_machines(vec![TerminalRuntimeMachine {
             machine: machine.clone(),
             state: TerminalRuntimeMachineState::Disconnected,
+            holder: None,
         }]);
     ui.tick();
     assert_eq!(
@@ -262,6 +263,7 @@ fn a_terminal_its_machine_stopped_drops_typed_keys_and_never_reattaches() {
         .observe_machines(vec![TerminalRuntimeMachine {
             machine: machine.clone(),
             state: TerminalRuntimeMachineState::Reconnecting,
+            holder: None,
         }]);
     ui.tick();
     let focus = ui.state.as_ref().unwrap().focus_pane_ref().unwrap();
@@ -1180,6 +1182,7 @@ fn each_terminal_follows_its_own_machine() {
         .observe_machines(vec![TerminalRuntimeMachine {
             machine,
             state: TerminalRuntimeMachineState::Disconnected,
+            holder: None,
         }]);
     ui.tick();
     assert_eq!(

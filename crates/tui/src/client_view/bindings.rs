@@ -432,6 +432,21 @@ impl Bindings {
                 .next()
                 .unwrap_or_else(|| unbound.to_owned())
         };
+        // The Session switcher has no configurable binding: `s` after the prefix opens it unless a
+        // configured binding takes `s`.
+        let switcher = Binding::new(KeyCode::Char('s'), Modifiers::NONE);
+        let sessions = if self
+            .find(KeyEvent::press(KeyCode::Char('s'), Modifiers::NONE), true)
+            .is_none()
+        {
+            let glyphs = super::KeyLabels {
+                style,
+                glyphs: super::KeyLabelGlyphs::Unicode,
+            };
+            format!("{} {}", glyphs.label(&self.prefix), glyphs.label(&switcher))
+        } else {
+            unbound.to_owned()
+        };
         crate::localization::ShellBindings {
             prefix: crate::terminal_events::keys::format_binding(&self.prefix, style),
             exit: label(PrefixDesc::Exit),
@@ -440,6 +455,7 @@ impl Bindings {
             start_agent: label(PrefixDesc::StartAgent),
             confirmations: label(PrefixDesc::AgentConfirmations),
             machines: label(PrefixDesc::Machines),
+            sessions,
         }
     }
 

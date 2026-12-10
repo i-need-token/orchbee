@@ -25,7 +25,12 @@ use std::{
 };
 
 /// The picker messages that say why no hub is reached; the hub's own state replaces them.
-const HUB_MESSAGES: [&str; 3] = ["hub", "hub-message-stopped", "hub-message-blocked"];
+const HUB_MESSAGES: [&str; 4] = [
+    "hub",
+    "hub-message-stopped",
+    "hub-message-blocked",
+    "hub-message-carrying",
+];
 /// How long the local surface waits for a Server to serve its Session again.
 const REJOIN: Duration = Duration::from_secs(150);
 /// How long starting the local Session again may take, as a TUI start may.

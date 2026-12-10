@@ -536,6 +536,39 @@ impl Locale {
         label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
     }
 
+    /// The state a terminal shows while an older Session keeps the machine connections, after its
+    /// Tab's label when it has one.
+    pub(crate) fn terminal_machine_held(self, label: Option<&str>) -> String {
+        let state = self.status().waiting_for_session;
+        label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
+    }
+
+    /// What it means while an older Session keeps the machine connections: that Session, shown as
+    /// `session` where the Server names it, still runs Orchbee `version`; the programs keep
+    /// running, the machines connect by themselves once it updates, and switching to it, which
+    /// moves it onto this version, updates it.
+    pub(crate) fn terminal_machine_held_description(
+        self,
+        session: Option<&str>,
+        version: &str,
+    ) -> String {
+        let version = crate::terminal_text::sanitize_terminal_text(version);
+        match (self, session) {
+            (Self::EnUs, Some(session)) => format!(
+                "The Session “{session}” still runs Orchbee {version} and keeps the machine connections. Programs keep running there; anything you type isn't sent. Once that Session updates, machines connect here by themselves. Switching to it updates it."
+            ),
+            (Self::EnUs, None) => format!(
+                "Another Session still runs Orchbee {version} and keeps the machine connections. Programs keep running there; anything you type isn't sent. Once that Session updates, machines connect here by themselves. Switching to an older Session updates it."
+            ),
+            (Self::ZhCn, Some(session)) => format!(
+                "会话「{session}」仍在运行 Orchbee {version}，并占用着机器连接。程序会在那里继续运行；输入的内容不会发送。该会话更新后，机器会自动连接到这里。切换到它即可更新它。"
+            ),
+            (Self::ZhCn, None) => format!(
+                "另一个会话仍在运行 Orchbee {version}，并占用着机器连接。程序会在那里继续运行；输入的内容不会发送。该会话更新后，机器会自动连接到这里。切换到较旧的会话即可更新它。"
+            ),
+        }
+    }
+
     /// The state a terminal shows while Orchbee is installed on the machine it runs on, or while
     /// that machine's Orchbee or this computer's needs an update, after its Tab's label when it has
     /// one.
@@ -580,6 +613,18 @@ impl Locale {
             Self::ZhCn => "机器",
         };
         vec![format!("{needs} · {key} {machines}"), needs]
+    }
+
+    /// The status line's hint while the focused terminal's machine waits for the older Session shown
+    /// as `session`, longest form first: it names the key that opens the Session switcher, where
+    /// switching to that Session updates it.
+    pub(crate) fn held_session_notice(self, session: &str) -> Vec<String> {
+        let key = super::SESSIONS_KEY_SLOT;
+        let needs = match self {
+            Self::EnUs => format!("“{session}” needs update"),
+            Self::ZhCn => format!("「{session}」需要更新"),
+        };
+        vec![format!("{needs} · {key} {}", self.sessions_title()), needs]
     }
 
     /// The state a terminal shows once `machine` stopped it for good, as a reclaim there stops it,
@@ -640,7 +685,9 @@ impl Locale {
     /// terminal's machine serves none of the Session's terminals: the Server reaches it again, a
     /// person disconnected the machine, which the words say how to connect, the Server gave up, or
     /// the machine is being updated or it or this computer needs an update, which the words say
-    /// how to do.
+    /// how to do. An older Session that keeps the machine connections reads as
+    /// [`Self::terminal_machine_held_description`] names it; these words stand for one the Server
+    /// does not name.
     pub(crate) const fn terminal_machine_description(
         self,
         state: orchbee_workbench_protocol::TerminalRuntimeMachineState,
@@ -682,6 +729,12 @@ impl Locale {
             }
             (Self::ZhCn, State::LocalNeedsUpdate) => {
                 "此终端所在机器上的 Orchbee 比本机的新。程序会在那里继续运行；输入的内容不会发送。要更新本机，请打开 设置 › 关于 › 更新。"
+            }
+            (Self::EnUs, State::HeldBySession) => {
+                "Another Session still runs an older Orchbee and keeps the machine connections. Programs keep running there; anything you type isn't sent. Once that Session updates, machines connect here by themselves."
+            }
+            (Self::ZhCn, State::HeldBySession) => {
+                "另一个会话仍在运行较旧的 Orchbee，并占用着机器连接。程序会在那里继续运行；输入的内容不会发送。该会话更新后，机器会自动连接到这里。"
             }
         }
     }
@@ -741,7 +794,9 @@ impl MachineUpdate {
             State::Updating => Some(Self::Updating),
             State::NeedsUpdate => Some(Self::Remote),
             State::LocalNeedsUpdate => Some(Self::Local),
-            State::Reconnecting | State::Disconnected | State::GivenUp => None,
+            State::Reconnecting | State::Disconnected | State::GivenUp | State::HeldBySession => {
+                None
+            }
         }
     }
 }

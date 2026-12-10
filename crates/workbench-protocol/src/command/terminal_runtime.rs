@@ -56,11 +56,18 @@ pub const TERMINAL_RUNTIME_MACHINES_MAX: usize = 64;
 pub const TERMINAL_RUNTIME_STOPS_MAX: usize = 1024;
 
 /// Exact encoded bound of a `workbench.terminal-runtime.result` document: the envelope at its
-/// longest spelling with [`TERMINAL_RUNTIME_MACHINES_MAX`] machines, each `local-needs-update`, and
+/// longest spelling with [`TERMINAL_RUNTIME_MACHINES_MAX`] machines, each `held-by-session` with a
+/// holder whose version and Session name are at their longest encoding, and
 /// [`TERMINAL_RUNTIME_STOPS_MAX`] stops. A test builds that document and compares its length with
 /// this constant. A Client without `terminal-runtime-machine-updates` never reads those states, so
 /// its answers stay within the bound its own release declared.
-pub const MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES: usize = 128_023;
+pub const MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES: usize = 142_487;
+
+/// The longest version a holder names, as a handshake's `productVersion`.
+const HOLDER_VERSION_BYTES: usize = 64;
+
+/// The longest Session name a holder names, as a Session name is.
+const HOLDER_SESSION_BYTES: usize = 64;
 
 /// A Presentation whose terminal a machine stopped for good: its program ended there, or runs on
 /// where the Session no longer reaches it, the Presentation keeps what it last showed, input to it
@@ -91,12 +98,82 @@ pub enum TerminalRuntimeStopReason {
 pub struct TerminalRuntimeMachine {
     pub machine: WorkbenchMachineId,
     pub state: TerminalRuntimeMachineState,
+    /// The other local Session that keeps this computer's machine connections, present exactly
+    /// while `state` is `held-by-session`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holder: Option<TerminalRuntimeHolder>,
+}
+
+impl TerminalRuntimeMachine {
+    /// This machine as a Client without `terminal-runtime-machine-updates` reads it: its state
+    /// [without updates](TerminalRuntimeMachineState::without_updates), which names no holder.
+    #[must_use]
+    pub fn without_updates(self) -> Self {
+        Self {
+            machine: self.machine,
+            state: self.state.without_updates(),
+            holder: None,
+        }
+    }
+
+    /// Whether it names a valid holder exactly while it is `held-by-session`.
+    fn valid(&self) -> bool {
+        match (&self.holder, self.state) {
+            (Some(holder), TerminalRuntimeMachineState::HeldBySession) => holder.valid(),
+            (None, state) => state != TerminalRuntimeMachineState::HeldBySession,
+            (Some(_), _) => false,
+        }
+    }
+}
+
+/// Another local Session that keeps this computer's machine connections in a hub of its own older
+/// version, which this Session's Server cannot use until that Session updates or ends.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TerminalRuntimeHolder {
+    /// The version that Session runs, or the hub's own where the hub cannot name the Session: 1 to
+    /// 64 printable ASCII characters, as a handshake's `productVersion`.
+    pub version: String,
+    /// That Session's name, 1 to 64 ASCII letters, digits, `.`, `_` and `-`; absent where the hub
+    /// cannot name it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+}
+
+impl TerminalRuntimeHolder {
+    /// The holder that runs `version`, named `session`, as the contract admits it: `None` for a
+    /// version it does not admit, and no name for a name it does not.
+    #[must_use]
+    pub fn new(version: &str, session: Option<&str>) -> Option<Self> {
+        valid_version(version).then(|| Self {
+            version: version.to_owned(),
+            session: session
+                .filter(|session| valid_session(session))
+                .map(str::to_owned),
+        })
+    }
+
+    fn valid(&self) -> bool {
+        valid_version(&self.version) && self.session.as_deref().is_none_or(valid_session)
+    }
+}
+
+fn valid_version(version: &str) -> bool {
+    (1..=HOLDER_VERSION_BYTES).contains(&version.len())
+        && version.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
+fn valid_session(session: &str) -> bool {
+    (1..=HOLDER_SESSION_BYTES).contains(&session.len())
+        && session
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
 }
 
 /// Why a machine's remote node serves none of its terminals. Its programs keep running there in
-/// each, and input to them is refused. `updating`, `needs-update` and `local-needs-update` are sent
-/// only to a Client whose handshake answer lists `terminal-runtime-machine-updates`; any other
-/// reads `reconnecting` for them.
+/// each, and input to them is refused. `updating`, `needs-update`, `local-needs-update` and
+/// `held-by-session` are sent only to a Client whose handshake answer lists
+/// `terminal-runtime-machine-updates`; any other reads `reconnecting` for them.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TerminalRuntimeMachineState {
@@ -113,15 +190,22 @@ pub enum TerminalRuntimeMachineState {
     NeedsUpdate,
     /// The machine's Orchbee is newer than this computer's: a person updates this computer.
     LocalNeedsUpdate,
+    /// Another local Session of an older version keeps this computer's machine connections in a hub
+    /// of its version, which this Server cannot use: the Server reaches the node again, and it
+    /// serves once that Session updates or ends. The machine names that Session as its holder.
+    HeldBySession,
 }
 
 impl TerminalRuntimeMachineState {
     /// The state a Client without `terminal-runtime-machine-updates` reads: `reconnecting` for
-    /// `updating`, `needs-update` and `local-needs-update`, every other state as it is.
+    /// `updating`, `needs-update`, `local-needs-update` and `held-by-session`, every other state as
+    /// it is.
     #[must_use]
     pub const fn without_updates(self) -> Self {
         match self {
-            Self::Updating | Self::NeedsUpdate | Self::LocalNeedsUpdate => Self::Reconnecting,
+            Self::Updating | Self::NeedsUpdate | Self::LocalNeedsUpdate | Self::HeldBySession => {
+                Self::Reconnecting
+            }
             state => state,
         }
     }
@@ -174,7 +258,10 @@ impl TerminalRuntimeResult {
                         machines: Some(machines),
                         ..
                     },
-            } if machines.len() > TERMINAL_RUNTIME_MACHINES_MAX || !distinct(machines) => {
+            } if machines.len() > TERMINAL_RUNTIME_MACHINES_MAX
+                || !distinct(machines)
+                || !machines.iter().all(TerminalRuntimeMachine::valid) =>
+            {
                 Err(crate::ContractError::InvalidDocument)
             }
             TerminalRuntimeOutcome::Current {

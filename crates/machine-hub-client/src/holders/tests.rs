@@ -2,7 +2,7 @@
 //! which processes named like the hub's program may be clients attached to any other, and what a
 //! Session read that cannot finish means.
 
-use super::{Holder, Hub, Scan, clients, decide};
+use super::{Carrier, Holder, Hub, Scan, clients, decide};
 use crate::{SessionRead, control::NodeSession};
 
 const STORE: &str = r"C:\Users\person\AppData\Local\Programs\Orchbee";
@@ -112,7 +112,7 @@ fn an_older_hub_is_held_by_its_sign_in_question_and_older_sessions_but_the_serve
                 live.map(|live| {
                     live.iter()
                         .filter(|(session, _)| Some(*session) != skip)
-                        .map(|(_, version)| version.clone())
+                        .map(|(session, version)| ((*session).to_owned(), version.clone()))
                         .collect()
                 })
             },
@@ -133,29 +133,40 @@ fn an_older_hub_is_held_by_its_sign_in_question_and_older_sessions_but_the_serve
     for live in [&[][..], &own_older[..], &updated[..]] {
         assert_eq!(decide_older(server, false, None, Some(live)), None);
     }
+    // The Session named is the first one found older; one that does not answer, or a read that
+    // cannot finish, holds the hub without being named.
+    let carrier = |session: &str| {
+        Some(Holder::Session(Some(Carrier {
+            session: session.to_owned(),
+            version: "0.0.1".to_owned(),
+        })))
+    };
     assert_eq!(
         decide_older(client, false, Some(&newer[..1]), None),
-        Some(Holder::Session)
+        carrier("default")
     );
     assert_eq!(decide_older(client, false, Some(&[][..]), None), None);
     assert_eq!(
         decide_older(client, false, None, Some(&own_older[..])),
-        Some(Holder::Session)
+        carrier("default")
     );
     assert_eq!(decide_older(client, false, None, Some(&updated[..])), None);
     for hub_of in [server, client] {
         assert_eq!(
             decide_older(hub_of, false, Some(&older[..]), None),
-            Some(Holder::Session)
+            carrier(if hub_of == server { "work" } else { "default" })
+        );
+        assert_eq!(
+            decide_older(hub_of, false, None, Some(&[("work", version("0.0.1"))][..])),
+            carrier("work")
         );
         for live in [
             None,
-            Some(&[("work", version("0.0.1"))][..]),
             Some(&[("work", version("999.0.0")), ("other", None)][..]),
         ] {
             assert_eq!(
                 decide_older(hub_of, false, None, live),
-                Some(Holder::Session)
+                Some(Holder::Session(None))
             );
         }
         assert_eq!(

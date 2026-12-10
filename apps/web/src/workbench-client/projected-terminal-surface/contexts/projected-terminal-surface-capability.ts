@@ -74,16 +74,44 @@ export type ProjectedTerminalRuntimeState = 'given-up' | 'reconnecting' | 'servi
 /**
  * Why the remote node of the machine a terminal runs on serves none of the Session's terminals: the
  * Server is `reconnecting` to it, a person `disconnected` the machine, the Server `given-up`,
- * Orchbee is `updating` there, the machine `needs-update` that nothing installs there by itself, or
- * its Orchbee is newer, so this computer `local-needs-update`.
+ * Orchbee is `updating` there, the machine `needs-update` that nothing installs there by itself, its
+ * Orchbee is newer, so this computer `local-needs-update`, or another local Session of an older
+ * version keeps this computer's machine connections, `held-by-session`.
  */
 export type ProjectedTerminalMachineState =
 	| 'disconnected'
 	| 'given-up'
+	| 'held-by-session'
 	| 'local-needs-update'
 	| 'needs-update'
 	| 'reconnecting'
 	| 'updating';
+
+/**
+ * The other local Session that keeps this computer's machine connections while a terminal's machine
+ * is `held-by-session`: the version it runs, and its name where the hub can name it.
+ */
+export interface ProjectedTerminalHolder {
+	readonly session: string | null;
+	readonly version: string;
+}
+
+/** One Session the switcher lists: its name, and its display name or null without one. */
+interface ProjectedTerminalListedSession {
+	readonly label: string | null;
+	readonly name: string;
+}
+
+/**
+ * The Session switcher as a terminal's status row reaches it: the Sessions it lists, null before the
+ * first reading, the same array until they change; and `switchTo`, which shows that Session in this
+ * window and so moves an older one onto this window's version.
+ */
+interface ProjectedTerminalSessionSwitch {
+	getSnapshot(): readonly ProjectedTerminalListedSession[] | null;
+	subscribe(listener: () => void): () => void;
+	switchTo(session: string): void;
+}
 
 /**
  * What a terminal's status row offers while its machine or this computer needs an update: `update`
@@ -110,6 +138,11 @@ interface ProjectedTerminalRuntimeSource {
 	/** The state of the machine a terminal runs on, or null while its node serves or it runs here. */
 	getMachineSnapshot(presentationId: TerminalPresentationId): ProjectedTerminalMachineState | null;
 	/**
+	 * The Session that keeps the machine connections while a terminal's machine is
+	 * `held-by-session`, or null. The same object answers until the holder changes.
+	 */
+	getHolderSnapshot(presentationId: TerminalPresentationId): ProjectedTerminalHolder | null;
+	/**
 	 * How a machine stopped a terminal for good, as a reclaim there or its removal stops it, or null
 	 * while none did. The same object answers until the stop changes.
 	 */
@@ -131,6 +164,8 @@ export interface ProjectedTerminalSurfaceCapability {
 	readonly focusPresentation?: 'document' | 'workbench' | undefined;
 	/** The updates a terminal's status row offers; a window without it offers none. */
 	readonly machineUpdates?: ProjectedTerminalMachineUpdates | undefined;
+	/** The Session switcher a terminal's status row offers; a window without one offers no switch. */
+	readonly sessionSwitch?: ProjectedTerminalSessionSwitch | undefined;
 	readonly preferredLocales: readonly string[];
 	readonly platformEffects: ProjectedTerminalPlatformEffects;
 	readonly projectionClient: Pick<TerminalProjectionClient, 'open'>;

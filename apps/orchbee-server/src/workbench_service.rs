@@ -1660,9 +1660,10 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                 } else if !named.runtime_machine_updates
                     && let Some(machines) = &mut runtime.machines
                 {
-                    for machine in machines {
-                        machine.state = machine.state.without_updates();
-                    }
+                    *machines = std::mem::take(machines)
+                        .into_iter()
+                        .map(orchbee_workbench_protocol::TerminalRuntimeMachine::without_updates)
+                        .collect();
                 }
                 if !named.runtime_stops {
                     runtime.stops = None;

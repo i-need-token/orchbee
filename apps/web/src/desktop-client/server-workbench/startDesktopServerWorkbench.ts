@@ -528,6 +528,12 @@ async function run(
 			update: (machine) => machines.request({ act: 'update', machine }),
 			updateThisComputer: () => terminalSettingsController.open('update-this-computer'),
 		},
+		// The switcher's own switch, which moves an older Session onto this window's version.
+		sessionSwitch: {
+			getSnapshot: () => sessions.getSnapshot()?.sessions ?? null,
+			subscribe: sessions.subscribe,
+			switchTo: (name) => sessions.switchTo(name),
+		},
 		// Electron names the window after its page, which the taskbar and window switcher show.
 		titleWindow: targetWindow,
 	});

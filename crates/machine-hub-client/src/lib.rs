@@ -132,8 +132,12 @@ pub enum Incompatible {
     /// another local Session of an older version, or, where it cannot say, another local Session
     /// lives; that Session's update replaces it.
     Carrying {
-        /// The running hub's product version.
+        /// The version that Session's Server runs, where the check names the Session; otherwise
+        /// the running hub's product version.
         version: String,
+        /// That Session's name: the first Session of an older version the check finds, or `None`
+        /// where it names none, as when a Session read cannot finish.
+        session: Option<String>,
     },
     /// The hub refused the offer for another reason or answered outside the handshake.
     Protocol,

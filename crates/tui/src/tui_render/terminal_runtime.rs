@@ -4,13 +4,17 @@
 //! programs and for what the person types. Once the Server gave up, the status line explains. The
 //! same rows cover each running terminal whose own machine's remote node serves none of the
 //! Session's terminals, and say what it means there: while the Server reaches the node again, while
-//! a person disconnected the machine, with how to connect it, once the Server gave up, and while
-//! the machine is being updated or it or this computer needs an update, with how to update it. A
+//! a person disconnected the machine, with how to connect it, once the Server gave up, while the
+//! machine is being updated or it or this computer needs an update, with how to update it, and
+//! while an older Session keeps the machine connections, naming that Session as the switcher does
+//! and saying that switching to it updates it. A
 //! terminal its machine stopped for good never draws again: rows that name that machine and say
 //! that its program ended there, whatever the machine does now, or a row that says its machine was
 //! removed from the Session, stand alone in its Panel, with nothing of its last frame or its cursor
 //! under them.
+use crate::client_view::sessions::Switcher;
 use crate::localization::Locale;
+use crate::terminal_text::sanitize_terminal_text;
 use crate::tui_theme::{Role, Theme};
 use crate::workbench_client::{ClientPanel, WorkbenchClientView};
 use orchbee_workbench_protocol::{
@@ -22,15 +26,19 @@ use ratatui::{
     text::{Line, Text},
     widgets::{Clear, Paragraph},
 };
+use std::borrow::Cow;
 
 /// Paints the rows over `content` when `panel` holds a running terminal and the Server, or the
 /// node of the machine that terminal runs on, does not serve it; `state` is the phase status, which
-/// names the Server's state then.
+/// names the Server's state then, and `sessions` names the Session that keeps the machine
+/// connections.
+#[expect(clippy::too_many_arguments)]
 pub(super) fn render<'a>(
     frame: &mut Frame<'_>,
     content: Rect,
     panel: Option<&'a ClientPanel>,
     native: &WorkbenchClientView<'a>,
+    sessions: &Switcher,
     state: &str,
     locale: Locale,
     theme: &Theme,
@@ -69,27 +77,40 @@ pub(super) fn render<'a>(
     let Some(panel) = panel else {
         return;
     };
-    let machine = native.panel_machine_runtime(panel.panel_id());
+    let machine = native.panel_runtime_machine(panel.panel_id());
     let (role, description, state) = match (native.terminal_runtime(), machine) {
         (TerminalRuntimeState::Serving, None) => return,
         (TerminalRuntimeState::Reconnecting, _) => (
             Role::StatusWarning,
-            Some(locale.terminal_reconnecting_description()),
+            Some(Cow::Borrowed(locale.terminal_reconnecting_description())),
             state.to_owned(),
         ),
         (TerminalRuntimeState::GivenUp, _) => (Role::StatusError, None, state.to_owned()),
         // The terminal's own machine names its state, whatever the focused terminal's does.
         (TerminalRuntimeState::Serving, Some(machine)) => (
-            match machine {
+            match machine.state {
                 TerminalRuntimeMachineState::Reconnecting
                 | TerminalRuntimeMachineState::Disconnected
                 | TerminalRuntimeMachineState::Updating
                 | TerminalRuntimeMachineState::NeedsUpdate
-                | TerminalRuntimeMachineState::LocalNeedsUpdate => Role::StatusWarning,
+                | TerminalRuntimeMachineState::LocalNeedsUpdate
+                | TerminalRuntimeMachineState::HeldBySession => Role::StatusWarning,
                 TerminalRuntimeMachineState::GivenUp => Role::StatusError,
             },
-            Some(locale.terminal_machine_description(machine)),
-            native.machine_status_text(machine, locale),
+            Some(match &machine.holder {
+                Some(holder) => Cow::Owned(
+                    locale.terminal_machine_held_description(
+                        holder
+                            .session
+                            .as_deref()
+                            .map(|session| sanitize_terminal_text(sessions.shown(session)))
+                            .as_deref(),
+                        &holder.version,
+                    ),
+                ),
+                None => Cow::Borrowed(locale.terminal_machine_description(machine.state)),
+            }),
+            native.machine_status_text(machine.state, locale),
         ),
     };
     // A Panel without a running terminal shows what it shows today: nothing there reaches a
@@ -107,7 +128,7 @@ pub(super) fn render<'a>(
         content,
         &state,
         role,
-        description.unwrap_or_default(),
+        description.as_deref().unwrap_or_default(),
         theme,
     );
 }

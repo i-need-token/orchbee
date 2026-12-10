@@ -1,4 +1,4 @@
-use super::Reading;
+use super::{Reading, held};
 use crate::terminal_runtime::MachineRuntimeState as Named;
 use orchbee_connection_handshake::ProductVersion;
 use orchbee_machine_protocol::{
@@ -63,7 +63,7 @@ fn a_lost_node_is_named_from_the_hub_events_about_its_machine() {
     ] {
         let reading = Reading::of(&event(state));
         named = reading.follows(named);
-        assert_eq!(named, Some(expected));
+        assert_eq!(named, Some(expected.clone()));
         assert_eq!(reading.lost(), expected);
     }
     let installing = Reading::of(&event(MachineState::Installing {
@@ -142,4 +142,30 @@ fn a_followed_machine_reads_as_its_follow_installs_it() {
             "{phase:?}"
         );
     }
+}
+
+/// While an older Session keeps the hub, a lost node the Server reaches again by itself waits for
+/// that Session; one a person disconnected or one given up on keeps its name, since that Session's
+/// update alone reaches neither, and a node that serves stays unnamed. Once no Session keeps the
+/// hub, a held node reads as its machine's reading names it.
+#[test]
+fn a_kept_hub_holds_only_the_nodes_the_server_reaches_again() {
+    let holder = orchbee_workbench_protocol::TerminalRuntimeHolder::new("0.0.1", Some("work"));
+    let holding = Named::HeldBySession(holder.clone().unwrap());
+    for named in [
+        Named::Reconnecting,
+        Named::Updating,
+        Named::NeedsUpdate,
+        Named::LocalNeedsUpdate,
+        holding.clone(),
+    ] {
+        assert_eq!(held(Some(named), holder.as_ref()), Some(holding.clone()));
+    }
+    for named in [Some(Named::Disconnected), Some(Named::GivenUp), None] {
+        assert_eq!(held(named.clone(), holder.as_ref()), named);
+    }
+    assert_eq!(
+        held(Reading::default().follows(Some(holding)), None),
+        Some(Named::Reconnecting)
+    );
 }

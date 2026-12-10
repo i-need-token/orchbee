@@ -301,7 +301,7 @@ terminal the status line shows the state:
   description says that a new terminal on the machine tries again.
 
 To a Client whose handshake answer also lists `terminal-runtime-machine-updates`, the read names
-three more states, which any other Client reads as `reconnecting`:
+four more states, which any other Client reads as `reconnecting`:
 
 - `updating`: `{label} · Updating machine…`, while Orchbee is installed on the machine; the
   description says that Orchbee is updating it to this computer's version and that the programs
@@ -316,6 +316,17 @@ three more states, which any other Client reads as `reconnecting`:
   status line adds `This computer needs update · {key} Machines`, whose page for the machine offers
   Update this computer, and the window's row offers Update this computer, which opens About and
   checks, as that page's action does.
+- `held-by-session`: `{label} · Waiting for another Session`, while this computer's machine hub is
+  older than the Server and kept by another local Session of an older version, which only that
+  Session's update replaces ([incompatible hubs](machines.md#incompatible-hubs)). The description
+  names that Session, as the Session switcher shows it, and the version it runs, says that the
+  programs keep running there and that machines connect here by themselves once it updates, and
+  says that switching to it updates it, since a TUI or window that shows an older Session moves it
+  onto its own version ([TUI](native-action-menus.md#interaction),
+  [Desktop](../../desktop/README.md#session-update)); where the Server names no Session, it says
+  that switching to an older Session does. While the Session switcher lists that Session, the
+  TUI's status line adds `“{Session}” needs update · {key} Sessions`, naming the key that opens the
+  switcher, and the window's row offers Switch to {Session}, which switches as the switcher does.
 
 The window's row shows the state without the Tab's label, as its other rows do.
 

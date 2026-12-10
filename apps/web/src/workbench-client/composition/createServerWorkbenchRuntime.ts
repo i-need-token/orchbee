@@ -223,6 +223,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 		  }
 		| undefined;
 	/**
+	 * The Session switcher a terminal's status row offers while an older Session keeps the machine
+	 * connections; absent where this window has no switcher.
+	 */
+	readonly sessionSwitch?: ProjectedTerminalSurfaceCapability['sessionSwitch'];
+	/**
 	 * The window named after the Session's title policy, as the TUI names its outer terminal; absent
 	 * where this Client names no window.
 	 */
@@ -250,6 +255,7 @@ export function createServerWorkbenchRuntime({
 	launchProfiles,
 	machineLabel,
 	machineUpdates,
+	sessionSwitch,
 	onPublicationFailure,
 	preferredLocales,
 	quitAll,
@@ -604,6 +610,7 @@ export function createServerWorkbenchRuntime({
 		presentationSnapshots,
 		projectionClient,
 		quitAll,
+		...(sessionSwitch === undefined ? {} : { sessionSwitch }),
 		readTerminalLaunchFailure: (presentationId) => {
 			const failure = findServerPresentation(session.snapshot, presentationId)?.launchFailure;
 			if (failure === undefined) return null;
@@ -651,6 +658,10 @@ export function createServerWorkbenchRuntime({
 						getMachineSnapshot: (presentationId) => {
 							const machine = findServerPresentationMachine(session.snapshot, presentationId);
 							return machine === null ? null : terminalRuntimeSource.getMachineState(machine);
+						},
+						getHolderSnapshot: (presentationId) => {
+							const machine = findServerPresentationMachine(session.snapshot, presentationId);
+							return machine === null ? null : terminalRuntimeSource.getHolder(machine);
 						},
 						getStopSnapshot: terminalRuntimeSource.getStop,
 						getSnapshot: terminalRuntimeSource.getSnapshot,

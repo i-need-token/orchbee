@@ -97,12 +97,19 @@ impl Locale {
         if install.is_empty() {
             return state;
         }
+        self.paragraph(
+            std::iter::once(state.as_str()).chain(install.iter().map(|line| line.trim())),
+        )
+    }
+
+    /// `lines` as one paragraph, joined as this locale joins sentences.
+    pub fn paragraph<'a>(self, lines: impl Iterator<Item = &'a str>) -> String {
         let separator = match self {
             Self::EnUs => " ",
             Self::ZhCn => "",
         };
-        std::iter::once(state)
-            .chain(install.iter().map(|line| line.trim().to_owned()))
+        lines
+            .filter(|line| !line.is_empty())
             .collect::<Vec<_>>()
             .join(separator)
     }
@@ -162,11 +169,12 @@ impl Locale {
             (Self::ZhCn, State::LocalNeedsUpdate) => {
                 format!("这台电脑上的 Orchbee 比 {label} 上的旧，请先更新这台电脑。")
             }
-            // Every interface's first detail line of the state, which names its cause.
+            // Every interface's first detail line of the state, which names its cause, as one
+            // sentence: a hub's explanation breaks where the picker's rows end.
             (_, State::Other(_)) => self
                 .machine_status_lines(&machine.explanation, &machine.label, here)
                 .into_iter()
-                .map(|line| line.trim().to_owned())
+                .map(|line| self.paragraph(line.lines().map(str::trim)))
                 .find(|line| !line.is_empty())
                 .unwrap_or_else(|| self.machine_state_word(machine).to_owned()),
         }

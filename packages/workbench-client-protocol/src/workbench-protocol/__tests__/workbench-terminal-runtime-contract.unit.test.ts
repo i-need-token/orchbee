@@ -79,9 +79,11 @@ describe('Terminal runtime', () => {
 				runtime: {
 					revision: '18446744073709551615',
 					state: 'reconnecting',
+					// A quote takes two bytes in JSON, the longest a printable character takes.
 					machines: Array.from({ length: machines }, (_, index) => ({
 						machine: id(3n, index),
-						state: 'local-needs-update',
+						state: 'held-by-session',
+						holder: { version: '"'.repeat(64), session: 's'.repeat(64) },
 					})),
 					stops: Array.from({ length: stops }, (_, index) => ({
 						presentationId: id(4n, index),

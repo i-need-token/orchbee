@@ -18,6 +18,7 @@ import {
 import type { ProjectedTerminalConnectionState } from '../components/projected-terminal-connection-status/ProjectedTerminalConnectionStatus';
 import {
 	ProjectedTerminalSurfaceCapabilityContext,
+	type ProjectedTerminalHolder,
 	type ProjectedTerminalMachineState,
 	type ProjectedTerminalRuntimeState,
 	type ProjectedTerminalStop,
@@ -69,6 +70,8 @@ type ProjectedTerminalSessionPolicy = 'project' | 'retain';
 const subscribeToNothing = (): (() => void) => () => undefined;
 const readServing = (): ProjectedTerminalRuntimeState => 'serving';
 const readNoMachine = (): ProjectedTerminalMachineState | null => null;
+const readNoHolder = (): ProjectedTerminalHolder | null => null;
+const readNoSessions = (): null => null;
 const readNoStop = (): ProjectedTerminalStop | null => null;
 
 type ProjectedTerminalSurfaceWorkbenchHost = Pick<
@@ -156,6 +159,19 @@ export function useProjectedTerminalSurface(
 		runtimeSource === undefined
 			? readNoMachine
 			: () => runtimeSource.getMachineSnapshot(presentation.presentationId),
+	);
+	// The Session that keeps the machine connections while the machine is held by it, and the
+	// Sessions the switcher lists, read only then.
+	const holder = React.useSyncExternalStore(
+		runtimeSource?.subscribe ?? subscribeToNothing,
+		runtimeSource === undefined
+			? readNoHolder
+			: () => runtimeSource.getHolderSnapshot(presentation.presentationId),
+	);
+	const sessionSwitch = holder === null ? undefined : capability?.sessionSwitch;
+	const listedSessions = React.useSyncExternalStore(
+		sessionSwitch?.subscribe ?? subscribeToNothing,
+		sessionSwitch?.getSnapshot ?? readNoSessions,
 	);
 	// A terminal its machine stopped for good never runs again, whatever that machine does now.
 	const stop = React.useSyncExternalStore(
@@ -485,8 +501,23 @@ export function useProjectedTerminalSurface(
 		projectionState =
 			machineState === 'reconnecting' || machineState === 'updating' ? 'recovering' : 'failed';
 		const updates = capability.machineUpdates;
+		// The switcher offers the holding Session only where it lists it by the name the hub gave;
+		// letter case does not tell Sessions apart.
+		const holding = holder?.session ?? null;
+		const listed =
+			holding === null
+				? undefined
+				: listedSessions?.find((row) => row.name.toLowerCase() === holding.toLowerCase());
 		connectionStatus = {
+			holder:
+				holder === null
+					? null
+					: { label: listed?.label ?? null, session: holding, version: holder.version },
 			kind: 'machine',
+			onSwitchSession:
+				holding === null || listed === undefined || sessionSwitch === undefined
+					? null
+					: () => sessionSwitch.switchTo(holding),
 			onUpdate: updates === undefined ? null : () => updates.update(presentation.presentationId),
 			onUpdateThisComputer: updates === undefined ? null : () => updates.updateThisComputer(),
 			state: machineState,

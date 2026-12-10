@@ -5,8 +5,9 @@
 //! changed, so a slow Client receives the latest state rather than a backlog. The answer names the
 //! machines whose remote node serves no terminal and the stopped Presentations; the Client
 //! connection leaves each out for a Client whose handshake answer does not list
-//! `terminal-runtime-machines` or `terminal-runtime-stops`, and names a machine's update state
-//! `reconnecting` for one that does not list `terminal-runtime-machine-updates`.
+//! `terminal-runtime-machines` or `terminal-runtime-stops`, and names a machine's update state, or
+//! the older Session that keeps the hub, `reconnecting` for one that does not list
+//! `terminal-runtime-machine-updates`.
 use super::LocalTerminalService;
 use crate::terminal_runtime::{MachineRuntimeState, TerminalRuntimeState as State};
 use orchbee_server::SessionChangeSignal;
@@ -49,6 +50,12 @@ impl LocalTerminalService {
                                 .into_iter()
                                 .map(|(machine, state)| TerminalRuntimeMachine {
                                     machine,
+                                    holder: match &state {
+                                        MachineRuntimeState::HeldBySession(holder) => {
+                                            Some(holder.clone())
+                                        }
+                                        _ => None,
+                                    },
                                     state: match state {
                                         MachineRuntimeState::Reconnecting => {
                                             TerminalRuntimeMachineState::Reconnecting
@@ -67,6 +74,9 @@ impl LocalTerminalService {
                                         }
                                         MachineRuntimeState::LocalNeedsUpdate => {
                                             TerminalRuntimeMachineState::LocalNeedsUpdate
+                                        }
+                                        MachineRuntimeState::HeldBySession(_) => {
+                                            TerminalRuntimeMachineState::HeldBySession
                                         }
                                     },
                                 })

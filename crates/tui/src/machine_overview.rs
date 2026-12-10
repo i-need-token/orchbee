@@ -105,8 +105,12 @@ pub enum Blocked {
     /// A hub of an older version runs, and a sign-in question waits for its answer there.
     Asking { version: String },
     /// A hub of an older version runs and carries the remote nodes of a Session of an older
-    /// version, this client's own included, whose update replaces it.
-    Carrying { version: String },
+    /// version, this client's own included, whose update replaces it: `version` is the one that
+    /// Session runs where the check names it, else the hub's own.
+    Carrying {
+        version: String,
+        session: CarryingSession,
+    },
     /// A build of another environment serves this data root.
     Environment { environment: String },
     /// The endpoint refused this process, or another user's hub serves it.
@@ -117,6 +121,16 @@ pub enum Blocked {
     Protocol,
     /// The data root or its machines folder is unavailable.
     DataRoot,
+}
+/// The Session whose remote nodes keep an older hub, as the check names it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CarryingSession {
+    /// The Session this client shows.
+    This,
+    /// Another local Session: its name and the display name a person gave it.
+    Other { name: String, label: Option<String> },
+    /// A Session the check could not name.
+    Unnamed,
 }
 /// What a row's word means at a glance; render chooses the color.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

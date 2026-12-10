@@ -608,12 +608,22 @@ impl super::CliText {
             (Locale::ZhCn, F::Incompatible(I::Asking { version })) => format!(
                 "Orchbee {version} 的连接进程正在等待登录回答，因此未被替换。请在 Orchbee {version} 中回答或取消该登录问题后重试。"
             ),
-            (Locale::EnUs, F::Incompatible(I::Carrying { version })) => format!(
-                "The machine hub of Orchbee {version} still connects machines for a Session on {version}, so it was not replaced. Machines connect here once that Session updates."
-            ),
-            (Locale::ZhCn, F::Incompatible(I::Carrying { version })) => format!(
-                "Orchbee {version} 的连接进程仍在为 {version} 版本的会话连接机器，因此未被替换。该会话更新后，这里即可连接机器。"
-            ),
+            (Locale::EnUs, F::Incompatible(I::Carrying { version, session })) => match session {
+                Some(session) => format!(
+                    "Session {session} still runs Orchbee {version} and keeps the machine connections, so the machine hub was not replaced. Once it updates, machines connect here by themselves; opening it in this Orchbee updates it."
+                ),
+                None => format!(
+                    "Another Session still runs Orchbee {version} and keeps the machine connections, so the machine hub was not replaced. Once it updates, machines connect here by themselves."
+                ),
+            },
+            (Locale::ZhCn, F::Incompatible(I::Carrying { version, session })) => match session {
+                Some(session) => format!(
+                    "会话 {session} 仍在运行 Orchbee {version}，并占用着机器连接，因此连接进程未被替换。它更新后，机器会自动连接到这里；在此 Orchbee 中打开它即可更新它。"
+                ),
+                None => format!(
+                    "另一个会话仍在运行 Orchbee {version}，并占用着机器连接，因此连接进程未被替换。它更新后，机器会自动连接到这里。"
+                ),
+            },
             (locale, failure) => self
                 .cli_machine_hub_fixed_failure(locale, failure)
                 .to_owned(),

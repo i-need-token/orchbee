@@ -14,7 +14,7 @@ use crate::local_client::{
 use crate::machine_add::{Adding, Proposal, Stage};
 use crate::machine_login::Notice as LoginNotice;
 use crate::machine_login::{Act, Effect, Logins, Offered, Presented, Token};
-use crate::machine_overview::{HubStatus, Observation};
+use crate::machine_overview::{Blocked, HubStatus, Observation};
 use crate::machine_status::{Explanation, Facts, Here, Line};
 use crate::machines::{Connection as MachineConnection, Profile, ProfileId};
 use crate::remembered_answers::Forgotten;
@@ -420,7 +420,7 @@ impl Discovery {
         self.credentials.forget_quietly(machine.as_str());
     }
     /// The picker's message while machine connections are out of reach for longer than an
-    /// attachment: stopped, unavailable, or blocked.
+    /// attachment: stopped, unavailable, kept by an older Session, or otherwise blocked.
     pub fn hub_message(&self) -> Option<&'static str> {
         if self.profiles.is_empty() {
             return None;
@@ -429,6 +429,7 @@ impl Discovery {
             HubStatus::Unknown => None,
             HubStatus::Stopped => Some("hub-message-stopped"),
             HubStatus::Unavailable => Some("hub"),
+            HubStatus::Blocked(Blocked::Carrying { .. }) => Some("hub-message-carrying"),
             HubStatus::Blocked(_) => Some("hub-message-blocked"),
         }
     }

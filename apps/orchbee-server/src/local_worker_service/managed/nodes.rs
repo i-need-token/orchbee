@@ -70,7 +70,9 @@ use orchbee_machine_protocol::{
         MachineState, MachineStateName, Origin, Reply, Request,
     },
 };
-use orchbee_workbench_protocol::{TerminalRuntimeStopReason, WorkbenchMachineId, WorkerId};
+use orchbee_workbench_protocol::{
+    TerminalRuntimeHolder, TerminalRuntimeStopReason, WorkbenchMachineId, WorkerId,
+};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io,
@@ -134,12 +136,12 @@ pub(super) struct Nodes {
     served: Mutex<BTreeMap<MachineId, WorkerPlacement>>,
     /// Each machine's home folder, as it last reported it to the hub.
     homes: Mutex<BTreeMap<MachineId, String>>,
-    /// What the hub's notices and the starts it refused last said of each machine they named:
-    /// whether a person disconnected it, and whether it waits on an update. Every change of what
-    /// the terminal runtime says of a machine is made under this lock, so a late notice or loss
-    /// never names a node that serves again; the locks of `served` and of the runtime are taken
-    /// under it.
-    readings: Mutex<BTreeMap<MachineId, Reading>>,
+    /// What the hub's notices and the starts it refused last said of each machine they named, and
+    /// whether the last attach found an older Session keeping the hub. Every change of what the
+    /// terminal runtime says of a machine is made under this lock, so a late notice or loss never
+    /// names a node that serves again; the locks of `served` and of the runtime are taken under
+    /// it, and it is taken under the lock of `hub`.
+    readings: Mutex<Readings>,
     /// How often a machine read `online` or the hub was attached again, which wakes the nodes that
     /// wait to be reached again.
     returns: Mutex<u64>,
@@ -157,6 +159,17 @@ pub(super) struct Nodes {
     channels: Mutex<BTreeMap<MachineId, Arc<AtomicBool>>>,
     /// The managed machines' follow of this computer's version.
     follow: Arc<follow::Follow>,
+}
+
+/// What names the nodes of the Session's machines besides their channels.
+#[derive(Debug, Default)]
+struct Readings {
+    /// Whether a person disconnected each machine the hub named, and whether it waits on an
+    /// update.
+    machines: BTreeMap<MachineId, Reading>,
+    /// The Session that keeps the hub, an older one, while the last attach found one: a lost node
+    /// waits for its update.
+    held: Option<TerminalRuntimeHolder>,
 }
 
 /// A change of what the Session's terminal runtime says of one machine's node.
@@ -373,8 +386,14 @@ impl Nodes {
             watch: true,
             session_server: true,
         };
-        let (client, _attached) = HubClient::open(self.target.clone(), attachment, deadline)
-            .map_err(|failure| hub_failure(&failure))?;
+        let opened = HubClient::open(self.target.clone(), attachment, deadline);
+        self.hold(match &opened {
+            Err(AttachFailure::Incompatible(Incompatible::Carrying { version, session })) => {
+                TerminalRuntimeHolder::new(version, session.as_deref())
+            }
+            _ => None,
+        });
+        let (client, _attached) = opened.map_err(|failure| hub_failure(&failure))?;
         let client = Arc::new(client);
         // A machine that reads `online`, or a hub attached again, wakes the nodes waiting to be
         // reached again, each machine's event says whether a person disconnected it, and the
@@ -1199,21 +1218,51 @@ impl Nodes {
         }
         let runtime = terminals.terminal_runtime();
         let state = match naming {
-            RuntimeNaming::Lost(_) => {
-                Some(readings.get(machine).copied().unwrap_or_default().lost())
-            }
+            RuntimeNaming::Lost(_) => Some(
+                readings
+                    .machines
+                    .get(machine)
+                    .copied()
+                    .unwrap_or_default()
+                    .lost(),
+            ),
             RuntimeNaming::Read(reading) => {
                 if reading == Reading::default() {
-                    readings.remove(machine);
+                    readings.machines.remove(machine);
                 } else {
-                    readings.insert(machine.clone(), reading);
+                    readings.machines.insert(machine.clone(), reading);
                 }
                 reading.follows(runtime.machine(&id))
             }
             RuntimeNaming::GivenUp(_) => Some(MachineRuntimeState::GivenUp),
             RuntimeNaming::Unnamed => None,
         };
-        runtime.set_machine(&id, state);
+        runtime.set_machine(&id, naming::held(state, readings.held.as_ref()));
+    }
+
+    /// Records the older Session that keeps the hub, as an attach found it, or, with `None`, that
+    /// none does, and renames each node named as lost by it, under [`Self::readings`]: once the hub
+    /// is attached again, a held node reads as it did before.
+    fn hold(&self, holder: Option<TerminalRuntimeHolder>) {
+        let Some(terminals) = self.terminals.upgrade() else {
+            return;
+        };
+        let Ok(mut readings) = self.readings.lock() else {
+            return;
+        };
+        if readings.held == holder {
+            return;
+        }
+        readings.held = holder;
+        let runtime = terminals.terminal_runtime();
+        for (id, named) in runtime.current().machines {
+            let reading = MachineId::new(id.as_str())
+                .ok()
+                .and_then(|machine| readings.machines.get(&machine).copied())
+                .unwrap_or_default();
+            let state = naming::held(reading.follows(Some(named)), readings.held.as_ref());
+            runtime.set_machine(&id, state);
+        }
     }
 }
 

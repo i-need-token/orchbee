@@ -446,7 +446,7 @@ impl<'a> WorkbenchClientView<'a> {
 
     /// The machine the terminal `panel` shows runs on, with why its node serves none of the
     /// Session's terminals, as [`panel_machine_runtime`](Self::panel_machine_runtime) says it.
-    fn panel_runtime_machine(
+    pub(crate) fn panel_runtime_machine(
         &self,
         panel: &WorkbenchPanelId,
     ) -> Option<&'a TerminalRuntimeMachine> {

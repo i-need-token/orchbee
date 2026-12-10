@@ -97,6 +97,11 @@ export const projectedTerminalMessages = defineMessages({
 	machineDisconnected: message('terminal.projected.machine.disconnected'),
 	machineDisconnectedDescription: message('terminal.projected.machine.disconnectedDescription'),
 	machineGivenUpDescription: message('terminal.projected.machine.givenUpDescription'),
+	machineHeldBySession: message('terminal.projected.machine.heldBySession'),
+	machineHeldBySessionDescription: message('terminal.projected.machine.heldBySessionDescription'),
+	machineHeldBySessionUnnamedDescription: message(
+		'terminal.projected.machine.heldBySessionUnnamedDescription',
+	),
 	machineLocalNeedsUpdate: message('terminal.projected.machine.localNeedsUpdate'),
 	machineLocalNeedsUpdateDescription: message(
 		'terminal.projected.machine.localNeedsUpdateDescription',
@@ -109,6 +114,7 @@ export const projectedTerminalMessages = defineMessages({
 	machineStoppedDescription: message('terminal.projected.machine.stoppedDescription'),
 	machineStoppedUnnamed: message('terminal.projected.machine.stoppedUnnamed'),
 	machineStoppedUnnamedDescription: message('terminal.projected.machine.stoppedUnnamedDescription'),
+	machineSwitchToSession: message('terminal.projected.machine.switchToSession'),
 	machineUpdate: message('terminal.projected.machine.update'),
 	machineUpdateThisComputer: message('terminal.projected.machine.updateThisComputer'),
 	machineUpdating: message('terminal.projected.machine.updating'),

@@ -356,9 +356,14 @@ fn replace(
                 version,
             }));
         }
-        Some(holders::Holder::Session) => {
+        Some(holders::Holder::Session(carrier)) => {
+            let (version, session) = match carrier {
+                Some(carrier) => (carrier.version, Some(carrier.session)),
+                None => (version, None),
+            };
             return Err(AttachFailure::Incompatible(Incompatible::Carrying {
                 version,
+                session,
             }));
         }
         Some(holders::Holder::Client) => return Err(held(version)),

@@ -1,4 +1,9 @@
-import { desktopTrayMessages, projectedTerminalMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	desktopTrayMessages,
+	projectedTerminalMessages,
+	sessionSwitcherMessages,
+	useOrchbeeIntl,
+} from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
@@ -9,15 +14,18 @@ import styles from './ProjectedTerminalConnectionStatus.module.css';
  * Why a terminal shows no live attachment: its own attachment is `recovering` or `disconnected`, or
  * the Session's Server is `reconnecting` while it replaces a lost Worker, or `given-up` on it, or the
  * remote node of the `machine` it runs on serves none of its terminals, with the update the row
- * offers while that machine or this computer needs one, null where the window offers none, or that
- * machine `stopped` it for good, named as it is saved, or null where no name is known, or a person
- * `removed` that machine from the Session.
+ * offers while that machine or this computer needs one, null where the window offers none, and,
+ * while an older Session keeps the machine connections, that Session and the switch to it, null
+ * where the switcher does not list it, or that machine `stopped` it for good, named as it is saved,
+ * or null where no name is known, or a person `removed` that machine from the Session.
  */
 export type ProjectedTerminalConnectionState =
 	| { readonly kind: 'disconnected'; readonly onRetry: () => void }
 	| { readonly kind: 'given-up'; readonly onQuitAll: (() => void) | null }
 	| {
+			readonly holder: ProjectedTerminalShownHolder | null;
 			readonly kind: 'machine';
+			readonly onSwitchSession: (() => void) | null;
 			readonly onUpdate: (() => void) | null;
 			readonly onUpdateThisComputer: (() => void) | null;
 			readonly state: ProjectedTerminalMachineState;
@@ -27,6 +35,16 @@ export type ProjectedTerminalConnectionState =
 	| { readonly kind: 'removed' }
 	| { readonly kind: 'stopped'; readonly machine: string | null };
 
+/**
+ * The Session that keeps the machine connections, as the row names it: the version it runs, its name
+ * where the hub could name it, and the display name the switcher lists it with, or null without one.
+ */
+interface ProjectedTerminalShownHolder {
+	readonly label: string | null;
+	readonly session: string | null;
+	readonly version: string;
+}
+
 interface ProjectedTerminalConnectionStatusProps {
 	readonly state: ProjectedTerminalConnectionState;
 }
@@ -34,11 +52,13 @@ interface ProjectedTerminalConnectionStatusProps {
 /**
  * The row across the top of a terminal that has no live attachment, with the action that answers it:
  * Retry for its own lost attachment, Quit All once the Server gave up, Update while its machine needs
- * an update, and Update this computer while the machine's Orchbee is newer. A Server or machine state
- * also says what happens to the programs and to what the person types, a disconnected machine how to
- * connect it, and one that needs an update, or whose Orchbee is newer, how to update. A terminal its
- * machine stopped names that machine and says that its program ended, and one whose machine was
- * removed says so.
+ * an update, Update this computer while the machine's Orchbee is newer, and Switch to the Session
+ * that keeps the machine connections, which moves it onto this window's version. A Server or machine
+ * state also says what happens to the programs and to what the person types, a disconnected machine
+ * how to connect it, one that needs an update, or whose Orchbee is newer, how to update, and one an
+ * older Session holds which Session that is and that machines connect by themselves once it updates.
+ * A terminal its machine stopped names that machine and says that its program ended, and one whose
+ * machine was removed says so.
  */
 export function ProjectedTerminalConnectionStatus({
 	state,
@@ -86,6 +106,41 @@ export function ProjectedTerminalConnectionStatus({
 					label = intl.formatMessage(projectedTerminalMessages.runtimeGivenUp);
 					description = intl.formatMessage(projectedTerminalMessages.machineGivenUpDescription);
 					break;
+				case 'held-by-session': {
+					label = intl.formatMessage(projectedTerminalMessages.machineHeldBySession);
+					const holder = state.holder;
+					if (holder === null) break;
+					// The switcher's name for it: its display name, else Default for `default`.
+					let shown: string | null = holder.label ?? holder.session;
+					if (holder.label === null && holder.session?.toLowerCase() === 'default') {
+						shown = intl.formatMessage(sessionSwitcherMessages.defaultLabel);
+					}
+					description =
+						shown === null
+							? intl.formatMessage(
+									projectedTerminalMessages.machineHeldBySessionUnnamedDescription,
+									{
+										version: holder.version,
+									},
+								)
+							: intl.formatMessage(projectedTerminalMessages.machineHeldBySessionDescription, {
+									session: shown,
+									version: holder.version,
+								});
+					action =
+						state.onSwitchSession === null || shown === null ? null : (
+							<Button
+								data-slot='projected-terminal-switch-session'
+								onClick={state.onSwitchSession}
+								variant='outline'
+							>
+								{intl.formatMessage(projectedTerminalMessages.machineSwitchToSession, {
+									session: shown,
+								})}
+							</Button>
+						);
+					break;
+				}
 				case 'reconnecting':
 					description = intl.formatMessage(
 						projectedTerminalMessages.machineReconnectingDescription,
