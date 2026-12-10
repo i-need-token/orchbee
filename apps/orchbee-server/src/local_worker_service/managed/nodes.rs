@@ -284,6 +284,43 @@ const fn connect_failure(failure: ConnectFailure, state: Option<MachineStateName
     }
 }
 
+/// Connects `machine` through `hub` by `deadline`, as a command that answers no sign-in question.
+/// An install the hub has under way there, as its follow makes on a managed machine found behind
+/// this computer's version or moved past it, brings the machine online by itself: the `connect`
+/// that found it reads `installing`, so one more `connect` waits for that install instead of the
+/// start failing while the machine updates.
+fn connect(hub: &HubClient, machine: &MachineId, deadline: Instant) -> Result<(), &'static str> {
+    let mut waited = false;
+    loop {
+        let request = Request::Connect(Connect {
+            machine: machine.clone(),
+            origin: Origin::Command { answers: false },
+            draft: None,
+            install: false,
+        });
+        let result = match hub.request(request, deadline) {
+            Ok(Reply::Connect(result)) => result,
+            Ok(_) => return Err("protocol"),
+            Err(failure) => return Err(request_failure(&failure)),
+        };
+        match result.outcome {
+            ConnectOutcome::Online { .. } => return Ok(()),
+            // A person disconnected it, saving it disabled: no node connects it.
+            ConnectOutcome::NotOnline(ConnectFailure::DisabledMachine) => {
+                return Err(DISCONNECTED);
+            }
+            ConnectOutcome::NotOnline(_)
+                if !waited && result.state == Some(MachineStateName::Installing) =>
+            {
+                waited = true;
+            }
+            ConnectOutcome::NotOnline(failure) => {
+                return Err(connect_failure(failure, result.state));
+            }
+        }
+    }
+}
+
 /// The Worker a node's channel served, once it did, and whether the channel ended. Whichever comes
 /// second reaches the node again, once for each channel, so one that ends as it starts serving is
 /// not missed.
@@ -536,9 +573,9 @@ impl Nodes {
         }
     }
 
-    /// Opens `machine`'s `node` channel, connecting the machine once when it is not online unless a
-    /// person disconnected it, and waits for the helper to accept it, which it does once the node's
-    /// Worker connected there.
+    /// Opens `machine`'s `node` channel, [connecting](connect) the machine when it is not online
+    /// unless a person disconnected it, and waits for the helper to accept it, which it does once
+    /// the node's Worker connected there.
     fn open_channel(
         &self,
         machine: &MachineId,
@@ -582,26 +619,7 @@ impl Nodes {
                 }
             }
             connected = true;
-            let connect = Request::Connect(Connect {
-                machine: machine.clone(),
-                origin: Origin::Command { answers: false },
-                draft: None,
-                install: false,
-            });
-            match hub.request(connect, deadline) {
-                Ok(Reply::Connect(result)) => match result.outcome {
-                    ConnectOutcome::Online { .. } => {}
-                    // A person disconnected it, saving it disabled: no node connects it.
-                    ConnectOutcome::NotOnline(ConnectFailure::DisabledMachine) => {
-                        return Err(DISCONNECTED);
-                    }
-                    ConnectOutcome::NotOnline(failure) => {
-                        return Err(connect_failure(failure, result.state));
-                    }
-                },
-                Ok(_) => return Err("protocol"),
-                Err(failure) => return Err(request_failure(&failure)),
-            }
+            connect(&hub, machine, deadline)?;
         }
     }
 

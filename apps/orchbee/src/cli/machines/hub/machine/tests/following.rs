@@ -1,8 +1,8 @@
 //! A managed Machine following the version the hub follows: staged over the link that is up, which
 //! stays, or installed through the copy line where an attempt finds the remote too old, or moved
-//! past it, beside its active version, while the request that found it reads `installing`; a
-//! manual Machine left alone; and a failed install of the version tried again only when
-//! transient, once.
+//! past it, beside its active version, while the request that found it reads `installing` and one
+//! sent meanwhile waits for it; a manual Machine left alone; and a failed install of the version
+//! tried again only when transient, once.
 
 use super::*;
 use orchbee_machine_protocol::{
@@ -225,6 +225,27 @@ fn a_request_without_consent_reads_installing_while_the_follow_installs() {
         )]
     );
     assert_eq!(machine.state().name(), MachineStateName::Installing);
+}
+
+/// A request sent while the follow installs, as a node start sends one more on reading
+/// `installing`, waits for that install and reads `online` once the installed release answers.
+#[test]
+fn a_request_sent_while_the_follow_installs_waits_for_it() {
+    let mut hub = Hub::new(false);
+    let (mut machine, effects, _) = behind(&mut hub);
+    let copy = started(&effects).unwrap();
+    assert!(answers(&machine.connect(waiter(2), &mut hub.cx())).is_empty());
+    let (platform, architecture) = linux();
+    let effects =
+        machine.installing_itself(copy, platform.clone(), architecture.clone(), &hub.cx());
+    assert!(answers(&effects).is_empty());
+    assert!(answers(&machine.installed_itself(copy, &hub.cx())).is_empty());
+    machine.answered(copy, own(), None);
+    let effects = machine.facts(copy, platform, architecture, None, &mut hub.cx());
+    assert_eq!(
+        answers(&effects),
+        vec![(2, "online", Some(MachineStateName::Online))]
+    );
 }
 
 #[test]
