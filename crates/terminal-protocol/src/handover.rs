@@ -1,8 +1,8 @@
 //! Defines the Host handover requests a Worker sends a Windows Terminal Host to attach the
 //! Session's Keeper, to recover a program the Keeper kept after its Host ended, and to move a
-//! terminal to another Host, with their answers and the typed refusal that adds a `reason`. It
-//! transports the requests without deciding when a Keeper attaches, which holding a recovery
-//! takes, or which terminal moves.
+//! terminal to another Host, with their answers, the typed refusal that adds a `reason`, and the
+//! Keeper a `KeeperLost` or `KeeperUnresponsive` event names. It transports the requests without
+//! deciding when a Keeper attaches, which holding a recovery takes, or which terminal moves.
 
 use std::num::NonZeroU32;
 
@@ -30,6 +30,8 @@ use crate::{
 const TYPED_FAILURE_KIND: u16 = 5;
 const ATTACH_KEEPER_KIND: u16 = 90;
 const DETACH_KEEPER_KIND: u16 = 91;
+const KEEPER_LOST_KIND: u16 = 92;
+const KEEPER_UNRESPONSIVE_KIND: u16 = 93;
 const CLAIM_TERMINAL_KIND: u16 = 104;
 const RECOVER_TERMINAL_KIND: u16 = 106;
 const MAXIMUM_DEADLINE_SECONDS: u8 = 30;
@@ -232,6 +234,21 @@ pub fn encode_handover_control(
     })
 }
 
+/// Decodes the Keeper a `KeeperLost` or `KeeperUnresponsive` event names.
+pub fn decode_keeper_event(
+    kind: u16,
+    role: MessageRole,
+    payload: &[u8],
+) -> Result<HandoverProcess, ProtocolError> {
+    preflight_json(payload)?;
+    if role != MessageRole::Event || !matches!(kind, KEEPER_LOST_KIND | KEEPER_UNRESPONSIVE_KIND) {
+        return Err(invalid_field(
+            "message kind and role do not select a Keeper event",
+        ));
+    }
+    decode_wire::<KeeperWire>(payload).and_then(|wire| process_from_wire(&wire.keeper))
+}
+
 /// Decodes the `TypedFailure` answering a handover request, whose `reason` may name any refusal
 /// reason, unlike the closed reasons of [`crate::TypedFailure`].
 pub fn decode_handover_refusal(
@@ -272,7 +289,8 @@ struct AttachKeeperWire {
     endpoint_id: String,
 }
 
-/// The Keeper an `AttachKeeper` answer or a `DetachKeeper` request names.
+/// The Keeper an `AttachKeeper` answer, a `DetachKeeper` request, or a `KeeperLost` or
+/// `KeeperUnresponsive` event names.
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct KeeperWire {

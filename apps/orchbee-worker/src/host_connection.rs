@@ -37,6 +37,8 @@ mod controllers;
 pub(crate) use controllers::ControlGrant;
 mod exchange;
 mod host_colors;
+mod keeper_events;
+pub(crate) use keeper_events::{KeeperEvents, KeeperIdentity};
 mod offer;
 pub(crate) use offer::HostStopping;
 pub(crate) use offer::source_commit;
@@ -160,15 +162,6 @@ pub(crate) struct KeeperTerms {
     keeper: bool,
     recovery: bool,
     handover: bool,
-}
-
-/// The Keeper events a Host sent: its Keeper ended (`KeeperLost`), missed a deadline
-/// (`KeeperUnresponsive`), or a terminal runs unheld (`TerminalUnheld`).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) struct KeeperEvents {
-    pub(crate) lost: bool,
-    pub(crate) unresponsive: bool,
-    pub(crate) unheld: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -385,11 +378,11 @@ impl HostBrokerConnection {
         self.keeper.handover
     }
 
-    /// Whether the Host reported its Keeper lost or unresponsive since the Keeper's care last took
+    /// Whether the Host reported `keeper` lost or unresponsive since the Keeper's care last took
     /// its events, which this call leaves for that care.
-    pub(crate) fn keeper_troubled(&self) -> bool {
+    pub(crate) fn keeper_troubled(&self, keeper: KeeperIdentity) -> bool {
         let events = self.keeper_events.get();
-        events.lost || events.unresponsive
+        events.lost(keeper) || events.unresponsive(keeper)
     }
 
     /// The Keeper events the Host sent since the last call, which this call clears.
@@ -490,12 +483,10 @@ impl HostBrokerConnection {
         }
         // `KeeperLost`, `KeeperUnresponsive`, and `TerminalUnheld` come only to a session that
         // negotiated `keeper`; the Worker acts on them between Server requests.
-        if (92..=94).contains(&envelope.kind) {
+        if KeeperEvents::covers(envelope.kind) {
             let mut events = self.keeper_events.get();
-            match envelope.kind {
-                92 => events.lost = true,
-                93 => events.unresponsive = true,
-                _ => events.unheld = true,
+            if events.record(envelope.kind, envelope.payload).is_err() {
+                return contract(self.pacing.site(), envelope.kind);
             }
             return self.keeper_events.set(events);
         }

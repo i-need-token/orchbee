@@ -511,6 +511,15 @@ impl HostSet<'_> {
         self.keeper.is_some() && self.hosts[index].watch.attached()
     }
 
+    /// Whether the Host at `index` reported the Session's current Keeper lost or unresponsive.
+    pub(super) fn keeper_troubled(&self, index: usize) -> bool {
+        self.keeper.as_ref().is_some_and(|keeper| {
+            self.hosts[index]
+                .connection
+                .keeper_troubled(keeper.identity())
+        })
+    }
+
     /// The process of the Host at `index`, which a quiesce names as the Host its mark is for.
     pub(super) fn host_process(&self, index: usize) -> Option<(u32, u64)> {
         self.hosts[index].managed.as_ref()?.host_identity().ok()

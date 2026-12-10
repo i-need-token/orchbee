@@ -362,7 +362,7 @@ impl Moves {
 fn keeper_wait(hosts: &HostSet<'_>, index: usize) -> Option<&'static str> {
     if !hosts.keeper_attached(index) {
         Some("keeper-unattached")
-    } else if hosts.connection(index).keeper_troubled() {
+    } else if hosts.keeper_troubled(index) {
         Some("keeper-troubled")
     } else {
         None

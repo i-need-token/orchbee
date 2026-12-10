@@ -93,7 +93,7 @@ pub use handover::{
     HandoverProcess, HandoverRecordChunk, HandoverRecordWritten, HandoverRefusal, ImportTerminal,
     MAXIMUM_HANDOVER_RECORD_SIZE, QuiesceTerminal, ReadHandoverRecord, RecoverTerminal,
     ResumeOutcome, TerminalQuiesced, TerminalResumed, decode_handover_control,
-    decode_handover_refusal, encode_handover_control,
+    decode_handover_refusal, decode_keeper_event, encode_handover_control,
 };
 pub use history::{
     EncodedHistoryControl, HistoryAnchorStatus, HistoryChanged, HistoryControl, HistoryDemand,

@@ -181,6 +181,9 @@ impl KeeperCare {
     }
 
     fn care(&mut self, hosts: &mut [Cared<'_>], mut keepers: Keepers<'_>) {
+        // Only a report about the current Keeper counts: a Host also reports the Keeper this Worker
+        // ended when it replaced it, after the new one started.
+        let current = keepers.keeper.as_ref().map(SessionKeeper::identity);
         let (mut lost, mut unresponsive) = (false, false);
         for host in hosts.iter() {
             let events = host.connection.take_keeper_events();
@@ -190,8 +193,10 @@ impl KeeperCare {
                     &io::Error::other("the Host runs a terminal its Keeper does not hold"),
                 );
             }
-            lost |= events.lost;
-            unresponsive |= events.unresponsive;
+            if let Some(current) = current {
+                lost |= events.lost(current);
+                unresponsive |= events.unresponsive(current);
+            }
         }
         // A Keeper a Host reports unresponsive is replaced only when it does not answer the Worker
         // either within its reply bound.
