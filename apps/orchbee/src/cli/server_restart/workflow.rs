@@ -270,6 +270,10 @@ impl Start {
         .and_then(|directory| Cohort::load(&directory, deadline).ok())
         .unwrap_or(own);
         let executable = cohort.executable(CohortArtifact::Server);
+        // Never from a folder that goes away while the Session lives, as a Linux AppImage's mount.
+        if orchbee_local_runtime::cohort_disappears(executable.parent()?) {
+            return None;
+        }
         let settings =
             orchbee_local_runtime::settings_location(|name| std::env::var_os(name), None).ok()?;
         let reservation = RestartReservation {
