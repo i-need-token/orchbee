@@ -11,8 +11,9 @@ use orchbee_local_runtime::{
     DataRoot, SessionName, create_private_directory, machine_hub_endpoint,
 };
 use orchbee_machine_protocol::{
-    ByeReason, Connection, Count, Delivery, Frame, FrameDecoder, FrameKind, MachineId, Message,
-    hub::{self, AttachOutcome, Channel, HubState, ReloadOutcome, Reply, Request},
+    ByeReason, Connection, Count, Delivery, Frame, FrameDecoder, FrameKind, Gates, MachineId,
+    Message,
+    hub::{self, AttachOutcome, Channel, FollowOutcome, HubState, ReloadOutcome, Reply, Request},
 };
 use std::{
     fs,
@@ -137,10 +138,13 @@ fn answer_attach(
     let Decision::Accept(answer) = decision else {
         panic!("expected offer acceptance");
     };
+    // As the hub does, the connection reads the records its answer's capabilities admit.
+    let gates = Gates::of(&answer.capabilities);
     let encoded = encode_acceptor_frame(&AcceptorMessage::Answer(answer)).expect("encode answer");
     stream.write_all(&encoded).expect("write offer answer");
 
     let mut conn = Connection::<hub::Hub>::acceptor();
+    conn.set_gates(gates);
     let mut decoder = FrameDecoder::new();
     let mut buf = [0_u8; 4096];
     let attach_id = loop {
@@ -419,6 +423,54 @@ fn a_violation_ends_only_its_connection_and_the_owner_reattaches() {
         client.close();
         server.join().expect("server thread finished");
     }
+}
+
+#[test]
+fn a_follow_request_reaches_a_hub_of_this_build() {
+    let temp = TempRoot::new("follow");
+    let root = temp.data_root();
+    let (_folder, listener) = bind_test_endpoint(&root);
+    let server = thread::spawn(move || {
+        let (mut stream, ()) = listener.accept().expect("accept the attachment");
+        let mut conn = accept_hub_connection(&mut stream);
+        let mut decoder = FrameDecoder::new();
+        while let Some(delivery) = next_delivery(&mut conn, &mut decoder, &mut stream) {
+            if let Delivery::Message(Message::Request {
+                id,
+                request: Request::Follow { .. },
+                ..
+            }) = delivery
+            {
+                conn.reply(id, Reply::Follow(FollowOutcome::Following))
+                    .expect("queue the follow reply");
+                flush_frames(&mut conn, &mut stream);
+            }
+        }
+    });
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let (client, _) = HubClient::open_with(
+        target(root),
+        Attachment::default(),
+        deadline,
+        Opening::Join,
+        &OpenCancel::default(),
+    )
+    .expect("attach to the hub");
+    let version = ProductVersion::new(orchbee_local_runtime::PRODUCT_VERSION)
+        .expect("package version is valid handshake ASCII");
+    assert_eq!(
+        client.request(
+            Request::Follow {
+                version: Some(version),
+            },
+            deadline,
+        ),
+        Ok(Reply::Follow(FollowOutcome::Following)),
+        "a Server's follow reaches a hub built from the same registry"
+    );
+    client.close();
+    server.join().expect("hub thread");
 }
 
 #[test]

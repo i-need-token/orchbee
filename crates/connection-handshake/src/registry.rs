@@ -387,7 +387,7 @@ impl ConnectionKind {
                 SPAWN_FAILURE_REASON,
                 TERMINAL_LIFECYCLE_READ,
             ],
-            Self::MachineHub => &[CAPACITY, CATALOG_PARTS, INSTALL, NODE, SESSIONS],
+            Self::MachineHub => &[CAPACITY, CATALOG_PARTS, FOLLOW, INSTALL, NODE, SESSIONS],
             Self::MachineLink => &[CAPACITY, INSTALL, NODE],
             // The Worker reads the holdings its platform's Hosts make: program holdings everywhere,
             // and PTY holdings beside them elsewhere than Windows, where it updates the Keeper by
