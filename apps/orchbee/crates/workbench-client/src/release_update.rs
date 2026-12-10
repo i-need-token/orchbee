@@ -97,9 +97,15 @@ fn newer(version: &str, than: &str) -> bool {
 }
 
 /// The last release whose Server never moves its Session onto a version the store makes active
-/// while terminals run. A later Server does, keeping every terminal, and tries a refused move again
-/// by itself, though not one that needs a Terminal Host replaced.
+/// while terminals run. Desktop's window update keeps the same release, and a change sets both.
 const LAST_SERVER_WITHOUT_OWN_MOVE: &str = "0.1.0-beta.30";
+
+/// Whether a Server of release `version` moves its Session by itself onto the version the store
+/// makes active, keeping every terminal, and tries a refused move again: every release after
+/// [`LAST_SERVER_WITHOUT_OWN_MOVE`]. That move never replaces a Terminal Host.
+pub fn server_moves_itself(version: &str) -> bool {
+    newer(version, LAST_SERVER_WITHOUT_OWN_MOVE)
+}
 
 /// The version Update offers to install, for `build`, this Client's version `own` and the store
 /// as `store` reads: the ready version while it is newer than both the active version and `own`
@@ -566,19 +572,16 @@ impl Updater {
     }
 
     /// What a move of the Session `facts` reads onto `version` reports while it waits for `wait`:
-    /// whether the Session's Server moves it there by itself once that ends. A Server after
-    /// [`LAST_SERVER_WITHOUT_OWN_MOVE`] moves its Session onto the store's active version and tries
-    /// again after a refusal whose cause ends by itself, which a background program, an older
-    /// Client and another update are; a Host replacement and a failure wait for a click.
+    /// whether the Session's Server moves it there by itself once that ends. Such a Server
+    /// ([`server_moves_itself`]) moves its Session onto the store's active version and tries again
+    /// after a refusal whose cause ends by itself, which a background program, an older Client and
+    /// another update are; a Host replacement and a failure wait for a click.
     fn waiting(&self, wait: SessionWait, facts: &SessionFacts, version: &str) -> UpdateSwitch {
         let ends = matches!(
             wait,
             SessionWait::BackgroundPrograms | SessionWait::Clients | SessionWait::Busy
         );
-        let server_moves = facts
-            .version
-            .as_deref()
-            .is_some_and(|server| newer(server, LAST_SERVER_WITHOUT_OWN_MOVE));
+        let server_moves = facts.version.as_deref().is_some_and(server_moves_itself);
         let active = self
             .store
             .active

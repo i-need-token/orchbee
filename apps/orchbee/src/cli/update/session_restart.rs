@@ -2,17 +2,11 @@
 //! `query` per Session against the store's active release. Best effort: a Session that does not
 //! answer in time, or a catalog that cannot be read, is left out and fails nothing.
 use super::restart_tier::{self, Restart, Tier};
-use crate::{cli_text::CliText, localization::Locale};
+use crate::{cli_text::CliText, localization::Locale, release_update::server_moves_itself};
 use orchbee_connection_handshake::{ProcessRole, QueryResult};
-use orchbee_local_runtime::{
-    ModeCheckedLocalSessionRendezvous as Rendezvous, PRODUCT_VERSION, SessionCatalog,
-    compare_product_versions,
-};
+use orchbee_local_runtime::{ModeCheckedLocalSessionRendezvous as Rendezvous, SessionCatalog};
 use serde_json::{Value, json};
-use std::{
-    cmp::Ordering,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 /// How long the reading of every Session may take together.
 const BUDGET: Duration = Duration::from_secs(5);
@@ -89,14 +83,11 @@ fn in_kept_job() -> bool {
 }
 
 /// Whether the Server the answer `result` names moves its Session onto the active release by
-/// itself: a Server of this build or a newer one follows its store as this build's does, and that
-/// move refuses where a Terminal Host needs replacing. A Server of an older build may predate that
-/// move, so it is left to a restart.
+/// itself, as the clients judge it ([`server_moves_itself`]): that move refuses where a Terminal
+/// Host needs replacing, and a Server that predates it is left to a restart.
 fn moves_itself(result: &QueryResult, restart: &Restart) -> bool {
-    let current = result.processes().iter().any(|entry| {
-        entry.role == ProcessRole::Server
-            && compare_product_versions(entry.product_version.as_str(), PRODUCT_VERSION)
-                != Ordering::Less
+    let follows = result.processes().iter().any(|entry| {
+        entry.role == ProcessRole::Server && server_moves_itself(entry.product_version.as_str())
     });
-    current && !restart.hosts.iter().any(|host| host.tier == Tier::Required)
+    follows && !restart.hosts.iter().any(|host| host.tier == Tier::Required)
 }

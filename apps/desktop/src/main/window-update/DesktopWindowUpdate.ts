@@ -32,7 +32,8 @@ const COMPATIBILITY_WINDOW = 'compatibility-window';
 /**
  * The last release whose Server never moves its Session onto a version the store makes active while
  * terminals run. A later Server does, keeping every terminal, and tries a refused move again by
- * itself, though not one that needs a Terminal Host replaced.
+ * itself, though not one that needs a Terminal Host replaced. The TUI and `orchbee update` keep the
+ * same release, and a change sets both.
  */
 const LAST_SERVER_WITHOUT_OWN_MOVE = '0.1.0-beta.30';
 
