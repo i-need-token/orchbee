@@ -1,8 +1,8 @@
-//! The Host's Keeper link on macOS against a real Keeper. The Host's service runs in this process,
-//! as in the service tests, with real terminals on real PTYs. The Keeper (`orchbee-terminal-host
-//! keep`) is a real process whose socket sits in this test's private folder, which is also the
-//! Host's endpoint folder. This process is also the Keeper's Worker, admitted before it registers
-//! itself as a Host.
+//! The Host's Keeper link on macOS and Linux against a real Keeper. The Host's service runs in
+//! this process, as in the service tests, with real terminals on real PTYs. The Keeper
+//! (`orchbee-terminal-host keep`) is a real process whose socket sits in this test's private
+//! folder, which is also the Host's endpoint folder. This process is also the Keeper's Worker,
+//! admitted before it registers itself as a Host.
 
 const std = @import("std");
 const harness = @import("service_harness.zig");
@@ -403,4 +403,32 @@ test "a terminal whose parent Keeper is lost keeps running, and its end still co
     try fixture.end(id);
     try fixture.awaitSettled(id, 10000);
     try std.testing.expect(leaderGone(held.facts.leader));
+}
+
+test "a Keeper updated in place keeps its holdings, the Worker's connection, and the Host's link" {
+    const fixture = try Fixture.create();
+    defer fixture.destroy();
+    try fixture.attach();
+    const running = try fixture.createTerminal("/bin/sleep", &.{"300"});
+    const before = try fixture.awaitHeld(running);
+    // The Keeper executes its own program again, as an update to the same build would; `reexec`
+    // names the program by its absolute path.
+    const program = try std.Io.Dir.cwd().realPathFileAlloc(fixture.io, options.keeper_executable, fixture.allocator);
+    defer fixture.allocator.free(program);
+    try expectTag(try fixture.call(.{ .reexec = program }), .reexec);
+    // The new image answers on the Worker's connection, still holds and parents the running leader,
+    // and reports its end.
+    const after = (try fixture.holding(running)) orelse return error.TerminalNotHeld;
+    try std.testing.expectEqual(before.facts.leader, after.facts.leader);
+    try std.testing.expect(after.parented);
+    try fixture.end(running);
+    try fixture.awaitSettled(running, 10000);
+    // The Host's link came along: the Keeper parents a new terminal's leader and reports its exit.
+    const id = try fixture.createTerminal("/bin/sh", &.{ "-c", "sleep 1; exit 7" });
+    try std.testing.expect((try fixture.awaitHeld(id)).parented);
+    try fixture.awaitSettled(id, 15000);
+    _ = try fixture.awaitEvent(MessageKind.terminal_exited, "\"code\":7", 1000);
+    for (fixture.records.items) |record| {
+        if (record.event and record.kind == MessageKind.keeper_lost) return error.KeeperLost;
+    }
 }

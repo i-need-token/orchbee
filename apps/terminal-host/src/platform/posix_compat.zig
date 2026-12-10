@@ -1,12 +1,13 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-/// Call only at executable startup on Linux or macOS, before acquiring owned
-/// descriptors or starting workers. Electron can leave non-CLOEXEC Chromium
-/// descriptors in a spawned Host; retaining them also retains its debugger and
-/// storage locks. On macOS a parent can also leak a descriptor it was creating
-/// on another thread while it spawned this Host, because macOS marks a new
-/// socket or pipe close-on-exec only after creating it.
+/// Closes every descriptor above standard error that this image inherited, on Linux or macOS.
+/// Call it at executable startup, before acquiring owned descriptors or starting workers, or, in a
+/// Keeper image executed in place, once it has marked close-on-exec every descriptor it took over.
+/// Electron can leave non-CLOEXEC Chromium descriptors in a spawned Host; retaining them also
+/// retains its debugger and storage locks. On macOS a parent can also leak a descriptor it was
+/// creating on another thread while it spawned this Host, because macOS marks a new socket or pipe
+/// close-on-exec only after creating it.
 pub fn closeInheritedDescriptors(io: std.Io) !void {
     const listing = comptime if (builtin.os.tag == .linux)
         "/proc/self/fd"
@@ -21,11 +22,10 @@ pub fn closeInheritedDescriptors(io: std.Io) !void {
         const descriptor = try std.fmt.parseInt(std.posix.fd_t, entry.name, 10);
         if (descriptor <= 2 or descriptor == descriptors.handle) continue;
         // An inherited descriptor never carries close-on-exec, which exec would have honored, so
-        // a descriptor that does was opened by this image's own system runtime and stays.
-        if (comptime builtin.os.tag.isDarwin()) {
-            const flags = std.c.fcntl(descriptor, std.posix.F.GETFD, @as(c_int, 0));
-            if (flags >= 0 and flags & std.posix.FD_CLOEXEC != 0) continue;
-        }
+        // a descriptor that does belongs to this image and stays: one its system runtime opened,
+        // or one a Keeper executed in place took over.
+        const flags = std.c.fcntl(descriptor, std.posix.F.GETFD, @as(c_int, 0));
+        if (flags >= 0 and flags & std.posix.FD_CLOEXEC != 0) continue;
         close(descriptor);
     }
 }
