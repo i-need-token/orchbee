@@ -72,18 +72,24 @@ pub(crate) fn read_sessions(base: &Path, deadline: Instant) -> SessionRead {
 /// unasked. Only a Session whose Server moved past this build's version does not, and `MovedPast`
 /// says that every live Session did.
 pub fn read_holding_sessions(base: &Path, deadline: Instant) -> Holding {
+    holding(base, deadline, |endpoint| {
+        control::server_version(endpoint, deadline)
+            .is_none_or(|version| compare_product_versions(&version, PRODUCT_VERSION).is_le())
+    })
+}
+
+/// The holding read, with `holds` telling whether the Server behind a live Session's client
+/// endpoint holds the hub.
+fn holding(base: &Path, deadline: Instant, holds: impl Fn(&Path) -> bool) -> Holding {
     let mut endpoints = Vec::new();
     let read = probe(base, None, deadline, |_, session| {
         endpoints.push(session.client_socket_path().to_owned());
         false
     });
-    let holds = |endpoint: &PathBuf| {
-        control::server_version(endpoint, deadline)
-            .is_none_or(|version| compare_product_versions(&version, PRODUCT_VERSION).is_le())
-    };
-    if endpoints.iter().any(holds) {
+    if endpoints.iter().any(|endpoint| holds(endpoint)) {
         Holding::Held
-    } else if read == SessionRead::NoneLive && !endpoints.is_empty() {
+    } else if read == SessionRead::Live {
+        // The probe read every Session and found one live, and no live one holds the hub.
         Holding::MovedPast
     } else {
         Holding::Unheld
@@ -196,3 +202,6 @@ fn folder_names(base: &Path, deadline: Instant) -> Listing {
     }
     Listing::Names(names)
 }
+
+#[cfg(test)]
+mod tests;
