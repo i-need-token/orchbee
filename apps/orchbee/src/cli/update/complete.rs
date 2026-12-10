@@ -57,6 +57,9 @@ pub(super) fn activate(root: &Path, entry: &Entry, completion: Completion) -> Re
         .ok()
         .flatten()
         .and_then(|bytes| Pointer::parse(&bytes));
+    if current.as_ref().is_some_and(super::install::other_environment) {
+        return Err(Error::InstallLocation);
+    }
     // A build whose switch is off only ever activates itself, and only a build with it on records,
     // so only such a build can be held and only it refuses one.
     let live = automatic_updates_live();
@@ -88,7 +91,7 @@ pub(super) fn activate(root: &Path, entry: &Entry, completion: Completion) -> Re
     // Without a readable pointer before the move, no version is known to have been the previous
     // one, so nothing is removed.
     let readable = current.is_some();
-    let pointer = if live {
+    let mut pointer = if live {
         complete_move(current, entry.clone(), |replaced| {
             may_fall_back(&store, entry, replaced)
         })
@@ -96,6 +99,8 @@ pub(super) fn activate(root: &Path, entry: &Entry, completion: Completion) -> Re
     } else {
         Pointer::activate(current, entry.clone())
     };
+    // The store records whose builds write it, so a build of another environment refuses it.
+    pointer.set_stem(orchbee_local_runtime::environment_stem());
     store
         .replace_pointer(&pointer.encode())
         .map_err(|_| Error::Storage)?;

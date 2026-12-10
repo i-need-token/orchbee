@@ -376,14 +376,20 @@ fn install(
     let desktop = root.join(FOLDER);
     // The store root's lock first, as every writer takes it, so one update runs at a time.
     let root_store = acquire(root, context)?;
+    let runtime = root_store
+        .pointer()
+        .ok()
+        .flatten()
+        .and_then(|bytes| Pointer::parse(&bytes));
+    // A store of another environment's builds is never written.
+    if runtime.as_ref().is_some_and(super::install::other_environment) {
+        return Err(Error::InstallLocation);
+    }
     // A window of a version the runtime store holds after a failed move is never installed again.
     if automatic_updates_live()
-        && root_store
-            .pointer()
-            .ok()
-            .flatten()
-            .and_then(|bytes| Pointer::parse(&bytes))
-            .is_some_and(|pointer| held_versions(&pointer).contains(&list.version))
+        && runtime
+            .as_ref()
+            .is_some_and(|pointer| held_versions(pointer).contains(&list.version))
     {
         return Err(Error::VersionHeld);
     }

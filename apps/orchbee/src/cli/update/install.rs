@@ -143,6 +143,15 @@ fn current_pointer(root: &Path) -> Option<Pointer> {
         .and_then(|bytes| Pointer::parse(&bytes))
 }
 
+/// Whether `pointer` belongs to builds of another environment: its store recorded a stem that is
+/// not this build's, as when `ORCHBEE_INSTALL_DIR` names a store of another environment. Such a
+/// store is never written; the refusal is `install-location`.
+pub(super) fn other_environment(pointer: &Pointer) -> bool {
+    pointer
+        .stem()
+        .is_some_and(|stem| stem != orchbee_local_runtime::environment_stem())
+}
+
 /// Whether the store holds `version` after a failed move, read without the writer lock. Only where
 /// automatic updates run does any version count as held.
 pub(super) fn held(root: &Path, version: &str) -> bool {
@@ -183,6 +192,9 @@ pub(super) fn admit_store(
     let Some(pointer) = pointer else {
         return Ok(Standing::Admitted);
     };
+    if other_environment(&pointer) {
+        return Err(Error::InstallLocation);
+    }
     let held =
         automatic_updates_live() && held_versions(&pointer).iter().any(|held| held == version);
     let active = pointer.active;
