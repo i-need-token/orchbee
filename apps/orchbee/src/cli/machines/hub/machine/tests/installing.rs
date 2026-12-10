@@ -28,7 +28,7 @@ fn token(text: &str) -> Token {
 /// release on a Linux remote and the copy line reported it: the hub offers this computer's
 /// version, which the remote installs itself.
 fn installing(hub: &mut Hub, machine: &mut Machine) -> u64 {
-    hub.offers = Offers::new(BTreeMap::new(), true, false);
+    hub.offers = Offers::new(sources::own(), BTreeMap::new(), true, false);
     let copy = copying(hub, machine);
     machine.installing_itself(copy, token("linux"), token("x86_64"), &hub.cx());
     copy
@@ -49,7 +49,7 @@ fn copying(hub: &mut Hub, machine: &mut Machine) -> u64 {
 /// computer holds no release and downloads one, after the remote could not download it `itself`
 /// where it tried first.
 fn downloading(hub: &mut Hub, machine: &mut Machine, itself: bool) -> u64 {
-    hub.offers = Offers::new(BTreeMap::new(), itself, true);
+    hub.offers = Offers::new(sources::own(), BTreeMap::new(), itself, true);
     let copy = copying(hub, machine);
     if itself {
         machine.installing_itself(copy, token("linux"), token("x86_64"), &hub.cx());

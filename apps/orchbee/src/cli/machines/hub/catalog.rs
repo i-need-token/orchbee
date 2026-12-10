@@ -8,19 +8,23 @@
 //! Draft Machines live beside the records: each belongs to one connection, which alone sees it and
 //! its events. A reread that holds a draft's id with the same connection and Session makes it an
 //! ordinary Machine; one that holds the id otherwise drops it, as its owner's leaving does.
+//!
+//! A record whose `remoteInstall` reads `managed` follows the version the hub follows, which every
+//! transition hands its Machine; a reread that changes only that keeps the Machine's link.
 
 use super::{
     lifetime::Moment,
     machine::{Context, Effect, Kind, Machine, Route, Serials},
     sources::Offers,
 };
+use orchbee_connection_handshake::ProductVersion;
 use orchbee_local_runtime::{DataRoot, SessionCatalog, SessionName as LocalSession};
 use orchbee_machine_protocol::{
     Count, Id, MachineId, SessionName,
     hub::{Catalog, Event, MachineState, ReloadOutcome},
 };
 use orchbee_workbench_client::application::machine_credentials::SecretKind;
-use orchbee_workbench_client::application::machines::{Connection, Error, Store};
+use orchbee_workbench_client::application::machines::{Connection, Error, RemoteInstall, Store};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -61,6 +65,15 @@ pub(super) struct Conditions {
     pub(super) question: Duration,
     /// What the hub can install, by the remote system.
     pub(super) offers: Arc<Offers>,
+    /// What the hub can install of the version it follows, while it follows one.
+    pub(super) follow: Option<Arc<Offers>>,
+}
+
+impl Conditions {
+    /// The version the hub follows.
+    fn target(&self) -> Option<&ProductVersion> {
+        self.follow.as_deref().map(Offers::version)
+    }
 }
 
 /// What a transition gives the hub: the `machine` events for watchers, a draft's events for its
@@ -195,6 +208,9 @@ impl Catalogs {
         let Some(machines) = self.sessions.get_mut(session) else {
             let mut machines = next;
             let mut outcome = Outcome::default();
+            for machine in &mut machines.entries {
+                machine.retarget(conditions.target());
+            }
             machines.admit(conditions, &mut self.serials, &mut outcome);
             self.sessions.insert(session.clone(), machines);
             return Some(outcome);
@@ -271,8 +287,9 @@ impl Machines {
                             .map_err(|_| ReloadOutcome::InvalidCatalog)?,
                     }),
                 };
+                let follows = profile.remote_install == RemoteInstall::Managed;
                 MachineId::new(profile.id.as_str())
-                    .map(|id| Machine::new(id, kind))
+                    .map(|id| Machine::new(id, kind).following(follows))
                     .map_err(|_| ReloadOutcome::InvalidCatalog)
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -301,6 +318,12 @@ impl Machines {
             .find(|machine| machine.id() == id)
             .and_then(Machine::online_link)
             .map(|(carrier, session)| (carrier, session.clone()))
+    }
+
+    /// Whether a managed Machine the catalog lists, of a known system, can reach no release of
+    /// the version `offers` holds.
+    pub(super) fn lack_release(&self, offers: &Offers) -> bool {
+        self.listed().any(|machine| machine.lacks_release(offers))
     }
 
     /// The state of the Machine `id`, when the catalog lists it.
@@ -538,6 +561,7 @@ impl Machines {
                         outcome.effects.extend(forget_all(draft.id()));
                     }
                     let mut machine = incoming;
+                    machine.retarget(conditions.target());
                     let mut cx = context(&machine, conditions, serials);
                     outcome.effects.extend(machine.arrived(&mut cx));
                     outcome.events.push(machine.event());
@@ -552,13 +576,17 @@ impl Machines {
                         }
                     }
                     let mut machine = previous.swap_remove(position);
-                    let kind = incoming.into_kind();
+                    let (kind, follows) = incoming.into_record();
                     step(
                         &mut machine,
                         serials,
                         conditions,
                         &mut outcome,
-                        |machine, cx| machine.reconcile(kind, cx),
+                        |machine, cx| {
+                            let mut effects = machine.reconcile(kind, cx);
+                            effects.extend(machine.refollow(follows, cx));
+                            effects
+                        },
                     );
                     self.entries.push(machine);
                 }
@@ -576,8 +604,8 @@ impl Machines {
     }
 }
 
-/// Applies `transition` to `machine` and records its effects and, when it reads differently, its
-/// `machine` event.
+/// Applies `transition` to `machine`, which first learns the version the hub follows, and records
+/// its effects and, when it reads differently, its `machine` event.
 fn step(
     machine: &mut Machine,
     serials: &mut Serials,
@@ -586,6 +614,7 @@ fn step(
     transition: impl FnOnce(&mut Machine, &mut Context<'_>) -> Vec<Effect>,
 ) {
     let before = machine.event();
+    machine.retarget(conditions.target());
     let mut cx = context(machine, conditions, serials);
     outcome.effects.extend(transition(machine, &mut cx));
     let after = machine.event();
@@ -618,6 +647,7 @@ fn context<'a>(
         askers,
         question: conditions.question,
         offers: &conditions.offers,
+        follow: conditions.follow.as_deref(),
         serials,
     }
 }

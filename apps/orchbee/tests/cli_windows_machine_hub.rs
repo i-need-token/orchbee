@@ -2467,7 +2467,9 @@ impl Carried {
         for folder in ["home", "roaming", "local"] {
             fs::create_dir_all(far.join(folder)).unwrap();
         }
-        let line = orchbee_workbench_client::application::machine_ssh::link_program();
+        let line = orchbee_workbench_client::application::machine_ssh::link_program(env!(
+            "CARGO_PKG_VERSION"
+        ));
         let encoded = line
             .split("-EncodedCommand ")
             .nth(1)

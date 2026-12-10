@@ -2,7 +2,8 @@ use super::*;
 use crate::cli::machines::hub::{
     catalog::Machines,
     lifetime::{Lifetime, Moment},
-    state::Hub,
+    sources::{Finder, Releases},
+    state::{Hub, Releasing},
 };
 use std::{
     fs,
@@ -62,7 +63,11 @@ fn shared_with_ledger(root: &DataRoot) -> Arc<Shared> {
             Machines::empty(),
             drafts,
             Duration::from_secs(30),
-            Arc::default(),
+            Releasing {
+                own: Arc::new(Releases::default()),
+                finder: Arc::new(Finder::new(None, None, false, false)),
+                downloads: None,
+            },
             this.clone(),
         ))
     })

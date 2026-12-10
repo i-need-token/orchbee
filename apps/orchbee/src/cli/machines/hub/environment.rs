@@ -116,6 +116,12 @@ impl Environment {
             .map(Duration::from_millis)
     }
 
+    /// This computer's release store, whose `versions` hold the releases of a version the hub
+    /// follows for this computer's platform.
+    pub(super) fn store(&self) -> Option<PathBuf> {
+        orchbee_local_runtime::release_store_root(|name| self.get(name)).ok()
+    }
+
     /// The development or test folder of further releases a copy may send; a release has none.
     pub(super) fn releases(&self) -> Option<OsString> {
         if orchbee_local_runtime::is_release() {

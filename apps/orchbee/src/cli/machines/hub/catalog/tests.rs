@@ -27,6 +27,7 @@ fn conditions() -> Conditions {
         askers: Vec::new(),
         question: QUESTION,
         offers: Arc::default(),
+        follow: None,
     }
 }
 

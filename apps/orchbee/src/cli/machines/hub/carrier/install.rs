@@ -1,17 +1,18 @@
-//! The sender of a copy carrier's `install` channel: on its own thread it writes the release's
-//! records into the link under the channel's credit, `release.json`, `release.json.sig` and then
-//! every listed file in manifest order, tells the Machine the bytes copied, and ends the channel.
-//! The helper's `close` settles the install; the sender stops when the channel or the link goes.
+//! The sender of a carrier's `install` channel: on its own thread it writes the release's records
+//! into the link under the channel's credit, `release.json`, `release.json.sig` and then every
+//! listed file in manifest order, tells the Machine the bytes sent, and ends the channel. The
+//! helper's `close` settles the install; the sender stops when the channel or the link goes.
 
 use super::{
     super::{sources::Source, state::Shared},
     LinkLine,
-    copy::{Progress, fail},
+    copy::{Progress, tell},
 };
 use orchbee_machine_protocol::hub::InstallFailure;
 use std::{
     fs::File,
     io::{self, Read},
+    sync::atomic::AtomicBool,
 };
 
 /// The bytes one write offers the link.
@@ -25,28 +26,38 @@ enum Stopped {
     Unreadable,
 }
 
-/// Sends the release `source` on the `install` channel `channel` of `carrier`, whose copy already
-/// counted the Client it placed.
-pub(super) fn send(shared: &Shared, line: &LinkLine, carrier: u64, channel: u32, source: &Source) {
+/// Sends the release `source` on the `install` channel `channel` of `carrier`, counting on from
+/// the `placed` bytes a copy already sent for the Client it placed; once the install is
+/// `given_up`, the Machine hears nothing more of it.
+pub(super) fn send(
+    shared: &Shared,
+    line: &LinkLine,
+    (carrier, channel): (u64, u32),
+    source: &Source,
+    placed: u64,
+    given_up: &AtomicBool,
+) {
     let mut progress = Progress::new(shared, carrier);
-    match records(line, channel, source, &mut progress) {
+    match records(line, channel, source, placed, &mut progress) {
         Ok(done) => {
             progress.flush(done);
-            shared
-                .lock()
-                .machine_of(carrier, |machine, cx| machine.sent(carrier, cx));
-            shared.wake();
+            tell(shared, carrier, given_up, |machine, cx| {
+                machine.sent(carrier, cx)
+            });
         }
-        Err(Stopped::Unreadable) => fail(shared, carrier, InstallFailure::Failed),
+        Err(Stopped::Unreadable) => tell(shared, carrier, given_up, |machine, cx| {
+            machine.install_failed(carrier, InstallFailure::Failed, cx)
+        }),
         Err(Stopped::Gone) => {}
     }
 }
 
-/// Writes every record and then `end`; the bytes copied in all, the Client placed first among them.
+/// Writes every record and then `end`; the bytes sent in all, counting on from `placed`.
 fn records(
     line: &LinkLine,
     channel: u32,
     source: &Source,
+    placed: u64,
     progress: &mut Progress<'_>,
 ) -> Result<u64, Stopped> {
     let (manifest, signature) = source.documents().map_err(|_| Stopped::Unreadable)?;
@@ -62,7 +73,7 @@ fn records(
         &header("release.json.sig", signature.len() as u64),
     )?;
     write(line, channel, &signature)?;
-    let mut done = source.client().1;
+    let mut done = placed;
     let mut buffer = vec![0; CHUNK];
     for (path, size) in source.files() {
         write(line, channel, &header(path, *size))?;

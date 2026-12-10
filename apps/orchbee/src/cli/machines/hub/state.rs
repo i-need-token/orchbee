@@ -1,7 +1,7 @@
 //! The hub's state under its lock: the lifetime, each Session's catalog with each carried Machine,
-//! the carriers, the registry of attached connections, the open askpass helpers, the relay table,
-//! and the counts admission and closing wait on. Every connection belongs
-//! to one local Session, whose catalog alone it sees and reaches.
+//! the carriers, the registry of attached connections, each Session's follow and the releases the
+//! hub installs, the open askpass helpers, the relay table, and the counts admission and closing
+//! wait on. Every connection belongs to one local Session, whose catalog alone it sees and reaches.
 //! Each connection's and each link's protocol state machine lives under its own lock. Lock order:
 //! the hub state's lock before a connection's or a link's; a thread holding one of those takes no
 //! other, and none is held across I/O.
@@ -12,17 +12,19 @@ use super::{
     catalog::{Catalogs, Conditions, Machines, Outcome},
     draft_ledger::DraftLedger,
     lifetime::{Lifetime, Moment},
-    machine::{Context, Effect, Machine, Route},
+    machine::{Context, Effect, Machine, Program, Route},
     relay::Relays,
-    sources::Offers,
+    sources::{Downloads, Finder, Releases},
 };
 use crate::cli::machines::askpass::{RECALL_BYTES, recall};
-use orchbee_connection_handshake::{CATALOG_PARTS, CapabilitySet, INSTALL, NODE, SESSIONS};
+use orchbee_connection_handshake::{
+    CATALOG_PARTS, CapabilitySet, FOLLOW, INSTALL, NODE, ProductVersion, SESSIONS,
+};
 use orchbee_local_runtime::{DataRoot, SessionName, compare_product_versions};
 use orchbee_machine_hub_client::LocalStream;
 use orchbee_machine_protocol::{
     Connection, Gates, MachineId,
-    hub::{self, ConnectOutcome, Event, InstallFailure, Reply},
+    hub::{self, ConnectOutcome, Event, FollowOutcome, InstallFailure, Reply},
 };
 use orchbee_workbench_client::application::machine_credentials::{
     Failure, Item, SecretKind, Store,
@@ -70,8 +72,11 @@ pub(super) struct Hub {
     pub(super) carriers: BTreeMap<u64, Handle>,
     /// Carriers whose owners the supervisor starts next, outside the lock.
     pub(super) starting: Vec<(u64, Route)>,
-    /// What the hub can install, by the remote system.
-    offers: Arc<Offers>,
+    /// What the hub installs on a remote.
+    releasing: Releasing,
+    /// Each Session's follow: the connection whose newest `follow` named a version, and the
+    /// releases of that version. The hub follows the newest of them.
+    follows: BTreeMap<SessionName, (u64, Arc<Releases>)>,
     /// The open askpass helper of each carrier that has one, under its registration number.
     askers: BTreeMap<u64, (u64, LocalStream)>,
     /// The recall each carrier's helper is sent next, by the thread that admitted its question.
@@ -94,6 +99,15 @@ pub(super) struct Hub {
     reload_started: u64,
     /// The lock and signal this state lives under, for a deletion that reports its failure later.
     this: Weak<Shared>,
+}
+
+/// What the hub installs on a remote: the releases of its own version, found when it starts,
+/// where it finds those of a version it comes to follow, and where it downloads the release for a
+/// remote's system it holds none for.
+pub(super) struct Releasing {
+    pub(super) own: Arc<Releases>,
+    pub(super) finder: Arc<Finder>,
+    pub(super) downloads: Option<Arc<Downloads>>,
 }
 
 /// One attached connection as the hub state knows it.
@@ -119,6 +133,8 @@ pub(super) struct Peer {
     pub(super) node_version: Option<String>,
     /// The client reads installs: its answer listed `install`.
     pub(super) install: bool,
+    /// The client reads follows: its answer listed `follow`.
+    pub(super) follow: bool,
     pub(super) watch: bool,
     pub(super) writer_done: bool,
     /// The reader and the writer that still run.
@@ -136,8 +152,9 @@ pub(super) struct Wire {
 impl Wire {
     /// Queues `event`. A catalog goes in parts to a client that reads them, and whole to one that
     /// does not, which never receives a catalog of more than 64 Machines, since it cannot read one.
-    /// A client that does not read installs reads a Machine without them.
-    pub(super) fn queue(&mut self, catalog_parts: bool, install: bool, event: Event) {
+    /// A client that does not read installs reads a Machine without them, and one that does not
+    /// read follows without its follow.
+    pub(super) fn queue(&mut self, catalog_parts: bool, install: bool, follow: bool, event: Event) {
         match event {
             Event::Catalog(catalog) if catalog_parts => {
                 for part in catalog.parts() {
@@ -145,10 +162,18 @@ impl Wire {
                 }
             }
             Event::Catalog(catalog) if !catalog.whole_in_one_event() => {}
-            Event::Machine(machine) if !install => {
-                let _queued = self
-                    .connection
-                    .event(Event::Machine(machine.without_install()));
+            Event::Machine(machine) if !install || !follow => {
+                let machine = if install {
+                    machine
+                } else {
+                    machine.without_install()
+                };
+                let machine = if follow {
+                    machine
+                } else {
+                    machine.without_follow()
+                };
+                let _queued = self.connection.event(Event::Machine(machine));
             }
             event => {
                 let _queued = self.connection.event(event);
@@ -168,7 +193,7 @@ impl Peer {
     fn send(&self, event: Event) {
         let mut wire = self.line.lock();
         if wire.open {
-            wire.queue(self.catalog_parts, self.install, event);
+            wire.queue(self.catalog_parts, self.install, self.follow, event);
             drop(wire);
             self.line.wake();
         }
@@ -182,7 +207,7 @@ impl Hub {
         machines: Machines,
         drafts: DraftLedger,
         question: Duration,
-        offers: Arc<Offers>,
+        releasing: Releasing,
         this: Weak<Shared>,
     ) -> Self {
         Self {
@@ -194,7 +219,8 @@ impl Hub {
             next_peer: 0,
             carriers: BTreeMap::new(),
             starting: Vec::new(),
-            offers,
+            releasing,
+            follows: BTreeMap::new(),
             askers: BTreeMap::new(),
             recalls: BTreeMap::new(),
             next_asker: 0,
@@ -241,6 +267,7 @@ impl Hub {
                 node: capabilities.contains(NODE),
                 node_version: None,
                 install: capabilities.contains(INSTALL),
+                follow: capabilities.contains(FOLLOW),
                 watch: false,
                 writer_done: false,
                 threads: 2,
@@ -270,7 +297,88 @@ impl Hub {
             let dropped = self.machines.drop_owned(&session, id, &conditions);
             self.publish(&session, dropped);
         }
+        // A follow the connection set ends with it.
+        if self.follows.values().any(|(peer, _)| *peer == id) {
+            let before = self.followed_version();
+            self.follows.retain(|_, (peer, _)| *peer != id);
+            self.refollow(before.as_ref());
+        }
         self.peer_left(id);
+    }
+
+    /// The releases of the version the hub follows: the newest its live follows name, unless it is
+    /// older than the hub's own, which installs nothing.
+    pub(super) fn followed(&self) -> Option<&Arc<Releases>> {
+        let newest = self
+            .follows
+            .values()
+            .map(|(_, releases)| releases)
+            .max_by(|a, b| compare_product_versions(a.version().as_str(), b.version().as_str()))?;
+        let own = self.releasing.own.version();
+        compare_product_versions(newest.version().as_str(), own.as_str())
+            .is_ge()
+            .then_some(newest)
+    }
+
+    fn followed_version(&self) -> Option<ProductVersion> {
+        self.followed().map(|releases| releases.version().clone())
+    }
+
+    /// The releases of `version` the hub holds already: its own, or those of a live follow.
+    pub(super) fn held_releases(&self, version: &ProductVersion) -> Option<Arc<Releases>> {
+        if self.releasing.own.version() == version {
+            return Some(self.releasing.own.clone());
+        }
+        self.follows
+            .values()
+            .map(|(_, releases)| releases)
+            .find(|releases| releases.version() == version)
+            .cloned()
+    }
+
+    /// Where the hub finds the releases of a version it holds none of.
+    pub(super) fn finder(&self) -> Arc<Finder> {
+        self.releasing.finder.clone()
+    }
+
+    /// The connection `id` states that its Session follows the version of `releases`, or none:
+    /// that replaces the Session's follow, and every Machine learns of a change to the version the
+    /// hub follows, so the events it causes are queued before the answer. Answers as
+    /// `follow-result` does: `unavailable` while a managed Machine of the Session, of a known
+    /// system, can reach no release of the version the hub follows.
+    pub(super) fn follow(&mut self, id: u64, releases: Option<Arc<Releases>>) -> FollowOutcome {
+        let session = self.session_of(id, None);
+        let before = self.followed_version();
+        match releases {
+            Some(releases) => {
+                self.follows.insert(session.clone(), (id, releases));
+            }
+            None => {
+                self.follows.remove(&session);
+            }
+        }
+        self.refollow(before.as_ref());
+        if self.lifetime.is_closing() {
+            return FollowOutcome::Stopping;
+        }
+        let unavailable = self.followed().is_some_and(|followed| {
+            self.machines
+                .of(&session)
+                .is_some_and(|machines| machines.lack_release(followed.offers()))
+        });
+        if unavailable {
+            FollowOutcome::Unavailable
+        } else {
+            FollowOutcome::Following
+        }
+    }
+
+    /// The version the hub follows was `before`: when it changed, every Machine of every Session
+    /// learns it, and one that should run it is installed where it can be.
+    fn refollow(&mut self, before: Option<&ProductVersion>) {
+        if self.followed_version().as_ref() != before {
+            self.every_machine(|machine, cx| machine.follow(cx));
+        }
     }
 
     /// The Session of the connection `id`, fixing it as `named` when it has none yet: the Session
@@ -381,7 +489,8 @@ impl Hub {
                 askers
             },
             question: self.question,
-            offers: self.offers.clone(),
+            offers: self.releasing.own.offers().clone(),
+            follow: self.followed().map(|releases| releases.offers().clone()),
         }
     }
 
@@ -534,9 +643,40 @@ impl Hub {
                 program,
             } => {
                 if let Some((session, machine)) = self.machines.owner(carrier) {
+                    // A copy sends the releases of the version it installs that the hub holds.
+                    let releases = match &program {
+                        Program::Copy(version) => self.held_releases(version),
+                        Program::Launch => None,
+                    };
                     self.carriers
-                        .insert(carrier, Handle::new(session, machine, program));
+                        .insert(carrier, Handle::new(session, machine, program, releases));
                     self.starting.push((carrier, route));
+                }
+            }
+            Effect::Stage {
+                carrier,
+                version,
+                remote,
+            } => {
+                let downloads = self.releasing.downloads.clone();
+                let staging = self
+                    .this
+                    .upgrade()
+                    .zip(self.held_releases(&version))
+                    .is_some_and(|(shared, releases)| {
+                        self.carriers.get_mut(&carrier).is_some_and(|handle| {
+                            handle.stage(&shared, carrier, releases, downloads, remote)
+                        })
+                    });
+                if !staging {
+                    self.machine_of(carrier, |machine, cx| {
+                        machine.install_failed(carrier, InstallFailure::Failed, cx)
+                    });
+                }
+            }
+            Effect::Unstage { carrier } => {
+                if let Some(handle) = self.carriers.get_mut(&carrier) {
+                    handle.unstage();
                 }
             }
             Effect::Install { carrier } => {

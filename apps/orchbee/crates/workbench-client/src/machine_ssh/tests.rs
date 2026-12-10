@@ -5,7 +5,7 @@ fn a_development_or_test_build_runs_only_its_own_environment_on_the_far_computer
     // Builds never meet across environments: a test build's remote command names only its own
     // store and Client, so it can neither run nor reach a release installation's state there.
     assert!(!orchbee_local_runtime::is_release());
-    let line = link_program();
+    let line = link_program(OWN);
     let encoded = line
         .split_whitespace()
         .skip_while(|word| *word != "-EncodedCommand")
@@ -20,15 +20,18 @@ fn a_development_or_test_build_runs_only_its_own_environment_on_the_far_computer
         .collect::<Vec<_>>();
     let script = String::from_utf16(&units).unwrap();
     let stem = orchbee_local_runtime::environment_stem();
-    assert!(script.contains(&literal(stem)), "{script}");
     assert!(
-        script.contains(&literal(&format!("{stem}.exe"))),
+        script.contains(&literal(&format!("Programs\\{stem}"))),
         "{script}"
     );
-    for release in ["Orchbee", "orchbee.exe"] {
+    assert!(
+        script.contains(&literal(&format!("\\{stem}.exe"))),
+        "{script}"
+    );
+    for release in ["Programs\\Orchbee", "\\orchbee.exe"] {
         assert!(!script.contains(&literal(release)), "{script}");
     }
-    let posix = posix(LINK_HELPER, EARLIER_LINK_HELPER);
+    let posix = posix(LINK_HELPER, EARLIER_LINK_HELPER, Some(OWN));
     assert!(
         posix.contains(&format!("/.local/share/{stem}}}")),
         "{posix}"
@@ -43,7 +46,7 @@ fn a_development_or_test_build_runs_only_its_own_environment_on_the_far_computer
 #[test]
 fn the_launch_line_parses_alike_in_every_remote_shell() {
     for line in [
-        link_program(),
+        link_program(OWN),
         copy_program(VERSION, None).unwrap(),
         copy_program(VERSION, Some(&remote())).unwrap(),
     ] {
@@ -142,10 +145,43 @@ fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
     } else {
         "x86_64"
     };
-    let (code, output, errors) = drive(powershell(link_program()), b"", b"");
+    let (code, output, errors) = drive(powershell(link_program(OWN)), b"", b"");
     assert_eq!(code, Some(PROGRAM_NOT_FOUND));
     assert!(output.is_empty());
     assert_eq!(reported(&errors), Some(("windows", architecture)));
+
+    // The launch line runs the hub's own version where the store holds it, and otherwise the
+    // version the pointer names. Each program is the system's `cmd.exe`, which echoes the command
+    // line that started it.
+    let stem = orchbee_local_runtime::environment_stem();
+    let store = local.join("Programs").join(stem);
+    let place = |version: &str| {
+        let folder = store.join("versions").join(version);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::copy(system.join("cmd.exe"), folder.join(format!("{stem}.exe"))).unwrap();
+    };
+    place("1.2.3");
+    std::fs::write(
+        store.join("active.json"),
+        format!(
+            "{{\"version\":1,\"active\":{{\"product\":\"1.2.3\",\"manifest\":\"{}\"}}}}",
+            "0".repeat(64)
+        ),
+    )
+    .unwrap();
+    let ran = |line: String| {
+        let (code, output, _) = drive(powershell(line), b"echo %CMDCMDLINE%\r\nexit 7\r\n", b"");
+        assert_eq!(code, Some(7));
+        String::from_utf8_lossy(&output).into_owned()
+    };
+    let output = ran(link_program(OWN));
+    assert!(output.contains("versions\\1.2.3\\"), "{output}");
+    assert!(output.contains(LINK_HELPER), "{output}");
+    place(OWN);
+    let output = ran(link_program(OWN));
+    assert!(output.contains(&format!("versions\\{OWN}\\")), "{output}");
+    std::fs::remove_dir_all(store.join("versions")).unwrap();
+    std::fs::remove_file(store.join("active.json")).unwrap();
 
     let client = std::fs::read(system.join("cmd.exe")).unwrap();
     let first = [format!("{}\n", client.len()).as_bytes(), &client].concat();
@@ -469,6 +505,8 @@ fn file_address(folder: &Path) -> String {
 
 /// The version the copy lines in these tests start once their Client exits 0.
 const VERSION: &str = "0.1.0-beta.26";
+/// The hub's own version, which a line prefers where the remote store holds it.
+const OWN: &str = "0.1.0-beta.31";
 
 /// The login shells a macOS or Linux OpenSSH server may run the launch line with.
 #[cfg(unix)]
@@ -491,12 +529,19 @@ fn the_launch_line_runs_the_store_client_on_macos_and_linux() {
     let home = std::env::temp_dir().join(format!("ob-launch-line-{}", std::process::id()));
     let stem = orchbee_local_runtime::environment_stem();
     let store = home.join(".local/share").join(stem);
-    for version in ["1.2.3", "0.1.0-beta.24", "0.1.0-beta.25"] {
-        let version = store.join("versions").join(version);
-        std::fs::create_dir_all(&version).unwrap();
-        let client = version.join(stem);
-        std::fs::write(&client, "#!/bin/sh\nprintf '%s' \"$*\"\nexit 7\n").unwrap();
+    let place = |version: &str| {
+        let folder = store.join("versions").join(version);
+        std::fs::create_dir_all(&folder).unwrap();
+        let client = folder.join(stem);
+        std::fs::write(
+            &client,
+            format!("#!/bin/sh\nprintf '{version} %s' \"$*\"\nexit 7\n"),
+        )
+        .unwrap();
         std::fs::set_permissions(&client, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    for version in ["1.2.3", "0.1.0-beta.24", "0.1.0-beta.25"] {
+        place(version);
     }
     // A `uname` that names a system no release runs on.
     let other = home.join("other-system");
@@ -518,7 +563,7 @@ fn the_launch_line_runs_the_store_client_on_macos_and_linux() {
             let mut command = Command::new(shell);
             command
                 .arg("-c")
-                .arg(link_program())
+                .arg(link_program(OWN))
                 .env("HOME", &home)
                 .env_remove("ORCHBEE_INSTALL_DIR");
             if let Some(path) = path {
@@ -549,13 +594,20 @@ fn the_launch_line_runs_the_store_client_on_macos_and_linux() {
             ("1.2.3", "--machine-link"),
         ] {
             std::fs::write(store.join("active.json"), pointer(product)).unwrap();
-            assert_eq!(run(None), (Some(7), helper.to_owned(), shell));
+            assert_eq!(run(None), (Some(7), format!("{product} {helper}"), shell));
             assert!(reports.borrow_mut().pop().flatten().is_some(), "{shell}");
         }
         let unsupported = (Some(PLATFORM_UNSUPPORTED), String::new(), shell);
         assert_eq!(run(Some(&other)), unsupported);
         std::fs::write(store.join("active.json"), pointer("1.2.4")).unwrap();
         assert_eq!(run(None), (Some(PROGRAM_NOT_FOUND), String::new(), shell));
+        // The hub's own version runs where the store holds it, whatever the pointer names.
+        place(OWN);
+        let own = (Some(7), format!("{OWN} --machine-link"), shell);
+        assert_eq!(run(None), own);
+        std::fs::remove_file(store.join("active.json")).unwrap();
+        assert_eq!(run(None), own);
+        std::fs::remove_dir_all(store.join("versions").join(OWN)).unwrap();
     }
     std::fs::remove_dir_all(&home).unwrap();
 }

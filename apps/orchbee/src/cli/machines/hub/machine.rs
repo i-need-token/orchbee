@@ -1,21 +1,27 @@
 //! One Machine as the hub carries it: a state machine over its phase, its retry history, its one
-//! carrier, its login episode, its install, its mute and the `connect` requests waiting on it,
-//! with the time, each carrier event, each question and each client's act as arguments. It
+//! carrier, its login episode, its install, its follow, its mute and the `connect` requests waiting
+//! on it, with the time, each carrier event, each question and each client's act as arguments. It
 //! returns its effects for the hub to apply; it reads no clock and starts nothing.
-//! `docs/machines.md#carrying-a-machine`, `docs/machines.md#login-episode` and
-//! `docs/machines.md#installing-on-a-machine` own the rules.
+//! `docs/machines.md#carrying-a-machine`, `docs/machines.md#login-episode`,
+//! `docs/machines.md#installing-on-a-machine` and `docs/machines.md#following-this-computer` own
+//! the rules.
 
 mod episode;
 mod failure;
+mod follow;
 mod install;
 mod remembered;
 
 pub(super) use failure::{End, Failure, classify, refusal};
 
-use super::{lifetime::Moment, sources::Offers};
+use super::{
+    lifetime::Moment,
+    sources::{self, Offers},
+};
 use crate::cli::machines::askpass::question::attributed;
 use episode::{Episode, Holder};
 use failure::reconnect_cause;
+use follow::{Followed, Staging};
 use install::Install;
 use orchbee_connection_handshake::{ProductVersion, SourceCommit};
 use orchbee_machine_protocol::{
@@ -132,12 +138,14 @@ pub(super) struct Raised {
 }
 
 /// What a carrier runs on the remote.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum Program {
-    /// The launch line: the link helper of the remote store's active version.
+    /// The launch line: the link helper of this build's version where the remote store holds it,
+    /// and of its active version otherwise.
     Launch,
-    /// The copy line of an install: this computer's Client, copied there and run as the helper.
-    Copy,
+    /// The copy line of an install of this version: a Client of its release, copied there and
+    /// run as the helper.
+    Copy(ProductVersion),
 }
 
 /// What the hub does for a transition.
@@ -152,6 +160,15 @@ pub(super) enum Effect {
     /// Open the `install` channel on the copy carrier's link and send the release its line
     /// placed the Client for.
     Install { carrier: u64 },
+    /// Send the release of the followed `version` for the remote system on the carrier's online
+    /// link, over its `install` channel.
+    Stage {
+        carrier: u64,
+        version: ProductVersion,
+        remote: (Token, Token),
+    },
+    /// Drop the carrier's staging: reset its `install` channel if still open, and its release.
+    Unstage { carrier: u64 },
     /// End the copy carrier's link with `bye` once its install settled: its line then starts the
     /// installed release's helper on the same login, which the carrier offers a new link.
     StartInstalled { carrier: u64 },
@@ -198,6 +215,8 @@ pub(super) struct Context<'a> {
     pub(super) question: Duration,
     /// What the hub can install, by the remote system.
     pub(super) offers: &'a Offers,
+    /// What the hub can install of the version it follows, while it follows one.
+    pub(super) follow: Option<&'a Offers>,
     /// The numbers given out in the hub's life.
     pub(super) serials: &'a mut Serials,
 }
@@ -303,6 +322,10 @@ struct Link {
     ping_at: Instant,
     /// When the outstanding `ping` makes the Machine `unresponsive`.
     pong_by: Option<Instant>,
+    /// Whether the helper can install a release sent over this link, as its `facts` said.
+    stageable: Result<(), InstallFailure>,
+    /// The followed version this link is sent, until the helper settles it.
+    staging: Option<Staging>,
 }
 
 #[derive(Debug)]
@@ -334,6 +357,13 @@ pub(super) struct Machine {
     offer: Option<InstallOffer>,
     /// The carrier of the latest attempt, whose end may still name the remote system.
     last_carrier: Option<u64>,
+    /// The catalog record keeps the Machine on this computer's version: `remoteInstall`
+    /// `managed`.
+    follows: bool,
+    /// The version the hub follows, as the latest transition knew it.
+    target: Option<ProductVersion>,
+    /// What became of the latest install of a followed version.
+    followed: Option<Followed>,
 }
 
 impl Machine {
@@ -357,7 +387,16 @@ impl Machine {
             queued: false,
             offer: None,
             last_carrier: None,
+            follows: false,
+            target: None,
+            followed: None,
         }
+    }
+
+    /// The Machine of a record that keeps it on this computer's version, when `follows`.
+    pub(super) const fn following(mut self, follows: bool) -> Self {
+        self.follows = follows;
+        self
     }
 
     /// A draft Machine of the connection `owner`: one not yet in the catalog, reached by `route`.
@@ -397,9 +436,10 @@ impl Machine {
         &self.kind
     }
 
-    /// The record's kind, taken from a Machine read only to be reconciled into another.
-    pub(super) fn into_kind(self) -> Kind {
-        self.kind
+    /// The record's kind and whether it follows, taken from a Machine read only to be reconciled
+    /// into another.
+    pub(super) fn into_record(self) -> (Kind, bool) {
+        (self.kind, self.follows)
     }
 
     /// The `machine` event that reports this Machine.
@@ -417,7 +457,7 @@ impl Machine {
             draft: self.owner.is_some(),
             // The release a consenting `connect` would install where the Machine lacks it.
             offer: install::found(&self.state).and(self.offer.clone()),
-            follow: None,
+            follow: self.member(),
         })
     }
 
@@ -474,7 +514,10 @@ impl Machine {
                 Some(_) if self.state == MachineState::Unresponsive => None,
                 Some(by) => Some(by),
                 None => Some(link.ping_at),
-            },
+            }
+            .into_iter()
+            .chain(link.staging.as_ref().map(|staging| staging.deadline))
+            .min(),
         };
         let waiting = self.waiters.iter().filter_map(|waiter| waiter.until).min();
         phase.into_iter().chain(waiting).min()
@@ -503,13 +546,17 @@ impl Machine {
             self.unmute();
             self.holds.release();
         }
+        // A person's install tries every way again.
+        if waiter.install {
+            self.consented();
+        }
         match &self.phase {
             // A Machine already found lacking this computer's release starts with the copy.
             Phase::Idle if waiter.install && self.offer.is_some() => {
                 let found = install::found(&self.state);
                 self.waiters.push(waiter);
                 match found {
-                    Some(found) => self.begin_install(None, found, cx),
+                    Some(found) => self.begin_install(None, found, sources::own(), cx),
                     None => self.start(false, None, cx),
                 }
             }
@@ -666,6 +713,15 @@ impl Machine {
                     carrier: attempt.carrier,
                 }]
             }
+            Phase::Online(link)
+                if link
+                    .staging
+                    .as_ref()
+                    .is_some_and(|staging| staging.deadline <= now) =>
+            {
+                let carrier = link.carrier;
+                self.unstaged(carrier)
+            }
             Phase::Online(link) => match link.pong_by {
                 Some(by) if by <= now && self.state == MachineState::Online => {
                     self.state = MachineState::Unresponsive;
@@ -753,31 +809,41 @@ impl Machine {
                 cx,
             );
         }
+        let stageable = match install {
+            Some(InstallFact::Available) => Ok(()),
+            Some(InstallFact::Unavailable(InstallUnavailable::ForeignArchitecture)) => {
+                Err(InstallFailure::ForeignArchitecture)
+            }
+            _ => Err(InstallFailure::StoreUnwritable),
+        };
         if copies {
-            return match install {
-                Some(InstallFact::Available) => vec![Effect::Install { carrier }],
-                Some(InstallFact::Unavailable(InstallUnavailable::ForeignArchitecture)) => {
-                    self.give_up(carrier, InstallFailure::ForeignArchitecture, cx)
-                }
-                _ => self.give_up(carrier, InstallFailure::StoreUnwritable, cx),
+            return match stageable {
+                Ok(()) => vec![Effect::Install { carrier }],
+                Err(failure) => self.give_up(carrier, failure, cx),
             };
         }
         match release {
             // A terminal's node starts when one is placed there, so the matching release was the
             // last check.
-            Ordering::Equal => self.online(carrier, cx),
+            Ordering::Equal => self.online(carrier, stageable, cx),
             Ordering::Less => self.settle(
                 carrier,
                 Failure::NeedsUpdate(NeedsUpdateCause::RemoteTooOld),
                 cx,
             ),
-            Ordering::Greater => self.fail(carrier, Failure::LocalNeedsUpdate, cx),
+            Ordering::Greater => self.settle(carrier, Failure::LocalNeedsUpdate, cx),
         }
     }
 
     /// The attempt on `carrier`, whose helper answered, passed its last check: the Machine is
-    /// `online` and every waiter is answered.
-    fn online(&mut self, carrier: u64, cx: &mut Context<'_>) -> Vec<Effect> {
+    /// `online`, every waiter is answered, and a followed version it lacks is staged on the link,
+    /// whose helper can install one when `stageable`.
+    fn online(
+        &mut self,
+        carrier: u64,
+        stageable: Result<(), InstallFailure>,
+        cx: &mut Context<'_>,
+    ) -> Vec<Effect> {
         let Phase::Attempting(Attempt {
             answered: Some(version),
             ..
@@ -791,17 +857,22 @@ impl Machine {
             version: version.clone(),
             ping_at: cx.now.at + PING_INTERVAL,
             pong_by: None,
+            stageable,
+            staging: None,
         });
         self.backoff.online(cx.now.at);
         self.proven = true;
         self.holds.release();
         self.state = MachineState::Online;
         self.last_attempt = Some(time(cx.now.wall));
-        self.reply_all(ConnectOutcome::Online {
-            remote_version: version,
-        })
-        .into_iter()
-        .collect()
+        let mut effects: Vec<Effect> = self
+            .reply_all(ConnectOutcome::Online {
+                remote_version: version,
+            })
+            .into_iter()
+            .collect();
+        effects.extend(self.pursue(true, cx));
+        effects
     }
 
     /// The helper answered the outstanding `ping`.
@@ -944,20 +1015,23 @@ impl Machine {
     /// The attempt of `carrier` found `failure`. A Machine lacking this computer's release is
     /// installed on while a request consents and an offer stands, unless the attempt starts a
     /// release just installed, which the remote then lacks: that install failed. Without an offer
-    /// the consenting requests fail `no-release`. Otherwise the attempt fails.
+    /// the consenting requests fail `no-release`. A managed Machine older than the version the hub
+    /// follows is installed that version. Otherwise the attempt fails.
     fn settle(&mut self, carrier: u64, failure: Failure, cx: &mut Context<'_>) -> Vec<Effect> {
-        if install::lacking(&failure) {
-            if let Phase::Attempting(Attempt {
+        let starting = matches!(
+            &self.phase,
+            Phase::Attempting(Attempt {
                 install: Some(install),
                 ..
-            }) = &self.phase
-                && install.step == install::Step::Starting
-            {
+            }) if install.step == install::Step::Starting
+        );
+        if install::lacking(&failure) {
+            if starting {
                 return self.give_up(carrier, InstallFailure::Failed, cx);
             }
             if self.waiters.iter().any(|waiter| waiter.install) {
                 if self.offer.is_some() {
-                    return self.begin_install(Some(carrier), failure, cx);
+                    return self.begin_install(Some(carrier), failure, sources::own(), cx);
                 }
                 // This computer has no release for the remote's system.
                 let unoffered = self.unoffered(&failure);
@@ -965,6 +1039,9 @@ impl Machine {
                 effects.extend(unoffered);
                 return effects;
             }
+        }
+        if !starting && let Some(version) = self.follows_from(&failure, cx) {
+            return self.begin_follow(Some(carrier), failure, version, cx);
         }
         self.fail(carrier, failure, cx)
     }
@@ -1365,9 +1442,12 @@ impl Machine {
         };
         let waiters = std::mem::take(&mut self.waiters);
         let holds = self.holds;
+        let (follows, target, followed) = (self.follows, self.target.take(), self.followed.take());
         *self = Self::new(self.id.clone(), kind);
-        // The store's items are the Machine id's, whatever the record now says.
+        // The store's items are the Machine id's, whatever the record now says, and what the
+        // follow tried there stays the remote's.
         self.holds = holds;
+        (self.follows, self.target, self.followed) = (follows, target, followed);
         if !waiters.is_empty() {
             effects.push(self.reply(waiters, not_online(outcome)));
         }
@@ -1718,7 +1798,9 @@ impl Machine {
 
     /// The link of `carrier` was lost after `online`.
     fn lost(&mut self, carrier: u64, cx: &mut Context<'_>) -> Vec<Effect> {
-        let mut effects = vec![Effect::End { carrier }];
+        // A staging under way may or may not have activated its release there.
+        let mut effects = self.unstaged(carrier);
+        effects.push(Effect::End { carrier });
         let delay = self.backoff.fail(cx.now.at);
         let cause = Some(ReconnectCause::LinkLost);
         if cx.closing {

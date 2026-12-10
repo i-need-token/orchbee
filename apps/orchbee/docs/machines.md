@@ -256,12 +256,14 @@ holds no double quote, which Win32-OpenSSH passes to PowerShell unescaped, and n
 fish and csh read inside single quotes. A system or processor no release runs on exits 124, read as
 `unsupported` with `remote-platform`.
 
-The launch line resolves the remote program through the remote store's `active.json`, never
-through `PATH`: in the store root (`ORCHBEE_INSTALL_DIR`, or a folder under
-`%LOCALAPPDATA%\Programs` on Windows and under `$HOME/.local/share` on macOS and Linux) it reads the
-active version and runs `versions/<version>/<name>` with the [link helper](#link-helper)'s word,
-`--machine-link-v1` for a release up to 0.1.0-beta.24 and `--machine-link` for any other version,
-and exits 125, read as `remote-not-installed`, when it resolves no program or cannot start it. Each build looks only for its own environment's
+The launch line resolves the remote program through the remote store, never through `PATH`: in the
+store root (`ORCHBEE_INSTALL_DIR`, or a folder under `%LOCALAPPDATA%\Programs` on Windows and under
+`$HOME/.local/share` on macOS and Linux) it runs `versions/<version>/<name>` of the hub's own
+version where the store holds it, so a remote that [follows](#following-this-computer) this
+computer ahead of the hub still serves the hub's release, and otherwise of the active version that
+`active.json` names, with the [link helper](#link-helper)'s word, `--machine-link-v1` for a release
+up to 0.1.0-beta.24 and `--machine-link` for any other version, and exits 125, read as
+`remote-not-installed`, when it resolves no program or cannot start it. Each build looks only for its own environment's
 installation, so builds never meet on the remote either: a release build reads the `Orchbee` store
 and looks for `orchbee.exe` on Windows, and the `orchbee` store and `orchbee` elsewhere, and a
 development or test build reads only its own `<stem>` store and looks only for `<stem>.exe` or
@@ -364,15 +366,17 @@ computer update: the newer one installs its release there, and the older one the
 
 ### Releases to install
 
-The hub finds the releases it holds to copy once, as it starts, and only of its own product
-version; a download brings one as a copy needs it:
+The hub finds the releases of its own product version it holds to copy once, as it starts, and
+those of a version it [follows](#following-this-computer) as it is asked to follow it; a download
+brings one as a copy or a staging needs it:
 
 | Source           | Release                                                                                                                                                                                                                                                                    |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Its own folder   | A store version folder, as an installed release or a packaged test build holds it, or the cohort a desktop application bundles, holding `release.json`, `release.json.sig` and every listed file at its listed size: copied as it is                                       |
 | Its own cohort   | A folder with `cohort.json`, as `pnpm desktop` and native staging stage a development or test cohort: every regular file below it, in path order, for this build's platform, under a manifest the hub writes over each file's size and SHA-256 and signs with the test key |
-| Further releases | Each signed release folder directly below `ORCHBEE_MACHINE_INSTALL_RELEASES`, an absolute folder, such as one packaged for another platform; the hub's own folder wins for its own platform                                                                                |
-| A download       | The release a copy downloads for a remote's system none of the others holds, from the feed published with this version, or in a development or test build the feed `ORCHBEE_MACHINE_DOWNLOAD_FEED` names, as the next paragraphs say                                       |
+| The store        | For a followed version other than its own, that version's signed folder `versions/<version>` in this computer's release store, for this computer's platform                                                                                                                |
+| Further releases | Each signed release folder of the version directly below `ORCHBEE_MACHINE_INSTALL_RELEASES`, an absolute folder, such as one packaged for another platform; the hub's own folder or the store's wins for its own platform                                                  |
+| A download       | The release a copy or a staging downloads for a remote's system none of the others holds, from the feed published with that version, or in a development or test build the feed `ORCHBEE_MACHINE_DOWNLOAD_FEED` names, as the next paragraphs say                          |
 
 A release platform names one release, `<platform>-<architecture>`, which the remote's report or
 `facts` picks. A source holds at most 4,096 files and 2 GiB under release paths, its Client among
@@ -386,15 +390,15 @@ build can install only into its own environment's store. The remote verifies a r
 must answer `--version` before the release activates.
 
 A download fills `{platform}` and `{version}` in the feed's address with the remote's release
-platform and this computer's version; the address is an HTTPS address, an absolute local path or,
+platform and the version it installs; the address is an HTTPS address, an absolute local path or,
 in a test build, a loopback address. Before anything in it is read, the feed must verify with this
 build's keys as `orchbee update` verifies one and name that version; a feed that is not there, or
 names another version, reads as a version not published for that system. The archive it names
 must match its size and SHA-256 before this computer's `tar` unpacks it, and the signed manifest
 inside must verify and name the feed's release. The download runs in
 `internal/machines/downloads/<carrier>` under the data root, a private folder removed once the
-copy no longer needs the release, and the hub empties `downloads` as it starts. A copy carrier that
-ends gives its download up.
+copy or the staging no longer needs the release, and the hub empties `downloads` as it starts. A
+copy carrier that ends, and a staging given up, gives its download up.
 
 `offer.bytes` and the copy's total count what the copy sends: the Client once to start the helper,
 then every listed file. Where the hub holds no release for a remote that can install one itself,
@@ -466,6 +470,38 @@ stands for another computer gives that command the far end's environment without
 pairing (`ORCHBEE_MACHINE_ASKPASS`, `SSH_ASKPASS`, `SSH_ASKPASS_REQUIRE`, `DISPLAY`), since any
 start of this program with the pairing set and arguments other than the link helper's word is an
 [askpass helper](#askpass-helper).
+
+### Following this computer
+
+A machine whose [updates](#catalog-and-transitions) are Automatic follows the version this computer
+moves to. Each Session's Server tells the hub the version it follows with the
+[`follow` request](../../../schemas/machine/README.md#follow): its own, and the store's active
+version once that is newer ([the Server's side](../../orchbee-server/README.md#managed-machines-follow-this-computer)).
+The hub follows the newest of them, and nothing older than its own version. While it follows a
+version it installs that version, without a person's consent, on each enabled SSH Machine of a
+catalog whose record is `managed` and whose remote runs an older one; a Manual Machine and an add's
+draft are never installed this way.
+
+- **Over the link that is up.** A Machine that is `online` is sent the release on its link's
+  [`install` channel](../../../schemas/machine/README.md#install-channel), the staging, which this
+  computer downloads first where it holds none for the remote's system
+  ([releases to install](#releases-to-install)). The Machine stays `online` on the release it runs,
+  and its terminals and other channels go on; the release becomes the remote's active version,
+  which the next link of a hub of that version runs. The hub gives the staging up when no byte
+  moves for 60 seconds, and after its last byte waits up to 11 minutes for the remote to publish
+  it, as for a copy; a lost link ends it unsettled.
+- **Through the copy line.** A Machine without this computer's release, `not-installed` or
+  `needs-update` with cause `remote-too-old`, and one whose remote runs a version between the hub's
+  and the followed one, which reads `local-needs-update`, is installed through the
+  [copy line](#the-copy-line), as a `connect` with `install` installs it, when an attempt finds it
+  so, or at once while it is idle in that state. It reads `installing` meanwhile, and once the
+  release is active its helper answers with the followed version, so it reads
+  `local-needs-update` until this computer moves to that version.
+- **Once each.** The hub installs a followed version once per Machine in its life. A failure that
+  met no connection, ended unsettled or met another install, `offline`, `unknown` or `busy`, is
+  tried once more when the Machine is next reached, and any other is not tried again for that
+  version. Install or Update on the machine, a person's act, installs this computer's own version
+  and is tried whatever failed before.
 
 ## Removing a machine
 

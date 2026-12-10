@@ -3,8 +3,9 @@
 //! connection's, and its writer, which writes whole frames, up to a batch at a time, until `bye` or
 //! the connection's end. A frame wakes only its own connection's threads. A `connect` that has to
 //! wait is answered later by its Machine's transition; `claim` and `dismiss` go to the Machine
-//! whose login episode they name. Every request reaches only the catalog of the connection's
-//! Session, which its first `attach` names and the hub reads before answering it.
+//! whose login episode they name; `follow` finds the releases of a version the hub holds none of
+//! before it takes effect. Every request reaches only the catalog of the connection's Session,
+//! which its first `attach` names and the hub reads before answering it.
 
 use super::super::shared_carrier::frames;
 use super::{
@@ -13,14 +14,15 @@ use super::{
     machine::{Answers, Kind, Machine, Route, Waiter},
     state::{Hub, Line, Shared},
 };
+use orchbee_connection_handshake::ProductVersion;
 use orchbee_local_runtime::SessionName;
 use orchbee_machine_hub_client::LocalStream;
 use orchbee_machine_protocol::{
     Count, Delivery, FrameDecoder, Id, MachineId, Message,
     hub::{
         Attach, AttachOutcome, CapacityOutcome, ClaimOutcome, Connect, ConnectFailure,
-        ConnectOutcome, ConnectResult, DisconnectOutcome, DismissOutcome, Draft, MachineState,
-        Origin, ReloadOutcome, Reply, Request,
+        ConnectOutcome, ConnectResult, DisconnectOutcome, DismissOutcome, Draft, FollowOutcome,
+        MachineState, Origin, ReloadOutcome, Reply, Request,
     },
 };
 use orchbee_workbench_client::application::machines::valid_target;
@@ -177,6 +179,16 @@ fn deliver(
         }
         Delivery::Message(Message::Request {
             id: request,
+            request: Request::Follow { version },
+            ..
+        }) => {
+            follow_request(shared, line, id, request, version);
+            // A carrier may wait to start.
+            shared.wake();
+            true
+        }
+        Delivery::Message(Message::Request {
+            id: request,
             request: Request::Capacity { machine },
             ..
         }) => {
@@ -236,6 +248,41 @@ fn deliver(
         // The state machine answered an unknown request itself; a client sends no other frame.
         _ => true,
     }
+}
+
+/// Answers `follow`. The releases of a version the hub holds none of are read from disk outside
+/// every lock; the follow then takes effect under the hub's lock, which queues the `machine`
+/// events it causes before the answer. A closing hub follows nothing new.
+fn follow_request(
+    shared: &Arc<Shared>,
+    line: &Line,
+    id: u64,
+    request: Id,
+    version: Option<ProductVersion>,
+) {
+    let releases = match version {
+        Some(version) => {
+            let hub = shared.lock();
+            if hub.lifetime.is_closing() {
+                drop(hub);
+                let _replied = line
+                    .lock()
+                    .connection
+                    .reply(request, Reply::Follow(FollowOutcome::Stopping));
+                return;
+            }
+            let (held, finder) = (hub.held_releases(&version), hub.finder());
+            drop(hub);
+            Some(held.unwrap_or_else(|| Arc::new(finder.find(version))))
+        }
+        None => None,
+    };
+    let mut hub = shared.lock();
+    let outcome = hub.follow(id, releases);
+    let _replied = line
+        .lock()
+        .connection
+        .reply(request, Reply::Follow(outcome));
 }
 
 /// Answers `attach`. The first one on a connection fixes its Session, and the hub rereads that
@@ -395,13 +442,13 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
                     .of(&session)
                     .map(|machines| machines.events(id))
                     .unwrap_or_default();
-                let (catalog_parts, install) = hub
-                    .peers
-                    .get(&id)
-                    .map_or((false, false), |peer| (peer.catalog_parts, peer.install));
+                let (catalog_parts, install, follow) =
+                    hub.peers.get(&id).map_or((false, false, false), |peer| {
+                        (peer.catalog_parts, peer.install, peer.follow)
+                    });
                 let mut wire = line.lock();
                 for event in events {
-                    wire.queue(catalog_parts, install, event);
+                    wire.queue(catalog_parts, install, follow, event);
                 }
             }
             return;
@@ -461,7 +508,7 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
         }
         // This hub starts no Session on a Machine; only an earlier release's interface asks it to
         // stop one.
-        Request::StopSession { .. } | Request::Follow { .. } => {
+        Request::StopSession { .. } => {
             let _answered = line.lock().connection.unsupported(request);
             return;
         }
@@ -473,6 +520,7 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
             tried: Vec::new(),
         }),
         Request::Reload => Reply::Reload(ReloadOutcome::Stopping),
+        Request::Follow { .. } => Reply::Follow(FollowOutcome::Stopping),
         Request::Capacity { .. } => Reply::Capacity(CapacityOutcome::Stopping),
     };
     let _answered = line.lock().connection.reply(request, reply);

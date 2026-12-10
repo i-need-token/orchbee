@@ -1,9 +1,11 @@
-//! The releases the hub can install on a remote: found once when it starts, its own folder, signed
-//! as it was packaged or, for a development or test cohort, signed by the hub itself with the
-//! public test key, and in a development or test build each signed release folder directly below
-//! `ORCHBEE_MACHINE_INSTALL_RELEASES`; and, for a remote's system it holds none for, the signed
-//! release it downloads from the published feed, or from `ORCHBEE_MACHINE_DOWNLOAD_FEED` in a
-//! development or test build. `docs/machines.md#releases-to-install` owns the rules.
+//! The releases the hub can install on a remote, of its own version or of the version it follows:
+//! of its own, its own folder, signed as it was packaged or, for a development or test cohort,
+//! signed by the hub itself with the public test key; of another, that version's signed folder in
+//! this computer's release store; and in a development or test build each signed release folder of
+//! that version directly below `ORCHBEE_MACHINE_INSTALL_RELEASES`. For a remote's system it holds
+//! none for, it downloads the signed release of that version from the published feed, or from
+//! `ORCHBEE_MACHINE_DOWNLOAD_FEED` in a development or test build.
+//! `docs/machines.md#releases-to-install` owns the rules.
 
 use crate::{
     cli::update::{MachineRelease, unpacks_machine_release},
@@ -152,26 +154,20 @@ impl Source {
     }
 }
 
-/// Every release the hub can copy, by release platform.
+/// Every release of one version the hub can copy, by release platform.
 #[derive(Debug, Default)]
 pub(super) struct Sources(BTreeMap<String, Arc<Source>>);
 
 impl Sources {
-    /// Finds the releases this hub can copy: each signed release folder directly below
-    /// `releases`, an absolute folder, and the hub's own folder, which wins for its own platform.
-    /// A release build copies only a signed folder of its own, since it holds no key to sign a
-    /// cohort with. Only releases of this build's version count.
-    pub(super) fn find(releases: Option<OsString>) -> Self {
+    /// Finds the releases of `version` this hub can copy: each signed release folder of that
+    /// version directly below `releases`, an absolute folder, and `local`, which wins for its own
+    /// platform.
+    fn find(releases: Option<&Path>, local: Option<Source>, version: &ProductVersion) -> Self {
         let mut found = BTreeMap::new();
-        let own = env!("CARGO_PKG_VERSION");
-        if let Some(folder) = releases
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-            && let Ok(entries) = fs::read_dir(folder)
-        {
+        if let Some(entries) = releases.and_then(|folder| fs::read_dir(folder).ok()) {
             for entry in entries.flatten() {
                 if let Some(source) = signed(&entry.path())
-                    && source.version.as_str() == own
+                    && source.version == *version
                 {
                     found
                         .entry(source.platform.clone())
@@ -179,9 +175,55 @@ impl Sources {
                 }
             }
         }
-        if let Some(source) = std::env::current_exe()
-            .ok()
-            .and_then(|executable| {
+        if let Some(source) = local.filter(|source| source.version == *version) {
+            found.insert(source.platform.clone(), Arc::new(source));
+        }
+        Self(found)
+    }
+
+    /// The release for a remote of `platform` and `architecture`.
+    fn get(&self, platform: &Token, architecture: &Token) -> Option<Arc<Source>> {
+        self.0
+            .get(&release_platform(platform, architecture))
+            .cloned()
+    }
+}
+
+/// Where the hub finds the releases of a version: the development or test folder of further
+/// releases, this computer's release store, and whether a remote may install a release itself or
+/// this computer download one for it.
+#[derive(Debug)]
+pub(super) struct Finder {
+    releases: Option<PathBuf>,
+    store: Option<PathBuf>,
+    itself: bool,
+    download: bool,
+}
+
+impl Finder {
+    pub(super) fn new(
+        releases: Option<OsString>,
+        store: Option<PathBuf>,
+        itself: bool,
+        download: bool,
+    ) -> Self {
+        Self {
+            releases: releases
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute()),
+            store,
+            itself,
+            download,
+        }
+    }
+
+    /// The releases of `version` this computer holds or can download. Its own version's are its
+    /// own folder's, where a release build copies only a signed folder, since it holds no key to
+    /// sign a cohort with; another version's are that version's folder in the release store. It
+    /// reads files, so it runs off the hub's lock.
+    pub(super) fn find(&self, version: ProductVersion) -> Releases {
+        let local = if version.as_str() == env!("CARGO_PKG_VERSION") {
+            std::env::current_exe().ok().and_then(|executable| {
                 let folder = executable.parent()?;
                 signed(folder).or_else(|| {
                     (!orchbee_local_runtime::is_release())
@@ -189,26 +231,13 @@ impl Sources {
                         .flatten()
                 })
             })
-            .filter(|source| source.version.as_str() == own)
-        {
-            found.insert(source.platform.clone(), Arc::new(source));
-        }
-        Self(found)
-    }
-
-    /// The release for a remote of `platform` and `architecture`.
-    pub(super) fn get(&self, platform: &Token, architecture: &Token) -> Option<Arc<Source>> {
-        self.0
-            .get(&release_platform(platform, architecture))
-            .cloned()
-    }
-
-    /// What a `connect` with `install` would install on a remote of each release platform: the
-    /// release held for it, with the bytes its copy sends, and, where the remote
-    /// [installs](RemoteInstall) the release `itself` or this computer [`downloads`](Downloads) it,
-    /// this computer's version on every system that way reaches.
-    pub(super) fn offers(&self, itself: bool, download: bool) -> Offers {
-        let held = self
+        } else {
+            self.store
+                .as_ref()
+                .and_then(|store| signed(&store.join("versions").join(version.as_str())))
+        };
+        let sources = Sources::find(self.releases.as_deref(), local, &version);
+        let held = sources
             .0
             .iter()
             .filter_map(|(platform, source)| {
@@ -219,13 +248,40 @@ impl Sources {
                 Some((platform.clone(), offer))
             })
             .collect();
-        Offers::new(held, itself, download)
+        Releases {
+            sources,
+            offers: Arc::new(Offers::new(version, held, self.itself, self.download)),
+        }
     }
 }
 
-/// What a `connect` with `install` would install on a remote, by release platform.
+/// The releases of one version the hub can install.
 #[derive(Debug, Default)]
+pub(super) struct Releases {
+    sources: Sources,
+    offers: Arc<Offers>,
+}
+
+impl Releases {
+    pub(super) fn version(&self) -> &ProductVersion {
+        &self.offers.version
+    }
+
+    /// What a `connect` with `install`, or a follow, would install on a remote of each system.
+    pub(super) const fn offers(&self) -> &Arc<Offers> {
+        &self.offers
+    }
+
+    /// The release held for a remote of `platform` and `architecture`.
+    pub(super) fn get(&self, platform: &Token, architecture: &Token) -> Option<Arc<Source>> {
+        self.sources.get(platform, architecture)
+    }
+}
+
+/// What an install of one version would install on a remote, by release platform.
+#[derive(Debug)]
 pub(super) struct Offers {
+    version: ProductVersion,
     /// The releases held here, with the bytes each copy sends.
     held: BTreeMap<String, InstallOffer>,
     /// The remote installs the release itself, where its system can.
@@ -234,24 +290,37 @@ pub(super) struct Offers {
     download: bool,
 }
 
+/// This build's own version, with nothing held to install.
+impl Default for Offers {
+    fn default() -> Self {
+        Self::new(own(), BTreeMap::new(), false, false)
+    }
+}
+
 impl Offers {
-    /// The offers of the releases `held` here, by release platform, and of this computer's version
-    /// on a remote that installs it `itself` or for which this computer can `download` it.
+    /// The offers of `version`: the releases `held` here, by release platform, and that version on
+    /// a remote that installs it `itself` or for which this computer can `download` it.
     pub(super) const fn new(
+        version: ProductVersion,
         held: BTreeMap<String, InstallOffer>,
         itself: bool,
         download: bool,
     ) -> Self {
         Self {
+            version,
             held,
             itself,
             download,
         }
     }
 
+    pub(super) const fn version(&self) -> &ProductVersion {
+        &self.version
+    }
+
     /// The offer for a remote of `platform` and `architecture`, the tokens its `facts` or its
-    /// launch line name: the release held for it, or else this computer's version where the remote
-    /// installs it itself or this computer downloads it, whose size is not known here.
+    /// launch line name: the release held for it, or else the version where the remote installs
+    /// it itself or this computer downloads it, whose size is not known here.
     pub(super) fn get(&self, platform: &Token, architecture: &Token) -> Option<InstallOffer> {
         self.held
             .get(&release_platform(platform, architecture))
@@ -261,18 +330,16 @@ impl Offers {
                 ((self.itself && RemoteInstall::runs_on(system))
                     || (self.download && unpacks_machine_release(system)))
                 .then(|| InstallOffer {
-                    version: ProductVersion::new(env!("CARGO_PKG_VERSION"))
-                        .expect("the package version is printable ASCII"),
+                    version: self.version.clone(),
                     bytes: None,
                 })
             })
     }
 }
 
-impl FromIterator<(String, InstallOffer)> for Offers {
-    fn from_iter<Offered: IntoIterator<Item = (String, InstallOffer)>>(offered: Offered) -> Self {
-        Self::new(offered.into_iter().collect(), false, false)
-    }
+/// This build's own product version.
+pub(super) fn own() -> ProductVersion {
+    ProductVersion::new(env!("CARGO_PKG_VERSION")).expect("the package version is printable ASCII")
 }
 
 /// Where this computer downloads a release for a remote whose system it holds none for.
@@ -300,9 +367,9 @@ impl Downloads {
         &self.feed
     }
 
-    /// The private folder of the download for the carrier `carrier`.
-    pub(super) fn folder(&self, carrier: u64) -> PathBuf {
-        self.folder.join(carrier.to_string())
+    /// The private folder of the download of `version` for the carrier `carrier`.
+    pub(super) fn folder(&self, carrier: u64, version: &ProductVersion) -> PathBuf {
+        self.folder.join(format!("{carrier}-{}", version.as_str()))
     }
 }
 
@@ -338,11 +405,10 @@ fn signed(folder: &Path) -> Option<Source> {
     admissible(&source).then_some(source)
 }
 
-/// The signed release this computer `downloaded` for a remote, of this build's version; its folder
-/// stays while the source lives.
-pub(super) fn downloaded(release: MachineRelease) -> Option<Source> {
-    let source = signed(release.directory())
-        .filter(|source| source.version.as_str() == env!("CARGO_PKG_VERSION"))?;
+/// The signed release this computer `downloaded` for a remote, of `version`; its folder stays
+/// while the source lives.
+pub(super) fn downloaded(release: MachineRelease, version: &ProductVersion) -> Option<Source> {
+    let source = signed(release.directory()).filter(|source| source.version == *version)?;
     Some(Source {
         _kept: Some(release),
         ..source

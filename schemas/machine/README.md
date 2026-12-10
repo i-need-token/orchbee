@@ -823,8 +823,9 @@ managed, enabled Machine, the ones whose catalog record reads `remoteInstall` `m
   Machine stays `online` and its other channels go on. A Machine that lacks the hub's own release,
   `not-installed` or `needs-update` with cause `remote-too-old`, or one that runs a release older
   than the followed version and newer than the hub's own, is installed through the copy line the
-  next time an attempt reaches it, as a `connect` with `install` would, and reads `installing`
-  meanwhile. Either way the install activates the version there.
+  next time an attempt reaches it, or at once while it is idle in that state, as a `connect` with
+  `install` would, and reads `installing` meanwhile. Either way the install activates the version
+  there.
 - **Retries**, per Machine and version, for the hub's life: `offline`, `unknown` and `busy` are
   tried once more when the Machine is next online, or next reached through the copy line; every
   other failure is not tried again for that version. A person's `connect` with `install` always

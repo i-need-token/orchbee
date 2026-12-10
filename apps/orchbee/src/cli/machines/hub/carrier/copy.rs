@@ -1,23 +1,29 @@
 //! The start of a copy carrier, in its owner thread before the link threads run: the copy line's
 //! report names the remote system, the remote may install the release itself, and otherwise the
-//! hub picks its release for that system, downloading one where it holds none, writes the Client's
-//! byte count and the Client itself, and reads the copy line's [`READY`] before the writer sends
-//! the offer. `docs/machines.md#the-copy-line` owns the rules.
+//! hub picks its release of the copy's version for that system, downloading one where it holds
+//! none, writes the Client's byte count and the Client itself, and reads the copy line's [`READY`]
+//! before the writer sends the offer. A staging downloads its release here too.
+//! `docs/machines.md#the-copy-line` owns the rules.
 
 use super::{Launch, LinkLine};
 use crate::cli::{
     machines::hub::{
-        sources::{self, Downloads, Source},
+        machine::{Context, Effect, Machine},
+        sources::{self, Downloads, Releases, Source},
         state::Shared,
     },
     update::{self, MachineDownloadFailure},
 };
+use orchbee_connection_handshake::ProductVersion;
 use orchbee_machine_protocol::{Token, hub::InstallFailure};
 use orchbee_workbench_client::application::machine_ssh::{READY, RemoteAnswer, reported};
 use std::{
     fs::File,
     io::{self, PipeReader, PipeWriter, Read, Write},
-    sync::{Arc, atomic::AtomicBool},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -32,14 +38,16 @@ const PROGRESS_BYTES: u64 = 1024 * 1024;
 /// so its deadline passes only once the transfer stalled.
 const DOWNLOAD_EVERY: Duration = Duration::from_secs(5);
 
-/// Has the remote install the release itself or places the Client there, and returns the
-/// carrier's input and output once the copy line runs the installed release's helper or the
-/// Client; `None` when the copy ended first, after which the carrier's end says why, when it
-/// failed here, which the Machine has heard, or when the carrier `ended` during a download.
+/// Has the remote install `version` itself or places the Client of its release there, from
+/// `releases`, and returns the carrier's input and output once the copy line runs the installed
+/// release's helper or the Client; `None` when the copy ended first, after which the carrier's end
+/// says why, when it failed here, which the Machine has heard, or when the carrier `ended` during
+/// a download.
 pub(super) fn place(
     shared: &Arc<Shared>,
     launch: &Launch,
     carrier: u64,
+    (version, releases): (&ProductVersion, Option<&Releases>),
     (line, ended): (&LinkLine, &Arc<AtomicBool>),
     mut input: PipeWriter,
     mut output: PipeReader,
@@ -53,11 +61,11 @@ pub(super) fn place(
         fail(shared, carrier, InstallFailure::Failed);
         return None;
     };
-    // A copy installs only this build's own version, as its line was made for.
+    // A copy installs the version its line was made for.
     if let Some(program) = launch
         .remote
         .as_ref()
-        .and_then(|remote| remote.program(env!("CARGO_PKG_VERSION"), &report))
+        .and_then(|remote| remote.program(version.as_str(), &report))
     {
         let (named, kind) = (platform.clone(), architecture.clone());
         shared.lock().machine_of(carrier, |machine, cx| {
@@ -96,18 +104,19 @@ pub(super) fn place(
         drop(hub);
         shared.wake();
     }
-    let source = match launch.sources.get(&platform, &architecture) {
+    let held = releases.and_then(|releases| releases.get(&platform, &architecture));
+    let source = match held {
         Some(source) => source,
         None => match launch
             .downloads
-            .as_ref()
+            .as_deref()
             .filter(|_| update::unpacks_machine_release(platform.as_str()))
         {
             Some(downloads) => download(
                 shared,
                 downloads,
                 carrier,
-                (&platform, &architecture),
+                (&platform, &architecture, version),
                 ended,
             )?,
             None => {
@@ -174,23 +183,22 @@ pub(super) fn place(
     Some((input, output))
 }
 
-/// Downloads this computer's version of the release for a remote of `platform` and
-/// `architecture`, the tokens its copy line reported, as the Machine of `carrier` hears; `None`
-/// when the download failed, which the Machine heard, or the carrier `ended`.
-fn download(
+/// Downloads `version` of the release for a remote of `platform` and `architecture`, the tokens
+/// its copy line or its link's facts reported, as the Machine of `carrier` hears; `None` when the
+/// download failed, which the Machine heard, or the carrier `ended`.
+pub(super) fn download(
     shared: &Arc<Shared>,
     downloads: &Downloads,
     carrier: u64,
-    (platform, architecture): (&Token, &Token),
+    (platform, architecture, version): (&Token, &Token, &ProductVersion),
     ended: &Arc<AtomicBool>,
 ) -> Option<Arc<Source>> {
     let (named, kind) = (platform.clone(), architecture.clone());
-    shared.lock().machine_of(carrier, |machine, cx| {
+    tell(shared, carrier, ended, |machine, cx| {
         machine.downloading(carrier, named, kind, cx)
     });
-    shared.wake();
     let observer = {
-        let shared = shared.clone();
+        let (shared, ended) = (shared.clone(), ended.clone());
         let (mut told, mut at) = (0, Instant::now());
         move |done: u64, total: u64| {
             let moved = done > told
@@ -199,23 +207,22 @@ fn download(
                     || done == total);
             if moved {
                 (told, at) = (done, Instant::now());
-                shared.lock().machine_of(carrier, |machine, cx| {
+                tell(&shared, carrier, &ended, |machine, cx| {
                     machine.downloaded(carrier, done, total, cx)
                 });
-                shared.wake();
             }
         }
     };
     let failure = match update::download_machine_release(
         downloads.feed(),
         &format!("{}-{}", platform.as_str(), architecture.as_str()),
-        env!("CARGO_PKG_VERSION"),
-        &downloads.folder(carrier),
+        version.as_str(),
+        &downloads.folder(carrier, version),
         ended.clone(),
         Box::new(observer),
     ) {
-        // A verified release this hub cannot copy, such as one without this build's Client.
-        Ok(release) => match sources::downloaded(release) {
+        // A verified release this hub cannot copy, such as one without the Client it names.
+        Ok(release) => match sources::downloaded(release, version) {
             Some(source) => return Some(Arc::new(source)),
             None => InstallFailure::Failed,
         },
@@ -225,7 +232,9 @@ fn download(
         Err(MachineDownloadFailure::VerificationFailed) => InstallFailure::VerificationFailed,
         Err(MachineDownloadFailure::Failed) => InstallFailure::Failed,
     };
-    fail(shared, carrier, failure);
+    tell(shared, carrier, ended, |machine, cx| {
+        machine.install_failed(carrier, failure, cx)
+    });
     None
 }
 
@@ -234,6 +243,23 @@ pub(super) fn fail(shared: &Shared, carrier: u64, failure: InstallFailure) {
     shared.lock().machine_of(carrier, |machine, cx| {
         machine.install_failed(carrier, failure, cx)
     });
+    shared.wake();
+}
+
+/// Tells the Machine of `carrier` what `transition` makes of a step of its install, unless the
+/// install was `given_up` meanwhile: a staging given up says nothing more, since a later one may
+/// run on the same link.
+pub(super) fn tell(
+    shared: &Shared,
+    carrier: u64,
+    given_up: &AtomicBool,
+    transition: impl FnOnce(&mut Machine, &mut Context<'_>) -> Vec<Effect>,
+) {
+    let mut hub = shared.lock();
+    if !given_up.load(Ordering::Acquire) {
+        hub.machine_of(carrier, transition);
+    }
+    drop(hub);
     shared.wake();
 }
 

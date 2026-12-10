@@ -2,6 +2,7 @@ use super::*;
 use orchbee_connection_handshake::RejectionReason;
 use orchbee_machine_protocol::{AnswerToken, HostKey, KeyFingerprint, PathText};
 
+mod following;
 mod installing;
 mod remembered;
 mod waiting;
@@ -15,6 +16,8 @@ struct Hub {
     closing: bool,
     askers: Vec<u64>,
     offers: Offers,
+    /// What the hub can install of the version it follows, while it follows one.
+    follow: Option<Offers>,
 }
 
 impl Hub {
@@ -27,6 +30,7 @@ impl Hub {
             closing: false,
             askers: Vec::new(),
             offers: Offers::default(),
+            follow: None,
         }
     }
 
@@ -46,6 +50,7 @@ impl Hub {
             askers: &self.askers,
             question: QUESTION,
             offers: &self.offers,
+            follow: self.follow.as_ref(),
             serials: &mut self.serials,
         }
     }

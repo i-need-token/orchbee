@@ -107,6 +107,7 @@ const fn refused(refusal: ReceivedRefusal) -> link::Outcome {
         ReceivedRefusal::StoreUnwritable => link::Outcome::StoreUnwritable,
         ReceivedRefusal::DiskFull => link::Outcome::DiskFull,
         ReceivedRefusal::InUse => link::Outcome::InUse,
+        ReceivedRefusal::Busy => link::Outcome::Busy,
         ReceivedRefusal::Failed => link::Outcome::Failed,
     }
 }

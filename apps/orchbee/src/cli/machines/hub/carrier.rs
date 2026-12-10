@@ -5,11 +5,13 @@
 //! standard-error threads have ended. The reader hands each link event to the Machine, and each
 //! channel frame to the relay, under the hub state's lock and pauses while 256 frames other than
 //! `data` wait to be written; the writer writes the offer at once and then the link's frames. A
-//! copy carrier first places this computer's Client on the remote, later sends the release on the
-//! link's `install` channel, and then starts that release on the same login: after the copied
-//! helper's `bye` its copy line runs the installed release's helper, which the writer offers a new
-//! link. A copy carrier whose remote has no release here may first download one; ending the carrier
-//! gives that download up. `docs/machines.md#the-carrier-child` owns the rules.
+//! copy carrier first places a Client of the release it installs on the remote, later sends that
+//! release on the link's `install` channel, and then starts the release on the same login: after
+//! the copied helper's `bye` its copy line runs the installed release's helper, which the writer
+//! offers a new link. A copy carrier whose remote has no release here may first download one;
+//! ending the carrier gives that download up. An online link may also be sent a release on its
+//! `install` channel, a followed version staged there while the link serves its other channels.
+//! `docs/machines.md#the-carrier-child` owns the rules.
 
 use super::super::{
     askpass::{Pairing, TICKET_BYTES, VARIABLE},
@@ -18,7 +20,7 @@ use super::super::{
 use super::{
     environment::{Environment, StandIn},
     machine::{End, Failure, Program, Route, refusal},
-    sources::{Downloads, Source, Sources},
+    sources::{Downloads, Releases, Source},
     state::Shared,
 };
 use orchbee_connection_handshake::{
@@ -27,7 +29,8 @@ use orchbee_connection_handshake::{
 };
 use orchbee_local_runtime::SessionName as LocalSession;
 use orchbee_machine_protocol::{
-    ByeReason, Connection, Count, Delivery, Frame, FrameDecoder, Gates, MachineId, Message, Token,
+    ByeReason, Connection, Count, Delivery, Frame, FrameDecoder, Gates, MachineId, Message,
+    ResetReason, Token,
     hub::OfflineCause,
     link::{self, Channel, InstallOpen, Link},
 };
@@ -53,6 +56,7 @@ mod platform;
 #[cfg(windows)]
 #[path = "carrier/windows.rs"]
 mod platform;
+mod stage;
 
 /// The one argument a stand-in runs with.
 const LINK_ENTRY: &str = "--machine-link";
@@ -120,16 +124,21 @@ pub(super) struct Handle {
     pub(super) machine: MachineId,
     /// What it runs on the remote.
     program: Program,
+    /// The releases of the version a copy installs, or that a staging on its link sends.
+    releases: Option<Arc<Releases>>,
     /// The ticket its askpass helpers bring; all zeros, with which the carrier does not start, when
     /// no random bytes could be drawn.
     pub(super) ticket: [u8; TICKET_BYTES],
     /// The helper serves `node` channels: its answer listed `node`.
     pub(super) node: bool,
     /// The release a copy carrier sends, once its copy line named the remote system, until the
-    /// remote installed it.
+    /// remote installed it, or the release a staging sends on the link.
     source: Option<Arc<Source>>,
     /// Set once the carrier ends, which gives up a download its copy line waits for.
     ended: Arc<AtomicBool>,
+    /// Set once the staging under way is given up or the carrier ends, which gives up its download
+    /// and keeps its release from being sent.
+    staging: Option<Arc<AtomicBool>>,
     line: Arc<LinkLine>,
     /// The root process, held to end it; set once the child exists and cleared before it is
     /// reaped, after which its ID may be given away.
@@ -138,7 +147,12 @@ pub(super) struct Handle {
 }
 
 impl Handle {
-    pub(super) fn new(session: LocalSession, machine: MachineId, program: Program) -> Self {
+    pub(super) fn new(
+        session: LocalSession,
+        machine: MachineId,
+        program: Program,
+        releases: Option<Arc<Releases>>,
+    ) -> Self {
         let mut ticket = [0; TICKET_BYTES];
         if getrandom::fill(&mut ticket).is_err() {
             ticket = [0; TICKET_BYTES];
@@ -147,10 +161,12 @@ impl Handle {
             session,
             machine,
             program,
+            releases,
             ticket,
             node: false,
             source: None,
             ended: Arc::new(AtomicBool::new(false)),
+            staging: None,
             line: Arc::new(LinkLine::new(LinkWire {
                 connection: Connection::<Link>::initiator(),
                 open: true,
@@ -169,6 +185,7 @@ impl Handle {
     pub(super) fn end(&mut self) {
         self.ending = true;
         self.ended.store(true, Ordering::Release);
+        self.give_up_staging();
         self.line.lock().open = false;
         self.line.wake();
         if let Some(root) = &self.root {
@@ -180,6 +197,7 @@ impl Handle {
     /// itself; its owner then reports the end with the root's own exit status.
     pub(super) fn finish(&self) {
         self.ended.store(true, Ordering::Release);
+        self.give_up_staging();
         self.line.lock().open = false;
         self.line.wake();
     }
@@ -189,9 +207,9 @@ impl Handle {
         &self.line
     }
 
-    /// Opens `install` on a copy carrier's link for the release its copy line placed the Client
-    /// for, and starts the thread that sends the release's records; false when the link is
-    /// ending or the carrier holds no release.
+    /// Opens `install` on the carrier's link for the release it holds, which a copy line placed
+    /// the Client of or a staging picked, and starts the thread that sends the release's records;
+    /// false when the link is ending or the carrier holds no release.
     pub(super) fn install(&self, shared: &Arc<Shared>, carrier: u64) -> bool {
         let Some(source) = self.source.clone() else {
             return false;
@@ -219,11 +237,66 @@ impl Handle {
         wire.install = Some(channel);
         drop(wire);
         self.line.wake();
+        // A copy already counted the Client it placed; a staging sends the listed files alone.
+        let placed = match self.program {
+            Program::Copy(_) => source.client().1,
+            Program::Launch => 0,
+        };
+        // A staging's sender stops reporting once the staging is given up; a copy's, once the
+        // carrier ends.
+        let given_up = self.staging.clone().unwrap_or_else(|| self.ended.clone());
         let (shared, line) = (shared.clone(), self.line.clone());
         thread::Builder::new()
             .name("orchbee-hub-install".into())
-            .spawn(move || install::send(&shared, &line, carrier, channel, &source))
+            .spawn(move || {
+                install::send(
+                    &shared,
+                    &line,
+                    (carrier, channel),
+                    &source,
+                    placed,
+                    &given_up,
+                );
+            })
             .is_ok()
+    }
+
+    /// Starts staging the release of `releases` for a remote of `platform` and `architecture` on
+    /// this carrier's online link, downloading it first where none is held here; false when its
+    /// thread could not start.
+    pub(super) fn stage(
+        &mut self,
+        shared: &Arc<Shared>,
+        carrier: u64,
+        releases: Arc<Releases>,
+        downloads: Option<Arc<Downloads>>,
+        remote: (Token, Token),
+    ) -> bool {
+        self.give_up_staging();
+        let given_up = Arc::new(AtomicBool::new(false));
+        self.staging = Some(given_up.clone());
+        stage::start(shared, carrier, releases, downloads, remote, &given_up)
+    }
+
+    /// Gives up the staging under way, if any: its download stops and its release is not sent.
+    fn give_up_staging(&self) {
+        if let Some(given_up) = &self.staging {
+            given_up.store(true, Ordering::Release);
+        }
+    }
+
+    /// Ends a staging: it is given up, its `install` channel, when still open, is reset and its
+    /// release dropped, and a downloaded one leaves this computer's disk.
+    pub(super) fn unstage(&mut self) {
+        self.give_up_staging();
+        self.staging = None;
+        self.source = None;
+        let mut wire = self.line.lock();
+        if let Some(channel) = wire.install.take() {
+            let _reset = wire.connection.reset(channel, ResetReason::Cancelled);
+        }
+        drop(wire);
+        self.line.wake();
     }
 
     /// Sends `ping`; a link already waiting for a `pong` sends none.
@@ -269,11 +342,10 @@ pub(super) struct Launch {
     offer: Vec<u8>,
     /// Whether the program is known to be OpenSSH 8.5 or later, once read.
     recalls: OnceLock<bool>,
-    sources: Arc<Sources>,
     /// How a copy line has the remote install the release itself first.
     remote: Option<RemoteInstall>,
     /// Where a copy downloads the release for a remote's system the hub holds none for.
-    downloads: Option<Downloads>,
+    downloads: Option<Arc<Downloads>>,
 }
 
 impl Launch {
@@ -282,8 +354,7 @@ impl Launch {
     pub(super) fn new(
         environment: &Environment,
         endpoint: String,
-        sources: Arc<Sources>,
-        downloads: Option<Downloads>,
+        downloads: Option<Arc<Downloads>>,
     ) -> Option<Self> {
         let offer = Offer::local(
             ConnectionKind::MachineLink,
@@ -304,7 +375,6 @@ impl Launch {
             offer: encode_initiator_frame(&InitiatorMessage::Offer(offer))
                 .expect("this build's offer fits one frame"),
             recalls: OnceLock::new(),
-            sources,
             remote: environment.remote_install(),
             downloads,
         })
@@ -342,13 +412,14 @@ impl Launch {
         &self,
         route: &Route,
         ticket: [u8; TICKET_BYTES],
-        program: Program,
+        program: &Program,
     ) -> Result<Command, End> {
-        // A copy installs only this build's own version, and its line then starts that version.
-        let version = env!("CARGO_PKG_VERSION");
+        // The launch line runs this build's own version's helper where the remote holds it.
         let remote = match program {
-            Program::Launch => Some(machine_ssh::link_program()),
-            Program::Copy => machine_ssh::copy_program(version, self.remote.as_ref()),
+            Program::Launch => Some(machine_ssh::link_program(env!("CARGO_PKG_VERSION"))),
+            Program::Copy(version) => {
+                machine_ssh::copy_program(version.as_str(), self.remote.as_ref())
+            }
         };
         let mut command = match (&self.stand_in, program) {
             (StandIn::Program(program), Program::Launch) => {
@@ -358,11 +429,14 @@ impl Launch {
             }
             // The stand-in runs this computer's own shell with the copy line, as `ssh` runs the
             // copy line on the remote, so a stand-in may set the remote's environment first.
-            (StandIn::Program(program), Program::Copy) => {
+            (StandIn::Program(program), Program::Copy(version)) => {
                 let system = self.view("SystemRoot").map(PathBuf::from);
-                let copy =
-                    machine_ssh::local_copy(system.as_deref(), version, self.remote.as_ref())
-                        .ok_or(End::NotStarted { missing: true })?;
+                let copy = machine_ssh::local_copy(
+                    system.as_deref(),
+                    version.as_str(),
+                    self.remote.as_ref(),
+                )
+                .ok_or(End::NotStarted { missing: true })?;
                 let mut command = Command::new(program);
                 command.arg(copy.get_program()).args(copy.get_args());
                 command
@@ -431,14 +505,17 @@ pub(super) fn start(shared: &Arc<Shared>, launch: &Arc<Launch>, carrier: u64, ro
 
 /// Runs the carrier until it ends and returns how it ended.
 fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> End {
-    let Some((line, ended, ticket, program)) = shared.lock().carriers.get(&carrier).map(|handle| {
-        (
-            handle.line.clone(),
-            handle.ended.clone(),
-            handle.ticket,
-            handle.program,
-        )
-    }) else {
+    let Some((line, ended, ticket, program, releases)) =
+        shared.lock().carriers.get(&carrier).map(|handle| {
+            (
+                handle.line.clone(),
+                handle.ended.clone(),
+                handle.ticket,
+                handle.program.clone(),
+                handle.releases.clone(),
+            )
+        })
+    else {
         return End::NotStarted { missing: false };
     };
     // Without a ticket the hub could not tell this carrier's helpers apart, nor end the carrier
@@ -446,7 +523,7 @@ fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> 
     if ticket == [0; TICKET_BYTES] {
         return End::NotStarted { missing: false };
     }
-    let command = match launch.command(route, ticket, program) {
+    let command = match launch.command(route, ticket, &program) {
         Ok(command) => command,
         Err(end) => return end,
     };
@@ -477,7 +554,7 @@ fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> 
         shared,
         launch,
         carrier,
-        program,
+        (&program, releases),
         (&line, &ended),
         (input, output, errors),
     );
@@ -535,7 +612,7 @@ fn start_threads(
     shared: &Arc<Shared>,
     launch: &Launch,
     carrier: u64,
-    program: Program,
+    (program, releases): (&Program, Option<Arc<Releases>>),
     (line, ended): (&Arc<LinkLine>, &Arc<AtomicBool>),
     (input, output, errors): (PipeWriter, PipeReader, PipeReader),
 ) -> Option<Threads> {
@@ -545,7 +622,15 @@ fn start_threads(
         .ok()?;
     let placed = match program {
         Program::Launch => Some((input, output)),
-        Program::Copy => copy::place(shared, launch, carrier, (line, ended), input, output),
+        Program::Copy(version) => copy::place(
+            shared,
+            launch,
+            carrier,
+            (version, releases.as_deref()),
+            (line, ended),
+            input,
+            output,
+        ),
     };
     // A copy that ended first, or failed here, leaves the child to exit or the Machine to end it.
     let Some((input, output)) = placed else {

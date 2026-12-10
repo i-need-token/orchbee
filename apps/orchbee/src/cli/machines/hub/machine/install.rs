@@ -1,14 +1,16 @@
 //! A Machine's install: the copy carrier, whose line may first have the remote install the release
-//! itself, and otherwise places this computer's Client on the remote, sends it the release, which
+//! itself, and otherwise places a Client of the release on the remote, sends it the release, which
 //! this computer may first download, and then starts the installed release on the same login, and
-//! the rule that finds a remote's release older than this computer's. Each way the install tries and why it did not install is kept for the
-//! reply. The requests that consent wait through the install and the start; the others end as the
-//! attempt found the Machine.
+//! the rule that finds a remote's release older than this computer's. It installs this computer's
+//! version for a consenting request, or the version the hub follows. Each way the install tries
+//! and why it did not install is kept for the reply. The requests that consent wait through the
+//! install and the start; the others end as the attempt found the Machine. A staging's link events
+//! arrive here too and go to the follow.
 //! `docs/machines.md#installing-on-a-machine` owns the rules.
 
 use super::{
-    ATTEMPT, Attempt, Context, Effect, Failure, Machine, PING_INTERVAL, Phase, Program, not_online,
-    time,
+    ATTEMPT, Attempt, Context, Effect, Failure, Machine, PING_INTERVAL, Phase, Program,
+    follow::failure, not_online, time,
 };
 use crate::cli::machines::shared_carrier::other_source;
 use orchbee_connection_handshake::{ProductVersion, SourceCommit};
@@ -24,7 +26,7 @@ use std::{cmp::Ordering, time::Duration};
 
 /// How long the hub waits for the helper's outcome after the release's last byte: the helper's own
 /// bound on publishing a release, and a minute more.
-const PUBLISH: Duration = Duration::from_secs(660);
+pub(super) const PUBLISH: Duration = Duration::from_secs(660);
 /// How long the remote may take to download and install the release itself.
 const ITSELF: Duration = Duration::from_secs(900);
 /// The exit status of `orchbee install`, which the installer scripts pass on, when the release may
@@ -36,6 +38,8 @@ const UNSETTLED: i32 = 8;
 pub(super) struct Install {
     /// What the attempt that started it found, to which a failed install returns the Machine.
     found: Failure,
+    /// The version it installs.
+    version: ProductVersion,
     /// The way it installs now.
     method: InstallMethod,
     /// The ways it tried before, each with why it did not install.
@@ -68,9 +72,10 @@ pub(super) enum Step {
 }
 
 impl Install {
-    const fn new(found: Failure) -> Self {
+    const fn new(found: Failure, version: ProductVersion) -> Self {
         Self {
             found,
+            version,
             method: InstallMethod::Copy,
             tried: Vec::new(),
             step: Step::Copying {
@@ -80,6 +85,10 @@ impl Install {
             },
             ping_at: None,
         }
+    }
+
+    pub(super) const fn version(&self) -> &ProductVersion {
+        &self.version
     }
 
     /// Whether this is the copy carrier's step, before any release starts.
@@ -189,13 +198,14 @@ pub(super) fn compare(version: &ProductVersion, commit: Option<&SourceCommit>) -
 }
 
 impl Machine {
-    /// Starts installing the Machine's offer, which the attempt of `old` found it lacking as
+    /// Starts installing `version` on the Machine, which the attempt of `old` found lacking as
     /// `found`: that carrier ends, its login having succeeded, the requests that do not consent
     /// end as the attempt found the Machine, and a copy carrier starts.
     pub(super) fn begin_install(
         &mut self,
         old: Option<u64>,
         found: Failure,
+        version: ProductVersion,
         cx: &mut Context<'_>,
     ) -> Vec<Effect> {
         let mut effects: Vec<Effect> = old
@@ -218,12 +228,26 @@ impl Machine {
                 },
             });
         }
+        let program = Program::Copy(version.clone());
         let attempt = Attempt {
-            install: Some(Box::new(Install::new(found))),
+            install: Some(Box::new(Install::new(found, version))),
             ..Attempt::new(cx)
         };
-        effects.extend(self.begin(attempt, Program::Copy, cx));
+        effects.extend(self.begin(attempt, program, cx));
         effects
+    }
+
+    /// Starts installing the followed `version` through the copy line on the Machine the attempt
+    /// of `old` found as `found`.
+    pub(super) fn begin_follow(
+        &mut self,
+        old: Option<u64>,
+        found: Failure,
+        version: ProductVersion,
+        cx: &mut Context<'_>,
+    ) -> Vec<Effect> {
+        self.begun(&version);
+        self.begin_install(old, found, version, cx)
     }
 
     /// The copy line of `carrier` named the remote system, `platform` and `architecture`, and the
@@ -306,6 +330,9 @@ impl Machine {
         architecture: Token,
         cx: &Context<'_>,
     ) -> Vec<Effect> {
+        if self.staged_progress(carrier, false, cx) {
+            return Vec::new();
+        }
         let step = Step::Downloading {
             done: 0,
             total: None,
@@ -322,6 +349,9 @@ impl Machine {
         total: u64,
         cx: &Context<'_>,
     ) -> Vec<Effect> {
+        if self.staged_progress(carrier, false, cx) {
+            return Vec::new();
+        }
         if let Phase::Attempting(attempt) = &mut self.phase
             && attempt.carrier == carrier
             && let Some(install) = &mut attempt.install
@@ -398,13 +428,16 @@ impl Machine {
         self.close_episode(LoginEnd::Succeeded)
     }
 
-    /// The copy of `carrier` has sent `done` bytes; its deadline moves on.
+    /// The copy or staging of `carrier` has sent `done` bytes; its deadline moves on.
     pub(in super::super) fn transferred(
         &mut self,
         carrier: u64,
         done: u64,
         cx: &Context<'_>,
     ) -> Vec<Effect> {
+        if self.staged_progress(carrier, false, cx) {
+            return Vec::new();
+        }
         if let Phase::Attempting(attempt) = &mut self.phase
             && attempt.carrier == carrier
             && let Some(install) = &mut attempt.install
@@ -417,9 +450,12 @@ impl Machine {
         Vec::new()
     }
 
-    /// The copy of `carrier` sent the release's last byte and `end`: the helper verifies and
-    /// publishes it, and the link sends `ping` meanwhile.
+    /// The copy or staging of `carrier` sent the release's last byte and `end`: the helper
+    /// verifies and publishes it, and a copy's link sends `ping` meanwhile.
     pub(in super::super) fn sent(&mut self, carrier: u64, cx: &Context<'_>) -> Vec<Effect> {
+        if self.staged_progress(carrier, true, cx) {
+            return Vec::new();
+        }
         if let Phase::Attempting(attempt) = &mut self.phase
             && attempt.carrier == carrier
             && let Some(install) = &mut attempt.install
@@ -439,13 +475,17 @@ impl Machine {
     /// The helper of `carrier` settled the release with `outcome`. Once it is the remote's active
     /// version the copy carrier's link ends and the same carrier starts it: the attempt begins
     /// again on that carrier, whose next helper answers as a launch carrier's would, with no
-    /// further login. A higher active version there makes this computer the one to update.
+    /// further login. A higher active version there makes this computer the one to update. A
+    /// staging's outcome goes to the follow, and the link stays.
     pub(in super::super) fn installed(
         &mut self,
         carrier: u64,
         outcome: Outcome,
         cx: &mut Context<'_>,
     ) -> Vec<Effect> {
+        if let Some(effects) = self.staged(carrier, Ok(outcome)) {
+            return effects;
+        }
         let Phase::Attempting(attempt) = &self.phase else {
             return Vec::new();
         };
@@ -456,14 +496,16 @@ impl Machine {
         else {
             return Vec::new();
         };
-        let found = install.found.clone();
+        let (found, version) = (install.found.clone(), install.version.clone());
         let (method, tried) = (install.method, install.tried.clone());
         match outcome {
             Outcome::Installed | Outcome::Present => {
+                self.installed_version(&version);
                 let attempt = Attempt {
                     carrier,
                     install: Some(Box::new(Install {
                         found,
+                        version,
                         method,
                         tried,
                         step: Step::Starting,
@@ -475,7 +517,10 @@ impl Machine {
                 self.phase = Phase::Attempting(attempt);
                 vec![Effect::StartInstalled { carrier }]
             }
-            Outcome::Downgrade => self.fail(carrier, Failure::LocalNeedsUpdate, cx),
+            Outcome::Downgrade => {
+                self.failed_version(&version, InstallFailure::Downgrade);
+                self.fail(carrier, Failure::LocalNeedsUpdate, cx)
+            }
             outcome => self.give_up(carrier, failure(outcome), cx),
         }
     }
@@ -486,6 +531,9 @@ impl Machine {
         carrier: u64,
         cx: &Context<'_>,
     ) -> Vec<Effect> {
+        if let Some(effects) = self.staged(carrier, Err(InstallFailure::Unknown)) {
+            return effects;
+        }
         let lost = match &self.phase {
             Phase::Attempting(attempt) if attempt.carrier == carrier => {
                 attempt.install.as_deref().and_then(Install::lost)
@@ -502,6 +550,9 @@ impl Machine {
         failure: InstallFailure,
         cx: &Context<'_>,
     ) -> Vec<Effect> {
+        if let Some(effects) = self.staged(carrier, Err(failure)) {
+            return effects;
+        }
         match &self.phase {
             Phase::Attempting(attempt)
                 if attempt.carrier == carrier && attempt.install.is_some() =>
@@ -552,11 +603,13 @@ impl Machine {
             return Vec::new();
         };
         let found = install.found.state();
+        let version = install.version.clone();
         let mut tried = install.tried.clone();
         tried.push(Tried {
             method: install.method,
             failure,
         });
+        self.failed_version(&version, failure);
         let mut effects = vec![Effect::End { carrier }];
         effects.extend(self.close_episode(LoginEnd::Unavailable));
         self.last_attempt = Some(time(cx.now.wall));
@@ -575,19 +628,5 @@ impl Machine {
             });
         }
         effects
-    }
-}
-
-/// The failure a helper's `install` outcome other than success or `downgrade` names.
-const fn failure(outcome: Outcome) -> InstallFailure {
-    match outcome {
-        Outcome::VerificationFailed => InstallFailure::VerificationFailed,
-        Outcome::PlatformMismatch => InstallFailure::PlatformMismatch,
-        Outcome::ForeignArchitecture => InstallFailure::ForeignArchitecture,
-        Outcome::StoreUnwritable => InstallFailure::StoreUnwritable,
-        Outcome::DiskFull => InstallFailure::DiskFull,
-        Outcome::InUse => InstallFailure::InUse,
-        Outcome::Failed => InstallFailure::Failed,
-        _ => InstallFailure::Unknown,
     }
 }

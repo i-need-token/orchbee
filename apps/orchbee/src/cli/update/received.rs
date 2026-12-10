@@ -61,6 +61,8 @@ pub(in crate::cli) enum Refusal {
     StoreUnwritable,
     DiskFull,
     InUse,
+    /// Another install holds the store's lock.
+    Busy,
     Failed,
 }
 
@@ -366,10 +368,11 @@ fn refusal(error: Error, context: &Context) -> Refusal {
     }
 }
 
-/// The refusal a store lock that could not be taken reads as.
+/// The refusal a store lock that could not be taken reads as: `busy` while another install holds
+/// it, which the sender may try again.
 fn store_refusal(error: &io::Error) -> Refusal {
     if error.kind() == io::ErrorKind::WouldBlock {
-        Refusal::Failed
+        Refusal::Busy
     } else {
         io_refusal(error)
     }

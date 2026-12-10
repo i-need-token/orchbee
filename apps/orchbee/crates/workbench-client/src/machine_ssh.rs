@@ -313,14 +313,19 @@ pub fn remembering(store: &Store) -> Remembering {
 pub fn literal(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }
-/// The remote command the machine hub's carrier runs: the remote link helper of the active version
-/// a remote store's pointer names, spelled as that version reads it, with exit 125 when there is
-/// none. An unreadable pointer names none, and nothing is inferred from `PATH`. The line first
-/// writes a [`REPORT`] line on standard error naming the remote system, which
-/// [`reported`] reads, so a hub that finds no helper there, or one it cannot use, knows which
-/// release to offer.
-pub fn link_program() -> String {
-    launch(LINK_HELPER, EARLIER_LINK_HELPER)
+/// The remote command the machine hub's carrier runs: the remote link helper of `own`, the hub's
+/// own version, where the remote store holds it, so a Session keeps its remote nodes while a newer
+/// version is active there, and otherwise of the active version a remote store's pointer names,
+/// spelled as that version reads it, with exit 125 when there is none. An unreadable pointer names
+/// none, and nothing is inferred from `PATH`. The line first writes a [`REPORT`] line on standard
+/// error naming the remote system, which [`reported`] reads, so a hub that finds no helper there,
+/// or one it cannot use, knows which release to offer.
+pub fn link_program(own: &str) -> String {
+    launch(
+        LINK_HELPER,
+        EARLIER_LINK_HELPER,
+        store_version(own).then_some(own),
+    )
 }
 
 /// The remote command of a copy: it writes [`REPORT`] with the remote's platform and architecture
@@ -436,8 +441,11 @@ fn report_words(text: &[u8]) -> Option<(&'static str, &'static str, bool)> {
 /// `exec` and starts the same PowerShell program, while a POSIX shell, fish or csh replaces itself
 /// with `/bin/sh` running [`posix`]. The line holds no double quote, which Win32-OpenSSH passes
 /// unescaped on PowerShell's command line.
-fn launch(argument: &str, earlier: &str) -> String {
-    line(&powershell(argument, earlier), &posix(argument, earlier))
+fn launch(argument: &str, earlier: &str, own: Option<&str>) -> String {
+    line(
+        &powershell(argument, earlier, own),
+        &posix(argument, earlier, own),
+    )
 }
 /// The two-line remote command that runs `script` in PowerShell on Windows and `posix` in `/bin/sh`
 /// everywhere else, as [`launch`] describes.
@@ -457,37 +465,37 @@ fn encoded(script: &str) -> String {
             .collect::<Vec<_>>(),
     )
 }
-/// The PowerShell program that resolves the program on Windows and runs it with `argument`, or with
-/// `earlier` when the pointer names a release up to 0.1.0-beta.24. It first [reports](REPORT) the
-/// remote system on standard error.
-fn powershell(argument: &str, earlier: &str) -> String {
-    let resolve = {
-        let (folder, stem) = store_names();
-        format!(
-            "$program=$null;\
-            $roots=if($env:ORCHBEE_INSTALL_DIR){{,$env:ORCHBEE_INSTALL_DIR}}else{{foreach($name in {}){{Join-Path $env:LOCALAPPDATA ('Programs\\'+$name)}}}};\
-            foreach($root in $roots){{if($program){{break}};try{{\
-            $pointer=[IO.File]::ReadAllText((Join-Path $root 'active.json'))|ConvertFrom-Json;\
-            $version=$pointer.active.product;\
-            if($pointer.version -eq 1 -and $version -is [string] -and $version -cmatch '^[0-9][0-9A-Za-z.-]{{0,63}}$'){{\
-            foreach($name in {}){{$candidate=Join-Path (Join-Path (Join-Path $root 'versions') $version) $name;\
-            if(Test-Path -LiteralPath $candidate -PathType Leaf){{$program=$candidate;break}}}}}}}}catch{{}}}}",
-            literal(folder),
-            literal(&format!("{stem}.exe"))
-        )
-    };
+/// The PowerShell program that resolves the program on Windows, `own`'s where the store holds that
+/// version and otherwise the one the pointer names, and runs it with `argument`, or with `earlier`
+/// for a release up to 0.1.0-beta.24. It first [reports](REPORT) the remote system on standard
+/// error. Its names are short and its preferences numbers, 1 for `Stop` and 0 for
+/// `SilentlyContinue`, so the line stays within `cmd.exe`'s 8191 characters.
+fn powershell(argument: &str, earlier: &str, own: Option<&str>) -> String {
+    let (folder, stem) = store_names();
+    let (folder, client) = (
+        literal(&format!("Programs\\{folder}")),
+        literal(&format!("\\{stem}.exe")),
+    );
+    // The versions each root is looked in for, in order: `own`, then the one its pointer names.
+    let versions = own.map_or_else(|| "$w".to_owned(), |own| format!("{},$w", literal(own)));
     let (argument, earlier) = (literal(argument), literal(earlier));
     let report = format!(
         "{POWERSHELL_ARCHITECTURE}if($a){{[Console]::Error.WriteLine('{REPORT} windows '+$a)}};"
     );
-    // The loop ends at the root whose pointer named the program, so `$version` is that program's.
+    // The loops end at the root and the version that hold the program, so `$v` is its version.
     format!(
-        "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';\
+        "$ErrorActionPreference=1;$ProgressPreference=0;\
         [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false);\
         $OutputEncoding=[Console]::OutputEncoding;\
-        try{{{report}{resolve};if(-not $program){{exit {PROGRAM_NOT_FOUND}}};\
-        $argument=if($version -cmatch '^0\\.1\\.0-beta\\.([1-9]|1[0-9]|2[0-4])$'){{{earlier}}}else{{{argument}}};\
-        & $program $argument;exit $LASTEXITCODE}}catch{{exit {PROGRAM_NOT_FOUND}}}"
+        try{{{report}$g=$null;\
+        $s=if($env:ORCHBEE_INSTALL_DIR){{,$env:ORCHBEE_INSTALL_DIR}}else{{,(Join-Path $env:LOCALAPPDATA {folder})}};\
+        foreach($t in $s){{if($g){{break}};try{{$w=$null;\
+        try{{$p=[IO.File]::ReadAllText((Join-Path $t 'active.json'))|ConvertFrom-Json;if($p.version -eq 1){{$w=$p.active.product}}}}catch{{}};\
+        foreach($v in {versions}){{if($v -is [string] -and $v -cmatch '^[0-9][0-9A-Za-z.-]{{0,63}}$'){{\
+        $c=Join-Path $t ('versions\\'+$v+{client});if(Test-Path -LiteralPath $c -PathType Leaf){{$g=$c;break}}}}}}}}catch{{}}}};\
+        if(!$g){{exit {PROGRAM_NOT_FOUND}}};\
+        $u=if($v -cmatch '^0\\.1\\.0-beta\\.([1-9]|1[0-9]|2[0-4])$'){{{earlier}}}else{{{argument}}};\
+        & $g $u;exit $LASTEXITCODE}}catch{{exit {PROGRAM_NOT_FOUND}}}"
     )
 }
 /// The PowerShell lines that name the processor a release is built for as `$a`: `x86_64` or
@@ -539,16 +547,27 @@ fn copy_powershell(version: &str, remote: bool) -> String {
 /// for a release up to 0.1.0-beta.24; it exits [`PLATFORM_UNSUPPORTED`] on any other system or
 /// processor. It holds no quote, so it can sit inside the single quotes of every shell: an empty
 /// `IFS` and `set -f` keep each expansion one unglobbed word, and `tr` turns the pointer into
-/// `_`-separated words, which only the store's own member order matches. It first
+/// `_`-separated words, which only the store's own member order matches. Where the store holds
+/// `own`, it runs that version's program without reading the pointer. It first
 /// [reports](REPORT) the remote system on standard error.
-fn posix(argument: &str, earlier: &str) -> String {
+fn posix(argument: &str, earlier: &str, own: Option<&str>) -> String {
     let store = posix_store();
-    format!(
-        "{store}echo {REPORT} $o $a >&2;\
-        p=$(tr -cs [:alnum:].- _ 2>/dev/null <$r/active.json) || exit {PROGRAM_NOT_FOUND};\
+    let pointer = format!(
+        "p=$(tr -cs [:alnum:].- _ 2>/dev/null <$r/active.json) || exit {PROGRAM_NOT_FOUND};\
         case $p in _version_1_active_product_[0-9]*) ;; *) exit {PROGRAM_NOT_FOUND};; esac;\
         v=${{p#_version_1_active_product_}};v=${{v%%_*}};[ ${{#v}} -le 64 ] || exit {PROGRAM_NOT_FOUND};\
-        c=$r/versions/$v/$n;[ -f $c ] && [ -x $c ] || exit {PROGRAM_NOT_FOUND};\
+        c=$r/versions/$v/$n;[ -f $c ] && [ -x $c ] || exit {PROGRAM_NOT_FOUND};"
+    );
+    let resolve = match own {
+        Some(own) => {
+            format!(
+                "v={own};c=$r/versions/$v/$n;if [ -f $c ] && [ -x $c ];then :;else {pointer}fi;"
+            )
+        }
+        None => pointer,
+    };
+    format!(
+        "{store}echo {REPORT} $o $a >&2;{resolve}\
         case $v in 0.1.0-beta.[1-9]|0.1.0-beta.1[0-9]|0.1.0-beta.2[0-4]) exec $c {earlier};; esac;\
         exec $c {argument}"
     )
