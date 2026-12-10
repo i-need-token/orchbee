@@ -1245,7 +1245,9 @@ function restartWithNewClient({ progress, newClient, env, version }) {
 function endOlderServer({ progress, newClient, env, server, older }) {
 	progress.stage = `ending the Server of ${older} while the probe runs`;
 	const worker = sessionProcess(newClient, env, 'worker');
-	process.kill(server.processId);
+	// SIGKILL, as a crash: a macOS or Linux Server takes SIGTERM as the Session's normal stop, which
+	// ends its terminals. Windows terminates the process alike for every signal.
+	process.kill(server.processId, 'SIGKILL');
 	const ending = Date.now();
 	// The Worker ends by itself once its Server is gone.
 	while (processExists(server.processId) || (worker !== undefined && processExists(worker))) {
