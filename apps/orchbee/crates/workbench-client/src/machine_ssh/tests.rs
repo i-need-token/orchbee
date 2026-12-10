@@ -304,7 +304,7 @@ fn the_copy_line_places_and_runs_the_counted_client_on_macos_and_linux() {
 /// under the login's own mask and apart from the link's input: a script that installs answers
 /// `installed` and runs the installed release's helper; one that could not download, or that
 /// cannot be downloaded itself, answers `offline`, and the copy goes on; any other status answers
-/// `failed` with it and ends the line.
+/// `failed` with it and the version the store's pointer makes active, and ends the line.
 #[cfg(unix)]
 #[test]
 fn the_copy_line_has_the_remote_install_itself_first_on_macos_and_linux() {
@@ -317,6 +317,8 @@ fn the_copy_line_has_the_remote_install_itself_first_on_macos_and_linux() {
         .join("versions")
         .join(VERSION);
     std::fs::create_dir_all(&installed).unwrap();
+    let pointer = home.join(".local/share").join(stem).join("active.json");
+    std::fs::write(pointer, ACTIVE_POINTER).unwrap();
     let program = installed.join(stem);
     std::fs::write(
         &program,
@@ -365,7 +367,12 @@ fn the_copy_line_has_the_remote_install_itself_first_on_macos_and_linux() {
         (scripts("offline", 10), copies.clone()),
         (
             scripts("refuses", 3),
-            (b"".as_slice(), b"".as_slice(), 1, format!("{FAILED} 3\n")),
+            (
+                b"".as_slice(),
+                b"".as_slice(),
+                1,
+                format!("{FAILED} 3 9.8.7\n"),
+            ),
         ),
         (
             format!("file://{}/", home.join("missing").display()),
@@ -408,7 +415,7 @@ fn the_copy_line_has_the_remote_install_itself_first_on_macos_and_linux() {
 /// script that installs answers `installed` and runs the installed release's helper, here the
 /// system's `cmd.exe`, on the link's input; one that could not download, or that cannot be
 /// downloaded itself, answers `offline`, and the copy goes on; any other status answers `failed`
-/// with it and ends the line.
+/// with it and the version the store's pointer makes active, and ends the line.
 #[cfg(windows)]
 #[test]
 fn the_copy_line_has_the_remote_install_itself_first_on_windows() {
@@ -421,6 +428,8 @@ fn the_copy_line_has_the_remote_install_itself_first_on_windows() {
         .join("versions")
         .join(VERSION);
     std::fs::create_dir_all(&installed).unwrap();
+    let pointer = local.join("Programs").join(stem).join("active.json");
+    std::fs::write(pointer, ACTIVE_POINTER).unwrap();
     std::fs::create_dir_all(&temporary).unwrap();
     let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
     let client = std::fs::read(system.join("cmd.exe")).unwrap();
@@ -455,7 +464,12 @@ fn the_copy_line_has_the_remote_install_itself_first_on_windows() {
         (scripts("offline", 10), copies.clone()),
         (
             scripts("refuses", 3),
-            (b"".as_slice(), b"".as_slice(), 1, format!("{FAILED} 3\n")),
+            (
+                b"".as_slice(),
+                b"".as_slice(),
+                1,
+                format!("{FAILED} 3 9.8.7\n"),
+            ),
         ),
         (file_address(&local.join("missing")), copies),
     ] {
@@ -516,6 +530,8 @@ fn file_address(folder: &Path) -> String {
 
 /// The version the copy lines in these tests start once their Client exits 0.
 const VERSION: &str = "0.1.0-beta.26";
+/// A store pointer that makes 9.8.7 the active version.
+const ACTIVE_POINTER: &str = r#"{"version":1,"active":{"product":"9.8.7"}}"#;
 /// The hub's own version, which a line prefers where the remote store holds it.
 const OWN: &str = "0.1.0-beta.31";
 

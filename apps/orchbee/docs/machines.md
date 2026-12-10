@@ -333,7 +333,8 @@ consent.
   release for that system, the store there holds Orchbee for another processor, the store cannot be
   written, the disk is full, another build of this version holds its files there, or the install
   may not have finished, which the next connection finds out. A remote whose active release is
-  higher refuses the copy with `downgrade`, and the Machine reads `local-needs-update`.
+  higher refuses the copy with `downgrade`, or its own install with `orchbee install`'s refusal,
+  and the Machine reads `local-needs-update`.
 - **Isolation.** The release goes only into the remote's store for this environment, the one the
   [launch line](#adding-a-machine) reads: the `<stem>` folder under `%LOCALAPPDATA%\Programs` on
   Windows and under `$HOME/.local/share` on macOS and Linux, or `ORCHBEE_INSTALL_DIR` where the
@@ -428,8 +429,9 @@ no Orchbee, or an older one, can take the release.
    program writes `OBLR1 installed` when the script exits 0, then runs `versions/<version>/<stem>`
    as step 6 does and the hub writes its offer as on the helper's `bye`; `OBLR1 offline` when the
    script or the release could not be downloaded, `curl` missing or the script's status 10, and
-   the copy goes on; and `OBLR1 failed <status>` with the script's status otherwise, or 1 where
-   PowerShell could not start the script, then exits 1.
+   the copy goes on; and `OBLR1 failed <status> <active>` otherwise, with the script's status, or 1
+   where PowerShell could not start the script, and the version the store's `active.json` makes
+   active, read as the launch line reads it and left out where it names none, then exits 1.
 3. The hub picks the release for that system, downloading it first where it holds none
    ([releases to install](#releases-to-install)), and writes its Client's size in decimal digits
    and an LF, then the Client.
@@ -451,7 +453,7 @@ no Orchbee, or an older one, can take the release.
 7. On the helper's `bye` the hub writes its offer again, and the installed release's helper answers
    it as a launch carrier's would, so the copy's one login also starts the release.
 
-Each line is at most 64 bytes; a longer one, such as text a remote shell writes first, fails the
+Each line is at most 80 bytes; a longer one, such as text a remote shell writes first, fails the
 install. The Client in `.bootstrap` stays until the next copy replaces it; only `versions/` and
 `active.json` make an installation.
 
@@ -462,10 +464,11 @@ byte went and `unknown` after. A download here reads `offline` when it could not
 the archive, or when no byte arrived for 60 seconds, `no-release` and `verification-failed` as
 above, and `failed` otherwise. A remote's own install that has not answered within 15 minutes reads
 `unknown`, and its `OBLR1 failed` reads `unknown` for status 8, with which `orchbee install` leaves
-the release's activation unsettled, and `failed` otherwise. `facts` that offer no install read
-`foreign-architecture` or `store-unwritable` by their reason. Once the installed release's helper
-follows, the carrier reads as a launch carrier's attempt does, except that a release it then finds
-missing or older fails the install.
+the release's activation unsettled, and `failed` otherwise, except that status 3, its refusal, with
+an active version above the one the hub installs ends the attempt as a helper's `downgrade` does.
+`facts` that offer no install read `foreign-architecture` or `store-unwritable` by their reason.
+Once the installed release's helper follows, the carrier reads as a launch carrier's attempt does,
+except that a release it then finds missing or older fails the install.
 
 A development or test hub's [stand-in](#the-carrier-child) runs in place of `ssh` and the copy line
 with this computer's own shell and the copy line as arguments,

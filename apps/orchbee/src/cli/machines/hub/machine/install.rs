@@ -32,6 +32,9 @@ const ITSELF: Duration = Duration::from_secs(900);
 /// The exit status of `orchbee install`, which the installer scripts pass on, when the release may
 /// or may not be active.
 const UNSETTLED: i32 = 8;
+/// The exit status of `orchbee install`, which the installer scripts pass on, when it refused the
+/// release, as it refuses a version below the active one.
+const REFUSED: i32 = 3;
 
 /// An install under way.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -191,6 +194,11 @@ pub(super) const fn failure(outcome: Outcome) -> InstallFailure {
     }
 }
 
+/// Whether the version `active` is above `version`.
+fn ahead_of(active: &str, version: &ProductVersion) -> bool {
+    orchbee_local_runtime::compare_product_versions(active, version.as_str()).is_gt()
+}
+
 /// Whether `failure` finds the Machine lacking this computer's release.
 pub(super) const fn lacking(failure: &Failure) -> bool {
     matches!(
@@ -321,13 +329,30 @@ impl Machine {
     }
 
     /// The remote of `carrier` could not install the release itself, its installer exiting with
-    /// `status`: the install ends, reading `unknown` where the release may or may not be active.
+    /// `status` while its store makes `active` the active version: the install ends, reading
+    /// `unknown` where the release may or may not be active. A refusal while a higher version is
+    /// active there ends it as the helper's `downgrade` does, since another computer moved the
+    /// remote ahead.
     pub(in super::super) fn failed_itself(
         &mut self,
         carrier: u64,
         status: i32,
+        active: Option<&str>,
         cx: &Context<'_>,
     ) -> Vec<Effect> {
+        let installing = match &self.phase {
+            Phase::Attempting(attempt) if attempt.carrier == carrier => attempt.install.as_deref(),
+            _ => None,
+        };
+        let ahead = installing
+            .map(|install| install.version.clone())
+            .filter(|version| {
+                status == REFUSED && active.is_some_and(|active| ahead_of(active, version))
+            });
+        if let Some(version) = ahead {
+            self.failed_version(&version, InstallFailure::Downgrade);
+            return self.fail(carrier, Failure::LocalNeedsUpdate, cx);
+        }
         let failure = if status == UNSETTLED {
             InstallFailure::Unknown
         } else {

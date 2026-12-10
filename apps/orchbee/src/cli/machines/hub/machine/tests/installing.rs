@@ -14,8 +14,8 @@ use std::collections::BTreeMap;
 enum Answer {
     /// It could not download the release, and the copy finds none to send.
     Offline,
-    /// The installer exited with this status.
-    Failed(i32),
+    /// The installer exited with this status while the remote store made this version active.
+    Failed(i32, Option<&'static str>),
     /// Nothing answers before the attempt's deadline.
     Silent,
 }
@@ -71,7 +71,8 @@ fn tried(effects: &[Effect]) -> Option<&[Tried]> {
 /// installed, the same login starts the release and the Machine comes online. A remote that could
 /// not download goes on with a copy, so a failed install names both ways; an installer that leaves
 /// the release's activation unsettled, or no answer in time, reads `unknown`, and any other status
-/// `failed`.
+/// `failed`, except a refusal while a higher version is active there, which reads
+/// `local-needs-update`.
 #[test]
 fn a_remote_that_installs_itself_says_why_each_way_did_not_install() {
     let (mut hub, mut online) = (Hub::new(false), machine());
@@ -113,8 +114,18 @@ fn a_remote_that_installs_itself_says_why_each_way_did_not_install() {
                 },
             ],
         ),
-        (Answer::Failed(8), vec![remote(InstallFailure::Unknown)]),
-        (Answer::Failed(3), vec![remote(InstallFailure::Failed)]),
+        (
+            Answer::Failed(8, None),
+            vec![remote(InstallFailure::Unknown)],
+        ),
+        (
+            Answer::Failed(3, None),
+            vec![remote(InstallFailure::Failed)],
+        ),
+        (
+            Answer::Failed(3, Some("0.0.1")),
+            vec![remote(InstallFailure::Failed)],
+        ),
         (Answer::Silent, vec![remote(InstallFailure::Unknown)]),
     ] {
         let (mut hub, mut machine) = (Hub::new(false), machine());
@@ -124,7 +135,9 @@ fn a_remote_that_installs_itself_says_why_each_way_did_not_install() {
                 machine.offline_itself(copy);
                 machine.install_failed(copy, InstallFailure::NoRelease, &hub.cx())
             }
-            Answer::Failed(status) => machine.failed_itself(copy, status, &hub.cx()),
+            Answer::Failed(status, active) => {
+                machine.failed_itself(copy, status, active, &hub.cx())
+            }
             Answer::Silent => {
                 let deadline = machine.next_wake().unwrap() - hub.start;
                 machine.tick(&mut hub.at(deadline).cx())
@@ -141,6 +154,18 @@ fn a_remote_that_installs_itself_says_why_each_way_did_not_install() {
         );
         assert_eq!(machine.state(), &MachineState::NotInstalled, "{answer:?}");
     }
+
+    let (mut hub, mut machine) = (Hub::new(false), machine());
+    let copy = installing(&mut hub, &mut machine);
+    let effects = machine.failed_itself(copy, 3, Some("999.0.0"), &hub.cx());
+    assert!(ends(&effects, copy), "{effects:?}");
+    assert_eq!(
+        replies(&effects),
+        [ConnectOutcome::NotOnline(
+            ConnectFailure::VersionIncompatible
+        )]
+    );
+    assert_eq!(machine.state(), &MachineState::LocalNeedsUpdate);
 }
 
 /// How an install whose release this computer downloads ends.

@@ -132,7 +132,8 @@ impl RemoteInstall {
     /// with the feed the script reads, or with none set, so it reads the published one. A script
     /// that could not be downloaded, `curl` missing, or the script's own [`DOWNLOAD_FAILED`]
     /// answers [`OFFLINE`]; success answers [`INSTALLED`] and runs the installed release's link
-    /// helper, exiting [`PROGRAM_NOT_FOUND`] without it; any other status answers [`FAILED`] and
+    /// helper, exiting [`PROGRAM_NOT_FOUND`] without it; any other status answers [`FAILED`] with
+    /// it and the version the store's pointer makes active, read as the launch line reads it, and
     /// ends the line.
     fn posix(&self, version: &str) -> String {
         let (scripts, feed) = (&self.scripts, self.feed.as_deref().unwrap_or_default());
@@ -146,7 +147,9 @@ impl RemoteInstall {
             [ ${{#w}} -gt 0 ] && rm -rf $w;\
             case $x in 0) echo {INSTALLED};c=$r/versions/{version}/$n;\
             [ -f $c ] && [ -x $c ] || exit {PROGRAM_NOT_FOUND};umask $u;exec $c {LINK_HELPER};;\
-            {DOWNLOAD_FAILED}) echo {OFFLINE};;*) echo {FAILED} $x;exit 1;; esac\n"
+            {DOWNLOAD_FAILED}) echo {OFFLINE};;*) v=$(tr -cs [:alnum:].- _ 2>/dev/null <$r/active.json);\
+            case $v in _version_1_active_product_[0-9]*) v=${{v#_version_1_active_product_}};v=${{v%%_*}};;\
+            *) v=;; esac;echo {FAILED} $x $v;exit 1;; esac\n"
         )
     }
 
@@ -177,7 +180,9 @@ impl RemoteInstall {
             if($x -eq 0){{w '{INSTALLED}';$c=Join-Path $r {installed};\
             if(!(Test-Path -LiteralPath $c -PathType Leaf)){{exit {PROGRAM_NOT_FOUND}}};\
             & $c '{LINK_HELPER}';exit $LASTEXITCODE}};\
-            if($x -eq {DOWNLOAD_FAILED}){{w '{OFFLINE}'}}else{{w ('{FAILED} '+$x);exit 1}}}}\n"
+            if($x -eq {DOWNLOAD_FAILED}){{w '{OFFLINE}'}}else{{$v='';\
+            try{{$j=[IO.File]::ReadAllText((Join-Path $r 'active.json'))|ConvertFrom-Json;\
+            if($j.version -eq 1){{$v=' '+$j.active.product}}}}catch{{}};w ('{FAILED} '+$x+$v);exit 1}}}}\n"
         )
     }
 }
@@ -200,14 +205,15 @@ fn address(value: &str) -> bool {
 }
 
 /// What a copy line whose remote [installed](RemoteInstall) the release itself answered.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RemoteAnswer {
     /// The release is installed, and the line runs its link helper.
     Installed,
     /// Nothing could be downloaded there, and the line waits for the copy.
     Offline,
-    /// The installer exited with this status, and the line ends.
-    Failed(i32),
+    /// The installer exited with this status, and the line ends. The version the remote store's
+    /// pointer makes active follows, where it names one a store could hold.
+    Failed(i32, Option<String>),
 }
 
 impl RemoteAnswer {
@@ -218,12 +224,16 @@ impl RemoteAnswer {
         match line {
             INSTALLED => Some(Self::Installed),
             OFFLINE => Some(Self::Offline),
-            line => line
-                .strip_prefix(FAILED)?
-                .strip_prefix(' ')?
-                .parse()
-                .ok()
-                .map(Self::Failed),
+            line => {
+                let failed = line.strip_prefix(FAILED)?.strip_prefix(' ')?;
+                let (status, active) = failed
+                    .split_once(' ')
+                    .map_or((failed, None), |(status, active)| (status, Some(active)));
+                let active = active
+                    .filter(|active| store_version(active))
+                    .map(str::to_owned);
+                Some(Self::Failed(status.parse().ok()?, active))
+            }
         }
     }
 }

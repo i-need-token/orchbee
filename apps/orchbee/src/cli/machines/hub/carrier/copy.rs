@@ -28,7 +28,7 @@ use std::{
 };
 
 /// The longest line the copy line writes before the helper starts.
-const LINE: usize = 64;
+const LINE: usize = 80;
 /// One read of the Client.
 const CHUNK: usize = 64 * 1024;
 /// The Machine hears of the copy's progress at most this often, and once this many bytes went.
@@ -87,9 +87,9 @@ pub(super) fn place(
             Some(RemoteAnswer::Offline) => {
                 hub.machine_of(carrier, |machine, _| machine.offline_itself(carrier));
             }
-            Some(RemoteAnswer::Failed(status)) => {
+            Some(RemoteAnswer::Failed(status, active)) => {
                 hub.machine_of(carrier, |machine, cx| {
-                    machine.failed_itself(carrier, status, cx)
+                    machine.failed_itself(carrier, status, active.as_deref(), cx)
                 });
                 drop(hub);
                 shared.wake();
