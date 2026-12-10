@@ -97,7 +97,14 @@
 								"type": ["string", "null"]
 							},
 							"state": {
-								"enum": ["reconnecting", "disconnected", "given-up"]
+								"enum": [
+									"reconnecting",
+									"disconnected",
+									"given-up",
+									"updating",
+									"needs-update",
+									"local-needs-update"
+								]
 							}
 						}
 					}

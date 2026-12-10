@@ -56,10 +56,11 @@ pub const TERMINAL_RUNTIME_MACHINES_MAX: usize = 64;
 pub const TERMINAL_RUNTIME_STOPS_MAX: usize = 1024;
 
 /// Exact encoded bound of a `workbench.terminal-runtime.result` document: the envelope at its
-/// longest spelling with [`TERMINAL_RUNTIME_MACHINES_MAX`] machines and
+/// longest spelling with [`TERMINAL_RUNTIME_MACHINES_MAX`] machines, each `local-needs-update`, and
 /// [`TERMINAL_RUNTIME_STOPS_MAX`] stops. A test builds that document and compares its length with
-/// this constant.
-pub const MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES: usize = 127_639;
+/// this constant. A Client without `terminal-runtime-machine-updates` never reads those states, so
+/// its answers stay within the bound its own release declared.
+pub const MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES: usize = 128_023;
 
 /// A Presentation whose terminal a machine stopped for good: its program ended there, or runs on
 /// where the Session no longer reaches it, the Presentation keeps what it last showed, input to it
@@ -93,7 +94,9 @@ pub struct TerminalRuntimeMachine {
 }
 
 /// Why a machine's remote node serves none of its terminals. Its programs keep running there in
-/// each, and input to them is refused.
+/// each, and input to them is refused. `updating`, `needs-update` and `local-needs-update` are sent
+/// only to a Client whose handshake answer lists `terminal-runtime-machine-updates`; any other
+/// reads `reconnecting` for them.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TerminalRuntimeMachineState {
@@ -103,6 +106,25 @@ pub enum TerminalRuntimeMachineState {
     Disconnected,
     /// The Server stopped reaching the node; a terminal created there next tries again.
     GivenUp,
+    /// Orchbee is being installed on the machine, after which the Server reaches the node again.
+    Updating,
+    /// The machine's Orchbee is older than this computer's, and nothing installs it there by
+    /// itself: a person updates it.
+    NeedsUpdate,
+    /// The machine's Orchbee is newer than this computer's: a person updates this computer.
+    LocalNeedsUpdate,
+}
+
+impl TerminalRuntimeMachineState {
+    /// The state a Client without `terminal-runtime-machine-updates` reads: `reconnecting` for
+    /// `updating`, `needs-update` and `local-needs-update`, every other state as it is.
+    #[must_use]
+    pub const fn without_updates(self) -> Self {
+        match self {
+            Self::Updating | Self::NeedsUpdate | Self::LocalNeedsUpdate => Self::Reconnecting,
+            state => state,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]

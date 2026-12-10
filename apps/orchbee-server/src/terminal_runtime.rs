@@ -40,6 +40,15 @@ pub(crate) enum MachineRuntimeState {
     Disconnected,
     /// The Server stopped reaching the node; a terminal created there next tries again.
     GivenUp,
+    /// The node's channel ended while Orchbee is installed on the machine, and the Server reaches
+    /// the node again.
+    Updating,
+    /// The node's channel ended, and the machine's Orchbee is older than this computer's with
+    /// nothing installing it there by itself; the Server reaches the node again.
+    NeedsUpdate,
+    /// The node's channel ended, and the machine's Orchbee is newer than this computer's; the
+    /// Server reaches the node again.
+    LocalNeedsUpdate,
 }
 
 /// The state, the revision that names it, and the machines whose node serves no terminal.

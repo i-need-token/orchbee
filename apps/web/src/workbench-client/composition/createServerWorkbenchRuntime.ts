@@ -212,6 +212,17 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly machineLabel?: ((machine: string) => string | null) | undefined;
 	/**
+	 * What a terminal's status row offers while its machine needs an update, or this computer does:
+	 * `update` asks for this computer's Orchbee on `machine`, and `updateThisComputer` opens About to
+	 * check; absent where this window can ask for neither.
+	 */
+	readonly machineUpdates?:
+		| {
+				readonly update: (machine: string) => void;
+				readonly updateThisComputer: () => void;
+		  }
+		| undefined;
+	/**
 	 * The window named after the Session's title policy, as the TUI names its outer terminal; absent
 	 * where this Client names no window.
 	 */
@@ -238,6 +249,7 @@ export function createServerWorkbenchRuntime({
 	homeDirectory,
 	launchProfiles,
 	machineLabel,
+	machineUpdates,
 	onPublicationFailure,
 	preferredLocales,
 	quitAll,
@@ -569,6 +581,18 @@ export function createServerWorkbenchRuntime({
 			});
 			windowTitle?.terminalTitleChanged(presentationId);
 		},
+		...(machineUpdates === undefined
+			? {}
+			: {
+					machineUpdates: {
+						// The machine the terminal runs on when the person presses Update.
+						update: (presentationId) => {
+							const machine = findServerPresentationMachine(session.snapshot, presentationId);
+							if (machine !== null) machineUpdates.update(machine);
+						},
+						updateThisComputer: machineUpdates.updateThisComputer,
+					},
+				}),
 		platformEffects: terminalPlatformEffects,
 		preferredLocales,
 		// The Server offers no Host theme transaction. As in the TUI, the window paints default-coded

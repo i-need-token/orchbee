@@ -4,7 +4,8 @@
 //! programs and for what the person types. Once the Server gave up, the status line explains. The
 //! same rows cover each running terminal whose own machine's remote node serves none of the
 //! Session's terminals, and say what it means there: while the Server reaches the node again, while
-//! a person disconnected the machine, with how to connect it, and once the Server gave up. A
+//! a person disconnected the machine, with how to connect it, once the Server gave up, and while
+//! the machine is being updated or it or this computer needs an update, with how to update it. A
 //! terminal its machine stopped for good never draws again: rows that name that machine and say
 //! that its program ended there, whatever the machine does now, or a row that says its machine was
 //! removed from the Session, stand alone in its Panel, with nothing of its last frame or its cursor
@@ -81,7 +82,10 @@ pub(super) fn render<'a>(
         (TerminalRuntimeState::Serving, Some(machine)) => (
             match machine {
                 TerminalRuntimeMachineState::Reconnecting
-                | TerminalRuntimeMachineState::Disconnected => Role::StatusWarning,
+                | TerminalRuntimeMachineState::Disconnected
+                | TerminalRuntimeMachineState::Updating
+                | TerminalRuntimeMachineState::NeedsUpdate
+                | TerminalRuntimeMachineState::LocalNeedsUpdate => Role::StatusWarning,
                 TerminalRuntimeMachineState::GivenUp => Role::StatusError,
             },
             Some(locale.terminal_machine_description(machine)),

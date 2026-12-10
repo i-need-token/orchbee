@@ -469,9 +469,11 @@ formed against the catalog schema; the row model that must produce its rows belo
 `current` outcome carries a nonzero revision and a `serving`, `reconnecting` or `given-up` state,
 with the `machines` whose remote node serves none of the Session's terminals and the `stops`, each
 Presentation whose terminal a machine stopped for good, when the Server sends them, read through the
-parsed response union. The binding enforces 16 KiB requests and results of at most
+parsed response union. A machine is `reconnecting`, `disconnected` or `given-up`, or, under
+`terminal-runtime-machine-updates`, `updating`, `needs-update` or `local-needs-update`. The binding enforces 16 KiB requests and results of at most
 `WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES`, the Rust binding's exact bound. It consumes the
-[shared corpus](../../schemas/workbench/v1/workbench-terminal-runtime-conformance-v1.json) and
+[shared corpus](../../schemas/workbench/v1/workbench-terminal-runtime-conformance-v1.json), the
+[machine-updates corpus](../../schemas/workbench/v1/workbench-terminal-runtime-machine-updates-conformance-v1.json) and
 [schema](../../schemas/workbench/v1/workbench-terminal-runtime.schema.json) with the independent
 Rust binding. The [Server](../../apps/orchbee-server/README.md#terminal-runtime) owns the state.
 

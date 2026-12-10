@@ -441,11 +441,25 @@ impl<'a> WorkbenchClientView<'a> {
         &self,
         panel: &WorkbenchPanelId,
     ) -> Option<TerminalRuntimeMachineState> {
+        self.panel_runtime_machine(panel).map(|named| named.state)
+    }
+
+    /// The machine the terminal `panel` shows runs on, with why its node serves none of the
+    /// Session's terminals, as [`panel_machine_runtime`](Self::panel_machine_runtime) says it.
+    fn panel_runtime_machine(
+        &self,
+        panel: &WorkbenchPanelId,
+    ) -> Option<&'a TerminalRuntimeMachine> {
         let machine = self.state.as_ref()?.shown_machine(panel)?;
         self.terminal_machines
             .iter()
             .find(|named| named.machine == machine)
-            .map(|named| named.state)
+    }
+
+    /// The machine the focused terminal runs on, with why its node serves none of the Session's
+    /// terminals.
+    pub(crate) fn focused_runtime_machine(&self) -> Option<&'a TerminalRuntimeMachine> {
+        self.panel_runtime_machine(self.focus_panel_id()?)
     }
 
     /// Why the machine the focused terminal runs on serves none of the Session's terminals, as

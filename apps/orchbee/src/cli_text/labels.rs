@@ -42,6 +42,12 @@ pub(crate) struct CliLabels {
     pub(crate) status_machine: &'static str,
     /// A person disconnected that machine.
     pub(crate) status_machine_disconnected: &'static str,
+    /// Orchbee is being installed on that machine.
+    pub(crate) status_machine_updating: &'static str,
+    /// That machine's Orchbee is older, and nothing installs it there by itself.
+    pub(crate) status_machine_needs_update: &'static str,
+    /// That machine's Orchbee is newer than this computer's.
+    pub(crate) status_machine_local_needs_update: &'static str,
     pub(crate) tab: &'static str,
     pub(crate) tab_id: &'static str,
     pub(crate) tabs: &'static str,
@@ -107,6 +113,9 @@ const EN_US_LABELS: CliLabels = CliLabels {
     status_terminals_given_up: "Can't reconnect",
     status_machine: "Machine",
     status_machine_disconnected: "Disconnected",
+    status_machine_updating: "Updating machine…",
+    status_machine_needs_update: "Machine needs update",
+    status_machine_local_needs_update: "This computer needs update",
     tab: "Tab",
     tab_id: "Tab ID",
     tabs: "Tabs",
@@ -180,6 +189,9 @@ const ZH_CN_LABELS: CliLabels = CliLabels {
     status_terminals_given_up: "无法重新连接",
     status_machine: "机器",
     status_machine_disconnected: "已断开",
+    status_machine_updating: "正在更新机器…",
+    status_machine_needs_update: "机器需要更新",
+    status_machine_local_needs_update: "本机需要更新",
     tab: "Tab",
     tab_id: "Tab ID",
     tabs: "Tab",

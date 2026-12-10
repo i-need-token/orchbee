@@ -522,6 +522,11 @@ async function run(
 		),
 		machineLabel: (machine) =>
 			machines.getSnapshot()?.machines.find((saved) => saved.machine === machine)?.label ?? null,
+		// The same asks as a machine's Update and Update this computer in Settings › Machines.
+		machineUpdates: {
+			update: (machine) => machines.request({ act: 'update', machine }),
+			updateThisComputer: () => terminalSettingsController.open('update-this-computer'),
+		},
 		// Electron names the window after its page, which the taskbar and window switcher show.
 		titleWindow: targetWindow,
 	});

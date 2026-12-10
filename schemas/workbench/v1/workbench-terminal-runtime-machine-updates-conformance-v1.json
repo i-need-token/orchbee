@@ -1,0 +1,80 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "machine-updates",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "updating"
+							},
+							{
+								"machine": "0000000000000000000000000000000b",
+								"state": "needs-update"
+							},
+							{
+								"machine": "0000000000000000000000000000000c",
+								"state": "local-needs-update"
+							}
+						]
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "machine-hub-state",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "installing"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "session-update-state",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "updating"
+					}
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}

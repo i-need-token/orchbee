@@ -38,8 +38,8 @@ snapshot's connection: text adds a Terminals line (Ready, Reconnecting… or Can
 document `result.terminalRuntime`. When that state names machines whose remote node serves none of
 the Session's terminals, text adds a Machine line
 for each, with the label the Session's saved machines give it, or its ID, and its state
-(Reconnecting…, Disconnected or Can't reconnect), and `result.terminalMachines` lists them, empty
-while none is named.
+(Reconnecting…, Disconnected, Can't reconnect, Updating machine…, Machine needs update or This
+computer needs update), and `result.terminalMachines` lists them, empty while none is named.
 
 ## `doctor`
 

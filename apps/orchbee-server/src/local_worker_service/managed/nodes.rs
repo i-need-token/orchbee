@@ -8,10 +8,12 @@
 //! gone and the Keeper kept their programs, or leaves them unavailable when nothing kept them. A
 //! machine a person disconnected is never connected for a node: its node returns once someone
 //! connects the machine. While a node serves none of its terminals, the Session's terminal runtime
-//! names its machine: reconnecting, disconnected while a person disconnected it, or given up once
-//! nothing reaches the node again until a terminal is created there. Before it serves, a returning
-//! node's Worker carries out the stops that Closes recorded while the machine was unreachable and
-//! those a Session stop left there; no terminal of a gone Host is restored. Once it serves, the
+//! names its machine: reconnecting, disconnected while a person disconnected it, updating while
+//! Orchbee is installed there, needs-update or local-needs-update while the hub reads the
+//! machine's Orchbee or this computer's too old, or given up once nothing reaches the node again
+//! until a terminal is created there. Before it serves, a returning node's Worker carries out the
+//! stops that Closes recorded while the machine was unreachable and those a Session stop left
+//! there; no terminal of a gone Host is restored. Once it serves, the
 //! Session starts there again each terminal its stop ended, unless the Host it adopted keeps a
 //! terminal no binding names, which may be one of them. A Server that starts after its
 //! predecessor ended, by the Session's stop or not, reaches each node whose terminals or recorded
@@ -33,6 +35,9 @@
 mod commands;
 mod files;
 mod follow;
+mod naming;
+
+use naming::Reading;
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
@@ -129,11 +134,12 @@ pub(super) struct Nodes {
     served: Mutex<BTreeMap<MachineId, WorkerPlacement>>,
     /// Each machine's home folder, as it last reported it to the hub.
     homes: Mutex<BTreeMap<MachineId, String>>,
-    /// The machines a person disconnected, as the hub's notices and the starts it refused last
-    /// said. Every change of what the terminal runtime says of a machine is made under this lock,
-    /// so a late notice or loss never names a node that serves again; the locks of `served` and of
-    /// the runtime are taken under it.
-    disconnected: Mutex<BTreeSet<MachineId>>,
+    /// What the hub's notices and the starts it refused last said of each machine they named:
+    /// whether a person disconnected it, and whether it waits on an update. Every change of what
+    /// the terminal runtime says of a machine is made under this lock, so a late notice or loss
+    /// never names a node that serves again; the locks of `served` and of the runtime are taken
+    /// under it.
+    readings: Mutex<BTreeMap<MachineId, Reading>>,
     /// How often a machine read `online` or the hub was attached again, which wakes the nodes that
     /// wait to be reached again.
     returns: Mutex<u64>,
@@ -156,12 +162,12 @@ pub(super) struct Nodes {
 /// A change of what the Session's terminal runtime says of one machine's node.
 #[derive(Clone, Copy, Debug)]
 enum RuntimeNaming {
-    /// The channel of the Worker that served the node ended: reconnecting, or disconnected while a
-    /// person disconnected the machine.
+    /// The channel of the Worker that served the node ended: named by what the hub last said of
+    /// the machine, reconnecting when it said nothing that names the node otherwise.
     Lost(WorkerPlacement),
     /// The hub's notice, or a start the hub refused, says whether a person disconnected the
-    /// machine; a machine named reconnecting or disconnected follows it.
-    Disconnected(bool),
+    /// machine and whether it waits on an update; a node named as lost follows it.
+    Read(Reading),
     /// The Server stopped reaching the node whose terminals that Worker served.
     GivenUp(WorkerPlacement),
     /// The node serves its terminals again, or keeps none there.
@@ -303,7 +309,7 @@ impl Nodes {
             workers: Mutex::default(),
             served: Mutex::default(),
             homes: Mutex::default(),
-            disconnected: Mutex::default(),
+            readings: Mutex::default(),
             returns: Mutex::default(),
             returned: Condvar::new(),
             acknowledging: Mutex::default(),
@@ -387,8 +393,8 @@ impl Nodes {
                         Some(Notice::Ended(_)) => return,
                         Some(Notice::Event(Event::Machine(event))) => {
                             if let Some(nodes) = own.upgrade() {
-                                let disabled = event.state == MachineState::Disabled;
-                                nodes.name(&event.machine, RuntimeNaming::Disconnected(disabled));
+                                nodes
+                                    .name(&event.machine, RuntimeNaming::Read(Reading::of(&event)));
                                 nodes.follow.machine(&event);
                             }
                             if event.state == MachineState::Online {
@@ -1021,7 +1027,7 @@ impl Nodes {
                     &[("failure", LogValue::Token(not_started.failure))],
                 );
                 if not_started.failure == DISCONNECTED {
-                    self.name(machine, RuntimeNaming::Disconnected(true));
+                    self.name(machine, RuntimeNaming::Read(Reading::DISCONNECTED));
                 } else if not_started.failure == RECLAIMED {
                     self.reclaimed(machine, &worker);
                 } else if not_started.failure == REMOVED {
@@ -1177,9 +1183,8 @@ impl Nodes {
     }
 
     /// Changes what the Session's terminal runtime says of `machine`'s node, under
-    /// [`Self::disconnected`]. A loss or a give-up names the node only while the Worker it
-    /// concerns is still the one that served it last: a node another Worker serves since is not
-    /// named.
+    /// [`Self::readings`]. A loss or a give-up names the node only while the Worker it concerns is
+    /// still the one that served it last: a node another Worker serves since is not named.
     fn name(&self, machine: &MachineId, naming: RuntimeNaming) {
         let (Some(terminals), Ok(id)) = (
             self.terminals.upgrade(),
@@ -1187,7 +1192,7 @@ impl Nodes {
         ) else {
             return;
         };
-        let Ok(mut disconnected) = self.disconnected.lock() else {
+        let Ok(mut readings) = self.readings.lock() else {
             return;
         };
         if let RuntimeNaming::Lost(lost) | RuntimeNaming::GivenUp(lost) = naming
@@ -1197,29 +1202,16 @@ impl Nodes {
         }
         let runtime = terminals.terminal_runtime();
         let state = match naming {
-            RuntimeNaming::Lost(_) => Some(if disconnected.contains(machine) {
-                MachineRuntimeState::Disconnected
-            } else {
-                MachineRuntimeState::Reconnecting
-            }),
-            RuntimeNaming::Disconnected(now) => {
-                if now {
-                    disconnected.insert(machine.clone());
+            RuntimeNaming::Lost(_) => {
+                Some(readings.get(machine).copied().unwrap_or_default().lost())
+            }
+            RuntimeNaming::Read(reading) => {
+                if reading == Reading::default() {
+                    readings.remove(machine);
                 } else {
-                    disconnected.remove(machine);
+                    readings.insert(machine.clone(), reading);
                 }
-                match runtime.machine(&id) {
-                    Some(MachineRuntimeState::Reconnecting | MachineRuntimeState::Disconnected) => {
-                        Some(if now {
-                            MachineRuntimeState::Disconnected
-                        } else {
-                            MachineRuntimeState::Reconnecting
-                        })
-                    }
-                    // A node given up on stays so until a terminal created there reaches it, and
-                    // one that serves is not named.
-                    named => named,
-                }
+                reading.follows(runtime.machine(&id))
             }
             RuntimeNaming::GivenUp(_) => Some(MachineRuntimeState::GivenUp),
             RuntimeNaming::Unnamed => None,

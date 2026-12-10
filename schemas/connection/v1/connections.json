@@ -29,6 +29,7 @@
 				{ "name": "terminal-focus", "addedIn": "0.1.0-beta.28" },
 				{ "name": "terminal-limit-reached", "addedIn": "0.1.0-beta.20" },
 				{ "name": "terminal-runtime", "addedIn": "0.1.0-beta.14" },
+				{ "name": "terminal-runtime-machine-updates", "addedIn": "0.1.0-beta.31" },
 				{ "name": "terminal-runtime-machines", "addedIn": "0.1.0-beta.27" },
 				{ "name": "terminal-runtime-stops", "addedIn": "0.1.0-beta.27" },
 				{ "name": "unbounded-child-terminals", "addedIn": "0.1.0-beta.28" },
@@ -476,6 +477,9 @@
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-terminal-runtime-conformance-v1.json"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-terminal-runtime-machine-updates-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-update-check-conformance-v1.json"

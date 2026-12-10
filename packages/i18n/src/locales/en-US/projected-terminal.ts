@@ -37,6 +37,12 @@ export const enUSProjectedTerminalMessages = {
 		"Programs keep running there; anything you type isn't sent. To connect the machine, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
 	'terminal.projected.machine.givenUpDescription':
 		"Orchbee stopped reconnecting to this terminal's machine and can't reach its terminals. A new terminal on the machine tries again.",
+	'terminal.projected.machine.localNeedsUpdate': 'This computer needs update',
+	'terminal.projected.machine.localNeedsUpdateDescription':
+		"Orchbee on this terminal's machine is newer than this computer's. Programs keep running there; anything you type isn't sent. To update this computer, open Settings › About › Updates.",
+	'terminal.projected.machine.needsUpdate': 'Machine needs update',
+	'terminal.projected.machine.needsUpdateDescription':
+		"Orchbee on this terminal's machine is older than this computer's. Programs keep running there; anything you type isn't sent. To update it, select Update on its page in Settings › Machines, or run 'orchbee machine connect --install'.",
 	'terminal.projected.machine.reconnectingDescription':
 		"Orchbee lost contact with this terminal's machine and is reconnecting. Programs keep running there; anything you type until then isn't sent.",
 	'terminal.projected.machine.removed': 'Machine removed',
@@ -46,6 +52,11 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.machine.stoppedUnnamed': 'Stopped by its machine',
 	'terminal.projected.machine.stoppedUnnamedDescription':
 		'Their machine reclaimed these terminals, and the programs in them ended. A new terminal on that machine borrows it again.',
+	'terminal.projected.machine.update': 'Update',
+	'terminal.projected.machine.updateThisComputer': 'Update this computer',
+	'terminal.projected.machine.updating': 'Updating machine…',
+	'terminal.projected.machine.updatingDescription':
+		"Orchbee is updating this terminal's machine to this computer's version. Programs keep running there; anything you type until then isn't sent.",
 	'terminal.projected.runtime.givenUp': "Can't reconnect",
 	'terminal.projected.runtime.givenUpDescription':
 		"Programs keep running, but Orchbee can't reach them. Stop Session stops them; the next start reopens your layout.",

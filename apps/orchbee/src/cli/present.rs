@@ -1007,6 +1007,9 @@ fn status(
             TerminalRuntimeMachineState::Reconnecting => text.status_terminals_reconnecting,
             TerminalRuntimeMachineState::Disconnected => text.status_machine_disconnected,
             TerminalRuntimeMachineState::GivenUp => text.status_terminals_given_up,
+            TerminalRuntimeMachineState::Updating => text.status_machine_updating,
+            TerminalRuntimeMachineState::NeedsUpdate => text.status_machine_needs_update,
+            TerminalRuntimeMachineState::LocalNeedsUpdate => text.status_machine_local_needs_update,
         };
         let name = machine
             .label

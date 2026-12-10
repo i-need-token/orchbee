@@ -8,14 +8,20 @@ import styles from './ProjectedTerminalConnectionStatus.module.css';
 /**
  * Why a terminal shows no live attachment: its own attachment is `recovering` or `disconnected`, or
  * the Session's Server is `reconnecting` while it replaces a lost Worker, or `given-up` on it, or the
- * remote node of the `machine` it runs on serves none of its terminals, or that machine `stopped` it
- * for good, named as it is saved, or null where no name is known, or a person `removed` that machine
- * from the Session.
+ * remote node of the `machine` it runs on serves none of its terminals, with the update the row
+ * offers while that machine or this computer needs one, null where the window offers none, or that
+ * machine `stopped` it for good, named as it is saved, or null where no name is known, or a person
+ * `removed` that machine from the Session.
  */
 export type ProjectedTerminalConnectionState =
 	| { readonly kind: 'disconnected'; readonly onRetry: () => void }
 	| { readonly kind: 'given-up'; readonly onQuitAll: (() => void) | null }
-	| { readonly kind: 'machine'; readonly state: ProjectedTerminalMachineState }
+	| {
+			readonly kind: 'machine';
+			readonly onUpdate: (() => void) | null;
+			readonly onUpdateThisComputer: (() => void) | null;
+			readonly state: ProjectedTerminalMachineState;
+	  }
 	| { readonly kind: 'reconnecting' }
 	| { readonly kind: 'recovering' }
 	| { readonly kind: 'removed' }
@@ -27,10 +33,12 @@ interface ProjectedTerminalConnectionStatusProps {
 
 /**
  * The row across the top of a terminal that has no live attachment, with the action that answers it:
- * Retry for its own lost attachment, Quit All once the Server gave up. A Server or machine state also
- * says what happens to the programs and to what the person types, and a disconnected machine how to
- * connect it. A terminal its machine stopped names that machine and says that its program ended,
- * and one whose machine was removed says so.
+ * Retry for its own lost attachment, Quit All once the Server gave up, Update while its machine needs
+ * an update, and Update this computer while the machine's Orchbee is newer. A Server or machine state
+ * also says what happens to the programs and to what the person types, a disconnected machine how to
+ * connect it, and one that needs an update, or whose Orchbee is newer, how to update. A terminal its
+ * machine stopped names that machine and says that its program ended, and one whose machine was
+ * removed says so.
  */
 export function ProjectedTerminalConnectionStatus({
 	state,
@@ -82,6 +90,40 @@ export function ProjectedTerminalConnectionStatus({
 					description = intl.formatMessage(
 						projectedTerminalMessages.machineReconnectingDescription,
 					);
+					break;
+				case 'updating':
+					label = intl.formatMessage(projectedTerminalMessages.machineUpdating);
+					description = intl.formatMessage(projectedTerminalMessages.machineUpdatingDescription);
+					break;
+				case 'needs-update':
+					label = intl.formatMessage(projectedTerminalMessages.machineNeedsUpdate);
+					description = intl.formatMessage(projectedTerminalMessages.machineNeedsUpdateDescription);
+					action =
+						state.onUpdate === null ? null : (
+							<Button
+								data-slot='projected-terminal-update-machine'
+								onClick={state.onUpdate}
+								variant='outline'
+							>
+								{intl.formatMessage(projectedTerminalMessages.machineUpdate)}
+							</Button>
+						);
+					break;
+				case 'local-needs-update':
+					label = intl.formatMessage(projectedTerminalMessages.machineLocalNeedsUpdate);
+					description = intl.formatMessage(
+						projectedTerminalMessages.machineLocalNeedsUpdateDescription,
+					);
+					action =
+						state.onUpdateThisComputer === null ? null : (
+							<Button
+								data-slot='projected-terminal-update-this-computer'
+								onClick={state.onUpdateThisComputer}
+								variant='outline'
+							>
+								{intl.formatMessage(projectedTerminalMessages.machineUpdateThisComputer)}
+							</Button>
+						);
 					break;
 			}
 			break;

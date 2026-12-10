@@ -14,9 +14,10 @@ const MACHINES_MAX = 64;
 const STOPS_MAX = 1024;
 /**
  * Exact encoded bound of a `workbench.terminal-runtime.result` document: the envelope at its longest
- * spelling with 64 machines and 1024 stops, as the Rust binding declares it.
+ * spelling with 64 machines, each `local-needs-update`, and 1024 stops, as the Rust binding declares
+ * it.
  */
-export const WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES = 127_639;
+export const WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES = 128_023;
 
 const TerminalRuntimeMachineSchema = z
 	.strictObject({
@@ -24,8 +25,19 @@ const TerminalRuntimeMachineSchema = z
 		/**
 		 * `reconnecting` while the Server reaches the machine's node again, `disconnected` once a
 		 * person disconnected the machine, `given-up` once the Server stopped reaching the node.
+		 * To a Client whose handshake answer lists `terminal-runtime-machine-updates`, also
+		 * `updating` while Orchbee is installed there, `needs-update` while the machine's Orchbee is
+		 * older and nothing installs it by itself, and `local-needs-update` while it is newer than
+		 * this computer's.
 		 */
-		state: z.enum(['reconnecting', 'disconnected', 'given-up']),
+		state: z.enum([
+			'reconnecting',
+			'disconnected',
+			'given-up',
+			'updating',
+			'needs-update',
+			'local-needs-update',
+		]),
 	})
 	.readonly();
 

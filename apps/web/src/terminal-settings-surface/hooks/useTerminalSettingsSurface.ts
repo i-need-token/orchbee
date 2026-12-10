@@ -127,6 +127,10 @@ export function useTerminalSettingsSurface({
 		machinesReported,
 	);
 
+	// About checks, unless an update already waits there for the person to take.
+	const checkThisComputer = useMemoizedFn((): void => {
+		if ((about?.offer?.getSnapshot() ?? null) === null) about?.check?.start();
+	});
 	React.useEffect(() => {
 		if (!snapshot.open) return;
 		// A theme list returns to the Themes button that opened it, keeping the category and search.
@@ -154,8 +158,12 @@ export function useTerminalSettingsSurface({
 		}
 		if (landing === 'keyboard-shortcuts') setCategory('keyboard');
 		if (landing === 'machines') setCategory('machines');
+		if (landing === 'update-this-computer') {
+			setCategory('about');
+			checkThisComputer();
+		}
 		searchReference.current?.focus();
-	}, [snapshot.landing, snapshot.open]);
+	}, [checkThisComputer, snapshot.landing, snapshot.open]);
 
 	// Once the landing's category shows, its row takes focus and comes into view; a row the window
 	// does not show leaves focus in search.

@@ -1,0 +1,84 @@
+//! How the hub's notices name a machine's node while it serves none of the Session's terminals
+//! there: disconnected while a person disconnected the machine, updating while Orchbee is installed
+//! there, needs-update while the machine's Orchbee is older than this computer's and nothing
+//! installs it there by itself, local-needs-update while it is newer, and reconnecting otherwise. A
+//! node given up on stays so until a terminal created there reaches it, and a node that serves is
+//! not named.
+
+use crate::terminal_runtime::MachineRuntimeState;
+use orchbee_machine_protocol::hub::{MachineEvent, MachineState, NeedsUpdateCause};
+
+/// What the hub last said of one machine.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) struct Reading {
+    disconnected: bool,
+    update: Option<Update>,
+}
+
+/// Why a machine's lost node waits on an update.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Update {
+    /// Orchbee is being installed on the machine.
+    Installing,
+    /// The machine's Orchbee is older than this computer's, and a person installs it there.
+    Remote,
+    /// The machine's Orchbee is newer than this computer's.
+    Local,
+}
+
+impl Reading {
+    /// A machine a person disconnected, as a start the hub refused said.
+    pub(super) const DISCONNECTED: Self = Self {
+        disconnected: true,
+        update: None,
+    };
+
+    /// What `event` says of its machine. The hub installs on a Machine only when a person's
+    /// `connect` asks it, so one whose Orchbee is too old waits for that person.
+    pub(super) fn of(event: &MachineEvent) -> Self {
+        let update = match &event.state {
+            MachineState::Installing { .. } => Some(Update::Installing),
+            MachineState::NeedsUpdate {
+                cause: Some(NeedsUpdateCause::RemoteTooOld),
+            } => Some(Update::Remote),
+            MachineState::LocalNeedsUpdate => Some(Update::Local),
+            _ => None,
+        };
+        Self {
+            disconnected: event.state == MachineState::Disabled,
+            update,
+        }
+    }
+
+    /// How the machine's node is named once its channel ended.
+    pub(super) const fn lost(self) -> MachineRuntimeState {
+        match (self.disconnected, self.update) {
+            (true, _) => MachineRuntimeState::Disconnected,
+            (false, Some(Update::Installing)) => MachineRuntimeState::Updating,
+            (false, Some(Update::Remote)) => MachineRuntimeState::NeedsUpdate,
+            (false, Some(Update::Local)) => MachineRuntimeState::LocalNeedsUpdate,
+            (false, None) => MachineRuntimeState::Reconnecting,
+        }
+    }
+
+    /// How a node named `named` is named after this reading: a lost node follows it, one given up
+    /// on stays so, and one that serves stays unnamed.
+    pub(super) const fn follows(
+        self,
+        named: Option<MachineRuntimeState>,
+    ) -> Option<MachineRuntimeState> {
+        match named {
+            Some(MachineRuntimeState::GivenUp) | None => named,
+            Some(
+                MachineRuntimeState::Reconnecting
+                | MachineRuntimeState::Disconnected
+                | MachineRuntimeState::Updating
+                | MachineRuntimeState::NeedsUpdate
+                | MachineRuntimeState::LocalNeedsUpdate,
+            ) => Some(self.lost()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

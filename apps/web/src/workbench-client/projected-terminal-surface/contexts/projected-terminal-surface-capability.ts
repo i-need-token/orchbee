@@ -73,9 +73,28 @@ export type ProjectedTerminalRuntimeState = 'given-up' | 'reconnecting' | 'servi
 
 /**
  * Why the remote node of the machine a terminal runs on serves none of the Session's terminals: the
- * Server is `reconnecting` to it, a person `disconnected` the machine, or the Server `given-up`.
+ * Server is `reconnecting` to it, a person `disconnected` the machine, the Server `given-up`,
+ * Orchbee is `updating` there, the machine `needs-update` that nothing installs there by itself, or
+ * its Orchbee is newer, so this computer `local-needs-update`.
  */
-export type ProjectedTerminalMachineState = 'disconnected' | 'given-up' | 'reconnecting';
+export type ProjectedTerminalMachineState =
+	| 'disconnected'
+	| 'given-up'
+	| 'local-needs-update'
+	| 'needs-update'
+	| 'reconnecting'
+	| 'updating';
+
+/**
+ * What a terminal's status row offers while its machine or this computer needs an update: `update`
+ * asks for this computer's Orchbee on the machine a terminal runs on, as that machine's Update in
+ * Settings › Machines does, and `updateThisComputer` opens About, which checks for this computer's
+ * update unless one already waits there.
+ */
+export interface ProjectedTerminalMachineUpdates {
+	update(presentationId: TerminalPresentationId): void;
+	updateThisComputer(): void;
+}
 
 /**
  * How a machine stopped a terminal for good: its ID, and whether its person `reclaimed` the
@@ -110,6 +129,8 @@ export interface ProjectedTerminalSurfaceCapability {
 	 * Workbench would focus.
 	 */
 	readonly focusPresentation?: 'document' | 'workbench' | undefined;
+	/** The updates a terminal's status row offers; a window without it offers none. */
+	readonly machineUpdates?: ProjectedTerminalMachineUpdates | undefined;
 	readonly preferredLocales: readonly string[];
 	readonly platformEffects: ProjectedTerminalPlatformEffects;
 	readonly projectionClient: Pick<TerminalProjectionClient, 'open'>;

@@ -1014,7 +1014,10 @@ answer lists `terminal-runtime-machines`, a runtime also carries `machines`: eac
 remote node serves none of the Session's terminals there now, at most 64 and each named once,
 `reconnecting` while the Server reaches the node again, `disconnected` once a person disconnected
 the machine, or `given-up` once the Server stopped reaching the node until a terminal is next
-created there. A change of `machines` alone keeps the revision, which moves only with the state, so
+created there. To a Client whose answer also lists `terminal-runtime-machine-updates`, a machine may
+also be `updating` while Orchbee is installed there, `needs-update` while its Orchbee is older than
+this computer's and nothing installs it there by itself, or `local-needs-update` while its Orchbee
+is newer; any other Client reads each of them as `reconnecting`. A change of `machines` alone keeps the revision, which moves only with the state, so
 a State stream frame with a revision already read can carry new machines. To a Client whose answer
 lists `terminal-runtime-stops`, a runtime also carries `stops`: each Presentation whose terminal a
 machine stopped for good, at most 1,024 and each named once, with the `machine` whose remote node
@@ -1025,9 +1028,12 @@ revision as well. A Client sends the read
 only to a Server whose `client-server` answer lists the
 [`terminal-runtime` capability](../connection/README.md#generation-registry). The
 [shared corpus](v1/workbench-terminal-runtime-conformance-v1.json) checks closed shapes, the
-vocabulary and the revision bounds in Rust, TypeScript and JSON Schema; the request keeps the 16 KiB
-intent cap, and the result is bounded by its exact longest encoding, 127,639 bytes with 64 machines
-and 1,024 stops. The [Server](../../apps/orchbee-server/README.md#terminal-runtime) owns the
+vocabulary and the revision bounds in Rust, TypeScript and JSON Schema, and the
+[machine-updates corpus](v1/workbench-terminal-runtime-machine-updates-conformance-v1.json) the
+three update states; the request keeps the 16 KiB intent cap, and the result is bounded by its exact
+longest encoding, 128,023 bytes with 64 machines `local-needs-update` and 1,024 stops. Without
+`terminal-runtime-machine-updates` the longest answer stays within 127,639 bytes, the bound of the
+releases before it. The [Server](../../apps/orchbee-server/README.md#terminal-runtime) owns the
 state.
 
 ## Workspace idle reads

@@ -21,7 +21,9 @@ type CurrentRuntime = Extract<TerminalRuntimeOutcome, { readonly kind: 'current'
 export type ServerTerminalRuntimeState = CurrentRuntime['state'];
 /**
  * Why a machine's remote node serves none of the Session's terminals: `reconnecting` while the
- * Server reaches it again, `disconnected` while a person disconnected the machine, or `given-up`.
+ * Server reaches it again, `disconnected` while a person disconnected the machine, `given-up`,
+ * `updating` while Orchbee is installed there, `needs-update` while its Orchbee is older and nothing
+ * installs it by itself, or `local-needs-update` while it is newer than this computer's.
  */
 export type ServerTerminalMachineState = NonNullable<CurrentRuntime['machines']>[number]['state'];
 /**

@@ -5,15 +5,21 @@ fn terminal_runtime_shared_corpus_and_carrier_kinds() {
         "../../../schemas/workbench/v1/workbench-terminal-runtime-conformance-v1.json"
     ))
     .unwrap();
-    for (key, expected) in [("valid", true), ("invalid", false)] {
-        for case in corpus[key].as_array().unwrap() {
-            let bytes = serde_json::to_vec(&case["document"]).unwrap();
-            let actual = if case["direction"] == "request" {
-                parse_workbench_request(&bytes).is_ok()
-            } else {
-                parse_workbench_response(&bytes).is_ok()
-            };
-            assert_eq!(actual, expected, "{}", case["name"]);
+    let updates: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-terminal-runtime-machine-updates-conformance-v1.json"
+    ))
+    .unwrap();
+    for corpus in [&corpus, &updates] {
+        for (key, expected) in [("valid", true), ("invalid", false)] {
+            for case in corpus[key].as_array().unwrap() {
+                let bytes = serde_json::to_vec(&case["document"]).unwrap();
+                let actual = if case["direction"] == "request" {
+                    parse_workbench_request(&bytes).is_ok()
+                } else {
+                    parse_workbench_response(&bytes).is_ok()
+                };
+                assert_eq!(actual, expected, "{}", case["name"]);
+            }
         }
     }
     let document = |name: &str| {
@@ -61,7 +67,7 @@ fn terminal_runtime_longest_result_is_the_bound() {
                 "machines": (0..TERMINAL_RUNTIME_MACHINES_MAX)
                     .map(|index| serde_json::json!({
                         "machine": id(3, index),
-                        "state": "disconnected",
+                        "state": "local-needs-update",
                     }))
                     .collect::<Vec<_>>(),
                 "stops": (0..TERMINAL_RUNTIME_STOPS_MAX)

@@ -1491,9 +1491,9 @@ impl Drop for WorkbenchClientConnection<'_> {
 }
 
 /// What a Client can decode only when its handshake answer lists the capability of the same name:
-/// two `unavailable` reasons, a terminal runtime's machines and stops, a Panel's child terminals
-/// past the first 16, a control that focuses one exact terminal, a launch failure's cause, and a
-/// restore's hold of a terminal that had ended before the restart.
+/// two `unavailable` reasons, a terminal runtime's machines, their update states and stops, a
+/// Panel's child terminals past the first 16, a control that focuses one exact terminal, a launch
+/// failure's cause, and a restore's hold of a terminal that had ended before the restart.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -1504,6 +1504,9 @@ pub(crate) struct Naming {
     /// `terminal-runtime-machines`: the machines whose remote node serves none of the Session's
     /// terminals.
     pub(crate) runtime_machines: bool,
+    /// `terminal-runtime-machine-updates`: a machine whose node is lost while Orchbee is
+    /// installed there, or while it or this computer needs an update.
+    pub(crate) runtime_machine_updates: bool,
     /// `terminal-runtime-stops`: the Presentations whose terminal a machine stopped.
     pub(crate) runtime_stops: bool,
     /// `unbounded-child-terminals`: every child terminal of a Panel, however many it holds.
@@ -1552,7 +1555,9 @@ fn earlier_client_children(context: &mut orchbee_workbench_protocol::TerminalCon
 /// `terminal-limit-reached` and `no-compatible-worker` for `machine-disconnected`. Nothing was
 /// created either way, and no other outcome changes. One without `terminal-runtime-machines` or
 /// `terminal-runtime-stops` would refuse a terminal runtime that names machines or stops, so it
-/// reads the runtime without them. One without `unbounded-child-terminals` would refuse a
+/// reads the runtime without them. One without `terminal-runtime-machine-updates` would refuse a
+/// machine `updating`, `needs-update` or `local-needs-update`, so it reads each `reconnecting`,
+/// as its own release named that node. One without `unbounded-child-terminals` would refuse a
 /// projection whose Panel holds more than 16 child terminals, so it reads each Panel with only its
 /// first 16; a Panel's later children stay running, and they show in every Client that has it. One
 /// without `launch-failure-cause` would refuse a Presentation whose launch failure names its cause,
@@ -1652,6 +1657,12 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
             {
                 if !named.runtime_machines {
                     runtime.machines = None;
+                } else if !named.runtime_machine_updates
+                    && let Some(machines) = &mut runtime.machines
+                {
+                    for machine in machines {
+                        machine.state = machine.state.without_updates();
+                    }
                 }
                 if !named.runtime_stops {
                     runtime.stops = None;

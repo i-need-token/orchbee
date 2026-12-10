@@ -536,6 +536,52 @@ impl Locale {
         label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
     }
 
+    /// The state a terminal shows while Orchbee is installed on the machine it runs on, or while
+    /// that machine's Orchbee or this computer's needs an update, after its Tab's label when it has
+    /// one.
+    pub(crate) fn terminal_machine_update(
+        self,
+        label: Option<&str>,
+        update: MachineUpdate,
+    ) -> String {
+        let copy = self.status();
+        let state = match update {
+            MachineUpdate::Updating => copy.updating_machine,
+            MachineUpdate::Remote => copy.machine_needs_update,
+            MachineUpdate::Local => copy.local_needs_update,
+        };
+        label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
+    }
+
+    /// The status line's hint while the focused terminal's machine, saved as `machine`, or this
+    /// computer needs an update, longest form first: it names the key that opens Settings ›
+    /// Machines, whose page for that machine offers the update.
+    pub(crate) fn machine_update_notice(
+        self,
+        update: MachineUpdate,
+        machine: Option<&str>,
+    ) -> Vec<String> {
+        let key = super::MACHINES_KEY_SLOT;
+        let needs = match (self, update, machine) {
+            (_, MachineUpdate::Updating, _) => return Vec::new(),
+            (Self::EnUs, MachineUpdate::Remote, Some(machine)) => {
+                format!("{machine} needs update")
+            }
+            (Self::EnUs, MachineUpdate::Remote, None) => "Machine needs update".to_owned(),
+            (Self::EnUs, MachineUpdate::Local, _) => "This computer needs update".to_owned(),
+            (Self::ZhCn, MachineUpdate::Remote, Some(machine)) => {
+                format!("{machine} 需要更新")
+            }
+            (Self::ZhCn, MachineUpdate::Remote, None) => "机器需要更新".to_owned(),
+            (Self::ZhCn, MachineUpdate::Local, _) => "本机需要更新".to_owned(),
+        };
+        let machines = match self {
+            Self::EnUs => "Machines",
+            Self::ZhCn => "机器",
+        };
+        vec![format!("{needs} · {key} {machines}"), needs]
+    }
+
     /// The state a terminal shows once `machine` stopped it for good, as a reclaim there stops it,
     /// after its Tab's label when it has one; `machine` is the saved machine's name, `None` for
     /// one saved under no name this Client knows.
@@ -592,7 +638,9 @@ impl Locale {
 
     /// What it means for the programs and for what the person types while the node of the
     /// terminal's machine serves none of the Session's terminals: the Server reaches it again, a
-    /// person disconnected the machine, which the words say how to connect, or the Server gave up.
+    /// person disconnected the machine, which the words say how to connect, the Server gave up, or
+    /// the machine is being updated or it or this computer needs an update, which the words say
+    /// how to do.
     pub(crate) const fn terminal_machine_description(
         self,
         state: orchbee_workbench_protocol::TerminalRuntimeMachineState,
@@ -616,6 +664,24 @@ impl Locale {
             }
             (Self::ZhCn, State::GivenUp) => {
                 "Orchbee 已停止重新连接此终端所在的机器，无法连接那里的终端。在这台机器上新建终端时会再试一次。"
+            }
+            (Self::EnUs, State::Updating) => {
+                "Orchbee is updating this terminal's machine to this computer's version. Programs keep running there; anything you type until then isn't sent."
+            }
+            (Self::ZhCn, State::Updating) => {
+                "Orchbee 正在把此终端所在的机器更新到与本机相同的版本。程序会在那里继续运行；在此之前输入的内容不会发送。"
+            }
+            (Self::EnUs, State::NeedsUpdate) => {
+                "Orchbee on this terminal's machine is older than this computer's. Programs keep running there; anything you type isn't sent. To update it, select Update on its page in Settings › Machines, or run 'orchbee machine connect --install'."
+            }
+            (Self::ZhCn, State::NeedsUpdate) => {
+                "此终端所在机器上的 Orchbee 比本机的旧。程序会在那里继续运行；输入的内容不会发送。要更新它，请在 设置 › 机器 中打开它并点“更新”，或运行 ‘orchbee machine connect --install’。"
+            }
+            (Self::EnUs, State::LocalNeedsUpdate) => {
+                "Orchbee on this terminal's machine is newer than this computer's. Programs keep running there; anything you type isn't sent. To update this computer, open Settings › About › Updates."
+            }
+            (Self::ZhCn, State::LocalNeedsUpdate) => {
+                "此终端所在机器上的 Orchbee 比本机的新。程序会在那里继续运行；输入的内容不会发送。要更新本机，请打开 设置 › 关于 › 更新。"
             }
         }
     }
@@ -650,6 +716,33 @@ impl Locale {
 
     fn native_terminal_outcome_unknown(self, label: &str) -> String {
         format!("{label} · {}", self.outcome_unknown())
+    }
+}
+
+/// Why a terminal's machine waits on an update while its node serves none of the Session's
+/// terminals.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum MachineUpdate {
+    /// Orchbee is being installed there.
+    Updating,
+    /// Its Orchbee is older than this computer's, and nothing installs it there by itself.
+    Remote,
+    /// Its Orchbee is newer than this computer's.
+    Local,
+}
+
+impl MachineUpdate {
+    /// The update `state` names, if it names one.
+    pub(crate) const fn of(
+        state: orchbee_workbench_protocol::TerminalRuntimeMachineState,
+    ) -> Option<Self> {
+        use orchbee_workbench_protocol::TerminalRuntimeMachineState as State;
+        match state {
+            State::Updating => Some(Self::Updating),
+            State::NeedsUpdate => Some(Self::Remote),
+            State::LocalNeedsUpdate => Some(Self::Local),
+            State::Reconnecting | State::Disconnected | State::GivenUp => None,
+        }
     }
 }
 

@@ -482,8 +482,15 @@ export function useProjectedTerminalSurface(
 				? { kind: 'removed' }
 				: { kind: 'stopped', machine: runtimeSource?.getMachineLabel(stop.machine) ?? null };
 	} else if (projectable && !ended && machineState !== null) {
-		projectionState = machineState === 'reconnecting' ? 'recovering' : 'failed';
-		connectionStatus = { kind: 'machine', state: machineState };
+		projectionState =
+			machineState === 'reconnecting' || machineState === 'updating' ? 'recovering' : 'failed';
+		const updates = capability.machineUpdates;
+		connectionStatus = {
+			kind: 'machine',
+			onUpdate: updates === undefined ? null : () => updates.update(presentation.presentationId),
+			onUpdateThisComputer: updates === undefined ? null : () => updates.updateThisComputer(),
+			state: machineState,
+		};
 	} else if (currentRecovery?.kind === 'recovering') {
 		projectionState = 'recovering';
 		connectionStatus = { kind: 'recovering' };

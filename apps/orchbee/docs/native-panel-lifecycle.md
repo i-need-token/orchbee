@@ -300,6 +300,25 @@ terminal the status line shows the state:
 - `given-up`: `{label} · Can't reconnect`, once the Server stopped reaching the node; the
   description says that a new terminal on the machine tries again.
 
+To a Client whose handshake answer also lists `terminal-runtime-machine-updates`, the read names
+three more states, which any other Client reads as `reconnecting`:
+
+- `updating`: `{label} · Updating machine…`, while Orchbee is installed on the machine; the
+  description says that Orchbee is updating it to this computer's version and that the programs
+  keep running there.
+- `needs-update`: `{label} · Machine needs update`, while the machine's Orchbee is older than this
+  computer's and nothing installs it there by itself; the description says how to update it, with
+  Update in Settings › Machines or `orchbee machine connect --install`. The TUI's status line adds
+  `{machine} needs update · {key} Machines`, naming the key that opens Settings › Machines, and the
+  window's row offers Update, which asks for the install as that machine's Update does.
+- `local-needs-update`: `{label} · This computer needs update`, while the machine's Orchbee is
+  newer; the description says to update this computer in Settings › About › Updates. The TUI's
+  status line adds `This computer needs update · {key} Machines`, whose page for the machine offers
+  Update this computer, and the window's row offers Update this computer, which opens About and
+  checks, as that page's action does.
+
+The window's row shows the state without the Tab's label, as its other rows do.
+
 As while the Server replaces a Worker, keys typed there are dropped without a notice and never
 sent, and no automatic re-attach starts or spends its budget. Closing a Tab, Panel or the Workspace
 there asks first, since the Server cannot read its terminals, and once confirmed closes at once; the

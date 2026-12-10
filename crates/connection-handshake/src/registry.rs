@@ -55,6 +55,11 @@ pub const TERMINAL_RUNTIME_MACHINES: &str = "terminal-runtime-machines";
 /// Presentation whose terminal a machine stopped for good, such as one whose remote node that
 /// machine's person reclaimed. A Client without it reads the runtime without them.
 pub const TERMINAL_RUNTIME_STOPS: &str = "terminal-runtime-stops";
+/// The `client-server` capability before a Server's `workbench.terminal-runtime` answers name a
+/// machine `updating` while Orchbee is installed there, `needs-update` while its Orchbee is older
+/// and nothing installs it by itself, or `local-needs-update` while it is newer than this
+/// computer's. A Client without it reads `reconnecting` for each.
+pub const TERMINAL_RUNTIME_MACHINE_UPDATES: &str = "terminal-runtime-machine-updates";
 /// The `client-server` capability before a Client may send `workbench.update-check`, which asks the
 /// Session Server to run its automatic-update job now. A Client shows Check for updates as
 /// unavailable on a Session without it.
@@ -354,6 +359,7 @@ impl ConnectionKind {
                 TERMINAL_FOCUS,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
+                TERMINAL_RUNTIME_MACHINE_UPDATES,
                 TERMINAL_RUNTIME_MACHINES,
                 TERMINAL_RUNTIME_STOPS,
                 UNBOUNDED_CHILD_TERMINALS,
@@ -413,6 +419,7 @@ impl ConnectionKind {
                 TERMINAL_FOCUS,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
+                TERMINAL_RUNTIME_MACHINE_UPDATES,
                 TERMINAL_RUNTIME_MACHINES,
                 TERMINAL_RUNTIME_STOPS,
                 UNBOUNDED_CHILD_TERMINALS,

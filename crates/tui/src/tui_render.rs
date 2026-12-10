@@ -404,6 +404,11 @@ pub fn render_terminal_shell_with_resize<'a>(
                     }
                 };
             }
+            // The focused terminal's machine, or this computer, needs an update that Settings ›
+            // Machines offers.
+            if secondary_notice.is_empty() {
+                secondary_notice = native.machine_update_notice(locale);
+            }
             // A stopped Session's page says what became of its terminals, so their lost
             // connection names nothing.
             let status = if view.sessions.stopped() {

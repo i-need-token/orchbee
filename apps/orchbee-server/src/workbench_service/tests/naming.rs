@@ -24,6 +24,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         terminal_limit: true,
         machine_disconnected: true,
         runtime_machines: true,
+        runtime_machine_updates: true,
         runtime_stops: true,
         unbounded_children: true,
         terminal_focus: true,
@@ -132,6 +133,70 @@ fn a_runtime_names_machines_and_stops_only_to_a_client_that_negotiated_them() {
             )
         );
     }
+}
+
+/// A Client whose handshake answer lacks `terminal-runtime-machine-updates`, such as a
+/// 0.1.0-beta.30 one, refuses a machine `updating`, `needs-update` or `local-needs-update`, so it
+/// reads each `reconnecting` as its own release named that node; every other state, and a Client
+/// that lists it, reads as named.
+#[test]
+fn a_runtime_names_machine_updates_only_to_a_client_that_negotiated_them() {
+    use TerminalRuntimeMachineState as State;
+    let runtime = |states: &[State]| {
+        WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(TerminalRuntimeResult {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
+            session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
+            outcome: TerminalRuntimeOutcome::Current {
+                runtime: WorkbenchTerminalRuntime {
+                    revision: WorkbenchRevision::new(2),
+                    state: TerminalRuntimeState::Serving,
+                    machines: Some(
+                        states
+                            .iter()
+                            .zip(9_u128..)
+                            .map(|(state, id)| TerminalRuntimeMachine {
+                                machine: WorkbenchMachineId::parse(&format!("{id:032x}")).unwrap(),
+                                state: *state,
+                            })
+                            .collect(),
+                    ),
+                    stops: None,
+                },
+            },
+        }))
+    };
+    let named = [
+        State::Reconnecting,
+        State::Disconnected,
+        State::GivenUp,
+        State::Updating,
+        State::NeedsUpdate,
+        State::LocalNeedsUpdate,
+    ];
+    let older = [
+        State::Reconnecting,
+        State::Disconnected,
+        State::GivenUp,
+        State::Reconnecting,
+        State::Reconnecting,
+        State::Reconnecting,
+    ];
+    let machines = Naming {
+        runtime_machines: true,
+        ..Naming::default()
+    };
+    assert_eq!(
+        named_for_client(
+            runtime(&named),
+            Naming {
+                runtime_machine_updates: true,
+                ..machines
+            }
+        ),
+        runtime(&named)
+    );
+    assert_eq!(named_for_client(runtime(&named), machines), runtime(&older));
 }
 
 /// A Client whose handshake answer lacks `unbounded-child-terminals`, such as a 0.1.0-beta.27 one,

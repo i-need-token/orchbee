@@ -18,6 +18,12 @@ pub(crate) struct StatusText {
     pub(crate) machine_disconnected: &'static str,
     /// The Server gave up replacing a lost Worker, or reaching a machine's node.
     pub(crate) cant_reconnect: &'static str,
+    /// Orchbee is being installed on the focused terminal's machine.
+    pub(crate) updating_machine: &'static str,
+    /// The focused terminal's machine runs an older Orchbee that nothing installs by itself.
+    pub(crate) machine_needs_update: &'static str,
+    /// The focused terminal's machine runs a newer Orchbee than this computer.
+    pub(crate) local_needs_update: &'static str,
     pub(crate) terminal_exited: &'static str,
     pub(crate) resize_pending: &'static str,
     pub(crate) divider: &'static str,
@@ -52,6 +58,9 @@ const EN_US: StatusText = StatusText {
     reconnecting: "Reconnecting…",
     machine_disconnected: "Machine disconnected",
     cant_reconnect: "Can't reconnect",
+    updating_machine: "Updating machine…",
+    machine_needs_update: "Machine needs update",
+    local_needs_update: "This computer needs update",
     terminal_exited: "Terminal exited",
     resize_pending: "Resizing",
     divider: "Divider",
@@ -85,6 +94,9 @@ const ZH_CN: StatusText = StatusText {
     reconnecting: "正在重新连接…",
     machine_disconnected: "机器已断开",
     cant_reconnect: "无法重新连接",
+    updating_machine: "正在更新机器…",
+    machine_needs_update: "机器需要更新",
+    local_needs_update: "本机需要更新",
     terminal_exited: "终端已退出",
     resize_pending: "正在调整",
     divider: "分隔线",
@@ -162,6 +174,13 @@ pub(crate) enum PersistentStatus {
     MachineDisconnected,
     /// The Server stopped reaching the focused terminal's machine.
     MachineGivenUp,
+    /// Orchbee is being installed on the focused terminal's machine, whose node serves none of the
+    /// Session's terminals.
+    MachineUpdating,
+    /// The focused terminal's machine runs an older Orchbee that nothing installs there by itself.
+    MachineNeedsUpdate,
+    /// The focused terminal's machine runs a newer Orchbee than this computer.
+    LocalNeedsUpdate,
     TerminalEnded(super::TerminalEnd),
     /// The focused Panel is held by a restore because its terminal had ended before the restart;
     /// its placeholder offers the actions.

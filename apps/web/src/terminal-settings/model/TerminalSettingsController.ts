@@ -35,11 +35,13 @@ import type {
 
 /**
  * A Settings section that an opening asks to show first; a theme landing returns to that theme's
- * control, and a setting landing goes to that setting's row, as Search's does.
+ * control, and a setting landing goes to that setting's row, as Search's does. `update-this-computer`
+ * opens About and checks for this computer's update, as a machine's Update this computer does.
  */
 export type TerminalSettingsLanding =
 	| 'keyboard-shortcuts'
 	| 'machines'
+	| 'update-this-computer'
 	| { readonly colorTheme: TerminalColorTheme['polarity'] }
 	| { readonly setting: string };
 

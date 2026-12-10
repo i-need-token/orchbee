@@ -24,8 +24,9 @@ use orchbee_connection_handshake::{
     ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH,
     LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind,
     RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
-    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported,
-    WORKSPACE_GIT_CHANGES, encode_acceptor_frame, read_initiator_message,
+    TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
+    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKSPACE_GIT_CHANGES, encode_acceptor_frame,
+    read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -415,6 +416,9 @@ fn handle_candidate_control(
                 terminal_limit: answer.capabilities.contains(TERMINAL_LIMIT_REACHED),
                 machine_disconnected: answer.capabilities.contains(MACHINE_DISCONNECTED),
                 runtime_machines: answer.capabilities.contains(TERMINAL_RUNTIME_MACHINES),
+                runtime_machine_updates: answer
+                    .capabilities
+                    .contains(TERMINAL_RUNTIME_MACHINE_UPDATES),
                 runtime_stops: answer.capabilities.contains(TERMINAL_RUNTIME_STOPS),
                 unbounded_children: answer.capabilities.contains(UNBOUNDED_CHILD_TERMINALS),
                 terminal_focus: answer.capabilities.contains(TERMINAL_FOCUS),

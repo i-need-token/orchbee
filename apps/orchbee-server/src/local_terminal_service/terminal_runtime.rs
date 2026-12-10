@@ -5,7 +5,8 @@
 //! changed, so a slow Client receives the latest state rather than a backlog. The answer names the
 //! machines whose remote node serves no terminal and the stopped Presentations; the Client
 //! connection leaves each out for a Client whose handshake answer does not list
-//! `terminal-runtime-machines` or `terminal-runtime-stops`.
+//! `terminal-runtime-machines` or `terminal-runtime-stops`, and names a machine's update state
+//! `reconnecting` for one that does not list `terminal-runtime-machine-updates`.
 use super::LocalTerminalService;
 use crate::terminal_runtime::{MachineRuntimeState, TerminalRuntimeState as State};
 use orchbee_server::SessionChangeSignal;
@@ -57,6 +58,15 @@ impl LocalTerminalService {
                                         }
                                         MachineRuntimeState::GivenUp => {
                                             TerminalRuntimeMachineState::GivenUp
+                                        }
+                                        MachineRuntimeState::Updating => {
+                                            TerminalRuntimeMachineState::Updating
+                                        }
+                                        MachineRuntimeState::NeedsUpdate => {
+                                            TerminalRuntimeMachineState::NeedsUpdate
+                                        }
+                                        MachineRuntimeState::LocalNeedsUpdate => {
+                                            TerminalRuntimeMachineState::LocalNeedsUpdate
                                         }
                                     },
                                 })

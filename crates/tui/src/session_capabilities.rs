@@ -9,8 +9,9 @@ use orchbee_connection_handshake::{
     CURRENT_DIRECTORY_HOME, CapabilitySet, ENDED_BEFORE_RESTART, FILES, FILES_EDIT, FILES_HISTORY,
     FILES_SEARCH, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE,
     PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS,
-    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
+    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINE_UPDATES,
+    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK,
+    UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -98,6 +99,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     (TERMINAL_LIMIT_REACHED, &[]),
     // The terminal-runtime follower reads it itself: without it, the TUI keeps its own recovery.
     (TERMINAL_RUNTIME, &[]),
+    // The Server reads it itself: without it, a machine being updated or needing an update reads
+    // reconnecting, and the status line names no update.
+    (TERMINAL_RUNTIME_MACHINE_UPDATES, &[]),
     // The Server reads it itself: without it, the terminal runtime names no machine whose remote
     // node serves none of its terminals.
     (TERMINAL_RUNTIME_MACHINES, &[]),

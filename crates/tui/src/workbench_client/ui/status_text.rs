@@ -3,7 +3,7 @@
 
 use super::WorkbenchClientView;
 pub(crate) use crate::localization::PersistentStatus;
-use crate::localization::{Locale, WorkbenchClientNotice};
+use crate::localization::{Locale, MachineUpdate, WorkbenchClientNotice};
 use crate::workbench_state::workspace_setup::{LocationLabelStatus, SetupStatus};
 use orchbee_workbench_protocol::{
     PresentationHold, TerminalRuntimeMachineState, TerminalRuntimeState, TerminalRuntimeStopReason,
@@ -198,6 +198,9 @@ impl WorkbenchClientView<'_> {
                 TerminalRuntimeMachineState::Reconnecting => PersistentStatus::Reconnecting,
                 TerminalRuntimeMachineState::Disconnected => PersistentStatus::MachineDisconnected,
                 TerminalRuntimeMachineState::GivenUp => PersistentStatus::MachineGivenUp,
+                TerminalRuntimeMachineState::Updating => PersistentStatus::MachineUpdating,
+                TerminalRuntimeMachineState::NeedsUpdate => PersistentStatus::MachineNeedsUpdate,
+                TerminalRuntimeMachineState::LocalNeedsUpdate => PersistentStatus::LocalNeedsUpdate,
             })
         } else {
             None
@@ -320,7 +323,36 @@ impl WorkbenchClientView<'_> {
             TerminalRuntimeMachineState::GivenUp => {
                 locale.terminal_cant_reconnect(label.as_deref())
             }
+            TerminalRuntimeMachineState::Updating
+            | TerminalRuntimeMachineState::NeedsUpdate
+            | TerminalRuntimeMachineState::LocalNeedsUpdate => MachineUpdate::of(machine)
+                .map_or_else(String::new, |update| {
+                    locale.terminal_machine_update(label.as_deref(), update)
+                }),
         }
+    }
+
+    /// The status line's hint while the focused terminal's machine, or this computer, needs an
+    /// update, which names that machine and the key that opens Settings › Machines, longest form
+    /// first; none while nothing needs one, while it is being updated, or while the focused
+    /// terminal's status names something else: a retired connection, the Session's own state, or a
+    /// stop.
+    pub(crate) fn machine_update_notice(&self, locale: Locale) -> Vec<String> {
+        let Some((machine, update)) = self
+            .focused_runtime_machine()
+            .filter(|_| {
+                self.retirement().is_none()
+                    && self.terminal_runtime() == TerminalRuntimeState::Serving
+                    && self.focused_machine_stop().is_none()
+            })
+            .and_then(|named| Some((&named.machine, MachineUpdate::of(named.state)?)))
+        else {
+            return Vec::new();
+        };
+        let label = self
+            .machine_label(machine)
+            .map(|label| crate::terminal_text::sanitize_terminal_text(&label).into_owned());
+        locale.machine_update_notice(update, label.as_deref())
     }
 
     pub(crate) fn safe_tab_label(&self, locale: Locale) -> Option<String> {

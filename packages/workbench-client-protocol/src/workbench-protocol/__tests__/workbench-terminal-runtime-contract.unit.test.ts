@@ -30,7 +30,12 @@ const json = async (name: string) =>
 
 describe('Terminal runtime', () => {
 	it('shares strict documents and bounds with the independent Rust binding', async () => {
-		const corpus = corpusSchema.parse(await json('workbench-terminal-runtime-conformance-v1.json'));
+		const corpora = [
+			corpusSchema.parse(await json('workbench-terminal-runtime-conformance-v1.json')),
+			corpusSchema.parse(
+				await json('workbench-terminal-runtime-machine-updates-conformance-v1.json'),
+			),
+		];
 		const ajv = new Ajv2020({ allErrors: true, strict: false });
 		ajv.addFormat(
 			'orchbee-uint64',
@@ -44,14 +49,16 @@ describe('Terminal runtime', () => {
 				test.document,
 			).success;
 		const mismatches: string[] = [];
-		for (const test of corpus.valid) {
-			if (!binds(test)) mismatches.push(`${test.name}: binding refuses`);
-			if (!validate(test.document)) mismatches.push(`${test.name}: schema refuses`);
-		}
-		for (const test of corpus.invalid) {
-			if (binds(test)) mismatches.push(`${test.name}: binding admits`);
-			if (test.boundary === 'schema' && validate(test.document)) {
-				mismatches.push(`${test.name}: schema admits`);
+		for (const corpus of corpora) {
+			for (const test of corpus.valid) {
+				if (!binds(test)) mismatches.push(`${test.name}: binding refuses`);
+				if (!validate(test.document)) mismatches.push(`${test.name}: schema refuses`);
+			}
+			for (const test of corpus.invalid) {
+				if (binds(test)) mismatches.push(`${test.name}: binding admits`);
+				if (test.boundary === 'schema' && validate(test.document)) {
+					mismatches.push(`${test.name}: schema admits`);
+				}
 			}
 		}
 		expect(mismatches).toEqual([]);
@@ -74,7 +81,7 @@ describe('Terminal runtime', () => {
 					state: 'reconnecting',
 					machines: Array.from({ length: machines }, (_, index) => ({
 						machine: id(3n, index),
-						state: 'disconnected',
+						state: 'local-needs-update',
 					})),
 					stops: Array.from({ length: stops }, (_, index) => ({
 						presentationId: id(4n, index),

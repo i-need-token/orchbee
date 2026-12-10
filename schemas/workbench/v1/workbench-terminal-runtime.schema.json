@@ -53,8 +53,15 @@
 			"properties": {
 				"machine": { "$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId" },
 				"state": {
-					"$comment": "reconnecting: the node's link ended and the Server is reaching it again. disconnected: a person disconnected the machine. given-up: the Server stopped reaching the node until a terminal is next created there.",
-					"enum": ["reconnecting", "disconnected", "given-up"]
+					"$comment": "reconnecting: the node's link ended and the Server is reaching it again. disconnected: a person disconnected the machine. given-up: the Server stopped reaching the node until a terminal is next created there. Sent only to a Client whose handshake answer lists terminal-runtime-machine-updates, which any other reads as reconnecting: updating: Orchbee is being installed on the machine. needs-update: the machine's Orchbee is older than this computer's and nothing installs it there by itself. local-needs-update: the machine's Orchbee is newer than this computer's.",
+					"enum": [
+						"reconnecting",
+						"disconnected",
+						"given-up",
+						"updating",
+						"needs-update",
+						"local-needs-update"
+					]
 				}
 			}
 		}
