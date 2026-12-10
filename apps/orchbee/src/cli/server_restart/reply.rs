@@ -32,7 +32,9 @@ fn phase_token(phase: FailedPhase) -> &'static str {
 
 /// Renders one restart answer. `machines_pending` counts the managed machines still installing
 /// when the restart's wait for them ended, `None` when it did not wait. `interrupted` says Ctrl+C
-/// ended the wait: an in-progress result becomes `cancelled`, and a definitive result stands.
+/// ended the wait: an in-progress result becomes `cancelled`, and a definitive result stands. A
+/// command cancelled before its successor started is `cancelled` too, and its text says that
+/// nothing changed.
 pub(super) fn render(
     restart: Restart,
     machines_pending: Option<u32>,
@@ -40,6 +42,9 @@ pub(super) fn render(
     format: OutputFormat,
     locale: Locale,
 ) -> Output {
+    // The text tells a cancel that changed nothing from one that left the restart running; the
+    // document names both `cancelled`.
+    let unstarted = matches!(restart, Restart::Cancelled);
     let (outcome, reason, phase, status) = match restart {
         Restart::Restarted => ("restarted", None, None, 0),
         Restart::Refused(refusal) => {
@@ -50,6 +55,7 @@ pub(super) fn render(
         Restart::Failed(failed) => ("failed", None, Some(phase_token(failed)), 9),
         Restart::TimedOut if interrupted => ("cancelled", None, None, 130),
         Restart::TimedOut => ("timed-out", None, None, 7),
+        Restart::Cancelled => ("cancelled", None, None, 130),
     };
     let encoded = match format {
         OutputFormat::Json => {
@@ -67,9 +73,16 @@ pub(super) fn render(
                 "result": result,
             }))
         }
-        OutputFormat::Text => output::encode_text(
-            &CliText::new(locale).cli_server_restart_result(outcome, reason, phase),
-        ),
+        OutputFormat::Text => {
+            let said = if unstarted {
+                "cancelled-unstarted"
+            } else {
+                outcome
+            };
+            output::encode_text(
+                &CliText::new(locale).cli_server_restart_result(said, reason, phase),
+            )
+        }
     };
     match encoded {
         Ok(stdout) => Output {

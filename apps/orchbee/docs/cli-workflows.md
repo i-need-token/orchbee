@@ -121,9 +121,12 @@ workflow, in phase order:
    its `query` answer's `machine-updates` counts machines still queued or installing the version
    it follows, the command asks again once a second while any is, for at most 300 seconds, and text
    mode writes "Updating Orchbee on {n} machines…" to standard error whenever the count changes.
-   A signal ends this wait early and the restart goes ahead; a machine not finished is installed
-   when it comes back. The receipt's `machinesPending` is the count when the wait ended, or null
-   when it did not wait. The 150-second wait for the outcome starts after this one.
+   A machine not finished by then is installed when it comes back. Each ask is a look at the
+   Session, so a Session that changes meanwhile ends the command with nothing started: an endpoint
+   found gone is `not-running`, a Server of this build that another restart or start put there
+   answers `restarted`, and a Server of any other version is `busy`. The receipt's
+   `machinesPending` is the count when the wait ended, or null when it did not wait. The
+   150-second wait for the outcome starts after this one.
 2. Reserve: holding the Session's activation lock until it answers, so that no start runs beside
    the restart, the command creates this build's Server suspended (on Windows outside the caller's
    Job), records it in the Session record as the restart's successor with a fresh ticket and activation
@@ -163,8 +166,10 @@ workflow, in phase order:
   Session over or open it. A refusal, a failure in `check` and a timed-out wait count nothing.
 - The fixed 150-second deadline covers the whole command after any wait for managed machines; a
   timed-out wait (exit 7) leaves the restart running.
-- Ctrl+C stops the wait only (exit 130); the restart continues by itself, and its successor or the
-  running Server clears its entry.
+- Ctrl+C before the successor starts, during the wait for managed machines included, ends the
+  command as `cancelled` (exit 130) with nothing changed. Once the successor runs, Ctrl+C stops the
+  wait only (exit 130); the restart continues by itself, and its successor or the running Server
+  clears its entry.
 - A connected Client too old to come back to a new Server by itself refuses the restart (`clients`).
 - A running Server that cannot confirm the restart's successor entry in the Session record, or cannot
   open or end the successor and its Worker, refuses it as `not-recorded`; its `handover` diagnostic

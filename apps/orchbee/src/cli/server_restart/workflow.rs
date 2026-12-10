@@ -14,11 +14,14 @@
 //! the running Server is of another version, it first waits up to [`MACHINES`] while that Server
 //! says the Session's managed machines still install the version it follows, so they serve this
 //! build's Session once it takes over; a machine not finished by then is installed when it comes
-//! back.
+//! back. The wait watches that Server: a Session that stopped, or that another Server took over,
+//! meanwhile ends the restart without starting anything.
 
 use super::{DEADLINE, FailedPhase, Refusal, Restart};
 use crate::cli::console_interrupt::ArmedSignals;
-use orchbee_connection_handshake::{EnvironmentName, ProcessRole, ProcessState, QueryResult};
+use orchbee_connection_handshake::{
+    EnvironmentName, ProcessEntry, ProcessRole, ProcessState, QueryResult,
+};
 use orchbee_local_client_protocol::ConnectClientError;
 use orchbee_local_runtime::{
     Cohort, CohortArtifact, DataRoot, FallbackEvent, FallbackRecorder, LockAttempt,
@@ -73,8 +76,9 @@ pub(super) struct Restarted {
 
 /// Runs one restart: the first look at the Session, the wait for its managed machines, then the
 /// restart itself under [`DEADLINE`]. `progress` hears how many machines still install each time
-/// that count changes. A signal ends the machines' wait and the restart goes on; a later one ends
-/// the restart's wait as [`Restart::TimedOut`], which the caller reports as cancelled.
+/// that count changes. A signal before the successor starts ends the command as
+/// [`Restart::Cancelled`] with nothing changed; once it runs, a signal ends only the wait for it, as
+/// [`Restart::TimedOut`], which the caller reports as cancelled.
 pub(super) fn restart(signals: &mut ArmedSignals, progress: &mut dyn FnMut(u32)) -> Restarted {
     let mut machines_pending = None;
     let restart = restart_within(signals, progress, &mut machines_pending);
@@ -101,17 +105,23 @@ fn restart_within(
     let environment = orchbee_local_runtime::environment_name();
     match look(&session, &environment, deadline, Some(&mut *signals)) {
         Endpoint::Answered(answer) if answer.restart_keeps_terminals() == Some(true) => {
-            if let Some(pending) =
-                await_machines(&session, &environment, &answer, signals, progress)
-            {
-                *machines_pending = Some(pending);
-                deadline = Instant::now() + DEADLINE;
+            match await_machines(
+                &session,
+                &environment,
+                &answer,
+                signals,
+                progress,
+                machines_pending,
+            ) {
+                Ok(true) => deadline = Instant::now() + DEADLINE,
+                Ok(false) => {}
+                Err(ended) => return ended,
             }
         }
         Endpoint::Answered(_) | Endpoint::Predates => return Restart::SessionTooOld,
         Endpoint::Refused => return Restart::Refused(Refusal::Busy),
         Endpoint::Gone => return Restart::Refused(Refusal::NotRunning),
-        Endpoint::Cancelled => return Restart::TimedOut,
+        Endpoint::Cancelled => return Restart::Cancelled,
         // A Server may hold the endpoint without answering in time; the successor's Check asks it
         // again and decides, whatever its version.
         Endpoint::Silent => {}
@@ -128,7 +138,7 @@ fn restart_within(
         Err(refused) => return refused,
     };
     if cancelled(signals) {
-        return Restart::TimedOut;
+        return Restart::Cancelled;
     }
     let arguments = start.arguments(&session);
     #[cfg(windows)]
@@ -164,7 +174,7 @@ fn restart_within(
         Err(error) if error.kind() == io::ErrorKind::InvalidData => {
             return match look(&session, &environment, deadline, Some(&mut *signals)) {
                 Endpoint::Gone => Restart::Refused(Refusal::NotRunning),
-                Endpoint::Cancelled => Restart::TimedOut,
+                Endpoint::Cancelled => Restart::Cancelled,
                 Endpoint::Answered(answer) if ready(&answer) => Restart::Refused(Refusal::Records),
                 _ => Restart::Refused(Refusal::Busy),
             };
@@ -180,7 +190,7 @@ fn restart_within(
         Err(error) if error.kind() == io::ErrorKind::InvalidData => {
             return match look(&session, &environment, deadline, Some(&mut *signals)) {
                 Endpoint::Gone => Restart::Refused(Refusal::NotRunning),
-                Endpoint::Cancelled => Restart::TimedOut,
+                Endpoint::Cancelled => Restart::Cancelled,
                 Endpoint::Answered(answer) if ready(&answer) => Restart::Refused(Refusal::Records),
                 _ => Restart::Refused(Refusal::Busy),
             };
@@ -313,48 +323,77 @@ fn cancelled(signals: &mut ArmedSignals) -> bool {
 }
 
 /// Waits while the running Server, when it is of another version than this build, says managed
-/// machines are still queued or installing the version it follows: it asks once each
-/// [`MACHINES_ASK`] for at most [`MACHINES`], and a signal ends the wait early. `progress` hears the
-/// count whenever it changes. The machines still installing when the wait ended, or `None` when
-/// it did not wait; a Server that does not answer in time keeps the last count.
+/// machines are still queued or installing the version it follows: it looks at the Session once
+/// each [`MACHINES_ASK`] for at most [`MACHINES`], and `progress` hears the count whenever it
+/// changes. `pending` becomes the machines still installing when the wait ended, and stays `None`
+/// when it did not wait; a Server that does not answer in time keeps the last count. `Ok` says
+/// whether it waited. The Session changing under the wait ends the restart instead, as `Err`: an
+/// endpoint found gone is `not-running`, another Server of this build serving it already restarted
+/// it, a Server of any other version is `busy`, and a signal cancels the command; none started
+/// anything.
 fn await_machines(
     session: &Rendezvous,
     environment: &EnvironmentName,
     first: &QueryResult,
     signals: &mut ArmedSignals,
     progress: &mut dyn FnMut(u32),
-) -> Option<u32> {
-    let server = first
-        .processes()
-        .iter()
-        .find(|entry| entry.role == ProcessRole::Server)?;
+    pending: &mut Option<u32>,
+) -> Result<bool, Restart> {
+    let Some(server) = running_server(first) else {
+        return Ok(false);
+    };
     if server.product_version.as_str() == orchbee_local_runtime::PRODUCT_VERSION {
-        return None;
+        return Ok(false);
     }
-    let mut pending = crate::cli::server_query::machine_updates(first)
+    let Some(mut count) = crate::cli::server_query::machine_updates(first)
         .map(|updates| updates.pending)
-        .filter(|pending| *pending > 0)?;
-    progress(pending);
+        .filter(|count| *count > 0)
+    else {
+        return Ok(false);
+    };
+    *pending = Some(count);
+    progress(count);
     let began = Instant::now();
     let ends = began + MACHINES;
-    while waits_for_machines(pending, began, Instant::now()) {
+    while waits_for_machines(count, began, Instant::now()) {
         thread::sleep(MACHINES_ASK.min(ends.saturating_duration_since(Instant::now())));
         if cancelled(signals) {
-            break;
+            return Err(Restart::Cancelled);
         }
-        let Some(answer) = query(session, environment, ends, signals) else {
-            continue;
+        let answer = match look(session, environment, ends, Some(&mut *signals)) {
+            Endpoint::Answered(answer) => answer,
+            Endpoint::Gone => return Err(Restart::Refused(Refusal::NotRunning)),
+            Endpoint::Cancelled => return Err(Restart::Cancelled),
+            Endpoint::Refused | Endpoint::Predates | Endpoint::Silent => continue,
         };
+        if let Some(successor) = running_server(&answer).filter(|now| now.pid != server.pid) {
+            return Err(
+                if successor.product_version.as_str() == orchbee_local_runtime::PRODUCT_VERSION {
+                    Restart::Restarted
+                } else {
+                    Restart::Refused(Refusal::Busy)
+                },
+            );
+        }
         let now =
             crate::cli::server_query::machine_updates(&answer).map_or(0, |updates| updates.pending);
-        if now != pending {
-            pending = now;
-            if pending > 0 {
-                progress(pending);
+        if now != count {
+            count = now;
+            *pending = Some(count);
+            if count > 0 {
+                progress(count);
             }
         }
     }
-    Some(pending)
+    Ok(true)
+}
+
+/// The Server a `query` answer names.
+fn running_server(answer: &QueryResult) -> Option<&ProcessEntry> {
+    answer
+        .processes()
+        .iter()
+        .find(|entry| entry.role == ProcessRole::Server)
 }
 
 /// One `query` of the Session's Client endpoint; `None` when no Server answered in time or a

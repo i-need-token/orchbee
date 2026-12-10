@@ -273,6 +273,10 @@ impl super::CliText {
                 "Stopped waiting; the restart continues by itself."
             }
             (Locale::ZhCn, "cancelled", _, _) => "已停止等待；重启会自行继续。",
+            (Locale::EnUs, "cancelled-unstarted", _, _) => {
+                "Cancelled before the restart began; nothing changed."
+            }
+            (Locale::ZhCn, "cancelled-unstarted", _, _) => "已在重启开始前取消；没有任何改变。",
             (Locale::EnUs, _, _, _) => "The restart outcome is unknown.",
             (Locale::ZhCn, _, _, _) => "重启结果未知。",
         };

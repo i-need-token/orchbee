@@ -28,6 +28,8 @@ pub(super) enum Restart {
     Failed(FailedPhase),
     /// The fixed deadline elapsed; the restart may still finish by itself.
     TimedOut,
+    /// A signal ended the command before its successor started; nothing changed.
+    Cancelled,
 }
 
 /// Why a restart was refused before it changed anything.
@@ -58,7 +60,8 @@ pub(super) enum FailedPhase {
 
 /// `server restart` from the command line: one restart workflow under one fixed deadline, after a
 /// bounded wait for the Session's managed machines that text mode reports on standard error.
-/// Ctrl+C stops the wait only; the restart continues by itself.
+/// Ctrl+C before the successor starts ends the command with nothing changed; after, it stops the
+/// wait only, and the restart continues by itself.
 pub(crate) fn run(format: OutputFormat, locale: Locale) -> Output {
     if let Err(failure) = super::execution::admit(super::execution::Capability::ServerRestart) {
         return failure_output(failure, Some(format), locale);
