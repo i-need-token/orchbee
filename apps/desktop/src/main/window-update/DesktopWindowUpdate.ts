@@ -176,8 +176,12 @@ interface ServedPort {
  */
 export class DesktopWindowUpdate {
 	#checking = false;
+	/** How many connects reported their Session's answer; a move compares it to tell a later one. */
+	#connects = 0;
 	#disposed = false;
 	#focusSequence = 0;
+	/** The latest connect's Session answer, which decides again once a move that ran during it ends. */
+	#latest: ServerStartAnswer | null = null;
 	/** The latest watch of the moves off older Hosts: an earlier one ends at its next step. */
 	#movesWatch = 0;
 	#offer: string | null = null;
@@ -219,12 +223,16 @@ export class DesktopWindowUpdate {
 	 * read says otherwise.
 	 */
 	async moveSession(answer: ServerStartAnswer): Promise<void> {
+		this.#connects += 1;
+		this.#latest = answer;
 		const sessionVersion = answer.sessionVersion;
 		if (
 			sessionVersion === null ||
 			!isNewerProductVersion(this.#options.ownVersion, sessionVersion)
 		) {
 			if (sessionVersion === null) this.#left = null;
+			// A Host replacement asked for a move that no longer applies stops nothing.
+			if (this.#replacing?.kind === 'session') this.#replacing = undefined;
 			this.#setSession(null);
 			if (sessionVersion !== null) void this.#watchMoves();
 			return;
@@ -233,6 +241,7 @@ export class DesktopWindowUpdate {
 		// The restart's new Worker moves the terminals of older Hosts again.
 		this.#left = null;
 		this.#checking = true;
+		const connects = this.#connects;
 		try {
 			this.#setSession({ sessionVersion, state: 'updating' });
 			const restart = await this.#options
@@ -244,10 +253,10 @@ export class DesktopWindowUpdate {
 					this.#reportMachines,
 				)
 				.catch((): UpdateRestart => 'failed');
-			if (this.#disposed) return;
+			if (this.#disposed || this.#superseded(connects, restart)) return;
 			this.#settleSession(sessionVersion, restart);
 		} finally {
-			this.#checking = false;
+			this.#endMove(connects);
 		}
 	}
 
@@ -271,6 +280,9 @@ export class DesktopWindowUpdate {
 			const restart = await this.#options
 				.restartSession({ joins: false, sessionOlder: true }, this.#reportMachines)
 				.catch((): UpdateRestart => 'failed');
+			// A Session that runs this window's version or a newer one by now needs no restart: the
+			// start runs again and joins it.
+			if (restart === 'not-needed') return !this.#disposed;
 			const restarted = restart === 'restarted';
 			this.#options.recordEvent(
 				'info',
@@ -465,8 +477,9 @@ export class DesktopWindowUpdate {
 	}
 
 	/**
-	 * Whether `restart` moved the Session onto this window's version, recorded in the diagnostic log.
-	 * Otherwise the move is offered with why it waits; a move nothing asks for offers nothing.
+	 * Whether the move is over: `restart` moved the Session onto this window's version, recorded in
+	 * the diagnostic log, or found it there or on a newer one already. Otherwise the move is offered
+	 * with why it waits.
 	 */
 	#settleSession(sessionVersion: string, restart: UpdateRestart): boolean {
 		if (restart === 'restarted') {
@@ -476,7 +489,7 @@ export class DesktopWindowUpdate {
 		}
 		if (restart === 'not-needed') {
 			this.#setSession(null);
-			return false;
+			return true;
 		}
 		let state: Exclude<DesktopSessionUpdateState, 'updating'>;
 		if (restart === 'host-required') state = 'host-required';
@@ -490,6 +503,27 @@ export class DesktopWindowUpdate {
 	#setSession(session: SessionMove | null): void {
 		this.#session = session;
 		this.#publish();
+	}
+
+	/**
+	 * Whether a connect since the move that began after connect `connects` found the Session as it
+	 * runs now, as another Client's update or the move's own restart leaves it: then `restart` no
+	 * longer says what the move waits for, and only a restart is recorded; that connect's answer
+	 * decides again once the move ends.
+	 */
+	#superseded(connects: number, restart: UpdateRestart): boolean {
+		if (this.#connects === connects) return false;
+		if (restart === 'restarted') this.#options.recordEvent('info', 'session-update-restarted');
+		return true;
+	}
+
+	/** Ends a move that began after connect `connects`; the answer of a later one decides again. */
+	#endMove(connects: number): void {
+		this.#checking = false;
+		const latest = this.#latest;
+		if (this.#connects !== connects && latest !== null && !this.#disposed) {
+			void this.moveSession(latest);
+		}
 	}
 
 	/**
@@ -708,8 +742,8 @@ export class DesktopWindowUpdate {
 		if (replacing?.served !== served || this.#checking) return;
 		this.#replacing = undefined;
 		if (replacing.kind === 'session') {
-			// Declined, the move stays offered as it was.
-			if (confirmed) await this.#replaceHostForSession(served);
+			// Declined, the move stays offered as it was; a move no longer offered stops nothing.
+			if (confirmed && this.#session !== null) await this.#replaceHostForSession(served);
 			return;
 		}
 
@@ -743,12 +777,13 @@ export class DesktopWindowUpdate {
 	 */
 	async #requestSessionMove(served: ServedPort, sessionVersion: string): Promise<void> {
 		this.#checking = true;
+		const connects = this.#connects;
 		try {
 			this.#setSession({ sessionVersion, state: 'updating' });
 			const restart = await this.#options
 				.restartSession({ joins: true, sessionOlder: true }, this.#reportMachines)
 				.catch((): UpdateRestart => 'failed');
-			if (this.#disposed) return;
+			if (this.#disposed || this.#superseded(connects, restart)) return;
 			if (this.#settleSession(sessionVersion, restart) || !served.open) return;
 			if (restart === 'host-required') {
 				this.#replacing = { kind: 'session', served };
@@ -757,7 +792,7 @@ export class DesktopWindowUpdate {
 			}
 			served.port.postMessage({ type: 'desktop-window-update-waiting' });
 		} finally {
-			this.#checking = false;
+			this.#endMove(connects);
 		}
 	}
 

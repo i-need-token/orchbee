@@ -630,4 +630,29 @@ describe('DesktopWindowUpdate', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('offers no move once a connect finds the Session newer, whatever the earlier move answers late', async () => {
+		let answer: ((restart: UpdateRestart) => void) | undefined;
+		const restartSession = vi.fn<(request: UpdateRestartRequest) => Promise<UpdateRestart>>(
+			() =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+		);
+		const { update } = create({ active: null, restartSession });
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		void update.moveSession(runs('0.1.0'));
+		await settle();
+		expect(document.sent.at(-1)).toMatchObject({ offer: { kind: 'session', state: 'updating' } });
+		// Another Client moved the Session onto a newer version, which this window joined.
+		void update.moveSession(runs('0.3.0'));
+		answer?.({ kind: 'refused', reason: 'other' });
+		await settle();
+		expect(document.sent.at(-1)).toEqual({ offer: null, type: 'desktop-window-update-offered' });
+		// So no Update is offered that would move the Session back.
+		document.request('0.2.0');
+		await settle();
+		expect(restartSession).toHaveBeenCalledTimes(1);
+	});
 });

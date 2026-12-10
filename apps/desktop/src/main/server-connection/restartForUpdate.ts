@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process';
 
 import { z } from 'zod';
 
+import { isNewerProductVersion } from '../product-version';
+
 /** A tier read answers from the Server within seconds; this bounds one that hangs. */
 const STATUS_DEADLINE_MILLISECONDS = 15_000;
 /** How long `server restart` waits for managed machines before it restarts anyway. */
@@ -30,8 +32,10 @@ type RestartTier = z.infer<typeof RestartTierSchema>;
 
 const StatusDocumentSchema = z.looseObject({
 	result: z.looseObject({
+		clientVersion: z.string().optional(),
 		server: z.looseObject({
 			machineUpdates: z.looseObject({ pending: z.number().int().nonnegative() }).optional(),
+			processes: z.array(z.looseObject({ role: z.string(), version: z.string() })).optional(),
 			restart: RestartTierSchema.optional(),
 		}),
 	}),
@@ -39,12 +43,16 @@ const StatusDocumentSchema = z.looseObject({
 });
 
 /**
- * What the restart reads from `status server`: its tier, and how many machines it waits for, which
- * a read that failed does not know.
+ * What the restart reads from `status server`: whether the Session's Server runs the reading
+ * Client's version or a newer one, its tier, how many machines are still installing, and whether
+ * `server restart` waits for them, which only a Server of another version than that Client makes
+ * it do; a read that failed knows none of it.
  */
 interface RestartStatus {
+	readonly current: boolean;
 	readonly pending: number | undefined;
 	readonly restart: RestartTier | undefined;
+	readonly waits: boolean;
 }
 
 const RestartDocumentSchema = z.looseObject({
@@ -64,7 +72,9 @@ interface RestartRefused {
 
 /**
  * What the active version's Client did for a switch to it: `not-needed` when it joins the Session
- * and its restart tier asks for nothing, `restarted` when it restarted the Session's Server and
+ * and its restart tier asks for nothing, or when a Session known to run an older version already
+ * runs that Client's version or a newer one, as another Client's update leaves it, `restarted`
+ * when it restarted the Session's Server and
  * Worker, keeping every terminal, {@link RestartRefused} or `failed` when it could not, so the
  * update waits, or `host-required` when a Terminal Host must be replaced whose terminals that
  * version's Worker does not move, which no restart keeping its terminals can do: the person
@@ -103,13 +113,20 @@ export async function restartForUpdate(
 	{ joins, sessionOlder }: UpdateRestartRequest,
 	onMachines?: (pending: number) => void,
 ): Promise<UpdateRestart> {
-	const { pending, restart } = await readStatus(executable, sessionArguments, environment);
+	const { current, pending, restart, waits } = await readStatus(
+		executable,
+		sessionArguments,
+		environment,
+	);
+	// The move of an older Session ends where the Session already moved; a restart would move a
+	// newer one back.
+	if (sessionOlder && current) return 'not-needed';
 	const hosts = restart?.hosts ?? [];
 	if (hosts.some((host) => host.tier === 'required' && host.moves !== true)) return 'host-required';
 	const tierAsks = restart?.tier === 'recommended' || restart?.tier === 'required';
 	if (joins && !sessionOlder && !tierAsks) return 'not-needed';
 	const machines =
-		onMachines !== undefined && pending !== undefined && pending > 0
+		onMachines !== undefined && waits && pending !== undefined && pending > 0
 			? watchMachines(
 					pending,
 					async () => (await readStatus(executable, sessionArguments, environment)).pending,
@@ -135,7 +152,7 @@ function refusalReason(reason: string | undefined): RestartRefused['reason'] {
 	return reason === 'background-programs' || reason === 'clients' ? reason : 'other';
 }
 
-/** The tier and the machines `status server` names; a read that fails knows neither. */
+/** What `status server` names for the restart; a read that fails knows none of it. */
 async function readStatus(
 	executable: string,
 	sessionArguments: readonly string[],
@@ -148,9 +165,18 @@ async function readStatus(
 		STATUS_DEADLINE_MILLISECONDS,
 	);
 	const answer = StatusDocumentSchema.safeParse(document);
-	if (!answer.success) return { pending: undefined, restart: undefined };
-	const { machineUpdates, restart } = answer.data.result.server;
-	return { pending: machineUpdates?.pending ?? 0, restart };
+	if (!answer.success) {
+		return { current: false, pending: undefined, restart: undefined, waits: false };
+	}
+	const { clientVersion, server } = answer.data.result;
+	const running = server.processes?.find((process) => process.role === 'server');
+	const current =
+		clientVersion !== undefined &&
+		running !== undefined &&
+		(running.version === clientVersion || isNewerProductVersion(running.version, clientVersion));
+	const waits =
+		clientVersion !== undefined && running !== undefined && running.version !== clientVersion;
+	return { current, pending: server.machineUpdates?.pending ?? 0, restart: server.restart, waits };
 }
 
 /**

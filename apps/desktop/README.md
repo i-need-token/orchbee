@@ -282,7 +282,8 @@ document's connection as any Server end does, and the window reloads once the ne
 Session, as [Server connection](#server-connection) describes.
 
 This restart, and a window switch's, first waits up to five minutes while the Session's managed
-machines install the version. Main reads how many still do from `status server`'s `machineUpdates`
+machines install the version, when the Session's Server runs another version than the Client that
+restarts it. Main reads how many still do from `status server`'s `machineUpdates`
 every two seconds and sends the count over each document's window-update port. The page's notice
 says Updating Orchbee on {n} machines… until none does; a move's notice then says again that the
 Session is updating.
@@ -297,6 +298,13 @@ the Session on this version with every terminal restarted. A newer window versio
 offered, takes Update's place. The diagnostic log records each outcome as
 `session-update-restarted`, `session-update-waiting`, `session-update-refused`, or
 `session-update-host-replaced`.
+
+Another Client, such as a TUI of another version, may move the Session meanwhile. Each move
+therefore first reads `status server`, and one that finds the Session's Server on the window's
+version or a newer one restarts nothing, so no press moves a newer Session back. A move's answer
+that arrives after a later connect found the Session as it now runs changes no offer: once the
+move ends, that connect's Session decides again, and a Host replacement asked for a move no longer
+offered stops nothing.
 
 A Session that runs the window's version can still run terminals on a Terminal Host of an older
 version, which its Worker moves one at a time; a move that fails and is undone skips only that
