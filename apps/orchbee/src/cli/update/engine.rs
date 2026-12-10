@@ -9,13 +9,13 @@ use super::{
     feed::Feed,
     install::{self, Activation, Completion, Probe, Standing, Stored},
     manifest::{self, Release},
-    path_step,
+    path_step, retention,
     signature::{self, Refusal, TrustedKey, TrustedManifest},
     window,
 };
-use crate::cli::configuration;
-use orchbee_local_runtime::UpdateChannel;
-use orchbee_release_records::Entry;
+use crate::{cli::configuration, release_store::ReleaseStore};
+use orchbee_local_runtime::{UpdateChannel, automatic_updates_live};
+use orchbee_release_records::{Entry, Pointer};
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -531,19 +531,7 @@ pub(super) fn install_received(
     context: &mut Context,
     report: &mut Report,
 ) -> Result<(), Error> {
-    context.check()?;
-    report.phase = "copy";
-    let source = Source::release_directory(directory)?;
-    directory_files(release);
-    let path = install::publish(
-        root,
-        &source,
-        release,
-        signature,
-        install::version_probe,
-        context,
-        report,
-    )?;
+    let path = publish_received(root, directory, release, signature, context, report)?;
     report.phase = "activate";
     path_step::refresh_launcher(root, &release.version)?;
     install::activate(
@@ -560,6 +548,65 @@ pub(super) fn install_received(
     )?;
     report.phase = "complete";
     Ok(())
+}
+
+/// Publishes the release a machine link delivered into `directory` beside the store's active
+/// version, which orders above it, for the nodes of the hub that sent it: publication checks every
+/// file again, runs the Client's version check and leaves the version's publication mark, which
+/// keeps it until a node starts from it. Nothing becomes active, and the launcher, the PATH and the
+/// ready record stay as they were. Retention then runs as after a completion, so a version an
+/// earlier hub put here goes once nothing runs from it.
+///
+/// # Errors
+/// Returns the first refusal or failure of publication; `report` keeps the phase and every
+/// committed effect.
+pub(super) fn stage_received(
+    root: &Path,
+    directory: &Path,
+    release: &mut Release,
+    signature: &[u8],
+    context: &mut Context,
+    report: &mut Report,
+) -> Result<(), Error> {
+    publish_received(root, directory, release, signature, context, report)?;
+    // A store another writer holds, or one without a readable pointer, keeps everything until the
+    // next completion.
+    if automatic_updates_live()
+        && let Ok(store) = ReleaseStore::acquire(root)
+        && let Some(pointer) = store
+            .pointer()
+            .ok()
+            .flatten()
+            .and_then(|bytes| Pointer::parse(&bytes))
+    {
+        retention::remove_unused(&store, &pointer);
+    }
+    report.phase = "complete";
+    Ok(())
+}
+
+/// Publishes the release a machine link delivered into `directory` as `versions/<version>`.
+fn publish_received(
+    root: &Path,
+    directory: &Path,
+    release: &mut Release,
+    signature: &[u8],
+    context: &mut Context,
+    report: &mut Report,
+) -> Result<PathBuf, Error> {
+    context.check()?;
+    report.phase = "copy";
+    let source = Source::release_directory(directory)?;
+    directory_files(release);
+    install::publish(
+        root,
+        &source,
+        release,
+        signature,
+        install::version_probe,
+        context,
+        report,
+    )
 }
 
 /// A release directory holds every file at its path, so no download location is consulted.

@@ -294,15 +294,15 @@ channels without waiting for it.
 | `relay`          | [Relay members](#relay-channel)         | Bytes for one command of the node               | Bytes from that command                              | None             |
 | `files`          | [Relay members](#relay-channel)         | Bytes for the node's File Bar process           | The endpoint's address, then bytes from that process | None             |
 
-| Kind             | `close` outcomes (_grow_, fallback `unknown`)                                                                                                                                   | `reset` reasons of its own                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `session`        | `ended`, `failed`                                                                                                                                                               | `session-not-running`, `invalid-session`, `unavailable` |
-| `route`          | `replied`                                                                                                                                                                       | `too-large`                                             |
-| `ensure-session` | `ready` with boolean `started`, `failed`, `unknown`                                                                                                                             | `invalid-session`                                       |
-| `install`        | `installed`, `present`, `verification-failed`, `platform-mismatch`, `foreign-architecture`, `downgrade`, `store-unwritable`, `disk-full`, `in-use`, `busy`, `failed`, `unknown` | `too-large`                                             |
-| `node`           | `ended`, `failed`                                                                                                                                                               | `version-mismatch`, `reclaimed`                         |
-| `relay`          | `ended`, `failed`                                                                                                                                                               | None                                                    |
-| `files`          | `ended`, `failed`                                                                                                                                                               | None                                                    |
+| Kind             | `close` outcomes (_grow_, fallback `unknown`)                                                                                                                                             | `reset` reasons of its own                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `session`        | `ended`, `failed`                                                                                                                                                                         | `session-not-running`, `invalid-session`, `unavailable` |
+| `route`          | `replied`                                                                                                                                                                                 | `too-large`                                             |
+| `ensure-session` | `ready` with boolean `started`, `failed`, `unknown`                                                                                                                                       | `invalid-session`                                       |
+| `install`        | `installed`, `present`, `beside`, `verification-failed`, `platform-mismatch`, `foreign-architecture`, `downgrade`, `store-unwritable`, `disk-full`, `in-use`, `busy`, `failed`, `unknown` | `too-large`                                             |
+| `node`           | `ended`, `failed`                                                                                                                                                                         | `version-mismatch`, `reclaimed`                         |
+| `relay`          | `ended`, `failed`                                                                                                                                                                         | None                                                    |
+| `files`          | `ended`, `failed`                                                                                                                                                                         | None                                                    |
 
 - **`session`.** The helper connects to the Client endpoint of that Session of its own user and
   environment and sends `accept` once connected. It relays bytes unread in both directions; the
@@ -348,17 +348,22 @@ The opener's data is a sequence of records, without padding:
   `files` counts the listed files only.
 - The helper verifies the signature with the keys its own build trusts, the release keys in a
   release build and the test key in a development or test build, before it accepts the third
-  record. It verifies each file's size and digest as it completes, and publishes and activates the
-  version only after the opener's `end`. Nothing it received is usable before that.
+  record. It verifies each file's size and digest as it completes, and publishes the version, and
+  activates it unless the store's active version is higher, only after the opener's `end`. Nothing
+  it received is usable before that.
 - An `open` beyond a bound gets `reset` with `too-large`, and one the helper cannot serve
   `unavailable`. Records that are malformed, exceed what `open` declared, or disagree with the
   manifest end the channel with `verification-failed`.
-- `present` means that version is already the active one and was left untouched. `downgrade` means
-  the store's active version is higher. `in-use` means another build of the same development or
-  test version holds that version's folder, as a file open inside it does on Windows, so it cannot
-  be replaced. `busy` means another install or update holds the store's lock, and nothing was
-  received; a helper of 0.1.0-beta.30 or earlier closes such a channel with `failed`. A reset, a
-  failed outcome, or a lost link leaves no usable partial version.
+- `present` means that version is already the active one and was left untouched. `beside` means
+  the store's active version is higher and stays active, and the version is published beside it
+  for the opener's hub to run its own nodes from; the store removes it as it removes any version
+  nothing runs from. A helper of 0.1.0-beta.30 or earlier refuses such a version with
+  `downgrade`, which otherwise means that a higher version became active while the version was
+  published. `in-use` means another build of the same development or test version holds that
+  version's folder, as a file open inside it does on Windows, so it cannot be replaced. `busy`
+  means another install or update holds the store's lock, and nothing was received; a helper of
+  0.1.0-beta.30 or earlier closes such a channel with `failed`. A reset, a failed outcome, or a
+  lost link leaves no usable partial version.
 - The channel may open on any link whose `facts` say `install` is available, also on one whose
   helper serves `node`, `relay` or `files` channels at the same time; those channels go on
   meanwhile. A link serves one `install` channel at a time.

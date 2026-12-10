@@ -3,8 +3,9 @@
 //! release contents, validation, the meaning of both records and which versions to keep; this owner
 //! serializes writers, publishes whole version directories, replaces either record atomically,
 //! keeps a publication mark `versions/.pending-<version>` while a published version waits for its
-//! completion, cleans its own stage, and removes a version the caller names by moving it aside as
-//! `.remove-<process>-<number>` before deleting it, so `versions/` only ever holds whole versions. Besides those names it opens only the `.stage-*` and
+//! completion or first use, cleans its own stage, and removes a version the caller names by
+//! moving it aside as `.remove-<process>-<number>` before deleting it, so `versions/` only ever
+//! holds whole versions. Besides those names it opens only the `.stage-*` and
 //! `.remove-*` folders writers leave, and a folder its caller names for removal the same way, so a
 //! folder another installer keeps in the root, such as `desktop`, is never read; the window part
 //! opens `desktop` as a store root of its own. A stage
@@ -102,9 +103,10 @@ impl ReleaseStore {
         self.lock.remove(READY)
     }
     /// Marks `versions/<version>` as published for a completion or a ready record that has not
-    /// been written yet: `versions/.pending-<version>`, a fresh empty file whose time the store's
-    /// cleanup reads, so a version another writer's cleanup meets between its publication and its
-    /// completion is kept for [`PENDING_BOUND`]. Best effort: a version without its mark is no
+    /// been written yet, or a node that has not started from it: `versions/.pending-<version>`, a
+    /// fresh empty file whose time the store's cleanup reads, so a version another writer's cleanup
+    /// meets between its publication and its completion or first use is kept for
+    /// [`PENDING_BOUND`]. Best effort: a version without its mark is no
     /// worse off than before marks existed.
     pub(crate) fn mark_pending(&self, version: &str) {
         let Ok(mark) = self.pending_mark(version) else {

@@ -157,6 +157,9 @@ pub enum Outcome {
     Installed,
     /// `install`: the release was already the active version and was left untouched.
     Present,
+    /// `install`: the store's active version is higher and stays active; the release is stored
+    /// beside it for the sending hub's nodes alone.
+    Beside,
     /// `install`: a record was malformed, exceeded what `open` declared, or disagreed with the
     /// signed manifest, or the signature did not verify.
     VerificationFailed,
@@ -164,7 +167,7 @@ pub enum Outcome {
     PlatformMismatch,
     /// `install`: the store holds a release for another architecture.
     ForeignArchitecture,
-    /// `install`: the store's active version is higher.
+    /// `install`: the store's active version became higher while the release was published.
     Downgrade,
     /// `install`: the store could not be written.
     StoreUnwritable,
@@ -180,13 +183,14 @@ pub enum Outcome {
     Unknown,
 }
 
-const OUTCOME_NAMES: [&str; 15] = [
+const OUTCOME_NAMES: [&str; 16] = [
     "ended",
     "failed",
     "replied",
     "ready",
     "installed",
     "present",
+    "beside",
     "verification-failed",
     "platform-mismatch",
     "foreign-architecture",
@@ -487,6 +491,7 @@ impl Codec for Link {
             ("replied", None) => Ok(Outcome::Replied),
             ("installed", None) => Ok(Outcome::Installed),
             ("present", None) => Ok(Outcome::Present),
+            ("beside", None) => Ok(Outcome::Beside),
             ("verification-failed", None) => Ok(Outcome::VerificationFailed),
             ("platform-mismatch", None) => Ok(Outcome::PlatformMismatch),
             ("foreign-architecture", None) => Ok(Outcome::ForeignArchitecture),
@@ -507,6 +512,7 @@ impl Codec for Link {
             Outcome::Ready { started } => ("ready", Some(*started)),
             Outcome::Installed => ("installed", None),
             Outcome::Present => ("present", None),
+            Outcome::Beside => ("beside", None),
             Outcome::VerificationFailed => ("verification-failed", None),
             Outcome::PlatformMismatch => ("platform-mismatch", None),
             Outcome::ForeignArchitecture => ("foreign-architecture", None),
@@ -546,6 +552,7 @@ impl Codec for Link {
                     ChannelKind::Install,
                     Outcome::Installed
                         | Outcome::Present
+                        | Outcome::Beside
                         | Outcome::VerificationFailed
                         | Outcome::PlatformMismatch
                         | Outcome::ForeignArchitecture

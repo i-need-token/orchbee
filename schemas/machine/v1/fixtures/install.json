@@ -64,6 +64,13 @@
 			"payload": "{\"outcome\":\"present\"}"
 		},
 		{
+			"name": "link-close-beside",
+			"connection": "machine-link",
+			"direction": "acceptor",
+			"kind": "close",
+			"payload": "{\"outcome\":\"beside\"}"
+		},
+		{
 			"name": "link-close-verification-failed",
 			"connection": "machine-link",
 			"direction": "acceptor",

@@ -1,7 +1,8 @@
 //! A release another computer sends over a machine link: its files arrive one after another in a
 //! private folder under the store's download lock, and the folder then installs as `install`
-//! installs a release directory, verified with this build's keys, without the PATH step and never
-//! below the active version. A development or test build replaces a version of its own number
+//! installs a release directory, verified with this build's keys, without the PATH step. A release
+//! below the active version is published beside it and never becomes active, for the nodes of the
+//! hub that sent it. A development or test build replaces a version of its own number
 //! that another build of the same environment published. The machine schema's install channel
 //! owns the records and outcomes; the link helper reads the records and checks each file as it
 //! completes.
@@ -73,6 +74,8 @@ pub(in crate::cli) enum Settled {
     Installed,
     /// It already was, and the store was left untouched.
     Present,
+    /// It is stored beside the active version, which is higher and stays active.
+    Beside,
 }
 
 /// What the channel's `open` declared.
@@ -115,6 +118,8 @@ struct Admitted {
     signature: Vec<u8>,
     /// A development or test build holds another build of this version, which goes first.
     replaces: bool,
+    /// The active version is higher, so the release is only published beside it.
+    beside: bool,
 }
 
 impl Reception {
@@ -164,9 +169,9 @@ impl Reception {
     ///
     /// # Errors
     /// `platform-mismatch` for a release of another platform, `verification-failed` for a
-    /// signature, manifest or declaration that does not hold, `foreign-architecture`,
-    /// `downgrade` below the active version, and `failed` for a version held after a failed move
-    /// or a release build's other manifest under the same version.
+    /// signature, manifest or declaration that does not hold, `foreign-architecture`, and `failed`
+    /// for a version held after a failed move or a release build's other manifest under the same
+    /// version. A release below the active version is admitted to be published beside it.
     pub(in crate::cli) fn admit(
         &mut self,
         manifest: &[u8],
@@ -196,19 +201,20 @@ impl Reception {
         {
             return Err(Refusal::VerificationFailed);
         }
-        match install::admit_store(
+        let beside = match install::admit_store(
             &self.root,
             &release.version,
             &release.identity,
             &mut self.report,
         ) {
-            Ok(Standing::Admitted) => {}
+            Ok(Standing::Admitted) => false,
             Ok(Standing::Active) => return Ok(Admission::Settled(Settled::Present)),
-            Ok(Standing::Lower) => return Err(Refusal::Downgrade),
+            // The hub that sends a version below the active one runs it for its own nodes alone.
+            Ok(Standing::Lower) => true,
             Ok(Standing::Held) => return Err(Refusal::Failed),
             Err(Error::OtherArchitecture) => return Err(Refusal::ForeignArchitecture),
             Err(_) => return Err(Refusal::Failed),
-        }
+        };
         if !install::programs_fit(&self.root, &release.version) {
             return Err(Refusal::StoreUnwritable);
         }
@@ -241,6 +247,7 @@ impl Reception {
             release,
             signature,
             replaces,
+            beside,
         });
         Ok(Admission::Receive(expected))
     }
@@ -268,8 +275,9 @@ impl Reception {
     }
 
     /// Installs the received release once every listed file arrived: publication verifies each
-    /// file again and runs the received Client's version check, and activation moves the pointer.
-    /// The folder is emptied either way.
+    /// file again and runs the received Client's version check, and activation moves the pointer,
+    /// except for a release below the active version, which stays published beside it. The folder
+    /// is emptied either way.
     ///
     /// # Errors
     /// The refusal the failure reads as; `in-use` when a development or test version to replace
@@ -287,6 +295,7 @@ impl Reception {
             mut release,
             signature,
             replaces,
+            beside,
         } = admitted;
         self.context.deadline = Instant::now() + FINISH;
         if replaces {
@@ -294,6 +303,18 @@ impl Reception {
             store
                 .remove_version(&release.version)
                 .map_err(|_| Refusal::InUse)?;
+        }
+        if beside {
+            engine::stage_received(
+                &self.root,
+                &self.folder,
+                &mut release,
+                &signature,
+                &mut self.context,
+                &mut self.report,
+            )
+            .map_err(|error| refusal(error, &self.context))?;
+            return Ok(Settled::Beside);
         }
         // The received Client's own code moves the pointer: this build in process when it is the
         // received version, as a development build's completion helper refuses to run.

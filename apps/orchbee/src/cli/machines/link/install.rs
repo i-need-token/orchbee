@@ -1,8 +1,9 @@
 //! The `install` channel's worker: it reads the hub's release records as they arrive, keeps the
 //! manifest and its signature document, writes each listed file into the reception's folder while
 //! checking its path, size and digest against the manifest, and after the opener's `end` has the
-//! release installed and closes the channel with the outcome. Credit for received bytes returns
-//! only once they are written, so the hub's window bounds what this end holds.
+//! release installed, or published beside a higher active version, and closes the channel with
+//! the outcome. Credit for received bytes returns only once they are written, so the hub's window
+//! bounds what this end holds.
 
 use super::state::{Shared, Step, next};
 use crate::cli::update::{
@@ -95,6 +96,7 @@ const fn installed(settled: ReceivedSettled) -> link::Outcome {
     match settled {
         ReceivedSettled::Installed => link::Outcome::Installed,
         ReceivedSettled::Present => link::Outcome::Present,
+        ReceivedSettled::Beside => link::Outcome::Beside,
     }
 }
 
