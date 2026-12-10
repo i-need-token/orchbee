@@ -10,14 +10,18 @@ top = '─{20,}'
 name = "bash"
 kind = "command"
 accept = "enter"
-# The rows under the title are the optional auto-mode tip and the model's description. A row
-# with a symbol Claude Code does not use there fails the match; a warning in words is a marker.
-danger = '(?i)danger|warning|caution|destructive|unsafe|irreversible|permanent|cannot be undone'
+# The rows under the title are the optional auto-mode tip and the model's description, which
+# Claude Code writes in the person's language. A row there reads only with letters, digits,
+# spaces, common ASCII and typographic punctuation, and the punctuation of CJK text, its
+# full-width forms included. Any other character fails the match: no box-drawing character and
+# no glyph of the dialog's own, such as its `❯` and `·`, can stand there. A warning in words, in
+# English, Chinese, Japanese or Korean, is a marker.
+danger = '(?i)danger|warning|caution|destructive|unsafe|irreversible|permanent|cannot be undone|危险|危險|危険|警告|注意|小心|谨慎|謹慎|破坏性|破壞性|破壊的|不安全|安全でない|不可逆|永久|(?:无法|無法|不可|不能)(?:撤销|撤銷|恢复|恢復|复原|復原|还原|還原)|(?:元に戻|取り消)せ(?:ない|ません)|위험|경고|주의|파괴적|안전하지 않|되돌릴 수 없|영구'
 rows = [
 	'─{20,}\n',
 	# A sub-agent's request names the sub-agent after the title.
 	' Bash command(?: · from the [^\n]+ agent)?\n',
-	'''(?P<notes>(?: [\p{L}\p{N}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~—–-][\p{L}\p{N} .,:;!?'"“”‘’()\[\]@#&*+=/\\_~—–-]*\n){0,8})''',
+	'''(?P<notes>(?: [[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-][[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N} \x{3000}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-]*\n){0,8})''',
 	'╌{20,}\n',
 	'(?P<text>(?: [^\n]+\n)+)',
 	'╌{20,}\n',
@@ -50,9 +54,9 @@ name = "bash-cut"
 kind = "command"
 accept = "enter"
 cut = true
-danger = '(?i)danger|warning|caution|destructive|unsafe|irreversible|permanent|cannot be undone'
+danger = '(?i)danger|warning|caution|destructive|unsafe|irreversible|permanent|cannot be undone|危险|危險|危険|警告|注意|小心|谨慎|謹慎|破坏性|破壞性|破壊的|不安全|安全でない|不可逆|永久|(?:无法|無法|不可|不能)(?:撤销|撤銷|恢复|恢復|复原|復原|还原|還原)|(?:元に戻|取り消)せ(?:ない|ません)|위험|경고|주의|파괴적|안전하지 않|되돌릴 수 없|영구'
 rows = [
-	'''(?:(?: Bash command(?: · from the [^\n]+ agent)?\n)?(?P<notes>(?: [\p{L}\p{N}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~—–-][\p{L}\p{N} .,:;!?'"“”‘’()\[\]@#&*+=/\\_~—–-]*\n){0,8})╌{20,}\n)?''',
+	'''(?:(?: Bash command(?: · from the [^\n]+ agent)?\n)?(?P<notes>(?: [[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-][[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N} \x{3000}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-]*\n){0,8})╌{20,}\n)?''',
 	'(?P<text>(?: │(?: [^\n]*)?\n)+)',
 	'╌{20,}\n',
 	'(?P<warning>(?: [^\n]+\n)+\n)?',

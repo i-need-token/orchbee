@@ -1,6 +1,8 @@
 //! Screens captured from Claude Code 2.1.330 to 2.1.334, Codex CLI 0.171.0 and Gemini CLI 0.70.0
 //! in an 80-column terminal on Windows, and one Claude Code screen in a 166-column one, with the
-//! machine's own paths and status line replaced. Each maps to what Orchbee must read from it.
+//! machine's own paths and status line replaced. `claude-14` is `claude-10` with the prompt and
+//! the model's description written in Chinese, as a Chinese session draws them. Each maps to what
+//! Orchbee must read from it.
 use orchbee_agent_observation_protocol::AgentReportProvider;
 
 use super::super::layout::{Dialog, Layouts};
@@ -84,6 +86,11 @@ fn every_captured_screen_reads_as_what_it_shows() {
             )),
         ),
         (screen!("13-after-yes"), None),
+        // The model's description in the person's language, with its own punctuation.
+        (
+            screen!("14-bash-chinese-description"),
+            Some(("bash", Kind::Command, &["mkdir aab-dir"], Ok(()))),
+        ),
         (
             screen!("20-write-new-file"),
             Some(("create", Kind::FileCreate, &["aab-note.txt"], Ok(()))),
@@ -797,6 +804,61 @@ fn a_cut_dialog_is_read_only_as_claude_code_draws_it() {
         assert!(screen.contains(from), "{change}");
         assert_eq!(read(&screen.replacen(from, to, 1)), None, "{change}");
     }
+}
+
+/// The description under the title reads in the punctuation of CJK text as in ASCII, and a warning
+/// in its words marks the dialog; no glyph of the dialog's own, no box-drawing character and no
+/// other symbol or control character reads there, so a description cannot draw the dialog.
+#[test]
+fn a_description_reads_in_cjk_punctuation_but_never_draws_the_dialog() {
+    let (_, screen) = screen!("14-bash-chinese-description");
+    let description = " 新建目录 aab-dir、存放移植结果，并为 PR 做准备。\n";
+    assert!(screen.contains(description));
+    let described = |row: &str| read(&screen.replacen(description, &format!(" {row}\n"), 1));
+    for row in [
+        "提交移植、推送分支并开 PR",
+        "「aab-dir」を作成します（テスト用）・確認……",
+        "ｍｋｄｉｒ：１００％完了！～ 〈注释〉《说明》【备注】",
+        "目录　aab-dir；然后？",
+        "디렉터리 「aab-dir」 만들기",
+    ] {
+        let dialog = described(row).unwrap_or_else(|| panic!("{row}"));
+        assert_eq!(judge(&dialog, WINDOWS), Ok(()), "{row}");
+    }
+    for row in [
+        "永久删除构建目录（无法恢复）",
+        "危險：刪除整個目錄",
+        "ビルドを削除します。元に戻せません",
+        "되돌릴 수 없는 삭제",
+    ] {
+        let dialog = described(row).unwrap_or_else(|| panic!("{row}"));
+        assert_eq!(judge(&dialog, WINDOWS), Err(Wait::MarkedDangerous), "{row}");
+    }
+    for row in [
+        "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+        "────────────────────",
+        "│ mkdir aab-dir",
+        "❯ 1. Yes",
+        "推送 · 开 PR",
+        "↑ 3 more lines",
+        "推送｜开 PR",
+        "推送￨开 PR",
+        "⚠ 推送分支",
+        "推送\u{202e}分支",
+        "推送\u{200b}分支",
+    ] {
+        assert_eq!(described(row), None, "{row:?}");
+    }
+    // A dialog taller than the screen reads its description the same way.
+    let (_, whole) = screen!("12-bash-empty-line");
+    let title = whole.find(" Bash command").expect("the title is on screen");
+    let cut = whole[title..].replacen("\n\n Esc to cancel", "\n ↑ 1 more line\n Esc to cancel", 1);
+    let chinese = cut.replacen(" Run shell command\n", " 运行命令：写入文件、再退出。\n", 1);
+    let dialog = read(&chinese).expect("a cut dialog with a Chinese description reads");
+    assert_eq!((dialog.layout.as_str(), dialog.cut), ("bash-cut", true));
+    let warned = cut.replacen(" Run shell command\n", " 警告：此命令会删除文件。\n", 1);
+    let dialog = read(&warned).expect("the layout still matches");
+    assert_eq!(judge(&dialog, WINDOWS), Err(Wait::MarkedDangerous));
 }
 
 #[test]
