@@ -3,9 +3,16 @@
 //! answer in time, or a catalog that cannot be read, is left out and fails nothing.
 use super::restart_tier::{self, Restart, Tier};
 use crate::{cli_text::CliText, localization::Locale};
-use orchbee_local_runtime::{ModeCheckedLocalSessionRendezvous as Rendezvous, SessionCatalog};
+use orchbee_connection_handshake::{ProcessRole, QueryResult};
+use orchbee_local_runtime::{
+    ModeCheckedLocalSessionRendezvous as Rendezvous, PRODUCT_VERSION, SessionCatalog,
+    compare_product_versions,
+};
 use serde_json::{Value, json};
-use std::time::{Duration, Instant};
+use std::{
+    cmp::Ordering,
+    time::{Duration, Instant},
+};
 
 /// How long the reading of every Session may take together.
 const BUDGET: Duration = Duration::from_secs(5);
@@ -13,6 +20,8 @@ const BUDGET: Duration = Duration::from_secs(5);
 pub(super) struct SessionRestart {
     name: String,
     restart: Restart,
+    /// Whether the Session's Server moves it onto the active release by itself.
+    moves: bool,
 }
 
 impl SessionRestart {
@@ -20,11 +29,15 @@ impl SessionRestart {
         json!({"name": self.name, "restart": self.restart.json()})
     }
 
-    /// One line for a Session that needs a restart, naming how to start it.
+    /// One line for a Session that needs a restart: that its Server moves it by itself, or how to
+    /// start the restart.
     pub(super) fn line(&self, locale: Locale) -> Option<String> {
         (self.restart.tier != Tier::None).then(|| {
-            CliText::new(locale)
-                .cli_update_session_restart(&self.name, self.restart.tier == Tier::Required)
+            CliText::new(locale).cli_update_session_restart(
+                &self.name,
+                self.restart.tier == Tier::Required,
+                self.moves,
+            )
         })
     }
 }
@@ -52,10 +65,25 @@ pub(super) fn observe(wake: Option<orchbee_local_ipc::LocalIo<'_>>) -> Vec<Sessi
             let result =
                 super::super::server_query::read(session.client_socket_path(), deadline, wake)
                     .ok()?;
+            let restart = restart_tier::active(&result)?;
             Some(SessionRestart {
                 name: entry.name.as_str().to_owned(),
-                restart: restart_tier::active(&result)?,
+                moves: moves_itself(&result, &restart),
+                restart,
             })
         })
         .collect()
+}
+
+/// Whether the Server the answer `result` names moves its Session onto the active release by
+/// itself: a Server of this build or a newer one follows its store as this build's does, and that
+/// move refuses where a Terminal Host needs replacing. A Server of an older build may predate that
+/// move, so it is left to a restart.
+fn moves_itself(result: &QueryResult, restart: &Restart) -> bool {
+    let current = result.processes().iter().any(|entry| {
+        entry.role == ProcessRole::Server
+            && compare_product_versions(entry.product_version.as_str(), PRODUCT_VERSION)
+                != Ordering::Less
+    });
+    current && !restart.hosts.iter().any(|host| host.tier == Tier::Required)
 }
