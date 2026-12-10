@@ -518,8 +518,8 @@ struct Settled {
     finalization: Option<super::SourceFinalization>,
 }
 
-/// Arms the console interrupt, or keeps the inherited signal dispositions on Linux, and builds the
-/// run's context, or answers the failure.
+/// Arms the interrupts, Ctrl+C on Windows and `SIGINT` and `SIGTERM` on macOS and Linux, and builds
+/// the run's context, or answers the failure.
 fn start(
     capability: super::execution::Capability,
     format: OutputFormat,

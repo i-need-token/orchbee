@@ -1,6 +1,6 @@
 //! Scoped console interrupts for commands admitted to the Windows execution capability, and for
-//! the release and saved-machine commands on macOS. Shared command workflows own arbitration; only the native port
-//! registers a handler.
+//! the release and saved-machine commands on macOS and Linux. Shared command workflows own
+//! arbitration; only the native port registers a handler.
 
 pub(super) use super::input_source::SourceFailure;
 use super::{Failure, FailureKind, SourceFinalization};
