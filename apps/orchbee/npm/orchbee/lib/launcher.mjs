@@ -2,10 +2,19 @@
 // sub-package; on each start this finds it, installs it into the per-user store through the carried
 // program's own `install --no-path` when the store has no active version or a lower one, and then runs
 // the store's active program in place of itself. The store's pointer `active.json` alone names the
-// active version; a carried version the pointer holds after a failed move is never installed, and the
-// active one runs instead. It follows the relaunch protocol of `apps/orchbee-launcher` with the same
-// rule, and records a failed Client through the previous version's program as that launcher does.
-// Nothing runs at install time.
+// active version. A carried version the pointer holds after a failed move is never installed, nor one
+// at or below the version a person's downgrade left, and the active one runs instead; after an
+// install fails, the pointer is read again, and an active version not below the carried one runs. It
+// follows the relaunch protocol of `apps/orchbee-launcher` with the same rule, and records a failed
+// Client through the previous version's program as that launcher does. Nothing runs at install time.
+//
+// The launcher is a frozen trampoline. It stays the parent of the program it runs until that
+// program's command ends, because the shell waits on the launcher's process, so a TUI that runs for
+// weeks keeps the launcher of the version that started it through every update. Each relaunch
+// therefore reads the pointer again, and what a running launcher of any published version relies on
+// never changes: the format-1 pointer, `versions/<version>/<program>`, the relaunch variables, the
+// statuses `75` and `76` and how every other status reads, and the Client-failure helper's
+// spellings.
 //
 // The launcher is plain JavaScript that runs on the person's own Node, so it uses only Node built-ins
 // available since Node 18 and reads nothing beyond its own package, the sub-package, and the pointer.
@@ -259,6 +268,26 @@ export function heldVersions(text) {
 }
 
 /**
+ * Whether the store a format-1 pointer `text` describes keeps its active version against `carried`,
+ * a version above it: the pointer holds `carried` after a failed move, or the store's latest move
+ * went down, a person's downgrade, from a version at or above `carried`. Only a version above the
+ * one a downgrade left undoes it.
+ */
+export function keepsActive(text, carried) {
+	const record = pointerRecord(text);
+	return record !== null && keeps(record, carried);
+}
+
+function keeps(record, carried) {
+	return (
+		record.held.includes(carried) ||
+		(record.previous !== null &&
+			compareVersions(record.previous, record.active) > 0 &&
+			compareVersions(carried, record.previous) <= 0)
+	);
+}
+
+/**
  * The store root the carried program installs into, by the rule of `orchbee install`:
  * `ORCHBEE_INSTALL_DIR` in every environment; otherwise on Windows `%LOCALAPPDATA%\Programs\Orchbee`
  * for the release stem and `%LOCALAPPDATA%\Programs\<stem>` for a test stem, and elsewhere
@@ -361,13 +390,16 @@ function install(program) {
 }
 
 /**
- * The installed program to run: the active one, after installing the carried version if needed. A
- * carried version the store holds after a failed move is not installed, and the active one runs.
+ * The installed program to run: the active one, after installing the carried version when the store
+ * has no active version or a lower one it does not keep (`keepsActive`). After an install fails, the
+ * pointer is read again, and an active version not below the carried one runs, as when another start
+ * installed it meanwhile.
  */
 function resolveProgram({ root, programName, carriedProgram, carriedVersion, text }) {
 	const deadline = Date.now() + busyWaitMilliseconds;
 	let installed = false;
 	let held = false;
+	let failure = null;
 	let announced = false;
 	for (;;) {
 		const pointer = readPointer(root);
@@ -376,12 +408,16 @@ function resolveProgram({ root, programName, carriedProgram, carriedVersion, tex
 			active !== null &&
 			(installed ||
 				held ||
-				pointer.held.includes(carriedVersion) ||
-				compareVersions(carriedVersion, active) <= 0)
+				compareVersions(carriedVersion, active) <= 0 ||
+				keeps(pointer, carriedVersion))
 		)
 			return path.join(root, 'versions', active, programName);
 		if (installed) fail(text.installFailed(carriedVersion, 'activation'));
 		if (held) fail(text.installFailed(carriedVersion, 'version-held'));
+		if (failure !== null) {
+			process.stderr.write(failure.diagnostic);
+			fail(text.installFailed(carriedVersion, failure.error), failure.status || 1);
+		}
 		if (!announced) {
 			process.stderr.write(text.installing(carriedVersion) + '\n');
 			announced = true;
@@ -407,8 +443,8 @@ function resolveProgram({ root, programName, carriedProgram, carriedVersion, tex
 			continue;
 		}
 		if (outcome.error === 'cancelled') process.exit(outcome.status);
-		process.stderr.write(outcome.diagnostic);
-		fail(text.installFailed(carriedVersion, outcome.error), outcome.status || 1);
+		// Any other failure is reported once the pointer, read again, offers nothing to run.
+		failure = outcome;
 	}
 }
 

@@ -17,6 +17,7 @@ import {
 	compareVersions,
 	judgeClientExit,
 	heldVersions,
+	keepsActive,
 	nextStart,
 	parsePointer,
 	storeRoot,
@@ -247,6 +248,17 @@ test('the launcher holds only the versions a fallback record holds above the act
 		},
 	};
 	assert.deepEqual(heldVersions(pointer(fallback)), ['0.3.0']);
+});
+
+test('the launcher keeps a store a person moved down until a version above the one they left', () => {
+	const digest = 'a'.repeat(64);
+	const entry = (product) => ({ product, manifest: digest });
+	const pointer = (active, previous) =>
+		JSON.stringify({ version: 1, active: entry(active), previous: entry(previous) });
+	assert.equal(keepsActive(pointer('0.1.0', '0.3.0'), '0.2.0'), true);
+	assert.equal(keepsActive(pointer('0.1.0', '0.3.0'), '0.3.0'), true);
+	assert.equal(keepsActive(pointer('0.1.0', '0.3.0'), '0.3.1'), false);
+	assert.equal(keepsActive(pointer('0.2.0', '0.1.0'), '0.3.0'), false);
 });
 
 test('the launcher records a failed Client through the previous version only while its move counts', () => {
