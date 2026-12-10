@@ -135,11 +135,13 @@ function UpdatesRow({
 }): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const label = intl.formatMessage(messages.pageMachinesUpdatesLabel);
-	const options: readonly { readonly label: string; readonly value: TerminalSettingsMachineUpdates }[] =
-		[
-			{ label: intl.formatMessage(messages.pageMachinesUpdatesManaged), value: 'managed' },
-			{ label: intl.formatMessage(messages.pageMachinesUpdatesManual), value: 'manual' },
-		];
+	const options: readonly {
+		readonly label: string;
+		readonly value: TerminalSettingsMachineUpdates;
+	}[] = [
+		{ label: intl.formatMessage(messages.pageMachinesUpdatesManaged), value: 'managed' },
+		{ label: intl.formatMessage(messages.pageMachinesUpdatesManual), value: 'manual' },
+	];
 	return (
 		<SettingsRow
 			description={intl.formatMessage(

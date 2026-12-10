@@ -16,7 +16,8 @@ const LABELS: TerminalSettingsMachinesView['add']['labels'] = {
 	addMachine: 'Add machine…',
 	address: 'Address',
 	cancel: 'Cancel',
-	follows: "Orchbee keeps this machine on this computer's version. You can change that on its page.",
+	follows:
+		"Orchbee keeps this machine on this computer's version. You can change that on its page.",
 	hosts: 'Hosts in SSH config',
 	title: 'Add machine',
 };
