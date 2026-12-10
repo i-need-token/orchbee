@@ -46,6 +46,10 @@ export const sessionConnectionMessages = defineMessages({
 		'session.connection.unavailable.sessionTooOld',
 		`The running Session is too old for this Desktop, which could not update it: without a version it predates version checks. Desktop already tried to restart it keeping every terminal, so trying again may still work; otherwise only the Orchbee that started the Session can stop it, after which its terminals start again in their folders. Matches the TUI. The <command> tag holds a command, which is not translated. ${REFUSED_VERSIONS}`,
 	),
+	unavailableStoreUnavailable: message(
+		'session.connection.unavailable.storeUnavailable',
+		'An AppImage cannot run a Session from its own mount, which ends when the window quits, and Orchbee could not install its version into the release store on this computer. Matches the TUI and CLI refusal, which say to open Orchbee again where this page offers Try Again. The <command> tag holds the environment variable name, which is not translated.',
+	),
 	unavailableTitle: message('session.connection.unavailable.title'),
 	unavailableTryAgain: message('session.connection.unavailable.tryAgain'),
 	workbenchFailedDescription: message('session.connection.workbenchFailed.description'),

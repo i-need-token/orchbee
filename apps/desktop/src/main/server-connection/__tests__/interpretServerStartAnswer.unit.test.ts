@@ -112,6 +112,17 @@ describe('interpretServerStartAnswer', () => {
 		});
 	});
 
+	it('names a start refused because the release store has no version to start from', () => {
+		const answer = failure('service-unavailable', {
+			reason: 'store-unavailable',
+			stage: 'activation',
+		});
+		expect(restoreOf(answer, true)).toEqual({
+			kind: 'refused',
+			refusal: { reason: 'store-unavailable' },
+		});
+	});
+
 	it('names a refused folder with the rule it breaks under the system that refused it', () => {
 		const path = 'C:\\Shared\\Orchbee';
 		const answer = failure('check-failed', {

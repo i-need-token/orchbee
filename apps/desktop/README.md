@@ -110,7 +110,9 @@ naming the process an earlier start left running when the CLI names one; because
 not create the Server, with the system's `ioKind` and `osError`; or by the Session's handshake as
 the CLI reports it, with this Desktop too old, the Session too old, another environment, or a
 development build of another protocol; or because the Client refused a data folder or file, naming
-it and the rule it breaks, which the page words as the TUI and CLI do under this system's rules. A
+it and the rule it breaks, which the page words as the TUI and CLI do under this system's rules;
+or because an AppImage's Client found no store version to start the Session from
+(`store-unavailable`). A
 version refusal carries the bundled Client's version and
 the Session's, which a Session older than the handshake never states. Any other failure, including
 a reason a newer CLI names, announces no reason, and so does a refusal the page cannot read, so the

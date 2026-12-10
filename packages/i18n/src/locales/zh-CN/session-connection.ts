@@ -37,6 +37,8 @@ export const zhCNSessionConnectionMessages = {
 		'{cause, select, missing {Orchbee 无法启动此会话：系统找不到它的程序文件。请重新安装 Orchbee，或检查该文件是否被安全软件移除。} denied {Orchbee 无法启动此会话：系统拒绝访问它的程序文件，可能是安全软件或系统策略阻止了它。} code {Orchbee 无法启动此会话：系统拒绝运行它的程序（错误 {code}）。} other {Orchbee 无法启动此会话：系统拒绝运行它的程序。}}',
 	'session.connection.unavailable.sessionTooOld':
 		'{hasSessionVersion, select, true {正在运行的会话（{sessionVersion}）版本过旧，Orchbee Desktop {desktopVersion} 无法更新它。请稍后重试；如果仍然失败，请} other {正在运行的会话由早于版本检查的 Orchbee 启动。请}}用启动它的那个 Orchbee 运行 <command>server stop</command>，然后重试；其中的终端会在原来的文件夹中重新启动。',
+	'session.connection.unavailable.storeUnavailable':
+		'无法在这台电脑上安装 Orchbee，因此不能从此 AppImage 启动。请检查磁盘可用空间和 <command>ORCHBEE_INSTALL_DIR</command>，然后重试。',
 	'session.connection.unavailable.title': 'Orchbee 会话不可用',
 	'session.connection.unavailable.tryAgain': '重试',
 	'session.connection.workbenchFailed.description':

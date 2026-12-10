@@ -57,6 +57,17 @@ const ServerNotStartedFailureSchema = z.looseObject({
 });
 
 /**
+ * The refusal `server start` answers when its Client runs from a folder that ends with its window,
+ * an AppImage's mount, and the release store has no version to start the Session from.
+ */
+const StoreUnavailableFailureSchema = z.looseObject({
+	failure: z.looseObject({
+		details: z.looseObject({ reason: z.literal('store-unavailable') }),
+		kind: z.literal('service-unavailable'),
+	}),
+});
+
+/**
  * A handshake refusal, as the CLI reports it with exit 6. The bundled Client always names its own
  * version beside a version refusal; the Session names its own unless it predates the handshake.
  */
@@ -163,6 +174,9 @@ function interpretRefusal(document: unknown, platform: NodeJS.Platform): ServerR
 	if (notStarted.success) {
 		const { ioKind, osError } = notStarted.data.failure.details;
 		return { kind: 'refused', refusal: { ioKind, osError, reason: 'server-not-started' } };
+	}
+	if (StoreUnavailableFailureSchema.safeParse(document).success) {
+		return { kind: 'refused', refusal: { reason: 'store-unavailable' } };
 	}
 	// Any other reason, including one a newer build names, leaves the window its general sentence.
 	const incompatible = IncompatibleFailureSchema.safeParse(document);

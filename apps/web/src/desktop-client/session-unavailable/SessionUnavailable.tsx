@@ -92,6 +92,10 @@ function describe(
 			return intl.formatMessage(sessionConnectionMessages.unavailableDevelopmentBuildMismatch, {
 				command,
 			});
+		case 'store-unavailable':
+			return intl.formatMessage(sessionConnectionMessages.unavailableStoreUnavailable, {
+				command,
+			});
 		case 'path-refused':
 			return intl.formatMessage(sessionPathRefusalMessages[refusal.cause], {
 				command: pathCommand,

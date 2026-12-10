@@ -71,7 +71,8 @@ export const DesktopPathRefusalCauseSchema = z.enum([
  * this Desktop's version and the Session's, which a Session older than the handshake never states.
  * A recovery refusal names the process that blocks it when the start found one, a Server the
  * system would not create keeps what the system answered, and a refused folder names the item at
- * fault and the rule it breaks.
+ * fault and the rule it breaks. A Client whose folder ends with its window, an AppImage's mount,
+ * is refused when the release store has no version to start the Session from.
  */
 const DesktopSessionRefusalSchema = z.discriminatedUnion('reason', [
 	z.strictObject({
@@ -96,6 +97,7 @@ const DesktopSessionRefusalSchema = z.discriminatedUnion('reason', [
 	}),
 	z.strictObject({ reason: z.literal('other-environment') }),
 	z.strictObject({ reason: z.literal('development-build-mismatch') }),
+	z.strictObject({ reason: z.literal('store-unavailable') }),
 	z.strictObject({
 		cause: DesktopPathRefusalCauseSchema,
 		/** The refused folder or file, spelled as the TUI and CLI name it. */
