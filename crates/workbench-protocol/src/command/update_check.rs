@@ -50,7 +50,8 @@ pub struct WorkbenchUpdateCheckRequest {
 pub enum UpdateCheckFinish {
     /// The store already holds the newest version.
     UpToDate,
-    /// A newer version was installed and made the store's active one.
+    /// A newer version was installed: staged and ready for a person to install, or made the
+    /// store's active one by a helper that predates staging. A Client reads the store for which.
     Installed,
     /// The run did not complete: no helper started, it failed, or it never answered. Only an
     /// answer to a request without `phases` names it; one with `phases` names the phase instead.
