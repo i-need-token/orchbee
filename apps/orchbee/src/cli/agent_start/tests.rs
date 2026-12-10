@@ -405,6 +405,54 @@ fn only_an_exact_catalog_start_in_a_new_panel_runs_as_the_first_command() {
     }
 }
 
+/// A provider that joined the catalog after a release sealed it is never named to a Session whose
+/// Server did not list its capability: the start is refused before anything is created or typed,
+/// with the capability refusal's exit code and a message that names the Agent.
+#[test]
+fn a_provider_the_session_does_not_know_is_refused_before_anything_is_sent() {
+    let (_, failure_schema) = schemas();
+    let refused = Placed {
+        place: AgentStartPlace::NewTab,
+        panel: None,
+        created: false,
+        child: None,
+        focus: None,
+        ready: false,
+    };
+    for id in crate::agent_provider::CANONICAL_IDS {
+        let provider = AgentProviderId::parse(id).unwrap();
+        assert!(unknown_provider(&provider, |_| true).is_none(), "{id}");
+        let negotiated = orchbee_workbench_protocol::NEGOTIATED_AGENT_PROVIDER_IDS.contains(id);
+        assert_eq!(
+            unknown_provider(&provider, |_| false).is_some(),
+            negotiated,
+            "{id}"
+        );
+        if !negotiated {
+            continue;
+        }
+        for locale in [Locale::EnUs, Locale::ZhCn] {
+            let refusal = unknown_provider(&provider, |_| false).unwrap();
+            let request = Request::new(None, provider.clone(), Vec::new());
+            let answer = project(
+                Report::preflight(request, Instant::now(), refusal),
+                &refused,
+                OutputFormat::Json,
+                locale,
+                None,
+            );
+            let document: Value = serde_json::from_slice(&answer.stdout).unwrap();
+            assert!(failure_schema.is_valid(&document), "{document}");
+            assert_eq!(answer.status, FailureKind::Incompatible.exit_code());
+            let details = &document["failure"]["details"];
+            assert_eq!(details["cause"]["stage"], "capability");
+            assert!(details["submission"].is_null() && details["createdPanelId"].is_null());
+            let product = crate::agent_provider::product_name(id);
+            assert!(answer.stderr.contains(product), "{}", answer.stderr);
+        }
+    }
+}
+
 #[test]
 fn new_panel_outcomes_name_their_place_under_both_locales() {
     let (success_schema, failure_schema) = schemas();

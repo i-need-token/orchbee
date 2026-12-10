@@ -82,9 +82,10 @@ no path the data root takes or, without it, the home variable is unset or holds 
 `orchbee.cli.failure.configuration` document with kind `check-failed`, that variable as `field`,
 `reason` `invalid-path` or `missing`, and exit code `1`. A command that needs a capability an
 admitted peer did not declare refuses before that effect and never falls back to a weaker one: it
-emits kind `incompatible`, `stage: "capability"`, a closed `reason` (`session-too-old` when the
-Session's handshake omitted it, `terminal-too-old` when the target terminal's Host lacks it), and
-exit code `6`. A command whose failure document nests its causes reports this shape as the cause.
+emits kind `incompatible`, `stage: "capability"`, a closed `reason` (`session-too-old` or the
+capability's own name when the Session's handshake omitted it, `terminal-too-old` when the target
+terminal's Host lacks it), and exit code `6`. A command whose failure document nests its causes
+reports this shape as the cause.
 
 ## Exit codes
 

@@ -4,10 +4,10 @@
 //! command; otherwise one submission is typed at the terminal's confirmed prompt. The start returns
 //! after the early check, or with `--wait-ready` once the Agent is idle; a canonical Session that an
 //! existing hook reports still confirms readiness.
-//! A place whose terminal would run on another machine than this computer is refused before
-//! anything is created. Every failure retains the independently known effects, including a Panel
-//! or child terminal this invocation created, which stays. A focus that misses it is reported
-//! beside the start, not as a failure.
+//! A place whose terminal would run on another machine than this computer, or a provider the
+//! Session's Server does not know, is refused before anything is created or typed. Every failure
+//! retains the independently known effects, including a Panel or child terminal this invocation
+//! created, which stays. A focus that misses it is reported beside the start, not as a failure.
 
 use super::Failure;
 use super::creation::workflow::FocusMiss;
@@ -247,6 +247,11 @@ fn run_local(
             failure(FailureKind::Rejected, "other-machine"),
         );
     }
+    if let Some(refusal) = unknown_provider(&request.provider, |capability| {
+        client.server_serves(capability)
+    }) {
+        return Report::preflight(request, started, refusal);
+    }
     if placed.place == AgentStartPlace::Here {
         placed.panel = Some(panel.clone());
         return run_with_prompt_retry(
@@ -313,6 +318,21 @@ fn run_local(
         None,
         PromptRetryPolicy::NewShell,
     )
+}
+
+/// The refusal of a start whose provider joined the startable Agent catalog after a release sealed
+/// it, in a Session whose Server did not list that provider's capability: such a Server cannot read
+/// the provider as a new terminal's first command and does not know the Agent it would run, so
+/// nothing names the provider to it.
+fn unknown_provider(provider: &AgentProviderId, serves: impl Fn(&str) -> bool) -> Option<Failure> {
+    let capability = match provider.as_str() {
+        "doubao" => orchbee_connection_handshake::AGENT_PROVIDER_DOUBAO,
+        _ => return None,
+    };
+    (!serves(capability)).then(|| {
+        Failure::new(FailureKind::Incompatible)
+            .details(super::stage_reason_details("capability", capability))
+    })
 }
 
 /// The catalog Agent a new terminal's shell runs as its first command. Only a start that is exactly

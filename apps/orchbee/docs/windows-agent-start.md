@@ -22,7 +22,9 @@ orchbee agent start <provider> [--new-tab | --here | --split right|down | --chil
 The positional `<provider>` is a canonical provider ID from the runtime recognition registry; executable aliases do not
 become additional kinds. `--provider` is not an `agent start` option, and any other word before
 `--` is refused, so it never reaches the Agent. Help and the invalid-value diagnostic list the
-complete provider set. The optional name uses `[a-z][a-z0-9_-]{0,31}`.
+complete provider set. The optional name uses `[a-z][a-z0-9_-]{0,31}`. A Session whose Server does
+not list `agent-provider-doubao` does not know `doubao`, so a start of it there is refused with an
+`incompatible` cause `agent-provider-doubao` (exit 6) before any effect.
 
 The place is relative to a reference Panel, named by `--panel`, by `--current`, or, with neither,
 by valid caller context; `--panel` and `--current` conflict, and there is no Client-selection

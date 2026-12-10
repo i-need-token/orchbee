@@ -42,7 +42,8 @@ pub const AGENT_INPUT_AREA: &str = "agent-input-area";
 /// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
 /// `workbench.panel-agent` identity, anchor or screen explanation. A Client without it reads each
 /// as its own release did: no such row or failure, no Agent in a Doubao CLI process, and no
-/// explanation of its screen.
+/// explanation of its screen. A CLI starts Doubao CLI only in a Session whose Server lists it,
+/// since a Server without it does not know that provider.
 pub const AGENT_PROVIDER_DOUBAO: &str = "agent-provider-doubao";
 
 /// The `client-server` capability that marks a Session of the first automatic-update release or

@@ -257,6 +257,12 @@ impl super::CliText {
         let nothing_typed = matches!(field("reason"), "prompt-unconfirmed" | "terminal-not-idle")
             || cause.is_some();
         let message = match (self.locale, cause, field("reason"), field("promptState")) {
+            (Locale::EnUs, Some("agent-provider-doubao"), ..) => {
+                "Nothing was started: the Session's Server is older and doesn't know Doubao CLI yet. Restart or update the Session, then try again."
+            }
+            (Locale::ZhCn, Some("agent-provider-doubao"), ..) => {
+                "未启动任何内容：会话的 Server 版本较旧，还不支持 Doubao CLI。请重启或更新会话，然后重试。"
+            }
             (Locale::EnUs, Some("session-too-old"), ..) => {
                 "Nothing was typed: the Session is too old to confirm the prompt. Update Orchbee on the Session's machine and restart the Session."
             }
