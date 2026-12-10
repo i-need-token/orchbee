@@ -80,6 +80,8 @@ en.CommandFailed=The %1 window was installed, but the %2 command could not be se
 zh.CommandFailed=%1 窗口程序已安装，但无法设置 %2 命令：%n%n%3%n%n请重新运行安装程序重试。
 en.WindowFailed=The %1 window could not be installed:%n%n%2%n%nRun Setup again to retry.
 zh.WindowFailed=无法安装 %1 窗口程序：%n%n%2%n%n请重新运行安装程序重试。
+en.InstallDirInvalid=ORCHBEE_INSTALL_DIR is set to "%1", which %2 cannot use as its installation folder. Set it to a full folder path, such as C:\%2, or remove it, then run Setup again. Nothing was changed.
+zh.InstallDirInvalid=ORCHBEE_INSTALL_DIR 设置为“%1”，%2 无法将其用作安装文件夹。请将其设为完整的文件夹路径（例如 C:\%2），或删除该变量，然后重新运行安装程序。目前未做任何更改。
 en.RemovalBlocked=%1 was not removed:%n%n%2
 zh.RemovalBlocked=未能移除 %1：%n%n%2
 en.DeleteData=Also delete your %1 data: settings, Sessions and saved passwords?%n%nChoose No to keep it for when you install %1 again.
@@ -120,6 +122,10 @@ const
   CommandFailedExitCode = 10;
   // Setup's exit code when the window installer helper failed.
   WindowFailedExitCode = 11;
+  // How often `orchbee install` runs at most while another install of the store explains its
+  // failure, and the pause before each further run.
+  CommandAttempts = 5;
+  CommandRetryPause = 2000;
 
 var
   WindowStoreAsked: Boolean;
@@ -134,18 +140,60 @@ var
 function SetEnvironmentVariable(Name, Value: String): BOOL;
   external 'SetEnvironmentVariableW@kernel32.dll stdcall';
 
-// The store root by the rule `orchbee install` reads: ORCHBEE_INSTALL_DIR when it is an absolute
-// path, otherwise `%LOCALAPPDATA%\Programs\<store folder>`. A previous installation's folder wins.
+// Whether `Configured`, a set ORCHBEE_INSTALL_DIR, names a store root by the rule every Orchbee
+// program reads (`release_store_root` in crates/local-runtime): an absolute path, a drive's or a
+// share's, of at most 2048 characters without `;`, `%`, a quote or a line break. Every program
+// refuses any other value, so Setup refuses it too instead of installing where none of them looks.
+function InstallDirUsable(const Configured: String): Boolean;
+begin
+  Result := (Length(Configured) <= 2048)
+    and (((Length(Configured) >= 3) and (Configured[2] = ':') and (Configured[3] = '\'))
+      or ((Length(Configured) >= 3) and (Copy(Configured, 1, 2) = '\\')))
+    and (Pos(';', Configured) = 0) and (Pos('%', Configured) = 0) and (Pos('"', Configured) = 0)
+    and (Pos(#13, Configured) = 0) and (Pos(#10, Configured) = 0);
+end;
+
+// The store root by the rule `orchbee install` reads: ORCHBEE_INSTALL_DIR when it is set, otherwise
+// `%LOCALAPPDATA%\Programs\<store folder>`. A previous installation's folder wins. A set value no
+// program can use stops Setup before it changes anything (PrepareToInstall).
 function StoreRoot(Param: String): String;
 var
   Configured: String;
 begin
   Configured := GetEnv('ORCHBEE_INSTALL_DIR');
-  if ((Length(Configured) >= 3) and (Configured[2] = ':') and (Configured[3] = '\'))
-    or ((Length(Configured) >= 3) and (Copy(Configured, 1, 2) = '\\')) then
+  if InstallDirUsable(Configured) then
     Result := RemoveBackslashUnlessRoot(Configured)
   else
     Result := ExpandConstant('{localappdata}\Programs\{#StoreFolderName}');
+end;
+
+// The version the store's pointer `active.json` below Root names active, or an empty string when
+// it names none: the `product` of its `active` member, the first member that follows `version`.
+function ActiveVersion(const Root: String): String;
+var
+  Text: AnsiString;
+  Rest: String;
+  Start: Integer;
+begin
+  Result := '';
+  if not LoadStringFromFile(AddBackslash(Root) + 'active.json', Text) then
+    Exit;
+  Rest := String(Text);
+  Start := Pos('"active"', Rest);
+  if Start = 0 then
+    Exit;
+  Rest := Copy(Rest, Start + 8, Length(Rest));
+  Start := Pos('"product"', Rest);
+  if Start = 0 then
+    Exit;
+  Rest := Copy(Rest, Start + 9, Length(Rest));
+  Start := Pos('"', Rest);
+  if Start = 0 then
+    Exit;
+  Rest := Copy(Rest, Start + 1, Length(Rest));
+  Start := Pos('"', Rest);
+  if Start > 0 then
+    Result := Copy(Rest, 1, Start - 1);
 end;
 
 function JoinLines(const Lines: TArrayOfString): String;
@@ -309,9 +357,15 @@ end;
 // steps are in apps/desktop/README.md, Window Update, Manual self-test.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Desktop, Previous: String;
+  Desktop, Previous, Configured: String;
 begin
   Result := '';
+  Configured := GetEnv('ORCHBEE_INSTALL_DIR');
+  if (Configured <> '') and not InstallDirUsable(Configured) then
+  begin
+    Result := FmtMessage(CustomMessage('InstallDirInvalid'), [Configured, '{#AppName}']);
+    Exit;
+  end;
   Desktop := ExpandConstant('{app}\desktop');
   Previous := ExpandConstant('{app}\') + PreviousDesktop;
   if not DirExists(Desktop) then
@@ -341,25 +395,42 @@ end;
 
 // The bundled Client publishes its signed release directory into the store and activates it; a
 // higher version already active stays active, and so does the active one when the bundled version
-// is held after a failed move.
+// is held after a failed move. After any other failure Setup reads the store's pointer again: when
+// it names this version, another install of the store finished the work, which is no failure.
+// While another install explains the failure, `busy`, `activation` or `activation-unknown`, Setup
+// runs the install again, up to CommandAttempts runs, and a later run answers for a version that
+// became active or a higher one meanwhile.
 procedure InstallCommand(const Client: String);
 var
-  Code: Integer;
-  StdOut: String;
+  Code, Attempt: Integer;
+  StdOut, Error: String;
 begin
   WizardForm.StatusLabel.Caption := FmtMessage(CustomMessage('SettingUpCommand'), ['{#ClientName}']);
-  CommandDetail := RunClient(Client, 'install --format json', Code, StdOut);
-  if Code = 0 then
-    Exit;
-  if (Code = 3) and (Pos('downgrade-refused', StdOut) > 0) then
+  for Attempt := 1 to CommandAttempts do
   begin
-    Log('A higher version is active and stays active.');
-    Exit;
-  end;
-  if (Code = 3) and (Pos('version-held', StdOut) > 0) then
-  begin
-    Log('This version fell back after a failed move and stays held; the active version stays active.');
-    Exit;
+    CommandDetail := RunClient(Client, 'install --format json', Code, StdOut);
+    if Code = 0 then
+      Exit;
+    Error := DocumentError(StdOut);
+    if (Code = 3) and (Error = 'downgrade-refused') then
+    begin
+      Log('A higher version is active and stays active.');
+      Exit;
+    end;
+    if (Code = 3) and (Error = 'version-held') then
+    begin
+      Log('This version fell back after a failed move and stays held; the active version stays active.');
+      Exit;
+    end;
+    if ActiveVersion(ExpandConstant('{app}')) = '{#AppVersion}' then
+    begin
+      Log('Another install made this version active.');
+      Exit;
+    end;
+    if (Error <> 'busy') and (Error <> 'activation') and (Error <> 'activation-unknown') then
+      Break;
+    if Attempt < CommandAttempts then
+      Sleep(CommandRetryPause);
   end;
   CommandFailed := True;
 end;

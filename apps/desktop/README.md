@@ -651,9 +651,11 @@ file with its SHA-256, so a release can compare it with the signed `release.json
 | release | `Orchbee-<version>-windows-x86_64-setup.exe`               | `Orchbee`                      | `Orchbee`               | `com.orchbee.desktop_is1`               |
 | test    | `ob-test-<home-digest>-<version>-windows-x86_64-setup.exe` | `ob-test-<home-digest>`        | `ob-test-<home-digest>` | `com.ob-test-<home-digest>.desktop_is1` |
 
-The store root is `%LOCALAPPDATA%\Programs\<store root folder>`, or `ORCHBEE_INSTALL_DIR` when that
-names an absolute path, as for `orchbee install`. A development checkout has no installer. A test
-installer uses none of the release names, so it installs beside a release one.
+The store root is `%LOCALAPPDATA%\Programs\<store root folder>`, or `ORCHBEE_INSTALL_DIR` when it is
+set, as for `orchbee install`. A value that no Orchbee program can use, such as a relative path,
+stops Setup before it changes anything, with a message that names the value. A development checkout
+has no installer. A test installer uses none of the release names, so it installs beside a release
+one.
 
 Setup runs for the current user without administrator rights. It shows no welcome, folder,
 component, Start menu folder or licence page: only Ready to Install, progress, and a finish page with
@@ -687,9 +689,12 @@ An install changes exactly this:
    first replaces the root's list with its private rule when the root holds only what Setup wrote
    there, and leaves `Programs` as it is. It then verifies its signed release
    directory, copies it to `versions\<version>`, activates it unless a higher version is active,
-   puts the launcher at `bin\<client>.exe` and adds `bin` to the user `Path`. Setup copies nothing
-   into the store itself and edits no `Path`; it only broadcasts the environment change at the end,
-   so a terminal opened afterwards finds the command.
+   puts the launcher at `bin\<client>.exe` and adds `bin` to the user `Path`. When `install` fails
+   while another install of the store explains it (`busy`, `activation` or `activation-unknown`),
+   Setup runs it again, at most five runs in all, and any failure after which the store's pointer
+   names this version is no failure. Setup copies nothing into the store itself and edits no `Path`;
+   it only broadcasts the environment change at the end, so a terminal opened afterwards finds the
+   command.
 
 Installing a newer setup over an older one replaces it in place: one Settings entry, one Start menu
 entry, the new window version active, and the new version active in the store. When window versions
