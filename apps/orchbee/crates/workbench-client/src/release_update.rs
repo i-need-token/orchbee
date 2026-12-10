@@ -912,6 +912,12 @@ impl StoreWatcher {
     }
 }
 
+/// Whether the release store holds this Client's own version back after a fallback, so that no
+/// restart this Client runs may move a Session onto it; false when the store cannot be read.
+pub fn holds_back_own_version() -> bool {
+    read_store().is_some_and(|store| store.holds_back(crate::client_version::CLIENT_VERSION))
+}
+
 /// The store as its pointer and its ready record name it now, the ready version as the store's
 /// own reader counts it: an empty reading when the store has no root or pointer, or its pointer is
 /// not one this Client reads; `None` when the pointer cannot be read now, as during its

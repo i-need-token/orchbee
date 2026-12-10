@@ -335,7 +335,7 @@ pub mod application {
     pub mod release_update {
         pub use crate::release_update::{
             ClientGenerations, Departure, Launcher, RELAUNCH_STATUS, UpdateDeparture, Updater,
-            depart,
+            depart, holds_back_own_version,
         };
         pub use crate::update_status::UpdateSwitch;
     }

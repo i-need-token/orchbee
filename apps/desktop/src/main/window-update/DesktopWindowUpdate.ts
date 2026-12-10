@@ -342,17 +342,21 @@ export class DesktopWindowUpdate {
 	/**
 	 * Before a refused start shows its refusal: a Session too old for this window to join is
 	 * restarted onto this window's version where a restart keeps its terminals, after which the start
-	 * runs again (`again`); a Session too new for this window switches the window to the newer
-	 * version the store names active, once that version joins it (`left`). Otherwise `refused` leaves
-	 * the refusal to the page.
+	 * runs again (`again`). A Session too new for this window, or one too old for it while the window
+	 * switches to the version the store names active or the store holds this window's version back,
+	 * switches the window to the active version, once that version serves it (`left`): no restart
+	 * moves a Session onto a version the store holds back. Otherwise `refused` leaves the refusal to
+	 * the page.
 	 */
 	async recoverRefusedStart(answer: ServerStartAnswer): Promise<'again' | 'left' | 'refused'> {
 		const restore = answer.restore;
-		if (restore.kind !== 'refused' || this.#checking || this.#disposed) return 'refused';
-		if (restore.refusal.reason === 'desktop-too-old') {
+		if (restore.kind !== 'refused' || this.#disposed) return 'refused';
+		const reason = restore.refusal.reason;
+		if (reason !== 'desktop-too-old' && reason !== 'session-too-old') return 'refused';
+		if (reason === 'desktop-too-old' || !(await this.#takesSessionOntoOwnVersion())) {
 			return (await this.switchIfOffered()) ? 'left' : 'refused';
 		}
-		if (restore.refusal.reason !== 'session-too-old') return 'refused';
+		if (this.#checking || this.#disposed) return 'refused';
 		this.#checking = true;
 		try {
 			const restart = await this.#options
@@ -402,7 +406,10 @@ export class DesktopWindowUpdate {
 		resolvePlace?: () => Promise<DesktopRelaunchPlace | null> | DesktopRelaunchPlace | null,
 	): Promise<boolean> {
 		const root = this.#options.desktopRoot;
-		if (root === null || this.#disposed || this.#checking) return false;
+		if (root === null || this.#disposed) return false;
+		// A switch the window already makes by itself answers for this one.
+		if (this.#switching !== null) return this.#switching;
+		if (this.#checking) return false;
 		await this.refresh();
 		// The read may have begun the switch by itself, which then answers for this one.
 		const switching = this.#switching;
@@ -565,9 +572,15 @@ export class DesktopWindowUpdate {
 		if (this.#replacing?.served === served) this.#replacing = undefined;
 	}
 
+	/** Reads the store now and answers whether a Session may move onto this window's version. */
+	async #takesSessionOntoOwnVersion(): Promise<boolean> {
+		await this.refresh();
+		return !this.#disposed && this.#movesOntoOwnVersion();
+	}
+
 	/**
 	 * Whether an older Session moves onto this window's version: never while the window switches to
-	 * a newer version, which moves it instead, nor while the store holds this version back.
+	 * another version, which moves it instead, nor while the store holds this version back.
 	 */
 	#movesOntoOwnVersion(): boolean {
 		return this.#target === null && !this.#store.held.includes(this.#options.ownVersion);

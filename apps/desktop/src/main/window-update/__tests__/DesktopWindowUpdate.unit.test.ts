@@ -384,7 +384,14 @@ describe('DesktopWindowUpdate', () => {
 		expect(startVersionClient).not.toHaveBeenCalled();
 	});
 
-	it('moves an older Session onto its own version only while the store neither holds it back nor names a newer one', async () => {
+	it('moves an older Session onto its own version, after a connect or a refused start, only while the store neither holds it back nor names a newer one', async () => {
+		const tooOld: ServerStartAnswer = {
+			...started([]),
+			restore: {
+				kind: 'refused',
+				refusal: { desktopVersion: '0.2.0', reason: 'session-too-old', sessionVersion: '0.1.0' },
+			},
+		};
 		for (const store of [
 			{ activeRuntime: '0.1.0', activeWindow: '0.1.0', held: ['0.2.0'] },
 			{ activeRuntime: '0.3.0', activeWindow: '0.3.0' },
@@ -400,6 +407,7 @@ describe('DesktopWindowUpdate', () => {
 			await settle();
 			await update.moveSession(runs('0.1.0'));
 			await settle();
+			await expect(update.recoverRefusedStart(tooOld)).resolves.toBe('refused');
 			expect(restartSession).not.toHaveBeenCalled();
 		}
 		const restartSession = vi.fn<DesktopWindowUpdateOptions['restartSession']>(() =>
@@ -409,6 +417,8 @@ describe('DesktopWindowUpdate', () => {
 		await settle();
 		await update.moveSession(runs('0.1.0'));
 		expect(restartSession).toHaveBeenCalledOnce();
+		await expect(update.recoverRefusedStart(tooOld)).resolves.toBe('again');
+		expect(restartSession).toHaveBeenCalledTimes(2);
 	});
 
 	it('decides again once the person confirms restarting every terminal, and stops the Session only while that still holds', async () => {

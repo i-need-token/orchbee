@@ -372,7 +372,9 @@ Terminal Host that must be replaced, whose terminals its Worker does not move at
 every terminal restarts.
 
 A start refused with `session-too-old` runs the same restart first and starts again, so a Session
-the window cannot join at all moves too where its Server can hand over its terminals. Only a
+the window cannot join at all moves too where its Server can hand over its terminals. A window that
+switches to the store's active version, or whose version the store holds back, restarts nothing:
+it switches to the active version, whose Client serves the Session instead. Only a
 refusal that remains reaches the page: it says Orchbee could not update the Session, to try again
 in a moment, and otherwise to run `server stop` with the Orchbee that started it and try again,
 after which its terminals start again in their folders; a Session from before version checks gets

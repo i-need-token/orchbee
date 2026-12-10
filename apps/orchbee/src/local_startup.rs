@@ -75,10 +75,12 @@ fn run_tui(locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
     // socket-path budget, and the connect-or-activate loop; the TUI verdict
     // is exactly the `StartupFailure` it always derived.
     // A Session too old to join moves onto this version by itself where a restart keeps every
-    // terminal, as Desktop does; its refusal stands when the restart does not happen.
+    // terminal, as Desktop does, unless the store holds this version back; its refusal stands when
+    // the restart does not happen.
     let started = match local_activation::activate_local_session(deadline) {
         Err(failure)
             if matches!(failure.failure, StartupFailure::SessionTooOld(_))
+                && !crate::release_update::holds_back_own_version()
                 && restart_older_session(locale) =>
         {
             deadline = Instant::now() + STARTUP;
