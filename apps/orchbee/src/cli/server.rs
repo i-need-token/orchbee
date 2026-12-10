@@ -289,6 +289,7 @@ fn classify(failure: ActivationFailure) -> Failure {
             StartupFailure::TimedOut => timeout(),
             StartupFailure::SessionStopping => super::query::stopping(),
             StartupFailure::NodeUnreachable => super::query::node_unreachable(),
+            StartupFailure::StoreUnavailable => store_unavailable(),
             StartupFailure::RecoveryRequired => recovery_required(),
             StartupFailure::RecoveryBlocked(blocker) => recovery_blocked(blocker),
             StartupFailure::ServerNotStarted(spawn) => server_not_started(spawn),
@@ -374,6 +375,16 @@ fn timeout() -> Failure {
 fn recovery_required() -> Failure {
     Failure::new(FailureKind::Rejected)
         .details(stage_reason_details("activation", "recovery-required"))
+}
+
+/// A Client in a folder that goes away while a Session lives, a Linux AppImage's mount, whose
+/// version the release store could not take: no Session starts rather than one that would lose its
+/// terminals.
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+fn store_unavailable() -> Failure {
+    Failure::new(FailureKind::ServiceUnavailable)
+        .details(stage_reason_details("activation", "store-unavailable"))
+        .startup_display(StartupFailure::StoreUnavailable)
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]

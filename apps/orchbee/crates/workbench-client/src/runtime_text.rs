@@ -457,6 +457,12 @@ impl RuntimeTextParts for Locale {
             (Self::ZhCn, StartupFailure::NodeUnreachable) => {
                 "此终端属于另一台电脑上的会话，现在连不上它。请在那台电脑重新连上后再试。\n"
             }
+            (Self::EnUs, StartupFailure::StoreUnavailable) => {
+                "Orchbee couldn't be installed on this computer, so it can't start from this AppImage. Check the free disk space and ORCHBEE_INSTALL_DIR, then open Orchbee again.\n"
+            }
+            (Self::ZhCn, StartupFailure::StoreUnavailable) => {
+                "无法在这台电脑上安装 Orchbee，因此不能从此 AppImage 启动。请检查磁盘可用空间和 ORCHBEE_INSTALL_DIR，然后重新打开 Orchbee。\n"
+            }
             (Self::EnUs, StartupFailure::TerminalUnavailable) => {
                 "The local terminal is unavailable. No terminal creation was retried.\n"
             }

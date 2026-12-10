@@ -45,6 +45,10 @@ pub enum StartupFailure {
     /// A terminal of a remote node asked for its Session, which runs on another computer, and no
     /// link from that computer serves the node now. Nothing starts a Session there.
     NodeUnreachable,
+    /// This Client runs from a folder that goes away while a Session lives, a Linux AppImage's
+    /// mount, and the release store could not take its version and has none to start instead, so
+    /// no Session starts rather than one that would lose its terminals.
+    StoreUnavailable,
     TerminalUnavailable,
     OutcomeUnknown,
     Interface,

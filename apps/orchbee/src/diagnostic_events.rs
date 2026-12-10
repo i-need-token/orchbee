@@ -229,6 +229,7 @@ const fn startup_failure(failure: &StartupFailure) -> &'static str {
         StartupFailure::TimedOut => "timed-out",
         StartupFailure::SessionStopping => "session-stopping",
         StartupFailure::NodeUnreachable => "node-unreachable",
+        StartupFailure::StoreUnavailable => "store-unavailable",
         StartupFailure::TerminalUnavailable => "terminal-unavailable",
         StartupFailure::OutcomeUnknown => "outcome-unknown",
         StartupFailure::Interface => "interface",
