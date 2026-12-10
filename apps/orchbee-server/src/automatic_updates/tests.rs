@@ -216,6 +216,7 @@ fn the_outcome_record_holds_the_documents_version_phase_and_error_code() {
                 ("phase", LogValue::Token("complete")),
                 ("error", LogValue::Token("none")),
                 ("upToDate", LogValue::Flag(false)),
+                ("ready", LogValue::Flag(false)),
             ]
         )
     );
@@ -234,6 +235,7 @@ fn the_outcome_record_holds_the_documents_version_phase_and_error_code() {
                 ("phase", LogValue::Token("download")),
                 ("error", LogValue::Token("busy")),
                 ("upToDate", LogValue::Flag(false)),
+                ("ready", LogValue::Flag(false)),
             ]
         )
     );
@@ -373,6 +375,20 @@ fn a_failed_run_is_named_by_the_phase_it_stopped_in() {
     // A run that left a folder for recovery exits nonzero without an error: it did not complete.
     assert_eq!(
         answered(1, "complete", None, None).finish(Phase::Install),
+        UpdateCheckFinish::InstallFailed
+    );
+    // A helper that stages activates nothing: its run completed only once it left a version ready.
+    let staged = |ready: serde_json::Value| {
+        let mut document: serde_json::Value =
+            serde_json::from_str(&update_document("complete", Some("0.1.0-beta.26"), None))
+                .unwrap();
+        document["result"]["activated"] = false.into();
+        document["result"]["ready"] = ready;
+        Outcome::from_output(&exited(0, &document.to_string())).finish(Phase::Install)
+    };
+    assert_eq!(staged("0.1.0-beta.26".into()), UpdateCheckFinish::Installed);
+    assert_eq!(
+        staged(serde_json::Value::Null),
         UpdateCheckFinish::InstallFailed
     );
 }

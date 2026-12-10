@@ -52,10 +52,10 @@ error's text.
 The [automatic update schedule](#automatic-update-schedule) writes two more records. A build that
 does not schedule automatic updates writes neither.
 
-| Record                      | Written when                                                                                                                       | Fields                                                                                                                                                                                                                                       |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `automatic-update-schedule` | The Session becomes ready in a build that runs automatic updates                                                                   | `scheduled`, and when false `reason` (`outside-store`, `thread-unavailable`)                                                                                                                                                                 |
-| `automatic-update`          | A run ends: a scheduled one with `update.automatic` on, or one a Client asked for; `info` for a run that answered without an error | `run` (`answered`, `unanswered`, `not-started`, `cancelled`, `timeout`, `unsettled`, `failed`), the helper's exit `status`, `reason` for `not-started`, and from its document `version`, `phase`, `error` (`none` on success) and `upToDate` |
+| Record                      | Written when                                                                                                                       | Fields                                                                                                                                                                                                                                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `automatic-update-schedule` | The Session becomes ready in a build that runs automatic updates                                                                   | `scheduled`, and when false `reason` (`outside-store`, `thread-unavailable`)                                                                                                                                                                                                                      |
+| `automatic-update`          | A run ends: a scheduled one with `update.automatic` on, or one a Client asked for; `info` for a run that answered without an error | `run` (`answered`, `unanswered`, `not-started`, `cancelled`, `timeout`, `unsettled`, `failed`), the helper's exit `status`, `reason` for `not-started`, and from its document `version`, `phase`, `error` (`none` on success), `upToDate` and `ready`, whether it left a version ready to install |
 
 The [managed machines' follow](#managed-machines-follow-this-computer) writes `machine-follow`
 (`info`) when the last managed machine still queued or installing the followed version settles,
@@ -222,21 +222,22 @@ unless one is queued or running, and answers `checking` at once. The schedule's 
 as it runs a scheduled one, with the same helper, record and stop, whatever `update.automatic`
 says, and the hourly grid stays where it was. A request made while a run is queued or running joins
 that run. `read` never waits: it answers `checking`, the last run's result, scheduled runs included,
-or `idle` before any run finished. Only a helper that exits 0 with error `none` finishes a run, as
-`up-to-date` or, when it made a newer version active, `installed`; every other end is `failed`.
-A request with `phases` also gets where a run stands, `downloading` with its bytes or
-`installing`, once the helper reports it, and a failure named by its phase: the runtime part's
-`phase` when its `error` is not `none`, else the window part's when it failed, where
-`configuration`, `source`, and `manifest` are `check-failed`, `download` is `download-failed`,
-and `verify`, `copy`, `publish`, `activate`, and `complete` are `install-failed`; a run with no
-document, or with a phase none of these names, fails in the stage its progress reached. A request
-without it gets the answers above, so an older Client sees what it saw before. A
-Server that schedules nothing, outside every store where no store root is named or in a build that
-does not run automatic updates, answers `unavailable`, as does one whose schedule stopped or whose
-thread ended, and drops a request it had queued. Another Session's ID is `rejected`, and the
-Workbench service, which never reaches the job, answers `denied`. The Server lists the
-`update-check` and `update-phases` capabilities in every `client-server` handshake answer, whether
-or not it schedules.
+or `idle` before any run finished. Only a helper that exits 0 with error `none` finishes a run: as
+`up-to-date`, or as `installed` once its document names the version it left ready to install
+(`ready`) or, from a helper that predates staging, says it made a newer version active, after which
+a Client reads the store; every other end is `failed`. A request with `phases` also gets where a run
+stands, `downloading` with its bytes or `installing`, once the helper reports it, and a failure
+named by its phase: the runtime part's `phase` when its `error` is not `none`, else the window
+part's when it failed, where `configuration`, `source`, and `manifest` are `check-failed`,
+`download` is `download-failed`, and `verify`, `copy`, `publish`, `activate`, and `complete` are
+`install-failed`; a run with no document, or with a phase none of these names, fails in the stage
+its progress reached. A request without it gets the answers above, so an older Client sees what it
+saw before. A Server that schedules nothing, outside every store where no store root is named or in
+a build that does not run automatic updates, answers `unavailable`, as does one whose schedule
+stopped or whose thread ended, and drops a request it had queued. Another Session's ID is
+`rejected`, and the Workbench service, which never reaches the job, answers `denied`. The Server
+lists the `update-check` and `update-phases` capabilities in every `client-server` handshake answer,
+whether or not it schedules.
 
 ### Managed machines follow this computer
 

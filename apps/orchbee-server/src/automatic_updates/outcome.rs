@@ -1,6 +1,7 @@
 //! The outcome record of one helper run: how the run ended and, from the helper's `orchbee.update`
-//! document, the version, phase and error code, written to the diagnostic log as static tokens,
-//! counts and flags, and the phase a Client names when the run failed. The document is the
+//! document, the version, phase and error code and whether it left a version ready to install,
+//! written to the diagnostic log as static tokens, counts and flags, and the phase a Client names
+//! when the run failed. The document is the
 //! helper's untrusted output: only its closed members are read, and a value outside the log's
 //! token grammar is never written.
 use crate::update_job::Stage;
@@ -27,6 +28,11 @@ pub(super) enum Outcome {
         /// `none` when the run succeeded.
         error: &'static str,
         up_to_date: bool,
+        /// The document names the version the run staged and recorded as ready to install.
+        ready: bool,
+        /// The document says the run made a newer version active, as a helper that predates
+        /// staging does.
+        activated: bool,
         /// Where the document says the run stopped: the runtime part's phase when it failed, else
         /// the window part's when that failed, else the runtime part's; `None` for a phase this
         /// Server does not know.
@@ -84,27 +90,32 @@ impl Outcome {
             phase: token(phase),
             error,
             up_to_date: result["upToDate"].as_bool().unwrap_or(false),
+            ready: result["ready"].is_string(),
+            activated: result["activated"].as_bool().unwrap_or(false),
             stopped_in,
         }
     }
 
     /// How a Client reads this run's end: only a helper that exited cleanly and answered no error
-    /// completed it, as up to date or with a newer version made active. Any other end failed in
-    /// the phase the document names, or else in the one the run's progress last `reached`.
+    /// completed it, as up to date, or as `installed` once it left a newer version ready to
+    /// install or, predating staging, made it active; a Client then reads the store. Any other end
+    /// failed in the phase the document names, or else in the one the run's progress last
+    /// `reached`.
     pub(super) fn finish(&self, reached: Phase) -> UpdateCheckFinish {
         match *self {
             Self::Answered {
                 status: Some(0),
                 error: "none",
-                up_to_date,
+                up_to_date: true,
                 ..
-            } => {
-                if up_to_date {
-                    UpdateCheckFinish::UpToDate
-                } else {
-                    UpdateCheckFinish::Installed
-                }
-            }
+            } => UpdateCheckFinish::UpToDate,
+            Self::Answered {
+                status: Some(0),
+                error: "none",
+                ready,
+                activated,
+                ..
+            } if ready || activated => UpdateCheckFinish::Installed,
             Self::Answered { stopped_in, .. } => stopped_in.unwrap_or(reached).failed(),
             Self::NotStarted(_) | Self::Unanswered { .. } | Self::Ended(_) => reached.failed(),
         }
@@ -127,6 +138,8 @@ impl Outcome {
                 phase,
                 error,
                 up_to_date,
+                ready,
+                activated: _,
                 stopped_in: _,
             } => {
                 let mut fields = vec![("run", LogValue::Token("answered"))];
@@ -136,6 +149,7 @@ impl Outcome {
                     ("phase", LogValue::Token(phase)),
                     ("error", LogValue::Token(error)),
                     ("upToDate", LogValue::Flag(up_to_date)),
+                    ("ready", LogValue::Flag(ready)),
                 ]);
                 let level = if error == "none" {
                     LogLevel::Info
