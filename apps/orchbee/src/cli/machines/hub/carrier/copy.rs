@@ -1,8 +1,9 @@
 //! The start of a copy carrier, in its owner thread before the link threads run: the copy line's
-//! report names the remote system, the remote may install the release itself, and otherwise the
-//! hub picks its release of the copy's version for that system, downloading one where it holds
-//! none, writes the Client's byte count and the Client itself, and reads the copy line's [`READY`]
-//! before the writer sends the offer. A staging downloads its release here too.
+//! report names the remote system, Windows PowerShell reads the rest of the copy line's program,
+//! the remote may install the release itself, and otherwise the hub picks its release of the
+//! copy's version for that system, downloading one where it holds none, writes the Client's byte
+//! count and the Client itself, and reads the copy line's [`READY`] before the writer sends the
+//! offer. A staging downloads its release here too.
 //! `docs/machines.md#the-copy-line` owns the rules.
 
 use super::{Launch, LinkLine};
@@ -16,7 +17,9 @@ use crate::cli::{
 };
 use orchbee_connection_handshake::ProductVersion;
 use orchbee_machine_protocol::{Token, hub::InstallFailure};
-use orchbee_workbench_client::application::machine_ssh::{READY, RemoteAnswer, reported};
+use orchbee_workbench_client::application::machine_ssh::{
+    READY, RemoteAnswer, copy_rest, reported,
+};
 use std::{
     fs::File,
     io::{self, PipeReader, PipeWriter, Read, Write},
@@ -61,13 +64,15 @@ pub(super) fn place(
         fail(shared, carrier, InstallFailure::Failed);
         return None;
     };
-    // A copy installs the version its line was made for.
-    if let Some(program) = launch
-        .remote
-        .as_ref()
-        .filter(|_| itself)
-        .and_then(|remote| remote.program(version.as_str(), &report))
+    // A copy installs the version its line was made for. In Windows PowerShell the copy line first
+    // reads the rest of its program, which reads the remote install's program where there is one.
+    let remote = launch.remote.as_ref().filter(|_| itself);
+    if let Some(rest) = copy_rest(version.as_str(), remote, &report)
+        && input.write_all(rest.as_bytes()).is_err()
     {
+        return None;
+    }
+    if let Some(program) = remote.and_then(|remote| remote.program(version.as_str(), &report)) {
         let (named, kind) = (platform.clone(), architecture.clone());
         shared.lock().machine_of(carrier, |machine, cx| {
             machine.installing_itself(carrier, named, kind, cx)

@@ -37,8 +37,9 @@ const EARLIER_LINK_HELPER: &str = "--machine-link-v1";
 /// standard error when it finds no Orchbee to run, and on standard output as a copy's first line,
 /// then `OBLR1 ready` once the copied Client is in place.
 pub const REPORT: &str = "OBLR1";
-/// The word a copy line's PowerShell adds to its report when it reads the program with which the
-/// remote installs the release itself, which a Windows MSYS or Cygwin shell never reads.
+/// The word a copy line's PowerShell adds to its report, since it reads the [rest](copy_rest) of
+/// the copy, and with it the program with which the remote installs the release itself, which a
+/// Windows MSYS or Cygwin shell never reads.
 const POWERSHELL_READS: &str = "powershell";
 /// The line a copy's launch line writes once the copied Client is in place, just before it runs it.
 pub const READY: &str = "OBLR1 ready";
@@ -342,8 +343,10 @@ pub fn link_program(own: &str) -> String {
 }
 
 /// The remote command of a copy: it writes [`REPORT`] with the remote's platform and architecture
-/// on standard output. With `remote`, on macOS and Linux
-/// and in Windows PowerShell, whose report then says so, it then reads one line and runs it, the
+/// on standard output. In Windows PowerShell, whose report then says so, it then reads one line
+/// and runs it, the [rest](copy_rest) of the copy, so the line's length depends on no version.
+/// With `remote`, which Windows PowerShell takes through [`copy_rest`], on macOS and Linux and in
+/// Windows PowerShell it then reads one more line and runs it, the
 /// [program](RemoteInstall::program) with which the remote installs `version` itself. Unless that
 /// ends the line, it reads one line holding a decimal byte count and then exactly that many bytes,
 /// the Client to run, into [`COPY_FOLDER`] under the remote store root, writes [`READY`], and runs
@@ -357,12 +360,7 @@ pub fn link_program(own: &str) -> String {
 /// before it answers keeps every later byte for the helpers, so the hub sends its offer only after
 /// [`READY`]. None for a `version` a release store could not name.
 pub fn copy_program(version: &str, remote: Option<&RemoteInstall>) -> Option<String> {
-    store_version(version).then(|| {
-        line(
-            &copy_powershell(version, remote.is_some()),
-            &copy_posix(version, remote),
-        )
-    })
+    store_version(version).then(|| line(&copy_powershell(), &copy_posix(version, remote)))
 }
 
 /// Whether `version` can name a folder in a release store's `versions` exactly as the launch line
@@ -390,6 +388,8 @@ pub fn local_copy(
     }
     #[cfg(windows)]
     {
+        // PowerShell reads the version and the remote install with the copy's rest.
+        let _unused = remote;
         let program = system_root?
             .join("System32")
             .join("WindowsPowerShell")
@@ -399,7 +399,7 @@ pub fn local_copy(
         command
             .args(POWERSHELL_OPTIONS.split(' '))
             .arg("-EncodedCommand")
-            .arg(encoded(&copy_powershell(version, remote.is_some())));
+            .arg(encoded(&copy_powershell()));
         Some(command)
     }
     #[cfg(not(windows))]
@@ -516,39 +516,47 @@ fn powershell(argument: &str, earlier: &str, own: Option<&str>) -> String {
 /// `aarch64`, or nothing on any other, read through a 32-bit PowerShell's own view.
 const POWERSHELL_ARCHITECTURE: &str = "$m=$env:PROCESSOR_ARCHITEW6432;if(!$m){$m=$env:PROCESSOR_ARCHITECTURE};\
     $a=switch($m){'AMD64'{'x86_64'}'ARM64'{'aarch64'}};";
-/// The PowerShell program of a [copy](copy_program) of `version` on Windows. Its names are short
-/// and its preferences numbers, 1 for `Stop` and 0 for `SilentlyContinue`: the line carries it
-/// twice, in Base64 of its UTF-16 text, within `cmd.exe`'s 8191 characters. It reads standard
-/// input through a `FileStream` over the console stream's private handle (binding flags 36:
-/// non-public instance), with a one-byte buffer so no read takes a byte past the line it reads:
-/// Win32-OpenSSH hands its programs overlapped pipes, and on those Windows PowerShell's console
-/// stream never finishes a read begun before the bytes arrive, which the hub sends only after the
-/// report. With `remote` the report adds [`POWERSHELL_READS`], and the line first reads and runs
-/// the [program](RemoteInstall::program) with which the remote installs `version` itself. It
-/// reserves the Client's whole size before it writes a byte, so a volume without room refuses at
-/// once and the line exits [`DISK_FULL`], and a Client it could not place is removed.
-fn copy_powershell(version: &str, remote: bool) -> String {
-    let (folder, stem) = store_names();
-    let (folder, client) = (literal(folder), literal(&format!("{stem}.exe")));
-    let helper = literal(LINK_HELPER);
-    // What a refused reservation, `$z`, takes off the status the line otherwise exits.
-    let reserve = PROGRAM_NOT_FOUND - DISK_FULL;
-    let (reads, itself) = if remote {
-        (format!(" {POWERSHELL_READS}"), "iex(l);")
-    } else {
-        (String::new(), "")
-    };
+/// The PowerShell program of a [copy](copy_program) on Windows, which the line carries twice, in
+/// Base64 of its UTF-16 text, within `cmd.exe`'s 8191 characters: it writes the [report](REPORT)
+/// with [`POWERSHELL_READS`], then reads one line and runs it, the [rest](copy_rest) of the copy,
+/// so no version or name lengthens the line. Its names are short and its preferences numbers, 1
+/// for `Stop` and 0 for `SilentlyContinue`. It reads standard input through a `FileStream` over
+/// the console stream's private handle (binding flags 36: non-public instance), with a one-byte
+/// buffer so no read takes a byte past the line it reads: Win32-OpenSSH hands its programs
+/// overlapped pipes, and on those Windows PowerShell's console stream never finishes a read begun
+/// before the bytes arrive, which the hub sends only after the report.
+fn copy_powershell() -> String {
     format!(
         "$ErrorActionPreference=1;$ProgressPreference=0;\
         try{{{POWERSHELL_ARCHITECTURE}if(!$a){{exit {PLATFORM_UNSUPPORTED}}};\
-        $r=$env:ORCHBEE_INSTALL_DIR;if(!$r){{$r=Join-Path $env:LOCALAPPDATA ('Programs\\'+{folder})}};\
         $i=[Console]::OpenStandardInput();\
         $i=New-Object IO.FileStream($i.GetType().GetField('_handle',36).GetValue($i),'Read',1);\
         $o=[Console]::OpenStandardOutput();\
         function w($t){{$b=[Text.Encoding]::ASCII.GetBytes(\"$t`n\");$o.Write($b,0,$b.Count);$o.Flush()}};\
         function l{{$t='';while(($c=$i.ReadByte()) -ne 10){{if($c -lt 0){{exit {PROGRAM_NOT_FOUND}}};$t+=[char]$c}};$t}};\
-        w \"{REPORT} windows $a{reads}\";{itself}\
-        $s=l;if($s -notmatch '^\\d{{1,10}}$'){{exit {PROGRAM_NOT_FOUND}}};\
+        w \"{REPORT} windows $a {POWERSHELL_READS}\";iex(l)}}catch{{exit {PROGRAM_NOT_FOUND}}}"
+    )
+}
+/// The rest of a Windows [copy](copy_program) of `version`: the line the hub writes once the copy
+/// line's `report` says that PowerShell reads it, and that PowerShell runs. With `remote` it first
+/// reads and runs the [program](RemoteInstall::program) with which the remote installs `version`
+/// itself. It reserves the Client's whole size before it writes a byte, so a volume without room
+/// refuses at once and the line exits [`DISK_FULL`], and a Client it could not place is removed.
+/// None for any other report, and for a `version` a release store could not name.
+pub fn copy_rest(version: &str, remote: Option<&RemoteInstall>, report: &[u8]) -> Option<String> {
+    let (platform, _, powershell) = report_words(report)?;
+    if platform != "windows" || !powershell || !store_version(version) {
+        return None;
+    }
+    let (folder, stem) = store_names();
+    let (folder, client) = (literal(folder), literal(&format!("{stem}.exe")));
+    let helper = literal(LINK_HELPER);
+    // What a refused reservation, `$z`, takes off the status the line otherwise exits.
+    let reserve = PROGRAM_NOT_FOUND - DISK_FULL;
+    let itself = if remote.is_some() { "iex(l);" } else { "" };
+    Some(format!(
+        "try{{$r=$env:ORCHBEE_INSTALL_DIR;if(!$r){{$r=Join-Path $env:LOCALAPPDATA ('Programs\\'+{folder})}};\
+        {itself}$s=l;if($s -notmatch '^\\d{{1,10}}$'){{exit {PROGRAM_NOT_FOUND}}};\
         $e={client};$d=\"$r\\{COPY_FOLDER}\";[void][IO.Directory]::CreateDirectory($d);\
         $f=\"$d\\$e\";$p=\"$f.part\";$h=[IO.File]::Create($p);\
         try{{$l=[long]$s;$z={reserve};$h.SetLength($l);$z=0;$u=New-Object byte[] 65536;\
@@ -557,8 +565,8 @@ fn copy_powershell(version: &str, remote: bool) -> String {
         Move-Item -LiteralPath $p $f -Force;w '{READY}';\
         & $f {helper};if($LASTEXITCODE){{exit $LASTEXITCODE}};\
         & \"$r\\versions\\{version}\\$e\" {helper};exit $LASTEXITCODE}}\
-        catch{{try{{[IO.File]::Delete($p)}}catch{{}};exit ({PROGRAM_NOT_FOUND}-$z)}}"
-    )
+        catch{{try{{[IO.File]::Delete($p)}}catch{{}};exit ({PROGRAM_NOT_FOUND}-$z)}}\n"
+    ))
 }
 /// The `sh` program that resolves the program on macOS and Linux, and on a Windows whose OpenSSH
 /// shell is MSYS or Cygwin, as [`powershell`] does, and runs it with `argument`, or with `earlier`

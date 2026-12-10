@@ -424,16 +424,17 @@ line's place: it starts the helper from a Client it receives over the connection
 no Orchbee, or an older one, can take the release.
 
 1. The copy line writes `OBLR1 <platform> <architecture>` on standard output, or exits 124 on a
-   system or processor no release runs on. Where the remote may install the release itself
-   ([ways](#installing-on-a-machine)), Windows PowerShell adds `powershell`, so the hub knows that
-   the line reads a PowerShell program next; a Windows MSYS or Cygwin shell reads none.
-2. Where the remote installs the release itself, the hub writes one line, a program the copy line
-   runs, which stays out of the remote command's length. On macOS and Linux an `sh` program
-   downloads `install.sh` from the scripts folder with `curl` into a private temporary folder and
-   runs it with `--version <version> --no-path` and the feed in `ORCHBEE_INSTALL_SH_FEED`, under
-   the login's own file mode mask. In Windows PowerShell a PowerShell program downloads
-   `install.ps1` with `curl.exe` into a private temporary folder and runs it in a Windows
-   PowerShell of its own with `-Version <version> -NoPath` and the feed in
+   system or processor no release runs on. In Windows PowerShell the line carries only the start
+   of its program, which adds `powershell`, and the hub writes the rest as one line, which the copy
+   line reads and runs, so no version lengthens the line past `cmd.exe`'s 8,191 characters. A
+   Windows MSYS or Cygwin shell reads no program.
+2. Where the remote installs the release itself ([ways](#installing-on-a-machine)), the hub then
+   writes one line, a program the copy line runs, which stays out of the remote command's length.
+   On macOS and Linux an `sh` program downloads `install.sh` from the scripts folder with `curl`
+   into a private temporary folder and runs it with `--version <version> --no-path` and the feed in
+   `ORCHBEE_INSTALL_SH_FEED`, under the login's own file mode mask. In Windows PowerShell a
+   PowerShell program downloads `install.ps1` with `curl.exe` into a private temporary folder and
+   runs it in a Windows PowerShell of its own with `-Version <version> -NoPath` and the feed in
    `ORCHBEE_INSTALL_PS1_FEED`. Either script runs apart from the line's standard streams. The
    program writes `OBLR1 installed` when the script exits 0, then runs `versions/<version>/<stem>`
    as step 6 does and the hub writes its offer as on the helper's `bye`; `OBLR1 offline` when the

@@ -314,7 +314,7 @@ pub mod application {
         pub use crate::machine_ssh::{
             DISK_FULL, INSTALL_FEED, INSTALL_SCRIPTS, PLATFORM_UNSUPPORTED, PROGRAM_NOT_FOUND,
             READY, RemoteAnswer, RemoteInstall, STAND_IN, Version, carrier_command, copy_program,
-            executable, link_program, local_copy, remembering, reported, version,
+            copy_rest, executable, link_program, local_copy, remembering, reported, version,
         };
     }
 

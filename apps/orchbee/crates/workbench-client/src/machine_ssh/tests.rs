@@ -45,10 +45,19 @@ fn a_development_or_test_build_runs_only_its_own_environment_on_the_far_computer
 
 #[test]
 fn the_launch_line_parses_alike_in_every_remote_shell() {
+    // The longest version a store names, with a test build's stem, `ob-test-` and 16 digits, the
+    // longest the identity rules allow, makes the longest line of each kind.
+    let longest = format!("1.{}", "0".repeat(62));
+    assert!(store_version(&longest) && !store_version(&format!("{longest}0")));
+    assert_eq!(
+        orchbee_local_runtime::environment_kind(),
+        orchbee_local_runtime::EnvironmentKind::Test
+    );
     for line in [
         link_program(OWN),
+        link_program(&longest),
         copy_program(VERSION, None).unwrap(),
-        copy_program(VERSION, Some(&remote())).unwrap(),
+        copy_program(&longest, Some(&remote())).unwrap(),
     ] {
         // `cmd.exe` refuses a command line over 8191 characters; Win32-OpenSSH passes the line to
         // PowerShell without escaping double quotes; the POSIX program sits in one single-quoted
@@ -183,8 +192,16 @@ fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
     std::fs::remove_dir_all(store.join("versions")).unwrap();
     std::fs::remove_file(store.join("active.json")).unwrap();
 
+    // The hub writes the rest of the copy first, as the report asks.
+    let report = format!("{REPORT} windows {architecture} {POWERSHELL_READS}");
+    let rest = copy_rest(VERSION, None, report.as_bytes()).unwrap();
     let client = std::fs::read(system.join("cmd.exe")).unwrap();
-    let first = [format!("{}\n", client.len()).as_bytes(), &client].concat();
+    let first = [
+        rest.as_bytes(),
+        format!("{}\n", client.len()).as_bytes(),
+        &client,
+    ]
+    .concat();
     let (code, output, _) = drive(
         powershell(copy_program(VERSION, None).unwrap()),
         &first,
@@ -193,7 +210,7 @@ fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
     let output = String::from_utf8_lossy(&output).into_owned();
     assert_eq!(code, Some(7), "{output}");
     assert!(
-        output.starts_with(&format!("{REPORT} windows {architecture}\n{READY}\n")),
+        output.starts_with(&format!("{report}\n{READY}\n")),
         "{output}"
     );
     assert!(output.contains("\ncontinued"), "{output}");
@@ -211,7 +228,12 @@ fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
         .stderr(std::process::Stdio::null())
         .spawn()
         .unwrap();
-    let counted = [format!("{}\n", client.len() + 1).as_bytes(), &client].concat();
+    let counted = [
+        rest.as_bytes(),
+        format!("{}\n", client.len() + 1).as_bytes(),
+        &client,
+    ]
+    .concat();
     std::io::Write::write_all(&mut short.stdin.take().unwrap(), &counted).unwrap();
     assert_eq!(short.wait().unwrap().code(), Some(PROGRAM_NOT_FOUND));
     assert!(!placed.with_extension("exe.part").exists());
@@ -476,8 +498,9 @@ fn the_copy_line_has_the_remote_install_itself_first_on_windows() {
         let _ = std::fs::remove_file(local.join("asked"));
         let remote = RemoteInstall::configured(Some(&address), Some(feed)).unwrap();
         let report = format!("{REPORT} windows {architecture} {POWERSHELL_READS}");
+        let rest = copy_rest(VERSION, Some(&remote), report.as_bytes()).unwrap();
         let program = remote.program(VERSION, report.as_bytes()).unwrap();
-        let first = [program.as_bytes(), input].concat();
+        let first = [rest.as_bytes(), program.as_bytes(), input].concat();
         let mut command = Command::new(system.join("WindowsPowerShell/v1.0/powershell.exe"));
         command
             .args(POWERSHELL_OPTIONS.split(' '))
