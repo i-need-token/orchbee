@@ -1,5 +1,7 @@
-//! The Session Server's automatic-update schedule: a Server that runs from a store version folder
-//! runs the store's active `orchbee --automatic-update` one minute after the Session is ready and
+//! The Session Server's automatic-update schedule: a Server that belongs to a store, the one whose
+//! version folder it runs from or, outside every store, as a window's bundled programs may run, the
+//! one the environment names, runs that store's active `orchbee --automatic-update` one minute after
+//! the Session is ready and
 //! then every hour, reading `update.automatic` before each run. The helper runs at low priority, in
 //! a Job this process holds on Windows and in a process group of its own on macOS, with bounded
 //! output, on the schedule's own thread; no Session work waits on it, its failure only writes the
@@ -17,7 +19,7 @@ use crate::{
 };
 use orchbee_local_runtime::{EnvironmentKind, LogLevel, LogValue, log_event};
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -57,6 +59,8 @@ pub(crate) struct AutomaticUpdates {
     own_version: String,
     /// Whether this Server runs from a store version folder.
     in_store: bool,
+    /// The root of the store this Server belongs to.
+    store: PathBuf,
 }
 
 impl AutomaticUpdates {
@@ -73,14 +77,14 @@ impl AutomaticUpdates {
     }
 
     fn schedule(terminals: Arc<LocalTerminalService>, job: Arc<UpdateJob>) -> Option<Self> {
-        let own_directory = std::env::current_exe()
-            .ok()
-            .and_then(|executable| executable.parent().map(Path::to_path_buf));
+        let executable = orchbee_local_runtime::current_executable().ok();
+        let own_directory = executable.as_deref().and_then(Path::parent);
+        let store = executable.as_deref().and_then(own_store);
         let decision = rule(
             orchbee_local_runtime::environment_kind(),
             orchbee_local_runtime::automatic_updates_live(),
             std::env::var_os(FEED_VARIABLE).is_some_and(|value| !value.is_empty()),
-            own_directory.as_deref(),
+            store.is_some(),
         );
         match decision {
             Decision::Scheduled => {}
@@ -92,14 +96,13 @@ impl AutomaticUpdates {
             // switch leave no trace, so a dark build writes nothing about automatic updates.
             Decision::Unscheduled(_) => return None,
         }
+        let store = store?;
         // A store version folder's name is its version; a Server outside the store runs this
         // build's.
-        let in_store = own_directory
-            .as_deref()
-            .is_some_and(orchbee_local_runtime::is_release_version_directory);
+        let in_store =
+            own_directory.is_some_and(orchbee_local_runtime::is_release_version_directory);
         let own_version = if in_store {
             own_directory
-                .as_deref()
                 .and_then(Path::file_name)
                 .and_then(|name| name.to_str())?
                 .to_owned()
@@ -110,6 +113,7 @@ impl AutomaticUpdates {
         let helper = Arc::new(AtomicBool::new(false));
         let running = Arc::clone(&helper);
         let followed = own_version.clone();
+        let root = store.clone();
         let spawned = thread::Builder::new()
             .name("orchbee-automatic-update".into())
             .spawn(move || {
@@ -124,8 +128,8 @@ impl AutomaticUpdates {
                         // under a helper whose end nothing observed.
                         running.store(true, Ordering::Release);
                         owner.begin();
-                        let outcome = helper::run(&owner);
-                        if let Some(version) = superseding(&followed) {
+                        let outcome = helper::run(&owner, &root);
+                        if let Some(version) = superseding(&root, &followed) {
                             terminals.follow_version(&version, Instant::now() + FOLLOW_ANSWER);
                         }
                         owner.finish(outcome.finish(Phase::reached(owner.stage().as_ref())));
@@ -144,6 +148,7 @@ impl AutomaticUpdates {
                     helper,
                     own_version,
                     in_store,
+                    store,
                 })
             }
             Err(_) => {
@@ -183,20 +188,32 @@ impl AutomaticUpdates {
     /// newer than the version this Server runs. A store whose active version cannot be read
     /// answers `None`.
     pub(crate) fn superseding(&self) -> Option<String> {
-        superseding(&self.own_version)
+        superseding(&self.store, &self.own_version)
     }
 
     /// The version this Server runs, and whether it runs from a store version folder.
     pub(crate) fn own_version(&self) -> (&str, bool) {
         (&self.own_version, self.in_store)
     }
+
+    /// The root of the store this Server belongs to.
+    pub(crate) fn store(&self) -> &Path {
+        &self.store
+    }
 }
 
-/// The store's active version when it is newer than `own`, the version a Server runs; `None` when
-/// the store's active version cannot be read.
-fn superseding(own: &str) -> Option<String> {
-    let root = orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)).ok()?;
-    orchbee_local_runtime::active_release(&root)
+/// The root of the store a Server started from `executable` belongs to: the store whose version
+/// folder holds it, whatever store the environment names, as the fallback recorder and the
+/// automatic helper find theirs; outside every store, the one the environment names.
+fn own_store(executable: &Path) -> Option<PathBuf> {
+    orchbee_local_runtime::release_store_of(executable)
+        .or_else(|| orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)).ok())
+}
+
+/// The active version of the store at `root` when it is newer than `own`, the version a Server
+/// runs; `None` when the store's active version cannot be read.
+fn superseding(root: &Path, own: &str) -> Option<String> {
+    orchbee_local_runtime::active_release(root)
         .ok()
         .flatten()
         .map(|active| active.version)
@@ -233,20 +250,19 @@ enum Unscheduled {
     NoFeed,
     /// A release build schedules only once the automatic-update switch is on.
     SwitchedOff,
-    /// The Server does not run from a store version folder, so there is no store it belongs to.
+    /// The Server runs from no store version folder and the environment names no store, so there
+    /// is no store it belongs to.
     OutsideStore,
 }
 
 /// The schedule rule over the build's environment, the automatic-update switch, whether a feed is
-/// named, and the folder this Server runs from.
-fn rule(kind: EnvironmentKind, live: bool, feed: bool, own_directory: Option<&Path>) -> Decision {
+/// named, and whether this Server belongs to a store.
+fn rule(kind: EnvironmentKind, live: bool, feed: bool, store: bool) -> Decision {
     let refusal = match kind {
         EnvironmentKind::Development => Some(Unscheduled::Development),
         EnvironmentKind::Test if !feed => Some(Unscheduled::NoFeed),
         _ if !live => Some(Unscheduled::SwitchedOff),
-        _ if !own_directory.is_some_and(orchbee_local_runtime::is_release_version_directory) => {
-            Some(Unscheduled::OutsideStore)
-        }
+        _ if !store => Some(Unscheduled::OutsideStore),
         _ => None,
     };
     refusal.map_or(Decision::Scheduled, Decision::Unscheduled)

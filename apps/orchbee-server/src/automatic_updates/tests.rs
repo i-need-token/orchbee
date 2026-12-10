@@ -5,7 +5,6 @@ use orchbee_local_runtime::{
 use orchbee_workbench_protocol::UpdateCheckFinish;
 use std::{
     cell::{Cell, RefCell},
-    path::Path,
     time::{Duration, Instant},
 };
 
@@ -379,40 +378,23 @@ fn a_failed_run_is_named_by_the_phase_it_stopped_in() {
 }
 
 #[test]
-fn only_a_store_server_of_a_build_that_runs_automatic_updates_schedules() {
-    #[cfg(windows)]
-    let (store, bundled) = (
-        Some(Path::new(
-            r"C:\Users\person\AppData\Local\Programs\Orchbee\versions\0.1.0",
-        )),
-        Some(Path::new(r"C:\Programs\Orchbee\desktop\resources\cohort")),
-    );
-    #[cfg(unix)]
-    let (store, bundled) = (
-        Some(Path::new(
-            "/Users/person/.local/share/orchbee/versions/0.1.0",
-        )),
-        Some(Path::new(
-            "/Applications/Orchbee.app/Contents/Resources/cohort",
-        )),
-    );
+fn a_server_of_a_build_that_runs_automatic_updates_schedules_where_it_belongs_to_a_store() {
     use Decision::{Scheduled, Unscheduled as No};
     use EnvironmentKind::{Development, Release, Test};
     use Unscheduled::{NoFeed, OutsideStore, SwitchedOff};
-    for (kind, live, feed, directory, expected) in [
-        (Development, true, true, store, No(Unscheduled::Development)),
-        (Test, true, false, store, No(NoFeed)),
-        (Test, true, true, store, Scheduled),
-        (Test, true, true, bundled, No(OutsideStore)),
-        (Test, true, true, None, No(OutsideStore)),
-        (Release, false, true, store, No(SwitchedOff)),
-        (Release, true, false, store, Scheduled),
-        (Release, true, false, bundled, No(OutsideStore)),
+    for (kind, live, feed, store, expected) in [
+        (Development, true, true, true, No(Unscheduled::Development)),
+        (Test, true, false, true, No(NoFeed)),
+        (Test, true, true, true, Scheduled),
+        (Test, true, true, false, No(OutsideStore)),
+        (Release, false, true, true, No(SwitchedOff)),
+        (Release, true, false, true, Scheduled),
+        (Release, true, false, false, No(OutsideStore)),
     ] {
         assert_eq!(
-            rule(kind, live, feed, directory),
+            rule(kind, live, feed, store),
             expected,
-            "{kind:?} live={live} feed={feed} {directory:?}"
+            "{kind:?} live={live} feed={feed} store={store}"
         );
     }
 }

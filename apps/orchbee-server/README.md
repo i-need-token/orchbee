@@ -177,39 +177,41 @@ owns catalog encoding, path admission and replacement; the Server owns when shut
 ## Automatic update schedule
 
 A managed Server schedules the
-[automatic updates](../../proposals/platform/automatic-updates.md#who-checks-and-installs) of its
-release store when its own folder is a store version folder (`versions/<version>/`) and its build
-runs them: never a development build, a test build only while `ORCHBEE_UPDATE_FEED` names a feed,
-and a release build only once the
+[automatic updates](../../proposals/platform/automatic-updates.md#who-checks-and-installs) of the
+release store it belongs to: the store whose version folder (`versions/<version>/`) it runs from,
+whatever store the environment names, or, when it runs outside every store, as a window's bundled
+programs may, the store the `ORCHBEE_INSTALL_DIR` rule names. It schedules only when its build runs
+them: never a development build, a test build only while `ORCHBEE_UPDATE_FEED` names a feed, and a
+release build only once the
 [automatic-update switch](../../crates/local-runtime/README.md#automatic-update-switch) is on. The
 Server reads that variable only to tell whether it is set. The first run comes one minute after the
 Session admits Clients, and the next ones every hour on that grid while the Server runs. Each run
 reads `update.automatic` from the Session's settings first and does nothing while it is off, so a
 change applies at the next run.
 
-A run finds the store root by the `ORCHBEE_INSTALL_DIR` rule and the active version by
-`active.json`, pins that version's folder and Client as Session start does, and runs
-`<stem> --automatic-update`, spelled `--automatic-update-v1` for an active version up to
-0.1.0-beta.24, with the Server's environment, so proxy variables and a feed reach
-it, null standard input, and standard output and error each kept to 64 KiB. Standard error is also
-read line by line as it arrives, past that limit too, for the helper's `orchbee.update.progress`
-records ([the helper's progress](../orchbee/docs/windows-cli-configuration.md#windows-release-installation)):
-a whole line of at most 1 KiB whose release version is 1 to 64 printable ASCII characters and whose
-received bytes do not pass its total of 1 to 2^53−1 moves the run to downloading or installing,
-and any other line is skipped. Progress stays in the Server's memory. On Windows the helper
-runs from the system folder in a Job this process holds, at below-normal priority, which everything
-it starts inherits, and the Job ends it with the Server however the Server ends. On macOS and Linux
-it runs through `/usr/bin/nice -n 10` from the Server's working folder, in a process group of its own, with
-an empty signal mask and `SIGPIPE` at its default action, so it and everything it starts run at
-that lower priority. The run waits on the schedule's own thread and never on Session work, and it
-is ended after seven hours, past the helper's own longest run. A run that lasts past the next hour
-skips that moment rather than overlapping or catching up. A failed run only writes its
-`automatic-update` record, and the next hour runs again. A Session stop or `exit` stops the schedule
-first, and the stop never fails because of it. On Windows it does not wait: a running helper is
-ended through its Job within its settlement budget. macOS and Linux have no such Job, so the stop
-waits up to six seconds while the helper's group settles: `SIGTERM`, which the helper answers by
-settling its own downloads, then `SIGKILL` two seconds later. A POSIX Server ended by `SIGKILL`
-leaves a running helper to finish or fail on its own, and the next run cleans up. Installing, verifying and cleaning
+A run finds the active version of the Server's store by its `active.json`, pins that version's
+folder and Client as Session start does, and runs `<stem> --automatic-update`, spelled
+`--automatic-update-v1` for an active version up to 0.1.0-beta.24, with the Server's environment, so
+proxy variables and a feed reach it, null standard input, and standard output and error each kept to
+64 KiB. Standard error is also read line by line as it arrives, past that limit too, for the
+helper's `orchbee.update.progress` records ([the helper's
+progress](../orchbee/docs/windows-cli-configuration.md#windows-release-installation)): a whole line
+of at most 1 KiB whose release version is 1 to 64 printable ASCII characters and whose received
+bytes do not pass its total of 1 to 2^53−1 moves the run to downloading or installing, and any other
+line is skipped. Progress stays in the Server's memory. On Windows the helper runs from the system
+folder in a Job this process holds, at below-normal priority, which everything it starts inherits,
+and the Job ends it with the Server however the Server ends. On macOS and Linux it runs through
+`/usr/bin/nice -n 10` from the Server's working folder, in a process group of its own, with an empty
+signal mask and `SIGPIPE` at its default action, so it and everything it starts run at that lower
+priority. The run waits on the schedule's own thread and never on Session work, and it is ended
+after seven hours, past the helper's own longest run. A run that lasts past the next hour skips that
+moment rather than overlapping or catching up. A failed run only writes its `automatic-update`
+record, and the next hour runs again. A Session stop or `exit` stops the schedule first, and the
+stop never fails because of it. On Windows it does not wait: a running helper is ended through its
+Job within its settlement budget. macOS and Linux have no such Job, so the stop waits up to six
+seconds while the helper's group settles: `SIGTERM`, which the helper answers by settling its own
+downloads, then `SIGKILL` two seconds later. A POSIX Server ended by `SIGKILL` leaves a running
+helper to finish or fail on its own, and the next run cleans up. Installing, verifying and cleaning
 up stay with the
 [helper](../orchbee/docs/windows-cli-configuration.md#windows-release-installation).
 
@@ -229,12 +231,12 @@ A request with `phases` also gets where a run stands, `downloading` with its byt
 and `verify`, `copy`, `publish`, `activate`, and `complete` are `install-failed`; a run with no
 document, or with a phase none of these names, fails in the stage its progress reached. A request
 without it gets the answers above, so an older Client sees what it saw before. A
-Server that schedules nothing, outside a store version folder or in a build that does not
-run automatic updates, answers `unavailable`, as does one whose schedule stopped or whose thread
-ended, and drops a request it had queued. Another Session's ID is `rejected`, and the Workbench
-service, which never reaches the job, answers `denied`. The Server lists the `update-check` and
-`update-phases` capabilities in every `client-server` handshake answer, whether or not it
-schedules.
+Server that schedules nothing, outside every store where no store root is named or in a build that
+does not run automatic updates, answers `unavailable`, as does one whose schedule stopped or whose
+thread ended, and drops a request it had queued. Another Session's ID is `rejected`, and the
+Workbench service, which never reaches the job, answers `denied`. The Server lists the
+`update-check` and `update-phases` capabilities in every `client-server` handshake answer, whether
+or not it schedules.
 
 ### Managed machines follow this computer
 
@@ -266,7 +268,7 @@ catalog drops, is no longer listed, and a phase this build does not know changes
 A managed Server that schedules automatic updates
 [moves its Session](../../proposals/platform/automatic-updates.md#how-the-session-moves) once it is
 older than the store's active version and the Session has stayed idle for one unbroken minute; the
-switch and the store version folder therefore gate it as they gate the schedule, and
+switch and the Server's place therefore gate it as they gate the schedule, and
 `update.automatic` does not. The [move after an activation](#move-after-an-activation) also moves
 a Session that runs terminals. The stop loop looks once a second. Idle means no terminal that
 `query` counts and no launch that has not settled (creating, awaiting its start, starting, or with
@@ -279,9 +281,9 @@ that version; a machine not finished by then is installed when it comes back. An
 the minute again. A connected Client does not keep the Session: it finds the version the Session
 moved to in the stop's record and starts that version.
 
-After the minute the Server compares the name of the version folder it runs from with the store's
-active version, found by the same rule as a run; only an older Server goes on. It then asks its
-Worker how many plugin jobs and configured commands
+After the minute the Server compares its version, the name of the version folder it runs from or,
+outside the store, its build's, with the store's active version, found by the same rule as a run;
+only an older Server goes on. It then asks its Worker how many plugin jobs and configured commands
 still run, its Terminal Host's included, with [OBPJ action
 6](../../crates/capability-node-protocol/README.md#configured-background-commands). Anything but a
 correlated answer of zero counts as running: no Worker, backpressure, a refusal, and a reply that is
@@ -697,7 +699,7 @@ whose request joined such a refused run asks once more for a run of its own.
 
 ### Move after an activation
 
-A managed Server that schedules automatic updates reads the store's `active.json` every two seconds
+A managed Server that schedules automatic updates reads its store's `active.json` every two seconds
 while no restart holds the Session, and owes its Session a move onto the active version once that
 version changed to one the Server does not run, in either direction, since every activation, a
 fallback included, switches every Session; or once its own version is held. The first read of a

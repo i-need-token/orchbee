@@ -7,7 +7,6 @@
 use super::{UpdateJob, outcome::Outcome, progress::ProgressLines};
 use orchbee_local_runtime::{
     AUTOMATIC_UPDATE_HELPER, CohortArtifact, CommandOutput, active_release, private_filesystem,
-    release_store_root,
 };
 use std::{
     fs::File,
@@ -24,13 +23,11 @@ const OUTPUT_LIMIT: usize = 64 * 1024;
 /// archive transfer beside its 600-second command deadline, with room to spare.
 const RUN_LIMIT: Duration = Duration::from_secs(7 * 60 * 60);
 
-/// Runs the helper once and answers how the run ended. The helper inherits this process's
-/// environment, so the store root, the feed and proxy variables reach it unchanged.
-pub(super) fn run(job: &UpdateJob) -> Outcome {
-    let Ok(root) = release_store_root(|name| std::env::var_os(name)) else {
-        return Outcome::NotStarted("no-store-root");
-    };
-    let release = match active_release(&root) {
+/// Runs the active Client of the store at `root`, the one this Server belongs to, once and answers
+/// how the run ended. The helper inherits this process's environment, so the feed and proxy
+/// variables reach it unchanged.
+pub(super) fn run(job: &UpdateJob, root: &Path) -> Outcome {
+    let release = match active_release(root) {
         Ok(Some(release)) => release,
         Ok(None) => return Outcome::NotStarted("no-pointer"),
         Err(_) => return Outcome::NotStarted("pointer-unreadable"),

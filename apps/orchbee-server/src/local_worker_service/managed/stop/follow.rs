@@ -20,6 +20,7 @@ use crate::{
 };
 use orchbee_local_runtime::{ActiveRelease, CohortArtifact, LogLevel, LogValue};
 use std::{
+    path::Path,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -104,7 +105,7 @@ impl Follow {
             return;
         }
         self.next_look = Some(now + LOOK);
-        let Some((active, held)) = read_store() else {
+        let Some((active, held)) = read_store(updates.store()) else {
             return;
         };
         let (own, in_store) = updates.own_version();
@@ -252,13 +253,10 @@ fn backoff(attempts: u32) -> Duration {
         .min(BACKOFF_CAP)
 }
 
-/// The store's active version and the versions it holds; `None` when the store has no readable
-/// pointer of this environment.
-fn read_store() -> Option<(ActiveRelease, Vec<String>)> {
-    let root = orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)).ok()?;
-    let standing = orchbee_local_runtime::store_standing(&root)
-        .ok()
-        .flatten()?;
+/// The active version and the held versions of the store at `root`; `None` when that store has no
+/// readable pointer of this environment.
+fn read_store(root: &Path) -> Option<(ActiveRelease, Vec<String>)> {
+    let standing = orchbee_local_runtime::store_standing(root).ok().flatten()?;
     Some((standing.active, standing.held))
 }
 
