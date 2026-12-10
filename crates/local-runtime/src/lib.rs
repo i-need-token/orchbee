@@ -186,8 +186,9 @@ pub use standard_rights::{
 };
 mod process_observation;
 pub use process_observation::HostPresence;
+pub use process_observation::running_program;
 #[cfg(unix)]
-pub use process_observation::{process_ended, program_file, running_children, running_program};
+pub use process_observation::{process_ended, program_file, running_children};
 mod process_registration;
 mod recovery_blocker;
 pub use recovery_blocker::{BlockerRole, RecoveryBlocker};

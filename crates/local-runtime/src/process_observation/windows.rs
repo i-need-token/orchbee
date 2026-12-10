@@ -23,6 +23,22 @@ pub(crate) fn current_identity() -> io::Result<ProcessIdentity> {
     identity(&HPROCESS::GetCurrentProcess())
 }
 
+/// The full path of the program `process`, an ID and creation time, runs: none once it ended, when
+/// its ID names a later process, or when its program cannot be read. The open handle keeps the ID
+/// from naming another process between the creation time's read and the path's.
+#[must_use]
+pub fn running_program(process: (u32, u64)) -> Option<std::path::PathBuf> {
+    let handle =
+        HPROCESS::OpenProcess(co::PROCESS::QUERY_LIMITED_INFORMATION, false, process.0).ok()?;
+    if identity(&handle).ok()?.creation_time() != process.1 {
+        return None;
+    }
+    handle
+        .QueryFullProcessImageName(co::PROCESS_NAME::WIN32)
+        .ok()
+        .map(std::path::PathBuf::from)
+}
+
 pub(crate) struct ProcessSnapshot {
     observations: [ProcessObservation; ROLES.len()],
     // Retaining the opened objects keeps each observation tied to the queried process.

@@ -3,8 +3,8 @@
 //! entry. It checks that the running Server and its Terminal Host can hand the Session over, starts
 //! its own Worker on the Worker endpoint the restart's ticket names, and asks the running Server to
 //! `prepare`. From `prepared` it has 25 seconds to take the Session store and the exact capture,
-//! let its Worker adopt the Host, write the binding record and commit under the record's writer
-//! lock. After the commit it ends the replaced Server and opens the Session as any start does.
+//! let its Worker adopt the Hosts, or adopt nothing when none runs, write the binding record and
+//! commit under the record's writer lock. After the commit it ends the replaced Server and opens the Session as any start does.
 //! Until `prepared` a refusal ends its Worker and names the reason in its exit code; afterwards a
 //! failure ends its Worker and asks the replaced Server to take the Session back. A macOS or Linux
 //! successor first catches stop signals and leaves the requester's session, as a start there does,
@@ -117,8 +117,16 @@ pub(in crate::local_worker_service) fn run(
         (Ok(true), Ok(Some(replaced))) => replaced,
         _ => return Err(refused(RestartRefusal::NotServing, started)),
     };
-    let worker_id = check(&root, &session, &record, &environment, deadline)
-        .map_err(|refusal| refused(refusal, started))?;
+    let host_program = cohort.executable(CohortArtifact::TerminalHost);
+    let worker_id = check(
+        &root,
+        &session,
+        &record,
+        &environment,
+        &host_program,
+        deadline,
+    )
+    .map_err(|refusal| refused(refusal, started))?;
 
     // The Worker connects to the endpoint the ticket names: the running Server still serves the
     // Session's own until it leaves.
@@ -321,13 +329,16 @@ pub(in crate::local_worker_service) fn run(
     )
 }
 
-/// Checks that the running Server and its Terminal Host can hand the Session over, and answers the
-/// Session Worker id the binding record names, which this Server's Worker keeps.
+/// Checks that the running Server and its Terminal Hosts can hand the Session over, and answers the
+/// Session Worker id the binding record names, which this Server's Worker keeps. A Session with no
+/// running Host hands over with nothing to adopt. `host_program` is this build's Terminal Host,
+/// which this Server's Worker keeps as its own Host wherever one runs it.
 fn check(
     root: &DataRoot,
     session: &Rendezvous,
     record: &SuccessorRecord,
     environment: &EnvironmentName,
+    host_program: &Path,
     deadline: Instant,
 ) -> Result<WorkerId, RestartRefusal> {
     let answered = exchange_query_before(
@@ -384,10 +395,14 @@ fn check(
             _ => return Err(RestartRefusal::Host),
         }
     }
-    // A restart from another installation may need a Host of its own, which a Session whose every
-    // slot holds a Host leaves no room for.
-    if hosts.is_empty() || hosts.len() == orchbee_local_runtime::MAXIMUM_HOSTS {
-        return Err(RestartRefusal::Host);
+    // This Server's Worker starts a Host of its own unless one already runs its program, and a
+    // Session whose every slot holds a Host leaves no room for one.
+    if hosts.len() == orchbee_local_runtime::MAXIMUM_HOSTS
+        && !hosts
+            .iter()
+            .any(|(_, host)| runs_program(*host, host_program))
+    {
+        return Err(RestartRefusal::HostsFull);
     }
     let bindings = orchbee_local_runtime::read_session_bindings(root, session)
         .ok()
@@ -444,6 +459,23 @@ fn check(
     Ok(WorkerId::from_bytes(bindings.worker_id.as_bytes()))
 }
 
+/// Whether the Host `host`, a process ID and start or creation time, runs `program`, as the Worker
+/// judges its own Host: a program that cannot be read or resolved counts as `program`.
+fn runs_program(host: (u32, u64), program: &Path) -> bool {
+    let Some(running) = orchbee_local_runtime::running_program(host) else {
+        return true;
+    };
+    match (
+        std::fs::canonicalize(running),
+        std::fs::canonicalize(program),
+    ) {
+        (Ok(running), Ok(program)) => running
+            .as_os_str()
+            .eq_ignore_ascii_case(program.as_os_str()),
+        _ => true,
+    }
+}
+
 /// Whether every connected Client reconnects to this Server by itself and can join it: it offered
 /// `reconnect` and a `client-server` range that meets this build's.
 fn clients_rejoin(extensions: &Extensions) -> bool {
@@ -485,8 +517,12 @@ fn take_over(
     let (retained, kept, capture) =
         checkpoint::take(root, session).map_err(|error| ("take", error))?;
     let adopted = (|| {
-        let adopting = adoption::Adopting::find(&retained, Some(&kept))?
-            .ok_or_else(|| io::Error::other("the Session keeps no Terminal Host"))?;
+        // A Session that runs no Host hands over with nothing to adopt: the Worker starts its own
+        // Host at the next launch, and the remote nodes come back from the binding record.
+        let adopting = match adoption::Adopting::find(&retained, Some(&kept))? {
+            Some(adopting) => adopting,
+            None => adoption::Adopting::nothing(&kept)?,
+        };
         if adopting.worker_id() != worker_id {
             return Err(io::Error::other(
                 "the exact capture names another Session Worker",

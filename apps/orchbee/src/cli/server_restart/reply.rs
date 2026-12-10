@@ -16,6 +16,7 @@ fn refusal_token(refusal: Refusal) -> (&'static str, u8) {
         Refusal::Clients => ("clients", 3),
         Refusal::WorkerUnavailable => ("worker-unavailable", 3),
         Refusal::Host => ("host", 3),
+        Refusal::HostsFull => ("hosts-full", 3),
         Refusal::Records => ("records", 3),
         Refusal::NotRecorded => ("not-recorded", 3),
     }

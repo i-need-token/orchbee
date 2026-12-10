@@ -573,6 +573,7 @@ pub(super) const fn reported(refusal: RestartRefusal) -> Option<Restart> {
         RestartRefusal::Clients => Restart::Refused(Refusal::Clients),
         RestartRefusal::WorkerUnavailable => Restart::Refused(Refusal::WorkerUnavailable),
         RestartRefusal::Host => Restart::Refused(Refusal::Host),
+        RestartRefusal::HostsFull => Restart::Refused(Refusal::HostsFull),
         RestartRefusal::Records => Restart::Refused(Refusal::Records),
     })
 }

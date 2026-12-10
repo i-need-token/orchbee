@@ -663,7 +663,9 @@ process; the requester names it there before it runs. It:
 
 1. Checks what `prepare` would refuse, and what only it can judge, such as a connected Client whose
    `client-server` range this build does not meet and a Host whose `worker-host` range it does not
-   meet, so a refusal ends the restart before anything is held.
+   meet, so a refusal ends the restart before anything is held. A Session whose every Host slot
+   holds a Host refuses `hosts-full` unless one of them runs this build's Host program, which its
+   Worker keeps as its own.
 2. Creates its Worker suspended, records it in the entry, then resumes it, so the replaced Server
    and any later start can end it by its identity. The Worker gets `--ticket <ticket>` and connects
    to the Worker endpoint that ticket names, since the replaced Server still serves the Session's
@@ -671,8 +673,9 @@ process; the requester names it there before it runs. It:
    same `--ticket`.
 3. Sends `prepare`. From `prepared` it has 25 seconds, inside the replaced Server's lease: it takes
    the store, requiring the newest readable checkpoint to be the capture the replaced Server
-   published; adopts the Host as cold adoption does; rewrites the binding record; and commits under
-   the writer lock.
+   published; adopts the Hosts as cold adoption does, or, when the Session runs no Host, adopts
+   nothing, so its Worker starts its own Host at the next launch and the remote nodes come back from
+   the binding record; rewrites the binding record; and commits under the writer lock.
 4. Sends `commit`, waits for the replaced Server to exit, ending it through its handle after a
    bound, and opens the Client endpoint.
 

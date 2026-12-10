@@ -152,6 +152,25 @@ impl Adopting {
         }))
     }
 
+    /// What a restart's successor adopts from a Session that runs no Host: no slot, beside the
+    /// binding record `kept` names, whose remote nodes come back as at any adoption. A record that
+    /// names a terminal on this computer fails, since no Host is left to run it.
+    pub(super) fn nothing(kept: &Kept) -> io::Result<Self> {
+        let started = Instant::now();
+        let record = kept.adopted_record().inspect_err(|_| {
+            failed_record("record", started.elapsed());
+        })?;
+        if !record.terminals.is_empty() {
+            failed_record("host", started.elapsed());
+            return Err(io::Error::other("a kept Terminal Host is unavailable"));
+        }
+        Ok(Self {
+            record,
+            target: AdoptHostTarget::none(),
+            started,
+        })
+    }
+
     /// The Session Worker id the adopting Worker keeps, as its admission expects it.
     pub(super) fn worker_id(&self) -> orchbee_local_worker_protocol::WorkerId {
         orchbee_local_worker_protocol::WorkerId::from_bytes(self.record.worker_id.as_bytes())

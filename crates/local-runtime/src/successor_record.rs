@@ -43,6 +43,9 @@ pub enum RestartRefusal {
     WorkerUnavailable,
     /// A Terminal Host cannot be adopted.
     Host,
+    /// Every Terminal Host slot holds a Host, none of which runs the successor's own Host program,
+    /// so its Worker would find no slot for a Host of its own.
+    HostsFull,
     /// The Session's records cannot be used for the restart.
     Records,
     /// The Session record no longer names this restart's successor.
@@ -50,7 +53,7 @@ pub enum RestartRefusal {
 }
 
 impl RestartRefusal {
-    const CODES: [(Self, u8, &'static str); 9] = [
+    const CODES: [(Self, u8, &'static str); 10] = [
         (Self::NotServing, 64, "not-serving"),
         (Self::Unsupported, 65, "unsupported"),
         (Self::Busy, 66, "busy"),
@@ -60,6 +63,7 @@ impl RestartRefusal {
         (Self::Host, 70, "host"),
         (Self::Records, 71, "records"),
         (Self::NotRecorded, 72, "not-recorded"),
+        (Self::HostsFull, 73, "hosts-full"),
     ];
 
     /// The successor Server's exit code.

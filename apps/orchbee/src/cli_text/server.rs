@@ -235,6 +235,12 @@ impl super::CliText {
             (Locale::ZhCn, "refused", Some("host"), _) => {
                 "此会话的 Terminal Host（Host）当前无法交接。"
             }
+            (Locale::EnUs, "refused", Some("hosts-full"), _) => {
+                "Every Terminal Host slot of this Session is in use, and the new version needs one of its own. Terminals that still run on older Hosts must end first; `orchbee status server` lists them."
+            }
+            (Locale::ZhCn, "refused", Some("hosts-full"), _) => {
+                "此会话的 Terminal Host（Host）槽位已全部占用，而新版本需要一个自己的 Host。仍在旧 Host 上运行的终端须先结束；`orchbee status server` 会列出它们。"
+            }
             (Locale::EnUs, "refused", Some("records"), _) => {
                 "The Session's records cannot be used for a restart that keeps terminals."
             }
