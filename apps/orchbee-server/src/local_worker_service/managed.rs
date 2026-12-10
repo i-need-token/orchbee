@@ -280,6 +280,7 @@ pub(super) fn run(
             update_job: Arc::default(),
             session_record,
             worker_ticket: None,
+            began_active: None,
         },
         shutdown,
         #[cfg(unix)]

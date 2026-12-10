@@ -84,6 +84,9 @@ pub(super) struct Owners {
     /// The ticket of the restart that started this Server, which names its Worker endpoint for
     /// life; none for a Server an activation started.
     pub(super) worker_ticket: Option<orchbee_connection_handshake::HandoverTicket>,
+    /// The store's active version that restart began from, which its requester read; none for a
+    /// Server an activation started, or a restart whose requester read none.
+    pub(super) began_active: Option<String>,
 }
 
 struct Failure {
@@ -140,7 +143,11 @@ pub(super) fn run(
     );
     #[cfg(windows)]
     let mut idle = idle::IdleMove::default();
-    let mut follow = follow::Follow::new(restarts, owners.worker_ticket.is_some());
+    let mut follow = follow::Follow::new(
+        restarts,
+        owners.worker_ticket.is_some(),
+        owners.began_active.take(),
+    );
     let mut loss = worker_loss::WorkerLoss::default();
     let mut supervision = super::replacement::Supervision::new(cohort);
     #[cfg(windows)]

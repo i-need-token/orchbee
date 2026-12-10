@@ -2,9 +2,11 @@
 //! store's pointer, and the Server owes its Session a move once the active version changed to one it
 //! does not run, in whichever direction, or once its own version is held. The first read of a
 //! Server an activation started also finds a move owed when that Server is older than the active
-//! version, or, outside the store, not newer than it; the first read of a restart's successor only
-//! sets what later reads compare with, so a Session a person moved to another version by hand stays
-//! there until the next activation. An owed move first gives a connected Client, which may already
+//! version, or, outside the store, not newer than it. A restart's successor compares its first read
+//! with the active version its restart began from, as its requester read it, so an activation while
+//! the restart ran still moves the Session, while a Session a person moved to another version by
+//! hand stays there until the next activation; a successor whose requester read none only sets what
+//! later reads compare with. An owed move first gives a connected Client, which may already
 //! drive it, a head start of [`HEAD_START`], and waits while managed machines install a newer
 //! version, as the idle move does; then the Server runs the active version's Client as the
 //! [restart helper](crate::restart_helper) with `--automatic`, which keeps every terminal and
@@ -41,9 +43,11 @@ const FAILURES: u32 = 4;
 /// The Server's own move across ticks.
 pub(super) struct Follow {
     restarts: Arc<RestartHelper>,
-    /// Whether this Server is a restart's successor, whose first read compares nothing.
+    /// Whether this Server is a restart's successor, whose first read never finds it superseded at
+    /// start.
     successor: bool,
-    /// The active version the last read found; none before the first read.
+    /// The active version the last read found; before the first read, the one a successor's restart
+    /// began from, if its requester read one.
     seen: Option<String>,
     owed: Option<Owed>,
     /// The active version whose move waits for the next activation.
@@ -65,11 +69,16 @@ struct Owed {
 
 impl Follow {
     /// The move of a Server that a restart started, when `successor`, or an activation started.
-    pub(super) fn new(restarts: Arc<RestartHelper>, successor: bool) -> Self {
+    /// `began` is the active version that restart began from, which its requester read.
+    pub(super) fn new(
+        restarts: Arc<RestartHelper>,
+        successor: bool,
+        began: Option<String>,
+    ) -> Self {
         Self {
             restarts,
             successor,
-            seen: None,
+            seen: began.filter(|_| successor),
             owed: None,
             given_up: None,
             next_look: None,
@@ -109,25 +118,7 @@ impl Follow {
             return;
         };
         let (own, in_store) = updates.own_version();
-        let previous = self.seen.replace(active.version.clone());
-        let found = Found {
-            own,
-            in_store,
-            active: &active.version,
-            held: &held,
-            activated: previous
-                .as_ref()
-                .is_some_and(|seen| *seen != active.version),
-            first_start: previous.is_none() && !self.successor,
-        };
-        if found.activated {
-            self.owed = None;
-            self.given_up = None;
-        }
-        if self.owed.is_none()
-            && self.given_up.as_deref() != Some(active.version.as_str())
-            && owes(&found)
-        {
+        if self.read(own, in_store, &active.version, &held) {
             let wait = if clients.connected() {
                 HEAD_START
             } else {
@@ -169,6 +160,27 @@ impl Follow {
             self.given_up = Some(owed.version.clone());
             self.owed = None;
         }
+    }
+
+    /// Takes in one read of the store's pointer, which found `active` active and `held` held while
+    /// this Server runs `own`, from the store when `in_store`, and answers whether it newly owes a
+    /// move: one is owed, and none was already, nor given up for that version. An activation since
+    /// the last read drops the move owed before and what was given up.
+    fn read(&mut self, own: &str, in_store: bool, active: &str, held: &[String]) -> bool {
+        let previous = self.seen.replace(active.to_owned());
+        let found = Found {
+            own,
+            in_store,
+            active,
+            held,
+            activated: previous.as_deref().is_some_and(|seen| seen != active),
+            first_start: previous.is_none() && !self.successor,
+        };
+        if found.activated {
+            self.owed = None;
+            self.given_up = None;
+        }
+        self.owed.is_none() && self.given_up.as_deref() != Some(active) && owes(&found)
     }
 
     /// Takes in how the run under way ended: a restarted move is no longer owed, a refusal waits a
@@ -221,7 +233,8 @@ pub(super) struct Found<'a> {
     /// The store's active version, and the versions it holds.
     pub(super) active: &'a str,
     pub(super) held: &'a [String],
-    /// The active version changed since the last read.
+    /// The active version changed since the last read, or, on a successor's first read, since its
+    /// restart began.
     pub(super) activated: bool,
     /// This is the first read of a Server an activation started.
     pub(super) first_start: bool,

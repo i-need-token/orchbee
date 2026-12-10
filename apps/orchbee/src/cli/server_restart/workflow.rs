@@ -6,7 +6,9 @@
 //! leave a Terminal Host the store's active release requires replacing. The requester, holding the
 //! Session's activation lock so that no activation starts a Server beside the restart, starts the
 //! successor Server suspended (on Windows outside its own Job), names it in the Session record with a
-//! fresh ticket and the activation identifier it commits, and resumes it. It waits until the Session's Client endpoint answers from that
+//! fresh ticket and the activation identifier it commits, and resumes it; the successor's arguments
+//! name the store's active version the restart began from, which the successor's first look at the
+//! store compares with. It waits until the Session's Client endpoint answers from that
 //! successor. A successor that ended names a refusal in its exit code; otherwise, once what the
 //! attempt left in the record is cleared, the record and the Client endpoint tell where the restart
 //! ended: in the successor's Check, after it started its Worker with the running Server keeping or
@@ -106,6 +108,8 @@ fn restart_within(
     machines_pending: &mut Option<u32>,
 ) -> Restart {
     let mut deadline = Instant::now() + DEADLINE;
+    // What the successor's first look at the store compares with, read before anything waits.
+    let began = began_active(requester);
     let (base, session) = match session() {
         Ok(found) => found,
         // Without its runtime folder no Server can listen for the Session.
@@ -157,7 +161,7 @@ fn restart_within(
         // again and decides, whatever its version.
         Endpoint::Silent => {}
     }
-    let Some(start) = Start::prepare(deadline) else {
+    let Some(start) = Start::prepare(deadline, began) else {
         return Restart::Failed(FailedPhase::Start);
     };
     let locks = deadline.min(Instant::now() + LOCKS);
@@ -291,6 +295,21 @@ fn restart_cohort(deadline: Instant) -> Option<Cohort> {
     (!orchbee_local_runtime::cohort_disappears(server.parent()?)).then_some(cohort)
 }
 
+/// The store's active version this restart begins from, which the successor's first look at the
+/// store compares with, so an activation while the restart runs still moves the Session: for the
+/// Server's own move, the version it moves to, whose Client this program is; otherwise the version
+/// the store this program's Server would follow names now. `None` when that store names none.
+fn began_active(requester: Requester) -> Option<String> {
+    if let Requester::Helper { automatic: true } = requester {
+        return Some(orchbee_local_runtime::PRODUCT_VERSION.to_owned());
+    }
+    let own = std::env::current_exe().ok()?;
+    let root = orchbee_local_runtime::release_store_of(&own).or_else(|| {
+        orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)).ok()
+    })?;
+    Some(orchbee_local_runtime::active_release(&root).ok()??.version)
+}
+
 /// What starting the successor needs, read before any lock is taken.
 struct Start {
     root: DataRoot,
@@ -301,11 +320,13 @@ struct Start {
     reservation: RestartReservation,
     /// The reservation's ticket as the successor's argument.
     ticket: String,
+    /// The store's active version the restart began from, as [`began_active`] read it.
+    began: Option<String>,
 }
 
 impl Start {
     /// The new Server comes from the [`restart_cohort`].
-    fn prepare(deadline: Instant) -> Option<Self> {
+    fn prepare(deadline: Instant, began: Option<String>) -> Option<Self> {
         let root = DataRoot::resolve(|name| std::env::var_os(name)).ok()?;
         let executable = restart_cohort(deadline)?.executable(CohortArtifact::Server);
         let settings =
@@ -325,15 +346,21 @@ impl Start {
                 .iter()
                 .map(|byte| format!("{byte:02x}"))
                 .collect(),
+            began,
         })
     }
 
     fn arguments<'a>(&'a self, session: &'a Rendezvous) -> Vec<&'a OsStr> {
-        vec![
+        let mut arguments = vec![
             OsStr::new("--runtime-directory"),
             session.runtime_directory().as_os_str(),
             OsStr::new("--handover"),
             OsStr::new(&self.ticket),
+        ];
+        if let Some(began) = &self.began {
+            arguments.extend([OsStr::new("--active-at-start"), OsStr::new(began)]);
+        }
+        arguments.extend([
             OsStr::new("--configuration-file"),
             self.configuration
                 .as_deref()
@@ -341,7 +368,8 @@ impl Start {
                 .unwrap_or(OsStr::new("")),
             OsStr::new("--configuration-file-explicit"),
             OsStr::new(if self.explicit { "true" } else { "false" }),
-        ]
+        ]);
+        arguments
     }
 }
 

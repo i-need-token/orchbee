@@ -123,7 +123,8 @@ pub(crate) fn run(
         let runtime = arguments.next().map(PathBuf::from).ok_or_else(|| {
             io::Error::new(io::ErrorKind::InvalidInput, "missing Session runtime")
         })?;
-        // The successor Server of a restart names the restart's ticket before its configuration.
+        // The successor Server of a restart names the restart's ticket before its configuration,
+        // and then the store's active version the restart began from, when its requester read one.
         let ticket = if arguments
             .peek()
             .is_some_and(|argument| argument == "--handover")
@@ -134,7 +135,26 @@ pub(crate) fn run(
                 .and_then(|ticket| ticket.into_string().ok())
                 .and_then(|ticket| HandoverTicket::parse(&ticket).ok())
                 .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid ticket"))?;
-            Some(ticket)
+            let began = if arguments
+                .peek()
+                .is_some_and(|argument| argument == "--active-at-start")
+            {
+                arguments.next();
+                let version = arguments
+                    .next()
+                    .and_then(|version| version.into_string().ok())
+                    .filter(|version| {
+                        (1..=64).contains(&version.len())
+                            && version.bytes().all(|byte| (0x21..=0x7e).contains(&byte))
+                    })
+                    .ok_or_else(|| {
+                        io::Error::new(io::ErrorKind::InvalidInput, "invalid active version")
+                    })?;
+                Some(version)
+            } else {
+                None
+            };
+            Some((ticket, began))
         } else {
             None
         };
@@ -146,7 +166,7 @@ pub(crate) fn run(
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
         log_event(LogLevel::Info, "started", &[("version", VERSION)]);
         let outcome = match ticket {
-            Some(ticket) => managed::run_successor(&runtime, ticket, configuration),
+            Some((ticket, began)) => managed::run_successor(&runtime, ticket, began, configuration),
             None => managed::run(&runtime, configuration),
         };
         log_exit(outcome.as_ref().err().map(io::Error::kind));

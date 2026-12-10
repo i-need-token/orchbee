@@ -82,10 +82,12 @@ impl fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-/// Runs the successor Server of the restart `ticket` names for the Session at `runtime`.
+/// Runs the successor Server of the restart `ticket` names for the Session at `runtime`, which
+/// began while the store's active version was `began`, when its requester read one.
 pub(in crate::local_worker_service) fn run(
     runtime: &Path,
     ticket: HandoverTicket,
+    began: Option<String>,
     #[cfg(windows)] configuration: orchbee_local_runtime::UserSettingsLoad,
     #[cfg(unix)] configuration: super::super::startup_configuration::Location,
 ) -> io::Result<()> {
@@ -318,6 +320,7 @@ pub(in crate::local_worker_service) fn run(
             update_job: Arc::default(),
             session_record,
             worker_ticket: Some(ticket),
+            began_active: began,
         },
         shutdown,
         #[cfg(unix)]

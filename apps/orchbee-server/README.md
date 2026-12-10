@@ -706,8 +706,11 @@ version changed to one the Server does not run, in either direction, since every
 fallback included, switches every Session; or once its own version is held. The first read of a
 Server an activation started also owes a move when that Server is older than the active version or,
 outside the store, not newer than it, which brings a window's bundled Server into the store. The
-first read of a restart's successor only sets what later reads compare with, so a Session a person
-moved to another version by hand stays there until the next activation. The move waits 30 seconds
+first read of a restart's successor compares with the active version the restart began from, which
+its requester passes as `--active-at-start`, so an activation while the restart ran, such as one
+that superseded the version a move went to, still moves the Session, while a Session a person moved
+to another version by hand stays there until the next activation. Without that argument the first
+read only sets what later reads compare with. The move waits 30 seconds
 while a Client is connected, which may already drive it, and two seconds otherwise; it has the
 managed machines follow a newer version at once and waits while they hold the move, as the [idle
 move](#idle-move) does. It then runs the active version's Client as the [restart
@@ -718,9 +721,11 @@ next activation. `update.automatic` does not gate it.
 
 ### Successor
 
-`--runtime-directory <dir> --handover <ticket>`, with the configuration arguments an activation
-freezes, starts the successor of the restart whose `successor` entry names that ticket and this
-process; the requester names it there before it runs. It:
+`--runtime-directory <dir> --handover <ticket> [--active-at-start <version>]`, with the
+configuration arguments an activation freezes, starts the successor of the restart whose `successor`
+entry names that ticket and this process; the requester names it there before it runs.
+`--active-at-start` is the store's active version when the restart began, as the requester read it:
+for the [move after an activation](#move-after-an-activation), the version it moves to. It:
 
 1. Checks what `prepare` would refuse, and what only it can judge, such as a connected Client whose
    `client-server` range this build does not meet and a Host whose `worker-host` range it does not
