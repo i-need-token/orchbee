@@ -62,9 +62,14 @@ as above and sets no variable. The npm launcher follows the same rule on Windows
   error-severity `NTSTATUS` other than `STATUS_CONTROL_C_EXIT` is a failure; every other status,
   each CLI exit code included, is a normal exit. Statuses therefore never misread a command's
   ordinary failure as a broken version.
-- When the Client of a relaunch fails to start or to join, a pointer naming no version included,
-  the launcher starts the version it replaced with the same command line. After a first start, or
-  such a return, a failure ends the launcher with the Client's status as above.
+- When the Client of a relaunch fails to start or to join while the store counts that failure, the
+  launcher starts the version it replaced with the same command line. The store counts it while
+  the pointer, read again before the failure is recorded, makes the failed version active through
+  a counting move whose `back` is true, and that move's Client window has not opened yet or is open
+  and not full, as the
+  [fallback after a failed move](../../crates/local-runtime/README.md#fallback-after-a-failed-move)
+  counts it. Any other failure, a relaunch whose pointer names no version included, ends the
+  launcher as after a first start or a return: with the Client's status as above.
 - After any start whose Client failed, before it goes on, the launcher reads the pointer again. When
   the pointer still makes the failed version active through a counting move whose `back` is true
   and names a `previous`, it runs the previous version's Client as
@@ -74,10 +79,10 @@ as above and sets no variable. The npm launcher follows the same rule on Windows
   [records the failure](../../proposals/platform/automatic-updates.md#what-counts-and-who-records-it)
   for the fallback after a failed move. It waits for that helper at most five seconds and leaves it
   running after that; a helper that cannot start records nothing.
-- The decisions are pure functions in `src/relaunch.rs`, tested in both launchers. The failure
-  record's helper comes from `client_failure_helper` in
-  [release-records](../../crates/release-records/README.md), which a macOS or Linux TUI with no
-  launcher also uses.
+- The decisions are pure functions in `src/relaunch.rs`, tested in both launchers. Whether the store
+  counts a failure comes from `client_failure_counts`, and the failure record's helper from
+  `client_failure_helper`, in [release-records](../../crates/release-records/README.md), whose
+  helper a macOS or Linux TUI with no launcher also uses.
 - On macOS and Linux it prints that it runs only on Windows and exits `4`; those platforms install
   a link instead.
 

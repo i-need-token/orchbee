@@ -358,8 +358,9 @@ it is a few minutes into a move to 0.5.0, and then after that version's fallback
   still names the entry it started, with a counting `move`, `back` true, and a `previous`, it runs
   `<root>\versions\<previous>\<name>.exe --record-client-failure <version>`
   outside the Client's Job with null standard streams and waits for it at most 5 s. Then it goes on
-  as it would without the record: after a relaunch it starts the version it replaced, and after a
-  first start it ends with the Client's status. The previous version runs the helper because
+  as it would without the record: after a relaunch it starts the version it replaced while the
+  pointer it read counts the failure, and otherwise, as after a first start, it ends with the
+  Client's status. The previous version runs the helper because
   neither launcher links a store writer and the failed Client may be what broke; `back` true proves
   that the previous version records.
 
@@ -1040,8 +1041,10 @@ A click switches the Client it is in; other open Clients keep their own control.
   does nothing. Status 75 lies outside the [CLI exit codes](../../docs/cli/output.md#exit-codes). A
   launcher relaunches at most three times in ten seconds; a fourth request ends it with 1, so 75
   never reaches the launcher's caller.
-- When the new TUI fails to start or to join, the launcher starts the version it replaced, with the
-  same command line, as [make before break](#make-before-break) requires. Chosen: the launcher
+- When the new TUI fails to start or to join while the store still counts that Client failure, the
+  launcher starts the version it replaced, with the same command line, as
+  [make before break](#make-before-break) requires; a failure the store no longer counts, after the
+  move's Client window, ends the launcher as after a first start. Chosen: the launcher
   tells a failed start or join by status alone. Under the same parent check, a TUI that cannot join
   its Session ends with status 76 in place of its startup failure 1, which the launcher returns as 1;
   no process starting, Rust's panic status 101, and a Windows error status other than a console

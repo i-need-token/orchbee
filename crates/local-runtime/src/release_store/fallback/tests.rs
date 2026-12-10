@@ -2,6 +2,7 @@
 //! the recorder's write under `install.lock` on a private store root.
 use super::*;
 use crate::private_filesystem as permissions;
+use orchbee_release_records::FALLBACK_WINDOW_MILLISECONDS;
 use std::fs;
 
 const START: u64 = 1_794_000_000_000;

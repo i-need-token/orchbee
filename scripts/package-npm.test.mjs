@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+	clientFailureCounts,
 	clientFailureHelper,
 	compareVersions,
 	judgeClientExit,
@@ -317,6 +318,35 @@ test('the launcher records a failed Client through the previous version only whi
 		assert.equal(clientFailureHelper(started, text, 'win32'), null, name);
 });
 
+test('the launcher counts a failed Client only inside the Client window of its move, as the store does', () => {
+	const digest = 'a'.repeat(64);
+	const entry = (product) => ({ product, manifest: digest });
+	const pointer = ({ active = '0.2.0', back = true, client } = {}) =>
+		JSON.stringify({
+			version: 1,
+			active: entry(active),
+			previous: entry('0.1.0'),
+			extensions: {
+				fallback: { held: [], move: { entry: entry(active), back, ...(client && { client }) } },
+			},
+		});
+	const started = `C:\\Store\\versions\\0.2.0\\${stem}.exe`;
+	// The store's window: ten minutes from the first failure or start it records, three failures.
+	const since = 1_794_000_000_000;
+	const window = 600_000;
+	for (const [name, text, now, counts] of [
+		['window not yet opened', pointer(), since, true],
+		['window open', pointer({ client: { since, failures: 2 } }), since + window - 1, true],
+		['window closed', pointer({ client: { since, failures: 0 } }), since + window, false],
+		['before the window', pointer({ client: { since, failures: 0 } }), since - 1, false],
+		['window full', pointer({ client: { since, failures: 3 } }), since + 1, false],
+		['may not fall back', pointer({ back: false }), since, false],
+		['another version active', pointer({ active: '0.3.0' }), since, false],
+		['no pointer', null, since, false],
+	])
+		assert.equal(clientFailureCounts(started, text, now, 'win32'), counts, name);
+});
+
 test('the launcher reads the store root the install command writes', () => {
 	const windows = { LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' };
 	assert.equal(
@@ -347,23 +377,28 @@ test('the launcher tells a failed start or join from a normal exit by status', (
 const end = (status) => ({ step: 'end', status });
 
 test('the launcher moves on after each start by its verdict', () => {
-	for (const [start, code, step] of [
-		['first', 0, end(0)],
-		['first', 3, end(3)],
-		['first', 75, { step: 'relaunch' }],
-		['first', null, { step: 'unavailable' }],
-		['first', 76, end(1)],
-		['first', 101, end(101)],
-		['relaunch', null, { step: 'return' }],
-		['relaunch', 76, { step: 'return' }],
-		['relaunch', 0xc0000005, { step: 'return' }],
-		['relaunch', 1, end(1)],
-		['relaunch', 75, { step: 'relaunch' }],
-		['return', null, { step: 'unavailable' }],
-		['return', 76, end(1)],
-		['return', 75, { step: 'relaunch' }],
+	// The third column: whether the store counts the Client's failure.
+	for (const [start, code, counted, step] of [
+		['first', 0, false, end(0)],
+		['first', 3, false, end(3)],
+		['first', 75, false, { step: 'relaunch' }],
+		['first', null, true, { step: 'unavailable' }],
+		['first', 76, true, end(1)],
+		['first', 101, true, end(101)],
+		['relaunch', null, true, { step: 'return' }],
+		['relaunch', 76, true, { step: 'return' }],
+		['relaunch', 0xc0000005, true, { step: 'return' }],
+		['relaunch', 1, false, end(1)],
+		['relaunch', 75, false, { step: 'relaunch' }],
+		// A failure the store no longer counts ends as after a first start.
+		['relaunch', null, false, { step: 'unavailable' }],
+		['relaunch', 76, false, end(1)],
+		['relaunch', 0xc0000005, false, end(0xc0000005)],
+		['return', null, true, { step: 'unavailable' }],
+		['return', 76, true, end(1)],
+		['return', 75, false, { step: 'relaunch' }],
 	])
-		assert.deepEqual(nextStart(start, code, [], 0), step, `${start} ${code}`);
+		assert.deepEqual(nextStart(start, code, counted, [], 0), step, `${start} ${code} ${counted}`);
 });
 
 test('the launcher relaunches at most three times in ten seconds', () => {
@@ -375,5 +410,5 @@ test('the launcher relaunches at most three times in ten seconds', () => {
 		[[now - 30_000, now - 20_000, now - 12_000], { step: 'relaunch' }],
 	])
 		for (const start of ['first', 'relaunch', 'return'])
-			assert.deepEqual(nextStart(start, 75, history, now), step, `${start} ${history}`);
+			assert.deepEqual(nextStart(start, 75, false, history, now), step, `${start} ${history}`);
 });

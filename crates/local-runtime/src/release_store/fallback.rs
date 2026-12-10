@@ -17,8 +17,8 @@ use crate::{
     LogLevel, LogValue, PrivateCache, automatic_updates_live, compare_product_versions, log_event,
 };
 use orchbee_release_records::{
-    ClientWindow, Entry, FALLBACK_FAILURES, FALLBACK_WINDOW_MILLISECONDS, Fallback, Move, Pointer,
-    SessionWindow, valid_activation_id, valid_version,
+    ClientWindow, Entry, FALLBACK_FAILURES, Fallback, Move, Pointer, SessionWindow,
+    fallback_window_open, valid_activation_id, valid_version,
 };
 use std::{
     cmp::Ordering,
@@ -186,8 +186,7 @@ pub fn record_event(
     if moved.entry != pointer.active || !moved.back {
         return Recorded::Nothing;
     }
-    let open =
-        |since: u64| since <= now && now < since.saturating_add(FALLBACK_WINDOW_MILLISECONDS);
+    let open = |since: u64| fallback_window_open(since, now);
     let third = match event {
         FallbackEvent::TuiStart => {
             if own != moved.entry.product || moved.client.is_some() {
@@ -200,16 +199,13 @@ pub fn record_event(
             false
         }
         FallbackEvent::ClientFailure { version } => {
-            if version != moved.entry.product {
+            if !pointer.counts_client_failure(version, now) {
                 return Recorded::Nothing;
             }
             let window = moved.client.get_or_insert(ClientWindow {
                 since: now,
                 failures: 0,
             });
-            if !open(window.since) || usize::from(window.failures) >= FALLBACK_FAILURES {
-                return Recorded::Nothing;
-            }
             window.failures += 1;
             usize::from(window.failures) == FALLBACK_FAILURES
         }

@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 /// The largest pointer the launcher reads, the same bound the store's own reader uses.
@@ -47,13 +47,12 @@ pub(crate) fn launch() -> Result<i32, Failure> {
             Ok(path) => run(path, Some(announced)),
             Err(_) => Outcome::NotStarted,
         };
-        if relaunch::judge(outcome) == Verdict::Failed
-            && let Ok(path) = &client
-        {
-            record_failure(&launcher, path);
-        }
+        let counted = relaunch::judge(outcome) == Verdict::Failed
+            && client
+                .as_ref()
+                .is_ok_and(|path| record_failure(&launcher, path));
         let now = Instant::now();
-        match relaunch::next(start, outcome, &relaunches, now) {
+        match relaunch::next(start, outcome, counted, &relaunches, now) {
             Next::End(code) => return Ok(code),
             Next::Unavailable => {
                 return Err(match client {
@@ -117,19 +116,23 @@ fn run(client: &Path, announced: Option<u32>) -> Outcome {
     }))
 }
 
-/// After the Client at `client` failed to start or to join, reads the pointer again and, when
-/// [`orchbee_release_records::client_failure_helper`] names a helper, runs it, spelled as the
-/// previous version reads it, outside the Client's Job with null standard streams and waits for it
-/// at most five seconds. A helper still running then is left to finish; one that cannot start
-/// records nothing. Either way the launcher goes on as it would without it.
-fn record_failure(launcher: &Path, client: &Path) {
+/// After the Client at `client` failed to start or to join, reads the pointer again and answers
+/// whether the store counts that failure now, by
+/// [`orchbee_release_records::client_failure_counts`] on that pointer, so the record below cannot
+/// change the answer. When [`orchbee_release_records::client_failure_helper`] names a helper, it runs
+/// it, spelled as the previous version reads it, outside the Client's Job with null standard streams
+/// and waits for it at most five seconds. A helper still running then is left to finish; one that
+/// cannot start records nothing. Either way the answer stands.
+fn record_failure(launcher: &Path, client: &Path) -> bool {
     let Some(root) = launcher.parent().and_then(Path::parent) else {
-        return;
+        return false;
     };
     let pointer = read_pointer(&root.join("active.json"));
+    let counted =
+        orchbee_release_records::client_failure_counts(client, pointer.as_deref(), unix_now());
     let Some(helper) = orchbee_release_records::client_failure_helper(client, pointer.as_deref())
     else {
-        return;
+        return counted;
     };
     let Ok(mut child) = Command::new(&helper.program)
         .arg(orchbee_local_runtime::CLIENT_FAILURE_HELPER.for_release(&helper.previous))
@@ -139,12 +142,22 @@ fn record_failure(launcher: &Path, client: &Path) {
         .stderr(Stdio::null())
         .spawn()
     else {
-        return;
+        return counted;
     };
     let give_up = Instant::now() + RECORD_BOUND;
     while matches!(child.try_wait(), Ok(None)) && Instant::now() < give_up {
         thread::sleep(RECORD_POLL);
     }
+    counted
+}
+
+/// The UTC wall clock in Unix milliseconds, as the store's recorder reads it.
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        })
 }
 
 /// The pointer's bytes, or `None` when it is missing, unreadable, or larger than the bound.

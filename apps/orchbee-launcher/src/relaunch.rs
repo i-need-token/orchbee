@@ -91,12 +91,20 @@ pub(crate) enum Next {
     Return,
 }
 
-/// The step after `start` came to `outcome`, given the instants of the earlier relaunches. A
-/// relaunch whose new Client fails to start or to join returns to the version it replaced; after a
-/// first start or a return, a failure ends with the Client's status. A fourth relaunch inside ten
-/// seconds is refused and ends as `STARTUP_FAILURE`, so no status outside the CLI exit codes reaches
-/// the caller.
-pub(crate) fn next(start: Start, outcome: Outcome, relaunches: &[Instant], now: Instant) -> Next {
+/// The step after `start` came to `outcome`, given whether the store counts that Client's failure,
+/// as `client_failure_counts` in release-records answers from the pointer read before the failure
+/// is recorded, and the instants of the earlier relaunches. A relaunch whose new Client fails to
+/// start or to join returns to the version it replaced while the store counts that failure;
+/// otherwise, as after a first start or a return, a failure ends with the Client's status. A fourth
+/// relaunch inside ten seconds is refused and ends as `STARTUP_FAILURE`, so no status outside the
+/// CLI exit codes reaches the caller.
+pub(crate) fn next(
+    start: Start,
+    outcome: Outcome,
+    counted: bool,
+    relaunches: &[Instant],
+    now: Instant,
+) -> Next {
     match (judge(outcome), outcome) {
         (Verdict::Relaunch, _) => {
             let recent = relaunches
@@ -109,7 +117,7 @@ pub(crate) fn next(start: Start, outcome: Outcome, relaunches: &[Instant], now: 
                 Next::End(STARTUP_FAILURE)
             }
         }
-        (Verdict::Failed, _) if start == Start::Relaunch => Next::Return,
+        (Verdict::Failed, _) if start == Start::Relaunch && counted => Next::Return,
         (_, Outcome::NotStarted) => Next::Unavailable,
         (_, Outcome::Exited(JOIN_FAILED)) => Next::End(STARTUP_FAILURE),
         (_, Outcome::Exited(code)) => Next::End(code),

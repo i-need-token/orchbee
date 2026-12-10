@@ -9,8 +9,8 @@ use crate::local_activation::StartupFailure;
 use crate::localization::Locale;
 use crate::release_update::{Launcher, depart};
 
-/// The status that tells an announcing launcher this version could not open its Session, so it
-/// starts the version it replaced.
+/// The status that tells an announcing launcher this version could not open its Session, so after a
+/// relaunch it starts the version it replaced while the store counts the failure.
 const FAILED_START_STATUS: u8 = 76;
 
 /// How a TUI invocation ended: closed, left for a newer version, or failed to start.

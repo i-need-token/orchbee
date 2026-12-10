@@ -62,6 +62,10 @@ const clientFailureHelperArgument = '--record-client-failure';
 const earlierClientFailureHelperArgument = '--record-client-failure-v1';
 const earlierSpellingRelease = /^0\.1\.0-beta\.(?:[1-9]|1[0-9]|2[0-4])$/u;
 const clientFailureWaitMilliseconds = 5_000;
+// A fallback record's window and its failure limit, `FALLBACK_WINDOW_MILLISECONDS` and
+// `FALLBACK_FAILURES` in `crates/release-records/src/fallback.rs`.
+const fallbackWindowMilliseconds = 600_000;
+const fallbackFailures = 3;
 // The release-build half of the local runtime's automatic-update switch, `IN_RELEASE_BUILDS` in
 // `crates/local-runtime/src/automatic_updates.rs`: the change that turns one on turns on both.
 const automaticUpdatesInReleaseBuilds = true;
@@ -205,7 +209,7 @@ function validFallback(value) {
 			validWindowStart(client.since) &&
 			Number.isInteger(client.failures) &&
 			client.failures >= 0 &&
-			client.failures <= 3
+			client.failures <= fallbackFailures
 		)
 	)
 		return false;
@@ -216,16 +220,16 @@ function validFallback(value) {
 		(closedObject(session, ['since', 'starts', 'failed'], []) &&
 			validWindowStart(session.since) &&
 			distinctList(session.starts, 8, activation) &&
-			distinctList(session.failed, 3, activation) &&
+			distinctList(session.failed, fallbackFailures, activation) &&
 			session.failed.every((id) => session.starts.includes(id)))
 	);
 }
 
 /**
  * The active version a format-1 pointer names, with the versions its fallback record holds above
- * it, its previous version or null, and whether the record's move counts for the active entry and
- * may fall back; or null for any other bytes: a missing or unreadable pointer means no active
- * version, which an install repairs.
+ * it, its previous version or null, whether the record's move counts for the active entry and may
+ * fall back, and that move's Client window or null; or null for any other bytes: a missing or
+ * unreadable pointer means no active version, which an install repairs.
  */
 function pointerRecord(text) {
 	let value;
@@ -251,7 +255,8 @@ function pointerRecord(text) {
 		fallback.move.back &&
 		fallback.move.entry.product === active &&
 		fallback.move.entry.manifest === value.active.manifest;
-	return { active, held, previous: value.previous?.product ?? null, back };
+	const client = back ? (fallback.move.client ?? null) : null;
+	return { active, held, previous: value.previous?.product ?? null, back, client };
 }
 
 /** The active product version a format-1 pointer names, or null for any other bytes. */
@@ -329,6 +334,29 @@ export function clientFailureHelper(started, text, platform = process.platform) 
 			: clientFailureHelperArgument,
 		version,
 	};
+}
+
+/**
+ * Whether the store counts, at `now` in UTC wall-clock milliseconds, a failed start or join of the
+ * Client at `started`, `<root>/versions/<version>/<name>` on `platform`'s paths, given the pointer
+ * `text` read again after it failed and before the failure is recorded: the pointer makes
+ * `<version>` active through a counting move that may fall back, and that move's Client window has
+ * not opened yet or is open and not full. The rule of `Pointer::counts_client_failure` in
+ * `crates/release-records/src/fallback.rs`; after a relaunch, the launcher returns to the version a
+ * failed Client replaced only while it holds.
+ */
+export function clientFailureCounts(started, text, now, platform = process.platform) {
+	const paths = platform === 'win32' ? path.win32 : path.posix;
+	const record = text === null ? null : pointerRecord(text);
+	if (record === null || !record.back || record.active !== paths.basename(paths.dirname(started)))
+		return false;
+	const window = record.client;
+	return (
+		window === null ||
+		(window.since <= now &&
+			now < window.since + fallbackWindowMilliseconds &&
+			window.failures < fallbackFailures)
+	);
 }
 
 function readPointerText(root) {
@@ -473,12 +501,14 @@ export function judgeClientExit(code) {
 
 /**
  * The step after a start (`first`, `relaunch`, or `return` to the version a failed relaunch
- * replaced) ended with `code`, given the times of the earlier relaunches: `{ step: 'end', status }`,
+ * replaced) ended with `code`, given whether the store counts that Client's failure
+ * (`clientFailureCounts`) and the times of the earlier relaunches: `{ step: 'end', status }`,
  * `{ step: 'unavailable' }`, `{ step: 'relaunch' }`, or `{ step: 'return' }`. A relaunched Client that
- * fails to start or to join returns to the one it replaced; a fourth relaunch inside ten seconds is
- * refused and ends as a startup failure, so no status outside the CLI exit codes reaches the caller.
+ * fails to start or to join returns to the one it replaced while the store counts that failure, and
+ * otherwise ends as after a first start; a fourth relaunch inside ten seconds is refused and ends as
+ * a startup failure, so no status outside the CLI exit codes reaches the caller.
  */
-export function nextStart(start, code, relaunches, now) {
+export function nextStart(start, code, counted, relaunches, now) {
 	const verdict = judgeClientExit(code);
 	if (verdict === 'relaunch') {
 		const recent = relaunches.filter((at) => now - at < relaunchWindowMilliseconds).length;
@@ -486,7 +516,7 @@ export function nextStart(start, code, relaunches, now) {
 			? { step: 'relaunch' }
 			: { step: 'end', status: startupFailureStatus };
 	}
-	if (verdict === 'failed' && start === 'relaunch') return { step: 'return' };
+	if (verdict === 'failed' && start === 'relaunch' && counted) return { step: 'return' };
 	if (code === null) return { step: 'unavailable' };
 	return { step: 'end', status: code === joinFailedStatus ? startupFailureStatus : code };
 }
@@ -542,8 +572,9 @@ function recordClientFailure(helper, then) {
  * `run` under the relaunch protocol: each start receives this process's id in both spellings of
  * the protocol variable, and `nextStart` decides after each one. A relaunch reads the pointer again; a
  * pointer that names no version counts as a relaunched Client that did not start. After a failed
- * start or join, the failure is recorded through the previous version first when the pointer still
- * makes the failed version active through a move that may fall back.
+ * start or join, the pointer read again says whether the store counts the failure, and the failure is
+ * recorded through the previous version first when that pointer still makes the failed version active
+ * through a move that may fall back.
  */
 function runWithRelaunch(program, root, programName, text) {
 	const environment = { ...process.env };
@@ -551,16 +582,17 @@ function runWithRelaunch(program, root, programName, text) {
 	const relaunches = [];
 	let replaced = null;
 	function decide(current, start, code, error) {
-		const helper =
-			current !== null && judgeClientExit(code) === 'failed'
-				? clientFailureHelper(current, readPointerText(root))
-				: null;
-		if (helper === null) proceed(current, start, code, error);
-		else recordClientFailure(helper, () => proceed(current, start, code, error));
+		const failed = current !== null && judgeClientExit(code) === 'failed';
+		const pointer = failed ? readPointerText(root) : null;
+		// Read before the record, which may complete the move's failures and fall back.
+		const counted = failed && clientFailureCounts(current, pointer, Date.now());
+		const helper = failed ? clientFailureHelper(current, pointer) : null;
+		if (helper === null) proceed(current, start, code, error, counted);
+		else recordClientFailure(helper, () => proceed(current, start, code, error, counted));
 	}
-	function proceed(current, start, code, error) {
+	function proceed(current, start, code, error, counted) {
 		const now = performance.now();
-		const next = nextStart(start, code, relaunches, now);
+		const next = nextStart(start, code, counted, relaunches, now);
 		if (next.step === 'end') process.exit(next.status);
 		if (next.step === 'unavailable')
 			fail(text.startFailed(current ?? '-', error?.code ?? error?.message ?? 'ENOENT'));

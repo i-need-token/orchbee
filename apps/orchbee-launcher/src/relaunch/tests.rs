@@ -1,4 +1,5 @@
-//! The relaunch decision over exit statuses, relaunch history and the start each outcome came from.
+//! The relaunch decision over exit statuses, whether the store counts a failure, relaunch history
+//! and the start each outcome came from.
 use super::{Next, Outcome, Start, Verdict, judge, next};
 use std::time::{Duration, Instant};
 
@@ -35,38 +36,56 @@ fn a_failed_start_or_join_is_told_from_a_normal_exit_by_status() {
 #[test]
 fn each_start_moves_on_by_its_verdict() {
     let now = Instant::now();
-    for (start, outcome, step) in [
-        (Start::First, status(0), Next::End(0)),
-        (Start::First, status(3), Next::End(3)),
+    // The third column: whether the store counts the Client's failure.
+    for (start, outcome, counted, step) in [
+        (Start::First, status(0), false, Next::End(0)),
+        (Start::First, status(3), false, Next::End(3)),
         (
             Start::First,
             status(0xC000_013A),
+            false,
             Next::End(0xC000_013A_u32.cast_signed()),
         ),
-        (Start::First, status(75), Next::Relaunch),
-        // A failed first start ends with the Client's status; a failed join reads as the
-        // startup failure the Client reports without the protocol.
-        (Start::First, Outcome::NotStarted, Next::Unavailable),
-        (Start::First, status(76), Next::End(1)),
-        (Start::First, status(101), Next::End(101)),
+        (Start::First, status(75), false, Next::Relaunch),
+        // A failed first start ends with the Client's status, counted or not; a failed join
+        // reads as the startup failure the Client reports without the protocol.
+        (Start::First, Outcome::NotStarted, true, Next::Unavailable),
+        (Start::First, status(76), true, Next::End(1)),
+        (Start::First, status(101), true, Next::End(101)),
         // The new Client of a relaunch that fails to start or to join returns to the one it
-        // replaced; its normal ends and its own relaunch request stand.
-        (Start::Relaunch, Outcome::NotStarted, Next::Return),
-        (Start::Relaunch, status(76), Next::Return),
-        (Start::Relaunch, status(0xC000_0005), Next::Return),
-        (Start::Relaunch, status(1), Next::End(1)),
-        (Start::Relaunch, status(0), Next::End(0)),
-        (Start::Relaunch, status(75), Next::Relaunch),
+        // replaced while the store counts that failure; its normal ends and its own relaunch
+        // request stand.
+        (Start::Relaunch, Outcome::NotStarted, true, Next::Return),
+        (Start::Relaunch, status(76), true, Next::Return),
+        (Start::Relaunch, status(0xC000_0005), true, Next::Return),
+        (Start::Relaunch, status(1), false, Next::End(1)),
+        (Start::Relaunch, status(0), false, Next::End(0)),
+        (Start::Relaunch, status(75), false, Next::Relaunch),
+        // A failure the store no longer counts, as a relaunched TUI that a crash or a kill ends
+        // after its Client window closed, ends as after a first start.
+        (
+            Start::Relaunch,
+            Outcome::NotStarted,
+            false,
+            Next::Unavailable,
+        ),
+        (Start::Relaunch, status(76), false, Next::End(1)),
+        (
+            Start::Relaunch,
+            status(0xC000_0005),
+            false,
+            Next::End(0xC000_0005_u32.cast_signed()),
+        ),
         // A return falls back no further.
-        (Start::Return, Outcome::NotStarted, Next::Unavailable),
-        (Start::Return, status(76), Next::End(1)),
-        (Start::Return, status(0), Next::End(0)),
-        (Start::Return, status(75), Next::Relaunch),
+        (Start::Return, Outcome::NotStarted, true, Next::Unavailable),
+        (Start::Return, status(76), true, Next::End(1)),
+        (Start::Return, status(0), false, Next::End(0)),
+        (Start::Return, status(75), false, Next::Relaunch),
     ] {
         assert_eq!(
-            next(start, outcome, &[], now),
+            next(start, outcome, counted, &[], now),
             step,
-            "{start:?} {outcome:?}"
+            "{start:?} {outcome:?} {counted}"
         );
     }
 }
@@ -82,7 +101,11 @@ fn a_launcher_relaunches_at_most_three_times_in_ten_seconds() {
         (vec![ago(30.0), ago(20.0), ago(12.0)], Next::Relaunch),
     ] {
         for start in [Start::First, Start::Relaunch, Start::Return] {
-            assert_eq!(next(start, status(75), &history, now), step, "{history:?}");
+            assert_eq!(
+                next(start, status(75), false, &history, now),
+                step,
+                "{history:?}"
+            );
         }
     }
 }

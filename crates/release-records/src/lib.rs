@@ -11,7 +11,8 @@ mod tokens;
 pub use cross_build::CrossBuildName;
 pub use fallback::{
     ClientFailureHelper, ClientWindow, FALLBACK_FAILURES, FALLBACK_WINDOW_MILLISECONDS, Fallback,
-    Move, SessionWindow, client_failure_helper, valid_activation_id,
+    Move, SessionWindow, client_failure_counts, client_failure_helper, fallback_window_open,
+    valid_activation_id,
 };
 pub use pointer::{Entry, Pointer};
 pub use strict_json::{check_extensions, closed_object, parse_object};

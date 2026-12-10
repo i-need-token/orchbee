@@ -26,6 +26,12 @@ has one parser.
   of a store Client, and that version, from that Client's path and the pointer read again, only while the failed
   version is active through a counting move whose `back` is true. The Windows launcher and a macOS or
   Linux TUI that no launcher started share it; the npm launcher keeps its own copy of the rule.
+- `Pointer::counts_client_failure` is whether the store counts a failed start or join of a
+  version's Client at a given time: that version is active through a counting move whose `back` is
+  true, and the move's Client window has not opened yet or is open and not full.
+  `client_failure_counts` asks it for a store Client's path, so a relaunch returns to the version a
+  failed Client replaced only while the store counts the failure; the store's recorder counts with
+  the same check, and the npm launcher keeps its own copy.
 - `CrossBuildName` is a name one release passes to another, such as a hidden helper, a launcher
   switch or the relaunch protocol's variable, in its current and its earlier spelling. `is`
   accepts either; `for_release` gives the one a release reads: the earlier spelling for

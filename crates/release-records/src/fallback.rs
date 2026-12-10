@@ -79,6 +79,12 @@ pub struct SessionWindow {
     pub failed: Vec<String>,
 }
 
+/// Whether a role's window that opened at `since` is open at `now`, both in UTC wall-clock
+/// milliseconds: for [`FALLBACK_WINDOW_MILLISECONDS`] from its opening, and never before it.
+pub fn fallback_window_open(since: u64, now: u64) -> bool {
+    since <= now && now < since.saturating_add(FALLBACK_WINDOW_MILLISECONDS)
+}
+
 /// Whether `text` is an activation identifier: 32 lowercase hexadecimal digits.
 pub fn valid_activation_id(text: &str) -> bool {
     text.len() == 32
@@ -108,7 +114,7 @@ pub struct ClientFailureHelper {
 pub fn client_failure_helper(client: &Path, pointer: Option<&[u8]>) -> Option<ClientFailureHelper> {
     let name = client.file_name()?;
     let folder = client.parent()?;
-    let version = folder.file_name()?.to_str()?;
+    let version = client_version(client)?;
     let pointer = Pointer::parse(pointer?)?;
     let counting = pointer.counting_move()?;
     if !counting.back || pointer.active.product != version {
@@ -120,6 +126,23 @@ pub fn client_failure_helper(client: &Path, pointer: Option<&[u8]>) -> Option<Cl
         previous,
         version: version.to_owned(),
     })
+}
+
+/// Whether the store counts, at `now`, a failed start or join of the Client at
+/// `<root>/versions/<version>/<name>`, given the pointer read again after it failed and before the
+/// failure is recorded: [`Pointer::counts_client_failure`] of `<version>`. After a relaunch, either
+/// launcher returns to the version a failed Client replaced only while this holds.
+pub fn client_failure_counts(client: &Path, pointer: Option<&[u8]>, now: u64) -> bool {
+    client_version(client).is_some_and(|version| {
+        pointer
+            .and_then(Pointer::parse)
+            .is_some_and(|pointer| pointer.counts_client_failure(version, now))
+    })
+}
+
+/// The version a store Client at `<root>/versions/<version>/<name>` belongs to.
+fn client_version(client: &Path) -> Option<&str> {
+    client.parent()?.file_name()?.to_str()
 }
 
 impl Pointer {
@@ -134,6 +157,20 @@ impl Pointer {
         self.fallback()
             .map(|fallback| fallback.last_move)
             .filter(|last_move| last_move.entry == self.active)
+    }
+
+    /// Whether the store counts a failed start or join of a Client of `version` at `now`, in UTC
+    /// wall-clock milliseconds: the counting move made `version` active and may fall back, and its
+    /// Client window has not opened yet, which this failure would open, or is open and not full.
+    pub fn counts_client_failure(&self, version: &str, now: u64) -> bool {
+        self.counting_move().is_some_and(|moved| {
+            moved.back
+                && moved.entry.product == version
+                && moved.client.is_none_or(|window| {
+                    fallback_window_open(window.since, now)
+                        && usize::from(window.failures) < FALLBACK_FAILURES
+                })
+        })
     }
 
     /// Replaces the fallback record, keeping every other member of `extensions`.
