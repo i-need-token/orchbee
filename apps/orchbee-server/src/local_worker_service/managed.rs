@@ -33,29 +33,6 @@ mod stop;
 mod successor;
 pub(super) use successor::{Refused, run as run_successor};
 
-/// [`configure_moving_nodes`] without moves on the nodes.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "each argument is a separate owner of the starting Session that the nodes borrow"
-)]
-fn configure_nodes(
-    terminals: &Arc<LocalTerminalService>,
-    shutdown: &Arc<SessionShutdown>,
-    root: &orchbee_local_runtime::DataRoot,
-    record: &orchbee_local_runtime::RetainedSessionRecord,
-    session: &ModeCheckedLocalSessionRendezvous,
-    cohort: &Cohort,
-    registry: &Arc<Mutex<WorkerRegistry>>,
-    restored: Vec<(
-        orchbee_workbench_protocol::WorkbenchMachineId,
-        crate::terminal_coordinator::WorkerPlacement,
-    )>,
-) {
-    configure_moving_nodes(
-        terminals, shutdown, root, record, session, cohort, registry, restored, None,
-    );
-}
-
 /// Lets `terminals` place work on the Session's remote nodes, where this build runs them, whose
 /// terminals' commands reach `session`'s Client endpoint, and reaches each node of `restored` again
 /// for the terminals the start bound there under the generation it names. `moves`, the node turns
@@ -64,7 +41,7 @@ fn configure_nodes(
     clippy::too_many_arguments,
     reason = "each argument is a separate owner of the starting Session that the nodes borrow"
 )]
-fn configure_moving_nodes(
+fn configure_nodes(
     terminals: &Arc<LocalTerminalService>,
     shutdown: &Arc<SessionShutdown>,
     root: &orchbee_local_runtime::DataRoot,
@@ -264,7 +241,7 @@ pub(super) fn run(
             return Err(checkpoint::abort_before_launch(worker, carrier, error));
         }
     };
-    configure_moving_nodes(
+    configure_nodes(
         &terminals,
         &shutdown,
         &root,

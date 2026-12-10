@@ -295,6 +295,7 @@ pub(in crate::local_worker_service) fn run(
         &cohort,
         &registry,
         pending.take_restored_nodes(),
+        Some(kept.node_turns()),
     );
     stop::run(
         stop::Owners {
