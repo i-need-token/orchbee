@@ -2,12 +2,14 @@
 //! routes as arguments: `held` while a `presence` connection is attached or the last Session read
 //! found a live Session, which here is one whose Server is not newer than the hub, `expiring` from
 //! the moment the hub learned that nothing holds it, and
-//! `closing` once and for ever, entered by `drain` or by a Session read at or after the expiry
-//! deadline that finds no live Session and no open route. Expiry never ends work in flight: past
-//! the deadline the hub stays `expiring`, its `expiresAt` unchanged, until the last route ends. A
-//! `connect` answered `online` while `expiring` starts the countdown again; a route never does.
-//! `docs/machines.md#lifetime` owns the rules; the supervisor alone reads the clocks.
+//! `closing` once and for ever, entered by `drain`, by a Session read at or after the expiry
+//! deadline that finds no live Session and no open route, or by a read with no open route that
+//! finds every live Session moved past the hub, which an update left behind. Expiry never ends work
+//! in flight: past the deadline the hub stays `expiring`, its `expiresAt` unchanged, until the last
+//! route ends. A `connect` answered `online` while `expiring` starts the countdown again; a route
+//! never does. `docs/machines.md#lifetime` owns the rules; the supervisor alone reads the clocks.
 
+use orchbee_machine_hub_client::Holding;
 use orchbee_machine_protocol::{MAXIMUM_COUNT, Time, hub::HubState};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -150,11 +152,13 @@ impl Lifetime {
     /// Applies a read that ended at `now` with `routes` routes open, unless a `presence`
     /// connection is attached, the hub is closing, or a later leave owes a newer read; true when
     /// the state changed. A read that finds no live Session and no open route at or after the
-    /// expiry deadline enters `closing`; with a route open the hub stays `expiring` as it was.
+    /// expiry deadline enters `closing`; with a route open the hub stays `expiring` as it was. A
+    /// read that finds every live Session moved past the hub enters `closing` without the deadline
+    /// once no route is open.
     pub(super) fn finish_read(
         &mut self,
         ticket: ReadTicket,
-        live: bool,
+        found: Holding,
         routes: usize,
         now: Moment,
     ) -> bool {
@@ -162,16 +166,21 @@ impl Lifetime {
             return false;
         }
         self.next_read = NextRead::At(now.at + SESSION_READ_INTERVAL);
-        match (self.phase, live) {
-            (Phase::Held, false) => {
+        let held = found == Holding::Held;
+        match self.phase {
+            Phase::Held | Phase::Expiring { .. } if found == Holding::MovedPast && routes == 0 => {
+                self.phase = Phase::Closing;
+                true
+            }
+            Phase::Held if !held => {
                 self.phase = expiring(self.expiry, now);
                 true
             }
-            (Phase::Expiring { .. }, true) => {
+            Phase::Expiring { .. } if held => {
                 self.phase = Phase::Held;
                 true
             }
-            (Phase::Expiring { deadline, .. }, false) if now.at >= deadline && routes == 0 => {
+            Phase::Expiring { deadline, .. } if now.at >= deadline && routes == 0 => {
                 self.phase = Phase::Closing;
                 true
             }

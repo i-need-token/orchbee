@@ -89,3 +89,22 @@ fn a_newer_follow_holds_a_move_until_answered_and_installed_or_five_minutes() {
     assert_eq!(follow.lock().version, "1.1.0");
     assert!(follow.holds(at(299)));
 }
+
+/// Only a catalog known to list no machine, absent or with no profile, lets the follow of a newer
+/// version settle without a hub; one that cannot be read or parsed counts as listing a machine, so
+/// a Session's machines never miss a version because its catalog could not be told.
+#[test]
+fn only_a_catalog_known_to_list_no_machine_settles_a_newer_follow_without_a_hub() {
+    let readable = |bytes: &[u8]| Ok(OpenedRecord::Readable(bytes.to_vec()));
+    assert!(!lists_machine(Ok(OpenedRecord::Absent)));
+    assert!(!lists_machine(readable(
+        br#"{"version":1,"revision":2,"profiles":[]}"#
+    )));
+    assert!(lists_machine(readable(
+        br#"{"version":1,"revision":3,"profiles":[{"id":"0123456789abcdef0123456789abcdef"}]}"#
+    )));
+    assert!(lists_machine(readable(b"{\"version\":1")));
+    assert!(lists_machine(Err(io::Error::from(
+        io::ErrorKind::PermissionDenied
+    ))));
+}

@@ -250,7 +250,11 @@ installs it on a managed machine that comes back behind, and the store's active 
 is newer than the Server, however it was installed, so the hub installs it on each managed,
 enabled machine before the Session moves to it. Its own version waits for an attach the Session
 makes anyway, such as a node start; only the follow of a newer version attaches the hub itself, so a
-hub the Session does not need keeps the lifetime its other attachments give it. A run that leaves a
+hub the Session does not need keeps the lifetime its other attachments give it. That follow settles
+at once without a hub while the Session's catalog saves no machine, since nothing would follow; a
+catalog that cannot be read counts as saving one. A hub it starts runs the store's Client of the
+followed version, never the Server's own, so no hub of the release the Session leaves stays behind
+it. A run that leaves a
 newer active version waits up to five seconds for the hub to answer the follow before the run is
 reported finished, so a Client that restarts the Session then finds the machines installing; the
 [idle move](#idle-move)'s tick also looks at the store's active version every ten seconds and once

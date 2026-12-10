@@ -28,7 +28,7 @@ use orchbee_local_runtime::{
     log_panicked, machine_hub_endpoint, panic_thread_token,
 };
 use orchbee_machine_hub_client::{
-    self as machine_hub, LocalListener, LocalStream, bind_locked, hold_folder,
+    self as machine_hub, Holding, LocalListener, LocalStream, bind_locked, hold_folder,
 };
 use orchbee_machine_protocol::ByeReason;
 use std::{
@@ -119,7 +119,7 @@ pub(super) fn serve() -> u8 {
     };
     let persister = drafts.persister();
     let base = machine_hub::runtime_base(|name| environment.get(name));
-    let held = any_holding(base.as_deref());
+    let held = holding(base.as_deref()) == Holding::Held;
     let lifetime = Lifetime::start(environment.expiry().unwrap_or(EXPIRY), held, Moment::now());
     // Every carrier's `ssh` asks through this endpoint, so none starts without it.
     let Some((asking, questions)) = askpass::bind() else {
@@ -196,12 +196,11 @@ pub(super) fn serve() -> u8 {
 }
 
 /// Whether a Session in the runtime base holds this hub, one that lives while its Server is not
-/// newer than this hub, within the read's bound; a read that cannot tell finds none, an accepted
-/// limit of the lifetime.
-fn any_holding(base: Option<&Path>) -> bool {
-    base.is_some_and(|base| {
+/// newer than this hub, or every live Session moved past it, within the read's bound; a read that
+/// cannot tell finds no holder, an accepted limit of the lifetime.
+fn holding(base: Option<&Path>) -> Holding {
+    base.map_or(Holding::Unheld, |base| {
         machine_hub::read_holding_sessions(base, Instant::now() + SESSION_READ)
-            == machine_hub::SessionRead::Live
     })
 }
 
@@ -537,12 +536,12 @@ fn supervise(shared: &Arc<Shared>, launch: &Arc<Launch>, base: Option<&Path>) {
         if read_now {
             let ticket = hub.lifetime.begin_read();
             drop(hub);
-            let held = any_holding(base);
+            let found = holding(base);
             hub = shared.lock();
             let routes = hub.relays.routes();
             if hub
                 .lifetime
-                .finish_read(ticket, held, routes, Moment::now())
+                .finish_read(ticket, found, routes, Moment::now())
             {
                 hub.announce();
             }

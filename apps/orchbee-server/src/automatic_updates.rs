@@ -202,10 +202,11 @@ impl AutomaticUpdates {
     }
 }
 
-/// The root of the store a Server started from `executable` belongs to: the store whose version
-/// folder holds it, whatever store the environment names, as the fallback recorder and the
-/// automatic helper find theirs; outside every store, the one the environment names.
-fn own_store(executable: &Path) -> Option<PathBuf> {
+/// The root of the store a Server started from `executable`, or a program beside it, belongs to:
+/// the store whose version folder holds it, whatever store the environment names, as the fallback
+/// recorder and the automatic helper find theirs; outside every store, the one the environment
+/// names.
+pub(crate) fn own_store(executable: &Path) -> Option<PathBuf> {
     orchbee_local_runtime::release_store_of(executable)
         .or_else(|| orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)).ok())
 }

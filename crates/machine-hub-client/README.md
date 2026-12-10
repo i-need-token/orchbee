@@ -22,8 +22,9 @@ client attaches for, and the program that starts a hub when none runs, which ser
 going away, sends requests, takes events and notices, and opens, writes, ends and reads channels.
 `end`, `running` and `present` end or observe a hub on purpose, `deliver` hands a login answer to
 its question's own endpoint, and `read_holding_sessions` tells whether a local Session that lives
-holds the hub, its Server not newer than the hub, as the hub reads it for its lifetime. `carry`
-copies one open channel to and from a local stream, of which `pair` makes two connected ends.
+holds the hub, its Server not newer than the hub, or every live Session moved past it, as the hub
+reads it for its lifetime. `carry` copies one open channel to and from a local stream, of which
+`pair` makes two connected ends.
 
 The endpoints are private named pipes on Windows and Unix sockets in this environment's socket
 folder elsewhere. Every accepted or connected stream has proved its peer is this user before a byte

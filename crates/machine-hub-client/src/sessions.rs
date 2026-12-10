@@ -6,9 +6,9 @@
 //! it. A read that cannot finish says so, and each caller decides what that means: the hub finds no
 //! live Session, and the replacement check counts the hub held. The hub counts a live Session only
 //! while its Server, asked through `query`, is not newer than the hub, so a hub an update left
-//! behind expires; a Server that does not answer counts. The replacement check of an older hub
-//! that cannot name the Sessions it carries nodes for reads the Sessions other than the client's
-//! own.
+//! behind learns that every live Session moved past it; a Server that does not answer counts. The
+//! replacement check of an older hub that cannot name the Sessions it carries nodes for reads the
+//! Sessions other than the client's own.
 
 use super::control;
 use orchbee_local_runtime::{
@@ -37,6 +37,19 @@ pub enum SessionRead {
     Unknown,
 }
 
+/// What one read found of the Sessions that hold the hub of this build.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Holding {
+    /// A live Session holds the hub: its Server is not newer than this build, did not answer, or
+    /// was left unasked.
+    Held,
+    /// The read covered every Session, at least one lives, and each live Session's Server answered
+    /// a version newer than this build's: an update left the hub behind.
+    MovedPast,
+    /// No Session lives, or the read could not tell.
+    Unheld,
+}
+
 /// The runtime base Sessions run in under `environment`: `ORCHBEE_RUNTIME_BASE` when it applies to
 /// this build, otherwise the data root's default. The hub keeps that variable under the same rule,
 /// so a client and the hub it starts read the same base.
@@ -52,12 +65,13 @@ pub(crate) fn read_sessions(base: &Path, deadline: Instant) -> SessionRead {
     probe(base, None, deadline, |_, _| true)
 }
 
-/// Reads whether a Session in `base` holds the hub of this build, within `deadline`: `Live` when a
+/// Reads whether a Session in `base` holds the hub of this build, within `deadline`: `Held` when a
 /// Session lives whose Server is not newer than this build. Each live Session's Server is asked its
 /// version through `query` on its client endpoint, within two seconds and `deadline`, until one
 /// holds the hub; a Server that does not answer holds it, and so does one the deadline leaves
-/// unasked. Only a Session whose Server moved past this build's version does not.
-pub fn read_holding_sessions(base: &Path, deadline: Instant) -> SessionRead {
+/// unasked. Only a Session whose Server moved past this build's version does not, and `MovedPast`
+/// says that every live Session did.
+pub fn read_holding_sessions(base: &Path, deadline: Instant) -> Holding {
     let mut endpoints = Vec::new();
     let read = probe(base, None, deadline, |_, session| {
         endpoints.push(session.client_socket_path().to_owned());
@@ -68,11 +82,11 @@ pub fn read_holding_sessions(base: &Path, deadline: Instant) -> SessionRead {
             .is_none_or(|version| compare_product_versions(&version, PRODUCT_VERSION).is_le())
     };
     if endpoints.iter().any(holds) {
-        SessionRead::Live
-    } else if read == SessionRead::Unknown {
-        SessionRead::Unknown
+        Holding::Held
+    } else if read == SessionRead::NoneLive && !endpoints.is_empty() {
+        Holding::MovedPast
     } else {
-        SessionRead::NoneLive
+        Holding::Unheld
     }
 }
 

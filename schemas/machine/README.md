@@ -546,7 +546,7 @@ The event `hub` carries `state` and, exactly in `expiring`, `expiresAt`, a time.
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `held`     | A holder exists: a connection with `presence`, or a live local Session of the hub's data root whose Server is not newer than the hub                                                                                                         | `expiring`, `closing`                   |
 | `expiring` | No holder exists; every login ends at `expiresAt`, 600,000 ms after the latest of: the last holder leaving, the hub's start, and the last `connect` that ended with its Machine `online`, or once no work is in flight when that comes later | `held` when a holder appears, `closing` |
-| `closing`  | The expiry was reached with no work in flight, or a control request asked for it                                                                                                                                                             | Process exit                            |
+| `closing`  | The expiry was reached with no work in flight, every live local Session's Server is newer than the hub with no holder and no work in flight, or a control request asked for it                                                               | Process exit                            |
 
 - Holders of the second kind are observed by the hub, not announced through this protocol.
 - In `closing` the hub rejects offers with `stopping`, answers every request with outcome

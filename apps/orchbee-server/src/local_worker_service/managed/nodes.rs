@@ -57,7 +57,8 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_connection_handshake::{ProductVersion, SourceCommit};
 use orchbee_local_runtime::{
-    DataRoot, HostSlot, LogLevel, LogValue, RetainedSessionRecord, log_event,
+    CohortArtifact, DataRoot, HostSlot, LogLevel, LogValue, RELEASE_VERSIONS,
+    RetainedSessionRecord, log_event,
 };
 use orchbee_machine_hub_client::{
     AttachFailure, Attachment, ChannelDelivery, ChannelFailure, ChannelHandle, HubClient,
@@ -414,8 +415,41 @@ impl Nodes {
         Some(worker)
     }
 
-    /// The attached hub, attaching first when none is; a hub owner that ended is replaced.
+    /// The attached hub, attaching first when none is, which starts one from this Server's own
+    /// Client when none runs; a hub owner that ended is replaced.
     fn hub(&self, deadline: Instant, replace: bool) -> Result<Arc<HubClient>, &'static str> {
+        self.attach(self.target.clone(), deadline, replace)
+    }
+
+    /// The hub a follow of `version`, newer than this Server, tells: the attached one, or one
+    /// attached now, which starts from the store's Client of `version` when none runs, never from
+    /// this Server's own older Client, so no hub of the release the Session leaves stays behind.
+    fn follow_hub(
+        &self,
+        version: &str,
+        deadline: Instant,
+        replace: bool,
+    ) -> Result<Arc<HubClient>, &'static str> {
+        let program = crate::automatic_updates::own_store(&self.target.program)
+            .ok_or("store")?
+            .join(RELEASE_VERSIONS)
+            .join(version)
+            .join(CohortArtifact::Client.file_name());
+        let target = Target {
+            program,
+            ..self.target.clone()
+        };
+        self.attach(target, deadline, replace)
+    }
+
+    /// The attached hub, attaching to `target`'s first when none is; a hub owner that ended is
+    /// replaced.
+    fn attach(
+        &self,
+        target: Target,
+        deadline: Instant,
+        replace: bool,
+    ) -> Result<Arc<HubClient>, &'static str> {
         let mut hub = self.hub.lock().map_err(|_| "hub-poisoned")?;
         if let Some(current) = hub.as_ref().filter(|_| !replace) {
             return Ok(Arc::clone(current));
@@ -426,7 +460,7 @@ impl Nodes {
             watch: true,
             session_server: true,
         };
-        let opened = HubClient::open(self.target.clone(), attachment, deadline);
+        let opened = HubClient::open(target, attachment, deadline);
         self.hold(match &opened {
             Err(AttachFailure::Incompatible(Incompatible::Carrying { version, session })) => {
                 TerminalRuntimeHolder::new(version, session.as_deref())

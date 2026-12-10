@@ -495,7 +495,8 @@ start of this program with the pairing set and arguments other than the link hel
 A machine whose [updates](#catalog-and-transitions) are Automatic follows the version this computer
 moves to. Each Session's Server tells the hub the version it follows with the
 [`follow` request](../../../schemas/machine/README.md#follow): its own, and the store's active
-version once that is newer ([the Server's side](../../orchbee-server/README.md#managed-machines-follow-this-computer)).
+version once that is newer while the Session saves a machine
+([the Server's side](../../orchbee-server/README.md#managed-machines-follow-this-computer)).
 The hub follows the newest of them, and nothing older than its own version. While it follows a
 version it installs that version, without a person's consent, on each enabled SSH Machine of a
 catalog whose record is `managed` and whose remote runs another one; a Manual Machine and an add's
@@ -867,12 +868,14 @@ Server is not newer than the hub. The hub's state follows the contract's
   is attached. One read covers every Session within 5 seconds; a read that fails or runs out of time
   finds no live Session. The read at `expiresAt` sees a Session started without an interface since
   the last periodic read, so the hub never closes under it.
-- **Versions.** A live Session holds the hub only while its Server is not newer than the hub, so a
-  hub an update left behind expires once every live Session runs a newer release and no `presence`
-  connection holds it, while a Session still on the hub's release keeps it. After its probes, a read
-  asks each live Session's Server its version through `query` on its client endpoint, within 2
-  seconds and the read's 5, until one holds the hub; a Server that does not answer holds it, and so
-  does one left unasked when the read's time ends.
+- **Versions.** A live Session holds the hub only while its Server is not newer than the hub, while
+  a Session still on the hub's release keeps it. After its probes, a read asks each live Session's
+  Server its version through `query` on its client endpoint, within 2 seconds and the read's 5,
+  until one holds the hub; a Server that does not answer holds it, and so does one left unasked
+  when the read's time ends. A hub an update left behind ends without the expiry: a read that
+  covers every Session and finds each live one on a newer release, with no `presence` connection
+  attached, begins `closing` at once, or once the last route ends; a read that finds no live
+  Session at all leaves the expiry as it is.
 - **What a read opens.** A read opens no Session record and nothing in the data root's
   `sessions/`. First it lists the runtime base, holding the listing open only while it reads it,
   and keeps the folders whose names are Session names; a base with more than 256 of them is not

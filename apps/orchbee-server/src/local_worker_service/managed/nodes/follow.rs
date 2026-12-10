@@ -4,11 +4,15 @@
 //! it was installed, so the hub installs it on each managed machine before the Session moves to
 //! it. Its own version waits for an attach the Session makes anyway, such as a node start, and
 //! only the follow of a newer version attaches the hub itself, so a hub the Server does not need
-//! keeps the lifetime its other attachments give it. The hub's `follow` members of `machine` events
-//! tell how far each machine is: this owner gathers them into what the `machine-updates` query
-//! extension says and into whether the machines still hold a move of the Session, and records
-//! `machine-follow` when they settle and when a move waited for them. It never reads the catalog or
-//! reaches a machine itself; the hub decides which machines follow.
+//! keeps the lifetime its other attachments give it. That follow settles without a hub while the
+//! Session saves no machine, since nothing would follow, and a hub it starts runs the store's
+//! Client of the followed version, never this Server's own, so no hub of the release the Session
+//! leaves stays behind. The hub's `follow` members of `machine` events tell how far each machine
+//! is: this owner gathers them into what the `machine-updates` query extension says and into
+//! whether the machines still hold a move of the Session, and records `machine-follow` when they
+//! settle and when a move waited for them. It reads the catalog only to tell whether the Session
+//! saves a machine at all, and never reaches a machine itself; the hub decides which machines
+//! follow.
 
 use super::Nodes;
 use crate::{
@@ -17,7 +21,10 @@ use crate::{
     local_terminal_service::{MachineUpdateState, MachineUpdates},
 };
 use orchbee_connection_handshake::ProductVersion;
-use orchbee_local_runtime::{LogLevel, LogValue, log_event};
+use orchbee_local_runtime::{
+    DataRoot, LogLevel, LogValue, MACHINES_RECORD_LIMIT, OpenedRecord, SessionName, VersionedFile,
+    VersionedRecord, log_event,
+};
 use orchbee_machine_hub_client::RequestFailure;
 use orchbee_machine_protocol::{
     MachineId,
@@ -25,6 +32,7 @@ use orchbee_machine_protocol::{
 };
 use std::{
     collections::BTreeMap,
+    io,
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak},
     thread,
     time::{Duration, Instant},
@@ -113,7 +121,26 @@ impl Follow {
                 return;
             }
             let deadline = Instant::now() + REQUEST;
-            let hub = match owner.hub(deadline, false) {
+            let wanted = self.lock().version.clone();
+            let newer = wanted != self.own;
+            // A Session that saves no machine has nothing to follow, so a newer version settles
+            // without a hub, neither started nor attached.
+            if newer && !saves_machines(&owner.target.root, &owner.target.session) {
+                drop(owner);
+                let mut state = self.lock();
+                if state.version == wanted {
+                    state.due = false;
+                    state.settled = true;
+                }
+                self.changed.notify_all();
+                continue;
+            }
+            let attached = if newer {
+                owner.follow_hub(&wanted, deadline, false)
+            } else {
+                owner.hub(deadline, false)
+            };
+            let hub = match attached {
                 Ok(hub) => hub,
                 Err(_) => {
                     drop(owner);
@@ -148,7 +175,7 @@ impl Follow {
                 // replaces it; this Server's own version waits for the next attach.
                 if let Err(RequestFailure::Ended(_)) = hub.request(request.clone(), deadline)
                     && version != self.own
-                    && let Ok(hub) = owner.hub(deadline, true)
+                    && let Ok(hub) = owner.follow_hub(&version, deadline, true)
                 {
                     let _answered = hub.request(request, deadline);
                 }
@@ -254,6 +281,36 @@ impl Follow {
     pub(super) fn record_wait(&self, waited: Duration) {
         record(&self.lock(), Some(waited));
     }
+}
+
+/// Whether the Session saves a machine, so the follow of a newer version has one to wait for.
+fn saves_machines(root: &DataRoot, session: &SessionName) -> bool {
+    lists_machine(
+        VersionedFile::session(root.clone(), VersionedRecord::Machines, session)
+            .read(MACHINES_RECORD_LIMIT, |bytes| {
+                machine_count(bytes).is_some()
+            }),
+    )
+}
+
+/// Whether a catalog as the store opened it lists a machine. Only an absent catalog, or one whose
+/// `profiles` is empty, lists none; one that cannot be read or used counts as listing one, so its
+/// machines still follow.
+fn lists_machine(opened: io::Result<OpenedRecord>) -> bool {
+    match opened {
+        Ok(OpenedRecord::Absent) => false,
+        Ok(OpenedRecord::Readable(bytes)) => machine_count(&bytes).is_none_or(|count| count > 0),
+        Ok(OpenedRecord::Unusable(_)) | Err(_) => true,
+    }
+}
+
+/// How many machines the catalog `bytes` lists in `profiles`; `None` for bytes of another shape.
+fn machine_count(bytes: &[u8]) -> Option<usize> {
+    serde_json::from_slice::<serde_json::Value>(bytes)
+        .ok()?
+        .get("profiles")?
+        .as_array()
+        .map(Vec::len)
 }
 
 /// Records `machine-follow` for `state`, with the wait of a move that waited for the machines.
