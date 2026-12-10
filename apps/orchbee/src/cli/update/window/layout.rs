@@ -75,8 +75,9 @@ pub(in crate::cli::update) fn tend(root: &Path) {
             fs::symlink_metadata(desktop.join("versions").join(product))
                 .is_ok_and(|metadata| metadata.is_dir())
         };
+        let held = orchbee_local_runtime::held_versions(&runtime);
         if let Some(moved) =
-            orchbee_local_runtime::window_after_fallback(&pointer, &runtime, present)
+            orchbee_local_runtime::window_after_fallback(&pointer, &runtime, &held, present)
             && store.replace_pointer(&moved.encode()).is_ok()
         {
             pointer = moved;

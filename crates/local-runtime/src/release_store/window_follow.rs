@@ -4,7 +4,7 @@
 //! stays, its bundled Client handing every Session start to the store's active Client. The
 //! fallback's own recorder applies it at once; the window store's arrangement applies it again on
 //! every run, which repairs a fallback an earlier build committed without it.
-use super::{RELEASE_POINTER, RELEASE_POINTER_LIMIT, RELEASE_VERSIONS, held_versions};
+use super::{RELEASE_POINTER, RELEASE_POINTER_LIMIT, RELEASE_VERSIONS};
 use crate::{PrivateCache, compare_product_versions};
 use orchbee_release_records::Pointer;
 use std::{
@@ -20,16 +20,18 @@ pub const WINDOW_STORE: &str = "desktop";
 const LOCK_RETRY: Duration = Duration::from_millis(50);
 const LOCK_BOUND: Duration = Duration::from_secs(2);
 
-/// The window pointer that follows the runtime pointer `runtime`: none while the window's active
-/// version is not held; otherwise its `previous` version made active, with no `previous`, when that
-/// version is not above the runtime's active one and `present` finds its folder; otherwise none, and
-/// the held window version stays.
+/// The window pointer that follows the runtime pointer `runtime`, whose fallback record holds
+/// `held` above its active version: none while the window's active version is not held; otherwise
+/// its `previous` version made active, with no `previous`, when that version is not above the
+/// runtime's active one and `present` finds its folder; otherwise none, and the held window version
+/// stays.
 pub fn window_after_fallback(
     window: &Pointer,
     runtime: &Pointer,
+    held: &[String],
     present: impl FnOnce(&str) -> bool,
 ) -> Option<Pointer> {
-    if !held_versions(runtime).contains(&window.active.product) {
+    if !held.contains(&window.active.product) {
         return None;
     }
     let previous = window.previous.as_ref()?;
@@ -47,7 +49,7 @@ pub fn window_after_fallback(
 /// Applies [`window_after_fallback`] to the window store below `root` under its `install.lock`,
 /// tried within two seconds; the caller holds the store root's lock, which comes first. Best effort:
 /// a window store that is missing, busy or unreadable stays as it is.
-pub fn follow_window(root: &Path, runtime: &Pointer) {
+pub fn follow_window(root: &Path, runtime: &Pointer, held: &[String]) {
     let desktop = root.join(WINDOW_STORE);
     if !std::fs::symlink_metadata(&desktop).is_ok_and(|metadata| metadata.is_dir()) {
         return;
@@ -75,7 +77,7 @@ pub fn follow_window(root: &Path, runtime: &Pointer) {
             std::fs::symlink_metadata(desktop.join(RELEASE_VERSIONS).join(product))
                 .is_ok_and(|metadata| metadata.is_dir())
         };
-        if let Some(moved) = window_after_fallback(&window, runtime, present) {
+        if let Some(moved) = window_after_fallback(&window, runtime, held, present) {
             lock.replace(RELEASE_POINTER, &moved.encode())?;
         }
         Ok(())

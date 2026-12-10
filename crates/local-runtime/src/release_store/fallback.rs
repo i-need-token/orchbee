@@ -57,12 +57,13 @@ pub fn follow_fallback(root: &Path) {
     else {
         return;
     };
-    if !automatic_updates_live() || held_versions(&pointer).is_empty() {
+    let held = held_versions(&pointer);
+    if !automatic_updates_live() || held.is_empty() {
         return;
     }
     #[cfg(unix)]
     super::links::follow_pointer(root, &pointer);
-    super::window_follow::follow_window(root, &pointer);
+    super::window_follow::follow_window(root, &pointer, &held);
 }
 
 /// The held versions of `pointer`'s fallback record that lie above its active version: the
@@ -421,7 +422,7 @@ impl FallbackRecorder {
             // the window store, so nothing starts the held version again.
             #[cfg(unix)]
             super::links::follow_pointer(&self.root, &written);
-            super::window_follow::follow_window(&self.root, &written);
+            super::window_follow::follow_window(&self.root, &written, &held_versions(&written));
             log_event(
                 LogLevel::Warning,
                 "fallback",
