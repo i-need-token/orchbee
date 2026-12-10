@@ -22,6 +22,7 @@ import {
 	verifyState,
 } from './release-publish.mjs';
 import {
+	helperLeft,
 	parseGateArguments,
 	probeFacts,
 	seedWindowStore,
@@ -670,6 +671,27 @@ test('parseGateArguments and probeFacts validate gate inputs and gapless probe o
 				{ pid: 9999, number: 2 },
 			]),
 		/processes 4242, 9999/u,
+	);
+});
+
+test("a gate path takes an older helper's activation, and a staging helper's ready version only", () => {
+	// Long before staging, the helper activates the new release itself.
+	assert.deepEqual(
+		helperLeft({ older: '0.1.0-beta.1', version: '0.1.0-beta.2', active: '0.1.0-beta.2' }),
+		{ activated: true },
+	);
+	// Once helpers stage, only a person's install may activate, and the ready record must name it.
+	assert.deepEqual(
+		helperLeft({ older: '9.0.0', version: '9.0.1', active: '9.0.0', ready: '9.0.1' }),
+		{ staged: true },
+	);
+	assert.match(
+		helperLeft({ older: '9.0.0', version: '9.0.1', active: '9.0.1', ready: '9.0.1' }).failure,
+		/only a person's install may do/u,
+	);
+	assert.match(
+		helperLeft({ older: '9.0.0', version: '9.0.1', active: '9.0.0' }).failure,
+		/with no version ready, not 9\.0\.1/u,
 	);
 });
 

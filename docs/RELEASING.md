@@ -115,8 +115,10 @@ repository>`. Print each public half with the command in
    `macos-15` runner from the newest published macOS release) each install an older release and its
    window version into `<store root>/desktop/` from its published archives and let its own automatic
    helper update both runtime and window to this release from the gate copy while a terminal keeps
-   running; the job "Release version" names the older releases it selected, or says a gate runs no
-   path when no qualifying release exists yet, which lets publication go on. Beside the build, each
+   running; from an older release whose helper only stages the update, the gate then installs it as
+   a click on Update does and checks that the Session moves with the terminal still running. The job
+   "Release version" names the older releases it selected, or says a gate runs no path when no
+   qualifying release exists yet, which lets publication go on. Beside the build, each
    job "Release window Update <platform>" builds a Test window and installs newer window versions
    while it runs, which it must switch to by itself, as the
    [real-window Update check](../scripts/release-window-update.mjs) describes; publication waits for

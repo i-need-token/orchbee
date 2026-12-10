@@ -62,9 +62,20 @@ const commandDeadline = 120_000;
 const terminalDeadline = 60_000;
 const terminalPoll = 500;
 // The older Server runs its helper a minute after its Session admits Clients; the helper then
-// installs the new release and window. The idle move waits one quiet minute, closes its checks and stops.
+// installs the new release and window, or stages them (see `stagingSince`). The idle move waits one
+// quiet minute, closes its checks and stops.
 const activationDeadline = 900_000;
 const idleMoveDeadline = 600_000;
+// The first release whose automatic helper only stages the new release and records it as ready, so
+// that a person's `install <version>` activates it, and whose Server then moves its own Session onto
+// the active release with every terminal (apps/orchbee-server/README.md#move-after-an-activation).
+// A path whose older helper stages runs `installStagedAcross`; from this release on, a helper that
+// activates fails the path.
+const stagingSince = '0.1.0-beta.31';
+// The older Server reads the store's pointer every two seconds and starts its move two seconds
+// after it finds the activation, or 30 seconds while a Client is connected; the restart then ends
+// within its own 150 seconds.
+const selfMoveDeadline = 240_000;
 const gatePoll = 2_000;
 // The probe ends itself after 30 minutes of lines, should the gate stop without ending it.
 const probeLimit = 18_000;
@@ -642,8 +653,9 @@ function diagnosticRecords(dataRoot, events) {
 
 /**
  * Inspects the older Server's `automatic-update-schedule` and `automatic-update` diagnostic
- * records: `{ settled: true }` once the helper has exited cleanly and activated a version,
- * `{ failure }` when scheduling or the helper failed, or `{ settled: false }` while waiting.
+ * records: `{ settled: true }` once the helper has exited cleanly with a newer version, which
+ * `helperLeft` then reads from the store, `{ failure }` when scheduling or the helper failed, or
+ * `{ settled: false }` while waiting.
  */
 function automaticUpdateStatus(dataRoot) {
 	for (const { event, fields = {} } of diagnosticRecords(dataRoot, [
@@ -659,7 +671,7 @@ function automaticUpdateStatus(dataRoot) {
 			if (fields.run !== 'answered' || fields.error !== 'none' || fields.upToDate === true)
 				return {
 					settled: false,
-					failure: `its automatic helper ended without activating it: ${JSON.stringify(fields)}`,
+					failure: `its automatic helper ended without staging or activating it: ${JSON.stringify(fields)}`,
 				};
 			return { settled: true };
 		}
@@ -684,6 +696,34 @@ function activeVersion(storeRoot) {
 	} catch {
 		return undefined;
 	}
+}
+
+/** The version the store's ready record names, or undefined. */
+function readyVersion(storeRoot) {
+	try {
+		return JSON.parse(readFileSync(path.join(storeRoot, 'ready.json'), 'utf8'))?.ready?.product;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * What the helper of `older` left once its run answered with `version`, from the store's `active`
+ * and `ready` versions: `{ activated: true }` when the store runs `version`, as a helper before
+ * `stagingSince` leaves it; `{ staged: true }` when the store still runs `older` and records
+ * `version` as ready, as a helper from `stagingSince` on must leave it; otherwise `{ failure }`.
+ */
+export function helperLeft({ older, version, active, ready }) {
+	if (active === version)
+		return compareVersions(older, stagingSince) < 0
+			? { activated: true }
+			: {
+					failure: `the helper of ${older} activated ${version}, which only a person's install may do`,
+				};
+	if (active === older && ready === version) return { staged: true };
+	return {
+		failure: `the helper of ${older} left the store running ${active ?? 'no version'} with ${ready ?? 'no version'} ready, not ${version}`,
+	};
 }
 
 /** The process id the Session's `status server` lists for `role`, if it lists one. */
@@ -766,10 +806,13 @@ function verifyGateArchiveBeside(feedPath, member, what) {
 /**
  * Runs one pre-publish release gate path on Windows or macOS: installs `options.older` (and its
  * window version when both feeds carry `extensions.desktop`), starts its Session with a terminal
- * probe, waits for `--automatic-update` to activate the new runtime and window versions, joins
- * with the new Client, and brings the Session to the new release as `options.mode` says. `move`
- * ends the probe, confirms zero gaps, waits for the idle move, and verifies layout preservation on
- * the new Server; `restart` and `adopt` keep the probe running (see `keepProbeAcross`).
+ * probe, and waits for `--automatic-update` to activate the new runtime and window versions or,
+ * from `stagingSince` on, to stage them. After an activation it joins with the new Client and brings
+ * the Session to the new release as `options.mode` says: `move` ends the probe, confirms zero gaps,
+ * waits for the idle move, and verifies layout preservation on the new Server; `restart` and `adopt`
+ * keep the probe running (see `keepProbeAcross`). A staged release is installed as a person installs
+ * it, and every mode keeps the probe running across the change, `move` across the older Server's own
+ * move (see `installStagedAcross`).
  */
 export function runGatePath(options, progress, port, usage) {
 	const { older, stem } = options;
@@ -886,74 +929,73 @@ export function runGatePath(options, progress, port, usage) {
 		const { pid } = probeFacts(probeRecord(record));
 		log(`The probe runs as process ${pid} in terminal ${terminal}.`);
 
-		progress.stage = `waiting for the helper of ${older} to activate ${version}`;
+		progress.stage = `waiting for the helper of ${older} to stage or activate ${version}`;
 		const until = Date.now() + activationDeadline;
+		let left;
 		for (;;) {
 			const status = automaticUpdateStatus(dataRoot);
 			if (status.failure !== undefined)
-				throw new StepFailure(`${version} is not active: ${status.failure}`);
-			if (status.settled && activeVersion(storeRoot) === version) break;
-			if (!windowSeed.seeded && activeVersion(storeRoot) === version && existsSync(newClient)) {
+				throw new StepFailure(`${version} is neither ready nor active: ${status.failure}`);
+			if (
+				status.settled ||
+				(!windowSeed.seeded && activeVersion(storeRoot) === version && existsSync(newClient))
+			) {
+				left = helperLeft({
+					older,
+					version,
+					active: activeVersion(storeRoot),
+					ready: readyVersion(storeRoot),
+				});
+				if (left.failure !== undefined) throw new StepFailure(left.failure);
 				break;
 			}
 			if (Date.now() >= until)
 				throw new StepFailure(
-					`${version} is not active ${activationDeadline} ms after the Session started`,
+					`${version} is neither ready nor active ${activationDeadline} ms after the Session started`,
 				);
 			sleep(gatePoll);
 		}
-		port.expectActive(storeRoot, stem, version, env);
-		if (windowSeed.seeded) {
-			progress.stage = `checking that the helper of ${older} activated window ${windowSeed.expectedVersion}`;
-			port.expectWindowActive(storeRoot, stem, windowSeed.expectedVersion, env);
-		}
-		log(`The helper of ${older} activated ${version}.`);
-
-		progress.stage = `joining the Session with the Client of ${version}`;
-		const versionCheck = spawnSync(newClient, ['--version'], {
-			encoding: 'utf8',
-			env,
-			stdio: ['ignore', 'pipe', 'pipe'],
-			timeout: commandDeadline,
-			windowsHide: true,
-		});
-		if (versionCheck.status !== 0 || versionCheck.stdout.trim() !== `orchbee ${version}`)
-			throw new StepFailure(
-				`${newClient} --version answered ${JSON.stringify(versionCheck.stdout?.trim())}, expected "orchbee ${version}"`,
-			);
-		const joined = sessionServer(newClient, env);
-		if (joined?.processId !== server.processId)
-			throw new StepFailure(
-				`The Client of ${version} reaches ${JSON.stringify(joined)}, not the running Session`,
-			);
-		const read = runDocument(
-			newClient,
-			['terminal', 'read', terminal, '--source', 'recent', '--lines', '50'],
-			env,
-			{ deadline: commandDeadline, quiet: true },
-		);
-		if (read.status !== 0)
-			throw new StepFailure(`terminal read by the Client of ${version} exited ${read.status}`);
-		const shown = [...String(read.document?.result?.content?.text ?? '').matchAll(probeLine)];
-		if (shown.length === 0 || shown.some((match) => Number(match[1]) !== pid))
-			throw new StepFailure(
-				`The Client of ${version} does not read the probe's lines from process ${pid}`,
-			);
-		log(`The Client of ${version} joined and reads probe line ${shown.at(-1)[2]}.`);
-
-		if (options.mode !== 'move') {
-			keepProbeAcross({
+		if (left.staged) {
+			installStagedAcross({
 				options,
 				progress,
 				port,
 				storeRoot,
+				dataRoot,
+				stem,
 				server,
+				olderClient,
 				newClient,
 				env,
 				record,
 				terminal,
 				pid,
+				windowSeed,
 			});
+		} else {
+			port.expectActive(storeRoot, stem, version, env);
+			if (windowSeed.seeded) {
+				progress.stage = `checking that the helper of ${older} activated window ${windowSeed.expectedVersion}`;
+				port.expectWindowActive(storeRoot, stem, windowSeed.expectedVersion, env);
+			}
+			log(`The helper of ${older} activated ${version}.`);
+
+			joinWithNewClient({ progress, newClient, env, version, server, terminal, pid });
+
+			if (options.mode !== 'move') {
+				keepProbeAcross({
+					options,
+					progress,
+					port,
+					storeRoot,
+					server,
+					newClient,
+					env,
+					record,
+					terminal,
+					pid,
+				});
+			}
 		}
 
 		progress.stage = 'ending the probe';
@@ -970,7 +1012,7 @@ export function runGatePath(options, progress, port, usage) {
 		}
 		const { last } = probeFacts(probeRecord(record));
 		log(`The probe printed lines 1 to ${last} as process ${pid}, without a gap, and ended.`);
-		if (options.mode !== 'move') {
+		if (left.staged || options.mode !== 'move') {
 			log(`The path from ${older} passes.`);
 			return;
 		}
@@ -1019,6 +1061,44 @@ export function runGatePath(options, progress, port, usage) {
 }
 
 /**
+ * Joins the running Session with the new release's Client, which must answer its version, reach the
+ * Session's Server `server` and read the probe's lines from process `pid` in `terminal`.
+ */
+function joinWithNewClient({ progress, newClient, env, version, server, terminal, pid }) {
+	progress.stage = `joining the Session with the Client of ${version}`;
+	const versionCheck = spawnSync(newClient, ['--version'], {
+		encoding: 'utf8',
+		env,
+		stdio: ['ignore', 'pipe', 'pipe'],
+		timeout: commandDeadline,
+		windowsHide: true,
+	});
+	if (versionCheck.status !== 0 || versionCheck.stdout.trim() !== `orchbee ${version}`)
+		throw new StepFailure(
+			`${newClient} --version answered ${JSON.stringify(versionCheck.stdout?.trim())}, expected "orchbee ${version}"`,
+		);
+	const joined = sessionServer(newClient, env);
+	if (joined?.processId !== server.processId)
+		throw new StepFailure(
+			`The Client of ${version} reaches ${JSON.stringify(joined)}, not the running Session`,
+		);
+	const read = runDocument(
+		newClient,
+		['terminal', 'read', terminal, '--source', 'recent', '--lines', '50'],
+		env,
+		{ deadline: commandDeadline, quiet: true },
+	);
+	if (read.status !== 0)
+		throw new StepFailure(`terminal read by the Client of ${version} exited ${read.status}`);
+	const shown = [...String(read.document?.result?.content?.text ?? '').matchAll(probeLine)];
+	if (shown.length === 0 || shown.some((match) => Number(match[1]) !== pid))
+		throw new StepFailure(
+			`The Client of ${version} does not read the probe's lines from process ${pid}`,
+		);
+	log(`The Client of ${version} joined and reads probe line ${shown.at(-1)[2]}.`);
+}
+
+/**
  * Brings a gate path's Session to the new release while its probe runs: `restart` runs the new
  * release's `server restart`, as a click on Update does, and `adopt` ends the older Server by its
  * process id, as a crash would, and starts the Session with the new Client, which adopts the probe's
@@ -1045,34 +1125,209 @@ function keepProbeAcross({
 	const handover = handoverStart({ options, port, storeRoot, newClient, env });
 	const before = probeRecord(record).length;
 	if (options.mode === 'restart') {
-		progress.stage = `restarting the Session with ${version} while the probe runs`;
-		const restarted = runDocument(newClient, ['server', 'restart'], env, {
-			deadline: restartDeadline,
-		});
-		if (restarted.status !== 0)
-			throw new StepFailure(
-				`server restart exited ${restarted.status}, expected 0: ${JSON.stringify(restarted.document?.result ?? null)}`,
-			);
+		restartWithNewClient({ progress, newClient, env, version });
 	} else {
-		progress.stage = `ending the Server of ${older} while the probe runs`;
-		const worker = sessionProcess(newClient, env, 'worker');
-		process.kill(server.processId);
-		const ending = Date.now();
-		// The Worker ends by itself once its Server is gone.
-		while (processExists(server.processId) || (worker !== undefined && processExists(worker))) {
-			if (Date.now() - ending >= terminalDeadline)
-				throw new StepFailure(
-					`The Server or Worker of ${older} still runs ${terminalDeadline} ms after the Server was ended`,
-				);
-			sleep(terminalPoll);
-		}
-		progress.stage = `starting the Session on ${version}, which adopts the probe's Host`;
-		const started = runDocument(newClient, ['server', 'start'], env, {
-			deadline: commandDeadline,
-		});
-		if (started.status !== 0)
-			throw new StepFailure(`server start on ${version} exited ${started.status}, expected 0`);
+		endOlderServer({ progress, newClient, env, server, older });
+		startWithNewClient({ progress, newClient, env, version });
 	}
+	expectProbeAcross({
+		options,
+		progress,
+		port,
+		storeRoot,
+		server,
+		newClient,
+		env,
+		record,
+		terminal,
+		pid,
+		layout,
+		handover,
+		before,
+	});
+}
+
+/**
+ * Brings a gate path's Session to the new release from an older release whose helper staged it
+ * (see `stagingSince`), while its probe runs. The new release's Client, staged where the install
+ * leaves it, first joins the Session. Then a person's `install <version>`, which the store's active
+ * Client runs as a click on Update does, makes the staged release active: `move` waits for the older
+ * Server to move its own Session onto it, `restart` runs the new release's `server restart` at once,
+ * as a Client that drives the move does, and `adopt` ends the older Server before the install, as a
+ * crash would, and starts the Session with the new Client, which adopts the probe's Host cold. The
+ * checks that follow are `keepProbeAcross`'s.
+ */
+function installStagedAcross({
+	options,
+	progress,
+	port,
+	storeRoot,
+	dataRoot,
+	stem,
+	server,
+	olderClient,
+	newClient,
+	env,
+	record,
+	terminal,
+	pid,
+	windowSeed,
+}) {
+	const { older, version } = options;
+	joinWithNewClient({ progress, newClient, env, version, server, terminal, pid });
+	const layout = layoutOf(newClient, env);
+	const baseline = handoverBaseline({ options, port, storeRoot, newClient, env });
+	if (options.mode === 'adopt') endOlderServer({ progress, newClient, env, server, older });
+	const before = probeRecord(record).length;
+	progress.stage = `installing the staged ${version} as a person does`;
+	const installed = runDocument(olderClient, ['install', version], env, {
+		deadline: setupDeadline,
+	});
+	if (installed.status !== 0)
+		throw new StepFailure(documentFailure(`install ${version}`, installed));
+	const installedAt = Date.now();
+	port.expectActive(storeRoot, stem, version, env);
+	if (windowSeed.seeded) {
+		progress.stage = `checking that the install activated window ${windowSeed.expectedVersion}`;
+		port.expectWindowActive(storeRoot, stem, windowSeed.expectedVersion, env);
+	}
+	log(`The helper of ${older} staged ${version}, and a person's install made it active.`);
+	let handover;
+	if (options.mode === 'adopt') {
+		startWithNewClient({ progress, newClient, env, version });
+		handover = stagedHandover({ progress, baseline, newClient, env });
+	} else {
+		// While the older Server still serves the Session, so its Hosts are still listed.
+		handover = stagedHandover({ progress, baseline, newClient, env });
+		if (options.mode === 'restart') restartWithNewClient({ progress, newClient, env, version });
+		else
+			waitForSelfMove({
+				progress,
+				newClient,
+				env,
+				dataRoot,
+				server,
+				older,
+				version,
+				installed: installedAt,
+			});
+	}
+	expectProbeAcross({
+		options,
+		progress,
+		port,
+		storeRoot,
+		server,
+		newClient,
+		env,
+		record,
+		terminal,
+		pid,
+		layout,
+		handover,
+		before,
+	});
+}
+
+/** Runs the new release's `server restart`, which must succeed. */
+function restartWithNewClient({ progress, newClient, env, version }) {
+	progress.stage = `restarting the Session with ${version} while the probe runs`;
+	const restarted = runDocument(newClient, ['server', 'restart'], env, {
+		deadline: restartDeadline,
+	});
+	if (restarted.status !== 0)
+		throw new StepFailure(
+			`server restart exited ${restarted.status}, expected 0: ${JSON.stringify(restarted.document?.result ?? null)}`,
+		);
+}
+
+/** Ends the older Server by its process id, as a crash would, and waits for its Worker to end. */
+function endOlderServer({ progress, newClient, env, server, older }) {
+	progress.stage = `ending the Server of ${older} while the probe runs`;
+	const worker = sessionProcess(newClient, env, 'worker');
+	process.kill(server.processId);
+	const ending = Date.now();
+	// The Worker ends by itself once its Server is gone.
+	while (processExists(server.processId) || (worker !== undefined && processExists(worker))) {
+		if (Date.now() - ending >= terminalDeadline)
+			throw new StepFailure(
+				`The Server or Worker of ${older} still runs ${terminalDeadline} ms after the Server was ended`,
+			);
+		sleep(terminalPoll);
+	}
+}
+
+/** Starts the Session with the new Client, which adopts the probe's Host. */
+function startWithNewClient({ progress, newClient, env, version }) {
+	progress.stage = `starting the Session on ${version}, which adopts the probe's Host`;
+	const started = runDocument(newClient, ['server', 'start'], env, {
+		deadline: commandDeadline,
+	});
+	if (started.status !== 0)
+		throw new StepFailure(`server start on ${version} exited ${started.status}, expected 0`);
+}
+
+/**
+ * Waits for the older Server to move its own Session onto `version`, the store's active release
+ * since `installed`: a Server of `version` must serve the Session, and the older Server's
+ * `session-follow` record must say that its own move to `version` started.
+ */
+function waitForSelfMove({
+	progress,
+	newClient,
+	env,
+	dataRoot,
+	server,
+	older,
+	version,
+	installed,
+}) {
+	progress.stage = `waiting for the Server of ${older} to move its Session to ${version} while the probe runs`;
+	for (;;) {
+		const row = sessionServer(newClient, env);
+		if (row?.version === version && row.processId !== server.processId) {
+			const started = diagnosticRecords(dataRoot, ['session-follow']).some(
+				({ fields = {} }) => fields.step === 'started' && fields.version === version,
+			);
+			if (!started)
+				throw new StepFailure(
+					`The Session moved to ${version}, but no session-follow record says the Server of ${older} started that move`,
+				);
+			log(
+				`The Server of ${older} moved its own Session to ${version} within ${Date.now() - installed} ms of the install.`,
+			);
+			return;
+		}
+		if (Date.now() - installed >= selfMoveDeadline)
+			throw new StepFailure(
+				`The Server of ${older} did not move its Session to ${version} within ${selfMoveDeadline} ms of the install: the Session's Server reports ${JSON.stringify(row)}`,
+			);
+		sleep(gatePoll);
+	}
+}
+
+/**
+ * What every way of bringing the Session to the new release checks once it did: the new release's
+ * Server serves the Session, the probe goes on from line `before` as the same process without a gap
+ * and the new Client reads its newer lines, the Workspaces and Tabs equal `layout`, and, given
+ * `handover`, H4's move of the probe's terminal (see `expectHandover`).
+ */
+function expectProbeAcross({
+	options,
+	progress,
+	port,
+	storeRoot,
+	server,
+	newClient,
+	env,
+	record,
+	terminal,
+	pid,
+	layout,
+	handover,
+	before,
+}) {
+	const { version } = options;
 	const moved = sessionServer(newClient, env);
 	if (moved?.version !== version || moved.processId === server.processId)
 		throw new StepFailure(`The Session's Server reports ${JSON.stringify(moved)}, not ${version}`);
@@ -1167,6 +1422,60 @@ function handoverStart({ options, port, storeRoot, newClient, env }) {
 		hosts: hosts.map((host) => host.processId),
 		keepers: port.keepers(storeRoot, options.older).map((keeper) => keeper.pid),
 	};
+}
+
+/**
+ * The older Hosts and Keepers H4's checks start from on a path whose older helper staged the
+ * release, read before the install: `undefined` for a path from a release before `handoverSince`,
+ * on a platform without a Keeper reader, or when the Session lists no Host.
+ */
+function handoverBaseline({ options, port, storeRoot, newClient, env }) {
+	if (port.keepers === undefined || compareVersions(options.older, handoverSince) < 0)
+		return undefined;
+	const status = runDocument(newClient, ['status', 'server'], env, {
+		deadline: commandDeadline,
+		quiet: true,
+	});
+	if (status.status !== 0)
+		throw new StepFailure(`status server before the install exited ${status.status}`);
+	const hosts = (status.document?.result?.server?.processes ?? [])
+		.filter((each) => each.role === 'terminal-host')
+		.map((each) => each.processId);
+	if (hosts.length === 0) return undefined;
+	return {
+		hosts,
+		keepers: port.keepers(storeRoot, options.older).map((keeper) => keeper.pid),
+	};
+}
+
+/**
+ * H4's checks of a path whose older helper staged the release, once that release is active, which
+ * the restart tier `status server` reports is read against: `baseline` when the new release's
+ * Worker moves an older Host's terminals, or when the Session lists no older Host any more because
+ * they already moved; otherwise `undefined`.
+ */
+function stagedHandover({ progress, baseline, newClient, env }) {
+	if (baseline === undefined) return undefined;
+	progress.stage = 'reading whether the new release moves the probe off its Host';
+	const asking = Date.now();
+	for (;;) {
+		const status = runDocument(newClient, ['status', 'server'], env, {
+			deadline: commandDeadline,
+			quiet: true,
+		});
+		if (status.status === 0) {
+			const hosts = (status.document?.result?.server?.restart?.hosts ?? []).filter((host) =>
+				baseline.hosts.includes(host.processId),
+			);
+			return hosts.length > 0 && !hosts.some((host) => host.moves === true) ? undefined : baseline;
+		}
+		// The Session may be between its Servers for a moment.
+		if (Date.now() - asking >= terminalDeadline)
+			throw new StepFailure(
+				`status server after the install exited ${status.status} for ${terminalDeadline} ms`,
+			);
+		sleep(terminalPoll);
+	}
 }
 
 /**

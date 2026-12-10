@@ -76,13 +76,20 @@
 //   Server by its process id and the new Client starts the Session, adopting the probe's Host cold;
 //   either way the new release's Server must serve the Session, the probe must go on as the same
 //   process, the new Client must read its newer lines, and the layout must stay, before the probe is
-//   told to end. From an older release whose Host offers `handover`, when the new release's
-//   `status server` says its Worker moves that Host's terminals, the probe's terminal must also move
-//   to the new release's Host, the older Hosts and Keepers must exit, and one Keeper must run the new
-//   release's Terminal Host program, found by its `keep` command line; the probe then goes on as
-//   before. The record must hold one process id and the numbers from 1 without a gap. A failure names the stage, prints
-//   the probe record's last line and the diagnostic log's tail, and says not to publish. A test
-//   build's Session is stopped at the end; a release build's stays for the discarded runner.
+//   told to end. From an older release whose helper only stages (0.1.0-beta.31 on), the helper must
+//   leave the older release active and name the new one in `ready.json`; the new Client joins
+//   first, and the older Client's `install <version>`, as a click on Update runs it, makes the new
+//   release and window version active. The probe then keeps running in every mode: `move` waits for
+//   the older Server to move its own Session, which its `session-follow` record must say it
+//   started, `restart` runs the new release's `server restart` at once, and `adopt` ends the older
+//   Server before the install; the same checks follow. From an older release whose Host offers
+//   `handover`, when the new release's `status server` says its Worker moves that Host's terminals,
+//   the probe's terminal must also move to the new release's Host, the older Hosts and Keepers must
+//   exit, and one Keeper must run the new release's Terminal Host program, found by its `keep`
+//   command line; the probe then goes on as before. The record must hold one process id and the
+//   numbers from 1 without a gap. A failure names the stage, prints the probe record's last line
+//   and the diagnostic log's tail, and says not to publish. A test build's Session is stopped at
+//   the end; a release build's stays for the discarded runner.
 // - window-update: the real-window Update check (scripts/release-window-update.mjs) of a packaged
 //   Test window, the folder `pnpm desktop:package:test` writes below apps\desktop\out\test. The
 //   store root and data root (`ORCHBEE_INSTALL_DIR`, `ORCHBEE_HOME`) lie in the work folder, and

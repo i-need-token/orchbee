@@ -62,16 +62,18 @@
 // - gate: one path of the pre-publish release gate on this Mac's platform, from an older published
 //   macOS release to the release being made, before Publish. Installs the older runtime and window
 //   into the work folder's HOME, starts its Session with `ORCHBEE_UPDATE_FEED` naming `--feed` and
-//   a terminal running a Python probe, waits for `--automatic-update` to activate the new
-//   runtime and signed `Orchbee.app` window version, joins with the new Client, and reaches the new
-//   Server as `--mode` says, as the Windows gate does: `move`, the default, ends the probe and waits
-//   for the idle move; `restart` and `adopt` keep the probe running across the new release's
-//   `server restart` or the cold adoption. From an older release whose Host offers `handover`, when
-//   the new release's Worker moves that Host's terminals, the probe's terminal must also move to the
-//   new release's Host and the older Hosts must exit, while the Session's Keeper keeps its process
-//   id and its program becomes the new release's Terminal Host, found by its `keep` command line.
-//   The gate then confirms zero probe gaps and layout preservation on the new Server before stopping
-//   the Session cleanly.
+//   a terminal running a Python probe, waits for `--automatic-update` to activate the new runtime
+//   and signed `Orchbee.app` window version, joins with the new Client, and reaches the new Server
+//   as `--mode` says, as the Windows gate does: `move`, the default, ends the probe and waits for
+//   the idle move; `restart` and `adopt` keep the probe running across the new release's
+//   `server restart` or the cold adoption. From an older release whose helper only stages, the
+//   older Client's `install <version>` activates what the helper staged, as on Windows, and the
+//   probe keeps running in every mode, `move` across the older Server's own move of its Session.
+//   From an older release whose Host offers `handover`, when the new release's Worker moves that
+//   Host's terminals, the probe's terminal must also move to the new release's Host and the older
+//   Hosts must exit, while the Session's Keeper keeps its process id and its program becomes the
+//   new release's Terminal Host, found by its `keep` command line. The gate then confirms zero
+//   probe gaps and layout preservation on the new Server before stopping the Session cleanly.
 // - window-update: the real-window Update check (scripts/release-window-update.mjs) of a packaged
 //   Test window, the folder holding the application and its `desktop-files.json` that
 //   `pnpm desktop:package:test` writes below apps/desktop/out/test. HOME and TMPDIR lie in the work
