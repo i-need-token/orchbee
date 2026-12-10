@@ -1,13 +1,7 @@
 //! Styled retained rows reuse the live cell painter; pending history states show an indicator.
 use orchbee_terminal_protocol::TerminalTextFrame;
 
-use ratatui::{
-    Frame,
-    buffer::CellWidth,
-    layout::{Position, Rect},
-    style::Style,
-    widgets::Clear,
-};
+use ratatui::{Frame, buffer::CellWidth, layout::Rect, style::Style, widgets::Clear};
 
 use crate::{
     localization::Locale,
@@ -17,7 +11,7 @@ use crate::{
     workbench_client::ViewportSurface,
 };
 
-use super::terminal_cells;
+use super::terminal_cells::{self, Caret};
 
 /// A local live crop reserves its own first row, so the indicator never hides the prompt.
 #[expect(clippy::too_many_arguments)]
@@ -30,7 +24,7 @@ pub(super) fn render_live(
     occupied_header: Option<Rect>,
     locale: Locale,
     theme: &Theme,
-) -> Option<Position> {
+) -> Option<Caret> {
     let cursor = terminal_cells::render_live(frame, area, terminal, view, show_cursor, theme);
     render_live_header(frame, area, view, occupied_header, locale, theme);
     cursor
@@ -94,7 +88,9 @@ pub(super) fn render(
         theme,
         None,
         false,
-    ) {
+    )
+    .and_then(Caret::shown_position)
+    {
         frame.set_cursor_position(cursor);
     }
 }
@@ -110,7 +106,7 @@ pub(super) fn render_selected(
     theme: &Theme,
     selected: Option<&orchbee_terminal_protocol::SelectionChangedState>,
     copy_mode: bool,
-) -> Option<Position> {
+) -> Option<Caret> {
     let chrome = true;
     let chrome = chrome && !copy_mode;
     render_content(
@@ -137,7 +133,7 @@ fn render_content(
     theme: &Theme,
     selected: Option<&orchbee_terminal_protocol::SelectionChangedState>,
     chrome: bool,
-) -> Option<Position> {
+) -> Option<Caret> {
     let mut cursor = None;
     match surface {
         ViewportSurface::Window { window, .. } => {

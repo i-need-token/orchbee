@@ -49,6 +49,13 @@ pub trait ResizableBackend: Backend {
     fn begin_frame(&mut self) -> Result<(), Self::Error> {
         Ok(())
     }
+    /// Leaves the host's hidden cursor on `caret`, the input caret a frame just drawn keeps hidden,
+    /// so the host terminal's input method opens there. A frame that shows its own cursor keeps it,
+    /// and a backend without a host cursor ignores the caret.
+    fn anchor_hidden_caret(&mut self, caret: ratatui::layout::Position) -> Result<(), Self::Error> {
+        let _ = caret;
+        Ok(())
+    }
 }
 
 /// Why a shell step failed: reading input or writing a mode request, the terminal backend, or

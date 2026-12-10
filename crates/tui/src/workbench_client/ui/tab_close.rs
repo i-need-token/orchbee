@@ -39,6 +39,8 @@ pub struct DrawReceipt {
     attention: Option<crate::workbench_client::agent_attention::AgentAttentionDraw>,
     graphics: Vec<crate::workbench_client::PaneGraphicsDraw>,
     copy_crop: Option<crate::terminal_copy_mode::CopyCrop>,
+    /// The input caret the frame keeps hidden: its program hides the cursor, or a chip covers it.
+    hidden_caret: Option<ratatui::layout::Position>,
 }
 
 impl DrawReceipt {
@@ -87,6 +89,14 @@ impl DrawReceipt {
         self.copy_crop = crop;
         self
     }
+    pub(crate) fn with_hidden_caret(mut self, caret: Option<ratatui::layout::Position>) -> Self {
+        self.hidden_caret = caret;
+        self
+    }
+    /// Where the host's hidden cursor rests after the frame, for the host's input method.
+    pub(crate) fn hidden_caret(&self) -> Option<ratatui::layout::Position> {
+        self.hidden_caret
+    }
     pub(crate) fn with_agent_board(mut self, agent_board: Option<super::AgentBoardDraw>) -> Self {
         self.agent_board = agent_board;
         self
@@ -125,6 +135,7 @@ impl DrawReceipt {
             attention: None,
             graphics: Vec::new(),
             copy_crop: None,
+            hidden_caret: None,
         }
     }
     pub(crate) const fn with_rename(

@@ -8,7 +8,7 @@
 
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout, Position, Rect},
+    layout::{Constraint, Layout, Rect},
     style::Modifier,
     text::{Line, Span, Text},
     widgets::{Block, Borders, Clear, Padding, Paragraph},
@@ -96,6 +96,7 @@ mod matched_text;
 mod modal;
 pub(crate) use modal::{OverlayFrame, overlay_surface, titled_overlay};
 use modal::{overlay_block, overlay_heading, overlay_title};
+use terminal_cells::Caret;
 mod navigator;
 mod pane_graphics;
 mod pane_titles;
@@ -967,10 +968,17 @@ pub fn render_terminal_shell_with_resize<'a>(
         hits.record(HitLayer::Status, surface, HitTarget::OverlaySurface);
         status_surfaces.push(surface);
     }
-    if let Some(cursor) =
-        pane_cursor.filter(|cursor| !status_surfaces.iter().any(|chip| chip.contains(*cursor)))
-    {
-        frame.set_cursor_position(cursor);
+    // A caret the pane shows takes the frame's cursor. A hidden one, or one a chip covers, keeps
+    // only the host's hidden cursor on its cell, where the host's input method opens.
+    let mut hidden_caret = None;
+    if let Some(caret) = pane_cursor {
+        match caret
+            .shown_position()
+            .filter(|cursor| !status_surfaces.iter().any(|chip| chip.contains(*cursor)))
+        {
+            Some(cursor) => frame.set_cursor_position(cursor),
+            None => hidden_caret = Some(caret.position),
+        }
     }
     if copy_status
         && let Some(copy) = workbench_client
@@ -1003,7 +1011,8 @@ pub fn render_terminal_shell_with_resize<'a>(
         .with_rename(rename)
         .with_setup(setup)
         .with_agent_board(board_draw)
-        .with_copy_crop(copy_crop);
+        .with_copy_crop(copy_crop)
+        .with_hidden_caret(hidden_caret);
     let receipt = receipt.with_worktree(worktree);
     let receipt = receipt.with_attention(match workbench_client.as_ref() {
         Some(native)
@@ -1539,7 +1548,7 @@ fn render_native_workbench(
     hits: &mut HitMapBuilder,
     graphics_uncovered: bool,
     graphics_draws: &mut Vec<crate::workbench_client::PaneGraphicsDraw>,
-    pane_cursor: &mut Option<Position>,
+    pane_cursor: &mut Option<Caret>,
     copy_crop: &mut Option<crate::terminal_copy_mode::CopyCrop>,
 ) {
     if let Some(preview) = native
@@ -2640,7 +2649,7 @@ fn render_leaf(
     client_view: &ClientView,
     theme: &Theme,
     hits: &mut HitMapBuilder,
-    pane_cursor: &mut Option<Position>,
+    pane_cursor: &mut Option<Caret>,
     copy_crop: &mut Option<crate::terminal_copy_mode::CopyCrop>,
 ) {
     // Only the Windows copy-mode surface consumes input ownership and pointer targets here.
@@ -2841,7 +2850,7 @@ fn paint_find(
     native: &WorkbenchClientView<'_>,
     locale: Locale,
     theme: &Theme,
-    pane_cursor: &mut Option<Position>,
+    pane_cursor: &mut Option<Caret>,
     hits: &mut HitMapBuilder,
 ) {
     let Some((key, bar, token)) = native.find_bar() else {
@@ -2857,7 +2866,8 @@ fn paint_find(
     if let Some((origin, first_column)) = origin {
         find_bar::paint_highlights(frame, area, origin, first_column, bar, theme);
     }
-    *pane_cursor = find_bar::render(frame, area, content, bar, token, locale, theme, hits);
+    *pane_cursor = find_bar::render(frame, area, content, bar, token, locale, theme, hits)
+        .map(Caret::shown_at);
 }
 
 /// Paints shared dividers; the caller records their targets after the titles drawn over them.

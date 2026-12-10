@@ -286,6 +286,15 @@ impl<W: Write> ResizableBackend for FixedViewportBackend<W> {
         }
         Ok(())
     }
+    fn anchor_hidden_caret(&mut self, caret: Position) -> io::Result<()> {
+        // A painted cursor already holds the host's cursor on its own cell.
+        if self.painted_cursor.is_some() || !self.base_cells.area.contains(caret) {
+            return Ok(());
+        }
+        write_ansi_command(&mut self.writer, &MoveTo(caret.x, caret.y))?;
+        self.cursor_position = caret;
+        self.writer.flush()
+    }
 }
 
 impl<W: Write> Backend for FixedViewportBackend<W> {

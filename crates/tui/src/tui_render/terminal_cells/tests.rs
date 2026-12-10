@@ -229,7 +229,7 @@ fn crop_header_preserves_occupied_cells_without_moving_live_content_or_cursor() 
                         locale,
                         &Theme::terminal_native(),
                     ) {
-                        surface.set_cursor_position(cursor);
+                        surface.set_cursor_position(cursor.position);
                     }
                 })
                 .unwrap();
@@ -290,7 +290,7 @@ fn clipped_live_view_renders_latest_rows_cursor_and_complete_localized_hint() {
                             locale,
                             &theme,
                         ) {
-                            surface.set_cursor_position(cursor);
+                            surface.set_cursor_position(cursor.position);
                         }
                     })
                     .unwrap();
@@ -382,7 +382,7 @@ fn shared_tail_paints_retained_rows_above_live_rows_and_moves_the_cursor_with_it
                 true,
                 &Theme::orchbee_dark(),
             ) {
-                surface.set_cursor_position(cursor);
+                surface.set_cursor_position(cursor.position);
             }
         })
         .unwrap();

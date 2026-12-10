@@ -191,6 +191,53 @@ fn minimal_global_actions_leave_the_projected_first_row_and_live_cursor_to_the_t
     }
 }
 
+/// A program that hides its cursor to draw its own leaves the host's hidden cursor on its caret,
+/// where the host terminal opens its input method; a cursor it shows is the frame's own.
+#[test]
+fn a_cursor_the_program_hides_still_anchors_the_host_input_method() {
+    for visible in [true, false] {
+        let (mut ui, mailbox, _, _) = ready_ui();
+        let view = ClientView::new(80);
+        let areas = project_shell_areas(Rect::new(0, 0, 80, 24), view.sidebar_surface());
+        let pane = crate::tui_layout::arranged_pane_area(&areas, &ui.view()).unwrap();
+        ui.observe_geometry(Geometry::new(pane.width, pane.height, 8, 16).unwrap());
+        drain(&mailbox);
+        let key = install_projection(&mut ui, None, 0);
+        let projection = projection_at(&mut ui, &key);
+        let mut source = frame(&projection.value, 0, false, pane.height);
+        source.geometry.columns = pane.width;
+        source.geometry.rows = pane.height;
+        source.cursor.visible = visible;
+        source.cursor.column = 3;
+        source.cursor.row = 2;
+        projection.value.install_frame_for_test(source);
+
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        let mut receipt = None;
+        terminal
+            .draw(|frame| {
+                receipt = Some(crate::tui_render::render_terminal_shell(
+                    frame,
+                    &view,
+                    Locale::EnUs,
+                    Some(ui.view()),
+                    &Theme::terminal_native(),
+                    &mut HitMapBuilder::new(),
+                ));
+            })
+            .unwrap();
+        let caret = ratatui::layout::Position::new(pane.x + 3, pane.y + 2);
+        let hidden = receipt.unwrap().hidden_caret();
+        if visible {
+            assert_eq!(hidden, None);
+            assert_eq!(terminal.get_cursor_position().unwrap(), caret);
+        } else {
+            assert_eq!(hidden, Some(caret));
+        }
+        mailbox.close(CarrierFailure::WorkerExited);
+    }
+}
+
 #[test]
 fn creation_admission_retires_old_map_before_mouse_events_in_the_same_or_next_packet() {
     use crate::terminal_input::{PaneAdmission, PointerSelectionIntent};

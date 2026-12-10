@@ -41,6 +41,27 @@ fn cursor_only_movement_erases_the_old_block_and_preserves_the_input_anchor() ->
 }
 
 #[test]
+fn a_hidden_caret_holds_the_host_cursor_unless_the_frame_paints_one() -> io::Result<()> {
+    let mut terminal = Terminal::new(new_test_backend(Vec::new(), TEST_DIMENSIONS))?;
+    terminal.draw(|frame| paint_draft(frame, None))?;
+    let offset = terminal.backend().writer.len();
+    terminal
+        .backend_mut()
+        .anchor_hidden_caret(Position::new(2, 1))?;
+    assert_eq!(&terminal.backend().writer[offset..], b"[2;3H");
+    assert_eq!(terminal.get_cursor_position()?, Position::new(2, 1));
+
+    terminal.draw(|frame| paint_draft(frame, Some((1, 0))))?;
+    let offset = terminal.backend().writer.len();
+    terminal
+        .backend_mut()
+        .anchor_hidden_caret(Position::new(2, 1))?;
+    assert_eq!(terminal.backend().writer.len(), offset);
+    assert_eq!(terminal.get_cursor_position()?, Position::new(1, 0));
+    Ok(())
+}
+
+#[test]
 fn visibility_and_owner_position_changes_erase_the_previous_cursor_before_recovery()
 -> io::Result<()> {
     let mut terminal = Terminal::new(new_test_backend(Vec::new(), TEST_DIMENSIONS))?;

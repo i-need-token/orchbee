@@ -15,6 +15,37 @@ use crate::{
     workbench_client::TailPresentation,
 };
 
+/// Where the input caret is on screen, and whether its owner shows a cursor there. A program that
+/// hides its terminal's cursor to draw its own still leaves that cursor at its input, so a hidden
+/// caret keeps the host's hidden cursor on its cell for the host's input method, as tmux keeps it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Caret {
+    pub(super) position: Position,
+    pub(super) shown: bool,
+}
+
+impl Caret {
+    /// The caret of an editor the shell draws, which always shows its cursor.
+    pub(super) fn shown_at(position: Position) -> Self {
+        Self {
+            position,
+            shown: true,
+        }
+    }
+
+    /// The cell of a caret its owner shows.
+    pub(super) fn shown_position(self) -> Option<Position> {
+        self.shown.then_some(self.position)
+    }
+
+    fn of(terminal: &TerminalTextFrame, position: Position) -> Self {
+        Self {
+            position,
+            shown: terminal.cursor.visible,
+        }
+    }
+}
+
 pub fn render(
     frame: &mut Frame<'_>,
     area: Rect,
@@ -22,32 +53,35 @@ pub fn render(
     show_cursor: bool,
     theme: &Theme,
 ) {
-    if let Some(cursor) = render_with_cursor(frame, area, terminal, show_cursor, theme) {
+    if let Some(cursor) = render_with_cursor(frame, area, terminal, show_cursor, theme)
+        .and_then(Caret::shown_position)
+    {
         frame.set_cursor_position(cursor);
     }
 }
 
-/// Paint one frame and return its cursor cell; the shell places the cursor after the floating
-/// status, so a chip that covers the cell also hides the cursor.
+/// Paint one frame and return its caret while it holds the input (`show_cursor`); the shell places
+/// the cursor after the floating status, so a chip that covers the cell also hides the cursor.
 pub(super) fn render_with_cursor(
     frame: &mut Frame<'_>,
     area: Rect,
     terminal: &TerminalTextFrame,
     show_cursor: bool,
     theme: &Theme,
-) -> Option<Position> {
+) -> Option<Caret> {
     let theme = theme.with_host_terminal_colors(terminal.foreground, terminal.background);
     render_rows(frame, area, &terminal.rows, &theme);
-    (show_cursor
-        && terminal.cursor.visible
-        && terminal.cursor.column < area.width
-        && terminal.cursor.row < area.height)
-        .then(|| {
-            Position::new(
-                area.x + terminal.cursor.column,
-                area.y + terminal.cursor.row,
+    (show_cursor && terminal.cursor.column < area.width && terminal.cursor.row < area.height).then(
+        || {
+            Caret::of(
+                terminal,
+                Position::new(
+                    area.x + terminal.cursor.column,
+                    area.y + terminal.cursor.row,
+                ),
             )
-        })
+        },
+    )
 }
 pub(super) fn render_rows(
     frame: &mut Frame<'_>,
@@ -66,7 +100,7 @@ pub(super) fn render_live(
     view: LiveView,
     show_cursor: bool,
     theme: &Theme,
-) -> Option<Position> {
+) -> Option<Caret> {
     let theme = theme.with_host_terminal_colors(terminal.foreground, terminal.background);
     let (foreground, background) = theme.terminal_defaults();
     frame
@@ -82,7 +116,6 @@ pub(super) fn render_live(
         &theme,
     );
     if show_cursor
-        && terminal.cursor.visible
         && let (Some(column), Some(row)) = (
             terminal.cursor.column.checked_sub(view.column),
             terminal.cursor.row.checked_sub(view.row),
@@ -90,7 +123,10 @@ pub(super) fn render_live(
         && column < content.width
         && row < content.height
     {
-        return Some(Position::new(content.x + column, content.y + row));
+        return Some(Caret::of(
+            terminal,
+            Position::new(content.x + column, content.y + row),
+        ));
     }
     None
 }
@@ -191,7 +227,7 @@ pub(super) fn render_tail(
     tail: TailPresentation<'_>,
     show_cursor: bool,
     theme: &Theme,
-) -> Option<Position> {
+) -> Option<Caret> {
     let seam = u16::try_from(tail.rows_before)
         .unwrap_or(u16::MAX)
         .min(area.height);
@@ -219,11 +255,13 @@ pub(super) fn render_tail(
         &theme.with_host_terminal_colors(terminal.foreground, terminal.background),
     );
     let cursor_row = u32::from(terminal.cursor.row).saturating_add(tail.rows_before);
-    (show_cursor
-        && terminal.cursor.visible
-        && terminal.cursor.column < area.width
-        && cursor_row < u32::from(area.height))
-    .then(|| Position::new(area.x + terminal.cursor.column, area.y + cursor_row as u16))
+    (show_cursor && terminal.cursor.column < area.width && cursor_row < u32::from(area.height))
+        .then(|| {
+            Caret::of(
+                terminal,
+                Position::new(area.x + terminal.cursor.column, area.y + cursor_row as u16),
+            )
+        })
 }
 fn style(value: TerminalTextStyle, foreground: Color, background: Color, theme: &Theme) -> Style {
     let mut style = Style::new()

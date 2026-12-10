@@ -271,6 +271,12 @@ pub fn draw_measured_surface<B: Backend + ResizableBackend>(
         dispatcher.invalidate_hit_map(surface);
         return Err(LoopFailure::Terminal(error));
     }
+    if let Some(caret) = receipt.hidden_caret()
+        && let Err(error) = terminal.backend_mut().anchor_hidden_caret(caret)
+    {
+        dispatcher.invalidate_hit_map(surface);
+        return Err(LoopFailure::Terminal(error));
+    }
     // The frame that repainted every cell is painted, so later frames repaint only what changed.
     dispatcher.clear_full_repaint();
     dispatcher.synchronize_host_background(&theme, &mut |request| {
