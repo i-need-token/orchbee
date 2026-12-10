@@ -234,14 +234,14 @@ sends the machine hub's `follow` request
 [remote nodes](#remote-node-loss) hold. It sends its own version after every attach, so the hub
 installs it on a managed machine that comes back behind, and the store's active version once that
 is newer than the Server, however it was installed, so the hub installs it on each managed,
-enabled machine before the Session moves to it. A hub that runs when the Server starts, such as
-the one its predecessor left, is attached for this at once; otherwise the first follow of a newer
-version, or the first node start, attaches it. A run that leaves a newer active version waits up
-to five seconds for the hub to answer the follow before the run is reported finished, so a Client
-that restarts the Session then finds the machines installing; the [idle move](#idle-move)'s tick
-also looks at the store's active version every ten seconds and once more before it begins. The
-hub's answer, `unavailable` included, changes nothing here: a machine it cannot install reads
-`failed` or `unreachable`.
+enabled machine before the Session moves to it. Its own version waits for an attach the Session
+makes anyway, such as a node start; only the follow of a newer version attaches the hub itself, so a
+hub the Session does not need keeps the lifetime its other attachments give it. A run that leaves a
+newer active version waits up to five seconds for the hub to answer the follow before the run is
+reported finished, so a Client that restarts the Session then finds the machines installing; the
+[idle move](#idle-move)'s tick also looks at the store's active version every ten seconds and once
+more before it begins. The hub's answer, `unavailable` included, changes nothing here: a machine it
+cannot install reads `failed` or `unreachable`.
 
 The `follow` members of the hub's `machine` events say how far each managed machine is. The
 Server reports them in its `query` answer as `machine-updates`

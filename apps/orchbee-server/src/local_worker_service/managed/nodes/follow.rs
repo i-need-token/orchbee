@@ -2,12 +2,13 @@
 //! as `follow`, the version they should run: its own after every attach, so a machine that comes
 //! back behind is installed, and the store's active version once that passes this Server, however
 //! it was installed, so the hub installs it on each managed machine before the Session moves to
-//! it. A hub that runs when the Server starts is attached for this, as the one a predecessor left;
-//! otherwise the first follow of a newer version or the first node start attaches it. The hub's
-//! `follow` members of `machine` events tell how far each machine is: this owner gathers them into
-//! what the `machine-updates` query extension says and into whether the machines still hold a move
-//! of the Session, and records `machine-follow` when they settle and when a move waited for them.
-//! It never reads the catalog or reaches a machine itself; the hub decides which machines follow.
+//! it. Its own version waits for an attach the Session makes anyway, such as a node start, and
+//! only the follow of a newer version attaches the hub itself, so a hub the Server does not need
+//! keeps the lifetime its other attachments give it. The hub's `follow` members of `machine` events
+//! tell how far each machine is: this owner gathers them into what the `machine-updates` query
+//! extension says and into whether the machines still hold a move of the Session, and records
+//! `machine-follow` when they settle and when a move waited for them. It never reads the catalog or
+//! reaches a machine itself; the hub decides which machines follow.
 
 use super::Nodes;
 use crate::{
@@ -59,14 +60,14 @@ struct State {
 }
 
 impl Follow {
-    /// A follow of `own`, this Server's version; a request is due at once when a hub runs.
-    pub(super) fn new(own: &'static str, hub_running: bool) -> Self {
+    /// A follow of `own`, this Server's version, due at the first attach.
+    pub(super) fn new(own: &'static str) -> Self {
         Self {
             own,
             state: Mutex::new(State {
                 version: own.to_owned(),
                 began: None,
-                due: hub_running,
+                due: false,
                 settled: true,
                 machines: Machines::default(),
             }),
@@ -143,8 +144,10 @@ impl Follow {
                 let request = Request::Follow {
                     version: Some(followed),
                 };
-                // A hub owner that ended is replaced once, as a node start replaces it.
+                // A hub owner that ended is replaced once for a newer version, as a node start
+                // replaces it; this Server's own version waits for the next attach.
                 if let Err(RequestFailure::Ended(_)) = hub.request(request.clone(), deadline)
+                    && version != self.own
                     && let Ok(hub) = owner.hub(deadline, true)
                 {
                     let _answered = hub.request(request, deadline);

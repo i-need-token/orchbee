@@ -66,7 +66,7 @@ fn follow_members_gather_into_machine_updates_until_every_machine_installed() {
 /// Server's own version never holds one.
 #[test]
 fn a_newer_follow_holds_a_move_until_answered_and_installed_or_five_minutes() {
-    let follow = Follow::new("1.0.0", false);
+    let follow = Follow::new("1.0.0");
     let start = Instant::now();
     assert!(!follow.holds(start));
     follow.follow("1.1.0", start);

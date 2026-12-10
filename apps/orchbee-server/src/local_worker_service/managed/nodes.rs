@@ -316,10 +316,7 @@ impl Nodes {
             removed: Mutex::default(),
             catalog: Mutex::default(),
             channels: Mutex::default(),
-            follow: Arc::new(follow::Follow::new(
-                orchbee_local_runtime::PRODUCT_VERSION,
-                orchbee_machine_hub_client::present(root),
-            )),
+            follow: Arc::new(follow::Follow::new(orchbee_local_runtime::PRODUCT_VERSION)),
         });
         follow::Follow::serve(&nodes);
         Some(nodes)
