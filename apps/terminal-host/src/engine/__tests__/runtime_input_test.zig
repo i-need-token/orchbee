@@ -2316,36 +2316,43 @@ test "started mouse hover completes across a later mode change" {
     try std.testing.expectEqual(@as(usize, 0), runtime.pendingInputBytes());
 }
 
-test "confirmed local prompt clears orphaned mouse tracking without crossing process authority" {
+test "confirmed local prompt clears orphaned mouse tracking and hidden cursor without crossing process authority" {
     const cases = [_]struct {
         observation: ActiveCommandObservation,
-        expect_enabled: bool,
+        preserved: bool,
     }{
-        .{ .observation = .inactive, .expect_enabled = false },
-        .{ .observation = .active, .expect_enabled = true },
-        .{ .observation = .failed, .expect_enabled = true },
+        .{ .observation = .inactive, .preserved = false },
+        .{ .observation = .active, .preserved = true },
+        .{ .observation = .failed, .preserved = true },
     };
     for ([_][]const u8{ "\x1b]133;A\x07", "\x1b]133;P\x07" }) |prompt_marker| {
-        for (cases) |case| {
-            var probe: ActiveCommandProbe = .{ .observation = case.observation };
-            const runtime = try createRuntimeWithHooks(probe.hooks());
-            defer {
-                clearTestingHooks(runtime);
-                runtime.destroy();
+        for ([_]bool{ true, false }) |with_mouse| {
+            for (cases) |case| {
+                var probe: ActiveCommandProbe = .{ .observation = case.observation };
+                const runtime = try createRuntimeWithHooks(probe.hooks());
+                defer {
+                    clearTestingHooks(runtime);
+                    runtime.destroy();
+                }
+                try std.testing.expectEqual(
+                    ReaderBatchOutcome.committed,
+                    commitReaderBatch(
+                        runtime,
+                        if (with_mouse) "\x1b[?1003h\x1b[?1006h\x1b[?25l" else "\x1b[?25l",
+                    ),
+                );
+                try std.testing.expectEqual(
+                    ReaderBatchOutcome.committed,
+                    commitReaderBatch(runtime, prompt_marker),
+                );
+                try expectMouseTrackingEnabled(runtime, with_mouse and case.preserved);
+                try expectCursorVisible(runtime, !case.preserved);
+                try std.testing.expectEqual(@as(usize, 1), probe.calls);
             }
-            try std.testing.expectEqual(
-                ReaderBatchOutcome.committed,
-                commitReaderBatch(runtime, "\x1b[?1003h\x1b[?1006h"),
-            );
-            try std.testing.expectEqual(
-                ReaderBatchOutcome.committed,
-                commitReaderBatch(runtime, prompt_marker),
-            );
-            try expectMouseTrackingEnabled(runtime, case.expect_enabled);
-            try std.testing.expectEqual(@as(usize, 1), probe.calls);
         }
     }
 
+    // A prompt that sets either mode again after its mark keeps it.
     var probe: ActiveCommandProbe = .{ .observation = .inactive };
     const runtime = try createRuntimeWithHooks(probe.hooks());
     defer {
@@ -2356,10 +2363,11 @@ test "confirmed local prompt clears orphaned mouse tracking without crossing pro
         ReaderBatchOutcome.committed,
         commitReaderBatch(
             runtime,
-            "\x1b[?1003h\x1b[?1006h\x1b]133;A\x07\x1b[?1003h\x1b[?1006h",
+            "\x1b[?1003h\x1b[?1006h\x1b[?25l\x1b]133;A\x07\x1b[?1003h\x1b[?1006h\x1b[?25l",
         ),
     );
     try expectMouseTrackingEnabled(runtime, true);
+    try expectCursorVisible(runtime, false);
 }
 
 test "in-band size mode reports enable and both geometry commit paths" {
@@ -2589,6 +2597,13 @@ const ActiveCommandProbe = struct {
         };
     }
 };
+
+fn expectCursorVisible(runtime: *TerminalRuntime, visible: bool) !void {
+    const runtime_state = runtimeState(runtime);
+    runtime_state.terminal_mutex.lock();
+    defer runtime_state.terminal_mutex.unlock();
+    try std.testing.expectEqual(visible, runtime_state.terminal.modes.get(.cursor_visible));
+}
 
 fn expectMouseTrackingEnabled(runtime: *TerminalRuntime, enabled: bool) !void {
     const runtime_state = runtimeState(runtime);

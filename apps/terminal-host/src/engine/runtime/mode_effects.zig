@@ -60,12 +60,16 @@ pub fn advanceMouseInputEpochLocked(self: *state.State) bool {
     return true;
 }
 
-/// Repairs only a confirmed local-shell prompt. A foreground command or a
-/// failed process observation preserves canonical application mouse state.
-pub fn recoverMouseTrackingAtPromptLocked(self: *state.State) void {
-    if (!mouseConfigurationActiveLocked(self)) return;
+/// Repairs, at a confirmed local-shell prompt, what a program that ended without restoring the
+/// terminal leaves behind, as when its ssh connection drops: mouse tracking, which would type
+/// clicks into the line editor, and a hidden cursor, which no shell shows again. A foreground
+/// command or a failed process observation preserves canonical application state.
+pub fn recoverAtPromptLocked(self: *state.State) void {
+    const mouse = mouseConfigurationActiveLocked(self);
+    if (!mouse and self.terminal.modes.get(.cursor_visible)) return;
     if (process_io_ops.hasActiveCommand(self) catch return) return;
-    if (!advanceMouseInputEpochLocked(self)) return;
+    self.terminal.modes.set(.cursor_visible, true);
+    if (!mouse or !advanceMouseInputEpochLocked(self)) return;
     inline for (mouse_modes) |mode| self.terminal.modes.set(mode, false);
     self.terminal.flags.mouse_event = .none;
     self.terminal.flags.mouse_format = .x10;

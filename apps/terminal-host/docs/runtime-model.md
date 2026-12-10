@@ -182,9 +182,9 @@ The runtime's foreground query answers whether something other than the retained
 terminal. On POSIX, it holds the terminal when another process group owns the PTY foreground; on
 Windows, when a kill-on-close Job member other than the retained shell holds the Terminal console,
 so a GUI program started from the shell alone does not count. A failed console reading keeps the
-Job-wide answer, and a failed platform query is unknown. Only prompt-time mouse recovery reads it,
-and an active or unknown answer leaves application mouse state alone. It never changes lifecycle,
-containment, or process ownership.
+Job-wide answer, and a failed platform query is unknown. Only prompt-time recovery reads it, and
+an active or unknown answer leaves application mouse and cursor state alone. It never changes
+lifecycle, containment, or process ownership.
 
 A Host with retained terminals remains available without a broker. A Host with neither a broker
 nor a retained terminal may exit. The `drain` and `exit` control requests end it earlier, as
@@ -962,13 +962,16 @@ write of that entry completes under its original bytes even if the epoch changes
 truncates a control sequence. Surviving client entries keep their relative FIFO order.
 
 OSC 133 new-prompt markers (`A` / `fresh_line_new_prompt` and `P` / `prompt_start`) provide a narrow
-recovery seam for a child that disappears without disabling mouse tracking, such as a disconnected
-SSH client. The Host samples the retained platform process synchronously without waiting. Only a
-successful observation that no foreground command remains may clear all canonical mouse event
-modes, restore the X10 mouse format, and advance the epoch. An active foreground command preserves
-the modes so a prompt emitted inside Zellij, SSH, or another nested shell cannot reset its owner;
-an observation failure also preserves them. Parser order remains authoritative: a later mouse-mode
-action in the same reader batch wins.
+recovery seam for a child that disappears without restoring the terminal, such as a disconnected
+SSH client. It repairs what a line editor needs and no shell restores: mouse tracking, which would
+type reports into the line, and a hidden cursor. The Host samples the retained platform process
+synchronously without waiting. Only a successful observation that no foreground command remains
+may show the cursor, clear all canonical mouse event modes, restore the X10 mouse format, and
+advance the epoch. An active foreground command preserves them so a prompt emitted inside Zellij,
+SSH, or another nested shell cannot reset its owner; an observation failure also preserves them.
+Parser order remains authoritative: a later mouse-mode or cursor-visibility action in the same
+reader batch wins. Other modes stay: shells set bracketed paste and their own keyboard protocol
+around the marker, and leaving the alternate screen would discard a prompt already drawn on it.
 Without OSC 133 integration, prompt recovery is unavailable and ordinary child-emitted mode reset
 remains the only automatic recovery path.
 
@@ -2496,7 +2499,7 @@ Stable claim identifiers are used by tests, models, and review findings.
 | Protocol negotiation fails                        | Close that broker transport; retained terminals remain.                                                                                                 |
 | A response is lost after input admission          | Outcome is unknown; Desktop must not automatically replay the input.                                                                                    |
 | Mouse tracking changes after hover admission      | Retire only an unstarted stale buttonless hover; complete a started sequence and preserve every ordered input entry.                                    |
-| OSC 133 reports a local prompt after child loss   | Clear orphaned mouse tracking only after a successful no-active-command observation; nested or unknown process state preserves it.                      |
+| OSC 133 reports a local prompt after child loss   | Clear orphaned mouse tracking and show a hidden cursor only after a successful no-active-command observation; nested or unknown state preserves both.   |
 | A theme response is stale, lost, or replayed      | Return or recover the complete authoritative theme state; exact replay is idempotent, while an unknown outcome must be reconciled before rebasing.      |
 | Deferred terminal start fails to spawn            | Keep the retained identity and prepared launch in `awaiting_start`; publish no geometry or start event, and permit an explicit retry or disposal.       |
 | A scheduler batch fills                           | Return the prepared prefix normally and defer the next record.                                                                                          |

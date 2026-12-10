@@ -144,7 +144,7 @@ pub fn semanticPromptEffect(
         .fresh_line_new_prompt,
         .new_command,
         .prompt_start,
-        => mode_effects.recoverMouseTrackingAtPromptLocked(self),
+        => mode_effects.recoverAtPromptLocked(self),
         .end_prompt_start_input,
         .end_prompt_start_input_terminate_eol,
         .fresh_line,
