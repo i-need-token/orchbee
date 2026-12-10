@@ -226,6 +226,74 @@ fn stopped_moves_name_their_step_and_the_terminals_left_behind() {
     assert!(!text.contains("Terminal moves stopped"), "{text}");
 }
 
+/// Moves that still run name what their last turn waited for, in a document its schema admits and
+/// as one text line in each locale; a reason outside the token grammar, or one beside moves that
+/// ended, reads as none.
+#[test]
+fn running_moves_name_what_they_wait_for() {
+    use orchbee_connection_handshake::{
+        Build, CapabilityName, Extensions, ProcessEntry, ProcessRole, ProcessState, ProductVersion,
+        QueryResult,
+    };
+    let entry = |role, version: &str, pid, terminals| ProcessEntry {
+        role,
+        product_version: ProductVersion::new(version).unwrap(),
+        build: Build::default(),
+        environment: orchbee_local_runtime::environment_name(),
+        pid: std::num::NonZeroU32::new(pid).unwrap(),
+        state: ProcessState::Ready,
+        terminals,
+        connections: Vec::new(),
+    };
+    let report = |left: Value| {
+        let mut extensions = Extensions::new();
+        extensions
+            .insert(CapabilityName::new("moves-left").unwrap(), left)
+            .unwrap();
+        let result = QueryResult::new(
+            vec![
+                entry(ProcessRole::Server, "2.0.0", 7, 0),
+                entry(ProcessRole::Worker, "2.0.0", 8, 0),
+                entry(ProcessRole::TerminalHost, "1.9.0", 10, 2),
+            ],
+            Some(true),
+            extensions,
+        )
+        .unwrap();
+        Report::Server(ServerReport {
+            scope: format!("orchbee-native-{}", "1".repeat(32)),
+            runtime: PathBuf::from(r"C:\runtime"),
+            endpoint: Some(PathBuf::from(r"\\.\pipe\test")),
+            server: Server::Observed(result, None),
+        })
+    };
+    let schema: Value =
+        serde_json::from_str(include_str!("../../schemas/orchbee.status.server.json")).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    let waiting = json!({"state": "running", "terminals": [], "waiting": "keeper-update"});
+    let doc = report(waiting.clone()).document();
+    validator.validate(&doc).unwrap();
+    assert_eq!(doc["result"]["server"]["moves"]["waiting"], "keeper-update");
+    for (locale, label) in [
+        (Locale::EnUs, "Terminal moves wait for"),
+        (Locale::ZhCn, "终端转移正在等待"),
+    ] {
+        let text =
+            String::from_utf8(emit(report(waiting.clone()), OutputFormat::Text, locale).stdout)
+                .unwrap();
+        let line = text.lines().find(|line| line.starts_with(label)).unwrap();
+        assert!(line.contains("keeper-update"), "{text}");
+    }
+    for unread in [
+        json!({"state": "running", "terminals": [], "waiting": "Keeper"}),
+        json!({"state": "settled", "terminals": [], "waiting": "keeper-update"}),
+    ] {
+        let doc = report(unread).document();
+        validator.validate(&doc).unwrap();
+        assert!(doc["result"]["server"]["moves"].get("waiting").is_none());
+    }
+}
+
 /// The Server's `machine-updates` query extension reaches `status server` as `machineUpdates`, in a
 /// document its schema admits and as one text line in each locale; a member outside the
 /// extension's grammar reads as none, so a newer Server's shape never breaks the report.

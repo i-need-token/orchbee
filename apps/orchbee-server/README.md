@@ -110,8 +110,9 @@ generations, is left out rather than listed with guessed facts; a Server that di
 Worker lists neither. Its `extensions` carry `clients`, on Windows while a Worker is listed
 `background-programs`, which a restart's check reads, and while a Worker is listed whose moves a
 failed move stopped, `moves-stopped`, and, while a product terminal of the serving Worker runs on a
-Host older than the Server, `moves-left` with whether that Worker's moves still run and each such
-terminal ([messages](../../schemas/connection/README.md#messages)), which `status server` reads.
+Host older than the Server, `moves-left` with whether that Worker's moves still run, what its last
+move turn waited for, and each such terminal
+([messages](../../schemas/connection/README.md#messages)), which `status server` reads.
 The Server learns each terminal's Host from the Hosts the Worker lists, by epoch, and the Worker's
 move turns: Done, a declined turn or a failed request leaves the moves `settled`, Stopped leaves
 them `stopped`. The same Host list lets `panel.set-machine` to `local` restart such a terminal in

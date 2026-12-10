@@ -55,19 +55,25 @@ pub(super) fn encode_result(result: TerminalMoveTurnResult) -> Vec<u8> {
             encode_host_identity(&mut bytes, from);
             encode_host_identity(&mut bytes, to);
         }
-        TerminalMoveTurnOutcome::Waiting => bytes.push(2),
+        TerminalMoveTurnOutcome::Waiting { reason } => {
+            bytes.push(2);
+            encode_token(&mut bytes, reason);
+        }
         TerminalMoveTurnOutcome::Done => bytes.push(3),
         TerminalMoveTurnOutcome::Stopped { step, reason } => {
             bytes.push(4);
-            for token in [step, reason] {
-                let token = token.as_str().as_bytes();
-                // The constructor bounds a token at 32 bytes.
-                bytes.push(token.len() as u8);
-                bytes.extend_from_slice(token);
-            }
+            encode_token(&mut bytes, step);
+            encode_token(&mut bytes, reason);
         }
     }
     bytes
+}
+
+fn encode_token(bytes: &mut Vec<u8>, token: TerminalMoveToken) {
+    let token = token.as_str().as_bytes();
+    // The constructor bounds a token at 32 bytes.
+    bytes.push(token.len() as u8);
+    bytes.extend_from_slice(token);
 }
 
 fn decode_token(reader: &mut PayloadReader<'_>) -> Result<TerminalMoveToken, ProtocolError> {
@@ -95,7 +101,9 @@ pub(super) fn decode_result(payload: &[u8]) -> Result<TerminalMoveTurnResult, Pr
                 to,
             }
         }
-        2 => TerminalMoveTurnOutcome::Waiting,
+        2 => TerminalMoveTurnOutcome::Waiting {
+            reason: decode_token(&mut reader)?,
+        },
         3 => TerminalMoveTurnOutcome::Done,
         4 => TerminalMoveTurnOutcome::Stopped {
             step: decode_token(&mut reader)?,

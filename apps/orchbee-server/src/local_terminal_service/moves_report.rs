@@ -1,7 +1,7 @@
 //! What the handshake `query` answer reports of the moves of the Worker generation that serves now:
-//! how its move turns ended, and the product terminals still running on Hosts older than it, each
-//! with its Host's version. A replacement generation moves again, so its turns speak for
-//! themselves.
+//! how its move turns ended, what its last turn waited for, and the product terminals still running
+//! on Hosts older than it, each with its Host's version. A replacement generation moves again, so
+//! its turns speak for themselves.
 
 use super::LocalTerminalService;
 use crate::terminal_coordinator::WorkerPlacement;
@@ -25,12 +25,35 @@ pub(crate) enum MovesEnd {
 #[derive(Default)]
 pub(super) struct MovesEnded(Mutex<Option<(WorkerPlacement, MovesEnd)>>);
 
+/// The Worker generation whose last move turn waited, and what for.
+#[derive(Default)]
+pub(super) struct MovesWaiting(Mutex<Option<(WorkerPlacement, TerminalMoveToken)>>);
+
 impl LocalTerminalService {
     /// Records that the move turns of `worker` ended as `end`.
     pub(crate) fn record_moves_end(&self, worker: WorkerPlacement, end: MovesEnd) {
         if let Ok(mut ended) = self.moves_ended.0.lock() {
             *ended = Some((worker, end));
         }
+    }
+
+    /// Records what the last move turn of `worker` waited for, or `None` when it did not wait.
+    pub(crate) fn record_moves_waiting(
+        &self,
+        worker: WorkerPlacement,
+        reason: Option<TerminalMoveToken>,
+    ) {
+        if let Ok(mut waiting) = self.moves_waiting.0.lock() {
+            *waiting = reason.map(|reason| (worker, reason));
+        }
+    }
+
+    /// What the last move turn of the Worker generation that serves now waited for; `None` when it
+    /// did not wait, or while no generation serves.
+    pub(crate) fn moves_waiting(&self) -> Option<TerminalMoveToken> {
+        let serving = WorkerPlacement::of(&self.workers.lock().ok()?.request_handle()?)?;
+        let (worker, reason) = (*self.moves_waiting.0.lock().ok()?)?;
+        (worker == serving).then_some(reason)
     }
 
     /// How the move turns of the Worker generation that serves now ended; `None` while they run,

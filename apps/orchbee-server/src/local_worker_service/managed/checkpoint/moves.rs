@@ -5,7 +5,8 @@
 //! lacks, which would block the Session's recovery, and the next turn, which tells the Worker to
 //! drop a moved terminal's old copy, finds the record naming the new one. The turns end at `Done`,
 //! at `Stopped`, at a turn the Worker declines or cannot answer, each of which the Session's
-//! `query` then reports, and when the Session stops, after which they never write the record.
+//! `query` then reports, as it reports what the last turn waited for, and when the Session stops,
+//! after which they never write the record.
 
 use std::{
     io,
@@ -121,6 +122,7 @@ impl Turn {
                         from,
                         to,
                     } => {
+                        self.terminals.record_moves_waiting(self.placement, None);
                         // A binding closed meanwhile keeps nothing to rebind; the turn still
                         // counts, and the Worker drops the old copy at the next.
                         if self
@@ -131,7 +133,10 @@ impl Turn {
                             return;
                         }
                     }
-                    TerminalMoveTurnOutcome::Waiting => {}
+                    TerminalMoveTurnOutcome::Waiting { reason } => {
+                        self.terminals
+                            .record_moves_waiting(self.placement, Some(reason));
+                    }
                     TerminalMoveTurnOutcome::Done => return self.ended(MovesEnd::Settled),
                     TerminalMoveTurnOutcome::Stopped { step, reason } => {
                         return self.ended(MovesEnd::Stopped { step, reason });

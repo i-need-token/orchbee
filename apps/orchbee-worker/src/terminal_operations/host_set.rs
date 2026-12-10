@@ -193,15 +193,15 @@ impl<'a> HostSet<'a> {
         }
     }
 
-    /// Whether moves wait for the Session's Keeper: its replacement or update is due or under way,
-    /// or a Keeper still retires.
-    pub(super) fn keeper_changing(&self) -> bool {
+    /// What moves wait for while the Session's Keeper changes: its replacement or update is due or
+    /// under way, or a Keeper still retires. `None` while it does not change.
+    pub(super) fn keeper_change(&self) -> Option<&'static str> {
         #[cfg(windows)]
         let retiring = self.retiring.is_some();
         // A macOS or Linux Keeper retires only once updates arrive with H5's M7.
         #[cfg(unix)]
         let retiring = false;
-        self.care.keeper_changing(self.keeper.as_ref(), retiring)
+        self.care.keeper_change(self.keeper.as_ref(), retiring)
     }
 
     /// Whether this Worker owns its Hosts in a managed Session.

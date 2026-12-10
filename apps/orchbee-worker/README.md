@@ -442,14 +442,17 @@ Keeper holds every terminal and program holding the old one does, by holding id,
 and commits by making the new slot current. The old Keeper then retires: each Host detaches it, at
 the next care again when a detach fails, then the Worker ends it and frees its slot, so no Host
 reports it lost. A failure before the commit retires the new Keeper instead; the next attempt
-follows 30 seconds later, and after three the old Keeper stays. Move turns answer `Waiting` while an
-update is due and while a Keeper retires.
+follows 30 seconds later, and after three the old Keeper stays. An update that cannot begin for 60
+seconds in a row, because a Host did not attach the Keeper, the Keeper holds something not held for
+a running Host or does not answer, a Keeper still retires, or a new one may not start yet, counts as
+a failed attempt, so after three of those too the moves go on under the old Keeper. Move turns
+answer `Waiting` while an update is due and while a Keeper retires, naming what they wait for.
 
 On macOS such a Keeper, when it offers `reexec`, is updated in place under the same conditions:
 the Worker sends `reexec` naming its own Host program, and the Keeper keeps its process, its
-holdings and every connection while it runs that program. A refusal is retried 30 seconds later, up
-to three attempts, and a Keeper that does not answer within the update's 10-second bound is
-replaced.
+holdings and every connection while it runs that program. A refusal, or an update that cannot
+begin for 60 seconds in a row, is retried 30 seconds later, up to three attempts, and a Keeper that
+does not answer within the update's 10-second bound is replaced.
 
 A Host exchange between requests does not watch the Server, so a request that arrives meanwhile
 waits for it, at most three seconds for an `AttachKeeper`, and that request's bound runs from when

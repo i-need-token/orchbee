@@ -124,7 +124,7 @@ impl Moves {
             TerminalMoveTurnOutcome::Done | TerminalMoveTurnOutcome::Stopped { .. }
                 if self.old_copy.is_some() =>
             {
-                TerminalMoveTurnOutcome::Waiting
+                waiting("old-copy")
             }
             TerminalMoveTurnOutcome::Done | TerminalMoveTurnOutcome::Stopped { .. } => {
                 self.finished = true;
@@ -216,29 +216,29 @@ impl Moves {
                 .or_insert(now);
         }
         let Some((old, terminal, from)) = due else {
-            return Ok(TerminalMoveTurnOutcome::Waiting);
+            return Ok(waiting("input"));
         };
         // Both Hosts hold their terminals in the Session's Keeper, which no replacement or update
         // is due or under way for.
-        if hosts.keeper_changing()
-            || !hosts.keeper_attached(old)
-            || hosts.connection(old).keeper_troubled()
-        {
-            return Ok(TerminalMoveTurnOutcome::Waiting);
+        if let Some(change) = hosts.keeper_change() {
+            return Ok(waiting(change));
+        }
+        if let Some(reason) = keeper_wait(hosts, old) {
+            return Ok(waiting(reason));
         }
         let new = match hosts.own() {
             Some(index) => index,
             None => match hosts.own_or_start(readable) {
                 // The Keeper's care has a new Host attach the Keeper between requests.
-                Ok(_) => return Ok(TerminalMoveTurnOutcome::Waiting),
+                Ok(_) => return Ok(waiting("host-start")),
                 Err(_) => return Ok(self.stop("host-start", Refused::Failed("other"))),
             },
         };
         if !hosts.connection(new).handover() {
             return Ok(self.stop("import", Refused::Failed("other")));
         }
-        if !hosts.keeper_attached(new) || hosts.connection(new).keeper_troubled() {
-            return Ok(TerminalMoveTurnOutcome::Waiting);
+        if let Some(reason) = keeper_wait(hosts, new) {
+            return Ok(waiting(reason));
         }
         let Some(target) = hosts.host_process(new).and_then(|(pid, created)| {
             Some(HandoverProcess {
@@ -246,7 +246,7 @@ impl Moves {
                 creation_time: created,
             })
         }) else {
-            return Ok(TerminalMoveTurnOutcome::Waiting);
+            return Ok(waiting("host-start"));
         };
         let began = Instant::now();
         let ended = Move {
@@ -321,7 +321,7 @@ impl Moves {
     ) -> TerminalMoveTurnOutcome {
         let reason = refused.reason();
         match refused {
-            Refused::Passing(_) => return TerminalMoveTurnOutcome::Waiting,
+            Refused::Passing(_) => return waiting("passing"),
             Refused::Ineligible(_) => {}
             Refused::Failed(_) if !undone => return self.stop(step, refused),
             Refused::Failed(_) => {
@@ -341,7 +341,7 @@ impl Moves {
         }
         self.skipped.insert(key(from));
         crate::diagnostic_events::terminal_move_failed(step, refused.class(), reason, false);
-        TerminalMoveTurnOutcome::Waiting
+        waiting("skipped")
     }
 
     /// Stops moves for the rest of the Worker's life after `step` failed.
@@ -354,6 +354,27 @@ impl Moves {
             true,
         );
         stopped(step, refused.reason())
+    }
+}
+
+/// What moves wait for at the Host at `index`: it does not hold its terminals in the Session's
+/// Keeper, or it reports that Keeper lost or unresponsive.
+fn keeper_wait(hosts: &HostSet<'_>, index: usize) -> Option<&'static str> {
+    if !hosts.keeper_attached(index) {
+        Some("keeper-unattached")
+    } else if hosts.connection(index).keeper_troubled() {
+        Some("keeper-troubled")
+    } else {
+        None
+    }
+}
+
+/// The answer of a turn that waits for `reason`; a token outside the wire's grammar reads `other`.
+fn waiting(reason: &'static str) -> TerminalMoveTurnOutcome {
+    match TerminalMoveToken::new(reason).or_else(|_| TerminalMoveToken::new("other")) {
+        Ok(reason) => TerminalMoveTurnOutcome::Waiting { reason },
+        // `other` is within the grammar.
+        Err(_) => TerminalMoveTurnOutcome::Done,
     }
 }
 

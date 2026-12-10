@@ -22,20 +22,22 @@ pub(super) fn read(
 
 /// The query extension naming the failed move that stopped the Session's Worker's moves.
 const MOVES_STOPPED: &str = "moves-stopped";
-/// The query extension listing the product terminals Hosts older than the Worker still run, and
-/// whether the Worker's moves still run.
+/// The query extension listing the product terminals Hosts older than the Worker still run,
+/// whether the Worker's moves still run, and what the last move turn waited for while they do.
 const MOVES_LEFT: &str = "moves-left";
 
 /// What a Session's `query` answer says about the terminals its Worker moves onto its own Terminal
 /// Host: those that Hosts older than the Worker still run, the oldest such Host's version, the
 /// failed move that stopped every later move, when one did, and, from a Server that lists them,
-/// whether moves still run and each product terminal they left with its Host's version.
+/// whether moves still run, what the last move turn waited for while they do, and each product
+/// terminal they left with its Host's version.
 #[derive(Debug, Eq, PartialEq)]
 pub(super) struct Moves {
     pub(super) terminals: u32,
     pub(super) version: String,
     pub(super) stopped: Option<MovesStopped>,
     pub(super) state: Option<MovesState>,
+    pub(super) waiting: Option<String>,
     pub(super) left: Vec<LeftTerminal>,
 }
 
@@ -76,7 +78,8 @@ pub(super) struct MovesStopped {
 
 /// The moves `result` describes; `None` while it lists no Worker, or no Host older than the Worker
 /// runs a terminal. A `moves-stopped` member outside its grammar reads as absent, and so does a
-/// `moves-left` one, a terminal in it excepted, which alone is left out.
+/// `moves-left` one, a terminal in it excepted, which alone is left out, and its `waiting` member,
+/// which alone reads as absent.
 pub(super) fn moves(result: &QueryResult) -> Option<Moves> {
     let processes = result.processes();
     let worker = processes
@@ -117,7 +120,7 @@ pub(super) fn moves(result: &QueryResult) -> Option<Moves> {
                 reason: token(fields.get("reason")?)?,
             })
         });
-    let (state, left) = result
+    let (state, waiting, left) = result
         .extensions()
         .get(MOVES_LEFT)
         .and_then(serde_json::Value::as_object)
@@ -128,15 +131,19 @@ pub(super) fn moves(result: &QueryResult) -> Option<Moves> {
                 "settled" => MovesState::Settled,
                 _ => return None,
             };
+            let waiting = fields
+                .get("waiting")
+                .and_then(token)
+                .filter(|_| state == MovesState::Running);
             let left = fields
                 .get("terminals")?
                 .as_array()?
                 .iter()
                 .filter_map(left_terminal)
                 .collect();
-            Some((Some(state), left))
+            Some((Some(state), waiting, left))
         })
-        .unwrap_or((None, Vec::new()));
+        .unwrap_or((None, None, Vec::new()));
     Some(Moves {
         terminals: older
             .map(|entry| entry.terminals)
@@ -144,6 +151,7 @@ pub(super) fn moves(result: &QueryResult) -> Option<Moves> {
         version,
         stopped,
         state,
+        waiting,
         left,
     })
 }

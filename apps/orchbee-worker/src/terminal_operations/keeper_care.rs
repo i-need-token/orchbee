@@ -123,10 +123,23 @@ impl KeeperCare {
         }
     }
 
-    /// Whether moves wait for the Session's Keeper `keeper`: it waits for its replacement, an
-    /// update of it is due or not yet judged, or another Keeper still `retiring`.
-    pub(super) fn keeper_changing(&self, keeper: Option<&SessionKeeper>, retiring: bool) -> bool {
-        self.replacing || retiring || self.update.pending(keeper)
+    /// What moves wait for while the Session's Keeper `keeper` changes: its replacement, another
+    /// Keeper still `retiring`, or an update of it that is due or not yet judged. `None` while it
+    /// does not change.
+    pub(super) fn keeper_change(
+        &self,
+        keeper: Option<&SessionKeeper>,
+        retiring: bool,
+    ) -> Option<&'static str> {
+        if self.replacing {
+            Some("keeper-replacement")
+        } else if retiring {
+            Some("keeper-retiring")
+        } else if self.update.pending(keeper) {
+            Some("keeper-update")
+        } else {
+            None
+        }
     }
 
     /// When the next care is due.

@@ -153,7 +153,8 @@ pub(in crate::cli) fn process_lines(
 /// The text label naming a process role.
 /// The `moves` member: the terminals that Hosts older than the Worker run, the oldest such Host's
 /// version, the failed move that stopped moving them, when one did, and from a Server that lists
-/// them, whether moves still run and each product terminal left behind with its Host's version.
+/// them, whether moves still run, what the last move waited for while they do, and each product
+/// terminal left behind with its Host's version.
 fn moves_json(moves: &crate::cli::server_query::Moves) -> Value {
     let mut value = json!({"terminals": moves.terminals, "version": moves.version});
     if let Some(stopped) = &moves.stopped {
@@ -161,6 +162,9 @@ fn moves_json(moves: &crate::cli::server_query::Moves) -> Value {
     }
     if let Some(state) = moves.state {
         value["state"] = json!(state.token());
+        if let Some(waiting) = &moves.waiting {
+            value["waiting"] = json!(waiting);
+        }
         value["left"] = moves
             .left
             .iter()
@@ -283,6 +287,8 @@ pub(super) fn emit(report: Report, format: OutputFormat, locale: Locale) -> Outp
                 json!({"step": moves["stopped"]["step"], "reason": moves["stopped"]["reason"],
                     "left": moves["terminals"]})
             });
+            // What moves that still run wait for.
+            let waiting = &value["server"]["moves"]["waiting"];
             // Moves that finished while terminals still run on older Hosts.
             let settled = (value["server"]["moves"]["state"] == "settled").then(|| {
                 let moves = &value["server"]["moves"];
@@ -341,6 +347,9 @@ pub(super) fn emit(report: Report, format: OutputFormat, locale: Locale) -> Outp
                     }
                     if let Some(stopped) = &stopped {
                         entries.push(("movesStopped", stopped));
+                    }
+                    if waiting.is_string() {
+                        entries.push(("movesWaiting", waiting));
                     }
                     if let Some(settled) = &settled {
                         entries.push(("movesSettled", settled));

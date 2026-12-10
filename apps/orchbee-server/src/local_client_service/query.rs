@@ -35,7 +35,8 @@ const BACKGROUND_PROGRAMS: &str = "background-programs";
 /// The extension that names the step and reason of the failed move that stopped the Worker's moves.
 const MOVES_STOPPED: &str = "moves-stopped";
 /// The extension that lists the product terminals still running on Hosts older than the Worker,
-/// each with its Host's version, and whether the Worker's moves still run.
+/// each with its Host's version, whether the Worker's moves still run, and what the last move turn
+/// waited for while they do.
 const MOVES_LEFT: &str = "moves-left";
 /// The extension that lists the Session's Agents, and how many it lists at most.
 const AGENTS: &str = "agents";
@@ -72,6 +73,10 @@ pub(super) fn respond(
         .get()
         .and_then(|_| terminals.background_programs(accepted + HOSTS_DUE));
     let end = identity.worker.get().and_then(|_| terminals.moves_end());
+    let waiting = identity
+        .worker
+        .get()
+        .and_then(|_| terminals.moves_waiting());
     // The Worker shares the Server's version.
     let left = terminals.left_behind(&hosts, identity.profile.product_version.as_str());
     let agents = terminals.session_agents(AGENT_ROWS);
@@ -80,6 +85,7 @@ pub(super) fn respond(
     let facts = Facts {
         programs,
         end,
+        waiting,
         left: &left,
         agents: agents.as_deref(),
         machines: &machines,
@@ -111,6 +117,8 @@ struct Facts<'facts> {
     programs: Option<u32>,
     /// How the Worker's move turns ended, when they did.
     end: Option<MovesEnd>,
+    /// What the Worker's last move turn waited for, when it did.
+    waiting: Option<orchbee_capability_node_protocol::TerminalMoveToken>,
     /// The product terminals still running on Hosts older than the Worker, with their Host's
     /// version.
     left: &'facts [(TerminalId, orchbee_connection_handshake::ProductVersion)],
@@ -126,7 +134,8 @@ struct Facts<'facts> {
 /// The reply's `extensions`: each connected Client's offer as `clients`, the count of background
 /// programs the Worker runs as `background-programs` when it gave one, the step and reason of the
 /// failed move that stopped its moves as `moves-stopped` when one did, the product terminals still
-/// running on Hosts older than the Worker as `moves-left` while any does, the Session's Agents as
+/// running on Hosts older than the Worker as `moves-left` while any does, with what the last move
+/// turn waited for while the moves run, the Session's Agents as
 /// `agents` when the coordinator listed them, its terminals on each remote machine as
 /// `machines`, and how far its managed machines are in installing the version it follows as
 /// `machine-updates` while any has not installed it.
@@ -134,6 +143,7 @@ fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, 
     let Facts {
         programs,
         end,
+        waiting,
         left,
         agents,
         machines,
@@ -175,10 +185,11 @@ fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, 
                 })
             })
             .collect();
-        extensions.insert(
-            CapabilityName::new(MOVES_LEFT)?,
-            serde_json::json!({ "state": state, "terminals": terminals }),
-        )?;
+        let mut moves = serde_json::json!({ "state": state, "terminals": terminals });
+        if let (None, Some(waiting)) = (end, waiting) {
+            moves["waiting"] = waiting.as_str().into();
+        }
+        extensions.insert(CapabilityName::new(MOVES_LEFT)?, moves)?;
     }
     if let Some(agents) = agents {
         let agents = agents

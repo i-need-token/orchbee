@@ -26,8 +26,9 @@ pub enum TerminalMoveTurnOutcome {
         from: HostTerminalIdentity,
         to: HostTerminalIdentity,
     },
-    /// An older Host still runs a terminal that may move, none of them due yet.
-    Waiting,
+    /// An older Host still runs a terminal that may move, none of them due yet; `reason` names what
+    /// the turn waits for.
+    Waiting { reason: TerminalMoveToken },
     /// No terminal is left that can move.
     Done,
     /// A move failed at `step` for `reason`, which stops moves for the rest of the Worker's life:
@@ -38,8 +39,9 @@ pub enum TerminalMoveTurnOutcome {
     },
 }
 
-/// A step or a reason of a failed move as the Worker's `terminal-move-failed` diagnostic names it:
-/// 1 to [`TerminalMoveToken::MAXIMUM_BYTES`] bytes of lowercase ASCII letters, digits and `-`.
+/// A step or a reason of a failed move as the Worker's `terminal-move-failed` diagnostic names it,
+/// or what a turn waits for: 1 to [`TerminalMoveToken::MAXIMUM_BYTES`] bytes of lowercase ASCII
+/// letters, digits and `-`.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub struct TerminalMoveToken {
     length: u8,

@@ -3,11 +3,12 @@
 //! every Host holding terminals attached it and nothing it holds is moving or orphaned. On Windows
 //! a new Keeper takes every holding over and the old one retires (`replacement`); on macOS and
 //! Linux the Keeper executes the Worker's program in its own process, keeping every holding and
-//! connection. A failed update leaves the old Keeper in charge and is tried again later. Moves wait
-//! while an update is due.
+//! connection. A failed update leaves the old Keeper in charge and is tried again later; an update
+//! that cannot begin for [`BLOCKED`] counts as a failed one. Moves wait while an update is due.
 
 use std::{
     error::Error,
+    io,
     path::Path,
     time::{Duration, Instant},
 };
@@ -19,6 +20,8 @@ use crate::{diagnostic_events, session_keeper::SessionKeeper};
 
 #[cfg(windows)]
 mod replacement;
+#[cfg(test)]
+mod tests;
 
 #[cfg(windows)]
 pub(super) use replacement::retire;
@@ -27,6 +30,10 @@ pub(super) use replacement::retire;
 const RETRY_SPACING: Duration = Duration::from_secs(30);
 /// Failed updates after which this Worker tries none: moves then run under the old Keeper.
 const ATTEMPTS: u32 = 3;
+/// How long a due update may stay unable to begin before it counts as a failed one: a Host that
+/// holds terminals there did not attach the Keeper, the Keeper holds something that is not held for
+/// a running Host or does not answer, or on Windows a Keeper still retires or may not start yet.
+const BLOCKED: Duration = Duration::from_secs(60);
 
 /// Whether the Session's Keeper is updated, judged once for each Keeper the Worker answers for.
 pub(super) struct KeeperUpdate {
@@ -35,6 +42,8 @@ pub(super) struct KeeperUpdate {
     /// Failed updates so far, and when the next may begin.
     failed: u32,
     next: Instant,
+    /// Since when a due update could not begin.
+    blocked: Option<Instant>,
 }
 
 impl KeeperUpdate {
@@ -43,6 +52,7 @@ impl KeeperUpdate {
             judged: None,
             failed: 0,
             next: now,
+            blocked: None,
         }
     }
 
@@ -73,6 +83,7 @@ impl KeeperUpdate {
                     updatable(old) && old.runs(executable) == Some(false)
                 });
                 self.judged = Some((old.identity(), due));
+                self.blocked = None;
                 due
             }
         };
@@ -85,23 +96,25 @@ impl KeeperUpdate {
         }
         #[cfg(windows)]
         if keepers.retiring.is_some() {
-            return false;
+            return self.blocked("wait-retiring", now);
         }
         let mut holding = hosts.iter().filter(|host| host.connection.keeper());
         if holding.any(|host| !host.watch.attached) {
-            return false;
+            return self.blocked("wait-attach", now);
         }
         let status = match old.status() {
             Ok(status) if settled(&status) => status,
-            _ => return false,
+            Ok(_) => return self.blocked("wait-held", now),
+            Err(_) => return self.blocked("wait-status", now),
         };
         // A restart's successor Worker adopts the Hosts a few milliseconds before its Server's
         // commit names it in the Session record; a new Keeper started before then is refused, and
         // the update would wait out its spacing.
         #[cfg(windows)]
         if !SessionKeeper::may_start(runtime) {
-            return false;
+            return self.blocked("wait-start", now);
         }
+        self.blocked = None;
         let attempt = self.failed + 1;
         self.apply(hosts, keepers, (runtime, executable), &status, attempt, now)
     }
@@ -155,6 +168,18 @@ impl KeeperUpdate {
                 true
             }
         }
+    }
+
+    /// Notes at `now` that a due update cannot begin, waiting at `step`; once it could not for
+    /// [`BLOCKED`] in a row, that counts as a failed update. Answers that the Keeper keeps answering.
+    fn blocked(&mut self, step: &'static str, now: Instant) -> bool {
+        let since = *self.blocked.get_or_insert(now);
+        if now.saturating_duration_since(since) >= BLOCKED {
+            self.blocked = None;
+            let attempt = self.failed + 1;
+            self.failed(step, attempt, &io::Error::from(io::ErrorKind::TimedOut));
+        }
+        false
     }
 
     /// Records a failed update; the next may begin after the retry spacing.

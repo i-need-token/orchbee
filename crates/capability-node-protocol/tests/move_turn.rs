@@ -38,10 +38,15 @@ fn stopped(step: &str, reason: &str) -> Outcome {
 }
 
 #[test]
-fn hand_derived_stopped_results_round_trip_and_bound_their_tokens() {
+fn hand_derived_results_round_trip_and_bound_their_tokens() {
     let longest = "a".repeat(Token::MAXIMUM_BYTES);
     for (outcome, bytes) in [
-        (Outcome::Waiting, vec![2]),
+        (
+            Outcome::Waiting {
+                reason: Token::new("keeper-update").unwrap(),
+            },
+            [&[2, 13][..], b"keeper-update"].concat(),
+        ),
         (Outcome::Done, vec![3]),
         (
             stopped("restore", "missing-resource"),
@@ -65,6 +70,8 @@ fn hand_derived_stopped_results_round_trip_and_bound_their_tokens() {
         [&[4, 7][..], b"restore", &[5], b"oth r"].concat(),
         [&[4, 7][..], b"restore", &[6], b"other"].concat(),
         [&[4, 7][..], b"restore", &[5], b"other", &[0]].concat(),
+        vec![2],
+        [&[2, 5][..], b"Input"].concat(),
         vec![5],
     ] {
         assert!(decode_message(&result_frame(&outcome)).is_err());

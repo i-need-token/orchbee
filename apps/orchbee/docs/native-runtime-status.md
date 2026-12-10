@@ -138,9 +138,12 @@ labels it Restart for the update. While Hosts older than the Worker run terminal
 carries `moves`: their `terminals`, the oldest such Host's `version`, once a failed move stopped the
 Worker's moves, `stopped` with the `step` that failed and its `reason`, as the Worker's
 `terminal-move-failed` diagnostic names them, and, from a Server that reports them, `state`
-(`running`, `stopped` or `settled`) and `left`: each product terminal still on such a Host, by the
-Workbench's `terminalId`, with that Host's `version`. Text shows the stop, labelled Terminal moves
-stopped, or settled moves, labelled Terminal moves finished, with the terminals left. While the
+(`running`, `stopped` or `settled`), while moves run and the last turn waited `waiting`, the token
+naming what it waited for (such as `input`, or `keeper-update` while the Session's Keeper waits for
+its update), and `left`: each product terminal still on such a Host, by the Workbench's
+`terminalId`, with that Host's `version`. Text shows the stop, labelled Terminal moves stopped,
+what running moves wait for, labelled Terminal moves wait for, or settled moves, labelled Terminal
+moves finished, with the terminals left. While the
 Server's `machine-updates` ([messages](../../../schemas/connection/README.md#messages)) says managed
 machines have not all installed the version the Session follows, `running` also carries
 `machineUpdates`: that `version`, `pending`, how many are queued or installing, and `machines`, at

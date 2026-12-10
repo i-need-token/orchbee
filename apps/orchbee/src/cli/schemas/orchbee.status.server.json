@@ -138,6 +138,9 @@
 										"state": {
 											"enum": ["running", "stopped", "settled"]
 										},
+										"waiting": {
+											"$ref": "#/$defs/move_token"
+										},
 										"left": {
 											"type": "array",
 											"items": {

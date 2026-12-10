@@ -120,6 +120,7 @@ pub(crate) struct LocalTerminalService {
     agent_start_delivery: agent_start_delivery::AgentStartDelivery,
     agent_confirmations: agent_confirmation::AgentConfirmations,
     moves_ended: moves_report::MovesEnded,
+    moves_waiting: moves_report::MovesWaiting,
     #[cfg(windows)]
     plugin_hooks: plugins::PluginHooks,
     worktree_maintenance: operation_maintenance::OperationMaintenance,
@@ -180,6 +181,7 @@ impl LocalTerminalService {
             agent_start_delivery: agent_start_delivery::AgentStartDelivery::default(),
             agent_confirmations: agent_confirmation::AgentConfirmations::default(),
             moves_ended: moves_report::MovesEnded::default(),
+            moves_waiting: moves_report::MovesWaiting::default(),
             #[cfg(windows)]
             plugin_hooks: plugins::PluginHooks::default(),
             worktree_maintenance: operation_maintenance::OperationMaintenance::new(
