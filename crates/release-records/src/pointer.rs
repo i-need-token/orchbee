@@ -1,8 +1,8 @@
 //! The active-version pointer `active.json`: closed JSON naming the active version directory and,
 //! optionally, the rollback target, each bound to the lowercase SHA-256 of its `release.json`.
 //! `version` is the record's format and `extensions` the only open slot, which every rewrite keeps;
-//! its `fallback` member is the [fallback record](crate::Fallback), and `noPath` records an install
-//! made with `--no-path`.
+//! its `fallback` member is the [fallback record](crate::Fallback), `noPath` records an install
+//! made with `--no-path`, and `stem` names the environment stem of the builds whose store it is.
 //! Bytes that are not such a record mean no active version. The window pointer
 //! `desktop\active.json` has the same grammar: there `product` names a window version directory and
 //! `manifest` binds the SHA-256 of its `desktop-files.json`.
@@ -14,6 +14,8 @@ use serde_json::{Map, Value};
 
 /// The `extensions` member that records an install made with `--no-path`.
 const NO_PATH: &str = "noPath";
+/// The `extensions` member that names the environment stem of the builds whose store it is.
+const STEM: &str = "stem";
 
 /// One version directory and the digest of the manifest verified when it was installed.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -128,6 +130,17 @@ impl Pointer {
         if self.extensions.as_ref().is_some_and(Map::is_empty) {
             self.extensions = None;
         }
+    }
+
+    /// The environment stem of the builds whose store this is, when a completion recorded it: a
+    /// build of another stem must not write the store. Any value that is not text reads as absent.
+    pub fn stem(&self) -> Option<&str> {
+        self.extension(STEM)?.as_str()
+    }
+
+    /// Records the environment stem of the builds whose store this is.
+    pub fn set_stem(&mut self, stem: &str) {
+        self.set_extension(STEM, Value::String(stem.to_owned()));
     }
 
     /// Whether `entry` is the active version or the rollback target.
