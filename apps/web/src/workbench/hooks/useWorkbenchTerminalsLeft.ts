@@ -14,7 +14,7 @@ import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus
 import type { WorkbenchConfirmationTerminal } from '../components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 
 /** The question before the terminals left on older Hosts restart. */
-export interface WorkbenchTerminalsLeftConfirmationView {
+interface WorkbenchTerminalsLeftConfirmationView {
 	readonly cancel: () => void;
 	readonly cancelLabel: string;
 	readonly confirm: () => void;

@@ -91,7 +91,7 @@ export type ProjectedTerminalMachineState =
  * Settings › Machines does, and `updateThisComputer` opens About, which checks for this computer's
  * update unless one already waits there.
  */
-export interface ProjectedTerminalMachineUpdates {
+interface ProjectedTerminalMachineUpdates {
 	update(presentationId: TerminalPresentationId): void;
 	updateThisComputer(): void;
 }
