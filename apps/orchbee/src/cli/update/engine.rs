@@ -375,7 +375,8 @@ fn decide(
 /// in, of whichever channel it names. The held-version and lower-version refusals run before
 /// anything is copied. When `window_store` asks for it, the window store is made after those
 /// refusals and before the copy, so a run that fails afterwards leaves it for the next one, and a
-/// store whose runtime version is active never lacks it.
+/// store whose runtime version is active never lacks it; a Linux Debian package's bundled Client
+/// then installs the package's window there as well once its runtime is active.
 ///
 /// # Errors
 /// Returns the first refusal or failure; `report` keeps the phase and every committed effect.
@@ -433,6 +434,9 @@ pub(super) fn install(
         report,
     )?;
     install::record_no_path(&root, !inputs.completion.path)?;
+    if inputs.window_store {
+        report.desktop = window::install_package(&root, context);
+    }
     report.phase = "complete";
     Ok(())
 }

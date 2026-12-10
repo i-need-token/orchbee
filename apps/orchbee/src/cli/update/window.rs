@@ -669,11 +669,50 @@ fn bundled_window() -> Result<PathBuf, Error> {
 /// Whether `install` also makes the window store: on macOS and Linux, where window updates run,
 /// when the running Client is a window application's bundled one. A copy dragged from the macOS
 /// disk image carries no window list, which sits beside the bundle because a file inside it would
-/// break its seal, and a Linux AppImage or `.deb` window is not stored either, so neither is a
+/// break its seal, and a Linux AppImage window lies in a mount that ends with it, so neither is a
 /// window version; the store gains the empty window store instead, and the window part of every
-/// later update installs the next window version there. Windows Setup runs `--installer-window`.
+/// later update installs the next window version there. A Debian package's window stays in
+/// `/opt/<stem>` and carries its list, so `install` stores it too ([`install_package`]). Windows
+/// Setup runs `--installer-window`.
 pub(super) fn install_makes_store() -> bool {
     cfg!(unix) && window_updates_live() && bundled_window().is_ok()
+}
+
+/// The window part of `install` run from a Linux Debian package's bundled Client, after its runtime
+/// part: the package's window folder `/opt/<stem>` is installed into the window store and made
+/// active, as `--installer-window` installs Setup's, so the store's menu entry, which shadows the
+/// package's own, starts the package's version and a package upgrade reaches the store at once. A
+/// higher active window version is left as it is. None for any other Client, and where window
+/// updates do not run. The arrangement follows unless the run was interrupted.
+pub(super) fn install_package(root: &Path, context: &mut Context) -> Option<WindowReport> {
+    if !cfg!(target_os = "linux") || !window_updates_live() {
+        return None;
+    }
+    let window = bundled_window().ok()?;
+    if window != Path::new("/opt").join(orchbee_local_runtime::environment_stem()) {
+        return None;
+    }
+    let mut report = WindowReport::new(None);
+    report.phase = "manifest";
+    report.error = source_list(&window)
+        .ok_or(Error::ManifestInvalid)
+        .and_then(|list| {
+            report.version = Some(list.version.clone());
+            install(
+                root,
+                &window,
+                &list,
+                Lower::Leave,
+                true,
+                context,
+                &mut report,
+            )
+        })
+        .err();
+    if context.check().is_ok() {
+        layout::tend(root);
+    }
+    Some(report)
 }
 
 /// Creates the window store `<root>/desktop/` with its lock and `versions/` when it is missing,

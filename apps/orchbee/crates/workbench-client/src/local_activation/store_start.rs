@@ -29,6 +29,11 @@
 //! own cohort as before and tries again at the next start. A Linux AppImage's mount ends when its
 //! window quits, so a Session never starts there: such a start goes to the store's active version
 //! whatever it is, and without one it is refused as [`StartupFailure::StoreUnavailable`].
+//!
+//! On Linux a window's Client also notices a Debian package's `/opt/<stem>` whose version is above
+//! the store's active one, and runs that package's own `install --no-path` in the background, which
+//! stores its runtime and its window, so a package upgrade reaches the store, and the store's
+//! single menu entry, at the next start.
 use super::{ActivationFailure, StartupFailure};
 use crate::client_version::CLIENT_VERSION;
 use orchbee_local_ipc::ChildOutputReader;
@@ -270,6 +275,10 @@ pub(super) fn start_if_absent(
     let decide_now = |installs: bool| decide_here(own_facts(installs));
     let installs = window.is_some();
     follow_if_held();
+    #[cfg(target_os = "linux")]
+    if let Some(window) = window {
+        package::install_if_newer(window);
+    }
     if !session_absent(base, scope) {
         if installs && let Decision::Install { no_path } = decide_now(true) {
             spawn_install_own(own_client, no_path);
@@ -759,5 +768,7 @@ fn record(
     orchbee_local_runtime::log_event(level, "session-start-source", &fields);
 }
 
+#[cfg(target_os = "linux")]
+mod package;
 #[cfg(test)]
 mod tests;
