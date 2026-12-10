@@ -40,11 +40,12 @@ pub enum AgentReportProvider {
     Jcode,
     OpenClaw,
     PrimeAgent,
+    Doubao,
 }
 
 impl AgentReportProvider {
     /// Every recognized provider, in the native catalog's stable order.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 37] = [
         Self::Pi,
         Self::Claude,
         Self::Codex,
@@ -81,6 +82,7 @@ impl AgentReportProvider {
         Self::Jcode,
         Self::OpenClaw,
         Self::PrimeAgent,
+        Self::Doubao,
     ];
 
     /// Exact lookup of an already-preprocessed name; unknown/custom names stay absent.
@@ -122,6 +124,7 @@ impl AgentReportProvider {
             "jcode" | "j-code" => Self::Jcode,
             "openclaw" => Self::OpenClaw,
             "prime-agent" => Self::PrimeAgent,
+            "doubao" => Self::Doubao,
             value
                 if value
                     .strip_prefix("muse-bin-")
@@ -172,6 +175,7 @@ impl AgentReportProvider {
             Self::Jcode => "jcode",
             Self::OpenClaw => "openclaw",
             Self::PrimeAgent => "prime-agent",
+            Self::Doubao => "doubao",
         }
     }
 
@@ -215,6 +219,7 @@ impl AgentReportProvider {
             Self::Jcode => "J-Code",
             Self::OpenClaw => "OpenClaw",
             Self::PrimeAgent => "Prime Agent",
+            Self::Doubao => "Doubao CLI",
         }
     }
 
@@ -263,7 +268,8 @@ impl AgentReportProvider {
             | Self::Mothx
             | Self::Jcode
             | Self::OpenClaw
-            | Self::PrimeAgent => self.report_label(),
+            | Self::PrimeAgent
+            | Self::Doubao => self.report_label(),
         }
     }
 }

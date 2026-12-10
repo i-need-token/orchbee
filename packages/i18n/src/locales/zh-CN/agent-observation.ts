@@ -37,6 +37,7 @@ export const zhCNAgentObservationMessages = {
 	'agent.observation.provider.mothx': 'MothX',
 	'agent.observation.provider.jcode': 'J-Code',
 	'agent.observation.provider.openClaw': 'OpenClaw',
+	'agent.observation.provider.doubaoCli': 'Doubao CLI',
 	'agent.observation.provider.primeAgent': 'Prime Agent',
 	'agent.observation.notification.body': '{workspace} · {location}',
 	'agent.observation.notification.sessionBody': '{session} · {workspace} · {location}',

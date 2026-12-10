@@ -261,6 +261,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -500,6 +506,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "checking"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "checking"
 							}
 						]
@@ -741,6 +753,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -981,6 +999,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "unknown"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "unknown"
 							}
 						]
 					}
@@ -1220,6 +1244,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]
@@ -1545,6 +1575,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -1785,6 +1821,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]
@@ -2027,6 +2069,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -2267,6 +2315,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]
@@ -2509,6 +2563,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -2749,6 +2809,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]
@@ -2991,6 +3057,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -3231,6 +3303,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]
@@ -3473,6 +3551,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -3713,6 +3797,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]
@@ -3956,6 +4046,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -4196,6 +4292,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]
@@ -4438,6 +4540,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -4679,6 +4787,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -4919,6 +5033,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]
@@ -5570,6 +5690,12 @@
 								"productName": "OpenClaw",
 								"command": "openclaw chat",
 								"state": "found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "found"
 							}
 						]
 					}
@@ -5810,6 +5936,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]
@@ -6052,6 +6184,12 @@
 								"productName": "Prime Agent",
 								"command": "prime-agent",
 								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
 							}
 						]
 					}
@@ -6292,6 +6430,12 @@
 								"providerId": "prime-agent",
 								"productName": "Prime Agent",
 								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
 								"state": "not-found"
 							}
 						]

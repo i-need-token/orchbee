@@ -6,7 +6,7 @@ use super::mode::{AgentModeGrammar, grammar};
 use crate::AgentReportProvider;
 
 /// Registry data version; it changes whenever an entry's recognition meaning changes.
-pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 15;
+pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 16;
 
 /// How much a bare process name proves about its provider.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -146,7 +146,7 @@ const fn entry(
 /// The registry, in `AgentReportProvider::ALL` order. Desktop and IDE application names that
 /// share a provider's report label (`cursor`, `kiro`, `qoder`, `antigravity`) are not process
 /// aliases, so those applications are never candidates.
-pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 36] = {
+pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
     use AgentReportProvider as P;
     [
         AgentProviderEntry {
@@ -410,6 +410,13 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 36] = {
             &[unique("prime-agent")],
             NONE,
             &grammar::DEFAULT,
+        ),
+        // The npm entry starts the native image in the per-user application directory.
+        entry(
+            P::Doubao,
+            &[unique("doubao")],
+            &["node_modules/@bytedance/doubao-cli/scripts/run.cjs"],
+            &grammar::DOUBAO,
         ),
     ]
 };

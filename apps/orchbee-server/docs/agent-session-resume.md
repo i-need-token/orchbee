@@ -123,9 +123,9 @@ Not in the table:
   its hook payload nor its hook environment proves which version runs, a package-version check
   races upgrades and `PATH` order, and no argument form resumes on 0.45.0 or later while failing
   harmlessly earlier. A typed resume could therefore send a prompt, which rule 2 forbids.
-- **Amp, Kiro, Maki, Muse, AtomCode, CodeBuddy Code, Command Code, DevEco Code, Reasonix, Snow
-  CLI, MiniMax Code, MothX, J-Code, OpenClaw and Prime Agent** have no hook adapter and no admitted
-  resume form, so no session of theirs is ever captured.
+- **Amp, Kiro, Maki, Muse, AtomCode, CodeBuddy Code, Command Code, DevEco Code, Doubao CLI,
+  Reasonix, Snow CLI, MiniMax Code, MothX, J-Code, OpenClaw and Prime Agent** have no hook adapter
+  and no admitted resume form, so no session of theirs is ever captured.
 
 ### Tokens and quoting
 

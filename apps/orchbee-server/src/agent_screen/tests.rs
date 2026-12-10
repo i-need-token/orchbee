@@ -257,6 +257,26 @@ fn new_provider_rules_follow_redacted_windows_captures() {
     const MOTH: &str = "▄▄▄▄▄▄▄▄▄▄▄▄\n Type a message...\n 🚀 YOLO | Model | …\n";
     const PRIME: &str = "        Collapsed mode (Ctrl+O to expand)\n >\n← manage        model · 0 (0%)\n─────────\n ◆ 0 subagents  ·  ◷ 0 heartbeats  ·  ▸ 0 shells";
     const JC_FOOT: &str = " C:\\Users\\example\\src\\app 0% Model";
+    const DOUBAO_FOOT: &str = "─────────\n  Auto · Medium · C:\\Users\\example\\workspace";
+    let doubao_box = format!("─────────\n❯  Ask Doubao to do anything\n{DOUBAO_FOOT}");
+    let doubao_idle = format!("◆ Done.\n{doubao_box}");
+    // The row directly above the composer.
+    let doubao_turn =
+        |row: &str| format!("▍ Delete sample.txt.\n◇ Processing\n{row}\n{doubao_box}");
+    let doubao_draft = format!(
+        "◆ Done.\n─────────\n❯ Summarise the notes in this folder and list the open\n  questions at the end.\n{DOUBAO_FOOT}\n\n  Loading agents… · Ctrl+T view agents"
+    );
+    let doubao_loading = "─────────\n❯  Ask Doubao to do anything\n─────────\n  ⠋ Loading… · You can type; sending is paused";
+    // Doubao's stray `(null)` lines, printed at the cursor soon after it starts.
+    let doubao_stray = "─────────\n❯ (null)oubao to do anything\n(null)─────────\n  Auto · Medium · C:\\Users\\example\\workspace";
+    let doubao_agents = "\n\n  1 active agent · Ctrl+T view agents\n  ◇ Reviewer · Running";
+    let doubao_panel = |hint: &str| {
+        format!(
+            "◇ Processing\n◇ 等待用户回复\n─────────\n  (required) Tea or coffee?\n❯ ( ) Tea\n  ( ) Coffee\n  Submit\n  Skip\n  Reject and stop\n{hint}{doubao_agents}"
+        )
+    };
+    let doubao_update = "检测到豆包 CLI 有可用的新版本：2.40.2 -> 2.41.0。\n是否现在更新？[Y/N]";
+    let doubao_close = "检测到豆包 CLI 有可用的新版本：2.40.2 -> 2.41.0。\n检测到豆包 CLI 正在运行。继续更新会退出旧实例，并中断其中的任务。输入 Y 确认更新\n，或输入 N 取消更新。";
     let atom_idle = format!("✻ Done 02:19 · 10.9s · 1 rounds · 0 tools\n{ATOM}");
     let atom_busy = format!("⠧ waiting for the model （0s elapsed）\n{ATOM}");
     let mimo_idle = format!(
@@ -445,6 +465,69 @@ fn new_provider_rules_follow_redacted_windows_captures() {
         (
             P::Mimo,
             "◇\n│  Yes, I trust this folder\n│\n◆  Workspace trusted.",
+            "",
+            Unknown,
+        ),
+        (P::Doubao, &doubao_idle, "", Idle),
+        (P::Doubao, &doubao_draft, "", Idle),
+        (
+            P::Doubao,
+            &doubao_turn("✦ Responding… (3s • esc to interrupt)"),
+            "",
+            Working,
+        ),
+        (
+            P::Doubao,
+            &doubao_turn("◇ Thinking… (12s • esc to interrupt) · End to latest"),
+            "",
+            Working,
+        ),
+        (P::Doubao, &doubao_turn("◈ Running tool… (8s…"), "", Working), // A narrow pane.
+        (
+            P::Doubao,
+            &doubao_turn("◇ Compacting… (2s • esc to interrupt)"),
+            "",
+            Working,
+        ),
+        (P::Doubao, &doubao_turn("◇ Waited… (3s)"), "", Idle), // A step row, not the activity row.
+        (P::Doubao, &format!("◆ Done.\n{doubao_stray}"), "", Idle),
+        (
+            P::Doubao,
+            &format!("◇ Processing\n✦ Responding… (3s • esc to interrupt)\n{doubao_stray}"),
+            "",
+            Working,
+        ),
+        (P::Doubao, doubao_loading, "", Unknown),
+        (
+            P::Doubao,
+            &format!("{doubao_idle}{doubao_agents}"),
+            "",
+            Unknown,
+        ),
+        (
+            P::Doubao,
+            &doubao_panel("  Ctrl+S submit | Space/Enter select | ↑↓ move\n  Esc skip"),
+            "",
+            Blocked,
+        ),
+        (
+            P::Doubao,
+            &doubao_panel("  ↑↓ navigate | Enter / shortcut confirm | Esc stop"),
+            "",
+            Blocked,
+        ),
+        (
+            P::Doubao,
+            &doubao_panel("  Submitting, waiting for confirmation… | Esc stop"),
+            "",
+            Unknown,
+        ),
+        (P::Doubao, doubao_update, "", Blocked),
+        (P::Doubao, &format!("{doubao_update} n"), "", Unknown),
+        (P::Doubao, doubao_close, "", Blocked),
+        (
+            P::Doubao,
+            "the log says ⋄ Responding… (3s • esc to interrupt)",
             "",
             Unknown,
         ),
@@ -1047,6 +1130,22 @@ fn known_provider_signals_transcript_skip_and_separate_osc_precedence() {
             false,
         ),
         (Provider::Pi, "ready", "", "", Unknown, false),
+        (
+            Provider::Doubao,
+            "/ T R A N S C R I P T / / /\n▍ Delete sample.txt.\n─────────── 100%\n  ↑↓ scroll | Ctrl+B/Ctrl+F page | Home/End jump\n  q / Esc / Ctrl+O back | ←→ prompts · Read-only",
+            "",
+            "",
+            Unknown,
+            true,
+        ),
+        (
+            Provider::Doubao, // A resize cut the position rule short; a stray `(null)` follows.
+            "/ T R A N S C R I P T / / /\n▍ Delete sample.txt.\n────────────────────\n  ↑↓ scroll | Ctrl+B/Ctrl+F page | Home/End jump\n  q / Esc / Ctrl+O back | ←→ prompts · Read-only\n(null)",
+            "",
+            "",
+            Unknown,
+            true,
+        ),
         (
             Provider::Gemini,
             "│ Apply this change",

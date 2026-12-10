@@ -21,6 +21,6 @@ replace OpenCode's in the working rules, and it adds a workspace-trust blocker, 
 prompt-footer idle rule.
 qodercli.toml adds a folder-trust blocker, a composer idle rule, a placeholder composer idle rule and an input area, with updated version metadata.
 droid.toml adds a folder-trust blocker, a composer idle rule and an input area, with updated version metadata.
-atomcode.toml, codebuddy.toml, command-code.toml, deveco.toml, jcode.toml, mastracode.toml, minimax-code.toml, mothx.toml, omp.toml,
-openclaw.toml, prime-agent.toml, reasonix.toml and snow.toml are authored by Orchbee and are not derived from Herdr.
+atomcode.toml, codebuddy.toml, command-code.toml, deveco.toml, doubao.toml, jcode.toml, mastracode.toml, minimax-code.toml,
+mothx.toml, omp.toml, openclaw.toml, prime-agent.toml, reasonix.toml and snow.toml are authored by Orchbee and are not derived from Herdr.
 The region matching implementation is adapted from src/detect/manifest.rs, with UTF-8-safe CRLF offsets.

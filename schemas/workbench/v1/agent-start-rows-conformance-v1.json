@@ -1250,6 +1250,12 @@
 						"productName": "Prime Agent",
 						"command": "prime-agent",
 						"state": "found"
+					},
+					{
+						"providerId": "doubao",
+						"productName": "Doubao CLI",
+						"command": "doubao",
+						"state": "found"
 					}
 				]
 			},
@@ -1348,6 +1354,7 @@
 						"detail": "command"
 					},
 					{ "kind": "provider", "providerId": "deveco", "group": "installed", "detail": "command" },
+					{ "kind": "provider", "providerId": "doubao", "group": "installed", "detail": "command" },
 					{ "kind": "provider", "providerId": "jcode", "group": "installed", "detail": "command" },
 					{ "kind": "provider", "providerId": "maki", "group": "installed", "detail": "command" },
 					{ "kind": "provider", "providerId": "mimo", "group": "installed", "detail": "command" },

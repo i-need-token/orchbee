@@ -3889,7 +3889,8 @@
 				"mothx",
 				"jcode",
 				"openclaw",
-				"prime-agent"
+				"prime-agent",
+				"doubao"
 			],
 			"$comment": "The startable Agent catalog of orchbee-agent-observation-protocol, in its order."
 		},

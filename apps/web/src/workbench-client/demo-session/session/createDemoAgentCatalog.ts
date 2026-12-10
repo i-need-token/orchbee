@@ -50,6 +50,7 @@ const AGENTS: Readonly<
 	jcode: ['J-Code', 'jcode'],
 	openclaw: ['OpenClaw', 'openclaw chat'],
 	'prime-agent': ['Prime Agent', 'prime-agent'],
+	doubao: ['Doubao CLI', 'doubao'],
 };
 
 /**

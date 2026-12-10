@@ -44,6 +44,7 @@ pub const STARTABLE_AGENT_PROVIDER_IDS: &[&str] = &[
     "jcode",
     "openclaw",
     "prime-agent",
+    "doubao",
 ];
 
 /// One startable provider, admitted only by its exact canonical id; aliases and report labels

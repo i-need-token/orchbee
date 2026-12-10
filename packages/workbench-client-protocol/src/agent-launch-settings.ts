@@ -41,6 +41,7 @@ export const WorkbenchAgentStartProviderSchema = z.enum([
 	'jcode',
 	'openclaw',
 	'prime-agent',
+	'doubao',
 ]);
 export type WorkbenchAgentStartProvider = z.output<typeof WorkbenchAgentStartProviderSchema>;
 

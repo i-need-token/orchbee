@@ -18,6 +18,7 @@ export const AGENT_MARK_VIEW_BOXES: ReadonlyMap<string, string> = new Map(
 		cursor: '-2.77 -2.77 29.54 29.54',
 		deveco: '0.92 0.92 22.15 22.15',
 		devin: '-2.58 -2.58 29.17 29.17',
+		doubao: '-2.62 -2.77 29.54 29.54',
 		droid: '-2.77 -2.77 29.54 29.54',
 		gemini: '-2.77 -2.77 29.54 29.54',
 		grok: '-2.18 -2.16 28.37 28.37',

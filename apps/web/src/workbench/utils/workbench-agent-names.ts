@@ -23,6 +23,7 @@ const AGENT_NAMES: ReadonlyMap<string, MessageDescriptor> = new Map<string, Mess
 	['cursor', agentObservationMessages.providerCursor],
 	['deveco', agentObservationMessages.providerDevEco],
 	['devin', agentObservationMessages.providerDevin],
+	['doubao', agentObservationMessages.providerDoubaoCli],
 	['droid', agentObservationMessages.providerDroid],
 	['gemini', agentObservationMessages.providerGeminiCli],
 	['grok', agentObservationMessages.providerGrok],

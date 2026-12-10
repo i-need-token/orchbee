@@ -1,0 +1,86 @@
+id = "doubao"
+version = "2026.12.10.2"
+min_engine_version = 4
+updated_at = "2026-12-10T00:00:00Z"
+
+# Doubao CLI 2.40.2 draws its composer between two rules, with a `model · effort · directory`
+# footer under it. A running turn fills the row directly above the composer with its activity, such
+# as `✦ Responding… (3s • esc to interrupt)`: the spinner cycles through five glyphs, the label names
+# the phase, ` · End to latest` follows while the transcript is scrolled, and a narrow pane cuts the
+# row short. An approval or a question hides the composer behind a panel that ends in its key hints.
+# Queued messages and active sub-Agents are listed under either one. On Windows, Doubao writes a
+# stray `(null)` line at the cursor a few seconds after it starts, which can overwrite the start of
+# the composer's lower rule until the interface redraws that row.
+
+# Orchbee: the composer is the `❯` row under its top rule.
+[input_area]
+anchor = '^\s*❯(\s|$)'
+above = '^\s*─{8,}'
+
+# Orchbee: Ctrl+O shows a read-only transcript above two rows of key hints, which carry no state. A
+# narrow pane wraps each row, and a resize cuts the position rule above them short until Doubao
+# redraws it.
+[[rules]]
+id = "transcript_viewer"
+state = "unknown"
+priority = 1000
+region = "bottom_non_empty_lines(8)"
+skip_state_update = true
+line_regex = ['^\s*↑↓ scroll \|', '^\s*q / Esc / Ctrl\+O back\b']
+
+# Orchbee: the key hints that end an approval (`↑↓ navigate | Enter / shortcut confirm`) or a
+# question (`Ctrl+S submit | Space/Enter select | ↑↓ move`, `Type to answer | Ctrl+S submit`). A
+# narrow pane wraps them. `Submitting, waiting for confirmation…` follows an answer and stays unknown.
+[[rules]]
+id = "interaction_panel"
+state = "blocked"
+priority = 300
+region = "bottom_non_empty_lines(8)"
+visible_blocker = true
+line_regex = ['^\s*(?:↑↓ navigate|Ctrl\+S submit|Type to answer) \|']
+
+# Orchbee: the npm launcher asks before the interface starts when a newer release exists; while
+# another Doubao CLI runs, it asks instead whether to close it, which a pane may wrap. Each needs its
+# empty answer.
+[[rules]]
+id = "update_question"
+state = "blocked"
+priority = 290
+region = "bottom_non_empty_lines(1)"
+visible_blocker = true
+line_regex = ['^是否现在更新？\[Y/N\]\s*$']
+
+[[rules]]
+id = "update_close_question"
+state = "blocked"
+priority = 290
+region = "bottom_non_empty_lines(3)"
+visible_blocker = true
+line_regex = ['^检测到豆包 CLI 正在运行。', '取消更新。\s*$']
+
+# Orchbee: the activity row, whole or cut short, over the composer's top rule and `❯` row; a notice
+# may sit between them. A mention elsewhere has no composer under it.
+[[rules]]
+id = "turn_working"
+state = "working"
+priority = 100
+region = "bottom_non_empty_lines(20)"
+visible_working = true
+regex = [
+	'(?m)^[ \t]*[⋄✧◇✦◈] \S[^\r\n]*?… \(\d+(?:s(?: •[^\r\n]*|…)?|…)?\r?\n(?:[^\r\n]*\r?\n)?[ \t]*─{8,}[ \t]*\r?\n[ \t]*❯',
+]
+
+# Orchbee: the composer, a draft of up to eight rows and the footer at the bottom of the screen. A
+# paused queue may follow, and so may a sub-Agent list that is loading or failed to load. The
+# loading row in place of the footer, a command list, active sub-Agents or an activity row stays
+# unknown.
+[[rules]]
+id = "composer_idle"
+state = "idle"
+priority = 10
+region = "bottom_non_empty_lines(16)"
+visible_idle = true
+regex = [
+	'(?m)^[ \t]*─{8,}[ \t]*\r?\n[ \t]*❯[^\r\n]*(?:\r?\n[^\r\n]*)*?\r?\n[ \t]*(?:\(null\))?─{8,}[ \t]*\r?\n[ \t]+[^·\s][^·\r\n]* · [^·\r\n]+ · [^\r\n]*\S(?:\r?\n[ \t]*(?:Queue paused · )?\d+ queued · [^\r\n]*)?(?:(?:\r?\n[ \t]*)+(?:Loading agents…|load_failed: [^\r\n]*?) · Ctrl\+T view agents)?\s*\z',
+]
+not = [{ line_regex = ['^\s*[⋄✧◇✦◈] \S[^\r\n]*?… \(\d+(?:s(?: •[^\r\n]*|…)?|…)?$'] }]

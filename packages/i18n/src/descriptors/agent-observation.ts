@@ -205,6 +205,11 @@ export const agentObservationMessages = defineMessages({
 		defaultMessage: enUSAgentObservationMessages['agent.observation.provider.openClaw'],
 		description: 'Curated product name for the OpenClaw Agent provider.',
 	},
+	providerDoubaoCli: {
+		id: 'agent.observation.provider.doubaoCli',
+		defaultMessage: enUSAgentObservationMessages['agent.observation.provider.doubaoCli'],
+		description: 'Curated product name for the Doubao CLI Agent provider.',
+	},
 	providerPrimeAgent: {
 		id: 'agent.observation.provider.primeAgent',
 		defaultMessage: enUSAgentObservationMessages['agent.observation.provider.primeAgent'],

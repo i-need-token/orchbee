@@ -138,6 +138,32 @@ pub(super) mod grammar {
         ..base(M::Unclassified)
     };
 
+    pub const DOUBAO: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &[
+            "-v",
+            "-p",
+            "--acp",
+            "--list",
+            "--export",
+            "--service-start",
+            "--service-stop",
+            "--service-status",
+            "--service-restart",
+        ],
+        noninteractive_commands: &[
+            "login", "logout", "auth", "acp", "model", "delete", "rename", "exit", "update",
+        ],
+        interactive_flags: &[
+            "-c",
+            "--continue",
+            "--dangerously-bypass-approvals-and-sandbox",
+        ],
+        interactive_options: &["-C", "--model", "--effort", "--permission-mode"],
+        interactive_optional_options: &["--resume"],
+        // A bare --resume opens the picker. The optional session id is a separate argument.
+        ..base(M::Unclassified)
+    };
+
     pub const CLAUDE: AgentModeGrammar = AgentModeGrammar {
         noninteractive_options: &["-p", "--print", "-v", "--output-format", "--input-format"],
         noninteractive_commands: &[

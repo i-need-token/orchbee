@@ -99,6 +99,25 @@ program in the captures, so the title decides nothing. Only local embedded mode 
 no approval, sign-in or interrupt screen, so OpenClaw has no blocker rule and other screens stay
 unknown.
 
+Orchbee also authored the Doubao CLI rules, from Windows captures of Doubao CLI 2.40.2 and the
+interface's own source. A running turn fills the row directly above the composer with its activity:
+a spinner glyph, a phase label such as `Responding…`, and `(<seconds>s • esc to interrupt)`, cut
+short in a narrow pane and followed by ` · End to latest` while the transcript is scrolled. That row
+over the composer's top rule decides working at every spinner frame and with any phase label, while
+a step row that starts with the same glyph decides nothing. The composer between its two rules, with
+the `model · effort · directory` footer at the bottom of the screen, is idle, also with a draft of
+several rows or a paused queue under it; the startup loading row, an open command list and a list of
+active sub-Agents stay unknown. A few seconds after it starts, Doubao writes a stray `(null)` line
+at the cursor, which can overwrite the start of the composer's lower rule until the interface
+redraws that row; the idle rule accepts that rule, and the working rule does not read it. Approvals
+and questions replace the composer with a panel whose key hints
+(`↑↓ navigate | Enter / shortcut confirm`, `Ctrl+S submit | Space/Enter select | ↑↓ move`,
+`Type to answer | Ctrl+S submit`) are a visible blocker; the question panel was captured and the
+approval hints come from source, since the captured shell commands ran without asking. The npm
+launcher's update question, which waits before the interface starts, is a visible blocker while its
+answer row is empty. The Ctrl+O transcript viewer, recognized by its two rows of key hints, skips
+publication.
+
 The bundled Grok rules include browser authentication chrome from Grok
 Build `2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8`. An anchored approval/login waiting caption plus
 authentication context is a visible blocker and outranks idle or busy OSC signals. A caption

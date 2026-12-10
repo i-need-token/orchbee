@@ -416,6 +416,7 @@ const screenExplanation = z
 			'jcode',
 			'openclaw',
 			'prime-agent',
+			'doubao',
 		]),
 		state: PanelAgentStateSchema,
 		manifestSource: z.string().nullable(),

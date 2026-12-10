@@ -1296,6 +1296,33 @@ fn recognition_matrix_rows_and_counterexamples() {
             interactive(P::Jcode, S::NativeImage),
         ),
         (
+            "package entry",
+            "node.exe",
+            Some(vec![
+                "node.exe",
+                r"{npm}\node_modules\@bytedance\doubao-cli\scripts\run.cjs",
+            ]),
+            interactive(P::Doubao, S::PackageEntry),
+        ),
+        (
+            "native",
+            r"{home}\AppData\Local\doubao_cli\app\current\doubao.exe",
+            Some(vec!["doubao", "--permission-mode", "ask_always"]),
+            interactive(P::Doubao, S::NativeImage),
+        ),
+        (
+            "print mode",
+            "doubao.exe",
+            Some(vec!["doubao", "-p", "prompt"]),
+            noninteractive(P::Doubao, S::NativeImage),
+        ),
+        (
+            "ACP server",
+            "doubao.exe",
+            Some(vec!["doubao", "acp", "serve"]),
+            noninteractive(P::Doubao, S::NativeImage),
+        ),
+        (
             "native",
             r"{home}\.local\share\prime-agent\prime-agent.exe",
             Some(vec!["prime-agent"]),
