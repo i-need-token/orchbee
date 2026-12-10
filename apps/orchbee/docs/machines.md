@@ -360,9 +360,10 @@ its answer there or it carries the remote nodes of a Session still on the older 
 ([incompatible hubs](#incompatible-hubs)), and the new hub connects the Machine on matching
 releases; nothing has to restart for the update to take effect. A development build has no store
 and is built again from a newer checkout. A machine lent to two computers on different releases
-thus makes the older
-computer update: the newer one installs its release there, and the older one then reads
-`local-needs-update`.
+serves both while its store holds both: the newer one installs its release there, the store keeps
+the version that release replaced, and the [launch line](#adding-a-machine) runs each hub's own
+version. Once the store no longer holds the older computer's release, that computer reads
+`local-needs-update` and updates itself.
 
 ### Releases to install
 

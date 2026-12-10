@@ -210,8 +210,9 @@ orchbee-terminal-host keep \
   --endpoint-id <32-lowercase-hex>
 ```
 
-The runtime directory and endpoint are the Keeper's own. Nothing starts a Keeper yet: the
-[Host handover](../../proposals/platform/host-handover.md) adds its start in H2. The
+The runtime directory and endpoint are the Keeper's own. The Worker starts the Session's Keeper once
+its first Host is ready, as the [Host handover](../../proposals/platform/host-handover.md)'s H2
+added. The
 [Keeper contract](../../schemas/keeper/README.md) owns its connection, and the
 [runtime model](docs/runtime-model.md#keeper) owns its behavior and exit codes; it writes
 `keeper-fatal.json` and `keeper-diagnostics.jsonl` in the Host's formats with the role `keeper`.

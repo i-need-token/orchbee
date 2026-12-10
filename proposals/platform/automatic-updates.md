@@ -146,7 +146,10 @@ Nothing waits on the owner; each Chosen row stays open to a veto.
 - Several Clients share their Session's one schedule. Several Sessions of one environment each
   schedule; `download.lock` and `install.lock` already serialize them, a run that meets a held lock
   ends as `busy`, and the next run finds the version installed.
-- A remote machine's Session updates that machine's store under that machine's setting. A Client
+- A managed remote machine, every machine's default, follows this computer: the machine hub
+  installs the version this computer's Session moves to in that machine's store first, as
+  [following this computer](../../apps/orchbee/docs/machines.md#following-this-computer)
+  describes, and a machine set to manual asks before anything is installed there. A Client
   switches only to versions in its own computer's store.
 - A window whose Session cannot start schedules nothing, and still offers a version an earlier run
   installed.

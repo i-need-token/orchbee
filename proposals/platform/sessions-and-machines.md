@@ -90,6 +90,7 @@ Verified at `6cb8a5e3c`:
 | 31  | An Agent notification starts with its Session's display name only while two or more Sessions exist                                                                                                                                          | Decided |
 | 32  | The menu always has a search field, which filters as the person types                                                                                                                                                                       | Decided |
 | 33  | While windows show different Sessions, the notification-area menu counts and stops the Session of the window used last and names it on its first line                                                                                       | Decided |
+| 34  | Managed machines, each one's default as adding it consents, follow this computer: Orchbee installs the version it moves to there first, waiting up to five minutes, and on a machine that was away once it is back. Manual ones ask first   | Decided |
 
 ## Session isolation
 
@@ -190,7 +191,7 @@ Decided: a dropped link ends nothing on the machine, and the Session resumes whe
 
 ## Versions
 
-Decided (decision 7), with Chosen mechanics. Development and test builds follow it now: [installing on a machine](../../apps/orchbee/docs/machines.md#installing-on-a-machine) and its [versions](../../apps/orchbee/docs/machines.md#versions) state the one release on both sides, `needs-update` installing this computer's release with the person's consent, `not-installed` getting its first installation the same way, `local-needs-update` updating this computer through its own update path, and the older of two computers updating. Still to come:
+Decided (decision 7), with Chosen mechanics. Development and test builds follow it now: [installing on a machine](../../apps/orchbee/docs/machines.md#installing-on-a-machine) and its [versions](../../apps/orchbee/docs/machines.md#versions) state the one release on both sides, `needs-update` installing this computer's release with the person's consent, `not-installed` getting its first installation the same way, `local-needs-update` updating this computer through its own update path, and the older of two computers updating once the machine no longer holds its release. A managed machine [follows this computer](../../apps/orchbee/docs/machines.md#following-this-computer) (decision 34): the hub installs the version this computer's Session moves to before the move, and `server restart` waits up to five minutes for it. Still to come:
 
 - An update replaces Servers and Workers but no Host, so no terminal stops on either computer, the machine's own Sessions included; until then a Session already running on the machine keeps its build ([accepted limits](../../apps/orchbee/docs/machines.md#accepted-limits)). A running node keeps its release until its Worker is replaced.
 - This replaces the negotiated target that [Connections](versioning-and-upgrade.md#connections) gave Server ↔ remote Worker.
