@@ -53,6 +53,14 @@ const SESSION_WAITS = {
 	other: workbenchMessages.updateSessionOther,
 } as const satisfies Readonly<Record<string, MessageDescriptor>>;
 
+/** Why a Session move waits, as the window's notice words it while its Server moves it by itself. */
+const SESSION_WAITS_BY_ITSELF = {
+	...SESSION_WAITS,
+	'background-programs': workbenchMessages.updateSessionBackgroundProgramsByItself,
+	busy: workbenchMessages.updateSessionBusyByItself,
+	clients: workbenchMessages.updateSessionClientsByItself,
+} as const satisfies Readonly<Record<string, MessageDescriptor>>;
+
 const NO_INSTALLATION: TerminalSettingsUpdateCheckStatus = {
 	kind: 'unavailable',
 	reason: 'installation',
@@ -301,5 +309,10 @@ function offerDescription(
 	if (offer.state === 'updating') {
 		return intl.formatMessage(workbenchMessages.updateSessionUpdating, { version: offer.version });
 	}
-	return intl.formatMessage(SESSION_WAITS[offer.state], { sessionVersion: offer.sessionVersion });
+	return intl.formatMessage(
+		(offer.movesItself ? SESSION_WAITS_BY_ITSELF : SESSION_WAITS)[offer.state],
+		{
+			sessionVersion: offer.sessionVersion,
+		},
+	);
 }

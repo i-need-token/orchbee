@@ -50,7 +50,8 @@ interface TerminalSettingsUpdateCheck {
 /**
  * What Update offers: a newer version of this window, or, while the Session runs the older
  * `sessionVersion`, a move of the Session onto this window's `version`, running now or waiting for
- * the reason `state` names. With nothing to offer, the terminals left: the Session runs this
+ * the reason `state` names, which the Session's Server makes by itself once that ends when
+ * `movesItself`. With nothing to offer, the terminals left: the Session runs this
  * window's `version`, but the terminals `terminalIds` still run on Orchbee `hostVersion` until the
  * person restarts them.
  */
@@ -58,6 +59,7 @@ export type TerminalSettingsUpdateOffer =
 	| { readonly kind: 'client'; readonly version: string }
 	| {
 			readonly kind: 'session';
+			readonly movesItself: boolean;
 			readonly sessionVersion: string;
 			readonly state:
 				| 'background-programs'

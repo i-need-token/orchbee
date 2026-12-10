@@ -84,8 +84,12 @@ pub enum UpdateSwitch {
     /// asked to restart every terminal for, or a newer one: the question no longer applies and
     /// closes, and nothing restarts.
     HostReplacementWithdrawn,
-    /// The Session does not move yet, for the reason named; Update offers it again.
-    SessionWaiting(SessionWait),
+    /// The Session does not move yet, for the reason `wait` names; Update offers it again. When
+    /// `moves_itself`, the Session's Server moves it by itself once that reason ends.
+    SessionWaiting {
+        wait: SessionWait,
+        moves_itself: bool,
+    },
 }
 
 /// What About's Updates row reports.

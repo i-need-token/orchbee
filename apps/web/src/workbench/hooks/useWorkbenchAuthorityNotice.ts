@@ -95,8 +95,11 @@ export interface WorkbenchAuthorityNoticeView {
 	readonly reportUpdateInstall: (state: WorkbenchUpdateInstallState) => void;
 	/** Update had nothing to carry out when it ran; the TUI says the same. */
 	readonly reportUpdateUnavailable: () => void;
-	/** Update could not switch yet, for the reason named; the TUI says the same. */
-	readonly reportUpdateWaiting: (reason: WorkbenchUpdateWait) => void;
+	/**
+	 * Update could not switch yet, for the reason named, and the Session's Server moves the Session
+	 * by itself once that ends when `movesItself`; the TUI says the same.
+	 */
+	readonly reportUpdateWaiting: (reason: WorkbenchUpdateWait, movesItself: boolean) => void;
 	/**
 	 * Update first waits for `pending` managed machines to install the version, until it changes;
 	 * 0 withdraws what it said. The TUI says the same.
@@ -514,8 +517,11 @@ export function useWorkbenchAuthorityNotice(
 	const reportUpdateUnavailable = useMemoizedFn(() => {
 		setNotice({ descriptor: workbenchMessages.updateUnavailable, lifetime: 'until-press' });
 	});
-	const reportUpdateWaiting = useMemoizedFn((reason: WorkbenchUpdateWait) => {
-		setNotice({ descriptor: UPDATE_WAITS[reason], lifetime: 'until-press' });
+	const reportUpdateWaiting = useMemoizedFn((reason: WorkbenchUpdateWait, movesItself: boolean) => {
+		setNotice({
+			descriptor: (movesItself ? UPDATE_WAITS_BY_ITSELF : UPDATE_WAITS)[reason],
+			lifetime: 'until-press',
+		});
 	});
 	const reportUpdateInstall = useMemoizedFn((state: WorkbenchUpdateInstallState) => {
 		if (state === 'installed') {
@@ -574,7 +580,9 @@ export function useWorkbenchAuthorityNotice(
 						values: { version: offer.version },
 					}
 				: {
-						descriptor: SESSION_UPDATE_WAITS[offer.state],
+						descriptor: (offer.movesItself ? SESSION_UPDATE_WAITS_BY_ITSELF : SESSION_UPDATE_WAITS)[
+							offer.state
+						],
 						lifetime: 'until-press',
 						values: { sessionVersion: offer.sessionVersion },
 					},
@@ -684,6 +692,17 @@ const UPDATE_WAITS = {
 	other: workbenchMessages.updateWaitingOther,
 } as const satisfies Record<WorkbenchUpdateWait, WorkbenchAuthorityNotice['descriptor']>;
 
+/**
+ * Why a switch to a newer version waits, as its notice words it while the Session's Server moves
+ * the Session by itself once that ends.
+ */
+const UPDATE_WAITS_BY_ITSELF = {
+	...UPDATE_WAITS,
+	'background-programs': workbenchMessages.updateWaitingBackgroundProgramsByItself,
+	busy: workbenchMessages.updateWaitingBusyByItself,
+	clients: workbenchMessages.updateWaitingClientsByItself,
+} as const satisfies Record<WorkbenchUpdateWait, WorkbenchAuthorityNotice['descriptor']>;
+
 /** Why a Session move waits, as its notice words it. */
 const SESSION_UPDATE_WAITS = {
 	'background-programs': workbenchMessages.updateSessionBackgroundPrograms,
@@ -696,9 +715,21 @@ const SESSION_UPDATE_WAITS = {
 	WorkbenchAuthorityNotice['descriptor']
 >;
 
+/** Why a Session move waits, as its notice words it while the Session's Server moves it by itself. */
+const SESSION_UPDATE_WAITS_BY_ITSELF = {
+	...SESSION_UPDATE_WAITS,
+	'background-programs': workbenchMessages.updateSessionBackgroundProgramsByItself,
+	busy: workbenchMessages.updateSessionBusyByItself,
+	clients: workbenchMessages.updateSessionClientsByItself,
+} as const satisfies Record<
+	Exclude<WorkbenchSessionUpdateOffer['state'], 'updating'>,
+	WorkbenchAuthorityNotice['descriptor']
+>;
+
 const SESSION_UPDATE_DESCRIPTORS: ReadonlySet<WorkbenchAuthorityNotice['descriptor']> = new Set([
 	workbenchMessages.updateSessionUpdating,
 	...Object.values(SESSION_UPDATE_WAITS),
+	...Object.values(SESSION_UPDATE_WAITS_BY_ITSELF),
 ]);
 
 function isSessionUpdateNotice(notice: WorkbenchAuthorityNotice | null): boolean {

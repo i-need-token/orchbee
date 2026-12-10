@@ -99,10 +99,16 @@ export const zhCNWorkbenchMessages = {
 	'workbench.update.hostReplacementWithdrawn': '会话已在此期间更新，无需重启终端。',
 	'workbench.update.waiting.backgroundPrograms':
 		'会话仍在运行旧版 Orchbee，因为其中有配置命令或插件任务正在运行。等它结束后点击“更新”。',
+	'workbench.update.waiting.backgroundProgramsByItself':
+		'会话仍在运行旧版 Orchbee，因为其中有配置命令或插件任务正在运行。等它结束后，会话会自行更新。',
 	'workbench.update.waiting.busy':
 		'会话仍在运行旧版 Orchbee，因为它的另一次更新还在进行。等它结束后点击“更新”。',
+	'workbench.update.waiting.busyByItself':
+		'会话仍在运行旧版 Orchbee，因为它的另一次更新还在进行。等它结束后，会话会自行更新。',
 	'workbench.update.waiting.clients':
 		'会话仍在运行旧版 Orchbee，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后点击“更新”。',
+	'workbench.update.waiting.clientsByItself':
+		'会话仍在运行旧版 Orchbee，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后，会话会自行更新。',
 	'workbench.update.waiting.hostRequired':
 		'更新会话会重启所有终端，所以在等你确认：准备好后点击“更新”。',
 	'workbench.update.waiting.other':
@@ -111,10 +117,16 @@ export const zhCNWorkbenchMessages = {
 	'workbench.update.session.updating': '正在将会话更新到 Orchbee {version}，终端继续运行。',
 	'workbench.update.session.backgroundPrograms':
 		'会话仍在运行 Orchbee {sessionVersion}，因为其中有配置命令或插件任务正在运行。等它结束后点击“更新”。',
+	'workbench.update.session.backgroundProgramsByItself':
+		'会话仍在运行 Orchbee {sessionVersion}，因为其中有配置命令或插件任务正在运行。等它结束后，会话会自行更新。',
 	'workbench.update.session.busy':
 		'会话仍在运行 Orchbee {sessionVersion}，因为它的另一次更新还在进行。等它结束后点击“更新”。',
+	'workbench.update.session.busyByItself':
+		'会话仍在运行 Orchbee {sessionVersion}，因为它的另一次更新还在进行。等它结束后，会话会自行更新。',
 	'workbench.update.session.clients':
 		'会话仍在运行 Orchbee {sessionVersion}，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后点击“更新”。',
+	'workbench.update.session.clientsByItself':
+		'会话仍在运行 Orchbee {sessionVersion}，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后，会话会自行更新。',
 	'workbench.update.session.hostRequired':
 		'会话仍在运行 Orchbee {sessionVersion}。更新它会重启所有终端，所以在等你确认：准备好后点击“更新”。',
 	'workbench.update.session.other':

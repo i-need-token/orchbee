@@ -362,7 +362,7 @@ function clientOffer(version: string | null): WorkbenchUpdateOffer | null {
 function createFakeClientUpdate(initialOffer: string | null) {
 	let offer = clientOffer(initialOffer);
 	const listeners = new Set<() => void>();
-	const waitingListeners = new Set<(reason: WorkbenchUpdateWait) => void>();
+	const waitingListeners = new Set<(reason: WorkbenchUpdateWait, movesItself: boolean) => void>();
 	const failedListeners = new Set<(sessionStopped: boolean) => void>();
 	const request = vi.fn<(version: string) => void>();
 	const clientUpdate: WorkbenchClientUpdate = {
@@ -386,8 +386,8 @@ function createFakeClientUpdate(initialOffer: string | null) {
 		emitFailed: () => {
 			for (const listener of failedListeners) listener(false);
 		},
-		emitWaiting: (reason: WorkbenchUpdateWait) => {
-			for (const listener of waitingListeners) listener(reason);
+		emitWaiting: (reason: WorkbenchUpdateWait, movesItself = false) => {
+			for (const listener of waitingListeners) listener(reason, movesItself);
 		},
 		request,
 		setOfferSilently: (next: string | null) => {

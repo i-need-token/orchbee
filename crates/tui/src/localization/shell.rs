@@ -476,40 +476,62 @@ impl Locale {
                 "Updating the Session. Terminals keep running."
             }
             (Self::ZhCn, Some(Notice::SessionUpdating)) => "正在更新会话，终端继续运行。",
-            (Self::EnUs, Some(Notice::SessionUpdateWaiting(wait))) => match wait {
-                SessionWait::BackgroundPrograms => {
-                    "The Session runs an older Orchbee while a configured command or plugin job runs in it. Choose Update once it ends."
+            (Self::EnUs, Some(Notice::SessionUpdateWaiting { wait, moves_itself })) => {
+                match (wait, moves_itself) {
+                    (SessionWait::BackgroundPrograms, false) => {
+                        "The Session runs an older Orchbee while a configured command or plugin job runs in it. Choose Update once it ends."
+                    }
+                    (SessionWait::BackgroundPrograms, true) => {
+                        "The Session runs an older Orchbee while a configured command or plugin job runs in it. Once that ends, the Session updates by itself."
+                    }
+                    (SessionWait::Clients, false) => {
+                        "The Session runs an older Orchbee because an older Orchbee is connected to it. Quit that one, then choose Update."
+                    }
+                    (SessionWait::Clients, true) => {
+                        "The Session runs an older Orchbee because an older Orchbee is connected to it. Once you quit that one, the Session updates by itself."
+                    }
+                    (SessionWait::HostRequired, _) => {
+                        "Updating the Session restarts every terminal, so it waits for you: choose Update when you're ready."
+                    }
+                    (SessionWait::Busy, false) => {
+                        "The Session runs an older Orchbee while another update of it is still under way. Choose Update once it ends."
+                    }
+                    (SessionWait::Busy, true) => {
+                        "The Session runs an older Orchbee while another update of it is still under way. Once that ends, the Session updates by itself."
+                    }
+                    (SessionWait::Other, _) => {
+                        "The Session still runs an older Orchbee because its update didn't finish. Choose Update to try again."
+                    }
                 }
-                SessionWait::Clients => {
-                    "The Session runs an older Orchbee because an older Orchbee is connected to it. Quit that one, then choose Update."
+            }
+            (Self::ZhCn, Some(Notice::SessionUpdateWaiting { wait, moves_itself })) => {
+                match (wait, moves_itself) {
+                    (SessionWait::BackgroundPrograms, false) => {
+                        "会话仍在运行旧版 Orchbee，因为其中有配置命令或插件任务正在运行。等它结束后选择“更新”。"
+                    }
+                    (SessionWait::BackgroundPrograms, true) => {
+                        "会话仍在运行旧版 Orchbee，因为其中有配置命令或插件任务正在运行。等它结束后，会话会自行更新。"
+                    }
+                    (SessionWait::Clients, false) => {
+                        "会话仍在运行旧版 Orchbee，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后选择“更新”。"
+                    }
+                    (SessionWait::Clients, true) => {
+                        "会话仍在运行旧版 Orchbee，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后，会话会自行更新。"
+                    }
+                    (SessionWait::HostRequired, _) => {
+                        "更新会话会重启所有终端，所以在等你确认：准备好后选择“更新”。"
+                    }
+                    (SessionWait::Busy, false) => {
+                        "会话仍在运行旧版 Orchbee，因为它的另一次更新还在进行。等它结束后选择“更新”。"
+                    }
+                    (SessionWait::Busy, true) => {
+                        "会话仍在运行旧版 Orchbee，因为它的另一次更新还在进行。等它结束后，会话会自行更新。"
+                    }
+                    (SessionWait::Other, _) => {
+                        "会话仍在运行旧版 Orchbee，因为它的更新没有完成。选择“更新”再试一次。"
+                    }
                 }
-                SessionWait::HostRequired => {
-                    "Updating the Session restarts every terminal, so it waits for you: choose Update when you're ready."
-                }
-                SessionWait::Busy => {
-                    "The Session runs an older Orchbee while another update of it is still under way. Choose Update once it ends."
-                }
-                SessionWait::Other => {
-                    "The Session still runs an older Orchbee because its update didn't finish. Choose Update to try again."
-                }
-            },
-            (Self::ZhCn, Some(Notice::SessionUpdateWaiting(wait))) => match wait {
-                SessionWait::BackgroundPrograms => {
-                    "会话仍在运行旧版 Orchbee，因为其中有配置命令或插件任务正在运行。等它结束后选择“更新”。"
-                }
-                SessionWait::Clients => {
-                    "会话仍在运行旧版 Orchbee，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后选择“更新”。"
-                }
-                SessionWait::HostRequired => {
-                    "更新会话会重启所有终端，所以在等你确认：准备好后选择“更新”。"
-                }
-                SessionWait::Busy => {
-                    "会话仍在运行旧版 Orchbee，因为它的另一次更新还在进行。等它结束后选择“更新”。"
-                }
-                SessionWait::Other => {
-                    "会话仍在运行旧版 Orchbee，因为它的更新没有完成。选择“更新”再试一次。"
-                }
-            },
+            }
             (Self::EnUs, Some(Notice::SessionUpdatedMeanwhile)) => {
                 "The Session was updated in the meantime. No terminals restart."
             }
@@ -586,23 +608,59 @@ impl Locale {
             ),
             Notice::NavigatorTooSmall => return Some(self.shell().overlay_refused_short),
             Notice::UpdateInstallFailed => ("Couldn't install the update.", "无法安装更新。"),
-            Notice::SessionUpdateWaiting(SessionWait::BackgroundPrograms) => (
+            Notice::SessionUpdateWaiting {
+                wait: SessionWait::BackgroundPrograms,
+                moves_itself: false,
+            } => (
                 "Session update waits for a background job.",
                 "会话更新在等后台任务结束。",
             ),
-            Notice::SessionUpdateWaiting(SessionWait::Clients) => (
+            Notice::SessionUpdateWaiting {
+                wait: SessionWait::BackgroundPrograms,
+                moves_itself: true,
+            } => (
+                "Session updates once a background job ends.",
+                "后台任务结束后，会话会自行更新。",
+            ),
+            Notice::SessionUpdateWaiting {
+                wait: SessionWait::Clients,
+                moves_itself: false,
+            } => (
                 "Session update waits: quit the older Orchbee.",
                 "会话更新在等：请退出较旧的 Orchbee。",
             ),
-            Notice::SessionUpdateWaiting(SessionWait::HostRequired) => (
+            Notice::SessionUpdateWaiting {
+                wait: SessionWait::Clients,
+                moves_itself: true,
+            } => (
+                "Session updates once the older Orchbee quits.",
+                "较旧的 Orchbee 退出后，会话会自行更新。",
+            ),
+            Notice::SessionUpdateWaiting {
+                wait: SessionWait::HostRequired,
+                ..
+            } => (
                 "Session update restarts terminals; choose Update.",
                 "更新会话会重启终端；准备好后选择“更新”。",
             ),
-            Notice::SessionUpdateWaiting(SessionWait::Busy) => (
+            Notice::SessionUpdateWaiting {
+                wait: SessionWait::Busy,
+                moves_itself: false,
+            } => (
                 "Session update waits for another update.",
                 "会话更新在等另一次更新结束。",
             ),
-            Notice::SessionUpdateWaiting(SessionWait::Other) => (
+            Notice::SessionUpdateWaiting {
+                wait: SessionWait::Busy,
+                moves_itself: true,
+            } => (
+                "Session updates once another update ends.",
+                "另一次更新结束后，会话会自行更新。",
+            ),
+            Notice::SessionUpdateWaiting {
+                wait: SessionWait::Other,
+                ..
+            } => (
                 "Session update didn't finish; choose Update.",
                 "会话更新没有完成；请选择“更新”。",
             ),

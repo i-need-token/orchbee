@@ -104,10 +104,16 @@ export const enUSWorkbenchMessages = {
 		'The Session was updated in the meantime. No terminals restart.',
 	'workbench.update.waiting.backgroundPrograms':
 		'The Session runs an older Orchbee while a configured command or plugin job runs in it. Press Update once it ends.',
+	'workbench.update.waiting.backgroundProgramsByItself':
+		'The Session runs an older Orchbee while a configured command or plugin job runs in it. Once that ends, the Session updates by itself.',
 	'workbench.update.waiting.busy':
 		'The Session runs an older Orchbee while another update of it is still under way. Press Update once it ends.',
+	'workbench.update.waiting.busyByItself':
+		'The Session runs an older Orchbee while another update of it is still under way. Once that ends, the Session updates by itself.',
 	'workbench.update.waiting.clients':
 		'The Session runs an older Orchbee because an older Orchbee is connected to it. Quit that one, then press Update.',
+	'workbench.update.waiting.clientsByItself':
+		'The Session runs an older Orchbee because an older Orchbee is connected to it. Once you quit that one, the Session updates by itself.',
 	'workbench.update.waiting.hostRequired':
 		"Updating the Session restarts every terminal, so it waits for you: press Update when you're ready.",
 	'workbench.update.waiting.other':
@@ -118,10 +124,16 @@ export const enUSWorkbenchMessages = {
 		'Updating the Session to Orchbee {version}. Terminals keep running.',
 	'workbench.update.session.backgroundPrograms':
 		'The Session still runs Orchbee {sessionVersion} while a configured command or plugin job runs in it. Press Update once it ends.',
+	'workbench.update.session.backgroundProgramsByItself':
+		'The Session still runs Orchbee {sessionVersion} while a configured command or plugin job runs in it. Once that ends, the Session updates by itself.',
 	'workbench.update.session.busy':
 		'The Session still runs Orchbee {sessionVersion} while another update of it is still under way. Press Update once it ends.',
+	'workbench.update.session.busyByItself':
+		'The Session still runs Orchbee {sessionVersion} while another update of it is still under way. Once that ends, the Session updates by itself.',
 	'workbench.update.session.clients':
 		'The Session still runs Orchbee {sessionVersion} because an older Orchbee is connected to it. Quit that one, then press Update.',
+	'workbench.update.session.clientsByItself':
+		'The Session still runs Orchbee {sessionVersion} because an older Orchbee is connected to it. Once you quit that one, the Session updates by itself.',
 	'workbench.update.session.hostRequired':
 		"The Session still runs Orchbee {sessionVersion}. Updating it restarts every terminal, so it waits for you: press Update when you're ready.",
 	'workbench.update.session.other':

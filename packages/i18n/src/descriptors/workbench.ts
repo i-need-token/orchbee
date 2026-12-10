@@ -1565,17 +1565,35 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Notice when the Session, which runs the older sessionVersion, cannot move to this window's version yet because a configured command or plugin job runs in it; Update tries again.",
 	},
+	updateSessionBackgroundProgramsByItself: {
+		id: 'workbench.update.session.backgroundProgramsByItself',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.session.backgroundProgramsByItself'],
+		description:
+			"Notice when the Session, which runs the older sessionVersion, cannot move to this window's version yet because a configured command or plugin job runs in it, and its Server moves it by itself once that ends; Update also tries again.",
+	},
 	updateSessionBusy: {
 		id: 'workbench.update.session.busy',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.session.busy'],
 		description:
 			"Notice when the Session, which runs the older sessionVersion, cannot move to this window's version yet because another update of it, such as its own Server's, is still under way after a long wait; Update tries again.",
 	},
+	updateSessionBusyByItself: {
+		id: 'workbench.update.session.busyByItself',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.session.busyByItself'],
+		description:
+			"Notice when the Session, which runs the older sessionVersion, cannot move to this window's version yet because another update of it is still under way after a long wait, and its Server moves it by itself once that ends; Update also tries again.",
+	},
 	updateSessionClients: {
 		id: 'workbench.update.session.clients',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.session.clients'],
 		description:
 			'Notice when the Session, which runs the older sessionVersion, cannot move yet because an older Orchbee window or terminal interface that cannot reconnect by itself is connected; Update tries again.',
+	},
+	updateSessionClientsByItself: {
+		id: 'workbench.update.session.clientsByItself',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.session.clientsByItself'],
+		description:
+			'Notice when the Session, which runs the older sessionVersion, cannot move yet because an older Orchbee window or terminal interface that cannot reconnect by itself is connected, and its Server moves it by itself once that one quits; Update also tries again.',
 	},
 	updateSessionHostRequired: {
 		id: 'workbench.update.session.hostRequired',
@@ -1666,17 +1684,35 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Notice when the window cannot switch to the newer version yet, because the Session must restart for it and a configured command or plugin job runs in it. Worded as the TUI says it.',
 	},
+	updateWaitingBackgroundProgramsByItself: {
+		id: 'workbench.update.waiting.backgroundProgramsByItself',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.backgroundProgramsByItself'],
+		description:
+			"Notice when the window cannot switch to the newer version yet, because the Session must restart for it and a configured command or plugin job runs in it, and the Session's Server moves it by itself once that ends. Worded as the TUI says it.",
+	},
 	updateWaitingBusy: {
 		id: 'workbench.update.waiting.busy',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.busy'],
 		description:
 			'Notice when the window cannot switch to the newer version yet, because another update of the Session is still under way after a long wait. Worded as the TUI says it.',
 	},
+	updateWaitingBusyByItself: {
+		id: 'workbench.update.waiting.busyByItself',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.busyByItself'],
+		description:
+			"Notice when the window cannot switch to the newer version yet, because another update of the Session is still under way after a long wait, and the Session's Server moves it by itself once that ends. Worded as the TUI says it.",
+	},
 	updateWaitingClients: {
 		id: 'workbench.update.waiting.clients',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.clients'],
 		description:
 			'Notice when the window cannot switch to the newer version yet, because an older Orchbee window or terminal interface that cannot reconnect by itself is connected to the Session. Worded as the TUI says it.',
+	},
+	updateWaitingClientsByItself: {
+		id: 'workbench.update.waiting.clientsByItself',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.clientsByItself'],
+		description:
+			"Notice when the window cannot switch to the newer version yet, because an older Orchbee window or terminal interface that cannot reconnect by itself is connected to the Session, and the Session's Server moves it by itself once that one quits. Worded as the TUI says it.",
 	},
 	updateWaitingHostRequired: {
 		id: 'workbench.update.waiting.hostRequired',

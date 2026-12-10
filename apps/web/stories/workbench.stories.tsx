@@ -618,12 +618,12 @@ export const DevelopmentEnvironmentMarker: Story = {
 
 /** A Desktop window whose host offers a newer version; Update answers that the switch waits. */
 function storyClientUpdate(version: string): WorkbenchClientUpdate {
-	const waiting = new Set<(reason: WorkbenchUpdateWait) => void>();
+	const waiting = new Set<(reason: WorkbenchUpdateWait, movesItself: boolean) => void>();
 	const offer = { kind: 'client', version } as const;
 	return {
 		getSnapshot: () => offer,
 		request: () => {
-			for (const listener of waiting) listener('background-programs');
+			for (const listener of waiting) listener('background-programs', false);
 		},
 		subscribe: () => () => undefined,
 		subscribeWaiting: (listener) => {

@@ -253,9 +253,10 @@ describe('DesktopWindowUpdate', () => {
 		});
 	});
 
-	it('says why a switch waits on the Session restart, and tries it again after a reconnect', async () => {
+	it('says why a switch waits on the Session restart, which a Server of 0.1.0-beta.30 leaves to Update, and tries it again after a reconnect', async () => {
 		const { onJoinable, restartForVersion, setStore, update } = create({
 			restartForVersion: () => Promise.resolve({ kind: 'refused', reason: 'clients' }),
+			startVersionClient: () => Promise.resolve(runs('0.1.0-beta.30')),
 			store: { activeRuntime: '0.3.0', activeWindow: '0.3.0' },
 		});
 		const document = fakePort();
@@ -268,6 +269,7 @@ describe('DesktopWindowUpdate', () => {
 			expect.any(Function),
 		);
 		expect(document.sent).toContainEqual({
+			movesItself: false,
 			reason: 'clients',
 			type: 'desktop-window-update-waiting',
 		});
@@ -486,7 +488,7 @@ describe('DesktopWindowUpdate', () => {
 		});
 	});
 
-	it('words a Session move that waits by its reason', async () => {
+	it('words a Session move that waits by its reason, which a Server after 0.1.0-beta.30 ends by itself', async () => {
 		const { update } = create({
 			restartSession: () => Promise.resolve({ kind: 'refused', reason: 'busy' }),
 		});
@@ -496,7 +498,13 @@ describe('DesktopWindowUpdate', () => {
 		await update.moveSession(runs('0.1.0'));
 		await settle();
 		expect(document.sent.at(-1)).toEqual({
-			offer: { kind: 'session', sessionVersion: '0.1.0', state: 'busy', version: '0.2.0' },
+			offer: {
+				kind: 'session',
+				movesItself: true,
+				sessionVersion: '0.1.0',
+				state: 'busy',
+				version: '0.2.0',
+			},
 			type: 'desktop-window-update-offered',
 		});
 	});

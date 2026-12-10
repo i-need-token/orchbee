@@ -31,7 +31,9 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	readonly #port: MessagePort;
 	readonly #readPlace: () => DesktopRelaunchPlace | null;
 	readonly #reload: () => void;
-	readonly #waitingListeners = new Set<(reason: WorkbenchUpdateWait) => void>();
+	readonly #waitingListeners = new Set<
+		(reason: WorkbenchUpdateWait, movesItself: boolean) => void
+	>();
 	readonly #withdrawnListeners = new Set<() => void>();
 
 	/**
@@ -107,7 +109,9 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		return () => this.#installListeners.delete(listener);
 	};
 
-	readonly subscribeWaiting = (listener: (reason: WorkbenchUpdateWait) => void): (() => void) => {
+	readonly subscribeWaiting = (
+		listener: (reason: WorkbenchUpdateWait, movesItself: boolean) => void,
+	): (() => void) => {
 		this.#waitingListeners.add(listener);
 		return () => this.#waitingListeners.delete(listener);
 	};
@@ -166,8 +170,8 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 			return;
 		}
 		if (message.data.type === 'desktop-window-update-waiting') {
-			const { reason } = message.data;
-			for (const listener of this.#waitingListeners) listener(reason);
+			const { movesItself, reason } = message.data;
+			for (const listener of this.#waitingListeners) listener(reason, movesItself);
 			return;
 		}
 		if (message.data.type === 'desktop-window-update-machines') {
@@ -209,5 +213,9 @@ function sameOffer(left: WorkbenchUpdateOffer | null, right: WorkbenchUpdateOffe
 			left.terminalIds.every((terminalId, index) => right.terminalIds[index] === terminalId)
 		);
 	}
-	return left.sessionVersion === right.sessionVersion && left.state === right.state;
+	return (
+		left.sessionVersion === right.sessionVersion &&
+		left.state === right.state &&
+		left.movesItself === right.movesItself
+	);
 }

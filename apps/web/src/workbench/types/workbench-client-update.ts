@@ -19,7 +19,8 @@ export type WorkbenchUpdateInstallState = 'failed' | 'installed' | 'installing';
 /**
  * What Update offers: a newer `version` of this Client, which the host installs or switches to, or,
  * while the Session's Server runs the older `sessionVersion`, a move of the Session onto this
- * Client's own `version`. With nothing for Update to offer, the host names the terminals left
+ * Client's own `version`, which that Server makes by itself once what it waits for ends when
+ * `movesItself`. With nothing for Update to offer, the host names the terminals left
  * instead: the Session runs `version`, but the product terminals `terminalIds` still run on
  * Terminal Hosts as old as `hostVersion`, which no Update moves and only restarting them does.
  */
@@ -27,6 +28,7 @@ export type WorkbenchUpdateOffer =
 	| { readonly kind: 'client'; readonly version: string }
 	| {
 			readonly kind: 'session';
+			readonly movesItself: boolean;
 			readonly sessionVersion: string;
 			readonly state: WorkbenchSessionUpdateState;
 			readonly version: string;
@@ -66,8 +68,13 @@ export interface WorkbenchClientUpdate {
 	readonly subscribeInstall?:
 		| ((listener: (state: WorkbenchUpdateInstallState) => void) => () => void)
 		| undefined;
-	/** Calls back each time an update waits, with why. */
-	readonly subscribeWaiting: (listener: (reason: WorkbenchUpdateWait) => void) => () => void;
+	/**
+	 * Calls back each time an update waits, with why, and whether the Session's Server moves the
+	 * Session by itself once that ends.
+	 */
+	readonly subscribeWaiting: (
+		listener: (reason: WorkbenchUpdateWait, movesItself: boolean) => void,
+	) => () => void;
 	/**
 	 * Calls back while a request first waits for the Session's managed machines to install the
 	 * version, with how many still do, and with 0 once none does or the wait ended.

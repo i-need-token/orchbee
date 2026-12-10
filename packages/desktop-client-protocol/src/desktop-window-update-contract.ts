@@ -47,7 +47,8 @@ const DesktopSessionUpdateStateSchema = z.union([DesktopUpdateWaitSchema, z.lite
  * that switch waits, as for unsaved edits or the person's answer; else the ready `version`, staged
  * by an automatic run, that a click installs, after which the window switches by itself; else,
  * while the Session runs `sessionVersion`, older than this window, a move of the Session to this
- * window's own `version`, with where that move stands. With nothing for Update to offer, it names
+ * window's own `version`, with where that move stands and whether, once what it waits for ends, the
+ * Session's Server moves it there by itself (`movesItself`). With nothing for Update to offer, it names
  * the terminals left: the Session runs `version`, but its Worker's moves ended with the product
  * terminals `terminalIds` still on Terminal Hosts as old as `hostVersion`, where they keep running
  * until the person restarts them; no Update moves them.
@@ -57,6 +58,7 @@ const DesktopWindowUpdateOfferSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('install'), version: DesktopWindowVersionSchema }),
 	z.strictObject({
 		kind: z.literal('session'),
+		movesItself: z.boolean(),
 		state: DesktopSessionUpdateStateSchema,
 		sessionVersion: DesktopWindowVersionSchema,
 		version: DesktopWindowVersionSchema,
@@ -73,7 +75,8 @@ const DesktopWindowUpdateOfferSchema = z.discriminatedUnion('kind', [
  * What Main sends the page over the window-update port: what Update offers, or null while it offers
  * nothing, whenever that changes and once when the port opens; while a clicked install runs, that
  * it runs, then that it ended (`installed`) or failed; after a switch or move it could not carry
- * out, the `reason` it waits; once launching the newer window failed, that it did, and whether a
+ * out, the `reason` it waits and whether the Session's Server moves the Session by itself once that
+ * reason ends (`movesItself`); once launching the newer window failed, that it did, and whether a
  * confirmed Host replacement had stopped the Session first (`sessionStopped`), which Reconnect
  * starts again; when a Terminal Host must be replaced, the question the page asks before every
  * terminal restarts, and its withdrawal once the Session runs the version after all, so nothing
@@ -93,6 +96,7 @@ export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type',
 		type: z.literal('desktop-window-update-install'),
 	}),
 	z.strictObject({
+		movesItself: z.boolean(),
 		reason: DesktopUpdateWaitSchema,
 		type: z.literal('desktop-window-update-waiting'),
 	}),

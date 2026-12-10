@@ -62,8 +62,11 @@ pub enum Notice {
     /// The Session runs an older version than this Client, which moves it onto its own version.
     SessionUpdating,
     /// The Session does not move yet, onto the store's active version or onto this Client's, for
-    /// the reason named.
-    SessionUpdateWaiting(crate::update_status::SessionWait),
+    /// the reason `wait` names; when `moves_itself`, its Server moves it once that reason ends.
+    SessionUpdateWaiting {
+        wait: crate::update_status::SessionWait,
+        moves_itself: bool,
+    },
     /// The question whether to restart every terminal closed, since another update brought the
     /// Session to the version it asked about or a newer one; nothing restarted.
     SessionUpdatedMeanwhile,

@@ -29,6 +29,13 @@ import {
  */
 const COMPATIBILITY_WINDOW = 'compatibility-window';
 
+/**
+ * The last release whose Server never moves its Session onto a version the store makes active while
+ * terminals run. A later Server does, keeping every terminal, and tries a refused move again by
+ * itself, though not one that needs a Terminal Host replaced.
+ */
+const LAST_SERVER_WITHOUT_OWN_MOVE = '0.1.0-beta.30';
+
 /** How long a place request waits for its document's reply before the switch goes ahead without one. */
 const PLACE_REQUEST_TIMEOUT_MILLISECONDS = 1_000;
 
@@ -524,6 +531,38 @@ export class DesktopWindowUpdate {
 		}
 	}
 
+	/**
+	 * The message that an update onto `version` waits for `reason`, for a Session whose Server runs
+	 * `sessionVersion`, or as the window's latest connect found it.
+	 */
+	#waiting(
+		reason: DesktopUpdateWait,
+		version: string,
+		sessionVersion: string | null = this.#latest?.sessionVersion ?? null,
+	): DesktopWindowUpdateMainMessage {
+		return {
+			movesItself: this.#movesItself(reason, sessionVersion, version),
+			reason,
+			type: 'desktop-window-update-waiting',
+		};
+	}
+
+	/**
+	 * Whether the Session's Server, which runs `sessionVersion`, moves the Session onto `version` by
+	 * itself once the wait `reason` ends: a Server after {@link LAST_SERVER_WITHOUT_OWN_MOVE} moves it
+	 * onto the store's active version and tries again after a refusal whose cause ends by itself,
+	 * which a background program, an older Client and another update are; a Host replacement and a
+	 * failure wait for a press.
+	 */
+	#movesItself(reason: DesktopUpdateWait, sessionVersion: string | null, version: string): boolean {
+		return (
+			(reason === 'background-programs' || reason === 'clients' || reason === 'busy') &&
+			sessionVersion !== null &&
+			isNewerProductVersion(sessionVersion, LAST_SERVER_WITHOUT_OWN_MOVE) &&
+			this.#store.activeRuntime === version
+		);
+	}
+
 	/** The served document a place is asked of: the one whose window has focus, else the latest focused. */
 	#placeTarget(): ServedPort | undefined {
 		let latest: ServedPort | undefined;
@@ -783,6 +822,9 @@ export class DesktopWindowUpdate {
 		else if (session !== null) {
 			offer = {
 				kind: 'session',
+				movesItself:
+					session.state !== 'updating' &&
+					this.#movesItself(session.state, session.sessionVersion, this.#options.ownVersion),
 				sessionVersion: session.sessionVersion,
 				state: session.state,
 				version: this.#options.ownVersion,
@@ -852,7 +894,7 @@ export class DesktopWindowUpdate {
 				this.#ask({ joins, kind: 'window', place: null, served: asked, version });
 				return false;
 			}
-			this.#tellAll({ reason: prepared, type: 'desktop-window-update-waiting' });
+			this.#tellAll(this.#waiting(prepared, version, answer?.sessionVersion ?? null));
 			return false;
 		} finally {
 			this.#settleRequest(left);
@@ -946,7 +988,7 @@ export class DesktopWindowUpdate {
 				return;
 			}
 			if (served.open) {
-				served.port.postMessage({ reason: prepared, type: 'desktop-window-update-waiting' });
+				served.port.postMessage(this.#waiting(prepared, version, answer?.sessionVersion ?? null));
 			}
 		} finally {
 			this.#settleRequest(left);
@@ -1058,9 +1100,7 @@ export class DesktopWindowUpdate {
 		}
 		const root = this.#options.desktopRoot;
 		if (!confirmed || root === null) {
-			if (served.open) {
-				served.port.postMessage({ reason: 'host-required', type: 'desktop-window-update-waiting' });
-			}
+			if (served.open) served.port.postMessage(this.#waiting('host-required', replacing.version));
 			return;
 		}
 		this.#checking = true;
@@ -1074,18 +1114,14 @@ export class DesktopWindowUpdate {
 				return;
 			}
 			if (prepared !== 'host-required') {
-				if (served.open) {
-					served.port.postMessage({ reason: prepared, type: 'desktop-window-update-waiting' });
-				}
+				if (served.open) served.port.postMessage(this.#waiting(prepared, replacing.version));
 				return;
 			}
 			const stopped = await this.#options.stopSession().catch(() => false);
 			if (this.#disposed) return;
 			if (!stopped) {
 				this.#options.recordEvent('info', 'window-update-waiting', { reason: 'stop-failed' });
-				if (served.open) {
-					served.port.postMessage({ reason: 'other', type: 'desktop-window-update-waiting' });
-				}
+				if (served.open) served.port.postMessage(this.#waiting('other', replacing.version));
 				return;
 			}
 			this.#options.recordEvent('info', 'window-update-host-replaced');
@@ -1116,7 +1152,7 @@ export class DesktopWindowUpdate {
 				this.#ask({ kind: 'session', served });
 				return;
 			}
-			served.port.postMessage({ reason: wait, type: 'desktop-window-update-waiting' });
+			served.port.postMessage(this.#waiting(wait, this.#options.ownVersion, sessionVersion));
 		} finally {
 			this.#endMove(connects);
 		}
@@ -1145,7 +1181,7 @@ export class DesktopWindowUpdate {
 			if (restart !== 'host-required') {
 				const wait = this.#settleSession(sessionVersion, restart);
 				if (wait !== null && served.open) {
-					served.port.postMessage({ reason: wait, type: 'desktop-window-update-waiting' });
+					served.port.postMessage(this.#waiting(wait, this.#options.ownVersion, sessionVersion));
 				}
 				return;
 			}
@@ -1155,7 +1191,7 @@ export class DesktopWindowUpdate {
 				this.#options.recordEvent('info', 'session-update-waiting', { reason: 'stop-failed' });
 				this.#setSession({ sessionVersion, state: 'other' });
 				if (served.open) {
-					served.port.postMessage({ reason: 'other', type: 'desktop-window-update-waiting' });
+					served.port.postMessage(this.#waiting('other', this.#options.ownVersion, sessionVersion));
 				}
 				return;
 			}
@@ -1254,5 +1290,9 @@ function sameOffer(
 			left.terminalIds.every((terminalId, index) => right.terminalIds[index] === terminalId)
 		);
 	}
-	return left.sessionVersion === right.sessionVersion && left.state === right.state;
+	return (
+		left.sessionVersion === right.sessionVersion &&
+		left.state === right.state &&
+		left.movesItself === right.movesItself
+	);
 }

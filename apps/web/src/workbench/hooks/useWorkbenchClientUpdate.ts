@@ -46,8 +46,11 @@ interface UseWorkbenchClientUpdateOptions {
 	readonly reportSessionUpdate: (offer: WorkbenchSessionUpdateOffer | null) => void;
 	/** Shows, in the window's notice, that Update had nothing to carry out when it ran. */
 	readonly reportUnavailable: () => void;
-	/** Shows why the update waits, in the window's notice. */
-	readonly reportWaiting: (reason: WorkbenchUpdateWait) => void;
+	/**
+	 * Shows why the update waits, in the window's notice, and whether the Session moves by itself
+	 * once that ends.
+	 */
+	readonly reportWaiting: (reason: WorkbenchUpdateWait, movesItself: boolean) => void;
 	/**
 	 * Shows how many managed machines the update first waits for, in the window's status notice; 0
 	 * withdraws it.
@@ -106,11 +109,11 @@ export function useWorkbenchClientUpdate({
 	React.useEffect(() => reportSessionUpdate(sessionOffer), [reportSessionUpdate, sessionOffer]);
 	React.useEffect(
 		() =>
-			clientUpdate?.subscribeWaiting((reason) => {
+			clientUpdate?.subscribeWaiting((reason, movesItself) => {
 				// A Session move's own notice already names why it waits.
 				const current = clientUpdate.getSnapshot();
 				if (current?.kind === 'session') reportSessionUpdate(current);
-				else reportWaiting(reason);
+				else reportWaiting(reason, movesItself);
 			}),
 		[clientUpdate, reportSessionUpdate, reportWaiting],
 	);

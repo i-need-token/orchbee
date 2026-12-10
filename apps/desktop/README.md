@@ -327,7 +327,12 @@ take. A restart the Session refuses, or one that fails, leaves it on the older v
 window-update port then offers the move, and the page shows Update in the sidebar footer and About
 with a notice that names why it waits: a configured command or plugin job runs, an older Client
 that cannot reconnect by itself is connected, another update of the Session is still under way, a
-Terminal Host must be replaced, or another reason. A press tries again. A Session too old to hand
+Terminal Host must be replaced, or another reason. A press tries again. For the first three, a
+Session whose Server runs a release after 0.1.0-beta.30 also moves by itself once the cause ends,
+when the version it waits for is the store's active one, so the offer and the window's waiting
+message carry `movesItself` and the notice says the Session then updates by itself rather than
+asking for a press; a Server of 0.1.0-beta.30 or older never moves its Session while terminals run.
+A Session too old to hand
 over its terminals, or one with no room for another Terminal Host (`hosts-full`), needs a Host
 replacement too. A Host replacement asks first, as a window switch's does. While the question is
 open Main reads `status server` every ten seconds, and once the Session runs the version the

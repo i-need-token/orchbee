@@ -827,7 +827,7 @@ impl ClientView {
                     self.notice,
                     Some(
                         Notice::SessionUpdating
-                            | Notice::SessionUpdateWaiting(_)
+                            | Notice::SessionUpdateWaiting { .. }
                             | Notice::UpdatingMachines(_)
                     )
                 ) {
@@ -840,8 +840,8 @@ impl ClientView {
                 Notice::SessionUpdatedMeanwhile
             }
             crate::update_status::UpdateSwitch::SessionUpdating => Notice::SessionUpdating,
-            crate::update_status::UpdateSwitch::SessionWaiting(wait) => {
-                Notice::SessionUpdateWaiting(wait)
+            crate::update_status::UpdateSwitch::SessionWaiting { wait, moves_itself } => {
+                Notice::SessionUpdateWaiting { wait, moves_itself }
             }
             crate::update_status::UpdateSwitch::HostReplacement => {
                 self.machines.ask_host_replacement();

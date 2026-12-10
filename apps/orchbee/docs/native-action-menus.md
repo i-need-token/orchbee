@@ -233,8 +233,9 @@ version, which it holds or holds back after a fallback, the TUI switches to that
 with nothing to confirm, whichever action made it active; until it leaves, the row offers that
 version. The switch checks that the version joins the running Session: the Session's answer lists
 `compatibility-window` and the active manifest's `client` component lists the `client-server`
-generation this connection negotiated. A version that joins switches at once, and the Session's own
-Server moves the Session. The TUI whose Update made the version active, and a switch whose version
+generation this connection negotiated. A version that joins switches at once, and the new version
+moves the Session as below, as does a Server of a release after 0.1.0-beta.30 by itself. The TUI
+whose Update made the version active, and a switch whose version
 cannot join, first let the active version's own `orchbee` decide in the background whether the
 Session restarts: it reads the Session with `status server`, and a Session that runs that version
 or a newer one, or one the version joins whose restart tier is neither `recommended` nor
@@ -255,7 +256,8 @@ restarts in its folder from the final capture. A Session that meanwhile runs tha
 newer one closes a question still shown with The Session was updated in the meantime. No terminals
 restart. Cancel, or any other refusal, still switches to a version that joins, whose own move of
 the Session then waits as below; a version that cannot join leaves the TUI on its version, the
-status line says why, and Update or a reconnect tries the switch again. When it switches, the TUI
+status line says why, in the words of a waiting Session move below, and Update or a reconnect tries
+the switch again. When it switches, the TUI
 restores the console and exits with status `75` to an announcing
 [launcher](../../orchbee-launcher/README.md#relaunch-protocol). Without one, a macOS or Linux TUI
 replaces its own process with the store's active Client, read again, with the same arguments and
@@ -291,6 +293,11 @@ A running background program, an older Client that cannot reconnect by itself,
 another update of the Session still under way, or a failed restart leaves the Session on its
 version: the status line says why, and the Update row and control offer the move, Update · Update
 the Session to Orchbee {version}. Terminals keep running. Choosing it, or a reconnect, tries again.
+For the first three, a Session whose Server runs a release after 0.1.0-beta.30 also moves by itself
+once the cause ends, when the version it waits for is the store's active one, so the status line
+says so in place of asking for Update, such as Once that ends, the Session updates by itself.
+(`等它结束后，会话会自行更新。`); a Server of 0.1.0-beta.30 or older never moves its Session while
+terminals run.
 A Host that must be replaced, every Host slot taken by older Hosts, or a Session too old to hand its
 terminals over keeps no terminal: the status line says so, and choosing Update asks Restart
 terminals to update? first. Restart reads the Session again, and only while its terminals still

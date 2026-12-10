@@ -327,16 +327,18 @@ fn every_client_notice() -> Vec<Notice> {
         Notice::SessionSwitchFailed,
         Notice::SessionHostsTui,
     ];
-    all.extend(
-        [
-            SessionWait::BackgroundPrograms,
-            SessionWait::Clients,
-            SessionWait::HostRequired,
-            SessionWait::Busy,
-            SessionWait::Other,
-        ]
-        .map(Notice::SessionUpdateWaiting),
-    );
+    for moves_itself in [false, true] {
+        all.extend(
+            [
+                SessionWait::BackgroundPrograms,
+                SessionWait::Clients,
+                SessionWait::HostRequired,
+                SessionWait::Busy,
+                SessionWait::Other,
+            ]
+            .map(|wait| Notice::SessionUpdateWaiting { wait, moves_itself }),
+        );
+    }
     all.extend(
         [
             Action::CreateWorkspace,
@@ -419,7 +421,7 @@ fn every_client_notice() -> Vec<Notice> {
             | Notice::SessionUpdatedMeanwhile
             | Notice::SessionSwitchFailed
             | Notice::SessionHostsTui
-            | Notice::SessionUpdateWaiting(_) => {}
+            | Notice::SessionUpdateWaiting { .. } => {}
         }
     }
     all

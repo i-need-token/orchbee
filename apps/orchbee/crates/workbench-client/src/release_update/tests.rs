@@ -159,7 +159,10 @@ fn an_active_version_switches_the_tui_by_itself() {
     });
     assert_eq!(
         before.take_restart(),
-        Some(UpdateSwitch::SessionWaiting(SessionWait::Other))
+        Some(UpdateSwitch::SessionWaiting {
+            wait: SessionWait::Other,
+            moves_itself: false,
+        })
     );
     assert_eq!(before.departure().take(), None);
 

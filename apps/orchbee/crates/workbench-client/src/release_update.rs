@@ -96,6 +96,11 @@ fn newer(version: &str, than: &str) -> bool {
     orchbee_local_runtime::compare_product_versions(version, than) == Ordering::Greater
 }
 
+/// The last release whose Server never moves its Session onto a version the store makes active
+/// while terminals run. A later Server does, keeping every terminal, and tries a refused move again
+/// by itself, though not one that needs a Terminal Host replaced.
+const LAST_SERVER_WITHOUT_OWN_MOVE: &str = "0.1.0-beta.30";
+
 /// The version Update offers to install, for `build`, this Client's version `own` and the store
 /// as `store` reads: the ready version while it is newer than both the active version and `own`
 /// and is not held back.
@@ -451,11 +456,11 @@ impl Updater {
                         return;
                     }
                     restart::Progress::Refused(wait) => {
-                        self.wait(version, wait);
+                        self.wait(version, wait, facts);
                         return;
                     }
                     _ => {
-                        self.wait(version, SessionWait::Other);
+                        self.wait(version, SessionWait::Other, facts);
                         return;
                     }
                 };
@@ -539,7 +544,10 @@ impl Updater {
                 self.update = Update::Waiting {
                     version: active.version,
                 };
-                Some(UpdateSwitch::SessionWaiting(SessionWait::Other))
+                Some(UpdateSwitch::SessionWaiting {
+                    wait: SessionWait::Other,
+                    moves_itself: false,
+                })
             }
         }
     }
@@ -550,10 +558,36 @@ impl Updater {
         self.reports.push_back(UpdateSwitch::Leave);
     }
 
-    /// The switch to `version` waits for `wait`.
-    fn wait(&mut self, version: String, wait: SessionWait) {
-        self.reports.push_back(UpdateSwitch::SessionWaiting(wait));
+    /// The switch to `version` waits for `wait`, in the Session `facts` reads.
+    fn wait(&mut self, version: String, wait: SessionWait, facts: &SessionFacts) {
+        let report = self.waiting(wait, facts, &version);
+        self.reports.push_back(report);
         self.update = Update::Waiting { version };
+    }
+
+    /// What a move of the Session `facts` reads onto `version` reports while it waits for `wait`:
+    /// whether the Session's Server moves it there by itself once that ends. A Server after
+    /// [`LAST_SERVER_WITHOUT_OWN_MOVE`] moves its Session onto the store's active version and tries
+    /// again after a refusal whose cause ends by itself, which a background program, an older
+    /// Client and another update are; a Host replacement and a failure wait for a click.
+    fn waiting(&self, wait: SessionWait, facts: &SessionFacts, version: &str) -> UpdateSwitch {
+        let ends = matches!(
+            wait,
+            SessionWait::BackgroundPrograms | SessionWait::Clients | SessionWait::Busy
+        );
+        let server_moves = facts
+            .version
+            .as_deref()
+            .is_some_and(|server| newer(server, LAST_SERVER_WITHOUT_OWN_MOVE));
+        let active = self
+            .store
+            .active
+            .as_ref()
+            .is_some_and(|active| active.version == version);
+        UpdateSwitch::SessionWaiting {
+            wait,
+            moves_itself: ends && server_moves && active,
+        }
     }
 
     /// Moves the local Session onto this Client's version by itself, once, when it runs an older
@@ -581,7 +615,7 @@ impl Updater {
                 self.reports.push_back(overtaken);
             }
         }
-        self.poll_session_move();
+        self.poll_session_move(facts);
         let older = older == Some(true);
         let moves = !self.store.holds_back(crate::client_version::CLIENT_VERSION)
             && self.target().is_none();
@@ -604,8 +638,8 @@ impl Updater {
     /// Reports the next step of an older Session's move, or takes the terminals a watch found left.
     /// A move that left terminals on a Host it must replace still moved the Session; those
     /// terminals keep running on their Host, and the moves are watched once the Session runs this
-    /// version.
-    fn poll_session_move(&mut self) {
+    /// version. `facts` is the Session as the connection reads it.
+    fn poll_session_move(&mut self, facts: &SessionFacts) {
         if let SessionMove::Watching(job) = &self.session_move {
             let Some(progress) = job.poll() else {
                 return;
@@ -635,15 +669,21 @@ impl Updater {
             restart::Progress::Leave => (SessionMove::Rewatch, UpdateSwitch::SessionUpdated),
             restart::Progress::HostRequired => (
                 SessionMove::Waiting(SessionWait::HostRequired),
-                UpdateSwitch::SessionWaiting(SessionWait::HostRequired),
+                UpdateSwitch::SessionWaiting {
+                    wait: SessionWait::HostRequired,
+                    moves_itself: false,
+                },
             ),
             restart::Progress::Refused(wait) => (
                 SessionMove::Waiting(wait),
-                UpdateSwitch::SessionWaiting(wait),
+                self.waiting(wait, facts, crate::client_version::CLIENT_VERSION),
             ),
             _ => (
                 SessionMove::Waiting(SessionWait::Other),
-                UpdateSwitch::SessionWaiting(SessionWait::Other),
+                UpdateSwitch::SessionWaiting {
+                    wait: SessionWait::Other,
+                    moves_itself: false,
+                },
             ),
         };
         self.session_move = next;
@@ -786,7 +826,10 @@ impl Updater {
             }
             None => {
                 self.update = Update::Waiting { version };
-                UpdateSwitch::SessionWaiting(SessionWait::HostRequired)
+                UpdateSwitch::SessionWaiting {
+                    wait: SessionWait::HostRequired,
+                    moves_itself: false,
+                }
             }
         }
     }
@@ -801,7 +844,10 @@ impl Updater {
             .and_then(|runtime| restart::Job::replace_host_for_move(runtime.to_owned()));
         let Some(job) = job else {
             self.session_move = SessionMove::Waiting(SessionWait::HostRequired);
-            return UpdateSwitch::SessionWaiting(SessionWait::HostRequired);
+            return UpdateSwitch::SessionWaiting {
+                wait: SessionWait::HostRequired,
+                moves_itself: false,
+            };
         };
         self.session_move = SessionMove::Running(job);
         UpdateSwitch::Started
