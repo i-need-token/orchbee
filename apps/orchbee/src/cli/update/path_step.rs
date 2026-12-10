@@ -1,8 +1,10 @@
-//! The PATH step a completing Client runs under `install.lock`, before it moves the pointer, so a
-//! failure leaves the pointer where it was; and the refresh the automatic helper runs before its
-//! completion. On Windows the step places `<root>\bin\<stem>.exe` and names `<root>\bin` in the user
-//! `Path`; on macOS and Linux it links `~/.local/bin/<stem>` to the version's Client, and on macOS
-//! it also puts `~/.local/bin` on new shells' `PATH` through the person's shell startup file.
+//! The PATH step a completing Client prepares under `install.lock` before it moves the pointer, so
+//! a failure leaves the pointer where it was, and commits once the pointer has moved; and the
+//! launcher refresh an install without the step runs before its completion. On Windows the step places
+//! `<root>\bin\<stem>.exe` and names `<root>\bin` in the user `Path` while it prepares; on macOS and
+//! Linux it stages `~/.local/bin/<stem>` and the store's own `<root>/bin/<stem>` naming the
+//! version's Client, renamed into place only after the pointer moves, and it puts `~/.local/bin`
+//! on new shells' `PATH` through the person's shell startup file.
 #[cfg(not(windows))]
 mod unix;
 #[cfg(windows)]
@@ -10,12 +12,12 @@ mod windows;
 
 #[cfg(not(windows))]
 pub(super) use unix::{
-    follow_up, location, own_link, plan, refresh_launcher, refresh_present, run, store_link,
+    follow_up, location, own_link, plan, prepare, prepare_present, refresh_launcher, store_link,
 };
 #[cfg(not(windows))]
 pub(super) use unix::{profile_present, remove_profile};
 #[cfg(windows)]
-pub(super) use windows::{follow_up, location, plan, refresh_launcher, refresh_present, run};
+pub(super) use windows::{follow_up, location, plan, prepare, prepare_present, refresh_launcher};
 
 /// What the PATH step would do, planned from the state before the completion runs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

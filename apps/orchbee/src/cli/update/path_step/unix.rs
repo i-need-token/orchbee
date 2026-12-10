@@ -5,30 +5,65 @@
 //! prints the line that adds it wherever that did not happen. The link is the step's only entry in
 //! `~/.local/bin`: something else at its name, a file or a link that names no Orchbee version's
 //! Client, is never replaced, and the step fails and leaves it. A link to another store's version is
-//! Orchbee's and is replaced. Each placement renames a new link over the old one, so the name never
+//! Orchbee's and is replaced. Whatever the step does, the store's own link `<root>/bin/<stem>`
+//! follows the version too. Each link is staged before the pointer moves and renamed over the old
+//! one only after it has moved, so no link names a version the pointer does not and no name ever
 //! stands empty.
 mod profile;
 
 use super::super::{Error, PathStep};
 use super::Planned;
-use crate::release_store::{ReleaseStore, version_directory_parts};
-use orchbee_local_runtime::{CohortArtifact, environment_stem};
+use orchbee_local_runtime::{
+    LinkOccupant, StagedLink, command_link, command_link_occupant, stage_store_link,
+    version_client,
+};
 use std::{
     ffi::OsStr,
-    fs, io,
+    io,
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
-/// Links the Client of the version directory `product` names under `root` at `~/.local/bin/<stem>`,
-/// creating the folder when it is missing, then reaches it from new shells. A failure to
-/// link stops the step before the pointer moves.
-pub(in crate::cli::update) fn run(root: &Path, product: &str) -> Result<(), Error> {
+/// The links a completion staged before the pointer moves, renamed into place once it has.
+#[must_use]
+pub(in crate::cli::update) struct Prepared {
+    links: Vec<StagedLink>,
+    /// The command link the PATH step placed, which new shells must reach.
+    reach: Option<PathBuf>,
+}
+
+impl Prepared {
+    /// Renames every staged link over the one it replaces, then puts the command link's folder on
+    /// new shells' `PATH` when the step placed it. Best effort: the pointer already moved.
+    pub(in crate::cli::update) fn commit(self) {
+        for link in self.links {
+            let _ = link.commit();
+        }
+        if let Some(link) = self.reach {
+            reach(&link);
+        }
+    }
+}
+
+/// The PATH step for the version directory `product` names under `root`, staged: the command link
+/// `~/.local/bin/<stem>` naming its Client, the folder created when it is missing, and the store's
+/// own link. Something not Orchbee's at the command link's name, or a link that cannot be staged,
+/// stops the step before the pointer moves.
+pub(in crate::cli::update) fn prepare(root: &Path, product: &str) -> Result<Prepared, Error> {
     let link = own_link().ok_or(Error::PathLauncher)?;
-    place(&link, &client(root, product), root).map_err(|_| Error::PathLauncher)?;
-    reach(&link);
-    Ok(())
+    match command_link_occupant(&link, root) {
+        Ok(LinkOccupant::Absent | LinkOccupant::Store | LinkOccupant::OtherStore) => {}
+        Ok(LinkOccupant::Foreign) | Err(_) => return Err(Error::PathLauncher),
+    }
+    let mut links: Vec<StagedLink> = stage_store_link(root, product).ok().flatten().into_iter().collect();
+    links.extend(
+        StagedLink::stage(&link, &version_client(root, product))
+            .map_err(|_| Error::PathLauncher)?,
+    );
+    Ok(Prepared {
+        links,
+        reach: Some(link),
+    })
 }
 
 /// Puts `~/.local/bin` on new shells' `PATH` through the startup file of the shell `SHELL` names
@@ -42,52 +77,34 @@ fn reach(link: &Path) {
     }
 }
 
-/// Without the PATH step, an existing link to this store follows the version that becomes active,
-/// so the command a shell finds stays the installed one; nothing is created. Best effort: the link
-/// keeps its version when it cannot be renewed, and the install goes on.
-pub(in crate::cli::update) fn refresh_present(root: &Path, product: &str) {
-    if let Some(link) = own_link()
-        && matches!(occupant(&link, root), Ok(Occupant::Store))
-    {
-        let _kept = place(&link, &client(root, product), root);
+/// Without the PATH step, staged as [`prepare`] stages: the store's own link and an existing
+/// command link to this store follow the version that becomes active, so the command a shell finds
+/// stays the installed one; nothing else is created. Best effort: a link keeps its version when it
+/// cannot be renewed, and the install goes on.
+pub(in crate::cli::update) fn prepare_present(root: &Path, product: &str) -> Prepared {
+    Prepared {
+        links: orchbee_local_runtime::stage_store_links(root, product),
+        reach: None,
     }
 }
 
-/// Renews an existing link to this store for `product` under `install.lock`, before the automatic
-/// helper's completion, which runs without the PATH step; a store without the link stays without
-/// it.
-///
-/// # Errors
-/// `busy` while another writer holds `install.lock`, `storage` when the lock cannot be taken, and
-/// `activation` when the link cannot be renewed, as a failed PATH step reports for `update`.
-pub(in crate::cli::update) fn refresh_launcher(root: &Path, product: &str) -> Result<(), Error> {
-    let _store = ReleaseStore::acquire(root).map_err(|error| {
-        if error.kind() == io::ErrorKind::WouldBlock {
-            Error::Busy
-        } else {
-            Error::Storage
-        }
-    })?;
-    let Some(link) = own_link() else {
-        return Ok(());
-    };
-    match occupant(&link, root) {
-        Ok(Occupant::Store) => place(&link, &client(root, product), root)
-            .map(drop)
-            .map_err(|_| Error::Activation),
-        Ok(_) => Ok(()),
-        Err(_) => Err(Error::Activation),
-    }
+/// Nothing to do on macOS and Linux: the completion moves the store's links with the pointer.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the Windows launcher refresh it stands for can fail"
+)]
+pub(in crate::cli::update) fn refresh_launcher(_root: &Path, _product: &str) -> Result<(), Error> {
+    Ok(())
 }
 
 /// What the step would do for the store `root`, read without writing; none when something else
 /// holds the link's name, where the step will fail.
 pub(in crate::cli::update) fn plan(root: &Path) -> Option<Planned> {
-    match occupant(&own_link()?, root).ok()? {
-        Occupant::Absent => Some(Planned::Add),
-        Occupant::Store => Some(Planned::Keep),
-        Occupant::OtherStore => Some(Planned::Replace),
-        Occupant::Foreign => None,
+    match command_link_occupant(&own_link()?, root).ok()? {
+        LinkOccupant::Absent => Some(Planned::Add),
+        LinkOccupant::Store => Some(Planned::Keep),
+        LinkOccupant::OtherStore => Some(Planned::Replace),
+        LinkOccupant::Foreign => None,
     }
 }
 
@@ -120,86 +137,7 @@ pub(in crate::cli::update) fn follow_up(step: PathStep) -> Option<&'static str> 
 
 /// The link the step places for this person, from `HOME`.
 pub(in crate::cli::update) fn own_link() -> Option<PathBuf> {
-    link_path(std::env::var_os("HOME").as_deref())
-}
-
-/// `<home>/.local/bin/<stem>`; none when `home` is unset or not an absolute path.
-fn link_path(home: Option<&OsStr>) -> Option<PathBuf> {
-    let home = Path::new(home?);
-    home.is_absolute()
-        .then(|| home.join(".local").join("bin").join(environment_stem()))
-}
-
-/// The Client of the version directory `product` names under `root`.
-fn client(root: &Path, product: &str) -> PathBuf {
-    root.join("versions")
-        .join(product)
-        .join(CohortArtifact::Client.file_name())
-}
-
-/// What holds the link's name.
-#[derive(Debug, Eq, PartialEq)]
-enum Occupant {
-    Absent,
-    /// A link to a version's Client in this store.
-    Store,
-    /// A link to a version's Client in another store.
-    OtherStore,
-    /// A file, a folder, or a link that names no version's Client.
-    Foreign,
-}
-
-fn occupant(link: &Path, root: &Path) -> io::Result<Occupant> {
-    let metadata = match fs::symlink_metadata(link) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Occupant::Absent),
-        Err(error) => return Err(error),
-    };
-    if !metadata.file_type().is_symlink() {
-        return Ok(Occupant::Foreign);
-    }
-    let target = fs::read_link(link)?;
-    let client = CohortArtifact::Client.file_name();
-    Ok(
-        match target
-            .parent()
-            .filter(|_| target.is_absolute() && target.file_name() == Some(client.as_ref()))
-            .and_then(version_directory_parts)
-        {
-            Some((store, _)) if store == root => Occupant::Store,
-            Some(_) => Occupant::OtherStore,
-            None => Occupant::Foreign,
-        },
-    )
-}
-
-/// Makes `link` name `target`, a version's Client in the store `root`, and says what that changed.
-/// A link that already names `target` is left as it is.
-fn place(link: &Path, target: &Path, root: &Path) -> io::Result<Planned> {
-    let folder = link.parent().ok_or(io::ErrorKind::InvalidInput)?;
-    fs::create_dir_all(folder)?;
-    let planned = match occupant(link, root)? {
-        Occupant::Absent => Planned::Add,
-        Occupant::Store if fs::read_link(link)? == target => return Ok(Planned::Keep),
-        Occupant::Store => Planned::Keep,
-        Occupant::OtherStore => Planned::Replace,
-        Occupant::Foreign => return Err(io::ErrorKind::AlreadyExists.into()),
-    };
-    let name = link.file_name().ok_or(io::ErrorKind::InvalidInput)?;
-    let staged = folder.join(format!(
-        ".{}.new-{:x}-{:x}",
-        name.to_string_lossy(),
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_nanos())
-    ));
-    std::os::unix::fs::symlink(target, &staged)?;
-    if let Err(error) = fs::rename(&staged, link) {
-        let _ = fs::remove_file(&staged);
-        return Err(error);
-    }
-    Ok(planned)
+    command_link(std::env::var_os("HOME").as_deref())
 }
 
 /// Whether `path` names `folder` as one of its entries, ignoring trailing separators.
@@ -222,7 +160,7 @@ fn names_folder(path: Option<&OsStr>, folder: &Path) -> bool {
 /// Whether the link at `link` names a version's Client in the store `root`: the entry install's
 /// PATH step placed, which uninstall removes.
 pub(in crate::cli::update) fn store_link(link: &Path, root: &Path) -> io::Result<bool> {
-    Ok(occupant(link, root)? == Occupant::Store)
+    Ok(command_link_occupant(link, root)? == LinkOccupant::Store)
 }
 
 /// Whether a startup file holds the two lines the step added to put `~/.local/bin` on `PATH`.

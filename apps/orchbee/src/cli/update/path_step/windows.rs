@@ -14,20 +14,32 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+/// What a completion commits once the pointer moved: nothing on Windows, where the launcher in `bin`
+/// starts whichever version the pointer names and the step finished while it prepared.
+#[must_use]
+pub(in crate::cli::update) struct Prepared;
+
+impl Prepared {
+    pub(in crate::cli::update) const fn commit(self) {}
+}
+
 /// Places the launcher of the version directory `product` names under `root`, then edits the `Path`
 /// value of `HKEY_CURRENT_USER\<key>`, which is the user environment unless a test build names a
 /// scratch key. A failure at either part stops the step before the pointer moves.
-pub(in crate::cli::update) fn run(root: &Path, product: &str) -> Result<(), Error> {
+pub(in crate::cli::update) fn prepare(root: &Path, product: &str) -> Result<Prepared, Error> {
     let key = platform::user_environment_key().map_err(|_| Error::PathVariable)?;
     let (bin, source, name) = launcher(root, product);
     place_launcher(&bin, &source, &name).map_err(|_| Error::PathLauncher)?;
     let root = root.to_str().ok_or(Error::PathVariable)?;
     platform::edit_user_path(&key, &|current| path_value::edit(current, root))
-        .map_err(|_| Error::PathVariable)
+        .map_err(|_| Error::PathVariable)?;
+    Ok(Prepared)
 }
 
 /// Nothing to do without the PATH step: the launcher in `bin` starts the version the pointer names.
-pub(in crate::cli::update) fn refresh_present(_root: &Path, _product: &str) {}
+pub(in crate::cli::update) const fn prepare_present(_root: &Path, _product: &str) -> Prepared {
+    Prepared
+}
 
 /// What the PATH step would do for the store `root`, from the user `Path` as it is now; none when
 /// that value cannot be read. A completed step whose plan is unknown counts as an addition.

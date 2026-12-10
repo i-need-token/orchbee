@@ -49,9 +49,15 @@ mod release_store;
 pub use release_store::{
     ActiveRelease, FallbackEvent, FallbackOutcome, FallbackRecorder, RELEASE_POINTER,
     RELEASE_POINTER_LIMIT, RELEASE_READY, RELEASE_VERSIONS, ReadyRecord, ReadyRelease, Recorded,
-    VersionHeld, activation_text, active_release, complete_move, held_versions,
-    is_release_version_directory, ready_release, record_event, release_store_root,
-    window_of_cohort,
+    VersionHeld, WINDOW_STORE, activation_text, active_release, complete_move, follow_fallback,
+    follow_window, held_versions, is_release_version_directory, ready_release, record_event,
+    release_store_root, window_after_fallback, window_of_cohort,
+};
+#[cfg(unix)]
+pub use release_store::{
+    LinkOccupant, RELEASE_BIN, StagedLink, command_link, command_link_occupant, follow_pointer,
+    follow_store, links_behind, stage_store_link, stage_store_links, store_link,
+    version_client,
 };
 mod keeper;
 #[cfg(windows)]

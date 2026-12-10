@@ -2,18 +2,30 @@
 //! names active, and whether a folder is one of its version folders. The Client's install, update
 //! and uninstall commands and its Session start read the store through this owner, so the root rule
 //! and the pointer's file name and bound exist once. Reading takes no lock, creates nothing and
-//! starts no process. The Client's release store owns every write but one: beside this read side,
-//! [`fallback`] owns the transitions of the pointer's fallback record and the recorder that the
-//! processes running from a store version share, which writes the pointer under the same
-//! `install.lock`.
+//! starts no process. The Client's release store owns every write but those that follow a
+//! fallback: beside this read side, [`fallback`] owns the transitions of the pointer's fallback
+//! record and the recorder that the processes running from a store version share, which writes the
+//! pointer under the same `install.lock`, and what follows the pointer is shared with the Client's
+//! writer: the store's links on macOS and Linux ([`links`]) and the window store's move after a
+//! fallback ([`window_follow`]).
 mod fallback;
+#[cfg(unix)]
+mod links;
 mod ready;
+mod window_follow;
 pub(crate) use fallback::restore_sources;
 pub use fallback::{
     FallbackEvent, FallbackOutcome, FallbackRecorder, Recorded, VersionHeld, activation_text,
-    complete_move, held_versions, record_event,
+    complete_move, follow_fallback, held_versions, record_event,
+};
+#[cfg(unix)]
+pub use links::{
+    LinkOccupant, RELEASE_BIN, StagedLink, command_link, command_link_occupant, follow_pointer,
+    follow_store, links_behind, stage_store_link, stage_store_links, store_link,
+    version_client,
 };
 pub use ready::{RELEASE_READY, ReadyRecord, ReadyRelease, ready_release};
+pub use window_follow::{WINDOW_STORE, follow_window, window_after_fallback};
 
 use crate::PrivateCache;
 use std::{

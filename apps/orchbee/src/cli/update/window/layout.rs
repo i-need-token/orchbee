@@ -26,6 +26,11 @@
 //! A Client older than the store's active window version runs only the version retention and
 //! arranges nothing under `desktop`: a newer window version adds names there that an older Client
 //! does not know, so it must neither move nor remove them as flat-layout leftovers.
+//!
+//! First, what follows the runtime pointer catches up with it, as a fallback moves it, for a
+//! fallback an earlier build committed without them: on macOS and Linux the store's links name the
+//! active runtime version, and a window version the runtime pointer holds gives way to the window
+//! store's previous version when that one is not above the active runtime version.
 use super::super::retention;
 use crate::release_store::ReleaseStore;
 use orchbee_release_records::Pointer;
@@ -47,10 +52,10 @@ pub(in crate::cli::update) fn tend(root: &Path) {
     let Ok(root_store) = ReleaseStore::acquire(root) else {
         return;
     };
-    let Ok(store) = ReleaseStore::acquire(&desktop) else {
+    let Ok(mut store) = ReleaseStore::acquire(&desktop) else {
         return;
     };
-    let Some(pointer) = store
+    let Some(mut pointer) = store
         .pointer()
         .ok()
         .flatten()
@@ -58,6 +63,25 @@ pub(in crate::cli::update) fn tend(root: &Path) {
     else {
         return;
     };
+    if let Some(runtime) = root_store
+        .pointer()
+        .ok()
+        .flatten()
+        .and_then(|bytes| Pointer::parse(&bytes))
+    {
+        #[cfg(unix)]
+        orchbee_local_runtime::follow_pointer(root, &runtime);
+        let present = |product: &str| {
+            fs::symlink_metadata(desktop.join("versions").join(product))
+                .is_ok_and(|metadata| metadata.is_dir())
+        };
+        if let Some(moved) =
+            orchbee_local_runtime::window_after_fallback(&pointer, &runtime, present)
+            && store.replace_pointer(&moved.encode()).is_ok()
+        {
+            pointer = moved;
+        }
+    }
     let active = &pointer.active.product;
     #[cfg(windows)]
     if entry::may_arrange(active) {

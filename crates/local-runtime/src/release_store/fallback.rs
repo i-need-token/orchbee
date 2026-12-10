@@ -10,7 +10,8 @@
 //! the failed version's own verified manifest, nor to a release before slice 1, both settled as the
 //! move's `back` when the move is written; only within ten minutes of the failed version taking
 //! over; and at most once per move, since the failed version is then held until a higher version
-//! has become active. The process that commits a fallback logs it.
+//! has become active. The process that commits a fallback logs it, and moves what follows the
+//! pointer with it under the same lock: the store's links on macOS and Linux and the window store.
 use super::{RELEASE_POINTER, RELEASE_POINTER_LIMIT, RELEASE_VERSIONS};
 use crate::{
     LogLevel, LogValue, PrivateCache, automatic_updates_live, compare_product_versions, log_event,
@@ -39,6 +40,30 @@ const LOCK_BOUND: Duration = Duration::from_secs(2);
 /// A completion refused its target because the target is held.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct VersionHeld;
+
+/// Moves what follows the pointer to the version it makes active, as a committed fallback moves it:
+/// the store's links on macOS and Linux and the window store, when the store's pointer holds a
+/// version, for a fallback an earlier build committed without moving them. It tries `install.lock`
+/// of the store `root` once; a store that is busy, unreadable or holds nothing stays as it is.
+pub fn follow_fallback(root: &Path) {
+    let Ok(lock) = PrivateCache::acquire_with_lock(root, "install", "active") else {
+        return;
+    };
+    let Some(pointer) = lock
+        .read(RELEASE_POINTER, RELEASE_POINTER_LIMIT)
+        .ok()
+        .flatten()
+        .and_then(|bytes| Pointer::parse(&bytes))
+    else {
+        return;
+    };
+    if !automatic_updates_live() || held_versions(&pointer).is_empty() {
+        return;
+    }
+    #[cfg(unix)]
+    super::links::follow_pointer(root, &pointer);
+    super::window_follow::follow_window(root, &pointer);
+}
 
 /// The held versions of `pointer`'s fallback record that lie above its active version: the
 /// versions nothing may make active. The active version and `previous` are never among them.
@@ -396,6 +421,11 @@ impl FallbackRecorder {
         }
         lock.replace(RELEASE_POINTER, &bytes)?;
         if let FallbackOutcome::FellBack { from, to } = &outcome {
+            // What follows the pointer moves with it, still under the lock: the store's links and
+            // the window store, so nothing starts the held version again.
+            #[cfg(unix)]
+            super::links::follow_pointer(&self.root, &written);
+            super::window_follow::follow_window(&self.root, &written);
             log_event(
                 LogLevel::Warning,
                 "fallback",

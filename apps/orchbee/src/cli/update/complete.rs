@@ -79,11 +79,12 @@ pub(super) fn activate(root: &Path, entry: &Entry, completion: Completion) -> Re
     if !directory.is_dir() {
         return Err(Error::NotReleaseDirectory);
     }
-    if completion.path {
-        path_step::run(root, &entry.product)?;
+    // The links are staged now and renamed into place only once the pointer names the version.
+    let prepared = if completion.path {
+        path_step::prepare(root, &entry.product)?
     } else {
-        path_step::refresh_present(root, &entry.product);
-    }
+        path_step::prepare_present(root, &entry.product)
+    };
     // Without a readable pointer before the move, no version is known to have been the previous
     // one, so nothing is removed.
     let readable = current.is_some();
@@ -98,6 +99,7 @@ pub(super) fn activate(root: &Path, entry: &Entry, completion: Completion) -> Re
     store
         .replace_pointer(&pointer.encode())
         .map_err(|_| Error::Storage)?;
+    prepared.commit();
     store.clear_pending(&entry.product);
     if store
         .ready()
