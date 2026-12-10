@@ -573,8 +573,10 @@
 				"reason": {
 					"enum": [
 						"child-terminal-actions",
+						"child-terminal-label",
 						"machine-placement",
 						"project-identity",
+						"session-too-old",
 						"terminal-focus"
 					]
 				}
