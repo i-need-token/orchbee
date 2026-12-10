@@ -1084,11 +1084,14 @@ Child owners reap exits without killing retained services; no reaper grants rest
 Every runtime child starts in a neutral working directory, the system directory on Windows and `/`
 on Unix, never in the activating Client's. A Session outlives that Client, and Windows keeps a
 process's working directory in use, so an inherited one would block removing a Worktree the person
-started Orchbee in. On macOS and Linux `SessionCatalog::spawn_server` appends a release or test
-cohort's folder to the Server's `PATH` when an inherited, non-empty
-`PATH` names no such entry, so the Worker, Host and terminals inherit it and a terminal finds that
-cohort's Client by name even when no shell profile names `~/.local/bin`. The folder goes last, so
-an earlier `orchbee` still wins; a development cohort's build folder is never added. On macOS
+started Orchbee in. On macOS and Linux `SessionCatalog::spawn_server` and `spawn_successor` compose the Server's `PATH`
+from an inherited, non-empty one, so the Worker, Host and terminals inherit it and a terminal finds
+an Orchbee Client by name even when no shell profile names `~/.local/bin`. A Server from a store
+version folder drops every entry naming one of that store's version folders, which an update
+retires, and appends the store's `bin` folder once it holds the store's link to its active Client,
+or its own version folder before it does; a release or test cohort outside a store appends its own
+folder. The folder goes last unless an entry already names it, so an earlier `orchbee` still wins;
+a development cohort's build folder is never added. On macOS
 and Linux every runtime child inherits no descriptor beyond its standard streams (see
 [macOS retained spawn](#macos-retained-spawn) and [Linux retained spawn](#linux-retained-spawn)), so a Worker's death closes the Server's last end of
 its connection even while a terminal it started lives on.

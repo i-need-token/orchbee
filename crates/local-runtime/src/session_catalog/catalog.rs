@@ -589,8 +589,11 @@ impl SessionCatalog {
             reservation,
             (executable, arguments),
             deadline,
+            // The successor's `PATH` is composed as a start composes its Server's.
             |path, words| {
-                crate::RetainedChild::spawn_suspended(path, words).map(|child| (child, ()))
+                let search = crate::session_path::server_path(path);
+                crate::RetainedChild::spawn_suspended_with_path(path, words, search.as_deref())
+                    .map(|child| (child, ()))
             },
         )
         .map(|(child, ())| child)
