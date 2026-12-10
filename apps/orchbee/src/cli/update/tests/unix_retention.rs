@@ -9,7 +9,17 @@ use std::{
     fs,
     path::Path,
     process::{Child, Command, Stdio},
+    time::Duration,
 };
+
+/// Set in the stand-in's environment, where this test only waits.
+const STAND_IN_ENV: &str = "ORCHBEE_TEST_RETENTION_STAND_IN";
+
+/// This test as the test harness names it, which the stand-in runs.
+const THIS_TEST: &str = concat!(
+    "cli::update::tests::unix_retention::",
+    "completion_keeps_a_version_a_program_runs_from_by_name_until_it_ends"
+);
 
 /// A stand-in process started from a version folder, stopped through its own handle on drop.
 struct Running(Child);
@@ -42,6 +52,11 @@ fn activate(root: &Path, version: &str) {
 
 #[test]
 fn completion_keeps_a_version_a_program_runs_from_by_name_until_it_ends() {
+    if std::env::var_os(STAND_IN_ENV).is_some() {
+        // The stand-in runs from its version folder until the test stops it.
+        std::thread::sleep(Duration::from_secs(60));
+        return;
+    }
     let fixture = Fixture::new();
     let root = fixture.0.join("install");
     let versions = root.join("versions");
@@ -57,15 +72,17 @@ fn completion_keeps_a_version_a_program_runs_from_by_name_until_it_ends() {
     store.replace_pointer(&before.encode()).unwrap();
     drop(store);
 
-    // 0.1.0 holds a copy of `sleep`, started by its bare name through a `PATH` that names only the
-    // version folder, as a Session terminal's shell starts the cohort's Client.
+    // 0.1.0 holds a copy of this test program, started by its bare name through a `PATH` that names
+    // only the version folder, as a Session terminal's shell starts the cohort's Client. A copy of a
+    // system program cannot stand in: macOS kills a copy of one of its own programs as it starts.
     let folder = versions.join("0.1.0");
-    fs::copy("/bin/sleep", folder.join("sleep")).unwrap();
-    let running = Running(
-        Command::new("sleep")
-            .arg("60")
+    fs::copy(std::env::current_exe().unwrap(), folder.join("stand-in")).unwrap();
+    let mut running = Running(
+        Command::new("stand-in")
+            .args(["--exact", THIS_TEST, "--test-threads=1"])
             .env_clear()
             .env("PATH", &folder)
+            .env(STAND_IN_ENV, "1")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -74,6 +91,11 @@ fn completion_keeps_a_version_a_program_runs_from_by_name_until_it_ends() {
     );
 
     activate(&root, "0.4.0");
+    assert_eq!(
+        running.0.try_wait().unwrap(),
+        None,
+        "the stand-in ended early"
+    );
     let after = pointer(&root).unwrap();
     assert_eq!(
         (after.active, after.previous),
