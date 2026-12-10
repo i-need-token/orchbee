@@ -82,6 +82,9 @@ pub(crate) struct SessionCoordinator {
     terminals: TerminalCoordinator,
     workbench: Option<WorkbenchAuthority>,
     process_samples: process_observation::Samples,
+    /// Agent recognitions that wait for their Terminal's next generation, or that a binding record
+    /// carried from the Server this one replaced.
+    carried_recognitions: process_observation::CarriedRecognitions,
     followed_directories: directory_label::FollowedDirectories,
     terminal_observations: semantic_events::Observations,
     /// The one Agent cell, shared by managed names and resume capture.
@@ -102,6 +105,7 @@ impl SessionCoordinator {
             terminals: TerminalCoordinator::new(),
             workbench,
             process_samples: process_observation::Samples::new(),
+            carried_recognitions: process_observation::CarriedRecognitions::new(),
             followed_directories: directory_label::FollowedDirectories::new(),
             terminal_observations: semantic_events::Observations::new(),
             agents: None,

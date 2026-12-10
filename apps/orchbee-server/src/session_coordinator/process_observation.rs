@@ -1,10 +1,16 @@
 //! Commit a complete Host Job sample after physical-generation validation; never infer exit from failure.
 use super::SessionCoordinator;
 use crate::agent_screen::{Detection, Stability};
-use crate::terminal_coordinator::BindingViewerTarget;
+use crate::binding_record::RecordedAgent;
+use crate::terminal_coordinator::{
+    BindingViewerTarget, RetainedBindingResolution, TerminalCoordinator,
+};
 use orchbee_agent_observation_protocol::{
     AgentProcessRecognition, AgentProcessRow, AgentReportProvider, AgentSampleVerdict, ShellRoot,
     classify_agent_process, evaluate_agent_sample_for_run,
+};
+use orchbee_capability_node_protocol::{
+    TerminalId as CapabilityTerminalId, WorkerId as CapabilityWorkerId,
 };
 use orchbee_server::{TerminalAgentBinding, TerminalAgentProcessObservation};
 use orchbee_terminal_protocol::{
@@ -53,17 +59,19 @@ pub(crate) struct SettledRun {
     run: Selected,
     proof: Option<Proof>,
 }
-/// What last recognised a settled run's anchor row as the run's provider: the row's command line as
-/// the Host reported it, and the recognition the row had then. The row keeps that recognition while
-/// it stays readable with the same command line, though its image no longer names the provider: an
-/// image path follows the file the process runs from, which an updater may rename to a form no
-/// registry entry lists, while exec, the only way one process runs another program, replaces its
-/// command line.
-#[derive(Clone, Debug)]
-struct Proof {
+/// What last recognised an anchor row as its Agent's provider: the row's image then, and a digest of
+/// its command line as the Host reported it. The row keeps the recognition that image gives it with
+/// its own arguments while it stays readable with the same command line, though its image no longer
+/// names the provider: an image path follows the file the process runs from, which an updater may
+/// rename to a form no registry entry lists, while exec, the only way one process runs another
+/// program, replaces its command line. The anchor's identifier and creation time name the process
+/// on its machine, so a proof outlives the Terminal generation and the Server that made it: a later
+/// generation of the same Terminal, and a Server that adopts it, read the anchor through it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Proof {
     anchor: Selected,
-    command_line: String,
-    recognition: AgentProcessRecognition,
+    image: String,
+    command_line: [u8; 32],
 }
 impl Proof {
     /// What recognises `run`'s anchor row in `sample`: the row itself when it is readable and names
@@ -80,15 +88,16 @@ impl Proof {
                 }
                 Some(Self {
                     anchor: run,
-                    command_line: process.command_line.clone()?,
-                    recognition: read.recognition,
+                    image: process.image.clone()?,
+                    command_line: digest(process.command_line.as_deref()?),
                 })
             });
         fresh.or_else(|| kept.filter(|proof| proof.anchor == run))
     }
 
-    /// The recognition of `process`, which reads as `read` on its own: the proven one when it is the
-    /// proven anchor, readable with the proven command line, and no longer names the run's provider.
+    /// The recognition of `process`, which reads as `read` on its own: what the proven image gives
+    /// it when it is the proven anchor, readable with the proven command line, and no longer names
+    /// the provider on its own, as long as that still names the provider.
     fn recognition(
         &self,
         process: &TerminalProcess,
@@ -97,14 +106,90 @@ impl Proof {
         let holds = process.pid == self.anchor.pid
             && process.creation_time == self.anchor.created
             && !read.opaque
-            && process.command_line.as_deref() == Some(self.command_line.as_str())
-            && read.anchor_provider() != Some(self.anchor.provider);
-        if holds {
-            self.recognition
+            && read.anchor_provider() != Some(self.anchor.provider)
+            && process
+                .command_line
+                .as_deref()
+                .is_some_and(|line| digest(line) == self.command_line);
+        if !holds {
+            return read.recognition;
+        }
+        let argv = decoded_argv(process.command_line.as_deref());
+        let recognition = classify_agent_process(Some(&self.image), argv.as_deref());
+        let proven = AgentProcessRow {
+            recognition,
+            ..read
+        };
+        if proven.anchor_provider() == Some(self.anchor.provider) {
+            recognition
         } else {
             read.recognition
         }
     }
+
+    /// Whether `sample` still holds this proof's anchor without another command line: one it
+    /// cannot read leaves the proof waiting, while a different one ends it.
+    fn holds_in(&self, sample: &TerminalProcessInfo) -> bool {
+        sample.processes.iter().any(|process| {
+            process.pid == self.anchor.pid
+                && process.creation_time == self.anchor.created
+                && process
+                    .command_line
+                    .as_deref()
+                    .is_none_or(|line| digest(line) == self.command_line)
+        })
+    }
+
+    /// This proof as the binding record keeps it for the Terminal `key` names.
+    fn recorded(&self, (worker, terminal): &(String, String)) -> RecordedAgent {
+        RecordedAgent {
+            worker_id: worker.clone(),
+            terminal_id: terminal.clone(),
+            pid: self.anchor.pid,
+            creation_time: self.anchor.created,
+            provider: self.anchor.provider,
+            image: self.image.clone(),
+            command_line: self.command_line,
+        }
+    }
+
+    /// The proof `recorded` keeps, keyed by its Terminal.
+    fn adopted(recorded: &RecordedAgent) -> ((String, String), Self) {
+        (
+            (recorded.worker_id.clone(), recorded.terminal_id.clone()),
+            Self {
+                anchor: Selected {
+                    pid: recorded.pid,
+                    created: recorded.creation_time,
+                    provider: recorded.provider,
+                },
+                image: recorded.image.clone(),
+                command_line: recorded.command_line,
+            },
+        )
+    }
+}
+/// The SHA-256 digest of a command line as the Host reported it, which a proof compares instead of
+/// keeping the text.
+fn digest(command_line: &str) -> [u8; 32] {
+    use sha2::Digest as _;
+    sha2::Sha256::digest(command_line.as_bytes()).into()
+}
+/// The proofs of Terminals whose generation changed, or that a Server adopted, keyed like process
+/// samples, until a sample of the Terminal's current generation takes each one up or drops it.
+pub(super) type CarriedRecognitions = BTreeMap<(String, String), Proof>;
+/// Whether `terminals` still retains the Terminal `key` names, in whichever phase.
+fn retains(terminals: &TerminalCoordinator, (worker, terminal): &(String, String)) -> bool {
+    let id = |text: &str| u128::from_str_radix(text, 16).ok().map(u128::to_be_bytes);
+    let worker = id(worker).and_then(|id| CapabilityWorkerId::from_bytes(id).ok());
+    let terminal = id(terminal).and_then(|id| CapabilityTerminalId::from_bytes(id).ok());
+    let (Some(worker), Some(terminal)) = (worker, terminal) else {
+        return false;
+    };
+    !matches!(
+        terminals.retained_binding_resolution(terminal, worker),
+        RetainedBindingResolution::Absent
+    )
 }
 pub(super) struct Sample {
     target: TerminalAgentBinding,
@@ -123,7 +208,8 @@ pub(super) struct Sample {
     /// The published run's processes and directory as this sample's rows gave them, which the
     /// process source read before a capture looks up.
     run_processes: Option<RunProcesses>,
-    /// What last recognised the settled run's anchor row.
+    /// What last recognised the settled run's anchor row, or, before a run settles, the anchor of
+    /// the run an earlier generation of this Terminal or the Server this one replaced proved.
     proof: Option<Proof>,
 }
 pub(super) type Samples = BTreeMap<(String, String), Sample>;
@@ -150,8 +236,8 @@ pub(crate) fn decoded_argv(command_line: Option<&str>) -> Option<Vec<String>> {
 pub(crate) fn root_shell(image: Option<&str>, command_line: Option<&str>) -> ShellRoot {
     host_conventions::shell_root(image, decoded_argv(command_line).as_deref())
 }
-/// Decodes one complete Host sample into identity rows, where a settled run's anchor row keeps the
-/// recognition `proof` holds for it.
+/// Decodes one complete Host sample into identity rows, where the anchor row `proof` names keeps
+/// the recognition the proof gives it.
 fn rows(sample: &TerminalProcessInfo, proof: Option<&Proof>) -> Vec<AgentProcessRow> {
     sample
         .processes
@@ -219,15 +305,15 @@ pub(crate) fn host_time_as_creation(unix_nanoseconds: std::num::NonZeroU64) -> O
     (unix_nanoseconds.get() / 100).checked_add(UNIX_EPOCH_FILETIME)
 }
 
-/// One sample's rows and verdict, placed against `run`, the Terminal's settled run, while its exact
-/// anchor is still in the sample.
+/// One sample's rows, read through `proof`, and verdict, placed against `run`, the Terminal's
+/// settled run, while its exact anchor is still in the sample.
 fn evaluate(
     sample: &TerminalProcessInfo,
-    run: Option<&SettledRun>,
+    run: Option<Selected>,
+    proof: Option<&Proof>,
 ) -> (Vec<AgentProcessRow>, AgentSampleVerdict) {
-    let rows = rows(sample, run.and_then(|run| run.proof.as_ref()));
+    let rows = rows(sample, proof);
     let run = run
-        .map(|run| run.run)
         .filter(|run| {
             rows.iter()
                 .any(|row| row.pid == run.pid && row.creation_time == run.created)
@@ -243,7 +329,8 @@ fn evaluate(
 /// The anchor one sample names, placed against `run`, the Terminal's settled run; it only brackets
 /// screen capture, while the identity state alone decides which run Panel reports attribute.
 pub(crate) fn identify(sample: &TerminalProcessInfo, run: Option<&SettledRun>) -> Option<Selected> {
-    selection(evaluate(sample, run).1)
+    let proof = run.and_then(|run| run.proof.as_ref());
+    selection(evaluate(sample, run.map(|run| run.run), proof).1)
 }
 fn selection(verdict: AgentSampleVerdict) -> Option<Selected> {
     match verdict {
@@ -346,8 +433,7 @@ impl SessionCoordinator {
             return false;
         };
         // Discard tracking only, never emit an exit from missing coordinator facts.
-        self.process_samples
-            .retain(|_, s| facts.contains(&s.target));
+        self.retain_process_samples(&facts);
         self.retain_carried_agent_sessions(&facts);
         let key = key(&physical.binding);
         let prior = self.process_samples.get(&key);
@@ -366,21 +452,25 @@ impl SessionCoordinator {
         let tracked = prior.filter(|p| p.target == physical);
         let mut identity =
             tracked.map_or_else(identity::IdentityState::default, |p| p.identity.clone());
-        let settled = tracked.and_then(Sample::settled);
-        let (rows, verdict) = evaluate(sample, settled.as_ref());
+        let settled = identity.run().map(Selected::from);
+        // The proof this generation kept, or the one its predecessor or the replaced Server left,
+        // read only for the settled run's own anchor once a run settled.
+        let kept = match tracked {
+            Some(prior) => prior.proof.clone(),
+            None => self.carried_recognitions.get(&key).cloned(),
+        }
+        .filter(|proof| settled.is_none_or(|run| proof.anchor == run));
+        let (rows, verdict) = evaluate(sample, settled, kept.as_ref());
         let old = prior.and_then(Sample::published);
         let departed = identity
             .observe(started, &rows, verdict, open)
             .filter(|run| run.published)
             .map(Selected::from);
         let retained = identity.published().map(Selected::from);
-        let proof = identity.run().and_then(|run| {
-            Proof::of(
-                sample,
-                Selected::from(run),
-                settled.and_then(|settled| settled.proof),
-            )
-        });
+        let proof = match identity.run() {
+            Some(run) => Proof::of(sample, Selected::from(run), kept),
+            None => kept.filter(|proof| proof.holds_in(sample)),
+        };
         // The sample's own anchor must still be the published run's for screen evidence.
         let selected = selection(verdict).filter(|selected| Some(*selected) == retained);
         let event = if let Some(old) = departed {
@@ -502,6 +592,7 @@ impl SessionCoordinator {
             self.follow_first_terminal_directory(&physical.binding, directory);
         }
         self.bind_carried_agent_session(&physical, retained, identity.result(), sample);
+        self.carried_recognitions.remove(&key);
         self.process_samples.insert(
             key,
             Sample {
@@ -702,6 +793,49 @@ impl SessionCoordinator {
             anchor: self.process_anchor(&physical),
             binding,
         }
+    }
+
+    /// Keeps the samples of each exact Terminal generation `registered` names. A dropped sample's
+    /// proof waits for the next generation of its Terminal, such as after a Worker replacement or
+    /// a Host move, while the Session retains that Terminal in any phase; a Terminal it no longer
+    /// retains keeps none.
+    fn retain_process_samples(&mut self, registered: &[TerminalAgentBinding]) {
+        let carried = &mut self.carried_recognitions;
+        self.process_samples.retain(|key, sample| {
+            if registered.contains(&sample.target) {
+                return true;
+            }
+            if let Some(proof) = sample.proof.take() {
+                carried.insert(key.clone(), proof);
+            }
+            false
+        });
+        let terminals = &self.terminals;
+        carried.retain(|terminal, _| retains(terminals, terminal));
+    }
+
+    /// Takes up the proofs a binding record kept, which the Server that wrote it made, for the
+    /// Terminals this Server adopted from it: each one recognises its anchor for the Terminal's
+    /// first generation here while that anchor reads with the same command line.
+    pub(crate) fn carry_agent_recognitions(&mut self, recorded: &[RecordedAgent]) {
+        self.carried_recognitions
+            .extend(recorded.iter().map(Proof::adopted));
+    }
+
+    /// Every proof this Session holds, as the binding record keeps them: each tracked generation's,
+    /// and each one still waiting for its Terminal's next generation.
+    pub(crate) fn agent_recognitions(&self) -> Vec<RecordedAgent> {
+        let mut proofs: BTreeMap<&(String, String), &Proof> =
+            self.carried_recognitions.iter().collect();
+        proofs.extend(
+            self.process_samples
+                .iter()
+                .filter_map(|(key, sample)| Some((key, sample.proof.as_ref()?))),
+        );
+        proofs
+            .into_iter()
+            .map(|(key, proof)| proof.recorded(key))
+            .collect()
     }
 
     /// The settled run of the Terminal `target` names, which screen capture places its samples
@@ -906,6 +1040,7 @@ impl SessionCoordinator {
         use orchbee_server::WorkbenchTerminalInvariantError as Invalid;
         let Some(workbench) = self.workbench.as_ref() else {
             self.process_samples.clear();
+            self.carried_recognitions.clear();
             self.terminal_observations.clear();
             self.carried_agent_sessions.clear();
             return Ok(ProcessObservationScan {
@@ -954,8 +1089,7 @@ impl SessionCoordinator {
                 return Err(Invalid);
             }
         }
-        self.process_samples
-            .retain(|_, s| retained.contains(&s.target));
+        self.retain_process_samples(&retained);
         self.terminal_observations
             .retain(|_, s| retained.contains(&s.physical));
         self.retain_carried_agent_sessions(&retained);

@@ -17,13 +17,13 @@ use orchbee_workbench_protocol::{WorkbenchMachineId, WorkbenchRevision};
 
 use super::{SessionCoordinator, presentation_binding};
 use crate::{
-    binding_record::{Capture, RecordedNode, RecordedNodeStop, RecordedTerminal},
+    binding_record::{Capture, RecordedAgent, RecordedNode, RecordedNodeStop, RecordedTerminal},
     terminal_coordinator::{RecordedBinding, RecordedState, WorkerPlacement},
 };
 
 /// Everything the binding record says that can change while the Session runs, short of what a
-/// terminal fixed at creation: the Workbench revision covers the Presentations, and each settled
-/// binding and Close in flight covers the rest.
+/// terminal fixed at creation: the Workbench revision covers the Presentations, each settled
+/// binding and Close in flight covers the bindings, and the Agent recognitions cover themselves.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct BindingObservation {
     revision: Option<WorkbenchRevision>,
@@ -34,6 +34,7 @@ pub(crate) struct BindingObservation {
         TerminalId,
         WorkbenchTabCloseInFlight,
     )>,
+    agents: Vec<RecordedAgent>,
 }
 
 impl SessionCoordinator {
@@ -49,6 +50,7 @@ impl SessionCoordinator {
                 .as_ref()
                 .map(WorkbenchAuthority::terminal_tab_closes_in_flight)
                 .unwrap_or_default(),
+            agents: self.agent_recognitions(),
         }
     }
 
@@ -147,6 +149,7 @@ impl SessionCoordinator {
             next_identity: self.terminals.next_identity(),
             terminals: terminals_of(worker_id),
             nodes,
+            agents: self.agent_recognitions(),
         }
     }
 }

@@ -5,13 +5,19 @@
 //! version 1, an `extensions` object written back unchanged, read by two installed versions at
 //! once, never restored from a backup. A reader that cannot use a record treats it as absent. The
 //! Session's remote nodes and their terminals ride in `extensions` under `nodes`, which this build
-//! reads and writes; a `nodes` member it cannot use reads as no node.
+//! reads and writes; a `nodes` member it cannot use reads as no node. The Agent recognitions the
+//! writer proved ride there under `agents` the same way: each names a terminal, the process its
+//! Agent runs as by identifier and creation time, the provider, the image that named it, and the
+//! SHA-256 digest of that process's command line, so an adopting Server keeps recognising an Agent
+//! whose image an updater renamed while that process reads with the same command line. An `agents`
+//! member this build cannot use reads as none.
 
 use std::{
     collections::BTreeSet,
     num::{NonZeroU32, NonZeroU64},
 };
 
+use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_capability_node_protocol::{
     AdoptBinding, AdoptBindingState, AdoptCloseInFlight, AdoptHostProcess, HostCreationId,
     HostEpoch, HostTerminalId, HostTerminalIdentity, LifecycleStepOrdinal, OperationId,
@@ -35,6 +41,8 @@ const MAXIMUM_TERMINALS: usize = crate::terminal_coordinator::MAXIMUM_TERMINAL_B
 const ADOPTION_IDENTITY_MARGIN: u128 = 1 << 64;
 /// The `extensions` member that holds the Session's remote nodes.
 const NODES: &str = "nodes";
+/// The `extensions` member that holds the Agent recognitions the writer proved.
+const AGENTS: &str = "agents";
 
 /// One binding record.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -50,8 +58,25 @@ pub(crate) struct BindingRecord {
     pub(crate) terminals: Vec<RecordedTerminal>,
     /// The Session's remote nodes, kept in `extensions` under `nodes`.
     pub(crate) nodes: Vec<RecordedNode>,
+    /// The Agent recognitions the writer proved, kept in `extensions` under `agents`.
+    pub(crate) agents: Vec<RecordedAgent>,
     /// Members a later release added, kept unread and written back unchanged.
     pub(crate) extensions: serde_json::Map<String, serde_json::Value>,
+}
+
+/// One Agent recognition the writer proved: the terminal it was proved in, by the Worker id and
+/// product Terminal ID its Presentation binding names, the process the Agent runs as on that
+/// terminal's machine, the provider, the image that named it, and the SHA-256 digest of the
+/// process's command line as its Host reported it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct RecordedAgent {
+    pub(crate) worker_id: String,
+    pub(crate) terminal_id: String,
+    pub(crate) pid: u32,
+    pub(crate) creation_time: u64,
+    pub(crate) provider: AgentReportProvider,
+    pub(crate) image: String,
+    pub(crate) command_line: [u8; 32],
 }
 
 /// A Host the recorded terminals run in.
@@ -202,6 +227,8 @@ pub(crate) struct Capture {
     pub(crate) terminals: Vec<RecordedTerminal>,
     /// Each remote node that holds a settled terminal of the Session.
     pub(crate) nodes: Vec<RecordedNode>,
+    /// The Agent recognitions the coordinator proved.
+    pub(crate) agents: Vec<RecordedAgent>,
 }
 
 impl Capture {
@@ -240,6 +267,7 @@ impl BindingRecord {
             next_identity,
             mut terminals,
             nodes,
+            agents,
         } = capture;
         let known: Vec<HostEpoch> = hosts.iter().filter_map(|host| host.epoch).collect();
         let mut others = terminals
@@ -276,6 +304,7 @@ impl BindingRecord {
                 hosts,
                 terminals,
                 nodes,
+                agents,
                 extensions,
             },
             mixed,
@@ -288,14 +317,15 @@ impl BindingRecord {
         self.next_identity.checked_add(ADOPTION_IDENTITY_MARGIN)
     }
 
-    /// The same record without the explicit programs the terminals launched, which are the only
-    /// large members; a record over the bound is written this way.
-    pub(crate) fn without_launch_selections(&self) -> Self {
+    /// The same record without the explicit programs the terminals launched and the Agent
+    /// recognitions, which are the only large members; a record over the bound is written this way.
+    pub(crate) fn without_large_members(&self) -> Self {
         let mut record = self.clone();
         let nodes = record.nodes.iter_mut().flat_map(|node| &mut node.terminals);
         for terminal in record.terminals.iter_mut().chain(nodes) {
             terminal.launch_selection = None;
         }
+        record.agents.clear();
         record
     }
 }
@@ -327,6 +357,21 @@ struct Stored {
     next_identity: String,
     hosts: Vec<StoredHost>,
     terminals: Vec<StoredTerminal>,
+}
+
+/// An Agent recognition, as `extensions` holds it under `agents`.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredAgent {
+    worker_id: String,
+    terminal_id: String,
+    pid: u32,
+    creation_time: u64,
+    /// The provider's native id.
+    provider: String,
+    image: String,
+    /// The hexadecimal SHA-256 digest of the command line.
+    command_line: String,
 }
 
 /// A remote node, as `extensions` holds it under `nodes`.
@@ -451,6 +496,12 @@ impl From<&BindingRecord> for Stored {
         {
             extensions.insert(NODES.to_owned(), nodes);
         }
+        let agents: Vec<StoredAgent> = record.agents.iter().map(StoredAgent::from).collect();
+        if !agents.is_empty()
+            && let Ok(agents) = serde_json::to_value(agents)
+        {
+            extensions.insert(AGENTS.to_owned(), agents);
+        }
         Self {
             version: VERSION,
             extensions,
@@ -471,6 +522,50 @@ impl From<&BindingRecord> for Stored {
             terminals: record.terminals.iter().map(StoredTerminal::from).collect(),
         }
     }
+}
+
+impl From<&RecordedAgent> for StoredAgent {
+    fn from(agent: &RecordedAgent) -> Self {
+        Self {
+            worker_id: agent.worker_id.clone(),
+            terminal_id: agent.terminal_id.clone(),
+            pid: agent.pid,
+            creation_time: agent.creation_time,
+            provider: agent.provider.native_provider_id().to_owned(),
+            image: agent.image.clone(),
+            command_line: agent
+                .command_line
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect(),
+        }
+    }
+}
+
+impl StoredAgent {
+    fn admit(self) -> Option<RecordedAgent> {
+        identity(&self.worker_id)?;
+        identity(&self.terminal_id)?;
+        Some(RecordedAgent {
+            provider: AgentReportProvider::from_native_provider_id(&self.provider)?,
+            command_line: digest(&self.command_line)?,
+            image: (!self.image.is_empty()).then_some(self.image)?,
+            worker_id: self.worker_id,
+            terminal_id: self.terminal_id,
+            pid: self.pid,
+            creation_time: self.creation_time,
+        })
+    }
+}
+
+/// The Agent recognitions `agents` names, or `None` when this build cannot use them: a shape it
+/// does not know, more than the bound, or one it cannot read.
+fn admit_agents(agents: serde_json::Value) -> Option<Vec<RecordedAgent>> {
+    let stored: Vec<StoredAgent> = serde_json::from_value(agents).ok()?;
+    if stored.len() > MAXIMUM_TERMINALS {
+        return None;
+    }
+    stored.into_iter().map(StoredAgent::admit).collect()
 }
 
 impl From<&RecordedNode> for StoredNode {
@@ -568,6 +663,7 @@ impl From<&RecordedTerminal> for StoredTerminal {
 impl Stored {
     fn admit(mut self) -> Option<BindingRecord> {
         let nodes = self.extensions.remove(NODES);
+        let agents = self.extensions.remove(AGENTS);
         if self.version != VERSION
             || self.hosts.len() > MAXIMUM_HOSTS
             || self.terminals.len() > MAXIMUM_TERMINALS
@@ -611,6 +707,7 @@ impl Stored {
             hosts,
             terminals,
             nodes: Vec::new(),
+            agents: agents.and_then(admit_agents).unwrap_or_default(),
             extensions: self.extensions,
         })?;
         record.nodes = nodes
@@ -836,6 +933,22 @@ fn identity(text: &str) -> Option<[u8; 16]> {
     }
     let value = u128::from_str_radix(text, 16).ok()?;
     (value != 0).then_some(value.to_be_bytes())
+}
+
+/// A SHA-256 digest written as exactly 64 lowercase hexadecimal digits.
+fn digest(text: &str) -> Option<[u8; 32]> {
+    if text.len() != 64
+        || !text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return None;
+    }
+    let mut bytes = [0; 32];
+    for (at, byte) in bytes.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(text.get(at * 2..at * 2 + 2)?, 16).ok()?;
+    }
+    Some(bytes)
 }
 
 fn distinct<T: Ord>(mut values: impl Iterator<Item = T>) -> bool {

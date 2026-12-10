@@ -296,8 +296,12 @@ anchor can be named. The state turns verdicts into one result: `agent` with grad
   last named the run's provider while it stays readable with the same command line, though its
   image no longer names it: an updater may rename the file a running Agent runs from to a form no
   registry entry lists, and exec, the only way one process runs another program, replaces its
-  command line. A new identity state, after a Server restart, a Worker replacement or a Host move,
-  recognises a running Agent only by what its process shows then.
+  command line. That proof outlives the identity state: a Worker replacement or a Host move hands it
+  to the Terminal's next generation, and the
+  [binding record](workbench-checkpoint.md#binding-record) to a Server that adopts the Terminal,
+  where it names the Agent only while the same anchor reads with the same command line, so the run
+  settles there again. An Agent proven by a Server that wrote no proof, or in a record written
+  without them over its bound, is recognised only by what its process shows.
 - Hand-off: when the anchor departs and the outermost candidate is a same-provider descendant whose
   nearest departed ancestor is that anchor, the run moves to it.
 - Ambiguity: while the anchor lives, a sibling candidate or an unresolved row outside the anchor's

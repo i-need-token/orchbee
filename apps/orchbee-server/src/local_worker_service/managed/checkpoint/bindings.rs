@@ -37,7 +37,7 @@ pub(in crate::local_worker_service::managed) struct Writer {
     due: Option<Instant>,
     /// The failure last reported, so one that repeats is reported once.
     reported: Option<(&'static str, String)>,
-    /// Whether a record over the bound was already reported as written without launch selections.
+    /// Whether a record over the bound was already reported as written without its large members.
     reported_bound: bool,
 }
 
@@ -224,8 +224,8 @@ impl Writer {
         self.publish(&record)
     }
 
-    /// Publishes `record`, without its launch selections when it is over the bound, unless the
-    /// last publication wrote the same bytes.
+    /// Publishes `record`, without its launch selections and Agent recognitions when it is over the
+    /// bound, unless the last publication wrote the same bytes.
     fn publish(&mut self, record: &BindingRecord) -> Wrote {
         let bytes = match binding_record::encode(record) {
             Some(bytes) => bytes,
@@ -233,10 +233,10 @@ impl Writer {
                 if !self.reported_bound {
                     self.reported_bound = true;
                     eprintln!(
-                        "orchbee-server diagnostic component=checkpoint operation=bindings stage=bound cause=launch-selections-dropped"
+                        "orchbee-server diagnostic component=checkpoint operation=bindings stage=bound cause=large-members-dropped"
                     );
                 }
-                match binding_record::encode(&record.without_launch_selections()) {
+                match binding_record::encode(&record.without_large_members()) {
                     Some(bytes) => bytes,
                     None => {
                         return self.unwritable("bound", &io::ErrorKind::FileTooLarge.into());

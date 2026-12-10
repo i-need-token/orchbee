@@ -841,6 +841,40 @@ mod process_samples {
         }
         assert_eq!(observe(&mut session, &sample, held, Idle), Unknown);
     }
+    /// A Server that adopts a Session from its predecessor's binding record keeps recognising an
+    /// Agent the predecessor proved, though an updater renamed the file it runs from, while the same
+    /// process reads with the same command line; a new command line, or another process with the
+    /// same identifier, proves nothing.
+    #[test]
+    fn an_adopting_server_keeps_recognising_a_renamed_agent_its_predecessor_proved() {
+        use crate::binding_record::{BindingRecord, decode, encode};
+        let (mut first, target, sample) = fixture();
+        let now = Instant::now();
+        for at in [now, now + SETTLE] {
+            assert!(first.observe_host_process(target, &sample, at, at));
+        }
+        assert_eq!(read(&mut first).1.agent.as_deref(), Some("claude"));
+        let capture = first.binding_capture(target.worker.worker_id);
+        let record = BindingRecord::assemble([7; 16], capture, &[], serde_json::Map::new()).0;
+        let record = decode(&encode(&record).unwrap()).unwrap();
+        let adopted = |change: fn(&mut TerminalProcess)| {
+            let (mut second, target, mut sample) = fixture();
+            second.carry_agent_recognitions(&record.agents);
+            sample.processes[1].image = Some("C:/tools/claude.exe.1796449358063728300.old".into());
+            change(&mut sample.processes[1]);
+            let later = now + Duration::from_secs(5);
+            for at in [later, later + SETTLE] {
+                assert!(second.observe_host_process(target, &sample, at, at));
+            }
+            read(&mut second).1.agent
+        };
+        assert_eq!(adopted(|_| {}).as_deref(), Some("claude"));
+        assert_eq!(
+            adopted(|process| process.command_line = Some("claude.exe --continue".into())),
+            None
+        );
+        assert_eq!(adopted(|process| process.creation_time += 1), None);
+    }
     #[test]
     fn screen_grace_idle_hold_missing_samples_and_generation_reset() {
         use crate::agent_screen::Detection;
