@@ -223,6 +223,7 @@ fn serve_until_adopted(
                     failed: false,
                 };
                 let mut found = Vec::with_capacity(target.slots().len());
+                let mut unregistered = 0;
                 for slot in target.slots() {
                     let channel = host::Channel {
                         server,
@@ -231,10 +232,16 @@ fn serve_until_adopted(
                         deadline: arrived + ADOPTION_BUDGET,
                     };
                     match adopt_slot(slot, cohort, runtime, channel, &mut keeper, &bindings) {
-                        Ok(Some(adopted)) => found.push(adopted),
-                        Ok(None) => {}
+                        Ok(Taken::Host(adopted)) => found.push(*adopted),
+                        Ok(Taken::Freed) => {}
+                        Ok(Taken::Unregistered) => unregistered += 1,
                         Err(failed) => return Err(adoption.fail(failed)),
                     }
+                }
+                // No slot registers a Host, so the Host the bindings name is gone, as it is when
+                // the target names only the slot it ran in.
+                if unregistered == target.slots().len() {
+                    return Err(adoption.fail(no_host_runs()));
                 }
                 // Every Host the target named ended on its own, and with it every terminal.
                 if found.is_empty() {
@@ -247,13 +254,23 @@ fn serve_until_adopted(
     }
 }
 
+/// What one slot of an adoption target came to.
+enum Taken {
+    /// Its Host, adopted, or recovered into a recovery Host.
+    Host(Box<Found>),
+    /// A Host whose slot is freed: on Windows one that refused this Worker as `stopping` and then
+    /// ended, and on every platform one that ended on its own while it held nothing a person can
+    /// reach, as an empty Host ends with the Worker before this one.
+    Freed,
+    /// A slot that names no process, in which this Worker's record registers no Host.
+    Unregistered,
+}
+
 /// Adopts the Host in one slot of the target, or recovers the terminals of one
 /// that ended into a recovery Host this Worker starts in that slot: for a recovery target, or for a
-/// target that names no Host process, as a remote node's Server, which cannot read the node's record,
-/// sends one, when this Worker's record shows the Host gone while the Session's Keeper runs. `None`
-/// names a Host whose slot is freed: on Windows one that refused this Worker as `stopping` and then
-/// ended, and on every platform one that ended on its own while it held nothing a person can reach,
-/// as an empty Host ends with the Worker before this one.
+/// target that names no Host process, as a remote node's Server, which cannot read the node's
+/// record, sends for every slot, when this Worker's record shows the Host gone while the Session's
+/// Keeper runs.
 fn adopt_slot(
     slot: &orchbee_capability_node_protocol::AdoptHostSlot,
     cohort: &Cohort,
@@ -261,7 +278,7 @@ fn adopt_slot(
     channel: host::Channel<'_>,
     keeper: &mut KeeperAdoption<'_>,
     bindings: &[orchbee_capability_node_protocol::AdoptBinding],
-) -> Result<Option<Found>, host::Failed> {
+) -> Result<Taken, host::Failed> {
     let refused = |error: &str| host::Failed {
         failure: AdoptHostFailure::HostRefused,
         restarts: 0,
@@ -280,30 +297,35 @@ fn adopt_slot(
                 drain: Rc::clone(&channel.drain),
                 deadline: channel.deadline,
             };
-            let recorded = match process {
-                Some(process) => Ok(Some(process)),
-                None => recorded_host(runtime, host_slot),
+            // A slot that names no process takes the Host this Worker's record registers there,
+            // with the epoch that Host recorded.
+            let (recorded, epoch) = match process {
+                Some(process) => (Ok(Some(process)), slot.epoch),
+                None => match recorded_host(runtime, host_slot) {
+                    Some(recorded) => (recorded.process, slot.epoch.or(recorded.epoch)),
+                    None => return Ok(Taken::Unregistered),
+                },
             };
             let named = Named {
                 process: recorded.as_ref().ok().copied().flatten(),
                 gone: recorded.is_err(),
             };
             let adopted = recorded
-                .and_then(|process| adopt_host(runtime, host_slot, process, slot.epoch, channel));
+                .and_then(|process| adopt_host(runtime, host_slot, process, epoch, channel));
             match adopted {
                 Err(lost)
-                    if named.ended_unbound(
-                        runtime, host_slot, &lost, slot.epoch, bindings, deadline,
-                    ) && free_empty(
-                        runtime,
-                        host_slot,
-                        named.process,
-                        slot.epoch,
-                        keeper,
-                        bindings,
-                    ) =>
+                    if named
+                        .ended_unbound(runtime, host_slot, &lost, epoch, bindings, deadline)
+                        && free_empty(
+                            runtime,
+                            host_slot,
+                            named.process,
+                            epoch,
+                            keeper,
+                            bindings,
+                        ) =>
                 {
-                    return Ok(None);
+                    return Ok(Taken::Freed);
                 }
                 Err(gone) if process.is_none() && gone.failure == AdoptHostFailure::HostGone => {
                     // The Keeper kept the lost Host's programs; one that runs but cannot be adopted
@@ -311,9 +333,11 @@ fn adopt_slot(
                     // terminals afresh beside it.
                     if let Some(held) = keeper.adopted() {
                         return super::recovery::recover(
-                            cohort, runtime, host_slot, held, slot.epoch, bindings, recovery,
+                            cohort, runtime, host_slot, held, epoch, bindings, recovery,
                         )
-                        .map(|recovered| Some(Found::recovered(host_slot, recovered)));
+                        .map(|recovered| {
+                            Taken::Host(Box::new(Found::recovered(host_slot, recovered)))
+                        });
                     }
                     return Err(if keeper.failed {
                         host::Failed {
@@ -326,7 +350,7 @@ fn adopt_slot(
                     });
                 }
                 Ok(Some(found)) => Ok(Found::adopted(host_slot, found)),
-                Ok(None) => return Ok(None),
+                Ok(None) => return Ok(Taken::Freed),
                 Err(failed) => Err(failed),
             }
         }
@@ -335,7 +359,7 @@ fn adopt_slot(
             if keeper.named.is_some()
                 && free_empty(runtime, host_slot, None, slot.epoch, keeper, bindings)
             {
-                return Ok(None);
+                return Ok(Taken::Freed);
             }
             let held = if keeper.named.is_some() {
                 keeper.adopted()
@@ -360,9 +384,10 @@ fn adopt_slot(
         }
     }?;
     if matches!(slot.kind, AdoptHostKind::Host { .. }) {
-        return with_keeper(found, keeper, keeper_channel, bindings).map(Some);
+        return with_keeper(found, keeper, keeper_channel, bindings)
+            .map(|found| Taken::Host(Box::new(found)));
     }
-    Ok(Some(found))
+    Ok(Taken::Host(Box::new(found)))
 }
 
 /// Adopts the Host in `slot`, the process `named`: the one the target names, or the one this
@@ -389,20 +414,28 @@ fn adopt_host(
     }
 }
 
-/// The Host process this Worker's runtime record registers in `slot`, for a target that names
-/// none, as a remote node's Server, which cannot read the node's record, sends it. A slot whose
-/// Host is gone, or never ran, fails the adoption as `host-gone`; a record that cannot be read
-/// leaves verification to refuse as it would without one.
-fn recorded_host(
-    runtime: &Path,
-    slot: HostSlot,
-) -> Result<Option<orchbee_capability_node_protocol::AdoptHostProcess>, host::Failed> {
+/// What this Worker's runtime record registers in `slot`, for a target that names no process, as a
+/// remote node's Server, which cannot read the node's record, sends for every slot: `None` when no
+/// Host was started there or its slot was freed, and otherwise the Host's process with the epoch it
+/// recorded. A Host that is gone, or never ran, fails the adoption as `host-gone`; a record that
+/// cannot be read leaves verification to refuse as it would without one.
+fn recorded_host(runtime: &Path, slot: HostSlot) -> Option<Recorded> {
     use orchbee_local_runtime::HostPresence;
-    let presence = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
+    let Some(recorded) = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
         .ok()
-        .and_then(|root| orchbee_local_runtime::recorded_host(&root, runtime, slot).ok());
-    match presence {
-        Some(HostPresence::Running(Some((pid, creation)))) => Ok(std::num::NonZeroU32::new(pid)
+        .and_then(|root| orchbee_local_runtime::recorded_host(&root, runtime, slot).ok())
+    else {
+        return Some(Recorded {
+            process: Ok(None),
+            epoch: None,
+        });
+    };
+    let epoch = recorded
+        .epoch
+        .and_then(|epoch| orchbee_capability_node_protocol::HostEpoch::from_bytes(epoch).ok());
+    let process = match recorded.presence {
+        HostPresence::NotStarted => return None,
+        HostPresence::Running(Some((pid, creation))) => Ok(std::num::NonZeroU32::new(pid)
             .zip(NonZeroU64::new(creation))
             .map(|(process_id, creation_time)| {
                 orchbee_capability_node_protocol::AdoptHostProcess {
@@ -410,14 +443,25 @@ fn recorded_host(
                     creation_time,
                 }
             })),
-        Some(HostPresence::NotStarted | HostPresence::Spawning | HostPresence::Gone) => {
-            Err(host::Failed {
-                failure: AdoptHostFailure::HostGone,
-                restarts: 0,
-                error: "no Host runs in the slot".into(),
-            })
-        }
-        Some(HostPresence::Running(None) | HostPresence::Unknown) | None => Ok(None),
+        HostPresence::Spawning | HostPresence::Gone => Err(no_host_runs()),
+        HostPresence::Running(None) | HostPresence::Unknown => Ok(None),
+    };
+    Some(Recorded { process, epoch })
+}
+
+/// The Host process a record registers in a slot, `host-gone` when that Host is gone, with the
+/// epoch it recorded.
+struct Recorded {
+    process: Result<Option<orchbee_capability_node_protocol::AdoptHostProcess>, host::Failed>,
+    epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
+}
+
+/// The adoption's failure when a slot it names runs no Host.
+fn no_host_runs() -> host::Failed {
+    host::Failed {
+        failure: AdoptHostFailure::HostGone,
+        restarts: 0,
+        error: "no Host runs in the slot".into(),
     }
 }
 

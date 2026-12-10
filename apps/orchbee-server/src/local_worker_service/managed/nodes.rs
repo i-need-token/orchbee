@@ -39,7 +39,7 @@ mod naming;
 
 use naming::Reading;
 
-use super::replacement::{Adoption, Class, adoptable, send_pages};
+use super::replacement::{Adoption, Class, send_pages};
 use crate::{
     fault_records::io_token,
     local_terminal_service::{
@@ -1369,20 +1369,24 @@ fn began_serving(life: &Mutex<ChannelLife>, worker: WorkerPlacement) -> bool {
     })
 }
 
-/// What a node's next Worker adopts of `bindings`, the terminals the Worker before it served: the
-/// Host in the first slot, the only one a node's Worker starts, or nothing when no terminal is
-/// left to adopt.
+/// What a node's next Worker adopts of `bindings`, the terminals the Worker before it served:
+/// every Host the node registers, which only that Worker can read, so every slot is named with no
+/// process and no epoch, or nothing when no terminal is left to adopt. A node's Worker after this
+/// computer's update holds the older Host its predecessor ran beside its own, in another slot.
 fn node_target(bindings: Vec<AdoptBinding>) -> (AdoptHostTarget, Vec<AdoptBinding>) {
     if bindings.is_empty() {
         return (AdoptHostTarget::none(), bindings);
     }
-    let slot = AdoptHostSlot {
-        slot: HostSlot::FIRST.index(),
-        kind: AdoptHostKind::Host { process: None },
-        epoch: None,
-    };
-    match AdoptHostTarget::new(vec![slot], None) {
-        Ok(target) => adoptable(target, bindings),
+    let slots = HostSlot::ALL
+        .into_iter()
+        .map(|slot| AdoptHostSlot {
+            slot: slot.index(),
+            kind: AdoptHostKind::Host { process: None },
+            epoch: None,
+        })
+        .collect();
+    match AdoptHostTarget::new(slots, None) {
+        Ok(target) => (target, bindings),
         Err(_) => (AdoptHostTarget::none(), Vec::new()),
     }
 }

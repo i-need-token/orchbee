@@ -490,8 +490,10 @@ the hub answers that connect `disabled-machine`, so a terminal there is
 [refused](docs/workspace-terminal-directory.md#remote-nodes) without connecting it, and the next
 attempt waits until the machine reads `online`, which someone's Connect or `orchbee machine connect`
 brings, or 5 minutes in case the hub's notices ended. The node's next Worker, which connects with
-the same Worker ID, adopts the Host in the first slot, the only one a node's Worker starts, with the
-bindings its predecessor settled and the epoch they share, and moved ones are rebound. A Host gone
+the same Worker ID, adopts every Host the node's record registers, which only that Worker reads, so
+the Server names every slot with no process; after this computer's update those can be the older
+Host its predecessor adopted and the one that predecessor started. It adopts them with the bindings
+its predecessor settled, and moved ones are rebound. A Host gone
 while the node's record names a running Keeper, which kept that Host's programs, is recovered
 there as a local Host is: the Worker adopts that Keeper and
 [recovers those programs](../orchbee-worker/README.md#replacement-adoption) into a recovery Host in

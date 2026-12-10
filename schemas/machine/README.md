@@ -400,8 +400,8 @@ connection between that Worker and the Session's Server.
   detached from the `ssh` connection as `ensure-session` starts a Server, and sends `accept` once
   that Worker connected to it. A Worker of the node that still serves an earlier channel is ended first: a Session's Server
   holds one `node` channel per machine, so the earlier channel's link is gone or going. The node's
-  Terminal Host keeps its terminals throughout, and the new Worker adopts it. A reset leaves the
-  node's terminals as they were.
+  Terminal Hosts keep their terminals throughout, and the new Worker adopts each of them. A reset
+  leaves the node's terminals as they were.
 - **Relay.** The helper relays bytes unread in both directions. They are a Worker connection of
   the [local Worker protocol](../../crates/local-worker-protocol/README.md): the Worker's
   handshake, which the Session's Server answers through the hub, and then the

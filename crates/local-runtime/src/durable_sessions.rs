@@ -709,9 +709,9 @@ pub(crate) fn recorded_keepers(
 }
 
 /// What the Active generation of the Session or remote node at `runtime` holds in Host `slot` now,
-/// observed as [`RetainedSessionRecord::hosts`] observes it. The Worker that adopts that Host reads
-/// it when its Server named no process, as a remote node's Server, which cannot read the node's
-/// record, does.
+/// observed as [`RetainedSessionRecord::hosts`] observes it, with the epoch its Host recorded. The
+/// Worker that adopts that Host reads it when its Server named no process, as a remote node's
+/// Server, which cannot read the node's record, does.
 ///
 /// # Errors
 ///
@@ -721,17 +721,19 @@ pub fn recorded_host(
     root: &DataRoot,
     runtime: &Path,
     slot: crate::HostSlot,
-) -> io::Result<HostPresence> {
+) -> io::Result<HostSlotPresence> {
     let (directory, scope) =
         Directory::of_runtime(root, runtime)?.ok_or(io::ErrorKind::NotFound)?;
     let active = directory.read(scope)?.ok_or(io::ErrorKind::NotFound)?;
     if active.lifecycle != Lifecycle::Active || !active.uses_runtime(runtime) {
         return Err(io::ErrorKind::InvalidData.into());
     }
-    role_presence(
-        &active,
-        crate::process_registration::ProcessRole::Host(slot),
-    )
+    let role = crate::process_registration::ProcessRole::Host(slot);
+    Ok(HostSlotPresence {
+        slot,
+        presence: role_presence(&active, role)?,
+        epoch: active.processes.registration(role).epoch(),
+    })
 }
 
 /// Whether the Active generation of the Session or remote node at `runtime` names `worker` as its

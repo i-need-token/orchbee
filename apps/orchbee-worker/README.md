@@ -267,14 +267,15 @@ Server still serves.
 The last page is answered within 18 seconds of its arrival, inside the Server's 20-second window:
 
 - A target with no slot is answered `Adopted` with no counts, and the Worker continues in the lazy
-  loop above. On Windows the Worker adopts every slot the target names, each as below, and the first
-  that fails fails the adoption; on macOS and Linux a target naming a slot other than the first is
-  `host-refused`.
+  loop above. The Worker adopts every slot the target names, each as below, and the first that fails
+  fails the adoption.
 - For a Host, the Worker dials the endpoint of its slot. A slot that names no process takes the one
-  the Worker's own runtime record registers there, as a remote node's Server, which cannot read the
-  node's record, sends it. A slot that names no process and whose Host is gone, by that record or,
-  on macOS and Linux, by the Host lock, is recovered as a `Recovery` slot below, from the running
-  Keeper the record names; it is `recovery-failed` when that Keeper cannot be adopted, and
+  the Worker's own runtime record registers there, with the epoch that Host recorded, as a remote
+  node's Server, which cannot read the node's record, names every slot; a slot the record registers
+  no Host in is passed over, and a target whose every slot is passed over is `host-gone`, as the
+  Host its bindings name is gone. A slot that names no process and whose Host is gone, by that
+  record or, on macOS and Linux, by the Host lock, is recovered as a `Recovery` slot below, from the
+  running Keeper the record names; it is `recovery-failed` when that Keeper cannot be adopted, and
   `host-gone` when the record names none. Windows opens the recorded process by ID, requires it
   alive with the recorded creation time, keeps its handle, and after the dial requires the pipe's
   server process to be that process.
