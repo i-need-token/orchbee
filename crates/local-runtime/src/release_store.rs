@@ -182,6 +182,16 @@ pub fn cohort_disappears(directory: &Path) -> bool {
             .is_some_and(|mount| mount.is_absolute() && directory.starts_with(mount))
 }
 
+/// The root of the store whose version folder holds `executable`; none for a program anywhere else.
+/// A process started from a store version serves that store, whatever store the environment names:
+/// the fallback recorder records there and the automatic helper stages there.
+pub fn release_store_of(executable: &Path) -> Option<PathBuf> {
+    let directory = executable.parent()?;
+    is_release_version_directory(directory)
+        .then(|| Some(directory.parent()?.parent()?.to_path_buf()))
+        .flatten()
+}
+
 /// Whether `directory` has the shape of a store version folder: its parent is named `versions`, in
 /// any letter case as Windows resolves it, and its own name is a version name. Any store's version
 /// folders qualify, whatever its root.

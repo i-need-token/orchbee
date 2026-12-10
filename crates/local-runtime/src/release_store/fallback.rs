@@ -320,13 +320,9 @@ impl FallbackRecorder {
     /// The recorder for the store `executable` runs from, so a process outside a store version
     /// folder records nothing.
     pub fn for_executable(executable: &Path) -> Option<Self> {
-        let directory = executable.parent()?;
-        if !super::is_release_version_directory(directory) {
-            return None;
-        }
         Some(Self {
-            root: directory.parent()?.parent()?.to_owned(),
-            version: directory.file_name()?.to_str()?.to_owned(),
+            root: super::release_store_of(executable)?,
+            version: executable.parent()?.file_name()?.to_str()?.to_owned(),
         })
     }
 

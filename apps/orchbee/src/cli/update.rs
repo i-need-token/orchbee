@@ -774,7 +774,7 @@ fn update_release(
         state: &environment,
         feed_source: feed_source(),
         keys: signature::TRUSTED_KEYS,
-        install_root: platform::install_root().map_err(|_| Error::InstallLocation),
+        install_root: run_root(mode).map_err(|_| Error::InstallLocation),
         loopback: LOOPBACK,
         mode,
         probe: install::version_probe,
@@ -783,6 +783,18 @@ fn update_release(
         announce,
     };
     engine::run(&inputs, context, report)
+}
+
+/// The store a run updates: for the automatic helper, the store whose version folder it runs from,
+/// as the Session Server that starts it and the fallback recorder find it, so a Session started from
+/// a shell that names another `ORCHBEE_INSTALL_DIR` still stages into its own store; otherwise, and
+/// for a helper outside every store, the store the environment names.
+fn run_root(mode: engine::RunMode) -> io::Result<PathBuf> {
+    let own = (mode == engine::RunMode::Stage)
+        .then(|| orchbee_local_runtime::current_executable().ok())
+        .flatten()
+        .and_then(|executable| orchbee_local_runtime::release_store_of(&executable));
+    own.map_or_else(platform::install_root, Ok)
 }
 
 /// Writes `text` on standard error at once, in every output format, while the run goes on; a

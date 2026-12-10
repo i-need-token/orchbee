@@ -51,8 +51,8 @@ pub use release_store::{
     RELEASE_POINTER_LIMIT, RELEASE_READY, RELEASE_VERSIONS, ReadyRecord, ReadyRelease, Recorded,
     StoreStanding, VersionHeld, WINDOW_STORE, activation_text, active_release, cohort_disappears,
     complete_move, follow_fallback, follow_window, held_versions, is_release_version_directory,
-    ready_release, record_event, release_store_root, store_standing, window_after_fallback,
-    window_of_cohort,
+    ready_release, record_event, release_store_of, release_store_root, store_standing,
+    window_after_fallback, window_of_cohort,
 };
 #[cfg(unix)]
 pub use release_store::{
