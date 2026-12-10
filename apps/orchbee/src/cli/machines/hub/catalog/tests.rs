@@ -74,6 +74,50 @@ fn reread_catalog_that_reuses_draft_id_for_another_target_drops_draft_and_forget
 }
 
 #[test]
+fn reread_catalog_that_saves_draft_as_managed_makes_it_follow_the_hub() {
+    let draft_id = id("33333333333333333333333333333333");
+    let Kind::Ssh(route) = ssh("dev@host.invalid", "default") else {
+        unreachable!()
+    };
+    let mut machines = Machines::empty();
+    machines.add_draft(Machine::draft(draft_id.clone(), route, 7));
+    let next = Machines {
+        revision: Count::new(1).expect("valid revision"),
+        entries: vec![
+            Machine::new(draft_id.clone(), ssh("dev@host.invalid", "default")).following(true),
+        ],
+        order: 1,
+    };
+    let followed = ProductVersion::new("999.0.0").expect("valid version");
+    let following = Conditions {
+        follow: Some(Arc::new(Offers::new(
+            followed.clone(),
+            BTreeMap::new(),
+            false,
+            true,
+        ))),
+        ..conditions()
+    };
+
+    let outcome = machines.replace(next, &following, &mut Serials::default());
+
+    let saved = outcome
+        .events
+        .iter()
+        .find_map(|event| match event {
+            Event::Machine(event) if event.machine == draft_id => Some(event),
+            _ => None,
+        })
+        .expect("the saved draft is reported to every watcher");
+    assert!(!saved.draft);
+    assert_eq!(
+        saved.follow.as_ref().map(|follow| &follow.version),
+        Some(&followed),
+        "a draft the catalog saves as managed follows the version the hub follows"
+    );
+}
+
+#[test]
 fn constructed_catalog_and_draft_id_conflict_drops_duplicate_draft_and_forgets_answers() {
     let shared_id = id("22222222222222222222222222222222");
     let Route { target, session } = match ssh("draft@host.invalid", "work") {

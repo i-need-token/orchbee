@@ -546,9 +546,14 @@ impl Machines {
                 .position(|machine| machine.id() == incoming.id());
             match (position, drafted) {
                 (None, Some(drafted)) if drafts[drafted].drafts(incoming.kind()) => {
-                    // Saved as it was connected: the draft keeps its link, seen by everyone now.
+                    // Saved as it was connected: the draft keeps its link, seen by everyone now,
+                    // and follows this computer's version where the record keeps it on it.
                     let mut machine = drafts.swap_remove(drafted);
                     machine.promote();
+                    let (_, follows) = incoming.into_record();
+                    machine.retarget(conditions.target());
+                    let mut cx = context(&machine, conditions, serials);
+                    outcome.effects.extend(machine.refollow(follows, &mut cx));
                     outcome.events.push(machine.event());
                     self.entries.push(machine);
                 }
