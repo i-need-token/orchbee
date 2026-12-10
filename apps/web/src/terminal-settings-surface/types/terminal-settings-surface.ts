@@ -59,7 +59,13 @@ export type TerminalSettingsUpdateOffer =
 	| {
 			readonly kind: 'session';
 			readonly sessionVersion: string;
-			readonly state: 'background-programs' | 'clients' | 'host-required' | 'other' | 'updating';
+			readonly state:
+				| 'background-programs'
+				| 'busy'
+				| 'clients'
+				| 'host-required'
+				| 'other'
+				| 'updating';
 			readonly version: string;
 	  }
 	| {
@@ -85,8 +91,17 @@ export interface TerminalSettingsAbout {
 		| {
 				readonly getSnapshot: () => TerminalSettingsUpdateOffer | null;
 				readonly subscribe: (listener: () => void) => () => void;
-				/** Calls back each time a requested switch fails to launch the newer window. */
-				readonly subscribeFailed?: ((listener: () => void) => () => void) | undefined;
+				/**
+				 * Calls back each time a switch fails to launch the newer window, saying whether a
+				 * confirmed Host replacement had stopped the Session first.
+				 */
+				readonly subscribeFailed?:
+					| ((listener: (sessionStopped: boolean) => void) => () => void)
+					| undefined;
+				/** Calls back as a clicked install of the downloaded version runs and ends. */
+				readonly subscribeInstall?:
+					| ((listener: (state: 'failed' | 'installed' | 'installing') => void) => () => void)
+					| undefined;
 		  }
 		| undefined;
 	/**

@@ -16,6 +16,7 @@ import {
 	type WorkbenchClientUpdate,
 	type WorkbenchUpdateOffer,
 	type WorkbenchUpdateCheckAnswer,
+	type WorkbenchUpdateWait,
 } from '../../workbench';
 import {
 	createSnapshotRuntime,
@@ -361,8 +362,8 @@ function clientOffer(version: string | null): WorkbenchUpdateOffer | null {
 function createFakeClientUpdate(initialOffer: string | null) {
 	let offer = clientOffer(initialOffer);
 	const listeners = new Set<() => void>();
-	const waitingListeners = new Set<() => void>();
-	const failedListeners = new Set<() => void>();
+	const waitingListeners = new Set<(reason: WorkbenchUpdateWait) => void>();
+	const failedListeners = new Set<(sessionStopped: boolean) => void>();
 	const request = vi.fn<(version: string) => void>();
 	const clientUpdate: WorkbenchClientUpdate = {
 		getSnapshot: () => offer,
@@ -383,10 +384,10 @@ function createFakeClientUpdate(initialOffer: string | null) {
 	return {
 		clientUpdate,
 		emitFailed: () => {
-			for (const listener of failedListeners) listener();
+			for (const listener of failedListeners) listener(false);
 		},
-		emitWaiting: () => {
-			for (const listener of waitingListeners) listener();
+		emitWaiting: (reason: WorkbenchUpdateWait) => {
+			for (const listener of waitingListeners) listener(reason);
 		},
 		request,
 		setOfferSilently: (next: string | null) => {
@@ -467,9 +468,14 @@ async function mountWebApplication({
 	return { container };
 }
 
+const EXPECTED_UPDATE_FAILED = {
+	'en-US': "Couldn't open the new version. Press Update to try again.",
+	'zh-CN': '无法打开新版本。请点击“更新”重试。',
+} as const;
+
 const EXPECTED_UPDATE_UNAVAILABLE = {
-	'en-US': "Couldn't update here. Quit Orchbee and open it again.",
-	'zh-CN': '无法在此更新。请退出 Orchbee 后重新打开。',
+	'en-US': "There's nothing to update right now.",
+	'zh-CN': '目前没有需要更新的内容。',
 } as const;
 
 describe('WebApplication update wiring and refusals', () => {
@@ -493,7 +499,7 @@ describe('WebApplication update wiring and refusals', () => {
 			await React.act(async () => updatePort.emitFailed());
 			expect(
 				container.querySelector('[data-slot="workbench-status-notice"] span')?.textContent,
-			).toBe(EXPECTED_UPDATE_UNAVAILABLE[locale]);
+			).toBe(EXPECTED_UPDATE_FAILED[locale]);
 
 			await React.act(async () =>
 				container
@@ -511,7 +517,7 @@ describe('WebApplication update wiring and refusals', () => {
 
 			await React.act(async () => updatePort.emitFailed());
 			expect(container.querySelector('[data-slot="settings-notice"]')?.textContent).toBe(
-				EXPECTED_UPDATE_UNAVAILABLE[locale],
+				EXPECTED_UPDATE_FAILED[locale],
 			);
 
 			await React.act(async () =>
@@ -522,7 +528,7 @@ describe('WebApplication update wiring and refusals', () => {
 			await React.act(async () => aboutUpdate?.click());
 			await React.act(async () => updatePort.emitFailed());
 			expect(container.querySelector('[data-slot="settings-notice"]')?.textContent).toBe(
-				EXPECTED_UPDATE_UNAVAILABLE[locale],
+				EXPECTED_UPDATE_FAILED[locale],
 			);
 		},
 	);

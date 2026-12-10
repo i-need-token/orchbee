@@ -960,6 +960,9 @@ export function useWorkbench({
 	const update = useWorkbenchClientUpdate({
 		clientUpdate,
 		registrationScope: hostActionScope ?? actions.scope,
+		reportFailed: authorityNotice.reportUpdateFailed,
+		reportHostReplacementWithdrawn: authorityNotice.reportUpdateHostReplacementWithdrawn,
+		reportInstall: authorityNotice.reportUpdateInstall,
 		reportSessionUpdate: authorityNotice.reportSessionUpdate,
 		reportUnavailable: authorityNotice.reportUpdateUnavailable,
 		reportUpdatingMachines: authorityNotice.reportUpdatingMachines,

@@ -206,7 +206,9 @@ or cancels it and changes nothing else.
   starts, because nothing can be saved once the Session has stopped: Stop Session… after its
   confirmation, a terminal Host's replacement before its stop, and a switch to another window version
   before it starts that version's Client and again before it starts the launcher, which waits for
-  this window to end. Cancelling it stops and starts nothing, and is not reported as a failure.
+  this window to end. A switch the window makes by itself, which nobody pressed, does not ask before
+  that Client: it waits while edits are unsaved and tries again later. Cancelling the question stops
+  and starts nothing, and is not reported as a failure.
   Edits the person let go unsaved are not asked about again by the quit or close that follows, unless
   Desktop stays after all, as when the stop fails.
 - The page asks it itself before it shows another Session, or stops or deletes the one the window

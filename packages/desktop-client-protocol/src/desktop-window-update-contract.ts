@@ -23,30 +23,38 @@ export const DesktopRelaunchPlaceSchema = z.discriminatedUnion('kind', [
 const DesktopTerminalIdSchema = z.string().regex(/^[0-9a-f]{32}$/u);
 
 /**
- * Where the Session's move onto this window's version stands while its Server runs an older
- * version: `updating` while Main moves it, or why it waits: it runs a background program its Worker
- * would end, a connected Client cannot come back to a new Server by itself, a Terminal Host must be
- * replaced, which restarts every terminal and so waits for the person, or another reason, such as
- * the move failing.
+ * Why an update waits on the Session: it runs a background program its Worker would end, a
+ * connected Client cannot come back to a new Server by itself, another restart of it is still under
+ * way, a Terminal Host must be replaced, which restarts every terminal and so waits for the person,
+ * or another reason, such as a restart that failed.
  */
-const DesktopSessionUpdateStateSchema = z.enum([
+const DesktopUpdateWaitSchema = z.enum([
 	'background-programs',
+	'busy',
 	'clients',
 	'host-required',
 	'other',
-	'updating',
 ]);
 
 /**
- * What Update offers: a newer window `version` to switch to, or, while the Session runs
- * `sessionVersion`, older than this window, a move of the Session to this window's own `version`,
- * with where that move stands. With nothing for Update to offer, it names the terminals left: the
- * Session runs this window's `version`, but its Worker's moves ended with the product terminals
- * `terminalIds` still on Terminal Hosts as old as `hostVersion`, where they keep running until the
- * person restarts them; no Update moves them.
+ * Where the Session's move onto this window's version stands while its Server runs an older
+ * version: `updating` while Main moves it, or why it waits.
+ */
+const DesktopSessionUpdateStateSchema = z.union([DesktopUpdateWaitSchema, z.literal('updating')]);
+
+/**
+ * What Update offers: the active window `version` this window switches to by itself, offered while
+ * that switch waits, as for unsaved edits or the person's answer; else the ready `version`, staged
+ * by an automatic run, that a click installs, after which the window switches by itself; else,
+ * while the Session runs `sessionVersion`, older than this window, a move of the Session to this
+ * window's own `version`, with where that move stands. With nothing for Update to offer, it names
+ * the terminals left: the Session runs `version`, but its Worker's moves ended with the product
+ * terminals `terminalIds` still on Terminal Hosts as old as `hostVersion`, where they keep running
+ * until the person restarts them; no Update moves them.
  */
 const DesktopWindowUpdateOfferSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('window'), version: DesktopWindowVersionSchema }),
+	z.strictObject({ kind: z.literal('install'), version: DesktopWindowVersionSchema }),
 	z.strictObject({
 		kind: z.literal('session'),
 		state: DesktopSessionUpdateStateSchema,
@@ -63,29 +71,42 @@ const DesktopWindowUpdateOfferSchema = z.discriminatedUnion('kind', [
 
 /**
  * What Main sends the page over the window-update port: what Update offers, or null while it offers
- * nothing, whenever that changes and once when the port opens; after a request it could not carry
- * out, either that the update waits, until no terminal runs for a newer window or for the reason a
- * Session offer names, or that launching the newer window failed; after a request whose Terminal
- * Host must be replaced, the question the page asks before every terminal restarts; once a
- * confirmed replacement stopped the Session for this window's own version, that the page loads
- * again, which starts the Session; while a requested switch or Session move first waits for the
- * Session's managed machines to install the version, how many still do (`pending`), and 0 once
- * none does or the wait ended; or a request for the place the window shows, which the page
- * answers with a reply naming the same `requestId`.
+ * nothing, whenever that changes and once when the port opens; while a clicked install runs, that
+ * it runs, then that it ended (`installed`) or failed; after a switch or move it could not carry
+ * out, the `reason` it waits; once launching the newer window failed, that it did, and whether a
+ * confirmed Host replacement had stopped the Session first (`sessionStopped`), which Reconnect
+ * starts again; when a Terminal Host must be replaced, the question the page asks before every
+ * terminal restarts, and its withdrawal once the Session runs the version after all, so nothing
+ * restarts; once a confirmed replacement stopped the Session for this window's own version, that
+ * the page loads again, which starts the Session; while a switch or Session move first waits for
+ * the Session's managed machines to install the version, how many still do (`pending`), and 0 once
+ * none does or the wait ended; or a request for the place the window shows, which the page answers
+ * with a reply naming the same `requestId`.
  */
 export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
 		offer: DesktopWindowUpdateOfferSchema.nullable(),
 		type: z.literal('desktop-window-update-offered'),
 	}),
-	z.strictObject({ type: z.literal('desktop-window-update-waiting') }),
+	z.strictObject({
+		state: z.enum(['failed', 'installed', 'installing']),
+		type: z.literal('desktop-window-update-install'),
+	}),
+	z.strictObject({
+		reason: DesktopUpdateWaitSchema,
+		type: z.literal('desktop-window-update-waiting'),
+	}),
 	z.strictObject({
 		pending: z.number().int().nonnegative(),
 		type: z.literal('desktop-window-update-machines'),
 	}),
 	z.strictObject({ type: z.literal('desktop-window-update-reload') }),
-	z.strictObject({ type: z.literal('desktop-window-update-failed') }),
+	z.strictObject({
+		sessionStopped: z.boolean(),
+		type: z.literal('desktop-window-update-failed'),
+	}),
 	z.strictObject({ type: z.literal('desktop-window-update-host-replacement') }),
+	z.strictObject({ type: z.literal('desktop-window-update-host-replacement-withdrawn') }),
 	z.strictObject({
 		requestId: DesktopWindowRequestIdSchema,
 		type: z.literal('desktop-window-update-place-requested'),
@@ -95,11 +116,10 @@ export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type',
 /**
  * What the page sends Main over the same port: a request to carry out what Main last offered,
  * naming its version so a request made for an earlier offer does nothing else, with the place the
- * window shows, which a relaunched window opens at; a request to read the offer again, the pointer
- * from disk once an update check settles and the terminals left once the page restarted them; the
- * person's answer to a Host replacement's question; or the reply
- * to a place request, with the place the window shows (null for none), naming that request by
- * `requestId`.
+ * window shows, which a relaunched window opens at; a request to read the offer again, the release
+ * store from disk once an update check settles and the terminals left once the page restarted them;
+ * the person's answer to a Host replacement's question; or the reply to a place request, with the
+ * place the window shows (null for none), naming that request by `requestId`.
  */
 export const DesktopWindowUpdateRendererMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -123,6 +143,7 @@ export const DesktopWindowUpdateRendererMessageSchema = z.discriminatedUnion('ty
 
 export type DesktopRelaunchPlace = z.infer<typeof DesktopRelaunchPlaceSchema>;
 export type DesktopSessionUpdateState = z.infer<typeof DesktopSessionUpdateStateSchema>;
+export type DesktopUpdateWait = z.infer<typeof DesktopUpdateWaitSchema>;
 export type DesktopWindowUpdateOffer = z.infer<typeof DesktopWindowUpdateOfferSchema>;
 export type DesktopWindowUpdateMainMessage = z.infer<typeof DesktopWindowUpdateMainMessageSchema>;
 export type DesktopWindowUpdateRendererMessage = z.infer<

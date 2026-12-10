@@ -47,6 +47,7 @@ const FAILED_DESCRIPTIONS = {
 /** Why a Session move waits, as the window's notice words it. */
 const SESSION_WAITS = {
 	'background-programs': workbenchMessages.updateSessionBackgroundPrograms,
+	busy: workbenchMessages.updateSessionBusy,
 	clients: workbenchMessages.updateSessionClients,
 	'host-required': workbenchMessages.updateSessionHostRequired,
 	other: workbenchMessages.updateSessionOther,
@@ -63,10 +64,11 @@ const subscribeToNothing = (): (() => void) => () => undefined;
 /**
  * The version this window runs and its build, and Updates, whose control is Check for updates until
  * a newer version or a move of an older Session is offered and Update after, except while that move
- * runs. While a run is under way, Check for updates is disabled and reads its stage: checking, the
- * version and percentage it downloads, or installing. Terminals left on an older Host keep Check
- * for updates and add Restart terminals…, which asks the Workbench's question, with the notice as
- * the description while no check result shows. The card's remaining rows follow Updates.
+ * runs; while the install Update asked for runs, Update is disabled and says so. While a run is
+ * under way, Check for updates is disabled and reads its stage: checking, the version and
+ * percentage it downloads, or installing. Terminals left on an older Host keep Check for updates
+ * and add Restart terminals…, which asks the Workbench's question, with the notice as the
+ * description while no check result shows. The card's remaining rows follow Updates.
  */
 export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -83,23 +85,37 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 	);
 	// Showing About clears a finished result and reads where the Session's job stands.
 	React.useEffect(() => check?.show(), [check]);
-	const [offerFailure, setOfferFailure] = React.useState(() => ({
-		count: 0,
-		source: offerSource,
-	}));
-	if (offerFailure.source !== offerSource) {
-		setOfferFailure({ count: 0, source: offerSource });
-	}
-	React.useEffect(
-		() =>
-			offerSource?.subscribeFailed?.(() =>
-				setOfferFailure((current) => ({ count: current.count + 1, source: offerSource })),
+	const [offerEvents, setOfferEvents] = React.useState(() => noOfferEvents(offerSource));
+	if (offerEvents.source !== offerSource) setOfferEvents(noOfferEvents(offerSource));
+	React.useEffect(() => {
+		if (offerSource === undefined) return undefined;
+		const fail = (failure: MessageDescriptor): void =>
+			setOfferEvents((current) => ({
+				failure,
+				failures: current.failures + 1,
+				installing: false,
+				source: offerSource,
+			}));
+		const stopFailed = offerSource.subscribeFailed?.((sessionStopped) =>
+			fail(
+				sessionStopped
+					? workbenchMessages.updateFailedSessionStopped
+					: workbenchMessages.updateFailed,
 			),
-		[offerSource],
-	);
-	const failureCount =
-		(offerFailure.source === offerSource ? offerFailure.count : 0) +
-		(about.updateFailureCount ?? 0);
+		);
+		const stopInstall = offerSource.subscribeInstall?.((state) => {
+			if (state === 'failed') fail(workbenchMessages.updateInstallFailed);
+			else setOfferEvents((current) => ({ ...current, installing: state === 'installing' }));
+		});
+		return () => {
+			stopFailed?.();
+			stopInstall?.();
+		};
+	}, [offerSource]);
+	const events = offerEvents.source === offerSource ? offerEvents : noOfferEvents(offerSource);
+	const failureCount = events.failures + (about.updateFailureCount ?? 0);
+	// What the offer's own failure says, else that Update had nothing to carry out.
+	const failureMessage = events.failure ?? workbenchMessages.updateUnavailable;
 
 	const updatesLabel = intl.formatMessage(terminalSettingsMessages.pageAboutUpdatesLabel);
 	const left = offer?.kind === 'terminals-left' ? offer : null;
@@ -111,8 +127,18 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 		description = offerDescription(intl, updateOffer);
 		control =
 			updateOffer.kind === 'session' && updateOffer.state === 'updating' ? null : (
-				<Button data-about-update size='sm' type='button' onClick={about.update}>
-					{intl.formatMessage(workbenchMessages.update)}
+				<Button
+					data-about-update
+					disabled={events.installing}
+					size='sm'
+					type='button'
+					onClick={about.update}
+				>
+					{intl.formatMessage(
+						events.installing
+							? terminalSettingsMessages.pageAboutUpdatesInstalling
+							: workbenchMessages.update,
+					)}
 				</Button>
 			);
 	} else {
@@ -167,10 +193,7 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 	return (
 		<>
 			{failureCount > 0 ? (
-				<SettingFailure
-					key={failureCount}
-					message={intl.formatMessage(workbenchMessages.updateUnavailable)}
-				/>
+				<SettingFailure key={failureCount} message={intl.formatMessage(failureMessage)} />
 			) : null}
 			<SettingsGroup>
 				{about.version === null ? null : (
@@ -203,6 +226,21 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 			</SettingsGroup>
 		</>
 	);
+}
+
+/**
+ * What the offer reported since `source` began serving About: how many of its updates failed, what
+ * the latest failure says, and whether a clicked install runs.
+ */
+interface OfferEvents {
+	readonly failure: MessageDescriptor | null;
+	readonly failures: number;
+	readonly installing: boolean;
+	readonly source: TerminalSettingsAbout['offer'];
+}
+
+function noOfferEvents(source: TerminalSettingsAbout['offer']): OfferEvents {
+	return { failure: null, failures: 0, installing: false, source };
 }
 
 function updatesDescription(status: TerminalSettingsUpdateCheckStatus): MessageDescriptor {

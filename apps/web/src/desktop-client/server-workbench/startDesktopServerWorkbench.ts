@@ -328,8 +328,8 @@ async function run(
 	backgroundStatus.serveSessionStop((stopId) => stopServerSession(session, stopId));
 
 	// Check for updates asks this Session's Server to run its update job now, and follows the run's
-	// download and install where the Session lists them; what it installs reaches the window as
-	// Main's offer, refreshed directly from disk once the check settles so a coalesced filesystem
+	// download where the Session lists it; the version it stages reaches the window as Main's offer
+	// to install it, refreshed directly from disk once the check settles so a coalesced filesystem
 	// watch event never delays it, and About and the footer read one state.
 	const updatePhases = serverSessionServes(
 		bootstrap.negotiatedCapabilities,
@@ -353,6 +353,8 @@ async function run(
 		subscribe: windowUpdate.subscribe,
 		subscribeFailed: windowUpdate.subscribeFailed,
 		subscribeHostReplacement: windowUpdate.subscribeHostReplacement,
+		subscribeHostReplacementWithdrawn: windowUpdate.subscribeHostReplacementWithdrawn,
+		subscribeInstall: windowUpdate.subscribeInstall,
 		subscribeMachines: windowUpdate.subscribeMachines,
 		subscribeWaiting: windowUpdate.subscribeWaiting,
 	};

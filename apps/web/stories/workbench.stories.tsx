@@ -15,6 +15,7 @@ import type {
 	WorkbenchOtherMachinesSnapshot,
 	WorkbenchProjectWorkspaceRuntime,
 	WorkbenchTerminalSurfaceProps,
+	WorkbenchUpdateWait,
 	WorkbenchWorkspaceLocation,
 	WorkbenchWorkspaceLocationSource,
 } from '../src/workbench';
@@ -617,12 +618,12 @@ export const DevelopmentEnvironmentMarker: Story = {
 
 /** A Desktop window whose host offers a newer version; Update answers that the switch waits. */
 function storyClientUpdate(version: string): WorkbenchClientUpdate {
-	const waiting = new Set<() => void>();
+	const waiting = new Set<(reason: WorkbenchUpdateWait) => void>();
 	const offer = { kind: 'client', version } as const;
 	return {
 		getSnapshot: () => offer,
 		request: () => {
-			for (const listener of waiting) listener();
+			for (const listener of waiting) listener('background-programs');
 		},
 		subscribe: () => () => undefined,
 		subscribeWaiting: (listener) => {

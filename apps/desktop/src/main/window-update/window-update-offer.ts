@@ -1,7 +1,7 @@
 /**
- * The rules that decide whether the window offers Update: where it runs from, what the window
- * pointer names, and which version a fallback start came back from. Each is a pure function of its
- * inputs, so the window's Ready state follows only from them.
+ * The rules that decide what the window updates to: where it runs from, what the release store
+ * names, and which version a fallback start came back from. Each is a pure function of its inputs,
+ * so the window's switch and its Update offer follow only from them.
  */
 import path from 'node:path';
 
@@ -42,15 +42,75 @@ const PointerEntrySchema = z.strictObject({
 });
 
 /**
- * The window pointer `desktop\active.json`, in the store pointer's format 1
- * (`crates/release-records/src/pointer.rs`): `active` names the active window version.
+ * A pointer in the store's format 1 (`crates/release-records/src/pointer.rs`): the store's
+ * `active.json` and the window store's `desktop\active.json`, whose `active` names the active
+ * runtime and window version.
  */
-const WindowPointerSchema = z.strictObject({
+const ReleasePointerSchema = z.strictObject({
 	active: PointerEntrySchema,
 	extensions: z.record(z.string(), z.unknown()).optional(),
 	previous: PointerEntrySchema.optional(),
 	version: z.literal(1),
 });
+
+/** At most `limit` strings that each match `item`, each named once. */
+function distinctList(item: z.ZodString, limit: number) {
+	return z
+		.array(item)
+		.max(limit)
+		.refine((items) => new Set(items).size === items.length);
+}
+
+const ActivationIdSchema = z.string().regex(/^[0-9a-f]{32}$/u);
+const CountSchema = z.number().int().nonnegative();
+
+/**
+ * The store pointer's fallback record (`crates/release-records/src/fallback.rs`), closed as the
+ * crate reads it: the versions it holds back, which nothing may make active again, and its last
+ * move. A record of another shape holds nothing.
+ */
+const FallbackRecordSchema = z.strictObject({
+	held: distinctList(ReleaseVersionSchema, 8),
+	move: z.strictObject({
+		back: z.boolean(),
+		client: z.strictObject({ failures: CountSchema.max(3), since: CountSchema }).optional(),
+		entry: PointerEntrySchema,
+		restore: z.literal(true).optional(),
+		session: z
+			.strictObject({
+				failed: distinctList(ActivationIdSchema, 3),
+				since: CountSchema,
+				starts: distinctList(ActivationIdSchema, 8),
+			})
+			.refine((window) => window.failed.every((failure) => window.starts.includes(failure)))
+			.optional(),
+	}),
+});
+
+/**
+ * The ready record `ready.json` beside the store pointer (`crates/local-runtime/src/release_store/
+ * ready.rs`): the version an automatic run staged, which nothing has activated yet, and its window
+ * part, of the same version, when that is staged too.
+ */
+const ReadyRecordSchema = z.strictObject({
+	ready: PointerEntrySchema,
+	version: z.literal(1),
+	window: PointerEntrySchema.optional(),
+});
+
+/**
+ * What the window reads of its release store: the active window version, the active runtime
+ * version a click's install runs, the versions a fallback holds back, whether the window store
+ * holds this window's own version, and the ready version whose window part is staged; each null,
+ * empty or false where the store names none.
+ */
+export interface WindowStoreReading {
+	readonly activeRuntime: string | null;
+	readonly activeWindow: string | null;
+	readonly held: readonly string[];
+	readonly holdsOwn: boolean;
+	readonly ready: string | null;
+}
 
 /**
  * The release store root on macOS and Linux, by the rule the Client reads: `ORCHBEE_INSTALL_DIR`,
@@ -172,29 +232,74 @@ export function readFallbackFromVersion(argumentsList: readonly string[]): strin
 	return null;
 }
 
-/** The active window version a window pointer names, or null when the text is no such pointer. */
-export function parseWindowPointer(text: string): string | null {
-	let document: unknown;
-	try {
-		document = JSON.parse(text);
-	} catch {
-		return null;
-	}
-	const pointer = WindowPointerSchema.safeParse(document);
-	return pointer.success ? pointer.data.active.product : null;
+/**
+ * The active version a pointer names, and the versions its fallback record holds back above it;
+ * null when the text is no format-1 pointer.
+ */
+export function parseReleasePointer(
+	text: string,
+): { readonly active: string; readonly held: readonly string[] } | null {
+	const pointer = ReleasePointerSchema.safeParse(parseJson(text));
+	if (!pointer.success) return null;
+	const active = pointer.data.active.product;
+	const fallback = FallbackRecordSchema.safeParse(pointer.data.extensions?.['fallback']);
+	const held = fallback.success ? fallback.data.held : [];
+	return { active, held: held.filter((version) => isNewerProductVersion(version, active)) };
 }
 
 /**
- * The version the window offers to switch to: the active window version when it is higher than the
- * window's own by Semantic Versioning precedence and is not the one a fallback start came back
- * from; otherwise null.
+ * The version a ready record names, and whether it names that version's window part too; null when
+ * the text is no such record, as when its window part names another version.
  */
-export function resolveWindowUpdateOffer(input: {
-	readonly activeVersion: string | null;
+export function parseReadyRecord(
+	text: string,
+): { readonly version: string; readonly window: boolean } | null {
+	const record = ReadyRecordSchema.safeParse(parseJson(text));
+	if (!record.success) return null;
+	const { ready, window } = record.data;
+	if (window !== undefined && window.product !== ready.product) return null;
+	return { version: ready.product, window: window !== undefined };
+}
+
+function parseJson(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * The active window version this window switches to by itself: one higher than its own by Semantic
+ * Versioning precedence, or any other once the store moved off its own version, which the window
+ * store holds or a fallback holds back, as a downgrade or a fallback does. Never the version a
+ * fallback start came back from, nor a held one; otherwise null.
+ */
+export function resolveWindowSwitchTarget(input: {
 	readonly fallbackFrom: string | null;
 	readonly ownVersion: string;
+	readonly store: WindowStoreReading;
 }): string | null {
-	const { activeVersion, fallbackFrom, ownVersion } = input;
-	if (activeVersion === null || activeVersion === fallbackFrom) return null;
-	return isNewerProductVersion(activeVersion, ownVersion) ? activeVersion : null;
+	const { fallbackFrom, ownVersion, store } = input;
+	const active = store.activeWindow;
+	if (active === null || active === fallbackFrom || store.held.includes(active)) return null;
+	const movedOff = active !== ownVersion && (store.holdsOwn || store.held.includes(ownVersion));
+	return isNewerProductVersion(active, ownVersion) || movedOff ? active : null;
+}
+
+/**
+ * The ready version Update offers to install: one whose window part is staged, higher than both
+ * this window's own version and the active window version, and not held back; otherwise null.
+ */
+export function resolveWindowInstallOffer(input: {
+	readonly ownVersion: string;
+	readonly store: WindowStoreReading;
+}): string | null {
+	const { ownVersion, store } = input;
+	const ready = store.ready;
+	if (ready === null || store.held.includes(ready)) return null;
+	const newer =
+		isNewerProductVersion(ready, ownVersion) &&
+		(store.activeWindow === null || isNewerProductVersion(ready, store.activeWindow));
+	return newer ? ready : null;
 }

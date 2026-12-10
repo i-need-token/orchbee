@@ -3,8 +3,9 @@ export {
 	type DesktopWindowUpdateFocus,
 	type DesktopWindowUpdatePort,
 } from './DesktopWindowUpdate';
-export { readWindowPointer } from './readWindowPointer';
-export { watchWindowPointer } from './watchWindowPointer';
+export { installReadyVersion } from './installReadyVersion';
+export { readReleaseStore } from './readReleaseStore';
+export { watchReleaseStore } from './watchReleaseStore';
 export {
 	locateWindowDesktopRoot,
 	readFallbackFromVersion,

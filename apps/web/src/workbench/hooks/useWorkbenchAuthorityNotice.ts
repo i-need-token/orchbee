@@ -40,6 +40,10 @@ import type {
 	WorkbenchTabDuplicationStop,
 } from '../types/workbench-authority';
 import type { WorkbenchAgentCatalogSource } from '../types/workbench-agent-start';
+import type {
+	WorkbenchUpdateInstallState,
+	WorkbenchUpdateWait,
+} from '../types/workbench-client-update';
 import type { WorkbenchConfiguredCommands } from '../types/workbench-configured-commands';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type { WorkbenchWorktrees } from '../types/workbench-worktrees';
@@ -77,10 +81,22 @@ export interface WorkbenchAuthorityNoticeView {
 	 * of them keep running on Orchbee `version`; it stays until a press.
 	 */
 	readonly reportTerminalsRestartFailed: (count: number, version: string) => void;
-	/** Update could not switch or launch; the TUI says the same. */
+	/**
+	 * The window could not open the newer version it switches to: Update tries again, or, once a
+	 * confirmed Host replacement stopped the Session (`sessionStopped`), Reconnect starts it again.
+	 */
+	readonly reportUpdateFailed: (sessionStopped: boolean) => void;
+	/** The Session reached the version meanwhile, so nothing restarts; the TUI says the same. */
+	readonly reportUpdateHostReplacementWithdrawn: () => void;
+	/**
+	 * A clicked install of the downloaded version runs, until it ends: done withdraws what it said,
+	 * failed says so until a press. The TUI says the same.
+	 */
+	readonly reportUpdateInstall: (state: WorkbenchUpdateInstallState) => void;
+	/** Update had nothing to carry out when it ran; the TUI says the same. */
 	readonly reportUpdateUnavailable: () => void;
-	/** Update could not switch yet; the TUI says the same. */
-	readonly reportUpdateWaiting: () => void;
+	/** Update could not switch yet, for the reason named; the TUI says the same. */
+	readonly reportUpdateWaiting: (reason: WorkbenchUpdateWait) => void;
 	/**
 	 * Update first waits for `pending` managed machines to install the version, until it changes;
 	 * 0 withdraws what it said. The TUI says the same.
@@ -498,8 +514,32 @@ export function useWorkbenchAuthorityNotice(
 	const reportUpdateUnavailable = useMemoizedFn(() => {
 		setNotice({ descriptor: workbenchMessages.updateUnavailable, lifetime: 'until-press' });
 	});
-	const reportUpdateWaiting = useMemoizedFn(() => {
-		setNotice({ descriptor: workbenchMessages.updateWaiting, lifetime: 'timed' });
+	const reportUpdateWaiting = useMemoizedFn((reason: WorkbenchUpdateWait) => {
+		setNotice({ descriptor: UPDATE_WAITS[reason], lifetime: 'until-press' });
+	});
+	const reportUpdateInstall = useMemoizedFn((state: WorkbenchUpdateInstallState) => {
+		if (state === 'installed') {
+			setNotice((current) =>
+				current?.descriptor === workbenchMessages.updateInstalling ? null : current,
+			);
+			return;
+		}
+		setNotice(
+			state === 'installing'
+				? { descriptor: workbenchMessages.updateInstalling, lifetime: 'until-replaced' }
+				: { descriptor: workbenchMessages.updateInstallFailed, lifetime: 'until-press' },
+		);
+	});
+	const reportUpdateFailed = useMemoizedFn((sessionStopped: boolean) => {
+		setNotice({
+			descriptor: sessionStopped
+				? workbenchMessages.updateFailedSessionStopped
+				: workbenchMessages.updateFailed,
+			lifetime: 'until-press',
+		});
+	});
+	const reportUpdateHostReplacementWithdrawn = useMemoizedFn(() => {
+		setNotice({ descriptor: workbenchMessages.updateHostReplacementWithdrawn, lifetime: 'timed' });
 	});
 	const reportUpdatingMachines = useMemoizedFn((pending: number) => {
 		if (pending === 0) {
@@ -625,6 +665,9 @@ export function useWorkbenchAuthorityNotice(
 		reportSessionSwitcherFailure,
 		reportSessionUpdate,
 		reportTerminalsRestartFailed,
+		reportUpdateFailed,
+		reportUpdateHostReplacementWithdrawn,
+		reportUpdateInstall,
 		reportUpdateUnavailable,
 		reportUpdateWaiting,
 		reportUpdatingMachines,
@@ -632,9 +675,19 @@ export function useWorkbenchAuthorityNotice(
 	};
 }
 
+/** Why a switch to a newer version waits, as its notice words it. */
+const UPDATE_WAITS = {
+	'background-programs': workbenchMessages.updateWaitingBackgroundPrograms,
+	busy: workbenchMessages.updateWaitingBusy,
+	clients: workbenchMessages.updateWaitingClients,
+	'host-required': workbenchMessages.updateWaitingHostRequired,
+	other: workbenchMessages.updateWaitingOther,
+} as const satisfies Record<WorkbenchUpdateWait, WorkbenchAuthorityNotice['descriptor']>;
+
 /** Why a Session move waits, as its notice words it. */
 const SESSION_UPDATE_WAITS = {
 	'background-programs': workbenchMessages.updateSessionBackgroundPrograms,
+	busy: workbenchMessages.updateSessionBusy,
 	clients: workbenchMessages.updateSessionClients,
 	'host-required': workbenchMessages.updateSessionHostRequired,
 	other: workbenchMessages.updateSessionOther,

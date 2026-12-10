@@ -6,7 +6,12 @@ import { invokeWorkbenchClientUpdate } from '../actions/invokeWorkbenchClientUpd
 import { registerWorkbenchClientUpdateAction } from '../actions/registerWorkbenchClientUpdateAction';
 import type { WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 import { isRequestableUpdateOffer } from '../model/isRequestableUpdateOffer';
-import type { WorkbenchClientUpdate, WorkbenchUpdateOffer } from '../types/workbench-client-update';
+import type {
+	WorkbenchClientUpdate,
+	WorkbenchUpdateInstallState,
+	WorkbenchUpdateOffer,
+	WorkbenchUpdateWait,
+} from '../types/workbench-client-update';
 
 /** A move of the Session onto this window's version, as Update offers it. */
 export type WorkbenchSessionUpdateOffer = Extract<WorkbenchUpdateOffer, { kind: 'session' }>;
@@ -26,14 +31,23 @@ interface UseWorkbenchClientUpdateOptions {
 	 */
 	readonly registrationScope: ActionScope;
 	/**
+	 * Shows, in the window's notice, that launching the newer window failed, and what to do: try
+	 * again, or Reconnect once a confirmed Host replacement had stopped the Session (`sessionStopped`).
+	 */
+	readonly reportFailed: (sessionStopped: boolean) => void;
+	/** Shows, in the window's notice, that the Session ran the version after all, so nothing restarts. */
+	readonly reportHostReplacementWithdrawn: () => void;
+	/** Shows, in the window's notice, that a clicked install runs, and withdraws it or says it failed. */
+	readonly reportInstall: (state: WorkbenchUpdateInstallState) => void;
+	/**
 	 * Shows, in the window's notice, that a Session move runs or why it waits, and withdraws that
 	 * notice once no move is offered (`null`).
 	 */
 	readonly reportSessionUpdate: (offer: WorkbenchSessionUpdateOffer | null) => void;
-	/** Shows what to do when the update was refused or could not launch, in the window's notice. */
+	/** Shows, in the window's notice, that Update had nothing to carry out when it ran. */
 	readonly reportUnavailable: () => void;
-	/** Shows that the update waits until no terminal runs, in the window's status notice. */
-	readonly reportWaiting: () => void;
+	/** Shows why the update waits, in the window's notice. */
+	readonly reportWaiting: (reason: WorkbenchUpdateWait) => void;
 	/**
 	 * Shows how many managed machines the update first waits for, in the window's status notice; 0
 	 * withdraws it.
@@ -51,13 +65,16 @@ const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
 /**
  * Update, while the host offers a newer version or a move of an older Session onto this window's
  * version: its Action, registered again whenever the offer changes so every surface reads its
- * availability anew, the footer control that invokes it, and the notice the host's waiting or
- * failure answer shows, whichever surface asked. A Session move says in the notice that it runs,
- * and why it waits once it could not happen.
+ * availability anew, the footer control that invokes it, and the notice the host's progress,
+ * waiting or failure answer shows, whichever surface asked. A Session move says in the notice that
+ * it runs, and why it waits once it could not happen.
  */
 export function useWorkbenchClientUpdate({
 	clientUpdate,
 	registrationScope,
+	reportFailed,
+	reportHostReplacementWithdrawn,
+	reportInstall,
 	reportSessionUpdate,
 	reportUnavailable,
 	reportUpdatingMachines,
@@ -89,12 +106,21 @@ export function useWorkbenchClientUpdate({
 	React.useEffect(() => reportSessionUpdate(sessionOffer), [reportSessionUpdate, sessionOffer]);
 	React.useEffect(
 		() =>
-			clientUpdate?.subscribeWaiting(() => {
+			clientUpdate?.subscribeWaiting((reason) => {
+				// A Session move's own notice already names why it waits.
 				const current = clientUpdate.getSnapshot();
 				if (current?.kind === 'session') reportSessionUpdate(current);
-				else reportWaiting();
+				else reportWaiting(reason);
 			}),
 		[clientUpdate, reportSessionUpdate, reportWaiting],
+	);
+	React.useEffect(
+		() => clientUpdate?.subscribeInstall?.(reportInstall),
+		[clientUpdate, reportInstall],
+	);
+	React.useEffect(
+		() => clientUpdate?.subscribeHostReplacementWithdrawn?.(reportHostReplacementWithdrawn),
+		[clientUpdate, reportHostReplacementWithdrawn],
 	);
 	React.useEffect(
 		() =>
@@ -109,8 +135,8 @@ export function useWorkbenchClientUpdate({
 	);
 	React.useEffect(() => {
 		if (suppressFailureNotice) return undefined;
-		return clientUpdate?.subscribeFailed?.(reportUnavailable);
-	}, [clientUpdate, reportUnavailable, suppressFailureNotice]);
+		return clientUpdate?.subscribeFailed?.(reportFailed);
+	}, [clientUpdate, reportFailed, suppressFailureNotice]);
 	if (!isRequestableUpdateOffer(offer)) return undefined;
 	return {
 		label: intl.formatMessage(workbenchMessages.update),

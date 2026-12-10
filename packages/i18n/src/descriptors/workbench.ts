@@ -1539,13 +1539,13 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.sidebar.items.update',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.items.update'],
 		description:
-			'Sidebar footer button and Action, shown only while a newer Orchbee version is installed, that reopens the window on that version.',
+			'Sidebar footer button and Action, shown only while a newer Orchbee version is downloaded or installed, that installs it and reopens the window on that version.',
 	},
 	updateTooltip: {
 		id: 'workbench.sidebar.items.updateTooltip',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.items.updateTooltip'],
 		description:
-			'Tooltip of the Update button; version is the installed Orchbee version the window switches to. Terminals keep running through the switch.',
+			'Tooltip of the Update button; version is the newer Orchbee version the window installs, if it is only downloaded, and switches to. Terminals keep running through the switch.',
 	},
 	updateSessionTooltip: {
 		id: 'workbench.sidebar.items.updateSessionTooltip',
@@ -1565,6 +1565,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Notice when the Session, which runs the older sessionVersion, cannot move to this window's version yet because a configured command or plugin job runs in it; Update tries again.",
 	},
+	updateSessionBusy: {
+		id: 'workbench.update.session.busy',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.session.busy'],
+		description:
+			"Notice when the Session, which runs the older sessionVersion, cannot move to this window's version yet because another update of it, such as its own Server's, is still under way after a long wait; Update tries again.",
+	},
 	updateSessionClients: {
 		id: 'workbench.update.session.clients',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.session.clients'],
@@ -1581,7 +1587,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.update.session.other',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.session.other'],
 		description:
-			"Notice when the Session, which runs the older sessionVersion, could not move to this window's version for another reason. Update stays offered, but the notice never asks to press it again.",
+			"Notice when the Session, which runs the older sessionVersion, could not move to this window's version because its update did not finish; Update tries again.",
 	},
 	updateTerminalsLeftNotice: {
 		id: 'workbench.update.terminalsLeft.notice',
@@ -1622,7 +1628,67 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.update.unavailable',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.unavailable'],
 		description:
-			'Notice after Update when switching could not start or was refused; advises quitting and reopening Orchbee.',
+			'Notice after Update when there was nothing to update by the time it ran, as the TUI says it.',
+	},
+	updateInstalling: {
+		id: 'workbench.update.installing',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.installing'],
+		description:
+			'Status notice after Update while the downloaded Orchbee version is installed; every window then switches to it by itself. Worded as the TUI says it.',
+	},
+	updateInstallFailed: {
+		id: 'workbench.update.installFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.installFailed'],
+		description:
+			'Notice after Update when installing the downloaded version failed and nothing changed. orchbee update is a command, which is not translated. Worded as the TUI says it.',
+	},
+	updateFailed: {
+		id: 'workbench.update.failed',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.failed'],
+		description:
+			'Notice when the window could not open the newer Orchbee version it switches to; this window stays, and Update stays offered.',
+	},
+	updateFailedSessionStopped: {
+		id: 'workbench.update.failedSessionStopped',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.failedSessionStopped'],
+		description:
+			'Notice when the person confirmed restarting every terminal, the Session stopped, and the window could not open the newer version; Reconnect is the button that starts the Session again.',
+	},
+	updateHostReplacementWithdrawn: {
+		id: 'workbench.update.hostReplacementWithdrawn',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.hostReplacementWithdrawn'],
+		description:
+			'Notice when the question before restarting every terminal no longer applies, since another update already brought the Session to the version; it closes and nothing restarts. Worded as the TUI says it.',
+	},
+	updateWaitingBackgroundPrograms: {
+		id: 'workbench.update.waiting.backgroundPrograms',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.backgroundPrograms'],
+		description:
+			'Notice when the window cannot switch to the newer version yet, because the Session must restart for it and a configured command or plugin job runs in it. Worded as the TUI says it.',
+	},
+	updateWaitingBusy: {
+		id: 'workbench.update.waiting.busy',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.busy'],
+		description:
+			'Notice when the window cannot switch to the newer version yet, because another update of the Session is still under way after a long wait. Worded as the TUI says it.',
+	},
+	updateWaitingClients: {
+		id: 'workbench.update.waiting.clients',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.clients'],
+		description:
+			'Notice when the window cannot switch to the newer version yet, because an older Orchbee window or terminal interface that cannot reconnect by itself is connected to the Session. Worded as the TUI says it.',
+	},
+	updateWaitingHostRequired: {
+		id: 'workbench.update.waiting.hostRequired',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.hostRequired'],
+		description:
+			'Notice when switching to the newer version would restart every terminal, so it waits for the person; Update asks before restarting. Worded as the TUI says it.',
+	},
+	updateWaitingOther: {
+		id: 'workbench.update.waiting.other',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting.other'],
+		description:
+			'Notice when the Session could not restart for the newer version, so the window did not switch; Update tries again. Worded as the TUI says it.',
 	},
 	actionUnavailable: {
 		id: 'workbench.actions.unavailable',
@@ -1689,12 +1755,6 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panel.close.notApplied',
 		defaultMessage: enUSWorkbenchMessages['workbench.panel.close.notApplied'],
 		description: 'Notice after closing a Panel was refused or failed, worded as the TUI names it.',
-	},
-	updateWaiting: {
-		id: 'workbench.update.waiting',
-		defaultMessage: enUSWorkbenchMessages['workbench.update.waiting'],
-		description:
-			'Status notice after Update when the new version cannot join the running terminals yet; it takes effect once no terminal runs.',
 	},
 	updateMachines: {
 		id: 'workbench.update.machines',

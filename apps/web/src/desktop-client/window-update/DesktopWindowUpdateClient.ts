@@ -5,26 +5,34 @@ import {
 	type DesktopWindowUpdateRendererMessage,
 } from '@orchbee/desktop-client-protocol';
 
-import type { WorkbenchClientUpdate, WorkbenchUpdateOffer } from '../../workbench';
+import type {
+	WorkbenchClientUpdate,
+	WorkbenchUpdateInstallState,
+	WorkbenchUpdateOffer,
+	WorkbenchUpdateWait,
+} from '../../workbench';
 
 /**
- * This document's window-update port: what Main offers, a newer window version or a move of an
- * older Session onto this window's version, or nothing; the request to carry it out with the place
- * the window shows; Main's answer when it has to wait, and how many managed machines it first waits
- * for; the place it answers when Main asks for one; and the reload Main asks for once a confirmed
- * Host replacement stopped the Session.
+ * This document's window-update port: what Main offers, the newer window version it switches to,
+ * the ready version a click installs, or a move of an older Session onto this window's version, or
+ * nothing; the request to carry it out with the place the window shows; how a clicked install
+ * runs; Main's answer when it has to wait, and how many managed machines it first waits for; the
+ * Host replacement question and its withdrawal; the place it answers when Main asks for one; and
+ * the reload Main asks for once a confirmed Host replacement stopped the Session.
  */
 export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	#disposed = false;
 	#offer: WorkbenchUpdateOffer | null = null;
-	readonly #failedListeners = new Set<() => void>();
+	readonly #failedListeners = new Set<(sessionStopped: boolean) => void>();
 	readonly #hostReplacementListeners = new Set<() => void>();
+	readonly #installListeners = new Set<(state: WorkbenchUpdateInstallState) => void>();
 	readonly #listeners = new Set<() => void>();
 	readonly #machinesListeners = new Set<(pending: number) => void>();
 	readonly #port: MessagePort;
 	readonly #readPlace: () => DesktopRelaunchPlace | null;
 	readonly #reload: () => void;
-	readonly #waitingListeners = new Set<() => void>();
+	readonly #waitingListeners = new Set<(reason: WorkbenchUpdateWait) => void>();
+	readonly #withdrawnListeners = new Set<() => void>();
 
 	/**
 	 * `readPlace` names where the relaunched window opens, read when a switch or a place request
@@ -41,8 +49,8 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	readonly getSnapshot = (): WorkbenchUpdateOffer | null => this.#offer;
 
 	/**
-	 * Asks Main to read the offer again: `active.json` from disk once an update check settles, and
-	 * the terminals left on older Hosts once the window restarted some.
+	 * Asks Main to read the offer again: the release store from disk once an update check settles,
+	 * and the terminals left on older Hosts once the window restarted some.
 	 */
 	readonly refresh = (): void => {
 		if (this.#disposed) return;
@@ -82,12 +90,24 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		return () => this.#hostReplacementListeners.delete(listener);
 	};
 
-	readonly subscribeFailed = (listener: () => void): (() => void) => {
+	readonly subscribeHostReplacementWithdrawn = (listener: () => void): (() => void) => {
+		this.#withdrawnListeners.add(listener);
+		return () => this.#withdrawnListeners.delete(listener);
+	};
+
+	readonly subscribeFailed = (listener: (sessionStopped: boolean) => void): (() => void) => {
 		this.#failedListeners.add(listener);
 		return () => this.#failedListeners.delete(listener);
 	};
 
-	readonly subscribeWaiting = (listener: () => void): (() => void) => {
+	readonly subscribeInstall = (
+		listener: (state: WorkbenchUpdateInstallState) => void,
+	): (() => void) => {
+		this.#installListeners.add(listener);
+		return () => this.#installListeners.delete(listener);
+	};
+
+	readonly subscribeWaiting = (listener: (reason: WorkbenchUpdateWait) => void): (() => void) => {
 		this.#waitingListeners.add(listener);
 		return () => this.#waitingListeners.delete(listener);
 	};
@@ -102,9 +122,11 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		this.#disposed = true;
 		this.#failedListeners.clear();
 		this.#hostReplacementListeners.clear();
+		this.#installListeners.clear();
 		this.#listeners.clear();
 		this.#machinesListeners.clear();
 		this.#waitingListeners.clear();
+		this.#withdrawnListeners.clear();
 		this.#port.close();
 	}
 
@@ -126,15 +148,26 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 			return;
 		}
 		if (message.data.type === 'desktop-window-update-failed') {
-			for (const listener of this.#failedListeners) listener();
+			const { sessionStopped } = message.data;
+			for (const listener of this.#failedListeners) listener(sessionStopped);
 			return;
 		}
 		if (message.data.type === 'desktop-window-update-host-replacement') {
 			for (const listener of this.#hostReplacementListeners) listener();
 			return;
 		}
+		if (message.data.type === 'desktop-window-update-host-replacement-withdrawn') {
+			for (const listener of this.#withdrawnListeners) listener();
+			return;
+		}
+		if (message.data.type === 'desktop-window-update-install') {
+			const { state } = message.data;
+			for (const listener of this.#installListeners) listener(state);
+			return;
+		}
 		if (message.data.type === 'desktop-window-update-waiting') {
-			for (const listener of this.#waitingListeners) listener();
+			const { reason } = message.data;
+			for (const listener of this.#waitingListeners) listener(reason);
 			return;
 		}
 		if (message.data.type === 'desktop-window-update-machines') {
@@ -152,10 +185,15 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	}
 }
 
-/** Main's offer as the Workbench reads it: a newer window is a newer version of this Client. */
+/**
+ * Main's offer as the Workbench reads it: a newer window to switch to and a ready version to
+ * install are both a newer version of this Client.
+ */
 function projectOffer(offer: DesktopWindowUpdateOffer | null): WorkbenchUpdateOffer | null {
 	if (offer === null) return null;
-	return offer.kind === 'window' ? { kind: 'client', version: offer.version } : offer;
+	return offer.kind === 'window' || offer.kind === 'install'
+		? { kind: 'client', version: offer.version }
+		: offer;
 }
 
 function sameOffer(left: WorkbenchUpdateOffer | null, right: WorkbenchUpdateOffer | null): boolean {

@@ -16,7 +16,7 @@ export interface WorkbenchHostReplacementView {
 /**
  * The Host replacement question while the host asks it: shown once the host's answer to an Update
  * says a Terminal Host must be replaced, which restarts every terminal, answered once by Restart or
- * Cancel.
+ * Cancel, and closed unanswered once the host withdraws it.
  */
 export function useWorkbenchHostReplacement(
 	clientUpdate: WorkbenchClientUpdate | undefined,
@@ -25,6 +25,10 @@ export function useWorkbenchHostReplacement(
 	const [asking, setAsking] = React.useState(false);
 	React.useEffect(
 		() => clientUpdate?.subscribeHostReplacement?.(() => setAsking(true)),
+		[clientUpdate],
+	);
+	React.useEffect(
+		() => clientUpdate?.subscribeHostReplacementWithdrawn?.(() => setAsking(false)),
 		[clientUpdate],
 	);
 	if (!asking || clientUpdate?.answerHostReplacement === undefined) return null;

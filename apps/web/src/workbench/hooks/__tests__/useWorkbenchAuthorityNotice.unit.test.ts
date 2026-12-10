@@ -57,11 +57,11 @@ function settledExecution(result: ActionResult<unknown>): ActionExecution<unknow
 const EXPECTED_NOTICE = {
 	'en-US': {
 		notApplied: "Couldn't apply the change.",
-		update: "Couldn't update here. Quit Orchbee and open it again.",
+		update: "There's nothing to update right now.",
 	},
 	'zh-CN': {
 		notApplied: '没能应用这项更改。',
-		update: '无法在此更新。请退出 Orchbee 后重新打开。',
+		update: '目前没有需要更新的内容。',
 	},
 } as const;
 

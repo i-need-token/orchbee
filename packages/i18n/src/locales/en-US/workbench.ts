@@ -93,20 +93,39 @@ export const enUSWorkbenchMessages = {
 	'workbench.sidebar.items.updateTooltip': 'Switch to Orchbee {version}. Terminals keep running.',
 	'workbench.sidebar.items.updateSessionTooltip':
 		'Update the Session to Orchbee {version}. Terminals keep running.',
-	'workbench.update.unavailable': "Couldn't update here. Quit Orchbee and open it again.",
-	'workbench.update.waiting': 'This update applies when no terminal is running.',
+	'workbench.update.unavailable': "There's nothing to update right now.",
+	'workbench.update.installing': 'Installing the update…',
+	'workbench.update.installFailed':
+		"Couldn't install the update. Try again, or run orchbee update.",
+	'workbench.update.failed': "Couldn't open the new version. Press Update to try again.",
+	'workbench.update.failedSessionStopped':
+		"Couldn't open the new version after the Session stopped. Press Reconnect to start it again.",
+	'workbench.update.hostReplacementWithdrawn':
+		'The Session was updated in the meantime. No terminals restart.',
+	'workbench.update.waiting.backgroundPrograms':
+		'The Session runs an older Orchbee while a configured command or plugin job runs in it. Press Update once it ends.',
+	'workbench.update.waiting.busy':
+		'The Session runs an older Orchbee while another update of it is still under way. Press Update once it ends.',
+	'workbench.update.waiting.clients':
+		'The Session runs an older Orchbee because an older Orchbee is connected to it. Quit that one, then press Update.',
+	'workbench.update.waiting.hostRequired':
+		"Updating the Session restarts every terminal, so it waits for you: press Update when you're ready.",
+	'workbench.update.waiting.other':
+		"The Session still runs an older Orchbee because its update didn't finish. Press Update to try again.",
 	'workbench.update.machines':
 		'Updating Orchbee on {count, plural, one {# machine} other {# machines}}…',
 	'workbench.update.session.updating':
 		'Updating the Session to Orchbee {version}. Terminals keep running.',
 	'workbench.update.session.backgroundPrograms':
 		'The Session still runs Orchbee {sessionVersion} while a configured command or plugin job runs in it. Press Update once it ends.',
+	'workbench.update.session.busy':
+		'The Session still runs Orchbee {sessionVersion} while another update of it is still under way. Press Update once it ends.',
 	'workbench.update.session.clients':
 		'The Session still runs Orchbee {sessionVersion} because an older Orchbee is connected to it. Quit that one, then press Update.',
 	'workbench.update.session.hostRequired':
 		"The Session still runs Orchbee {sessionVersion}. Updating it restarts every terminal, so it waits for you: press Update when you're ready.",
 	'workbench.update.session.other':
-		"The Session still runs Orchbee {sessionVersion}, so some features of this version aren't available yet.",
+		"The Session still runs Orchbee {sessionVersion} because its update didn't finish. Press Update to try again.",
 	'workbench.update.terminalsLeft.notice':
 		'{count, plural, one {# terminal still runs} other {# terminals still run}} on Orchbee {version}. {count, plural, one {It keeps} other {They keep}} running; restart {count, plural, one {it} other {them}} to use this version.',
 	'workbench.update.terminalsLeft.action': 'Restart terminals…',

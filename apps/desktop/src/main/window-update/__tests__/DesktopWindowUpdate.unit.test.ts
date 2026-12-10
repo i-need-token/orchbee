@@ -14,8 +14,10 @@ import type {
 import {
 	DesktopWindowUpdate,
 	type DesktopWindowUpdateFocus,
+	type DesktopWindowUpdateOptions,
 	type DesktopWindowUpdatePort,
 } from '../DesktopWindowUpdate';
+import type { WindowStoreReading } from '../window-update-offer';
 
 const ROOT = 'C:\\Programs\\Orchbee\\desktop';
 const PLACE = DesktopRelaunchPlaceSchema.parse({
@@ -24,6 +26,8 @@ const PLACE = DesktopRelaunchPlaceSchema.parse({
 });
 /** A product terminal's identity, as `status server` lists one left on an older Host. */
 const TERMINAL = '0123456789abcdef0123456789abcdef';
+
+type RestartForVersion = DesktopWindowUpdateOptions['restartForVersion'];
 
 function fakePort() {
 	let receive: ((event: { readonly data: unknown }) => void) | undefined;
@@ -51,10 +55,8 @@ function fakePort() {
 			focused = true;
 			for (const listener of focusListeners) listener();
 		},
-		confirmHostReplacement: () =>
-			receive?.({
-				data: { confirmed: true, type: 'desktop-window-update-host-replacement-answer' },
-			}),
+		answerHostReplacement: (confirmed: boolean) =>
+			receive?.({ data: { confirmed, type: 'desktop-window-update-host-replacement-answer' } }),
 		placeReply: (requestId: string, place: DesktopRelaunchPlace | null) =>
 			receive?.({ data: { place, requestId, type: 'desktop-window-update-place' } }),
 		port,
@@ -65,20 +67,15 @@ function fakePort() {
 	};
 }
 
-/** The request id of the place request a document was sent. */
+/** The request id of the latest place request a document was sent. */
 function requestIdOf(sent: readonly DesktopWindowUpdateMainMessage[]): string {
-	const request = sent.find((message) => message.type === 'desktop-window-update-place-requested');
+	const request = [...sent]
+		.reverse()
+		.find((message) => message.type === 'desktop-window-update-place-requested');
 	if (request?.type !== 'desktop-window-update-place-requested') {
 		throw new Error('No place request was sent.');
 	}
 	return request.requestId;
-}
-
-/** A window without unsaved edits, which leaves unasked. */
-const NOTHING_UNSAVED = { askToLeave: () => Promise.resolve(true), stay: () => undefined };
-
-function stopNothing(): Promise<boolean> {
-	return Promise.resolve(false);
 }
 
 /** What the new version's Client does where a Session restart is not run: macOS's answer. */
@@ -88,11 +85,6 @@ function restartAsBefore(
 	{ joins }: UpdateRestartRequest,
 ): Promise<UpdateRestart> {
 	return Promise.resolve(joins ? 'not-needed' : 'failed');
-}
-
-/** A Session as new as this window, which moves nothing. */
-function restartNothing(): Promise<UpdateRestart> {
-	return Promise.resolve('not-needed');
 }
 
 /** A Session with no terminal on a Terminal Host older than its Worker. */
@@ -114,58 +106,98 @@ function started(negotiatedCapabilities: readonly string[]): ServerStartAnswer {
 	};
 }
 
-function create(options: {
-	readonly active: string | null;
-	readonly askToLeave?: () => Promise<boolean>;
-	readonly readSessionMoves?: () => Promise<SessionMoves | undefined>;
-	readonly restartForVersion?: (
-		root: string,
-		version: string,
-		request: UpdateRestartRequest,
-		onMachines: (pending: number) => void,
-	) => Promise<UpdateRestart>;
-	readonly restartSession?: (request: UpdateRestartRequest) => Promise<UpdateRestart>;
-	readonly startVersionClient?: (root: string, version: string) => Promise<ServerStartAnswer>;
-	readonly stopSession?: () => Promise<boolean>;
-}) {
-	let active = options.active;
-	let changed: (() => void) | undefined;
-	const onJoinable = vi.fn<(version: string, place: DesktopRelaunchPlace | null) => Promise<void>>(
-		() => Promise.resolve(),
-	);
-	const startVersionClient = vi.fn<(root: string, version: string) => Promise<ServerStartAnswer>>(
-		options.startVersionClient ?? (() => Promise.resolve(started([]))),
-	);
-	const stay = vi.fn<() => void>();
-	const update = new DesktopWindowUpdate({
-		...NOTHING_UNSAVED,
-		askToLeave: options.askToLeave ?? (() => Promise.resolve(true)),
+/** The store as this window, on 0.2.0, reads it: nothing newer, unless named. */
+function storeOf(overrides: Partial<WindowStoreReading> = {}): WindowStoreReading {
+	return {
+		activeRuntime: '0.2.0',
+		activeWindow: '0.2.0',
+		held: [],
+		holdsOwn: true,
+		ready: null,
+		...overrides,
+	};
+}
+
+/** A window on 0.2.0 without unsaved edits, whose Session needs nothing. */
+function options(overrides: Partial<DesktopWindowUpdateOptions> = {}): DesktopWindowUpdateOptions {
+	return {
+		askToLeave: () => Promise.resolve(true),
 		desktopRoot: ROOT,
 		fallbackFrom: null,
-		onJoinable,
+		holdsEdits: () => false,
+		installReady: () => Promise.resolve(false),
+		onJoinable: () => Promise.resolve(),
 		ownVersion: '0.2.0',
-		readPointer: () => Promise.resolve(active),
-		readSessionMoves: options.readSessionMoves ?? noMoves,
+		readSessionMoves: noMoves,
+		readSessionVersion: () => Promise.resolve(undefined),
+		readStore: () => Promise.resolve(storeOf()),
 		recordEvent: () => undefined,
-		restartForVersion: options.restartForVersion ?? restartAsBefore,
-		restartSession: options.restartSession ?? restartNothing,
-		stay,
-		stopSession: options.stopSession ?? stopNothing,
-		startVersionClient,
-		watchPointer: (_root, onChange) => {
-			changed = onChange;
-			return () => undefined;
-		},
-	});
+		restartForVersion: restartAsBefore,
+		restartSession: () => Promise.resolve('not-needed'),
+		startVersionClient: () => Promise.resolve(started([])),
+		stay: () => undefined,
+		stopSession: () => Promise.resolve(false),
+		watchStore: () => () => undefined,
+		...overrides,
+	};
+}
+
+/** A started window whose store reads `store` until `setStore` changes it, as a watch reports. */
+function create(
+	overrides: Partial<DesktopWindowUpdateOptions> & {
+		readonly store?: Partial<WindowStoreReading>;
+	} = {},
+) {
+	const { store, ...rest } = overrides;
+	let reading = storeOf(store);
+	let changed: (() => void) | undefined;
+	const askToLeave = vi.fn<() => Promise<boolean>>(
+		rest.askToLeave ?? (() => Promise.resolve(true)),
+	);
+	const installReady = vi.fn<DesktopWindowUpdateOptions['installReady']>(
+		rest.installReady ?? (() => Promise.resolve(false)),
+	);
+	const onJoinable = vi.fn<DesktopWindowUpdateOptions['onJoinable']>(
+		rest.onJoinable ?? (() => Promise.resolve()),
+	);
+	const restartForVersion = vi.fn<RestartForVersion>(rest.restartForVersion ?? restartAsBefore);
+	const startVersionClient = vi.fn<DesktopWindowUpdateOptions['startVersionClient']>(
+		rest.startVersionClient ?? (() => Promise.resolve(started([]))),
+	);
+	const stopSession = vi.fn<() => Promise<boolean>>(
+		rest.stopSession ?? (() => Promise.resolve(false)),
+	);
+	const stay = vi.fn<() => void>();
+	const update = new DesktopWindowUpdate(
+		options({
+			...rest,
+			askToLeave,
+			installReady,
+			onJoinable,
+			readStore: () => Promise.resolve(reading),
+			restartForVersion,
+			startVersionClient,
+			stay,
+			stopSession,
+			watchStore: (_root, onChange) => {
+				changed = onChange;
+				return () => undefined;
+			},
+		}),
+	);
 	update.start();
 	return {
-		movePointer: (version: string | null) => {
-			active = version;
+		askToLeave,
+		installReady,
+		onJoinable,
+		restartForVersion,
+		setStore: (next: Partial<WindowStoreReading>) => {
+			reading = storeOf(next);
 			changed?.();
 		},
-		onJoinable,
 		startVersionClient,
 		stay,
+		stopSession,
 		update,
 	};
 }
@@ -174,67 +206,60 @@ async function settle(): Promise<void> {
 	await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+async function withFakeTimers(test: () => Promise<void>): Promise<void> {
+	vi.useFakeTimers();
+	try {
+		await test();
+	} finally {
+		vi.useRealTimers();
+	}
+}
+
 describe('DesktopWindowUpdate', () => {
-	it('offers each document the newer window version, and follows the pointer as it moves', async () => {
-		const { movePointer, update } = create({ active: '0.3.0' });
-		await settle();
-		const document = fakePort();
-		update.serve(document.port, document.focus);
-		expect(document.sent).toEqual([
-			{ offer: { kind: 'window', version: '0.3.0' }, type: 'desktop-window-update-offered' },
-		]);
-		movePointer('0.2.0');
-		await settle();
-		expect(document.sent.at(-1)).toEqual({ offer: null, type: 'desktop-window-update-offered' });
-	});
-
-	it('says the update waits when the new version cannot join this Session', async () => {
-		const { onJoinable, startVersionClient, update } = create({
-			active: '0.3.0',
-			startVersionClient: () => Promise.resolve(started(['agent-input-area'])),
-		});
-		await settle();
-		const document = fakePort();
-		update.serve(document.port, document.focus);
-		document.request('0.3.0');
-		await settle();
-		expect(startVersionClient).toHaveBeenCalledWith(ROOT, '0.3.0');
-		expect(document.sent.at(-1)).toEqual({ type: 'desktop-window-update-waiting' });
-		expect(onJoinable).not.toHaveBeenCalled();
-	});
-
-	it('switches only when the new version negotiates the compatibility window', async () => {
-		const { onJoinable, update } = create({
-			active: '0.3.0',
+	it('switches by itself once the store names a newer window version that joins the Session', async () => {
+		const { onJoinable, restartForVersion, setStore, update } = create({
 			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
 		});
-		await settle();
 		const document = fakePort();
 		update.serve(document.port, document.focus);
-		document.request('0.3.0', PLACE);
+		await settle();
+		setStore({ activeRuntime: '0.3.0', activeWindow: '0.3.0' });
+		await settle();
+		// A switch the window makes by itself offers no Update while it runs.
+		expect(document.sent).not.toContainEqual({
+			offer: { kind: 'window', version: '0.3.0' },
+			type: 'desktop-window-update-offered',
+		});
+		document.placeReply(requestIdOf(document.sent), PLACE);
 		await settle();
 		expect(onJoinable).toHaveBeenCalledWith('0.3.0', PLACE);
-		expect(document.sent).not.toContainEqual({ type: 'desktop-window-update-waiting' });
+		// Joined as it runs, the Session needs nothing before the switch.
+		expect(restartForVersion).not.toHaveBeenCalled();
 	});
 
-	it('switches once the new version restarted a Session it could not join', async () => {
-		const restartForVersion = vi.fn<
-			(
-				root: string,
-				version: string,
-				request: UpdateRestartRequest,
-				onMachines: (pending: number) => void,
-			) => Promise<UpdateRestart>
-		>(() => Promise.resolve('restarted'));
-		const { onJoinable, update } = create({
-			active: '0.3.0',
-			restartForVersion,
-			startVersionClient: () => Promise.resolve(started([])),
+	it('holds a switch nobody asked for while the page holds unsaved edits, and tries again later', async () => {
+		await withFakeTimers(async () => {
+			let edits = true;
+			const { onJoinable, startVersionClient } = create({
+				holdsEdits: () => edits,
+				startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
+				store: { activeRuntime: '0.3.0', activeWindow: '0.3.0' },
+			});
+			await vi.advanceTimersByTimeAsync(0);
+			expect(startVersionClient).not.toHaveBeenCalled();
+			edits = false;
+			await vi.advanceTimersByTimeAsync(15_000);
+			expect(onJoinable).toHaveBeenCalledWith('0.3.0', null);
 		});
-		await settle();
+	});
+
+	it('says why a switch waits on the Session restart, and tries it again after a reconnect', async () => {
+		const { onJoinable, restartForVersion, setStore, update } = create({
+			restartForVersion: () => Promise.resolve({ kind: 'refused', reason: 'clients' }),
+			store: { activeRuntime: '0.3.0', activeWindow: '0.3.0' },
+		});
 		const document = fakePort();
 		update.serve(document.port, document.focus);
-		document.request('0.3.0', PLACE);
 		await settle();
 		expect(restartForVersion).toHaveBeenCalledWith(
 			ROOT,
@@ -242,285 +267,411 @@ describe('DesktopWindowUpdate', () => {
 			{ joins: false, sessionOlder: false },
 			expect.any(Function),
 		);
+		expect(document.sent).toContainEqual({
+			reason: 'clients',
+			type: 'desktop-window-update-waiting',
+		});
+		setStore({ activeRuntime: '0.3.0', activeWindow: '0.3.0' });
+		await settle();
+		expect(restartForVersion).toHaveBeenCalledOnce();
+		await update.moveSession(runs('0.2.0'));
+		await settle();
+		expect(restartForVersion).toHaveBeenCalledTimes(2);
+		expect(onJoinable).not.toHaveBeenCalled();
+	});
+
+	it('offers the staged ready version, and a click installs it through the active Client, after which the window switches', async () => {
+		const harness = create({
+			installReady: () => {
+				harness.setStore({ activeRuntime: '0.3.0', activeWindow: '0.3.0' });
+				return Promise.resolve(true);
+			},
+			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
+			store: { ready: '0.3.0' },
+		});
+		const { askToLeave, installReady, onJoinable, update } = harness;
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		await settle();
+		expect(document.sent.at(-1)).toEqual({
+			offer: { kind: 'install', version: '0.3.0' },
+			type: 'desktop-window-update-offered',
+		});
+		document.request('0.3.0');
+		await settle();
+		expect(installReady).toHaveBeenCalledWith('0.2.0', '0.3.0');
+		expect(document.sent).toContainEqual({
+			state: 'installing',
+			type: 'desktop-window-update-install',
+		});
+		expect(document.sent).toContainEqual({
+			state: 'installed',
+			type: 'desktop-window-update-install',
+		});
+		document.placeReply(requestIdOf(document.sent), PLACE);
+		await settle();
+		// The switch the click asked for asks about unsaved edits first.
+		expect(askToLeave).toHaveBeenCalled();
 		expect(onJoinable).toHaveBeenCalledWith('0.3.0', PLACE);
 	});
 
-	it('asks about unsaved edits before it prepares anything, and a cancel says and starts nothing', async () => {
-		const { onJoinable, startVersionClient, update } = create({
-			active: '0.3.0',
+	it('says a failed install and switches nowhere, and a cancelled switch starts nothing', async () => {
+		const failed = create({ store: { ready: '0.3.0' } });
+		const document = fakePort();
+		failed.update.serve(document.port, document.focus);
+		await settle();
+		document.request('0.3.0');
+		await settle();
+		expect(document.sent.at(-1)).toEqual({
+			state: 'failed',
+			type: 'desktop-window-update-install',
+		});
+		expect(failed.startVersionClient).not.toHaveBeenCalled();
+
+		const cancelled = create({
 			askToLeave: () => Promise.resolve(false),
-			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
+			installReady: () => {
+				cancelled.setStore({ activeRuntime: '0.3.0', activeWindow: '0.3.0' });
+				return Promise.resolve(true);
+			},
+			store: { ready: '0.3.0' },
 		});
+		const asking = fakePort();
+		cancelled.update.serve(asking.port, asking.focus);
 		await settle();
-		const document = fakePort();
-		update.serve(document.port, document.focus);
-		const offered = [...document.sent];
-		document.request('0.3.0', PLACE);
+		asking.request('0.3.0');
 		await settle();
-		expect(await update.switchIfOffered(() => PLACE)).toBe(false);
-		expect(startVersionClient).not.toHaveBeenCalled();
-		expect(onJoinable).not.toHaveBeenCalled();
-		expect(document.sent).toEqual(offered);
+		expect(cancelled.startVersionClient).not.toHaveBeenCalled();
+		expect(cancelled.onJoinable).not.toHaveBeenCalled();
+		// The window stays, so its next leave asks about the edits again.
+		expect(cancelled.stay).toHaveBeenCalled();
 	});
 
-	it('starts no launcher once edits made while it prepared hold the switch', async () => {
-		const answers = [true, false];
-		const { onJoinable, stay, update } = create({
-			active: '0.3.0',
-			askToLeave: () => Promise.resolve(answers.shift() ?? false),
-			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
-		});
-		await settle();
-		const document = fakePort();
-		update.serve(document.port, document.focus);
-		const offered = [...document.sent];
-		document.request('0.3.0', PLACE);
-		await settle();
-		expect(onJoinable).not.toHaveBeenCalled();
-		expect(document.sent).toEqual(offered);
-		// The window stays, so its next leave asks about the edits the person let go before.
-		expect(stay).toHaveBeenCalledOnce();
-	});
-
-	it('stops the Session for a new Terminal Host only once unsaved edits let it', async () => {
-		let leaves = true;
-		const stopSession = vi.fn<() => Promise<boolean>>(() => Promise.resolve(false));
-		const { stay, update } = create({
-			active: '0.3.0',
-			askToLeave: () => Promise.resolve(leaves),
-			restartForVersion: () => Promise.resolve('host-required'),
-			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
-			stopSession,
-		});
-		await settle();
-		const document = fakePort();
-		update.serve(document.port, document.focus);
-		const replace = async (): Promise<void> => {
-			leaves = true;
-			document.request('0.3.0');
-			await settle();
-		};
-		await replace();
-		leaves = false;
-		document.confirmHostReplacement();
-		await settle();
-		expect(stopSession).not.toHaveBeenCalled();
-		await replace();
-		stay.mockClear();
-		document.confirmHostReplacement();
-		await settle();
-		// A stop that failed keeps the window, so its next leave asks again.
-		expect([stopSession.mock.calls.length, stay.mock.calls.length]).toEqual([1, 1]);
-		expect(document.sent.at(-1)).toEqual({ type: 'desktop-window-update-waiting' });
-	});
-
-	it('ignores a request for anything but the current offer, and one made while a check runs', async () => {
-		let finish: ((answer: ServerStartAnswer) => void) | undefined;
-		const { startVersionClient, update } = create({
-			active: '0.3.0',
-			startVersionClient: () =>
+	it('ignores a request for anything but the current offer, and one made while a click runs', async () => {
+		let finish: ((installed: boolean) => void) | undefined;
+		const { installReady, update } = create({
+			installReady: () =>
 				new Promise((resolve) => {
 					finish = resolve;
 				}),
+			store: { ready: '0.3.0' },
 		});
-		await settle();
 		const document = fakePort();
 		update.serve(document.port, document.focus);
+		await settle();
 		document.request('0.2.5');
 		document.request('0.3.0');
 		document.request('0.3.0');
 		await settle();
-		expect(startVersionClient).toHaveBeenCalledOnce();
-		finish?.(started([]));
+		expect(installReady).toHaveBeenCalledOnce();
+		finish?.(false);
 		await settle();
-		expect(
-			document.sent.filter((message) => message.type === 'desktop-window-update-waiting'),
-		).toHaveLength(1);
+	});
+
+	it('never offers or switches to a held version', async () => {
+		const { startVersionClient, update } = create({
+			store: {
+				activeRuntime: '0.2.0',
+				activeWindow: '0.3.0',
+				held: ['0.3.0', '0.4.0'],
+				ready: '0.4.0',
+			},
+		});
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		await settle();
+		expect(document.sent).toEqual([{ offer: null, type: 'desktop-window-update-offered' }]);
+		expect(startVersionClient).not.toHaveBeenCalled();
+	});
+
+	it('moves an older Session onto its own version only while the store neither holds it back nor names a newer one', async () => {
+		for (const store of [
+			{ activeRuntime: '0.1.0', activeWindow: '0.1.0', held: ['0.2.0'] },
+			{ activeRuntime: '0.3.0', activeWindow: '0.3.0' },
+		]) {
+			const restartSession = vi.fn<DesktopWindowUpdateOptions['restartSession']>(() =>
+				Promise.resolve('restarted'),
+			);
+			const { update } = create({
+				restartForVersion: () => Promise.resolve({ kind: 'refused', reason: 'clients' }),
+				restartSession,
+				store,
+			});
+			await settle();
+			await update.moveSession(runs('0.1.0'));
+			await settle();
+			expect(restartSession).not.toHaveBeenCalled();
+		}
+		const restartSession = vi.fn<DesktopWindowUpdateOptions['restartSession']>(() =>
+			Promise.resolve('restarted'),
+		);
+		const { update } = create({ restartSession });
+		await settle();
+		await update.moveSession(runs('0.1.0'));
+		expect(restartSession).toHaveBeenCalledOnce();
+	});
+
+	it('decides again once the person confirms restarting every terminal, and stops the Session only while that still holds', async () => {
+		for (const [second, stops] of [
+			['not-needed', 0],
+			['host-required', 1],
+		] as const) {
+			const answers: UpdateRestart[] = ['host-required', second];
+			const { onJoinable, stopSession, update } = create({
+				restartForVersion: () => Promise.resolve(answers.shift() ?? 'host-required'),
+				stopSession: () => Promise.resolve(true),
+				store: { activeRuntime: '0.3.0', activeWindow: '0.3.0' },
+			});
+			const document = fakePort();
+			update.serve(document.port, document.focus);
+			await settle();
+			expect(document.sent).toContainEqual({ type: 'desktop-window-update-host-replacement' });
+			document.answerHostReplacement(true);
+			await settle();
+			expect(stopSession).toHaveBeenCalledTimes(stops);
+			expect(onJoinable).toHaveBeenCalledWith('0.3.0', null);
+		}
+	});
+
+	it('stops nothing for a confirmed Host replacement once unsaved edits hold the window', async () => {
+		let leaves = true;
+		const { stay, stopSession, update } = create({
+			askToLeave: () => Promise.resolve(leaves),
+			restartForVersion: () => Promise.resolve('host-required'),
+			stopSession: () => Promise.resolve(true),
+			store: { activeRuntime: '0.3.0', activeWindow: '0.3.0' },
+		});
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		await settle();
+		leaves = false;
+		document.answerHostReplacement(true);
+		await settle();
+		expect(stopSession).not.toHaveBeenCalled();
+		expect(stay).toHaveBeenCalled();
+	});
+
+	it('withdraws an open Host replacement question once the Session runs the version, then switches by itself', async () => {
+		await withFakeTimers(async () => {
+			let sessionVersion = '0.2.0';
+			const answers: UpdateRestart[] = ['host-required', 'not-needed'];
+			const { onJoinable, stopSession, update } = create({
+				readSessionVersion: () => Promise.resolve(sessionVersion),
+				restartForVersion: () => Promise.resolve(answers.shift() ?? 'host-required'),
+				store: { activeRuntime: '0.3.0', activeWindow: '0.3.0' },
+			});
+			const document = fakePort();
+			update.serve(document.port, document.focus);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(document.sent).toContainEqual({ type: 'desktop-window-update-host-replacement' });
+			await vi.advanceTimersByTimeAsync(10_000);
+			const withdrawn = { type: 'desktop-window-update-host-replacement-withdrawn' };
+			expect(document.sent).not.toContainEqual(withdrawn);
+			sessionVersion = '0.3.0';
+			await vi.advanceTimersByTimeAsync(10_000);
+			expect(document.sent).toContainEqual(withdrawn);
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(onJoinable).toHaveBeenCalledWith('0.3.0', null);
+			expect(stopSession).not.toHaveBeenCalled();
+		});
+	});
+
+	it('words a Session move that waits by its reason', async () => {
+		const { update } = create({
+			restartSession: () => Promise.resolve({ kind: 'refused', reason: 'busy' }),
+		});
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		await settle();
+		await update.moveSession(runs('0.1.0'));
+		await settle();
+		expect(document.sent.at(-1)).toEqual({
+			offer: { kind: 'session', sessionVersion: '0.1.0', state: 'busy', version: '0.2.0' },
+			type: 'desktop-window-update-offered',
+		});
+	});
+
+	it('watches the store again after its watch failed, waiting longer after each failure', async () => {
+		await withFakeTimers(async () => {
+			const failures: (() => void)[] = [];
+			const watchStore = vi.fn<DesktopWindowUpdateOptions['watchStore']>(
+				(_root, _onChange, onError) => {
+					failures.push(onError);
+					return () => undefined;
+				},
+			);
+			const update = new DesktopWindowUpdate(options({ watchStore }));
+			update.start();
+			failures.at(-1)?.();
+			await vi.advanceTimersByTimeAsync(1_999);
+			expect(watchStore).toHaveBeenCalledOnce();
+			await vi.advanceTimersByTimeAsync(1);
+			expect(watchStore).toHaveBeenCalledTimes(2);
+			failures.at(-1)?.();
+			await vi.advanceTimersByTimeAsync(3_999);
+			expect(watchStore).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(watchStore).toHaveBeenCalledTimes(3);
+			update.dispose();
+		});
+	});
+
+	it('reads the moves off older Hosts every two seconds for three minutes, then every fifteen, up to twelve minutes', async () => {
+		await withFakeTimers(async () => {
+			const readSessionMoves = vi.fn<() => Promise<SessionMoves | undefined>>(() =>
+				Promise.resolve({ kind: 'running' }),
+			);
+			const { update } = create({ readSessionMoves });
+			await update.moveSession(runs('0.2.0'));
+			await vi.advanceTimersByTimeAsync(10_000);
+			expect(readSessionMoves).toHaveBeenCalledTimes(6);
+			await vi.advanceTimersByTimeAsync(190_000);
+			const slow = readSessionMoves.mock.calls.length;
+			await vi.advanceTimersByTimeAsync(15_000);
+			expect(readSessionMoves).toHaveBeenCalledTimes(slow + 1);
+			await vi.advanceTimersByTimeAsync(600_000);
+			const ended = readSessionMoves.mock.calls.length;
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(readSessionMoves).toHaveBeenCalledTimes(ended);
+		});
 	});
 
 	it('follows a window store that appears after start once a document is served', async () => {
-		let active: string | null = null;
+		let reading = storeOf();
 		let changed: (() => void) | undefined;
 		let watchable = false;
-		const update = new DesktopWindowUpdate({
-			...NOTHING_UNSAVED,
-			desktopRoot: ROOT,
-			fallbackFrom: null,
-			onJoinable: () => Promise.resolve(),
-			ownVersion: '0.2.0',
-			readPointer: () => Promise.resolve(active),
-			readSessionMoves: noMoves,
-			recordEvent: () => undefined,
-			restartForVersion: restartAsBefore,
-			restartSession: restartNothing,
-			stopSession: stopNothing,
-			startVersionClient: () => Promise.resolve(started([])),
-			watchPointer: (_root, onChange) => {
-				if (!watchable) return null;
-				changed = onChange;
-				return () => undefined;
-			},
-		});
+		const update = new DesktopWindowUpdate(
+			options({
+				readStore: () => Promise.resolve(reading),
+				watchStore: (_root, onChange) => {
+					if (!watchable) return null;
+					changed = onChange;
+					return () => undefined;
+				},
+			}),
+		);
 		update.start();
 		await settle();
 		watchable = true;
 		const document = fakePort();
 		update.serve(document.port, document.focus);
-		active = '0.3.0';
+		reading = storeOf({ ready: '0.3.0' });
 		changed?.();
 		await settle();
 		expect(document.sent.at(-1)).toEqual({
-			offer: { kind: 'window', version: '0.3.0' },
+			offer: { kind: 'install', version: '0.3.0' },
 			type: 'desktop-window-update-offered',
 		});
+		update.dispose();
 	});
 
 	it('offers nothing and checks nothing outside a version folder', async () => {
-		const readPointer = vi.fn<(root: string) => Promise<string | null>>(() =>
-			Promise.resolve('0.3.0'),
+		const readStore = vi.fn<DesktopWindowUpdateOptions['readStore']>(() =>
+			Promise.resolve(storeOf({ activeWindow: '0.3.0', ready: '0.4.0' })),
 		);
-		const update = new DesktopWindowUpdate({
-			...NOTHING_UNSAVED,
-			desktopRoot: null,
-			fallbackFrom: null,
-			onJoinable: () => Promise.resolve(),
-			ownVersion: '0.2.0',
-			readPointer,
-			readSessionMoves: noMoves,
-			recordEvent: () => undefined,
-			restartForVersion: restartAsBefore,
-			restartSession: restartNothing,
-			stopSession: stopNothing,
-			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
-			watchPointer: () => () => undefined,
-		});
+		const update = new DesktopWindowUpdate(options({ desktopRoot: null, readStore }));
 		update.start();
 		await settle();
 		const document = fakePort();
 		update.serve(document.port, document.focus);
 		document.request('0.3.0');
 		await settle();
-		expect(readPointer).not.toHaveBeenCalled();
+		expect(readStore).not.toHaveBeenCalled();
 		expect(document.sent).toEqual([{ offer: null, type: 'desktop-window-update-offered' }]);
 	});
 
-	it('tells the asking document when launching the newer window fails or rejects', async () => {
+	it('tells every document when launching the newer window fails or rejects', async () => {
 		for (const onJoinable of [
 			() => Promise.resolve(false),
 			() => Promise.reject(new Error('spawn-enoent')),
 		]) {
-			const update = new DesktopWindowUpdate({
-				...NOTHING_UNSAVED,
-				desktopRoot: ROOT,
-				fallbackFrom: null,
-				onJoinable,
-				ownVersion: '0.2.0',
-				readPointer: () => Promise.resolve('0.3.0'),
-				readSessionMoves: noMoves,
-				recordEvent: () => undefined,
-				restartForVersion: restartAsBefore,
-				restartSession: restartNothing,
-				stopSession: stopNothing,
-				startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
-				watchPointer: () => () => undefined,
-			});
-			update.start();
-			await settle();
+			const update = new DesktopWindowUpdate(
+				options({
+					onJoinable,
+					readStore: () =>
+						Promise.resolve(storeOf({ activeRuntime: '0.3.0', activeWindow: '0.3.0' })),
+					startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
+				}),
+			);
 			const document = fakePort();
 			update.serve(document.port, document.focus);
-			document.request('0.3.0', PLACE);
 			await settle();
-			expect(document.sent.at(-1)).toEqual({ type: 'desktop-window-update-failed' });
+			document.placeReply(requestIdOf(document.sent), null);
+			await settle();
+			// Update offers the switch that failed, which a press tries again.
+			expect(document.sent.slice(-2)).toEqual([
+				{ sessionStopped: false, type: 'desktop-window-update-failed' },
+				{ offer: { kind: 'window', version: '0.3.0' }, type: 'desktop-window-update-offered' },
+			]);
 		}
 	});
 
-	it('refreshes the pointer from disk when a document reports an update check settled', async () => {
-		let active: string | null = '0.2.0';
-		const update = new DesktopWindowUpdate({
-			...NOTHING_UNSAVED,
-			desktopRoot: ROOT,
-			fallbackFrom: null,
-			onJoinable: () => Promise.resolve(),
-			ownVersion: '0.2.0',
-			readPointer: () => Promise.resolve(active),
-			readSessionMoves: noMoves,
-			recordEvent: () => undefined,
-			restartForVersion: restartAsBefore,
-			restartSession: restartNothing,
-			stopSession: stopNothing,
-			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
-			// Simulates OS `fs.watch` coalescing or missing the pointer rename.
-			watchPointer: () => () => undefined,
-		});
+	it('refreshes the store from disk when a document reports an update check settled', async () => {
+		let reading = storeOf();
+		// The watch never fires, as when the system coalesces or misses a rename.
+		const update = new DesktopWindowUpdate(options({ readStore: () => Promise.resolve(reading) }));
 		update.start();
 		await settle();
 		const document = fakePort();
 		update.serve(document.port, document.focus);
 		expect(document.sent).toEqual([{ offer: null, type: 'desktop-window-update-offered' }]);
 
-		active = '0.3.0';
+		reading = storeOf({ ready: '0.3.0' });
 		document.refresh();
 		await settle();
 		expect(document.sent.at(-1)).toEqual({
-			offer: { kind: 'window', version: '0.3.0' },
+			offer: { kind: 'install', version: '0.3.0' },
 			type: 'desktop-window-update-offered',
 		});
 	});
 
 	it('switches on switchIfOffered after refreshing from disk, and stays when not joinable or not offered', async () => {
-		let active: string | null = '0.2.0';
+		let reading = storeOf();
 		let joinable = false;
 		let launcherStarts = true;
-		const onJoinable = vi.fn<
-			(version: string, place: DesktopRelaunchPlace | null) => Promise<boolean>
-		>(() => Promise.resolve(launcherStarts));
-		const update = new DesktopWindowUpdate({
-			...NOTHING_UNSAVED,
-			desktopRoot: ROOT,
-			fallbackFrom: '0.2.5',
-			onJoinable,
-			ownVersion: '0.2.0',
-			readPointer: () => Promise.resolve(active),
-			readSessionMoves: noMoves,
-			recordEvent: () => undefined,
-			restartForVersion: restartAsBefore,
-			restartSession: restartNothing,
-			stopSession: stopNothing,
-			startVersionClient: () =>
-				Promise.resolve(started(joinable ? ['compatibility-window'] : ['agent-input-area'])),
-			watchPointer: () => () => undefined,
-		});
+		const onJoinable = vi.fn<DesktopWindowUpdateOptions['onJoinable']>(() =>
+			Promise.resolve(launcherStarts),
+		);
+		const update = new DesktopWindowUpdate(
+			options({
+				fallbackFrom: '0.2.5',
+				onJoinable,
+				readStore: () => Promise.resolve(reading),
+				startVersionClient: () =>
+					Promise.resolve(started(joinable ? ['compatibility-window'] : ['agent-input-area'])),
+			}),
+		);
 		update.start();
 		await settle();
 
-		// Up-to-date pointer: does not switch.
+		// Nothing newer: does not switch.
+		expect(await update.switchIfOffered()).toBe(false);
+
+		// The version a fallback start came back from: never switched to.
+		reading = storeOf({ activeRuntime: '0.2.5', activeWindow: '0.2.5' });
 		expect(await update.switchIfOffered()).toBe(false);
 		expect(onJoinable).not.toHaveBeenCalled();
 
-		// Fallback version: never offered or switched to.
-		active = '0.2.5';
+		// Newer on disk before the watch fires, but it cannot join and the Session did not restart:
+		// the switch the read began by itself answers, and stays.
+		reading = storeOf({ activeRuntime: '0.3.0', activeWindow: '0.3.0' });
 		expect(await update.switchIfOffered()).toBe(false);
 		expect(onJoinable).not.toHaveBeenCalled();
 
-		// Newer version on disk before fs.watch fires, but Session lacks compatibility-window: stays.
-		active = '0.3.0';
-		expect(await update.switchIfOffered()).toBe(false);
-		expect(onJoinable).not.toHaveBeenCalled();
-
-		// Joinable, but launcher failed to start: reports false so caller focuses existing window.
+		// Joinable, but the launcher failed to start: false, so the caller focuses this window.
 		joinable = true;
 		launcherStarts = false;
 		expect(await update.switchIfOffered(() => PLACE)).toBe(false);
 		expect(onJoinable).toHaveBeenCalledWith('0.3.0', PLACE);
 
-		// Joinable and launcher starts: reports true.
+		// Joinable, and the launcher starts.
 		launcherStarts = true;
 		expect(await update.switchIfOffered(() => PLACE)).toBe(true);
 		expect(onJoinable).toHaveBeenLastCalledWith('0.3.0', PLACE);
 	});
 
 	it('asks the focused document for its place and resolves with the place it answers with', async () => {
-		const { update } = create({ active: '0.2.0' });
+		const { update } = create();
 		const elsewhere = fakePort();
 		const focused = fakePort();
 		update.serve(elsewhere.port, elsewhere.focus);
@@ -535,22 +686,19 @@ describe('DesktopWindowUpdate', () => {
 	});
 
 	it('resolves with no place when the asked document does not reply within a second', async () => {
-		vi.useFakeTimers();
-		try {
-			const { update } = create({ active: '0.2.0' });
+		await withFakeTimers(async () => {
+			const { update } = create();
 			const document = fakePort();
 			update.serve(document.port, document.focus);
 			document.gainFocus();
 			const asked = update.askPlace();
 			await vi.advanceTimersByTimeAsync(1_000);
 			expect(await asked).toBeNull();
-		} finally {
-			vi.useRealTimers();
-		}
+		});
 	});
 
 	it('resolves with no place when the reply names another request', async () => {
-		const { update } = create({ active: '0.2.0' });
+		const { update } = create();
 		const document = fakePort();
 		update.serve(document.port, document.focus);
 		document.gainFocus();
@@ -559,39 +707,36 @@ describe('DesktopWindowUpdate', () => {
 		expect(await asked).toBeNull();
 	});
 
-	it('names the terminals left once moves ended at its version, with no Update and no restart for them', async () => {
-		const restartSession = vi.fn<(request: UpdateRestartRequest) => Promise<UpdateRestart>>(() =>
+	it('names the terminals left, and the version the Session runs, once moves ended, with no Update and no restart for them', async () => {
+		const restartSession = vi.fn<DesktopWindowUpdateOptions['restartSession']>(() =>
 			Promise.resolve('restarted'),
 		);
-		const restartForVersion = vi.fn<typeof restartAsBefore>(restartAsBefore);
-		const { update } = create({
-			active: '0.2.0',
+		const { restartForVersion, update } = create({
 			readSessionMoves: () =>
 				Promise.resolve({ kind: 'ended', terminalIds: [TERMINAL], version: '0.1.0' }),
-			restartForVersion,
 			restartSession,
 		});
 		const document = fakePort();
 		update.serve(document.port, document.focus);
-		await update.moveSession(runs('0.2.0'));
+		await update.moveSession(runs('0.3.0'));
 		await settle();
 		const left = {
 			offer: {
 				hostVersion: '0.1.0',
 				kind: 'terminals-left',
 				terminalIds: [TERMINAL],
-				version: '0.2.0',
+				version: '0.3.0',
 			},
 			type: 'desktop-window-update-offered',
 		};
 		expect(document.sent.at(-1)).toEqual(left);
 		// Another document's connect keeps them instead of withdrawing and naming them again.
 		const sent = document.sent.length;
-		await update.moveSession(runs('0.2.0'));
+		await update.moveSession(runs('0.3.0'));
 		await settle();
 		expect(document.sent).toHaveLength(sent);
 		// A request naming the version, as Update would send, restarts nothing: the loop this ends.
-		document.request('0.2.0');
+		document.request('0.3.0');
 		await settle();
 		expect(restartSession).not.toHaveBeenCalled();
 		expect(restartForVersion).not.toHaveBeenCalled();
@@ -599,8 +744,7 @@ describe('DesktopWindowUpdate', () => {
 	});
 
 	it('withdraws the terminals left once moves run again, and reads again after the page restarted them', async () => {
-		vi.useFakeTimers();
-		try {
+		await withFakeTimers(async () => {
 			const reads: (SessionMoves | undefined)[] = [
 				{ kind: 'ended', terminalIds: [TERMINAL], version: '0.1.0' },
 				{ kind: 'running' },
@@ -612,7 +756,7 @@ describe('DesktopWindowUpdate', () => {
 			const readSessionMoves = vi.fn<() => Promise<SessionMoves | undefined>>(() =>
 				Promise.resolve(next < reads.length ? reads[next++] : null),
 			);
-			const { update } = create({ active: null, readSessionMoves });
+			const { update } = create({ readSessionMoves });
 			const document = fakePort();
 			update.serve(document.port, document.focus);
 			await update.moveSession(runs('0.2.0'));
@@ -626,22 +770,21 @@ describe('DesktopWindowUpdate', () => {
 			await vi.advanceTimersByTimeAsync(0);
 			expect(document.sent.at(-1)).toEqual({ offer: null, type: 'desktop-window-update-offered' });
 			expect(readSessionMoves).toHaveBeenCalledTimes(5);
-		} finally {
-			vi.useRealTimers();
-		}
+		});
 	});
 
 	it('offers no move once a connect finds the Session newer, whatever the earlier move answers late', async () => {
 		let answer: ((restart: UpdateRestart) => void) | undefined;
-		const restartSession = vi.fn<(request: UpdateRestartRequest) => Promise<UpdateRestart>>(
+		const restartSession = vi.fn<DesktopWindowUpdateOptions['restartSession']>(
 			() =>
 				new Promise((resolve) => {
 					answer = resolve;
 				}),
 		);
-		const { update } = create({ active: null, restartSession });
+		const { update } = create({ restartSession });
 		const document = fakePort();
 		update.serve(document.port, document.focus);
+		await settle();
 		void update.moveSession(runs('0.1.0'));
 		await settle();
 		expect(document.sent.at(-1)).toMatchObject({ offer: { kind: 'session', state: 'updating' } });

@@ -146,22 +146,41 @@ notifying ([Window lifecycle](docs/window-lifecycle.md#running-in-the-notificati
 
 ## Window Update
 
-A window that runs from `desktop\versions\<its own version>\` offers Update in the sidebar footer
-while the window pointer `desktop\active.json` names a version of higher precedence than its own,
-unless that is the version a `--fallback-from=<version>` start came back from. A development
-build, a flat layout, and a build's output folder never offer it. `src/main/window-update/` watches the pointer's folder, because the pointer is replaced by a rename,
-reads at most 16 KiB of it, and pushes the offer, or none, to every document's window-update port
-(and re-reads it directly from disk when an update check settles or a second launch starts). A
-press, or Setup's launch below, first asks about unsaved edits
-([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)), and cancelling that leaves the update
-offered. It then runs the new version's bundled Client with this window's Session arguments,
-`server start --format json`; the switch goes ahead only when the start succeeds and its
-`negotiatedCapabilities` include `compatibility-window`. Otherwise a press shows that the update
-applies when no terminal runs, and the diagnostic log records why. A second launch only brings the
+A window that runs from `desktop\versions\<its own version>\` switches by itself, with no press,
+once the window pointer `desktop\active.json` names a version of higher precedence than its own,
+and to any other version the pointer names once the store moved off the window's own version, as a
+fallback does. It never switches to a version the store pointer's fallback record holds back, nor
+to the version a `--fallback-from=<version>` start came back from. A development build, a flat
+layout, and a build's output folder never switch. `src/main/window-update/` watches `desktop\` and
+the store root above it, because each record there is replaced by a rename, and watches again after
+an error, two seconds later at first and at most a minute later. It reads at most 16 KiB of
+`desktop\active.json` and of the root's `active.json` and `ready.json`, and re-reads them directly
+from disk when an update check settles or a second launch starts. A switch nobody pressed waits
+while the page holds unsaved edits ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)) and
+tries again every fifteen seconds. It runs the new version's bundled Client with this window's
+Session arguments, `server start --format json`, and switches at once when the start succeeds and
+its `negotiatedCapabilities` include `compatibility-window`; otherwise that Client first restarts
+the Session onto its version, as [Session update](#session-update) describes for a move, and a
+Terminal Host that must be replaced asks the focused document first. A switch that cannot go ahead
+tells every document why it waits, which the diagnostic log records too, and Update in the sidebar
+footer and About offers it, showing nothing while the switch runs, until a press or the next
+connect tries again. A press, or Setup's launch below, first asks about unsaved edits, and
+cancelling that leaves the update offered.
+
+Update also offers the store's ready version: the version an automatic update staged and named in
+`ready.json`, while its runtime and window parts are staged in `versions\<version>\` and
+`desktop\versions\<version>\`, it is higher than the store's active version, this window's own and
+the active window version, and the fallback record does not hold it back. A press runs the store's
+active Client, `install <version> --format json`, which activates the staged version with no
+download while the page says it installs; the window then switches as above, asking about unsaved
+edits first and showing the progress of any Session restart. An install that fails says so, and
+Update offers the version again.
+
+A second launch only brings the
 open window forward, except Setup's own launch on Windows: Setup's `[Run]` entry first writes
 `desktop\setup-launch.json` naming the window version it installed, and Main switches the window to
 that version, through the same start and place steps, only when the file is at most 120 seconds old,
-parses, and names the offered version. Main deletes the file on every read, so a refused or failed
+parses, and names the version the window switches to. Main deletes the file on every read, so a refused or failed
 switch leaves nothing behind, and a first instance deletes a leftover file when it starts. The place
 is asked of the focused document, or of the most recently focused one, and no answer within one
 second relaunches with no place. macOS has no Setup marker, so a second launch only brings the
@@ -211,11 +230,11 @@ the next start. Because `desktop/` may first appear during that start, the windo
 On Linux the window store has the Windows layout: each window version is
 `desktop/versions/<version>/` with its program `<stem>-desktop`, the entry `desktop/<stem>-desktop`
 is a copy of the active version's window launcher, and the person's menu entry names that entry. A
-window that runs from a version folder offers and switches as on Windows. A packaged window
+window that runs from a version folder switches and offers as on Windows. A packaged window
 anywhere else, such as an AppImage's mount or the Debian package's `/opt/<stem>/`, reads
-`desktop/active.json` under the store root as on macOS, offers Update for a window version of higher
-precedence there, and switches through the store's entry, `desktop/<stem>-desktop`, after the same
-start check; it never moves to the store unasked. Its bundled Client brings its runtime version into
+`desktop/active.json` under the store root as on macOS and switches to a window version of higher
+precedence made active there, through the store's entry, `desktop/<stem>-desktop`, after the same
+start check; it never moves to a lower one. Its bundled Client brings its runtime version into
 the store and makes an empty window store as an application dragged from the macOS disk image does,
 so the window part of each later update installs window versions there. The Debian package's
 bundled Client also stores the package's window as a window version, so the store's menu entry,
@@ -239,36 +258,41 @@ installed release's. A Session already running keeps the configuration it starte
 
 ### Manual self-test
 
-Run these steps on real windows before merging a change to the Update action and its refusal and
-failure notices, the relaunch, the window launcher, or the window store handover. The unit tests
-do not start a real window. The release workflow runs the same steps on every release-path run as
-the [real-window Update check](../../scripts/release-window-update.mjs), on a packaged Test
-window and two older stand-ins copied from it; locally,
+Run these steps on real windows before merging a change to the window's switch, the Update action
+and its refusal and failure notices, the relaunch, the window launcher, or the window store
+handover. The unit tests do not start a real window. On every release-path run the release
+workflow's [real-window Update check](../../scripts/release-window-update.mjs) drives a packaged
+Test window and two older stand-ins copied from it; locally,
 `node scripts/release-smoke-windows.mjs window-update <folder> --work <new folder>` (on macOS
-`release-smoke-macos.mjs`), given the folder `pnpm desktop:package:test` writes, replaces them.
-Use Test builds: they join the `desktop-test` Session, so the release Session is not touched. Keep
-a terminal with a long-running command open through every step (`ping -t 127.0.0.1` on Windows,
-`sleep 600` on macOS).
+`release-smoke-macos.mjs`), given the folder `pnpm desktop:package:test` writes, runs it. Use
+three Test builds: they join the `desktop-test` Session, so the release Session is not touched.
+Keep a terminal with a long-running command open through every step (`ping -t 127.0.0.1` on
+Windows, `sleep 600` on macOS). On Windows, clear Launch Orchbee on Setup's last page, so that the
+window's own switch is what moves it. On macOS, install each newer build with `orchbee update` or
+the `--installer-window` install, not with `install.sh --desktop`, which quits the window first,
+and not by copying from the `.dmg`, which needs the app to quit.
 
-1. Install an older Test build and start it. Install a newer Test build without closing the older
-   window: its window version lands in `desktop\versions\<newer>\` (on macOS,
-   `desktop/versions/<newer>/<name>.app`), and `desktop\active.json` names it. The older window's
-   sidebar footer shows Update. On Windows, clear Launch Orchbee on Setup's last page: with it ticked,
-   Setup's own launch moves the older window to the newer version at once, and steps 2 to 4 cannot
-   run. A Start-menu launch only focuses the older window, which keeps its footer Update. On macOS,
-   install the newer build with `orchbee update` or the `--installer-window` install, not with
-   `install.sh --desktop`, which quits the older window first, and not by copying from the `.dmg`,
-   which needs the older app to quit.
-2. Refusal: move the newer version's bundled Client aside (`<stem>.exe` in its
-   `resources\cohort\` folder; on macOS `<stem>` in `Contents/Resources/cohort/`). Press Update and
-   check that the waiting notice appears, the window keeps running, and the terminal is untouched.
-   Move the Client back.
-3. Failure: move the window entry aside (Windows: `desktop\<stem>-desktop.exe`, the file the
-   relaunch starts, which is not the running copy; macOS: `<stem>-desktop-launcher` in the newer
+1. Install the oldest build and start it. Install the next one without closing the window: its
+   window version lands in `desktop\versions\<newer>\` (on macOS,
+   `desktop/versions/<newer>/<name>.app`), `desktop\active.json` names it, and within seconds the
+   window quits and opens again running it, with no press: About's version row shows it, and the
+   terminal and its command still run.
+2. Change a file in the File Bar without saving it, then install the newest build. The window keeps
+   running, and its sidebar footer shows Update.
+3. Refusal: move the newest version's bundled Client aside (`<stem>.exe` in its
+   `resources\cohort\` folder; on macOS `<stem>` in `Contents/Resources/cohort/`). Press Update,
+   leave the change unsaved at the save question, and check that the waiting notice appears, the
+   window keeps running, and the terminal is untouched. Move the Client back.
+4. Failure: move the window entry aside (Windows: `desktop\<stem>-desktop.exe`, the file the
+   relaunch starts, which is not the running copy; macOS: `<stem>-desktop-launcher` in the newest
    version's `Contents/Resources/cohort/`). Press Update and check that the failure notice appears,
    the window keeps running, and the terminal is untouched. Move the file back.
-4. Success: press Update. The window quits and opens again running the newer version: About's
+5. Success: press Update. The window quits and opens again running the newest version: About's
    version row shows it, and the terminal and its command still run.
+
+A ready version needs an automatic update to stage it, which a Test build has no feed for. On a
+release build that a newer published release follows, Check for updates in Settings › About stages
+that release and Update offers it; a press installs it, and the window switches as in step 1.
 
 `<stem>` is the build's artifact stem: `orchbee` in a release, `ob-test-` plus 16 hex digits in a
 Test build.
@@ -294,14 +318,23 @@ every two seconds and sends the count over each document's window-update port. T
 says Updating Orchbee on {n} machines… until none does; a move's notice then says again that the
 Session is updating.
 
-A restart the Session refuses, or one that fails, leaves it on the older version. The window-update
-port then offers the move, and the page shows Update in the sidebar footer and About with a notice
-that names why it waits: a configured command or plugin job runs, an older Client that cannot
-reconnect by itself is connected, a Terminal Host must be replaced, or another reason. A press tries
-again. A Host replacement asks first, as a window switch's does; the confirmed replacement stops the
-Session through the page's connection, as Quit All does, and reloads the window, whose start runs
-the Session on this version with every terminal restarted. A newer window version, when one is
-offered, takes Update's place. The diagnostic log records each outcome as
+Each restart first reads `status server` and restarts nothing once the Session runs the restarting
+Client's version or a newer one. One refused as `busy`, because another restart, a stop or a Worker
+replacement is under way, reads and asks again every five seconds for as long as a restart may
+take. A restart the Session refuses, or one that fails, leaves it on the older version. The
+window-update port then offers the move, and the page shows Update in the sidebar footer and About
+with a notice that names why it waits: a configured command or plugin job runs, an older Client
+that cannot reconnect by itself is connected, another update of the Session is still under way, a
+Terminal Host must be replaced, or another reason. A press tries again. A Session too old to hand
+over its terminals, or one with no room for another Terminal Host (`hosts-full`), needs a Host
+replacement too. A Host replacement asks first, as a window switch's does. While the question is
+open Main reads `status server` every ten seconds, and once the Session runs the version the
+question is about or a newer one, the question is withdrawn and the page says the Session was
+updated in the meantime and no terminal restarts. The confirmed replacement decides again first and
+stops the Session through the page's connection, as Quit All does, only while the Session still
+runs an older version and still needs the replacement; the window then reloads, and its start runs
+the Session on this version with every terminal restarted. A switch to a newer window version, or a
+ready version to install, takes Update's place. The diagnostic log records each outcome as
 `session-update-restarted`, `session-update-waiting`, `session-update-refused`, or
 `session-update-host-replaced`.
 
@@ -315,7 +348,7 @@ offered stops nothing.
 A Session that runs the window's version can still run terminals on a Terminal Host of an older
 version, which its Worker moves one at a time; a move that fails and is undone skips only that
 terminal. After each connect, Main reads the bundled Client's `status server --format json` every
-two seconds, for at most three minutes, while its
+two seconds for three minutes and then every fifteen seconds, for at most twelve minutes, while its
 [`server.moves`](../orchbee/docs/native-runtime-status.md#status-server) `state` is `running`.
 Once it is `stopped` or `settled` with product terminals listed in `left`, the port names them as
 `terminals-left`, with their terminal identities and `hostVersion`, the oldest such Host's version,

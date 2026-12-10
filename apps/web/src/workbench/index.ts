@@ -19,7 +19,9 @@ export type {
 	WorkbenchUpdateOffer,
 	WorkbenchUpdateCheckAnswer,
 	WorkbenchUpdateCheckUnavailableReason,
+	WorkbenchUpdateInstallState,
 	WorkbenchUpdatePhase,
+	WorkbenchUpdateWait,
 } from './types/workbench-client-update';
 export { WorkbenchUpdateCheckModel } from './model/WorkbenchUpdateCheckModel';
 export { WorkbenchTerminalsLeftRequests } from './model/WorkbenchTerminalsLeftRequests';

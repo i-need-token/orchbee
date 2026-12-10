@@ -50,6 +50,7 @@ import {
 	readServerStartAnswer,
 	readServerStopStatus,
 	readSessionMoves,
+	readSessionVersion,
 	restartForUpdate,
 } from '../server-connection';
 import { createUpgradeBackup } from '../upgrade-backup';
@@ -63,15 +64,16 @@ import {
 	DesktopWindowUpdate,
 	discardSetupLaunch,
 	givesWayToReplacedVersion,
+	installReadyVersion,
 	locateWindowDesktopRoot,
 	readFallbackFromVersion,
+	readReleaseStore,
 	readRelaunchPlace,
-	readWindowPointer,
 	relaunchWindow,
 	resolvePosixReleaseStoreRoot,
 	takeRelaunchAnnouncement,
 	takeSetupLaunch,
-	watchWindowPointer,
+	watchReleaseStore,
 	windowVersionResources,
 } from '../window-update';
 import { DesktopMachinesProcess, machineEnvironment } from '../remote-machines';
@@ -409,11 +411,13 @@ function startDetached(
 }
 
 /**
- * The window's Update control: the newer window version its pointer names, offered only to a window
- * that runs from the store's window layout (`windowDesktopRoot`) and never to a development build.
- * The join check runs that version's bundled Client with this window's Session arguments and
- * environment; a version that joins starts through the window launcher at the place the asking
- * document shows, and this window then quits as Quit Orchbee does.
+ * The window's update: the release store's records, followed only by a window that runs from the
+ * store's window layout (`windowDesktopRoot`) and never by a development build. A click installs
+ * the ready version through the Client of the store's active runtime version, in the store root
+ * that holds `desktop`. The join check runs a window version's bundled Client with this window's
+ * Session arguments and environment; a version that joins starts through the window launcher at the
+ * place the asking document shows, and this window then quits as Quit Orchbee does. Unsaved edits
+ * hold a switch nobody clicked for.
  */
 function createWindowUpdate(): DesktopWindowUpdate {
 	const desktopRoot = windowDesktopRoot;
@@ -433,6 +437,15 @@ function createWindowUpdate(): DesktopWindowUpdate {
 		askToLeave,
 		desktopRoot,
 		fallbackFrom: readFallbackFromVersion(process.argv),
+		holdsEdits: () => application?.unsavedEdits ?? false,
+		installReady: (activeVersion, version) =>
+			desktopRoot === null
+				? Promise.resolve(false)
+				: installReadyVersion(
+						path.join(path.dirname(desktopRoot), 'versions', activeVersion, clientName),
+						version,
+						resolveClientEnvironment(),
+					),
 		onJoinable: async (version, place) => {
 			if (desktopRoot === null) return false;
 			const started = await relaunchWindow({
@@ -453,9 +466,11 @@ function createWindowUpdate(): DesktopWindowUpdate {
 			return started;
 		},
 		ownVersion,
-		readPointer: readWindowPointer,
 		readSessionMoves: () =>
 			readSessionMoves(resolveClientExecutable(), sessionArguments(), resolveClientEnvironment()),
+		readSessionVersion: () =>
+			readSessionVersion(resolveClientExecutable(), sessionArguments(), resolveClientEnvironment()),
+		readStore: (root) => readReleaseStore(root, ownVersion),
 		recordEvent,
 		restartForVersion: (root, version, request, onMachines) =>
 			restartForUpdate(
@@ -482,7 +497,7 @@ function createWindowUpdate(): DesktopWindowUpdate {
 		stay,
 		// A window started hidden has no background runtime and stops nothing.
 		stopSession: () => background?.stopSession() ?? Promise.resolve(false),
-		watchPointer: watchWindowPointer,
+		watchStore: watchReleaseStore,
 	});
 }
 

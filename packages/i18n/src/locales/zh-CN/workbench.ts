@@ -90,18 +90,35 @@ export const zhCNWorkbenchMessages = {
 	'workbench.sidebar.items.update': '更新',
 	'workbench.sidebar.items.updateTooltip': '切换到 Orchbee {version}，终端继续运行。',
 	'workbench.sidebar.items.updateSessionTooltip': '将会话更新到 Orchbee {version}，终端继续运行。',
-	'workbench.update.unavailable': '无法在此更新。请退出 Orchbee 后重新打开。',
-	'workbench.update.waiting': '此更新将在没有终端运行时生效。',
+	'workbench.update.unavailable': '目前没有需要更新的内容。',
+	'workbench.update.installing': '正在安装更新…',
+	'workbench.update.installFailed': '无法安装更新。请重试，或运行 orchbee update。',
+	'workbench.update.failed': '无法打开新版本。请点击“更新”重试。',
+	'workbench.update.failedSessionStopped':
+		'会话停止后无法打开新版本。点击“重新连接”以重新启动会话。',
+	'workbench.update.hostReplacementWithdrawn': '会话已在此期间更新，无需重启终端。',
+	'workbench.update.waiting.backgroundPrograms':
+		'会话仍在运行旧版 Orchbee，因为其中有配置命令或插件任务正在运行。等它结束后点击“更新”。',
+	'workbench.update.waiting.busy':
+		'会话仍在运行旧版 Orchbee，因为它的另一次更新还在进行。等它结束后点击“更新”。',
+	'workbench.update.waiting.clients':
+		'会话仍在运行旧版 Orchbee，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后点击“更新”。',
+	'workbench.update.waiting.hostRequired':
+		'更新会话会重启所有终端，所以在等你确认：准备好后点击“更新”。',
+	'workbench.update.waiting.other':
+		'会话仍在运行旧版 Orchbee，因为它的更新没有完成。点击“更新”再试一次。',
 	'workbench.update.machines': '正在更新 {count} 台机器上的 Orchbee…',
 	'workbench.update.session.updating': '正在将会话更新到 Orchbee {version}，终端继续运行。',
 	'workbench.update.session.backgroundPrograms':
 		'会话仍在运行 Orchbee {sessionVersion}，因为其中有配置命令或插件任务正在运行。等它结束后点击“更新”。',
+	'workbench.update.session.busy':
+		'会话仍在运行 Orchbee {sessionVersion}，因为它的另一次更新还在进行。等它结束后点击“更新”。',
 	'workbench.update.session.clients':
 		'会话仍在运行 Orchbee {sessionVersion}，因为有较旧的 Orchbee 连接着它。退出那个 Orchbee 后点击“更新”。',
 	'workbench.update.session.hostRequired':
 		'会话仍在运行 Orchbee {sessionVersion}。更新它会重启所有终端，所以在等你确认：准备好后点击“更新”。',
 	'workbench.update.session.other':
-		'会话仍在运行 Orchbee {sessionVersion}，此版本的部分功能暂不可用。',
+		'会话仍在运行 Orchbee {sessionVersion}，因为它的更新没有完成。点击“更新”再试一次。',
 	'workbench.update.terminalsLeft.notice':
 		'有 {count} 个终端仍在 Orchbee {version} 上运行。它们会继续运行；重启后即可使用当前版本。',
 	'workbench.update.terminalsLeft.action': '重启这些终端…',

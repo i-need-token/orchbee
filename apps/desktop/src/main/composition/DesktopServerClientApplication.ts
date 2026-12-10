@@ -135,7 +135,10 @@ export interface DesktopServerClientApplicationOptions {
 		serve(port: DesktopWindowUpdatePort, focus: DesktopWindowUpdateFocus): { close(): void };
 		/** The place the window being switched shows, which the relaunched window opens at. */
 		askPlace(): Promise<DesktopRelaunchPlace | null>;
-		/** Switches to an offered newer version whose Client joins the Session; true once started. */
+		/**
+		 * Switches to the newer version the store names active once its Client joins the Session; true
+		 * once started.
+		 */
 		switchIfOffered(resolvePlace: () => Promise<DesktopRelaunchPlace | null>): Promise<boolean>;
 		/**
 		 * Once a document connected after `answer`, moves a Session older than this window onto its
@@ -143,10 +146,12 @@ export interface DesktopServerClientApplicationOptions {
 		 */
 		moveSession(answer: ServerStartAnswer): Promise<void>;
 		/**
-		 * Restarts a Session too old for this window to join onto its version where that keeps its
-		 * terminals; true once it did, so the start runs again.
+		 * Before a refused start shows its refusal: restarts a Session too old for this window to
+		 * join onto its version where that keeps its terminals, so the start runs again (`again`),
+		 * or switches a window too old for the Session to the newer version the store names active
+		 * (`left`); `refused` leaves the refusal to the page.
 		 */
-		restartRefusedSession(answer: ServerStartAnswer): Promise<boolean>;
+		recoverRefusedStart(answer: ServerStartAnswer): Promise<'again' | 'left' | 'refused'>;
 		/** A switch is being checked or prepared; its own Session restart ends this connection. */
 		readonly checking: boolean;
 	};
@@ -591,9 +596,11 @@ export class DesktopServerClientApplication {
 					if (stale()) return;
 					let answer = started;
 					// A Session too old for this window to join is restarted onto its version where
-					// that keeps every terminal, and the start runs again.
-					if (await options.windowUpdate.restartRefusedSession(answer)) {
-						if (stale()) return;
+					// that keeps every terminal, and the start runs again; a window too old for the
+					// Session leaves for the newer version the store names active.
+					const recovered = await options.windowUpdate.recoverRefusedStart(answer);
+					if (stale() || recovered === 'left') return;
+					if (recovered === 'again') {
 						answer = await start();
 						if (stale()) return;
 					}

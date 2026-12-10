@@ -5,10 +5,13 @@ import { z } from 'zod';
 
 import {
 	locateWindowDesktopRoot,
-	parseWindowPointer,
+	parseReadyRecord,
+	parseReleasePointer,
 	readFallbackFromVersion,
 	resolvePosixReleaseStoreRoot,
-	resolveWindowUpdateOffer,
+	resolveWindowInstallOffer,
+	resolveWindowSwitchTarget,
+	type WindowStoreReading,
 } from '../window-update-offer';
 
 const ROOT = 'C:\\Users\\a\\AppData\\Local\\Programs\\Orchbee\\desktop';
@@ -153,29 +156,105 @@ const POINTER_SAMPLES = z
 		),
 	).cases;
 
-describe('parseWindowPointer', () => {
+describe('parseReleasePointer', () => {
 	it.each(POINTER_SAMPLES)('reads "$name" as the release records crate does', (sample) => {
-		expect(parseWindowPointer(sample.text ?? JSON.stringify(sample.pointer))).toBe(sample.active);
+		const pointer = parseReleasePointer(sample.text ?? JSON.stringify(sample.pointer));
+		expect(pointer?.active ?? null).toBe(sample.active);
+		expect(pointer?.held ?? []).toEqual(sample.held);
+	});
+
+	it('holds back only versions above the active one', () => {
+		const pointer = {
+			active: { manifest: 'a'.repeat(64), product: '0.3.0' },
+			extensions: {
+				fallback: {
+					held: ['0.2.0', '0.4.0'],
+					move: { back: true, entry: { manifest: 'a'.repeat(64), product: '0.3.0' } },
+				},
+			},
+			version: 1,
+		};
+		expect(parseReleasePointer(JSON.stringify(pointer))?.held).toEqual(['0.4.0']);
 	});
 });
 
-describe('resolveWindowUpdateOffer', () => {
-	const offer = (activeVersion: string | null, fallbackFrom: string | null = null) =>
-		resolveWindowUpdateOffer({ activeVersion, fallbackFrom, ownVersion: '0.2.0-beta.4' });
+describe('parseReadyRecord', () => {
+	const entry = (product: string) => ({ manifest: 'b'.repeat(64), product });
 
-	it('offers an active window version of higher precedence than its own', () => {
-		expect(offer('0.2.0-beta.5')).toBe('0.2.0-beta.5');
-		expect(offer('0.2.0')).toBe('0.2.0');
+	it('reads the ready version and whether its window part is staged', () => {
+		expect(parseReadyRecord(JSON.stringify({ ready: entry('0.3.0'), version: 1 }))).toEqual({
+			version: '0.3.0',
+			window: false,
+		});
+		expect(
+			parseReadyRecord(
+				JSON.stringify({ ready: entry('0.3.0'), version: 1, window: entry('0.3.0') }),
+			),
+		).toEqual({ version: '0.3.0', window: true });
 	});
 
-	it('offers nothing for its own, a lower, or no active version', () => {
-		expect(offer('0.2.0-beta.4')).toBeNull();
-		expect(offer('0.2.0-beta.3')).toBeNull();
-		expect(offer(null)).toBeNull();
+	it('reads nothing from a window part of another version, another member, or another format', () => {
+		expect(
+			parseReadyRecord(
+				JSON.stringify({ ready: entry('0.3.0'), version: 1, window: entry('0.2.0') }),
+			),
+		).toBeNull();
+		expect(
+			parseReadyRecord(JSON.stringify({ other: 1, ready: entry('0.3.0'), version: 1 })),
+		).toBeNull();
+		expect(parseReadyRecord(JSON.stringify({ ready: entry('0.3.0'), version: 2 }))).toBeNull();
+		expect(parseReadyRecord('{')).toBeNull();
+	});
+});
+
+/** A store reading as the window takes it in, with this window on 0.2.0 unless named. */
+function storeOf(overrides: Partial<WindowStoreReading> = {}): WindowStoreReading {
+	return {
+		activeRuntime: '0.2.0',
+		activeWindow: '0.2.0',
+		held: [],
+		holdsOwn: true,
+		ready: null,
+		...overrides,
+	};
+}
+
+describe('resolveWindowSwitchTarget', () => {
+	const target = (reading: WindowStoreReading, fallbackFrom: string | null = null) =>
+		resolveWindowSwitchTarget({ fallbackFrom, ownVersion: '0.2.0', store: reading });
+
+	it('switches to an active window version newer than its own', () => {
+		expect(target(storeOf({ activeWindow: '0.3.0-beta.1' }))).toBe('0.3.0-beta.1');
+		expect(target(storeOf({ activeWindow: '0.2.0' }))).toBeNull();
+		expect(target(storeOf({ activeWindow: null }))).toBeNull();
 	});
 
-	it('offers nothing for the version a fallback start came back from, but a newer one as usual', () => {
-		expect(offer('0.2.0', '0.2.0')).toBeNull();
-		expect(offer('0.2.1', '0.2.0')).toBe('0.2.1');
+	it('follows the store off its own version, and an older window outside the store stays', () => {
+		expect(target(storeOf({ activeWindow: '0.1.0' }))).toBe('0.1.0');
+		expect(target(storeOf({ activeWindow: '0.1.0', holdsOwn: false }))).toBeNull();
+		expect(target(storeOf({ activeWindow: '0.1.0', held: ['0.2.0'], holdsOwn: false }))).toBe(
+			'0.1.0',
+		);
+	});
+
+	it('never switches to a held version or the one a fallback start came back from', () => {
+		expect(target(storeOf({ activeWindow: '0.3.0', held: ['0.3.0'] }))).toBeNull();
+		expect(target(storeOf({ activeWindow: '0.3.0' }), '0.3.0')).toBeNull();
+		expect(target(storeOf({ activeWindow: '0.3.1' }), '0.3.0')).toBe('0.3.1');
+	});
+});
+
+describe('resolveWindowInstallOffer', () => {
+	const offer = (reading: WindowStoreReading) =>
+		resolveWindowInstallOffer({ ownVersion: '0.2.0', store: reading });
+
+	it('offers a staged ready version newer than its own and the active one', () => {
+		expect(offer(storeOf({ ready: '0.3.0' }))).toBe('0.3.0');
+		expect(offer(storeOf({ activeWindow: '0.3.0', ready: '0.3.0' }))).toBeNull();
+		expect(offer(storeOf({ ready: '0.2.0' }))).toBeNull();
+	});
+
+	it('never offers a held ready version', () => {
+		expect(offer(storeOf({ held: ['0.3.0'], ready: '0.3.0' }))).toBeNull();
 	});
 });

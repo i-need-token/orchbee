@@ -82,6 +82,7 @@ export {
 export type {
 	DesktopRelaunchPlace,
 	DesktopSessionUpdateState,
+	DesktopUpdateWait,
 	DesktopWindowUpdateMainMessage,
 	DesktopWindowUpdateOffer,
 	DesktopWindowUpdateRendererMessage,

@@ -1,21 +1,27 @@
 /**
- * Why the Session's move onto this Client's version waits, or `updating` while it runs: a configured
- * command or plugin job runs in the Session, an older Client that cannot reconnect by itself is
- * connected, every terminal would restart, or another reason.
+ * Why an update waits on the Session: a configured command or plugin job runs in it, an older Client
+ * that cannot reconnect by itself is connected, another update of it is still under way, every
+ * terminal would restart, or another reason, such as an update that did not finish.
  */
-type WorkbenchSessionUpdateState =
+export type WorkbenchUpdateWait =
 	| 'background-programs'
+	| 'busy'
 	| 'clients'
 	| 'host-required'
-	| 'other'
-	| 'updating';
+	| 'other';
+
+/** Why the Session's move onto this Client's version waits, or `updating` while it runs. */
+type WorkbenchSessionUpdateState = WorkbenchUpdateWait | 'updating';
+
+/** Where a clicked install of the ready version stands: running, done, or failed. */
+export type WorkbenchUpdateInstallState = 'failed' | 'installed' | 'installing';
 
 /**
- * What Update offers: a newer `version` of this Client to switch to, or, while the Session's Server
- * runs the older `sessionVersion`, a move of the Session onto this Client's own `version`. With
- * nothing for Update to offer, the host names the terminals left instead: the Session runs this
- * Client's `version`, but the product terminals `terminalIds` still run on Terminal Hosts as old as
- * `hostVersion`, which no Update moves and only restarting them does.
+ * What Update offers: a newer `version` of this Client, which the host installs or switches to, or,
+ * while the Session's Server runs the older `sessionVersion`, a move of the Session onto this
+ * Client's own `version`. With nothing for Update to offer, the host names the terminals left
+ * instead: the Session runs `version`, but the product terminals `terminalIds` still run on
+ * Terminal Hosts as old as `hostVersion`, which no Update moves and only restarting them does.
  */
 export type WorkbenchUpdateOffer =
 	| { readonly kind: 'client'; readonly version: string }
@@ -33,9 +39,10 @@ export type WorkbenchUpdateOffer =
 	  };
 
 /**
- * A newer version of this Client that its host can switch to while the Session's terminals keep
- * running, or a move of an older Session onto this Client's version that the host could not make by
- * itself, and the host's answer when either has to wait. A host without one offers no Update.
+ * A newer version of this Client that its host installs or switches to while the Session's
+ * terminals keep running, or a move of an older Session onto this Client's version that the host
+ * could not make by itself, and the host's answer when either has to wait. A host without one
+ * offers no Update.
  */
 export interface WorkbenchClientUpdate {
 	/**
@@ -48,13 +55,19 @@ export interface WorkbenchClientUpdate {
 	/** Asks the host to carry out the offer whose `version` this names. */
 	readonly request: (version: string) => void;
 	readonly subscribe: (listener: () => void) => () => void;
-	/** Calls back each time a requested switch fails to launch the newer window. */
-	readonly subscribeFailed?: ((listener: () => void) => () => void) | undefined;
 	/**
-	 * Calls back each time a request waits: a switch until no terminal runs, a Session move for the
-	 * reason its offer names.
+	 * Calls back each time a switch fails to launch the newer window, saying whether a confirmed
+	 * Host replacement had stopped the Session first, which Reconnect starts again.
 	 */
-	readonly subscribeWaiting: (listener: () => void) => () => void;
+	readonly subscribeFailed?:
+		| ((listener: (sessionStopped: boolean) => void) => () => void)
+		| undefined;
+	/** Calls back as a clicked install of the ready version runs and ends. */
+	readonly subscribeInstall?:
+		| ((listener: (state: WorkbenchUpdateInstallState) => void) => () => void)
+		| undefined;
+	/** Calls back each time an update waits, with why. */
+	readonly subscribeWaiting: (listener: (reason: WorkbenchUpdateWait) => void) => () => void;
 	/**
 	 * Calls back while a request first waits for the Session's managed machines to install the
 	 * version, with how many still do, and with 0 once none does or the wait ended.
@@ -65,6 +78,11 @@ export interface WorkbenchClientUpdate {
 	 * the window asks the person and answers with {@link answerHostReplacement}.
 	 */
 	readonly subscribeHostReplacement?: ((listener: () => void) => () => void) | undefined;
+	/**
+	 * Calls back when the host withdraws its Host replacement question, or finds after the person's
+	 * confirmation that nothing restarts, since the Session runs the version by now.
+	 */
+	readonly subscribeHostReplacementWithdrawn?: ((listener: () => void) => () => void) | undefined;
 	readonly answerHostReplacement?: ((confirmed: boolean) => void) | undefined;
 	/** Reads the offer again, as once the window restarted terminals left on older Hosts. */
 	readonly refresh?: (() => void) | undefined;

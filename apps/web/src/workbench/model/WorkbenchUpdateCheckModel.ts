@@ -10,8 +10,8 @@ import type {
 /** How often a shown check reads a queued or running run. */
 const READ_INTERVAL_MILLISECONDS = 1000;
 /**
- * How long an installed version may take to reach the host's offer. Main follows the window
- * pointer as it changes, and the TUI reads its store every 10 seconds; past this the status goes
+ * How long an installed version may take to reach the host's offer. Main follows the release
+ * store as it changes, and the TUI reads its store every 10 seconds; past this the status goes
  * back to Idle rather than claiming either outcome.
  */
 const OFFER_WAIT_MILLISECONDS = 15_000;
