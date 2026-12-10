@@ -697,8 +697,8 @@ An install changes exactly this:
    directory, copies it to `versions\<version>`, activates it unless a higher version is active,
    puts the launcher at `bin\<client>.exe` and adds `bin` to the user `Path`. When `install` fails
    while another install of the store explains it (`busy`, `activation` or `activation-unknown`),
-   Setup runs it again, at most five runs in all, and any failure after which the store's pointer
-   names this version is no failure. Setup copies nothing into the store itself and edits no `Path`;
+   Setup runs it again every two seconds for up to a minute, and any failure after which the store's
+   pointer names this version is no failure. Setup copies nothing into the store itself and edits no `Path`;
    it only broadcasts the environment change at the end, so a terminal opened afterwards finds the
    command.
 

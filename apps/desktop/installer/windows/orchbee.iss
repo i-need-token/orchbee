@@ -123,8 +123,9 @@ const
   // Setup's exit code when the window installer helper failed.
   WindowFailedExitCode = 11;
   // How often `orchbee install` runs at most while another install of the store explains its
-  // failure, and the pause before each further run.
-  CommandAttempts = 5;
+  // failure, and the pause before each further run: about a minute, as long as another install's
+  // window part may hold the store's lock while it copies a window version.
+  CommandAttempts = 30;
   CommandRetryPause = 2000;
 
 var
