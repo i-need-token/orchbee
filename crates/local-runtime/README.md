@@ -1809,7 +1809,16 @@ reads `active.json` through `PrivateCache::read_existing` and parses it with
 active version, and an unsafe root or pointer, or one over 16 KiB, is an error. A read that meets
 the writer's momentary rename fails like any other and may be retried. `is_release_version_directory`
 answers whether a folder has a store version folder's shape: a version name below a folder named
-`versions` in any letter case. `window_of_cohort` answers whether a folder is a window's bundled
+`versions` in any letter case. `ready_release` reads the ready record `ready.json` beside the
+pointer, which the [automatic helper](../../apps/orchbee/docs/windows-cli-configuration.md#windows-release-installation)
+writes once it has staged a version without activating it, and answers that version, its folder
+and whether its window version is staged. `ReadyRecord` is the record's closed JSON,
+`{"version": 1, "ready": {"product", "manifest"}, "window"?: {"product", "manifest"}}`, `window`
+naming the same version with the SHA-256 of its `desktop-files.json`. A record counts only while
+its version is above the active one, not held and its folder `versions/<version>` exists, and its
+window only while `desktop/versions/<version>` exists; a missing or stale record, or bytes that are
+no record, mean no ready version. The record is a file of its own because shipped Clients refuse a
+pointer with members they do not know. `window_of_cohort` answers whether a folder is a window's bundled
 release directory, `<window>/<name>.app/Contents/Resources/cohort` on macOS and
 `<window>/resources/cohort` elsewhere, and names the window directory; on macOS and Linux the
 Session start installs from such a folder when the store has no active version or a lower one, and

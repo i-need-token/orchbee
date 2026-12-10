@@ -175,7 +175,7 @@ fn completion_removes_only_unused_versions_and_retries_what_stayed() {
     // Without keeping `previous` (as macOS window-store cleanup runs), `0.5.0` goes too once unused.
     let store = ReleaseStore::acquire(&root).unwrap();
     let current = pointer(&root).unwrap();
-    retention::remove_unused_with(&store, &current, false, |_| Ok(true));
+    retention::remove_unused_with(&store, &current, false, None, |_| Ok(true));
     drop(store);
     assert_eq!(names(&versions), ["0.6.0", "notes"]);
 }

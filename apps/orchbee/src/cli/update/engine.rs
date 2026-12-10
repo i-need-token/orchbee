@@ -15,6 +15,7 @@ use super::{
 };
 use crate::cli::configuration;
 use orchbee_local_runtime::UpdateChannel;
+use orchbee_release_records::Entry;
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -34,8 +35,8 @@ pub(super) struct Inputs<'a> {
     pub(super) install_root: Result<PathBuf, Error>,
     /// Whether a loopback feed address is admitted. Only a test build passes true.
     pub(super) loopback: bool,
-    /// What the run does to the user `Path` and `bin\<stem>.exe`.
-    pub(super) path: PathPolicy,
+    /// Whether the run activates what it installs or only stages it.
+    pub(super) mode: RunMode,
     pub(super) probe: Probe,
     pub(super) activation: Activation,
     /// Unpacks the verified archive into its private folder.
@@ -70,15 +71,31 @@ pub(super) struct InstallInputs<'a> {
     pub(super) completion: Completion,
 }
 
-/// What an update does to the user `Path` and the launcher `bin\<stem>.exe` before the pointer
-/// moves.
-#[derive(Clone, Copy)]
-pub(super) enum PathPolicy {
-    /// `update`: the completion's PATH step places the launcher and names `bin` in the user `Path`.
-    Step,
-    /// The automatic helper: the user `Path` is never read or written, and the launcher is refreshed
-    /// only where it already exists.
-    LauncherIfPresent,
+/// Whether a run activates the offered version or only stages it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum RunMode {
+    /// `update`: the offered version becomes active, runtime and window part, and the completion's
+    /// PATH step places the launcher and names `bin` in the user `Path`.
+    Update,
+    /// The automatic helper: the offered version is downloaded, verified and published, runtime
+    /// and window part, and the ready record names it; nothing becomes active, and the user `Path`
+    /// and the launcher are never read or written. Only a person's `install <version>` activates
+    /// it.
+    Stage,
+}
+
+/// Everything one `install <version>` reads: a version an automatic run staged in the store.
+pub(super) struct StagedInputs<'a> {
+    pub(super) version: &'a str,
+    /// The public keys the stored manifest's signature must verify against.
+    pub(super) keys: &'a [TrustedKey],
+    /// The admitted store root, or why its configuration was refused.
+    pub(super) install_root: Result<PathBuf, Error>,
+    pub(super) probe: Probe,
+    pub(super) activation: Activation,
+    /// `--no-path`: the completion runs without the PATH step even where the store keeps it.
+    pub(super) no_path: bool,
+    pub(super) allow_downgrade: bool,
 }
 
 /// What the store says an update does next.
@@ -100,8 +117,8 @@ enum Next {
 /// offered version, or announces the one archive, downloads it bounded by its signed size, checks
 /// its size and SHA-256, unpacks it and installs the unpacked release directory exactly as
 /// `install` does, which verifies the release's own signature and every file again. Under
-/// [`PathPolicy::LauncherIfPresent`] the completion runs without the PATH step, after an existing
-/// launcher was refreshed from the published version. Each reached phase is recorded in `report`.
+/// [`RunMode::Stage`] it publishes the version and its window part without activating either and
+/// then names them in the ready record. Each reached phase is recorded in `report`.
 /// A settings file that cannot be saved or read stops the run with its typed reason in `report`. A
 /// channel switch is the person's choice, so it may move to a lower version. Once that runtime
 /// part succeeded, the window part runs and records itself in `report.desktop`; its failure is
@@ -145,25 +162,43 @@ pub(super) fn run(
     let root = inputs.install_root.clone()?;
     // A store whose latest install ran with `--no-path` keeps the PATH step off for its updates.
     let completion = Completion {
-        path: matches!(inputs.path, PathPolicy::Step)
+        path: inputs.mode == RunMode::Update
             && complete::PATH_STEP_BUILT
             && !install::records_no_path(&root),
         allow_downgrade: inputs.channel.is_some(),
     };
-    runtime(inputs, &source, &feed, &root, completion, context, report)?;
+    let staged = runtime(inputs, &source, &feed, &root, completion, context, report)?;
     let announce = |version: &str, size: u64| (inputs.announce)(Part::Window, version, size);
+    let step = match (inputs.mode, &staged) {
+        (RunMode::Update, _) => window::Step::Activate,
+        (RunMode::Stage, staged) => {
+            window::Step::Stage(staged.as_ref().map(|entry| entry.product.as_str()))
+        }
+    };
     report.desktop = window::update(
         &root,
         &source,
         &feed.window,
         inputs.unpack,
         &announce,
+        step,
         context,
     );
+    if let Some(entry) = staged {
+        // The window part, when the store has one, is ready only once its own files are staged.
+        let window = window::staged_entry(&root, &entry.product);
+        let waits = window.is_none() && window::expects_part(&root, &feed.window, &entry.product);
+        if !waits {
+            install::record_ready(&root, entry.clone(), window, context)?;
+            report.ready = Some(entry.product);
+        }
+    }
     Ok(())
 }
 
-/// The runtime part of [`run`] once the feed is admitted.
+/// The runtime part of [`run`] once the feed is admitted. Under [`RunMode::Stage`] it answers the
+/// version it staged, or the one the ready record already names with the offered manifest; nothing
+/// otherwise.
 fn runtime(
     inputs: &Inputs<'_>,
     source: &Source,
@@ -172,9 +207,23 @@ fn runtime(
     completion: Completion,
     context: &mut Context,
     report: &mut Report,
-) -> Result<(), Error> {
-    if matches!(decide(root, feed, completion, context, report)?, Next::Done) {
-        return Ok(());
+) -> Result<Option<Entry>, Error> {
+    let offered = Entry {
+        product: feed.version.clone(),
+        manifest: feed.manifest.clone(),
+    };
+    match decide(root, feed, completion, context, report)? {
+        Next::Done => return Ok(None),
+        // An automatic run that staged this very version earlier verifies nothing again.
+        Next::Stored { .. }
+            if inputs.mode == RunMode::Stage && install::ready_names(root, &offered) =>
+        {
+            report.published = Some(root.join("versions").join(&feed.version));
+            report.reused = true;
+            report.phase = "complete";
+            return Ok(Some(offered));
+        }
+        Next::Stored { .. } | Next::Download => {}
     }
     // A program too long to start would activate and then fail, so the refusal comes before the
     // download folder is taken and before anything is published.
@@ -194,7 +243,7 @@ fn runtime(
             0
         };
         let (directory, mut release, signature) = match next {
-            Next::Done => return Ok(()),
+            Next::Done => return Ok(None),
             Next::Stored {
                 manifest,
                 signature,
@@ -251,10 +300,11 @@ fn runtime(
             context,
             report,
         )?;
-        report.phase = "activate";
-        if matches!(inputs.path, PathPolicy::LauncherIfPresent) {
-            path_step::refresh_launcher(root, &release.version)?;
+        if inputs.mode == RunMode::Stage {
+            report.phase = "complete";
+            return Ok(Some(offered));
         }
+        report.phase = "activate";
         match install::activate(
             root,
             &path,
@@ -269,7 +319,7 @@ fn runtime(
             result => result?,
         }
         report.phase = "complete";
-        Ok(())
+        Ok(None)
     })();
     download.finish(&mut report.cleanup_pending);
     result
@@ -383,6 +433,79 @@ pub(super) fn install(
         report,
     )?;
     install::record_no_path(&root, !inputs.completion.path)?;
+    report.phase = "complete";
+    Ok(())
+}
+
+/// Activates the version `inputs.version` that an automatic run staged in the store, with no
+/// network: its stored release directory is admitted with this build's keys, every file is
+/// verified again in place, and the held-version and lower-version refusals run as `install`'s do;
+/// then the stored version's own completion moves the pointer, with the PATH step `update` would
+/// run, and the window part makes its staged window version active when the window store holds it.
+///
+/// # Errors
+/// `not-staged` when the store holds no such version; otherwise the first refusal or failure, with
+/// `report` keeping the phase and every committed effect.
+pub(super) fn install_staged(
+    inputs: &StagedInputs<'_>,
+    context: &mut Context,
+    report: &mut Report,
+) -> Result<(), Error> {
+    context.check()?;
+    report.phase = "source";
+    if inputs.keys.is_empty() {
+        return Err(Error::SigningKeysUnavailable);
+    }
+    let root = inputs.install_root.clone()?;
+    report.version = Some(inputs.version.to_owned());
+    let directory = install::staged_directory(&root, inputs.version).ok_or(Error::NotStaged)?;
+    let source = Source::release_directory(&directory)?;
+    report.phase = "manifest";
+    let (mut release, document) = admit(&source, inputs.keys, &manifest::own_platform(), context)
+        .map_err(|error| match error {
+        Error::LocalSourceRead => Error::NotStaged,
+        other => other,
+    })?;
+    if release.version != inputs.version {
+        return Err(Error::ManifestInvalid);
+    }
+    directory_files(&mut release);
+    report.channel = Some(release.channel);
+    report.build_id = Some(release.build_id.clone());
+    match install::admit_store(&root, &release.version, &release.identity, report)? {
+        Standing::Held => return Err(Error::VersionHeld),
+        Standing::Lower if !inputs.allow_downgrade => return Err(Error::DowngradeRefused),
+        Standing::Admitted | Standing::Active | Standing::Lower => {}
+    }
+    report.phase = "verify";
+    let path = install::publish(
+        &root,
+        &source,
+        &release,
+        &document,
+        inputs.probe,
+        context,
+        report,
+    )?;
+    report.phase = "activate";
+    let completion = Completion {
+        path: !inputs.no_path && complete::PATH_STEP_BUILT && !install::records_no_path(&root),
+        allow_downgrade: inputs.allow_downgrade,
+    };
+    if !completion.path {
+        path_step::refresh_launcher(&root, &release.version)?;
+    }
+    install::activate(
+        &root,
+        &path,
+        &release,
+        inputs.activation,
+        completion,
+        context,
+        report,
+    )?;
+    install::record_no_path(&root, !completion.path)?;
+    report.desktop = window::install_staged(&root, inputs.version, inputs.allow_downgrade, context);
     report.phase = "complete";
     Ok(())
 }

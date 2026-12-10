@@ -3,10 +3,10 @@
 //! unpacked by a stand-in step that copies a prepared release directory (the system tar has its
 //! own cases below), and installed by the verified install. After every failure the versions,
 //! the pointer and the download folder are as they were, save the folder's lock. The automatic
-//! helper's run of the same engine has its own Windows case: no PATH step, the launcher refreshed
-//! only where it exists, `busy` under either held lock, and one document as its whole answer.
-//! macOS and Linux run every case but that one and the junction's, with their own system tar's
-//! probes.
+//! helper's run of the same engine has its own Windows case: it stages and records the ready
+//! version without activating it or touching the launcher, `busy` under either held lock, one
+//! document as its whole answer, and only `install <version>` activates what it staged. macOS and
+//! Linux run every case but that one and the junction's, with their own system tar's probes.
 use super::super::{
     Context, Error, Report,
     archive::{self, Unpack},
@@ -126,7 +126,7 @@ pub(super) fn update(fixture: &Fixture, channel: Option<UpdateChannel>, unpack: 
         keys: TEST_TABLE,
         install_root: Ok(fixture.0.join("install")),
         loopback: false,
-        path: engine::PathPolicy::Step,
+        mode: engine::RunMode::Update,
         probe: print_probe,
         activation: in_process_completion,
         unpack,
@@ -641,7 +641,7 @@ fn automatic(fixture: &Fixture, unpack: Unpack<'_>) -> Automatic {
         keys: TEST_TABLE,
         install_root: Ok(fixture.0.join("install")),
         loopback: false,
-        path: engine::PathPolicy::LauncherIfPresent,
+        mode: engine::RunMode::Stage,
         probe: print_probe,
         activation: recording_completion,
         unpack,
@@ -679,7 +679,7 @@ fn automatic(fixture: &Fixture, unpack: Unpack<'_>) -> Automatic {
 
 #[cfg(windows)]
 #[test]
-fn the_automatic_helper_skips_the_path_step_and_refreshes_only_a_launcher_that_exists() {
+fn the_automatic_helper_only_stages_and_install_of_the_ready_version_activates_it() {
     // The helper's grammar is frozen: its one word alone, answered in JSON. Anything more is not
     // the helper.
     let words = |words: &[&str]| words.iter().map(OsString::from).collect::<Vec<_>>();
@@ -706,6 +706,7 @@ fn the_automatic_helper_skips_the_path_step_and_refreshes_only_a_launcher_that_e
         release_with_launcher(&fixture, "newer", "0.2.0", b"launcher 0.2.0");
     install(&fixture, &older, false);
     let active = entry_for("0.1.0", &older_manifest);
+    let staged = entry_for("0.2.0", &newer_manifest);
     let bin = root.join("bin");
     fs::create_dir(&bin).unwrap();
     fs::write(bin.join(launcher_name()), b"stale launcher").unwrap();
@@ -714,6 +715,14 @@ fn the_automatic_helper_skips_the_path_step_and_refreshes_only_a_launcher_that_e
     serve(&fixture, archive);
     let folder = root.join(archive::FOLDER);
     let calls = Cell::new(0);
+    let unchanged = |label: &str| {
+        assert_eq!(pointer(&root).unwrap().active, active, "{label}");
+        assert_eq!(
+            fs::read(bin.join(launcher_name())).unwrap(),
+            b"stale launcher",
+            "{label}"
+        );
+    };
 
     // Another update holds `download.lock`, or another writer `install.lock`: `busy`, and the
     // versions, the pointer and the launcher stay as they were.
@@ -731,52 +740,73 @@ fn the_automatic_helper_skips_the_path_step_and_refreshes_only_a_launcher_that_e
         assert_eq!(busy.path_step, None, "{lock}");
         drop(held);
         assert_eq!(names(&root.join("versions")), ["0.1.0"], "{lock}");
-        assert_eq!(pointer(&root).unwrap().active, active, "{lock}");
-        assert_eq!(
-            fs::read(bin.join(launcher_name())).unwrap(),
-            b"stale launcher"
-        );
+        unchanged(lock);
         assert_eq!(names(&folder), ["download.lock"], "{lock}");
     }
 
-    // With both free it installs and activates the offered version, asks the completion for no
-    // PATH step, and refreshes the launcher that exists.
-    let updated = automatic(&fixture, &copying(&newer, &calls));
+    // With both free it publishes the offered version and names it in the ready record, and
+    // nothing becomes active: no completion runs, and the pointer and the launcher stay.
+    for (label, unpack) in [
+        ("download", &copying(&newer, &calls) as Unpack<'_>),
+        ("stored", &never_unpack),
+    ] {
+        let run = automatic(&fixture, unpack);
+        assert_eq!(run.result.err().map(Error::code), None, "{}", run.document);
+        assert_eq!(run.path_step, None, "{label}");
+        assert_eq!(run.document["result"]["activated"], false, "{label}");
+        assert_eq!(run.document["result"]["ready"], "0.2.0", "{label}");
+        unchanged(label);
+        let ready = orchbee_local_runtime::ready_release(&root)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (ready.version.as_str(), ready.directory),
+            ("0.2.0", root.join("versions").join("0.2.0")),
+            "{label}"
+        );
+    }
+
+    // `install <version>` of a version the store does not hold activates nothing.
+    let missing = install_staged(&fixture, "0.3.0");
+    assert_eq!(missing.err().map(Error::code), Some("not-staged"));
+    unchanged("not staged");
+
+    // `install <version>` of the ready version activates it without the network, keeps the PATH
+    // step off for a store whose install ran with `--no-path`, refreshes the launcher that
+    // exists, and leaves no ready record behind.
     assert_eq!(
-        updated.result.err().map(Error::code),
-        None,
-        "{}",
-        updated.document
+        install_staged(&fixture, "0.2.0").err().map(Error::code),
+        None
     );
-    assert_eq!(updated.path_step, Some(false));
-    assert_eq!(updated.document["result"]["activated"], true);
-    assert_eq!(
-        pointer(&root).unwrap().active,
-        entry_for("0.2.0", &newer_manifest)
-    );
-    assert_eq!(names(&bin), [launcher_name()]);
+    assert_eq!(PATH_STEP.take(), Some(false));
+    assert_eq!(pointer(&root).unwrap().active, staged);
     assert_eq!(
         fs::read(bin.join(launcher_name())).unwrap(),
         b"launcher 0.2.0"
     );
-    assert_eq!(names(&folder), ["download.lock"]);
+    assert!(
+        orchbee_local_runtime::ready_release(&root)
+            .unwrap()
+            .is_none()
+    );
+    assert!(!root.join(orchbee_local_runtime::RELEASE_READY).exists());
+}
 
-    // A store without the launcher gets none: activating the stored version leaves `bin` absent.
-    fs::remove_dir_all(&bin).unwrap();
-    install(&fixture, &older, true);
-    let stored = automatic(&fixture, &never_unpack);
-    assert_eq!(
-        stored.result.err().map(Error::code),
-        None,
-        "{}",
-        stored.document
-    );
-    assert_eq!(stored.path_step, Some(false));
-    assert_eq!(
-        pointer(&root).unwrap().active,
-        entry_for("0.2.0", &newer_manifest)
-    );
-    assert!(!bin.exists());
+/// One `install <version>` of a version staged in the fixture's store, with the recording
+/// in-process completion.
+#[cfg(windows)]
+fn install_staged(fixture: &Fixture, version: &str) -> Result<(), Error> {
+    let inputs = engine::StagedInputs {
+        version,
+        keys: TEST_TABLE,
+        install_root: Ok(fixture.0.join("install")),
+        probe: print_probe,
+        activation: recording_completion,
+        no_path: false,
+        allow_downgrade: false,
+    };
+    PATH_STEP.set(None);
+    engine::install_staged(&inputs, &mut context(), &mut Report::new())
 }
 
 /// An unpack stand-in that ends with `failure` and writes nothing.

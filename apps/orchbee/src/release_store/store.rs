@@ -1,9 +1,10 @@
 //! Private immutable releases under one store root: `versions/<version>/`, the pointer
-//! `active.json` and the writer lock `install.lock`. The caller owns release contents, validation,
-//! the pointer's meaning and which versions to keep; this owner serializes writers, publishes whole
-//! version directories, replaces the pointer atomically, cleans its own stage, and removes a version
-//! the caller names by moving it aside as `.remove-<process>-<number>` before deleting it, so
-//! `versions/` only ever holds whole versions. Besides those names it opens only the `.stage-*` and
+//! `active.json`, the ready record `ready.json` and the writer lock `install.lock`. The caller owns
+//! release contents, validation, the meaning of both records and which versions to keep; this owner
+//! serializes writers, publishes whole version directories, replaces either record atomically,
+//! keeps a publication mark `versions/.pending-<version>` while a published version waits for its
+//! completion, cleans its own stage, and removes a version the caller names by moving it aside as
+//! `.remove-<process>-<number>` before deleting it, so `versions/` only ever holds whole versions. Besides those names it opens only the `.stage-*` and
 //! `.remove-*` folders writers leave, and a folder its caller names for removal the same way, so a
 //! folder another installer keeps in the root, such as `desktop`, is never read; the window part
 //! opens `desktop` as a store root of its own. A stage
@@ -32,14 +33,22 @@ use super::platform;
 // and this writer spell them once.
 use orchbee_local_runtime::{
     PrivateCache, RELEASE_POINTER as POINTER, RELEASE_POINTER_LIMIT as POINTER_LIMIT,
-    RELEASE_VERSIONS as VERSIONS, private_filesystem as permissions,
+    RELEASE_READY as READY, RELEASE_VERSIONS as VERSIONS, ReadyRecord,
+    private_filesystem as permissions,
 };
 use std::{
     collections::BTreeSet,
     fs::File,
     io,
     path::{Path, PathBuf},
+    time::Duration,
 };
+
+/// The name of a version's publication mark in `versions/`, before the version.
+const PENDING_PREFIX: &str = ".pending-";
+/// How long a publication mark keeps its version from the store's cleanup: far longer than any
+/// completion takes to follow its publication.
+const PENDING_BOUND: Duration = Duration::from_secs(15 * 60);
 
 /// Exclusive writer for one store root, holding `install.lock` with pinned private ancestors.
 pub(crate) struct ReleaseStore {
@@ -75,6 +84,87 @@ impl ReleaseStore {
     /// Replaces the pointer by a flushed rename of `active.pending`; no partial pointer is visible.
     pub(crate) fn replace_pointer(&mut self, bytes: &[u8]) -> io::Result<()> {
         self.lock.replace(POINTER, bytes)
+    }
+    /// The ready record under the lock; none when it is missing or names no ready version.
+    pub(crate) fn ready(&self) -> Option<ReadyRecord> {
+        self.lock
+            .read(READY, POINTER_LIMIT)
+            .ok()
+            .flatten()
+            .and_then(|bytes| ReadyRecord::parse(&bytes))
+    }
+    /// Replaces the ready record as the pointer is replaced.
+    pub(crate) fn replace_ready(&mut self, record: &ReadyRecord) -> io::Result<()> {
+        self.lock.replace(READY, &record.encode())
+    }
+    /// Removes the ready record; a missing one is already removed.
+    pub(crate) fn remove_ready(&mut self) -> io::Result<()> {
+        self.lock.remove(READY)
+    }
+    /// Marks `versions/<version>` as published for a completion or a ready record that has not
+    /// been written yet: `versions/.pending-<version>`, a fresh empty file whose time the store's
+    /// cleanup reads, so a version another writer's cleanup meets between its publication and its
+    /// completion is kept for [`PENDING_BOUND`]. Best effort: a version without its mark is no
+    /// worse off than before marks existed.
+    pub(crate) fn mark_pending(&self, version: &str) {
+        let Ok(mark) = self.pending_mark(version) else {
+            return;
+        };
+        let _ = std::fs::remove_file(&mark);
+        let _ = permissions::open_file(&mark, true, true);
+    }
+    /// Removes the mark of `version`, which a completion that made it active no longer needs.
+    pub(crate) fn clear_pending(&self, version: &str) {
+        if let Ok(mark) = self.pending_mark(version) {
+            let _ = std::fs::remove_file(mark);
+        }
+    }
+    /// Whether `version` carries a mark younger than [`PENDING_BOUND`]. An older mark is removed.
+    pub(crate) fn pending(&self, version: &str) -> bool {
+        let Ok(mark) = self.pending_mark(version) else {
+            return false;
+        };
+        let Ok(metadata) = std::fs::symlink_metadata(&mark) else {
+            return false;
+        };
+        let fresh = metadata.is_file()
+            && metadata
+                .modified()
+                .ok()
+                .and_then(|written| written.elapsed().ok())
+                .is_some_and(|age| age < PENDING_BOUND);
+        if !fresh {
+            let _ = std::fs::remove_file(mark);
+        }
+        fresh
+    }
+    /// Removes every mark whose version folder is gone or whose time has passed.
+    pub(crate) fn sweep_pending(&self) {
+        let Ok(listing) = std::fs::read_dir(self.root.join(VERSIONS)) else {
+            return;
+        };
+        for entry in listing.flatten() {
+            let name = entry.file_name();
+            let Some(version) = name
+                .to_str()
+                .and_then(|name| name.strip_prefix(PENDING_PREFIX))
+            else {
+                continue;
+            };
+            let present = self.version_path(version).is_ok_and(|directory| {
+                std::fs::symlink_metadata(directory).is_ok_and(|metadata| metadata.is_dir())
+            });
+            if !present || !self.pending(version) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    fn pending_mark(&self, version: &str) -> io::Result<PathBuf> {
+        version_path(&self.root, version)?;
+        Ok(self
+            .root
+            .join(VERSIONS)
+            .join(format!("{PENDING_PREFIX}{version}")))
     }
     /// The real directories under `versions/` that carry a version name, by name. A link, a file or
     /// another name there is left out, so nothing reached through one is ever removed.

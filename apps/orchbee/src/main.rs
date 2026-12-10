@@ -280,10 +280,13 @@ fn main() -> ExitCode {
                 cli::update::run(channel, 600_000, format, locale)
             }
             Ok(invocation::Request::Install {
+                version,
                 no_path,
                 allow_downgrade,
                 format,
-            }) => cli::update::install(no_path, allow_downgrade, format, locale),
+            }) => {
+                cli::update::install(version.as_deref(), no_path, allow_downgrade, format, locale)
+            }
             Ok(invocation::Request::CompleteInstall {
                 no_path,
                 allow_downgrade,

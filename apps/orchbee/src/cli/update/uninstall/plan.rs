@@ -22,10 +22,11 @@ use std::path::{Component, Path, PathBuf};
 /// Desktop leave them, in removal order; the folders a store writer leaves while it works, stages
 /// `.stage-<process>-<number>` and removals `.remove-<process>-<number>`, and, when the run removes
 /// them, the installer's own files follow. The pointer goes after all of them.
-const STORE_ENTRIES: [&str; 6] = [
+const STORE_ENTRIES: [&str; 7] = [
     "bin",
     "desktop",
     "active.pending",
+    "ready.json",
     "versions",
     ".download",
     "install.lock",

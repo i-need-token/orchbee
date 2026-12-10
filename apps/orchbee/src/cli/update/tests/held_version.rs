@@ -156,7 +156,7 @@ fn update(fixture: &Fixture, channel: Option<UpdateChannel>) -> Report {
         keys: TEST_TABLE,
         install_root: Ok(fixture.0.join("install")),
         loopback: false,
-        path: engine::PathPolicy::Step,
+        mode: engine::RunMode::Update,
         probe: print_probe,
         activation: in_process_completion,
         unpack: &never_unpack,

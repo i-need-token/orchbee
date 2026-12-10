@@ -48,9 +48,10 @@ pub use private_cache::PrivateCache;
 mod release_store;
 pub use release_store::{
     ActiveRelease, FallbackEvent, FallbackOutcome, FallbackRecorder, RELEASE_POINTER,
-    RELEASE_POINTER_LIMIT, RELEASE_VERSIONS, Recorded, VersionHeld, activation_text,
-    active_release, complete_move, held_versions, is_release_version_directory, record_event,
-    release_store_root, window_of_cohort,
+    RELEASE_POINTER_LIMIT, RELEASE_READY, RELEASE_VERSIONS, ReadyRecord, ReadyRelease, Recorded,
+    VersionHeld, activation_text, active_release, complete_move, held_versions,
+    is_release_version_directory, ready_release, record_event, release_store_root,
+    window_of_cohort,
 };
 mod keeper;
 #[cfg(windows)]

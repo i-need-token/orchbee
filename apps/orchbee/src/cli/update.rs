@@ -124,6 +124,8 @@ enum Error {
     NonReleaseBuild,
     DevelopmentBuild,
     NotReleaseDirectory,
+    /// `install <version>` named a version the store does not hold.
+    NotStaged,
     Configuration,
     SourceUnconfigured,
     SourceInvalid,
@@ -171,6 +173,7 @@ impl Error {
             Self::NonReleaseBuild => "non-release-build",
             Self::DevelopmentBuild => "development-build",
             Self::NotReleaseDirectory => "not-release-directory",
+            Self::NotStaged => "not-staged",
             Self::Configuration => "configuration",
             Self::SourceUnconfigured => "source-unconfigured",
             Self::SourceInvalid => "source-invalid",
@@ -210,7 +213,10 @@ impl Error {
             | Self::DowngradeRefused
             | Self::VersionHeld
             | Self::OtherArchitecture => 3,
-            Self::DevelopmentBuild | Self::NotReleaseDirectory | Self::NoRelease => 4,
+            Self::DevelopmentBuild
+            | Self::NotReleaseDirectory
+            | Self::NotStaged
+            | Self::NoRelease => 4,
             _ => 1,
         }
     }
@@ -351,6 +357,8 @@ struct Report {
     /// The update found the channel's release already active, or a lower one on the feed, and
     /// changed nothing.
     up_to_date: bool,
+    /// The version an automatic run left named in the ready record, staged and not active.
+    ready: Option<String>,
     /// Why the settings file could not be saved or read, once that stopped the run.
     configuration_failure: Option<super::configuration::Error>,
     /// The window part, when the run had one.
@@ -373,6 +381,7 @@ impl Report {
             build_id: None,
             active_before: None,
             up_to_date: false,
+            ready: None,
             configuration_failure: None,
             desktop: None,
             sessions: Vec::new(),
@@ -399,7 +408,7 @@ fn document(
             "channel":report.channel.or(channel).map(UpdateChannel::as_str),
             "phase":report.phase, "channelSaved":report.channel_saved, "configPath":report.config_path,
             "releasePath":report.published, "reused":report.reused, "activated":report.activated,
-            "upToDate":report.up_to_date,
+            "upToDate":report.up_to_date, "ready":report.ready,
             "releaseVersion":report.version, "buildId":report.build_id, "cleanupPending":report.cleanup_pending,
             "error":error.map(Error::code), "interrupted":interrupted,
             "configurationFailure":report.configuration_failure.as_ref()
@@ -463,14 +472,15 @@ impl PathStep {
     }
 }
 
-/// The `orchbee.install` document for one run.
+/// The `orchbee.install` document for one run; `desktop` is the window part of an
+/// `install <version>` that had one.
 fn install_document(
     report: &Report,
     path_step: PathStep,
     error: Option<Error>,
     interrupted: bool,
 ) -> serde_json::Value {
-    json!({
+    let mut document = json!({
         "schema":"orchbee.install", "version":1,
         "result":{
             "phase":report.phase, "channel":report.channel.map(UpdateChannel::as_str),
@@ -480,7 +490,11 @@ fn install_document(
             "cleanupPending":report.cleanup_pending,
             "error":error.map(Error::code), "interrupted":interrupted,
         }
-    })
+    });
+    if let Some(window) = &report.desktop {
+        document["result"]["desktop"] = window.document();
+    }
+    document
 }
 
 /// The text for a run the settings file stopped: the configuration failure message for the same
@@ -621,7 +635,7 @@ pub(crate) fn run(
     };
     let result = update_release(
         channel,
-        engine::PathPolicy::Step,
+        engine::RunMode::Update,
         &announce,
         &mut context,
         &mut report,
@@ -739,11 +753,11 @@ fn window_line(window: &window::WindowReport, text: CliText) -> String {
 }
 
 /// One update of the selected channel, after saving `channel` when given, through the feed, keys,
-/// store root and commands of this build's release environment; `path` says what it does to the
-/// user `Path` and the launcher, and `announce` hears each part's download line.
+/// store root and commands of this build's release environment; `mode` says whether it activates
+/// what it installs, and `announce` hears each part's download line.
 fn update_release(
     channel: Option<UpdateChannel>,
-    path: engine::PathPolicy,
+    mode: engine::RunMode,
     announce: &dyn Fn(engine::Part, &str, u64),
     context: &mut Context,
     report: &mut Report,
@@ -762,7 +776,7 @@ fn update_release(
         keys: signature::TRUSTED_KEYS,
         install_root: platform::install_root().map_err(|_| Error::InstallLocation),
         loopback: LOOPBACK,
-        path,
+        mode,
         probe: install::version_probe,
         activation: install::run_completion,
         unpack: &archive::system_unpack,
@@ -789,11 +803,14 @@ fn own_directory() -> Result<PathBuf, Error> {
         .ok_or(Error::NotReleaseDirectory)
 }
 
-/// Installs the signed release directory this executable sits in and makes it the active version.
-/// A release build uses the release store root and keys; a test build its own root and the test
-/// key; a development build refuses. Run from a macOS window application's bundled cohort, it also
-/// makes the window store, as the window's first start with no store does through it.
+/// Installs the signed release directory this executable sits in and makes it the active version;
+/// with `version`, makes that version, which an automatic run staged in the store, the active one,
+/// runtime and window part, without the network. A release build uses the release store root and
+/// keys; a test build its own root and the test key; a development build refuses. Run from a macOS
+/// window application's bundled cohort, it also makes the window store, as the window's first
+/// start with no store does through it.
 pub(crate) fn install(
+    version: Option<&str>,
     no_path: bool,
     allow_downgrade: bool,
     format: OutputFormat,
@@ -803,15 +820,21 @@ pub(crate) fn install(
         Ok(context) => context,
         Err(output) => return *output,
     };
-    let requested = !no_path && complete::PATH_STEP_BUILT;
-    let mut path_step = if no_path {
+    let install_root = platform::install_root().map_err(|_| Error::InstallLocation);
+    // A staged version is installed as `update` installs it: a store whose latest install ran with
+    // `--no-path` keeps the PATH step off.
+    let store_off = version.is_some()
+        && install_root
+            .as_ref()
+            .is_ok_and(|root| install::records_no_path(root));
+    let requested = !no_path && !store_off && complete::PATH_STEP_BUILT;
+    let mut path_step = if no_path || store_off {
         PathStep::NotRequested
     } else if requested {
         PathStep::NotReached
     } else {
         PathStep::Unavailable
     };
-    let install_root = platform::install_root().map_err(|_| Error::InstallLocation);
     let mut path_plan = None;
     let mut report = Report::new();
     report.phase = "source";
@@ -822,6 +845,18 @@ pub(crate) fn install(
         }
         if requested && let Ok(root) = &install_root {
             path_plan = path_step::plan(root);
+        }
+        if let Some(version) = version {
+            let inputs = engine::StagedInputs {
+                version,
+                keys: signature::TRUSTED_KEYS,
+                install_root: install_root.clone(),
+                probe: install::version_probe,
+                activation: install::run_completion,
+                no_path,
+                allow_downgrade,
+            };
+            return engine::install_staged(&inputs, &mut context, &mut report);
         }
         let inputs = engine::InstallInputs {
             directory: own_directory(),
@@ -899,6 +934,9 @@ pub(crate) fn install(
             });
             if let Some(key) = path_step::follow_up(path_step) {
                 lines.push(text.cli_update_message(key).to_owned());
+            }
+            if let Some(window) = &report.desktop {
+                lines.push(window_line(window, text));
             }
             if let Some(path) = &report.cleanup_pending {
                 lines.push(format!(

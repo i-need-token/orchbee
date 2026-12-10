@@ -1,9 +1,12 @@
-//! The automatic helper `--automatic-update`, which the Session Server runs on its schedule. It
-//! is `update` of the selected channel with three differences: it never edits the user `Path`, and
-//! refreshes `bin\<stem>.exe` only where that file already exists; it writes only its progress
-//! records on standard error ([`super::progress`]); and it prints only the `orchbee.update`
-//! document. A build that does not run automatic updates does not know it. Its grammar never
-//! changes; help, completion and the Agent guide leave it out.
+//! The automatic helper `--automatic-update`, which the Session Server runs on its schedule and for
+//! About's Check for updates. It is `update` of the selected channel with three differences: it
+//! only stages, downloading, verifying and publishing the offered version and its window part and
+//! naming them in the ready record, `ready.json`, without activating anything or reading or
+//! writing the user `Path` and the launcher, so only a person's `install <version>` makes the
+//! version active; it writes only its progress records on standard error ([`super::progress`]);
+//! and it prints only the `orchbee.update` document, whose `ready` names the staged version. A
+//! build that does not run automatic updates does not know it. Its grammar never changes; help,
+//! completion and the Agent guide leave it out.
 use super::{
     Output, Report, Settled, answer, document, engine, output, settle, start, update_release,
 };
@@ -23,7 +26,7 @@ pub(crate) fn run(locale: Locale) -> Output {
     let mut report = Report::new();
     let result = update_release(
         None,
-        engine::PathPolicy::LauncherIfPresent,
+        engine::RunMode::Stage,
         &|_, _, _| {},
         &mut context,
         &mut report,

@@ -898,8 +898,10 @@ pub(crate) enum Request {
         channel: Option<orchbee_local_runtime::UpdateChannel>,
         format: OutputFormat,
     },
-    /// `install`: publishes and activates the signed release directory this Client sits in.
+    /// `install`: publishes and activates the signed release directory this Client sits in; with a
+    /// version, activates that version, which an automatic run staged in the store.
     Install {
+        version: Option<String>,
         no_path: bool,
         allow_downgrade: bool,
         format: OutputFormat,

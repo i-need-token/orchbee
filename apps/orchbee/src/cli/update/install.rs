@@ -10,8 +10,8 @@ use super::{
 };
 use crate::release_store::{ReleaseStore, open_release_file, read_pointer};
 use orchbee_local_runtime::{
-    Cohort, CohortArtifact, CommandFailure, automatic_updates_live, compare_product_versions,
-    held_versions,
+    Cohort, CohortArtifact, CommandFailure, PrivateCache, RELEASE_POINTER_LIMIT, RELEASE_READY,
+    ReadyRecord, automatic_updates_live, compare_product_versions, held_versions,
 };
 use orchbee_release_records::{CrossBuildName, Entry, Pointer};
 use sha2::{Digest, Sha256};
@@ -20,7 +20,11 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     process::Command,
+    time::Duration,
 };
+
+/// How often a writer that waits for `install.lock` tries it again.
+pub(super) const LOCK_PAUSE: Duration = Duration::from_millis(200);
 
 /// The helper a published copy runs to complete its own install, in the spelling of that copy's
 /// version. Its grammar never changes; a change adds a new helper name.
@@ -308,6 +312,8 @@ pub(super) fn publish(
             return Err(Error::VersionConflict);
         }
         verify(&destination, release, probe, context)?;
+        // Its completion or ready record follows once the lock is free again.
+        store.mark_pending(&release.version);
         report.published = Some(destination.clone());
         report.reused = true;
         return Ok(destination);
@@ -354,6 +360,7 @@ pub(super) fn publish(
         let path = stage
             .publish(&release.version)
             .map_err(|error| context.storage(&destination, &error))?;
+        store.mark_pending(&release.version);
         report.published = Some(path.clone());
         Ok(path)
     })();
@@ -412,6 +419,74 @@ fn verify_file(root: &Path, artifact: &Artifact, context: &mut Context) -> Resul
         return Err(Error::Checksum);
     }
     Ok(())
+}
+
+/// Takes `install.lock` of `root`, trying it again every [`LOCK_PAUSE`] while another writer holds
+/// it, until the run is cancelled or its deadline passes, which answers `busy`.
+pub(super) fn acquire_waiting(root: &Path, context: &mut Context) -> Result<ReleaseStore, Error> {
+    loop {
+        match ReleaseStore::acquire(root) {
+            Ok(store) => return Ok(store),
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                context.check().map_err(|error| match error {
+                    Error::Timeout => Error::Busy,
+                    other => other,
+                })?;
+                std::thread::sleep(LOCK_PAUSE);
+            }
+            Err(error) => return Err(context.storage(root, &error)),
+        }
+    }
+}
+
+/// The ready record of `root`, read without the writer lock.
+fn current_ready(root: &Path) -> Option<ReadyRecord> {
+    PrivateCache::read_existing(root, RELEASE_READY, RELEASE_POINTER_LIMIT)
+        .ok()
+        .flatten()
+        .and_then(|bytes| ReadyRecord::parse(&bytes))
+}
+
+/// Whether the ready record names `entry` as the staged runtime version, read without the lock.
+pub(super) fn ready_names(root: &Path, entry: &Entry) -> bool {
+    current_ready(root).is_some_and(|ready| ready.runtime == *entry)
+}
+
+/// Names `entry`, with its staged window part `window`, in the ready record under `install.lock`,
+/// waiting for the lock within the run's deadline. A version that has meanwhile become active, or
+/// ordered at or below the active one, or that a fallback holds, is not ready, and the record is
+/// left as it is.
+pub(super) fn record_ready(
+    root: &Path,
+    entry: Entry,
+    window: Option<Entry>,
+    context: &mut Context,
+) -> Result<(), Error> {
+    let mut store = acquire_waiting(root, context)?;
+    let record = ReadyRecord {
+        runtime: entry,
+        window,
+    };
+    let offered = store
+        .pointer()
+        .ok()
+        .flatten()
+        .and_then(|bytes| Pointer::parse(&bytes))
+        .is_none_or(|pointer| record.offered_over(&pointer));
+    if offered && store.ready().as_ref() != Some(&record) {
+        store
+            .replace_ready(&record)
+            .map_err(|error| context.storage(root, &error))?;
+    }
+    Ok(())
+}
+
+/// The stored runtime folder of `version` under `root`, when the store holds one.
+pub(super) fn staged_directory(root: &Path, version: &str) -> Option<PathBuf> {
+    let directory = crate::release_store::version_path(root, version).ok()?;
+    std::fs::symlink_metadata(&directory)
+        .is_ok_and(|metadata| metadata.is_dir())
+        .then_some(directory)
 }
 
 /// Whether the store's pointer names `entry` as the active version, read without the writer lock.

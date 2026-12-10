@@ -5,8 +5,10 @@
 //! refuses a version held after a failed move, with the lower-version refusal's exit status, and
 //! the move also writes the pointer's fallback record: whether the new version may fall back to the
 //! one it replaces, settled here in the new version's own code. It then removes the versions the
-//! store no longer keeps, under the same lock; that cleanup never changes the result. Its grammar
-//! never changes; help, completion and the Agent guide leave it out.
+//! store no longer keeps, under the same lock; that cleanup never changes the result. Another
+//! writer's `install.lock` is waited for, up to [`LOCK_WAIT`]; the run that started the helper
+//! stops it sooner when its own deadline passes. Its grammar never changes; help, completion and
+//! the Agent guide leave it out.
 use super::{
     Error, Output,
     install::Completion,
@@ -27,25 +29,29 @@ use orchbee_local_runtime::{
 };
 use orchbee_release_records::{Entry, Pointer};
 use sha2::{Digest, Sha256};
-use std::{cmp::Ordering, io::Read, path::Path};
+use std::{
+    cmp::Ordering,
+    io::Read,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 /// Whether this build performs the PATH step. A build without it makes `install` behave as if
 /// `--no-path` were given and say so in its result.
 pub(super) const PATH_STEP_BUILT: bool = true;
 
+/// The longest the helper waits for another writer's `install.lock`: the deadline of every run
+/// that starts it.
+const LOCK_WAIT: Duration = Duration::from_secs(600);
+
 /// Makes the published version `entry` names the active one under `root`, holding the writer
 /// lock throughout. An unreadable pointer names no active version, so this repairs it. Where
 /// automatic updates run, a held version is refused first and the move writes the fallback record;
 /// once the pointer has moved from a readable one, the versions it names neither active nor
-/// previous leave the store when no process runs from them.
+/// previous leave the store when no process runs from them, and a ready record that names no
+/// version above the new active one is removed.
 pub(super) fn activate(root: &Path, entry: &Entry, completion: Completion) -> Result<(), Error> {
-    let mut store = ReleaseStore::acquire(root).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::WouldBlock {
-            Error::Busy
-        } else {
-            Error::Storage
-        }
-    })?;
+    let mut store = acquire_waiting(root)?;
     let current = store
         .pointer()
         .ok()
@@ -92,10 +98,35 @@ pub(super) fn activate(root: &Path, entry: &Entry, completion: Completion) -> Re
     store
         .replace_pointer(&pointer.encode())
         .map_err(|_| Error::Storage)?;
+    store.clear_pending(&entry.product);
+    if store
+        .ready()
+        .is_some_and(|ready| !ready.offered_over(&pointer))
+    {
+        let _ignored = store.remove_ready();
+    }
     if live && readable {
         retention::remove_unused(&store, &pointer);
     }
     Ok(())
+}
+
+/// Takes `install.lock` of `root`, trying it again while another writer holds it, up to
+/// [`LOCK_WAIT`], after which the answer is `busy`.
+fn acquire_waiting(root: &Path) -> Result<ReleaseStore, Error> {
+    let until = Instant::now() + LOCK_WAIT;
+    loop {
+        match ReleaseStore::acquire(root) {
+            Ok(store) => return Ok(store),
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                if Instant::now() >= until {
+                    return Err(Error::Busy);
+                }
+                std::thread::sleep(super::install::LOCK_PAUSE);
+            }
+            Err(_) => return Err(Error::Storage),
+        }
+    }
 }
 
 /// Whether the move from `replaced` to `target` may fall back: the replaced version's

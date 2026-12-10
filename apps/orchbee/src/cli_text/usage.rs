@@ -184,6 +184,10 @@ impl super::CliText {
             (Locale::ZhCn, ExpectedValue::LentNodeId) => {
                 "'orchbee lent list' 输出的 64 位小写十六进制 ID"
             }
+            (Locale::EnUs, ExpectedValue::ReleaseVersion) => {
+                "a release version such as 0.1.0-beta.30"
+            }
+            (Locale::ZhCn, ExpectedValue::ReleaseVersion) => "发布版本号，例如 0.1.0-beta.30",
             (Locale::EnUs, ExpectedValue::ServerStopRequestId) => {
                 "a nonzero 32-character lowercase hexadecimal stop request ID"
             }

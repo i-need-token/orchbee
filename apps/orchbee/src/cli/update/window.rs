@@ -29,7 +29,8 @@ use crate::{
     release_store::{ReleaseStore, open_listed_file, open_release_file, read_pointer},
 };
 use orchbee_local_runtime::{
-    EnvironmentKind, compare_product_versions, environment_kind, window_updates_live,
+    EnvironmentKind, automatic_updates_live, compare_product_versions, environment_kind,
+    held_versions, window_updates_live,
 };
 use orchbee_release_records::{Entry, Pointer};
 use serde_json::json;
@@ -91,15 +92,17 @@ impl WindowReport {
 /// part: this build or platform installs no window versions, the store root has no `desktop`
 /// folder, the feed offers no window, or the store's active runtime version is lower than the
 /// offered window, whose bundled Client would then start its Session from its own folder, so the
-/// window waits for a later run. A malformed offer fails the window part alone. Wherever there is
-/// a window store, its arrangement follows, whether or not the run had a window part, unless the
-/// run was interrupted.
+/// window waits for a later run. A run that only stages publishes the window version of the
+/// runtime version it staged without activating it, and has no window part otherwise. A malformed
+/// offer fails the window part alone. Wherever there is a window store, its arrangement follows,
+/// whether or not the run had a window part, unless the run was interrupted.
 pub(super) fn update(
     root: &Path,
     source: &Source,
     offer: &WindowOffer,
     unpack: Unpack<'_>,
     announce: &dyn Fn(&str, u64),
+    step: Step<'_>,
     context: &mut Context,
 ) -> Option<WindowReport> {
     if !window_updates_live() {
@@ -110,11 +113,21 @@ pub(super) fn update(
     if !fs::symlink_metadata(&desktop).is_ok_and(|metadata| metadata.is_dir()) {
         return None;
     }
-    let report = version_step(root, source, offer, unpack, announce, context);
+    let report = version_step(root, source, offer, unpack, announce, step, context);
     if context.check().is_ok() {
         layout::tend(root);
     }
     report
+}
+
+/// What the window part of one run does with the offered window version.
+#[derive(Clone, Copy)]
+pub(super) enum Step<'a> {
+    /// `update`: installs and activates it when the active runtime version is not lower.
+    Activate,
+    /// The automatic helper: publishes it, without activating it, only when it is the runtime
+    /// version the run staged, which this names.
+    Stage(Option<&'a str>),
 }
 
 /// The window part's version step, or none when the run has no window part.
@@ -124,6 +137,7 @@ fn version_step(
     offer: &WindowOffer,
     unpack: Unpack<'_>,
     announce: &dyn Fn(&str, u64),
+    step: Step<'_>,
     context: &mut Context,
 ) -> Option<WindowReport> {
     let window = match offer {
@@ -136,12 +150,46 @@ fn version_step(
         WindowOffer::Offered(window) => window,
     };
     let runtime = current_pointer(root)?.active.product;
-    if compare_product_versions(&runtime, &window.version) == Ordering::Less {
-        return None;
-    }
+    let activate = match step {
+        Step::Activate if compare_product_versions(&runtime, &window.version) != Ordering::Less => {
+            true
+        }
+        Step::Stage(Some(staged)) if staged == window.version => false,
+        Step::Activate | Step::Stage(_) => return None,
+    };
     let mut report = WindowReport::new(Some(window.version.clone()));
-    report.error = offered(root, source, window, unpack, announce, context, &mut report).err();
+    report.error = offered(
+        root,
+        source,
+        window,
+        unpack,
+        announce,
+        activate,
+        context,
+        &mut report,
+    )
+    .err();
     Some(report)
+}
+
+/// Whether a run that staged the runtime version `version` also stages its window part: the
+/// store has a window store and the feed offers a window of that same version.
+pub(super) fn expects_part(root: &Path, offer: &WindowOffer, version: &str) -> bool {
+    window_updates_live()
+        && fs::symlink_metadata(root.join(FOLDER)).is_ok_and(|metadata| metadata.is_dir())
+        && matches!(offer, WindowOffer::Offered(window) if window.version == version)
+}
+
+/// The staged window version `version` of the window store below `root`, bound to the SHA-256 of
+/// its list, when the store holds it.
+pub(super) fn staged_entry(root: &Path, version: &str) -> Option<Entry> {
+    let directory = root.join(FOLDER).join("versions").join(version);
+    let bytes = stored_bytes(&directory)?;
+    let list = WindowFiles::parse(&bytes, Rules::own())?;
+    (list.version == version).then_some(Entry {
+        product: list.version,
+        manifest: list.identity,
+    })
 }
 
 /// The bytes of the window archive that the window part of a run whose runtime part leaves
@@ -182,20 +230,33 @@ enum Next {
 /// Decides from the feed and the window store alone, then, under `download.lock` and after deciding
 /// again, installs the stored copy of the offered window version, or downloads the window archive
 /// bounded by its signed size, checks its size and SHA-256, unpacks it, requires its list to be the
-/// one the feed binds, and installs that.
+/// one the feed binds, and installs that; activated only when `activate` says so. A version the
+/// ready record already names with the offered list is staged already and verified no more.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one step of the window part, over the run's own values"
+)]
 fn offered(
     root: &Path,
     source: &Source,
     window: &Window,
     unpack: Unpack<'_>,
     announce: &dyn Fn(&str, u64),
+    activate: bool,
     context: &mut Context,
     report: &mut WindowReport,
 ) -> Result<(), Error> {
     context.check()?;
     let desktop = root.join(FOLDER);
-    if matches!(decide(&desktop, window, context, report)?, Next::Done) {
-        return Ok(());
+    match decide(&desktop, window, context, report)? {
+        Next::Done => return Ok(()),
+        Next::Stored(list) if !activate && ready_names_window(root, &list) => {
+            report.published = Some(desktop.join("versions").join(&window.version));
+            report.reused = true;
+            report.phase = "complete";
+            return Ok(());
+        }
+        Next::Stored(_) | Next::Download => {}
     }
     report.phase = "download";
     let mut download = Download::acquire(root, context, &mut report.cleanup_pending)?;
@@ -222,7 +283,7 @@ fn offered(
         };
         // The window part is the run's last, so nothing downloads after it.
         context.progress.install(&window.version, 0);
-        install(root, &from, &list, Lower::Leave, context, report)
+        install(root, &from, &list, Lower::Leave, activate, context, report)
     })();
     download.finish(&mut report.cleanup_pending);
     result
@@ -270,6 +331,20 @@ fn decide(
     }
 }
 
+/// Whether the store root's ready record names the window version `list` describes with that list.
+fn ready_names_window(root: &Path, list: &WindowFiles) -> bool {
+    orchbee_local_runtime::PrivateCache::read_existing(
+        root,
+        orchbee_local_runtime::RELEASE_READY,
+        orchbee_local_runtime::RELEASE_POINTER_LIMIT,
+    )
+    .ok()
+    .flatten()
+    .and_then(|bytes| orchbee_local_runtime::ReadyRecord::parse(&bytes))
+    .and_then(|ready| ready.window)
+    .is_some_and(|window| window.product == list.version && window.manifest == list.identity)
+}
+
 /// What a version above the active window version does to an install.
 #[derive(Clone, Copy)]
 enum Lower {
@@ -277,17 +352,21 @@ enum Lower {
     Refuse,
     /// The window part: left alone, up to date.
     Leave,
+    /// `install <version> --allow-downgrade`: the window version moves down with the runtime.
+    Allow,
 }
 
 /// Installs the window version `list` names from `from`, the folder that holds its files, into the
-/// window store under both writer locks, and makes it the active window version. The decision is
-/// taken again under the locks: a higher active version is refused or left as `lower` says, a
-/// stored copy with the same list is verified and reused, and one with another list is a conflict.
+/// window store under both writer locks, and, when `activate` says so, makes it the active window
+/// version. The decision is taken again under the locks: a version a fallback holds is refused as
+/// `version-held`, a higher active version is refused or left as `lower` says, a stored copy with
+/// the same list is verified and reused, and one with another list is a conflict.
 fn install(
     root: &Path,
     from: &Path,
     list: &WindowFiles,
     lower: Lower,
+    activate: bool,
     context: &mut Context,
     report: &mut WindowReport,
 ) -> Result<(), Error> {
@@ -296,7 +375,18 @@ fn install(
     platform::admit_bundle_folders();
     let desktop = root.join(FOLDER);
     // The store root's lock first, as every writer takes it, so one update runs at a time.
-    let _root = acquire(root, context)?;
+    let root_store = acquire(root, context)?;
+    // A window of a version the runtime store holds after a failed move is never installed again.
+    if automatic_updates_live()
+        && root_store
+            .pointer()
+            .ok()
+            .flatten()
+            .and_then(|bytes| Pointer::parse(&bytes))
+            .is_some_and(|pointer| held_versions(&pointer).contains(&list.version))
+    {
+        return Err(Error::VersionHeld);
+    }
     let mut store = acquire(&desktop, context)?;
     let current = store
         .pointer()
@@ -308,14 +398,15 @@ fn install(
     if current.as_ref().is_some_and(|pointer| {
         compare_product_versions(&pointer.active.product, &list.version) == Ordering::Greater
     }) {
-        return match lower {
-            Lower::Refuse => Err(Error::DowngradeRefused),
+        match lower {
+            Lower::Refuse => return Err(Error::DowngradeRefused),
             Lower::Leave => {
                 report.up_to_date = true;
                 report.phase = "complete";
-                Ok(())
+                return Ok(());
             }
-        };
+            Lower::Allow => {}
+        }
     }
     let destination = store
         .version_path(&list.version)
@@ -340,6 +431,12 @@ fn install(
         publish(&store, &desktop, from, list, context, report)?;
     }
     report.published = Some(destination);
+    if !activate {
+        // Kept from the arrangement's removals until the ready record names it.
+        store.mark_pending(&list.version);
+        report.phase = "complete";
+        return Ok(());
+    }
     report.phase = "activate";
     let entry = Entry {
         product: list.version.clone(),
@@ -582,6 +679,42 @@ pub(super) fn make_store(root: &Path, context: &mut Context) -> Result<(), Error
     acquire(&root.join(FOLDER), context).map(drop)
 }
 
+/// The window part of `install <version>`: makes the window version `version`, which an automatic
+/// run staged in the window store below `root`, the active window version, verified again in place;
+/// a higher active window version moves down only when `allow_downgrade` says so. None when the run
+/// has no window part: no window store, or no staged window of that version. The arrangement
+/// follows unless the run was interrupted.
+pub(super) fn install_staged(
+    root: &Path,
+    version: &str,
+    allow_downgrade: bool,
+    context: &mut Context,
+) -> Option<WindowReport> {
+    if !window_updates_live() {
+        return None;
+    }
+    let desktop = root.join(FOLDER);
+    let from = desktop.join("versions").join(version);
+    if !fs::symlink_metadata(&from).is_ok_and(|metadata| metadata.is_dir()) {
+        return None;
+    }
+    let mut report = WindowReport::new(Some(version.to_owned()));
+    report.phase = "verify";
+    let lower = if allow_downgrade {
+        Lower::Allow
+    } else {
+        Lower::Refuse
+    };
+    report.error = stored_list(&desktop, version, context)
+        .and_then(|list| list.ok_or(Error::CohortInvalid))
+        .and_then(|list| install(root, &from, &list, lower, true, context, &mut report))
+        .err();
+    if context.check().is_ok() {
+        layout::tend(root);
+    }
+    Some(report)
+}
+
 /// `--tend-window-store`: runs [`layout::tend`] on this build's store root outside development,
 /// writes nothing and exits 0. Desktop Main runs it shortly after startup so retired window
 /// versions and flat-layout leftovers whose process has exited leave disk without waiting for a
@@ -606,9 +739,10 @@ pub(crate) fn tend_store() -> Output {
 /// `desktop` folder when it is missing, and makes it the active window version; then, whatever the
 /// install answered, the window store's arrangement follows unless the run was interrupted. It
 /// answers like `install`, with one `orchbee.install` document whatever the outcome: exit 0, or 3
-/// with `downgrade-refused` when a higher window version is active and stays active, or with
-/// `version-conflict`. It ignores the store's runtime version: a window above it only starts its
-/// Session from its own folder. A development build refuses.
+/// with `downgrade-refused` when a higher window version is active and stays active, with
+/// `version-held` when a fallback holds this version, or with `version-conflict`. It ignores the
+/// store's runtime version otherwise: a window above it hands its Session start to the store's
+/// Client once its own runtime is installed there. A development build refuses.
 pub(crate) fn installer(locale: Locale) -> Output {
     let mut context = match start(
         super::super::execution::Capability::ReleaseInstall,
@@ -636,6 +770,7 @@ pub(crate) fn installer(locale: Locale) -> Output {
             &window,
             &list,
             Lower::Refuse,
+            true,
             &mut context,
             &mut report,
         )

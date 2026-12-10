@@ -61,35 +61,51 @@
 					"type": ["string", "null"]
 				},
 				"error": {
-					"enum": [
-						null,
-						"development-build",
-						"not-release-directory",
-						"signing-keys-unavailable",
-						"signature-untrusted",
-						"signature-invalid",
-						"manifest-invalid",
-						"download",
-						"checksum",
-						"storage",
-						"install-location",
-						"busy",
-						"cohort-invalid",
-						"version-conflict",
-						"downgrade-refused",
-						"version-held",
-						"other-architecture",
-						"smoke-failed",
-						"activation",
-						"activation-unknown",
-						"cancelled",
-						"timeout",
-						"physical-unknown",
-						"internal"
-					]
+					"$ref": "#/$defs/error"
 				},
 				"interrupted": {
 					"type": "boolean"
+				},
+				"desktop": {
+					"description": "The window part of install <version>, present only when the run had one.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"phase",
+						"releasePath",
+						"reused",
+						"activated",
+						"upToDate",
+						"releaseVersion",
+						"cleanupPending",
+						"error"
+					],
+					"properties": {
+						"phase": {
+							"enum": ["manifest", "download", "verify", "publish", "activate", "complete"]
+						},
+						"releasePath": {
+							"type": ["string", "null"]
+						},
+						"reused": {
+							"type": "boolean"
+						},
+						"activated": {
+							"type": "boolean"
+						},
+						"upToDate": {
+							"type": "boolean"
+						},
+						"releaseVersion": {
+							"type": ["string", "null"]
+						},
+						"cleanupPending": {
+							"type": ["string", "null"]
+						},
+						"error": {
+							"$ref": "#/$defs/error"
+						}
+					}
 				}
 			},
 			"if": {
@@ -110,6 +126,37 @@
 					}
 				}
 			}
+		}
+	},
+	"$defs": {
+		"error": {
+			"enum": [
+				null,
+				"development-build",
+				"not-release-directory",
+				"not-staged",
+				"signing-keys-unavailable",
+				"signature-untrusted",
+				"signature-invalid",
+				"manifest-invalid",
+				"download",
+				"checksum",
+				"storage",
+				"install-location",
+				"busy",
+				"cohort-invalid",
+				"version-conflict",
+				"downgrade-refused",
+				"version-held",
+				"other-architecture",
+				"smoke-failed",
+				"activation",
+				"activation-unknown",
+				"cancelled",
+				"timeout",
+				"physical-unknown",
+				"internal"
+			]
 		}
 	}
 }

@@ -7,11 +7,13 @@
 //! processes running from a store version share, which writes the pointer under the same
 //! `install.lock`.
 mod fallback;
+mod ready;
 pub(crate) use fallback::restore_sources;
 pub use fallback::{
     FallbackEvent, FallbackOutcome, FallbackRecorder, Recorded, VersionHeld, activation_text,
     complete_move, held_versions, record_event,
 };
+pub use ready::{RELEASE_READY, ReadyRecord, ReadyRelease, ready_release};
 
 use crate::PrivateCache;
 use std::{

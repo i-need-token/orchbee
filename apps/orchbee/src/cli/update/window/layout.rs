@@ -17,7 +17,9 @@
 //!
 //! On macOS the application bundle the person opens is the entry, which the window launcher backs
 //! up and replaces with a copy of `pointer.active`, so cleanup keeps only `pointer.active` plus any
-//! stored version a process still runs from. Each step is best effort: whatever runs, cannot be
+//! stored version a process still runs from. Everywhere cleanup also keeps the window version the
+//! store root's ready record offers, which an automatic run staged and `install <version>` makes
+//! active. Each step is best effort: whatever runs, cannot be
 //! told, or is refused stays for the next run, and a lock another update holds skips the whole
 //! step.
 //!
@@ -66,11 +68,23 @@ pub(in crate::cli::update) fn tend(root: &Path) {
         linux::arrange(root_store.root(), store.root(), active);
     }
     #[cfg(target_os = "macos")]
-    let _ = (&root_store, active);
-    #[cfg(target_os = "macos")]
-    retention::remove_non_active(&store, &pointer);
-    #[cfg(not(target_os = "macos"))]
-    retention::remove_unused(&store, &pointer);
+    let _ = active;
+    retention::remove_unused_windows(&store, &pointer, ready_window(&root_store).as_deref());
+}
+
+/// The window version the store root's ready record offers with its runtime version, which the
+/// window store keeps until it is installed or replaced.
+fn ready_window(root_store: &ReleaseStore) -> Option<String> {
+    let pointer = root_store
+        .pointer()
+        .ok()
+        .flatten()
+        .and_then(|bytes| Pointer::parse(&bytes))?;
+    root_store
+        .ready()
+        .filter(|ready| ready.offered_over(&pointer))
+        .and_then(|ready| ready.window)
+        .map(|window| window.product)
 }
 
 #[cfg(not(target_os = "macos"))]

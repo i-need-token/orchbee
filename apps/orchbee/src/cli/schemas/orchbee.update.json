@@ -75,6 +75,10 @@
 				"upToDate": {
 					"type": "boolean"
 				},
+				"ready": {
+					"description": "The version an automatic run downloaded and staged without activating, which the ready record names; null when it staged nothing. install <version> activates it.",
+					"type": ["string", "null"]
+				},
 				"releaseVersion": {
 					"type": ["string", "null"]
 				},
@@ -278,6 +282,7 @@
 				"cohort-invalid",
 				"version-conflict",
 				"downgrade-refused",
+				"version-held",
 				"other-architecture",
 				"smoke-failed",
 				"activation",

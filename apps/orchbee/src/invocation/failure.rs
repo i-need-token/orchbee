@@ -49,6 +49,8 @@ pub(crate) enum ExpectedValue {
     SshTarget,
     /// A `lent close` operand: the 64 lowercase hexadecimal digits `lent list` prints.
     LentNodeId,
+    /// The `install` operand: a release version such as `0.1.0-beta.30`.
+    ReleaseVersion,
     PluginId,
     PluginActionId,
     ConfiguredCommandId,

@@ -79,6 +79,10 @@ impl super::CliText {
                 "This Orchbee is not running from a signed release directory (release.json and release.json.sig beside it), so it cannot install itself. Nothing was changed.",
                 "当前 Orchbee 不是从已签名的发布目录（旁边有 release.json 和 release.json.sig）运行的，无法安装自身，未做任何改动。",
             ),
+            "not-staged" => (
+                "The installation holds no downloaded copy of this version, so nothing was activated. Run orchbee update to download and install the newest one.",
+                "安装目录中没有此版本的已下载副本，因此未启用任何版本。请运行 orchbee update 下载并安装最新版本。",
+            ),
             "version-conflict" => (
                 "The installation already holds this version with different contents. Nothing was overwritten.",
                 "安装目录中已有同一版本但内容不同，未覆盖任何内容。",

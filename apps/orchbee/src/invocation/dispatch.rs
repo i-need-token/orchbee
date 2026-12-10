@@ -976,6 +976,28 @@ pub(super) fn resolve_words(
         ["install"] => {
             reject_filters(options, UsageContext::Path("install"), envelope)?;
             Ok(Request::Install {
+                version: None,
+                no_path: options.no_path,
+                allow_downgrade: options.allow_downgrade,
+                format: options.format.unwrap_or(OutputFormat::Text),
+            })
+        }
+        ["install", version] => {
+            let context = UsageContext::Path("install");
+            reject_filters(options, context, envelope)?;
+            if !orchbee_release_records::valid_version(version) {
+                return Err(usage_with(
+                    UsageReason::InvalidValue {
+                        context,
+                        option: "<version>",
+                        value: (*version).to_owned(),
+                        expected: ExpectedValue::ReleaseVersion,
+                    },
+                    envelope,
+                ));
+            }
+            Ok(Request::Install {
+                version: Some((*version).to_owned()),
                 no_path: options.no_path,
                 allow_downgrade: options.allow_downgrade,
                 format: options.format.unwrap_or(OutputFormat::Text),
