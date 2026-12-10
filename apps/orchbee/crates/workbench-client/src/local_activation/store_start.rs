@@ -8,23 +8,33 @@
 //! it meets, or starts its own Server as before. Each start decision writes one
 //! `session-start-source` record with tokens and counts only.
 //!
-//! On macOS and Linux the window application's bundled Client is the only installer a copy dragged
-//! from the macOS disk image, a Linux AppImage or a Debian package's `/opt` folder has. Where no
-//! store version is active, or the store's active version is lower than this window's, it first
-//! installs its own release directory (`install` when no store version is
-//! active so new shells reach `~/.local/bin`, or `install --no-path` when upgrading a lower store
-//! so an existing store link and `desktop/` advance without repeating the profile step) and hands a
-//! fresh start to the version it installed; when joining a Session that is already running, it
-//! starts the same store install in the background without delaying the join. One `store-install`
-//! record says how that went. An install that fails or outlasts its share of the deadline changes
-//! nothing about this start: the Client starts or joins with its own cohort as before and tries
-//! again at the next start.
+//! A version a fallback holds never starts a Session: its Client, in the store or bundled in a
+//! window, hands the start to the store's active version, which is lower, and first moves the
+//! store's links and the window store there when an earlier build's fallback left them behind. A
+//! store whose latest move went down keeps its version against a window's Client whose version is
+//! not above the one it left, so a person's downgrade holds.
+//!
+//! The window application's bundled Client installs into the store: on macOS and Linux it is the
+//! only installer a copy dragged from the macOS disk image, a Linux AppImage or a Debian package's
+//! `/opt` folder has, and on Windows it completes what Setup's own install did not. Where no store
+//! version is active, or the store's active version is lower than this window's, it first installs
+//! its own release directory (`install` when no store version is active so new shells reach the
+//! command, or `install --no-path` when upgrading a lower store so an existing store link and
+//! `desktop/` advance without repeating the PATH step) and hands a fresh start to the version it
+//! installed; when joining a Session that is already running, it starts the same store install in
+//! the background without delaying the join. One `store-install` record says how that went. When
+//! that install fails because another install of the store runs, the start waits for the store
+//! within its share of the deadline, as a restart does. An install that fails or outlasts its share
+//! of the deadline otherwise changes nothing about this start: the Client starts or joins with its
+//! own cohort as before and tries again at the next start. A Linux AppImage's mount ends when its
+//! window quits, so a Session never starts there: such a start goes to the store's active version
+//! whatever it is, and without one it is refused as [`StartupFailure::StoreUnavailable`].
 use super::{ActivationFailure, StartupFailure};
 use crate::client_version::CLIENT_VERSION;
 use orchbee_local_ipc::ChildOutputReader;
 use orchbee_local_runtime::{
-    ActiveRelease, CohortArtifact, EnvironmentKind, LogLevel, LogValue,
-    ModeCheckedLocalSessionRendezvous, RendezvousError, SessionScope, private_filesystem,
+    CohortArtifact, EnvironmentKind, LogLevel, LogValue, ModeCheckedLocalSessionRendezvous,
+    RendezvousError, SessionScope, StoreStanding, private_filesystem,
 };
 #[cfg(unix)]
 use orchbee_local_runtime::{DetachedChild, SpawnEnvironment};
@@ -56,6 +66,10 @@ const POLL: Duration = Duration::from_millis(10);
 /// `CREATE_NO_WINDOW`: the store's Client runs without a console window.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// `CREATE_NEW_PROCESS_GROUP`: a background install receives no console interrupt meant for this
+/// Client.
+#[cfg(windows)]
+const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 /// The part of the start deadline an install of this Client's own release directory leaves for
 /// the store Client's start and this Client's join; the install may use the rest.
 const INSTALL_RESERVE: Duration = Duration::from_secs(8);
@@ -66,9 +80,10 @@ const INSTALL_WAIT_PAUSE: Duration = Duration::from_millis(250);
 /// The `error` codes an `orchbee.install` document names (`apps/orchbee/src/cli/schemas/
 /// orchbee.install.json`), as the tokens its record carries; any other code, or another document,
 /// records `other`.
-const INSTALL_ERRORS: [&str; 23] = [
+const INSTALL_ERRORS: [&str; 24] = [
     "development-build",
     "not-release-directory",
+    "not-staged",
     "signing-keys-unavailable",
     "signature-untrusted",
     "signature-invalid",
@@ -94,7 +109,7 @@ const INSTALL_ERRORS: [&str; 23] = [
 
 /// Why a Session start stays with this Client's own cohort; each token names the reason in the log.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Own {
+pub(super) enum OwnStart {
     /// This Client runs from a store version folder, so it is the store's Client: one of the
     /// store's active version, or of a later one, never hands a start on, and a Client it starts
     /// cannot start another.
@@ -110,7 +125,7 @@ pub(super) enum Own {
     ClientMissing,
 }
 
-impl Own {
+impl OwnStart {
     const fn token(self) -> &'static str {
         match self {
             Self::StoreClient => "store-client",
@@ -144,71 +159,99 @@ pub(super) enum Decision {
     Install {
         no_path: bool,
     },
-    Own(Own),
+    Own(OwnStart),
+}
+
+/// What a start knows about this Client besides its environment: its own folder, which may be a
+/// store version folder, its version, whether it installs its own release directory into the store
+/// first, as a window application's bundled Client does, and whether its folder disappears while a
+/// Session lives, as a Linux AppImage's mount does.
+#[derive(Clone, Copy)]
+pub(super) struct Own<'a> {
+    pub(super) directory: &'a Path,
+    pub(super) version: &'a str,
+    pub(super) installs: bool,
+    pub(super) disappears: bool,
 }
 
 /// The store start rule over the facts it reads, in order: the build's environment; this Client's
-/// own folder, which may be a store version folder; the store root; the active version the store's
-/// pointer names; this Client's version; and whether the store's Client is present in that
-/// version's folder. A fact is read only when every earlier one allows the store, so a development
-/// build reads nothing. A store Client hands the start on only to an active version higher than its
-/// own, and otherwise keeps it, whatever it could read. Without an active version or when the
-/// active version is lower than `own_version`, `installs` says whether a Client outside the store
-/// installs its own release directory first, as a macOS or Linux window application's bundled
-/// Client does.
+/// own folder; the store root; the store's pointer as [`StoreStanding`] reads it; this Client's
+/// version; and whether the store's Client is present in the active version's folder. A fact is
+/// read only when every earlier one allows the store, so a development build reads nothing. A
+/// version the pointer holds hands the start to the active version. Otherwise a store Client hands
+/// the start on only to an active version higher than its own, and keeps it whatever it could
+/// read; a Client outside the store installs its own release directory first when `installs` says
+/// so and the store has no active version, or one lower than its own that no downgrade keeps. A
+/// store whose latest move went down from a version at or above this Client's keeps its version,
+/// and so does a store lower than a Client whose folder disappears: such a start goes to the active
+/// version.
 pub(super) fn decide(
     kind: EnvironmentKind,
-    own_directory: &Path,
-    own_version: &str,
-    installs: bool,
+    own: Own<'_>,
     store_root: impl FnOnce() -> io::Result<PathBuf>,
-    active: impl FnOnce(&Path) -> io::Result<Option<ActiveRelease>>,
+    standing: impl FnOnce(&Path) -> io::Result<Option<StoreStanding>>,
     client_present: impl FnOnce(&Path) -> bool,
 ) -> Decision {
     if kind == EnvironmentKind::Development {
-        return Decision::Own(Own::Development);
+        return Decision::Own(OwnStart::Development);
     }
-    let store_client = orchbee_local_runtime::is_release_version_directory(own_directory);
+    let store_client = orchbee_local_runtime::is_release_version_directory(own.directory);
     let Ok(root) = store_root() else {
         return Decision::Own(if store_client {
-            Own::StoreClient
+            OwnStart::StoreClient
         } else {
-            Own::NoStoreRoot
+            OwnStart::NoStoreRoot
         });
     };
-    let release = match active(&root) {
-        Ok(Some(release)) => release,
-        _ if store_client => return Decision::Own(Own::StoreClient),
-        Ok(None) if installs => return Decision::Install { no_path: false },
-        Ok(None) => return Decision::Own(Own::NoPointer),
-        Err(_) => return Decision::Own(Own::PointerUnreadable),
+    let standing = match standing(&root) {
+        Ok(Some(standing)) => standing,
+        _ if store_client => return Decision::Own(OwnStart::StoreClient),
+        Ok(None) if own.installs => return Decision::Install { no_path: false },
+        Ok(None) => return Decision::Own(OwnStart::NoPointer),
+        Err(_) => return Decision::Own(OwnStart::PointerUnreadable),
     };
-    let order = orchbee_local_runtime::compare_product_versions(&release.version, own_version);
-    if store_client && order != Ordering::Greater {
-        return Decision::Own(Own::StoreClient);
-    }
-    if order == Ordering::Less {
-        if installs {
-            return Decision::Install { no_path: true };
+    let compare = orchbee_local_runtime::compare_product_versions;
+    let order = compare(&standing.active.version, own.version);
+    let held = standing.held.iter().any(|held| held == own.version);
+    let kept_down = standing
+        .left
+        .as_deref()
+        .is_some_and(|left| compare(own.version, left) != Ordering::Greater);
+    if !held {
+        if store_client && order != Ordering::Greater && !(order == Ordering::Less && kept_down) {
+            return Decision::Own(OwnStart::StoreClient);
         }
-        return Decision::Own(Own::StoreLower);
+        if order == Ordering::Less && !kept_down {
+            if own.installs {
+                return Decision::Install { no_path: true };
+            }
+            if !own.disappears {
+                return Decision::Own(OwnStart::StoreLower);
+            }
+        }
     }
     // The Client's file name carries this build's environment stem, so a build only ever names a
     // Client of its own environment, in the store its own stem's root holds.
-    let client = release.directory.join(CohortArtifact::Client.file_name());
+    let client = standing
+        .active
+        .directory
+        .join(CohortArtifact::Client.file_name());
     if !client_present(&client) {
-        return Decision::Own(Own::ClientMissing);
+        return Decision::Own(OwnStart::ClientMissing);
     }
     Decision::Store(client)
 }
 
 /// Before this Client's own activation: when the selected Session's Client endpoint is absent and
 /// the rule chooses the store, runs the store's Client and waits for it until `deadline`. When the
-/// Session is already running and a macOS or Linux window's Client is newer than the store (or the
-/// store has no active version), starts a non-blocking background store install so the store and
-/// `desktop/` catch up without delaying the join. Answers whether the store's Client reports it
-/// started the Session. At the deadline the answer is `TimedOut` and the store's Client keeps
-/// running.
+/// Session is already running and a window's Client is newer than the store (or the store has no
+/// active version), starts a non-blocking background store install so the store and `desktop/`
+/// catch up without delaying the join. Answers whether the store's Client reports it started the
+/// Session. At the deadline the answer is `TimedOut` and the store's Client keeps running.
+///
+/// # Errors
+/// `StoreUnavailable` when this Client's folder disappears while a Session lives and the store has
+/// no version to start instead; `TimedOut` at the deadline.
 pub(super) fn start_if_absent(
     base: &Path,
     scope: &str,
@@ -217,20 +260,17 @@ pub(super) fn start_if_absent(
     deadline: Instant,
 ) -> Result<bool, ActivationFailure> {
     let own_directory = own_client.parent().unwrap_or(own_client);
-    let decide_now = |installs: bool| {
-        decide(
-            orchbee_local_runtime::environment_kind(),
-            own_directory,
-            CLIENT_VERSION,
-            installs,
-            || orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)),
-            read_active,
-            |client| admit(client).is_ok(),
-        )
+    let window = orchbee_local_runtime::window_of_cohort(own_directory);
+    let own_facts = |installs: bool| Own {
+        directory: own_directory,
+        version: CLIENT_VERSION,
+        installs,
+        disappears: orchbee_local_runtime::cohort_disappears(own_directory),
     };
-    let installs = cfg!(unix) && orchbee_local_runtime::window_of_cohort(own_directory).is_some();
+    let decide_now = |installs: bool| decide_here(own_facts(installs));
+    let installs = window.is_some();
+    follow_if_held();
     if !session_absent(base, scope) {
-        #[cfg(unix)]
         if installs && let Decision::Install { no_path } = decide_now(true) {
             spawn_install_own(own_client, no_path);
         }
@@ -239,15 +279,27 @@ pub(super) fn start_if_absent(
     let decision = match decide_now(installs) {
         // The rule runs again over the store as the install left it, and never installs twice.
         Decision::Install { no_path } => {
-            let _ = install_own(own_client, no_path, deadline);
+            let until = deadline
+                .checked_sub(INSTALL_RESERVE)
+                .unwrap_or_else(Instant::now);
+            if install_own(own_client, no_path, until) == Installed::Busy {
+                wait_for_store(&decide_now, until);
+            }
             decide_now(false)
         }
         decided => decided,
     };
     let client = match decision {
         Decision::Store(client) => client,
+        // A Session started from a folder that goes away would lose its terminals with it.
+        Decision::Own(reason)
+            if reason != OwnStart::Development && own_facts(false).disappears =>
+        {
+            record(LogLevel::Warning, "refused", Some(reason.token()), None);
+            return Err(ActivationFailure::bare(StartupFailure::StoreUnavailable));
+        }
         Decision::Own(reason) => return Ok(own(reason)),
-        Decision::Install { .. } => return Ok(own(Own::NoPointer)),
+        Decision::Install { .. } => return Ok(own(OwnStart::NoPointer)),
     };
     match run(&client, explicit, deadline) {
         Run::Exited(status, output) if status.success() => {
@@ -273,32 +325,29 @@ pub(super) fn start_if_absent(
 /// The store version folder from which `server restart`, run by this Client from outside the
 /// store, starts the new Server and Worker: the store's active version folder when that version is
 /// this Client's own, so the Session keeps running from the store, as a store start leaves it, and
-/// a window's files stay replaceable while its terminals run. A macOS or Linux window's Client whose
-/// version the store lacks first installs its own release directory, or, when another start of the
-/// window already installs it in the background, waits up to [`INSTALL_WAIT`] for it to become active.
+/// a window's files stay replaceable while its terminals run. A window's Client whose version the
+/// store lacks first installs its own release directory, or, when another start of the window
+/// already installs it in the background, waits up to [`INSTALL_WAIT`] for it to become active.
 /// `None` leaves the restart to this Client's own cohort: a store Client, a development build, a
 /// store without this version, or one this rule cannot read.
 pub fn restart_cohort_directory(own_client: &Path, deadline: Instant) -> Option<PathBuf> {
     let own_directory = own_client.parent().unwrap_or(own_client);
     let decide_now = |installs: bool| {
-        decide(
-            orchbee_local_runtime::environment_kind(),
-            own_directory,
-            CLIENT_VERSION,
+        decide_here(Own {
+            directory: own_directory,
+            version: CLIENT_VERSION,
             installs,
-            || orchbee_local_runtime::release_store_root(|name| std::env::var_os(name)),
-            read_active,
-            |client| admit(client).is_ok(),
-        )
+            disappears: orchbee_local_runtime::cohort_disappears(own_directory),
+        })
     };
-    let installs = cfg!(unix) && orchbee_local_runtime::window_of_cohort(own_directory).is_some();
+    let installs = orchbee_local_runtime::window_of_cohort(own_directory).is_some();
     let mut decision = decide_now(installs);
     if let Decision::Install { no_path } = decision {
-        if !install_own(own_client, no_path, deadline) {
-            let until = deadline.min(Instant::now() + INSTALL_WAIT);
-            while Instant::now() < until && !matches!(decide_now(false), Decision::Store(_)) {
-                thread::sleep(INSTALL_WAIT_PAUSE);
-            }
+        let until = deadline
+            .checked_sub(INSTALL_RESERVE)
+            .unwrap_or_else(Instant::now);
+        if install_own(own_client, no_path, until) != Installed::Yes {
+            wait_for_store(&decide_now, deadline.min(Instant::now() + INSTALL_WAIT));
         }
         decision = decide_now(false);
     }
@@ -325,17 +374,59 @@ fn session_absent(base: &Path, scope: &str) -> bool {
     }
 }
 
-/// The store's active version, read again after a failure other than absence.
-fn read_active(root: &Path) -> io::Result<Option<ActiveRelease>> {
+/// [`decide`] for this process: its environment, the store root its environment names, the
+/// store's pointer read again after a failure other than absence, and the admission of the store's
+/// Client.
+fn decide_here(own: Own<'_>) -> Decision {
+    decide(
+        orchbee_local_runtime::environment_kind(),
+        own,
+        store_root,
+        read_standing,
+        |client| admit(client).is_ok(),
+    )
+}
+
+fn store_root() -> io::Result<PathBuf> {
+    orchbee_local_runtime::release_store_root(|name| std::env::var_os(name))
+}
+
+/// The store's pointer as a start reads it, read again after a failure other than absence.
+fn read_standing(root: &Path) -> io::Result<Option<StoreStanding>> {
     let mut attempt = 0;
     loop {
-        match orchbee_local_runtime::active_release(root) {
+        match orchbee_local_runtime::store_standing(root) {
             Err(_) if attempt < POINTER_RETRIES => {
                 attempt += 1;
                 thread::sleep(POINTER_RETRY_PAUSE);
             }
             read => return read,
         }
+    }
+}
+
+/// Waits until `until` for the store to take the start, polling the rule without installing: an
+/// install another start runs may make this Client's version active meanwhile.
+fn wait_for_store(decide_now: &impl Fn(bool) -> Decision, until: Instant) {
+    while Instant::now() < until && !matches!(decide_now(false), Decision::Store(_)) {
+        thread::sleep(INSTALL_WAIT_PAUSE.min(until.saturating_duration_since(Instant::now())));
+    }
+}
+
+/// When the store holds this Client's own version after a fallback, moves the store's links and the
+/// window store to the active version, for a fallback an earlier build committed without moving
+/// them. A store this rule cannot read, or a busy one, stays as it is.
+fn follow_if_held() {
+    if orchbee_local_runtime::environment_kind() == EnvironmentKind::Development {
+        return;
+    }
+    if let Ok(root) = store_root()
+        && read_standing(&root)
+            .ok()
+            .flatten()
+            .is_some_and(|standing| standing.held.iter().any(|held| held == CLIENT_VERSION))
+    {
+        orchbee_local_runtime::follow_fallback(&root);
     }
 }
 
@@ -372,33 +463,37 @@ fn run(client: &Path, explicit: Option<&str>, deadline: Instant) -> Run {
     wait_for(command, pins, deadline)
 }
 
+/// How this Client's own install came out.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Installed {
+    Yes,
+    /// It failed in a way another install of the store explains, so that install may make this
+    /// version active meanwhile: `busy`, `activation` or `activation-unknown`.
+    Busy,
+    /// It failed otherwise, or its share of the deadline ran out first.
+    No,
+}
+
 /// Runs this Client's own `install [--no-path] --format json`, as [`wait_for`] runs a command, and
-/// waits for it until the deadline leaves [`INSTALL_RESERVE`]. Answers whether it exited 0 with an
-/// `orchbee.install` document that reports the version activated, and writes one `store-install`
-/// record: `installed`; `failed` with the document's `error` token and the exit `status`, or with
-/// `start-failed` when it could not be started or watched; or `unfinished` when its share of the
-/// deadline ran out first, in which case it keeps running and completes on its own, as a store
-/// Client's start does. Its own folder needs no admission: it is the program this process runs.
-fn install_own(own_client: &Path, no_path: bool, deadline: Instant) -> bool {
-    let mut command = Command::new(own_client);
-    command.arg("install");
-    if no_path {
-        command.arg("--no-path");
-    }
-    command.args(["--format", "json"]);
-    let until = deadline
-        .checked_sub(INSTALL_RESERVE)
-        .unwrap_or_else(Instant::now);
+/// waits for it until `until`. Answers whether it exited 0 with an `orchbee.install` document that
+/// reports the version activated, and writes one `store-install` record: `installed`; `failed` with
+/// the document's `error` token and the exit `status`, or with `start-failed` when it could not be
+/// started or watched; or `unfinished` when its share of the deadline ran out first, in which case
+/// it keeps running and completes on its own, as a store Client's start does. Its own folder needs
+/// no admission: it is the program this process runs.
+fn install_own(own_client: &Path, no_path: bool, until: Instant) -> Installed {
     let mut fields = Vec::with_capacity(3);
-    let installed = match wait_for(command, Vec::new(), until) {
+    let installed = match wait_for(install_command(own_client, no_path), Vec::new(), until) {
         Run::Exited(status, output) => {
             let document = serde_json::from_slice::<serde_json::Value>(&output).ok();
-            let installed = status.success()
+            let activated = status.success()
                 && document.as_ref().is_some_and(|document| {
                     document["schema"] == "orchbee.install"
                         && document["result"]["activated"] == true
                 });
-            if !installed {
+            if activated {
+                Installed::Yes
+            } else {
                 let error = document
                     .as_ref()
                     .and_then(|document| document["result"]["error"].as_str())
@@ -408,20 +503,24 @@ fn install_own(own_client: &Path, no_path: bool, deadline: Instant) -> bool {
                 if let Some(code) = status.code() {
                     fields.push(("status", LogValue::Count(u64::from(code.cast_unsigned()))));
                 }
+                if matches!(error, "busy" | "activation" | "activation-unknown") {
+                    Installed::Busy
+                } else {
+                    Installed::No
+                }
             }
-            installed
         }
         Run::Failed => {
             fields.push(("error", LogValue::Token("start-failed")));
-            false
+            Installed::No
         }
         Run::Deadline => {
             fields.insert(0, ("outcome", LogValue::Token("unfinished")));
             orchbee_local_runtime::log_event(LogLevel::Warning, "store-install", &fields);
-            return false;
+            return Installed::No;
         }
     };
-    let (level, outcome) = if installed {
+    let (level, outcome) = if installed == Installed::Yes {
         (LogLevel::Info, "installed")
     } else {
         (LogLevel::Warning, "failed")
@@ -431,25 +530,53 @@ fn install_own(own_client: &Path, no_path: bool, deadline: Instant) -> bool {
     installed
 }
 
-/// Starts this Client's `install [--no-path] --format json` detached in the background while
-/// joining an already-running Session on macOS and Linux, so the store, its `~/.local/bin` link,
-/// and `desktop/` advance to this window's version without delaying the join. It starts through a
-/// `DetachedChild` with null standard streams, which inherits no descriptor but those three.
-#[cfg(unix)]
-fn spawn_install_own(own_client: &Path, no_path: bool) {
-    let mut command = Command::new(own_client);
+/// `<client> install [--no-path] --format json`.
+fn install_command(client: &Path, no_path: bool) -> Command {
+    let mut command = Command::new(client);
     command.arg("install");
     if no_path {
         command.arg("--no-path");
     }
+    command.args(["--format", "json"]);
     command
-        .args(["--format", "json"])
+}
+
+/// Starts this Client's `install [--no-path] --format json` in the background while joining an
+/// already-running Session, so the store, its links and `desktop/` advance to this window's version
+/// without delaying the join.
+fn spawn_install_own(own_client: &Path, no_path: bool) {
+    spawn_install(install_command(own_client, no_path));
+}
+
+/// Starts `command`, an install, in the background with null standard streams and a working folder
+/// no version owns, without the relaunch protocol's variable, and writes one `store-install`
+/// record: `started`, or `failed` with `start-failed`. On macOS and Linux it starts as a
+/// `DetachedChild`, which inherits no descriptor but those three; on Windows without a console and
+/// in a process group of its own. A thread reaps it.
+fn spawn_install(mut command: Command) {
+    command
         .env_remove(orchbee_local_runtime::RELAUNCH_PROTOCOL_VARIABLE.current)
-        .env_remove(orchbee_local_runtime::RELAUNCH_PROTOCOL_VARIABLE.earlier)
-        .current_dir("/");
-    match null_streams().and_then(|streams| {
-        DetachedChild::spawn_with_streams(command, SpawnEnvironment::Inherited, streams)
-    }) {
+        .env_remove(orchbee_local_runtime::RELAUNCH_PROTOCOL_VARIABLE.earlier);
+    #[cfg(unix)]
+    let spawned = {
+        command.current_dir("/");
+        null_streams().and_then(|streams| {
+            DetachedChild::spawn_with_streams(command, SpawnEnvironment::Inherited, streams)
+        })
+    };
+    #[cfg(windows)]
+    let spawned = winsafe::GetSystemDirectory()
+        .map_err(|_| io::Error::from(io::ErrorKind::NotFound))
+        .and_then(|directory| {
+            command
+                .current_dir(directory)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
+                .spawn()
+        });
+    match spawned {
         Ok(mut child) => {
             drop(thread::Builder::new().spawn(move || {
                 let _ = child.wait();
@@ -604,7 +731,7 @@ fn drain(reader: &mut impl Read, output: &mut Vec<u8>) -> io::Result<()> {
 
 /// Records that the start stays with this Client's own cohort for `reason`; answers that the store
 /// started nothing.
-fn own(reason: Own) -> bool {
+fn own(reason: OwnStart) -> bool {
     record(reason.level(), "own", Some(reason.token()), None);
     false
 }

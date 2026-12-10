@@ -27,8 +27,10 @@ pub use links::{
 pub use ready::{RELEASE_READY, ReadyRecord, ReadyRelease, ready_release};
 pub use window_follow::{WINDOW_STORE, follow_window, window_after_fallback};
 
-use crate::PrivateCache;
+use crate::{PrivateCache, automatic_updates_live, compare_product_versions, environment_stem};
+use orchbee_release_records::Pointer;
 use std::{
+    cmp::Ordering,
     ffi::OsString,
     io,
     path::{Path, PathBuf},
@@ -110,16 +112,74 @@ pub fn release_store_root(env: impl Fn(&str) -> Option<OsString>) -> io::Result<
 /// bound, is an error. A replacement is a whole-file rename, so a reader sees the old pointer or the
 /// new one; a read that meets the rename's momentary hold fails and may be retried.
 pub fn active_release(root: &Path) -> io::Result<Option<ActiveRelease>> {
-    let Some(bytes) = PrivateCache::read_existing(root, RELEASE_POINTER, RELEASE_POINTER_LIMIT)?
-    else {
+    Ok(read_pointer(root)?.map(|pointer| ActiveRelease {
+        directory: root.join(RELEASE_VERSIONS).join(&pointer.active.product),
+        version: pointer.active.product,
+    }))
+}
+
+/// The store's pointer under the store's private admission, as [`active_release`] reads it.
+fn read_pointer(root: &Path) -> io::Result<Option<Pointer>> {
+    Ok(
+        PrivateCache::read_existing(root, RELEASE_POINTER, RELEASE_POINTER_LIMIT)?
+            .and_then(|bytes| Pointer::parse(&bytes)),
+    )
+}
+
+/// What a Session start reads from the store's pointer besides the active version.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StoreStanding {
+    pub active: ActiveRelease,
+    /// The versions a fallback holds, while automatic updates run: none of them starts a Session.
+    pub held: Vec<String>,
+    /// The version the latest move went down from, when `previous` names a higher version than the
+    /// active one, as only a person's `install --allow-downgrade` or channel switch leaves it, since
+    /// a fallback leaves no `previous`. Such a store keeps its version against every install channel
+    /// that carries a version not above this one, so the person's downgrade holds.
+    pub left: Option<String>,
+}
+
+/// The store's pointer as a Session start reads it, as [`active_release`] reads it; a pointer that
+/// records another environment's stem is refused as `InvalidData`, since that store belongs to
+/// builds of another environment.
+pub fn store_standing(root: &Path) -> io::Result<Option<StoreStanding>> {
+    let Some(pointer) = read_pointer(root)? else {
         return Ok(None);
     };
-    Ok(
-        orchbee_release_records::Pointer::parse(&bytes).map(|pointer| ActiveRelease {
+    if pointer.stem().is_some_and(|stem| stem != environment_stem()) {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let held = if automatic_updates_live() {
+        held_versions(&pointer)
+    } else {
+        Vec::new()
+    };
+    let left = pointer
+        .previous
+        .as_ref()
+        .filter(|previous| {
+            compare_product_versions(&previous.product, &pointer.active.product)
+                == Ordering::Greater
+        })
+        .map(|previous| previous.product.clone());
+    Ok(Some(StoreStanding {
+        active: ActiveRelease {
             directory: root.join(RELEASE_VERSIONS).join(&pointer.active.product),
             version: pointer.active.product,
-        }),
-    )
+        },
+        held,
+        left,
+    }))
+}
+
+/// Whether the folder `directory` goes away while a process that runs from it lives on: the mount
+/// of the Linux AppImage this process runs from, which ends when the AppImage's window quits. A
+/// Session's programs never run from there.
+pub fn cohort_disappears(directory: &Path) -> bool {
+    cfg!(target_os = "linux")
+        && std::env::var_os("APPDIR")
+            .map(PathBuf::from)
+            .is_some_and(|mount| mount.is_absolute() && directory.starts_with(mount))
 }
 
 /// Whether `directory` has the shape of a store version folder: its parent is named `versions`, in

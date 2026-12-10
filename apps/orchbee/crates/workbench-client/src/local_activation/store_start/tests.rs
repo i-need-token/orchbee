@@ -1,7 +1,8 @@
 //! The store start rule over explicit facts. No real run enumerates these inputs, and a wrong
-//! branch silently brings back the setup program's in-use refusal or crosses environments.
-use super::{Decision, Own, decide};
-use orchbee_local_runtime::{ActiveRelease, CohortArtifact, EnvironmentKind};
+//! branch silently brings back the setup program's in-use refusal, crosses environments, starts a
+//! held version again, undoes a person's downgrade or starts a Session from a mount that goes away.
+use super::{Decision, Own, OwnStart, decide};
+use orchbee_local_runtime::{ActiveRelease, CohortArtifact, EnvironmentKind, StoreStanding};
 use std::{
     io,
     path::{Path, PathBuf},
@@ -57,36 +58,71 @@ fn outside() -> PathBuf {
     PathBuf::from("/opt/Orchbee/resources/cohort")
 }
 
-fn active(version: &str) -> impl FnOnce(&Path) -> io::Result<Option<ActiveRelease>> {
+fn standing(
+    version: &str,
+    held: &[&str],
+    left: Option<&str>,
+) -> impl FnOnce(&Path) -> io::Result<Option<StoreStanding>> {
+    let version = version.to_owned();
+    let held = held.iter().map(|held| (*held).to_owned()).collect();
+    let left = left.map(str::to_owned);
     move |root| {
-        Ok(Some(ActiveRelease {
-            version: version.to_owned(),
-            directory: root.join("versions").join(version),
+        Ok(Some(StoreStanding {
+            active: ActiveRelease {
+                directory: root.join("versions").join(&version),
+                version,
+            },
+            held,
+            left,
         }))
     }
+}
+
+fn active(version: &str) -> impl FnOnce(&Path) -> io::Result<Option<StoreStanding>> {
+    standing(version, &[], None)
+}
+
+fn store_client(version: &str) -> PathBuf {
+    root()
+        .join("versions")
+        .join(version)
+        .join(CohortArtifact::Client.file_name())
 }
 
 fn decide_with(
     kind: EnvironmentKind,
     own_directory: &Path,
-    active: impl FnOnce(&Path) -> io::Result<Option<ActiveRelease>>,
+    standing: impl FnOnce(&Path) -> io::Result<Option<StoreStanding>>,
 ) -> Decision {
-    decide_installing(kind, own_directory, false, active)
+    decide_as(kind, own_directory, false, false, standing)
 }
 
 fn decide_installing(
     kind: EnvironmentKind,
     own_directory: &Path,
     installs: bool,
-    active: impl FnOnce(&Path) -> io::Result<Option<ActiveRelease>>,
+    standing: impl FnOnce(&Path) -> io::Result<Option<StoreStanding>>,
+) -> Decision {
+    decide_as(kind, own_directory, installs, false, standing)
+}
+
+fn decide_as(
+    kind: EnvironmentKind,
+    own_directory: &Path,
+    installs: bool,
+    disappears: bool,
+    standing: impl FnOnce(&Path) -> io::Result<Option<StoreStanding>>,
 ) -> Decision {
     decide(
         kind,
-        own_directory,
-        OWN_VERSION,
-        installs,
+        Own {
+            directory: own_directory,
+            version: OWN_VERSION,
+            installs,
+            disappears,
+        },
         || Ok(root()),
-        active,
+        standing,
         |_| true,
     )
 }
@@ -95,7 +131,7 @@ fn decide_installing(
 fn a_development_build_never_hands_a_start_to_the_store() {
     assert_eq!(
         decide_with(EnvironmentKind::Development, &outside(), active("9.0.0")),
-        Decision::Own(Own::Development)
+        Decision::Own(OwnStart::Development)
     );
 }
 
@@ -109,20 +145,16 @@ fn a_client_inside_a_store_hands_a_start_on_only_to_a_higher_active_version() {
             root().join("versions").join(OWN_VERSION),
             elsewhere().join("Versions").join("0.1.0"),
         ] {
-            let expected = root()
-                .join("versions")
-                .join("9.0.0")
-                .join(CohortArtifact::Client.file_name());
             assert_eq!(
                 decide_with(kind, &own, active("9.0.0")),
-                Decision::Store(expected),
+                Decision::Store(store_client("9.0.0")),
                 "{}",
                 own.display()
             );
             for version in [OWN_VERSION, "0.1.0-beta.2"] {
                 assert_eq!(
                     decide_with(kind, &own, active(version)),
-                    Decision::Own(Own::StoreClient),
+                    Decision::Own(OwnStart::StoreClient),
                     "{} {version}",
                     own.display()
                 );
@@ -135,7 +167,7 @@ fn a_client_inside_a_store_hands_a_start_on_only_to_a_higher_active_version() {
 fn without_a_pointer_the_client_starts_its_own_cohort() {
     assert_eq!(
         decide_with(EnvironmentKind::Test, &outside(), |_| Ok(None)),
-        Decision::Own(Own::NoPointer)
+        Decision::Own(OwnStart::NoPointer)
     );
 }
 
@@ -157,7 +189,7 @@ fn an_empty_or_lower_store_is_installed_into_when_allowed() {
             decide_installing(kind, &outside(), true, |_| Err(
                 io::ErrorKind::InvalidData.into()
             )),
-            Decision::Own(Own::PointerUnreadable)
+            Decision::Own(OwnStart::PointerUnreadable)
         );
         assert!(matches!(
             decide_installing(kind, &outside(), true, active(OWN_VERSION)),
@@ -174,12 +206,12 @@ fn an_empty_or_lower_store_is_installed_into_when_allowed() {
                 true,
                 |_| Ok(None)
             ),
-            Decision::Own(Own::StoreClient)
+            Decision::Own(OwnStart::StoreClient)
         );
     }
     assert_eq!(
         decide_installing(EnvironmentKind::Development, &outside(), true, |_| Ok(None)),
-        Decision::Own(Own::Development)
+        Decision::Own(OwnStart::Development)
     );
 }
 
@@ -188,7 +220,7 @@ fn a_store_lower_than_the_client_is_not_used() {
     for lower in ["0.1.0-beta.2", "0.0.9"] {
         assert_eq!(
             decide_with(EnvironmentKind::Release, &outside(), active(lower)),
-            Decision::Own(Own::StoreLower),
+            Decision::Own(OwnStart::StoreLower),
             "{lower}"
         );
     }
@@ -198,15 +230,74 @@ fn a_store_lower_than_the_client_is_not_used() {
 fn an_equal_or_higher_store_starts_with_its_own_client() {
     for version in [OWN_VERSION, "0.1.0-beta.4", "0.2.0"] {
         for kind in [EnvironmentKind::Release, EnvironmentKind::Test] {
-            let expected = root()
-                .join("versions")
-                .join(version)
-                .join(CohortArtifact::Client.file_name());
             assert_eq!(
                 decide_with(kind, &outside(), active(version)),
-                Decision::Store(expected),
+                Decision::Store(store_client(version)),
                 "{version}"
             );
         }
     }
+}
+
+/// A version a fallback holds hands every start to the lower active version, in the store or
+/// outside it, and never installs itself again.
+#[test]
+fn a_held_version_hands_every_start_to_the_active_version() {
+    let held = || standing("0.1.0-beta.2", &[OWN_VERSION], None);
+    for own in [root().join("versions").join(OWN_VERSION), outside()] {
+        for installs in [false, true] {
+            assert_eq!(
+                decide_installing(EnvironmentKind::Release, &own, installs, held()),
+                Decision::Store(store_client("0.1.0-beta.2")),
+                "{} {installs}",
+                own.display()
+            );
+        }
+    }
+}
+
+/// A store a person moved down keeps its version against a Client not above the version it left,
+/// and a Client above that version installs as into any lower store.
+#[test]
+fn a_downgrade_holds_against_versions_up_to_the_one_it_left() {
+    for left in [OWN_VERSION, "0.1.0-beta.4"] {
+        let kept = || standing("0.1.0-beta.2", &[], Some(left));
+        for (own, installs) in [
+            (outside(), true),
+            (outside(), false),
+            (root().join("versions").join(OWN_VERSION), false),
+        ] {
+            assert_eq!(
+                decide_installing(EnvironmentKind::Release, &own, installs, kept()),
+                Decision::Store(store_client("0.1.0-beta.2")),
+                "{left} {}",
+                own.display()
+            );
+        }
+    }
+    assert_eq!(
+        decide_installing(
+            EnvironmentKind::Release,
+            &outside(),
+            true,
+            standing("0.1.0-beta.1", &[], Some("0.1.0-beta.2"))
+        ),
+        Decision::Install { no_path: true }
+    );
+}
+
+/// A Client whose folder disappears never keeps a start for a lower store: the active version
+/// starts the Session instead.
+#[test]
+fn a_disappearing_client_starts_the_active_version_of_a_lower_store() {
+    assert_eq!(
+        decide_as(
+            EnvironmentKind::Release,
+            &outside(),
+            false,
+            true,
+            active("0.1.0-beta.2")
+        ),
+        Decision::Store(store_client("0.1.0-beta.2"))
+    );
 }
