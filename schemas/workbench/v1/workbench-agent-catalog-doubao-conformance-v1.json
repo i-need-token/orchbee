@@ -1,0 +1,1486 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "doubao-row",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-catalog.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"catalog": {
+						"revision": "7",
+						"startable": true,
+						"lookup": {
+							"status": "complete",
+							"checkedAt": 1794300000000
+						},
+						"recent": ["codex", "claude-code"],
+						"agents": [
+							{
+								"providerId": "pi",
+								"productName": "Pi",
+								"command": "pi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "claude-code",
+								"productName": "Claude Code",
+								"command": "claude",
+								"state": "found"
+							},
+							{
+								"providerId": "codex",
+								"productName": "Codex",
+								"command": "codex",
+								"state": "found"
+							},
+							{
+								"providerId": "gemini",
+								"productName": "Gemini CLI",
+								"command": "gemini",
+								"state": "found"
+							},
+							{
+								"providerId": "cursor",
+								"productName": "Cursor",
+								"command": "agent",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "devin",
+								"productName": "Devin",
+								"command": "devin",
+								"state": "not-found"
+							},
+							{
+								"providerId": "antigravity",
+								"productName": "Antigravity CLI",
+								"command": "agy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "cline",
+								"productName": "Cline",
+								"command": "cline",
+								"state": "not-found"
+							},
+							{
+								"providerId": "omp",
+								"productName": "OMP",
+								"command": "omp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mastracode",
+								"productName": "Mastracode",
+								"command": "mastracode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "opencode",
+								"productName": "OpenCode",
+								"command": "opencode",
+								"state": "found"
+							},
+							{
+								"providerId": "github-copilot",
+								"productName": "GitHub Copilot CLI",
+								"command": "copilot",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kimi",
+								"productName": "Kimi",
+								"command": "kimi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kiro",
+								"productName": "Kiro CLI",
+								"command": "kiro-cli",
+								"state": "not-found"
+							},
+							{
+								"providerId": "droid",
+								"productName": "Droid",
+								"command": "droid",
+								"state": "not-found"
+							},
+							{
+								"providerId": "amp",
+								"productName": "Amp",
+								"command": "amp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "grok",
+								"productName": "Grok",
+								"command": "grok",
+								"state": "not-found"
+							},
+							{
+								"providerId": "hermes",
+								"productName": "Hermes",
+								"command": "hermes",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kilo",
+								"productName": "Kilo",
+								"command": "kilo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qodercli",
+								"productName": "Qoder CLI",
+								"command": "qoder",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qwen-code",
+								"productName": "Qwen Code",
+								"command": "qwen",
+								"state": "not-found"
+							},
+							{
+								"providerId": "letta",
+								"productName": "Letta",
+								"command": "letta",
+								"state": "not-found"
+							},
+							{
+								"providerId": "maki",
+								"productName": "Maki",
+								"command": "maki",
+								"state": "not-found"
+							},
+							{
+								"providerId": "muse",
+								"productName": "Muse",
+								"command": "muse",
+								"state": "not-found"
+							},
+							{
+								"providerId": "atomcode",
+								"productName": "AtomCode",
+								"command": "atomcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "codebuddy",
+								"productName": "CodeBuddy Code",
+								"command": "codebuddy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "command-code",
+								"productName": "Command Code",
+								"command": "command-code",
+								"state": "not-found"
+							},
+							{
+								"providerId": "deveco",
+								"productName": "DevEco Code",
+								"command": "deveco",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mimo",
+								"productName": "MiMo Code",
+								"command": "mimo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "reasonix",
+								"productName": "Reasonix",
+								"command": "reasonix",
+								"state": "not-found"
+							},
+							{
+								"providerId": "snow",
+								"productName": "Snow CLI",
+								"command": "snow",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "minimax-code",
+								"productName": "MiniMax Code",
+								"command": "mcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mothx",
+								"productName": "MothX",
+								"command": "mothx",
+								"state": "not-found"
+							},
+							{
+								"providerId": "jcode",
+								"productName": "J-Code",
+								"command": "jcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "openclaw",
+								"productName": "OpenClaw",
+								"command": "openclaw chat",
+								"state": "found"
+							},
+							{
+								"providerId": "prime-agent",
+								"productName": "Prime Agent",
+								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "doubao-found-and-recent",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-catalog.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"catalog": {
+						"revision": "8",
+						"startable": true,
+						"lookup": {
+							"status": "complete",
+							"checkedAt": 1794300000000
+						},
+						"recent": ["doubao", "codex", "claude-code"],
+						"agents": [
+							{
+								"providerId": "pi",
+								"productName": "Pi",
+								"command": "pi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "claude-code",
+								"productName": "Claude Code",
+								"command": "claude",
+								"state": "found"
+							},
+							{
+								"providerId": "codex",
+								"productName": "Codex",
+								"command": "codex",
+								"state": "found"
+							},
+							{
+								"providerId": "gemini",
+								"productName": "Gemini CLI",
+								"command": "gemini",
+								"state": "found"
+							},
+							{
+								"providerId": "cursor",
+								"productName": "Cursor",
+								"command": "agent",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "devin",
+								"productName": "Devin",
+								"command": "devin",
+								"state": "not-found"
+							},
+							{
+								"providerId": "antigravity",
+								"productName": "Antigravity CLI",
+								"command": "agy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "cline",
+								"productName": "Cline",
+								"command": "cline",
+								"state": "not-found"
+							},
+							{
+								"providerId": "omp",
+								"productName": "OMP",
+								"command": "omp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mastracode",
+								"productName": "Mastracode",
+								"command": "mastracode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "opencode",
+								"productName": "OpenCode",
+								"command": "opencode",
+								"state": "found"
+							},
+							{
+								"providerId": "github-copilot",
+								"productName": "GitHub Copilot CLI",
+								"command": "copilot",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kimi",
+								"productName": "Kimi",
+								"command": "kimi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kiro",
+								"productName": "Kiro CLI",
+								"command": "kiro-cli",
+								"state": "not-found"
+							},
+							{
+								"providerId": "droid",
+								"productName": "Droid",
+								"command": "droid",
+								"state": "not-found"
+							},
+							{
+								"providerId": "amp",
+								"productName": "Amp",
+								"command": "amp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "grok",
+								"productName": "Grok",
+								"command": "grok",
+								"state": "not-found"
+							},
+							{
+								"providerId": "hermes",
+								"productName": "Hermes",
+								"command": "hermes",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kilo",
+								"productName": "Kilo",
+								"command": "kilo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qodercli",
+								"productName": "Qoder CLI",
+								"command": "qoder",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qwen-code",
+								"productName": "Qwen Code",
+								"command": "qwen",
+								"state": "not-found"
+							},
+							{
+								"providerId": "letta",
+								"productName": "Letta",
+								"command": "letta",
+								"state": "not-found"
+							},
+							{
+								"providerId": "maki",
+								"productName": "Maki",
+								"command": "maki",
+								"state": "not-found"
+							},
+							{
+								"providerId": "muse",
+								"productName": "Muse",
+								"command": "muse",
+								"state": "not-found"
+							},
+							{
+								"providerId": "atomcode",
+								"productName": "AtomCode",
+								"command": "atomcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "codebuddy",
+								"productName": "CodeBuddy Code",
+								"command": "codebuddy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "command-code",
+								"productName": "Command Code",
+								"command": "command-code",
+								"state": "not-found"
+							},
+							{
+								"providerId": "deveco",
+								"productName": "DevEco Code",
+								"command": "deveco",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mimo",
+								"productName": "MiMo Code",
+								"command": "mimo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "reasonix",
+								"productName": "Reasonix",
+								"command": "reasonix",
+								"state": "not-found"
+							},
+							{
+								"providerId": "snow",
+								"productName": "Snow CLI",
+								"command": "snow",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "minimax-code",
+								"productName": "MiniMax Code",
+								"command": "mcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mothx",
+								"productName": "MothX",
+								"command": "mothx",
+								"state": "not-found"
+							},
+							{
+								"providerId": "jcode",
+								"productName": "J-Code",
+								"command": "jcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "openclaw",
+								"productName": "OpenClaw",
+								"command": "openclaw chat",
+								"state": "found"
+							},
+							{
+								"providerId": "prime-agent",
+								"productName": "Prime Agent",
+								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "found"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "doubao-bounds",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-catalog.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"catalog": {
+						"revision": "18446744073709551615",
+						"startable": true,
+						"lookup": {
+							"status": "complete",
+							"checkedAt": 9007199254740991
+						},
+						"recent": ["pi", "codex", "cursor", "snow", "openclaw", "amp", "kiro", "mimo"],
+						"agents": [
+							{
+								"providerId": "pi",
+								"productName": "項項項項項項項項項項項項項項項項項項項項項x",
+								"command": "pi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "claude-code",
+								"productName": "Claude Code",
+								"command": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc x",
+								"state": "found"
+							},
+							{
+								"providerId": "codex",
+								"productName": "Codex",
+								"command": "codex",
+								"state": "found"
+							},
+							{
+								"providerId": "gemini",
+								"productName": "Gemini CLI",
+								"command": "gemini",
+								"state": "found"
+							},
+							{
+								"providerId": "cursor",
+								"productName": "Cursor",
+								"command": "agent",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "devin",
+								"productName": "Devin",
+								"command": "devin",
+								"state": "not-found"
+							},
+							{
+								"providerId": "antigravity",
+								"productName": "Antigravity CLI",
+								"command": "agy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "cline",
+								"productName": "Cline",
+								"command": "cline",
+								"state": "not-found"
+							},
+							{
+								"providerId": "omp",
+								"productName": "OMP",
+								"command": "omp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mastracode",
+								"productName": "Mastracode",
+								"command": "mastracode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "opencode",
+								"productName": "OpenCode",
+								"command": "opencode",
+								"state": "found"
+							},
+							{
+								"providerId": "github-copilot",
+								"productName": "GitHub Copilot CLI",
+								"command": "copilot",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kimi",
+								"productName": "Kimi",
+								"command": "kimi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kiro",
+								"productName": "Kiro CLI",
+								"command": "kiro-cli",
+								"state": "not-found"
+							},
+							{
+								"providerId": "droid",
+								"productName": "Droid",
+								"command": "droid",
+								"state": "not-found"
+							},
+							{
+								"providerId": "amp",
+								"productName": "Amp",
+								"command": "amp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "grok",
+								"productName": "Grok",
+								"command": "grok",
+								"state": "not-found"
+							},
+							{
+								"providerId": "hermes",
+								"productName": "Hermes",
+								"command": "hermes",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kilo",
+								"productName": "Kilo",
+								"command": "kilo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qodercli",
+								"productName": "Qoder CLI",
+								"command": "qoder",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qwen-code",
+								"productName": "Qwen Code",
+								"command": "qwen",
+								"state": "not-found"
+							},
+							{
+								"providerId": "letta",
+								"productName": "Letta",
+								"command": "letta",
+								"state": "not-found"
+							},
+							{
+								"providerId": "maki",
+								"productName": "Maki",
+								"command": "maki",
+								"state": "not-found"
+							},
+							{
+								"providerId": "muse",
+								"productName": "Muse",
+								"command": "muse",
+								"state": "not-found"
+							},
+							{
+								"providerId": "atomcode",
+								"productName": "AtomCode",
+								"command": "atomcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "codebuddy",
+								"productName": "CodeBuddy Code",
+								"command": "codebuddy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "command-code",
+								"productName": "Command Code",
+								"command": "command-code",
+								"state": "not-found"
+							},
+							{
+								"providerId": "deveco",
+								"productName": "DevEco Code",
+								"command": "deveco",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mimo",
+								"productName": "MiMo Code",
+								"command": "mimo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "reasonix",
+								"productName": "Reasonix",
+								"command": "reasonix",
+								"state": "not-found"
+							},
+							{
+								"providerId": "snow",
+								"productName": "Snow CLI",
+								"command": "snow",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "minimax-code",
+								"productName": "MiniMax Code",
+								"command": "mcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mothx",
+								"productName": "MothX",
+								"command": "mothx",
+								"state": "not-found"
+							},
+							{
+								"providerId": "jcode",
+								"productName": "J-Code",
+								"command": "jcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "openclaw",
+								"productName": "OpenClaw",
+								"command": "openclaw chat",
+								"state": "found"
+							},
+							{
+								"providerId": "prime-agent",
+								"productName": "Prime Agent",
+								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
+							}
+						]
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "doubao-before-prime-agent",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-catalog.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"catalog": {
+						"revision": "7",
+						"startable": true,
+						"lookup": {
+							"status": "complete",
+							"checkedAt": 1794300000000
+						},
+						"recent": ["codex", "claude-code"],
+						"agents": [
+							{
+								"providerId": "pi",
+								"productName": "Pi",
+								"command": "pi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "claude-code",
+								"productName": "Claude Code",
+								"command": "claude",
+								"state": "found"
+							},
+							{
+								"providerId": "codex",
+								"productName": "Codex",
+								"command": "codex",
+								"state": "found"
+							},
+							{
+								"providerId": "gemini",
+								"productName": "Gemini CLI",
+								"command": "gemini",
+								"state": "found"
+							},
+							{
+								"providerId": "cursor",
+								"productName": "Cursor",
+								"command": "agent",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "devin",
+								"productName": "Devin",
+								"command": "devin",
+								"state": "not-found"
+							},
+							{
+								"providerId": "antigravity",
+								"productName": "Antigravity CLI",
+								"command": "agy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "cline",
+								"productName": "Cline",
+								"command": "cline",
+								"state": "not-found"
+							},
+							{
+								"providerId": "omp",
+								"productName": "OMP",
+								"command": "omp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mastracode",
+								"productName": "Mastracode",
+								"command": "mastracode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "opencode",
+								"productName": "OpenCode",
+								"command": "opencode",
+								"state": "found"
+							},
+							{
+								"providerId": "github-copilot",
+								"productName": "GitHub Copilot CLI",
+								"command": "copilot",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kimi",
+								"productName": "Kimi",
+								"command": "kimi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kiro",
+								"productName": "Kiro CLI",
+								"command": "kiro-cli",
+								"state": "not-found"
+							},
+							{
+								"providerId": "droid",
+								"productName": "Droid",
+								"command": "droid",
+								"state": "not-found"
+							},
+							{
+								"providerId": "amp",
+								"productName": "Amp",
+								"command": "amp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "grok",
+								"productName": "Grok",
+								"command": "grok",
+								"state": "not-found"
+							},
+							{
+								"providerId": "hermes",
+								"productName": "Hermes",
+								"command": "hermes",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kilo",
+								"productName": "Kilo",
+								"command": "kilo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qodercli",
+								"productName": "Qoder CLI",
+								"command": "qoder",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qwen-code",
+								"productName": "Qwen Code",
+								"command": "qwen",
+								"state": "not-found"
+							},
+							{
+								"providerId": "letta",
+								"productName": "Letta",
+								"command": "letta",
+								"state": "not-found"
+							},
+							{
+								"providerId": "maki",
+								"productName": "Maki",
+								"command": "maki",
+								"state": "not-found"
+							},
+							{
+								"providerId": "muse",
+								"productName": "Muse",
+								"command": "muse",
+								"state": "not-found"
+							},
+							{
+								"providerId": "atomcode",
+								"productName": "AtomCode",
+								"command": "atomcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "codebuddy",
+								"productName": "CodeBuddy Code",
+								"command": "codebuddy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "command-code",
+								"productName": "Command Code",
+								"command": "command-code",
+								"state": "not-found"
+							},
+							{
+								"providerId": "deveco",
+								"productName": "DevEco Code",
+								"command": "deveco",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mimo",
+								"productName": "MiMo Code",
+								"command": "mimo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "reasonix",
+								"productName": "Reasonix",
+								"command": "reasonix",
+								"state": "not-found"
+							},
+							{
+								"providerId": "snow",
+								"productName": "Snow CLI",
+								"command": "snow",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "minimax-code",
+								"productName": "MiniMax Code",
+								"command": "mcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mothx",
+								"productName": "MothX",
+								"command": "mothx",
+								"state": "not-found"
+							},
+							{
+								"providerId": "jcode",
+								"productName": "J-Code",
+								"command": "jcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "openclaw",
+								"productName": "OpenClaw",
+								"command": "openclaw chat",
+								"state": "found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
+							},
+							{
+								"providerId": "prime-agent",
+								"productName": "Prime Agent",
+								"command": "prime-agent",
+								"state": "not-found"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "doubao-twice",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-catalog.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"catalog": {
+						"revision": "7",
+						"startable": true,
+						"lookup": {
+							"status": "complete",
+							"checkedAt": 1794300000000
+						},
+						"recent": ["codex", "claude-code"],
+						"agents": [
+							{
+								"providerId": "pi",
+								"productName": "Pi",
+								"command": "pi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "claude-code",
+								"productName": "Claude Code",
+								"command": "claude",
+								"state": "found"
+							},
+							{
+								"providerId": "codex",
+								"productName": "Codex",
+								"command": "codex",
+								"state": "found"
+							},
+							{
+								"providerId": "gemini",
+								"productName": "Gemini CLI",
+								"command": "gemini",
+								"state": "found"
+							},
+							{
+								"providerId": "cursor",
+								"productName": "Cursor",
+								"command": "agent",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "devin",
+								"productName": "Devin",
+								"command": "devin",
+								"state": "not-found"
+							},
+							{
+								"providerId": "antigravity",
+								"productName": "Antigravity CLI",
+								"command": "agy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "cline",
+								"productName": "Cline",
+								"command": "cline",
+								"state": "not-found"
+							},
+							{
+								"providerId": "omp",
+								"productName": "OMP",
+								"command": "omp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mastracode",
+								"productName": "Mastracode",
+								"command": "mastracode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "opencode",
+								"productName": "OpenCode",
+								"command": "opencode",
+								"state": "found"
+							},
+							{
+								"providerId": "github-copilot",
+								"productName": "GitHub Copilot CLI",
+								"command": "copilot",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kimi",
+								"productName": "Kimi",
+								"command": "kimi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kiro",
+								"productName": "Kiro CLI",
+								"command": "kiro-cli",
+								"state": "not-found"
+							},
+							{
+								"providerId": "droid",
+								"productName": "Droid",
+								"command": "droid",
+								"state": "not-found"
+							},
+							{
+								"providerId": "amp",
+								"productName": "Amp",
+								"command": "amp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "grok",
+								"productName": "Grok",
+								"command": "grok",
+								"state": "not-found"
+							},
+							{
+								"providerId": "hermes",
+								"productName": "Hermes",
+								"command": "hermes",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kilo",
+								"productName": "Kilo",
+								"command": "kilo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qodercli",
+								"productName": "Qoder CLI",
+								"command": "qoder",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qwen-code",
+								"productName": "Qwen Code",
+								"command": "qwen",
+								"state": "not-found"
+							},
+							{
+								"providerId": "letta",
+								"productName": "Letta",
+								"command": "letta",
+								"state": "not-found"
+							},
+							{
+								"providerId": "maki",
+								"productName": "Maki",
+								"command": "maki",
+								"state": "not-found"
+							},
+							{
+								"providerId": "muse",
+								"productName": "Muse",
+								"command": "muse",
+								"state": "not-found"
+							},
+							{
+								"providerId": "atomcode",
+								"productName": "AtomCode",
+								"command": "atomcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "codebuddy",
+								"productName": "CodeBuddy Code",
+								"command": "codebuddy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "command-code",
+								"productName": "Command Code",
+								"command": "command-code",
+								"state": "not-found"
+							},
+							{
+								"providerId": "deveco",
+								"productName": "DevEco Code",
+								"command": "deveco",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mimo",
+								"productName": "MiMo Code",
+								"command": "mimo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "reasonix",
+								"productName": "Reasonix",
+								"command": "reasonix",
+								"state": "not-found"
+							},
+							{
+								"providerId": "snow",
+								"productName": "Snow CLI",
+								"command": "snow",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "minimax-code",
+								"productName": "MiniMax Code",
+								"command": "mcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mothx",
+								"productName": "MothX",
+								"command": "mothx",
+								"state": "not-found"
+							},
+							{
+								"providerId": "jcode",
+								"productName": "J-Code",
+								"command": "jcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "openclaw",
+								"productName": "OpenClaw",
+								"command": "openclaw chat",
+								"state": "found"
+							},
+							{
+								"providerId": "prime-agent",
+								"productName": "Prime Agent",
+								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "doubao-without-an-earlier-row",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-catalog.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"catalog": {
+						"revision": "7",
+						"startable": true,
+						"lookup": {
+							"status": "complete",
+							"checkedAt": 1794300000000
+						},
+						"recent": ["codex", "claude-code"],
+						"agents": [
+							{
+								"providerId": "claude-code",
+								"productName": "Claude Code",
+								"command": "claude",
+								"state": "found"
+							},
+							{
+								"providerId": "codex",
+								"productName": "Codex",
+								"command": "codex",
+								"state": "found"
+							},
+							{
+								"providerId": "gemini",
+								"productName": "Gemini CLI",
+								"command": "gemini",
+								"state": "found"
+							},
+							{
+								"providerId": "cursor",
+								"productName": "Cursor",
+								"command": "agent",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "devin",
+								"productName": "Devin",
+								"command": "devin",
+								"state": "not-found"
+							},
+							{
+								"providerId": "antigravity",
+								"productName": "Antigravity CLI",
+								"command": "agy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "cline",
+								"productName": "Cline",
+								"command": "cline",
+								"state": "not-found"
+							},
+							{
+								"providerId": "omp",
+								"productName": "OMP",
+								"command": "omp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mastracode",
+								"productName": "Mastracode",
+								"command": "mastracode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "opencode",
+								"productName": "OpenCode",
+								"command": "opencode",
+								"state": "found"
+							},
+							{
+								"providerId": "github-copilot",
+								"productName": "GitHub Copilot CLI",
+								"command": "copilot",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kimi",
+								"productName": "Kimi",
+								"command": "kimi",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kiro",
+								"productName": "Kiro CLI",
+								"command": "kiro-cli",
+								"state": "not-found"
+							},
+							{
+								"providerId": "droid",
+								"productName": "Droid",
+								"command": "droid",
+								"state": "not-found"
+							},
+							{
+								"providerId": "amp",
+								"productName": "Amp",
+								"command": "amp",
+								"state": "not-found"
+							},
+							{
+								"providerId": "grok",
+								"productName": "Grok",
+								"command": "grok",
+								"state": "not-found"
+							},
+							{
+								"providerId": "hermes",
+								"productName": "Hermes",
+								"command": "hermes",
+								"state": "not-found"
+							},
+							{
+								"providerId": "kilo",
+								"productName": "Kilo",
+								"command": "kilo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qodercli",
+								"productName": "Qoder CLI",
+								"command": "qoder",
+								"state": "not-found"
+							},
+							{
+								"providerId": "qwen-code",
+								"productName": "Qwen Code",
+								"command": "qwen",
+								"state": "not-found"
+							},
+							{
+								"providerId": "letta",
+								"productName": "Letta",
+								"command": "letta",
+								"state": "not-found"
+							},
+							{
+								"providerId": "maki",
+								"productName": "Maki",
+								"command": "maki",
+								"state": "not-found"
+							},
+							{
+								"providerId": "muse",
+								"productName": "Muse",
+								"command": "muse",
+								"state": "not-found"
+							},
+							{
+								"providerId": "atomcode",
+								"productName": "AtomCode",
+								"command": "atomcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "codebuddy",
+								"productName": "CodeBuddy Code",
+								"command": "codebuddy",
+								"state": "not-found"
+							},
+							{
+								"providerId": "command-code",
+								"productName": "Command Code",
+								"command": "command-code",
+								"state": "not-found"
+							},
+							{
+								"providerId": "deveco",
+								"productName": "DevEco Code",
+								"command": "deveco",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mimo",
+								"productName": "MiMo Code",
+								"command": "mimo",
+								"state": "not-found"
+							},
+							{
+								"providerId": "reasonix",
+								"productName": "Reasonix",
+								"command": "reasonix",
+								"state": "not-found"
+							},
+							{
+								"providerId": "snow",
+								"productName": "Snow CLI",
+								"command": "snow",
+								"state": "cant-check"
+							},
+							{
+								"providerId": "minimax-code",
+								"productName": "MiniMax Code",
+								"command": "mcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "mothx",
+								"productName": "MothX",
+								"command": "mothx",
+								"state": "not-found"
+							},
+							{
+								"providerId": "jcode",
+								"productName": "J-Code",
+								"command": "jcode",
+								"state": "not-found"
+							},
+							{
+								"providerId": "openclaw",
+								"productName": "OpenClaw",
+								"command": "openclaw chat",
+								"state": "found"
+							},
+							{
+								"providerId": "prime-agent",
+								"productName": "Prime Agent",
+								"command": "prime-agent",
+								"state": "not-found"
+							},
+							{
+								"providerId": "doubao",
+								"productName": "Doubao CLI",
+								"command": "doubao",
+								"state": "not-found"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
+		}
+	]
+}

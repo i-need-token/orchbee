@@ -5,15 +5,21 @@ fn agent_catalog_shared_corpus_and_carrier_kinds() {
         "../../../schemas/workbench/v1/workbench-agent-catalog-conformance-v1.json"
     ))
     .unwrap();
-    for (key, expected) in [("valid", true), ("invalid", false)] {
-        for case in corpus[key].as_array().unwrap() {
-            let bytes = serde_json::to_vec(&case["document"]).unwrap();
-            let actual = if case["direction"] == "request" {
-                parse_workbench_request(&bytes).is_ok()
-            } else {
-                parse_workbench_response(&bytes).is_ok()
-            };
-            assert_eq!(actual, expected, "{}", case["name"]);
+    let doubao: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-agent-catalog-doubao-conformance-v1.json"
+    ))
+    .unwrap();
+    for corpus in [&corpus, &doubao] {
+        for (key, expected) in [("valid", true), ("invalid", false)] {
+            for case in corpus[key].as_array().unwrap() {
+                let bytes = serde_json::to_vec(&case["document"]).unwrap();
+                let actual = if case["direction"] == "request" {
+                    parse_workbench_request(&bytes).is_ok()
+                } else {
+                    parse_workbench_response(&bytes).is_ok()
+                };
+                assert_eq!(actual, expected, "{}", case["name"]);
+            }
         }
     }
     let document = |name: &str| {

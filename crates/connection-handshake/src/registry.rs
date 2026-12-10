@@ -37,6 +37,12 @@ pub const SCREEN_GATED_PROMPT: &str = "screen-gated-prompt";
 /// input area. A Server without it never receives the flag.
 pub const AGENT_INPUT_AREA: &str = "agent-input-area";
 
+/// The `client-server` capability before a Server names Doubao CLI, which joined the startable
+/// Agent catalog after a release sealed it, in a row or the Recent list of
+/// `workbench.agent-catalog`. A Client without it reads the catalog without Doubao CLI, as its own
+/// release did.
+pub const AGENT_PROVIDER_DOUBAO: &str = "agent-provider-doubao";
+
 /// The `client-server` capability that marks a Session of the first automatic-update release or
 /// later, which keeps the compatibility window, so a newer Client may join it. Every build from
 /// that release lists it in [`ConnectionKind::capabilities`], and the registry records that
@@ -339,6 +345,7 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_INPUT_AREA,
+                AGENT_PROVIDER_DOUBAO,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
                 CLIENT_KIND,
@@ -399,6 +406,7 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_INPUT_AREA,
+                AGENT_PROVIDER_DOUBAO,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
                 CLIENT_KIND,

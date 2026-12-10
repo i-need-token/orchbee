@@ -19,14 +19,14 @@ use std::{
 };
 
 use orchbee_connection_handshake::{
-    AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, CANDIDATE_DEADLINE, CLIENT_KIND,
-    CONFIGURED_COMMAND_SOURCE_EXITED, CohortIdentity, ConnectionKind, Decision, DrainResult,
-    ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH,
-    LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind,
-    RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
-    TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKSPACE_GIT_CHANGES, encode_acceptor_frame,
-    read_initiator_message,
+    AGENT_PROVIDER_DOUBAO, AcceptorLoad, AcceptorMessage, AcceptorProfile, Build,
+    CANDIDATE_DEADLINE, CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED, CohortIdentity,
+    ConnectionKind, Decision, DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES,
+    FILES_EDIT, FILES_HISTORY, FILES_SEARCH, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED,
+    ProductVersion, RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN,
+    TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_MACHINE_UPDATES,
+    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported,
+    WORKSPACE_GIT_CHANGES, encode_acceptor_frame, read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -426,6 +426,7 @@ fn handle_candidate_control(
                 ended_before_restart: answer.capabilities.contains(ENDED_BEFORE_RESTART),
                 client_kind: answer.capabilities.contains(CLIENT_KIND),
                 workspace_git_changes: answer.capabilities.contains(WORKSPACE_GIT_CHANGES),
+                agent_provider_doubao: answer.capabilities.contains(AGENT_PROVIDER_DOUBAO),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer

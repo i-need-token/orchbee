@@ -32,6 +32,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         ended_before_restart: true,
         client_kind: true,
         workspace_git_changes: true,
+        agent_provider_doubao: true,
     };
     for (reason, named, older) in [
         (
@@ -575,5 +576,64 @@ fn workspace_git_changes_reach_only_a_peer_that_negotiated_them() {
     assert_eq!(
         named_for_client(answer(counted), Naming::default()),
         answer(None)
+    );
+}
+
+/// An Agent catalog names a provider that joined it after a release sealed it, such as Doubao CLI,
+/// only to a Client whose handshake answer lists that provider's capability: one such as
+/// 0.1.0-beta.30 refuses a catalog with a provider it does not know, so it reads the rows and Recent
+/// list of every other provider, as its own release published them.
+#[test]
+fn an_agent_catalog_names_a_later_provider_only_to_a_client_that_negotiated_it() {
+    use orchbee_workbench_protocol::{
+        AgentCatalogEntry, AgentCatalogEntryState, AgentCatalogLookup, AgentCatalogLookupStatus,
+        AgentCatalogOutcome, AgentCatalogResult, AgentStartSelector, NEGOTIATED_AGENT_PROVIDER_IDS,
+        WorkbenchAgentCatalog,
+    };
+    let answer = |keep: &dyn Fn(&AgentStartSelector) -> bool| {
+        WorkbenchExecution::Response(WorkbenchResponse::AgentCatalog(AgentCatalogResult {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
+            session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
+            outcome: AgentCatalogOutcome::Current {
+                catalog: WorkbenchAgentCatalog {
+                    revision: WorkbenchRevision::new(3),
+                    startable: true,
+                    lookup: AgentCatalogLookup {
+                        status: AgentCatalogLookupStatus::Complete,
+                        checked_at: Some(1),
+                    },
+                    recent: ["doubao", "codex"]
+                        .into_iter()
+                        .filter_map(AgentStartSelector::parse)
+                        .filter(keep)
+                        .collect(),
+                    agents: AgentStartSelector::all()
+                        .filter(keep)
+                        .map(|provider_id| AgentCatalogEntry {
+                            provider_id,
+                            product_name: "Agent".into(),
+                            command: provider_id.agent().executable().into(),
+                            state: AgentCatalogEntryState::Found,
+                        })
+                        .collect(),
+                },
+            },
+        }))
+    };
+    let earlier = |provider: &AgentStartSelector| {
+        !NEGOTIATED_AGENT_PROVIDER_IDS.contains(&provider.agent().id())
+    };
+    let named = Naming {
+        agent_provider_doubao: true,
+        ..Naming::default()
+    };
+    assert_eq!(
+        named_for_client(answer(&|_| true), named),
+        answer(&|_| true)
+    );
+    assert_eq!(
+        named_for_client(answer(&|_| true), Naming::default()),
+        answer(&earlier)
     );
 }

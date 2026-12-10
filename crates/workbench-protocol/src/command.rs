@@ -186,7 +186,7 @@ pub use agent_catalog::{
     AgentCatalogAction, AgentCatalogEntry, AgentCatalogEntryState, AgentCatalogFailure,
     AgentCatalogLookup, AgentCatalogLookupStatus, AgentCatalogOutcome, AgentCatalogRequest,
     AgentCatalogResult, MAXIMUM_AGENT_CATALOG_ROWS, MAXIMUM_ENCODED_AGENT_CATALOG_BYTES,
-    MAXIMUM_RECENT_AGENTS, WorkbenchAgentCatalog,
+    MAXIMUM_RECENT_AGENTS, NEGOTIATED_AGENT_PROVIDER_IDS, WorkbenchAgentCatalog,
 };
 mod terminal_runtime;
 pub use terminal_runtime::{

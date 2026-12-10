@@ -1980,7 +1980,9 @@ count rather than commits or terminal output. The catalog wakes its watching Cli
 held weakly, after each revision and when it becomes readable or stops being readable; each
 connection then reads it once and sends a frame only when the answer changed, so a slow Client gets
 the latest catalog and never a backlog. Publishing never waits on a watcher, and a closed
-connection leaves nothing to release.
+connection leaves nothing to release. A provider that joined the catalog after a release sealed it,
+Doubao CLI so far, keeps its row and Recent entry only for a Client whose handshake answer lists
+its capability, `agent-provider-doubao`; for any other Client the connection leaves both out.
 
 ## Terminal runtime
 

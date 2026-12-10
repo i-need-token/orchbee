@@ -7,6 +7,7 @@
 				{ "name": "agent-completion-acknowledge", "addedIn": "0.1.0-beta.25" },
 				{ "name": "agent-confirmation", "addedIn": "0.1.0-beta.23" },
 				{ "name": "agent-input-area", "addedIn": "0.1.0" },
+				{ "name": "agent-provider-doubao", "addedIn": "0.1.0-beta.31" },
 				{ "name": "child-terminal-actions", "addedIn": "0.1.0-beta.27" },
 				{ "name": "child-terminal-label", "addedIn": "0.1.0-beta.28" },
 				{ "name": "client-kind", "addedIn": "0.1.0-beta.28" },
@@ -345,6 +346,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-agent-catalog-conformance-v1.json",
 			"sha256": "4c4b736e820ae0da1a860bd7becc4ca76d0ca391fd732ba04a7f23c3af39c8d1"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-agent-catalog-doubao-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-agent-integration-conformance-v1.json",

@@ -5,12 +5,19 @@ import {
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
 	WORKBENCH_PROTOCOL_VERSION,
+	type WorkbenchAgentStartProvider,
 } from './workbench-semantic-contract';
 
-/** Thirty-six rows of display text and the Recent list, with room for the catalog to grow. */
+/** Thirty-seven rows of display text and the Recent list, with room for the catalog to grow. */
 export const WORKBENCH_MAXIMUM_ENCODED_AGENT_CATALOG_BYTES = 32 * 1024;
 const utf8 = new TextEncoder();
 const STARTABLE_PROVIDERS = WorkbenchAgentStartProviderSchema.options;
+/**
+ * The startable providers that joined the catalog after a release sealed its rows. A Server names
+ * each only to a Client whose handshake answer lists that provider's own capability, such as
+ * `agent-provider-doubao`, so a catalog may lack any of them.
+ */
+const NEGOTIATED_PROVIDERS: ReadonlySet<WorkbenchAgentStartProvider> = new Set(['doubao']);
 
 const AgentCatalogEntrySchema = z
 	.strictObject({
@@ -45,15 +52,18 @@ const WorkbenchAgentCatalogSchema = z
 			.max(8)
 			.refine((recent) => new Set(recent).size === recent.length)
 			.readonly(),
-		/** One row per startable provider, in catalog order. */
+		/** One row per startable provider, in catalog order; a negotiated provider may have none. */
 		agents: z
 			.array(AgentCatalogEntrySchema)
 			.max(64)
-			.refine(
-				(agents) =>
-					agents.length === STARTABLE_PROVIDERS.length &&
-					agents.every((row, index) => row.providerId === STARTABLE_PROVIDERS[index]),
-			)
+			.refine((agents) => {
+				let next = 0;
+				for (const provider of STARTABLE_PROVIDERS) {
+					if (agents[next]?.providerId === provider) next += 1;
+					else if (!NEGOTIATED_PROVIDERS.has(provider)) return false;
+				}
+				return next === agents.length;
+			})
 			.readonly(),
 	})
 	.readonly();

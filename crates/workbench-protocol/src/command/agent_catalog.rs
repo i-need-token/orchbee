@@ -9,9 +9,14 @@ use crate::{
 use orchbee_agent_observation_protocol::STARTABLE_AGENT_PROVIDER_IDS;
 use serde::{Deserialize, Serialize};
 
-/// Thirty-six rows of display text and the Recent list fit with room for the catalog to grow to
+/// Thirty-seven rows of display text and the Recent list fit with room for the catalog to grow to
 /// its 64-row bound.
 pub const MAXIMUM_ENCODED_AGENT_CATALOG_BYTES: usize = 32 * 1024;
+/// The startable providers that joined the catalog after a release sealed its rows, in catalog
+/// order. A Server names each only to a Client whose handshake answer lists that provider's own
+/// capability, such as `agent-provider-doubao`, so a catalog may lack any of them; every other
+/// startable provider has exactly one row.
+pub const NEGOTIATED_AGENT_PROVIDER_IDS: &[&str] = &["doubao"];
 /// The most providers `recent` holds.
 pub const MAXIMUM_RECENT_AGENTS: usize = 8;
 /// The most rows a catalog may hold, whatever the catalog id set grows to.
@@ -95,7 +100,8 @@ pub struct WorkbenchAgentCatalog {
     pub lookup: AgentCatalogLookup,
     /// The providers started most recently, newest first, one each.
     pub recent: Vec<AgentStartSelector>,
-    /// One row per startable provider, in catalog order.
+    /// One row per startable provider, in catalog order; a provider of
+    /// [`NEGOTIATED_AGENT_PROVIDER_IDS`] may have none.
     pub agents: Vec<AgentCatalogEntry>,
 }
 
@@ -110,13 +116,16 @@ impl WorkbenchAgentCatalog {
             .lookup
             .checked_at
             .is_none_or(|at| (1..=super::MAXIMUM_BINARY64_SAFE_INTEGER).contains(&at));
+        let mut providers = self
+            .agents
+            .iter()
+            .map(|row| row.provider_id.agent().id())
+            .peekable();
         let catalog_order = self.agents.len() <= MAXIMUM_AGENT_CATALOG_ROWS
-            && self.agents.len() == STARTABLE_AGENT_PROVIDER_IDS.len()
-            && self
-                .agents
-                .iter()
-                .zip(STARTABLE_AGENT_PROVIDER_IDS)
-                .all(|(row, id)| row.provider_id.agent().id() == *id);
+            && STARTABLE_AGENT_PROVIDER_IDS.iter().all(|id| {
+                providers.next_if_eq(id).is_some() || NEGOTIATED_AGENT_PROVIDER_IDS.contains(id)
+            })
+            && providers.next().is_none();
         let rows = self
             .agents
             .iter()

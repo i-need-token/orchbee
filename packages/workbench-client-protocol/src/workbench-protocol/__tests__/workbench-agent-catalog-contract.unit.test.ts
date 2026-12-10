@@ -99,22 +99,27 @@ const binds = (test: z.infer<typeof caseSchema>) =>
 
 describe('Agent catalog', () => {
 	it('shares strict documents and semantic failures with the independent Rust binding', async () => {
-		const corpus = corpusSchema.parse(await json('workbench-agent-catalog-conformance-v1.json'));
+		const corpora = [
+			corpusSchema.parse(await json('workbench-agent-catalog-conformance-v1.json')),
+			corpusSchema.parse(await json('workbench-agent-catalog-doubao-conformance-v1.json')),
+		];
 		const validate = (await catalogSchemas()).getSchema(CATALOG_SCHEMA_ID);
 		if (validate === undefined) throw new Error('Agent catalog schema missing');
 		const mismatches: string[] = [];
-		for (const test of corpus.valid) {
-			if (!binds(test)) mismatches.push(`${test.name}: binding refuses`);
-			if (!validate(test.document)) mismatches.push(`${test.name}: schema refuses`);
-		}
-		for (const test of corpus.invalid) {
-			if (binds(test)) mismatches.push(`${test.name}: binding admits`);
-			const schemaAdmits = validate(test.document);
-			if (test.boundary === 'schema' && schemaAdmits) {
-				mismatches.push(`${test.name}: schema admits`);
+		for (const corpus of corpora) {
+			for (const test of corpus.valid) {
+				if (!binds(test)) mismatches.push(`${test.name}: binding refuses`);
+				if (!validate(test.document)) mismatches.push(`${test.name}: schema refuses`);
 			}
-			if (test.boundary === 'semantic' && !schemaAdmits) {
-				mismatches.push(`${test.name}: schema refuses`);
+			for (const test of corpus.invalid) {
+				if (binds(test)) mismatches.push(`${test.name}: binding admits`);
+				const schemaAdmits = validate(test.document);
+				if (test.boundary === 'schema' && schemaAdmits) {
+					mismatches.push(`${test.name}: schema admits`);
+				}
+				if (test.boundary === 'semantic' && !schemaAdmits) {
+					mismatches.push(`${test.name}: schema refuses`);
+				}
 			}
 		}
 		expect(mismatches).toEqual([]);

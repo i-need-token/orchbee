@@ -37,7 +37,7 @@ pub use command::{
     AgentCatalogAction, AgentCatalogEntry, AgentCatalogEntryState, AgentCatalogFailure,
     AgentCatalogLookup, AgentCatalogLookupStatus, AgentCatalogOutcome, AgentCatalogRequest,
     AgentCatalogResult, MAXIMUM_AGENT_CATALOG_ROWS, MAXIMUM_ENCODED_AGENT_CATALOG_BYTES,
-    MAXIMUM_RECENT_AGENTS, WorkbenchAgentCatalog,
+    MAXIMUM_RECENT_AGENTS, NEGOTIATED_AGENT_PROVIDER_IDS, WorkbenchAgentCatalog,
 };
 pub use command::{
     AgentIntegrationAction, AgentIntegrationFailure, AgentIntegrationJob, AgentIntegrationOutcome,

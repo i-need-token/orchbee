@@ -1493,7 +1493,8 @@ impl Drop for WorkbenchClientConnection<'_> {
 /// What a Client can decode only when its handshake answer lists the capability of the same name:
 /// two `unavailable` reasons, a terminal runtime's machines, their update states and stops, a
 /// Panel's child terminals past the first 16, a control that focuses one exact terminal, a launch
-/// failure's cause, and a restore's hold of a terminal that had ended before the restart.
+/// failure's cause, a restore's hold of a terminal that had ended before the restart, and an Agent
+/// catalog's rows of providers that joined it after a release sealed it.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -1523,6 +1524,17 @@ pub(crate) struct Naming {
     pub(crate) client_kind: bool,
     /// `workspace-git-changes`: the lines a Workspace's uncommitted changes add and remove.
     pub(crate) workspace_git_changes: bool,
+    /// `agent-provider-doubao`: Doubao CLI as an Agent provider.
+    pub(crate) agent_provider_doubao: bool,
+}
+
+/// Whether a Client decodes the Agent provider whose canonical id is `id`: one of
+/// [`orchbee_workbench_protocol::NEGOTIATED_AGENT_PROVIDER_IDS`] only under its own capability.
+fn names_provider(named: Naming, id: &str) -> bool {
+    match id {
+        "doubao" => named.agent_provider_doubao,
+        _ => true,
+    }
 }
 
 /// The most child terminals of one Panel that a Client without `unbounded-child-terminals`, such as
@@ -1564,7 +1576,9 @@ fn earlier_client_children(context: &mut orchbee_workbench_protocol::TerminalCon
 /// so every Snapshot, Delta and layout event it reads carries each such failure without its cause
 /// and directory. One without `ended-before-restart` would refuse a Presentation held because its
 /// terminal had ended before the restart, so it reads that Presentation without a launch failure,
-/// as one whose terminal has not started.
+/// as one whose terminal has not started. One without `agent-provider-doubao` would refuse an Agent
+/// catalog that names Doubao CLI, so it reads the catalog without its row and Recent entry, as its
+/// own release published it.
 fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
     use orchbee_workbench_protocol::{
@@ -1670,6 +1684,21 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                 }
             }
             WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(result))
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::AgentCatalog(mut result))
+            if !named.agent_provider_doubao =>
+        {
+            if let orchbee_workbench_protocol::AgentCatalogOutcome::Current { catalog } =
+                &mut result.outcome
+            {
+                catalog
+                    .agents
+                    .retain(|row| names_provider(named, row.provider_id.agent().id()));
+                catalog
+                    .recent
+                    .retain(|provider| names_provider(named, provider.agent().id()));
+            }
+            WorkbenchExecution::Response(WorkbenchResponse::AgentCatalog(result))
         }
         execution => execution,
     }

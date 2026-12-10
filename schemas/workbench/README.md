@@ -992,14 +992,19 @@ required-nullable `checkedAt` in Unix milliseconds, 1 to 2^53 − 1; `recent`, a
 provider ids, newest first; and `agents`, one row per startable provider with `providerId`,
 `productName`, `command` and `state` (`found`, `not-found`, `cant-check`, `checking`, `unknown`).
 Provider ids reuse the `agentStartProvider` enum of the
-[command schema](v1/workbench-command.schema.json). A product name is control-free and never
-translated; a command is the start command and its fixed arguments joined by one space, 1 to 128
-visible ASCII bytes and spaces, and no Client sends it back. The
+[command schema](v1/workbench-command.schema.json). A provider that joined the catalog after a
+release sealed it, so far only `doubao`, has a row and a Recent entry only for a Client whose
+`client-server` answer lists its capability, `agent-provider-doubao`; any other Client reads the
+catalog without it, as its own release did. A product name is control-free and never translated; a
+command is the start command and its fixed arguments joined by one space, 1 to 128 visible ASCII
+bytes and spaces, and no Client sends it back. The
 [shared corpus](v1/workbench-agent-catalog-conformance-v1.json) checks closed shapes, vocabularies
-and bounds; the bindings also enforce exactly one row per startable provider in catalog order,
-product names of at most 64 UTF-8 bytes, and the 32 KiB result limit; the request keeps the 16 KiB
-intent cap. The [Server](../../apps/orchbee-server/README.md#agent-catalog) owns the lookup and
-publication.
+and bounds, and the sealed corpus stays as frozen; the
+[Doubao corpus](v1/workbench-agent-catalog-doubao-conformance-v1.json) checks catalogs with Doubao
+CLI's row. The bindings also enforce one row per startable provider in catalog order, where a
+provider that joined after the seal may have none, product names of at most 64 UTF-8 bytes, and the
+32 KiB result limit; the request keeps the 16 KiB intent cap. The
+[Server](../../apps/orchbee-server/README.md#agent-catalog) owns the lookup and publication.
 
 ## Session terminal-runtime reads
 

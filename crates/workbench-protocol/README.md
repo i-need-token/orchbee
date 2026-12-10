@@ -436,11 +436,14 @@ owns which directory answers.
 `AgentCatalogRequest`/`AgentCatalogResult` add `workbench.agent-catalog` and its `.result`, OBWP
 kinds 75/76. The action is `current` or `refresh`; an outcome is `current` with a
 `WorkbenchAgentCatalog` or `failed` with `denied` or `unavailable`. `AgentCatalogResult::validate`
-holds the rules JSON Schema cannot state: exactly one `AgentCatalogEntry` per
-`STARTABLE_AGENT_PROVIDER_IDS` id in that order, at most `MAXIMUM_AGENT_CATALOG_ROWS`, product names
-of at most 64 UTF-8 bytes, and the 32 KiB result limit (`MAXIMUM_ENCODED_AGENT_CATALOG_BYTES`); the
-request keeps the 16 KiB intent cap. Exact request/Session correlation is mandatory, and the read
-changes no Workbench state. The
+holds the rules JSON Schema cannot state: one `AgentCatalogEntry` per
+`STARTABLE_AGENT_PROVIDER_IDS` id in that order, where an id of `NEGOTIATED_AGENT_PROVIDER_IDS` may
+have none, at most `MAXIMUM_AGENT_CATALOG_ROWS`, product names of at most 64 UTF-8 bytes, and the
+32 KiB result limit (`MAXIMUM_ENCODED_AGENT_CATALOG_BYTES`); the request keeps the 16 KiB intent
+cap. A provider joins `NEGOTIATED_AGENT_PROVIDER_IDS`, with a `client-server` capability of its own,
+when it joins the catalog after a release sealed its rows: a Server names it only to a Client that
+negotiated that capability, so a catalog without it stays valid for every Client. Exact
+request/Session correlation is mandatory, and the read changes no Workbench state. The
 [schema and shared corpus](../../schemas/workbench/README.md#session-agent-catalog-reads) cover both
 Rust and TypeScript; the [Server](../../apps/orchbee-server/README.md#agent-catalog) owns the
 catalog. The integration tests also check that the
