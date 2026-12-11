@@ -12,6 +12,7 @@ use crate::{
 };
 use orchbee_files_protocol::{MAXIMUM_ROOT_BYTES, WorkspaceId, WorkspaceScope};
 use orchbee_machine_protocol::MachineId;
+use orchbee_server::without_trailing_separator;
 use orchbee_workbench_protocol::{WorkbenchMachineId, WorkbenchPlacement, WorkerId};
 use std::{
     io,
@@ -178,9 +179,14 @@ impl LocalTerminalService {
             .map(|scope| {
                 let root =
                     coordinator.file_bar_root(&scope.to_string(), machine, serving.as_ref())?;
-                let root = root.filter(|root| root.as_str().len() <= MAXIMUM_ROOT_BYTES);
+                // A process reports its directory with a trailing separator, and the bar admits
+                // no empty segment.
+                let root = root
+                    .as_ref()
+                    .map(|root| without_trailing_separator(root.as_str()))
+                    .filter(|root| root.len() <= MAXIMUM_ROOT_BYTES);
                 Some(root.map_or(WorkspaceScope::NoRoot, |root| {
-                    WorkspaceScope::Root(root.as_str().to_owned())
+                    WorkspaceScope::Root(root.to_owned())
                 }))
             })
             .collect()
