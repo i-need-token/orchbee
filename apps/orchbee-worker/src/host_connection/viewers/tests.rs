@@ -280,62 +280,107 @@ fn a_pushed_viewer_keeps_one_record_outside_until_the_server_shows_it_taken() ->
     Ok(())
 }
 
-/// A pushed viewer's frame is acknowledged to the Host once it went out, one at a time, so one
-/// more frame can follow it out; the Server's feedback then settles it in the Worker, in the order
-/// the frames went out, and a viewer never has more than two records outside.
+/// A pushed viewer's frames are acknowledged to the Host once they went out, so more can follow
+/// them out: up to `PUSHED_FRAMES_AHEAD` small ones, while a frame that would take two or more past
+/// `PUSHED_BYTES_AHEAD` waits for feedback to make room, and one alone always goes. The Server's
+/// feedback settles them in the order they went out, and one record more holds the viewer's place.
 #[test]
-fn a_pushed_viewer_acknowledges_one_frame_ahead_and_keeps_two_records_outside() -> TestResult {
+fn a_pushed_viewer_keeps_its_frames_ahead_within_their_budget() -> TestResult {
     let epoch = HostEpoch::from_bytes([3; 16])?;
     let (mut viewers, pushed) = pushed_viewer()?;
     let id = pushed.attachment_id;
 
-    viewers.receive(frame(1, 1, epoch)?, epoch);
-    assert_eq!(viewers.take_ready(), [id]);
-    assert!(viewers.take_push(id).is_some());
-    assert_eq!(viewers.acknowledgeable(), [id]);
-    let first = viewers.acknowledge_ahead(id).ok_or("the frame went out")?;
-    assert_eq!(first.sequence.get(), 1);
-    assert!(viewers.acknowledgeable().is_empty());
-
-    // The Host sends the next frame at once, and it goes out behind the first.
-    viewers.receive(delta(1, 2, 5, 6, epoch)?, epoch);
-    assert_eq!(viewers.take_ready(), [id]);
-    assert!(viewers.take_push(id).is_some());
+    for sequence in 1..=PUSHED_FRAMES_AHEAD as u64 {
+        go_out(&mut viewers, id, frame(1, sequence, epoch)?, epoch)?;
+        let route = viewers
+            .acknowledge_ahead(id)
+            .ok_or("the frame goes ahead")?;
+        assert_eq!(route.sequence.get(), sequence);
+    }
+    let last = PUSHED_FRAMES_AHEAD as u64 + 1;
+    go_out(&mut viewers, id, frame(1, last, epoch)?, epoch)?;
     assert!(
         viewers.acknowledgeable().is_empty(),
-        "one frame is ahead already"
+        "no more frames go ahead"
     );
     viewers.receive(bell(1, 1, epoch)?, epoch);
     assert!(
         viewers.take_ready().is_empty(),
-        "two records are outside already"
+        "the last frame holds the viewer's place"
     );
     assert_eq!(
-        viewers.feedback(&applied(pushed, 2, 6)),
+        viewers.feedback(&applied(pushed, 2, 5)),
         Err(ViewerRejection::FeedbackMismatch),
-        "feedback names the frame ahead first"
+        "feedback names the oldest frame ahead"
     );
-
-    // The first frame's feedback puts the second ahead in its place, for the Host to hear.
-    let HostFeedback::Acknowledge(second) = viewers
+    let HostFeedback::Acknowledge(next) = viewers
         .feedback(&applied(pushed, 1, 5))
         .map_err(|e| format!("{e:?}"))?
     else {
-        return Err("the frame behind it is acknowledged".into());
+        return Err("the feedback made room for the frame behind".into());
     };
-    assert_eq!((second.sequence.get(), second.revision), (2, 6));
+    assert_eq!(next.sequence.get(), last);
     assert_eq!(viewers.take_ready(), [id]);
     assert!(viewers.take_push(id).is_some(), "the bell goes out");
-    assert_eq!(
-        viewers.feedback(&applied(pushed, 2, 6)),
-        Ok(HostFeedback::Settled)
+    for sequence in 2..=last {
+        assert_eq!(
+            viewers.feedback(&applied(pushed, sequence, 5)),
+            Ok(HostFeedback::Settled)
+        );
+    }
+
+    let (mut viewers, pushed) = pushed_viewer()?;
+    let id = pushed.attachment_id;
+    go_out(&mut viewers, id, frame(1, 1, epoch)?, epoch)?;
+    viewers
+        .acknowledge_ahead(id)
+        .ok_or("the frame goes ahead")?;
+    go_out(
+        &mut viewers,
+        id,
+        frame_sized(1, 2, epoch, PUSHED_BYTES_AHEAD)?,
+        epoch,
+    )?;
+    assert!(
+        viewers.acknowledgeable().is_empty(),
+        "beside the frame ahead, it would pass the budget"
     );
+    assert!(
+        matches!(
+            viewers.feedback(&applied(pushed, 1, 5)),
+            Ok(HostFeedback::Acknowledge(route)) if route.sequence.get() == 2
+        ),
+        "alone, it goes ahead"
+    );
+    go_out(&mut viewers, id, frame(1, 3, epoch)?, epoch)?;
+    assert!(
+        viewers.acknowledgeable().is_empty(),
+        "the large frame ahead fills the budget"
+    );
+    assert!(matches!(
+        viewers.feedback(&applied(pushed, 2, 5)),
+        Ok(HostFeedback::Acknowledge(route)) if route.sequence.get() == 3
+    ));
+    Ok(())
+}
+
+/// The Host's `record` reaches the pushed viewer `id` and goes out at once.
+fn go_out(
+    viewers: &mut HostViewers,
+    id: OperationId,
+    record: Vec<u8>,
+    epoch: HostEpoch,
+) -> TestResult {
+    viewers.receive(record, epoch);
+    assert_eq!(viewers.take_ready(), [id]);
+    viewers.take_push(id).ok_or("the record goes out")?;
     Ok(())
 }
 
 /// Whatever the Worker has done with the frames behind a frame acknowledged ahead, the Client's
-/// refusal of that frame ends with the Host sending a snapshot, and no order of the Host's next
-/// frame against that refusal closes the viewer or puts a third record outside.
+/// refusal of that frame ends with the Client taking a snapshot, one already ahead or one the Host
+/// sends; no order of the Host's next frame against that refusal closes the viewer, and what the
+/// Server drops unseen keeps counting as outside until a later frame's feedback.
 #[test]
 fn a_frame_refused_ahead_brings_a_snapshot_in_every_order() -> TestResult {
     let epoch = HostEpoch::from_bytes([3; 16])?;
@@ -459,6 +504,86 @@ fn a_frame_refused_ahead_brings_a_snapshot_in_every_order() -> TestResult {
     );
     assert_eq!(
         viewers.feedback(&refused(pushed, 1)),
+        Ok(HostFeedback::Settled)
+    );
+    assert!(viewers.closed_ids().is_empty());
+
+    // Deltas ahead behind it can no longer apply, so the Server drops them unseen: they get no
+    // feedback, and until a later frame's feedback shows them gone they count as frames ahead.
+    let (mut viewers, pushed) = pushed_viewer()?;
+    let id = pushed.attachment_id;
+    ahead(&mut viewers, id)?;
+    let dropped = PUSHED_FRAMES_AHEAD as u64 - 1;
+    for sequence in 2..=dropped + 1 {
+        go_out(
+            &mut viewers,
+            id,
+            delta(1, sequence, sequence + 3, sequence + 4, epoch)?,
+            epoch,
+        )?;
+        viewers
+            .acknowledge_ahead(id)
+            .ok_or("the delta goes ahead")?;
+    }
+    assert_eq!(
+        viewers.feedback(&refused(pushed, 1)),
+        Ok(HostFeedback::Restart)
+    );
+    viewers.set_demand(id, ProjectionDemand::Paused);
+    viewers.set_demand(id, ProjectionDemand::Active);
+    let snapshot = dropped + 2;
+    go_out(&mut viewers, id, frame(1, snapshot, epoch)?, epoch)?;
+    viewers
+        .acknowledge_ahead(id)
+        .ok_or("one place is left ahead")?;
+    go_out(
+        &mut viewers,
+        id,
+        delta(1, snapshot + 1, 5, 6, epoch)?,
+        epoch,
+    )?;
+    assert!(
+        viewers.acknowledgeable().is_empty(),
+        "the dropped deltas still count"
+    );
+    assert_eq!(
+        viewers.feedback(&applied(pushed, 2, 6)),
+        Err(ViewerRejection::FeedbackMismatch)
+    );
+    assert!(matches!(
+        viewers.feedback(&applied(pushed, snapshot, 5)),
+        Ok(HostFeedback::Acknowledge(route)) if route.sequence.get() == snapshot + 1
+    ));
+
+    // A snapshot ahead behind it is the one the Client takes instead, after the deltas before it.
+    let (mut viewers, pushed) = pushed_viewer()?;
+    let id = pushed.attachment_id;
+    ahead(&mut viewers, id)?;
+    for record in [
+        delta(1, 2, 5, 6, epoch)?,
+        frame(1, 3, epoch)?,
+        delta(1, 4, 5, 6, epoch)?,
+    ] {
+        go_out(&mut viewers, id, record, epoch)?;
+        viewers
+            .acknowledge_ahead(id)
+            .ok_or("the frame goes ahead")?;
+    }
+    go_out(&mut viewers, id, delta(1, 5, 6, 7, epoch)?, epoch)?;
+    assert_eq!(
+        viewers.feedback(&refused(pushed, 1)),
+        Ok(HostFeedback::Settled)
+    );
+    assert_eq!(
+        viewers.feedback(&applied(pushed, 2, 6)),
+        Err(ViewerRejection::FeedbackMismatch)
+    );
+    assert!(matches!(
+        viewers.feedback(&applied(pushed, 3, 5)),
+        Ok(HostFeedback::Acknowledge(route)) if route.sequence.get() == 5
+    ));
+    assert_eq!(
+        viewers.feedback(&applied(pushed, 4, 6)),
         Ok(HostFeedback::Settled)
     );
     assert!(viewers.closed_ids().is_empty());

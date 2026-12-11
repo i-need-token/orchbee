@@ -65,17 +65,28 @@ pub struct TerminalViewerRecordReady {
 pub enum ViewerDelivery {
     /// A [`TerminalViewerRecordReady`] hint, then the Server's Poll takes the record.
     Hinted,
-    /// The record itself, as [`TerminalViewerRecordPushed`]: one at a time, each taken as a Poll
-    /// would take it.
+    /// The record itself, as [`TerminalViewerRecordPushed`]: one at a time beside the frames
+    /// acknowledged ahead, each taken as a Poll would take it.
     Pushed,
 }
 
+/// The most frames of a pushed viewer outside its Worker that the Worker acknowledged to the Host
+/// ahead of the Server's feedback. Once more than one is ahead, they hold at most
+/// [`PUSHED_BYTES_AHEAD`] record bytes together; a frame that would pass that waits for feedback
+/// unless none is ahead. Small frames, such as typed echoes, keep a long round trip full, while
+/// large ones go ahead one at a time.
+pub const PUSHED_FRAMES_AHEAD: usize = 16;
+/// The record bytes that two or more frames acknowledged ahead may hold; see
+/// [`PUSHED_FRAMES_AHEAD`].
+pub const PUSHED_BYTES_AHEAD: usize = 32 * 1024;
+
 /// A Worker's unsolicited record of a pushed viewer: exactly what that viewer's next Poll would
-/// have answered, taken from it as that Poll would take it. A viewer has at most one record
-/// outside the Worker. After a push, the Worker pushes again only once the Server's Poll, or its
-/// feedback on the pushed frame, or a pause that abandons that frame, shows the record taken; a
-/// Poll that answers a record also leaves it outside. The Worker writes it between requests, never
-/// inside another record, and a Server discards one for an attachment it no longer routes.
+/// have answered, taken from it as that Poll would take it. Beside the frames acknowledged ahead, a
+/// viewer has one record outside the Worker. After a push, the Worker pushes again only once that
+/// record goes ahead, or the Server's Poll, its feedback on the pushed frame, or a pause that
+/// abandons that frame shows it taken; a Poll that answers a record also leaves it outside. The
+/// Worker writes it between requests, never inside another record, and a Server discards one for an
+/// attachment it no longer routes.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TerminalViewerRecordPushed {
     pub attachment_id: OperationId,

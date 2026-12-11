@@ -5,8 +5,9 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use orchbee_capability_node_protocol::{
-    OperationId, TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest,
-    ViewerDelivery, ViewerRejection, ViewerSnapshotReason,
+    OperationId, PUSHED_BYTES_AHEAD, PUSHED_FRAMES_AHEAD, TerminalViewerAction,
+    TerminalViewerOutcome, TerminalViewerRequest, ViewerDelivery, ViewerRejection,
+    ViewerSnapshotReason,
 };
 use orchbee_terminal_protocol::{
     AttachmentId, CURRENT_PROTOCOL_VERSION, HistoryControl, HostEpoch, MessageRole,
@@ -58,16 +59,20 @@ struct Viewer {
     /// How the Server learns of this viewer's records.
     delivery: ViewerDelivery,
     /// What went out to the Server for this viewer and nothing since shows taken, which bounds a
-    /// viewer to one hint or one record outside.
+    /// viewer to one hint or one record outside beside its frames ahead.
     outside: Option<Outside>,
     flight: Option<Flight>,
-    /// A pushed viewer's frame this Worker acknowledged to the Host once it went out, so the Host
-    /// can send the next while the Server's feedback on this one is on its way. That feedback
-    /// settles it here and never reaches the Host.
-    ahead: Option<TerminalFrameRoute>,
+    /// A pushed viewer's frames this Worker acknowledged to the Host once they went out, oldest
+    /// first, so the Host can send the next while the Server's feedback on these is on its way.
+    /// That feedback settles them here, in the order they went out, and never reaches the Host.
+    ahead: VecDeque<FrameOutside>,
+    /// The deltas acknowledged ahead behind a frame its Client refused, up to a snapshot, which the
+    /// Server drops unseen. Until a later frame's feedback shows them gone, they count as frames
+    /// ahead.
+    dropped: FramesHeld,
     /// A delta that went out and was then abandoned for the snapshot its Client asked for, which
     /// the Server drops unseen. Until a later frame's feedback shows it gone, no frame is
-    /// acknowledged ahead, so the viewer still has at most two records outside.
+    /// acknowledged ahead, so the snapshot after it holds the viewer's place beside it.
     abandoned_outside: bool,
     last_sequence: u64,
     last_bell_sequence: u64,
@@ -78,7 +83,23 @@ struct Viewer {
 
 struct Flight {
     route: TerminalFrameRoute,
+    /// The length of its record, which counts against the frames ahead once it is one of them.
+    bytes: usize,
     delivered: bool,
+}
+
+/// A pushed frame that went out and that the Server's feedback has not settled.
+#[derive(Clone, Copy)]
+struct FrameOutside {
+    route: TerminalFrameRoute,
+    bytes: usize,
+}
+
+/// How many frames, and how many record bytes, count against a pushed viewer's frames ahead.
+#[derive(Clone, Copy, Default)]
+struct FramesHeld {
+    frames: usize,
+    bytes: usize,
 }
 
 /// What the Server holds of a viewer that nothing since shows taken.
@@ -101,18 +122,18 @@ pub(crate) enum HostFeedback {
     Forward,
     /// Nothing: the feedback settled a frame acknowledged ahead.
     Settled,
-    /// That this frame in flight, which went out behind the one the feedback settled, is applied:
-    /// it is acknowledged ahead in its place.
+    /// That this frame in flight, which went out behind the frames ahead, is applied: the feedback
+    /// settled the oldest of them, which made room for it ahead.
     Acknowledge(TerminalFrameRoute),
     /// A snapshot, for the Client's reason, in place of the delta in flight at this sequence,
-    /// behind the frame its Client could not use.
+    /// behind the frame its Client could not use and no snapshot ahead.
     Abandon {
         sequence: std::num::NonZeroU64,
         reason: ViewerSnapshotReason,
     },
-    /// A pause and an activation of the attachment: its Client could not use the frame acknowledged
-    /// ahead, and no frame is in flight to abandon, so only a projection started again makes the
-    /// Host's next frame a snapshot.
+    /// A pause and an activation of the attachment: its Client could not use a frame acknowledged
+    /// ahead, no snapshot is ahead behind it, and no frame is in flight to abandon, so only a
+    /// projection started again makes the Host's next frame a snapshot.
     Restart,
 }
 
@@ -175,7 +196,8 @@ impl HostViewers {
                 delivery,
                 outside: None,
                 flight: None,
-                ahead: None,
+                ahead: VecDeque::new(),
+                dropped: FramesHeld::default(),
                 abandoned_outside: false,
                 last_sequence: 0,
                 last_bell_sequence: 0,
@@ -246,7 +268,8 @@ impl HostViewers {
                 delivery: ViewerDelivery::Hinted,
                 outside: None,
                 flight: None,
-                ahead: None,
+                ahead: VecDeque::new(),
+                dropped: FramesHeld::default(),
                 abandoned_outside: false,
                 last_sequence: 0,
                 last_bell_sequence: 0,
@@ -271,7 +294,7 @@ impl HostViewers {
                 // reactivation can deliver a new snapshot; event and lifecycle queues survive.
                 self.retained_record_bytes -= viewer.record.take().map_or(0, |record| record.len());
                 viewer.flight = None;
-                viewer.ahead = None;
+                viewer.ahead.clear();
                 viewer.needs_snapshot = true;
                 viewer.blocked_revision = None;
                 // The Server drops a frame slot record it still holds when the pause answers.
@@ -405,21 +428,13 @@ impl HostViewers {
             .collect()
     }
 
-    /// Acknowledges ahead the frame a pushed viewer took out, when no frame of it is ahead already:
-    /// it leaves the Host's flight, and its route is returned for the Worker to acknowledge to the
-    /// Host, which can then send the next frame while the Server's feedback on this one is on its
-    /// way. Its record no longer holds the viewer's place outside, so one more record can go out:
-    /// at most two records of a viewer are outside.
+    /// Acknowledges ahead the frame a pushed viewer took out, when its frames ahead have room for
+    /// it: it leaves the Host's flight, and its route is returned for the Worker to acknowledge to
+    /// the Host, which can then send the next frame while the Server's feedback on this one is on
+    /// its way. Its record no longer holds the viewer's place outside, so one more record can go
+    /// out.
     pub(crate) fn acknowledge_ahead(&mut self, id: OperationId) -> Option<TerminalFrameRoute> {
-        let viewer = self
-            .viewers
-            .get_mut(&id.as_bytes())
-            .filter(|viewer| viewer.acknowledgeable())?;
-        let route = viewer.flight.take()?.route;
-        viewer.ahead = Some(route);
-        if viewer.outside == Some(Outside::Slot) {
-            viewer.outside = None;
-        }
+        let route = self.viewers.get_mut(&id.as_bytes())?.put_ahead()?;
         self.note_ready();
         Some(route)
     }
@@ -508,9 +523,9 @@ impl HostViewers {
         }
     }
 
-    /// Takes a viewer's feedback and says what the Host must hear for it. Feedback on a frame
-    /// acknowledged ahead settles it here; otherwise it must name the Host's frame in flight, which
-    /// went out, and goes to the Host as it came.
+    /// Takes a viewer's feedback and says what the Host must hear for it. Feedback on the oldest
+    /// frame acknowledged ahead settles it here; otherwise it must name the Host's frame in flight,
+    /// which went out, and goes to the Host as it came.
     pub(crate) fn feedback(
         &mut self,
         request: &TerminalViewerRequest,
@@ -522,9 +537,9 @@ impl HostViewers {
         if viewer.closed {
             return Err(ViewerRejection::AttachmentUnavailable);
         }
-        if let Some(ahead) = viewer.ahead {
+        if let Some(oldest) = viewer.ahead.front().map(|frame| frame.route) {
             let host =
-                viewer.settle_ahead(ahead, &request.action, &mut self.retained_record_bytes)?;
+                viewer.settle_ahead(oldest, &request.action, &mut self.retained_record_bytes)?;
             self.note_ready();
             return Ok(host);
         }
@@ -556,8 +571,9 @@ impl HostViewers {
         // Any failed or contradictory exchange retires the whole broker without replay.
         viewer.flight = None;
         viewer.needs_snapshot = needs_snapshot;
-        // The Client took this frame, so the Server dropped a delta abandoned before it.
+        // The Client took this frame, so the Server dropped the deltas it could not use before it.
         viewer.abandoned_outside = false;
+        viewer.dropped = FramesHeld::default();
         // The feedback shows a pushed frame taken, so the viewer's next record may go out.
         if viewer.outside == Some(Outside::Slot) {
             viewer.outside = None;
@@ -625,14 +641,15 @@ impl HostViewers {
                 return;
             };
             self.retained_record_bytes = total;
+            viewer.flight = Some(Flight {
+                route,
+                bytes: record.len(),
+                delivered: false,
+            });
             viewer.record = Some(record);
             viewer.last_sequence = route.sequence.get();
             viewer.blocked_revision = None;
             viewer.needs_snapshot = false;
-            viewer.flight = Some(Flight {
-                route,
-                delivered: false,
-            });
             return;
         }
         if envelope.kind == 65 && envelope.payload_encoding == PayloadEncoding::RawBytes {
@@ -858,24 +875,58 @@ impl HostViewers {
 }
 
 impl Viewer {
-    /// Whether this is a pushed viewer whose frame went out and nothing holds back from being
-    /// acknowledged ahead.
+    /// Whether this is a pushed viewer whose frame went out, whose frames ahead have room for it,
+    /// and that nothing else holds back from being acknowledged ahead.
     fn acknowledgeable(&self) -> bool {
         !self.closed
             && self.delivery == ViewerDelivery::Pushed
-            && self.ahead.is_none()
             && !self.abandoned_outside
-            && self.flight.as_ref().is_some_and(|flight| flight.delivered)
+            && self
+                .flight
+                .as_ref()
+                .is_some_and(|flight| flight.delivered && self.room_ahead(flight.bytes))
     }
 
-    /// Settles the frame acknowledged ahead with the Server's feedback on it. Applied, the frame
-    /// that went out behind it is acknowledged ahead in its place. Refused, the Host must send a
-    /// snapshot: a snapshot in flight behind it already is one, a delta in flight is abandoned, and
-    /// with no frame in flight the attachment starts its projection again, unless the Host's next
-    /// frame is a snapshot anyway.
+    /// Whether a frame whose record has `bytes` may join the frames ahead: always when none is
+    /// ahead, and otherwise while fewer than `PUSHED_FRAMES_AHEAD` are and, with it, they hold at
+    /// most `PUSHED_BYTES_AHEAD` bytes. The Server's mailbox admits no more than that allows.
+    fn room_ahead(&self, bytes: usize) -> bool {
+        let frames = self.ahead.len() + self.dropped.frames;
+        let held = self.ahead.iter().fold(self.dropped.bytes, |held, frame| {
+            held.saturating_add(frame.bytes)
+        });
+        frames == 0
+            || (frames < PUSHED_FRAMES_AHEAD && held.saturating_add(bytes) <= PUSHED_BYTES_AHEAD)
+    }
+
+    /// Moves the frame in flight, which went out, ahead when it is acknowledgeable, and returns its
+    /// route for the Host to hear that it is applied. Its record no longer holds the viewer's place
+    /// outside.
+    fn put_ahead(&mut self) -> Option<TerminalFrameRoute> {
+        if !self.acknowledgeable() {
+            return None;
+        }
+        let flight = self.flight.take()?;
+        self.ahead.push_back(FrameOutside {
+            route: flight.route,
+            bytes: flight.bytes,
+        });
+        if self.outside == Some(Outside::Slot) {
+            self.outside = None;
+        }
+        Some(flight.route)
+    }
+
+    /// Settles the oldest frame acknowledged ahead with the Server's feedback on it. Applied, the
+    /// frame in flight behind the frames ahead joins them if they have room. Refused, the deltas
+    /// ahead behind it can no longer apply: the Server drops them unseen, up to a snapshot ahead,
+    /// which the Client then takes instead. With none ahead, the Host must send a snapshot: a
+    /// snapshot in flight already is one, a delta in flight is abandoned, and with no frame in
+    /// flight the attachment starts its projection again, unless the Host's next frame is a
+    /// snapshot anyway.
     fn settle_ahead(
         &mut self,
-        ahead: TerminalFrameRoute,
+        oldest: TerminalFrameRoute,
         action: &TerminalViewerAction,
         retained_record_bytes: &mut usize,
     ) -> Result<HostFeedback, ViewerRejection> {
@@ -884,31 +935,41 @@ impl Viewer {
                 sequence,
                 generation,
                 revision,
-            } if sequence == ahead.sequence
-                && generation == ahead.generation
-                && revision == ahead.revision =>
+            } if sequence == oldest.sequence
+                && generation == oldest.generation
+                && revision == oldest.revision =>
             {
                 None
             }
             TerminalViewerAction::NeedSnapshot { sequence, reason }
-                if sequence == ahead.sequence =>
+                if sequence == oldest.sequence =>
             {
                 Some(reason)
             }
-            // Feedback comes in the order frames went out, so it names the frame ahead first.
+            // Feedback comes in the order frames went out, so it names the oldest frame ahead.
             _ => return Err(ViewerRejection::FeedbackMismatch),
         };
-        self.ahead = None;
+        self.ahead.pop_front();
+        // The Client took this frame, so the Server dropped the deltas it could not use before it.
+        self.dropped = FramesHeld::default();
         let Some(reason) = refused else {
-            let Some(flight) = self.flight.take_if(|flight| flight.delivered) else {
-                return Ok(HostFeedback::Settled);
-            };
-            self.ahead = Some(flight.route);
-            if self.outside == Some(Outside::Slot) {
-                self.outside = None;
-            }
-            return Ok(HostFeedback::Acknowledge(flight.route));
+            return Ok(self
+                .put_ahead()
+                .map_or(HostFeedback::Settled, HostFeedback::Acknowledge));
         };
+        while let Some(delta) = self
+            .ahead
+            .front()
+            .copied()
+            .filter(|frame| frame.route.base_revision.is_some())
+        {
+            self.ahead.pop_front();
+            self.dropped.frames += 1;
+            self.dropped.bytes = self.dropped.bytes.saturating_add(delta.bytes);
+        }
+        if !self.ahead.is_empty() {
+            return Ok(HostFeedback::Settled);
+        }
         match self.flight.take() {
             Some(flight) if flight.route.base_revision.is_none() => {
                 self.flight = Some(flight);
@@ -943,7 +1004,7 @@ impl Viewer {
     fn close(&mut self) -> usize {
         self.closed = true;
         self.flight = None;
-        self.ahead = None;
+        self.ahead.clear();
         let frame = self.record.take().map_or(0, |record| record.len());
         let events = self
             .events

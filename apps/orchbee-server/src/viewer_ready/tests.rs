@@ -124,9 +124,12 @@ fn a_pushed_viewer_hands_over_its_records_in_order_once_its_client_can_take_them
     assert_eq!(mailbox.poll(HOLDING), PushedPoll::Record(record(53)));
     assert_eq!(mailbox.poll(FREE), PushedPoll::Empty);
 
-    // A third record before the first was polled leaves the viewer's state unknown.
-    routes.push(attachment(1), record(41));
-    routes.push(attachment(1), record(42));
+    // The mailbox takes what the Worker may keep outside, its frames ahead and one record more; a
+    // record past that leaves the viewer's state unknown.
+    for _ in 0..=PUSHED_FRAMES_AHEAD {
+        routes.push(attachment(1), record(42));
+    }
+    assert_eq!(mailbox.take_failure(), None);
     routes.push(attachment(1), record(53));
     mailbox.fail(PushedFailure::HostRejected);
     assert_eq!(mailbox.poll(FREE), PushedPoll::Failed(PushedFailure::Lost));
@@ -136,4 +139,22 @@ fn a_pushed_viewer_hands_over_its_records_in_order_once_its_client_can_take_them
     owner.take();
     routes.push(attachment(1), record(41));
     assert!(owner.take().is_empty());
+}
+
+/// Two records of any size fit what a Worker keeps outside, a large frame ahead and the record
+/// holding the viewer's place; everything beside them is frames ahead, within their bytes.
+#[test]
+fn a_pushed_viewer_holds_frames_ahead_only_within_their_bytes() {
+    let routes = Arc::new(ViewerReadyRoutes::default());
+    let owner = Arc::new(ConnectionViewerReady::default());
+    let route = routes.route(attachment(1), Arc::clone(&owner), ViewerDelivery::Pushed);
+    let mailbox = Arc::clone(route.pushed().unwrap());
+    let large = 4 * PUSHED_BYTES_AHEAD;
+    routes.push(attachment(1), vec![0; large]);
+    routes.push(attachment(1), vec![0; PUSHED_BYTES_AHEAD - 1]);
+    routes.push(attachment(1), vec![0; large]);
+    routes.push(attachment(1), vec![0; 1]);
+    assert_eq!(mailbox.take_failure(), None);
+    routes.push(attachment(1), vec![0; 1]);
+    assert_eq!(mailbox.take_failure(), Some(PushedFailure::Lost));
 }

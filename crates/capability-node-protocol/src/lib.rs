@@ -82,14 +82,14 @@ pub use terminal_titles::{
 pub use terminal_viewer::{
     MAXIMUM_READ_ROWS, MAXIMUM_READ_ROWS_BYTES, MAXIMUM_VIEWER_RECORD_BYTES,
     MAXIMUM_VIEWER_SAMPLE_BYTES, MAXIMUM_VIEWER_SAMPLE_STEPS, MINIMUM_READ_ROWS_BYTES,
-    TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRecordPushed,
-    TerminalViewerRecordReady, TerminalViewerRequest, TerminalViewerResult,
-    VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerDelivery, ViewerFrameVersion, ViewerHistoryDemand,
-    ViewerProjectionDemand, ViewerRejection, ViewerRowDetail, ViewerRowsRejectedReason,
-    ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand, ViewerSelectionExportCancelReason,
-    ViewerSelectionExportFormat, ViewerSelectionGestureAction, ViewerSelectionGestureGeometry,
-    ViewerSelectionGesturePosition, ViewerSelectionPoint, ViewerSelectionViewportPoint,
-    ViewerSnapshotReason, ViewportRowOrigin,
+    PUSHED_BYTES_AHEAD, PUSHED_FRAMES_AHEAD, TerminalViewerAction, TerminalViewerOutcome,
+    TerminalViewerRecordPushed, TerminalViewerRecordReady, TerminalViewerRequest,
+    TerminalViewerResult, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerDelivery, ViewerFrameVersion,
+    ViewerHistoryDemand, ViewerProjectionDemand, ViewerRejection, ViewerRowDetail,
+    ViewerRowsRejectedReason, ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand,
+    ViewerSelectionExportCancelReason, ViewerSelectionExportFormat, ViewerSelectionGestureAction,
+    ViewerSelectionGestureGeometry, ViewerSelectionGesturePosition, ViewerSelectionPoint,
+    ViewerSelectionViewportPoint, ViewerSnapshotReason, ViewportRowOrigin,
 };
 
 pub use agent_drain::{

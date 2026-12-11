@@ -316,21 +316,28 @@ return. It carries only the attachment `OperationId`, moves no record, grants no
 response. A Worker repeats it for an attachment only after a later Poll, and a Server discards one
 for an attachment it no longer routes.
 
-The other is `TerminalViewerRecordPushed`, for an attachment whose Attach asked for pushed
-delivery: between requests the Worker sends the record itself, taken as a Poll would take it, in
-place of the hint. An attachment has at most two records outside the Worker. Once a pushed frame
-is out, the Worker acknowledges it to the Host itself, one frame of an attachment at a time, so the
-Host can produce the next while the Server's feedback is on its way; that frame then no longer holds
-the attachment's place, and one more record may follow it. Otherwise the Worker sends the next
-record only once the Server shows the last taken: feedback on a pushed frame, a pause that abandons
-it, or a Poll, which a non-frame record needs. A Poll's own record is then outside in turn. Feedback
-on an acknowledged frame stays in the Worker: applied, it acknowledges the frame behind it in turn;
-refused, the Worker has the Host send a snapshot. A delta behind a refused frame can no longer
-apply, so the Server drops it unseen and holds a pushed frame or blocked notice until its Client's
-feedback on the frame before it. A pushed attachment that is closed or moved is hinted instead,
-since only a Poll's answer tells the Client. A Server discards a pushed record for an attachment it no longer routes. Kind 35, described
-under [physical title changes](#physical-title-changes), is the only other unsolicited kind; any
-other still retires the carrier.
+The other is `TerminalViewerRecordPushed`, for an attachment whose Attach asked for pushed delivery:
+between requests the Worker sends the record itself, taken as a Poll would take it, in place of the
+hint. Once a pushed frame is out, the Worker acknowledges it to the Host itself, so the Host can
+produce the next while the Server's feedback is on its way; that frame then no longer holds the
+attachment's place, and one more record may follow it. An attachment has at most
+`PUSHED_FRAMES_AHEAD` (16) frames acknowledged ahead, and once more than one is ahead they hold at
+most `PUSHED_BYTES_AHEAD` (32 KiB) of records together: a frame that would pass that waits for
+feedback unless none is ahead. Beside them, the Worker sends the next record only once the Server
+shows the last taken: feedback on a pushed frame, a pause that abandons it, or a Poll, which a
+non-frame record needs. A Poll's own record is then outside in turn. Feedback on an acknowledged
+frame stays in the Worker and names the oldest: applied, it makes room for the frame behind;
+refused, the deltas acknowledged behind it can no longer apply, so the Server drops them unseen up
+to a snapshot among them, which the Client takes instead, and with none the Worker has the Host send
+a snapshot. Dropped deltas count as acknowledged ahead, and a delta abandoned after it went out
+holds back every acknowledgement, until the Server's feedback on a later frame. The Server holds a
+pushed frame or blocked notice until its Client's feedback on the frame before it, so its mailbox
+holds at most `PUSHED_FRAMES_AHEAD` and one records, which beside their two largest hold at most
+`PUSHED_BYTES_AHEAD` bytes; a record past that releases the attachment. A pushed attachment that is
+closed or moved is hinted instead, since only a Poll's answer tells the Client. A Server discards a
+pushed record for an attachment it no longer routes. Kind 35, described under [physical title
+changes](#physical-title-changes), is the only other unsolicited kind; any other still retires the
+carrier.
 
 The closed actions are `Attach` with Host epoch and Host terminal ID, `Poll`, `FrameApplied` with
 positive sequence/generation and revision, `NeedSnapshot` with positive sequence and the existing

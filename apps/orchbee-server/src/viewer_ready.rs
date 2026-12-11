@@ -5,7 +5,9 @@
 //! in its viewer's mailbox until its Client polls; one without a route belongs to a viewer already
 //! released, and is dropped.
 
-use orchbee_capability_node_protocol::{OperationId, ViewerDelivery};
+use orchbee_capability_node_protocol::{
+    OperationId, PUSHED_BYTES_AHEAD, PUSHED_FRAMES_AHEAD, ViewerDelivery,
+};
 use orchbee_server::SessionChangeSignal;
 use orchbee_workbench_protocol::MultiplexViewerId;
 use std::{
@@ -133,8 +135,9 @@ impl Drop for ViewerReadyRoute {
 
 /// One pushed viewer's mailbox: the records its Worker pushed and its Client has not polled, and
 /// what the Worker's answers to the Server's own requests for it left for the Client's next
-/// request. The Worker keeps at most two records of a viewer outside, a frame it acknowledged to
-/// its Host ahead of the Client's feedback and one more, so the mailbox holds two.
+/// request. It holds no more than the Worker keeps of the viewer outside: the frames it
+/// acknowledged to its Host ahead of the Client's feedback, within their budget, and one record
+/// more.
 #[derive(Debug)]
 pub(crate) struct PushedViewer {
     connection: Arc<ConnectionViewerReady>,
@@ -161,9 +164,6 @@ pub(crate) enum PushedFailure {
     Lost,
 }
 
-/// The most records of a viewer outside its Worker.
-const RECORDS_OUTSIDE: usize = 2;
-
 /// What a pushed viewer's Client holds of its projection when it polls.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ClientProjection {
@@ -184,15 +184,15 @@ pub(crate) enum PushedPoll {
 }
 
 impl PushedViewer {
-    /// A third record before the Client polled the first means the Worker and the Server no
-    /// longer agree on what is outside.
+    /// A record past what the Worker may keep of the viewer outside means the Worker and the
+    /// Server no longer agree on what is outside.
     pub(crate) fn receive(&self, record: Vec<u8>) {
         {
             let mut mailbox = self.lock();
-            if mailbox.records.len() == RECORDS_OUTSIDE {
+            mailbox.records.push_back(record);
+            if !within_outside(&mailbox.records) {
+                mailbox.records.pop_back();
                 mailbox.failure.get_or_insert(PushedFailure::Lost);
-            } else {
-                mailbox.records.push_back(record);
             }
         }
         self.wake();
@@ -270,6 +270,19 @@ impl PushedViewer {
             self.connection.deliver(viewer);
         }
     }
+}
+
+/// Whether `records` fit what a Worker keeps of one pushed viewer outside: at most
+/// `PUSHED_FRAMES_AHEAD` frames ahead, which hold at most `PUSHED_BYTES_AHEAD` bytes once more than
+/// one is ahead, and one record more. After its Client refused a frame, the deltas the Server drops
+/// count as frames ahead, and a delta abandoned after it went out holds back every frame, so it and
+/// the next record share the place. Either way, at most `PUSHED_FRAMES_AHEAD` and one records are
+/// outside, and beside their two largest they hold at most `PUSHED_BYTES_AHEAD` bytes.
+fn within_outside(records: &VecDeque<Vec<u8>>) -> bool {
+    let mut lengths = records.iter().map(Vec::len).collect::<Vec<_>>();
+    lengths.sort_unstable_by(|left, right| right.cmp(left));
+    records.len() <= PUSHED_FRAMES_AHEAD + 1
+        && lengths.iter().skip(2).sum::<usize>() <= PUSHED_BYTES_AHEAD
 }
 
 /// The kind of `record` when it comes from a viewer's frame slot: a snapshot (41), a delta (42), or
