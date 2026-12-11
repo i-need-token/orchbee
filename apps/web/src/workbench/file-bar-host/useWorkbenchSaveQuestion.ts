@@ -28,10 +28,15 @@ interface UseWorkbenchSaveQuestionOptions {
 
 interface WorkbenchSaveQuestionView {
 	/**
-	 * Asks about the unsaved text of a file of the Workspace before an editor that shows none of it takes
-	 * its place, saves the text or lets it go, and answers whether none is left; true at once without any.
+	 * Asks about the unsaved text of a file of the Workspace on a machine, named as its tabs name it,
+	 * before an editor that shows none of it takes its place, saves the text or lets it go, and answers
+	 * whether none is left; true at once without any.
 	 */
-	readonly leaveText: (workspaceId: string, resource: FileResource) => Promise<boolean>;
+	readonly leaveText: (
+		workspaceId: string,
+		machine: string | undefined,
+		resource: FileResource,
+	) => Promise<boolean>;
 	/**
 	 * Asks about the Workspaces' running file operations and unsaved files, and answers whether the
 	 * Workspaces may close.
@@ -172,27 +177,29 @@ export function useWorkbenchSaveQuestion({
 	const leaveWorkspaces = useMemoizedFn((workspaceIds: readonly string[]) =>
 		inTurn(() => ask(new Set(workspaceIds))),
 	);
-	const leaveText = useMemoizedFn((workspaceId: string, { key }: FileResource) =>
-		inTurn(async () => {
-			const file = unsavedFiles().find(
-				({ target }) =>
-					target.workspaceId === workspaceId &&
-					target.resource.key === key &&
-					target.searchFile === undefined &&
-					target.untitled === undefined,
-			);
-			if (file === undefined) return true;
-			if (gone.current) return false;
-			const { id, name, target } = file;
-			switch (await decisionAbout({ files: [{ id, name }] })) {
-				case 'cancel':
-					return false;
-				case 'discard':
-					return saves.revert(target);
-				case 'save':
-					return saves.save(target, {});
-			}
-		}),
+	const leaveText = useMemoizedFn(
+		(workspaceId: string, machine: string | undefined, { key }: FileResource) =>
+			inTurn(async () => {
+				const file = unsavedFiles().find(
+					({ target }) =>
+						target.workspaceId === workspaceId &&
+						target.machine === machine &&
+						target.resource.key === key &&
+						target.searchFile === undefined &&
+						target.untitled === undefined,
+				);
+				if (file === undefined) return true;
+				if (gone.current) return false;
+				const { id, name, target } = file;
+				switch (await decisionAbout({ files: [{ id, name }] })) {
+					case 'cancel':
+						return false;
+					case 'discard':
+						return saves.revert(target);
+					case 'save':
+						return saves.save(target, {});
+				}
+			}),
 	);
 	const question = React.useMemo(() => ({ ...shown, onDecide }), [onDecide, shown]);
 	return { leaveText, leaveWorkspaces, question };

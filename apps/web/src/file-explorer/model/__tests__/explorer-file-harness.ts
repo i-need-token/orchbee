@@ -141,7 +141,7 @@ export async function createExplorerFiles(files: readonly string[]): Promise<Exp
 		hold: () => ({ release: () => undefined, session }),
 		tabs: {
 			deleted: () => undefined,
-			moved: (_workspaceId, moves) => moved.push(...moves),
+			moved: (_workspaceId, _machine, moves) => moved.push(...moves),
 			unsaved: () => [],
 		},
 		undo: () => stack,

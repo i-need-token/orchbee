@@ -19,14 +19,12 @@ import {
 import {
 	FILE_OVERLAY_ACTION_IDS,
 	fileOverlayOpenInput,
-	fileTabFile,
 	isSearchEditorPath,
 	type FileOverlayEvent,
 	type FileOverlayOpenFile,
 	type FileOverlayRegistry,
 	type FileOverlayState,
 	type FileTab,
-	type FileTabInput,
 	type FileTabOpenings,
 	type FileTabs,
 } from '../../file-overlay';
@@ -100,6 +98,11 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Whether a tab shows the files of a terminal that runs on another computer than this one. */
 	readonly elsewhere: (tab: FileTab) => boolean;
+	/**
+	 * The machine of the files of a terminal, by its Presentation, or of the Workspace's own for none,
+	 * where that is not the Workspace's: the one a new tab of them names.
+	 */
+	readonly machineOfTerminal: (terminal: string | undefined) => string | undefined;
 	/** What opens ask of the shown overlay's tabs beyond their files. */
 	readonly openings: FileTabOpenings;
 	/** Whether files can open in preview, which Enable Preview Editors turns on and off. */
@@ -143,44 +146,55 @@ interface PickedFileTabAction {
  */
 function opensSearchEditor(
 	resource: FileResource,
-	active: FileTabs['tabs'][number]['input'] | undefined,
+	machine: string | undefined,
+	active: FileTab | undefined,
 ): boolean {
-	const asText = active?.kind === 'file' && active.resource.key === resource.key;
+	const asText =
+		active?.input.kind === 'file' &&
+		active.machine === machine &&
+		active.input.resource.key === resource.key;
 	return !asText && isSearchEditorPath(resource.path);
 }
 
-/** What an open shows, once its tab's content is told what it takes as it holds and shows it. */
+/**
+ * What an open shows, once its tab's content is told what it takes as it holds and shows it, of files
+ * on `machine` where that is not the Workspace's.
+ */
 function noteOpening(
 	openings: FileTabOpenings,
 	input: Parameters<FileOverlayOpenFile>[0],
 	{ activeId, tabs }: FileTabs,
+	machine: string | undefined,
 ): Extract<FileOverlayEvent, { readonly type: 'file-opened' }>['input'] {
 	if ('change' in input) {
 		const { grant, selection } = input;
-		openings.note(input.change, { grant, selection });
+		openings.note(input.change, machine, { grant, selection });
 		return input.change;
 	}
 	if ('untitled' in input) {
 		const { cursors, selection, untitled } = input;
 		const opened = { kind: 'untitled', name: untitled } as const;
-		openings.note(opened, { cursors, selection });
+		openings.note(opened, machine, { cursors, selection });
 		return opened;
 	}
 	if ('markdownPreview' in input) {
 		const { fragment = null, grant, markdownPreview } = input;
-		openings.note(markdownPreview, { grant, markdownPreview: { fragment } });
+		openings.note(markdownPreview, machine, { grant, markdownPreview: { fragment } });
 		return markdownPreview;
 	}
 	const { editor, grant, resource } = input;
-	const active = tabs.find((tab) => tab.id === activeId)?.input;
-	if (editor === 'search-editor' || (editor === undefined && opensSearchEditor(resource, active))) {
+	const active = tabs.find((tab) => tab.id === activeId);
+	if (
+		editor === 'search-editor' ||
+		(editor === undefined && opensSearchEditor(resource, machine, active))
+	) {
 		// A search editor reads its file's search, and goes to no place in its results.
 		const opened = { kind: 'search-file', resource } as const;
-		openings.note(opened, { grant });
+		openings.note(opened, machine, { grant });
 		return opened;
 	}
 	const opened = { kind: 'file', resource } as const;
-	openings.note(opened, { ...input, editor, markdownPreview: input.asMarkdownPreview });
+	openings.note(opened, machine, { ...input, editor, markdownPreview: input.asMarkdownPreview });
 	return opened;
 }
 
@@ -311,6 +325,7 @@ export function registerWorkbenchFileOverlayActions({
 	focusOverlay,
 	getState,
 	localFileHost,
+	machineOfTerminal,
 	openings,
 	previews,
 	quickNavigateKeys,
@@ -384,32 +399,32 @@ export function registerWorkbenchFileOverlayActions({
 		return result;
 	};
 	/**
-	 * The terminal whose files a new tab shows: the one the open names, else that of an open tab of the
-	 * same file, as a diff or a preview of a tab's file reads where that tab does; none for the
-	 * Workspace's own.
+	 * Where a new tab reads its files: in the session and on the machine of the tab the open comes from,
+	 * else of the terminal it names, else the Workspace's own; null where the tab it comes from has
+	 * closed, which leaves nowhere to read them.
 	 */
-	const terminalOf = (
+	const placeOf = (
 		input: Parameters<FileOverlayOpenFile>[0],
-		opened: FileTabInput,
-	): string | undefined => {
-		if (input.terminal !== undefined) return input.terminal ?? undefined;
-		const shown =
-			opened.kind === 'markdown-preview' ? opened.resource : fileTabFile(opened)?.resource;
-		if (shown === undefined) return undefined;
-		const { tabs } = getState().tabs;
-		const same = (tab: FileTab): boolean =>
-			fileOf(tab)?.key === shown.key ||
-			(tab.input.kind === 'markdown-preview' && tab.input.resource.key === shown.key);
-		return tabs.find(same)?.terminal;
+	): Pick<FileTab, 'machine' | 'terminal'> | null => {
+		if (input.from !== undefined) {
+			const tab = getState().tabs.tabs.find(({ id }) => id === input.from);
+			return tab === undefined ? null : { machine: tab.machine, terminal: tab.terminal };
+		}
+		const terminal = input.terminal ?? undefined;
+		return { machine: machineOfTerminal(terminal), terminal };
 	};
 	const open = (input: Parameters<FileOverlayOpenFile>[0]): ActionResult<void> => {
-		const opened = noteOpening(openings, input, getState().tabs);
+		const place = placeOf(input);
+		if (place === null) return SCOPE_CHANGED;
+		const { machine, terminal } = place;
+		const opened = noteOpening(openings, input, getState().tabs, machine);
 		const before = 'resource' in input ? input.before : undefined;
 		const result = apply({
 			before,
 			input: opened,
+			machine,
 			preview: input.preview,
-			terminal: terminalOf(input, opened),
+			terminal,
 			type: 'file-opened',
 		});
 		const keysLeftFileBar = fileOpened();
@@ -936,10 +951,12 @@ export function registerWorkbenchFileOverlayActions({
 				handler: {
 					execute: (context, input) => {
 						const resource = markdownFile(input);
-						if (resource === null) return SCOPE_CHANGED;
+						const from = namedFileTab(getState().tabs, workspaceId, input)?.id;
+						if (resource === null || from === undefined) return SCOPE_CHANGED;
 						context.markCommitted();
 						return open({
 							focus: true,
+							from,
 							markdownPreview: { kind: 'markdown-preview', locked: false, resource },
 							preview: false,
 							workspaceId,

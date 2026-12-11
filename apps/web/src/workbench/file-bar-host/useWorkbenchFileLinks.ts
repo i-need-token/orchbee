@@ -3,7 +3,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import { codeEditorFileLinks, type CodeEditorFileLink } from '../../code-editor';
-import type { FileOverlayOpenFile } from '../../file-overlay';
+import type { FileOverlayOpenFile, FileTab } from '../../file-overlay';
 import type { FileSessionRegistry } from '../../file-session';
 import { openFileLink } from './openFileLink';
 
@@ -14,11 +14,8 @@ interface UseWorkbenchFileLinksOptions {
 	readonly openFile: FileOverlayOpenFile;
 	/** The Client's file sessions, which state a link's path; without them no link opens a file. */
 	readonly sessions: FileSessionRegistry | null;
-	/**
-	 * The terminal, by its Presentation, whose files the shown tab shows, among which its links name
-	 * theirs; null for the Workspace's own.
-	 */
-	readonly shownTerminal: () => string | null;
+	/** The shown tab, among whose files its links name theirs; null without one. */
+	readonly shownTab: () => Pick<FileTab, 'id' | 'terminal'> | null;
 	/** The active Workspace, whose overlay shows the text; null outside a Workspace. */
 	readonly workspaceId: string | null;
 }
@@ -31,7 +28,7 @@ export function useWorkbenchFileLinks({
 	actionScope,
 	openFile,
 	sessions,
-	shownTerminal,
+	shownTab,
 	workspaceId,
 }: UseWorkbenchFileLinksOptions): void {
 	const looking = React.useRef<AbortController | null>(null);
@@ -40,15 +37,17 @@ export function useWorkbenchFileLinks({
 		if (sessions === null || workspaceId === null) return;
 		const controller = new AbortController();
 		looking.current = controller;
+		const tab = shownTab();
 		void openFileLink(
 			{
 				actionScope,
 				focus: true,
+				from: tab?.id,
 				openFile,
 				preview: true,
 				sessions,
 				source: 'pointer',
-				terminal: shownTerminal(),
+				terminal: tab?.terminal ?? null,
 				workspaceId,
 			},
 			link,

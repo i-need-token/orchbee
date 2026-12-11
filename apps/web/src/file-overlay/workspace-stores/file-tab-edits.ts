@@ -34,6 +34,11 @@ export const FileTabEditsSchema = z.strictObject({
 		z.strictObject({ kind: z.literal('search-file'), resource: ResourceSchema }),
 		z.strictObject({ kind: z.literal('untitled'), name: z.string().min(1) }),
 	]),
+	/** The machine of the tab's files where that is not its Workspace's. */
+	machine: z
+		.string()
+		.regex(/^(?:local|[0-9a-f]{32})$/u)
+		.optional(),
 	sticky: z.boolean(),
 	/** The terminal whose files the tab shows, by its Presentation; absent for its Workspace's own. */
 	terminal: z

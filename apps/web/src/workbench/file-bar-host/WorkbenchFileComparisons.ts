@@ -11,8 +11,12 @@ export interface WorkbenchComparedFile {
 		Parameters<FileOverlayOpenFile>[0],
 		{ readonly change: unknown }
 	>['grant'];
+	/** The machine its file is on where that is not the Workspace's: see `FileTab`. */
+	readonly machine?: string | undefined;
 	/** A file, a version of one, or a new file's text. */
 	readonly side: Extract<FileTabSide, { readonly kind: 'file' | 'git' | 'history' | 'untitled' }>;
+	/** The terminal, by its Presentation, whose files it is among; absent for the Workspace's own. */
+	readonly terminal?: string | undefined;
 }
 
 interface WorkbenchFileComparisonsOptions {
@@ -27,9 +31,20 @@ function nameOf({ side }: WorkbenchComparedFile): string {
 }
 
 /**
+ * Whether two files can show in one comparison, which reads them on one machine: files on the same
+ * one, and a new file's text with any.
+ */
+function comparable(one: WorkbenchComparedFile, other: WorkbenchComparedFile): boolean {
+	return (
+		one.side.kind === 'untitled' || other.side.kind === 'untitled' || one.machine === other.machine
+	);
+}
+
+/**
  * The window's comparisons of two files, each a pinned diff of its Workspace's overlay, and the one
  * file to compare others with, as VS Code's Select for Compare keeps one until it chooses another. A
- * Workspace's overlay shows its own files, so the file chosen in one is not offered in another.
+ * Workspace's overlay shows its own files, so the file chosen in one is not offered in another, nor to
+ * a file on another machine, as a diff reads both of its files on one.
  */
 export class WorkbenchFileComparisons {
 	#chosen: { readonly file: WorkbenchComparedFile; readonly workspaceId: string } | null = null;
@@ -39,15 +54,24 @@ export class WorkbenchFileComparisons {
 		this.#options = options;
 	}
 
+	/** Whether two files can show in one comparison. */
+	canCompare(one: WorkbenchComparedFile, other: WorkbenchComparedFile): boolean {
+		return comparable(one, other);
+	}
+
 	/** Chooses the file that others of its Workspace compare with, on their left. */
 	choose(workspaceId: string, file: WorkbenchComparedFile): void {
 		this.#chosen = { file, workspaceId };
 	}
 
-	/** The file chosen in a Workspace; null for none, and for a new file's text that is gone. */
-	chosen(workspaceId: string): WorkbenchComparedFile | null {
+	/**
+	 * The file chosen in a Workspace that another compares with; null for none, for one it cannot show
+	 * with, and for a new file's text that is gone.
+	 */
+	chosen(workspaceId: string, other: WorkbenchComparedFile): WorkbenchComparedFile | null {
 		if (this.#chosen?.workspaceId !== workspaceId) return null;
 		const { file } = this.#chosen;
+		if (!comparable(file, other)) return null;
 		const { side } = file;
 		if (side.kind !== 'untitled') return file;
 		const { tabs } = this.#options.tabsOf(workspaceId).store.state.getState().tabs;
@@ -56,7 +80,10 @@ export class WorkbenchFileComparisons {
 			: null;
 	}
 
-	/** Opens the diff of two files with the keys. */
+	/**
+	 * Opens the diff of two files with the keys, which reads them where the one on the right is read, or
+	 * a new file's text there, where the one on the left is.
+	 */
 	compare(
 		workspaceId: string,
 		left: WorkbenchComparedFile,
@@ -68,12 +95,14 @@ export class WorkbenchFileComparisons {
 			left: nameOf(left),
 			right: nameOf(right),
 		});
+		const { terminal } = right.side.kind === 'untitled' ? left : right;
 		return openFile(
 			{
 				change: { kind: 'change', left: left.side, right: right.side, title },
 				focus: true,
 				grant: left.grant ?? right.grant,
 				preview: false,
+				terminal,
 				workspaceId,
 			},
 			invocation,

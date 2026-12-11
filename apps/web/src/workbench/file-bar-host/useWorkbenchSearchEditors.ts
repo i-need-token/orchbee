@@ -132,7 +132,7 @@ export function useWorkbenchSearchEditors({
 		const { tabs } = workspaceTabs(id).store.state.getState().tabs;
 		const input = { kind: 'search-editor', number: nextNumber(tabs), search } as const;
 		openEditor(id, input);
-		const model = modelOf(id, fileTabId(input));
+		const model = modelOf(id, fileTabId(input, undefined));
 		if (search.pattern !== '') void model?.search();
 		model?.focus('search', true);
 	};
@@ -143,12 +143,13 @@ export function useWorkbenchSearchEditors({
 			.flatMap((tabId) => searchEditors.find((tab) => tab.id === tabId) ?? [])
 			.at(0);
 		const input = last?.input;
-		if (input?.kind !== 'search-editor' && input?.kind !== 'search-file') {
+		if (last === undefined || (input?.kind !== 'search-editor' && input?.kind !== 'search-file')) {
 			openNew(id, newSearch(selected));
 			return;
 		}
-		openEditor(id, input, true);
-		const model = modelOf(id, fileTabId(input));
+		// It opens where it read its files.
+		openEditor(id, input, true, last);
+		const model = modelOf(id, last.id);
 		// VS Code's replaces what its box held even where nothing is selected.
 		model?.update({ pattern: selected });
 		if (selected !== '') void model?.search();

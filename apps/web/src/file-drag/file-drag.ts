@@ -23,6 +23,11 @@ export interface FileDrag {
 	readonly paths: readonly string[];
 	/** How the machine that holds them spells and compares paths. */
 	readonly rules: FilePathRules;
+	/**
+	 * The terminal, by its Presentation, whose files they are, those of the machine that runs it, where
+	 * the file overlay opens them; null for the Workspace's own.
+	 */
+	readonly terminal: string | null;
 	/** The Workspace whose view they are dragged from. */
 	readonly workspaceId: string;
 }

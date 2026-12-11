@@ -76,6 +76,7 @@ function titleItems(
 	{ right }: ChangeTabInput,
 	workspaceId: string | null,
 	terminal: string | undefined,
+	tabId: string,
 ): readonly FileTabTitleItem[] {
 	switch (right.kind) {
 		case 'conflicts':
@@ -101,7 +102,13 @@ function titleItems(
 					actionId: FILE_OVERLAY_ACTION_IDS.openFile,
 					icon: 'go-to-file',
 					id: 'git.openFile',
-					input: { focus: true, preview: false, resource: right.resource, workspaceId },
+					input: {
+						focus: true,
+						from: tabId,
+						preview: false,
+						resource: right.resource,
+						workspaceId,
+					},
 					label: fileOverlayMessages.openFile,
 				},
 			];
@@ -140,8 +147,8 @@ export function FileTabChange({
 	const side = right.kind === 'untitled' ? null : right;
 	const resource = side?.resource ?? null;
 	const items = useMemo(
-		() => titleItems(change, workspaceId, terminal),
-		[change, terminal, workspaceId],
+		() => titleItems(change, workspaceId, terminal, tabId),
+		[change, tabId, terminal, workspaceId],
 	);
 	useFileTabTitleButtons(items);
 	const original = held?.original ?? null;

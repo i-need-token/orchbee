@@ -353,8 +353,7 @@ export class ScmGitCommandContext {
 	): Promise<ScmUnsavedOutcome> {
 		const { repositories, rules } = this.model.state;
 		if (rules === null) return { kind: 'kept' };
-		const { workspaceId } = this.session;
-		const unsaved = this.unsavedFiles.list(workspaceId, repository, rules);
+		const unsaved = this.unsavedFiles.list(this.session, repository, rules);
 		const state = repositories.find(({ summary }) => summary.repository === repository);
 		const staged = state?.groups?.index ?? [];
 		const keys = new Set(staged.map(({ path }) => filePathKey(path, rules)));
@@ -374,7 +373,7 @@ export class ScmGitCommandContext {
 		);
 		if (answer === null) return { kind: 'stopped' };
 		if (answer !== 0) return { kind: 'kept' };
-		await this.unsavedFiles.save(workspaceId, paths, rules);
+		await this.unsavedFiles.save(this.session, paths, rules);
 		return { kind: 'saved', paths };
 	}
 }

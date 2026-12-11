@@ -9,8 +9,11 @@ export interface LocalHistoryTabs {
 	 * file's unsaved edits are asked about.
 	 */
 	closeEntries(workspaceId: string, resource: FileResource, entries: readonly string[]): void;
-	/** Reads a restored file again into the text its open tabs hold, over any unsaved edits. */
-	reload(workspaceId: string, resource: FileResource): Promise<void>;
+	/**
+	 * Reads a restored file on a machine again into the text its open tabs hold, over any unsaved
+	 * edits.
+	 */
+	reload(workspaceId: string, machine: string, resource: FileResource): Promise<void>;
 }
 
 /** The Workbench's notification cards, where a restore that failed is told. */

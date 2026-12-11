@@ -185,13 +185,15 @@ is 4 ms.
   directory, which only decides where a new Tab starts. A root move never clears the tree: the
   previous one stays until the new listing arrives.
 - A tab keeps the session it opened its file in, the Workspace's or a terminal's, and so that file's
-  machine, however the File Bar moves; one path holds one tab, so the same path opened from another
-  machine shows the tab already open. Whatever acts on a tab's file uses its session: saves, Save As,
-  Local History, breadcrumbs, links in its text and Copy Relative Path, and Reveal in File Explorer
-  only for this computer's files; a search reads the unsaved text only of tabs on the machine it
-  searches. A terminal's tabs keep reading and saving their files after it closes, until the
-  window's connection ends; a new connection, as after a reload, cannot open them again, and nothing
-  falls back to another session or machine.
+  machine, however the File Bar moves. A tab is that machine and its file's key, so the same path
+  opened on two machines shows in two tabs, and what a tab opens, such as a link in its text, its
+  Markdown preview or a side of its diff, opens where the tab reads its files. Whatever acts on a
+  tab's file uses its session: saves, Save As, Local History, breadcrumbs, links in its text and Copy
+  Relative Path, and Reveal in File Explorer only for this computer's files. A search reads the
+  unsaved text only of tabs on the machine it searches, a move or delete reaches only tabs on the
+  machine it changed, and two files compare only on one machine. A terminal's tabs keep reading and
+  saving their files after it closes, until the window's connection ends; a new connection, as after
+  a reload, cannot open them again, and nothing falls back to another session or machine.
 - A terminal link opens its file on the machine that runs the terminal, from where it stands; one
   that runs on another machine than the Workspace's opens it in that terminal's session.
 - The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path,

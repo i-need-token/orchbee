@@ -19,6 +19,7 @@ export function useScmChangeDrag(
 	const intl = useOrchbeeIntl();
 	const rules = state?.rules ?? null;
 	const workspaceId = model?.session.workspaceId ?? null;
+	const terminal = model?.session.terminal ?? null;
 	return React.useMemo(() => {
 		if (rules === null || workspaceId === null) return undefined;
 		return {
@@ -37,8 +38,8 @@ export function useScmChangeDrag(
 				const label =
 					rows.length === 1 ? filePathName(first, rules) : intl.formatNumber(rows.length);
 				const files = paths.map((path) => ({ path }));
-				return FILE_DRAG.carry({ files, paths, rules, workspaceId }, label);
+				return FILE_DRAG.carry({ files, paths, rules, terminal, workspaceId }, label);
 			},
 		};
-	}, [intl, rules, workspaceId]);
+	}, [intl, rules, terminal, workspaceId]);
 }

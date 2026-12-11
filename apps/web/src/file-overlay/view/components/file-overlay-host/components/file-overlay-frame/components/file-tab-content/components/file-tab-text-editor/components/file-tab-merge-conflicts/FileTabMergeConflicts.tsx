@@ -15,6 +15,8 @@ interface FileTabMergeConflictsProps {
 	readonly name: string;
 	/** The file whose sides Compare Current Conflict shows; null where the text is no file's own. */
 	readonly resource: FileResource | null;
+	/** The tab whose text it is, from whose files Compare Current Conflict reads the sides. */
+	readonly tabId: string;
 	/** Whether the text takes edits, as accepting a side makes. */
 	readonly writable: boolean;
 }
@@ -44,10 +46,13 @@ export function FileTabMergeConflicts({
 	mergeConflicts,
 	name,
 	resource,
+	tabId,
 	writable,
 }: FileTabMergeConflictsProps): ReactNode {
 	const exist = useSyncExternalStore(mergeConflicts.subscribe, mergeConflicts.exist);
-	useFileTabMergeConflictActions(exist ? { mergeConflicts, name, resource, writable } : null);
+	useFileTabMergeConflictActions(
+		exist ? { mergeConflicts, name, resource, tabId, writable } : null,
+	);
 	// VS Code's navigation@1 and @2, the latter before Git's by its title.
 	useFileTabTitleButtons(ITEMS, 1);
 	return null;

@@ -61,6 +61,7 @@ export function FileBreadcrumbs({ shown }: FileBreadcrumbsProps): ReactNode {
 			// Another tab or path closes the folder a breadcrumb opened.
 			key={[tab.id, breadcrumbs.length, path.path].join('\n')}
 			place={place}
+			terminal={tab.terminal ?? null}
 		/>
 	);
 }

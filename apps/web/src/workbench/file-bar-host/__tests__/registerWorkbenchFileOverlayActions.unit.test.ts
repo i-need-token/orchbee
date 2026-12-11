@@ -32,6 +32,7 @@ function createHarness(paths: readonly string[]) {
 		focusOverlay: () => undefined,
 		getState: () => store.state.getState(),
 		localFileHost: null,
+		machineOfTerminal: () => undefined,
 		openings: store.openings,
 		previews: registry,
 		quickNavigateKeys: () => [],

@@ -19,6 +19,8 @@ interface UseWorkbenchTextFilesOptions {
 	readonly openFile: FileOverlayOpenFile;
 	readonly saveText: ReturnType<typeof useWorkbenchFileSaves>['saveText'];
 	readonly sessions: FileSessionRegistry | null;
+	/** The machine a Workspace's tabs of the files on a machine name: none for the Workspace's own. */
+	readonly tabMachine: (workspaceId: string, machine: string) => string | undefined;
 	readonly tabsOf: (workspaceId: string) => { readonly store: FileOverlayStore };
 }
 
@@ -31,12 +33,13 @@ interface ShownText {
 }
 
 /**
- * The text a file's tab edits, once it loads; null where the tab holds none it can save, or closes
- * first.
+ * The text a tab of a file on a machine edits, once it loads; null where the tab holds none it can
+ * save, or closes first.
  */
 function shownText(
 	contents: FileTabContents,
 	key: string,
+	machine: string | undefined,
 	signal: AbortSignal,
 ): Promise<ShownText | null> {
 	const { state } = contents.store;
@@ -52,12 +55,15 @@ function shownText(
 		};
 		function look(): void {
 			const { tabs } = state.getState().tabs;
-			const open = tabs.some(({ input }) => input.kind === 'file' && input.resource.key === key);
+			const open = tabs.some(
+				(tab) =>
+					tab.input.kind === 'file' && tab.input.resource.key === key && tab.machine === machine,
+			);
 			if (signal.aborted || !open) {
 				settle(null);
 				return;
 			}
-			const held = contents.fileDocument(key);
+			const held = contents.fileDocument(key, machine);
 			if (held !== document) {
 				unfollow?.();
 				document = held;
@@ -101,6 +107,7 @@ export function useWorkbenchTextFiles({
 	openFile,
 	saveText,
 	sessions,
+	tabMachine,
 	tabsOf,
 }: UseWorkbenchTextFilesOptions): SourceControlTextFiles {
 	const append = useMemoizedFn(
@@ -134,11 +141,19 @@ export function useWorkbenchTextFiles({
 				if (opened.kind === 'failed' || opened.kind === 'blocked' || contents === null) {
 					return { kind: 'ok', value: false };
 				}
-				const text = await shownText(contents, resource.key, signal);
+				const machine = tabMachine(workspaceId, hold.session.machine);
+				const text = await shownText(contents, resource.key, machine, signal);
 				if (text === null) return { kind: 'ok', value: false };
 				appendLines(text.model, lines);
 				// A save that fails says why on a card of its own.
-				const saved = await saveText({ document: text.document, resource, workspaceId });
+				const { document } = text;
+				const saved = await saveText({
+					document,
+					machine,
+					resource,
+					terminal: terminal ?? undefined,
+					workspaceId,
+				});
 				return { kind: 'ok', value: saved.kind === 'ok' };
 			} finally {
 				hold.release();

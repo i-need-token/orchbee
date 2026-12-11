@@ -219,7 +219,7 @@ async function createHarness() {
 	registerExplorerEditorActions({
 		editors: {
 			chooseToCompare: () => undefined,
-			compare: (_workspaceId, left, right) => {
+			compare: (_place, left, right) => {
 				compared.push([left.path, right.path]);
 				return Promise.resolve({ kind: 'completed' });
 			},

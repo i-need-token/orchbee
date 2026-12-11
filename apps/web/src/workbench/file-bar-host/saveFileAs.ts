@@ -137,7 +137,8 @@ export async function saveFileAs(
 					{ from, requestId: fileRequestId(), to: path },
 					signal,
 				);
-				if (renamed.kind === 'ok') moved(source.workspaceId, [{ from, to: path }], rules);
+				const moves = [{ from, to: path }];
+				if (renamed.kind === 'ok') moved(source.workspaceId, session.machine, moves, rules);
 				else if (!UNNAMEABLE.has(renamed.error.code)) return failed(renamed.error.code);
 			}
 			return source.document === null || (await saves.save(source, { force: true, unlock }));
@@ -161,7 +162,8 @@ export async function saveFileAs(
 				return true;
 			}
 			const encoding = source.document === null ? null : content.value.encoding;
-			contents.fileDocument(resource.key)?.reopenWithEncoding(encoding ?? 'utf8', true);
+			const reread = contents.fileDocument(resource.key, source.machine);
+			reread?.reopenWithEncoding(encoding ?? 'utf8', true);
 			// Before the revert, so that the new file shows where the text was left.
 			const saved = closing === true ? null : contents.savedAs(tabId, resource, encoding);
 			if (saved !== null) showSaved(source.workspaceId, saved);

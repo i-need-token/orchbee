@@ -24,6 +24,8 @@ interface FileTabMergeConflictsEditor {
 	readonly name: string;
 	/** The file whose sides Compare Current Conflict shows; null where the text is no file's own. */
 	readonly resource: FileResource | null;
+	/** The tab whose text it is, from whose files Compare Current Conflict reads the sides. */
+	readonly tabId: string;
 	/** Whether the text takes edits, as accepting a side makes. */
 	readonly writable: boolean;
 }
@@ -138,7 +140,7 @@ export function useFileTabMergeConflictActions(editor: FileTabMergeConflictsEdit
 		return outcome === 'none' ? SCOPE_CHANGED : COMPLETED;
 	};
 	const compare = (
-		{ mergeConflicts, name, resource }: FileTabMergeConflictsEditor,
+		{ mergeConflicts, name, resource, tabId }: FileTabMergeConflictsEditor,
 		line: number | undefined,
 	): ActionResult<void> => {
 		if (resource === null) return SCOPE_CHANGED;
@@ -152,6 +154,7 @@ export function useFileTabMergeConflictActions(editor: FileTabMergeConflictsEdit
 				title: intl.formatMessage(codeEditorMessages.mergeConflictCompareTitle, { name }),
 			},
 			focus: true,
+			from: tabId,
 			preview: true,
 			selection: {
 				endColumn: 1,

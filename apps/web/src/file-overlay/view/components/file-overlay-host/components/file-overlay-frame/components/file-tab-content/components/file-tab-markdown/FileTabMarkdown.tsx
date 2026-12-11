@@ -79,6 +79,7 @@ export function FileTabMarkdown({
 							FILE_OVERLAY_ACTION_IDS.openFile,
 							{
 								focus: true,
+								from: tabId,
 								markdownPreview: { kind: 'markdown-preview', locked: false, resource },
 								preview: false,
 								workspaceId,

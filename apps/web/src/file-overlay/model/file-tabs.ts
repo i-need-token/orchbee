@@ -27,9 +27,17 @@ export interface FileTab {
 	readonly deleted: boolean;
 	/** The editor the person chose for its file; absent for the one the file's name opens in. */
 	readonly editor?: FileTabChosenEditor | undefined;
-	/** Its kind with its sides' keys and Git references, so a file's text and diff tabs coexist. */
+	/**
+	 * Its kind with its sides' keys and Git references, so a file's text and diff tabs coexist, after
+	 * its machine where that names one: `fileTabId`.
+	 */
 	readonly id: string;
 	readonly input: FileTabInput;
+	/**
+	 * The machine its files are on where that is not the Workspace's: the one that ran the terminal it
+	 * opened them through, when it opened. Absent for the Workspace's machine.
+	 */
+	readonly machine?: string | undefined;
 	/**
 	 * The terminal whose files it shows, by its Presentation, as the File Bar that opened it showed
 	 * them: they are on the machine that runs it. Absent for the Workspace's own files.
@@ -47,6 +55,7 @@ interface ClosedFileTab {
 	readonly id: string;
 	readonly index: number;
 	readonly input: FileTabInput;
+	readonly machine: string | undefined;
 	readonly sticky: boolean;
 	readonly terminal: string | undefined;
 }
@@ -147,6 +156,8 @@ export type FileTabsEvent =
 	| {
 			readonly before?: string | null | undefined;
 			readonly input: FileTabInput;
+			/** The machine of the file where that is not the Workspace's, which is part of its tab's id. */
+			readonly machine?: string | undefined;
 			readonly preview: boolean;
 			/** The terminal whose files a new tab shows; absent for the Workspace's own. */
 			readonly terminal?: string | undefined;
@@ -157,6 +168,11 @@ export type FileTabsEvent =
 	 * Another preview that shows the same closes, as VS Code's does.
 	 */
 	| {
+			/**
+			 * The open tab whose file it takes, from whose session and machine it reads it then; absent for
+			 * a file of its own session.
+			 */
+			readonly from?: string | undefined;
 			readonly id: string;
 			readonly input: FileTabMarkdownPreviewInput;
 			readonly type: 'markdown-preview-changed';
@@ -193,6 +209,7 @@ export type FileTabsEvent =
 				FileTabInput,
 				{ readonly kind: 'file' | 'search-editor' | 'search-file' | 'untitled' }
 			>;
+			readonly machine?: string | undefined;
 			readonly sticky: boolean;
 			readonly terminal?: string | undefined;
 			readonly type: 'tab-restored';
@@ -267,8 +284,22 @@ function sideId(side: FileTabSide | null): string {
 	}
 }
 
-/** A tab's id: its kind with its sides' keys and Git references, or the unlocked preview's own. */
-export function fileTabId(input: FileTabInput): string {
+/**
+ * A tab's id: its kind with its sides' keys and Git references, or the unlocked preview's own, after
+ * `machine`, where its files are on another machine than the Workspace's, so the same path on two
+ * machines has two tabs. A new file, a search editor and the unlocked preview are on none.
+ */
+export function fileTabId(input: FileTabInput, machine: string | undefined): string {
+	const id = inputId(input);
+	const placed =
+		input.kind !== 'untitled' &&
+		input.kind !== 'search-editor' &&
+		(input.kind !== 'markdown-preview' || input.locked);
+	// A machine id holds no `/`, and no other id starts with `@`.
+	return machine === undefined || !placed ? id : `@${machine}/${id}`;
+}
+
+function inputId(input: FileTabInput): string {
 	switch (input.kind) {
 		case 'file':
 		case 'untitled':
@@ -564,7 +595,8 @@ function remove(draft: FileTabsDraft, id: string, pickNext: boolean): ClosedFile
 	if (pending?.ids.includes(id) === true) {
 		draft.pendingClose = { ...pending, ids: pending.ids.filter((other) => other !== id) };
 	}
-	return { editor: tab.editor, id, index, input: tab.input, sticky, terminal: tab.terminal };
+	const { editor, input, machine, terminal } = tab;
+	return { editor, id, index, input, machine, sticky, terminal };
 }
 
 /** Moves a tab within the row, which makes it sticky or not by the side of the boundary it lands. */
@@ -622,6 +654,8 @@ interface OpenOptions {
 	readonly editor?: FileTabChosenEditor | undefined;
 	/** Where the tab goes, or null for right of the active tab. */
 	readonly index: number | null;
+	/** The machine of the files where that is not the Workspace's. */
+	readonly machine?: string | undefined;
 	readonly pinned: boolean;
 	readonly sticky: boolean;
 	/** The terminal whose files a tab that is not open shows. */
@@ -648,7 +682,8 @@ function indexBefore(
  * made sticky when asked; opening never makes a pinned tab a preview.
  */
 function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): void {
-	const id = fileTabId(input);
+	const { machine, terminal } = options;
+	const id = fileTabId(input, machine);
 	forget(draft, id);
 	const sticky = options.sticky || (options.index !== null && isStickyIndex(draft, options.index));
 	const pinned = options.pinned || sticky;
@@ -656,11 +691,16 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	const existing = draft.tabs[index];
 	if (existing !== undefined) {
 		// The tab takes the latest open's input: a change's title, the change a list reveals, or the file
-		// a Markdown preview shows. A change opened again as it is keeps its own, and its documents.
-		if (
+		// a Markdown preview shows, which the unlocked one reads where the open does. A change opened
+		// again as it is keeps its own, and its documents.
+		if (input.kind === 'markdown-preview') {
+			draft.tabs[index] = input.locked
+				? { ...existing, input }
+				: { ...existing, input, machine, terminal };
+		} else if (
 			input.kind === 'change'
 				? JSON.stringify(existing.input) !== JSON.stringify(input)
-				: input.kind === 'markdown-preview' || isFileTabChangeList(input)
+				: isFileTabChangeList(input)
 		) {
 			draft.tabs[index] = { ...existing, input };
 		}
@@ -686,7 +726,8 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 		editor: options.editor,
 		id,
 		input,
-		terminal: options.terminal,
+		machine,
+		terminal,
 		unsaved: false,
 	};
 	const replaced = pinned ? null : draft.previewId;
@@ -776,12 +817,27 @@ function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readon
 	}
 }
 
-/** Gives the tab at `index` another id and input in its place and state. */
-function renew(draft: FileTabsDraft, index: number, id: string, input: FileTabInput): void {
+/** Where a tab reads its files: the terminal's session it opened them in, and their machine. */
+type FileTabPlace = Pick<FileTab, 'machine' | 'terminal'>;
+
+/**
+ * Gives the tab at `index` another id and input in its place and state, and the session and machine
+ * of `place` where given.
+ */
+function renew(
+	draft: FileTabsDraft,
+	index: number,
+	id: string,
+	input: FileTabInput,
+	place?: FileTabPlace,
+): void {
 	const tab = draft.tabs[index];
 	if (tab === undefined) return;
 	const follow = (each: string): string => (each === tab.id ? id : each);
-	draft.tabs[index] = { ...tab, id, input };
+	draft.tabs[index] =
+		place === undefined
+			? { ...tab, id, input }
+			: { ...tab, id, input, machine: place.machine, terminal: place.terminal };
 	if (draft.activeId === tab.id) draft.activeId = id;
 	if (draft.anchorId === tab.id) draft.anchorId = id;
 	if (draft.previewId === tab.id) draft.previewId = id;
@@ -797,19 +853,32 @@ function changeMarkdownPreview(
 	draft: FileTabsDraft,
 	id: string,
 	input: FileTabMarkdownPreviewInput,
+	from: string | undefined,
 ): void {
-	const shown = draft.tabs[indexOfTab(draft, id)]?.input;
-	if (shown?.kind !== 'markdown-preview') return;
+	const tab = draft.tabs[indexOfTab(draft, id)];
+	const shown = tab?.input;
+	if (tab === undefined || shown?.kind !== 'markdown-preview') return;
+	const source = from === undefined ? undefined : draft.tabs[indexOfTab(draft, from)];
+	const place: FileTabPlace = source ?? tab;
 	const { locked, resource } = input;
-	if (shown.locked === locked && shown.resource.path === resource.path) return;
-	const changedId = fileTabId(input);
+	if (
+		shown.locked === locked &&
+		shown.resource.path === resource.path &&
+		place.machine === tab.machine &&
+		place.terminal === tab.terminal
+	) {
+		return;
+	}
+	const changedId = fileTabId(input, place.machine);
 	if (changedId !== id) remove(draft, changedId, true);
-	renew(draft, indexOfTab(draft, id), changedId, input);
+	const { machine, terminal } = place;
+	renew(draft, indexOfTab(draft, id), changedId, input, { machine, terminal });
 }
 
 function replaceDiff(draft: FileTabsDraft, id: string, input: FileTabChange): void {
-	if (draft.tabs[indexOfTab(draft, id)]?.input.kind !== 'change') return;
-	const replacedId = fileTabId(input);
+	const tab = draft.tabs[indexOfTab(draft, id)];
+	if (tab?.input.kind !== 'change') return;
+	const replacedId = fileTabId(input, tab.machine);
 	forget(draft, replacedId);
 	if (replacedId !== id) remove(draft, replacedId, true);
 	renew(draft, indexOfTab(draft, id), replacedId, input);
@@ -843,7 +912,8 @@ function retarget(draft: FileTabsDraft, moves: readonly FileTabRetarget[]): void
 		const index = indexOfTab(draft, moved.id);
 		const tab = draft.tabs[index];
 		if (!opened.has(moved.id) || tab === undefined || !isRetargetable(tab.input)) continue;
-		const id = fileTabId(moved.input);
+		// A file moves on its own machine.
+		const id = fileTabId(moved.input, tab.machine);
 		const samePath =
 			(tab.input.kind === 'file' || tab.input.kind === 'search-file') &&
 			tab.input.resource.path === moved.input.resource.path;
@@ -880,7 +950,7 @@ export function unsavedFileTabs(
 		if (!tab.unsaved || !ids.includes(tab.id)) return false;
 		const text = changedText(tab.input);
 		if (text === null) return true;
-		const id = fileTabId(text);
+		const id = fileTabId(text, tab.machine);
 		if (openIds.has(id) || asked.has(id)) return false;
 		asked.add(id);
 		return true;
@@ -923,6 +993,7 @@ function reopen(draft: FileTabsDraft): void {
 			editor: entry.editor,
 			index: fits ? entry.index : null,
 			pinned: true,
+			machine: entry.machine,
 			sticky: entry.sticky,
 			terminal: entry.terminal,
 		});
@@ -939,18 +1010,19 @@ function restore(
 		editor,
 		index,
 		input,
+		machine,
 		sticky,
 		terminal,
 	}: Extract<FileTabsEvent, { type: 'tab-restored' }>,
 ): void {
-	const id = fileTabId(input);
+	const id = fileTabId(input, machine);
 	const openIndex = indexOfTab(draft, id);
 	const existing = draft.tabs[openIndex];
 	if (existing === undefined) {
 		forget(draft, id);
 		const { stickyCount } = draft;
 		const at = sticky ? Math.min(index, stickyCount) : Math.max(index, stickyCount);
-		insert(draft, at, { deleted: false, editor, id, input, terminal, unsaved: true });
+		insert(draft, at, { deleted: false, editor, id, input, machine, terminal, unsaved: true });
 		if (sticky) draft.stickyCount += 1;
 	} else if (editor !== undefined && existing.editor === undefined) {
 		draft.tabs[openIndex] = { ...existing, editor };
@@ -985,7 +1057,7 @@ function decide(
 function closeWithNewFiles(draft: FileTabsDraft): void {
 	const ids = new Set(draft.tabs.map((tab) => tab.id));
 	const gone = (side: FileTabSide | null): boolean =>
-		side?.kind === 'untitled' && !ids.has(fileTabId(side));
+		side?.kind === 'untitled' && !ids.has(fileTabId(side, undefined));
 	const closing = draft.tabs.filter(
 		({ input }) => input.kind === 'change' && (gone(input.left) || gone(input.right)),
 	);
@@ -1002,7 +1074,8 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 	switch (event.type) {
 		case 'file-opened':
 			open(draft, event.input, {
-				index: indexBefore(draft, event.before, fileTabId(event.input)),
+				index: indexBefore(draft, event.before, fileTabId(event.input, event.machine)),
+				machine: event.machine,
 				pinned: !event.preview,
 				sticky: false,
 				terminal: event.terminal,
@@ -1019,7 +1092,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			break;
 		}
 		case 'markdown-preview-changed':
-			changeMarkdownPreview(draft, event.id, event.input);
+			changeMarkdownPreview(draft, event.id, event.input, event.from);
 			break;
 		case 'reopen-requested':
 			reopen(draft);
@@ -1113,6 +1186,8 @@ interface FileTabSnapshot {
 	/** The editor the person chose for its file; absent for the one the file's name opens in. */
 	readonly editor?: FileTabChosenEditor | undefined;
 	readonly input: FileTabRestorableInput;
+	/** The machine of its files where that is not the Workspace's. */
+	readonly machine?: string | undefined;
 	/** The terminal whose files it shows; absent for the Workspace's own. */
 	readonly terminal?: string | undefined;
 }
@@ -1165,9 +1240,9 @@ function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
  */
 export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapshot | null {
 	const snapshots = new Map<string, FileTabSnapshot>();
-	for (const { editor, id, input, terminal } of tabs.tabs) {
+	for (const { editor, id, input, machine, terminal } of tabs.tabs) {
 		const restorable = restorableInput(input);
-		if (restorable !== null) snapshots.set(id, { editor, input: restorable, terminal });
+		if (restorable !== null) snapshots.set(id, { editor, input: restorable, machine, terminal });
 	}
 	const kept = new Set(tabs.recent.filter((id) => snapshots.has(id)).slice(0, limit));
 	const row = tabs.tabs.flatMap(({ id }) => {
@@ -1192,11 +1267,12 @@ export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapsho
  */
 export function restoreFileTabs(snapshot: FileTabsSnapshot): FileTabs | null {
 	const tabs = snapshot.tabs.map(
-		({ editor, input, terminal }): FileTab => ({
+		({ editor, input, machine, terminal }): FileTab => ({
 			deleted: false,
 			editor,
-			id: fileTabId(input),
+			id: fileTabId(input, machine),
 			input,
+			machine,
 			terminal,
 			unsaved: false,
 		}),

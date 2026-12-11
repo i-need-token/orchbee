@@ -88,14 +88,23 @@ export function registerWorkbenchFileHistoryActions({
 	workspaceId,
 }: RegisterWorkbenchFileHistoryActionsOptions): readonly ActionDisposable[] {
 	const { history, openings, state } = store;
-	const show = ({ id, input, selection }: FileHistoryPlace): ActionResult<void> => {
+	const show = ({
+		id,
+		input,
+		machine,
+		selection,
+		terminal,
+	}: FileHistoryPlace): ActionResult<void> => {
 		// A selection was one of the file's text, whatever its tab shows by now.
 		if (selection !== null) {
-			openings.note(input, { editor: 'text-editor', keepView: true, selection });
+			openings.note(input, machine, { editor: 'text-editor', keepView: true, selection });
 		}
 		const isOpen = state.getState().tabs.tabs.some((tab) => tab.id === id);
+		// A tab that closed opens again where it read its files.
 		dispatch(
-			isOpen ? { id, type: 'tab-activated' } : { input, preview: true, type: 'file-opened' },
+			isOpen
+				? { id, type: 'tab-activated' }
+				: { input, machine, preview: true, terminal, type: 'file-opened' },
 		);
 		fileOpened();
 		focusOverlay(true);

@@ -6,8 +6,12 @@ import type { FileTabInput } from '../file-tab-inputs';
 export interface FileTabPlace {
 	readonly id: string;
 	readonly input: FileTabInput;
+	/** The machine of its tab's files where that is not the Workspace's. */
+	readonly machine?: string | undefined;
 	/** Null for a tab without a text editor, and for one whose editor does not show yet. */
 	readonly selection: FileTextRange | null;
+	/** The terminal whose files its tab showed; absent for the Workspace's own. */
+	readonly terminal?: string | undefined;
 }
 
 /** How many places VS Code's editor history keeps, dropping the oldest first. */

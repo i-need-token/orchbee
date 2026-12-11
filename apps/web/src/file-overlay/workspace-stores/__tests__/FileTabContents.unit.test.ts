@@ -251,7 +251,7 @@ describe('FileTabContents', () => {
 		before.edits = heldText('edited');
 		before.settle({ deleted: false, kind: 'text', unsaved: true });
 
-		contents.retarget([{ from: '/w/a', to: '/w/b' }], RULES);
+		contents.retarget([{ from: '/w/a', to: '/w/b' }], RULES, undefined);
 		expect(row().at(1)).toEqual({ id: 'file:/w/b', unsaved: true });
 		documents.get('/w/b')?.settle({ kind: 'error' });
 		expect(documents.get('/w/b')?.restored).toEqual([before.edits]);
@@ -277,7 +277,7 @@ describe('FileTabContents', () => {
 		]);
 		expect(store.state.getState().tabs.activeId).toBe(comparison);
 
-		contents.retarget([{ from: '/w/left', to: '/w/moved' }], RULES);
+		contents.retarget([{ from: '/w/left', to: '/w/moved' }], RULES, undefined);
 		store.dispatch({ ids: [comparison], type: 'tabs-discarded' });
 		expect(row()).toEqual([
 			{ id: 'file:/w/a', unsaved: true },
@@ -322,7 +322,7 @@ describe('FileTabContents', () => {
 		before.settle({ deleted: false, kind: 'text', unsaved: true });
 		left.set('/w/a', VIEW_STATE);
 
-		contents.retarget([{ from: '/w/a', to: '/w/b' }], RULES);
+		contents.retarget([{ from: '/w/a', to: '/w/b' }], RULES, undefined);
 		expect(contents.heldEdits('file:/w/b')).toMatchObject({
 			text: before.edits,
 			viewState: VIEW_STATE,
@@ -349,7 +349,7 @@ describe('FileTabContents', () => {
 		results.edits = heldText('# Query: a');
 		results.settle({ deleted: false, kind: 'text', unsaved: true });
 
-		contents.retarget([{ from: '/w/a.code-search', to: '/w/b.code-search' }], RULES);
+		contents.retarget([{ from: '/w/a.code-search', to: '/w/b.code-search' }], RULES, undefined);
 		expect(row()).toEqual([{ id: 'search-file:/w/b.code-search', unsaved: true }]);
 		expect(documents.get('/w/b.code-search')?.restored).toEqual([results.edits]);
 		expect(searchEditor.results).toBe(documents.get('/w/b.code-search'));

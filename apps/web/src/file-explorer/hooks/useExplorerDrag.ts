@@ -31,6 +31,8 @@ interface ExplorerDragOptions {
 	/** Which platform's key makes a drop copy: Option on a Mac, Ctrl elsewhere. */
 	readonly platform: KeyboardShortcutPlatform;
 	readonly state: ExplorerTreeState;
+	/** The terminal, by its Presentation, whose files the tree shows; null for its Workspace's own. */
+	readonly terminal: string | null;
 	readonly workspaceId: string;
 }
 
@@ -52,6 +54,7 @@ export function useExplorerDrag({
 	files,
 	platform,
 	state,
+	terminal,
 	workspaceId,
 }: ExplorerDragOptions): VirtualTreeDragAndDrop<string, ExplorerItem> | undefined {
 	const intl = useOrchbeeIntl();
@@ -75,6 +78,7 @@ export function useExplorerDrag({
 				files: items.filter(canOpenExplorerItem).map(({ path }) => ({ path })),
 				paths: items.map((item) => item.path),
 				rules,
+				terminal,
 				workspaceId,
 			};
 			dragged.current = { drag: carried, items };
@@ -101,5 +105,5 @@ export function useExplorerDrag({
 				return explorerDropReaction(items, item, { copies: copies(active), root, rules });
 			},
 		};
-	}, [arrivingPaths, copies, files, intl, itemsOf, root, rules, workspaceId]);
+	}, [arrivingPaths, copies, files, intl, itemsOf, root, rules, terminal, workspaceId]);
 }

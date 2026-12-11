@@ -7,6 +7,7 @@ import {
 	fileTabsWithin,
 	unsavedFileTabsWithin,
 	type FileOverlayStore,
+	type FileTab,
 	type FileTabContents,
 } from '../../file-overlay';
 import {
@@ -21,7 +22,7 @@ import { WorkbenchReplacePreviews } from './WorkbenchReplacePreviews';
 
 type Clipboard = FileBarFileOperations['clipboard'];
 type CopiedFiles = NonNullable<ReturnType<Clipboard['get']>>;
-type MovedFile = Parameters<FileBarFileOperations['tabs']['moved']>[1][number];
+type MovedFile = Parameters<FileBarFileOperations['tabs']['moved']>[2][number];
 
 /** A file operation that runs. */
 interface RunningFileOperation {
@@ -37,6 +38,8 @@ interface WorkbenchFileOperationsOptions {
 	readonly focusWindow: () => void;
 	/** The Client's file sessions, which an undo holds while it runs; null without a file backend. */
 	readonly sessions: FileSessionRegistry | null;
+	/** The machine a Workspace's tabs of the files on a machine name: none for the Workspace's own. */
+	readonly tabMachine: (workspaceId: string, machine: string) => string | undefined;
 	/** A Workspace's overlay tabs. */
 	readonly tabsOf: (workspaceId: string) => WorkbenchWorkspaceTabs;
 }
@@ -51,13 +54,16 @@ function makeWay(
 	contents: FileTabContents | null,
 	move: MovedFile,
 	rules: FilePathRules,
+	machine: string | undefined,
 ): void {
 	if (move.replaced === undefined) return;
-	const open = tabs.store.state.getState().tabs.tabs;
-	const moving = new Set(fileTabMoves(open, [move], rules).map(({ input }) => fileTabId(input)));
+	const open = tabs.store.state.getState().tabs.tabs.filter((tab) => tab.machine === machine);
+	const moving = new Set(
+		fileTabMoves(open, [move], rules).map(({ input }) => fileTabId(input, machine)),
+	);
 	// The unsaved edits of a change go to its file's own tab.
 	for (const { file, tab } of fileChangesMoved(open, [move], rules)) {
-		if (tab.unsaved && file !== null) moving.add(fileTabId(file));
+		if (tab.unsaved && file !== null) moving.add(fileTabId(file, machine));
 	}
 	const closing: string[] = [];
 	for (const tab of fileTabsWithin(open, [move.to], rules)) {
@@ -102,10 +108,10 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 	};
 
 	readonly tabs: FileBarFileOperations['tabs'] = {
-		deleted: (workspaceId, paths, rules) => {
+		deleted: (workspaceId, on, paths, rules) => {
 			const tabs = this.#options.tabsOf(workspaceId);
-			const open = tabs.store.state.getState().tabs.tabs;
-			tabs.store.history.deleted(paths, rules);
+			const open = this.tabsOn(workspaceId, on);
+			tabs.store.history.deleted(paths, rules, this.#options.tabMachine(workspaceId, on));
 			const closing = fileTabsWithin(open, paths, rules);
 			if (closing.length === 0) return;
 			// A comparison that goes with the file on its left leaves the edits of the one on its right.
@@ -117,27 +123,28 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 			);
 			tabs.dispatch({ ids: closing.map((tab) => tab.id), type: 'tabs-discarded' });
 		},
-		moved: (workspaceId, moves, rules) => {
+		moved: (workspaceId, on, moves, rules) => {
 			const tabs = this.#options.tabsOf(workspaceId);
+			const machine = this.#options.tabMachine(workspaceId, on);
+			const onMachine = (): readonly FileTab[] => this.tabsOn(workspaceId, on);
 			// The content follows the tabs and carries their unsaved edits; without it they hold none.
 			const contents = this.#options.contentsOf(workspaceId, tabs.store);
-			tabs.store.history.moved(moves, rules);
-			for (const move of moves) makeWay(tabs, contents, move, rules);
-			const changes = fileChangesMoved(tabs.store.state.getState().tabs.tabs, moves, rules);
+			tabs.store.history.moved(moves, rules, machine);
+			for (const move of moves) makeWay(tabs, contents, move, rules, machine);
+			const changes = fileChangesMoved(onMachine(), moves, rules);
 			if (contents !== null) {
-				contents.retarget(moves, rules);
+				contents.retarget(moves, rules, machine);
 			} else {
-				const retargeted = fileTabMoves(tabs.store.state.getState().tabs.tabs, moves, rules);
+				const retargeted = fileTabMoves(onMachine(), moves, rules);
 				if (retargeted.length > 0) tabs.dispatch({ moves: retargeted, type: 'tabs-retargeted' });
 			}
 			if (changes.length > 0) {
 				tabs.dispatch({ ids: changes.map(({ tab }) => tab.id), type: 'tabs-discarded' });
 			}
 		},
-		unsaved: (workspaceId, paths, rules) => {
-			const { tabs } = this.#options.tabsOf(workspaceId).store.state.getState().tabs;
+		unsaved: (workspaceId, on, paths, rules) => {
 			const files = new Map<string, string>();
-			for (const tab of unsavedFileTabsWithin(tabs, paths, rules)) {
+			for (const tab of unsavedFileTabsWithin(this.tabsOn(workspaceId, on), paths, rules)) {
 				const path = fileTabPath(tab.input);
 				files.set(filePathKey(path, rules), path);
 			}
@@ -148,6 +155,13 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 	constructor(options: WorkbenchFileOperationsOptions) {
 		this.focusWindow = options.focusWindow;
 		this.#options = options;
+	}
+
+	/** A Workspace's tabs of the files on a machine, where alone a path names them. */
+	tabsOn(workspaceId: string, machine: string): readonly FileTab[] {
+		const on = this.#options.tabMachine(workspaceId, machine);
+		const { tabs } = this.#options.tabsOf(workspaceId).store.state.getState().tabs;
+		return tabs.filter((tab) => tab.machine === on);
 	}
 
 	/** Hears each operation that begins or ends; bound. */

@@ -221,7 +221,7 @@ export function useDiffActions({
 	/** The side in a tab of its own, as a preview: a new file's, whose tab stays open, its own. */
 	const openSide = (side: FileTabSide): void => {
 		if (side.kind === 'untitled') {
-			commands.selectTab(fileTabId(side), 'keyboard');
+			commands.selectTab(fileTabId(side, undefined), 'keyboard');
 			return;
 		}
 		const { resource } = side;
@@ -238,7 +238,7 @@ export function useDiffActions({
 					};
 		actionRuntime.execute(
 			FILE_OVERLAY_ACTION_IDS.openFile,
-			{ ...opened, focus: true, preview: true, workspaceId },
+			{ ...opened, focus: true, from: tabId, preview: true, workspaceId },
 			{ scope: actionScope, source: 'button' },
 		);
 	};

@@ -223,7 +223,7 @@ export function SearchView({
 		state,
 		terminals,
 	});
-	const dragAndDrop = useSearchDrag(rules, session?.workspaceId ?? null);
+	const dragAndDrop = useSearchDrag(rules, session);
 	const menu = useSearchMenu({
 		actions,
 		report: reportActionOutcome,

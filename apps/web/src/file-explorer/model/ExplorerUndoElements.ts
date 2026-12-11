@@ -117,7 +117,8 @@ export class ExplorerUndoElements {
 			undo: (signal) =>
 				this.#held(async (mutations) => {
 					const { error } = await discardFiles(mutations, [path], false, signal);
-					if (error === null) operations.tabs.deleted(workspaceId, [path], rules);
+					if (error === null)
+						operations.tabs.deleted(workspaceId, this.#context.machine, [path], rules);
 					this.#context.settleLater(parents);
 					return error;
 				}),
@@ -183,7 +184,7 @@ export class ExplorerUndoElements {
 					const discarded = await discardFiles(mutations, paths, true, signal);
 					if (discarded.error === null) {
 						stashes = discarded.stashes;
-						operations.tabs.deleted(workspaceId, paths, rules);
+						operations.tabs.deleted(workspaceId, this.#context.machine, paths, rules);
 					}
 					this.#context.settleLater(parents());
 					return discarded.error;
@@ -216,7 +217,7 @@ export class ExplorerUndoElements {
 					const discarded = await discardFiles(mutations, paths, true, signal);
 					if (discarded.error === null) {
 						stashes = discarded.stashes;
-						operations.tabs.deleted(workspaceId, paths, rules);
+						operations.tabs.deleted(workspaceId, this.#context.machine, paths, rules);
 					}
 					this.#context.settleLater(parents);
 					return discarded.error;
@@ -242,7 +243,7 @@ export class ExplorerUndoElements {
 				this.#held(async (mutations) => {
 					const removal = await removeFiles(mutations, deletion, signal);
 					if (removal.deleted.length > 0) {
-						operations.tabs.deleted(workspaceId, removal.deleted, rules);
+						operations.tabs.deleted(workspaceId, this.#context.machine, removal.deleted, rules);
 					}
 					this.#context.settleLater(parents);
 					if (removal.failure !== null) return removal.failure.error;
@@ -284,7 +285,7 @@ export class ExplorerUndoElements {
 			for (const { from, to } of moves) {
 				const result = await mutations.rename({ from, requestId: mutationRequestId(), to }, signal);
 				if (result.kind === 'error') return result.error;
-				operations.tabs.moved(workspaceId, [{ from, to }], rules);
+				operations.tabs.moved(workspaceId, this.#context.machine, [{ from, to }], rules);
 			}
 			return null;
 		} finally {

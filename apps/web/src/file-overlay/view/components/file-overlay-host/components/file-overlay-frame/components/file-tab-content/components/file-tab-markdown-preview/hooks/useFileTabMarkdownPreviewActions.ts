@@ -87,20 +87,21 @@ export function useFileTabMarkdownPreviewActions({
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const preview = input.kind === 'markdown-preview' ? input : null;
 	const openSource = (selection?: FileTextRange): void => {
+		const machine = contents.machineOf(tabId);
 		if (preview === null) {
-			if (selection !== undefined) contents.store.openings.note(input, { selection });
+			if (selection !== undefined) contents.store.openings.note(input, machine, { selection });
 			contents.showMarkdownPreview(tabId, false);
 			focusRequest.ask();
 			return;
 		}
 		const { resource } = preview;
 		// The file's own tab may show its preview, which the person asks the text of.
-		contents.showMarkdownPreview(fileTabId({ kind: 'file', resource }), false);
+		contents.showMarkdownPreview(fileTabId({ kind: 'file', resource }, machine), false);
 		const invocation = { scope: actionScope, source: 'programmatic' } as const;
 		reportActionOutcome(invocation.source, () =>
 			actionRuntime.execute(
 				FILE_OVERLAY_ACTION_IDS.openFile,
-				{ focus: true, preview: true, resource, selection, workspaceId },
+				{ focus: true, from: tabId, preview: true, resource, selection, workspaceId },
 				invocation,
 			),
 		);

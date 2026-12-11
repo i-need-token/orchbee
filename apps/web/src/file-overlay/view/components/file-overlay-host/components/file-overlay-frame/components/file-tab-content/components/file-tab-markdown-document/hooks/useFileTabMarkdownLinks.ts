@@ -66,11 +66,10 @@ export function useFileTabMarkdownLinks({
 	// A link names a file among the tab's own files, of its Workspace or of its terminal.
 	const openFile = (input: Readonly<Record<string, unknown>>): void => {
 		const invocation = { scope: actionScope, source: 'pointer' } as const;
-		const terminal = contents.terminalOf(tabId);
 		reportActionOutcome(invocation.source, () =>
 			actionRuntime.execute(
 				FILE_OVERLAY_ACTION_IDS.openFile,
-				{ focus: true, preview: true, terminal, workspaceId, ...input },
+				{ focus: true, from: tabId, preview: true, workspaceId, ...input },
 				invocation,
 			),
 		);
@@ -95,7 +94,8 @@ export function useFileTabMarkdownLinks({
 			openFile({ asMarkdownPreview, grant, resource: file });
 		} else {
 			const input = { ...preview, resource: file };
-			contents.store.openings.note(input, { grant, markdownPreview: { fragment } });
+			const machine = contents.machineOf(tabId);
+			contents.store.openings.note(input, machine, { grant, markdownPreview: { fragment } });
 			// The keys a link of this document holds go with it.
 			const keepKeys = hasFocus();
 			dispatch({ id: tabId, input, type: 'markdown-preview-changed' });

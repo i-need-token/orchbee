@@ -97,7 +97,7 @@ export function useWorkbenchSearchUndo({
 			// A search editor's Undo takes back its results, not its file's text.
 			if (file === null || tab?.input.kind === 'search-file') return null;
 			const { key } = file.resource;
-			const state = contents.fileDocument(key)?.getState();
+			const state = contents.fileDocument(key, tab?.machine)?.getState();
 			if (state?.kind !== 'text') return null;
 			const element = stack.newest(key);
 			if (!(element instanceof TextSearchReplaceUndo)) return null;

@@ -14,7 +14,7 @@ import {
 	type WorkbenchReopenedTab,
 } from './registerWorkbenchReopenWithAction';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
-import { WorkbenchFileComparisons } from './WorkbenchFileComparisons';
+import { WorkbenchFileComparisons, type WorkbenchComparedFile } from './WorkbenchFileComparisons';
 
 interface UseWorkbenchFileEditorsOptions {
 	readonly actionScope: ActionScope;
@@ -25,9 +25,18 @@ interface UseWorkbenchFileEditorsOptions {
 		'openFile' | 'typedRuntime' | 'workspaceTabs'
 	>;
 	/** Asks about a file's unsaved text before an editor without it shows the file; whether it may. */
-	readonly leaveText: (workspaceId: string, resource: FileResource) => Promise<boolean>;
+	readonly leaveText: (
+		workspaceId: string,
+		machine: string | undefined,
+		resource: FileResource,
+	) => Promise<boolean>;
 	/** Where Open With and Reopen Editor With list the editors. */
 	readonly quickInput: WorkbenchQuickInputSessions;
+	/**
+	 * The machine a Workspace's tabs of a terminal's files, by its Presentation, or of its own for
+	 * none, name where that is not the Workspace's.
+	 */
+	readonly tabMachine: (workspaceId: string, terminal: string | null) => string | undefined;
 	readonly workspaceId: string | null;
 }
 
@@ -55,6 +64,7 @@ export function useWorkbenchFileEditors({
 	fileOverlay,
 	leaveText,
 	quickInput,
+	tabMachine,
 	workspaceId,
 }: UseWorkbenchFileEditorsOptions): FileBarFileEditors {
 	const intl = useOrchbeeIntl();
@@ -66,55 +76,69 @@ export function useWorkbenchFileEditors({
 	const [comparisons] = React.useState(
 		() => new WorkbenchFileComparisons({ openFile, readIntl, tabsOf }),
 	);
-	const pickEditor = useMemoizedFn((id: string, resource: FileResource, signal: AbortSignal) => {
-		const { store } = tabsOf(id);
-		// VS Code's active editor of a file is the first of its group that shows the file itself.
-		const shown = store.state
-			.getState()
-			.tabs.tabs.find(
-				({ input }) =>
-					(input.kind === 'file' || input.kind === 'search-file') &&
-					input.resource.key === resource.key,
-			);
-		return pickFileEditor({
-			activeEditor: shown === undefined ? null : (contentsOf(id, store)?.editorOf(shown) ?? null),
-			intl,
-			path: resource.path,
-			quickInput,
-			signal,
-		});
-	});
+	const pickEditor = useMemoizedFn(
+		(id: string, resource: FileResource, machine: string | undefined, signal: AbortSignal) => {
+			const { store } = tabsOf(id);
+			// VS Code's active editor of a file is the first of its group that shows the file itself.
+			const shown = store.state
+				.getState()
+				.tabs.tabs.find(
+					({ input, machine: on }) =>
+						(input.kind === 'file' || input.kind === 'search-file') &&
+						input.resource.key === resource.key &&
+						on === machine,
+				);
+			return pickFileEditor({
+				activeEditor: shown === undefined ? null : (contentsOf(id, store)?.editorOf(shown) ?? null),
+				intl,
+				path: resource.path,
+				quickInput,
+				signal,
+			});
+		},
+	);
 	/**
 	 * Whether a file's tab may show the editor: the image holds no text, so unsaved text is saved or let
 	 * go first, as VS Code asks before it closes the text editor it replaces, which it shows meanwhile.
 	 */
 	const mayShow = useMemoizedFn(
-		async (id: string, resource: FileResource, editor: PickedEditor): Promise<boolean> => {
+		async (
+			id: string,
+			resource: FileResource,
+			machine: string | undefined,
+			editor: PickedEditor,
+		): Promise<boolean> => {
 			if (editor !== 'image-preview') return true;
 			const { dispatch, store } = tabsOf(id);
 			const { tabs } = store.state.getState().tabs;
 			const own = tabs.find(
-				({ input }) => input.kind === 'file' && input.resource.key === resource.key,
+				(tab) =>
+					tab.input.kind === 'file' &&
+					tab.input.resource.key === resource.key &&
+					tab.machine === machine,
 			);
 			const text = own === undefined ? null : contentsOf(id, store)?.textDocument(own.id);
 			const state = text?.getState();
 			if (own === undefined || state?.kind !== 'text' || !state.unsaved) return true;
 			dispatch({ id: own.id, type: 'tab-activated' });
-			return leaveText(id, resource);
+			return leaveText(id, machine, resource);
 		},
 	);
-	const openWith = useMemoizedFn(async (...[context, id, resource]: OpenWith) => {
-		const picked = await pickEditor(id, resource, context.signal);
+	const openWith = useMemoizedFn(async (...[context, place, resource]: OpenWith) => {
+		const { terminal, workspaceId: id } = place;
+		const machine = tabMachine(id, terminal);
+		const picked = await pickEditor(id, resource, machine, context.signal);
 		if (picked === null) return CANCELLED;
 		context.markCommitted();
 		const { editor, inBackground } = picked;
-		if (!(await mayShow(id, resource, editor))) return CANCELLED;
+		if (!(await mayShow(id, resource, machine, editor))) return CANCELLED;
 		return openFile(
 			{
 				...shownIn(editor),
 				focus: !inBackground,
 				preview: true,
 				resource,
+				terminal,
 				workspaceId: id,
 			},
 			{ scope: actionScope, source: 'programmatic' },
@@ -133,7 +157,7 @@ export function useWorkbenchFileEditors({
 			}[] = [];
 			for (const tab of tabs) {
 				// VS Code asks for each tab in turn, and reopens none once a pick is cancelled.
-				const picked = await pickEditor(id, tab.input.resource, signal);
+				const picked = await pickEditor(id, tab.input.resource, tab.machine, signal);
 				if (picked === null) return CANCELLED;
 				// The first shows in the end, as VS Code shows it.
 				reopened.unshift({ editor: picked.editor, tab });
@@ -145,12 +169,14 @@ export function useWorkbenchFileEditors({
 			for (const { editor, tab } of reopened) {
 				const { kind, resource } = tab.input;
 				// VS Code reopens no more of them once its question about one is cancelled.
-				if (!(await mayShow(id, resource, editor))) return CANCELLED;
+				if (!(await mayShow(id, resource, tab.machine, editor))) return CANCELLED;
 				result = await openFile(
 					{
 						...shownIn(editor),
 						before: tab.id,
 						focus: true,
+						// It shows its file where it read it.
+						from: tab.id,
 						// VS Code keeps the tab unless it was an active preview.
 						preview: tab.id === activeId && tab.id === previewId,
 						resource,
@@ -189,24 +215,35 @@ export function useWorkbenchFileEditors({
 	}, [actionScope, comparisons, reopenWith, tabsOf, typedRuntime, workspaceId]);
 	return React.useMemo<FileBarFileEditors>(() => {
 		const invocation = { scope: actionScope, source: 'programmatic' } as const;
+		// The Explorer's files compare where it reads them.
+		const compared = (
+			{ terminal, workspaceId: id }: Parameters<FileBarFileEditors['hasChosen']>[0],
+			resource: FileResource,
+		): WorkbenchComparedFile => ({
+			machine: tabMachine(id, terminal),
+			side: { kind: 'file', resource },
+			terminal: terminal ?? undefined,
+		});
 		return {
-			chooseToCompare: (id, resource) =>
-				comparisons.choose(id, { side: { kind: 'file', resource } }),
-			compare: (id, left, right) =>
+			chooseToCompare: (place, resource) =>
+				comparisons.choose(place.workspaceId, compared(place, resource)),
+			compare: (place, left, right) =>
 				comparisons.compare(
-					id,
-					{ side: { kind: 'file', resource: left } },
-					{ side: { kind: 'file', resource: right } },
+					place.workspaceId,
+					compared(place, left),
+					compared(place, right),
 					invocation,
 				),
-			compareWithChosen: (id, resource) => {
-				const chosen = comparisons.chosen(id);
+			compareWithChosen: (place, resource) => {
+				const file = compared(place, resource);
+				const chosen = comparisons.chosen(place.workspaceId, file);
 				return chosen === null
 					? null
-					: comparisons.compare(id, chosen, { side: { kind: 'file', resource } }, invocation);
+					: comparisons.compare(place.workspaceId, chosen, file, invocation);
 			},
-			hasChosen: (id) => comparisons.chosen(id) !== null,
+			hasChosen: (place, resource) =>
+				comparisons.chosen(place.workspaceId, compared(place, resource)) !== null,
 			openWith,
 		};
-	}, [actionScope, comparisons, openWith]);
+	}, [actionScope, comparisons, openWith, tabMachine]);
 }

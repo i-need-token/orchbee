@@ -162,6 +162,14 @@ interface UseWorkbenchFileOverlayOptions {
 	 * view shows their content, so no tab can have unsaved edits.
 	 */
 	readonly tabContent?: FileTabContentPort | undefined;
+	/**
+	 * The machine a Workspace's tabs of a terminal's files, by its Presentation, or of its own for
+	 * none, name where that is not the Workspace's: a tab is its machine and its file.
+	 */
+	readonly tabMachine: (
+		workspaceId: string,
+		terminal: string | null | undefined,
+	) => string | undefined;
 	/** The active Workspace's terminals, which the terminal area shows; null outside a Workspace. */
 	readonly terminalContext: WorkbenchTerminalContext | null;
 	/** Drops of files on terminals, which the scrim passes to the terminal it covers. */
@@ -234,7 +242,8 @@ export interface WorkbenchFileOverlayView {
 	/**
 	 * Opens a commit's message, what Git ran and wrote, or a search editor in a Workspace's overlay,
 	 * pinned unless a preview is asked for, which leaves an open tab as it is, and with the keys in the
-	 * shown one, as VS Code shows the message Git asks for.
+	 * shown one, as VS Code shows the message Git asks for. A file opens where `place` names, on the
+	 * Workspace's machine and through its own files without one.
 	 */
 	readonly openEditor: (
 		workspaceId: string,
@@ -244,6 +253,7 @@ export interface WorkbenchFileOverlayView {
 			| FileTabSearchEditorInput
 			| FileTabSearchFileInput,
 		preview?: boolean,
+		place?: Pick<FileTab, 'machine' | 'terminal'>,
 	) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
@@ -362,6 +372,7 @@ export function useWorkbenchFileOverlay({
 	storage,
 	supplyFocusRegion,
 	tabContent = NO_TAB_CONTENT,
+	tabMachine,
 	terminalContext,
 	terminalPathDrops,
 	workspaceId,
@@ -707,8 +718,14 @@ export function useWorkbenchFileOverlay({
 		if (focus) overlay?.focus();
 	});
 	const openEditor = useMemoizedFn(
-		(...[id, input, preview]: Parameters<WorkbenchFileOverlayView['openEditor']>) => {
-			workspaceTabs(id).dispatch({ input, preview: preview === true, type: 'file-opened' });
+		(...[id, input, preview, place]: Parameters<WorkbenchFileOverlayView['openEditor']>) => {
+			workspaceTabs(id).dispatch({
+				input,
+				machine: place?.machine,
+				preview: preview === true,
+				terminal: place?.terminal,
+				type: 'file-opened',
+			});
 			if (id !== workspaceId) return;
 			fileOpened();
 			focusOverlay(true);
@@ -783,6 +800,7 @@ export function useWorkbenchFileOverlay({
 				focusOverlay,
 				getState: () => store.state.getState(),
 				localFileHost,
+				machineOfTerminal: (terminal) => tabMachine(workspaceId, terminal),
 				openings: store.openings,
 				previews: registry,
 				quickNavigateKeys,
@@ -823,6 +841,7 @@ export function useWorkbenchFileOverlay({
 		quickNavigateKeys,
 		registry,
 		store,
+		tabMachine,
 		tabPicker,
 		typedRuntime,
 		unsavedLists,

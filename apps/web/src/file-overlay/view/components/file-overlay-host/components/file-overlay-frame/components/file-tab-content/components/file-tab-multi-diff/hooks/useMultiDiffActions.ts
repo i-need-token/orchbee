@@ -112,6 +112,7 @@ interface MultiDiffFileActions {
 export function useMultiDiffActions(
 	handle: CodeEditorMultiDiffHandle | null,
 	list: FileTabChangeList,
+	tabId: string,
 ): MultiDiffFileActions {
 	const intl = useOrchbeeIntl();
 	const changes = useFileOverlayHostChanges();
@@ -254,6 +255,7 @@ export function useMultiDiffActions(
 				}),
 			},
 			focus: true,
+			from: tabId,
 			preview: false,
 			workspaceId,
 		};
@@ -279,6 +281,7 @@ export function useMultiDiffActions(
 				const input = {
 					...opened,
 					focus: true,
+					from: tabId,
 					preview: true,
 					selection: selection ?? undefined,
 					workspaceId,
@@ -302,6 +305,16 @@ export function useMultiDiffActions(
 			},
 			openFile,
 		];
-	}, [actionRuntime, actionScope, command, group, intl, listed, reportActionOutcome, workspaceId]);
+	}, [
+		actionRuntime,
+		actionScope,
+		command,
+		group,
+		intl,
+		listed,
+		reportActionOutcome,
+		tabId,
+		workspaceId,
+	]);
 	return { actions, openDiff };
 }

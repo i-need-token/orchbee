@@ -189,11 +189,15 @@ export function useWorkbenchQuickOpen({
 				return undefined;
 		}
 	});
+	// Of the files of the Workspace's machine, which Quick Open lists.
 	const unsaved = useMemoizedFn((id: string, resource: FileResource) =>
 		workspaceTabs(id)
 			.store.state.getState()
 			.tabs.tabs.some(
-				(tab) => tab.unsaved && fileTabFile(tab.input)?.resource.key === resource.key,
+				(tab) =>
+					tab.unsaved &&
+					tab.machine === undefined &&
+					fileTabFile(tab.input)?.resource.key === resource.key,
 			),
 	);
 	const quickOpen = React.useMemo(
@@ -236,7 +240,10 @@ export function useWorkbenchQuickOpen({
 		const { state } = workspaceTabs(workspaceId).store;
 		const recordActive = (): void => {
 			const { tabs } = state.getState();
-			const input = tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input;
+			const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
+			// Quick Open opens the files of the Workspace's machine, where alone their paths name them.
+			if (active?.machine !== undefined) return;
+			const input = active?.input;
 			if (input?.kind === 'file' || input?.kind === 'search-file') {
 				quickOpen.record(workspaceId, input.resource);
 			}

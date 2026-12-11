@@ -165,7 +165,7 @@ export class LocalHistoryCommands {
 			});
 			return UNCHANGED;
 		}
-		await tabs.reload(workspaceId, resource);
+		await tabs.reload(workspaceId, session.machine, resource);
 		await this.#open({ focus: true, preview: true, resource, terminal, workspaceId });
 		tabs.closeEntries(workspaceId, resource, [entry]);
 		return COMPLETED;

@@ -139,11 +139,21 @@ export interface SourceControlQuickInput {
 
 /** The text of a Workspace's files that is not on disk, which a stash leaves out. */
 export interface SourceControlUnsavedFiles {
-	/** The files below this folder with unsaved text, new files without one apart. */
-	list(workspaceId: string, folder: string, rules: FilePathRules): readonly string[];
+	/**
+	 * The files below this folder on the session's machine with unsaved text in its Workspace's tabs,
+	 * new files without one apart.
+	 */
+	list(session: SourceControlFilesPlace, folder: string, rules: FilePathRules): readonly string[];
 	/** Saves these files; one that cannot be saved tells so and keeps its text. */
-	save(workspaceId: string, paths: readonly string[], rules: FilePathRules): Promise<void>;
+	save(
+		session: SourceControlFilesPlace,
+		paths: readonly string[],
+		rules: FilePathRules,
+	): Promise<void>;
 }
+
+/** The Workspace whose tabs hold the files, and the machine they are on. */
+type SourceControlFilesPlace = Pick<FileWorkspaceSession, 'machine' | 'workspaceId'>;
 
 /** The overlay's text editors, where Add to .gitignore writes, as VS Code's Git edits the document it shows. */
 export interface SourceControlTextFiles {

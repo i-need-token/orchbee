@@ -1,6 +1,7 @@
 import {
 	fileTabId,
 	type FileOverlayStore,
+	type FileTab,
 	type FileTabCommitMessageInput,
 } from '../../file-overlay';
 import {
@@ -13,9 +14,18 @@ import {
 } from '../../file-session';
 
 interface WorkbenchCommitMessagesOptions {
-	/** Opens a message's tab in its Workspace's overlay, with the keys while the Workspace shows. */
-	readonly open: (workspaceId: string, input: FileTabCommitMessageInput) => void;
+	/**
+	 * Opens a message's tab in its Workspace's overlay, with the keys while the Workspace shows, where
+	 * its session reads its files.
+	 */
+	readonly open: (
+		workspaceId: string,
+		input: FileTabCommitMessageInput,
+		place: Pick<FileTab, 'machine' | 'terminal'>,
+	) => void;
 	readonly storeOf: (workspaceId: string) => FileOverlayStore;
+	/** The machine a Workspace's tabs of the files on a machine name: none for the Workspace's own. */
+	readonly tabMachine: (workspaceId: string, machine: string) => string | undefined;
 }
 
 /** One session's message prompts, while the window follows them. */
@@ -91,9 +101,11 @@ export class WorkbenchCommitMessages {
 			kind: 'commit-message',
 			resource: { key: filePathKey(path, rules), path },
 		} as const;
-		const tabId = fileTabId(input);
+		const machine = this.#options.tabMachine(session.workspaceId, session.machine);
+		const tabId = fileTabId(input, machine);
 		const waiting = tabs.get(tabId) ?? new Set();
-		this.#options.open(session.workspaceId, input);
+		const terminal = session.terminal ?? undefined;
+		this.#options.open(session.workspaceId, input, { machine, terminal });
 		tabs.set(tabId, waiting.add(id));
 		followed.unfollowTabs ??= this.#options
 			.storeOf(session.workspaceId)

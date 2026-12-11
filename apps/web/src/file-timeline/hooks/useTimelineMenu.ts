@@ -43,6 +43,8 @@ function compareSelectedInput(
 	if (left.side === null || right.side === null) return null;
 	const describe = ({ label, timestamp }: TimelineItem): string =>
 		label === '' ? formatTimelineTime(intl, timelineTime(timestamp, Date.now()), 'ago') : label;
+	// The versions are of the files the items' timeline reads, where the comparison reads them too.
+	const { terminal } = left.open({ focus: true, preview: true }) ?? {};
 	return {
 		change: {
 			kind: 'change',
@@ -57,6 +59,7 @@ function compareSelectedInput(
 		},
 		focus: true,
 		preview: true,
+		terminal,
 		workspaceId,
 	};
 }

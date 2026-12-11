@@ -135,6 +135,7 @@ export function FileTabTextEditor({
 					mergeConflicts={mergeConflicts}
 					name={name}
 					resource={resource}
+					tabId={tabId}
 					writable={document.writable}
 				/>
 			)}

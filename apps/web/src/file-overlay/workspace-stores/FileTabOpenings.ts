@@ -58,9 +58,13 @@ export class FileTabOpenings {
 	readonly #selections = new Map<string, FileTabSelection>();
 	#serial = 0;
 
-	/** Notes what an open asks of the tab it opens, before the open reaches the tabs. */
+	/**
+	 * Notes what an open asks of the tab it opens, of `input` on `machine` where that is not the
+	 * Workspace's, before the open reaches the tabs.
+	 */
 	note(
 		input: FileTabInput,
+		machine: string | undefined,
 		{
 			acceptConflicts,
 			cursors,
@@ -71,7 +75,7 @@ export class FileTabOpenings {
 			selection,
 		}: FileTabAsk,
 	): void {
-		const tabId = fileTabId(input);
+		const tabId = fileTabId(input, machine);
 		if (grant !== undefined) this.#grants.set(tabId, grant);
 		if (acceptConflicts !== undefined) this.#conflicts.set(tabId, acceptConflicts);
 		const chosen = markdownPreview === undefined ? editor : 'markdown-preview';
@@ -103,8 +107,8 @@ export class FileTabOpenings {
 	 * destination and its text document reads in the encoding it was written in; null where Save As
 	 * copied an image.
 	 */
-	noteSavedAs(input: FileTabInput, encoding: string | null): void {
-		const tabId = fileTabId(input);
+	noteSavedAs(input: FileTabInput, machine: string | undefined, encoding: string | null): void {
+		const tabId = fileTabId(input, machine);
 		this.#grants.set(tabId, 'save-as');
 		if (encoding !== null) this.#encodings.set(tabId, encoding);
 	}

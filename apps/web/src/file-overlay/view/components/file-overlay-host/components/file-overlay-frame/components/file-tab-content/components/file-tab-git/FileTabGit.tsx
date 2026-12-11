@@ -46,11 +46,11 @@ export function FileTabGit({ quickDiff, resource, tabId }: FileTabGitProps): Rea
 							actionId: FILE_OVERLAY_ACTION_IDS.openFile,
 							icon: 'compare-changes',
 							id: 'git.openChange',
-							input: { change, focus: true, preview: true, workspaceId },
+							input: { change, focus: true, from: tabId, preview: true, workspaceId },
 							label: sourceControlMessages.openChange,
 						},
 					],
-		[change, workspaceId],
+		[change, tabId, workspaceId],
 	);
 	// VS Code's navigation@2.
 	useFileTabTitleButtons(items, 2);
@@ -58,7 +58,7 @@ export function FileTabGit({ quickDiff, resource, tabId }: FileTabGitProps): Rea
 		current: () => true,
 		diff: false,
 		encoding: () => {
-			const state = contents?.fileDocument(resource.key)?.getState();
+			const state = contents?.fileDocument(resource.key, contents.machineOf(tabId))?.getState();
 			if (state?.kind !== 'text') return null;
 			const { bom, encoding } = state.content;
 			return { bom, encoding };

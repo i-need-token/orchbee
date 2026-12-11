@@ -157,14 +157,18 @@ type FileOverlayOpenInput = {
 	 */
 	readonly focus: boolean;
 	/**
+	 * The open tab whose files these are, as what a tab shows opens them: a new tab reads them where
+	 * that one does, in its session and on its machine. It goes ahead of `terminal`.
+	 */
+	readonly from?: string | undefined;
+	/**
 	 * Opens a preview tab, which the next preview open replaces, as a single click in a view does;
 	 * false opens a pinned tab, or pins the file's preview tab.
 	 */
 	readonly preview: boolean;
 	/**
 	 * The terminal whose files these are, by its Presentation, as the File Bar that follows it shows
-	 * them: a new tab reads them on the machine that runs it. Null for the Workspace's own; absent, a
-	 * new tab reads where an open tab of the same file does, else the Workspace's own.
+	 * them: a new tab reads them on the machine that runs it. Null or absent for the Workspace's own.
 	 */
 	readonly terminal?: string | null | undefined;
 	/** The Workspace whose overlay opens the file: the shown one, or the Action does nothing. */
@@ -409,11 +413,12 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 	name: 'FileOverlayOpenInput',
 	parse: (input) => {
 		if (!isRecord(input)) return FAILURE;
-		const { focus, preview, terminal, workspaceId } = input;
+		const { focus, from, preview, terminal, workspaceId } = input;
 		if (!isName(workspaceId) || typeof focus !== 'boolean' || typeof preview !== 'boolean') {
 			return FAILURE;
 		}
 		if (terminal !== undefined && terminal !== null && !isName(terminal)) return FAILURE;
+		if (from !== undefined && !isName(from)) return FAILURE;
 		const { fragment, grant } = input;
 		if (
 			grant !== undefined &&
@@ -430,6 +435,7 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 				data: {
 					focus,
 					fragment,
+					from,
 					grant,
 					markdownPreview: previewed,
 					preview,
@@ -446,7 +452,7 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		if (cursors === null || selection === null) return FAILURE;
 		if (isName(untitled)) {
 			return {
-				data: { cursors, focus, preview, selection, terminal, untitled, workspaceId },
+				data: { cursors, focus, from, preview, selection, terminal, untitled, workspaceId },
 				success: true,
 			};
 		}
@@ -465,6 +471,7 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 					cursors,
 					editor,
 					focus,
+					from,
 					grant,
 					preview,
 					resource,
@@ -479,7 +486,7 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		return opened === null
 			? FAILURE
 			: {
-					data: { change: opened, focus, grant, preview, selection, terminal, workspaceId },
+					data: { change: opened, focus, from, grant, preview, selection, terminal, workspaceId },
 					success: true,
 				};
 	},

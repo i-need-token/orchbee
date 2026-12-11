@@ -356,7 +356,7 @@ export class ExplorerFileCommands {
 			return;
 		}
 		const moves = [{ from: item.path, to }];
-		operations.tabs.moved(workspaceId, moves, rules);
+		operations.tabs.moved(workspaceId, this.#context.machine, moves, rules);
 		stack.push(this.#elements.moved(moves, label, rules));
 		await tree.settleRename(item.path, to);
 	}
@@ -419,7 +419,7 @@ export class ExplorerFileCommands {
 		};
 		const folders = [...targets.keys()];
 		if (copied.cut) {
-			operations.tabs.moved(workspaceId, pasted, rules);
+			operations.tabs.moved(workspaceId, this.#context.machine, pasted, rules);
 			stack.push(this.#elements.moved(pasted, format(fileExplorerMessages.undoMove, label), rules));
 			folders.push(
 				...filePathParents(
@@ -465,7 +465,7 @@ export class ExplorerFileCommands {
 				? format(fileExplorerMessages.deleteMoveToTrash, { os })
 				: format(fileExplorerMessages.deleteConfirm);
 		let confirmed = skipConfirm;
-		const unsaved = operations.tabs.unsaved(workspaceId, paths, rules);
+		const unsaved = operations.tabs.unsaved(workspaceId, this.#context.machine, paths, rules);
 		if (unsaved.length > 0) {
 			// Yes drops the unsaved edits, so Cancel takes the keys.
 			const answer = await this.#context.ask({
@@ -534,7 +534,7 @@ export class ExplorerFileCommands {
 			},
 		);
 		if (removal.deleted.length > 0) {
-			operations.tabs.deleted(workspaceId, removal.deleted, rules);
+			operations.tabs.deleted(workspaceId, this.#context.machine, removal.deleted, rules);
 		}
 		this.#context.settleLater(filePathParents(paths, rules));
 		if (removal.failure === null) {

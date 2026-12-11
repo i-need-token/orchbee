@@ -46,21 +46,21 @@ const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocke
  */
 function comparedFile(tab: FileTab | undefined): WorkbenchComparedFile | null {
 	if (tab === undefined) return null;
-	const { input } = tab;
+	const { input, machine, terminal } = tab;
+	// It compares where its tab reads its files.
+	const place = { grant: 'quick-open', machine, terminal } as const;
 	switch (input.kind) {
 		case 'change': {
 			const { right } = input;
-			return right.kind === 'file' ||
-				right.kind === 'git' ||
-				right.kind === 'history' ||
-				right.kind === 'untitled'
-				? { grant: 'quick-open', side: right }
+			if (right.kind === 'untitled') return { grant: 'quick-open', side: right };
+			return right.kind === 'file' || right.kind === 'git' || right.kind === 'history'
+				? { ...place, side: right }
 				: null;
 		}
 		case 'commit-message':
 		case 'file':
 		case 'search-file':
-			return { grant: 'quick-open', side: { kind: 'file', resource: input.resource } };
+			return { ...place, side: { kind: 'file', resource: input.resource } };
 		case 'untitled':
 			return { side: input };
 		case 'commit-diff':
@@ -109,14 +109,14 @@ export function registerWorkbenchFileComparisonActions({
 		const [left, right] = actedFileTabs(tabs(), workspaceId, input).map((tab) =>
 			tab.input.kind === 'change' ? null : comparedFile(tab),
 		);
-		return left && right ? [left, right] : null;
+		return left && right && comparisons.canCompare(left, right) ? [left, right] : null;
 	};
 	const register = (
 		id:
 			| typeof WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected
 			| typeof WORKBENCH_ACTION_IDS.selectFileOverlayTabForCompare,
 		title: ActionMessageDescriptor,
-		offered: () => boolean,
+		offered: (file: WorkbenchComparedFile) => boolean,
 		run: (
 			context: ActionExecutionContext,
 			file: WorkbenchComparedFile,
@@ -127,10 +127,11 @@ export function registerWorkbenchFileComparisonActions({
 			defineAction({
 				category: FILE_CATEGORY,
 				execution,
-				getAvailability: ({ source }, input) =>
-					source === 'command-surface' || !offered() || isOfPair(input) || fileOf(input) === null
-						? HIDDEN
-						: ENABLED,
+				getAvailability: ({ source }, input) => {
+					if (source === 'command-surface' || isOfPair(input)) return HIDDEN;
+					const file = fileOf(input);
+					return file === null || !offered(file) ? HIDDEN : ENABLED;
+				},
 				handler: {
 					execute: (context, input) => {
 						const file = fileOf(input);
@@ -158,9 +159,9 @@ export function registerWorkbenchFileComparisonActions({
 		register(
 			WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected,
 			fileExplorerMessages.compareWithSelected,
-			() => comparisons.chosen(workspaceId) !== null,
+			(file) => comparisons.chosen(workspaceId, file) !== null,
 			(context, file) => {
-				const chosen = comparisons.chosen(workspaceId);
+				const chosen = comparisons.chosen(workspaceId, file);
 				if (chosen === null) return SCOPE_CHANGED;
 				context.markCommitted();
 				return comparisons.compare(workspaceId, chosen, file, invocation);

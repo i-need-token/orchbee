@@ -33,6 +33,8 @@ interface UseWorkbenchLocalHistoryOptions {
 	/** The files a Workspace's overlay showed, the most recent first. */
 	readonly recentFiles: (workspaceId: string) => readonly FileResource[];
 	readonly sessions: FileSessionRegistry | null;
+	/** The machine a Workspace's tabs of the files on a machine name: none for the Workspace's own. */
+	readonly tabMachine: (workspaceId: string, machine: string) => string | undefined;
 	readonly tabsOf: WorkbenchFileOverlayView['workspaceTabs'];
 	readonly workspaceId: string | null;
 }
@@ -52,6 +54,7 @@ export function useWorkbenchLocalHistory({
 	quickInput,
 	recentFiles,
 	sessions,
+	tabMachine,
 	tabsOf,
 	workspaceId,
 }: UseWorkbenchLocalHistoryOptions): LocalHistoryCommands {
@@ -76,9 +79,12 @@ export function useWorkbenchLocalHistory({
 			if (ids.length > 0) dispatch({ target: { ids, kind: 'tabs' }, type: 'close-requested' });
 		},
 	);
-	const reload = useMemoizedFn(async (id: string, resource: FileResource): Promise<void> => {
-		await contentsOf(id, tabsOf(id).store)?.fileDocument(resource.key)?.revert();
-	});
+	const reload = useMemoizedFn(
+		async (id: string, machine: string, resource: FileResource): Promise<void> => {
+			const contents = contentsOf(id, tabsOf(id).store);
+			await contents?.fileDocument(resource.key, tabMachine(id, machine))?.revert();
+		},
+	);
 	const commands = React.useMemo(
 		() =>
 			new LocalHistoryCommands({

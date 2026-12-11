@@ -290,6 +290,7 @@ export function FileExplorer({
 		files: editableFiles,
 		platform,
 		state,
+		terminal: session?.terminal ?? null,
 		workspaceId: session?.workspaceId ?? '',
 	});
 	const fileActions = useExplorerFileActions({

@@ -69,8 +69,10 @@ export function FileTabMultiDiff({
 	const diffsReference = useRef<HTMLDivElement>(null);
 	// Another open of the same list may only name another change to reveal.
 	const [list, setList] = useState(multiDiff);
-	if (list !== multiDiff && fileTabId(list) !== fileTabId(multiDiff)) setList(multiDiff);
-	const listing = useMultiDiffEntries(documents, contents, changes, list);
+	if (list !== multiDiff && fileTabId(list, undefined) !== fileTabId(multiDiff, undefined)) {
+		setList(multiDiff);
+	}
+	const listing = useMultiDiffEntries(documents, contents, changes, list, tabId);
 	const tabs = useFileOverlayHostStore((state) => state.tabs.tabs);
 	// The list's changes are read as its entries follow them.
 	const unsavedKeys = useMemo(
@@ -99,7 +101,7 @@ export function FileTabMultiDiff({
 		setHeld(next === null ? null : { handle: next, tabId });
 	});
 	const handle = held?.tabId === tabId ? held.handle : null;
-	const { actions, openDiff } = useMultiDiffActions(handle, list);
+	const { actions, openDiff } = useMultiDiffActions(handle, list, tabId);
 	useStashActions(list.kind === 'stash-diff' ? list : null, tabId);
 	const fileListReference = useMultiDiffFileList(handle);
 	useMultiDiffTitle(handle);

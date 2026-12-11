@@ -56,6 +56,8 @@ interface BreadcrumbsRowProps {
 	/** The file the last breadcrumb opens; null where the tab shows it already. */
 	readonly file: string | null;
 	readonly place: FileOverlayPlace | null;
+	/** The terminal, by its Presentation, whose files the tab shows; null for the Workspace's own. */
+	readonly terminal: string | null;
 }
 
 function itemsOf(row: HTMLElement): readonly HTMLElement[] {
@@ -70,7 +72,12 @@ function itemsOf(row: HTMLElement): readonly HTMLElement[] {
  * sideways while it does not fit, the file always in view as it opens. A breadcrumb drags as its file
  * or folder does.
  */
-export function BreadcrumbsRow({ breadcrumbs, file, place }: BreadcrumbsRowProps): ReactNode {
+export function BreadcrumbsRow({
+	breadcrumbs,
+	file,
+	place,
+	terminal,
+}: BreadcrumbsRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { openFile } = useFileOverlayHostBreadcrumbs();
 	const request = useFileOverlayHostBreadcrumbsRequest();
@@ -175,7 +182,8 @@ export function BreadcrumbsRow({ breadcrumbs, file, place }: BreadcrumbsRowProps
 			startPointerDrag(event.nativeEvent, event.currentTarget, () => {
 				close();
 				const files = directory || file === null ? [] : [{ path }];
-				return FILE_DRAG.carry({ files, paths: [path], rules: place.rules, workspaceId }, name);
+				const carried = { files, paths: [path], rules: place.rules, terminal, workspaceId };
+				return FILE_DRAG.carry(carried, name);
 			});
 		},
 	);

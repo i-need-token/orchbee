@@ -89,8 +89,15 @@ const StoredSearchSchema = z.strictObject({
 	wholeWord: z.boolean(),
 });
 
-/** The terminal whose files a tab shows, by its Presentation; absent for its Workspace's own. */
-const StoredTerminal = {
+/**
+ * The machine of a tab's files where that is not its Workspace's, and the terminal whose files it
+ * shows, by its Presentation; each absent for its Workspace's own.
+ */
+const StoredPlace = {
+	machine: z
+		.string()
+		.regex(/^(?:local|[0-9a-f]{32})$/u)
+		.optional(),
 	terminal: z
 		.string()
 		.regex(/^[0-9a-f]{32}$/u)
@@ -100,14 +107,14 @@ const StoredTerminal = {
 const StoredTabSchema = z.discriminatedUnion('kind', [
 	StoredFileSchema.extend({
 		editor: z.enum(['markdown-preview', 'text-editor']).optional(),
-		...StoredTerminal,
+		...StoredPlace,
 	}),
 	z.strictObject({
 		kind: z.literal('change'),
 		left: StoredSideSchema.nullable(),
 		right: StoredSideSchema,
 		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
-		...StoredTerminal,
+		...StoredPlace,
 	}),
 	z.strictObject({
 		commit: StoredGitRefSchema,
@@ -116,13 +123,13 @@ const StoredTabSchema = z.discriminatedUnion('kind', [
 		repository: StoredPathSchema,
 		reveal: z.null(),
 		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
-		...StoredTerminal,
+		...StoredPlace,
 	}),
 	z.strictObject({
 		kind: z.literal('markdown-preview'),
 		locked: z.boolean(),
 		resource: StoredResourceSchema,
-		...StoredTerminal,
+		...StoredPlace,
 	}),
 	z.strictObject({
 		group: z.enum(['index', 'merge', 'workingTree']),
@@ -130,18 +137,18 @@ const StoredTabSchema = z.discriminatedUnion('kind', [
 		repository: StoredPathSchema,
 		reveal: z.null(),
 		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
-		...StoredTerminal,
+		...StoredPlace,
 	}),
 	z.strictObject({
 		kind: z.literal('search-editor'),
 		number: z.number().int().min(1),
 		search: StoredSearchSchema,
-		...StoredTerminal,
+		...StoredPlace,
 	}),
 	z.strictObject({
 		kind: z.literal('search-file'),
 		resource: StoredResourceSchema,
-		...StoredTerminal,
+		...StoredPlace,
 	}),
 	z.strictObject({
 		commit: StoredGitRefSchema,
@@ -151,7 +158,7 @@ const StoredTabSchema = z.discriminatedUnion('kind', [
 		reveal: z.null(),
 		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
 		untracked: StoredGitRefSchema.nullable(),
-		...StoredTerminal,
+		...StoredPlace,
 	}),
 ]);
 
@@ -209,11 +216,11 @@ function writeStored(storage: FileRecordStorage, workspaces: readonly StoredWork
 
 function tabSnapshotOf(stored: StoredTab): FileOverlaySnapshot['tabs']['tabs'][number] {
 	if (stored.kind !== 'file') {
-		const { terminal, ...input } = stored;
-		return { input, terminal };
+		const { machine, terminal, ...input } = stored;
+		return { input, machine, terminal };
 	}
-	const { editor, terminal, ...input } = stored;
-	return { editor, input, terminal };
+	const { editor, machine, terminal, ...input } = stored;
+	return { editor, input, machine, terminal };
 }
 
 function snapshotOf(stored: StoredWorkspace): FileOverlaySnapshot {
@@ -245,8 +252,10 @@ function entryOf(
 		previewIndex: snapshot.tabs.previewIndex,
 		restoreTier: snapshot.restoreTier,
 		stickyCount: snapshot.tabs.stickyCount,
-		tabs: snapshot.tabs.tabs.map(({ editor, input, terminal }) =>
-			input.kind === 'file' ? { ...input, editor, terminal } : { ...input, terminal },
+		tabs: snapshot.tabs.tabs.map(({ editor, input, machine, terminal }) =>
+			input.kind === 'file'
+				? { ...input, editor, machine, terminal }
+				: { ...input, machine, terminal },
 		),
 		tier: snapshot.tier,
 	});

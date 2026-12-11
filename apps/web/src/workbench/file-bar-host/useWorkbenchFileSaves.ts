@@ -245,6 +245,7 @@ export function useWorkbenchFileSaves({
 			.tabs.tabs.filter(
 				(each) =>
 					each.input.kind !== 'search-file' &&
+					each.machine === target.machine &&
 					fileTabFile(each.input)?.resource.key === target.resource.key,
 			);
 		const tab = shows.find((each) => each.input.kind === 'file') ?? shows[0];
@@ -518,7 +519,7 @@ export function useWorkbenchFileSaves({
 			if (reverted.kind === 'untitled') {
 				void typedRuntime.execute(
 					WORKBENCH_ACTION_IDS.closeFileOverlayTab,
-					{ tabId: fileTabId(reverted), workspaceId },
+					{ tabId: fileTabId(reverted, undefined), workspaceId },
 					invocation,
 				).completion;
 			}

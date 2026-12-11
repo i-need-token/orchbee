@@ -11,6 +11,8 @@ export interface FileLinkContext {
 	readonly actionScope: ActionScope;
 	/** Whether the file takes the keys. */
 	readonly focus: boolean;
+	/** The tab whose text holds the link, where the file opens as it reads its own; none outside one. */
+	readonly from?: string | undefined;
 	/** Opens a file in the shown Workspace's overlay. */
 	readonly openFile: FileOverlayOpenFile;
 	/** Whether it opens as a preview. */
@@ -37,6 +39,7 @@ export async function openFileLink(
 	{
 		actionScope,
 		focus,
+		from,
 		openFile,
 		preview,
 		sessions,
@@ -63,6 +66,7 @@ export async function openFileLink(
 		await openFile(
 			{
 				focus,
+				from,
 				grant: outside ? 'quick-open' : undefined,
 				preview,
 				resource: { key: filePathKey(resource, rules), path: resource },

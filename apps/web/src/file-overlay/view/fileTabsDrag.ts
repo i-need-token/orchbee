@@ -13,5 +13,7 @@ export function fileTabsDrag(
 ): FileDrag | null {
 	const paths = new Set(held.flatMap(({ input }) => fileTabFile(input)?.resource.path ?? []));
 	// The overlay that shows them already has nothing to open.
-	return paths.size === 0 ? null : { files: [], paths: [...paths], rules, workspaceId };
+	return paths.size === 0
+		? null
+		: { files: [], paths: [...paths], rules, terminal: null, workspaceId };
 }

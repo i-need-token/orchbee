@@ -926,11 +926,11 @@ describe('the file overlay model', () => {
 			state = transitionFileOverlay(state, { input, preview: false, type: 'file-opened' }).state;
 		}
 		for (const input of [untitled, newOnRight]) {
-			const id = fileTabId(input);
+			const id = fileTabId(input, undefined);
 			const event: FileOverlayEvent = { id, type: 'unsaved-changed', unsaved: true };
 			state = transitionFileOverlay(state, event).state;
 		}
-		const ids = [untitled, newOnRight].map((input) => fileTabId(input));
+		const ids = [untitled, newOnRight].map((input) => fileTabId(input, undefined));
 		state = transitionFileOverlay(state, {
 			target: { ids, kind: 'tabs' },
 			type: 'close-requested',

@@ -84,15 +84,16 @@ export function workbenchOpenTexts({
 			const contents = peek();
 			if (contents === null) return [];
 			const read = new Set<string>();
-			return tabs().flatMap(({ id, input, terminal }) => {
+			return tabs().flatMap(({ id, input, machine, terminal }) => {
 				if (input.kind === 'untitled') {
 					return openText(contents, contents.textDocument(id), input.name, keepUnsaved);
 				}
 				const resource = input.kind === 'search-file' ? undefined : fileTabFile(input)?.resource;
 				if (resource === undefined || read.has(resource.key)) return [];
 				read.add(resource.key);
-				return openText(contents, contents.fileDocument(resource.key), resource.path, (document) =>
-					save(document, resource, terminal),
+				const document = contents.fileDocument(resource.key, machine);
+				return openText(contents, document, resource.path, (held) =>
+					save(held, resource, terminal),
 				);
 			});
 		},

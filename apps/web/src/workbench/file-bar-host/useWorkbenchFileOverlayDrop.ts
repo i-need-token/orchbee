@@ -85,7 +85,7 @@ export function useWorkbenchFileOverlayDrop({
 			rules: FilePathRules,
 			droppedIn: string,
 			before: string | null | undefined,
-			grant?: 'os-open',
+			{ grant, terminal }: { readonly grant?: 'os-open'; readonly terminal: string | null },
 		) => {
 			const [first] = files;
 			if (first === undefined) return;
@@ -103,6 +103,7 @@ export function useWorkbenchFileOverlayDrop({
 							preview: false,
 							resource: { key: filePathKey(path, rules), path },
 							...(selection === undefined ? {} : { selection }),
+							terminal,
 							workspaceId: droppedIn,
 						},
 						{ scope: actionScope, source: 'pointer' },
@@ -132,7 +133,8 @@ export function useWorkbenchFileOverlayDrop({
 			const hold = sessions.hold(workspaceId);
 			try {
 				const rules = await readFilePathRules(hold.session, new AbortController().signal);
-				if (rules !== null) openPinned(files, rules, workspaceId, before, 'os-open');
+				const opened = { grant: 'os-open', terminal: null } as const;
+				if (rules !== null) openPinned(files, rules, workspaceId, before, opened);
 			} finally {
 				hold.release();
 			}
@@ -144,8 +146,8 @@ export function useWorkbenchFileOverlayDrop({
 			workspaceId === null
 				? null
 				: fileOverlayFrameDrop({
-						open: ({ files, rules, workspaceId: droppedIn }, before) =>
-							openPinned(files, rules, droppedIn, before),
+						open: ({ files, rules, terminal, workspaceId: droppedIn }, before) =>
+							openPinned(files, rules, droppedIn, before, { terminal }),
 						openArriving: takesArriving
 							? (transfer, before) => {
 									void openArriving(transfer, before);

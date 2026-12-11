@@ -22,6 +22,7 @@ function windowOver(...workspaces: readonly string[]) {
 			overlays.store(workspace).dispatch({ input, preview: false, type: 'file-opened' });
 		},
 		storeOf: (workspace) => overlays.store(workspace),
+		tabMachine: () => undefined,
 	});
 	gitSessions.each((session) => messages.follow(session));
 	return {

@@ -21,6 +21,8 @@ import { actedFileTabs, namedFileTab } from './file-overlay-tab-targets';
 export interface WorkbenchReopenedTab {
 	readonly id: string;
 	readonly input: Extract<FileTab['input'], { readonly kind: 'file' | 'search-file' }>;
+	/** The machine its file is on where that is not the Workspace's: see `FileTab`. */
+	readonly machine: string | undefined;
 }
 
 interface RegisterWorkbenchReopenWithActionOptions {
@@ -48,7 +50,7 @@ const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocke
 /** The tab where an editor shows its file; null for any other, as a change shows in one editor only. */
 function reopenedTab(tab: FileTab | undefined): WorkbenchReopenedTab | null {
 	return tab?.input.kind === 'file' || tab?.input.kind === 'search-file'
-		? { id: tab.id, input: tab.input }
+		? { id: tab.id, input: tab.input, machine: tab.machine }
 		: null;
 }
 

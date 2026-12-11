@@ -184,7 +184,7 @@ export class ExplorerFileTransfers {
 		]);
 		this.#reportMove(failure, rules);
 		if (moved.length === 0) return;
-		operations.tabs.moved(workspaceId, moved, rules);
+		operations.tabs.moved(workspaceId, this.#context.machine, moved, rules);
 		// A merge leaves nothing to move back, as the folders it joined are one.
 		const back = moved.filter(({ replaced }) => replaced !== 'merge');
 		if (back.length === 0) return;

@@ -11,7 +11,6 @@ import type {
 	FileChangeSide,
 	FileTabChangeList,
 } from '../../../../../../../../../../file-tab-inputs';
-import { fileTabId } from '../../../../../../../../../../model';
 import type { FileTabContents } from '../../../../../../../../../../workspace-stores';
 import type {
 	FileOverlayChange,
@@ -93,17 +92,21 @@ class MultiDiffEntries {
 	private listing: MultiDiffListing | null = null;
 	private shown = new Map<string, ListedEntry>();
 	private stop: (() => void) | null = null;
+	/** The list's tab, from which a listed file's edits open it beside the list. */
+	private readonly tabId: string;
 
 	public constructor(
 		documents: CodeEditorOverlayDocuments,
 		contents: FileTabContents | null,
 		changes: FileOverlayChanges,
 		listed: FileTabChangeList,
+		tabId: string,
 	) {
 		this.changes = changes;
 		this.contents = contents;
 		this.documents = documents;
 		this.listed = listed;
+		this.tabId = tabId;
 	}
 
 	/** The listed changes; null until they are read while the list is followed. */
@@ -178,7 +181,7 @@ class MultiDiffEntries {
 		const right = this.hold(modified, path);
 		const stop =
 			modified?.kind === 'file'
-				? this.contents?.followListed(fileTabId(this.listed), modified, right.document)
+				? this.contents?.followListed(this.tabId, modified, right.document)
 				: undefined;
 		return {
 			modified: right.document,
@@ -217,10 +220,12 @@ export function useMultiDiffEntries(
 	contents: FileTabContents | null,
 	changes: FileOverlayChanges | null,
 	listed: FileTabChangeList,
+	tabId: string,
 ): MultiDiffListing | null {
 	const entries = useMemo(
-		() => (changes === null ? null : new MultiDiffEntries(documents, contents, changes, listed)),
-		[changes, contents, documents, listed],
+		() =>
+			changes === null ? null : new MultiDiffEntries(documents, contents, changes, listed, tabId),
+		[changes, contents, documents, listed, tabId],
 	);
 	return useSyncExternalStore(
 		entries?.subscribe ?? subscribeToNothing,

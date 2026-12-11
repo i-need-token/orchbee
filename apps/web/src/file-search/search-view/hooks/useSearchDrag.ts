@@ -2,7 +2,7 @@ import { useOrchbeeIntl } from '@orchbee/i18n';
 import { useMemo } from 'react';
 
 import { FILE_DRAG, type FileDragFile } from '../../../file-drag';
-import { filePathName, type FilePathRules } from '../../../file-session';
+import { filePathName, type FilePathRules, type FileWorkspaceSession } from '../../../file-session';
 import type { VirtualTreeDragAndDrop } from '../../../virtual-tree';
 import { isNewFilePath } from '../../model';
 import { textSearchRange } from '../../text-search';
@@ -15,8 +15,10 @@ import type { SearchTreeItem } from '../types/search-tree-item';
  */
 export function useSearchDrag(
 	rules: FilePathRules | null,
-	workspaceId: string | null,
+	session: Pick<FileWorkspaceSession, 'terminal' | 'workspaceId'> | null,
 ): VirtualTreeDragAndDrop<string, SearchTreeItem> | undefined {
+	const workspaceId = session?.workspaceId ?? null;
+	const terminal = session?.terminal ?? null;
 	const intl = useOrchbeeIntl();
 	return useMemo(() => {
 		if (rules === null || workspaceId === null) return undefined;
@@ -42,11 +44,12 @@ export function useSearchDrag(
 				const carried = [...files.values()];
 				const [first] = carried;
 				if (first === undefined) return null;
+				const paths = carried.map(({ path }) => path);
 				return FILE_DRAG.carry(
-					{ files: carried, paths: carried.map(({ path }) => path), rules, workspaceId },
+					{ files: carried, paths, rules, terminal, workspaceId },
 					count === 1 ? filePathName(first.path, rules) : intl.formatNumber(count),
 				);
 			},
 		};
-	}, [intl, rules, workspaceId]);
+	}, [intl, rules, terminal, workspaceId]);
 }

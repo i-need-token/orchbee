@@ -40,20 +40,36 @@ export interface ExplorerMovedFile {
  * A Workspace's file overlay tabs as the Explorer's operations reach them, as VS Code's editors
  * follow the files its Explorer moves and deletes.
  */
+/** A Workspace's tabs of the files on the machine a change was made on, where alone a path names them. */
 interface ExplorerFileTabs {
 	/**
 	 * Closes the tabs of files at or below deleted paths, dropping their unsaved edits, as VS Code
 	 * reverts and closes the editors of the files deleted from within it.
 	 */
-	deleted(workspaceId: string, paths: readonly string[], rules: FilePathRules): void;
+	deleted(
+		workspaceId: string,
+		machine: string,
+		paths: readonly string[],
+		rules: FilePathRules,
+	): void;
 	/**
 	 * Moves the tabs of files at or below moved paths to their new paths, keeping unsaved edits. The
 	 * tabs of what a move replaced drop theirs, as VS Code reverts them, and those whose place a moved
 	 * tab takes close.
 	 */
-	moved(workspaceId: string, moves: readonly ExplorerMovedFile[], rules: FilePathRules): void;
+	moved(
+		workspaceId: string,
+		machine: string,
+		moves: readonly ExplorerMovedFile[],
+		rules: FilePathRules,
+	): void;
 	/** The files at or below these paths whose tabs hold unsaved edits. */
-	unsaved(workspaceId: string, paths: readonly string[], rules: FilePathRules): readonly string[];
+	unsaved(
+		workspaceId: string,
+		machine: string,
+		paths: readonly string[],
+		rules: FilePathRules,
+	): readonly string[];
 }
 
 /** What the Explorer's file operations share with the rest of the window. */

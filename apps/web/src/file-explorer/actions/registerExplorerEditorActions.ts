@@ -100,7 +100,7 @@ export function registerExplorerEditorActions({
 		filesOf: (shown: ShownTree) => Files | null,
 		run: (
 			context: ActionExecutionContext,
-			workspaceId: string,
+			place: FileWorkspaceSession,
 			files: Files,
 		) => ActionResult<void> | Promise<ActionResult<void>>,
 	) =>
@@ -118,9 +118,7 @@ export function registerExplorerEditorActions({
 				handler: {
 					execute: (context) => {
 						const files = acted(filesOf);
-						return files === null || session === null
-							? TREE_CHANGED
-							: run(context, session.workspaceId, files);
+						return files === null || session === null ? TREE_CHANGED : run(context, session, files);
 					},
 				},
 				id,
@@ -141,9 +139,9 @@ export function registerExplorerEditorActions({
 			FILE_EXPLORER_ACTION_IDS.selectForCompare,
 			fileExplorerMessages.selectForCompare,
 			comparedFile,
-			(context, workspaceId, file) => {
+			(context, place, file) => {
 				context.markCommitted();
-				editors.chooseToCompare(workspaceId, file);
+				editors.chooseToCompare(place, file);
 				return COMPLETED;
 			},
 		),
@@ -151,11 +149,13 @@ export function registerExplorerEditorActions({
 		register(
 			FILE_EXPLORER_ACTION_IDS.compareWithSelected,
 			fileExplorerMessages.compareWithSelected,
-			(shown) =>
-				session !== null && editors.hasChosen(session.workspaceId) ? comparedFile(shown) : null,
-			(context, workspaceId, file) => {
+			(shown) => {
+				const file = comparedFile(shown);
+				return file !== null && session !== null && editors.hasChosen(session, file) ? file : null;
+			},
+			(context, place, file) => {
 				context.markCommitted();
-				return editors.compareWithChosen(workspaceId, file) ?? TREE_CHANGED;
+				return editors.compareWithChosen(place, file) ?? TREE_CHANGED;
 			},
 		),
 		// VS Code parity: compareSelected.
@@ -163,9 +163,9 @@ export function registerExplorerEditorActions({
 			FILE_EXPLORER_ACTION_IDS.compareSelected,
 			fileExplorerMessages.compareSelected,
 			comparedFiles,
-			(context, workspaceId, [left, right]) => {
+			(context, place, [left, right]) => {
 				context.markCommitted();
-				return editors.compare(workspaceId, left, right);
+				return editors.compare(place, left, right);
 			},
 		),
 	];

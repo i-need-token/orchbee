@@ -46,7 +46,8 @@ export class FileTabHistory {
 		const { activeId, tabs } = this.#tabs;
 		const tab = tabs.find((each) => each.id === tabId);
 		if (tab === undefined || tabId !== activeId) return;
-		const place = { id: tabId, input: tab.input, selection };
+		const { input, machine, terminal } = tab;
+		const place = { id: tabId, input, machine, selection, terminal };
 		if (this.#showing?.id === tabId) {
 			this.#showing = null;
 			this.#places.arrive(place);
@@ -73,16 +74,25 @@ export class FileTabHistory {
 		return this.#edits.latest();
 	}
 
-	/** Forgets the places in files deleted from within Orchbee, at or below these paths. */
-	deleted(paths: readonly string[], rules: FilePathRules): void {
-		this.#remove((place) => isFilePlace(place) && fileTabsWithin([place], paths, rules).length > 0);
+	/**
+	 * Forgets the places in files deleted from within Orchbee, at or below these paths on `machine`,
+	 * where that is not the Workspace's.
+	 */
+	deleted(paths: readonly string[], rules: FilePathRules, machine: string | undefined): void {
+		this.#remove(
+			(place) =>
+				isFilePlace(place) &&
+				place.machine === machine &&
+				fileTabsWithin([place], paths, rules).length > 0,
+		);
 	}
 
-	/** Follows files moved or renamed from within Orchbee. */
-	moved(moves: readonly FileTabMove[], rules: FilePathRules): void {
+	/** Follows files moved or renamed from within Orchbee on `machine`, where that is not the Workspace's. */
+	moved(moves: readonly FileTabMove[], rules: FilePathRules, machine: string | undefined): void {
 		const replaced = (place: FileTabPlace): FileTabPlace => {
-			const input = fileTabMoves([place], moves, rules)[0]?.input;
-			return input === undefined ? place : { ...place, id: fileTabId(input), input };
+			const input =
+				place.machine === machine ? fileTabMoves([place], moves, rules)[0]?.input : undefined;
+			return input === undefined ? place : { ...place, id: fileTabId(input, machine), input };
 		};
 		this.#edits.replace(replaced);
 		this.#places.replace(replaced);
@@ -102,7 +112,8 @@ export class FileTabHistory {
 			this.#places.arrive(null);
 			return;
 		}
-		const place = { id: tab.id, input: tab.input, selection: null };
+		const { id, input, machine, terminal } = tab;
+		const place = { id, input, machine, selection: null, terminal };
 		if (showing?.id !== tab.id) {
 			this.#showing = null;
 			this.#places.note(place, 'other');
