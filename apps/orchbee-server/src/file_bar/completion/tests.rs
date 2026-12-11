@@ -17,12 +17,17 @@ fn files(n: u128) -> WorkspaceId {
     WorkspaceId::parse(&format!("{n:032x}")).unwrap()
 }
 
+/// Each scope is a Workspace of its own.
+fn own(scopes: &[WorkspaceId]) -> Vec<Option<WorkspaceId>> {
+    scopes.iter().copied().map(Some).collect()
+}
+
 #[test]
 fn each_completion_reaches_a_serving_process_once_and_one_while_none_serves_never() {
     let session = SessionId::parse(&format!("{:032x}", 80)).unwrap();
     let journal = WorkbenchAuthority::new(session).unwrap().event_journal();
     journal.agent_completed(workbench(1));
-    let position = settle(&journal, None, 0);
+    let position = settle(&journal, None, 0, &own);
     let (server, mut process) = LocalStream::pair().unwrap();
     let link = Link::serve(
         1,
@@ -41,12 +46,12 @@ fn each_completion_reaches_a_serving_process_once_and_one_while_none_serves_neve
             .is_ok()
     );
     // The completion from before the process served stays behind.
-    let position = settle(&journal, Some(&link), position);
+    let position = settle(&journal, Some(&link), position, &own);
     journal.agent_completed(workbench(1));
     // The link never heard of Workspace 2.
     journal.agent_completed(workbench(2));
-    let position = settle(&journal, Some(&link), position);
-    settle(&journal, Some(&link), position);
+    let position = settle(&journal, Some(&link), position, &own);
+    settle(&journal, Some(&link), position, &own);
     link.send(&LinkMessage::Drain(DrainReason::Idle));
     let mut received = Vec::new();
     loop {

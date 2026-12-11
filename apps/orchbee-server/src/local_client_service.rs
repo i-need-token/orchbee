@@ -22,11 +22,12 @@ use orchbee_connection_handshake::{
     AGENT_PROVIDER_DOUBAO, AcceptorLoad, AcceptorMessage, AcceptorProfile, Build,
     CANDIDATE_DEADLINE, CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED, CohortIdentity,
     ConnectionKind, Decision, DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES,
-    FILES_EDIT, FILES_HISTORY, FILES_SEARCH, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED,
-    ProductVersion, RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN,
-    TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_MACHINE_UPDATES,
-    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported,
-    WORKSPACE_GIT_CHANGES, encode_acceptor_frame, read_initiator_message,
+    FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE,
+    MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind, RequestName,
+    STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
+    TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
+    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKSPACE_GIT_CHANGES, encode_acceptor_frame,
+    read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -120,7 +121,7 @@ impl ServerIdentity {
     }
 
     /// This identity for a Server that runs no File Bar, which therefore lists none of `files`,
-    /// `files-edit`, `files-history` and `files-search`.
+    /// `files-edit`, `files-history`, `files-search` and `files-terminal`.
     pub(crate) fn without_file_bar(mut self) -> Self {
         self.profile.capabilities = self
             .profile
@@ -128,7 +129,8 @@ impl ServerIdentity {
             .without(FILES)
             .without(FILES_EDIT)
             .without(FILES_HISTORY)
-            .without(FILES_SEARCH);
+            .without(FILES_SEARCH)
+            .without(FILES_TERMINAL);
         self
     }
 }

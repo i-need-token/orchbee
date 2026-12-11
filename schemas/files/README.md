@@ -3,8 +3,9 @@
 ## Authority
 
 This directory is the language-neutral authority for the records a Client and a Server exchange
-for the File Bar under the `files`, `files-edit`, `files-history` and `files-search` capabilities:
-OBFB, the record OBWP stream frames carry, and the JSON of every operation they add.
+for the File Bar under the `files`, `files-edit`, `files-history`, `files-search` and
+`files-terminal` capabilities: OBFB, the record OBWP stream frames carry, and the JSON of every
+operation they add.
 
 | File                                                                                                             | Content                                                                |
 | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -70,6 +71,11 @@ Each request names `op` and `workspaceId`. A Result carries either the operation
 `operations` table names, for every operation, its stream mode, the least Session grant, whether
 it may name a Workspace that has closed, and the definitions of its result and notices.
 
+Under `files-terminal`, `workspaceId` may instead name one of the Session's terminals by its
+Presentation, which then stands for a Workspace of its own: its files are those of the machine that
+runs the terminal, its root is the terminal's working directory, and a terminal the Session no
+longer has is a Workspace that closed. It adds no record, operation or JSON, so it has no corpus.
+
 ## Compatibility
 
 - A Server closes a stream whose `op` it does not serve with StreamClose Unsupported, and one whose
@@ -78,7 +84,8 @@ it may name a Workspace that has closed, and the definitions of its result and n
   `files-edit`, every `files-edit` operation, `fs.grant` with source `save-as` and `fs.read` of an
   export; without `files-history`, every `files-history` operation and `fs.read` of a Local History
   entry; without `files-search`, every `files-search` operation and `fs.stat` and `fs.grant` with
-  source `quick-open`.
+  source `quick-open`. A Server without `files-terminal` denies a request that names a terminal,
+  as one naming a Workspace it never had.
 - A Client treats an error code it does not know as `failed`, a `reason` or `gitErrorCode` it does
   not know as absent, and a notice it cannot read as absent. `remote-disconnected` is the Client's
   own code and never crosses the wire.

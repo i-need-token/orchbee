@@ -1,10 +1,13 @@
 //! Workspaces follow the directory sampled from their first terminal: they record it and an
-//! automatic Workspace takes its name.
-use super::SessionCoordinator;
+//! automatic Workspace takes its name. The File Bar's scopes follow sampled directories too: a
+//! scope names a Workspace, whose root is its current directory, or one of its terminals, whose
+//! root is where that terminal stands on the machine that runs it.
+use super::{SessionCoordinator, presentation_binding};
 use orchbee_server::same_directory;
 use orchbee_workbench_protocol::{
-    CurrentDirectoryPanel, PanelNode, PresentationBinding, Snapshot, WorkbenchDirectoryPath,
-    WorkbenchWorkspaceId, Workspace,
+    CurrentDirectoryPanel, PanelNode, Presentation, PresentationBinding, Snapshot,
+    WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPlacement, WorkbenchWorkspaceId, WorkerId,
+    Workspace,
 };
 use std::collections::BTreeMap;
 
@@ -75,7 +78,141 @@ pub(super) fn displayed_terminal<'a>(
         .ok_or(())
 }
 
+/// What a File Bar scope names: a Workspace, or a terminal of one by its Presentation.
+enum Scoped<'a> {
+    Workspace(&'a Workspace),
+    Terminal(&'a Workspace, &'a Presentation),
+}
+
+impl<'a> Scoped<'a> {
+    /// The Workspace or terminal `scope` names in `snapshot`; `None` for one it does not hold.
+    fn find(snapshot: &'a Snapshot, scope: &str) -> Option<Self> {
+        if let Ok(workspace) = WorkbenchWorkspaceId::parse(scope)
+            && let Some(workspace) = snapshot.navigation.workspace(&workspace)
+        {
+            return Some(Self::Workspace(workspace));
+        }
+        snapshot.terminal_contexts.iter().find_map(|context| {
+            let presentation = context
+                .tabs
+                .iter()
+                .find_map(|tab| presentation_in(&tab.root, scope))?;
+            let workspace =
+                snapshot.navigation.workspaces.iter().find(|workspace| {
+                    workspace.terminal_context_id == context.terminal_context_id
+                })?;
+            Some(Self::Terminal(workspace, presentation))
+        })
+    }
+
+    const fn workspace(&self) -> &'a Workspace {
+        match self {
+            Self::Workspace(workspace) | Self::Terminal(workspace, _) => workspace,
+        }
+    }
+}
+
+fn presentation_in<'a>(node: &'a PanelNode, id: &str) -> Option<&'a Presentation> {
+    match node {
+        PanelNode::Panel {
+            primary_presentation,
+            child_presentations,
+            ..
+        } => std::iter::once(primary_presentation)
+            .chain(child_presentations)
+            .find(|presentation| presentation.presentation_id.as_str() == id),
+        PanelNode::Split { children, .. } => children
+            .iter()
+            .find_map(|child| presentation_in(&child.node, id)),
+    }
+}
+
 impl SessionCoordinator {
+    /// The machine whose files the File Bar scope `scope` shows: its Workspace's primary
+    /// Directory's, or the machine that runs its terminal. `None` for a scope the Session does
+    /// not have.
+    pub(crate) fn file_bar_placement(&self, scope: &str) -> Option<WorkbenchPlacement> {
+        let snapshot = self.workbench.as_ref()?.snapshot();
+        let scoped = Scoped::find(snapshot, scope)?;
+        let workspace = &scoped.workspace().workspace_id;
+        let directory = snapshot.navigation.workspace_directory(workspace);
+        let placement =
+            WorkbenchPlacement::of(directory.and_then(|directory| directory.machine.as_ref()));
+        Some(match scoped {
+            Scoped::Workspace(_) => placement,
+            Scoped::Terminal(_, presentation) => presentation.placement(&placement),
+        })
+    }
+
+    /// The Workspace the File Bar scope `scope` belongs to: its own, or its terminal's.
+    pub(crate) fn file_bar_owner(&self, scope: &str) -> Option<WorkbenchWorkspaceId> {
+        let snapshot = self.workbench.as_ref()?.snapshot();
+        Some(
+            Scoped::find(snapshot, scope)?
+                .workspace()
+                .workspace_id
+                .clone(),
+        )
+    }
+
+    /// The root of the File Bar scope `scope` on the bar of `machine`, this computer's for `None`,
+    /// whose Worker `serving` serves now: `Some(None)` where its files are another machine's, and
+    /// `None` for a scope the Session does not have. A Workspace's root is its current directory on
+    /// its own machine's bar. A terminal's is where it stands on the bar of the machine that runs
+    /// it: the directory last sampled from it, else the one its creation started it in, else, while
+    /// it runs on its Workspace's machine, its Workspace's current directory.
+    pub(crate) fn file_bar_root(
+        &self,
+        scope: &str,
+        machine: Option<&WorkbenchMachineId>,
+        serving: Option<&WorkerId>,
+    ) -> Option<Option<WorkbenchDirectoryPath>> {
+        let snapshot = self.workbench.as_ref()?.snapshot();
+        let navigation = &snapshot.navigation;
+        Some(match Scoped::find(snapshot, scope)? {
+            Scoped::Workspace(workspace) => navigation
+                .workspace_directory(&workspace.workspace_id)
+                .filter(|directory| match machine {
+                    None => Some(&directory.worker_id) == serving,
+                    Some(machine) => directory.machine.as_ref() == Some(machine),
+                })
+                .and_then(|_| navigation.workspace_current_path(&workspace.workspace_id))
+                .cloned(),
+            Scoped::Terminal(workspace, presentation) => {
+                let placement = navigation.context_placement(&workspace.terminal_context_id);
+                if presentation.placement(&placement).machine() != machine {
+                    return Some(None);
+                }
+                let binding = presentation.binding.as_ref();
+                binding
+                    .and_then(|binding| self.terminal_directory(binding))
+                    .or_else(|| binding.and_then(|binding| self.terminal_launch_directory(binding)))
+                    .or_else(|| {
+                        presentation
+                            .machine
+                            .is_none()
+                            .then(|| navigation.workspace_current_path(&workspace.workspace_id))
+                            .flatten()
+                            .cloned()
+                    })
+            }
+        })
+    }
+
+    /// The directory the creation of the terminal `binding` names started it in; none for one
+    /// that started in its machine's home folder, and none for one adopted from a binding record.
+    fn terminal_launch_directory(
+        &self,
+        binding: &PresentationBinding,
+    ) -> Option<WorkbenchDirectoryPath> {
+        self.terminals.binding_facts().find_map(|facts| {
+            let launched = facts.launch_directory?;
+            (presentation_binding(facts.authorization).as_ref() == Some(binding))
+                .then(|| WorkbenchDirectoryPath::parse(launched.as_str()).ok())
+                .flatten()
+        })
+    }
+
     /// Called with every committed sample's directory under the Session gate. The first
     /// directory seen for a Workspace's first terminal, and each later different one, including
     /// one from a replacement first terminal, is recorded and names an automatic Workspace.

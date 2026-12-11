@@ -1,8 +1,9 @@
-//! The Session's File Bars: what each reads of its machine's Worker and of each Workspace's scope.
-//! This computer's bar serves the Workspaces whose primary Directory is on the serving Worker; the
-//! bar of a machine runs its process on that machine's remote node and serves the Workspaces
-//! there. A Workspace has a root only on its own machine's bar, and the root is where the
-//! Workspace stands, as Navigation states it.
+//! The Session's File Bars: what each reads of its machine's Worker and of each scope. A scope is a
+//! Workspace, or one of its terminals by its Presentation. This computer's bar serves the
+//! Workspaces whose primary Directory is on the serving Worker and the terminals that run on this
+//! computer; the bar of a machine runs its process on that machine's remote node and serves the
+//! Workspaces and terminals there. A scope has a root only on its own machine's bar: a Workspace's
+//! is where it stands, as Navigation states it, and a terminal's where that terminal stands.
 
 use super::LocalTerminalService;
 use crate::{
@@ -11,7 +12,7 @@ use crate::{
 };
 use orchbee_files_protocol::{MAXIMUM_ROOT_BYTES, WorkspaceId, WorkspaceScope};
 use orchbee_machine_protocol::MachineId;
-use orchbee_workbench_protocol::{WorkbenchMachineId, WorkbenchWorkspaceId, WorkerId};
+use orchbee_workbench_protocol::{WorkbenchMachineId, WorkbenchPlacement, WorkerId};
 use std::{
     io,
     path::PathBuf,
@@ -24,11 +25,16 @@ impl LocalTerminalService {
     pub(crate) fn start_file_bar(self: &Arc<Self>, runtime_directory: PathBuf) -> io::Result<()> {
         let worker: Weak<Self> = Arc::downgrade(self);
         let scopes: Weak<Self> = Arc::downgrade(self);
+        let owners: Weak<Self> = Arc::downgrade(self);
         let host = Host {
             worker: Box::new(move || worker.upgrade()?.file_bar_worker()),
             scopes: Box::new(move |workspaces| match scopes.upgrade() {
                 Some(service) => service.file_bar_scopes(workspaces, None),
                 None => vec![None; workspaces.len()],
+            }),
+            owners: Box::new(move |scopes| match owners.upgrade() {
+                Some(service) => service.file_bar_owners(scopes),
+                None => vec![None; scopes.len()],
             }),
             placement: Placement::Local,
         };
@@ -41,7 +47,7 @@ impl LocalTerminalService {
         let making: Weak<Self> = Arc::downgrade(self);
         let bars = FileBars::new(
             local,
-            Box::new(move |workspace| placing.upgrade()?.file_bar_machine(workspace)),
+            Box::new(move |scope| placing.upgrade()?.file_bar_place(scope)),
             Box::new(move |machine| match making.upgrade() {
                 Some(service) => service.node_file_bar(machine, runtime_directory.clone()),
                 None => Err(io::ErrorKind::NotConnected.into()),
@@ -81,6 +87,7 @@ impl LocalTerminalService {
         let serving: Weak<Self> = Arc::downgrade(self);
         let reaching: Weak<Self> = Arc::downgrade(self);
         let scopes: Weak<Self> = Arc::downgrade(self);
+        let owners: Weak<Self> = Arc::downgrade(self);
         let (reached, scoped, tunneled) = (machine.clone(), machine.clone(), machine.clone());
         let host = Host {
             worker: Box::new(move || {
@@ -95,6 +102,10 @@ impl LocalTerminalService {
             scopes: Box::new(move |workspaces| match scopes.upgrade() {
                 Some(service) => service.file_bar_scopes(workspaces, Some(&scoped)),
                 None => vec![None; workspaces.len()],
+            }),
+            owners: Box::new(move |scopes| match owners.upgrade() {
+                Some(service) => service.file_bar_owners(scopes),
+                None => vec![None; scopes.len()],
             }),
             placement: Placement::Node {
                 reach: Box::new(move || reaching.upgrade()?.reach_node(&reached).ok()),
@@ -114,22 +125,37 @@ impl LocalTerminalService {
             .filter(WorkerRequestHandle::is_active)
     }
 
-    /// The machine of `workspace`'s primary Directory; none for this computer, or for a Workspace
-    /// the Session does not have.
-    fn file_bar_machine(&self, workspace: WorkspaceId) -> Option<WorkbenchMachineId> {
-        let workspace = WorkbenchWorkspaceId::parse(&workspace.to_string()).ok()?;
-        let mut coordinator = self.coordinator.lock().ok()?;
-        let navigation = &coordinator.worktree_authority()?.snapshot().navigation;
-        navigation.workspace_directory(&workspace)?.machine.clone()
+    /// Where the files the scope `scope` shows are: on its Workspace's primary Directory's machine,
+    /// or on the machine that runs its terminal; `None` for a scope the Session does not have.
+    fn file_bar_place(&self, scope: WorkspaceId) -> Option<WorkbenchPlacement> {
+        self.coordinator
+            .lock()
+            .ok()?
+            .file_bar_placement(&scope.to_string())
     }
 
-    /// The scopes of `workspaces` on the bar of `machine`, or of this computer without one.
+    /// The Workspace each of `scopes` belongs to, in order: a Workspace's own, a terminal's its
+    /// Workspace's; `None` for a scope the Session does not have.
+    fn file_bar_owners(&self, scopes: &[WorkspaceId]) -> Vec<Option<WorkspaceId>> {
+        let Ok(coordinator) = self.coordinator.lock() else {
+            return vec![None; scopes.len()];
+        };
+        scopes
+            .iter()
+            .map(|scope| {
+                let owner = coordinator.file_bar_owner(&scope.to_string())?;
+                WorkspaceId::parse(owner.as_str()).ok()
+            })
+            .collect()
+    }
+
+    /// The scopes of `scopes` on the bar of `machine`, or of this computer without one.
     fn file_bar_scopes(
         &self,
-        workspaces: &[WorkspaceId],
+        scopes: &[WorkspaceId],
         machine: Option<&WorkbenchMachineId>,
     ) -> Vec<Option<WorkspaceScope>> {
-        let unknown = || vec![None; workspaces.len()];
+        let unknown = || vec![None; scopes.len()];
         let Ok(workers) = self.workers.lock() else {
             return unknown();
         };
@@ -144,29 +170,17 @@ impl LocalTerminalService {
                 .ok()
             });
         drop(workers);
-        let Ok(mut coordinator) = self.coordinator.lock() else {
+        let Ok(coordinator) = self.coordinator.lock() else {
             return unknown();
         };
-        let Some(authority) = coordinator.worktree_authority() else {
-            return unknown();
-        };
-        let navigation = &authority.snapshot().navigation;
-        workspaces
+        scopes
             .iter()
-            .map(|workspace| {
-                let workspace = WorkbenchWorkspaceId::parse(&workspace.to_string()).ok()?;
-                navigation.workspace(&workspace)?;
-                let root = navigation
-                    .workspace_directory(&workspace)
-                    .filter(|directory| match machine {
-                        None => Some(&directory.worker_id) == serving.as_ref(),
-                        Some(machine) => directory.machine.as_ref() == Some(machine),
-                    })
-                    .and_then(|_| navigation.workspace_current_path(&workspace))
-                    .map(|path| path.as_str())
-                    .filter(|path| path.len() <= MAXIMUM_ROOT_BYTES);
+            .map(|scope| {
+                let root =
+                    coordinator.file_bar_root(&scope.to_string(), machine, serving.as_ref())?;
+                let root = root.filter(|root| root.as_str().len() <= MAXIMUM_ROOT_BYTES);
                 Some(root.map_or(WorkspaceScope::NoRoot, |root| {
-                    WorkspaceScope::Root(root.to_owned())
+                    WorkspaceScope::Root(root.as_str().to_owned())
                 }))
             })
             .collect()

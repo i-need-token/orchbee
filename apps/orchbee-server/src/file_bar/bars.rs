@@ -1,21 +1,26 @@
-//! The Session's File Bars, one for each machine whose Workspaces the File Bar serves: this
-//! computer's, made as the Session starts, and one for each remote node, made on the first call
-//! for a Workspace there. A call goes to the bar of its Workspace's machine; a Workspace the
-//! Session does not have, or one whose machine's bar cannot start, goes to this computer's, which
-//! answers it as before.
+//! The Session's File Bars, one for each machine whose files the File Bar serves: this computer's,
+//! made as the Session starts, and one for each remote node, made on the first call for a scope
+//! there. A call goes to the bar of its scope's machine. A scope the Session no longer has goes to
+//! the machine it was last placed on, where the files its connections were granted stay readable
+//! after it closes, as they do on this computer; one never placed elsewhere, or one whose machine's
+//! bar cannot start, goes to this computer's, which answers it as before.
 
 use super::FileBar;
 use orchbee_files_protocol::WorkspaceId;
-use orchbee_workbench_protocol::WorkbenchMachineId;
+use orchbee_workbench_protocol::{WorkbenchMachineId, WorkbenchPlacement};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     io,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Instant,
 };
 
-/// The machine of a Workspace, `None` for this computer or a Workspace the Session does not have.
-pub(crate) type Place = dyn Fn(WorkspaceId) -> Option<WorkbenchMachineId> + Send + Sync;
+/// How many scopes placed on another machine the bars remember. A scope that a Client still shows
+/// is placed again on its next call, so the bound only forgets the oldest of those that closed.
+const REMEMBERED_PLACEMENTS: usize = 256;
+
+/// Where a scope's files are now; `None` for a scope the Session does not have.
+pub(crate) type Place = dyn Fn(WorkspaceId) -> Option<WorkbenchPlacement> + Send + Sync;
 /// Starts the File Bar of a machine's remote node.
 pub(crate) type Make = dyn Fn(&WorkbenchMachineId) -> io::Result<Arc<FileBar>> + Send + Sync;
 
@@ -23,7 +28,42 @@ pub(crate) type Make = dyn Fn(&WorkbenchMachineId) -> io::Result<Arc<FileBar>> +
 #[derive(Default)]
 struct Machines {
     bars: BTreeMap<WorkbenchMachineId, Arc<FileBar>>,
+    /// The machine each scope last placed on another machine was placed on, the oldest first.
+    placed: VecDeque<(WorkspaceId, WorkbenchMachineId)>,
     stopped: bool,
+}
+
+impl Machines {
+    /// The machine where `scope`'s files are, by `placement`, or by where it was last placed once
+    /// the Session no longer has it; `None` for this computer.
+    fn machine_of(
+        &mut self,
+        scope: WorkspaceId,
+        placement: Option<WorkbenchPlacement>,
+    ) -> Option<WorkbenchMachineId> {
+        let remembered = self.placed.iter().position(|(placed, _)| *placed == scope);
+        match placement {
+            Some(WorkbenchPlacement::Local) => {
+                if let Some(index) = remembered {
+                    self.placed.remove(index);
+                }
+                None
+            }
+            Some(WorkbenchPlacement::Machine(machine)) => {
+                if let Some(index) = remembered {
+                    self.placed.remove(index);
+                }
+                if self.placed.len() == REMEMBERED_PLACEMENTS {
+                    self.placed.pop_front();
+                }
+                self.placed.push_back((scope, machine.clone()));
+                Some(machine)
+            }
+            None => remembered
+                .and_then(|index| self.placed.get(index))
+                .map(|(_, machine)| machine.clone()),
+        }
+    }
 }
 
 /// The Session's File Bars.
@@ -50,12 +90,13 @@ impl FileBars {
         &self.local
     }
 
-    /// The bar of `workspace`'s machine, made when that machine has none yet.
-    pub(super) fn of(&self, workspace: WorkspaceId) -> Arc<FileBar> {
-        let Some(machine) = (self.place)(workspace) else {
+    /// The bar of `scope`'s machine, made when that machine has none yet.
+    pub(super) fn of(&self, scope: WorkspaceId) -> Arc<FileBar> {
+        let placement = (self.place)(scope);
+        let mut machines = self.lock();
+        let Some(machine) = machines.machine_of(scope, placement) else {
             return Arc::clone(&self.local);
         };
-        let mut machines = self.lock();
         if machines.stopped {
             // This computer's bar refuses it as the Session's end.
             return Arc::clone(&self.local);

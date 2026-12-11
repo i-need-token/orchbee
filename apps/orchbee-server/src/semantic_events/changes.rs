@@ -1,5 +1,6 @@
-//! Commit, output, published-title, Agent catalog, terminal-runtime and Agent confirmation
-//! invalidation fanout. A listener owns its wait; publishers never wait for delivery.
+//! Commit, output, published-title, Agent catalog, terminal-runtime, Agent confirmation and
+//! terminal-directory invalidation fanout. A listener owns its wait; publishers never wait for
+//! delivery.
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::Duration;
 
@@ -32,6 +33,9 @@ impl SessionChangeSource {
     pub fn notify_agent_confirmations(&self) {
         self.each(|listener| listener.notify_agent_confirmations());
     }
+    pub fn notify_terminal_directories(&self) {
+        self.each(|listener| listener.notify_terminal_directories());
+    }
     fn each(&self, mut signal: impl FnMut(&SessionChangeSignal)) {
         let listeners = self
             .0
@@ -56,6 +60,7 @@ struct SignalState {
     catalog: u64,
     terminal_runtime: u64,
     agent_confirmations: u64,
+    directories: u64,
     wake: u64,
 }
 impl SessionChangeSignal {
@@ -124,6 +129,17 @@ impl SessionChangeSignal {
         state.wake = state.wake.wrapping_add(1);
         self.changed.notify_all();
     }
+    /// A terminal's sampled working directory changed. It is neither commit nor output, so only
+    /// what follows terminals' directories, as the File Bar's terminal scopes do, reevaluates.
+    pub fn notify_terminal_directories(&self) {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.directories = state.directories.wrapping_add(1);
+        state.wake = state.wake.wrapping_add(1);
+        self.changed.notify_all();
+    }
     /// Carrier mailbox activity is a wakeup, never a semantic publication.
     pub fn wake(&self) {
         let mut state = self
@@ -168,6 +184,12 @@ impl SessionChangeSignal {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .agent_confirmations
+    }
+    pub fn terminal_directories_revision(&self) -> u64 {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .directories
     }
     pub fn wake_revision(&self) -> u64 {
         self.state

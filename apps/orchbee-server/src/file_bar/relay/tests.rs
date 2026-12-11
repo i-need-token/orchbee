@@ -27,6 +27,7 @@ fn file_bar() -> Arc<FileBar> {
     let host = Host {
         worker: Box::new(|| None),
         scopes: Box::new(|workspaces| vec![None; workspaces.len()]),
+        owners: Box::new(|scopes| vec![None; scopes.len()]),
         placement: Placement::Local,
     };
     FileBar::start(std::env::temp_dir(), host, None).unwrap()
@@ -38,6 +39,7 @@ fn linked_file_bar() -> (Arc<FileBar>, LocalStream) {
     let host = Host {
         worker: Box::new(|| None),
         scopes: Box::new(|workspaces| vec![Some(WorkspaceScope::NoRoot); workspaces.len()]),
+        owners: Box::new(|scopes| scopes.iter().copied().map(Some).collect()),
         placement: Placement::Local,
     };
     let bar = FileBar::start(std::env::temp_dir(), host, None).unwrap();

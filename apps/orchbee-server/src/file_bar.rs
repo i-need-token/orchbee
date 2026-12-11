@@ -46,8 +46,12 @@ use std::{
 /// How long a Session stop waits for a drained process to end its link.
 const STOP_GRACE: Duration = Duration::from_secs(5);
 
-/// The scopes of these Workspaces, in order; `None` for one the Session does not have.
+/// The scopes of these Workspaces or terminals, in order; `None` for one the Session does not have.
 pub(crate) type Scopes = dyn Fn(&[WorkspaceId]) -> Vec<Option<WorkspaceScope>> + Send + Sync;
+
+/// The Workspace each of these scopes belongs to, in order: a Workspace's own, a terminal's its
+/// Workspace's; `None` for one the Session does not have.
+pub(crate) type Owners = dyn Fn(&[WorkspaceId]) -> Vec<Option<WorkspaceId>> + Send + Sync;
 
 /// Carries the endpoint a start bound on this computer to the machine whose node starts the
 /// process, and names where the process dials it there; `None` when it cannot before the deadline.
@@ -74,6 +78,7 @@ pub(crate) struct Host {
     /// The Worker that serves now, while it is active.
     pub(crate) worker: Box<dyn Fn() -> Option<WorkerRequestHandle> + Send + Sync>,
     pub(crate) scopes: Box<Scopes>,
+    pub(crate) owners: Box<Owners>,
     pub(crate) placement: Placement,
 }
 
@@ -382,6 +387,7 @@ impl FileBar {
 
     fn supervise(self: Arc<Self>) {
         let mut commits = self.signal.commit_revision();
+        let mut directories = self.signal.terminal_directories_revision();
         let mut completions = 0;
         loop {
             let observed = self.signal.wake_revision();
@@ -413,15 +419,19 @@ impl FileBar {
                 }
                 Step::Wait(at) => at.map(|at| at.saturating_duration_since(now)),
             };
-            let current = self.signal.commit_revision();
-            if current != commits {
-                commits = current;
+            let current = (
+                self.signal.commit_revision(),
+                self.signal.terminal_directories_revision(),
+            );
+            if current != (commits, directories) {
+                (commits, directories) = current;
                 if let Some(link) = &link {
                     self.restate(link);
                 }
             }
             if let Some(journal) = &self.journal {
-                completions = completion::settle(journal, link.as_deref(), completions);
+                completions =
+                    completion::settle(journal, link.as_deref(), completions, &*self.host.owners);
             }
             self.signal.wait(observed, wait);
         }

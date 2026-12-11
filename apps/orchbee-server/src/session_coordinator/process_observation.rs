@@ -441,6 +441,8 @@ impl SessionCoordinator {
             return false;
         }
         let directory = directory.or_else(|| prior.and_then(|sample| sample.directory.clone()));
+        let moved = directory.is_some()
+            && prior.and_then(|sample| sample.directory.as_ref()) != directory.as_ref();
         // The projection read after this sample's rows supplies the open command.
         let open = self
             .open_command(&physical)
@@ -590,6 +592,10 @@ impl SessionCoordinator {
         }
         if let Some(directory) = &directory {
             self.follow_first_terminal_directory(&physical.binding, directory);
+        }
+        if moved && let Some(workbench) = self.workbench.as_ref() {
+            // The File Bar's terminal scopes stand where their terminals do.
+            workbench.event_journal().terminal_directory_moved();
         }
         self.bind_carried_agent_session(&physical, retained, identity.result(), sample);
         self.carried_recognitions.remove(&key);

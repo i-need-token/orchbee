@@ -1796,14 +1796,14 @@ The protocol codec tests reject untrusted lengths, versions, identifiers and tag
 ## File Bar
 
 The File Bar's file and Git effects run in one `orchbee-files` process for each machine whose
-Workspaces it serves. This computer's process is the one the Server has the serving Worker start on
+Workspaces or terminals it serves. This computer's process is the one the Server has the serving Worker start on
 the first File Bar call ([Worker](../orchbee-worker/README.md#orchbee-files-process)); a machine's
 runs on the Session's remote node there, whose Worker starts it on the first call for a Workspace
-on that machine, reaching the node first when none serves. `file_bar::FileBars`, owned by
+or terminal on that machine, reaching the node first when none serves. `file_bar::FileBars`, owned by
 `LocalTerminalService`, holds a `file_bar::FileBar` for each: this computer's starts with a managed
 Session before its Client listener opens, a machine's with its first call, and all stop with the
 Session's background jobs. An unmanaged Server lists none of the `files`, `files-edit`,
-`files-history` and `files-search` capabilities.
+`files-history`, `files-search` and `files-terminal` capabilities.
 
 Each start binds a one-shot endpoint in the runtime directory, a pipe on Windows and a `0600`
 socket on macOS and Linux, and draws a fresh 256-bit token that reaches the process only through
@@ -1827,22 +1827,28 @@ Worker's process ends with it, and its successor starts a fresh one with no cras
 Session stop answers waiting and new calls `stopping`, drains the process and gives it five seconds
 to end its link.
 
-Before a call that names a Workspace goes out, the link states that Workspace's scope as
-Navigation has it: the root is where the Workspace stands while its primary Directory is on the
-bar's machine, on this computer's serving Worker for this computer's bar, and there is none
-otherwise. A Workspace the Session does not have and the link
-never heard of is `denied`; one the Session no longer has is closed for good. Each Workbench commit
-restates every open Workspace the link heard of. When an Agent finishes a turn, its completion
-starting to await input, the link tells the process `agent-settled` once for each open Workspace it
-heard of that shows the Agent's terminal, so the process refreshes that Workspace's Git state at
-once; a turn that finishes while no process serves is not passed on.
+A call names a scope: a Workspace, or under `files-terminal` one of the Session's terminals by its
+Presentation, which stands for a Workspace of its own. Before the call goes out, the link states
+that scope as the Workbench has it. A Workspace's root is where it stands while its primary
+Directory is on the bar's machine, on this computer's serving Worker for this computer's bar. A
+terminal's root is on the bar of the machine that runs it: the directory last sampled from it, else
+the one its creation started it in, else, while it runs on its Workspace's machine, where the
+Workspace stands. There is none on any other bar. A scope the Session does not have and the link
+never heard of is `denied`; one the Session no longer has is closed for good. Each Workbench commit,
+and each sample that finds a terminal in another directory, restates every open scope the link
+heard of. When an Agent finishes a turn, its completion starting to await input, the link tells the
+process `agent-settled` once for each open scope it heard of that belongs to the Workspace showing
+the Agent's terminal, so the process refreshes that scope's Git state at once; a turn that finishes
+while no process serves is not passed on.
 
 A connection whose handshake answer lists `files` admits OBFB records on its carrier and relays its
 File Bar streams; on any other connection such a record ends the connection. The Server reads a
 stream's request only for its operation, the capability it needs, its Workspace and its grant
 class, never parses a Put, and passes the record on unchanged. A request goes to the bar of its
-Workspace's machine, and a Put to the bar of the write, import or staging request that names its
-transfer. A request that needs a capability the
+scope's machine, and a Put to the bar of the write, import or staging request that names its
+transfer. A scope the Session no longer has goes to the machine it was last placed on, among the
+latest 256 placed on another machine, where the files its connections were granted stay readable
+and writable after it closes, as on this computer; any other goes to this computer's bar. A request that needs a capability the
 connection's answer does not list, `files-edit`, `files-history` or `files-search`, closes as
 unsupported. Reads need the connection's terminal-create grant, and mutations, Puts and prompt
 answers its lifecycle grant as well; a call without them is answered `denied`. A connection holds at

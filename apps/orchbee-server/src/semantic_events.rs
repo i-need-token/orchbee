@@ -140,6 +140,10 @@ impl SessionEventJournal {
         }
         self.1.notify();
     }
+    /// A terminal's sampled working directory changed, which no commit records.
+    pub fn terminal_directory_moved(&self) {
+        self.1.notify_terminal_directories();
+    }
     pub fn watch(&self, signal: &Arc<SessionChangeSignal>) {
         self.1.watch(signal);
     }
