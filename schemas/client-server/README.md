@@ -345,7 +345,10 @@ to its bounded input queue), fieldless `host-colors-accepted`, fieldless `outcom
 `host-input-invalid`, `host-input-limit-exceeded`, `host-input-backpressure`, or
 `host-input-unavailable`, and `unavailable` with reason `server-busy` or
 `terminal-runtime-unavailable`. InputAccepted and Pasted mean complete admission to Host's bounded
-input queue, not that the shell has executed it. Rejected, Unavailable and OutcomeUnknown may answer
+input queue, not that the shell has executed it, except that for a terminal on a remote node the
+Server answers `input` and `semantic-input` with `input-accepted` once it holds them for in-order
+delivery to that node's Worker; a refusal or unknown outcome one of them meets then answers the
+controller's next action instead, which is not carried out. Rejected, Unavailable and OutcomeUnknown may answer
 any action; other outcomes must match the submitted action, and Resize must match its geometry. A
 `pasted` result never answers a non-paste action, and `input-accepted` never answers `paste`.
 

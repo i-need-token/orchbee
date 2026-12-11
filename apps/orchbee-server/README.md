@@ -1357,6 +1357,12 @@ lease in place. The Server learns of a release only from a refusal, so a Takeove
 viewer that holds the lease asks the Worker to confirm that grant instead of answering from the
 lease: the Worker's `Acquired` returns the same grant and leaves the lease, and its refusal drops
 the lease as an effect's `NotController` does. No other viewer is promoted.
+On a remote node's wire, where a Client that waits for each answer would wait out the link's round
+trip between keys, the Server answers a pushed viewer's controller `Input` and semantic Input itself
+once the wire's queue holds it behind the controller's earlier requests, at most four ahead of the
+Worker's answers; a fifth waits for the oldest answer, as each Input did before. A refusal or
+unknown outcome among those answers answers the controller's next request in its place, which is
+not sent; one that means the Worker holds no grant goes first and drops the lease as above.
 Explicit takeover now follows the [controller takeover model](docs/terminal-controller-takeover.md):
 Pending reservations fence both competing takeover and stale effects; the candidate owns old/new
 cleanup until acknowledged transfer. Independent release while retaining the Viewer remains later work.

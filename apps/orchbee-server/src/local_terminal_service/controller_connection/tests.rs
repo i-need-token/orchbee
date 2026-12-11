@@ -116,6 +116,7 @@ fn controller_cleanup_preserves_replacements_and_requires_both_transfer_receipts
         let cleanup_id = cleanup.request_id;
         drop(ControllerLease {
             geometry: None,
+            ahead: Default::default(),
             service: &service,
             handle: handle.clone(),
             target: BindingViewerTarget {
@@ -163,6 +164,117 @@ fn controller_cleanup_preserves_replacements_and_requires_both_transfer_receipts
         );
         assert_eq!(owners.get(&sibling), Some(&reservation(new_id)));
     }
+}
+
+#[test]
+fn inputs_answered_ahead_hold_four_places_and_keep_the_refusal_that_ends_the_grant() {
+    use crate::worker_obcn_carrier::create_worker_carrier;
+    use inputs_ahead::Refusal;
+    use orchbee_capability_node_protocol::{
+        CapabilityNodeMessage, ControlInput, TerminalControlResult, WorkerGeneration,
+        WorkerId as CapabilityWorkerId, read_message, write_message,
+    };
+    use std::{
+        num::NonZeroU64,
+        sync::{Arc, mpsc},
+        thread,
+        time::{Duration, Instant},
+    };
+
+    let worker_id = orchbee_local_worker_protocol::WorkerId::from_bytes([7; 16]);
+    let carrier = create_worker_carrier(worker_id, NonZeroU64::MIN);
+    let (handle, shutdown, owner) = carrier.into_parts();
+    let (server, mut peer) = UnixStream::pair().unwrap();
+    let owner_thread = thread::spawn(move || owner.run(server));
+    // The Worker answers each Input, in the order it reads them, once the test names the outcome.
+    let (answer, outcomes) = mpsc::channel::<WorkerOutcome>();
+    let peer_thread = thread::spawn(move || {
+        let mut read = Vec::new();
+        for outcome in outcomes {
+            let CapabilityNodeMessage::TerminalControlRequest(request) =
+                read_message(&mut peer).unwrap()
+            else {
+                panic!("expected control request")
+            };
+            read.push(request.request_id);
+            write_message(
+                &mut peer,
+                &CapabilityNodeMessage::TerminalControlResult(TerminalControlResult {
+                    request_id: request.request_id,
+                    viewer_id: request.viewer_id,
+                    controller_id: request.controller_id,
+                    outcome,
+                }),
+            )
+            .unwrap();
+        }
+        read
+    });
+    let input = |index: u8| WorkerRequest {
+        request_id: OperationId::from_bytes([index; 16]).unwrap(),
+        controller_id: OperationId::from_bytes([9; 16]).unwrap(),
+        viewer_id: OperationId::from_bytes([11; 16]).unwrap(),
+        worker_id: CapabilityWorkerId::from_bytes(worker_id.as_bytes()).unwrap(),
+        worker_generation: WorkerGeneration::new(NonZeroU64::MIN),
+        action: WorkerAction::Input {
+            sequence: NonZeroU64::new(u64::from(index)).unwrap(),
+            bytes: ControlInput::new(vec![b'a' + index]).unwrap(),
+        },
+    };
+    let soon = || Instant::now() + Duration::from_secs(5);
+    let ahead = Arc::new(InputsAhead::default());
+
+    for index in 1..=4 {
+        let place = ahead.reserve(soon()).unwrap();
+        handle
+            .request_in_background(
+                WorkerOperationRequest::Control(input(index)),
+                place.effect(),
+            )
+            .unwrap();
+    }
+    // A fifth Input waits for an answer and gives up at its deadline.
+    assert!(
+        ahead
+            .reserve(Instant::now() + Duration::from_millis(50))
+            .is_none()
+    );
+    answer.send(WorkerOutcome::InputAccepted).unwrap();
+    // The answer frees a place; an Input that never goes, or whose request is never admitted, frees
+    // it again.
+    drop(ahead.reserve(soon()).unwrap());
+    drop(ahead.reserve(soon()).unwrap().effect());
+    assert_eq!(ahead.take_refusal(), None);
+
+    answer
+        .send(WorkerOutcome::Rejected(ControlRejection::HostRejected))
+        .unwrap();
+    answer
+        .send(WorkerOutcome::Rejected(ControlRejection::NotController))
+        .unwrap();
+    answer
+        .send(WorkerOutcome::Rejected(ControlRejection::HostInputInvalid))
+        .unwrap();
+    // Four places free again only once every answer has settled.
+    let places: Vec<_> = (0..4).map(|_| ahead.reserve(soon()).unwrap()).collect();
+    assert_eq!(
+        ahead.take_refusal(),
+        Some(Refusal::Rejected(ControlRejection::NotController))
+    );
+    assert_eq!(ahead.take_refusal(), None);
+    drop(places);
+
+    drop(answer);
+    let read = peer_thread.join().unwrap();
+    assert_eq!(
+        read,
+        (1..=4)
+            .map(|index| OperationId::from_bytes([index; 16]).unwrap())
+            .collect::<Vec<_>>()
+    );
+    drop(handle);
+    drop(shutdown);
+    let _exit = owner_thread.join().unwrap();
 }
 
 #[test]

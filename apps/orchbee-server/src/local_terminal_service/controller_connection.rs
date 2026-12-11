@@ -6,8 +6,8 @@ use super::{LocalTerminalService, placement, viewer_connection::ViewerAttachment
 use crate::session_coordinator::{SessionCoordinator, TargetLifecycle};
 use crate::terminal_coordinator::BindingViewerTarget;
 use crate::worker_obcn_carrier::{
-    ExchangeWait, WorkerOperationRequest, WorkerOperationResult, WorkerRequestError,
-    WorkerRequestHandle,
+    ExchangeWait, WORKER_RESPONSE_BUDGET, WorkerOperationRequest, WorkerOperationResult,
+    WorkerRequestError, WorkerRequestHandle,
 };
 use orchbee_capability_node_protocol::{
     ControlRejection, OperationId, TerminalControlAction as WorkerAction,
@@ -18,7 +18,10 @@ use orchbee_client_server_protocol::{
     TerminalControlAction as Action, TerminalControlOutcome as Outcome, TerminalControlRequest,
 };
 use std::collections::BTreeMap;
+use std::sync::Arc;
+mod inputs_ahead;
 mod screen_control;
+use inputs_ahead::InputsAhead;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub(super) struct ControlTarget {
@@ -75,6 +78,8 @@ pub(super) struct ControllerLease<'service> {
     superseded: Option<WorkerRequest>,
     sequence: u64,
     geometry: Option<orchbee_client_server_protocol::Geometry>,
+    /// The Inputs a remote node's Worker still owes an answer for after the Server answered them.
+    ahead: Arc<InputsAhead>,
 }
 
 impl ControllerLease<'_> {
@@ -170,6 +175,13 @@ pub(super) fn execute<'service>(
         }
         _ => {}
     }
+    // Over a remote node's wire each Input would wait out the link's round trip before the
+    // Client sends the next, so the Server answers it once the wire holds it in order.
+    let answered_ahead = viewer.pushed().is_some()
+        && matches!(
+            request.action(),
+            Action::Input { .. } | Action::SemanticInput { .. }
+        );
     let Some(controller) = viewer.controller.as_mut() else {
         return rejected(Rejected::NotController);
     };
@@ -215,6 +227,14 @@ pub(super) fn execute<'service>(
         )
     {
         return rejected(Rejected::NotController);
+    }
+    // An Input answered ahead that the Worker then refused answers this request in its place, as
+    // its own refusal would have, and this one never reaches the Worker.
+    if let Some(refusal) = controller.ahead.take_refusal() {
+        if refusal.ends_grant() {
+            viewer.controller.take();
+        }
+        return refusal.outcome();
     }
     if sequence.get() <= controller.sequence {
         return rejected(Rejected::SequenceMismatch);
@@ -291,6 +311,15 @@ pub(super) fn execute<'service>(
             unreachable!("effect matched")
         }
     };
+    let place = if answered_ahead {
+        let deadline = std::time::Instant::now() + WORKER_RESPONSE_BUDGET;
+        let Some(place) = controller.ahead.reserve(deadline) else {
+            return unavailable(Unavailable::ServerBusy);
+        };
+        Some(place)
+    } else {
+        None
+    };
     let request_id = {
         let Ok(workers) = service.workers.lock() else {
             return unavailable(Unavailable::ServerBusy);
@@ -337,6 +366,28 @@ pub(super) fn execute<'service>(
         action,
         ..controller.cleanup.clone()
     };
+    if let Some(place) = place {
+        // The Worker reads it in wire order after every earlier request of the controller, and
+        // its answer settles the place; a refusal waits for the controller's next request.
+        return match controller
+            .handle
+            .request_in_background(WorkerOperationRequest::Control(command), place.effect())
+        {
+            Ok(()) => {
+                if acknowledges_input(request.action())
+                    && let Ok(mut coordinator) = service.coordinator.lock()
+                {
+                    coordinator.acknowledge_terminal_input(controller.target);
+                }
+                Outcome::InputAccepted {}
+            }
+            Err(WorkerRequestError::Backpressure) => unavailable(Unavailable::ServerBusy),
+            Err(_) => {
+                viewer.controller.take();
+                unavailable(Unavailable::TerminalRuntimeUnavailable)
+            }
+        };
+    }
     match controller
         .handle
         .request(WorkerOperationRequest::Control(command))
@@ -532,6 +583,7 @@ pub(super) fn acquire<'service>(
     drop(revoked_lease);
     let mut lease = ControllerLease {
         geometry: None,
+        ahead: Arc::default(),
         service,
         handle: viewer.handle.clone(),
         target: viewer.target,
