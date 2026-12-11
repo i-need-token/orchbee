@@ -49,6 +49,8 @@ interface ServerFileSessionOptions {
 	readonly machine: string;
 	/** The session closed, so its port forgets it. */
 	readonly onClosed: () => void;
+	/** Whether the Session still has the terminal; a Workspace's session never asks. */
+	readonly placed: () => boolean;
 	/** The terminal whose files it shows, by its Presentation; null for its Workspace's own. */
 	readonly terminal: string | null;
 	readonly workspaceId: string;
@@ -96,6 +98,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	/** Folders this session holds loaded. */
 	readonly #loaded = new Set<string>();
 	readonly #onClosed: () => void;
+	readonly #placed: () => boolean;
 	readonly #root: ServerFileRootStream;
 	/** What its requests name: the terminal, else the Workspace. */
 	readonly #scope: string;
@@ -132,6 +135,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.workspaceId = options.workspaceId;
 		this.#channel = options.channel;
 		this.#onClosed = options.onClosed;
+		this.#placed = options.placed;
 		this.#root = new ServerFileRootStream(options.channel, scope);
 		this.content = {
 			guessEncoding: (path, signal) =>
@@ -274,7 +278,22 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	): Promise<FileResult<Value>> {
 		if (this.#closed) return Promise.resolve(CANCELLED);
 		const combined = AbortSignal.any([signal, this.#abort.signal]);
-		return untilAborted(request(combined), combined);
+		return untilAborted(request(combined), combined).then((result) => this.#unplaced(result));
+	}
+
+	/**
+	 * What a terminal's session that is refused fails as once the Session no longer has the
+	 * terminal: `terminal-closed`, since no grant can bring its files back here. A Server or machine
+	 * that no longer serves the terminal's files denies the call, and its machine still reads and
+	 * writes only the files this connection opened before the terminal closed, the rest being
+	 * outside its scope.
+	 */
+	#unplaced<Value>(result: FileResult<Value>): FileResult<Value> {
+		if (result.kind === 'ok') return result;
+		const { code } = result.error;
+		if (code !== 'denied' && code !== 'outside-scope') return result;
+		if (this.terminal === null || this.#placed()) return result;
+		return { error: { code: 'terminal-closed' }, kind: 'error' };
 	}
 
 	async #list(request: FileListRequest, signal: AbortSignal): Promise<FileResult<FileListPage>> {
@@ -397,7 +416,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 				combined.removeEventListener('abort', abandon);
 				if (settled) return;
 				settled = true;
-				resolve(result);
+				resolve(this.#unplaced(result));
 			});
 		});
 	}

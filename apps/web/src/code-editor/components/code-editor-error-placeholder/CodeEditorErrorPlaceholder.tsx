@@ -15,7 +15,8 @@ interface CodeEditorErrorPlaceholderProps {
 
 /**
  * VS Code's placeholder for a file that failed to open: a missing file offers Create File, a
- * directory Reveal Folder, and any other failure Try Again.
+ * directory Reveal Folder, and any other failure Try Again, except a file whose terminal has closed,
+ * which nothing here can open again.
  */
 export function CodeEditorErrorPlaceholder({
 	error,
@@ -31,6 +32,14 @@ export function CodeEditorErrorPlaceholder({
 			<CodeEditorPlaceholder
 				actions={offered(onCreateFile, codeEditorMessages.createFile)}
 				message={intl.formatMessage(codeEditorMessages.notFound)}
+			/>
+		);
+	}
+	if (error.code === 'terminal-closed') {
+		return (
+			<CodeEditorPlaceholder
+				actions={[]}
+				message={intl.formatMessage(codeEditorMessages.terminalClosed)}
 			/>
 		);
 	}

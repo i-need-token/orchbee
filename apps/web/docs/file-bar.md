@@ -192,8 +192,12 @@ is 4 ms.
   Relative Path, and Reveal in File Explorer only for this computer's files. A search reads the
   unsaved text only of tabs on the machine it searches, a move or delete reaches only tabs on the
   machine it changed, and two files compare only on one machine. A terminal's tabs keep reading and
-  saving their files after it closes, until the window's connection ends; a new connection, as after
-  a reload, cannot open them again, and nothing falls back to another session or machine.
+  saving their files after it closes, until the window's connection ends. A tab of a terminal the
+  Session no longer has that holds no document yet, as after a reload or an update, reads its file
+  through the Workspace's session when the file is on the Workspace's machine, which asks for that
+  one file wherever it lies, as for a restored tab, and again after the machine reconnects. Nothing
+  is left to read another machine's file through, so its tab says that the file is no longer
+  available here, and nothing falls back to another machine.
 - A terminal link opens its file on the machine that runs the terminal, from where it stands; one
   that runs on another machine than the Workspace's opens it in that terminal's session.
 - The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path,

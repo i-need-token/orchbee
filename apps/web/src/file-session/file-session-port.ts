@@ -124,6 +124,8 @@ export interface FileSessionPort {
 	 * its files there.
 	 */
 	machineOf(id: string): string;
+	/** Whether the Session still has a Workspace, or a terminal given by its Presentation. */
+	has(id: string): boolean;
 	/**
 	 * Opens a session of a Workspace's files, or with `terminal` of that terminal's; the backend
 	 * starts nothing until its first request or subscription.

@@ -98,6 +98,8 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.placeholder.openAnyway': 'Open Anyway',
 	'codeEditor.placeholder.retry': 'Try Again',
 	'codeEditor.placeholder.revealFolder': 'Reveal Folder',
+	'codeEditor.placeholder.terminalClosed':
+		'This file is no longer available here because the terminal it was opened through has closed.',
 	'codeEditor.placeholder.tooLarge':
 		'The file is not displayed in the text editor because it is very large.',
 	'codeEditor.placeholder.tooLargeSize':

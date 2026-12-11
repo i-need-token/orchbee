@@ -177,6 +177,8 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.saveError.retry': '重试',
 	'fileOverlay.saveError.revert': '还原',
 	'fileOverlay.saveError.saveAs': '另存为…',
+	'fileOverlay.saveError.terminalClosed':
+		'无法保存“{name}”：打开它的终端已关闭，这里已无法再使用此文件。',
 	'fileOverlay.saveQuestion.cancel': '取消',
 	'fileOverlay.saveQuestion.detail': '如果不保存，你的更改将丢失。',
 	'fileOverlay.saveQuestion.dontSave': '不保存',

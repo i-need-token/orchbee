@@ -28,7 +28,10 @@ const MAXIMUM_U64 = 18_446_744_073_709_551_615n;
 /** A search glob's and a Quick Open query's bound. */
 const MAXIMUM_GLOB_BYTES = 4096;
 
-/** The error codes `schemas/files` names; `remote-disconnected` is the Client's own. */
+/**
+ * The error codes `schemas/files` names; `remote-disconnected` and `terminal-closed` are the
+ * Client's own.
+ */
 const FILES_ERROR_CODES = [
 	'busy',
 	'cancelled',

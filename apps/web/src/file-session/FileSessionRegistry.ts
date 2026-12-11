@@ -29,6 +29,11 @@ export class FileSessionRegistry {
 		return this.port.capabilities;
 	}
 
+	/** Whether the Session still has a Workspace, or a terminal given by its Presentation. */
+	public has(id: string): boolean {
+		return this.port.has(id);
+	}
+
 	/**
 	 * Holds the session of a Workspace's files, or with `terminal`, a Presentation of the Workspace,
 	 * of that terminal's.

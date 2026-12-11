@@ -184,9 +184,10 @@ class ReferenceOverlay {
 			case 'diff-replaced':
 			case 'markdown-preview-changed':
 			case 'search-changed':
+			case 'tabs-rehomed':
 			case 'words-changed':
-				// The generated events open no diff, no Markdown preview and no search editor, and type no
-				// text.
+				// The generated events open no diff, no Markdown preview and no search editor, type no
+				// text and open no terminal's files.
 				return [];
 			case 'editor-chosen': {
 				const tab = this.tab(event.id);

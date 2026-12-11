@@ -174,6 +174,8 @@ export class FileTabContents {
 	private readonly holds = new Map<string, CodeEditorOverlayHold>();
 	/** By tab: the documents its hold came from, which a preview that reads elsewhere leaves. */
 	private readonly heldFrom = new Map<string, CodeEditorOverlayDocuments>();
+	/** Whether the Session still has a terminal, given by its Presentation. */
+	private readonly has: (terminal: string) => boolean;
 	private readonly leases: FileTabSessionLeases;
 	/** By tab: the text on the left of its diff. */
 	private readonly lefts = new Map<string, FileTabLeft>();
@@ -199,7 +201,9 @@ export class FileTabContents {
 		store: FileOverlayStore,
 		leases: FileTabSessionLeases,
 		searchEditorOf: FileTabSearchEditorFactory,
+		has: (terminal: string) => boolean,
 	) {
+		this.has = has;
 		this.leases = leases;
 		this.searchEditorOf = searchEditorOf;
 		this.store = store;
@@ -241,6 +245,7 @@ export class FileTabContents {
 	public attach(create: (lease: FileTabSessionLease) => CodeEditorOverlayDocuments): void {
 		if (this.create !== null || this.disposed) return;
 		this.create = create;
+		this.rehome();
 		const positions = this.store.positions?.read();
 		for (const tab of this.store.state.getState().tabs.tabs) {
 			const key = tabViewStateKey(tab);
@@ -729,6 +734,7 @@ export class FileTabContents {
 	/** Lets go of the documents of tabs that left the row, and holds the active tab's. */
 	private follow(): void {
 		if (this.create === null || this.retargeting) return;
+		this.rehome();
 		// Each choice is a change of the tabs, which are followed as it is made.
 		for (const { id } of this.store.state.getState().tabs.tabs) {
 			const editor = this.store.openings.takeEditor(id);
@@ -799,6 +805,29 @@ export class FileTabContents {
 		this.shownDocuments = shownDocuments;
 		this.notify();
 		this.followMarkdown();
+	}
+
+	/**
+	 * Moves each tab that holds no document yet, of a terminal the Session no longer has and of a file
+	 * on the Workspace's machine, to the Workspace's own session, which asks for its one file as it
+	 * does for a restored tab's, wherever the file lies. A tab that holds its document keeps the
+	 * terminal's session, which reads and saves the file while the window's connection lasts. A
+	 * terminal on another machine leaves no session there, so its tabs stay, as no longer available.
+	 */
+	private rehome(): void {
+		const ids = this.store.state
+			.getState()
+			.tabs.tabs.filter(
+				({ id, machine, terminal }) =>
+					terminal !== undefined &&
+					machine === undefined &&
+					!this.holds.has(id) &&
+					!this.has(terminal),
+			)
+			.map(({ id }) => id);
+		if (ids.length === 0) return;
+		for (const id of ids) this.restored.add(id);
+		this.store.dispatch({ ids, type: 'tabs-rehomed' });
 	}
 
 	/**

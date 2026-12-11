@@ -57,6 +57,8 @@ function saveFailure(code: FileError['code']): MessageDescriptor {
 			return fileOverlayMessages.saveErrorReadOnly;
 		case 'remote-disconnected':
 			return fileOverlayMessages.saveErrorDisconnected;
+		case 'terminal-closed':
+			return fileOverlayMessages.saveErrorTerminalClosed;
 		default:
 			return fileOverlayMessages.saveErrorFailed;
 	}

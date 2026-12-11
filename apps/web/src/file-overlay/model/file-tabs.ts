@@ -226,6 +226,11 @@ export type FileTabsEvent =
 	 */
 	| { readonly moves: readonly FileTabRetarget[]; readonly type: 'tabs-retargeted' }
 	/**
+	 * Tabs of terminals the Session no longer has, whose files are on the Workspace's machine: each
+	 * reads its file through the Workspace's own session from now on.
+	 */
+	| { readonly ids: readonly string[]; readonly type: 'tabs-rehomed' }
+	/**
 	 * Files deleted from within Orchbee, as VS Code closes the editors of a file its Explorer deletes
 	 * once the person agreed to lose their unsaved edits: these tabs close without the save question.
 	 */
@@ -1147,6 +1152,13 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 		}
 		case 'tabs-retargeted':
 			retarget(draft, event.moves);
+			break;
+		case 'tabs-rehomed':
+			for (const id of event.ids) {
+				const index = indexOfTab(draft, id);
+				const tab = draft.tabs[index];
+				if (tab?.terminal !== undefined) draft.tabs[index] = { ...tab, terminal: undefined };
+			}
 			break;
 		case 'tabs-discarded': {
 			// A close waiting on the save question keeps its tabs; their files show as deleted.

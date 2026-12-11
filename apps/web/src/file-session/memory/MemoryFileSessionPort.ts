@@ -316,6 +316,11 @@ export class MemoryFileSessionPort implements FileSessionPort {
 		return this.machine;
 	}
 
+	/** It names no terminals, so every Workspace and terminal it is asked about stays. */
+	public has(): boolean {
+		return true;
+	}
+
 	public open(workspaceId: string): FileWorkspaceSession {
 		const session: MemorySessionState = {
 			closed: false,

@@ -67,6 +67,7 @@ function startRun(stored: Map<string, string>) {
 		() => {
 			throw new Error('No tab is a search editor.');
 		},
+		() => true,
 	);
 	const hold = { document: {}, kind: 'image', release: () => undefined, viewStateKey: '' };
 	contents.attach(

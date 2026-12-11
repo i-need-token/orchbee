@@ -97,6 +97,7 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.placeholder.openAnyway': '仍然打开',
 	'codeEditor.placeholder.retry': '重试',
 	'codeEditor.placeholder.revealFolder': '显示文件夹',
+	'codeEditor.placeholder.terminalClosed': '打开此文件的终端已关闭，这里已无法再使用它。',
 	'codeEditor.placeholder.tooLarge': '这个文件非常大，所以没有在文本编辑器中显示。',
 	'codeEditor.placeholder.tooLargeSize': '这个文件非常大（{size}），所以没有在文本编辑器中显示。',
 	'codeEditor.placeholder.unreadable': '文件“{name}”太大，没能读取。',

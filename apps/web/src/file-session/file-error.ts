@@ -1,6 +1,8 @@
 /**
- * Why a File Bar request failed, by the backend's code. `remote-disconnected` is the Client's own,
- * raised when the machine link drops, and a code the Client does not know arrives as `failed`.
+ * Why a File Bar request failed, by the backend's code. Two are the Client's own:
+ * `remote-disconnected`, raised when the machine link drops, and `terminal-closed`, a terminal's
+ * session refused once the Session no longer has the terminal. A code the Client does not know
+ * arrives as `failed`.
  */
 type FileErrorCode =
 	| 'busy'
@@ -23,6 +25,7 @@ type FileErrorCode =
 	| 'read-only'
 	| 'remote-disconnected'
 	| 'stale-revision'
+	| 'terminal-closed'
 	| 'timeout'
 	| 'too-large'
 	| 'trash-failed'

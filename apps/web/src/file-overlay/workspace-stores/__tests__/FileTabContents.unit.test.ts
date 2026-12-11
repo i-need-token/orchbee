@@ -161,6 +161,7 @@ function createContents(searchEditor = new FakeSearchEditor()) {
 			throw new Error('The fake documents hold no session.');
 		},
 		() => searchEditor,
+		() => true,
 	);
 	const attach = (): void =>
 		contents.attach(

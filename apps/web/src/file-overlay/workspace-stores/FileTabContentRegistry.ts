@@ -34,6 +34,7 @@ export class FileTabContentRegistry {
 			store,
 			(terminal) => this.sessions.hold(workspaceId, terminal),
 			this.searchEditorsOf(workspaceId),
+			(terminal) => this.sessions.has(terminal),
 		);
 		this.contents.set(workspaceId, contents);
 		return contents;

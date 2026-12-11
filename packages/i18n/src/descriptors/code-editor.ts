@@ -283,6 +283,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.menu.stickyScroll',
 		'Checked item of the menu of the lines a text editor keeps at its top, which shows or hides them in every editor.',
 	),
+	terminalClosed: message(
+		'codeEditor.placeholder.terminalClosed',
+		'Shown in place of the editor when the file was opened through a terminal on another machine that has since closed, so this window can no longer read it. No button follows.',
+	),
 	toggleColumnSelection: message(
 		'codeEditor.actions.columnSelection',
 		'Action that makes the mouse and Shift with an arrow select columns in every editor, or text again.',

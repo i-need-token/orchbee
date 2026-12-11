@@ -627,6 +627,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.saveError.saveAs',
 		'Button on the error card of a failed save that saves the file’s text as another file the person chooses, VS Code’s Save As. The ellipsis says it asks for the file first.',
 	),
+	saveErrorTerminalClosed: message(
+		'fileOverlay.saveError.terminalClosed',
+		'Error card shown when a file could not be saved because the terminal on another machine it was opened through has closed, so this window can no longer reach the file. {name} is the file name.',
+	),
 	saveQuestion: message(
 		'fileOverlay.saveQuestion.title',
 		'Title of the question asked before closing file overlay tabs whose files have unsaved edits, VS Code’s save question. {count} is how many such tabs the close takes; {name} is the file name of the one such tab, shown when there is only one.',

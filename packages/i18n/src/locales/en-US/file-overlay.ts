@@ -181,6 +181,8 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.saveError.retry': 'Retry',
 	'fileOverlay.saveError.revert': 'Revert',
 	'fileOverlay.saveError.saveAs': 'Save As…',
+	'fileOverlay.saveError.terminalClosed':
+		'Failed to save “{name}”: The file is no longer available here because the terminal it was opened through has closed.',
 	'fileOverlay.saveQuestion.cancel': 'Cancel',
 	'fileOverlay.saveQuestion.detail': 'Your changes will be lost if you don’t save them.',
 	'fileOverlay.saveQuestion.dontSave': 'Don’t Save',

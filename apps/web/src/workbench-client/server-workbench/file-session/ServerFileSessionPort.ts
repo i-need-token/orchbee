@@ -81,6 +81,10 @@ export class ServerFileSessionPort implements FileSessionPort {
 		return THIS_COMPUTER;
 	}
 
+	has(id: string): boolean {
+		return this.#places.machineOf(id) !== null;
+	}
+
 	open(workspaceId: string, terminal: string | null): FileWorkspaceSession {
 		const machine = this.machineOf(terminal ?? workspaceId);
 		const session: ServerFileSession = new ServerFileSession({
@@ -88,6 +92,7 @@ export class ServerFileSessionPort implements FileSessionPort {
 			channel: this.#channel,
 			machine,
 			onClosed: () => this.#forget(session),
+			placed: () => terminal === null || this.has(terminal),
 			terminal,
 			workspaceId,
 		});
