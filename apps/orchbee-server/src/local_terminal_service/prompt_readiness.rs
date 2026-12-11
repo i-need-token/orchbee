@@ -5,7 +5,7 @@
 //! every refutation refuses. It reads evidence only and never decides timing, ordering or
 //! consumption. Agent session resume reads a restored shell through it with the retained directory
 //! and also tries a silent one, and Agent start delivery reads a new shell through it without one.
-use crate::local_terminal_service::tab_close::evidence::ShellReport;
+use crate::local_terminal_service::{TerminalPathRules, tab_close::evidence::ShellReport};
 use orchbee_agent_observation_protocol::{ShellRoot, idle_shell_only, is_console_host};
 use orchbee_terminal_protocol::{
     MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalLaunchKind, TerminalProcessInfo,
@@ -16,7 +16,7 @@ mod directory;
 #[cfg(test)]
 mod tests;
 
-use directory::same_directory;
+use directory::same_directory_on;
 
 /// One read of a terminal: the shell's report and reported directory from one fresh frame, then
 /// one process sample, whose root directory stands in when the shell reports none.
@@ -24,6 +24,8 @@ use directory::same_directory;
 pub(in crate::local_terminal_service) struct ResumeFacts {
     pub(in crate::local_terminal_service) report: Option<ShellReport>,
     pub(in crate::local_terminal_service) directory: Option<WorkbenchDirectoryPath>,
+    /// The rules of the machine the terminal runs on, by which `directory` compares.
+    pub(in crate::local_terminal_service) rules: TerminalPathRules,
     pub(in crate::local_terminal_service) sample: Option<TerminalProcessInfo>,
 }
 
@@ -113,7 +115,9 @@ pub(in crate::local_terminal_service) fn readiness(
     if let Some(expected) = expected {
         match &facts.directory {
             None => return Readiness::Wait,
-            Some(directory) if !same_directory(directory.as_str(), expected.as_str()) => {
+            Some(directory)
+                if !same_directory_on(facts.rules, directory.as_str(), expected.as_str()) =>
+            {
                 return Readiness::Refuse(Refusal::DirectoryMismatch);
             }
             Some(_) => {}

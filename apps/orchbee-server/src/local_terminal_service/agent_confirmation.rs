@@ -24,7 +24,7 @@ use orchbee_workbench_protocol::{
     SettingValue, SettingsOperation, SettingsOutcome, TerminalPresentationId,
 };
 
-use super::{LocalTerminalService, placement};
+use super::{LocalTerminalService, TerminalPathRules, placement};
 use crate::agent_confirmation::{
     Choice, Facts, Frame, Kind, Layouts, Outcome, Refusal, Run, Scope, Seen, Settings, Step,
     StyledRow, Wait, judge,
@@ -394,12 +394,20 @@ impl LocalTerminalService {
             return;
         };
         let settings = self.confirmation_saved().settings(agent.provider);
+        // The Agent's directory and home, as the machine it runs on spells them; a remote one's
+        // home is known once the Server asked that machine for it, and every path waits until then.
+        let rules = self.worker_path_rules(handle);
         let directory = sample
             .processes
             .iter()
             .find(|process| process.pid == agent.pid() && process.creation_time == agent.created())
             .and_then(|process| process.current_directory.as_deref())
-            .and_then(orchbee_local_runtime::reported_directory);
+            .and_then(|value| rules?.reported(value));
+        let home = match rules {
+            Some(TerminalPathRules::ThisComputer) => confirmations.home.clone(),
+            Some(TerminalPathRules::Windows | TerminalPathRules::Posix) => self.node_home(handle),
+            None => None,
+        };
         let now = Instant::now();
         let decided = {
             let Ok(mut runs) = confirmations.runs.lock() else {
@@ -436,7 +444,7 @@ impl LocalTerminalService {
                         let scope = Scope {
                             root: root.as_ref().map(|root| root.as_str()),
                             directory: directory.as_deref(),
-                            home: confirmations.home.as_deref(),
+                            home: home.as_deref(),
                         };
                         entry.run.observe(
                             now,

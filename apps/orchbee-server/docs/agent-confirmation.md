@@ -181,10 +181,11 @@ A path is placed by its spelling alone; no file system is read.
   waits.
 - **Inside.** A relative path without a `..` step is inside. An absolute path is inside when its
   steps start with the Workspace's. A `..` step, `~`, and a variable wait.
-- **Home folder.** A Workspace that is the home folder of the account the Server runs as, or
+- **Home folder.** A Workspace that is the home folder of the account the Agent runs as, or
   holds it, holds every file that configures the account, from login keys to programs that start
-  at logon. No file in it is inside, and every file confirmation there waits. Without a known home
-  folder every file confirmation waits.
+  at logon. No file in it is inside, and every file confirmation there waits. That home is the
+  Server's own, or for an Agent on another machine the one that machine reported when the Server
+  last asked it. Without a known home folder every file confirmation waits.
 - **Protected names** wait wherever they are, compared without case, without a stream and without
   trailing dots and spaces: `.git`; `.env` and `.env.*`; `.claude`, `.codex`, `.gemini`,
   `.opencode`, `.hermes`, `.mcp.json`, `opencode.json`, `opencode.jsonc`, `CLAUDE.md`,
@@ -247,7 +248,7 @@ steps against the Terminal Host's gate.
   capture changes nothing; it can only send a hold that is owed.
 - **Scope.** The Workspace's directory is the path of the primary Directory of the Workspace whose
   terminals include this one. The Agent's working directory is the current directory of its
-  process in the later sample.
+  process in the later sample, read by the rules of the platform the terminal's machine runs.
 - **Runs.** One run is kept per terminal, for the exact Worker generation, Host terminal and Agent
   process it was observed with. Another process, another Worker or a terminal without a supported
   Agent starts over, which forgets "this Agent only". A run no turn has observed for ten minutes is

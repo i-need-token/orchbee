@@ -1,5 +1,21 @@
 //! How a reported directory compares with the one a line expects.
-use super::same_directory;
+use super::directory::{same_directory, same_directory_on};
+use crate::local_terminal_service::TerminalPathRules::{Posix, Windows};
+
+// Another machine's folders are not here, so its directories compare by that machine's spelling
+// alone, wherever the Server runs.
+#[test]
+fn another_machines_directories_compare_by_its_spelling_alone() {
+    assert!(same_directory_on(
+        Windows,
+        r"C:\Work\Project",
+        r"c:\work\project\"
+    ));
+    assert!(!same_directory_on(Windows, r"C:\", "C:"));
+    assert!(same_directory_on(Posix, "/work/project/", "/work/project"));
+    assert!(!same_directory_on(Posix, "/work/Project", "/work/project"));
+    assert!(!same_directory_on(Posix, "/tmp", "/private/tmp"));
+}
 
 #[cfg(windows)]
 #[test]

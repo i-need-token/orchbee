@@ -6,7 +6,9 @@
 //! disconnected the node's machine says so, so the person learns how to connect it. A Client that
 //! removes a saved machine releases it here first, so the Session ends its terminals there. The
 //! Session's managed machines follow this computer's version through the same owner, which says
-//! how far they are and whether they still hold a move of the Session.
+//! how far they are and whether they still hold a move of the Session. A terminal on a node reports
+//! its directory as its own machine spells it, so the Server reads it by the rules of the platform
+//! that machine's link reported.
 
 use super::LocalTerminalService;
 use crate::worker_obcn_carrier::WorkerRequestHandle;
@@ -14,8 +16,8 @@ use orchbee_machine_protocol::MachineId;
 use orchbee_workbench_protocol::{
     MachineReleaseOutcome, ProtocolVersion, WorkbenchAction, WorkbenchCommand,
     WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
-    WorkbenchMachineId, WorkbenchMachineReleaseRequest, WorkbenchMachineReleaseResult,
-    WorkbenchTerminalContextId, WorkerId,
+    WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchMachineReleaseRequest,
+    WorkbenchMachineReleaseResult, WorkbenchTerminalContextId, WorkerId,
 };
 use std::{
     path::Path,
@@ -94,6 +96,47 @@ pub(crate) struct MachineUpdates {
     pub(crate) machines: Vec<(MachineId, MachineUpdateState)>,
 }
 
+/// The path rules a terminal's directory is spelled by: those of the machine its Worker runs on.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum TerminalPathRules {
+    /// This computer's, whose own host name a POSIX `file:` URI may name.
+    #[default]
+    ThisComputer,
+    /// Another machine's, on Windows.
+    Windows,
+    /// Another machine's, on macOS or Linux, under a host name this computer does not know.
+    Posix,
+}
+
+impl TerminalPathRules {
+    /// The rules of the platform a machine's link reported: `windows`, `macos` or `linux`; none
+    /// for any other.
+    pub(crate) fn of_platform(platform: &str) -> Option<Self> {
+        match platform {
+            "windows" => Some(Self::Windows),
+            "macos" | "linux" => Some(Self::Posix),
+            _ => None,
+        }
+    }
+
+    /// `value`, a terminal's OSC 7 report or a process directory, decoded by these rules. Another
+    /// POSIX machine's name is not known here, so a `file:` URI naming a host refuses there, and the
+    /// root process's directory stands in.
+    pub(crate) fn reported(self, value: &str) -> Option<String> {
+        match self {
+            Self::ThisComputer => orchbee_local_runtime::reported_directory(value),
+            Self::Windows => orchbee_local_runtime::windows_reported_directory(value),
+            Self::Posix => orchbee_local_runtime::posix_reported_directory(value, || None),
+        }
+    }
+
+    /// [`Self::reported`] as a Workbench Directory admits it.
+    pub(crate) fn directory(self, value: &str) -> Option<WorkbenchDirectoryPath> {
+        self.reported(value)
+            .and_then(|path| WorkbenchDirectoryPath::parse(&path).ok())
+    }
+}
+
 /// The Session's remote nodes.
 pub(crate) trait RemoteNodes: Send + Sync {
     /// The serving carrier of the Worker of `machine`'s remote node, starting the node when none
@@ -117,6 +160,18 @@ pub(crate) trait RemoteNodes: Send + Sync {
     /// The home folder `machine` last reported, as its own platform spells it; none when it has
     /// not reported one. Blocks briefly while the machine hub is asked.
     fn home(&self, _machine: &WorkbenchMachineId) -> Option<String> {
+        None
+    }
+
+    /// The home folder `machine` reported when the Server last asked for it with [`Self::home`];
+    /// none before then. It never blocks.
+    fn known_home(&self, _machine: &WorkbenchMachineId) -> Option<String> {
+        None
+    }
+
+    /// The path rules of `machine`'s platform, as its link last reported it to the machine hub;
+    /// none before it reported one.
+    fn path_rules(&self, _machine: &WorkbenchMachineId) -> Option<TerminalPathRules> {
         None
     }
 
@@ -209,6 +264,40 @@ impl LocalTerminalService {
             request_id: request.request_id.clone(),
             outcome,
         }
+    }
+
+    /// The path rules of the machine `handle`'s Worker runs on: this computer's for its own Worker,
+    /// else those of the platform that node's machine reported; none while they are not known, so
+    /// no directory is read by another machine's rules.
+    pub(super) fn worker_path_rules(
+        &self,
+        handle: &WorkerRequestHandle,
+    ) -> Option<TerminalPathRules> {
+        let machine = self.worker_machine(handle)?;
+        match machine {
+            None => Some(TerminalPathRules::ThisComputer),
+            Some(machine) => self.remote_nodes.get()?.path_rules(&machine),
+        }
+    }
+
+    /// The home folder of the remote machine whose node `handle`'s Worker serves, as that machine
+    /// reported it when the Server last asked; none before then, and for this computer's own
+    /// Worker. It never blocks.
+    pub(super) fn node_home(&self, handle: &WorkerRequestHandle) -> Option<String> {
+        self.remote_nodes
+            .get()?
+            .known_home(&self.worker_machine(handle)??)
+    }
+
+    /// The machine whose node `handle`'s Worker serves, `None` inside for this computer's own;
+    /// none while a node's Worker is no longer admitted.
+    fn worker_machine(&self, handle: &WorkerRequestHandle) -> Option<Option<WorkbenchMachineId>> {
+        let workers = self.workers.lock().ok()?;
+        if !workers.addresses_node(handle) {
+            return Some(None);
+        }
+        let machine = workers.node_machine(handle)?;
+        WorkbenchMachineId::parse(machine.as_str()).ok().map(Some)
     }
 
     /// The Worker id the Session's Directories name for `machine`'s remote node; none before the

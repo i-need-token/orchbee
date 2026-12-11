@@ -6,6 +6,7 @@ fn checkpoint_directory_prefers_terminal_report_then_root_and_never_child_direct
         AttachmentId, TerminalId, TerminalProcess, TerminalProcessConsole,
     };
     use orchbee_workbench_protocol::WorkbenchDirectoryPath;
+    let this = Some(crate::local_terminal_service::TerminalPathRules::ThisComputer);
     let mut sample = TerminalProcessInfo {
         attachment_id: AttachmentId::from_bytes([1; 16]).unwrap(),
         terminal_id: TerminalId::from_bytes([2; 16]).unwrap(),
@@ -21,7 +22,7 @@ fn checkpoint_directory_prefers_terminal_report_then_root_and_never_child_direct
         }],
         launch_kind: None,
     };
-    assert_eq!(checkpoint_directory(None, &sample), None);
+    assert_eq!(checkpoint_directory(this, None, &sample), None);
     sample.processes.push(TerminalProcess {
         pid: 10,
         parent_pid: None,
@@ -32,16 +33,16 @@ fn checkpoint_directory_prefers_terminal_report_then_root_and_never_child_direct
         current_directory: Some("C:/root".into()),
     });
     assert_eq!(
-        checkpoint_directory(None, &sample).unwrap().as_str(),
+        checkpoint_directory(this, None, &sample).unwrap().as_str(),
         "C:/root"
     );
     let reported = WorkbenchDirectoryPath::parse("C:/reported").unwrap();
     assert_eq!(
-        checkpoint_directory(Some(reported.clone()), &sample),
+        checkpoint_directory(this, Some(reported.clone()), &sample),
         Some(reported)
     );
     sample.processes[1].current_directory = Some("relative".into());
-    assert_eq!(checkpoint_directory(None, &sample), None);
+    assert_eq!(checkpoint_directory(this, None, &sample), None);
 }
 
 #[test]

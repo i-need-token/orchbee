@@ -585,12 +585,13 @@ nothing else can be waiting for input there. Agent start delivery does not count
 
 The shell-only rule is the strict idle-shell rule an Agent start uses, shared in
 `orchbee-agent-observation-protocol`. The directory, the reported one else the root's, must equal
-the retained one by the platform's own rule. On Windows the two compare ASCII case-insensitively
-with one trailing separator trimmed, except a drive root's. On macOS and Linux they are equal byte for byte
-after one trailing `/` is trimmed, except the root's, or both are absolute and name the same
-existing directory by device and inode, as zsh and bash decide whether `$PWD` still names the
-current directory; a link, the `/private` spelling macOS gives `/tmp` and `/var`, and another case on a
-case-insensitive volume therefore match. Another directory skips: resuming elsewhere fails for
+the retained one by the rule of the platform the terminal runs on: this computer's, or the one a
+remote machine's link reported, before which no directory is read there. On Windows the two compare
+ASCII case-insensitively with one trailing separator trimmed, except a drive root's. On macOS and
+Linux they are equal byte for byte after one trailing `/` is trimmed, except the root's, or, on this
+computer only, both are absolute and name the same existing directory by device and inode, as zsh
+and bash decide whether `$PWD` still names the current directory; a link, the `/private` spelling
+macOS gives `/tmp` and `/var`, and another case on a case-insensitive volume therefore match. Another directory skips: resuming elsewhere fails for
 Claude Code, whose session lookup is per project, misplaces Codex, and for other providers changes
 the outcome where the [table](#rows) says so. No directory evidence waits.
 

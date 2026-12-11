@@ -30,7 +30,8 @@ checkouts, Panel relocation and `workspace.create` stay fixed.
 
 An automatic Workspace follows its first terminal: the primary terminal of the first Tab's leading
 Panel. Server's existing process sampler supplies that terminal's directory (a valid
-terminal-reported directory, otherwise the root process directory). The first directory the
+terminal-reported directory, otherwise the root process directory, read by the rules of the
+platform the terminal's machine runs). The first directory the
 running Server samples for a Workspace, and each later sample that differs from the last one,
 ignoring ASCII case and trailing separators, names it: Server commits the directory's final name
 (on Windows the long spelling, when the sample gives an 8.3 short name) in one revision, adding

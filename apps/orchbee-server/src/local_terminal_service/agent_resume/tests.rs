@@ -146,6 +146,7 @@ fn facts(
         report,
         directory: directory.map(|path| WorkbenchDirectoryPath::parse(path).unwrap()),
         sample,
+        ..ResumeFacts::default()
     }
 }
 

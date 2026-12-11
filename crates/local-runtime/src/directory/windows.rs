@@ -82,7 +82,8 @@ fn plain_agent_token(token: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"._:=-".contains(&byte))
 }
 
-/// Decodes reported paths as observations; callers separately admit launchable path syntax.
+/// Decodes reported paths as observations; callers separately admit launchable path syntax. It
+/// reads the spelling alone, so a machine of any platform reads a Windows terminal's report alike.
 #[must_use]
 pub fn windows_reported_directory(value: &str) -> Option<String> {
     let path = if let Some(uri) = value.strip_prefix("file://") {
@@ -107,28 +108,46 @@ pub fn windows_reported_directory(value: &str) -> Option<String> {
     } else {
         value.to_owned()
     };
-    let parsed = std::path::Path::new(&path);
     if path.len() > super::OBSERVATION_LIMIT
         || path.chars().any(char::is_control)
-        || !parsed.is_absolute()
+        || !absolute(&path)
     {
         return None;
     }
-    // Observed UNC directories are data, not permission to launch a Workspace there.
-    // Keep their validation independent of the narrower Workbench launch-path contract.
-    let Some(std::path::Component::Prefix(prefix)) = parsed.components().next() else {
-        return None;
-    };
-    if !matches!(
-        prefix.kind(),
-        std::path::Prefix::Disk(_)
-            | std::path::Prefix::VerbatimDisk(_)
-            | std::path::Prefix::UNC(_, _)
-            | std::path::Prefix::VerbatimUNC(_, _)
-    ) {
-        return None;
-    }
     Some(path)
+}
+
+/// Whether `path` is absolute under a drive or UNC prefix, verbatim or not, as Windows reads its
+/// spelling: `C:\` or `C:/`, `\\?\C:`, `\\server\share` with either separator, and `\\?\UNC\`. A
+/// device path, another verbatim prefix, a path relative to a drive's current directory and one
+/// rooted without a drive are refused. Observed UNC directories are data, not permission to launch
+/// a Workspace there, so their validation stays independent of the narrower Workbench launch-path
+/// contract.
+fn absolute(path: &str) -> bool {
+    let separator = |byte: &u8| matches!(byte, b'\\' | b'/');
+    match path.as_bytes() {
+        // A verbatim prefix is spelled with `\` and names a drive only exactly: alone, or before a
+        // separator.
+        [b'\\', b'\\', b'?', b'\\', rest @ ..] => match rest {
+            [b'U', b'N', b'C', next, ..] => separator(next),
+            [letter, b':'] => letter.is_ascii_alphabetic(),
+            [letter, b':', next, ..] => letter.is_ascii_alphabetic() && separator(next),
+            _ => false,
+        },
+        [first, second, rest @ ..] if separator(first) && separator(second) => {
+            // `\\.\` names a device.
+            if matches!(rest, [b'.', next, ..] if separator(next)) {
+                return false;
+            }
+            let mut parts = rest.split(separator);
+            matches!(
+                (parts.next(), parts.next()),
+                (Some(server), Some(share)) if !server.is_empty() && !share.is_empty()
+            )
+        }
+        [letter, b':', root, ..] => letter.is_ascii_alphabetic() && separator(root),
+        _ => false,
+    }
 }
 
 /// The long-spelling equality behind [`super::same_existing_folder`]. An 8.3 short name always

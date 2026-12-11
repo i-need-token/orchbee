@@ -508,6 +508,14 @@ impl WorkerRegistry {
         self.nodes.get(machine).and_then(serving_handle)
     }
 
+    /// The machine whose remote node's Worker `handle` addresses, while that Worker is admitted.
+    pub(crate) fn node_machine(&self, handle: &WorkerRequestHandle) -> Option<&MachineId> {
+        self.nodes
+            .iter()
+            .find(|(_, node)| node.worker_id == handle.worker_id())
+            .map(|(machine, _)| machine)
+    }
+
     /// Whether a Worker of `machine`'s remote node is admitted, serving or not: the node admits
     /// its next Worker only once none is.
     pub(crate) fn admits_node(&self, machine: &MachineId) -> bool {

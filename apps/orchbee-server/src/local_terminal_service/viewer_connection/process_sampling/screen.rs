@@ -247,18 +247,19 @@ pub(super) fn close_facts(
         publish(facts);
     }
 }
+/// The directory `viewer`'s terminal reported, else its root process's, read by the rules of the
+/// machine the terminal runs on; none while those are not known.
 pub(super) fn directory(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
     stop: &AtomicBool,
 ) -> Option<orchbee_workbench_protocol::WorkbenchDirectoryPath> {
-    let reported = fresh_frame(viewer, template, stop)
-        .and_then(|f| {
-            f.current_directory
-                .as_deref()
-                .and_then(orchbee_local_runtime::reported_directory)
-        })
-        .and_then(|p| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(&p).ok());
+    let rules = viewer.service.worker_path_rules(&viewer.handle)?;
+    let reported = fresh_frame(viewer, template, stop).and_then(|f| {
+        f.current_directory
+            .as_deref()
+            .and_then(|value| rules.directory(value))
+    });
     reported.or_else(|| {
         let sample = process(viewer, template, stop)?;
         let path = sample
@@ -267,8 +268,7 @@ pub(super) fn directory(
             .find(|p| p.pid == sample.root_pid)?
             .current_directory
             .as_deref()?;
-        orchbee_local_runtime::reported_directory(path)
-            .and_then(|p| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(&p).ok())
+        rules.directory(path)
     })
 }
 
@@ -280,19 +280,20 @@ pub(super) fn resume_facts(
     template: WorkerRequest,
     stop: &AtomicBool,
 ) -> crate::local_terminal_service::prompt_readiness::ResumeFacts {
+    let rules = viewer.service.worker_path_rules(&viewer.handle);
     let frame = fresh_frame(viewer, template, stop);
     let reported = frame
         .as_ref()
         .and_then(|f| f.current_directory.as_deref())
-        .and_then(orchbee_local_runtime::reported_directory)
-        .and_then(|p| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(&p).ok());
+        .and_then(|value| rules?.directory(value));
     let sample = process(viewer, template, stop);
     crate::local_terminal_service::prompt_readiness::ResumeFacts {
         report: frame.as_ref().map(ShellReport::of),
         directory: match &sample {
-            Some(sample) => checkpoint_directory(reported, sample),
+            Some(sample) => checkpoint_directory(rules, reported, sample),
             None => reported,
         },
+        rules: rules.unwrap_or_default(),
         sample,
     }
 }
@@ -327,11 +328,11 @@ pub(in crate::local_terminal_service) fn configured_capture(
             F::Unavailable
         });
     };
+    let rules = viewer.service.worker_path_rules(&viewer.handle);
     let mut directory = frame
         .current_directory
         .as_deref()
-        .and_then(orchbee_local_runtime::reported_directory)
-        .and_then(|path| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(&path).ok());
+        .and_then(|value| rules?.directory(value));
     let selected_text = if let Some(selection) = selection {
         selection.validate().map_err(|_| F::InvalidIntent)?;
         if frame.route.revision != selection.revision.value() {
@@ -418,8 +419,7 @@ pub(in crate::local_terminal_service) fn configured_capture(
                     .find(|p| p.pid == sample.root_pid)
             })
             .and_then(|p| p.current_directory)
-            .and_then(|path| orchbee_local_runtime::reported_directory(&path))
-            .and_then(|path| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(&path).ok());
+            .and_then(|path| rules?.directory(&path));
     }
     Ok(
         crate::local_terminal_service::configured_commands::Captured {
@@ -820,10 +820,10 @@ pub(super) fn observe(
     );
     let projection = screen.as_ref().map(|screen| &screen.frame);
     let version = projection.map(|frame| (frame.route.generation.get(), frame.route.revision));
+    let rules = viewer.service.worker_path_rules(&viewer.handle);
     let reported = projection
         .and_then(|frame| frame.current_directory.as_deref())
-        .and_then(orchbee_local_runtime::reported_directory)
-        .and_then(|path| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(&path).ok());
+        .and_then(|value| rules?.directory(value));
     if !stop.load(Ordering::Acquire) {
         viewer.service.observe_terminal_projection(
             &viewer.handle,
@@ -887,8 +887,7 @@ pub(super) fn observe(
     } else {
         (before, None)
     };
-    let directory =
-        checkpoint_directory(reported, &sample).or_else(|| remote_directory(viewer, &sample));
+    let directory = checkpoint_directory(rules, reported, &sample);
     if stop.load(Ordering::Acquire) {
         return screen;
     }
@@ -947,26 +946,10 @@ fn reported_detection(
         .then(|| Detection::reported(status.state))
 }
 
-/// The root process directory of `sample` from a remote node's Worker, spelled as that machine
-/// spells it, which this machine's rules may refuse: any absolute path a Workbench Directory
-/// admits, in either machine's form. None for this computer's own Worker.
-fn remote_directory(
-    viewer: &ViewerAttachment<'_>,
-    sample: &TerminalProcessInfo,
-) -> Option<orchbee_workbench_protocol::WorkbenchDirectoryPath> {
-    if !viewer.service.viewer_worker_addresses_node(&viewer.handle) {
-        return None;
-    }
-    sample
-        .processes
-        .iter()
-        .find(|process| process.pid == sample.root_pid)
-        .and_then(|process| process.current_directory.as_deref())
-        .filter(|path| !path.chars().any(char::is_control))
-        .and_then(|path| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(path).ok())
-}
-
+/// The directory the terminal reported, else `sample`'s root process directory read by `rules`,
+/// those of the machine the terminal runs on; none while they are not known.
 fn checkpoint_directory(
+    rules: Option<crate::local_terminal_service::TerminalPathRules>,
     reported: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
     sample: &TerminalProcessInfo,
 ) -> Option<orchbee_workbench_protocol::WorkbenchDirectoryPath> {
@@ -976,8 +959,7 @@ fn checkpoint_directory(
             .iter()
             .find(|process| process.pid == sample.root_pid)
             .and_then(|process| process.current_directory.as_deref())
-            .and_then(orchbee_local_runtime::reported_directory)
-            .and_then(|path| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(&path).ok())
+            .and_then(|path| rules?.directory(path))
     })
 }
 

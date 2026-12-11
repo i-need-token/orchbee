@@ -45,6 +45,7 @@ use crate::{
     fault_records::io_token,
     local_terminal_service::{
         LocalTerminalService, MachineReleased, MachineUpdates, NodeUnreached, RemoteNodes,
+        TerminalPathRules,
     },
     session_shutdown::SessionShutdown,
     terminal_coordinator::WorkerPlacement,
@@ -69,7 +70,7 @@ use orchbee_machine_protocol::{
     WorkerId as NodeWorkerId,
     hub::{
         CapacityOutcome, Catalog, Channel, Connect, ConnectFailure, ConnectOutcome, Event,
-        MachineState, MachineStateName, Origin, Reply, Request,
+        MachineEvent, MachineState, MachineStateName, Origin, Reply, Request,
     },
 };
 use orchbee_workbench_protocol::{
@@ -142,6 +143,8 @@ pub(super) struct Nodes {
     served: Mutex<BTreeMap<MachineId, WorkerPlacement>>,
     /// Each machine's home folder, as it last reported it to the hub.
     homes: Mutex<BTreeMap<MachineId, String>>,
+    /// The path rules of each machine's platform, as its link last reported it to the hub.
+    platforms: Mutex<BTreeMap<MachineId, TerminalPathRules>>,
     /// What the hub's notices and the starts it refused last said of each machine they named, and
     /// whether the last attach found an older Session keeping the hub. Every change of what the
     /// terminal runtime says of a machine is made under this lock, so a late notice or loss never
@@ -399,6 +402,7 @@ impl Nodes {
             workers: Mutex::default(),
             served: Mutex::default(),
             homes: Mutex::default(),
+            platforms: Mutex::default(),
             readings: Mutex::default(),
             returns: Mutex::default(),
             returned: Condvar::new(),
@@ -450,6 +454,19 @@ impl Nodes {
         };
         workers.insert(machine.clone(), worker.clone());
         Some(worker)
+    }
+
+    /// Keeps the platform `event` reports for its machine, by whose rules the Server reads the
+    /// directories of the terminals there.
+    fn note_platform(&self, event: &MachineEvent) {
+        let rules = event
+            .remote
+            .as_ref()
+            .and_then(|remote| remote.platform())
+            .and_then(|platform| TerminalPathRules::of_platform(platform.as_str()));
+        if let (Some(rules), Ok(mut platforms)) = (rules, self.platforms.lock()) {
+            platforms.insert(event.machine.clone(), rules);
+        }
     }
 
     /// The attached hub, attaching first when none is, which starts one from this Server's own
@@ -520,6 +537,7 @@ impl Nodes {
                         Some(Notice::Ended(_)) => return,
                         Some(Notice::Event(Event::Machine(event))) => {
                             if let Some(nodes) = own.upgrade() {
+                                nodes.note_platform(&event);
                                 nodes
                                     .name(&event.machine, RuntimeNaming::Read(Reading::of(&event)));
                                 nodes.follow.machine(&event);
@@ -1456,6 +1474,16 @@ impl RemoteNodes for Nodes {
         let home = capacity.disk?.path.as_str().to_owned();
         self.homes.lock().ok()?.insert(machine, home.clone());
         Some(home)
+    }
+
+    fn known_home(&self, machine: &WorkbenchMachineId) -> Option<String> {
+        let machine = MachineId::new(machine.as_str()).ok()?;
+        self.homes.lock().ok()?.get(&machine).cloned()
+    }
+
+    fn path_rules(&self, machine: &WorkbenchMachineId) -> Option<TerminalPathRules> {
+        let machine = MachineId::new(machine.as_str()).ok()?;
+        self.platforms.lock().ok()?.get(&machine).copied()
     }
 
     fn serving(&self, machine: &WorkbenchMachineId) -> Option<WorkerRequestHandle> {
