@@ -1,6 +1,4 @@
-// The text of a drawn terminal: rows of plain runs, colored runs, bold runs, and a cursor. The
-// static page and the scene player both render rows from this model, so a row looks the same
-// whether it was prerendered or written by script.
+// The text of a drawn terminal: rows of plain runs, colored runs, bold runs, and a cursor.
 
 /** The terminal colors a run may take; each maps to a color of the window's terminal palette. */
 type TerminalTone = 'dim' | 'red' | 'yellow' | 'green' | 'cyan' | 'blue' | 'magenta';
@@ -62,20 +60,12 @@ export function red(text: string): TerminalSegment {
 	return { text, tone: 'red' };
 }
 
-export function yellow(text: string): TerminalSegment {
-	return { text, tone: 'yellow' };
-}
-
 export function green(text: string): TerminalSegment {
 	return { text, tone: 'green' };
 }
 
-export function cyan(text: string): TerminalSegment {
+function cyan(text: string): TerminalSegment {
 	return { text, tone: 'cyan' };
-}
-
-export function blue(text: string): TerminalSegment {
-	return { text, tone: 'blue' };
 }
 
 function magenta(text: string): TerminalSegment {
@@ -92,14 +82,4 @@ export function promptRow(
 	...typed: readonly TerminalSegment[]
 ): TerminalRow {
 	return { segments: [cyan(folder), ' ', dim(branch), magenta(' ❯ '), ...typed] };
-}
-
-/** The row's characters without colors or cursor, as a program reading the screen gets them. */
-export function plainText(terminalRow: TerminalRow): string {
-	return terminalRow.segments
-		.map((segment) => {
-			if (typeof segment === 'string') return segment;
-			return 'text' in segment ? segment.text : '';
-		})
-		.join('');
 }

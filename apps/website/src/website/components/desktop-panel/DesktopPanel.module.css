@@ -236,8 +236,3 @@
 .panel[data-alone] > .header {
 	display: none;
 }
-@container window-fit (max-width: 48rem) {
-	[data-size='full'] [data-panel-column]:not([data-open]) .header {
-		display: none;
-	}
-}

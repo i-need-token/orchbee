@@ -111,8 +111,7 @@ export function DesktopSidebar({
 function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): ReactElement {
 	const { ahead = 0, behind = 0 } = workspace;
 	// Folded, the Workspace row stands for its first Agent, and its end repeats that Agent's unread
-	// dot. It opens while a second Agent shows, so a scene that shows that Agent later opens the
-	// Workspace by the same key.
+	// dot. It opens while a second Agent shows.
 	const [main, second] = workspace.agents;
 	const open = second !== undefined && second.shown !== false;
 	// Open, a current row among its rows takes the current fill from the selected Workspace.
@@ -124,11 +123,7 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 				(agent.unfolded === true && agent.subAgents?.some((sub) => sub.current === true) === true),
 		);
 	return (
-		<div
-			className={styles['workspace']}
-			data-open={open ? '' : undefined}
-			data-scene-open={second?.bind?.shown}
-		>
+		<div className={styles['workspace']} data-open={open ? '' : undefined}>
 			<div
 				className={workspace.selected ? styles['selectedRow'] : styles['row']}
 				data-current-below={currentBelow ? '' : undefined}
@@ -168,7 +163,6 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 							<span
 								className={joinClassNames(styles['dot'], styles['foldedOnly'])}
 								hidden={!main.unread}
-								data-scene-show={main.bind?.unread}
 							/>
 						)}
 					</span>
@@ -198,16 +192,10 @@ function MainAgentLine({ agent }: { agent: DesktopSidebarAgent }): ReactElement 
 	const titled = agent.titled !== false;
 	return (
 		<span className={joinClassNames(styles['mainAgent'], styles['foldedOnly'])}>
-			<StateGlyph state={agent.state} bind={agent.bind?.state} host='desktop' />
-			<span className={styles['mainTitle']} data-scene-text={agent.bind?.title}>
-				{agent.title}
-			</span>
+			<StateGlyph state={agent.state} host='desktop' />
+			<span className={styles['mainTitle']}>{agent.title}</span>
 			{mark === undefined ? (
-				<span
-					className={styles['mainProvider']}
-					hidden={!titled}
-					data-scene-show={agent.bind?.titled}
-				>
+				<span className={styles['mainProvider']} hidden={!titled}>
 					{agent.provider}
 				</span>
 			) : (
@@ -239,27 +227,20 @@ function AgentRow({
 			data-current={agent.current === true ? '' : undefined}
 			data-status-line={folded ? '' : undefined}
 			hidden={agent.shown === false}
-			data-scene-show={agent.bind?.shown}
 		>
 			<span className={styles['glyph']}>
-				<StateGlyph state={agent.state} bind={agent.bind?.state} host='desktop' />
+				<StateGlyph state={agent.state} host='desktop' />
 			</span>
 			<span className={styles['text']}>
-				<span className={styles['title']} data-scene-text={agent.bind?.title}>
-					{agent.title}
-				</span>
+				<span className={styles['title']}>{agent.title}</span>
 				{mark === undefined ? (
-					<span
-						className={styles['provider']}
-						hidden={!titled}
-						data-scene-show={agent.bind?.titled}
-					>
+					<span className={styles['provider']} hidden={!titled}>
 						{agent.provider}
 					</span>
 				) : null}
 			</span>
 			<span className={styles['end']}>
-				<span className={styles['unread']} hidden={!unread} data-scene-show={agent.bind?.unread}>
+				<span className={styles['unread']} hidden={!unread}>
 					<span className={styles['dot']} />
 				</span>
 				{mark === undefined ? null : <AgentMark drawing={mark} current={agent.current === true} />}

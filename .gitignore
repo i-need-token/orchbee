@@ -10,6 +10,7 @@ zig-out/
 .DS_Store
 *.log
 /test-results/
+.wrangler/
 
 # IDE
 .vscode/

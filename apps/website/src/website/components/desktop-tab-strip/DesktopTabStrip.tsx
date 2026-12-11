@@ -13,8 +13,7 @@ import styles from './DesktopTabStrip.module.css';
  * product's does on a Mac: past the traffic lights at the window's start, with the sidebar button
  * and the Session switcher. A DesktopWindow with no Sidebar beside the strip shows that start
  * itself (`data-tab-strip-start`). The Tab shows the state of its most urgent Agent and an unread
- * mark, or the terminal icon when it holds no Agent (`state` left out). `bind` names the scene
- * values script writes into it.
+ * mark, or the terminal icon when it holds no Agent (`state` left out).
  */
 export function DesktopTabStrip({
 	title,
@@ -22,14 +21,12 @@ export function DesktopTabStrip({
 	unread = false,
 	sidebarHidden = false,
 	fileBarShown = false,
-	bind,
 }: {
 	title: string;
 	state?: AgentState;
 	unread?: boolean;
 	sidebarHidden?: boolean;
 	fileBarShown?: boolean;
-	bind?: { readonly state?: string; readonly unread?: string };
 }): ReactElement {
 	return (
 		<div className={styles['strip']} data-sidebar-hidden={sidebarHidden ? '' : undefined}>
@@ -41,11 +38,11 @@ export function DesktopTabStrip({
 					{state === undefined ? (
 						<Codicon name='terminal' />
 					) : (
-						<StateGlyph state={state} bind={bind?.state} host='desktop' />
+						<StateGlyph state={state} host='desktop' />
 					)}
 				</span>
 				<span className={styles['title']}>{title}</span>
-				<span className={styles['unread']} hidden={!unread} data-scene-show={bind?.unread} />
+				<span className={styles['unread']} hidden={!unread} />
 				<span className={styles['button']}>
 					<Codicon name='close' />
 				</span>

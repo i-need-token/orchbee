@@ -33,12 +33,4 @@ export { zhCNMonacoMessageOverrides } from './locales';
 export { OrchbeeI18nProvider } from './orchbee-i18n-provider';
 
 export { createOrchbeeIntl, useOrchbeeIntl } from './runtime';
-export {
-	websiteShellMessages,
-	websiteHomeMessages,
-	websiteTerminalMessages,
-	websiteDesktopMessages,
-	websiteCliMessages,
-	websiteProductMessages,
-	websiteDemoMessages,
-} from './descriptors';
+export { websiteShellMessages, websiteHomeMessages, websiteDemoMessages } from './descriptors';

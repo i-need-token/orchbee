@@ -2,7 +2,7 @@ import { ORCHBEE_LOCALES, type OrchbeeLocale } from '@orchbee/i18n';
 
 // The site's pages. Each one is generated in every locale: English at its path, Simplified
 // Chinese under /zh-CN/ followed by the same path.
-export const WEBSITE_PAGES = ['home', 'terminal', 'desktop', 'cli'] as const;
+export const WEBSITE_PAGES = ['home'] as const;
 
 export type WebsitePage = (typeof WEBSITE_PAGES)[number];
 
@@ -11,9 +11,6 @@ export type RenderedPage = WebsitePage | 'not-found';
 
 const PAGE_PATHS: Readonly<Record<WebsitePage, string>> = {
 	home: '/',
-	terminal: '/terminal/',
-	desktop: '/desktop/',
-	cli: '/cli/',
 };
 
 const LOCALE_PREFIXES: Readonly<Record<OrchbeeLocale, string>> = {

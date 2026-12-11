@@ -338,12 +338,3 @@
 	align-items: center;
 	padding: var(--ob-ref-space-2);
 }
-/* The mini layout drops the provider names and half the space above the Projects. */
-@container window-fit (max-width: 48rem) {
-	[data-size='full'] .tree {
-		margin-top: var(--ob-ref-space-3);
-	}
-	[data-size='full'] :is(.provider, .mainProvider) {
-		display: none;
-	}
-}

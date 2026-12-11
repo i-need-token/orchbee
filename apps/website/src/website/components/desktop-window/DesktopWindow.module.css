@@ -1,6 +1,6 @@
-/* The window keeps the product's pixel size and zooms to its WindowFit; a narrower fit gets the
-   mini layout (a narrower sidebar), then the phone layout (no sidebar). Colors and type are the
-   product's tokens, so the drawing follows the product and the appearance its root carries. */
+/* The window keeps the product's pixel size and zooms to the width of its nearest container. Colors
+   and type are the product's tokens, so the drawing follows the product and the appearance its
+   root carries. */
 .window,
 .windowWithSidebar {
 	position: relative;
@@ -33,15 +33,6 @@
 	height: 100%;
 	zoom: 1;
 }
-.window[data-size='play'] {
-	width: var(--ob-ref-length-website-820);
-	height: var(--ob-ref-length-website-500);
-	zoom: min(tan(atan2(100cqw, var(--ob-ref-length-website-820))), 1.3);
-}
-/* A window the visitor works takes focus as a whole and shows the ring on its own edge. */
-:global([data-panel-host]:focus-visible) .window {
-	box-shadow: var(--ob-sys-shadow-website-window-focus);
-}
 .window *,
 .windowWithSidebar * {
 	min-width: 0;
@@ -58,37 +49,4 @@
 	display: grid;
 	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
 	min-height: 0;
-}
-@container window-fit (max-width: 48rem) {
-	[data-size='full']:is(.window, .windowWithSidebar) {
-		width: var(--ob-ref-length-website-660);
-		height: var(--ob-ref-length-website-400);
-		zoom: min(tan(atan2(100cqw, var(--ob-ref-length-website-660))), 1.3);
-	}
-	.windowWithSidebar[data-size='full'] {
-		grid-template-columns: var(--ob-ref-length-website-200) minmax(0, 1fr);
-	}
-}
-@container window-fit (max-width: 40rem) {
-	[data-size='full']:is(.window, .windowWithSidebar) {
-		width: var(--ob-ref-length-website-430);
-		height: var(--ob-ref-length-website-430);
-		zoom: min(tan(atan2(100cqw, var(--ob-ref-length-website-430))), 1.3);
-	}
-	.windowWithSidebar[data-size='full'] {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	[data-size='full'] > .sidebar {
-		display: none;
-	}
-	.windowWithSidebar[data-size='full'] :global([data-tab-strip-start]) {
-		display: flex;
-	}
-}
-@container window-fit (max-width: 40rem) {
-	.window[data-size='play'] {
-		width: var(--ob-ref-length-website-430);
-		height: var(--ob-ref-length-website-460);
-		zoom: min(tan(atan2(100cqw, var(--ob-ref-length-website-430))), 1.3);
-	}
 }

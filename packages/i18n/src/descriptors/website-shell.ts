@@ -14,10 +14,6 @@ export const websiteShellMessages = defineMessages({
 		'Button on the 404 page that leads to the home page.',
 	),
 	skip: message('website.shell.skip', 'Keyboard link that jumps past the navigation bar.'),
-	navigation: message(
-		'website.shell.navigation',
-		'Accessible name of the navigation that links the three client pages.',
-	),
 	menu: message(
 		'website.shell.menu',
 		'Accessible name of the button that opens the navigation menu on narrow screens.',
@@ -26,18 +22,9 @@ export const websiteShellMessages = defineMessages({
 		'website.shell.footerNavigation',
 		'Accessible name of the footer links.',
 	),
-	navTerminal: message(
-		'website.shell.nav.terminal',
-		'Navigation link to the terminal interface page.',
-	),
-	navDesktop: message(
-		'website.shell.nav.desktop',
-		'Navigation link to the desktop application page.',
-	),
-	navCli: message('website.shell.nav.cli', 'Navigation link to the command line page.'),
 	navDownload: message(
 		'website.shell.nav.download',
-		"Button that opens the download dialog once a release is published: in the navigation bar, in the home hero and in the client pages' calls to action.",
+		"Button that opens the download dialog once a release is published: in the navigation bar and in the home page's bar and head.",
 	),
 	navInstall: message(
 		'website.shell.nav.install',
@@ -46,28 +33,6 @@ export const websiteShellMessages = defineMessages({
 	otherLanguage: message(
 		'website.shell.otherLanguage',
 		'Link to the same page in the other language, written in that language.',
-	),
-	clientTerminal: message(
-		'website.shell.client.terminal',
-		'Name of the terminal interface client.',
-	),
-	clientDesktop: message('website.shell.client.desktop', 'Name of the desktop application client.'),
-	clientCli: message('website.shell.client.cli', 'Name of the command line client.'),
-	clientTerminalSummary: message(
-		'website.shell.client.terminalSummary',
-		'One-sentence summary of the terminal interface in the client index.',
-	),
-	clientDesktopSummary: message(
-		'website.shell.client.desktopSummary',
-		'One-sentence summary of the desktop application in the client index.',
-	),
-	clientCliSummary: message(
-		'website.shell.client.cliSummary',
-		'One-sentence summary of the command line in the client index; <code> marks the command name.',
-	),
-	otherClients: message(
-		'website.shell.otherClients',
-		'Lowercase label above the index of the other two clients on a client page.',
 	),
 	downloadForWindows: message(
 		'website.shell.downloadForWindows',
@@ -217,85 +182,5 @@ export const websiteShellMessages = defineMessages({
 	footerLicense: message(
 		'website.shell.footer.license',
 		'Footer link to the license; shown in lowercase.',
-	),
-	detailHighlights: message(
-		'website.shell.detail.highlights',
-		'Lowercase label above the highlights of a client page.',
-	),
-	detailReference: message(
-		'website.shell.detail.reference',
-		'Lowercase label above the key or command reference of a client page.',
-	),
-	panelPlayLabel: message(
-		'website.shell.panelPlay.label',
-		'Accessible name of the drawn window whose Panels the visitor splits, focuses, resizes and closes.',
-	),
-	panelPlayHelp: message(
-		'website.shell.panelPlay.help',
-		'Accessible description of that window: what keys do while it has focus and how to leave it.',
-	),
-	panelPlaySplitRight: message(
-		'website.shell.panelPlay.splitRight',
-		'Button and notice: the Panel action that splits the focused Panel to the right.',
-	),
-	panelPlaySplitDown: message(
-		'website.shell.panelPlay.splitDown',
-		'Button and notice: the Panel action that splits the focused Panel downward.',
-	),
-	panelPlaySplitLeft: message(
-		'website.shell.panelPlay.splitLeft',
-		'Button and notice: the Panel action that splits the focused Panel to the left.',
-	),
-	panelPlaySplitUp: message(
-		'website.shell.panelPlay.splitUp',
-		'Button and notice: the Panel action that splits the focused Panel upward.',
-	),
-	panelPlayMaximize: message(
-		'website.shell.panelPlay.maximize',
-		'Button and notice: the Panel action that maximizes the focused Panel or restores the layout.',
-	),
-	panelPlayMaximized: message(
-		'website.shell.panelPlay.maximized',
-		'Badge on the frame line of a maximized Panel in the drawn terminal interface, as the product shows it.',
-	),
-	panelPlayEqualize: message(
-		'website.shell.panelPlay.equalize',
-		'Button and notice: the Panel action that gives every Panel an equal share.',
-	),
-	panelPlayClose: message(
-		'website.shell.panelPlay.close',
-		'Button and notice: the Panel action that closes the focused Panel.',
-	),
-	panelPlayResize: message(
-		'website.shell.panelPlay.resize',
-		'Notice after the visitor moved a Panel divider with the keyboard.',
-	),
-	panelPlayIdle: message(
-		'website.shell.panelPlay.idle',
-		'Notice before the visitor has used the window: how to start.',
-	),
-	panelPlayPrefix: message(
-		'website.shell.panelPlay.prefix',
-		'Notice after the visitor pressed the prefix key; <b> marks the key.',
-	),
-	panelPlayFull: message(
-		'website.shell.panelPlay.full',
-		'Notice when a split is refused because the window holds the most Panels it shows.',
-	),
-	panelPlaySmall: message(
-		'website.shell.panelPlay.small',
-		'Notice when a split is refused because the focused Panel is too small in that direction.',
-	),
-	panelPlayLast: message(
-		'website.shell.panelPlay.last',
-		'Notice when closing is refused because only one Panel is left.',
-	),
-	panelPlayOne: message(
-		'website.shell.panelPlay.one',
-		'Notice when maximizing is refused because the window has a single Panel.',
-	),
-	panelPlayNone: message(
-		'website.shell.panelPlay.none',
-		'Notice when a resize is refused because no divider lies in that direction.',
 	),
 });

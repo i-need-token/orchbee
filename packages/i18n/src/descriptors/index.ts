@@ -26,8 +26,4 @@ export { workbenchMessages } from './workbench';
 export { workbenchTabMessages } from './workbench-tabs';
 export { websiteShellMessages } from './website-shell';
 export { websiteHomeMessages } from './website-home';
-export { websiteTerminalMessages } from './website-terminal';
-export { websiteDesktopMessages } from './website-desktop';
-export { websiteCliMessages } from './website-cli';
-export { websiteProductMessages } from './website-product';
 export { websiteDemoMessages } from './website-demo';

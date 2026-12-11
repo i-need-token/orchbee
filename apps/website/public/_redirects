@@ -1,0 +1,15 @@
+# Cloudflare Workers static assets read this file and do not publish it.
+# The site is one page. The addresses of the pages it had before lead to it in their language, so
+# links and search results that still carry them land on the page that took their place.
+/terminal / 301
+/terminal/* / 301
+/desktop / 301
+/desktop/* / 301
+/cli / 301
+/cli/* / 301
+/zh-CN/terminal /zh-CN/ 301
+/zh-CN/terminal/* /zh-CN/ 301
+/zh-CN/desktop /zh-CN/ 301
+/zh-CN/desktop/* /zh-CN/ 301
+/zh-CN/cli /zh-CN/ 301
+/zh-CN/cli/* /zh-CN/ 301

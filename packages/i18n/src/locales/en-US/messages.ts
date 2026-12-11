@@ -1,9 +1,5 @@
 import { enUSWebsiteShellMessages } from './website-shell';
 import { enUSWebsiteHomeMessages } from './website-home';
-import { enUSWebsiteTerminalMessages } from './website-terminal';
-import { enUSWebsiteDesktopMessages } from './website-desktop';
-import { enUSWebsiteCliMessages } from './website-cli';
-import { enUSWebsiteProductMessages } from './website-product';
 import { enUSWebsiteDemoMessages } from './website-demo';
 import { enUSApplicationRoutingMessages } from './application-routing';
 import { enUSAgentObservationMessages } from './agent-observation';
@@ -34,10 +30,6 @@ import { enUSWorkbenchMessages } from './workbench';
 export const enUSMessages = {
 	...enUSWebsiteShellMessages,
 	...enUSWebsiteHomeMessages,
-	...enUSWebsiteTerminalMessages,
-	...enUSWebsiteDesktopMessages,
-	...enUSWebsiteCliMessages,
-	...enUSWebsiteProductMessages,
 	...enUSWebsiteDemoMessages,
 	...enUSApplicationRoutingMessages,
 	...enUSAgentObservationMessages,

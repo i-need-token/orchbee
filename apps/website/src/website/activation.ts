@@ -3,7 +3,7 @@
 // by a data attribute and does nothing on a page that lacks one.
 export interface ActivationContext {
 	readonly document: Document;
-	/** The visitor asked for reduced motion: nothing plays by itself, scenes keep their final state. */
+	/** The visitor asked for reduced motion: nothing plays by itself. */
 	readonly reducedMotion: boolean;
 }
 

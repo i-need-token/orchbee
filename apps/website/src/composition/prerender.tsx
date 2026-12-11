@@ -27,6 +27,6 @@ export function renderPage(
 				<Website locale={locale} page={page} release={currentRelease} />
 			</OrchbeeI18nProvider>,
 		),
-		structuredData: pageStructuredData(metadata, page, currentRelease),
+		structuredData: pageStructuredData(metadata, currentRelease),
 	};
 }

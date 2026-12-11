@@ -13,10 +13,7 @@ import styles from './TuiPanel.module.css';
  * its Panels and draws the outer frame over theirs. A Panel `alone` in its Tab is bare, without
  * lines or title, and a `zoomed` Panel shows `zoomBadge` at the other end of its top line. The
  * root carries `data-focus` while the Panel has focus, `data-alone` while it is alone and
- * `data-zoomed` while it is zoomed. `bind` names the scene values script writes into it: with
- * `split`, the flag that splits the Panel's Tab, `alone` is where the scene starts, and the root
- * carries `data-open` instead once the flag opens the split. `leaf` is the Panel's id when a
- * PanelTree draws it.
+ * `data-zoomed` while it is zoomed.
  */
 export function TuiPanel({
 	title,
@@ -26,8 +23,6 @@ export function TuiPanel({
 	zoomed = false,
 	zoomBadge,
 	rows,
-	bind,
-	leaf,
 }: {
 	title: string;
 	state?: AgentState;
@@ -36,34 +31,21 @@ export function TuiPanel({
 	zoomed?: boolean;
 	zoomBadge?: string;
 	rows: readonly TerminalRow[];
-	bind?: {
-		readonly state?: string;
-		readonly title?: string;
-		readonly rows?: string;
-		readonly split?: string;
-	};
-	leaf?: number;
 }): ReactElement {
-	const split = bind?.split;
 	return (
 		<div
 			className={styles['cell']}
 			data-focus={focus ? '' : undefined}
-			data-alone={alone && split === undefined ? '' : undefined}
-			data-scene-open={split}
-			data-open={split !== undefined && !alone ? '' : undefined}
+			data-alone={alone ? '' : undefined}
 			data-zoomed={zoomed ? '' : undefined}
-			data-leaf={leaf}
 		>
 			<div className={styles['panel']}>
 				<header className={styles['header']}>
-					{state === undefined ? null : (
-						<StateGlyph state={state} bind={bind?.state} host='terminal' />
-					)}
-					<span data-scene-text={bind?.title}>{title}</span>
+					{state === undefined ? null : <StateGlyph state={state} host='terminal' />}
+					<span>{title}</span>
 				</header>
 				{zoomBadge === undefined ? null : <span className={styles['badge']}>{zoomBadge}</span>}
-				<TerminalText rows={rows} host='panel' bind={bind?.rows} />
+				<TerminalText rows={rows} host='panel' />
 			</div>
 		</div>
 	);

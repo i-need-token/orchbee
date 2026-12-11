@@ -97,9 +97,3 @@
 	);
 	right: var(--ob-ref-space-3);
 }
-/* The phone layout narrows the Tab. */
-@container window-fit (max-width: 40rem) {
-	[data-size='full'] .tab {
-		width: var(--ob-ref-length-website-150);
-	}
-}

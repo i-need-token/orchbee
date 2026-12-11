@@ -134,12 +134,3 @@
 .agent .unread {
 	margin-left: auto;
 }
-/* The mini layout, under 24 rows, drops the provider names and the blank line after the actions. */
-@container window-fit (max-width: 48rem) {
-	[data-size='full'] .provider {
-		display: none;
-	}
-	[data-size='full'] .tree {
-		padding-top: 0;
-	}
-}

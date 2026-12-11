@@ -27,9 +27,5 @@ export { zhCNMessages, zhCNMonacoMessageOverrides } from './zh-CN';
 export {
 	enUSWebsiteShellMessages,
 	enUSWebsiteHomeMessages,
-	enUSWebsiteTerminalMessages,
-	enUSWebsiteDesktopMessages,
-	enUSWebsiteCliMessages,
-	enUSWebsiteProductMessages,
 	enUSWebsiteDemoMessages,
 } from './en-US';

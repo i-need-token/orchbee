@@ -15,8 +15,8 @@ for (const key of stylesheets.keys()) stylesheets(key);
 
 // This script runs in the document head, before the body renders, so these marks are in place for
 // the first paint: data-js lets the page style script-only states, and data-motion lets content
-// start hidden for its entrance. Under reduced motion every scene keeps its final state. The
-// windows the pages draw take a Mac's fonts from the first paint too.
+// start hidden for its entrance. The windows the pages draw take a Mac's fonts from the first paint
+// too.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.documentElement.toggleAttribute('data-js', true);
 document.documentElement.toggleAttribute('data-motion', !reducedMotion);

@@ -26,13 +26,9 @@ import { sessionSwitcherMessages } from '../session-switcher';
 import { sourceControlMessages } from '../source-control';
 
 import { terminalSettingsMessages } from '../terminal-settings';
-import { websiteCliMessages } from '../website-cli';
 import { websiteDemoMessages } from '../website-demo';
-import { websiteDesktopMessages } from '../website-desktop';
 import { websiteHomeMessages } from '../website-home';
-import { websiteProductMessages } from '../website-product';
 import { websiteShellMessages } from '../website-shell';
-import { websiteTerminalMessages } from '../website-terminal';
 import { workbenchMessages } from '../workbench';
 import { workbenchTabMessages } from '../workbench-tabs';
 
@@ -65,13 +61,9 @@ const descriptorCollections: readonly (readonly [
 	['Source Control', sourceControlMessages],
 
 	['terminal settings', terminalSettingsMessages],
-	['website CLI', websiteCliMessages],
 	['website demo', websiteDemoMessages],
-	['website Desktop', websiteDesktopMessages],
 	['website home', websiteHomeMessages],
-	['website product', websiteProductMessages],
 	['website shell', websiteShellMessages],
-	['website terminal', websiteTerminalMessages],
 	['Workbench', workbenchMessages],
 	['Workbench tabs', workbenchTabMessages],
 ];

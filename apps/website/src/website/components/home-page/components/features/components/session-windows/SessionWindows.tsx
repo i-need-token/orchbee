@@ -4,7 +4,6 @@ import { DesktopPanel } from '../../../../../desktop-panel/DesktopPanel';
 import { DesktopSidebar } from '../../../../../desktop-sidebar/DesktopSidebar';
 import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStrip';
 import { DesktopWindow } from '../../../../../desktop-window/DesktopWindow';
-import { agentList } from '../../../../../session-scene/session';
 import { ShellWindow } from '../../../../../shell-window/ShellWindow';
 import {
 	bold,
@@ -19,6 +18,7 @@ import { TuiPanel } from '../../../../../tui-panel/TuiPanel';
 import { TuiSidebar, type TuiSidebarWorkspace } from '../../../../../tui-sidebar/TuiSidebar';
 import { TuiTabStrip } from '../../../../../tui-tab-strip/TuiTabStrip';
 import { TuiWindow } from '../../../../../tui-window/TuiWindow';
+import { agentList } from './agentList';
 import styles from './SessionWindows.module.css';
 
 // The port the demo above tells, as the Session stands partway: the three leads at work, Codex

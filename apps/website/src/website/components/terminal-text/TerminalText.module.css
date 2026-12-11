@@ -36,12 +36,6 @@
 }
 .rows {
 	margin-bottom: auto;
-	transition: opacity var(--ob-sys-motion-duration-website-250)
-		var(--ob-sys-motion-easing-website-ease);
-}
-/* A scene fades its terminals out before it starts again. */
-:global([data-scene-fading]) .rows {
-	opacity: 0;
 }
 .row {
 	min-height: 1lh;

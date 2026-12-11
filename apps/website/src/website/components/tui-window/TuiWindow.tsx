@@ -5,9 +5,8 @@ import { WindowControls } from '../window-controls/WindowControls';
 import styles from './TuiWindow.module.css';
 
 /**
- * The sizes a drawn terminal interface comes in: `full` narrows to the mini and phone layouts;
- * `play`, the window of a PanelPlay, narrows to its phone layout; `duo`, a lower window for two
- * Panels without a sidebar, stands upright in a narrow fit.
+ * The sizes a drawn terminal interface comes in: `full`, 1180 by 640 pixels; `play`, a smaller
+ * window of 820 by 500; `duo`, a lower window for two Panels without a sidebar.
  */
 export type TuiWindowSize = 'full' | 'play' | 'duo';
 
@@ -15,10 +14,10 @@ export type TuiWindowSize = 'full' | 'play' | 'duo';
  * The Orchbee terminal interface in the window of the host terminal that runs it, as a current
  * terminal app on a Mac draws it: the terminal's background runs up under the title bar, which
  * shows the traffic lights at its start and the title centered; then the optional sidebar beside
- * the main area (`children`: a Tab strip and the Panels). Place
- * it in a WindowFit. It is a picture, labelled by `label`. `theme` gives it a terminal theme of its
- * own: its root takes the theme's polarity and carries the theme as page data, whose colors a script
- * applies (applyTerminalTheme).
+ * the main area (`children`: a Tab strip and the Panels). It zooms to the width of its nearest
+ * container. It is a picture, labelled by `label`. `theme` gives it a terminal theme of its own: its
+ * root takes the theme's polarity and carries the theme as page data, whose colors a script applies
+ * (applyTerminalTheme).
  */
 export function TuiWindow({
 	label,

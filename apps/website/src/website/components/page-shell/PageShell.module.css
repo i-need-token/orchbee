@@ -77,7 +77,7 @@
 	transform: translateY(var(--ob-ref-length-website-20));
 }
 
-/* The column of the client pages, and of the chrome every page shares. */
+/* The column of the chrome every page shares and of the 404 page. */
 .wrap {
 	max-width: var(--ob-ref-length-website-1320);
 	margin-inline: auto;
@@ -130,11 +130,6 @@
 	composes: homeColumn;
 	margin-top: var(--ob-ref-length-website-150);
 }
-/* A section of a client page. */
-.detailSection {
-	composes: wrap;
-	margin-top: var(--ob-ref-length-website-120);
-}
 @media (min-width: 48rem) {
 	.wrap {
 		padding-left: max(var(--ob-ref-length-website-40), env(safe-area-inset-left));
@@ -144,9 +139,6 @@
 @media (max-width: 64rem) {
 	.section {
 		margin-top: var(--ob-ref-length-website-100);
-	}
-	.detailSection {
-		margin-top: var(--ob-ref-length-website-88);
 	}
 }
 @media (prefers-reduced-motion: reduce) {

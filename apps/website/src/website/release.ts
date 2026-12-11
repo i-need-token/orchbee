@@ -68,12 +68,12 @@ export const release: Release = {
 };
 
 /** Whether the release offers macOS, that is, publishes a macOS installer. */
-export function offersMacos(offered: Release): boolean {
+function offersMacos(offered: Release): boolean {
 	return publishedPlatforms(offered).some(({ platform }) => platform.id === 'macos');
 }
 
 /** Whether the release offers Linux, that is, publishes a Linux installer. */
-export function offersLinux(offered: Release): boolean {
+function offersLinux(offered: Release): boolean {
 	return publishedPlatforms(offered).some(({ platform }) => platform.id === 'linux');
 }
 
@@ -150,9 +150,8 @@ interface Platform {
 //    description for translators, and in both locales (en-US and zh-CN). The typecheck names a key that a locale
 //    lacks or the catalog does not know; then run `pnpm --filter @orchbee/i18n build`.
 // 5. The sentences that name platforms. They are copy, not generated: the install lead (installLead* in
-//    website-home), the home head's line of facts (facts* in website-home), and the desktop sections that describe
-//    macOS and Linux (DesktopBackground, DesktopHighlights, DesktopKeys). They read offeredPlatforms, offersMacos or
-//    offersLinux, so each names a platform only while it is published.
+//    website-home) and the home head's line of facts (facts* in website-home). They read offeredPlatforms, so each
+//    names a platform only while it is published.
 // 6. The checks: `pnpm --filter @orchbee/website typecheck` and `pnpm --filter @orchbee/website test`. Then the
 //    install section and the download dialog at 400 and 1440 pixels in both locales, with a visitor of each
 //    platform.

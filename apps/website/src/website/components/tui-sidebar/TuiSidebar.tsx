@@ -5,7 +5,7 @@ import { joinClassNames } from '../../joinClassNames';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import styles from './TuiSidebar.module.css';
 
-/** An Agent row. `bind` names the scene values script writes into it; `shown` hides the row. */
+/** An Agent row, which `shown: false` hides. */
 interface TuiSidebarAgent {
 	readonly title: string;
 	readonly provider: string;
@@ -14,13 +14,6 @@ interface TuiSidebarAgent {
 	readonly shown?: boolean;
 	/** False while the title only names the product, which the row then names once. */
 	readonly titled?: boolean;
-	readonly bind?: {
-		readonly state?: string;
-		readonly unread?: string;
-		readonly title?: string;
-		readonly shown?: string;
-		readonly titled?: string;
-	};
 }
 
 /** A Workspace as both sidebars list it, with how far its branch is ahead of and behind its
@@ -83,15 +76,11 @@ export function TuiSidebar({
 function WorkspaceRows({ workspace }: { workspace: TuiSidebarWorkspace }): ReactElement {
 	const { ahead = 0, behind = 0 } = workspace;
 	// Folded, the Workspace names its first Agent on its second line. It opens while a second Agent
-	// shows, so a scene that shows that Agent later opens the Workspace by the same key.
+	// shows.
 	const [main, second] = workspace.agents;
 	const open = second !== undefined && second.shown !== false;
 	return (
-		<div
-			className={styles['group']}
-			data-open={open ? '' : undefined}
-			data-scene-open={second?.bind?.shown}
-		>
+		<div className={styles['group']} data-open={open ? '' : undefined}>
 			<div className={workspace.selected ? styles['selectedWorkspace'] : styles['workspace']}>
 				<div className={styles['identity']}>
 					<span className={joinClassNames(styles['disclosure'], styles['foldedOnly'])}>
@@ -122,7 +111,7 @@ function WorkspaceRows({ workspace }: { workspace: TuiSidebarWorkspace }): React
 				) : null}
 				{main === undefined ? null : (
 					<div className={joinClassNames(styles['mainAgent'], styles['foldedOnly'])}>
-						<StateGlyph state={main.state} bind={main.bind?.state} host='terminal' />
+						<StateGlyph state={main.state} host='terminal' />
 						<AgentText agent={main} />
 					</div>
 				)}
@@ -140,13 +129,9 @@ function WorkspaceRows({ workspace }: { workspace: TuiSidebarWorkspace }): React
 
 function AgentRow({ agent }: { agent: TuiSidebarAgent }): ReactElement {
 	return (
-		<div
-			className={styles['agent']}
-			hidden={agent.shown === false}
-			data-scene-show={agent.bind?.shown}
-		>
+		<div className={styles['agent']} hidden={agent.shown === false}>
 			<span className={styles['guide']}>│</span>
-			<StateGlyph state={agent.state} bind={agent.bind?.state} host='terminal' />
+			<StateGlyph state={agent.state} host='terminal' />
 			<AgentText agent={agent} />
 		</div>
 	);
@@ -157,21 +142,11 @@ function AgentRow({ agent }: { agent: TuiSidebarAgent }): ReactElement {
 function AgentText({ agent }: { agent: TuiSidebarAgent }): ReactElement {
 	return (
 		<>
-			<span className={styles['title']} data-scene-text={agent.bind?.title}>
-				{agent.title}
-			</span>
-			<span
-				className={styles['provider']}
-				hidden={agent.titled === false}
-				data-scene-show={agent.bind?.titled}
-			>
+			<span className={styles['title']}>{agent.title}</span>
+			<span className={styles['provider']} hidden={agent.titled === false}>
 				· {agent.provider}
 			</span>
-			<span
-				className={styles['unread']}
-				hidden={!agent.unread}
-				data-scene-show={agent.bind?.unread}
-			>
+			<span className={styles['unread']} hidden={!agent.unread}>
 				•
 			</span>
 		</>

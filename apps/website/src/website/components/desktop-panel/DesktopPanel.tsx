@@ -27,22 +27,12 @@ export interface DesktopPanelChildTerminals {
 	readonly narrow?: boolean;
 }
 
-/** The scene values script writes into a Panel. */
-interface DesktopPanelBind {
-	readonly state?: string;
-	readonly title?: string;
-	readonly rows?: string;
-}
-
 /**
  * A Panel of the desktop application: its header (an Agent's state glyph before the centered
  * title, More and Close at the end) on the application canvas, then the terminal. A Panel without
- * focus lies under the product's focus scrim. A layout sizes it; a column that carries
- * `data-panel-column` and lacks `data-open` holds the Tab's only Panel in the mini and phone
- * layouts, which then shows no header. `bind` names the scene values script writes into it.
- * `leaf` is the Panel's id when a PanelTree draws it: the Panel then follows the PanelTree's leaf
- * contract, hides its header while `alone`, and its Close button closes it. `machine` names the
- * machine its main terminal runs on, where that differs from its Tab's: its mark follows the title.
+ * focus lies under the product's focus scrim. A layout sizes it. A Panel `alone` in its Tab shows
+ * no header. `machine` names the machine its main terminal runs on, where that differs from its
+ * Tab's: its mark follows the title.
  * With `childTerminals`, the bottom bar under the terminal lists them, and the drawer stands open
  * over the main terminal on the one it shows, as the product draws a Panel whose Agent started
  * sub-Agents.
@@ -52,8 +42,6 @@ export function DesktopPanel({
 	state,
 	focus = false,
 	rows,
-	bind,
-	leaf,
 	alone = false,
 	machine,
 	childTerminals,
@@ -62,27 +50,24 @@ export function DesktopPanel({
 	state?: AgentState;
 	focus?: boolean;
 	rows: readonly TerminalRow[];
-	bind?: DesktopPanelBind;
-	leaf?: number;
 	alone?: boolean;
 	machine?: Machine;
 	childTerminals?: DesktopPanelChildTerminals;
 }): ReactElement {
-	const terminal = <TerminalText rows={rows} host='desktop' bind={bind?.rows} />;
+	const terminal = <TerminalText rows={rows} host='desktop' />;
 	return (
 		<div
 			className={styles['panel']}
 			data-focus={focus ? '' : undefined}
-			data-leaf={leaf}
 			data-alone={alone ? '' : undefined}
 		>
 			<header className={styles['header']}>
-				<TitleGroup title={title} state={state} machine={machine} bind={bind} />
+				<TitleGroup title={title} state={state} machine={machine} />
 				<span className={styles['actions']}>
 					<span className={styles['action']}>
 						<Codicon name='ellipsis' />
 					</span>
-					<span className={styles['action']} data-panel-close={leaf === undefined ? undefined : ''}>
+					<span className={styles['action']}>
 						<Codicon name='close' />
 					</span>
 				</span>
@@ -108,19 +93,15 @@ function TitleGroup({
 	title,
 	state,
 	machine,
-	bind,
 }: {
 	title: string;
 	state: AgentState | undefined;
 	machine?: Machine | undefined;
-	bind?: DesktopPanelBind | undefined;
 }): ReactElement {
 	return (
 		<span className={state === undefined ? styles['titleGroup'] : styles['titleGroupWithGlyph']}>
-			{state === undefined ? null : <StateGlyph state={state} bind={bind?.state} host='desktop' />}
-			<span className={styles['title']} data-scene-text={bind?.title}>
-				{title}
-			</span>
+			{state === undefined ? null : <StateGlyph state={state} host='desktop' />}
+			<span className={styles['title']}>{title}</span>
 			{machine === undefined ? null : (
 				<MachineMark machine={machine} besideGlyph={state !== undefined} />
 			)}

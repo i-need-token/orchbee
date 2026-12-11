@@ -1,11 +1,8 @@
 import {
 	createOrchbeeIntl,
 	ORCHBEE_LOCALES,
-	websiteCliMessages,
-	websiteDesktopMessages,
 	websiteHomeMessages,
 	websiteShellMessages,
-	websiteTerminalMessages,
 	type MessageDescriptor,
 	type OrchbeeLocale,
 } from '@orchbee/i18n';
@@ -18,15 +15,6 @@ const META: Readonly<
 	Record<WebsitePage, { title: MessageDescriptor; description: MessageDescriptor }>
 > = {
 	home: { title: websiteHomeMessages.metaTitle, description: websiteHomeMessages.metaDescription },
-	terminal: {
-		title: websiteTerminalMessages.metaTitle,
-		description: websiteTerminalMessages.metaDescription,
-	},
-	desktop: {
-		title: websiteDesktopMessages.metaTitle,
-		description: websiteDesktopMessages.metaDescription,
-	},
-	cli: { title: websiteCliMessages.metaTitle, description: websiteCliMessages.metaDescription },
 };
 
 export interface PageMetadata {

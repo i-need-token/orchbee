@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import styles from './PageHead.module.css';
 
 // The head of a page other than home: its address, headline, lead, call to action and note.
-// `children` follow the head in the same column, as the drawn window of a client page does.
+// `children` follow the head in the same column.
 export function PageHead({
 	address,
 	title,
