@@ -14,7 +14,7 @@ use crate::worker_obcn_carrier::{
 };
 use orchbee_capability_node_protocol::{
     OperationId, TerminalViewerAction as WorkerAction, TerminalViewerOutcome as WorkerOutcome,
-    TerminalViewerRequest as WorkerRequest, ViewerRejection,
+    TerminalViewerRequest as WorkerRequest, ViewerDelivery, ViewerRejection,
 };
 use orchbee_client_server_protocol::{
     ClientMessage, HostEpoch, RequestId, ServerMessage, SessionId as ObcsSessionId,
@@ -62,6 +62,13 @@ struct IssuedViewer<'service> {
     action: WorkerAction,
     request_id: OperationId,
     viewer: ViewerAttachment<'service>,
+}
+
+impl ViewerAttachment<'_> {
+    /// The mailbox of a viewer whose Worker pushes its records.
+    pub(super) fn pushed(&self) -> Option<&Arc<crate::viewer_ready::PushedViewer>> {
+        self.ready_route.as_ref()?.pushed()
+    }
 }
 
 impl Drop for ViewerAttachment<'_> {
@@ -167,11 +174,36 @@ impl<'service> LocalTerminalConnection<'service> {
             viewer.cleanup = None;
             return rejected(Rejected::AlreadyAttached);
         }
+        // A remote node's Worker pushes the records of a viewer it can route, which saves the
+        // Poll's round trip on that wire; this computer's Worker hints.
+        let delivery = if self.viewer_ready.is_some()
+            && self.service.viewer_worker_addresses_node(&viewer.handle)
+        {
+            ViewerDelivery::Pushed
+        } else {
+            ViewerDelivery::Hinted
+        };
         // Routed first: the Worker can report the first frame ahead of its Attach reply.
         viewer.ready_route = self.viewer_ready.as_ref().and_then(|ready| {
             let routes = self.service.workers.lock().ok()?.viewer_ready_routes();
-            Some(routes.route(cleanup.attachment_id, Arc::clone(ready)))
+            Some(routes.route(cleanup.attachment_id, Arc::clone(ready), delivery))
         });
+        let action = match action {
+            WorkerAction::Attach {
+                host_epoch,
+                terminal_id,
+                ..
+            } => WorkerAction::Attach {
+                host_epoch,
+                terminal_id,
+                delivery: if viewer.pushed().is_some() {
+                    ViewerDelivery::Pushed
+                } else {
+                    ViewerDelivery::Hinted
+                },
+            },
+            action => action,
+        };
         let completion = viewer
             .handle
             .request(WorkerOperationRequest::Viewer(WorkerRequest {
@@ -467,9 +499,11 @@ impl LocalTerminalService {
                 }),
             },
             request_id: identities.request,
+            // The connection that routes the viewer chooses how its records come.
             action: WorkerAction::Attach {
                 host_epoch: target.identity.host_epoch(),
                 terminal_id: target.identity.terminal_id(),
+                delivery: ViewerDelivery::Hinted,
             },
         })
     }

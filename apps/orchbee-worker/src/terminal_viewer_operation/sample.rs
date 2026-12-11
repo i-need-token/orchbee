@@ -8,8 +8,8 @@ use std::{error::Error, num::NonZeroU64, time::Duration};
 use orchbee_capability_node_protocol::{
     HostTerminalIdentity, MAXIMUM_READ_ROWS_BYTES, MAXIMUM_VIEWER_SAMPLE_BYTES,
     MAXIMUM_VIEWER_SAMPLE_STEPS, OperationId, TerminalViewerAction, TerminalViewerOutcome,
-    TerminalViewerRequest, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerRowDetail, ViewerSampleRows,
-    ViewerSampleStep, ViewerSnapshotReason,
+    TerminalViewerRequest, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerDelivery, ViewerRowDetail,
+    ViewerSampleRows, ViewerSampleStep, ViewerSnapshotReason,
 };
 use orchbee_local_ipc::LocalStream as UnixStream;
 use orchbee_terminal_protocol::{
@@ -43,9 +43,11 @@ pub(super) fn run(
         room: MAXIMUM_VIEWER_SAMPLE_BYTES - 33 - STEP_BYTES,
         full: false,
     };
+    // The sample takes its own records within this request, so nothing is pushed for it.
     let attach = TerminalViewerAction::Attach {
         host_epoch: target.host_epoch(),
         terminal_id: target.terminal_id(),
+        delivery: ViewerDelivery::Hinted,
     };
     if matches!(sample.run(attach)?, Some(TerminalViewerOutcome::Attached)) {
         sample.observe(target, rows)?;

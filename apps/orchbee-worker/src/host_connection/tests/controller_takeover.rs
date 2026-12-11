@@ -159,6 +159,7 @@ fn fixture() -> Result<(HostBrokerConnection, UnixStream), Box<dyn Error>> {
                 action: TerminalViewerAction::Attach {
                     host_epoch: orchbee_capability_node_protocol::HostEpoch::from_bytes([4; 16])?,
                     terminal_id: HostTerminalId::from_bytes([5; 16])?,
+                    delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                 },
             })
             .map_err(|reason| format!("viewer: {reason:?}"))?;

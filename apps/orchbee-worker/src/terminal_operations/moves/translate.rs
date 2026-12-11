@@ -45,6 +45,7 @@ impl Moves {
                 TerminalViewerAction::Attach {
                     host_epoch,
                     terminal_id,
+                    ..
                 } => {
                     if let Some(to) = self.alias(*host_epoch, *terminal_id) {
                         *host_epoch = to.host_epoch();
@@ -124,6 +125,7 @@ fn rename(
                     TerminalViewerAction::Attach {
                         host_epoch,
                         terminal_id,
+                        ..
                     } if *host_epoch == ran.host_epoch() && *terminal_id == ran.terminal_id() => {
                         *host_epoch = named.host_epoch();
                         *terminal_id = named.terminal_id();

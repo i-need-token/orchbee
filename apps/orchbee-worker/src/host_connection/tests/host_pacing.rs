@@ -142,6 +142,7 @@ fn delivered_viewer(host: &HostBrokerConnection, id: u8) -> TestResult {
     let attach = TerminalViewerAction::Attach {
         host_epoch: orchbee_capability_node_protocol::HostEpoch::from_bytes(EPOCH)?,
         terminal_id: HostTerminalId::from_bytes(TERMINAL)?,
+        delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
     };
     host.viewers
         .borrow_mut()

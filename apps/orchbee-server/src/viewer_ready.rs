@@ -1,8 +1,11 @@
-//! Routes a Worker's "this viewer holds something to Poll" hint to the Client connection that owns
-//! the viewer. A hint moves no record and proves nothing: Poll stays the only way to take one, and
-//! a hint without a route is dropped, which costs that viewer only its Client's fallback poll.
+//! Routes a Worker's unsolicited viewer messages to the Client connection that owns the viewer: the
+//! hint that a viewer holds something to Poll, and the record a pushed viewer sends instead. A hint
+//! moves no record and proves nothing: Poll stays the only way to take one, and a hint without a
+//! route is dropped, which costs that viewer only its Client's fallback poll. A pushed record waits
+//! in its viewer's mailbox until its Client polls; one without a route belongs to a viewer already
+//! released, and is dropped.
 
-use orchbee_capability_node_protocol::OperationId;
+use orchbee_capability_node_protocol::{OperationId, ViewerDelivery};
 use orchbee_server::SessionChangeSignal;
 use orchbee_workbench_protocol::MultiplexViewerId;
 use std::{
@@ -12,44 +15,110 @@ use std::{
 
 /// Every routed viewer of one Session, across its Worker generations.
 #[derive(Debug, Default)]
-pub(crate) struct ViewerReadyRoutes(Mutex<BTreeMap<[u8; 16], Arc<ConnectionViewerReady>>>);
+pub(crate) struct ViewerReadyRoutes(Mutex<BTreeMap<[u8; 16], Route>>);
+
+#[derive(Debug)]
+struct Route {
+    connection: Arc<ConnectionViewerReady>,
+    pushed: Option<Arc<PushedViewer>>,
+}
 
 impl ViewerReadyRoutes {
     /// Lives until the returned route drops, so a connection can route a viewer before asking the
-    /// Worker to attach it. The Worker can report the first frame ahead of its own reply.
+    /// Worker to attach it. The Worker can report the first frame ahead of its own reply. A pushed
+    /// viewer's route holds its mailbox.
     pub(crate) fn route(
         self: &Arc<Self>,
         attachment: OperationId,
         connection: Arc<ConnectionViewerReady>,
+        delivery: ViewerDelivery,
     ) -> ViewerReadyRoute {
+        let pushed = (delivery == ViewerDelivery::Pushed).then(|| {
+            Arc::new(PushedViewer {
+                connection: Arc::clone(&connection),
+                viewer: viewer_id(attachment),
+                mailbox: Mutex::default(),
+            })
+        });
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(attachment.as_bytes(), connection);
+            .insert(
+                attachment.as_bytes(),
+                Route {
+                    connection,
+                    pushed: pushed.clone(),
+                },
+            );
         ViewerReadyRoute {
             routes: Arc::clone(self),
             attachment: attachment.as_bytes(),
+            pushed,
         }
     }
 
+    /// A pushed viewer hinted is closed or moved: only its Worker's answer to a Poll tells the
+    /// Client, so its next Poll goes there.
     pub(crate) fn deliver(&self, attachment: OperationId) {
-        let connection = self
-            .0
+        match self.find(attachment) {
+            Some((_, Some(pushed))) => pushed.forward(),
+            Some((connection, None)) => {
+                if let Some(viewer) = viewer_id(attachment) {
+                    connection.deliver(viewer);
+                }
+            }
+            None => {}
+        }
+    }
+
+    /// A record for a viewer whose records are hinted breaks the attach's terms; it is dropped and
+    /// recorded, and the hint it stood for still goes out, so the viewer's Poll finds the Worker's
+    /// state.
+    pub(crate) fn push(&self, attachment: OperationId, record: Vec<u8>) {
+        match self.find(attachment) {
+            Some((_, Some(pushed))) => pushed.receive(record),
+            Some((connection, None)) => {
+                crate::fault_records::worker_reply_dropped(
+                    crate::fault_records::DroppedReply::Unmatched,
+                    "viewer",
+                    "none",
+                );
+                if let Some(viewer) = viewer_id(attachment) {
+                    connection.deliver(viewer);
+                }
+            }
+            None => {}
+        }
+    }
+
+    fn find(
+        &self,
+        attachment: OperationId,
+    ) -> Option<(Arc<ConnectionViewerReady>, Option<Arc<PushedViewer>>)> {
+        self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&attachment.as_bytes())
-            .cloned();
-        let viewer = MultiplexViewerId::new(u128::from_be_bytes(attachment.as_bytes()));
-        if let (Some(connection), Some(viewer)) = (connection, viewer) {
-            connection.deliver(viewer);
-        }
+            .map(|route| (Arc::clone(&route.connection), route.pushed.clone()))
     }
+}
+
+fn viewer_id(attachment: OperationId) -> Option<MultiplexViewerId> {
+    MultiplexViewerId::new(u128::from_be_bytes(attachment.as_bytes()))
 }
 
 #[derive(Debug)]
 pub(crate) struct ViewerReadyRoute {
     routes: Arc<ViewerReadyRoutes>,
     attachment: [u8; 16],
+    pushed: Option<Arc<PushedViewer>>,
+}
+
+impl ViewerReadyRoute {
+    /// The mailbox of a viewer whose Worker pushes its records.
+    pub(crate) const fn pushed(&self) -> Option<&Arc<PushedViewer>> {
+        self.pushed.as_ref()
+    }
 }
 
 impl Drop for ViewerReadyRoute {
@@ -60,6 +129,121 @@ impl Drop for ViewerReadyRoute {
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&self.attachment);
     }
+}
+
+/// One pushed viewer's mailbox: the record its Worker pushed and its Client has not polled, and
+/// what the Worker's answers to the Server's own requests for it left for the Client's next
+/// request. The Worker keeps at most one record of a viewer outside, so one slot holds it.
+#[derive(Debug)]
+pub(crate) struct PushedViewer {
+    connection: Arc<ConnectionViewerReady>,
+    viewer: Option<MultiplexViewerId>,
+    mailbox: Mutex<Mailbox>,
+}
+
+#[derive(Debug, Default)]
+struct Mailbox {
+    record: Option<Vec<u8>>,
+    /// The Worker hinted, or the Server could not send its own Poll: the next Poll asks the Worker.
+    forward: bool,
+    failure: Option<PushedFailure>,
+}
+
+/// How a request the Server sent for a pushed viewer on its own failed, which the Client's next
+/// request on that viewer settles as it would have settled that request's own failure.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PushedFailure {
+    /// The Host refused it: the Client hears the refusal and attaches again.
+    HostRejected,
+    /// Anything else leaves the viewer's state unknown, so it is released.
+    Lost,
+}
+
+/// What a pushed viewer's Poll finds, first to last.
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) enum PushedPoll {
+    Failed(PushedFailure),
+    Record(Vec<u8>),
+    /// Only the Worker can answer this Poll.
+    Forward,
+    Empty,
+}
+
+impl PushedViewer {
+    /// A second record before the Client polled the first means the Worker and the Server no
+    /// longer agree on what is outside.
+    pub(crate) fn receive(&self, record: Vec<u8>) {
+        {
+            let mut mailbox = self.lock();
+            if mailbox.record.is_some() {
+                mailbox.failure.get_or_insert(PushedFailure::Lost);
+            } else {
+                mailbox.record = Some(record);
+            }
+        }
+        self.wake();
+    }
+
+    pub(crate) fn forward(&self) {
+        self.lock().forward = true;
+        self.wake();
+    }
+
+    /// Puts back the Poll only the Worker can answer after a Poll that carried it went unanswered
+    /// as busy. The Client sends a busy Poll again by itself, so nothing wakes it.
+    pub(crate) fn restore_forward(&self) {
+        self.lock().forward = true;
+    }
+
+    /// The first failure stands until the Client's next request settles it.
+    pub(crate) fn fail(&self, failure: PushedFailure) {
+        self.lock().failure.get_or_insert(failure);
+        self.wake();
+    }
+
+    pub(crate) fn poll(&self) -> PushedPoll {
+        let mut mailbox = self.lock();
+        if let Some(failure) = mailbox.failure.take() {
+            return PushedPoll::Failed(failure);
+        }
+        if let Some(record) = mailbox.record.take() {
+            return PushedPoll::Record(record);
+        }
+        if std::mem::take(&mut mailbox.forward) {
+            return PushedPoll::Forward;
+        }
+        PushedPoll::Empty
+    }
+
+    pub(crate) fn take_failure(&self) -> Option<PushedFailure> {
+        self.lock().failure.take()
+    }
+
+    /// A pause drops the record of the Worker's frame slot, a frame or a blocked projection, that
+    /// the Client has not polled; the Worker abandoned it with the pause. Lifecycle and event
+    /// records survive a pause.
+    pub(crate) fn drop_slot_record(&self) {
+        let mut mailbox = self.lock();
+        if mailbox.record.as_deref().is_some_and(holds_slot_record) {
+            mailbox.record = None;
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Mailbox> {
+        self.mailbox.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn wake(&self) {
+        if let Some(viewer) = self.viewer {
+            self.connection.deliver(viewer);
+        }
+    }
+}
+
+/// Whether `record` comes from a viewer's frame slot: a frame, or the projection's blocked notice.
+fn holds_slot_record(record: &[u8]) -> bool {
+    orchbee_terminal_protocol::decode_transport_envelope(record)
+        .is_ok_and(|envelope| matches!(envelope.kind, 41 | 42 | 49))
 }
 
 /// One Client connection's unsent hints. A viewer appears once however often it is hinted, so the

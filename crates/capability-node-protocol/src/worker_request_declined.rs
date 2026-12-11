@@ -130,6 +130,7 @@ impl WorkerRequestDeclined {
             | Message::TerminalStartResult(_)
             | Message::TerminalViewerResult(_)
             | Message::TerminalViewerRecordReady(_)
+            | Message::TerminalViewerRecordPushed(_)
             | Message::TerminalSendResult(_)
             | Message::WorktreeJobResult(_)
             | Message::AgentDrainReply(_)

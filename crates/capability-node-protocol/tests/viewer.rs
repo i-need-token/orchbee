@@ -10,6 +10,7 @@ fn viewer_controls_round_trip_every_closed_action_and_outcome() -> TestResult {
         TerminalViewerAction::Attach {
             host_epoch: HostEpoch::from_bytes([3; 16])?,
             terminal_id: HostTerminalId::from_bytes([4; 16])?,
+            delivery: ViewerDelivery::Hinted,
         },
         TerminalViewerAction::Poll,
         TerminalViewerAction::ReadProcessInfo,
@@ -745,6 +746,7 @@ fn sample_steps_round_trip_in_their_own_envelope_and_fail_closed_at_their_bounds
     let attach = TerminalViewerAction::Attach {
         host_epoch: target.host_epoch(),
         terminal_id: target.terminal_id(),
+        delivery: ViewerDelivery::Hinted,
     };
     let message = sampled(vec![
         step(7, attach, TerminalViewerOutcome::Attached)?,

@@ -13,8 +13,9 @@ use std::{
 };
 
 use orchbee_capability_node_protocol::{
-    CapabilityNodeMessage, ReadMessageError, TerminalViewerRecordReady, WriteMessageError,
-    encode_message, read_framed_message, write_message,
+    CapabilityNodeMessage, OperationId, ReadMessageError, TerminalViewerRecordPushed,
+    TerminalViewerRecordReady, WriteMessageError, encode_message, read_framed_message,
+    write_message,
 };
 use orchbee_local_ipc::{PollFd, PollFlags, PollTimeout, poll};
 
@@ -138,6 +139,7 @@ fn receive_live(
             host_closed: false,
             readable: None,
             hints,
+            racing: false,
         };
         // Idle has no deadline. Once a record begins, every fragment shares one budget.
         if let Err(error) = transport.wait(PollFlags::POLLIN) {
@@ -228,6 +230,7 @@ fn send_live(
         host_closed,
         readable: None,
         hints: Hints::Hold,
+        racing: false,
     };
     write_message(&mut transport, result)?;
     if Instant::now() >= deadline {
@@ -245,6 +248,9 @@ struct ServerRecord<'s, 'h, 'a> {
     readable: Option<Instant>,
     /// Whether waiting for a request writes readiness hints.
     hints: Hints,
+    /// Whether the record being written races the Server's next request, as a pushed record does:
+    /// readable input then only starts that request's bound.
+    racing: bool,
 }
 
 impl ServerRecord<'_, '_, '_> {
@@ -266,32 +272,87 @@ impl ServerRecord<'_, '_, '_> {
     }
 
     /// Called only while idle between requests, with no record open in either direction, so a
-    /// hint cannot split one: viewer readiness first, then at most one title note. A wait under a
-    /// prepared handoff sends none. A request that becomes readable while hints are written starts
-    /// its bound then, so hint time counts against it.
+    /// hint cannot split one: viewer readiness hints first, then at most one title note, then the
+    /// records of pushed viewers. A wait under a prepared handoff sends none. A request that
+    /// becomes readable while these are written starts its bound then, so their time counts
+    /// against it, and no further record is pushed before it is read.
     fn send_ready_hints(&mut self) -> io::Result<()> {
-        let live = || self.hosts.iter().filter(|host| !host.ended);
-        let ready: Vec<_> = live()
-            .flat_map(|host| host.connection.viewers.borrow_mut().take_ready())
-            .collect();
-        // Every Host shares one title projection, so the first note taken is the only one.
-        let titles = live().find_map(|host| host.connection.take_title_note());
-        if ready.is_empty() && titles.is_none() {
-            return Ok(());
+        let mut pushed: Vec<(usize, OperationId)> = Vec::new();
+        let mut hints = Vec::new();
+        for (index, host) in self.hosts.iter().enumerate() {
+            if host.ended {
+                continue;
+            }
+            let ready = host.connection.viewers.borrow_mut().take_ready();
+            for attachment_id in ready {
+                if host.connection.viewers.borrow().pushes(attachment_id) {
+                    pushed.push((index, attachment_id));
+                } else {
+                    hints.push(CapabilityNodeMessage::TerminalViewerRecordReady(
+                        TerminalViewerRecordReady { attachment_id },
+                    ));
+                }
+            }
         }
+        // Every Host shares one title projection, so the first note taken is the only one.
+        let titles = self
+            .hosts
+            .iter()
+            .filter(|host| !host.ended)
+            .find_map(|host| host.connection.take_title_note());
         // Hints stay far below the transport buffer, so this deadline only ends a stalled Server.
         let deadline = Instant::now() + RECORD_BUDGET;
-        let hints = ready
+        for hint in hints
             .into_iter()
-            .map(|attachment_id| {
-                CapabilityNodeMessage::TerminalViewerRecordReady(TerminalViewerRecordReady {
-                    attachment_id,
-                })
-            })
-            .chain(titles.map(CapabilityNodeMessage::TerminalTitlesChanged));
-        for hint in hints {
+            .chain(titles.map(CapabilityNodeMessage::TerminalTitlesChanged))
+        {
             let record = encode_message(&hint).map_err(io::Error::other)?;
             write_hint(self.server, &record, deadline, &mut self.readable)?;
+        }
+        let mut pushed = pushed.into_iter().peekable();
+        while let Some(&(index, attachment_id)) = pushed.peek() {
+            if self.readable.is_some() || self.server_readable()? {
+                break;
+            }
+            pushed.next();
+            let record = self.hosts[index]
+                .connection
+                .viewers
+                .borrow_mut()
+                .take_push(attachment_id);
+            if let Some(record) = record {
+                self.write_push(&CapabilityNodeMessage::TerminalViewerRecordPushed(
+                    TerminalViewerRecordPushed {
+                        attachment_id,
+                        record,
+                    },
+                ))?;
+            }
+        }
+        for (index, attachment_id) in pushed {
+            self.hosts[index]
+                .connection
+                .viewers
+                .borrow_mut()
+                .defer(attachment_id);
+        }
+        Ok(())
+    }
+
+    /// Writes one pushed record within its own record budget while reading every Host, as a result
+    /// is written. The Server's next request may arrive meanwhile: it is stamped readable, which
+    /// starts its bound, and stays unread until the record is whole. A Host lost meanwhile ends the
+    /// wait as it would have ended it idle.
+    fn write_push(&mut self, push: &CapabilityNodeMessage) -> io::Result<()> {
+        let record = encode_message(push).map_err(io::Error::other)?;
+        let idle = self.deadline.replace(Instant::now() + RECORD_BUDGET);
+        self.racing = true;
+        let written = self.write_all(&record);
+        self.racing = false;
+        self.deadline = idle;
+        written?;
+        if self.hosts.iter().any(|host| host.ended && !host.may_end) {
+            return Err(super::peer_closed());
         }
         Ok(())
     }
@@ -344,10 +405,13 @@ impl ServerRecord<'_, '_, '_> {
                 .filter(|(_, host)| !host.ended)
                 .map(|(index, host)| (index, host.connection))
                 .collect();
-            let mut descriptors = vec![PollFd::new(
-                self.server.as_local_io(),
-                interest | PollFlags::POLLIN,
-            )];
+            // Readable input stays readable, so a racing write watches it only until first seen.
+            let server_interest = if self.racing && self.readable.is_some() {
+                interest
+            } else {
+                interest | PollFlags::POLLIN
+            };
+            let mut descriptors = vec![PollFd::new(self.server.as_local_io(), server_interest)];
             for (_, host) in &watched {
                 descriptors.push(PollFd::new(host.stream().as_local_io(), PollFlags::POLLIN));
             }
@@ -358,13 +422,15 @@ impl ServerRecord<'_, '_, '_> {
             }
             let events = descriptors[0].revents().ok_or_else(super::peer_closed)?;
             if events.intersects(PollFlags::POLLERR | PollFlags::POLLNVAL)
-                || (interest == PollFlags::POLLOUT && events.contains(PollFlags::POLLIN))
+                || (interest == PollFlags::POLLOUT
+                    && !self.racing
+                    && events.contains(PollFlags::POLLIN))
             {
                 return Err(super::peer_closed());
             }
             if events.contains(PollFlags::POLLIN) {
                 let now = Instant::now();
-                if interest == PollFlags::POLLIN {
+                if interest == PollFlags::POLLIN || self.racing {
                     self.readable.get_or_insert(now);
                 }
                 if self.deadline.is_none() {

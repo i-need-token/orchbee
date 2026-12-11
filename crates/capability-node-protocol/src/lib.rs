@@ -82,8 +82,9 @@ pub use terminal_titles::{
 pub use terminal_viewer::{
     MAXIMUM_READ_ROWS, MAXIMUM_READ_ROWS_BYTES, MAXIMUM_VIEWER_RECORD_BYTES,
     MAXIMUM_VIEWER_SAMPLE_BYTES, MAXIMUM_VIEWER_SAMPLE_STEPS, MINIMUM_READ_ROWS_BYTES,
-    TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRecordReady, TerminalViewerRequest,
-    TerminalViewerResult, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerHistoryDemand,
+    TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRecordPushed,
+    TerminalViewerRecordReady, TerminalViewerRequest, TerminalViewerResult,
+    VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerDelivery, ViewerHistoryDemand,
     ViewerProjectionDemand, ViewerRejection, ViewerRowDetail, ViewerRowsRejectedReason,
     ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand, ViewerSelectionExportCancelReason,
     ViewerSelectionExportFormat, ViewerSelectionGestureAction, ViewerSelectionGestureGeometry,

@@ -9,6 +9,8 @@ use super::{
     snapshot_reason, unavailable,
 };
 use crate::session_coordinator::resolve_script_operands;
+use crate::viewer_ready::{PushedFailure, PushedPoll, PushedViewer};
+use crate::worker_obcn_carrier::CompletionEffect;
 use orchbee_capability_node_protocol::{
     OperationId, ViewerHistoryDemand as WorkerHistoryDemand,
     ViewerProjectionDemand as WorkerProjectionDemand, ViewerRowDetail as WorkerRowDetail,
@@ -37,6 +39,7 @@ use orchbee_terminal_protocol::{
     decode_selection_export_chunk_route, decode_selection_export_control,
     decode_terminal_effect_event, decode_transport_envelope, inspect_terminal_row_window_route,
 };
+use std::sync::Arc;
 
 /// The largest process record accepted from a Worker or relayed to a Client.
 const MAXIMUM_PROCESS_RECORD_BYTES: usize =
@@ -106,6 +109,35 @@ impl LocalTerminalConnection<'_> {
         {
             return self.release_viewer(index, request.action());
         }
+        let pushed = viewer.pushed().cloned();
+        // A pushed viewer's Poll that only the Worker can answer.
+        let mut forwarded = None;
+        if let Some(pushed) = &pushed {
+            // A request the Server sent for this viewer on its own failed; this request settles it.
+            if !matches!(request.action(), Action::Detach { .. })
+                && let Some(failure) = pushed.take_failure()
+            {
+                return self.settle_pushed(index, request.action(), failure);
+            }
+            if matches!(request.action(), Action::Poll { .. }) {
+                match pushed.poll() {
+                    PushedPoll::Failed(failure) => {
+                        return self.settle_pushed(index, request.action(), failure);
+                    }
+                    PushedPoll::Record(record) => {
+                        if !valid_poll_record(viewer, &record) {
+                            return self.release_viewer(index, request.action());
+                        }
+                        follow_pushed_record(self.service, viewer, pushed, &record);
+                        return Outcome::Record(record);
+                    }
+                    PushedPoll::Empty => return Outcome::Empty {},
+                    // Only the Worker can answer this Poll, which also shows it the viewer's
+                    // record taken.
+                    PushedPoll::Forward => forwarded = Some(Arc::clone(pushed)),
+                }
+            }
+        }
         // A pending frame flight no longer short-circuits Poll: the Worker
         // still holds the frame record until its feedback, while queued
         // HistoryChanged events stay deliverable through the same action.
@@ -117,7 +149,7 @@ impl LocalTerminalConnection<'_> {
             return rejected(Rejected::FeedbackMismatch);
         }
         let Some(request_id) = self.service.next_viewer_operation() else {
-            return unavailable(Unavailable::ServerBusy);
+            return busy(forwarded.as_deref());
         };
         let Some(template) = viewer.cleanup else {
             return unavailable(Unavailable::TerminalRuntimeUnavailable);
@@ -273,13 +305,39 @@ impl LocalTerminalConnection<'_> {
             }
         };
         let process_started = std::time::Instant::now();
-        let completion = viewer
-            .handle
-            .request(WorkerOperationRequest::Viewer(WorkerRequest {
-                request_id,
-                action,
-                ..template
-            }));
+        let worker_request = WorkerOperationRequest::Viewer(WorkerRequest {
+            request_id,
+            action,
+            ..template
+        });
+        let completion = match &pushed {
+            // The Worker abandons its frame slot with a pause, so the slot's record still waiting
+            // here goes with it before anything the Worker pushes after the pause arrives.
+            Some(pushed)
+                if matches!(
+                    request.action(),
+                    Action::SetProjectionDemand {
+                        demand: ProjectionDemand::Paused,
+                        ..
+                    }
+                ) =>
+            {
+                let mailbox = Arc::clone(pushed);
+                viewer.handle.request_with_effect(
+                    worker_request,
+                    CompletionEffect::new(move |result| {
+                        if matches!(
+                            result,
+                            Ok(WorkerOperationResult::Viewer(result))
+                                if matches!(result.outcome, WorkerOutcome::FeedbackAccepted)
+                        ) {
+                            mailbox.drop_slot_record();
+                        }
+                    }),
+                )
+            }
+            _ => viewer.handle.request(worker_request),
+        };
         if !self.service.viewer_worker_is_current(&viewer.handle) {
             return self.release_viewer(index, request.action());
         }
@@ -321,6 +379,11 @@ impl LocalTerminalConnection<'_> {
                         _ => viewer.projection.receive(&record).is_ok(),
                     };
                     if accepted {
+                        if let Some(pushed) = &pushed
+                            && matches!(request.action(), Action::Poll { .. })
+                        {
+                            follow_pushed_record(self.service, viewer, pushed, &record);
+                        }
                         Outcome::Record(record)
                     } else {
                         self.release_viewer(index, request.action())
@@ -385,7 +448,7 @@ impl LocalTerminalConnection<'_> {
                 WorkerOutcome::Rejected(ViewerRejection::HostBusy)
                     if !matches!(request.action(), Action::Detach { .. }) =>
                 {
-                    unavailable(Unavailable::ServerBusy)
+                    busy(forwarded.as_deref())
                 }
                 WorkerOutcome::Rejected(ViewerRejection::HostRejected)
                     if matches!(
@@ -416,8 +479,20 @@ impl LocalTerminalConnection<'_> {
                 | WorkerOutcome::LifecycleObserved { .. }
                 | WorkerOutcome::Sampled(..) => self.release_viewer(index, request.action()),
             },
-            Err(WorkerRequestError::Backpressure) => unavailable(Unavailable::ServerBusy),
+            Err(WorkerRequestError::Backpressure) => busy(forwarded.as_deref()),
             _ => self.release_viewer(index, request.action()),
+        }
+    }
+
+    /// Settles a failed request the Server sent for a pushed viewer as that request's own failure
+    /// would have been settled.
+    fn settle_pushed(&mut self, index: usize, action: &Action, failure: PushedFailure) -> Outcome {
+        match failure {
+            PushedFailure::HostRejected => {
+                self.viewers[index].take();
+                rejected(Rejected::HostRejected)
+            }
+            PushedFailure::Lost => self.release_viewer(index, action),
         }
     }
 
@@ -718,6 +793,62 @@ fn carried_record(envelope: &DecodedEnvelope<'_>, sample: &TerminalProcessInfo) 
     })
     .ok()
     .filter(|carried| carried.len() <= MAXIMUM_PROCESS_RECORD_BYTES)
+}
+
+/// A busy answer changed nothing, so a pushed viewer's Poll it answers is still the Worker's to
+/// answer when the Client sends it again.
+fn busy(forwarded: Option<&PushedViewer>) -> Outcome {
+    if let Some(pushed) = forwarded {
+        pushed.restore_forward();
+    }
+    unavailable(Unavailable::ServerBusy)
+}
+
+/// After a pushed viewer's Client polled `record`, shows its Worker the record taken. A frame's
+/// feedback does that; any other record is followed by the Server's own Poll, which takes the
+/// viewer's next record into the mailbox as well. A Poll the carrier cannot take leaves the
+/// Client's next Poll to ask the Worker.
+fn follow_pushed_record(
+    service: &super::LocalTerminalService,
+    viewer: &ViewerAttachment<'_>,
+    pushed: &Arc<PushedViewer>,
+    record: &[u8],
+) {
+    if decode_transport_envelope(record).is_ok_and(|envelope| matches!(envelope.kind, 41 | 42)) {
+        return;
+    }
+    let request =
+        service
+            .next_viewer_operation()
+            .zip(viewer.cleanup)
+            .map(|(request_id, template)| WorkerRequest {
+                request_id,
+                action: WorkerAction::Poll,
+                ..template
+            });
+    let mailbox = Arc::clone(pushed);
+    let sent = request.is_some_and(|request| {
+        viewer
+            .handle
+            .request_in_background(
+                WorkerOperationRequest::Viewer(request),
+                CompletionEffect::new(move |result| match result {
+                    Ok(WorkerOperationResult::Viewer(result)) => match &mut result.outcome {
+                        WorkerOutcome::Record(record) => mailbox.receive(std::mem::take(record)),
+                        WorkerOutcome::Empty => {}
+                        WorkerOutcome::Rejected(ViewerRejection::HostRejected) => {
+                            mailbox.fail(PushedFailure::HostRejected);
+                        }
+                        _ => mailbox.fail(PushedFailure::Lost),
+                    },
+                    _ => mailbox.fail(PushedFailure::Lost),
+                }),
+            )
+            .is_ok()
+    });
+    if !sent {
+        pushed.forward();
+    }
 }
 
 /// A Poll record is either an ordinary projection record or a dedicated

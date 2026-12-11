@@ -1,6 +1,7 @@
-//! A Server record has one bound, two seconds from its first readable byte. Readiness hints the
-//! Worker writes while that record arrives spend the bound; they never restart it. A wait between
-//! requests writes hints whether or not a cutoff ends it early; only a prepared handoff holds them.
+//! A Server record has one bound, two seconds from its first readable byte. Readiness hints and
+//! pushed records the Worker writes while that record arrives spend the bound; they never restart
+//! it. A wait between requests writes hints whether or not a cutoff ends it early; only a prepared
+//! handoff holds them.
 
 use orchbee_local_ipc::LocalStream as UnixStream;
 use std::{
@@ -11,12 +12,14 @@ use std::{
 };
 
 use orchbee_capability_node_protocol::{
-    CapabilityNodeMessage, ReadMessageError, encode_message, read_message,
+    CapabilityNodeMessage, HostTerminalId, OperationId, ReadMessageError, TerminalViewerAction,
+    TerminalViewerRecordPushed, TerminalViewerRequest, ViewerDelivery, WorkerGeneration, WorkerId,
+    encode_message, read_message,
 };
 use orchbee_terminal_protocol::{
-    CreationId, Envelope, HostEpoch, PayloadEncoding, TerminalEffectEvent, TerminalId,
-    TerminalIdentity, TerminalMetadataChanged, encode_terminal_effect_event,
-    encode_transport_envelope,
+    AttachmentId, CreationId, Envelope, HostEpoch, PayloadEncoding, TerminalBell,
+    TerminalEffectEvent, TerminalId, TerminalIdentity, TerminalMetadataChanged,
+    encode_terminal_effect_event, encode_transport_envelope,
 };
 
 use super::super::server_transport;
@@ -36,6 +39,24 @@ fn title_record(epoch: HostEpoch) -> TestResult<Vec<u8>> {
             current_directory: None,
         },
     ))?;
+    Ok(encode_transport_envelope(&Envelope {
+        correlation_id: None,
+        host_epoch: Some(epoch),
+        kind: event.kind,
+        optional_message: false,
+        payload: &event.payload,
+        payload_encoding: PayloadEncoding::ControlJson,
+        protocol: orchbee_terminal_protocol::CURRENT_PROTOCOL_VERSION,
+        role: event.role,
+    })?)
+}
+
+/// A Host event for one viewer, which a viewer whose records are pushed sends as a record.
+fn bell_record(epoch: HostEpoch, attachment: [u8; 16]) -> TestResult<Vec<u8>> {
+    let event = encode_terminal_effect_event(&TerminalEffectEvent::Bell(TerminalBell {
+        attachment_id: AttachmentId::from_bytes(attachment)?,
+        sequence: nz(1),
+    }))?;
     Ok(encode_transport_envelope(&Envelope {
         correlation_id: None,
         host_epoch: Some(epoch),
@@ -167,4 +188,69 @@ fn a_wait_with_a_cutoff_writes_hints_and_a_prepared_handoff_holds_them() -> Test
     drop(host_peer);
     let _ = fs::remove_dir_all(&directory);
     outcome
+}
+
+/// A pushed record races the Server's next request, so that request arriving while the record is
+/// written is no error: the record is written whole, and the request read after it.
+#[test]
+fn a_request_arriving_while_a_record_is_pushed_is_read_after_it() -> TestResult {
+    let (connection, _drain, mut host_peer, directory) = scripted_host_peer()?;
+    connection.stream().set_nonblocking(true)?;
+    let attachment = [9; 16];
+    connection
+        .viewers
+        .borrow_mut()
+        .admit(&TerminalViewerRequest {
+            request_id: OperationId::from_bytes([8; 16])?,
+            attachment_id: OperationId::from_bytes(attachment)?,
+            worker_id: WorkerId::from_bytes([1; 16])?,
+            worker_generation: WorkerGeneration::new(nz(1)),
+            action: TerminalViewerAction::Attach {
+                host_epoch: orchbee_capability_node_protocol::HostEpoch::from_bytes(
+                    *connection.host_epoch().as_bytes(),
+                )?,
+                terminal_id: HostTerminalId::from_bytes([6; 16])?,
+                delivery: ViewerDelivery::Pushed,
+            },
+        })
+        .map_err(|rejection| format!("{rejection:?}"))?;
+    let bell = bell_record(connection.host_epoch(), attachment)?;
+    host_peer.write_all(&bell)?;
+    let (server, mut server_peer) = UnixStream::pair()?;
+    server.set_nonblocking(true)?;
+    server_peer.set_read_timeout(Some(Duration::from_secs(5)))?;
+    let filled = fill(&server)?;
+    let request = CapabilityNodeMessage::AgentDrainRequest(request(1, 0));
+    let encoded = encode_message(&request)?;
+    let driver = thread::spawn(
+        move || -> Result<(CapabilityNodeMessage, UnixStream), String> {
+            let mut run = || -> TestResult<CapabilityNodeMessage> {
+                thread::sleep(Duration::from_millis(200));
+                server_peer.write_all(&encoded)?;
+                thread::sleep(Duration::from_millis(300));
+                let mut held = vec![0_u8; filled];
+                server_peer.read_exact(&mut held)?;
+                Ok(read_message(&mut server_peer)?)
+            };
+            let pushed = run().map_err(|error| error.to_string())?;
+            Ok((pushed, server_peer))
+        },
+    );
+    let received = server_transport::receive_until_timed(&server, Some(&connection), None);
+    let joined = driver.join().map_err(|_| "Server driver panicked")?;
+    drop(host_peer);
+    let _ = fs::remove_dir_all(&directory);
+    let (pushed, _server_peer) = joined?;
+    assert_eq!(
+        pushed,
+        CapabilityNodeMessage::TerminalViewerRecordPushed(TerminalViewerRecordPushed {
+            attachment_id: OperationId::from_bytes(attachment)?,
+            record: bell,
+        })
+    );
+    let Some((message, _readable)) = received? else {
+        return Err("the request was not read".into());
+    };
+    assert_eq!(message, request);
+    Ok(())
 }

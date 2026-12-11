@@ -282,6 +282,7 @@ fn apply(
         TerminalViewerAction::Attach {
             host_epoch,
             terminal_id,
+            ..
         } => {
             if host_epoch.as_bytes() != *host.host_epoch().as_bytes() {
                 return Ok(TerminalViewerOutcome::Rejected(

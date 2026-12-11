@@ -310,13 +310,21 @@ product Terminal identities or Host creation identities. The authenticated Serve
 read access; Worker checks the admitted Worker/generation and exact Host epoch before attaching.
 This path grants neither input nor resize, and never claims the Host resize lease.
 
-Kind 33 `TerminalViewerRecordReady` is the one viewer message without a request. Between requests
-the Worker may tell the Server that an attachment holds a record its next Poll would return. It
-carries only the attachment `OperationId`, moves no record, grants nothing and has no response. A
-Worker repeats it for an attachment only after a later Poll, and a Server discards one for an
-attachment it no longer routes. Kind 35, described under
-[physical title changes](#physical-title-changes), is the only other unsolicited kind; any other
-still retires the carrier.
+Kind 33 `TerminalViewerRecordReady` is one of two viewer messages without a request. Between
+requests the Worker may tell the Server that an attachment holds a record its next Poll would
+return. It carries only the attachment `OperationId`, moves no record, grants nothing and has no
+response. A Worker repeats it for an attachment only after a later Poll, and a Server discards one
+for an attachment it no longer routes.
+
+The other is `TerminalViewerRecordPushed`, for an attachment whose Attach asked for pushed
+delivery: between requests the Worker sends the record itself, taken as a Poll would take it, in
+place of the hint. An attachment has at most one record outside the Worker. The Worker sends the
+next only once the Server shows the last taken: feedback on a pushed frame, a pause that abandons
+it, or a Poll, which a non-frame record needs. A Poll's own record is then outside in turn. A
+pushed attachment that is closed or moved is hinted instead, since only a Poll's answer tells the
+Client. A Server discards a pushed record for an attachment it no longer routes. Kind 35, described
+under [physical title changes](#physical-title-changes), is the only other unsolicited kind; any
+other still retires the carrier.
 
 The closed actions are `Attach` with Host epoch and Host terminal ID, `Poll`, `FrameApplied` with
 positive sequence/generation and revision, `NeedSnapshot` with positive sequence and the existing
@@ -329,7 +337,7 @@ and `StoreReset`; reason tag 1 is unassigned and rejected. `ReadRows` adds big-e
 `revision` (u64), positive `generation` (u64), positive `requestSequence` (u64), and
 `maximumBytes` (u32, 112 through 8,388,608 — an OBRW payload bound, not a record bound); its
 attachment stays on the request envelope and is not repeated. Tags 1 through 5 are unchanged
-byte-for-byte.
+byte-for-byte. Tag 22 selects `Attach` with pushed delivery and lays out as tag 1.
 All integers are unsigned big-endian. Kind 6 contains request and attachment IDs followed by
 `Attached`, `Empty`, `FeedbackAccepted`, `Detached`, `Rejected`, or `RowsRejected` tags 1 through 6.
 Rejection tags 1 through 9 are wrong Worker, stale Worker generation, stale Host epoch, capacity
@@ -358,6 +366,11 @@ content. Strict in-memory decoding rejects trailing bytes; streaming decoding co
 record and preserves the following frame boundary. No acknowledgement, retry, or queue policy is
 hidden in these codecs. Viewer carrier failure retires transient state; callers never replay an
 ambiguous attachment or feedback exchange automatically.
+
+A pushed record uses the `OBNP` envelope: four-byte magic, big-endian version 1 (`u16`), zero
+reserved field (`u16`), and big-endian length (`u32`) of what follows, the attachment ID (16) and
+one unchanged OBTP record. The record has the `OBNR` record's bounds, and the codec checks the
+header the same way.
 
 Five additive action tags 7 through 11 serve the history viewport and remain private and
 unshipped; tags 1 through 6 are unchanged byte-for-byte. All carry the attachment only on the

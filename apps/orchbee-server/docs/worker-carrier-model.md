@@ -92,13 +92,20 @@ at most its 250-millisecond idle interval. Every queue change signals the wake, 
 pending flag is cleared only after its bytes are read, so a signal during that read is seen by the
 owner's next queue inspection. A carrier without a wake bounds this wait at 2 milliseconds.
 
-The only unsolicited kinds are `TerminalViewerRecordReady` and `TerminalTitlesChanged`, read while
-idle and while a response is awaited. The owner routes each viewer hint, and each title note to the
-Session title registry for its own generation, and keeps waiting; a wire without a registry drops
-the note, which costs only latency. A hint never completes a request and changes no dispatch
-position, so the bounds above are unchanged. Any other whole frame read while idle, a late reply
-to a request that already failed among them, is dropped and recorded; only bytes that do not begin
-a frame, or a frame that stops arriving, retire the carrier.
+The only unsolicited messages are `TerminalViewerRecordReady`, `TerminalViewerRecordPushed` and
+`TerminalTitlesChanged`, read while idle, while a request is written and while a response is
+awaited. The owner routes each viewer hint, each pushed record to its viewer's mailbox, and each
+title note to the Session title registry for its own generation, and keeps going; a wire without a
+registry drops the note, which costs only latency. None of them completes a request or changes a
+dispatch position, so the bounds above are unchanged. Any other whole frame read while idle, a late
+reply to a request that already failed among them, is dropped and recorded; only bytes that do not
+begin a frame, or a frame that stops arriving, retire the carrier.
+
+A Worker may push a record of any size between requests and reads nothing until it is whole, so a
+request write that cannot proceed reads the Worker's whole frames first; each renews the write's
+I/O window. A request may carry an effect, which runs on the owner's thread with the result before
+the owner reads the Worker's next frame, so it orders with everything the Worker sent before and
+after that result. A request of the Server's own carries only an effect: no requester waits for it.
 
 ## Failure scope
 
@@ -123,7 +130,7 @@ another request's result.
 The owner writes a request only while the Worker owes no reply. This is the strict alternation the
 Worker's [request loop](../../orchbee-worker/README.md#integrated-authorized-request-loop) relies
 on: it reads no request until it has delivered the previous result, and it treats a request written
-earlier as Server loss. A whole frame in place of the result, however invalid or mismatched, is the
+earlier as Server loss, unless it is writing a pushed record, which races the next request. A whole frame in place of the result, however invalid or mismatched, is the
 Worker's answer, so the owner dispatches the next request at once. After a reply misses its window,
 the owner writes nothing until that late reply arrives, drops it as above, and then resumes. The wait
 has no upper bound: ending the wire would lose every terminal, while holding it keeps them

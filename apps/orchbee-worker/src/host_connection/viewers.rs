@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use orchbee_capability_node_protocol::{
     OperationId, TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest,
-    ViewerRejection,
+    ViewerDelivery, ViewerRejection,
 };
 use orchbee_terminal_protocol::{
     AttachmentId, CURRENT_PROTOCOL_VERSION, HistoryControl, HostEpoch, MessageRole,
@@ -55,8 +55,11 @@ struct Viewer {
     /// and attaches again, while its controller still relays input here, and no Host attachment of
     /// this connection is the viewer's.
     moved: bool,
-    /// A hint went out and no Poll has answered it, which bounds hints to one per viewer.
-    hinted: bool,
+    /// How the Server learns of this viewer's records.
+    delivery: ViewerDelivery,
+    /// What went out to the Server for this viewer and nothing since shows taken, which bounds a
+    /// viewer to one hint or one record outside.
+    outside: Option<Outside>,
     flight: Option<Flight>,
     last_sequence: u64,
     last_bell_sequence: u64,
@@ -68,6 +71,19 @@ struct Viewer {
 struct Flight {
     route: TerminalFrameRoute,
     delivered: bool,
+}
+
+/// What the Server holds of a viewer that nothing since shows taken.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Outside {
+    /// A hint, which the Server's Poll answers. A pushed viewer also holds this between being
+    /// noted ready and its record going out.
+    Hint,
+    /// A pushed viewer's record from the frame slot. Its frame's feedback, or a pause that
+    /// abandons the slot, shows it taken; so does a later Poll, which a blocked projection waits for.
+    Slot,
+    /// A pushed viewer's lifecycle or event record, which the Server's next Poll shows taken.
+    Queued,
 }
 
 /// One retained event record, in arrival order.
@@ -99,7 +115,12 @@ impl HostViewers {
         self.viewers.is_empty()
     }
     pub(crate) fn admit(&mut self, request: &TerminalViewerRequest) -> Result<(), ViewerRejection> {
-        let TerminalViewerAction::Attach { terminal_id, .. } = request.action else {
+        let TerminalViewerAction::Attach {
+            terminal_id,
+            delivery,
+            ..
+        } = request.action
+        else {
             return Err(ViewerRejection::AttachmentUnavailable);
         };
         let key = request.attachment_id.as_bytes();
@@ -121,7 +142,8 @@ impl HostViewers {
                 next_preference: PollSource::Record,
                 closed: false,
                 moved: false,
-                hinted: false,
+                delivery,
+                outside: None,
                 flight: None,
                 last_sequence: 0,
                 last_bell_sequence: 0,
@@ -189,7 +211,8 @@ impl HostViewers {
                 next_preference: PollSource::Record,
                 closed: true,
                 moved: true,
-                hinted: false,
+                delivery: ViewerDelivery::Hinted,
+                outside: None,
                 flight: None,
                 last_sequence: 0,
                 last_bell_sequence: 0,
@@ -216,8 +239,13 @@ impl HostViewers {
                 viewer.flight = None;
                 viewer.needs_snapshot = true;
                 viewer.blocked_revision = None;
+                // The Server drops a frame slot record it still holds when the pause answers.
+                if viewer.outside == Some(Outside::Slot) {
+                    viewer.outside = None;
+                }
             }
         }
+        self.note_ready();
     }
 
     pub(crate) fn remove(&mut self, id: OperationId) {
@@ -294,45 +322,89 @@ impl HostViewers {
             .collect()
     }
 
+    /// Whether the Server hears of `id`'s next record by the record itself rather than a hint. A
+    /// closed viewer is always hinted, so its Poll tells the Client.
+    pub(crate) fn pushes(&self, id: OperationId) -> bool {
+        self.viewers
+            .get(&id.as_bytes())
+            .is_some_and(|viewer| viewer.delivery == ViewerDelivery::Pushed && !viewer.closed)
+    }
+
+    /// Takes the record a ready pushed viewer sends, as its Poll would, and keeps it outside until
+    /// the Server shows it taken. `None` when it holds nothing any more, as after a pause, or
+    /// closed meanwhile, when it is noted again for the hint a closed viewer owes.
+    pub(crate) fn take_push(&mut self, id: OperationId) -> Option<Vec<u8>> {
+        let (outcome, taken) = self.take_next(id);
+        if let Some(viewer) = self.viewers.get_mut(&id.as_bytes()) {
+            viewer.outside = taken;
+        }
+        if let TerminalViewerOutcome::Record(record) = outcome {
+            return Some(record);
+        }
+        self.note_ready();
+        None
+    }
+
+    /// Returns a ready viewer whose record could not go out yet, so the next idle wait sends it.
+    pub(crate) fn defer(&mut self, id: OperationId) {
+        if let Some(viewer) = self.viewers.get_mut(&id.as_bytes())
+            && viewer.outside == Some(Outside::Hint)
+        {
+            viewer.outside = None;
+        }
+        self.note_ready();
+    }
+
     /// A closed viewer also owes its Client a Poll, which is how the Client learns of the close.
     fn note_ready(&mut self) {
         for (id, viewer) in &mut self.viewers {
-            if !viewer.hinted
+            if viewer.outside.is_none()
                 && (viewer.closed
                     || viewer.record.is_some()
                     || viewer.lifecycle.is_some()
                     || !viewer.events.is_empty())
             {
-                viewer.hinted = true;
+                viewer.outside = Some(Outside::Hint);
                 self.ready.insert(*id);
             }
         }
     }
 
     pub(crate) fn poll(&mut self, id: OperationId) -> TerminalViewerOutcome {
-        let outcome = self.take_next(id);
-        // The Poll answers the hint; anything it left behind owes another.
+        let (outcome, taken) = self.take_next(id);
+        // The Poll answers the hint, or shows a pushed viewer's record taken while the record it
+        // answers goes out in its place; anything it left behind owes another.
         if let Some(viewer) = self
             .viewers
             .get_mut(&id.as_bytes())
             .filter(|viewer| !viewer.closed)
         {
-            viewer.hinted = false;
+            viewer.outside = match viewer.delivery {
+                ViewerDelivery::Hinted => None,
+                ViewerDelivery::Pushed => taken,
+            };
         }
         self.note_ready();
         outcome
     }
 
-    fn take_next(&mut self, id: OperationId) -> TerminalViewerOutcome {
+    /// The next record a Poll answers, with where it came from.
+    fn take_next(&mut self, id: OperationId) -> (TerminalViewerOutcome, Option<Outside>) {
         let Some(viewer) = self.viewers.get_mut(&id.as_bytes()) else {
-            return TerminalViewerOutcome::Rejected(ViewerRejection::AttachmentUnavailable);
+            return (
+                TerminalViewerOutcome::Rejected(ViewerRejection::AttachmentUnavailable),
+                None,
+            );
         };
         if viewer.closed {
-            return TerminalViewerOutcome::Rejected(ViewerRejection::AttachmentUnavailable);
+            return (
+                TerminalViewerOutcome::Rejected(ViewerRejection::AttachmentUnavailable),
+                None,
+            );
         }
         if let Some(record) = viewer.lifecycle.take() {
             self.retained_record_bytes -= record.len();
-            return TerminalViewerOutcome::Record(record);
+            return (TerminalViewerOutcome::Record(record), Some(Outside::Queued));
         }
         // The preferred source wins when both are readable; a single readable
         // source is always served. Only a completed take flips the preference,
@@ -345,11 +417,14 @@ impl HostViewers {
         };
         if serve_event {
             let Some(event) = viewer.events.pop_front() else {
-                return TerminalViewerOutcome::Empty;
+                return (TerminalViewerOutcome::Empty, None);
             };
             self.retained_record_bytes -= event.record.len();
             viewer.next_preference = PollSource::Record;
-            return TerminalViewerOutcome::Record(event.record);
+            return (
+                TerminalViewerOutcome::Record(event.record),
+                Some(Outside::Queued),
+            );
         }
         match viewer.record.take() {
             Some(record) => {
@@ -358,9 +433,9 @@ impl HostViewers {
                     flight.delivered = true;
                 }
                 viewer.next_preference = PollSource::Event;
-                TerminalViewerOutcome::Record(record)
+                (TerminalViewerOutcome::Record(record), Some(Outside::Slot))
             }
-            None => TerminalViewerOutcome::Empty,
+            None => (TerminalViewerOutcome::Empty, None),
         }
     }
 
@@ -403,6 +478,11 @@ impl HostViewers {
         // Any failed or contradictory exchange retires the whole broker without replay.
         viewer.flight = None;
         viewer.needs_snapshot = needs_snapshot;
+        // The feedback shows a pushed frame taken, so the viewer's next record may go out.
+        if viewer.outside == Some(Outside::Slot) {
+            viewer.outside = None;
+        }
+        self.note_ready();
         Ok(())
     }
 

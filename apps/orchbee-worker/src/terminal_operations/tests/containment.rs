@@ -153,6 +153,7 @@ fn admit(host: &HostBrokerConnection, viewers: &[(u8, u8)]) {
         let attach = TerminalViewerAction::Attach {
             host_epoch: node::HostEpoch::from_bytes(EPOCH).unwrap(),
             terminal_id: HostTerminalId::from_bytes([terminal; 16]).unwrap(),
+            delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
         };
         host.viewers
             .borrow_mut()

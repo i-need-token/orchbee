@@ -9,7 +9,7 @@ use crate::{
     CapabilityNodeMessage, MAXIMUM_VIEWER_RECORD_BYTES, MAXIMUM_VIEWER_SAMPLE_BYTES,
     MAXIMUM_VIEWER_SAMPLE_STEPS, OperationId, ProtocolError, ReadMessageError,
     TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest, TerminalViewerResult,
-    ViewerHistoryDemand, ViewerProjectionDemand, ViewerRejection, ViewerRowDetail,
+    ViewerDelivery, ViewerHistoryDemand, ViewerProjectionDemand, ViewerRejection, ViewerRowDetail,
     ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand, ViewerSelectionExportCancelReason,
     ViewerSelectionExportFormat, ViewerSelectionGestureAction, ViewerSelectionGestureGeometry,
     ViewerSelectionGesturePosition, ViewerSelectionPoint, ViewerSelectionViewportPoint,
@@ -20,6 +20,9 @@ const MAXIMUM_SELECTION_AXIS: i32 = 0xffff;
 const MAXIMUM_SELECTION_DIMENSION: u16 = 4096;
 
 pub(super) const RECORD_READY_KIND: u8 = 33;
+/// The action tag of an Attach whose viewer's records the Worker pushes; tag 1 stays the hinted
+/// Attach, byte for byte.
+const PUSHED_ATTACH_TAG: u8 = 22;
 
 pub(super) fn encode_record_ready(value: crate::TerminalViewerRecordReady) -> Vec<u8> {
     let mut bytes = vec![RECORD_READY_KIND];
@@ -51,8 +54,12 @@ fn encode_action(bytes: &mut Vec<u8>, action: TerminalViewerAction) {
         TerminalViewerAction::Attach {
             host_epoch,
             terminal_id,
+            delivery,
         } => {
-            bytes.push(1);
+            bytes.push(match delivery {
+                ViewerDelivery::Hinted => 1,
+                ViewerDelivery::Pushed => PUSHED_ATTACH_TAG,
+            });
             bytes.extend_from_slice(&host_epoch.as_bytes());
             bytes.extend_from_slice(&terminal_id.as_bytes());
         }
@@ -297,9 +304,14 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalViewerRequest, Prot
 
 fn decode_action(reader: &mut PayloadReader<'_>) -> Result<TerminalViewerAction, ProtocolError> {
     Ok(match reader.read_u8()? {
-        1 => TerminalViewerAction::Attach {
+        tag @ (1 | PUSHED_ATTACH_TAG) => TerminalViewerAction::Attach {
             host_epoch: crate::HostEpoch::from_bytes(reader.read_array()?)?,
             terminal_id: crate::HostTerminalId::from_bytes(reader.read_array()?)?,
+            delivery: if tag == 1 {
+                ViewerDelivery::Hinted
+            } else {
+                ViewerDelivery::Pushed
+            },
         },
         2 => TerminalViewerAction::Poll,
         12 => TerminalViewerAction::ReadProcessInfo,
@@ -852,6 +864,104 @@ fn sample_payload(body: &[u8]) -> Result<CapabilityNodeMessage, ProtocolError> {
             outcome: TerminalViewerOutcome::Sampled(steps),
         },
     ))
+}
+
+const PUSH_HEADER: [u8; 8] = *b"OBNP\0\x01\0\0";
+
+/// A pushed record in its own envelope: the `OBNP` magic, version 1, a reserved zero, the
+/// big-endian body length, then the attachment and the record, which a record bound limits as a
+/// Poll's record.
+pub(super) fn encode_push(
+    value: &crate::TerminalViewerRecordPushed,
+) -> Result<Vec<u8>, ProtocolError> {
+    let length = value
+        .record
+        .len()
+        .checked_add(16)
+        .ok_or(ProtocolError::InvalidPayload)?;
+    validate_push_length(length)?;
+    let mut bytes = Vec::with_capacity(12 + length);
+    bytes.extend_from_slice(&PUSH_HEADER);
+    bytes.extend_from_slice(
+        &u32::try_from(length)
+            .map_err(|_| ProtocolError::InvalidPayload)?
+            .to_be_bytes(),
+    );
+    bytes.extend_from_slice(&value.attachment_id.as_bytes());
+    bytes.extend_from_slice(&value.record);
+    Ok(bytes)
+}
+
+pub(super) fn decode_push(bytes: &[u8]) -> Result<CapabilityNodeMessage, ProtocolError> {
+    let header = bytes.get(..12).ok_or(ProtocolError::InvalidPayload)?;
+    let length = push_length(header)?;
+    if bytes.len() != 12 + length {
+        return Err(ProtocolError::InvalidPayload);
+    }
+    push_payload(&bytes[12..])
+}
+
+pub(super) fn read_push(
+    reader: &mut impl Read,
+    header: [u8; 8],
+) -> Result<Result<CapabilityNodeMessage, ProtocolError>, ReadMessageError> {
+    let mut full_header = [0; 12];
+    full_header[..8].copy_from_slice(&header);
+    reader.read_exact(&mut full_header[8..])?;
+    let length = push_length(&full_header)?;
+    let mut bytes = vec![0; length];
+    reader.read_exact(&mut bytes)?;
+    Ok(push_payload(&bytes))
+}
+
+fn push_payload(bytes: &[u8]) -> Result<CapabilityNodeMessage, ProtocolError> {
+    let attachment_id = OperationId::from_bytes(
+        bytes
+            .get(..16)
+            .ok_or(ProtocolError::InvalidPayload)?
+            .try_into()
+            .map_err(|_| ProtocolError::InvalidPayload)?,
+    )?;
+    Ok(CapabilityNodeMessage::TerminalViewerRecordPushed(
+        crate::TerminalViewerRecordPushed {
+            attachment_id,
+            record: bytes[16..].to_vec(),
+        },
+    ))
+}
+
+fn push_length(header: &[u8]) -> Result<usize, ProtocolError> {
+    if header[..4] != PUSH_HEADER[..4] {
+        return Err(ProtocolError::InvalidMagic);
+    }
+    let version = u16::from_be_bytes([header[4], header[5]]);
+    if version != 1 {
+        return Err(ProtocolError::IncompatibleVersion { received: version });
+    }
+    if header[6..8] != [0, 0] {
+        return Err(ProtocolError::InvalidPayload);
+    }
+    let length = usize::try_from(u32::from_be_bytes(
+        header[8..12]
+            .try_into()
+            .map_err(|_| ProtocolError::InvalidPayload)?,
+    ))
+    .map_err(|_| ProtocolError::InvalidPayload)?;
+    validate_push_length(length)?;
+    Ok(length)
+}
+
+fn validate_push_length(length: usize) -> Result<(), ProtocolError> {
+    if length < 16 + 64 {
+        return Err(ProtocolError::InvalidPayload);
+    }
+    if length > 16 + MAXIMUM_VIEWER_RECORD_BYTES {
+        return Err(ProtocolError::PayloadTooLarge {
+            actual: length,
+            maximum: 16 + MAXIMUM_VIEWER_RECORD_BYTES,
+        });
+    }
+    Ok(())
 }
 
 pub(super) fn encode_record(message: &CapabilityNodeMessage) -> Result<Vec<u8>, ProtocolError> {

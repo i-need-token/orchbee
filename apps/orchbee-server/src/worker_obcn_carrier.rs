@@ -25,8 +25,8 @@ use orchbee_capability_node_protocol::{
     AuthorizedTerminalLaunch, AuthorizedTerminalStart, CapabilityNodeMessage, FRAME_MAGIC,
     ProtocolError, ReadMessageError, TerminalCwdValidationRequest, TerminalCwdValidationResult,
     TerminalLaunchResult, TerminalOperationAuthorization, TerminalStartResult,
-    TerminalViewerRecordReady, WorktreeJobRequest, WorktreeJobResult, encode_message,
-    read_framed_message,
+    TerminalViewerRecordPushed, TerminalViewerRecordReady, WorktreeJobRequest, WorktreeJobResult,
+    encode_message, read_framed_message,
 };
 use orchbee_local_ipc::{PollFd, PollFlags, PollTimeout, poll};
 use orchbee_local_worker_protocol::WorkerId;
@@ -402,6 +402,29 @@ impl WorkerRequestHandle {
         self.submit(request, Admission::Try)
     }
 
+    /// Waits for `request`'s result as [`request`](Self::request) does, after `effect` has seen it
+    /// on the wire owner's thread.
+    pub(crate) fn request_with_effect(
+        &self,
+        request: WorkerOperationRequest,
+        effect: CompletionEffect,
+    ) -> Result<WorkerOperationResult, WorkerRequestError> {
+        self.admit_with(request, Admission::Try, Some(effect))?
+            .recv()
+    }
+
+    /// Admits a request of the Server's own and returns without waiting: only `effect` sees its
+    /// result, on the wire owner's thread. An admission failure is returned instead, and `effect`
+    /// never runs.
+    pub(crate) fn request_in_background(
+        &self,
+        request: WorkerOperationRequest,
+        effect: CompletionEffect,
+    ) -> Result<(), WorkerRequestError> {
+        self.admit_with(request, Admission::Try, Some(effect))
+            .map(drop)
+    }
+
     /// When a connection-cleanup caller starting now stops waiting: one response window, and no
     /// later than one window after the wire began to wait for an owed reply.
     pub(crate) fn cleanup_deadline(&self) -> Instant {
@@ -545,6 +568,15 @@ impl WorkerRequestHandle {
         request: WorkerOperationRequest,
         admission: Admission,
     ) -> Result<PendingExchange, WorkerRequestError> {
+        self.admit_with(request, admission, None)
+    }
+
+    fn admit_with(
+        &self,
+        request: WorkerOperationRequest,
+        admission: Admission,
+        effect: Option<CompletionEffect>,
+    ) -> Result<PendingExchange, WorkerRequestError> {
         if !self.is_active() {
             return Err(WorkerRequestError::Unavailable);
         }
@@ -560,8 +592,15 @@ impl WorkerRequestHandle {
         let lane = request.lane();
         let (completion, result) = mpsc::sync_channel(1);
         let complete_write = Arc::new(AtomicBool::new(false));
-        let pending = match admission {
-            Admission::Try => PendingRequest {
+        let pending = match (admission, effect) {
+            (Admission::Try, Some(effect)) => PendingRequest {
+                completion: CompletionDelivery::Effect(effect, completion),
+                complete_write: Arc::clone(&complete_write),
+                encoded,
+                request,
+                wait: UnwrittenWait::Since(Instant::now()),
+            },
+            (Admission::Try, None) => PendingRequest {
                 completion: CompletionDelivery::for_request(&request, completion),
                 complete_write: Arc::clone(&complete_write),
                 encoded,
@@ -569,7 +608,7 @@ impl WorkerRequestHandle {
                 wait: UnwrittenWait::Since(Instant::now()),
             },
             // A cleanup caller may stop waiting while its request stays queued.
-            Admission::Cleanup(_) => PendingRequest {
+            (Admission::Cleanup(_), _) => PendingRequest {
                 completion: CompletionDelivery::Discardable(completion),
                 complete_write: Arc::clone(&complete_write),
                 encoded,
@@ -678,6 +717,32 @@ enum CompletionDelivery {
     Required(SyncSender<Result<WorkerOperationResult, WorkerRequestError>>),
     Discardable(SyncSender<Result<WorkerOperationResult, WorkerRequestError>>),
     Detached,
+    /// The effect sees the result first; a requester still waiting then receives it, and one that
+    /// left discards it, since the effect already took what the Server needs.
+    Effect(
+        CompletionEffect,
+        SyncSender<Result<WorkerOperationResult, WorkerRequestError>>,
+    ),
+}
+
+/// What the Server does with a request's result on the wire owner's thread, before the owner reads
+/// the Worker's next frame, so it orders with everything the Worker sends after that result. It
+/// may take what it keeps out of the result, and must not wait on the wire.
+pub(crate) struct CompletionEffect(Box<dyn FnOnce(&mut RequestResult) + Send>);
+
+/// One request's result, as its requester receives it.
+type RequestResult = Result<WorkerOperationResult, WorkerRequestError>;
+
+impl CompletionEffect {
+    pub(crate) fn new(effect: impl FnOnce(&mut RequestResult) + Send + 'static) -> Self {
+        Self(Box::new(effect))
+    }
+}
+
+impl fmt::Debug for CompletionEffect {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("CompletionEffect")
+    }
 }
 
 /// How a request enters the queue.
@@ -1590,15 +1655,11 @@ impl WorkerWireOwner {
     where
         Stream: AsLocalIo + Read + Write,
     {
+        self.write_in_flight(stream)?;
         let pending = self
             .in_flight
             .as_ref()
             .unwrap_or_else(|| unreachable!("wire exchange requires one in-flight request"));
-        if let Err(failure) = write_complete_frame(stream, &pending.encoded, self.limits.io_timeout)
-        {
-            self.complete_in_flight(Err(WorkerRequestError::NotDelivered(failure)));
-            return Err(WorkerWireExit::RequestFailed);
-        }
         pending.complete_write.store(true, Ordering::Release);
         let key = ReplyKey::of(&pending.request);
         let generation_scoped = pending.request.ends_wire_on_failure();
@@ -1625,6 +1686,9 @@ impl WorkerWireOwner {
             match read_frame(stream, response_deadline, self.limits.io_timeout) {
                 Ok(Ok(CapabilityNodeMessage::TerminalViewerRecordReady(hint))) => {
                     deliver_hint(self.viewer_ready.as_deref(), hint);
+                }
+                Ok(Ok(CapabilityNodeMessage::TerminalViewerRecordPushed(push))) => {
+                    deliver_push(self.viewer_ready.as_deref(), push);
                 }
                 Ok(Ok(CapabilityNodeMessage::TerminalTitlesChanged(note))) => {
                     deliver_note(self.titles.as_ref(), note);
@@ -1720,6 +1784,72 @@ impl WorkerWireOwner {
             let since = Instant::now();
             self.owed = Some(OwedReply { key, since });
             self.queue.set_held(Some(since));
+        }
+        Ok(())
+    }
+
+    /// Writes the request in flight whole within one I/O window, which every whole frame the Worker
+    /// sends meanwhile renews. Between requests a Worker may push a record of any size, and a
+    /// Worker writing one reads nothing until it is whole, so the wire reads while it waits to
+    /// write: a large request and a large record would otherwise each wait for the other.
+    fn write_in_flight<Stream>(&mut self, stream: &mut Stream) -> Result<(), WorkerWireExit>
+    where
+        Stream: AsLocalIo + Read + Write,
+    {
+        let frame = std::mem::take(
+            &mut self
+                .in_flight
+                .as_mut()
+                .unwrap_or_else(|| unreachable!("wire exchange requires one in-flight request"))
+                .encoded,
+        );
+        let mut offset = 0;
+        let mut deadline = Instant::now().checked_add(self.limits.io_timeout);
+        while offset < frame.len() {
+            let wrote = match deadline {
+                None => Err(WorkerTransportFailure::Io(io::ErrorKind::InvalidInput)),
+                Some(deadline) => match remaining_until(deadline) {
+                    Err(error) => Err(classify_transport_error(&error)),
+                    Ok(_) => match stream.write(&frame[offset..]) {
+                        Ok(0) => Err(WorkerTransportFailure::Closed),
+                        Ok(written) => {
+                            offset += written;
+                            Ok(false)
+                        }
+                        Err(error) if error.kind() == io::ErrorKind::Interrupted => Ok(false),
+                        Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                            wait_to_write(stream, deadline)
+                                .map_err(|error| classify_transport_error(&error))
+                        }
+                        Err(error) => Err(classify_transport_error(&error)),
+                    },
+                },
+            };
+            let failure = match wrote {
+                Ok(false) => continue,
+                Ok(true) => match self.drain_idle_stream(stream) {
+                    Ok(IdleStreamState::Open) => {
+                        deadline = Instant::now().checked_add(self.limits.io_timeout);
+                        continue;
+                    }
+                    Ok(IdleStreamState::Closed) => {
+                        self.complete_in_flight(Err(WorkerRequestError::NotDelivered(
+                            WorkerTransportFailure::Closed,
+                        )));
+                        return Err(WorkerWireExit::PeerClosed);
+                    }
+                    Ok(IdleStreamState::Broken(framing)) => {
+                        self.complete_in_flight(Err(WorkerRequestError::NotDelivered(
+                            WorkerTransportFailure::UnexpectedPeerData,
+                        )));
+                        return Err(WorkerWireExit::BrokenFraming(framing));
+                    }
+                    Err(failure) => failure,
+                },
+                Err(failure) => failure,
+            };
+            self.complete_in_flight(Err(WorkerRequestError::NotDelivered(failure)));
+            return Err(WorkerWireExit::RequestFailed);
         }
         Ok(())
     }
@@ -1835,6 +1965,9 @@ impl WorkerWireOwner {
                         Ok(Ok(CapabilityNodeMessage::TerminalViewerRecordReady(hint))) => {
                             deliver_hint(self.viewer_ready.as_deref(), hint);
                         }
+                        Ok(Ok(CapabilityNodeMessage::TerminalViewerRecordPushed(push))) => {
+                            deliver_push(self.viewer_ready.as_deref(), push);
+                        }
                         Ok(Ok(CapabilityNodeMessage::TerminalTitlesChanged(note))) => {
                             deliver_note(self.titles.as_ref(), note);
                         }
@@ -1942,10 +2075,15 @@ impl Drop for WorkerWireOwner {
 
 fn send_completion(
     pending: PendingRequest,
-    result: Result<WorkerOperationResult, WorkerRequestError>,
+    mut result: Result<WorkerOperationResult, WorkerRequestError>,
 ) -> bool {
     match pending.completion {
         CompletionDelivery::Detached => true,
+        CompletionDelivery::Effect(effect, completion) => {
+            (effect.0)(&mut result);
+            let _delivered = completion.send(result);
+            true
+        }
         CompletionDelivery::Required(completion) => completion.send(result).is_ok(),
         // An abandoned observation must not kill healthy carrier traffic: the
         // reply is still consumed off the wire, then discarded when its
@@ -1963,32 +2101,32 @@ fn configure_idle_stream(stream: &UnixStream) -> Result<(), WorkerTransportFailu
         .map_err(|error| classify_transport_error(&error))
 }
 
-fn write_complete_frame<Stream>(
-    stream: &mut Stream,
-    frame: &[u8],
-    timeout: Duration,
-) -> Result<(), WorkerTransportFailure>
-where
-    Stream: AsLocalIo + Write,
-{
-    let Some(deadline) = Instant::now().checked_add(timeout) else {
-        return Err(WorkerTransportFailure::Io(io::ErrorKind::InvalidInput));
-    };
-    let mut offset = 0;
-    while offset < frame.len() {
-        remaining_until(deadline).map_err(|error| classify_transport_error(&error))?;
-        match stream.write(&frame[offset..]) {
-            Ok(0) => return Err(WorkerTransportFailure::Closed),
-            Ok(written) => offset += written,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                wait_for_io(stream, PollFlags::POLLOUT, deadline)
-                    .map_err(|error| classify_transport_error(&error))?;
+/// Waits until the stream takes more bytes or has bytes, or an end, to read: true when the
+/// Worker's bytes should be read first.
+fn wait_to_write(stream: &impl AsLocalIo, deadline: Instant) -> io::Result<bool> {
+    loop {
+        let remaining = remaining_until(deadline)?;
+        let timeout = poll_timeout(remaining)?;
+        let mut descriptors = [PollFd::new(
+            stream.as_local_io(),
+            PollFlags::POLLOUT | PollFlags::POLLIN,
+        )];
+        match poll(&mut descriptors, timeout) {
+            Ok(0) => {}
+            Ok(_) => {
+                return Ok(descriptors[0].revents().is_none_or(|events| {
+                    events.intersects(
+                        PollFlags::POLLIN
+                            | PollFlags::POLLHUP
+                            | PollFlags::POLLERR
+                            | PollFlags::POLLNVAL,
+                    )
+                }));
             }
-            Err(error) => return Err(classify_transport_error(&error)),
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
         }
     }
-    Ok(())
 }
 
 struct DeadlineReader<'a, Stream> {
@@ -2143,6 +2281,13 @@ fn deliver_hint(routes: Option<&ViewerReadyRoutes>, hint: TerminalViewerRecordRe
     }
 }
 
+/// A wire without routes pushes to no viewer, so the record is dropped.
+fn deliver_push(routes: Option<&ViewerReadyRoutes>, push: TerminalViewerRecordPushed) {
+    if let Some(routes) = routes {
+        routes.push(push.attachment_id, push.record);
+    }
+}
+
 /// A wire without a registry drops the note, which costs only latency.
 fn deliver_note(
     titles: Option<&TitleNotes>,
@@ -2276,10 +2421,11 @@ fn validate_response(
         }
         (_, CapabilityNodeMessage::HostQueryResult(_))
         | (WorkerOperationRequest::HostQuery(_), _) => Err(WorkerResponseFailure::WrongResultKind),
-        // The exchange consumes hints before validating a result.
+        // The exchange consumes hints, notes and pushed records before validating a result.
         (
             _,
             CapabilityNodeMessage::TerminalViewerRecordReady(_)
+            | CapabilityNodeMessage::TerminalViewerRecordPushed(_)
             | CapabilityNodeMessage::TerminalTitlesChanged(_),
         ) => Err(WorkerResponseFailure::WrongResultKind),
         (_, CapabilityNodeMessage::WorkerShutdownResult(_)) => {

@@ -875,7 +875,11 @@ fn ready_hints_route_while_idle_and_awaiting_a_response_and_complete_nothing() -
     let routes = Arc::new(ViewerReadyRoutes::default());
     let connection = Arc::new(ConnectionViewerReady::default());
     let attachment = OperationId::from_bytes([9; 16])?;
-    let _route = routes.route(attachment, Arc::clone(&connection));
+    let _route = routes.route(
+        attachment,
+        Arc::clone(&connection),
+        orchbee_capability_node_protocol::ViewerDelivery::Hinted,
+    );
     let (handle, owner, _shutdown, server, mut worker) = test_carrier()?;
     let (exit_sender, _exit_receiver) = mpsc::channel();
     let owner_thread = spawn_owner(
@@ -932,6 +936,124 @@ fn ready_hints_route_while_idle_and_awaiting_a_response_and_complete_nothing() -
     take_routed(&connection)?;
     let worker = worker_thread.join().map_err(|_panic| "worker panicked")??;
     assert!(handle.is_active());
+    drop(worker);
+    owner_thread
+        .join()
+        .map_err(|_panic| "wire owner panicked")?;
+    Ok(())
+}
+
+/// A Worker writing a pushed record reads nothing until the record is whole, so a request larger
+/// than the socket buffers, sent meanwhile, completes only because the wire reads while it writes.
+/// A completion effect sees its result after everything the Worker sent before that result and
+/// before anything it sent after.
+#[test]
+fn a_large_request_crosses_a_large_push_and_an_effect_orders_with_the_wire() -> TestResult {
+    use super::CompletionEffect;
+    use crate::viewer_ready::{ConnectionViewerReady, PushedPoll, ViewerReadyRoutes};
+    use orchbee_capability_node_protocol::{
+        TerminalGraphicsDecodeRequest, TerminalViewerOutcome, TerminalViewerRecordPushed,
+        TerminalViewerResult, ViewerDelivery, ViewerRejection,
+    };
+    const LARGE: usize = 4 * 1024 * 1024;
+    let routes = Arc::new(ViewerReadyRoutes::default());
+    let attachment = OperationId::from_bytes([9; 16])?;
+    let route = routes.route(
+        attachment,
+        Arc::new(ConnectionViewerReady::default()),
+        ViewerDelivery::Pushed,
+    );
+    let mailbox = Arc::clone(route.pushed().ok_or("the route has no mailbox")?);
+    let (server, mut worker) = UnixStream::pair()?;
+    worker.set_read_timeout(Some(TEST_COMPLETION_TIMEOUT))?;
+    worker.set_write_timeout(Some(TEST_COMPLETION_TIMEOUT))?;
+    // Bounds wide enough for a large frame on a loaded test machine.
+    let carrier = create_worker_carrier_with_limits(
+        LOCAL_WORKER_ID,
+        GENERATION,
+        WorkerCarrierLimits {
+            io_timeout: TEST_COMPLETION_TIMEOUT,
+            response_timeout: TEST_COMPLETION_TIMEOUT,
+            poll_interval: TEST_POLL_INTERVAL,
+        },
+    );
+    let (handle, _shutdown, owner) = carrier.into_parts();
+    let (exit_sender, _exit_receiver) = mpsc::channel();
+    let owner_thread = spawn_owner(
+        owner.with_viewer_ready(Arc::clone(&routes)),
+        server,
+        exit_sender,
+    );
+
+    let mut png = vec![0_u8; LARGE];
+    png[..8].copy_from_slice(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+    png[8..16].copy_from_slice(&[0, 0, 0, 13, b'I', b'H', b'D', b'R']);
+    png[16..20].copy_from_slice(&1_u32.to_be_bytes());
+    png[20..24].copy_from_slice(&1_u32.to_be_bytes());
+    let request = TerminalGraphicsDecodeRequest {
+        request_id: OperationId::from_bytes([4; 16])?,
+        worker_id: CapabilityWorkerId::from_bytes(LOCAL_WORKER_ID.as_bytes())?,
+        worker_generation: WorkerGeneration::new(GENERATION),
+        attachment_id: OperationId::from_bytes([5; 16])?,
+        width: 1,
+        height: 1,
+        png,
+    };
+    let result = TerminalViewerResult {
+        request_id: request.request_id,
+        attachment_id: request.attachment_id,
+        outcome: TerminalViewerOutcome::Rejected(ViewerRejection::HostRejected),
+    };
+    let push = |fill: u8, length: usize| {
+        CapabilityNodeMessage::TerminalViewerRecordPushed(TerminalViewerRecordPushed {
+            attachment_id: attachment,
+            record: vec![fill; length],
+        })
+    };
+    let (before, after) = (push(1, LARGE), push(2, 64));
+    let worker_thread = thread::spawn(move || -> TestResult<UnixStream> {
+        let mut header = [0_u8; 8];
+        worker.read_exact(&mut header)?;
+        write_message(&mut worker, &before)?;
+        let _request = read_message(&mut (&header[..]).chain(&mut worker))?;
+        write_message(
+            &mut worker,
+            &CapabilityNodeMessage::TerminalViewerResult(result),
+        )?;
+        write_message(&mut worker, &after)?;
+        Ok(worker)
+    });
+    let (seen_sender, seen) = mpsc::channel();
+    let observed = Arc::clone(&mailbox);
+    let completion = handle.request_with_effect(
+        WorkerOperationRequest::GraphicsDecode(request),
+        CompletionEffect::new(move |_result| {
+            let _sent = seen_sender.send(observed.poll());
+        }),
+    );
+    assert!(matches!(
+        completion,
+        Ok(WorkerOperationResult::Viewer(TerminalViewerResult {
+            outcome: TerminalViewerOutcome::Rejected(ViewerRejection::HostRejected),
+            ..
+        }))
+    ));
+    assert_eq!(
+        seen.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        PushedPoll::Record(vec![1; LARGE])
+    );
+    let worker = worker_thread.join().map_err(|_panic| "worker panicked")??;
+    let deadline = Instant::now() + TEST_COMPLETION_TIMEOUT;
+    loop {
+        match mailbox.poll() {
+            PushedPoll::Record(record) => {
+                assert_eq!(record, vec![2; 64]);
+                break;
+            }
+            PushedPoll::Empty if Instant::now() < deadline => thread::yield_now(),
+            other => return Err(format!("the later push did not arrive alone: {other:?}").into()),
+        }
+    }
     drop(worker);
     owner_thread
         .join()

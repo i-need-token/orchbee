@@ -64,6 +64,7 @@ fn viewer(id: u8, terminal: u8) -> TestResult<TerminalViewerRequest> {
         action: TerminalViewerAction::Attach {
             host_epoch: identity(terminal)?.host_epoch(),
             terminal_id: identity(terminal)?.terminal_id(),
+            delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
         },
     })
 }

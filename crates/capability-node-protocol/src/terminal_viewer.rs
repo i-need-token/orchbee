@@ -60,6 +60,28 @@ pub struct TerminalViewerRecordReady {
     pub attachment_id: OperationId,
 }
 
+/// How a Worker tells the Server of a viewer's records, chosen when the viewer attaches.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ViewerDelivery {
+    /// A [`TerminalViewerRecordReady`] hint, then the Server's Poll takes the record.
+    Hinted,
+    /// The record itself, as [`TerminalViewerRecordPushed`]: one at a time, each taken as a Poll
+    /// would take it.
+    Pushed,
+}
+
+/// A Worker's unsolicited record of a pushed viewer: exactly what that viewer's next Poll would
+/// have answered, taken from it as that Poll would take it. A viewer has at most one record
+/// outside the Worker. After a push, the Worker pushes again only once the Server's Poll, or its
+/// feedback on the pushed frame, or a pause that abandons that frame, shows the record taken; a
+/// Poll that answers a record also leaves it outside. The Worker writes it between requests, never
+/// inside another record, and a Server discards one for an attachment it no longer routes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TerminalViewerRecordPushed {
+    pub attachment_id: OperationId,
+    pub record: Vec<u8>,
+}
+
 /// Projection delivery the Server requests the Worker to set on a viewer
 /// attachment. Binary `demand`: 1 `Active`, 2 `Paused`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -219,6 +241,7 @@ pub enum TerminalViewerAction {
     Attach {
         host_epoch: HostEpoch,
         terminal_id: HostTerminalId,
+        delivery: ViewerDelivery,
     },
     Poll,
     ReadProcessInfo,

@@ -104,6 +104,7 @@ fn settlement_is_terminal_scoped_and_releases_its_budget_without_settling_a_fram
     other.action = TerminalViewerAction::Attach {
         host_epoch: orchbee_capability_node_protocol::HostEpoch::from_bytes([3; 16])?,
         terminal_id: HostTerminalId::from_bytes([5; 16])?,
+        delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
     };
     for request in [&first, &sibling, &other] {
         viewers.admit(request).map_err(|e| format!("{e:?}"))?;
@@ -214,6 +215,71 @@ fn a_viewer_hints_once_until_polled_and_again_for_what_the_poll_left() -> TestRe
         TerminalViewerOutcome::Record(_)
     ));
     assert!(viewers.take_ready().is_empty(), "the viewer is drained");
+    Ok(())
+}
+
+/// A pushed viewer keeps one record outside: nothing more goes out until the frame's feedback, a
+/// pause that abandons the frame, or the Server's Poll shows it taken, and a Poll's own record
+/// stays outside in turn. A closed viewer is hinted, since only a Poll tells its Client.
+#[test]
+fn a_pushed_viewer_keeps_one_record_outside_until_the_server_shows_it_taken() -> TestResult {
+    let mut viewers = HostViewers::default();
+    let mut pushed = request(1)?;
+    pushed.action = TerminalViewerAction::Attach {
+        host_epoch: orchbee_capability_node_protocol::HostEpoch::from_bytes([3; 16])?,
+        terminal_id: HostTerminalId::from_bytes([4; 16])?,
+        delivery: ViewerDelivery::Pushed,
+    };
+    viewers.admit(&pushed).map_err(|e| format!("{e:?}"))?;
+    let id = pushed.attachment_id;
+    let epoch = HostEpoch::from_bytes([3; 16])?;
+    assert!(viewers.pushes(id));
+
+    let first = frame(1, 1, epoch)?;
+    viewers.receive(first.clone(), epoch);
+    assert_eq!(viewers.take_ready(), [id]);
+    assert_eq!(viewers.take_push(id), Some(first));
+    viewers.receive(bell(1, 1, epoch)?, epoch);
+    assert!(viewers.take_ready().is_empty(), "the frame is outside");
+    let applied = TerminalViewerRequest {
+        action: TerminalViewerAction::FrameApplied {
+            sequence: NonZeroU64::MIN,
+            generation: NonZeroU64::MIN,
+            revision: 5,
+        },
+        ..pushed
+    };
+    viewers.feedback(&applied).map_err(|e| format!("{e:?}"))?;
+    assert_eq!(
+        viewers.take_ready(),
+        [id],
+        "the feedback showed the frame taken"
+    );
+    // A record that cannot go out yet waits for the next chance.
+    viewers.defer(id);
+    assert_eq!(viewers.take_ready(), [id]);
+    assert!(viewers.take_push(id).is_some(), "the bell goes out");
+
+    let second = frame(1, 2, epoch)?;
+    viewers.receive(second.clone(), epoch);
+    assert!(viewers.take_ready().is_empty(), "the bell is outside");
+    assert_eq!(viewers.poll(id), TerminalViewerOutcome::Record(second));
+    assert!(
+        viewers.take_ready().is_empty(),
+        "the Poll's own frame is outside"
+    );
+    viewers.set_demand(id, ProjectionDemand::Paused);
+    let bell_after_pause = bell(1, 2, epoch)?;
+    viewers.receive(bell_after_pause.clone(), epoch);
+    assert_eq!(viewers.take_ready(), [id], "the pause abandoned the frame");
+    assert_eq!(viewers.take_push(id), Some(bell_after_pause));
+    assert_eq!(viewers.poll(id), TerminalViewerOutcome::Empty);
+    // The Poll showed the bell taken, so the next record is noted; a viewer closed meanwhile is
+    // hinted, since only a Poll tells its Client.
+    viewers.receive(bell(1, 3, epoch)?, epoch);
+    viewers.close(id);
+    assert_eq!(viewers.take_ready(), [id]);
+    assert!(!viewers.pushes(id));
     Ok(())
 }
 
@@ -1085,6 +1151,7 @@ fn request(id: u8) -> Result<TerminalViewerRequest, Box<dyn Error>> {
         action: TerminalViewerAction::Attach {
             host_epoch: orchbee_capability_node_protocol::HostEpoch::from_bytes([3; 16])?,
             terminal_id: HostTerminalId::from_bytes([4; 16])?,
+            delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
         },
     })
 }

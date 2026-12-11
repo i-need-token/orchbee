@@ -129,6 +129,7 @@ fn begin_attach(server: &mut LocalStream, host: &mut LocalStream) {
             TerminalViewerAction::Attach {
                 host_epoch: node::HostEpoch::from_bytes(EPOCH).unwrap(),
                 terminal_id: HostTerminalId::from_bytes(TARGET).unwrap(),
+                delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
             },
         ),
     )

@@ -99,6 +99,7 @@ pub enum CapabilityNodeMessage {
     TerminalViewerRequest(crate::TerminalViewerRequest),
     TerminalViewerResult(crate::TerminalViewerResult),
     TerminalViewerRecordReady(crate::TerminalViewerRecordReady),
+    TerminalViewerRecordPushed(crate::TerminalViewerRecordPushed),
     TerminalSendRequest(crate::TerminalSendRequest),
     TerminalSendResult(crate::TerminalSendResult),
     WorktreeJobRequest(crate::WorktreeJobRequest),
@@ -147,6 +148,9 @@ pub fn encode_message(message: &CapabilityNodeMessage) -> Result<Vec<u8>, Protoc
     }) = message
     {
         return viewer::encode_sample(message);
+    }
+    if let CapabilityNodeMessage::TerminalViewerRecordPushed(value) = message {
+        return viewer::encode_push(value);
     }
     if let CapabilityNodeMessage::TerminalControlRequest(request) = message
         && let crate::TerminalControlAction::Paste { .. } = request.action
@@ -213,6 +217,9 @@ pub fn decode_message(frame: &[u8]) -> Result<CapabilityNodeMessage, ProtocolErr
     if frame.starts_with(b"OBNV") {
         return viewer::decode_sample(frame);
     }
+    if frame.starts_with(b"OBNP") {
+        return viewer::decode_push(frame);
+    }
     if frame.starts_with(b"OBNQ") {
         return control::decode_paste_record(frame);
     }
@@ -270,6 +277,9 @@ pub fn read_framed_message(
     }
     if header.starts_with(b"OBNV") {
         return viewer::read_sample(reader, header);
+    }
+    if header.starts_with(b"OBNP") {
+        return viewer::read_push(reader, header);
     }
     if header.starts_with(b"OBNQ") {
         return control::read_paste_record(reader, header);
@@ -339,6 +349,9 @@ fn encode_payload(message: &CapabilityNodeMessage) -> Vec<u8> {
         CapabilityNodeMessage::TerminalViewerResult(value) => viewer::encode_result(value),
         CapabilityNodeMessage::TerminalViewerRecordReady(value) => {
             viewer::encode_record_ready(*value)
+        }
+        CapabilityNodeMessage::TerminalViewerRecordPushed(_) => {
+            unreachable!("pushed records ride the dedicated OBNP record frame")
         }
         CapabilityNodeMessage::TerminalSendRequest(_) => {
             unreachable!("send requests ride the dedicated OBNS record frame")

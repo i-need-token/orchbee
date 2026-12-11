@@ -485,6 +485,7 @@ fn real_dispatch_loop_bypasses_unrelated_closed_viewer_cleanup_for_one_lifecycle
         action: TerminalViewerAction::Attach {
             host_epoch: CapabilityHostEpoch::from_bytes([4; 16])?,
             terminal_id: HostTerminalId::from_bytes([99; 16])?,
+            delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
         },
     };
     fixture
@@ -893,6 +894,7 @@ fn viewer_lifecycle_reads_only_exact_settlement_without_acquiring_a_close_owner(
             action: TerminalViewerAction::Attach {
                 host_epoch: lifecycle.target.host_epoch(),
                 terminal_id: lifecycle.target.terminal_id(),
+                delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
             },
         };
         fixture.host.viewers.borrow_mut().admit(&attach).unwrap();
@@ -981,6 +983,7 @@ fn viewer_lifecycle_absence_never_means_exit() -> TestResult {
         action: TerminalViewerAction::Attach {
             host_epoch: target.host_epoch(),
             terminal_id: target.terminal_id(),
+            delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
         },
     };
     fixture.host.viewers.borrow_mut().admit(&attach).unwrap();

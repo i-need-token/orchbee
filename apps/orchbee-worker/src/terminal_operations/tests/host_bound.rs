@@ -41,6 +41,7 @@ fn a_host_silent_past_the_bound_ends_the_connection_with_reason_deadline() {
                 action: TerminalViewerAction::Attach {
                     host_epoch: node::HostEpoch::from_bytes([4; 16]).unwrap(),
                     terminal_id: HostTerminalId::from_bytes([91; 16]).unwrap(),
+                    delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                 },
             }),
         )
@@ -96,6 +97,7 @@ fn a_slow_host_that_answers_every_exchange_is_served_across_requests_past_the_re
                 action: TerminalViewerAction::Attach {
                     host_epoch: node::HostEpoch::from_bytes([4; 16]).unwrap(),
                     terminal_id: HostTerminalId::from_bytes([91; 16]).unwrap(),
+                    delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                 },
             })
             .unwrap();

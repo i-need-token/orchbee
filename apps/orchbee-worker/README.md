@@ -634,6 +634,16 @@ When a viewer's record or event first becomes pollable, the Worker's server tran
 hint only after a later Poll, so an unread record costs one message however many frames replace
 it. Poll never crosses to the Host and still returns the record itself.
 
+A viewer attached with pushed delivery, which the Server asks for on a remote node's wire, gets the
+record itself in the hint's place, as `TerminalViewerRecordPushed`, taken as its Poll would take
+it. The viewer then holds that record outside until the Server shows it taken: a frame's feedback,
+a pause that abandons the frame, or a Poll; a Poll's own record is outside in turn, so one record
+at most is ever outside. Pushes follow the hints and the title note in the same idle wait and stop
+once the Server's next request is readable; the rest go out in the next idle wait. A pushed record
+races that request, so the request's arrival is no error: the record is written whole within its
+own record bound while every Host is still read, and the request's bound starts at its first
+readable byte. A closed or moved viewer is hinted instead, since only its Poll tells the Client.
+
 Beside the frame record slot, each viewer keeps a bounded four-deep FIFO of complete opaque viewer
 events counted in the same retained-byte budget. It carries kind-53 `HistoryChanged` plus the
 selection and external-effect records named below; Worker decodes only the attachment and event
