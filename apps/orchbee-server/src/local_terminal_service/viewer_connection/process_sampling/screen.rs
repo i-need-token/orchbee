@@ -868,7 +868,8 @@ pub(super) fn observe(
     } else {
         (before, None)
     };
-    let directory = checkpoint_directory(reported, &sample);
+    let directory =
+        checkpoint_directory(reported, &sample).or_else(|| remote_directory(viewer, &sample));
     if stop.load(Ordering::Acquire) {
         return screen;
     }
@@ -925,6 +926,25 @@ fn reported_detection(
     let status = status?;
     (host_time_as_creation(status.reported_at_nanoseconds)? >= agent_created)
         .then(|| Detection::reported(status.state))
+}
+
+/// The root process directory of `sample` from a remote node's Worker, spelled as that machine
+/// spells it, which this machine's rules may refuse: any absolute path a Workbench Directory
+/// admits, in either machine's form. None for this computer's own Worker.
+fn remote_directory(
+    viewer: &ViewerAttachment<'_>,
+    sample: &TerminalProcessInfo,
+) -> Option<orchbee_workbench_protocol::WorkbenchDirectoryPath> {
+    if !viewer.service.viewer_worker_addresses_node(&viewer.handle) {
+        return None;
+    }
+    sample
+        .processes
+        .iter()
+        .find(|process| process.pid == sample.root_pid)
+        .and_then(|process| process.current_directory.as_deref())
+        .filter(|path| !path.chars().any(char::is_control))
+        .and_then(|path| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(path).ok())
 }
 
 fn checkpoint_directory(
