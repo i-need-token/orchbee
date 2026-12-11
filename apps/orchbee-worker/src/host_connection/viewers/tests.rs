@@ -280,6 +280,216 @@ fn a_pushed_viewer_keeps_one_record_outside_until_the_server_shows_it_taken() ->
     Ok(())
 }
 
+/// A pushed viewer's frame is acknowledged to the Host once it went out, one at a time, so one
+/// more frame can follow it out; the Server's feedback then settles it in the Worker, in the order
+/// the frames went out, and a viewer never has more than two records outside.
+#[test]
+fn a_pushed_viewer_acknowledges_one_frame_ahead_and_keeps_two_records_outside() -> TestResult {
+    let epoch = HostEpoch::from_bytes([3; 16])?;
+    let (mut viewers, pushed) = pushed_viewer()?;
+    let id = pushed.attachment_id;
+
+    viewers.receive(frame(1, 1, epoch)?, epoch);
+    assert_eq!(viewers.take_ready(), [id]);
+    assert!(viewers.take_push(id).is_some());
+    assert_eq!(viewers.acknowledgeable(), [id]);
+    let first = viewers.acknowledge_ahead(id).ok_or("the frame went out")?;
+    assert_eq!(first.sequence.get(), 1);
+    assert!(viewers.acknowledgeable().is_empty());
+
+    // The Host sends the next frame at once, and it goes out behind the first.
+    viewers.receive(delta(1, 2, 5, 6, epoch)?, epoch);
+    assert_eq!(viewers.take_ready(), [id]);
+    assert!(viewers.take_push(id).is_some());
+    assert!(
+        viewers.acknowledgeable().is_empty(),
+        "one frame is ahead already"
+    );
+    viewers.receive(bell(1, 1, epoch)?, epoch);
+    assert!(
+        viewers.take_ready().is_empty(),
+        "two records are outside already"
+    );
+    assert_eq!(
+        viewers.feedback(&applied(pushed, 2, 6)),
+        Err(ViewerRejection::FeedbackMismatch),
+        "feedback names the frame ahead first"
+    );
+
+    // The first frame's feedback puts the second ahead in its place, for the Host to hear.
+    let HostFeedback::Acknowledge(second) = viewers
+        .feedback(&applied(pushed, 1, 5))
+        .map_err(|e| format!("{e:?}"))?
+    else {
+        return Err("the frame behind it is acknowledged".into());
+    };
+    assert_eq!((second.sequence.get(), second.revision), (2, 6));
+    assert_eq!(viewers.take_ready(), [id]);
+    assert!(viewers.take_push(id).is_some(), "the bell goes out");
+    assert_eq!(
+        viewers.feedback(&applied(pushed, 2, 6)),
+        Ok(HostFeedback::Settled)
+    );
+    Ok(())
+}
+
+/// Whatever the Worker has done with the frames behind a frame acknowledged ahead, the Client's
+/// refusal of that frame ends with the Host sending a snapshot, and no order of the Host's next
+/// frame against that refusal closes the viewer or puts a third record outside.
+#[test]
+fn a_frame_refused_ahead_brings_a_snapshot_in_every_order() -> TestResult {
+    let epoch = HostEpoch::from_bytes([3; 16])?;
+    let refused = |request: TerminalViewerRequest, sequence: u64| TerminalViewerRequest {
+        action: TerminalViewerAction::NeedSnapshot {
+            sequence: NonZeroU64::new(sequence).unwrap_or(NonZeroU64::MIN),
+            reason: ViewerSnapshotReason::DecoderRejected,
+        },
+        ..request
+    };
+    let ahead = |viewers: &mut HostViewers, id: OperationId| -> TestResult {
+        viewers.receive(frame(1, 1, epoch)?, epoch);
+        viewers.take_ready();
+        viewers.take_push(id).ok_or("the frame goes out")?;
+        viewers.acknowledge_ahead(id).ok_or("the frame is ahead")?;
+        Ok(())
+    };
+
+    // A delta that went out behind it is abandoned; until a later frame's feedback shows the
+    // Server dropped it, the snapshot that follows is not acknowledged ahead.
+    let (mut viewers, pushed) = pushed_viewer()?;
+    let id = pushed.attachment_id;
+    ahead(&mut viewers, id)?;
+    viewers.receive(delta(1, 2, 5, 6, epoch)?, epoch);
+    viewers.take_ready();
+    viewers.take_push(id).ok_or("the delta goes out")?;
+    assert_eq!(
+        viewers.feedback(&refused(pushed, 1)),
+        Ok(HostFeedback::Abandon {
+            sequence: NonZeroU64::new(2).ok_or("sequence")?,
+            reason: ViewerSnapshotReason::DecoderRejected,
+        })
+    );
+    viewers.receive(frame(1, 3, epoch)?, epoch);
+    assert_eq!(viewers.take_ready(), [id]);
+    viewers.take_push(id).ok_or("the snapshot goes out")?;
+    assert!(viewers.acknowledgeable().is_empty());
+    viewers.receive(bell(1, 1, epoch)?, epoch);
+    assert!(viewers.take_ready().is_empty(), "the snapshot is outside");
+    assert_eq!(
+        viewers.feedback(&applied(pushed, 3, 5)),
+        Ok(HostFeedback::Forward)
+    );
+    assert!(viewers.take_push(id).is_some(), "the bell goes out");
+    // The Server's Poll after its Client took the bell shows the bell taken.
+    viewers.poll(id);
+    viewers.receive(delta(1, 4, 5, 6, epoch)?, epoch);
+    viewers.take_ready();
+    viewers.take_push(id).ok_or("the next delta goes out")?;
+    assert_eq!(viewers.acknowledgeable(), [id]);
+
+    // A delta that has not gone out goes with its record.
+    let (mut viewers, pushed) = pushed_viewer()?;
+    let id = pushed.attachment_id;
+    ahead(&mut viewers, id)?;
+    viewers.receive(delta(1, 2, 5, 6, epoch)?, epoch);
+    assert!(matches!(
+        viewers.feedback(&refused(pushed, 1)),
+        Ok(HostFeedback::Abandon { .. })
+    ));
+    viewers.take_ready();
+    assert_eq!(viewers.take_push(id), None);
+    viewers.receive(frame(1, 3, epoch)?, epoch);
+    viewers.take_ready();
+    viewers.take_push(id).ok_or("the snapshot goes out")?;
+    assert_eq!(viewers.acknowledgeable(), [id], "nothing was left outside");
+
+    // A snapshot behind it is the snapshot the Client needs.
+    let (mut viewers, pushed) = pushed_viewer()?;
+    let id = pushed.attachment_id;
+    ahead(&mut viewers, id)?;
+    viewers.receive(frame(1, 2, epoch)?, epoch);
+    assert_eq!(
+        viewers.feedback(&refused(pushed, 1)),
+        Ok(HostFeedback::Settled)
+    );
+    viewers.take_ready();
+    assert!(
+        viewers.take_push(id).is_some(),
+        "the snapshot still goes out"
+    );
+
+    // With no frame behind it, the projection starts again. A delta the Host sent before the
+    // pause reached it arrives as the Host's flight, not a broken flow, and the pause drops it.
+    let (mut viewers, pushed) = pushed_viewer()?;
+    let id = pushed.attachment_id;
+    ahead(&mut viewers, id)?;
+    assert_eq!(
+        viewers.feedback(&refused(pushed, 1)),
+        Ok(HostFeedback::Restart)
+    );
+    viewers.receive(delta(1, 2, 5, 6, epoch)?, epoch);
+    viewers.set_demand(id, ProjectionDemand::Paused);
+    viewers.set_demand(id, ProjectionDemand::Active);
+    viewers.take_ready();
+    assert_eq!(viewers.take_push(id), None);
+    viewers.receive(frame(1, 3, epoch)?, epoch);
+    assert_eq!(viewers.take_ready(), [id]);
+    assert!(viewers.take_push(id).is_some(), "the snapshot goes out");
+    assert!(viewers.closed_ids().is_empty());
+
+    // After a block the Host's next frame is a snapshot anyway.
+    let (mut viewers, pushed) = pushed_viewer()?;
+    let id = pushed.attachment_id;
+    ahead(&mut viewers, id)?;
+    let blocked = encode_projection_demand_control(&ProjectionDemandControl::ProjectionBlocked(
+        ProjectionBlocked {
+            attachment_id: AttachmentId::from_bytes([1; 16])?,
+            revision: 6,
+            reason: ProjectionBlockReason::ProjectionTooLarge,
+        },
+    ))?;
+    viewers.receive(
+        envelope(
+            blocked.kind,
+            PayloadEncoding::ControlJson,
+            &blocked.payload,
+            epoch,
+        )?,
+        epoch,
+    );
+    assert_eq!(
+        viewers.feedback(&refused(pushed, 1)),
+        Ok(HostFeedback::Settled)
+    );
+    assert!(viewers.closed_ids().is_empty());
+    Ok(())
+}
+
+/// A viewer that pushes its records, attached as the Worker's only viewer.
+fn pushed_viewer() -> Result<(HostViewers, TerminalViewerRequest), Box<dyn Error>> {
+    let mut viewers = HostViewers::default();
+    let mut pushed = request(1)?;
+    pushed.action = TerminalViewerAction::Attach {
+        host_epoch: orchbee_capability_node_protocol::HostEpoch::from_bytes([3; 16])?,
+        terminal_id: HostTerminalId::from_bytes([4; 16])?,
+        delivery: ViewerDelivery::Pushed,
+    };
+    viewers.admit(&pushed).map_err(|e| format!("{e:?}"))?;
+    Ok((viewers, pushed))
+}
+
+/// The Client's feedback that it applied the frame at `sequence` and `revision`.
+fn applied(request: TerminalViewerRequest, sequence: u64, revision: u64) -> TerminalViewerRequest {
+    TerminalViewerRequest {
+        action: TerminalViewerAction::FrameApplied {
+            sequence: NonZeroU64::new(sequence).unwrap_or(NonZeroU64::MIN),
+            generation: NonZeroU64::MIN,
+            revision,
+        },
+        ..request
+    }
+}
+
 #[test]
 fn delivery_requires_exact_feedback_and_does_not_stall_another_attachment() -> TestResult {
     let mut viewers = HostViewers::default();
@@ -1165,6 +1375,26 @@ fn frame(id: u8, sequence: u64, epoch: HostEpoch) -> Result<Vec<u8>, Box<dyn Err
     payload[72..80].copy_from_slice(&1_u64.to_le_bytes());
     envelope(41, PayloadEncoding::TerminalFrame, &payload, epoch)
 }
+/// A delta of the viewer `id` from `base` to `revision`.
+fn delta(
+    id: u8,
+    sequence: u64,
+    base: u64,
+    revision: u64,
+    epoch: HostEpoch,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut payload =
+        include_bytes!("../../../../../schemas/terminal/v1/fixtures/terminal-frame.bin").to_vec();
+    payload[6] = 2;
+    payload[56..64].copy_from_slice(&base.to_le_bytes());
+    payload[16..32].copy_from_slice(epoch.as_bytes());
+    payload[32..48].fill(id);
+    payload[48..56].copy_from_slice(&sequence.to_le_bytes());
+    payload[64..72].copy_from_slice(&revision.to_le_bytes());
+    payload[72..80].copy_from_slice(&1_u64.to_le_bytes());
+    envelope(42, PayloadEncoding::TerminalFrame, &payload, epoch)
+}
+
 fn envelope(
     kind: u16,
     payload_encoding: PayloadEncoding,

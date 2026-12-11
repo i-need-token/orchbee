@@ -951,7 +951,14 @@ fn ready_hints_route_while_idle_and_awaiting_a_response_and_complete_nothing() -
 #[test]
 fn a_large_request_crosses_a_large_push_and_an_effect_orders_with_the_wire() -> TestResult {
     use super::CompletionEffect;
-    use crate::viewer_ready::{ConnectionViewerReady, PushedPoll, ViewerReadyRoutes};
+    use crate::viewer_ready::{
+        ClientProjection, ConnectionViewerReady, PushedPoll, ViewerReadyRoutes,
+    };
+    // A Client that holds no frame takes each record as it comes.
+    const FREE_CLIENT: ClientProjection = ClientProjection {
+        holds_frame: false,
+        needs_snapshot: false,
+    };
     use orchbee_capability_node_protocol::{
         TerminalGraphicsDecodeRequest, TerminalViewerOutcome, TerminalViewerRecordPushed,
         TerminalViewerResult, ViewerDelivery, ViewerRejection,
@@ -1030,7 +1037,7 @@ fn a_large_request_crosses_a_large_push_and_an_effect_orders_with_the_wire() -> 
     let completion = handle.request_with_effect(
         WorkerOperationRequest::GraphicsDecode(request),
         CompletionEffect::new(move |_result| {
-            let _sent = seen_sender.send(observed.poll());
+            let _sent = seen_sender.send(observed.poll(FREE_CLIENT));
         }),
     );
     assert!(matches!(
@@ -1047,7 +1054,7 @@ fn a_large_request_crosses_a_large_push_and_an_effect_orders_with_the_wire() -> 
     let worker = worker_thread.join().map_err(|_panic| "worker panicked")??;
     let deadline = Instant::now() + TEST_COMPLETION_TIMEOUT;
     loop {
-        match mailbox.poll() {
+        match mailbox.poll(FREE_CLIENT) {
             PushedPoll::Record(record) => {
                 assert_eq!(record, vec![2; 64]);
                 break;

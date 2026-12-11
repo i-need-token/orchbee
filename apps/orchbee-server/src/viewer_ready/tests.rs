@@ -56,44 +56,80 @@ fn record(kind: u16) -> Vec<u8> {
         .unwrap()
 }
 
-/// A pushed viewer's mailbox holds the one record outside its Worker until its Client polls, and a
-/// failure of the Server's own request for it comes before anything else.
+/// A pushed viewer's mailbox holds the records outside its Worker until its Client can take them,
+/// in the order they came, and a failure of the Server's own request for it comes before anything
+/// else.
 #[test]
-fn a_pushed_viewer_holds_one_record_and_answers_a_failure_first() {
+fn a_pushed_viewer_hands_over_its_records_in_order_once_its_client_can_take_them() {
+    const FREE: ClientProjection = ClientProjection {
+        holds_frame: false,
+        needs_snapshot: false,
+    };
+    const HOLDING: ClientProjection = ClientProjection {
+        holds_frame: true,
+        needs_snapshot: false,
+    };
+    const RESET: ClientProjection = ClientProjection {
+        holds_frame: false,
+        needs_snapshot: true,
+    };
     let routes = Arc::new(ViewerReadyRoutes::default());
     let owner = Arc::new(ConnectionViewerReady::default());
     let route = routes.route(attachment(1), Arc::clone(&owner), ViewerDelivery::Pushed);
     let mailbox = Arc::clone(route.pushed().unwrap());
-    assert_eq!(mailbox.poll(), PushedPoll::Empty);
+    assert_eq!(mailbox.poll(FREE), PushedPoll::Empty);
 
+    // The frame behind one the Client holds waits for that frame's feedback, and so does what came
+    // after it; an event ahead of it does not wait.
     routes.push(attachment(1), record(41));
+    routes.push(attachment(1), record(53));
     assert_eq!(owner.take(), [viewer(1)]);
-    assert_eq!(mailbox.poll(), PushedPoll::Record(record(41)));
-    assert_eq!(mailbox.poll(), PushedPoll::Empty);
+    assert_eq!(mailbox.poll(FREE), PushedPoll::Record(record(41)));
+    assert_eq!(mailbox.poll(HOLDING), PushedPoll::Record(record(53)));
+    routes.push(attachment(1), record(42));
+    routes.push(attachment(1), record(53));
+    assert_eq!(mailbox.poll(HOLDING), PushedPoll::Empty);
+    owner.take();
+    mailbox.feedback_taken();
+    assert_eq!(owner.take(), [viewer(1)]);
+    assert_eq!(mailbox.poll(FREE), PushedPoll::Record(record(42)));
+    assert_eq!(mailbox.poll(HOLDING), PushedPoll::Record(record(53)));
+    mailbox.feedback_taken();
+    assert!(owner.take().is_empty(), "nothing waited for that feedback");
 
-    // A hinted pushed viewer is closed or moved, so its next Poll asks the Worker, once.
+    // Once the Client asks for a snapshot, a delta that went out before it can never apply.
+    routes.push(attachment(1), record(42));
+    routes.push(attachment(1), record(41));
+    assert_eq!(mailbox.poll(RESET), PushedPoll::Record(record(41)));
+    routes.push(attachment(1), record(42));
+    assert_eq!(mailbox.poll(RESET), PushedPoll::Empty);
+
+    // A hinted pushed viewer is closed or moved, so its next Poll asks the Worker, once, after
+    // the records that came before.
+    routes.push(attachment(1), record(53));
     routes.deliver(attachment(1));
-    assert_eq!(owner.take(), [viewer(1)]);
-    assert_eq!(mailbox.poll(), PushedPoll::Forward);
-    assert_eq!(mailbox.poll(), PushedPoll::Empty);
+    assert_eq!(mailbox.poll(FREE), PushedPoll::Record(record(53)));
+    assert_eq!(mailbox.poll(FREE), PushedPoll::Forward);
+    assert_eq!(mailbox.poll(FREE), PushedPoll::Empty);
     // A Poll that carried it went unanswered as busy: the Client sends it again by itself.
+    owner.take();
     mailbox.restore_forward();
     assert!(owner.take().is_empty());
-    assert_eq!(mailbox.poll(), PushedPoll::Forward);
+    assert_eq!(mailbox.poll(FREE), PushedPoll::Forward);
 
-    // A pause drops a record of the frame slot, never an event.
+    // A pause drops the records of the frame slot, never an event.
     routes.push(attachment(1), record(49));
-    mailbox.drop_slot_record();
-    assert_eq!(mailbox.poll(), PushedPoll::Empty);
     routes.push(attachment(1), record(53));
-    mailbox.drop_slot_record();
-    assert_eq!(mailbox.poll(), PushedPoll::Record(record(53)));
+    mailbox.drop_slot_records();
+    assert_eq!(mailbox.poll(HOLDING), PushedPoll::Record(record(53)));
+    assert_eq!(mailbox.poll(FREE), PushedPoll::Empty);
 
-    // A second record before the first was polled leaves the viewer's state unknown.
+    // A third record before the first was polled leaves the viewer's state unknown.
     routes.push(attachment(1), record(41));
     routes.push(attachment(1), record(42));
+    routes.push(attachment(1), record(53));
     mailbox.fail(PushedFailure::HostRejected);
-    assert_eq!(mailbox.poll(), PushedPoll::Failed(PushedFailure::Lost));
+    assert_eq!(mailbox.poll(FREE), PushedPoll::Failed(PushedFailure::Lost));
     assert_eq!(mailbox.take_failure(), None);
 
     drop(route);

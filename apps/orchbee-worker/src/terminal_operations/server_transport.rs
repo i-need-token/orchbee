@@ -270,10 +270,10 @@ impl ServerRecord<'_, '_, '_> {
 
     /// Called only between requests, with no record open in either direction, so a hint cannot
     /// split one: viewer readiness hints first, then at most one title note, then the record of
-    /// each pushed viewer that is ready. A wait under a prepared handoff sends none. The Server may
-    /// already have written its next request, which waits until these are out and is read before
-    /// any later record, so each boundary sends at most one record a viewer; their time counts
-    /// against that request's bound.
+    /// each pushed viewer that is ready, then each acknowledgement of a pushed frame to its Host. A
+    /// wait under a prepared handoff sends none. The Server may already have written its next
+    /// request, which waits until these are out and is read before any later record, so each
+    /// boundary sends at most one record a viewer; their time counts against that request's bound.
     fn send_ready_hints(&mut self) -> io::Result<()> {
         let mut pushed: Vec<(usize, OperationId)> = Vec::new();
         let mut hints = Vec::new();
@@ -322,6 +322,32 @@ impl ServerRecord<'_, '_, '_> {
                 ))?;
             }
         }
+        // Each pushed viewer's frame that went out, by this push or a Poll's answer, is
+        // acknowledged to its Host at once, so the Host can send the next before the Server's
+        // feedback on this one crosses the link.
+        for index in 0..self.hosts.len() {
+            if self.hosts[index].ended {
+                continue;
+            }
+            let connection = self.hosts[index].connection;
+            let frames = connection.viewers.borrow().acknowledgeable();
+            for attachment_id in frames {
+                if crate::terminal_viewer_operation::acknowledge_pushed_frame(
+                    connection,
+                    attachment_id,
+                    RECORD_BUDGET,
+                )
+                .is_err()
+                {
+                    // A Host that failed the acknowledgement ends as one whose read failed.
+                    self.hosts[index].ended = true;
+                    if !self.hosts[index].may_end {
+                        return Err(super::peer_closed());
+                    }
+                    break;
+                }
+            }
+        }
         Ok(())
     }
 
@@ -347,6 +373,7 @@ impl ServerRecord<'_, '_, '_> {
             // idle cutoff, such as the Keeper's next care, does not end this. A request already
             // waiting is stamped first, so the records written here count against its bound, and
             // once they are out it has a whole record budget to arrive.
+            let mut readied = false;
             if self.hints == Hints::Write
                 && self.readable.is_none()
                 && interest == PollFlags::POLLIN
@@ -356,6 +383,12 @@ impl ServerRecord<'_, '_, '_> {
                 if self.readable.is_some() {
                     self.deadline = Some(Instant::now() + RECORD_BUDGET);
                 }
+                // Host records read while these went out, as an acknowledgement's exchange reads
+                // them, may have readied a viewer that no later Host write announces.
+                readied = self
+                    .hosts
+                    .iter()
+                    .any(|host| !host.ended && host.connection.viewers.borrow().has_ready());
             }
             let now = Instant::now();
             if self.deadline.is_some_and(|deadline| now >= deadline) {
@@ -373,6 +406,7 @@ impl ServerRecord<'_, '_, '_> {
                 (deadline, stall) => deadline.or(stall),
             };
             let timeout = match wake {
+                _ if readied => PollTimeout::ZERO,
                 None => PollTimeout::NONE,
                 Some(wake) => PollTimeout::try_from(
                     wake.saturating_duration_since(now)

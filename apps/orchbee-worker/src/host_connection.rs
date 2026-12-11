@@ -63,6 +63,7 @@ pub(crate) use offer::answer_test_offer;
 pub(crate) use offer::answer_test_offer_with_lifecycle;
 pub(crate) use pacing::{HostFailure, NotStarted, Pacing};
 pub(crate) use target_cleanup::PreparedTargetCleanup;
+pub(crate) use viewers::HostFeedback;
 use viewers::HostViewers;
 
 /// The message kind an intact Host record names in its fixed header, read without decoding the

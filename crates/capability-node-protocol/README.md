@@ -318,11 +318,17 @@ for an attachment it no longer routes.
 
 The other is `TerminalViewerRecordPushed`, for an attachment whose Attach asked for pushed
 delivery: between requests the Worker sends the record itself, taken as a Poll would take it, in
-place of the hint. An attachment has at most one record outside the Worker. The Worker sends the
-next only once the Server shows the last taken: feedback on a pushed frame, a pause that abandons
-it, or a Poll, which a non-frame record needs. A Poll's own record is then outside in turn. A
-pushed attachment that is closed or moved is hinted instead, since only a Poll's answer tells the
-Client. A Server discards a pushed record for an attachment it no longer routes. Kind 35, described
+place of the hint. An attachment has at most two records outside the Worker. Once a pushed frame
+is out, the Worker acknowledges it to the Host itself, one frame of an attachment at a time, so the
+Host can produce the next while the Server's feedback is on its way; that frame then no longer holds
+the attachment's place, and one more record may follow it. Otherwise the Worker sends the next
+record only once the Server shows the last taken: feedback on a pushed frame, a pause that abandons
+it, or a Poll, which a non-frame record needs. A Poll's own record is then outside in turn. Feedback
+on an acknowledged frame stays in the Worker: applied, it acknowledges the frame behind it in turn;
+refused, the Worker has the Host send a snapshot. A delta behind a refused frame can no longer
+apply, so the Server drops it unseen and holds a pushed frame or blocked notice until its Client's
+feedback on the frame before it. A pushed attachment that is closed or moved is hinted instead,
+since only a Poll's answer tells the Client. A Server discards a pushed record for an attachment it no longer routes. Kind 35, described
 under [physical title changes](#physical-title-changes), is the only other unsolicited kind; any
 other still retires the carrier.
 

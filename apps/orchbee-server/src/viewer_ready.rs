@@ -9,7 +9,7 @@ use orchbee_capability_node_protocol::{OperationId, ViewerDelivery};
 use orchbee_server::SessionChangeSignal;
 use orchbee_workbench_protocol::MultiplexViewerId;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     sync::{Arc, Mutex, OnceLock, PoisonError},
 };
 
@@ -131,9 +131,10 @@ impl Drop for ViewerReadyRoute {
     }
 }
 
-/// One pushed viewer's mailbox: the record its Worker pushed and its Client has not polled, and
+/// One pushed viewer's mailbox: the records its Worker pushed and its Client has not polled, and
 /// what the Worker's answers to the Server's own requests for it left for the Client's next
-/// request. The Worker keeps at most one record of a viewer outside, so one slot holds it.
+/// request. The Worker keeps at most two records of a viewer outside, a frame it acknowledged to
+/// its Host ahead of the Client's feedback and one more, so the mailbox holds two.
 #[derive(Debug)]
 pub(crate) struct PushedViewer {
     connection: Arc<ConnectionViewerReady>,
@@ -143,7 +144,8 @@ pub(crate) struct PushedViewer {
 
 #[derive(Debug, Default)]
 struct Mailbox {
-    record: Option<Vec<u8>>,
+    /// Oldest first.
+    records: VecDeque<Vec<u8>>,
     /// The Worker hinted, or the Server could not send its own Poll: the next Poll asks the Worker.
     forward: bool,
     failure: Option<PushedFailure>,
@@ -159,6 +161,18 @@ pub(crate) enum PushedFailure {
     Lost,
 }
 
+/// The most records of a viewer outside its Worker.
+const RECORDS_OUTSIDE: usize = 2;
+
+/// What a pushed viewer's Client holds of its projection when it polls.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ClientProjection {
+    /// A frame whose feedback has not come: the next frame or blocked notice waits for it.
+    pub(crate) holds_frame: bool,
+    /// Only a snapshot can apply next.
+    pub(crate) needs_snapshot: bool,
+}
+
 /// What a pushed viewer's Poll finds, first to last.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum PushedPoll {
@@ -170,15 +184,15 @@ pub(crate) enum PushedPoll {
 }
 
 impl PushedViewer {
-    /// A second record before the Client polled the first means the Worker and the Server no
+    /// A third record before the Client polled the first means the Worker and the Server no
     /// longer agree on what is outside.
     pub(crate) fn receive(&self, record: Vec<u8>) {
         {
             let mut mailbox = self.lock();
-            if mailbox.record.is_some() {
+            if mailbox.records.len() == RECORDS_OUTSIDE {
                 mailbox.failure.get_or_insert(PushedFailure::Lost);
             } else {
-                mailbox.record = Some(record);
+                mailbox.records.push_back(record);
             }
         }
         self.wake();
@@ -201,12 +215,24 @@ impl PushedViewer {
         self.wake();
     }
 
-    pub(crate) fn poll(&self) -> PushedPoll {
+    /// The oldest record `client` can take. A frame or blocked notice waits while the Client holds
+    /// a frame, and whatever came after it waits too. A delta that waited while the Client asked
+    /// for a snapshot is dropped: it went out before the Worker abandoned it for that snapshot.
+    pub(crate) fn poll(&self, client: ClientProjection) -> PushedPoll {
         let mut mailbox = self.lock();
         if let Some(failure) = mailbox.failure.take() {
             return PushedPoll::Failed(failure);
         }
-        if let Some(record) = mailbox.record.take() {
+        while let Some(kind) = mailbox.records.front().map(|record| slot_kind(record)) {
+            match kind {
+                Some(42) if client.needs_snapshot => {
+                    mailbox.records.pop_front();
+                }
+                Some(_) if client.holds_frame => return PushedPoll::Empty,
+                _ => break,
+            }
+        }
+        if let Some(record) = mailbox.records.pop_front() {
             return PushedPoll::Record(record);
         }
         if std::mem::take(&mut mailbox.forward) {
@@ -215,18 +241,24 @@ impl PushedViewer {
         PushedPoll::Empty
     }
 
+    /// After the Client's feedback on a frame, a record that waited for it is ready.
+    pub(crate) fn feedback_taken(&self) {
+        if !self.lock().records.is_empty() {
+            self.wake();
+        }
+    }
+
     pub(crate) fn take_failure(&self) -> Option<PushedFailure> {
         self.lock().failure.take()
     }
 
-    /// A pause drops the record of the Worker's frame slot, a frame or a blocked projection, that
-    /// the Client has not polled; the Worker abandoned it with the pause. Lifecycle and event
+    /// A pause drops the records of the Worker's frame slot, frames or a blocked projection, that
+    /// the Client has not polled; the Worker abandoned them with the pause. Lifecycle and event
     /// records survive a pause.
-    pub(crate) fn drop_slot_record(&self) {
-        let mut mailbox = self.lock();
-        if mailbox.record.as_deref().is_some_and(holds_slot_record) {
-            mailbox.record = None;
-        }
+    pub(crate) fn drop_slot_records(&self) {
+        self.lock()
+            .records
+            .retain(|record| slot_kind(record).is_none());
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Mailbox> {
@@ -240,10 +272,13 @@ impl PushedViewer {
     }
 }
 
-/// Whether `record` comes from a viewer's frame slot: a frame, or the projection's blocked notice.
-fn holds_slot_record(record: &[u8]) -> bool {
+/// The kind of `record` when it comes from a viewer's frame slot: a snapshot (41), a delta (42), or
+/// the projection's blocked notice (49).
+fn slot_kind(record: &[u8]) -> Option<u16> {
     orchbee_terminal_protocol::decode_transport_envelope(record)
-        .is_ok_and(|envelope| matches!(envelope.kind, 41 | 42 | 49))
+        .ok()
+        .map(|envelope| envelope.kind)
+        .filter(|kind| matches!(kind, 41 | 42 | 49))
 }
 
 /// One Client connection's unsent hints. A viewer appears once however often it is hinted, so the

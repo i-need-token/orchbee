@@ -57,6 +57,13 @@ impl ViewerProjection {
             _ => false,
         }
     }
+    /// What a pushed viewer's mailbox must know of this projection to hand its Client a record.
+    pub(super) const fn client(&self) -> crate::viewer_ready::ClientProjection {
+        crate::viewer_ready::ClientProjection {
+            holds_frame: self.flight.is_some(),
+            needs_snapshot: self.needs_snapshot,
+        }
+    }
     pub(super) fn complete_feedback(&mut self, action: &TerminalViewerAction) {
         self.flight = None;
         self.needs_snapshot = matches!(action, TerminalViewerAction::NeedSnapshot { .. });

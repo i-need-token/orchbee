@@ -1662,12 +1662,16 @@ On a remote node's wire, where each Poll would cost the link's round trip, a con
 hints attaches its viewers with pushed delivery: the Worker sends the record itself instead of the
 hint. The route then holds the viewer's mailbox, and the pushed record waits there until the
 Client's Poll takes it, which the Server answers without the Worker; with nothing waiting, the
-Poll answers `Empty` at once. The Worker keeps at most one record of a viewer outside, so after the
-Client takes a record that is not a frame the Server sends its own Poll, which shows the Worker the
-record taken and brings the next one into the mailbox; a frame's feedback does that for a frame,
-and a pause drops a frame record still waiting, as the Worker abandons it. The Server answers a
-pushed viewer's frame feedback itself once its projection accepts it, and sends it on in the
-background; the Worker hears it in wire order before it can push the next frame. A hint for a
+Poll answers `Empty` at once. The Worker keeps at most two records of a viewer outside, one of them
+a frame it acknowledged to its Host ahead of the Client's feedback, so the mailbox holds two, in
+order. A frame or blocked notice waits there while the Client holds a frame whose feedback has not
+come, and so does whatever came after it; a delta that waited while the Client asked for a snapshot
+is dropped, as the Worker abandoned it for that snapshot. After the Client takes a record that is
+not a frame the Server sends its own Poll, which shows the Worker the record taken and brings the
+next one into the mailbox; a frame's feedback does that for a frame, and a pause drops the frame
+records still waiting, as the Worker abandons them. The Server answers a pushed viewer's frame
+feedback itself once its projection accepts it, and sends it on in the background, where the Worker
+hears it in wire order. A hint for a
 pushed viewer means it closed or moved, so its next Poll goes to the Worker. A failure of a request
 the Server sent on its own is settled by the Client's next request on the viewer as that request's
 own failure would be, and a Poll answered busy leaves the Worker's Poll owed to the Client's retry.

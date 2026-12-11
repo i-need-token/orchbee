@@ -10,7 +10,7 @@ use std::{
 };
 
 use orchbee_capability_node_protocol::{
-    MAXIMUM_VIEWER_RECORD_BYTES, TerminalViewerAction, TerminalViewerOutcome,
+    MAXIMUM_VIEWER_RECORD_BYTES, OperationId, TerminalViewerAction, TerminalViewerOutcome,
     TerminalViewerRequest, TerminalViewerResult, ViewerHistoryDemand, ViewerProjectionDemand,
     ViewerRejection, ViewerRowDetail, ViewerRowsRejectedReason, ViewerSelectionCommand,
     ViewerSelectionExportCancelReason, ViewerSelectionExportFormat, ViewerSelectionGestureAction,
@@ -40,7 +40,8 @@ use orchbee_terminal_protocol::{
 
 use crate::diagnostic_events::Site;
 use crate::host_connection::{
-    HostBrokerConnection, HostExchange, HostFailure, NotStarted, exchange,
+    HostBrokerConnection, HostExchange, HostFailure, HostFeedback, NotStarted, exchange,
+    exchange_between_requests,
 };
 use crate::worker_identity::fresh_identity;
 
@@ -843,39 +844,36 @@ fn apply(
                 .prepare()
                 .map_err(|class| feedback_exchange.error(class))?;
             let admission = host.viewers.borrow_mut().feedback(&request);
-            if let Err(reason) = admission {
-                return Ok(TerminalViewerOutcome::Rejected(reason));
-            }
-            let (command, expected) = match request.action {
-                TerminalViewerAction::FrameApplied {
-                    sequence,
-                    generation,
-                    revision,
-                } => {
-                    let feedback = FrameApplied {
-                        attachment_id: id,
+            let (command, expected) = match admission {
+                Err(reason) => return Ok(TerminalViewerOutcome::Rejected(reason)),
+                Ok(HostFeedback::Settled) => return Ok(TerminalViewerOutcome::FeedbackAccepted),
+                Ok(HostFeedback::Restart) => {
+                    return restart_projection(
+                        host,
+                        server,
+                        correlation,
+                        id,
+                        request.attachment_id,
+                    );
+                }
+                Ok(HostFeedback::Acknowledge(route)) => {
+                    frame_applied(id, route.sequence, route.generation, route.revision)
+                }
+                Ok(HostFeedback::Abandon { sequence, reason }) => {
+                    need_snapshot(id, sequence, reason)
+                }
+                Ok(HostFeedback::Forward) => match request.action {
+                    TerminalViewerAction::FrameApplied {
                         sequence,
                         generation,
                         revision,
-                    };
-                    (
-                        ProjectionFeedbackControl::FrameAppliedRequest(feedback),
-                        ProjectionFeedbackControl::FrameAppliedResponse(feedback),
-                    )
-                }
-                TerminalViewerAction::NeedSnapshot { sequence, reason } => {
-                    let feedback = NeedSnapshot {
-                        attachment_id: id,
-                        sequence,
-                        reason: snapshot_reason(reason),
-                    };
-                    (
-                        ProjectionFeedbackControl::NeedSnapshotRequest(feedback),
-                        ProjectionFeedbackControl::NeedSnapshotResponse(feedback),
-                    )
-                }
-                // The enclosing path selects a viewer feedback subset; other actions require their own exchanges.
-                _ => unreachable!("feedback action was matched"),
+                    } => frame_applied(id, sequence, generation, revision),
+                    TerminalViewerAction::NeedSnapshot { sequence, reason } => {
+                        need_snapshot(id, sequence, reason)
+                    }
+                    // The enclosing path selects a viewer feedback subset; other actions require their own exchanges.
+                    _ => unreachable!("feedback action was matched"),
+                },
             };
             let command = encode_projection_feedback_control(&command)?;
             let response = feedback_exchange.request(
@@ -894,6 +892,103 @@ fn apply(
             Ok(TerminalViewerOutcome::FeedbackAccepted)
         }
     }
+}
+
+/// The Host's request that a viewer's frame is applied, and the answer it must bring.
+fn frame_applied(
+    id: AttachmentId,
+    sequence: NonZeroU64,
+    generation: NonZeroU64,
+    revision: u64,
+) -> (ProjectionFeedbackControl, ProjectionFeedbackControl) {
+    let feedback = FrameApplied {
+        attachment_id: id,
+        sequence,
+        generation,
+        revision,
+    };
+    (
+        ProjectionFeedbackControl::FrameAppliedRequest(feedback),
+        ProjectionFeedbackControl::FrameAppliedResponse(feedback),
+    )
+}
+
+/// The Host's request for a snapshot in place of a viewer's frame, and the answer it must bring.
+fn need_snapshot(
+    id: AttachmentId,
+    sequence: NonZeroU64,
+    reason: ViewerSnapshotReason,
+) -> (ProjectionFeedbackControl, ProjectionFeedbackControl) {
+    let feedback = NeedSnapshot {
+        attachment_id: id,
+        sequence,
+        reason: snapshot_reason(reason),
+    };
+    (
+        ProjectionFeedbackControl::NeedSnapshotRequest(feedback),
+        ProjectionFeedbackControl::NeedSnapshotResponse(feedback),
+    )
+}
+
+/// Starts a viewer's projection again, a pause and then an activation of its attachment, so the
+/// Host's next frame for it is a snapshot. Its controller is left as it is.
+fn restart_projection(
+    host: &HostBrokerConnection,
+    server: &UnixStream,
+    correlation: CorrelationId,
+    id: AttachmentId,
+    attachment_id: OperationId,
+) -> Result<TerminalViewerOutcome, Box<dyn Error>> {
+    for demand in [ProjectionDemand::Paused, ProjectionDemand::Active] {
+        match set_attachment_demand(host, server, correlation, id, demand)? {
+            DemandAnswer::Accepted => host.viewers.borrow_mut().set_demand(attachment_id, demand),
+            DemandAnswer::Refused(_) => {
+                return Ok(TerminalViewerOutcome::Rejected(
+                    ViewerRejection::HostRejected,
+                ));
+            }
+        }
+    }
+    Ok(TerminalViewerOutcome::FeedbackAccepted)
+}
+
+/// Acknowledges to the Host, between Server requests and within `budget`, the frame a pushed
+/// viewer took out, so the Host can send the next while the Server's feedback on this one is on its
+/// way. A Host that does not take the acknowledgement leaves the viewer's frames unknown, so the
+/// viewer is closed and its Client attaches again; only a Host connection failure is returned.
+pub(crate) fn acknowledge_pushed_frame(
+    host: &HostBrokerConnection,
+    attachment_id: OperationId,
+    budget: Duration,
+) -> Result<(), Box<dyn Error>> {
+    let Some(route) = host.viewers.borrow_mut().acknowledge_ahead(attachment_id) else {
+        return Ok(());
+    };
+    let acknowledged = || -> Result<(), Box<dyn Error>> {
+        let id = AttachmentId::from_bytes(attachment_id.as_bytes())?;
+        let (command, expected) =
+            frame_applied(id, route.sequence, route.generation, route.revision);
+        let command = encode_projection_feedback_control(&command)?;
+        let response = exchange_between_requests(
+            host,
+            CorrelationId::from_bytes(fresh_identity()?)?,
+            command.kind,
+            &command.payload,
+            PayloadEncoding::ControlJson,
+            budget,
+        )?;
+        let envelope = decode_transport_envelope(&response)?;
+        if decode_projection_feedback_control(envelope.kind, envelope.role, envelope.payload).ok()
+            != Some(expected)
+        {
+            return Err(UnexpectedAnswer::of(&response).into());
+        }
+        Ok(())
+    };
+    if let Err(error) = acknowledged() {
+        contain(error, host, attachment_id)?;
+    }
+    Ok(())
 }
 
 /// The Host's answer to a viewer Detach.

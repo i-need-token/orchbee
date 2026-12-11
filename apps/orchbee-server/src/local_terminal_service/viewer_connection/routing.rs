@@ -120,7 +120,7 @@ impl LocalTerminalConnection<'_> {
                 return self.settle_pushed(index, request.action(), failure);
             }
             if matches!(request.action(), Action::Poll { .. }) {
-                match pushed.poll() {
+                match pushed.poll(viewer.projection.client()) {
                     PushedPoll::Failed(failure) => {
                         return self.settle_pushed(index, request.action(), failure);
                     }
@@ -311,8 +311,8 @@ impl LocalTerminalConnection<'_> {
             ..template
         });
         // A pushed viewer's feedback, which its projection has already judged, is answered at
-        // once. The Worker hears it in wire order before it can push the next frame, and a refusal
-        // reaches the Client's next request.
+        // once. The Worker hears it in wire order, and a refusal reaches the Client's next request.
+        // A record that waited for it is the Client's to poll now.
         if feedback && let Some(pushed) = &pushed {
             let mailbox = Arc::clone(pushed);
             let sent = viewer.handle.request_in_background(
@@ -334,6 +334,7 @@ impl LocalTerminalConnection<'_> {
             return match sent {
                 Ok(()) => {
                     viewer.projection.complete_feedback(request.action());
+                    pushed.feedback_taken();
                     Outcome::FeedbackAccepted {}
                 }
                 Err(WorkerRequestError::Backpressure) => unavailable(Unavailable::ServerBusy),
@@ -361,7 +362,7 @@ impl LocalTerminalConnection<'_> {
                             Ok(WorkerOperationResult::Viewer(result))
                                 if matches!(result.outcome, WorkerOutcome::FeedbackAccepted)
                         ) {
-                            mailbox.drop_slot_record();
+                            mailbox.drop_slot_records();
                         }
                     }),
                 )

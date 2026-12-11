@@ -627,7 +627,7 @@ full snapshot cannot collide with an obsolete relay flight. The pause regression
 `src/host_connection/viewers/tests.rs` covers queued and delivered frames, event preservation,
 byte-budget release, neighboring Viewers and sequence fencing.
 
-The Worker owns one broker connection per Host; Server alone issues viewer attachments. Each generation-scoped viewer has read capability, an independent bounded delivery slot and at most one frame awaiting exact Client feedback. Worker validates the envelope and fixed routing metadata, retaining the opaque Host record without decoding rows, VT or history. Attach/poll/feedback/detach serialize with Launch/Start on the admitted Server connection. Poll transfers ready records without awaiting terminal output; downstream delivery cannot retain the Worker operation slot. The Server relay core abstracts lane isolation; concrete carrier tests check this integration.
+The Worker owns one broker connection per Host; Server alone issues viewer attachments. Each generation-scoped viewer has read capability, an independent bounded delivery slot and at most one frame awaiting exact Client feedback, or for a pushed viewer two, the older already acknowledged to the Host. Worker validates the envelope and fixed routing metadata, retaining the opaque Host record without decoding rows, VT or history. Attach/poll/feedback/detach serialize with Launch/Start on the admitted Server connection. Poll transfers ready records without awaiting terminal output; downstream delivery cannot retain the Worker operation slot. The Server relay core abstracts lane isolation; concrete carrier tests check this integration.
 
 When a viewer's record or event first becomes pollable, the Worker's server transport writes one
 `TerminalViewerRecordReady` between requests, while it waits for the next one. A viewer repeats the
@@ -637,8 +637,17 @@ it. Poll never crosses to the Host and still returns the record itself.
 A viewer attached with pushed delivery, which the Server asks for on a remote node's wire, gets the
 record itself in the hint's place, as `TerminalViewerRecordPushed`, taken as its Poll would take
 it. The viewer then holds that record outside until the Server shows it taken: a frame's feedback,
-a pause that abandons the frame, or a Poll; a Poll's own record is outside in turn, so one record
-at most is ever outside. Pushes follow the hints and the title note at each boundary between
+a pause that abandons the frame, or a Poll; a Poll's own record is outside in turn. After the pushes
+at each boundary, the Worker acknowledges to its Host each pushed frame that went out, by a push or
+a Poll's answer, one frame of a viewer at a time, so the Host sends the next while the Client's
+feedback crosses the link; that frame no longer holds the viewer's place, so at most two records are
+ever outside. The Server's feedback on it then settles it in the Worker: applied, the frame behind
+it is acknowledged in turn; refused, the Worker asks the Host for a snapshot in place of a delta
+behind it, or, with no frame behind it, pauses and activates the attachment so the Host's next
+frame is a snapshot. A delta abandoned after it went out holds back the next acknowledgement until
+a later frame's feedback shows the Server dropped it. A Host that does not take an acknowledgement
+closes the viewer; a failed Host connection ends as a failed read does. Host records read during
+these exchanges ready their viewers for another boundary at once. Pushes follow the hints and the title note at each boundary between
 requests, one record for each ready viewer, even when the Server's next request is already
 waiting: on a remote node's wire the Server writes requests ahead, and stopping for one would hold
 records back for as long as requests keep coming. Each record is written whole within its own
