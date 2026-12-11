@@ -11,7 +11,7 @@ use std::{collections::VecDeque, time::Instant};
 use orchbee_capability_node_protocol::{CapabilityNodeMessage, ProtocolError};
 
 use super::{
-    ABANDONED_REQUEST_LIMIT, AbandonedRequest, PendingRequest, ReplyKey, RequestLane,
+    ABANDONED_REQUEST_LIMIT, AbandonedRequest, PendingRequest, ReplyKey, RequestLane, WindowPlace,
     WorkerRequestError, WorkerResponseFailure, WorkerWireExit, WorkerWireOwner, deliver_hint,
     deliver_note, deliver_push, response_window, unknown, validate_response, wire_end,
 };
@@ -23,7 +23,7 @@ pub(super) struct Written {
     key: ReplyKey,
     /// When it left the queue.
     dispatched: Option<Instant>,
-    /// Whether it came from the low or idle lane, which share part of the window.
+    /// Whether it holds a place in the low and idle lanes' share of the window.
     low_share: bool,
 }
 
@@ -35,10 +35,14 @@ impl Written {
     ) -> Self {
         Self {
             key: ReplyKey::of(&pending.request),
+            low_share: lane != RequestLane::High && pending.place == WindowPlace::Taken,
             pending,
             dispatched,
-            low_share: lane != RequestLane::High,
         }
+    }
+
+    pub(super) fn takes_place(&self) -> bool {
+        self.pending.place == WindowPlace::Taken
     }
 
     pub(super) const fn takes_low_share(&self) -> bool {

@@ -315,7 +315,7 @@ impl LocalTerminalConnection<'_> {
         // A record that waited for it is the Client's to poll now.
         if feedback && let Some(pushed) = &pushed {
             let mailbox = Arc::clone(pushed);
-            let sent = viewer.handle.request_in_background(
+            let sent = viewer.handle.feedback_in_background(
                 worker_request,
                 CompletionEffect::new(move |result| match result {
                     Ok(WorkerOperationResult::Viewer(result))

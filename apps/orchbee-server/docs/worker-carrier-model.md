@@ -40,13 +40,17 @@ The lane follows producer semantics, not the wire variant alone:
 | ------------------------------------------------------------ | -------------------------------------------------------------------- | ---- | -------------------------------------------------- |
 | `request()`, `submit_lifecycle()`, `validate_terminal_cwd()` | CwdValidation, Lifecycle, Control (non-cleanup), Launch, Start, Send | high | try-admit; full or waiter-present → `Backpressure` |
 | `request()`                                                  | Viewer (Attach/Poll/ReadRows/feedback/explicit Detach)               | low  | try-admit; full → `Backpressure`                   |
+| `feedback_in_background()`                                   | A pushed viewer's frame feedback (FrameApplied, NeedSnapshot)        | low  | try-admit, 512 own places; full → `Backpressure`   |
 | `cleanup_control()`                                          | Control Release                                                      | high | FIFO wait; priority over try-admit                 |
 | `enqueue_detach()`                                           | Viewer Detach                                                        | high | FIFO wait; priority over try-admit                 |
 | `admit_agent_drain()`                                        | AgentDrain                                                           | low  | try-admit; full → `Backpressure`                   |
 | `admit_title_changes()`                                      | TitleChanges                                                         | idle | try-admit; one slot, full → `Backpressure`         |
 
 The identical Viewer Detach variant is high when produced by session-drop cleanup and low when
-produced by ordinary observation. Only the two existing cleanup producers block; every ordinary
+produced by ordinary observation. A pushed viewer's frame feedback, which the Server answers
+itself, keeps its order among the low lane's requests in places of its own, which the Worker
+bounds: each pushed viewer has at most `PUSHED_FRAMES_AHEAD` frames ahead and one more outside.
+Only the two existing cleanup producers block; every ordinary
 producer try-admits and receives the existing typed `Backpressure` busy result. The
 `admit_agent_drain` seam is production: the Server drain-read pump try-admits a typed
 AgentDrain request
@@ -60,7 +64,9 @@ Agent catalog's probe pump with its one outstanding Agent probe exchange in the 
 
 - Try-admit fails `Closed` on a closed queue; fails `Full` when the lane is at capacity —
   and, for the high lane only, while `high_waiters` is non-empty (waiter priority; the low
-  lane consults only its own capacity). Otherwise it appends and notifies the owner. `Full`
+  lane consults only its own capacity). In the low lane, a pushed viewer's frame feedback counts
+  only against its 512 places and every other request only against the lane's eight. Otherwise
+  it appends and notifies the owner. `Full`
   maps to `Backpressure` while the carrier is active, else `Unavailable`; `Closed` maps to
   `Unavailable`.
 - Block-admit (high only) deposits the payload into `high_waiters` when the lane cannot accept
@@ -81,9 +87,9 @@ else (low empty, high non-empty)            → pop high; consecutive_high += 1
 else (both empty)                           → take idle
 ```
 
-On a remote node's wire a low or idle request also waits while those lanes' share of the window is
-full, and the high lane goes past it meanwhile, as [pipelined node wires](#pipelined-node-wires)
-describes.
+On a remote node's wire a low or idle request other than a pushed viewer's frame feedback also
+waits while those lanes' share of the window is full, and the high lane goes past it meanwhile, as
+[pipelined node wires](#pipelined-node-wires) describes.
 
 The idle lane holds at most one title change read and is taken only when both lanes and the
 high waiters are empty, so a title read never goes ahead of input, a viewer poll or an Agent
@@ -95,6 +101,8 @@ the oldest `high_waiters` entry into the freed tail slot atomically, waking that
 With both lanes saturated this bounds consecutive high-priority dispatches to 4 before one low
 dispatch; the reference model verifies per-request dispatch-step waits of ≤ 10 (high position
 8: ⌈8/4⌉·5) and ≤ 40 (low position 8: 8·5), and waiter progress bounded by the producer count.
+Each pushed viewer's frame feedback queued ahead of a low request adds at most five steps to its
+wait.
 With no dispatchable work the owner waits on the Worker stream and a private wake together, for
 at most its 250-millisecond idle interval. Every queue change signals the wake, and the wake's
 pending flag is cleared only after its bytes are read, so a signal during that read is seen by the
@@ -176,10 +184,13 @@ Worker on this computer has no round trip worth overlapping, so it keeps one. An
 out of order were rejected: they would need a Worker serving requests at once, which its single
 serving thread and operation kernel exclude.
 
-The low and idle lanes hold at most four of the eight. Every terminal that streams output sends
-frame feedback through the low lane, and on a slow link that feedback alone fills a window of four,
-so the other four places stay for the high lane, where a person's input goes, while feedback keeps
-the rate a window of four allows. A low or idle request that finds the share full keeps its place
+The low and idle lanes hold at most four of the eight, so the other four places stay for the high
+lane, where a person's input goes. A pushed viewer's frame feedback takes no place. Each frame a
+node's Worker sends ahead of its Client's feedback costs one feedback request, and a terminal that
+streams output sends frames as fast as the link carries them; in the window, that feedback alone
+would fill the share and hold every pushed viewer's frames to four a round trip, twenty a second
+over a 200 ms link, fewer than a typing burst. The Worker bounds it instead, by the frames each
+pushed viewer may have outside. A low or idle request that finds the share full keeps its place
 until one of the share's answers comes; only the high lane goes past it meanwhile, as far as the
 window allows, and its burst counter keeps counting, so the request at the head of the low lane
 still waits for at most four high-lane requests.
@@ -189,7 +200,8 @@ request of at most 64 KiB, and never a `Handoff` or `Shutdown`, which fence or e
 so each is written alone and nothing is written behind it until it is answered. A request the
 window does not admit keeps its place, and nothing queued behind it goes first. The requests behind
 the oldest wait in the link's buffers while the Worker serves it, and the bound keeps the seven
-that may wait there, 448 KiB at most, well below what an SSH channel alone buffers, so their writes
+that may wait there, 448 KiB at most, and the frame feedback beside them, 512 requests of under a
+hundred bytes, well below what an SSH channel alone buffers, so their writes
 never wait for the Worker to read; a larger request waits for an empty window, when the Worker
 reads as it is written.
 
@@ -271,9 +283,10 @@ bounded-deque operations; completion sends happen outside it on the drain path.
 
 ## Ownership accounting
 
-Resident payloads: `high` ≤ 8, `low` ≤ 8, `high_waiters` ≤ one per attachment or grant the
-Worker admitted (see [admission](#admission)), in-flight 1, the written window ≤ 4 on a remote
-node's wire and 1 on this computer's —
+Resident payloads: `high` ≤ 8, `low` ≤ 8 and 512 pushed viewers' frame feedback, `high_waiters` ≤
+one per attachment or grant the Worker admitted (see [admission](#admission)), in-flight 1, the
+written window ≤ 8 and the frame feedback written beside it on a remote node's wire and 1 on this
+computer's —
 each a `PendingRequest` (encoded frame bytes + typed request + one completion endpoint under
 the `Required`/`Discardable`/`Detached` ownership policy). Per-request result receivers
 live on their producer threads. No whole-process memory bound is claimed here; this enumerates

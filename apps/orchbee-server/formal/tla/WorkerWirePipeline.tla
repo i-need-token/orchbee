@@ -16,7 +16,9 @@
 \* Mapping to the implementation:
 \* - Write: the wire owner takes the next request in dispatch order and writes it
 \*   (worker_obcn_carrier.rs, WorkerWireOwner::write_next), while the window has room and no reply is
-\*   owed. A Handoff or Shutdown waits for an empty window and nothing is written behind it.
+\*   owed. A pushed viewer's frame feedback takes no place in the window, so Window stands for its
+\*   places and the feedback written beside them, which the Worker bounds. A Handoff or Shutdown
+\*   waits for an empty window and nothing is written behind it.
 \* - Read: the owner reads one whole frame from the Worker (WorkerWireOwner::settle_frame): a pushed
 \*   record goes to its viewer; a reply that echoes a request that already failed is dropped, and
 \*   settles that request's debt; any other answer while replies are owed stands in for the oldest

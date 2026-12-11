@@ -1032,7 +1032,8 @@ write/read exchange; no registry lock is held across wire I/O.
 The handle rejects a request for another Worker or generation before touching the wire. It admits
 submissions into two bounded FIFO lanes under one queue lock — high for interactive and
 cleanup work, low for viewer observation — each capped at eight requests behind those already
-written. Ordinary submissions try-admit and receive immediate `Backpressure` when
+written; a pushed viewer's frame feedback has places of its own in the low lane, which the Worker
+bounds. Ordinary submissions try-admit and receive immediate `Backpressure` when
 their lane is full — high-lane submissions also back off while a cleanup waiter is queued;
 only the two connection-cleanup producers wait FIFO with priority over later try-admits, for at most one response window; a cleanup still queued then is written in order and its result discarded. The owner dispatches at most four consecutive
 high-lane requests while the low lane is non-empty, then serves one low-lane request.
@@ -1675,7 +1676,9 @@ that is not a frame the Server sends its own Poll, which shows the Worker the re
 brings the next one into the mailbox; a frame's feedback does that for a frame, and a pause drops
 the frame records still waiting, as the Worker abandons them. The Server answers a pushed viewer's
 frame feedback itself once its projection accepts it, and sends it on in the background, where the
-Worker hears it in wire order. A hint for a pushed viewer means it closed or moved, so its next Poll
+Worker hears it in wire order. It takes no place in the wire's window, where the feedback of
+terminals that stream output would fill the low lane's share and hold every pushed viewer's frames
+to that share's rate. A hint for a pushed viewer means it closed or moved, so its next Poll
 goes to the Worker. A failure of a request the Server sent on its own is settled by the Client's
 next request on the viewer as that request's own failure would be, and a Poll answered busy leaves
 the Worker's Poll owed to the Client's retry.

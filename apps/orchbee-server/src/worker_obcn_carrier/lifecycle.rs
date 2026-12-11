@@ -74,6 +74,7 @@ impl WorkerRequestHandle {
             encoded,
             request,
             wait: super::UnwrittenWait::Since(Instant::now()),
+            place: super::WindowPlace::Taken,
         };
         match self.queue.try_admit(RequestLane::High, pending) {
             AdmitOutcome::Admitted => Ok(PendingLifecycleResult {

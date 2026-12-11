@@ -34,7 +34,7 @@ use crate::worker_registry::{RegisteredWorkerWireOwner, WorkerAdmission, WorkerR
 
 use super::{
     Admission, AdmitOutcome, BlockAdmit, CompletionDelivery, ExchangeWait, FramingBreak,
-    PendingRequest, RequestLane, UnwrittenWait, WireWindow, WorkerCarrierLimits,
+    PendingRequest, RequestLane, UnwrittenWait, WindowPlace, WireWindow, WorkerCarrierLimits,
     WorkerCarrierShutdown, WorkerOperationRequest, WorkerOperationResult, WorkerRequestError,
     WorkerRequestHandle, WorkerResponseFailure, WorkerTransportFailure, WorkerWireExit,
     WorkerWireOwner, create_worker_carrier_with_limits, send_completion,
@@ -690,6 +690,7 @@ fn partial_request_frame_write_is_not_delivered() -> TestResult {
         encoded: orchbee_capability_node_protocol::encode_message(&request.message())?,
         request,
         wait: UnwrittenWait::Since(Instant::now()),
+        place: WindowPlace::Taken,
     };
     let carrier = create_worker_carrier_with_limits(
         LOCAL_WORKER_ID,
@@ -1503,6 +1504,81 @@ fn a_node_wire_writes_high_lane_requests_while_low_lane_requests_wait_for_their_
 }
 
 #[test]
+fn a_pushed_viewers_feedback_passes_a_full_window_and_a_full_low_lane() -> TestResult {
+    use super::{CompletionEffect, LOW_LANE_CAPACITY};
+    use orchbee_capability_node_protocol::TerminalViewerAction;
+    let (handle, owner, _shutdown, server, mut worker) =
+        test_carrier_with(WireWindow::NODE, TEST_COMPLETION_TIMEOUT)?;
+    let window = WireWindow::NODE;
+    let feedback = |request_id: u8| -> TestResult<WorkerOperationRequest> {
+        Ok(WorkerOperationRequest::Viewer(
+            orchbee_capability_node_protocol::TerminalViewerRequest {
+                action: TerminalViewerAction::FrameApplied {
+                    sequence: NonZeroU64::MIN,
+                    generation: NonZeroU64::MIN,
+                    revision: 1,
+                },
+                ..viewer_request(request_id)?
+            },
+        ))
+    };
+    // Polls take the low lanes' share of the window, and launches every other place.
+    let mut queued = Vec::new();
+    for request_id in 1..=window.low_share {
+        queued.push(enqueue_request(
+            &handle,
+            WorkerOperationRequest::Viewer(viewer_request(u8::try_from(request_id)?)?),
+        )?);
+    }
+    for operation in 1..=window.requests - window.low_share {
+        queued.push(enqueue_request(
+            &handle,
+            launch_operation(u8::try_from(10 + operation)?)?,
+        )?);
+    }
+    let (exit_sender, exit_receiver) = mpsc::channel();
+    let owner_thread = spawn_owner(owner, server, exit_sender);
+    for _ in 0..window.requests {
+        read_message(&mut worker)?;
+    }
+    // Feedback is written at once into the full window.
+    let first = feedback(30)?;
+    handle.feedback_in_background(first.clone(), CompletionEffect::new(|_result| {}))?;
+    assert_eq!(read_message(&mut worker)?, first.message());
+    // A launch waits for a place, and holds everything queued behind it.
+    queued.push(enqueue_request(&handle, launch_operation(31)?)?);
+    assert_nothing_written(&mut worker)?;
+    // Polls fill the low lane; feedback still enters it.
+    for request_id in 0..LOW_LANE_CAPACITY {
+        queued.push(enqueue_request(
+            &handle,
+            WorkerOperationRequest::Viewer(viewer_request(40 + u8::try_from(request_id)?)?),
+        )?);
+    }
+    assert_eq!(
+        handle.request_in_background(
+            WorkerOperationRequest::Viewer(viewer_request(60)?),
+            CompletionEffect::new(|_result| {}),
+        ),
+        Err(WorkerRequestError::Backpressure)
+    );
+    handle.feedback_in_background(feedback(61)?, CompletionEffect::new(|_result| {}))?;
+    // The written requests fail with the wire.
+    drop(worker);
+    assert_eq!(
+        exit_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        WorkerWireExit::RequestFailed
+    );
+    owner_thread
+        .join()
+        .map_err(|_panic| "wire owner panicked")?;
+    for done in queued {
+        assert!(done.recv_timeout(TEST_COMPLETION_TIMEOUT)?.is_err());
+    }
+    Ok(())
+}
+
+#[test]
 fn a_silent_answer_fails_every_request_behind_it_and_the_wire_waits_for_each_reply() -> TestResult {
     let (handle, owner, _shutdown, server, mut worker) =
         test_carrier_with(WireWindow::NODE, TEST_IO_TIMEOUT)?;
@@ -2021,6 +2097,7 @@ fn enqueue_waiting(
             encoded: orchbee_capability_node_protocol::encode_message(&request.message())?,
             request,
             wait,
+            place: WindowPlace::Taken,
         },
     ) {
         AdmitOutcome::Admitted => Ok(result),
@@ -3000,6 +3077,7 @@ fn pending_for_test(
             encoded: orchbee_capability_node_protocol::encode_message(&request.message())?,
             request,
             wait: UnwrittenWait::Since(Instant::now()),
+            place: WindowPlace::Taken,
         },
         result,
     ))

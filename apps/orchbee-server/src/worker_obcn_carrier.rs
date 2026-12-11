@@ -49,6 +49,10 @@ pub(crate) use wire_end::WorkerWireEnd;
 
 const HIGH_LANE_CAPACITY: usize = 8;
 const LOW_LANE_CAPACITY: usize = 8;
+/// A pushed viewer's frame feedback waits in the low lane past that lane's capacity, since the
+/// Worker bounds it: each such viewer has at most `PUSHED_FRAMES_AHEAD` frames ahead and one more
+/// outside. Past this many, feedback is backpressure as well.
+const LOW_LANE_FEEDBACK_CAPACITY: usize = 512;
 const HIGH_LANE_BURST_LIMIT: usize = 4;
 const OPERATION_IO_TIMEOUT: Duration = Duration::from_secs(2);
 /// How long a Worker has to answer a written request, a terminal's launch or start among them.
@@ -444,6 +448,32 @@ impl WorkerRequestHandle {
             .map(drop)
     }
 
+    /// Admits a pushed viewer's frame feedback, which the Server has answered itself, and returns
+    /// without waiting, as [`request_in_background`](Self::request_in_background) does. It keeps
+    /// its order in the low lane, but takes no place in the window: the feedback of terminals that
+    /// stream output would otherwise fill the low lane's share and cap every viewer's frames at the
+    /// rate that share allows.
+    pub(crate) fn feedback_in_background(
+        &self,
+        request: WorkerOperationRequest,
+        effect: CompletionEffect,
+    ) -> Result<(), WorkerRequestError> {
+        if !matches!(
+            &request,
+            WorkerOperationRequest::Viewer(viewer) if matches!(
+                viewer.action,
+                orchbee_capability_node_protocol::TerminalViewerAction::FrameApplied { .. }
+                    | orchbee_capability_node_protocol::TerminalViewerAction::NeedSnapshot { .. }
+            )
+        ) {
+            return Err(WorkerRequestError::InvalidRequest(
+                ProtocolError::InvalidPayload,
+            ));
+        }
+        self.admit_with(request, Admission::Feedback, Some(effect))
+            .map(drop)
+    }
+
     /// When a connection-cleanup caller starting now stops waiting: one response window, and no
     /// later than one window after the wire began to wait for an owed reply.
     pub(crate) fn cleanup_deadline(&self) -> Instant {
@@ -611,20 +641,26 @@ impl WorkerRequestHandle {
         let lane = request.lane();
         let (completion, result) = mpsc::sync_channel(1);
         let complete_write = Arc::new(AtomicBool::new(false));
+        let place = match admission {
+            Admission::Feedback => WindowPlace::Outside,
+            Admission::Try | Admission::Cleanup(_) => WindowPlace::Taken,
+        };
         let pending = match (admission, effect) {
-            (Admission::Try, Some(effect)) => PendingRequest {
+            (Admission::Try | Admission::Feedback, Some(effect)) => PendingRequest {
                 completion: CompletionDelivery::Effect(effect, completion),
                 complete_write: Arc::clone(&complete_write),
                 encoded,
                 request,
                 wait: UnwrittenWait::Since(Instant::now()),
+                place,
             },
-            (Admission::Try, None) => PendingRequest {
+            (Admission::Try | Admission::Feedback, None) => PendingRequest {
                 completion: CompletionDelivery::for_request(&request, completion),
                 complete_write: Arc::clone(&complete_write),
                 encoded,
                 request,
                 wait: UnwrittenWait::Since(Instant::now()),
+                place,
             },
             // A cleanup caller may stop waiting while its request stays queued.
             (Admission::Cleanup(_), _) => PendingRequest {
@@ -633,13 +669,14 @@ impl WorkerRequestHandle {
                 encoded,
                 request,
                 wait: UnwrittenWait::Cleanup,
+                place,
             },
         };
         let admitted = match (&pending.request, admission) {
             #[cfg(any(windows, test))]
             (WorkerOperationRequest::Handoff(_), _) => self.queue.admit_handoff(pending),
             (WorkerOperationRequest::Shutdown(_), _) => self.queue.admit_shutdown(pending),
-            (_, Admission::Try) => self.queue.try_admit(lane, pending),
+            (_, Admission::Try | Admission::Feedback) => self.queue.try_admit(lane, pending),
             // A payload still waiting at the deadline stays queued; its result is the exchange's.
             (_, Admission::Cleanup(deadline)) => {
                 match self.queue.block_admit_high(pending, deadline) {
@@ -688,6 +725,7 @@ impl WorkerRequestHandle {
                 encoded,
                 request,
                 wait: UnwrittenWait::Cleanup,
+                place: WindowPlace::Taken,
             },
             Some(self.cleanup_deadline()),
         );
@@ -769,6 +807,9 @@ impl fmt::Debug for CompletionEffect {
 enum Admission {
     /// Into its own lane at once; a full lane is backpressure.
     Try,
+    /// A pushed viewer's frame feedback: into the low lane at once, past that lane's capacity, to
+    /// be written without a place in the window.
+    Feedback,
     /// Connection cleanup: FIFO into the high lane ahead of later try-admissions, waiting for a
     /// slot until the deadline when there is one, with discardable completion.
     Cleanup(Option<Instant>),
@@ -825,6 +866,17 @@ struct PendingRequest {
     encoded: Vec<u8>,
     request: WorkerOperationRequest,
     wait: UnwrittenWait,
+    place: WindowPlace,
+}
+
+/// Whether a request holds one of the window's places from its write until its answer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum WindowPlace {
+    /// It does, and from the low or idle lane one of their share as well.
+    Taken,
+    /// A pushed viewer's frame feedback does not: the frames its Worker sends ahead bound it, and
+    /// its few bytes wait in the link's buffers beside the window's.
+    Outside,
 }
 
 /// How long a queued request may stay unwritten while the Worker still owes an earlier reply.
@@ -990,15 +1042,18 @@ struct QueueState {
 impl QueueState {
     /// The lane the next dispatch takes and its request. Waiters only queue behind a full high lane,
     /// so with both lanes empty the idle lane is next. Without `low_room` the low and idle lanes
-    /// wait for the wire to answer one of theirs, and the high lane, which takes none of their room,
-    /// goes past its burst limit.
+    /// wait for the wire to answer one of theirs, unless a pushed viewer's feedback, which takes no
+    /// room, is next in the low lane, and the high lane, which takes none of their room, goes past
+    /// its burst limit.
     fn next_lane(&self, low_room: bool) -> Option<(RequestLane, &PendingRequest)> {
         if self.consecutive_high < HIGH_LANE_BURST_LIMIT
             && let Some(next) = self.high.front()
         {
             return Some((RequestLane::High, next));
         }
-        if low_room && let Some(next) = self.low.front() {
+        if let Some(next) = self.low.front()
+            && (low_room || next.place == WindowPlace::Outside)
+        {
             return Some((RequestLane::Low, next));
         }
         if let Some(next) = self.high.front() {
@@ -1196,7 +1251,19 @@ impl CarrierQueue {
             RequestLane::High => {
                 !state.high_waiters.is_empty() || state.high.len() >= HIGH_LANE_CAPACITY
             }
-            RequestLane::Low => state.low.len() >= LOW_LANE_CAPACITY,
+            RequestLane::Low => {
+                let feedback = state
+                    .low
+                    .iter()
+                    .filter(|queued| queued.place == WindowPlace::Outside)
+                    .count();
+                match request.place {
+                    WindowPlace::Taken => {
+                        state.low.len().saturating_sub(feedback) >= LOW_LANE_CAPACITY
+                    }
+                    WindowPlace::Outside => feedback >= LOW_LANE_FEEDBACK_CAPACITY,
+                }
+            }
             RequestLane::Idle => state.idle.is_some(),
         };
         if full {
@@ -1525,7 +1592,7 @@ struct WorkerCarrierLimits {
 }
 
 /// How many requests a wire holds written before their answers, and how many of them the low and
-/// idle lanes may take.
+/// idle lanes may take. A pushed viewer's frame feedback takes no place.
 #[derive(Clone, Copy, Debug)]
 struct WireWindow {
     requests: usize,
@@ -1539,8 +1606,8 @@ impl WireWindow {
         low_share: 1,
     };
     /// A remote node's Worker still serves requests one at a time, in order; only the link's round
-    /// trips overlap. Frame feedback for terminals that stream output fills a slow link's share by
-    /// itself, so the rest stays free for the high lane, where a key's Input goes.
+    /// trips overlap. Viewer observation that fills a slow link's share leaves the rest free for
+    /// the high lane, where a key's Input goes.
     const NODE: Self = Self {
         requests: 8,
         low_share: 4,
@@ -1734,26 +1801,37 @@ impl WorkerWireOwner {
 
     /// Writes the next queued request if the window takes it: any request into an empty window,
     /// and behind requests not yet answered only one that [pipelines](PendingRequest::pipelines),
-    /// never behind a request written alone, and from the low and idle lanes only while their share
-    /// of the window has room. A request held back keeps its place in the queue; only the high lane
-    /// goes past low and idle requests that wait for their share.
+    /// never behind a request written alone, while the window has a place for it, and from the low
+    /// and idle lanes only while their share of the window has room. A pushed viewer's feedback
+    /// needs neither a place nor room. A request held back keeps its place in the queue; only the
+    /// high lane goes past low and idle requests that wait for their share.
     fn write_next<Stream>(&mut self, stream: &mut Stream) -> Result<Wrote, WorkerWireExit>
     where
         Stream: AsLocalIo + Read + Write,
     {
         let empty = self.window.is_empty();
-        let behind = self.window.len() < self.limits.window.requests
-            && self
-                .window
-                .back()
-                .is_none_or(|last| !last.pending.request.written_alone());
+        let after_last = self
+            .window
+            .back()
+            .is_none_or(|last| !last.pending.request.written_alone());
+        let has_place = self
+            .window
+            .iter()
+            .filter(|written| written.takes_place())
+            .count()
+            < self.limits.window.requests;
         let low_room = self
             .window
             .iter()
             .filter(|written| written.takes_low_share())
             .count()
             < self.limits.window.low_share;
-        let writable = |next: &PendingRequest| empty || (behind && next.pipelines());
+        let writable = |next: &PendingRequest| {
+            empty
+                || (after_last
+                    && next.pipelines()
+                    && (has_place || next.place == WindowPlace::Outside))
+        };
         let taken = self
             .queue
             .take_next(Duration::ZERO, low_room, writable, &mut self.in_flight);
