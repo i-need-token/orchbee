@@ -1041,8 +1041,8 @@ high-lane requests while the low lane is non-empty, then serves one low-lane req
 complete-write boundary. The [carrier scheduling model](docs/worker-carrier-model.md) owns
 lane classification, admission, dispatch bounds, drain and failure settlement. The owner writes each complete OBCN Launch,
 Start, or viewer request and reads exactly one result for it, in the order written; this computer's
-wire holds one written request awaiting its result, and a remote node's wire up to eight, at
-most four of them from the low and idle lanes
+wire holds one written request awaiting its result, and a remote node's wire up to twelve, at
+most four of them from the low and idle lanes, and a pushed viewer's frame feedback beside them
 ([pipelined node wires](docs/worker-carrier-model.md#pipelined-node-wires)). It accepts only the matching result direction and
 kind, operation ID, complete authorization echo, and, for Start, target identity. A whole frame
 with invalid content and a mismatched reply fail only that request, a reply that misses its window
@@ -1254,7 +1254,7 @@ matching the authorization model's pending-result guard. The carrier may not con
 classification into a successful or failed OBCN result. The single submitted-slot occupancy this
 record explored has since been superseded by the dual bounded lanes in the
 [carrier scheduling model](docs/worker-carrier-model.md); the wire-phase, ambiguity-boundary and
-settlement obligations are unchanged, and hold for each of the up to eight requests a remote
+settlement obligations are unchanged, and hold for each of the up to twelve requests a remote
 node's wire writes before their results.
 
 ## Local Client Connection and OBCS modeling record
@@ -1361,8 +1361,8 @@ lease: the Worker's `Acquired` returns the same grant and leaves the lease, and 
 the lease as an effect's `NotController` does. No other viewer is promoted.
 On a remote node's wire, where a Client that waits for each answer would wait out the link's round
 trip between keys, the Server answers a pushed viewer's controller `Input` and semantic Input itself
-once the wire's queue holds it behind the controller's earlier requests, at most four ahead of the
-Worker's answers; a fifth waits for the oldest answer, as each Input did before. A refusal or
+once the wire's queue holds it behind the controller's earlier requests, at most eight ahead of the
+Worker's answers; a ninth waits for the oldest answer, as each Input did before. A refusal or
 unknown outcome among those answers answers the controller's next request in its place, which is
 not sent; one that means the Worker holds no grant goes first and drops the lease as above.
 Explicit takeover now follows the [controller takeover model](docs/terminal-controller-takeover.md):

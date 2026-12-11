@@ -11,8 +11,8 @@ counts under continuously enabled conditions, not wall-time guarantees.
 One Worker generation owns one carrier. A single wire-owner thread writes every request and reads
 every frame; at most one request is being written at a time (the single-writer invariant). The
 wire of a Worker on this computer holds one written request awaiting its answer, and a remote
-node's wire up to eight, at most four of them from the low and idle lanes, as
-[pipelined node wires](#pipelined-node-wires) describes. None is written while the Worker still owes
+node's wire up to twelve, at most four of them from the low and idle lanes, and a pushed viewer's
+frame feedback beside them, as [pipelined node wires](#pipelined-node-wires) describes. None is written while the Worker still owes
 a reply, as [failure scope](#failure-scope) describes. Producers are Client Connection
 handler threads; each session has at most one outstanding request, so the producer count is
 bounded by the active-session bound (32).
@@ -177,30 +177,32 @@ reads the request written meanwhile as its next one.
 A remote node's Worker sits behind a link with a round trip of tens of milliseconds or more. With
 one request written at a time, every request waited a whole round trip for the answer before it, so
 a 100 ms link carried at most ten requests a second, fewer than a typing burst or the Agent screen
-observation that samples every 50 milliseconds. A node's carrier therefore writes up to eight
+observation that samples every 50 milliseconds. A node's carrier therefore writes up to twelve
 requests before their answers. Lanes and admission are unchanged, and the Worker still serves the
 requests one at a time, in the order written, so only the link's round trips overlap. The wire to a
 Worker on this computer has no round trip worth overlapping, so it keeps one. Answers that complete
 out of order were rejected: they would need a Worker serving requests at once, which its single
 serving thread and operation kernel exclude.
 
-The low and idle lanes hold at most four of the eight, so the other four places stay for the high
-lane, where a person's input goes. A pushed viewer's frame feedback takes no place. Each frame a
-node's Worker sends ahead of its Client's feedback costs one feedback request, and a terminal that
-streams output sends frames as fast as the link carries them; in the window, that feedback alone
-would fill the share and hold every pushed viewer's frames to four a round trip, twenty a second
-over a 200 ms link, fewer than a typing burst. The Worker bounds it instead, by the frames each
-pushed viewer may have outside. A low or idle request that finds the share full keeps its place
-until one of the share's answers comes; only the high lane goes past it meanwhile, as far as the
-window allows, and its burst counter keeps counting, so the request at the head of the low lane
-still waits for at most four high-lane requests.
+The low and idle lanes hold at most four of the twelve, so at least eight places stay for the high
+lane, where a person's input goes: as many as one controller may have Inputs answered ahead. A
+typing burst of 25 keys a second therefore goes out key by key over a 200 ms link, and its Inputs
+wait for a place only while other high-lane requests hold some. A pushed viewer's frame feedback
+takes no place. Each frame a node's Worker sends ahead of its Client's feedback costs one feedback
+request, and a terminal that streams output sends frames as fast as the link carries them; in the
+window, that feedback alone would fill the share and hold every pushed viewer's frames to four a
+round trip, twenty a second over a 200 ms link, fewer than a typing burst. The Worker bounds it
+instead, by the frames each pushed viewer may have outside. A low or idle request that finds the
+share full keeps its place until one of the share's answers comes; only the high lane goes past it
+meanwhile, as far as the window allows, and its burst counter keeps counting, so the request at the
+head of the low lane still waits for at most four high-lane requests.
 
 The window admits any request when it is empty. Behind requests not yet answered it admits only a
 request of at most 64 KiB, and never a `Handoff` or `Shutdown`, which fence or end the generation,
 so each is written alone and nothing is written behind it until it is answered. A request the
 window does not admit keeps its place, and nothing queued behind it goes first. The requests behind
-the oldest wait in the link's buffers while the Worker serves it, and the bound keeps the seven
-that may wait there, 448 KiB at most, and the frame feedback beside them, 512 requests of under a
+the oldest wait in the link's buffers while the Worker serves it, and the bound keeps the eleven
+that may wait there, 704 KiB at most, and the frame feedback beside them, 512 requests of under a
 hundred bytes, well below what an SSH channel alone buffers, so their writes
 never wait for the Worker to read; a larger request waits for an empty window, when the Worker
 reads as it is written.
@@ -285,7 +287,7 @@ bounded-deque operations; completion sends happen outside it on the drain path.
 
 Resident payloads: `high` ≤ 8, `low` ≤ 8 and 512 pushed viewers' frame feedback, `high_waiters` ≤
 one per attachment or grant the Worker admitted (see [admission](#admission)), in-flight 1, the
-written window ≤ 8 and the frame feedback written beside it on a remote node's wire and 1 on this
+written window ≤ 12 and the frame feedback written beside it on a remote node's wire and 1 on this
 computer's —
 each a `PendingRequest` (encoded frame bytes + typed request + one completion endpoint under
 the `Required`/`Discardable`/`Detached` ownership policy). Per-request result receivers

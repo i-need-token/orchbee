@@ -1607,9 +1607,10 @@ impl WireWindow {
     };
     /// A remote node's Worker still serves requests one at a time, in order; only the link's round
     /// trips overlap. Viewer observation that fills a slow link's share leaves the rest free for
-    /// the high lane, where a key's Input goes.
+    /// the high lane, where a key's Input goes: as many places as one controller may have Inputs
+    /// answered ahead.
     const NODE: Self = Self {
-        requests: 8,
+        requests: 12,
         low_share: 4,
     };
 }

@@ -167,9 +167,9 @@ fn controller_cleanup_preserves_replacements_and_requires_both_transfer_receipts
 }
 
 #[test]
-fn inputs_answered_ahead_hold_four_places_and_keep_the_refusal_that_ends_the_grant() {
+fn inputs_answered_ahead_hold_their_places_and_keep_the_refusal_that_ends_the_grant() {
     use crate::worker_obcn_carrier::create_worker_carrier;
-    use inputs_ahead::Refusal;
+    use inputs_ahead::{INPUTS_AHEAD, Refusal};
     use orchbee_capability_node_protocol::{
         CapabilityNodeMessage, ControlInput, TerminalControlResult, WorkerGeneration,
         WorkerId as CapabilityWorkerId, read_message, write_message,
@@ -223,8 +223,9 @@ fn inputs_answered_ahead_hold_four_places_and_keep_the_refusal_that_ends_the_gra
     };
     let soon = || Instant::now() + Duration::from_secs(5);
     let ahead = Arc::new(InputsAhead::default());
+    let inputs = u8::try_from(INPUTS_AHEAD).unwrap();
 
-    for index in 1..=4 {
+    for index in 1..=inputs {
         let place = ahead.reserve(soon()).unwrap();
         handle
             .request_in_background(
@@ -233,7 +234,7 @@ fn inputs_answered_ahead_hold_four_places_and_keep_the_refusal_that_ends_the_gra
             )
             .unwrap();
     }
-    // A fifth Input waits for an answer and gives up at its deadline.
+    // One more Input waits for an answer and gives up at its deadline.
     assert!(
         ahead
             .reserve(Instant::now() + Duration::from_millis(50))
@@ -255,8 +256,13 @@ fn inputs_answered_ahead_hold_four_places_and_keep_the_refusal_that_ends_the_gra
     answer
         .send(WorkerOutcome::Rejected(ControlRejection::HostInputInvalid))
         .unwrap();
-    // Four places free again only once every answer has settled.
-    let places: Vec<_> = (0..4).map(|_| ahead.reserve(soon()).unwrap()).collect();
+    for _index in 4..inputs {
+        answer.send(WorkerOutcome::InputAccepted).unwrap();
+    }
+    // Every place frees again only once every answer has settled.
+    let places: Vec<_> = (0..INPUTS_AHEAD)
+        .map(|_| ahead.reserve(soon()).unwrap())
+        .collect();
     assert_eq!(
         ahead.take_refusal(),
         Some(Refusal::Rejected(ControlRejection::NotController))
@@ -268,7 +274,7 @@ fn inputs_answered_ahead_hold_four_places_and_keep_the_refusal_that_ends_the_gra
     let read = peer_thread.join().unwrap();
     assert_eq!(
         read,
-        (1..=4)
+        (1..=inputs)
             .map(|index| OperationId::from_bytes([index; 16]).unwrap())
             .collect::<Vec<_>>()
     );

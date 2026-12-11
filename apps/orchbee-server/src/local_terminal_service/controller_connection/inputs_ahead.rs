@@ -10,9 +10,12 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 /// How many Inputs one controller may have answered ahead of a remote node's Worker. Their round
-/// trips overlap on the link; one more waits for the oldest answer, as every Input did before, so
-/// on a slow link the Client gathers the keys typed meanwhile instead of filling the wire's queue.
-const INPUTS_AHEAD: usize = 4;
+/// trips overlap on the link, so a typing burst of 25 keys a second goes out key by key over a
+/// 200 ms link; one more waits for the oldest answer, as every Input did before, so on a slower
+/// link the Client gathers the keys typed meanwhile. The node wire keeps at least this many places
+/// beside the low lanes' share, so these Inputs wait for a place only while other high-lane
+/// requests hold some.
+pub(super) const INPUTS_AHEAD: usize = 8;
 
 #[derive(Debug, Default)]
 pub(super) struct InputsAhead {
