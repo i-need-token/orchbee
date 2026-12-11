@@ -108,6 +108,7 @@ fn tab_rename_commits_during_parked_create_and_both_replays_keep_their_revision(
     assert_eq!(
         attached.action,
         WorkerViewerAction::Attach {
+            delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
             host_epoch: first_host.host_epoch(),
             terminal_id: first_host.terminal_id(),
         }

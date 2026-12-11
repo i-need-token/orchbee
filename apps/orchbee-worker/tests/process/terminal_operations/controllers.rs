@@ -209,6 +209,7 @@ fn paste_auto_input_reaches_host_and_maps_typed_failures_without_replay() -> Tes
             worker_generation: WorkerGeneration::new(NonZeroU64::new(7).ok_or("zero generation")?),
             attachment_id: viewer,
             action: TerminalViewerAction::Attach {
+                delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                 host_epoch: orchbee_capability_node_protocol::HostEpoch::from_bytes([0x44; 16])?,
                 terminal_id: orchbee_capability_node_protocol::HostTerminalId::from_bytes(
                     [33; 16],

@@ -29,6 +29,7 @@ fn real_worker_relays_independent_viewers_and_snapshot_feedback_then_retains_ter
                 &mut sequence,
                 id,
                 TerminalViewerAction::Attach {
+                    delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                     host_epoch: created.identity().host_epoch(),
                     terminal_id: created.identity().terminal_id()
                 }
@@ -56,6 +57,7 @@ fn real_worker_relays_independent_viewers_and_snapshot_feedback_then_retains_ter
             worker_generation,
             attachment_id: OperationId::from_bytes([9; 16])?,
             action: TerminalViewerAction::Attach {
+                delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                 host_epoch: created.identity().host_epoch(),
                 terminal_id: created.identity().terminal_id(),
             },
@@ -151,6 +153,7 @@ fn real_worker_relays_independent_viewers_and_snapshot_feedback_then_retains_ter
             &mut sequence,
             3,
             TerminalViewerAction::Attach {
+                delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                 host_epoch: created.identity().host_epoch(),
                 terminal_id: created.identity().terminal_id()
             }

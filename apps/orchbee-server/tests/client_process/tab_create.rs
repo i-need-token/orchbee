@@ -469,6 +469,7 @@ fn tab_create_commits_before_parked_launch_and_another_client_can_read_navigate_
     assert_eq!(
         attached.action,
         WorkerViewerAction::Attach {
+            delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
             host_epoch: first_host.host_epoch(),
             terminal_id: first_host.terminal_id(),
         }

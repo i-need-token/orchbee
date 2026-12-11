@@ -346,6 +346,7 @@ fn canonical_snapshot_binding_attaches_exact_host_without_launch_and_is_session_
     assert_eq!(
         first_attach.action,
         WorkerAction::Attach {
+            delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
             host_epoch: host_identity.host_epoch(),
             terminal_id: host_identity.terminal_id(),
         }

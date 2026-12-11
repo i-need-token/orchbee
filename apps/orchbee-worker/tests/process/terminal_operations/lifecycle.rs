@@ -98,6 +98,7 @@ fn real_close_disposes_twenty_four_live_viewer_entries_and_preserves_sibling_and
                 &mut server,
                 id,
                 TerminalViewerAction::Attach {
+                    delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                     host_epoch: target.identity().host_epoch(),
                     terminal_id: target.identity().terminal_id(),
                 }
@@ -110,6 +111,7 @@ fn real_close_disposes_twenty_four_live_viewer_entries_and_preserves_sibling_and
             &mut server,
             25,
             TerminalViewerAction::Attach {
+                delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                 host_epoch: sibling.identity().host_epoch(),
                 terminal_id: sibling.identity().terminal_id(),
             }
@@ -189,6 +191,7 @@ fn real_close_disposes_twenty_four_live_viewer_entries_and_preserves_sibling_and
                 &mut server,
                 id,
                 TerminalViewerAction::Attach {
+                    delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
                     host_epoch: sibling.identity().host_epoch(),
                     terminal_id: sibling.identity().terminal_id(),
                 }
