@@ -1031,19 +1031,21 @@ write/read exchange; no registry lock is held across wire I/O.
 
 The handle rejects a request for another Worker or generation before touching the wire. It admits
 submissions into two bounded FIFO lanes under one queue lock — high for interactive and
-cleanup work, low for viewer observation — each capped at eight requests behind the one request
-possibly in flight. Ordinary submissions try-admit and receive immediate `Backpressure` when
+cleanup work, low for viewer observation — each capped at eight requests behind those already
+written. Ordinary submissions try-admit and receive immediate `Backpressure` when
 their lane is full — high-lane submissions also back off while a cleanup waiter is queued;
 only the two connection-cleanup producers wait FIFO with priority over later try-admits, for at most one response window; a cleanup still queued then is written in order and its result discarded. The owner dispatches at most four consecutive
 high-lane requests while the low lane is non-empty, then serves one low-lane request.
 `Unavailable` and `Backpressure` both mean that the addressed request did not cross the
 complete-write boundary. The [carrier scheduling model](docs/worker-carrier-model.md) owns
-lane classification, admission, dispatch bounds, drain and failure settlement. The owner writes one complete OBCN Launch,
-Start, or viewer request before reading exactly one result. It accepts only the matching result direction and
-kind, operation ID, complete authorization echo, and, for Start, target identity. A reply that
-misses its window, a whole frame with invalid content, and a mismatched reply fail only that
-request, and the connection keeps serving the queue, after a missed window only once the late
-reply has arrived. Only a lost frame boundary, a closed or
+lane classification, admission, dispatch bounds, drain and failure settlement. The owner writes each complete OBCN Launch,
+Start, or viewer request and reads exactly one result for it, in the order written; this computer's
+wire holds one written request awaiting its result, and a remote node's wire up to four
+([pipelined node wires](docs/worker-carrier-model.md#pipelined-node-wires)). It accepts only the matching result direction and
+kind, operation ID, complete authorization echo, and, for Start, target identity. A whole frame
+with invalid content and a mismatched reply fail only that request, a reply that misses its window
+fails that request and those written behind it, and the connection keeps serving the queue, after
+a missed window only once the late replies have arrived. Only a lost frame boundary, a closed or
 failed transport, an incomplete request write, or a failed handoff or shutdown retires that Worker
 generation and makes queued work unavailable.
 
@@ -1068,7 +1070,8 @@ registry exposes independent active-generation deactivation. Thus no replacement
 while the old owner can still write, read, validate, or publish an exact result. Owner settlement
 gates retirement: on normal exit, completion-receiver loss, thread-spawn failure, or panic
 unwinding, owner destruction first marks the handle inactive, conservatively settles any in-flight
-request from its complete-write marker, and drains the submitted slot. Only then does its RAII
+request from its complete-write marker and every written request awaiting its result as unknown,
+and drains the submitted slot. Only then does its RAII
 registration guard remove the matching generation; that removal is the retirement linearization
 point at which replacement becomes admissible. A stale guard cannot remove a replacement.
 
@@ -1087,21 +1090,24 @@ action/outcome kind. A Worker decline that echoes the request completes it with 
 `Declined` error, known unchanged and recorded with failure `declined`; callers treat it as not
 delivered, the Worker being unavailable for that request, and never as an unknown outcome. A
 Worker that cannot decode a whole request answers it with `WorkerRequestUnreadable`, which echoes
-nothing and so answers by position: it declines the request in flight, or settles the reply owed.
+nothing and so answers by position: it declines the oldest written request awaiting its result,
+or settles the oldest reply owed.
 A request that failed while the connection kept serving is recorded as `worker-request-failed`.
 The owner remembers the last eight such requests: a reply that echoes one of them, whether it
 arrives while another request waits or between requests, is dropped and recorded as a late
-`worker-reply-dropped`, never taken as another request's result. The owner
-writes a request only while the Worker owes no reply, because the Worker ends its session if it sees
-the next request while it still runs one. After a missed window it writes nothing until the late
-reply arrives, and a request queued meanwhile fails unwritten with `NotDelivered` once its window
-passes, as the [failure scope](docs/worker-carrier-model.md#failure-scope) describes. Between
-requests the Worker may only hint, push a viewer's record or note; any other whole frame is dropped
+`worker-reply-dropped`, never taken as another request's result. The
+Worker reads its next request only once it has delivered the result before, and answers in the
+order written. After a missed window the owner writes nothing until the late replies arrive, and a
+request queued meanwhile fails unwritten with `NotDelivered` once its window passes, as the
+[failure scope](docs/worker-carrier-model.md#failure-scope) describes. While no request awaits its
+result, the Worker may only hint, push a viewer's record or note; any other whole frame is dropped
 and recorded, and only
 bytes that do not begin a frame, or a frame that stops arriving, retire the connection. Dropping
 the whole registry requests private shutdown but cannot admit a replacement; the owner's queue wake
-reaches it at once, or it observes it after the bounded current exchange, which has at most its
-remaining write deadline plus one result window and the two seconds a started frame may take.
+reaches it at once, or it observes it after the request it is writing, within that write's
+remaining deadline. It then writes nothing more and ends once the requests already written have
+their results, which takes at most one result window for each and the two seconds a started frame
+may take.
 There is no unbounded connection thread or message queue.
 
 The endpoint path is supplied by the controlled development witness. Discovery, stale-endpoint
@@ -1246,7 +1252,8 @@ matching the authorization model's pending-result guard. The carrier may not con
 classification into a successful or failed OBCN result. The single submitted-slot occupancy this
 record explored has since been superseded by the dual bounded lanes in the
 [carrier scheduling model](docs/worker-carrier-model.md); the wire-phase, ambiguity-boundary and
-settlement obligations are unchanged.
+settlement obligations are unchanged, and hold for each of the up to four requests a remote node's
+wire writes before their results.
 
 ## Local Client Connection and OBCS modeling record
 

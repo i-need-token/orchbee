@@ -407,6 +407,35 @@ fn feedback_and_a_process_read_are_answered_when_the_host_pauses_mid_record() ->
     Ok(())
 }
 
+/// The Server may write its next request before this one is answered. The Host exchange goes on,
+/// and that request waits unread until the Worker turns to it.
+#[test]
+fn a_host_exchange_goes_on_while_the_servers_next_request_waits() -> TestResult {
+    let (host, mut peer) = host(bounded())?;
+    let (server, mut server_peer) = UnixStream::pair()?;
+    delivered_viewer(&host, 1)?;
+    server_peer.write_all(b"next")?;
+    let script = thread::spawn(move || {
+        let request = read_transport_record(&mut peer).expect("process read");
+        thread::sleep(Duration::from_millis(50));
+        peer.write_all(&response(&request, Answer::Accept))
+            .expect("process read answer");
+        peer
+    });
+    let read = execute(
+        &host,
+        &server,
+        viewer(1, TerminalViewerAction::ReadProcessInfo)?,
+    )?;
+    let _peer = script.join().map_err(|_| "Host script panicked")?;
+    assert!(matches!(read, TerminalViewerOutcome::Record(_)));
+    assert_eq!(host.pacing.failure(), None);
+    let mut next = [0_u8; 4];
+    (&server).read_exact(&mut next)?;
+    assert_eq!(&next, b"next");
+    Ok(())
+}
+
 #[test]
 fn a_late_event_a_refused_detach_and_refused_feedback_leave_the_worker_serving() -> TestResult {
     let (host, mut peer) = host(bounded())?;

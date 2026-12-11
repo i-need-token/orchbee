@@ -181,7 +181,7 @@ fn run_admitted_with_handoff(
 /// Each Server request bounds its Host exchanges from when its bytes first became readable
 /// ([`Pacing`]), and names the site its failure would be recorded at. Cleanup of what the
 /// connection no longer uses runs after the request's own work, so it never takes the request's
-/// room, and before the result, while the Server sends nothing.
+/// room, and before the result; a request the Server writes meanwhile waits unread.
 ///
 /// A request that names a terminal goes to the Host that serves its epoch, one that names an
 /// attachment to the Host that holds it, a launch to the Worker's own Host, and a request that

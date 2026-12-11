@@ -551,13 +551,13 @@ fn exchange_fresh(
         Ok(()) => {}
         Err(PeerFailure::Host) => return Ok(StepAnswer::TransportLost),
         Err(PeerFailure::Protocol) => return Ok(StepAnswer::ProtocolFault),
-        Err(PeerFailure::Server) => return Err(server_interference()),
+        Err(PeerFailure::Server) => return Err(server_ended()),
     }
     let record = match exchange.round_trip(&record) {
         Ok(record) => record,
         Err(PeerFailure::Host) => return Ok(StepAnswer::TransportLost),
         Err(PeerFailure::Protocol) => return Ok(StepAnswer::ProtocolFault),
-        Err(PeerFailure::Server) => return Err(server_interference()),
+        Err(PeerFailure::Server) => return Err(server_ended()),
     };
     let in_contract = response_envelope(&record, correlation, host.host_epoch())
         .is_ok_and(|envelope| envelope.payload_encoding == PayloadEncoding::ControlJson);
@@ -980,6 +980,6 @@ const fn protocol_fault() -> HostFailure {
     }
 }
 
-fn server_interference() -> Box<dyn Error> {
-    std::io::Error::other("Server stream interfered with the Host send exchange").into()
+fn server_ended() -> Box<dyn Error> {
+    std::io::Error::other("Server connection ended during the Host send exchange").into()
 }

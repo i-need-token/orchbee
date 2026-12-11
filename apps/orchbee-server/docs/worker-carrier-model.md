@@ -2,15 +2,17 @@
 
 Status: accepted Server-owned capacity slice. This reference governs the
 `worker_obcn_carrier` submission, queueing, dispatch, drain and failure contract for the
-serialized OBCN wire. The Worker-side viewer/controller capacities and frame-byte budget are
+OBCN wire. The Worker-side viewer/controller capacities and frame-byte budget are
 owned by the `orchbee-worker` application and are not settled here. Bounds below are dispatch-step
 counts under continuously enabled conditions, not wall-time guarantees.
 
 ## Roles and states
 
-One Worker generation owns one carrier. A single wire-owner thread serializes every exchange;
-at most one request is in flight (the single-writer invariant), and none is written while the
-Worker still owes a reply, as [failure scope](#failure-scope) describes. Producers are Client Connection
+One Worker generation owns one carrier. A single wire-owner thread writes every request and reads
+every frame; at most one request is being written at a time (the single-writer invariant). The
+wire of a Worker on this computer holds one written request awaiting its answer, and a remote
+node's wire up to four, as [pipelined node wires](#pipelined-node-wires) describes. None is written
+while the Worker still owes a reply, as [failure scope](#failure-scope) describes. Producers are Client Connection
 handler threads; each session has at most one outstanding request, so the producer count is
 bounded by the active-session bound (32).
 
@@ -24,7 +26,8 @@ The carrier queue is one `Mutex`+`Condvar` cell holding:
 - `closed`: tombstone set only by owner teardown.
 
 A request lives in exactly one place at a time: its producer thread (before admission),
-`high_waiters`, `high`, `low`, the owner's in-flight slot, or settled (one completion send, or a
+`high_waiters`, `high`, `low`, the owner's in-flight slot while it is written, the written window
+while its answer is awaited, or settled (one completion send, or a
 fire-forget drop for completion-less cleanup detaches, or a consumed-and-discarded reply for an
 abandoned drain exchange). There is no hidden or unbounded queue behind the lanes.
 
@@ -97,9 +100,10 @@ The only unsolicited messages are `TerminalViewerRecordReady`, `TerminalViewerRe
 awaited. The owner routes each viewer hint, each pushed record to its viewer's mailbox, and each
 title note to the Session title registry for its own generation, and keeps going; a wire without a
 registry drops the note, which costs only latency. None of them completes a request or changes a
-dispatch position, so the bounds above are unchanged. Any other whole frame read while idle, a late
-reply to a request that already failed among them, is dropped and recorded; only bytes that do not
-begin a frame, or a frame that stops arriving, retire the carrier.
+dispatch position, so the bounds above are unchanged. Any other whole frame read while no written
+request awaits its answer and no reply is owed, a late reply to a request that already failed
+among them, is dropped and recorded; only bytes that do not begin a frame, or a frame that stops
+arriving, retire the carrier.
 
 A Worker may push a record of any size between requests and reads nothing until it is whole, so a
 request write that cannot proceed reads the Worker's whole frames first; each renews the write's
@@ -115,9 +119,10 @@ complete that request with `PostDeliveryOutcomeUnknown`. A Worker
 [decline](../../../crates/capability-node-protocol/README.md#declined-requests) that echoes the
 request completes it with `Declined` instead, a known answer: the Worker did nothing, and retrying
 never helps. A decline echoing another request is an echo mismatch. A Worker that cannot decode a
-whole request answers it with `WorkerRequestUnreadable`, which echoes nothing: by the strict
-alternation below it answers the request in flight, which completes with `Declined` too, or, while
-idle, the reply owed, which it settles like that late reply. The carrier retires only when the frame
+whole request answers it with `WorkerRequestUnreadable`, which echoes nothing: since the Worker
+answers in the order written, it answers the oldest written request awaiting its answer, which
+completes with `Declined` too, or, while replies are owed, the oldest of them, which it settles like
+that late reply. The carrier retires only when the frame
 boundary is lost (a bad header or length, or a started frame unfinished by the later of the
 response window and its I/O timeout after the first byte), the transport closes or fails, a request
 write is incomplete, an in-flight `Required` completion cannot be delivered, or a written `Handoff`
@@ -127,16 +132,17 @@ requests that failed while the wire kept serving; a later reply that echoes one 
 recorded, whether it arrives during another exchange or while idle, so it never stands in for
 another request's result.
 
-The owner writes a request only while the Worker owes no reply. This is the strict alternation the
-Worker's [request loop](../../orchbee-worker/README.md#integrated-authorized-request-loop) relies
-on: it reads no request until it has delivered the previous result, and it treats a request written
-earlier as Server loss, unless it is writing a pushed record, which races the next request. A whole frame in place of the result, however invalid or mismatched, is the
-Worker's answer, so the owner dispatches the next request at once. After a reply misses its window,
-the owner writes nothing until that late reply arrives, drops it as above, and then resumes. The wait
-has no upper bound: ending the wire would lose every terminal, while holding it keeps them
-recoverable if the Worker recovers. Viewer hints and title notes keep flowing while it waits, any
-other whole frame ends the wait as the Worker's answer, and closure, transport failure or lost
-framing still retire the carrier. A request queued during the wait fails with
+The Worker's [request loop](../../orchbee-worker/README.md#integrated-authorized-request-loop)
+reads no request until it has delivered the previous result, so a request written earlier waits in
+the stream, and it answers in the order written. A whole frame in place of a result, however
+invalid or mismatched, is the Worker's answer to the oldest written request. When that request's
+reply misses its window, it and every request written behind it fail, since none of their answers
+can come first, and the Worker owes each of them a reply. The owner writes nothing until those
+replies arrive, drops each as above, and then resumes; a late reply also settles every reply owed
+before it, since the Worker answers in order. The wait has no upper bound: ending the wire would
+lose every terminal, while holding it keeps them recoverable if the Worker recovers. Viewer hints
+and title notes keep flowing while it waits, any other whole frame settles the oldest reply owed as
+the Worker's answer, and closure, transport failure or lost framing still retire the carrier. A request queued during the wait fails with
 `NotDelivered(TimedOut)` before any byte is written once its window passes, so its requester may
 retry, and it is never written afterwards. The window is the response window from admission, or a
 `Shutdown`'s own budget, and never ends later than one response window after the wait began.
@@ -149,15 +155,46 @@ result: `cleanup_control()` returns `ExchangeWait::Elapsed`, which leaves the Re
 `enqueue_detach()` simply returns. The cleanup's later result is discarded, and each such stop is
 recorded as a `worker-request-failed` with failure `unawaited.timed-out`. A `Shutdown` that
 expires unwritten reopens admission, and a `Handoff` that expires unwritten
-releases its fence; neither retires the carrier. One edge remains: if the Worker's real reply still
-follows an invalid or mismatched frame, the next request has already been written ahead of it, and
-the Worker ends its session on seeing that request.
+releases its fence; neither retires the carrier. A real reply that still follows an invalid or
+mismatched frame echoes a request that already failed, so it is dropped as late, and the Worker
+reads the request written meanwhile as its next one.
+
+## Pipelined node wires
+
+A remote node's Worker sits behind a link with a round trip of tens of milliseconds or more. With
+one request written at a time, every request waited a whole round trip for the answer before it, so
+a 100 ms link carried at most ten requests a second, fewer than a typing burst or the Agent screen
+observation that samples every 50 milliseconds. A node's carrier therefore writes up to four
+requests before their answers. Lanes, admission and dispatch order are unchanged, and the Worker
+still serves the requests one at a time, in the order written, so only the link's round trips
+overlap. The wire to a Worker on this computer has no round trip worth overlapping, so it keeps
+one. Answers that
+complete out of order were rejected: they would need a Worker serving requests at once, which its
+single serving thread and operation kernel exclude.
+
+The window admits any request when it is empty. Behind requests not yet answered it admits only a
+request of at most 64 KiB, and never a `Handoff` or `Shutdown`, which fence or end the generation,
+so each is written alone and nothing is written behind it until it is answered. A request the
+window does not admit keeps its place, and nothing queued behind it goes first. The requests behind
+the oldest wait in the link's buffers while the Worker serves it, and the bound keeps the three
+that may wait there far below what an SSH channel alone buffers, so their writes never wait for the
+Worker to read; a larger request waits for an empty window, when the Worker reads as it is written.
+
+The Worker turns to a request only once it has answered the one before, so the oldest request's
+response window starts at its write into an empty window or at the answer before it. When that
+window passes unanswered, every request written behind it fails with it: the Worker may still carry
+out each once it reaches it, and none can be answered before it. The Worker writes the records of
+its pushed viewers between requests even when the next request is already waiting, so records are
+not held back for as long as requests keep coming.
+
+`formal/tla/WorkerWirePipeline.tla` models this exchange with its claims, mapping and bounds.
 
 ## Drain and tombstone
 
 Owner exit or destruction marks the carrier inactive, settles in-flight from its
 complete-write marker (`Unavailable` before, `PostDeliveryOutcomeUnknown(CarrierStopped)`
-after), then closes the queue and settles every queued and waiter request exactly once with
+after) and every written request still awaiting its answer as
+`PostDeliveryOutcomeUnknown(CarrierStopped)`, then closes the queue and settles every queued and waiter request exactly once with
 `Unavailable`; the in-flight request is never re-settled. `open_handles` reaching zero makes
 `take_next` report `Closed` — but only after `dispatch` has offered every remaining queued
 payload to the wire, so completion-less cleanup detaches still reach the worker at final
@@ -222,7 +259,8 @@ bounded-deque operations; completion sends happen outside it on the drain path.
 ## Ownership accounting
 
 Resident payloads: `high` ≤ 8, `low` ≤ 8, `high_waiters` ≤ one per attachment or grant the
-Worker admitted (see [admission](#admission)), in-flight 1 —
+Worker admitted (see [admission](#admission)), in-flight 1, the written window ≤ 4 on a remote
+node's wire and 1 on this computer's —
 each a `PendingRequest` (encoded frame bytes + typed request + one completion endpoint under
 the `Required`/`Discardable`/`Detached` ownership policy). Per-request result receivers
 live on their producer threads. No whole-process memory bound is claimed here; this enumerates

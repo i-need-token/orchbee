@@ -31,7 +31,7 @@ use crate::{
     agent_service::AgentService,
     local_client_service,
     local_terminal_service::LocalTerminalService,
-    worker_obcn_carrier::create_worker_carrier,
+    worker_obcn_carrier::{create_node_worker_carrier, create_worker_carrier},
     worker_registry::{WorkerAdmission, WorkerRegistry},
 };
 
@@ -412,7 +412,7 @@ fn admit_node(
         cancel_pending_admission(registry, generation);
         return None;
     }
-    let carrier = create_worker_carrier(hello.worker_id(), generation);
+    let carrier = create_node_worker_carrier(hello.worker_id(), generation);
     let Some(registered_owner) =
         WorkerRegistry::register_node_carrier(registry, generation, carrier, false)
     else {

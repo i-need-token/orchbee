@@ -255,9 +255,6 @@ fn a_pushed_viewer_keeps_one_record_outside_until_the_server_shows_it_taken() ->
         [id],
         "the feedback showed the frame taken"
     );
-    // A record that cannot go out yet waits for the next chance.
-    viewers.defer(id);
-    assert_eq!(viewers.take_ready(), [id]);
     assert!(viewers.take_push(id).is_some(), "the bell goes out");
 
     let second = frame(1, 2, epoch)?;

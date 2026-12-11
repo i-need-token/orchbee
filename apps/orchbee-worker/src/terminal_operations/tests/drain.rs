@@ -191,23 +191,23 @@ fn pre_host_request_gets_truthful_empty_reply() -> TestResult {
 }
 
 /// Before any Host exists, a whole frame the Worker cannot decode is answered as unreadable and the
-/// wait goes on to the next request: the absent Host's closed flag ends nothing.
+/// wait goes on to the next request: the absent Host's closed flag ends nothing. The next request
+/// may arrive before the answer is written; it waits, and is read after.
 #[test]
 fn pre_host_unreadable_frame_is_answered_and_the_next_request_arrives() -> TestResult {
     let (server, mut peer) = UnixStream::pair()?;
     peer.set_read_timeout(Some(Duration::from_secs(3)))?;
     let next = CapabilityNodeMessage::AgentDrainRequest(request(13, 0));
     let sent = next.clone();
-    // Like the Server, the peer writes its next request only once the first is answered.
+    // Like the Server on a remote node's wire, the peer writes its next request at once.
     let server_peer = thread::spawn(move || -> Result<CapabilityNodeMessage, String> {
         let mut run = || -> TestResult<CapabilityNodeMessage> {
             let mut unknown =
                 encode_message(&CapabilityNodeMessage::AgentDrainRequest(request(12, 0)))?;
             unknown[8] = 0xfe;
             peer.write_all(&unknown)?;
-            let answer = read_message(&mut peer)?;
             write_message(&mut peer, &sent)?;
-            Ok(answer)
+            Ok(read_message(&mut peer)?)
         };
         run().map_err(|error| error.to_string())
     });

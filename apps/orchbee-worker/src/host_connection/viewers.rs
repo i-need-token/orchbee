@@ -345,16 +345,6 @@ impl HostViewers {
         None
     }
 
-    /// Returns a ready viewer whose record could not go out yet, so the next idle wait sends it.
-    pub(crate) fn defer(&mut self, id: OperationId) {
-        if let Some(viewer) = self.viewers.get_mut(&id.as_bytes())
-            && viewer.outside == Some(Outside::Hint)
-        {
-            viewer.outside = None;
-        }
-        self.note_ready();
-    }
-
     /// A closed viewer also owes its Client a Poll, which is how the Client learns of the close.
     fn note_ready(&mut self) {
         for (id, viewer) in &mut self.viewers {

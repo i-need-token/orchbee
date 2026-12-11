@@ -1,8 +1,10 @@
-//! Owns one Worker wire with bounded priority admission, serialized exchanges, exact response
-//! validation, and explicit queued versus uncertain-delivery failures. A late, invalid, or
-//! mismatched reply fails only its own request; only lost framing or a failed transport ends the
-//! wire. A request is written only while the Worker owes no reply, so after a timeout the wire
-//! waits for the late reply and queued requests fail unwritten once their window passes. Handles
+//! Owns one Worker wire with bounded priority admission, exact response validation, and explicit
+//! queued versus uncertain-delivery failures. The Worker answers in order, so each answer belongs to
+//! the oldest request written and not yet answered: one request at a time on this computer's wire,
+//! and up to four on a remote node's, so link round trips overlap. A late, invalid, or mismatched
+//! reply fails only its own request; only lost framing or a failed transport ends the wire. Nothing
+//! is written while the Worker owes a reply that missed its window, so after a timeout the wire
+//! waits for the late replies and queued requests fail unwritten once their window passes. Handles
 //! submit work without owning the socket, and the carrier does not authorize product operations or
 //! replay effects.
 
@@ -34,6 +36,7 @@ use orchbee_workbench_protocol::PresentationLaunchProgram;
 
 use crate::{terminal_titles::TerminalTitles, viewer_ready::ViewerReadyRoutes};
 
+mod answers;
 mod lifecycle;
 pub(crate) use lifecycle::PendingLifecycleResult;
 #[cfg(any(windows, test))]
@@ -58,6 +61,13 @@ const SHUTDOWN_REPLY_MARGIN: Duration = Duration::from_secs(5);
 // A Worker answers in order, so a reply to an older failed request has almost surely been dropped
 // or will never come; the bound keeps the remembered keys small.
 const ABANDONED_REQUEST_LIMIT: usize = 8;
+/// Requests a remote node's wire holds written before their answers. The Worker still serves them
+/// one at a time, in order; only the link's round trips overlap.
+const NODE_WIRE_WINDOW: usize = 4;
+/// The largest request written behind others. Those behind the oldest wait in the link's buffers
+/// while the Worker serves it, so only small ones go there; a larger one waits for an empty window,
+/// when the Worker reads as it is written.
+const PIPELINED_REQUEST_BYTES: usize = 64 * 1024;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum WorkerOperationRequest {
@@ -143,6 +153,17 @@ impl WorkerOperationRequest {
     /// A handoff holds the admission fence and a shutdown ends the generation, so a failed one
     /// retires the wire; every other failed request ends alone.
     const fn ends_wire_on_failure(&self) -> bool {
+        match self {
+            #[cfg(any(windows, test))]
+            Self::Handoff(_) => true,
+            Self::Shutdown(_) => true,
+            _ => false,
+        }
+    }
+
+    /// A handoff fences admission and a shutdown ends the generation, so each is written into an
+    /// empty window and nothing is written behind it until it is answered.
+    const fn written_alone(&self) -> bool {
         match self {
             #[cfg(any(windows, test))]
             Self::Handoff(_) => true,
@@ -842,6 +863,23 @@ impl PendingRequest {
             (own, held) => own.or(held),
         }
     }
+
+    /// Whether it may be written behind requests not yet answered: a small one that is not written
+    /// alone.
+    fn pipelines(&self) -> bool {
+        !self.request.written_alone() && self.encoded.len() <= PIPELINED_REQUEST_BYTES
+    }
+}
+
+/// How long the Worker has to answer `request` once it is the oldest written: the response window,
+/// or a shutdown's own budget and a margin when that is longer.
+fn response_window(request: &WorkerOperationRequest, response_timeout: Duration) -> Duration {
+    match request {
+        WorkerOperationRequest::Shutdown(request) => response_timeout.max(
+            Duration::from_millis(u64::from(request.budget.milliseconds())) + SHUTDOWN_REPLY_MARGIN,
+        ),
+        _ => response_timeout,
+    }
 }
 
 /// One admitted exchange handed back to the requester: exactly one result
@@ -952,32 +990,51 @@ struct QueueState {
 }
 
 impl QueueState {
-    // Dispatch frees the popped lane slot immediately; the oldest high waiter
-    // then occupies that freed tail slot before any new try-admission can.
-    fn dispatch(&mut self) -> Option<PendingRequest> {
-        let (popped, lane) =
-            if self.consecutive_high < HIGH_LANE_BURST_LIMIT && !self.high.is_empty() {
-                (self.high.pop_front(), RequestLane::High)
-            } else if !self.low.is_empty() {
-                (self.low.pop_front(), RequestLane::Low)
-            } else {
-                (self.high.pop_front(), RequestLane::High)
-            };
-        let Some(pending) = popped else {
-            // Both lanes are empty, and waiters only queue behind a full high lane.
-            return self.idle.take();
-        };
+    /// The lane the next dispatch takes and its request. Waiters only queue behind a full high lane,
+    /// so with both lanes empty the idle lane is next.
+    fn next_lane(&self) -> Option<(RequestLane, &PendingRequest)> {
+        if self.consecutive_high < HIGH_LANE_BURST_LIMIT
+            && let Some(next) = self.high.front()
+        {
+            return Some((RequestLane::High, next));
+        }
+        if let Some(next) = self.low.front() {
+            return Some((RequestLane::Low, next));
+        }
+        if let Some(next) = self.high.front() {
+            return Some((RequestLane::High, next));
+        }
+        self.idle.as_ref().map(|next| (RequestLane::Idle, next))
+    }
+
+    /// Takes the next request in dispatch order if `writable` admits it. One held back keeps its
+    /// place, and nothing queued behind it goes ahead.
+    fn dispatch_if(
+        &mut self,
+        writable: impl FnOnce(&PendingRequest) -> bool,
+    ) -> Option<PendingRequest> {
+        let (lane, next) = self.next_lane()?;
+        if !writable(next) {
+            return None;
+        }
         match lane {
+            // Dispatch frees the popped lane slot immediately; the oldest high waiter
+            // then occupies that freed tail slot before any new try-admission can.
             RequestLane::High => {
+                let pending = self.high.pop_front()?;
                 self.consecutive_high += 1;
                 if let Some(waiter) = self.high_waiters.pop_front() {
                     self.high.push_back(waiter.request);
                     waiter.admitted.store(true, Ordering::Release);
                 }
+                Some(pending)
             }
-            RequestLane::Low | RequestLane::Idle => self.consecutive_high = 0,
+            RequestLane::Low => {
+                self.consecutive_high = 0;
+                self.low.pop_front()
+            }
+            RequestLane::Idle => self.idle.take(),
         }
-        Some(pending)
     }
 
     /// Takes every queued request and admission waiter.
@@ -1202,16 +1259,22 @@ impl CarrierQueue {
         }
     }
 
-    fn take_next(&self, timeout: Duration, dispatched: &mut Option<PendingRequest>) -> TakeNext {
+    /// Dispatches the next request if `writable` admits it. Closed only once nothing is queued.
+    fn take_next(
+        &self,
+        timeout: Duration,
+        writable: impl Fn(&PendingRequest) -> bool,
+        dispatched: &mut Option<PendingRequest>,
+    ) -> TakeNext {
         let deadline = Instant::now().checked_add(timeout);
         let mut state = self.lock();
         loop {
-            if let Some(pending) = state.dispatch() {
+            if let Some(pending) = state.dispatch_if(&writable) {
                 self.publish_change();
                 *dispatched = Some(pending);
                 return TakeNext::Dispatched;
             }
-            if state.closed || state.open_handles == 0 {
+            if (state.closed || state.open_handles == 0) && state.next_lane().is_none() {
                 return TakeNext::Closed;
             }
             let Some(remaining) = deadline
@@ -1351,7 +1414,7 @@ impl CarrierQueue {
 
     #[cfg(test)]
     fn dispatch_next(&self) -> Option<PendingRequest> {
-        let dispatched = self.lock().dispatch();
+        let dispatched = self.lock().dispatch_if(|_next| true);
         if dispatched.is_some() {
             self.publish_change();
         }
@@ -1405,12 +1468,18 @@ impl Drop for WorkerCarrierShutdown {
 
 pub(crate) struct WorkerWireOwner {
     active: Arc<AtomicBool>,
+    /// The request being written, until it is whole.
     in_flight: Option<PendingRequest>,
+    /// Requests written whole and not yet answered, oldest first: the Worker's next answer is the
+    /// oldest one's.
+    window: VecDeque<answers::Written>,
+    /// When the oldest written request's answer is due; `None` while none waits.
+    head_due: Option<Instant>,
     limits: WorkerCarrierLimits,
     queue: Arc<CarrierQueue>,
     viewer_ready: Option<Arc<ViewerReadyRoutes>>,
     titles: Option<TitleNotes>,
-    /// When the request in flight left the queue.
+    /// When the request being written left the queue.
     dispatched: Option<Instant>,
     /// The request completed in the current turn, kept only to state how the wire ended.
     ended_request: Option<wire_end::EndedRequest>,
@@ -1419,9 +1488,9 @@ pub(crate) struct WorkerWireOwner {
     /// Requests that failed while the wire kept serving, oldest first, whose replies may still
     /// come.
     abandoned: VecDeque<AbandonedRequest>,
-    /// The request whose reply missed its window: the Worker still owes it, so nothing is written
-    /// until it arrives.
-    owed: Option<OwedReply>,
+    /// The replies that missed their window: the Worker still owes each, so nothing is written
+    /// until the last of them arrives.
+    owed: Option<answers::OwedReplies>,
 }
 
 /// A request that failed without ending the wire; the Worker may still answer it.
@@ -1429,12 +1498,6 @@ struct AbandonedRequest {
     key: ReplyKey,
     kind: &'static str,
     failed: Instant,
-}
-
-#[derive(Clone, Copy)]
-struct OwedReply {
-    key: ReplyKey,
-    since: Instant,
 }
 
 /// Where this wire's Worker notes title changes: the Session registry, for this generation.
@@ -1448,6 +1511,8 @@ struct WorkerCarrierLimits {
     io_timeout: Duration,
     response_timeout: Duration,
     poll_interval: Duration,
+    /// How many requests may be written before their answers.
+    window: usize,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1469,6 +1534,7 @@ pub(crate) enum FramingBreak {
     Incomplete,
 }
 
+/// The carrier of a Worker on this computer, which answers one request at a time.
 pub(crate) fn create_worker_carrier(worker_id: WorkerId, generation: NonZeroU64) -> WorkerCarrier {
     create_worker_carrier_with_limits(
         worker_id,
@@ -1477,6 +1543,25 @@ pub(crate) fn create_worker_carrier(worker_id: WorkerId, generation: NonZeroU64)
             io_timeout: OPERATION_IO_TIMEOUT,
             response_timeout: WORKER_RESPONSE_BUDGET,
             poll_interval: OWNER_POLL_INTERVAL,
+            window: 1,
+        },
+    )
+}
+
+/// The carrier of a remote node's Worker, whose wire holds several requests written before their
+/// answers, so each link round trip no longer waits for the one before it.
+pub(crate) fn create_node_worker_carrier(
+    worker_id: WorkerId,
+    generation: NonZeroU64,
+) -> WorkerCarrier {
+    create_worker_carrier_with_limits(
+        worker_id,
+        generation,
+        WorkerCarrierLimits {
+            io_timeout: OPERATION_IO_TIMEOUT,
+            response_timeout: WORKER_RESPONSE_BUDGET,
+            poll_interval: OWNER_POLL_INTERVAL,
+            window: NODE_WIRE_WINDOW,
         },
     )
 }
@@ -1492,6 +1577,8 @@ fn create_worker_carrier_with_limits(
         wire_owner: WorkerWireOwner {
             active: Arc::clone(&active),
             in_flight: None,
+            window: VecDeque::new(),
+            head_due: None,
             limits,
             queue: Arc::clone(&queue),
             viewer_ready: None,
@@ -1567,225 +1654,99 @@ impl WorkerWireOwner {
         loop {
             // A request completed in an earlier turn did not end the wire.
             self.ended_request = None;
-            if !self.active.load(Ordering::Acquire) {
+            debug_assert!(self.in_flight.is_none());
+            let active = self.active.load(Ordering::Acquire);
+            // An inactive wire writes nothing more, but the requests it wrote still get their
+            // answers.
+            if !active && self.window.is_empty() {
                 return WorkerWireExit::Shutdown;
             }
-            debug_assert!(self.in_flight.is_none());
-            if let Some(owed) = self.owed {
-                // The Worker reads no request before it has delivered its owed reply, so the wire
-                // only listens until that reply comes; hints and notes keep flowing meanwhile.
+            let interval = if let Some(since) = self.owed.as_ref().map(|owed| owed.since) {
+                // The Worker reads no request before it has delivered the replies it owes, so the
+                // wire only listens until they come; hints and notes keep flowing meanwhile.
                 // Queued cleanup still reaches it afterwards, as at final teardown.
-                let next = self.expire_unwritten(owed.since);
+                let next = self.expire_unwritten(since);
                 if self.queue.is_closed_and_empty() {
                     return WorkerWireExit::Shutdown;
                 }
-                let interval = next.map_or(self.limits.poll_interval, |next| {
+                next.map_or(self.limits.poll_interval, |next| {
                     next.min(self.limits.poll_interval)
-                });
-                if let Err(failure) = self.queue.wait_for_owner_work(stream, interval) {
-                    return WorkerWireExit::Transport(failure);
-                }
-                match self.drain_idle_stream(stream) {
-                    Ok(IdleStreamState::Open) => {}
-                    Ok(IdleStreamState::Closed) => return WorkerWireExit::PeerClosed,
-                    Ok(IdleStreamState::Broken(framing)) => {
-                        return WorkerWireExit::BrokenFraming(framing);
+                })
+            } else {
+                if active {
+                    match self.write_next(stream) {
+                        Ok(Wrote::Request) => continue,
+                        Ok(Wrote::Nothing) => {}
+                        Ok(Wrote::Closed) => return WorkerWireExit::Shutdown,
+                        Err(exit) => return exit,
                     }
-                    Err(failure) => return WorkerWireExit::Transport(failure),
                 }
-                continue;
+                self.head_due.map_or(self.limits.poll_interval, |due| {
+                    due.saturating_duration_since(Instant::now())
+                        .min(self.limits.poll_interval)
+                })
+            };
+            if let Err(failure) = self.queue.wait_for_owner_work(stream, interval) {
+                return self.lose(WireLoss::Transport(failure));
             }
-            match self.queue.take_next(Duration::ZERO, &mut self.in_flight) {
-                TakeNext::Dispatched => {
-                    self.dispatched = Some(Instant::now());
-                    if !self.active.load(Ordering::Acquire) {
-                        self.complete_in_flight(Err(WorkerRequestError::Unavailable));
-                        return WorkerWireExit::Shutdown;
-                    }
-                    match self.drain_idle_stream(stream) {
-                        Ok(IdleStreamState::Open) => {}
-                        Ok(IdleStreamState::Closed) => {
-                            self.complete_in_flight(Err(WorkerRequestError::NotDelivered(
-                                WorkerTransportFailure::Closed,
-                            )));
-                            return WorkerWireExit::PeerClosed;
-                        }
-                        Ok(IdleStreamState::Broken(framing)) => {
-                            self.complete_in_flight(Err(WorkerRequestError::NotDelivered(
-                                WorkerTransportFailure::UnexpectedPeerData,
-                            )));
-                            return WorkerWireExit::BrokenFraming(framing);
-                        }
-                        Err(failure) => {
-                            self.complete_in_flight(Err(WorkerRequestError::NotDelivered(failure)));
-                            return WorkerWireExit::Transport(failure);
-                        }
-                    }
-
-                    if let Err(exit) = self.exchange_in_flight(stream) {
-                        return exit;
-                    }
-                }
-                TakeNext::Idle => {
-                    if let Err(failure) = self
-                        .queue
-                        .wait_for_owner_work(stream, self.limits.poll_interval)
-                    {
-                        return WorkerWireExit::Transport(failure);
-                    }
-                    match self.drain_idle_stream(stream) {
-                        Ok(IdleStreamState::Open) => {}
-                        Ok(IdleStreamState::Closed) => return WorkerWireExit::PeerClosed,
-                        Ok(IdleStreamState::Broken(framing)) => {
-                            return WorkerWireExit::BrokenFraming(framing);
-                        }
-                        Err(failure) => return WorkerWireExit::Transport(failure),
-                    }
-                }
-                TakeNext::Closed => return WorkerWireExit::Shutdown,
+            if let Err(exit) = self.drain_stream(stream) {
+                return exit;
+            }
+            if self.head_due.is_some_and(|due| Instant::now() >= due)
+                && let Err(exit) = self.hold()
+            {
+                return exit;
             }
         }
     }
 
-    /// Writes the request in flight and reads its result. A wire that can still locate its next
-    /// frame keeps serving after a late, invalid, or mismatched reply, which fails only this
-    /// request. The wire ends only on lost framing, a closed or failed transport, a failed handoff
-    /// or shutdown, or a required completion nobody receives.
-    fn exchange_in_flight<Stream>(&mut self, stream: &mut Stream) -> Result<(), WorkerWireExit>
+    /// Writes the next queued request if the window takes it: any request into an empty window,
+    /// and behind requests not yet answered only one that [pipelines](PendingRequest::pipelines),
+    /// never behind a request written alone. A request held back keeps its place in the queue.
+    fn write_next<Stream>(&mut self, stream: &mut Stream) -> Result<Wrote, WorkerWireExit>
     where
         Stream: AsLocalIo + Read + Write,
     {
+        let empty = self.window.is_empty();
+        let behind = self.window.len() < self.limits.window
+            && self
+                .window
+                .back()
+                .is_none_or(|last| !last.pending.request.written_alone());
+        let writable = |next: &PendingRequest| empty || (behind && next.pipelines());
+        match self
+            .queue
+            .take_next(Duration::ZERO, writable, &mut self.in_flight)
+        {
+            TakeNext::Dispatched => {}
+            TakeNext::Idle => return Ok(Wrote::Nothing),
+            TakeNext::Closed if empty => return Ok(Wrote::Closed),
+            TakeNext::Closed => return Ok(Wrote::Nothing),
+        }
+        self.dispatched = Some(Instant::now());
+        if !self.active.load(Ordering::Acquire) {
+            self.complete_in_flight(Err(WorkerRequestError::Unavailable));
+            return if empty {
+                Err(WorkerWireExit::Shutdown)
+            } else {
+                Ok(Wrote::Nothing)
+            };
+        }
+        // Frames the Worker sent first are settled before the request is written, so one that
+        // breaks the framing fails it unwritten.
+        self.drain_stream(stream)?;
         self.write_in_flight(stream)?;
         let pending = self
             .in_flight
-            .as_ref()
-            .unwrap_or_else(|| unreachable!("wire exchange requires one in-flight request"));
+            .take()
+            .unwrap_or_else(|| unreachable!("a written request was in flight"));
         pending.complete_write.store(true, Ordering::Release);
-        let key = ReplyKey::of(&pending.request);
-        let generation_scoped = pending.request.ends_wire_on_failure();
-
-        let response_window = match &pending.request {
-            WorkerOperationRequest::Shutdown(request) => self.limits.response_timeout.max(
-                Duration::from_millis(u64::from(request.budget.milliseconds()))
-                    + SHUTDOWN_REPLY_MARGIN,
-            ),
-            _ => self.limits.response_timeout,
-        };
-        let response_deadline = match Instant::now().checked_add(response_window) {
-            Some(deadline) => deadline,
-            None => {
-                self.complete_in_flight(Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
-                    WorkerResponseFailure::Io(io::ErrorKind::InvalidInput),
-                )));
-                return Err(WorkerWireExit::RequestFailed);
-            }
-        };
-        // A hint written just before the Worker read this request can still precede its result,
-        // and so can a late reply to a request that already failed.
-        let (response, consumed, exit) = loop {
-            match read_frame(stream, response_deadline, self.limits.io_timeout) {
-                Ok(Ok(CapabilityNodeMessage::TerminalViewerRecordReady(hint))) => {
-                    deliver_hint(self.viewer_ready.as_deref(), hint);
-                }
-                Ok(Ok(CapabilityNodeMessage::TerminalViewerRecordPushed(push))) => {
-                    deliver_push(self.viewer_ready.as_deref(), push);
-                }
-                Ok(Ok(CapabilityNodeMessage::TerminalTitlesChanged(note))) => {
-                    deliver_note(self.titles.as_ref(), note);
-                }
-                Ok(Ok(message)) => {
-                    if self.drop_late_reply(&message).is_some() {
-                        continue;
-                    }
-                    // A Worker that could not decode this request answers it by position: this
-                    // request is the only one it has not answered.
-                    let unreadable =
-                        matches!(message, CapabilityNodeMessage::WorkerRequestUnreadable);
-                    let consumed = unreadable || key.answered_by(&message);
-                    // A decline that echoes this request, or an unreadable answer, is a known
-                    // answer: the Worker did nothing for it. A decline that echoes another request
-                    // is a mismatched reply.
-                    if unreadable
-                        || matches!(message, CapabilityNodeMessage::WorkerRequestDeclined(_))
-                    {
-                        let response = if consumed {
-                            Err(WorkerRequestError::Declined)
-                        } else {
-                            Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
-                                WorkerResponseFailure::MismatchedCorrelation,
-                            ))
-                        };
-                        break (response, consumed, None);
-                    }
-                    let pending = self.in_flight.as_ref().unwrap_or_else(|| {
-                        unreachable!("result validation requires one in-flight request")
-                    });
-                    let response = validate_response(&pending.request, message)
-                        .map_err(WorkerRequestError::PostDeliveryOutcomeUnknown);
-                    break (response, consumed, None);
-                }
-                Ok(Err(error)) => {
-                    break (
-                        unknown(WorkerResponseFailure::InvalidFrame(error)),
-                        false,
-                        None,
-                    );
-                }
-                Err(FrameEnd::Silent) => {
-                    break (unknown(WorkerResponseFailure::TimedOut), false, None);
-                }
-                Err(FrameEnd::Closed) => {
-                    let exit = Some(WorkerWireExit::RequestFailed);
-                    break (unknown(WorkerResponseFailure::Disconnected), false, exit);
-                }
-                Err(FrameEnd::Io(kind)) => {
-                    let exit = Some(WorkerWireExit::RequestFailed);
-                    break (unknown(WorkerResponseFailure::Io(kind)), false, exit);
-                }
-                Err(FrameEnd::Broken(framing)) => {
-                    let failure = match framing {
-                        FramingBreak::Header(error) => WorkerResponseFailure::InvalidFrame(error),
-                        FramingBreak::Incomplete => WorkerResponseFailure::TimedOut,
-                    };
-                    break (
-                        unknown(failure),
-                        false,
-                        Some(WorkerWireExit::BrokenFraming(framing)),
-                    );
-                }
-            }
-        };
-        // Only silence leaves the reply owed; any frame the Worker sent was its answer.
-        let unanswered = exit.is_none()
-            && matches!(
-                response,
-                Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
-                    WorkerResponseFailure::TimedOut
-                ))
-            );
-        let failed = response.is_err();
-        let delivered = self.complete_in_flight(response);
-        if let Some(exit) = exit {
-            return Err(exit);
+        let written = answers::Written::new(pending, self.dispatched.take());
+        self.window.push_back(written);
+        if self.window.len() == 1 {
+            self.time_head(Instant::now());
         }
-        // A handoff fence or a shutdown belongs to this generation; its failure retires it.
-        if !delivered || (failed && generation_scoped) {
-            return Err(WorkerWireExit::RequestFailed);
-        }
-        if failed && let Some(ended) = self.ended_request {
-            ended.record_contained();
-            // A reply that echoed this request was this request's answer; any other may still be
-            // on its way.
-            if !consumed {
-                self.abandon(key, ended.kind);
-            }
-        }
-        if unanswered {
-            let since = Instant::now();
-            self.owed = Some(OwedReply { key, since });
-            self.queue.set_held(Some(since));
-        }
-        Ok(())
+        Ok(Wrote::Request)
     }
 
     /// Writes the request in flight whole within one I/O window, which every whole frame the Worker
@@ -1800,7 +1761,7 @@ impl WorkerWireOwner {
             &mut self
                 .in_flight
                 .as_mut()
-                .unwrap_or_else(|| unreachable!("wire exchange requires one in-flight request"))
+                .unwrap_or_else(|| unreachable!("a write requires one request in flight"))
                 .encoded,
         );
         let mut offset = 0;
@@ -1825,63 +1786,22 @@ impl WorkerWireOwner {
                     },
                 },
             };
-            let failure = match wrote {
-                Ok(false) => continue,
-                Ok(true) => match self.drain_idle_stream(stream) {
-                    Ok(IdleStreamState::Open) => {
-                        deadline = Instant::now().checked_add(self.limits.io_timeout);
-                        continue;
-                    }
-                    Ok(IdleStreamState::Closed) => {
-                        self.complete_in_flight(Err(WorkerRequestError::NotDelivered(
-                            WorkerTransportFailure::Closed,
-                        )));
-                        return Err(WorkerWireExit::PeerClosed);
-                    }
-                    Ok(IdleStreamState::Broken(framing)) => {
-                        self.complete_in_flight(Err(WorkerRequestError::NotDelivered(
-                            WorkerTransportFailure::UnexpectedPeerData,
-                        )));
-                        return Err(WorkerWireExit::BrokenFraming(framing));
-                    }
-                    Err(failure) => failure,
-                },
-                Err(failure) => failure,
-            };
-            self.complete_in_flight(Err(WorkerRequestError::NotDelivered(failure)));
-            return Err(WorkerWireExit::RequestFailed);
+            match wrote {
+                Ok(false) => {}
+                Ok(true) => {
+                    self.drain_stream(stream)?;
+                    deadline = Instant::now().checked_add(self.limits.io_timeout);
+                }
+                // A partial frame leaves the stream out of step, so the wire ends, and this request
+                // is the one that ended it.
+                Err(failure) => {
+                    self.fail_window(WireLoss::Transport(failure).unanswered());
+                    self.complete_in_flight(Err(WorkerRequestError::NotDelivered(failure)));
+                    return Err(WorkerWireExit::RequestFailed);
+                }
+            }
         }
         Ok(())
-    }
-
-    /// Drops a reply to a request that already failed, recording how late it came, so it never
-    /// stands in for another request's result. Returns the request it answered. An unreadable
-    /// answer echoes no request; by position it answers the reply owed, and no other.
-    fn drop_late_reply(&mut self, message: &CapabilityNodeMessage) -> Option<ReplyKey> {
-        let index = if matches!(message, CapabilityNodeMessage::WorkerRequestUnreadable) {
-            let owed = self.owed?;
-            self.abandoned
-                .iter()
-                .position(|abandoned| abandoned.key == owed.key)?
-        } else {
-            self.abandoned
-                .iter()
-                .position(|abandoned| abandoned.key.answered_by(message))?
-        };
-        let abandoned = self.abandoned.remove(index)?;
-        crate::fault_records::worker_reply_dropped(
-            crate::fault_records::DroppedReply::Late(abandoned.failed.elapsed()),
-            abandoned.kind,
-            "none",
-        );
-        Some(abandoned.key)
-    }
-
-    /// The Worker has answered the reply it owed, so writing may resume.
-    fn end_hold(&mut self) {
-        if self.owed.take().is_some() {
-            self.queue.set_held(None);
-        }
     }
 
     /// While a reply is owed, fails each queued request whose deadline has passed before it is
@@ -1919,97 +1839,76 @@ impl WorkerWireOwner {
         next.map(|next| next.saturating_duration_since(now))
     }
 
-    fn abandon(&mut self, key: ReplyKey, kind: &'static str) {
-        if self.abandoned.len() >= ABANDONED_REQUEST_LIMIT {
-            self.abandoned.pop_front();
-        }
-        self.abandoned.push_back(AbandonedRequest {
-            key,
-            kind,
-            failed: Instant::now(),
-        });
-    }
-
-    /// Between requests a Worker may only hint or note. Any other whole frame, a late reply among
-    /// them, is dropped and recorded; only lost framing or a closed or failed transport ends the
-    /// wire. The Worker sends nothing else while it owes a reply, so the owed reply, or any other
-    /// frame in its place, settles that debt.
-    fn drain_idle_stream<Stream>(
-        &mut self,
-        stream: &mut Stream,
-    ) -> Result<IdleStreamState, WorkerTransportFailure>
+    /// Reads every whole frame the Worker has sent, without waiting for one to begin, and settles
+    /// each in order. A frame that has begun has its I/O window to finish, and while a request
+    /// waits for its answer at least until that answer is due: a reply that starts late is late,
+    /// not broken. Only bytes that do not begin a frame, a frame that stops arriving, or a closed
+    /// or failed transport end the wire.
+    fn drain_stream<Stream>(&mut self, stream: &mut Stream) -> Result<(), WorkerWireExit>
     where
         Stream: AsLocalIo + Read,
     {
         let mut byte = [0_u8; 1];
         loop {
-            match stream.read(&mut byte) {
-                Ok(0) => return Ok(IdleStreamState::Closed),
+            let loss = match stream.read(&mut byte) {
+                Ok(0) => WireLoss::Closed,
                 Ok(_) if byte[0] != FRAME_MAGIC[0] => {
-                    return Ok(IdleStreamState::Broken(FramingBreak::Header(
-                        ProtocolError::InvalidMagic,
-                    )));
+                    WireLoss::Broken(FramingBreak::Header(ProtocolError::InvalidMagic))
                 }
                 Ok(_) => {
                     let Some(deadline) = Instant::now().checked_add(self.limits.io_timeout) else {
-                        return Err(WorkerTransportFailure::Io(io::ErrorKind::InvalidInput));
+                        return Err(self.lose(WireLoss::Transport(WorkerTransportFailure::Io(
+                            io::ErrorKind::InvalidInput,
+                        ))));
                     };
-                    let mut reader = FrameReader {
+                    let mut reader = DeadlineReader {
+                        deadline: self.head_due.map_or(deadline, |due| deadline.max(due)),
                         stream: &mut *stream,
-                        first_byte: deadline,
-                        frame_timeout: self.limits.io_timeout,
-                        deadline: Some(deadline),
                     };
                     let read = read_framed_message(&mut (&byte[..]).chain(&mut reader));
-                    match classify_frame_read(read, true) {
-                        Ok(Ok(CapabilityNodeMessage::TerminalViewerRecordReady(hint))) => {
-                            deliver_hint(self.viewer_ready.as_deref(), hint);
+                    match classify_frame_read(read) {
+                        Ok(frame) => {
+                            self.settle_frame(frame)?;
+                            continue;
                         }
-                        Ok(Ok(CapabilityNodeMessage::TerminalViewerRecordPushed(push))) => {
-                            deliver_push(self.viewer_ready.as_deref(), push);
+                        Err(FrameEnd::Broken(framing)) => WireLoss::Broken(framing),
+                        Err(FrameEnd::Closed) => WireLoss::Closed,
+                        Err(FrameEnd::Io(kind)) => {
+                            WireLoss::Transport(WorkerTransportFailure::Io(kind))
                         }
-                        Ok(Ok(CapabilityNodeMessage::TerminalTitlesChanged(note))) => {
-                            deliver_note(self.titles.as_ref(), note);
-                        }
-                        Ok(Ok(message)) => match self.drop_late_reply(&message) {
-                            Some(key) => {
-                                if self.owed.is_some_and(|owed| owed.key == key) {
-                                    self.end_hold();
-                                }
-                            }
-                            None => {
-                                crate::fault_records::worker_reply_dropped(
-                                    crate::fault_records::DroppedReply::Unmatched,
-                                    "none",
-                                    "none",
-                                );
-                                self.end_hold();
-                            }
-                        },
-                        Ok(Err(error)) => {
-                            crate::fault_records::worker_reply_dropped(
-                                crate::fault_records::DroppedReply::Invalid,
-                                "none",
-                                wire_end::protocol_error(error),
-                            );
-                            self.end_hold();
-                        }
-                        Err(FrameEnd::Silent) => {
-                            return Ok(IdleStreamState::Broken(FramingBreak::Incomplete));
-                        }
-                        Err(FrameEnd::Broken(framing)) => {
-                            return Ok(IdleStreamState::Broken(framing));
-                        }
-                        Err(FrameEnd::Closed) => return Ok(IdleStreamState::Closed),
-                        Err(FrameEnd::Io(kind)) => return Err(WorkerTransportFailure::Io(kind)),
                     }
                 }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    return Ok(IdleStreamState::Open);
-                }
-                Err(error) => return Err(classify_transport_error(&error)),
-            }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(()),
+                Err(error) => WireLoss::Transport(classify_transport_error(&error)),
+            };
+            return Err(self.lose(loss));
+        }
+    }
+
+    /// Ends the wire on `loss`: the request being written was never delivered, and each request
+    /// written and not yet answered has an unknown outcome.
+    fn lose(&mut self, loss: WireLoss) -> WorkerWireExit {
+        let answering = !self.window.is_empty();
+        if self.in_flight.is_some() {
+            self.complete_in_flight(Err(WorkerRequestError::NotDelivered(loss.unwritten())));
+        }
+        self.fail_window(loss.unanswered());
+        loss.exit(answering)
+    }
+
+    /// Fails every request written and not yet answered with the same unknown outcome, in the
+    /// order written, keeping the oldest as the one whose completion ended the wire.
+    fn fail_window(&mut self, failure: WorkerResponseFailure) {
+        let mut oldest = None;
+        while let Some(written) = self.window.pop_front() {
+            let (pending, dispatched) = written.into_parts();
+            self.complete(pending, dispatched, unknown(failure));
+            oldest = oldest.or(self.ended_request);
+        }
+        self.head_due = None;
+        if oldest.is_some() {
+            self.ended_request = oldest;
         }
     }
 
@@ -2021,6 +1920,16 @@ impl WorkerWireOwner {
             .in_flight
             .take()
             .unwrap_or_else(|| unreachable!("completion requires one in-flight request"));
+        let dispatched = self.dispatched.take();
+        self.complete(pending, dispatched, result)
+    }
+
+    fn complete(
+        &mut self,
+        pending: PendingRequest,
+        dispatched: Option<Instant>,
+        result: Result<WorkerOperationResult, WorkerRequestError>,
+    ) -> bool {
         #[cfg(any(windows, test))]
         if let WorkerOperationRequest::Handoff(request) = pending.request {
             self.queue.complete_handoff(request, &result);
@@ -2039,9 +1948,7 @@ impl WorkerWireOwner {
             kind,
             failure,
             delivered,
-            elapsed: self
-                .dispatched
-                .map_or(Duration::ZERO, |dispatched| dispatched.elapsed()),
+            elapsed: dispatched.map_or(Duration::ZERO, |dispatched| dispatched.elapsed()),
         });
         delivered
     }
@@ -2069,7 +1976,70 @@ impl Drop for WorkerWireOwner {
             };
             let _completion_delivered = send_completion(pending, result);
         }
+        // Each was written whole, so the Worker may still carry it out.
+        for written in self.window.drain(..) {
+            let (pending, _dispatched) = written.into_parts();
+            let _completion_delivered = send_completion(
+                pending,
+                Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
+                    WorkerResponseFailure::CarrierStopped,
+                )),
+            );
+        }
         self.drain_unavailable();
+    }
+}
+
+/// What one turn of the wire owner wrote.
+enum Wrote {
+    Request,
+    Nothing,
+    /// The queue is closed and empty, and nothing waits for an answer.
+    Closed,
+}
+
+/// How the wire was lost while the owner waited, read, or wrote.
+#[derive(Clone, Copy)]
+enum WireLoss {
+    Closed,
+    Broken(FramingBreak),
+    Transport(WorkerTransportFailure),
+}
+
+impl WireLoss {
+    /// The failure of a request written whole and not yet answered.
+    const fn unanswered(self) -> WorkerResponseFailure {
+        match self {
+            Self::Closed | Self::Transport(WorkerTransportFailure::Closed) => {
+                WorkerResponseFailure::Disconnected
+            }
+            Self::Broken(FramingBreak::Header(error)) => WorkerResponseFailure::InvalidFrame(error),
+            Self::Broken(FramingBreak::Incomplete)
+            | Self::Transport(WorkerTransportFailure::TimedOut) => WorkerResponseFailure::TimedOut,
+            Self::Transport(WorkerTransportFailure::Io(kind)) => WorkerResponseFailure::Io(kind),
+            Self::Transport(WorkerTransportFailure::UnexpectedPeerData) => {
+                WorkerResponseFailure::Io(io::ErrorKind::InvalidData)
+            }
+        }
+    }
+
+    /// The failure of a request not yet written whole.
+    const fn unwritten(self) -> WorkerTransportFailure {
+        match self {
+            Self::Closed => WorkerTransportFailure::Closed,
+            Self::Broken(_) => WorkerTransportFailure::UnexpectedPeerData,
+            Self::Transport(failure) => failure,
+        }
+    }
+
+    /// How the wire ended: a request awaiting its answer failed with it, unless the framing broke.
+    const fn exit(self, answering: bool) -> WorkerWireExit {
+        match (self, answering) {
+            (Self::Broken(framing), _) => WorkerWireExit::BrokenFraming(framing),
+            (Self::Closed | Self::Transport(_), true) => WorkerWireExit::RequestFailed,
+            (Self::Closed, false) => WorkerWireExit::PeerClosed,
+            (Self::Transport(failure), false) => WorkerWireExit::Transport(failure),
+        }
     }
 }
 
@@ -2186,93 +2156,28 @@ fn remaining_until(deadline: Instant) -> io::Result<Duration> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::TimedOut, "Worker carrier deadline elapsed"))
 }
 
-/// Reads one frame, waiting for its first byte until `first_byte`. Once a frame starts it may take
-/// `frame_timeout` to complete even past that deadline: a reply that starts late is late, not
-/// broken.
-struct FrameReader<'a, Stream> {
-    stream: &'a mut Stream,
-    first_byte: Instant,
-    frame_timeout: Duration,
-    /// The deadline for the rest of the frame, set when its first byte arrives.
-    deadline: Option<Instant>,
-}
-
-impl<Stream> Read for FrameReader<'_, Stream>
-where
-    Stream: AsLocalIo + Read,
-{
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        let read = DeadlineReader {
-            deadline: self.deadline.unwrap_or(self.first_byte),
-            stream: &mut *self.stream,
-        }
-        .read(buffer)?;
-        if read > 0 && self.deadline.is_none() {
-            self.deadline = Some(
-                Instant::now()
-                    .checked_add(self.frame_timeout)
-                    .map_or(self.first_byte, |end| end.max(self.first_byte)),
-            );
-        }
-        Ok(read)
-    }
-}
-
-/// One frame read from the Worker, classified by what it leaves of the wire. A whole frame may
-/// still hold invalid content, but the next frame is located.
-type FrameRead = Result<Result<CapabilityNodeMessage, ProtocolError>, FrameEnd>;
-
-/// Why no whole frame was read.
+/// Why a frame that began was not read whole.
 enum FrameEnd {
-    /// No byte arrived before the deadline; the wire is intact.
-    Silent,
     Closed,
     Broken(FramingBreak),
     Io(io::ErrorKind),
 }
 
-fn read_frame<Stream>(
-    stream: &mut Stream,
-    first_byte: Instant,
-    frame_timeout: Duration,
-) -> FrameRead
-where
-    Stream: AsLocalIo + Read,
-{
-    let mut reader = FrameReader {
-        stream,
-        first_byte,
-        frame_timeout,
-        deadline: None,
-    };
-    let read = read_framed_message(&mut reader);
-    classify_frame_read(read, reader.deadline.is_some())
-}
-
+/// Classifies one frame read that began with its first byte. A whole frame may still hold invalid
+/// content, but the next frame is located; a frame that stops arriving loses the boundary.
 fn classify_frame_read(
     read: Result<Result<CapabilityNodeMessage, ProtocolError>, ReadMessageError>,
-    started: bool,
-) -> FrameRead {
+) -> Result<Result<CapabilityNodeMessage, ProtocolError>, FrameEnd> {
     read.map_err(|error| match error {
         ReadMessageError::Protocol(error) => FrameEnd::Broken(FramingBreak::Header(error)),
         ReadMessageError::Io(error) => match classify_transport_error(&error) {
-            WorkerTransportFailure::TimedOut if started => {
-                FrameEnd::Broken(FramingBreak::Incomplete)
-            }
-            WorkerTransportFailure::TimedOut => FrameEnd::Silent,
+            WorkerTransportFailure::TimedOut => FrameEnd::Broken(FramingBreak::Incomplete),
             WorkerTransportFailure::Closed => FrameEnd::Closed,
             WorkerTransportFailure::UnexpectedPeerData | WorkerTransportFailure::Io(_) => {
                 FrameEnd::Io(error.kind())
             }
         },
     })
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum IdleStreamState {
-    Open,
-    Closed,
-    Broken(FramingBreak),
 }
 
 fn deliver_hint(routes: Option<&ViewerReadyRoutes>, hint: TerminalViewerRecordReady) {

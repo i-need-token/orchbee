@@ -638,11 +638,14 @@ A viewer attached with pushed delivery, which the Server asks for on a remote no
 record itself in the hint's place, as `TerminalViewerRecordPushed`, taken as its Poll would take
 it. The viewer then holds that record outside until the Server shows it taken: a frame's feedback,
 a pause that abandons the frame, or a Poll; a Poll's own record is outside in turn, so one record
-at most is ever outside. Pushes follow the hints and the title note in the same idle wait and stop
-once the Server's next request is readable; the rest go out in the next idle wait. A pushed record
-races that request, so the request's arrival is no error: the record is written whole within its
-own record bound while every Host is still read, and the request's bound starts at its first
-readable byte. A closed or moved viewer is hinted instead, since only its Poll tells the Client.
+at most is ever outside. Pushes follow the hints and the title note at each boundary between
+requests, one record for each ready viewer, even when the Server's next request is already
+waiting: on a remote node's wire the Server writes requests ahead, and stopping for one would hold
+records back for as long as requests keep coming. Each record is written whole within its own
+record bound while every Host is still read, and a request that arrives meanwhile waits for it.
+These records count against that request's bound, which starts at its first readable byte or, for
+a request already waiting, at the boundary. A closed or moved viewer is hinted instead, since only
+its Poll tells the Client.
 
 Beside the frame record slot, each viewer keeps a bounded four-deep FIFO of complete opaque viewer
 events counted in the same retained-byte budget. It carries kind-53 `HistoryChanged` plus the
@@ -1069,13 +1072,13 @@ inventory, or VT state is added. Valid lifecycle and metadata events are drained
 including before handoff and between a command write and its exact response. They cannot complete
 an operation and consume the same Host deadline.
 
-| Boundary         | Runtime refinement and evidence obligation                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Before handoff   | Check both peers without consuming Server bytes. Observed Server loss or unexpected Server data closes both links and abandons the pending operation. Host loss or lost Host framing closes Host and records the kernel's exact pre-handoff failure (or expired-lease rejection); other unsolicited Host data is contained as on any connection. Preparation and invalid budgets send nothing. |
-| Handoff          | Call `begin_host_handoff` once with the retained immutable handshake epoch and freshly sampled lease clock. Its `ResultReady` branch sends nothing and preserves the exact cached lease rejection. Only `HandedOff` permits the first write.                                                                                                                                                   |
-| Response         | Require exact protocol, mandatory control encoding, Response role, command correlation, and handoff epoch before decoding the operation-specific success or generic `TypedFailure`. The existing mapper validates payload identity and geometry. Generic failure maps only to `HostReportedFailure`.                                                                                           |
-| Uncertainty      | Any write/read/timeout failure after handoff records the kernel's exact unknown result and shuts down Host. An intact answer that does not settle the operation records it, caches the same unknown result, and keeps Host open. Observed Server loss closes both links; no command is resent.                                                                                                 |
-| Result ownership | Success and every classified failure remain in the kernel slot. The caller must deliver or abandon that result and honor `HostClosed`/`ServerClosed`; this adapter never drains the slot or claims OBCN delivery.                                                                                                                                                                              |
+| Boundary         | Runtime refinement and evidence obligation                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before handoff   | Check both peers without consuming Server bytes. Observed Server loss closes both links and abandons the pending operation; the Server's next request, which it may write before this one is answered, waits unread. Host loss or lost Host framing closes Host and records the kernel's exact pre-handoff failure (or expired-lease rejection); other unsolicited Host data is contained as on any connection. Preparation and invalid budgets send nothing. |
+| Handoff          | Call `begin_host_handoff` once with the retained immutable handshake epoch and freshly sampled lease clock. Its `ResultReady` branch sends nothing and preserves the exact cached lease rejection. Only `HandedOff` permits the first write.                                                                                                                                                                                                                  |
+| Response         | Require exact protocol, mandatory control encoding, Response role, command correlation, and handoff epoch before decoding the operation-specific success or generic `TypedFailure`. The existing mapper validates payload identity and geometry. Generic failure maps only to `HostReportedFailure`.                                                                                                                                                          |
+| Uncertainty      | Any write/read/timeout failure after handoff records the kernel's exact unknown result and shuts down Host. An intact answer that does not settle the operation records it, caches the same unknown result, and keeps Host open. Observed Server loss closes both links; no command is resent.                                                                                                                                                                |
+| Result ownership | Success and every classified failure remain in the kernel slot. The caller must deliver or abandon that result and honor `HostClosed`/`ServerClosed`; this adapter never drains the slot or claims OBCN delivery.                                                                                                                                                                                                                                             |
 
 A Launch that carried earlier output stages it first, in the same exchange and before handoff:
 the request loop takes the output from the OBCN launch before kernel admission, so the kernel never
@@ -1125,7 +1128,9 @@ resolves native launch inputs. Neither child gains Server placement authority or
 
 The refinement is `idle -> bounded request read -> kernel admission -> optional preparation and
 Host exchange -> bounded exact result delivery -> idle`. A cached replay or rejection skips
-preparation and Host I/O. No next request is admitted until result delivery completes. A whole,
+preparation and Host I/O. No next request is admitted until result delivery completes. On a remote
+node's wire the Server writes up to three requests behind one not yet answered; they wait unread in
+the stream, and the Worker answers each in order. A whole,
 well-formed request this Worker does not serve, on its platform or before its first Launch, or one
 it refuses before any effect, gets a
 [decline](../../crates/capability-node-protocol/README.md#declined-requests) that echoes it, one
@@ -1153,17 +1158,15 @@ taking of its result stay fatal: every dispatched path settles the slot before i
 is serialized, and Host events never touch the kernel, so a failure there is the Worker's own broken
 invariant, not a peer's. A whole frame the Worker cannot decode, such as a request kind newer
 than this Worker, an unknown tag, a malformed value or a trailing byte, keeps the frame boundary:
-the Worker answers it with `WorkerRequestUnreadable`, which the Server matches to its one
-outstanding request and reads as a decline, writes a `server-unexpected` record and serves on. A
-header whose magic, version or length cannot locate the next frame, and a frame that stops
-arriving within its budget, still close the attachment: each loses the frame boundary, so the next
-frames cannot be trusted either. Bytes the Server writes while a result is being delivered close it
-too, since this carrier admits one request at a time and the Worker cannot read a frame in the
-middle of writing one. The codec bounds OBCN
-payload allocation to 8 KiB. Idle waits have no timeout; once the first byte
-of a record is readable, all its fragments share one hard two-second monotonic budget from that
-moment, readiness hints the Worker was writing then included. Result writes also share one
-two-second budget. Both waits observe Host loss. Host loss during result delivery preserves that
+the Worker answers it with `WorkerRequestUnreadable`, which the Server matches to the oldest
+request it has not had answered and reads as a decline, writes a `server-unexpected` record and
+serves on. A header whose magic, version or length cannot locate the next frame, and a frame that
+stops arriving within its budget, still close the attachment: each loses the frame boundary, so the
+next frames cannot be trusted either. Bytes the Server writes while a result is being delivered are
+its next request, read once the result is whole. The codec bounds OBCN
+payload allocation to 8 KiB. Idle waits have no timeout; once a record is readable and the hints
+and pushed records of the boundary are out, all its fragments share one hard two-second monotonic
+budget. Result writes also share one two-second budget. Both waits observe Host loss. Host loss during result delivery preserves that
 bounded delivery attempt, then ends the Worker; Server loss abandons delivery and closes Host.
 These paths, like a Host exchange past its bound or a lost Host stream, end only the Worker: the
 Host and its terminals keep running, and the managed Server's replacement Worker takes them over
@@ -1172,8 +1175,9 @@ through [adoption](#replacement-adoption).
 A Host that answers slowly is waited for; only one that stays silent past a hard bound is lost.
 Each Host exchange, its request written and its answer read, ends within ten seconds. The request
 bound is a start limit: an exchange of one Server request starts only if its whole ten seconds end
-within fifteen seconds of the moment the request's first bytes became readable, so none starts
-later than five seconds in, and one that has started keeps its whole bound. With the two-second
+within fifteen seconds of the moment the request's first bytes became readable, or, for a request
+that arrived while an earlier one was served, of the boundary where the Worker turned to it, so
+none starts later than five seconds in, and one that has started keeps its whole bound. With the two-second
 result write, the reply leaves by seventeen seconds, three seconds inside the Server carrier's
 twenty-second result wait. Work that no longer fits is never sent and never counts against the
 Host; the request gets the answer below, which neither the Worker nor the Server retries. Unless
@@ -1300,8 +1304,8 @@ retained Host inventory.
 Process witnesses in `tests/process/terminal_operations.rs` cover real Worker and Zig Host deferred
 Create, Start, immediate Create, exact replay, and both retained terminals after Server/Worker loss;
 a fake Host checks omitted/explicit cwd, launch environment, profile, and independent identities.
-Further partitions cover authorization rejection with no command, wrong-direction/oversized/partial/
-pipelined OBCN, and exact result delivery after Host closes immediately after its response. The
+Further partitions cover authorization rejection with no command, wrong-direction/oversized/partial
+OBCN, and exact result delivery after Host closes immediately after its response. The
 Host bounds have unit witnesses with injected bounds, so none waits ten seconds:
 `src/host_connection/tests/host_pacing.rs` covers a drain resumed after its deadline, a busy Host,
 a Host that pauses mid-record and a partial event continued by the next read, and a late event,

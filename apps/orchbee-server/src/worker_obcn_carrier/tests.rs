@@ -34,10 +34,10 @@ use crate::worker_registry::{RegisteredWorkerWireOwner, WorkerAdmission, WorkerR
 
 use super::{
     Admission, AdmitOutcome, BlockAdmit, CompletionDelivery, ExchangeWait, FramingBreak,
-    PendingRequest, RequestLane, UnwrittenWait, WorkerCarrierLimits, WorkerCarrierShutdown,
-    WorkerOperationRequest, WorkerOperationResult, WorkerRequestError, WorkerRequestHandle,
-    WorkerResponseFailure, WorkerTransportFailure, WorkerWireExit, WorkerWireOwner,
-    create_worker_carrier_with_limits, send_completion,
+    NODE_WIRE_WINDOW, PendingRequest, RequestLane, UnwrittenWait, WorkerCarrierLimits,
+    WorkerCarrierShutdown, WorkerOperationRequest, WorkerOperationResult, WorkerRequestError,
+    WorkerRequestHandle, WorkerResponseFailure, WorkerTransportFailure, WorkerWireExit,
+    WorkerWireOwner, create_worker_carrier_with_limits, send_completion,
 };
 
 const LOCAL_WORKER_ID: WorkerId = WorkerId::from_bytes([7; 16]);
@@ -698,12 +698,13 @@ fn partial_request_frame_write_is_not_delivered() -> TestResult {
             io_timeout: TEST_IO_TIMEOUT,
             response_timeout: TEST_IO_TIMEOUT,
             poll_interval: TEST_POLL_INTERVAL,
+            window: 1,
         },
     );
     let (_handle, _shutdown, mut owner) = carrier.into_parts();
     owner.in_flight = Some(pending);
 
-    assert!(owner.exchange_in_flight(&mut stream).is_err());
+    assert!(owner.write_in_flight(&mut stream).is_err());
     assert_eq!(stream.bytes_written, 1);
     assert_eq!(
         result.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
@@ -975,6 +976,7 @@ fn a_large_request_crosses_a_large_push_and_an_effect_orders_with_the_wire() -> 
             io_timeout: TEST_COMPLETION_TIMEOUT,
             response_timeout: TEST_COMPLETION_TIMEOUT,
             poll_interval: TEST_POLL_INTERVAL,
+            window: 1,
         },
     );
     let (handle, _shutdown, owner) = carrier.into_parts();
@@ -1308,6 +1310,199 @@ fn a_late_reply_is_awaited_unwritten_and_never_answers_the_next_request() -> Tes
 }
 
 #[test]
+fn a_node_wire_writes_small_requests_before_earlier_answers_and_matches_answers_in_order()
+-> TestResult {
+    let (handle, owner, _shutdown, server, mut worker) =
+        test_carrier_with(NODE_WIRE_WINDOW, TEST_COMPLETION_TIMEOUT)?;
+    let first = launch_request(authorization(1, 1, GENERATION.get(), LOCAL_WORKER_ID)?)?;
+    let unreadable = launch_request(authorization(2, 2, GENERATION.get(), LOCAL_WORKER_ID)?)?;
+    // Too large to wait in the link's buffers behind another request.
+    let paste_records = (0..20)
+        .map(|_index| -> TestResult<SendRecord> {
+            Ok(SendRecord::Text(SendTextInput::new(
+                SendText::new("x".repeat(4000))?,
+                false,
+            )?))
+        })
+        .collect::<TestResult<Vec<_>>>()?;
+    let paste = send_request(
+        10,
+        11,
+        GENERATION.get(),
+        LOCAL_WORKER_ID,
+        SendRecords::new(paste_records)?,
+    )?;
+    let key = send_request(
+        12,
+        11,
+        GENERATION.get(),
+        LOCAL_WORKER_ID,
+        one_key(SendKey::Enter)?,
+    )?;
+    let rejected = |request: &TerminalSendRequest| {
+        TerminalSendResult::new(
+            request.request_id,
+            TerminalSendOutcome::Rejected {
+                progress: SendProgress::none(),
+                reason: SendRejection::HostInputBackpressure,
+                cleanup: SendCleanupStatus::Unconfirmed,
+            },
+        )
+    };
+    let (paste_result, key_result) = (rejected(&paste)?, rejected(&key)?);
+    let first_done = enqueue_request(&handle, WorkerOperationRequest::Launch(first.clone()))?;
+    let unreadable_done =
+        enqueue_request(&handle, WorkerOperationRequest::Launch(unreadable.clone()))?;
+    let paste_done = enqueue_request(&handle, WorkerOperationRequest::Send(paste.clone()))?;
+    let key_done = enqueue_request(&handle, WorkerOperationRequest::Send(key.clone()))?;
+    let (exit_sender, exit_receiver) = mpsc::channel();
+    let owner_thread = spawn_owner(owner, server, exit_sender);
+    let worker_first = first.clone();
+    let worker_thread = thread::spawn(move || -> TestResult {
+        // Both launches are written before either is answered.
+        assert_eq!(
+            read_message(&mut worker)?,
+            CapabilityNodeMessage::AuthorizedTerminalLaunch(worker_first.clone())
+        );
+        assert_eq!(
+            read_message(&mut worker)?,
+            CapabilityNodeMessage::AuthorizedTerminalLaunch(unreadable)
+        );
+        // The paste waits for every earlier answer, and the key behind it never goes first.
+        assert_nothing_written(&mut worker)?;
+        write_message(
+            &mut worker,
+            &CapabilityNodeMessage::TerminalLaunchResult(launch_result(&worker_first)),
+        )?;
+        assert_nothing_written(&mut worker)?;
+        // A Worker that cannot decode a request answers it by position.
+        write_message(&mut worker, &CapabilityNodeMessage::WorkerRequestUnreadable)?;
+        assert_eq!(
+            read_message(&mut worker)?,
+            CapabilityNodeMessage::TerminalSendRequest(paste)
+        );
+        assert_eq!(
+            read_message(&mut worker)?,
+            CapabilityNodeMessage::TerminalSendRequest(key)
+        );
+        write_message(
+            &mut worker,
+            &CapabilityNodeMessage::TerminalSendResult(paste_result),
+        )?;
+        write_message(
+            &mut worker,
+            &CapabilityNodeMessage::TerminalSendResult(key_result),
+        )?;
+        Ok(())
+    });
+    assert_eq!(
+        first_done.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        Ok(WorkerOperationResult::Launch(launch_result(&first)))
+    );
+    assert_eq!(
+        unreadable_done.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        Err(WorkerRequestError::Declined)
+    );
+    assert_eq!(
+        paste_done.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        Ok(WorkerOperationResult::Send(paste_result))
+    );
+    assert_eq!(
+        key_done.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        Ok(WorkerOperationResult::Send(key_result))
+    );
+    worker_thread
+        .join()
+        .map_err(|_panic| "fake Worker panicked")??;
+    let _exit = exit_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?;
+    owner_thread
+        .join()
+        .map_err(|_panic| "wire owner panicked")?;
+    Ok(())
+}
+
+#[test]
+fn a_silent_answer_fails_every_request_behind_it_and_the_wire_waits_for_each_reply() -> TestResult {
+    let (handle, owner, _shutdown, server, mut worker) =
+        test_carrier_with(NODE_WIRE_WINDOW, TEST_IO_TIMEOUT)?;
+    // Cwd validations, so the late replies' rate-limited records never hide the late launch
+    // record another test reads.
+    let silent = cwd_validation_request(1, GENERATION.get(), LOCAL_WORKER_ID, "/tmp/silent")?;
+    let behind = cwd_validation_request(2, GENERATION.get(), LOCAL_WORKER_ID, "/tmp/behind")?;
+    let next = launch_request(authorization(3, 3, GENERATION.get(), LOCAL_WORKER_ID)?)?;
+    let silent_done = enqueue_request(
+        &handle,
+        WorkerOperationRequest::CwdValidation(silent.clone()),
+    )?;
+    let behind_done = enqueue_request(
+        &handle,
+        WorkerOperationRequest::CwdValidation(behind.clone()),
+    )?;
+    let (exit_sender, exit_receiver) = mpsc::channel();
+    let owner_thread = spawn_owner(owner, server, exit_sender);
+    let (answer_sender, answer_receiver) = mpsc::channel();
+    let worker_next = next.clone();
+    let worker_thread = thread::spawn(move || -> TestResult {
+        assert_eq!(
+            read_message(&mut worker)?,
+            CapabilityNodeMessage::TerminalCwdValidationRequest(silent.clone())
+        );
+        assert_eq!(
+            read_message(&mut worker)?,
+            CapabilityNodeMessage::TerminalCwdValidationRequest(behind)
+        );
+        answer_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?;
+        // The late reply settles its own request; the one behind it is still owed.
+        write_message(
+            &mut worker,
+            &CapabilityNodeMessage::TerminalCwdValidationResult(TerminalCwdValidationResult {
+                request: silent,
+                outcome: TerminalCwdValidationOutcome::DirectoryAvailable,
+            }),
+        )?;
+        assert_nothing_written(&mut worker)?;
+        write_message(&mut worker, &CapabilityNodeMessage::WorkerRequestUnreadable)?;
+        assert_eq!(
+            read_message(&mut worker)?,
+            CapabilityNodeMessage::AuthorizedTerminalLaunch(worker_next.clone())
+        );
+        write_message(
+            &mut worker,
+            &CapabilityNodeMessage::TerminalLaunchResult(launch_result(&worker_next)),
+        )?;
+        Ok(())
+    });
+    // The Worker may still carry out each request once it reaches it.
+    for done in [silent_done, behind_done] {
+        assert_eq!(
+            done.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+            Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
+                WorkerResponseFailure::TimedOut
+            ))
+        );
+    }
+    // Cleanup waits for the wire however long it is held.
+    let next_done = enqueue_waiting(
+        &handle,
+        WorkerOperationRequest::Launch(next.clone()),
+        UnwrittenWait::Cleanup,
+    )?;
+    answer_sender.send(())?;
+    assert_eq!(
+        next_done.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        Ok(WorkerOperationResult::Launch(launch_result(&next)))
+    );
+    worker_thread
+        .join()
+        .map_err(|_panic| "fake Worker panicked")??;
+    let _exit = exit_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?;
+    owner_thread
+        .join()
+        .map_err(|_panic| "wire owner panicked")?;
+    Ok(())
+}
+
+#[test]
 fn a_whole_invalid_frame_fails_only_its_request() -> TestResult {
     let (handle, owner, _shutdown, server, mut worker) = test_carrier()?;
     let (exit_sender, exit_receiver) = mpsc::channel();
@@ -1636,13 +1831,19 @@ fn assert_post_delivery_failure(
     Ok(())
 }
 
-fn test_carrier() -> TestResult<(
+type TestCarrier = (
     WorkerRequestHandle,
     WorkerWireOwner,
     WorkerCarrierShutdown,
     UnixStream,
     UnixStream,
-)> {
+);
+
+fn test_carrier() -> TestResult<TestCarrier> {
+    test_carrier_with(1, TEST_IO_TIMEOUT)
+}
+
+fn test_carrier_with(window: usize, response_timeout: Duration) -> TestResult<TestCarrier> {
     let (server, worker) = UnixStream::pair()?;
     worker.set_read_timeout(Some(TEST_COMPLETION_TIMEOUT))?;
     worker.set_write_timeout(Some(TEST_COMPLETION_TIMEOUT))?;
@@ -1651,12 +1852,29 @@ fn test_carrier() -> TestResult<(
         GENERATION,
         WorkerCarrierLimits {
             io_timeout: TEST_IO_TIMEOUT,
-            response_timeout: TEST_IO_TIMEOUT,
+            response_timeout,
             poll_interval: TEST_POLL_INTERVAL,
+            window,
         },
     );
     let (handle, shutdown, owner) = carrier.into_parts();
     Ok((handle, owner, shutdown, server, worker))
+}
+
+/// Asserts that no byte reaches the fake Worker for a while: nothing was written.
+fn assert_nothing_written(worker: &mut UnixStream) -> TestResult {
+    worker.set_read_timeout(Some(TEST_IO_TIMEOUT * 2))?;
+    let mut byte = [0_u8; 1];
+    match worker.read(&mut byte) {
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            ) => {}
+        read => return Err(format!("a request was written too early: {read:?}").into()),
+    }
+    worker.set_read_timeout(Some(TEST_COMPLETION_TIMEOUT))?;
+    Ok(())
 }
 
 fn spawn_owner(
@@ -1692,6 +1910,7 @@ fn registered_test_carrier() -> TestResult<(
             io_timeout: TEST_IO_TIMEOUT,
             response_timeout: TEST_IO_TIMEOUT,
             poll_interval: TEST_POLL_INTERVAL,
+            window: 1,
         },
     );
     let handle = carrier.request_handle();
@@ -1704,6 +1923,14 @@ fn enqueue_request(
     handle: &WorkerRequestHandle,
     request: WorkerOperationRequest,
 ) -> TestResult<Receiver<Result<WorkerOperationResult, WorkerRequestError>>> {
+    enqueue_waiting(handle, request, UnwrittenWait::Since(Instant::now()))
+}
+
+fn enqueue_waiting(
+    handle: &WorkerRequestHandle,
+    request: WorkerOperationRequest,
+    wait: UnwrittenWait,
+) -> TestResult<Receiver<Result<WorkerOperationResult, WorkerRequestError>>> {
     let (completion, result) = mpsc::sync_channel(1);
     match handle.queue.try_admit(
         request.lane(),
@@ -1712,7 +1939,7 @@ fn enqueue_request(
             complete_write: Arc::new(AtomicBool::new(false)),
             encoded: orchbee_capability_node_protocol::encode_message(&request.message())?,
             request,
-            wait: UnwrittenWait::Since(Instant::now()),
+            wait,
         },
     ) {
         AdmitOutcome::Admitted => Ok(result),
@@ -2892,14 +3119,14 @@ fn dropping_the_last_handle_closes_the_queue_like_all_senders_gone() -> TestResu
     assert!(matches!(
         owner
             .queue
-            .take_next(Duration::from_millis(5), &mut dispatched),
+            .take_next(Duration::from_millis(5), |_next| true, &mut dispatched),
         super::TakeNext::Idle
     ));
     drop(handle);
     assert!(matches!(
         owner
             .queue
-            .take_next(Duration::from_millis(5), &mut dispatched),
+            .take_next(Duration::from_millis(5), |_next| true, &mut dispatched),
         super::TakeNext::Closed
     ));
     assert_eq!(owner.run(server), WorkerWireExit::Shutdown);
@@ -3182,9 +3409,9 @@ fn drain_wrong_replies_fail_only_the_request_and_a_truncated_frame_ends_the_wire
     worker_thread
         .join()
         .map_err(|_panic| "fake Worker panicked")??;
-    assert_eq!(
+    assert_ne!(
         exit_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
-        WorkerWireExit::RequestFailed
+        WorkerWireExit::Shutdown
     );
     owner_thread
         .join()

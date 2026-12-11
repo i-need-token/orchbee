@@ -63,7 +63,8 @@ pub(super) fn receive(
     receive_timed(server, host).map(|(request, _readable)| request)
 }
 
-/// A request with the instant its first bytes became readable, which starts its bound.
+/// A request with the instant that starts its bound: when its first bytes became readable, or,
+/// for one that arrived while an earlier request was served, when the Worker turned to it.
 pub(super) fn receive_timed(
     server: &UnixStream,
     host: Option<&HostBrokerConnection>,
@@ -139,9 +140,9 @@ fn receive_live(
             host_closed: false,
             readable: None,
             hints,
-            racing: false,
         };
-        // Idle has no deadline. Once a record begins, every fragment shares one budget.
+        // Idle has no deadline. Once a record begins, every fragment shares one budget, which
+        // starts once the records written at the boundary are out.
         if let Err(error) = transport.wait(PollFlags::POLLIN) {
             if error.kind() == io::ErrorKind::TimedOut
                 && idle_deadline.is_some_and(|deadline| Instant::now() >= deadline)
@@ -152,7 +153,7 @@ fn receive_live(
         }
         let readable = transport.readable.unwrap_or_else(Instant::now);
         transport.readable = Some(readable);
-        transport.deadline = Some(readable + RECORD_BUDGET);
+        transport.deadline = Some(Instant::now() + RECORD_BUDGET);
         match read_framed_message(&mut transport)? {
             Ok(request) => return Ok(Some((request, readable))),
             // The frame ended where its header said, so the stream sits at the next one: one
@@ -163,8 +164,8 @@ fn receive_live(
 }
 
 /// Answers a whole frame this Worker could not decode, such as a request kind newer than it. The
-/// frame names no identity to trust, so the answer matches by position: the Server waits on one
-/// request at a time, and this is the only one this Worker has not answered.
+/// frame names no identity to trust, so the answer matches by position: the Worker answers in
+/// order, and the Server takes it for the oldest request it has written and not had answered.
 fn answer_unreadable(server: &UnixStream, hosts: &mut [Live<'_>]) -> Result<(), ReadMessageError> {
     crate::diagnostic_events::server_unexpected(
         crate::diagnostic_events::ServerUnexpected::Unreadable,
@@ -230,7 +231,6 @@ fn send_live(
         host_closed,
         readable: None,
         hints: Hints::Hold,
-        racing: false,
     };
     write_message(&mut transport, result)?;
     if Instant::now() >= deadline {
@@ -244,13 +244,10 @@ struct ServerRecord<'s, 'h, 'a> {
     hosts: &'h mut [Live<'a>],
     deadline: Option<Instant>,
     host_closed: bool,
-    /// When the Server's bytes were first seen readable.
+    /// When the Server's next request was first seen readable since the Worker turned to it.
     readable: Option<Instant>,
     /// Whether waiting for a request writes readiness hints.
     hints: Hints,
-    /// Whether the record being written races the Server's next request, as a pushed record does:
-    /// readable input then only starts that request's bound.
-    racing: bool,
 }
 
 impl ServerRecord<'_, '_, '_> {
@@ -271,11 +268,12 @@ impl ServerRecord<'_, '_, '_> {
         Ok(readable)
     }
 
-    /// Called only while idle between requests, with no record open in either direction, so a
-    /// hint cannot split one: viewer readiness hints first, then at most one title note, then the
-    /// records of pushed viewers. A wait under a prepared handoff sends none. A request that
-    /// becomes readable while these are written starts its bound then, so their time counts
-    /// against it, and no further record is pushed before it is read.
+    /// Called only between requests, with no record open in either direction, so a hint cannot
+    /// split one: viewer readiness hints first, then at most one title note, then the record of
+    /// each pushed viewer that is ready. A wait under a prepared handoff sends none. The Server may
+    /// already have written its next request, which waits until these are out and is read before
+    /// any later record, so each boundary sends at most one record a viewer; their time counts
+    /// against that request's bound.
     fn send_ready_hints(&mut self) -> io::Result<()> {
         let mut pushed: Vec<(usize, OperationId)> = Vec::new();
         let mut hints = Vec::new();
@@ -309,12 +307,7 @@ impl ServerRecord<'_, '_, '_> {
             let record = encode_message(&hint).map_err(io::Error::other)?;
             write_hint(self.server, &record, deadline, &mut self.readable)?;
         }
-        let mut pushed = pushed.into_iter().peekable();
-        while let Some(&(index, attachment_id)) = pushed.peek() {
-            if self.readable.is_some() || self.server_readable()? {
-                break;
-            }
-            pushed.next();
+        for (index, attachment_id) in pushed {
             let record = self.hosts[index]
                 .connection
                 .viewers
@@ -329,13 +322,6 @@ impl ServerRecord<'_, '_, '_> {
                 ))?;
             }
         }
-        for (index, attachment_id) in pushed {
-            self.hosts[index]
-                .connection
-                .viewers
-                .borrow_mut()
-                .defer(attachment_id);
-        }
         Ok(())
     }
 
@@ -346,9 +332,7 @@ impl ServerRecord<'_, '_, '_> {
     fn write_push(&mut self, push: &CapabilityNodeMessage) -> io::Result<()> {
         let record = encode_message(push).map_err(io::Error::other)?;
         let idle = self.deadline.replace(Instant::now() + RECORD_BUDGET);
-        self.racing = true;
         let written = self.write_all(&record);
-        self.racing = false;
         self.deadline = idle;
         written?;
         if self.hosts.iter().any(|host| host.ended && !host.may_end) {
@@ -359,19 +343,18 @@ impl ServerRecord<'_, '_, '_> {
 
     fn wait(&mut self, interest: PollFlags) -> io::Result<()> {
         loop {
-            // Idle: nothing of the next request has arrived and no result is being written. An
-            // idle cutoff, such as the Keeper's next care, does not end idleness.
+            // Between requests, with nothing of the next one read and no result being written. An
+            // idle cutoff, such as the Keeper's next care, does not end this. A request already
+            // waiting is stamped first, so the records written here count against its bound, and
+            // once they are out it has a whole record budget to arrive.
             if self.hints == Hints::Write
                 && self.readable.is_none()
                 && interest == PollFlags::POLLIN
             {
-                // A request already readable keeps the pending hints for the next idle wait.
-                if !self.server_readable()? {
-                    self.send_ready_hints()?;
-                }
-                // One hard bound from the first readable byte, whatever the wait did since.
-                if let Some(readable) = self.readable {
-                    self.deadline = Some(readable + RECORD_BUDGET);
+                self.server_readable()?;
+                self.send_ready_hints()?;
+                if self.readable.is_some() {
+                    self.deadline = Some(Instant::now() + RECORD_BUDGET);
                 }
             }
             let now = Instant::now();
@@ -405,8 +388,9 @@ impl ServerRecord<'_, '_, '_> {
                 .filter(|(_, host)| !host.ended)
                 .map(|(index, host)| (index, host.connection))
                 .collect();
-            // Readable input stays readable, so a racing write watches it only until first seen.
-            let server_interest = if self.racing && self.readable.is_some() {
+            // While a record is written the Server's next request may arrive; readable input stays
+            // readable, so a write watches it only until first seen.
+            let server_interest = if interest == PollFlags::POLLOUT && self.readable.is_some() {
                 interest
             } else {
                 interest | PollFlags::POLLIN
@@ -421,18 +405,12 @@ impl ServerRecord<'_, '_, '_> {
                 Err(error) => return Err(error),
             }
             let events = descriptors[0].revents().ok_or_else(super::peer_closed)?;
-            if events.intersects(PollFlags::POLLERR | PollFlags::POLLNVAL)
-                || (interest == PollFlags::POLLOUT
-                    && !self.racing
-                    && events.contains(PollFlags::POLLIN))
-            {
+            if events.intersects(PollFlags::POLLERR | PollFlags::POLLNVAL) {
                 return Err(super::peer_closed());
             }
             if events.contains(PollFlags::POLLIN) {
                 let now = Instant::now();
-                if interest == PollFlags::POLLIN || self.racing {
-                    self.readable.get_or_insert(now);
-                }
+                self.readable.get_or_insert(now);
                 if self.deadline.is_none() {
                     self.deadline = Some(now + RECORD_BUDGET);
                 }
@@ -480,8 +458,8 @@ impl ServerRecord<'_, '_, '_> {
     }
 }
 
-/// Unlike a result, a hint races the Server's next request, so readable input is no error here;
-/// the first time it is seen readable is stamped in `readable`, which starts that request's bound.
+/// A hint may race the Server's next request; the first time that is seen readable is stamped in
+/// `readable`, which starts its bound.
 fn write_hint(
     server: &UnixStream,
     mut record: &[u8],

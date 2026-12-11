@@ -12,6 +12,7 @@
 use orchbee_local_ipc::AsLocalIo;
 use orchbee_local_ipc::LocalStream as UnixStream;
 use std::{
+    cell::Cell,
     error::Error,
     io::{self, Write},
     net::Shutdown,
@@ -49,9 +50,13 @@ pub(crate) enum PeerFailure {
 
 pub(crate) struct HostExchange<'a> {
     host: &'a HostBrokerConnection,
-    /// The Server stream of the request this exchange serves, which sends nothing until that
-    /// request is answered, so readable input there ends the exchange; `None` between requests.
+    /// The Server stream of the request this exchange serves, whose loss ends the exchange; `None`
+    /// between requests.
     server: Option<&'a UnixStream>,
+    /// Whether the Server's next request has arrived. The Server may write it before this request
+    /// is answered; it waits unread until then, and the stream is no longer watched, since its
+    /// readable input would wake every wait.
+    server_waiting: Cell<bool>,
     started: Instant,
     deadline: Instant,
 }
@@ -66,6 +71,7 @@ impl<'a> HostExchange<'a> {
         Self {
             host,
             server: Some(server),
+            server_waiting: Cell::new(false),
             started: Instant::now(),
             deadline,
         }
@@ -82,6 +88,7 @@ impl<'a> HostExchange<'a> {
         Ok(Self {
             host,
             server: Some(server),
+            server_waiting: Cell::new(false),
             started,
             deadline: host.pacing.start(started, budget)?,
         })
@@ -98,6 +105,7 @@ impl<'a> HostExchange<'a> {
         Ok(Self {
             host,
             server: None,
+            server_waiting: Cell::new(false),
             started,
             deadline: host.pacing.start(started, budget)?,
         })
@@ -118,6 +126,7 @@ impl<'a> HostExchange<'a> {
         Self {
             host,
             server: Some(server),
+            server_waiting: Cell::new(false),
             started,
             deadline: started,
         }
@@ -139,8 +148,8 @@ impl<'a> HostExchange<'a> {
             .stream()
             .set_nonblocking(true)
             .map_err(|_error| self.fail(PeerFailure::Host))?;
-        let (server, host) = self.poll(PollFlags::POLLIN, PollTimeout::ZERO)?;
-        if !server.is_empty() {
+        let (server_lost, host) = self.poll(PollFlags::POLLIN, PollTimeout::ZERO)?;
+        if server_lost {
             return Err(self.fail(PeerFailure::Server));
         }
         if host.intersects(PollFlags::POLLERR | PollFlags::POLLNVAL) {
@@ -313,8 +322,8 @@ impl<'a> HostExchange<'a> {
             };
             let timeout = PollTimeout::try_from(milliseconds)
                 .map_err(|_error| self.fail(PeerFailure::Host))?;
-            let (server, host) = self.poll(interest, timeout)?;
-            if !server.is_empty() {
+            let (server_lost, host) = self.poll(interest, timeout)?;
+            if server_lost {
                 return Err(self.fail(PeerFailure::Server));
             }
             if host.intersects(PollFlags::POLLERR | PollFlags::POLLNVAL) {
@@ -330,15 +339,18 @@ impl<'a> HostExchange<'a> {
         }
     }
 
+    /// Polls the Host for `interest`, and the Server for its loss until its next request arrives.
+    /// Returns whether the Server was lost, and the Host's readiness.
     fn poll(
         &self,
         interest: PollFlags,
         timeout: PollTimeout,
-    ) -> Result<(PollFlags, PollFlags), PeerFailure> {
+    ) -> Result<(bool, PollFlags), PeerFailure> {
         let host = PollFd::new(self.host.stream().as_local_io(), interest);
         let mut both;
         let mut alone;
-        let descriptors: &mut [PollFd<'_>] = match self.server {
+        let watched = self.server.filter(|_server| !self.server_waiting.get());
+        let descriptors: &mut [PollFd<'_>] = match watched {
             Some(server) => {
                 both = [PollFd::new(server.as_local_io(), PollFlags::POLLIN), host];
                 &mut both
@@ -350,20 +362,29 @@ impl<'a> HostExchange<'a> {
         };
         match poll(descriptors, timeout) {
             Ok(_) => match descriptors {
-                [server, host] => Ok((
-                    server
+                [server, host] => {
+                    let server = server
                         .revents()
-                        .ok_or_else(|| self.fail(PeerFailure::Server))?,
-                    host.revents().ok_or_else(|| self.fail(PeerFailure::Host))?,
-                )),
+                        .ok_or_else(|| self.fail(PeerFailure::Server))?;
+                    let host = host.revents().ok_or_else(|| self.fail(PeerFailure::Host))?;
+                    if server
+                        .intersects(PollFlags::POLLHUP | PollFlags::POLLERR | PollFlags::POLLNVAL)
+                    {
+                        return Ok((true, host));
+                    }
+                    if server.contains(PollFlags::POLLIN) {
+                        self.server_waiting.set(true);
+                    }
+                    Ok((false, host))
+                }
                 [host] => Ok((
-                    PollFlags::empty(),
+                    false,
                     host.revents().ok_or_else(|| self.fail(PeerFailure::Host))?,
                 )),
                 _ => Err(self.fail(PeerFailure::Host)),
             },
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {
-                Ok((PollFlags::empty(), PollFlags::empty()))
+                Ok((false, PollFlags::empty()))
             }
             Err(_error) => Err(self.fail(PeerFailure::Host)),
         }

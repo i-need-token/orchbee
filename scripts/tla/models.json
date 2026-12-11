@@ -222,6 +222,41 @@
 			]
 		},
 		{
+			"id": "worker-wire-pipeline",
+			"module": "apps/orchbee-server/formal/tla/WorkerWirePipeline.tla",
+			"config": "apps/orchbee-server/formal/tla/WorkerWirePipeline.cfg",
+			"requiredCoverage": [
+				"Write",
+				"Expire",
+				"Timeout",
+				"Read",
+				"Take",
+				"Serve",
+				"Round",
+				"IdleRound",
+				"Ready"
+			],
+			"variants": [
+				{
+					"name": "pipeline",
+					"constants": {}
+				},
+				{
+					"name": "fence",
+					"constants": {
+						"ExclusiveRequest": 2
+					}
+				},
+				{
+					"name": "wide",
+					"constants": {
+						"N": 4,
+						"Window": 3
+					}
+				}
+			]
+		},
+		{
 			"id": "worker-send-transaction",
 			"module": "apps/orchbee-worker/formal/tla/WorkerSendTransaction.tla",
 			"config": "apps/orchbee-worker/formal/tla/WorkerSendTransaction.cfg",

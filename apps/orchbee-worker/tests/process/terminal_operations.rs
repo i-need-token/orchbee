@@ -506,27 +506,21 @@ fn explicit_launch_selection_reaches_the_host_verbatim() -> TestResult {
 }
 
 #[test]
-fn malformed_partial_and_pipelined_server_records_never_reach_host() -> TestResult {
+fn malformed_and_partial_server_records_never_reach_host() -> TestResult {
     let request = launch(1, None, TerminalLaunchMode::Deferred)?;
-    let valid = encode_message(&CapabilityNodeMessage::AuthorizedTerminalLaunch(
-        request.clone(),
-    ))?;
-    let mut pipelined = valid.clone();
-    pipelined.extend_from_slice(&valid);
     let wrong_direction = encode_message(&CapabilityNodeMessage::TerminalLaunchResult(
         TerminalLaunchResult::new(
             request.authorization(),
             TerminalLaunchOutcome::Rejected(TerminalLaunchRejection::LeaseExpired),
         )?,
     ))?;
-    // A lost frame boundary or a pipelined record closes the Server connection. A whole message
-    // only a Worker sends answers no request: it is dropped unanswered, and the connection stays
-    // until the Server leaves. None reaches the Host.
+    // A lost frame boundary closes the Server connection. A whole message only a Worker sends
+    // answers no request: it is dropped unanswered, and the connection stays until the Server
+    // leaves. None reaches the Host.
     for (bytes, closes) in [
         (b"OBCN\x00\x01\xff\xff".to_vec(), true),
         (b"OB".to_vec(), true),
         (wrong_direction, false),
-        (pipelined, true),
     ] {
         let fixture = RuntimeFixture::new()?;
         let listener = fixture.bind_host_listener()?;
