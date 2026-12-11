@@ -10,7 +10,7 @@ Run Claude Code, Codex, Antigravity CLI and 30 more at once, and let them orches
 
 Free and open source · Windows, macOS, and Linux · No telemetry
 
-**[orchbee.com](https://orchbee.com)**
+**[Download for Windows, macOS and Linux](https://orchbee.com)**
 
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org) [![Zig](https://img.shields.io/badge/Zig-F7A41D?style=flat-square&logo=zig&logoColor=white)](https://ziglang.org) [![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Electron](https://img.shields.io/badge/Electron-47848C?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org)
 
@@ -24,7 +24,7 @@ Free and open source · Windows, macOS, and Linux · No telemetry
 
 ---
 
-Orchbee is a modern terminal built for the age of AI agents. It is a complete terminal first, built on the core of [Ghostty](https://ghostty.org), and everything else is built around it.
+Orchbee is one space where people and AI agents work side by side. Every agent runs unchanged in its own terminal, built on the core of [Ghostty](https://ghostty.org).
 
 **Its core is multiplexing.** A conventional terminal session ends when its window closes. An Orchbee Session persists in the background and can be attached from several clients at once: the terminal interface, the desktop application, and the command line present and control the same Session in real time.
 
@@ -72,8 +72,8 @@ The Orchbee terminal does not use telemetry and never will. We do not upload usa
 ## Install
 
 > [!IMPORTANT]
-> Orchbee is in beta. It runs on Windows (x86_64), on macOS 13 or later (Apple silicon and Intel)
-> and on Linux (x86_64 and ARM64).
+> Orchbee runs on Windows (x86_64), on macOS 13 or later (Apple silicon and Intel) and on Linux
+> (x86_64 and ARM64).
 
 ### Windows: desktop app, terminal and CLI
 

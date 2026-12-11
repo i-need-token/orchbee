@@ -10,7 +10,7 @@ Claude Code、Codex、Antigravity CLI 等 30 多种 Agent 同时开工，还能�
 
 免费开源 · Windows、macOS 与 Linux · 不做遥测
 
-**[orchbee.com](https://orchbee.com/zh-CN/)**
+**[下载 Windows、macOS 和 Linux 版](https://orchbee.com/zh-CN/)**
 
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org) [![Zig](https://img.shields.io/badge/Zig-F7A41D?style=flat-square&logo=zig&logoColor=white)](https://ziglang.org) [![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Electron](https://img.shields.io/badge/Electron-47848C?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org)
 
@@ -24,7 +24,7 @@ Claude Code、Codex、Antigravity CLI 等 30 多种 Agent 同时开工，还能�
 
 ---
 
-Orchbee 是为 AI Agent 时代打造的现代终端。它首先是一个完整的终端，基于 [Ghostty](https://ghostty.org) 的核心构建，其余能力都围绕终端展开。
+Orchbee 是人与 AI Agent 并肩工作的同一个空间。每个 Agent 都以原有方式运行在自己的终端里，终端基于 [Ghostty](https://ghostty.org) 的核心构建。
 
 **多路复用是它的核心。** 传统终端的会话随窗口关闭而结束。Orchbee 的会话在后台持续运行，并可由多个客户端同时接入：终端界面、桌面应用与命令行实时呈现并控制同一个会话。
 
@@ -72,7 +72,7 @@ Orchbee 终端现在和以后都不做遥测。我们不上传使用数据做统
 ## 安装
 
 > [!IMPORTANT]
-> Orchbee 处于测试阶段，支持 Windows（x86_64）、macOS 13 或更高版本（Apple 芯片和 Intel），
+> Orchbee 支持 Windows（x86_64）、macOS 13 或更高版本（Apple 芯片和 Intel），
 > 以及 Linux（x86_64 和 ARM64）。
 
 ### Windows：桌面应用、终端和 CLI
