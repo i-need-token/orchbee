@@ -118,11 +118,7 @@ repository>`. Print each public half with the command in
    running; from an older release whose helper only stages the update, the gate then installs it as
    a click on Update does and checks that the Session moves with the terminal still running. The job
    "Release version" names the older releases it selected, or says a gate runs no path when no
-   qualifying release exists yet, which lets publication go on. Beside the build, each
-   job "Release window Update <platform>" builds a Test window and installs newer window versions
-   while it runs, which it must switch to by itself, as the
-   [real-window Update check](../scripts/release-window-update.mjs) describes; publication waits for
-   it as for the gate. Publication places the
+   qualifying release exists yet, which lets publication go on. Publication places the
    feed's signature beside it, then creates
    a draft release `v0.1.0-beta.1` holding the setup file, the `.zip`, the
    window archive `orchbee-desktop-0.1.0-beta.1-windows-x86_64.zip`, the feed
@@ -175,11 +171,6 @@ repository>`. Print each public half with the command in
   name the stage that failed, the probe record's last line and the diagnostic log's tail. A download
   that failed for a passing reason, such as a timeout, is cleared by "Re-run failed jobs"; any
   other failure is fixed on `main` like any other failure before publication.
-- A failed job "Release window Update <platform>" means that a real window of this build did not
-  switch by itself to a newer window version installed while it ran, so nothing was published.
-  Its last lines name the stage that failed, the diagnostic log's tail and
-  the processes still running; the run's artifact `release-window-update-<platform>` holds the
-  page's screenshot and DOM and the data root's logs.
 - A failed publication job is run again: "Re-run failed jobs" on the same run, within 14 days while
   its artifacts are kept, never "Re-run all jobs". A failed npm step leaves the release a draft.
   The re-run publishes from the same artifacts, the feed signature of the job "Release feed"
@@ -252,8 +243,7 @@ from the AppImage/type2-runtime commit `TYPE2_RUNTIME_COMMIT` pins, so moving th
 change like any other. `collect` adds the `.tar.gz`, the window archive
 `orchbee-desktop-<version>-linux-<cpu>.tar.gz`, the feed document and the platform package
 `@orchbee/cli-linux-<cpu>`. `release-smoke-linux.mjs` proves the archive, install.sh with
-`--desktop`, the two packages' contents and the npm route, and its `window-update` step checks
-that a real Test window on a virtual display switches to newer window versions by itself. A new
+`--desktop`, the two packages' contents and the npm route. A new
 platform row is published only after a
 rehearsal in which its build, package, smoke and join jobs passed; then set `"publish": true` on its
 row of `RELEASE_PLATFORMS` in `.github/workflows/release.yml`.

@@ -262,11 +262,7 @@ installed release's. A Session already running keeps the configuration it starte
 
 Run these steps on real windows before merging a change to the window's switch, the Update action
 and its refusal and failure notices, the relaunch, the window launcher, or the window store
-handover. The unit tests do not start a real window. On every release-path run the release
-workflow's [real-window Update check](../../scripts/release-window-update.mjs) drives a packaged
-Test window and two older stand-ins copied from it; locally,
-`node scripts/release-smoke-windows.mjs window-update <folder> --work <new folder>` (on macOS
-`release-smoke-macos.mjs`), given the folder `pnpm desktop:package:test` writes, runs it. Use
+handover. The unit tests do not start a real window. Use
 three Test builds: they join the `desktop-test` Session, so the release Session is not touched.
 Keep a terminal with a long-running command open through every step (`ping -t 127.0.0.1` on
 Windows, `sleep 600` on macOS). On Windows, clear Launch Orchbee on Setup's last page, so that the

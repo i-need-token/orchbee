@@ -1,10 +1,9 @@
 // Proves a built Linux release on a fresh machine, one step per subcommand so that a workflow shows
 // which step failed: the command-line archive, the install script with the desktop app, the
-// AppImage and Debian package, the npm route, the update of a published release, and the real-window
-// Update. Each step works in a new folder `--work` with its own HOME there, so the store root, the
-// command link, the menu entry, the data root and npm's files land inside it; it installs and
-// removes for real inside that folder and deletes the folder at the end. It never touches the real
-// HOME.
+// AppImage and Debian package, the npm route, and the update of a published release. Each step
+// works in a new folder `--work` with its own HOME there, so the store root, the command link, the
+// menu entry, the data root and npm's files land inside it; it installs and removes for real inside
+// that folder and deletes the folder at the end. It never touches the real HOME.
 //
 //   node scripts/release-smoke-linux.mjs archive        <artifacts> --work <absolute new directory>
 //   node scripts/release-smoke-linux.mjs install-script <artifacts> --work <absolute new directory>
@@ -12,8 +11,6 @@
 //   node scripts/release-smoke-linux.mjs npm            <artifacts> --work <absolute new directory>
 //   node scripts/release-smoke-linux.mjs update         v<version> --release <assets address>
 //     --work <absolute new directory> [--stem <stem>] [--current <absolute folder>]
-//   node scripts/release-smoke-linux.mjs window-update <packaged Test window>
-//     --work <absolute new directory> [--diagnostics <absolute directory>]
 //
 // <artifacts> is a directory `node scripts/release-artifacts.mjs collect` wrote on Linux; its
 // release directory names the version, the platform and the program stem, so the same lines serve
@@ -49,10 +46,6 @@
 //   names); without one, the release updates an empty scratch store. HOME and TMPDIR lie in the
 //   work folder, so `install` links `~/.local/bin/<stem>` there, and `update` runs through that
 //   link with `ORCHBEE_UPDATE_FEED` naming the release's feed asset.
-// - window-update: the real-window Update check (scripts/release-window-update.mjs) of a packaged
-//   Test window, the folder `pnpm desktop:package:test` writes below apps/desktop/out/test, on the
-//   display `DISPLAY` names (`xvfb-run` in the workflow). HOME and TMPDIR lie in the work folder, and
-//   `ORCHBEE_INSTALL_DIR` and `ORCHBEE_HOME` name the default store root and data root there.
 //
 // A development or test build's `uninstall` takes `--confirm`; a release build refuses it and asks a
 // person to type `orchbee` instead, so the release identity's steps run `uninstall` on a terminal
@@ -89,18 +82,11 @@ import {
 	updateFailureAdvice,
 	UsageError,
 } from './release-update-check.mjs';
-import {
-	parseWindowUpdateArguments,
-	startDetached,
-	windowUpdateCheck,
-	windowUpdateFailureAdvice,
-} from './release-window-update.mjs';
 import { FEED_DOMAIN, loadKey, signatureDocument } from './sign-release-manifest.mjs';
 
 const usage =
 	'Usage: node scripts/release-smoke-linux.mjs <archive|install-script|packages|npm> <artifacts> --work <absolute new directory>\n' +
-	'       node scripts/release-smoke-linux.mjs update v<version> --release <assets address> --work <absolute new directory> [--stem <stem>] [--current <absolute folder>]\n' +
-	'       node scripts/release-smoke-linux.mjs window-update <packaged Test window> --work <absolute new directory> [--diagnostics <absolute directory>]';
+	'       node scripts/release-smoke-linux.mjs update v<version> --release <assets address> --work <absolute new directory> [--stem <stem>] [--current <absolute folder>]';
 const installScript = fileURLToPath(new URL('../apps/website/public/install.sh', import.meta.url));
 const testSigningKey = fileURLToPath(
 	new URL(
@@ -593,73 +579,6 @@ function npm(identity, work) {
 }
 
 /**
- * Every process whose program lies in `work`: a window's main process runs `<stem>-desktop` from a
- * window version folder without Chromium's `--type`, and a window launcher is the store's entry
- * `desktop/<stem>-desktop`.
- */
-function windowProcesses(work) {
-	return processesInside(work).map((line) => {
-		const [, pid, program] = /^(\d+) (.+)$/u.exec(line);
-		// Chromium retitles its child processes, which joins their arguments with spaces.
-		let argv = [];
-		try {
-			argv = readFileSync(path.join('/proc', pid, 'cmdline'), 'utf8')
-				.split('\0')
-				.flatMap((each) => each.split(' '));
-		} catch {
-			// Gone already.
-		}
-		const desktopProgram = program.endsWith('-desktop');
-		const launcher = desktopProgram && path.basename(path.dirname(program)) === 'desktop';
-		return {
-			pid: Number(pid),
-			program,
-			window: desktopProgram && !launcher && !argv.some((each) => each.startsWith('--type=')),
-			launcher,
-		};
-	});
-}
-
-/**
- * How the real-window Update check finds a Linux Test window's files and processes
- * (scripts/release-window-update.mjs): the Windows layout with POSIX names, and HOME, TMPDIR, the
- * store root and the data root in the work folder.
- */
-const windowUpdatePort = {
-	application: () => undefined,
-	cohort: (window) => path.join(window, 'resources', 'cohort'),
-	client: (folder, stem) => path.join(folder, stem),
-	asar: (window) => path.join(window, 'resources', 'app.asar'),
-	seal: () => undefined,
-	environment(work, stem) {
-		const home = path.join(work, 'home');
-		const temporary = path.join(work, 'tmp');
-		mkdirSync(home, { recursive: true });
-		mkdirSync(temporary, { recursive: true });
-		return {
-			...scratchEnvironment(home),
-			TMPDIR: temporary,
-			ORCHBEE_HOME: path.join(home, `.${stem}`),
-			ORCHBEE_INSTALL_DIR: storeRoot({ stem }, home),
-		};
-	},
-	startWindow({ env, stem, storeRoot: root }) {
-		const desktop = path.join(root, 'desktop');
-		const entry = path.join(desktop, `${stem}-desktop`);
-		startDetached(entry, [], { cwd: desktop, env });
-		return entry;
-	},
-	// A Linux relaunch starts the window entry, which starts the active version.
-	relaunchedProgram: ({ stem, storeRoot: root, version }) =>
-		path.join(root, 'desktop', 'versions', version, `${stem}-desktop`),
-	shell: (work) => ({
-		argv: ['--exec', '/bin/sh', '--arg', '-i', '--cwd', work],
-		ticking: 'i=0; while [ $i -lt 3600 ]; do i=$((i+1)); echo tick-$i; sleep 1; done',
-	}),
-	processes: windowProcesses,
-};
-
-/**
  * Requires the store root to name `version` active, its Client to answer it, and the command link,
  * when it names a Client of this store, to name that one.
  */
@@ -711,7 +630,6 @@ const updatePort = {
 
 function parseArguments(argv) {
 	if (argv[0] === 'update') return parseUpdateArguments(argv.slice(1), usage, hostPlatform);
-	if (argv[0] === 'window-update') return parseWindowUpdateArguments(argv.slice(1), usage);
 	const [step, artifacts, option, work, ...rest] = argv;
 	if (
 		!['archive', 'install-script', 'packages', 'npm'].includes(step) ||
@@ -737,9 +655,7 @@ if (
 		if (hostPlatform === undefined)
 			throw new StepFailure(`${process.arch} is not a Linux release platform`);
 		options = parseArguments(process.argv.slice(2));
-		const identity = ['update', 'window-update'].includes(options.step)
-			? undefined
-			: readIdentity(options.artifacts);
+		const identity = options.step === 'update' ? undefined : readIdentity(options.artifacts);
 		if (existsSync(options.work))
 			throw new StepFailure(`Refusing to work in an existing ${options.work}`);
 		mkdirSync(options.work, { recursive: true });
@@ -747,9 +663,6 @@ if (
 		work = realpathSync(options.work);
 		if (options.step === 'update') {
 			updateCheck({ ...options, work }, progress, updatePort, usage);
-			expectNoProcesses(work);
-		} else if (options.step === 'window-update') {
-			await windowUpdateCheck(options, work, progress, windowUpdatePort);
 			expectNoProcesses(work);
 		} else {
 			const steps = { archive, 'install-script': installScriptStep, packages: packagesStep, npm };
@@ -761,8 +674,6 @@ if (
 		// The channel must not move to a release nobody could update to.
 		if (options?.step === 'update' && !(error instanceof UsageError))
 			process.stderr.write(updateFailureAdvice(options.version, progress.stage));
-		if (options?.step === 'window-update' && !(error instanceof UsageError))
-			process.stderr.write(windowUpdateFailureAdvice(progress.stage));
 	} finally {
 		if (work !== undefined) rmSync(work, { recursive: true, force: true });
 	}

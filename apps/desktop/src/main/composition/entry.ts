@@ -140,7 +140,7 @@ const automationEnvironment: NodeJS.ProcessEnv =
 const windowHidden = automationEnvironment[WINDOW_HIDDEN_ENVIRONMENT_KEY] !== undefined;
 const debugPort = readDebugPort(automationEnvironment[DEBUG_PORT_ENVIRONMENT_KEY]);
 // Chromium listens on the loopback interface only; port 0 takes a free port and writes it to
-// `DevToolsActivePort` in the Electron folder, which the release workflow's real-window check reads.
+// `DevToolsActivePort` in the Electron folder.
 if (debugPort !== null) app.commandLine.appendSwitch('remote-debugging-port', debugPort);
 /**
  * The store's `desktop` folder, never for a development build: on Windows and Linux when this window

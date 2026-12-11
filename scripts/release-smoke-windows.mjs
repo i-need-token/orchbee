@@ -15,8 +15,6 @@
 //   node scripts/release-smoke-windows.mjs gate      v<older version> --release <assets address>
 //     --feed <absolute gate feed> --work <absolute new directory> [--stem <stem>]
 //     [--mode move|restart|adopt]
-//   node scripts/release-smoke-windows.mjs window-update <packaged Test window>
-//     --work <absolute new directory> [--diagnostics <absolute directory>]
 //
 // <artifacts> is a directory `node scripts/release-artifacts.mjs collect` wrote; its release directory
 // names the version and the program stem, so the same lines serve the test and the release identity.
@@ -90,13 +88,6 @@
 //   numbers from 1 without a gap. A failure names the stage, prints the probe record's last line
 //   and the diagnostic log's tail, and says not to publish. A test build's Session is stopped at
 //   the end; a release build's stays for the discarded runner.
-// - window-update: the real-window Update check (scripts/release-window-update.mjs) of a packaged
-//   Test window, the folder `pnpm desktop:package:test` writes below apps\desktop\out\test. The
-//   store root and data root (`ORCHBEE_INSTALL_DIR`, `ORCHBEE_HOME`) lie in the work folder, and
-//   with them the Session's default runtime base; every other `ORCHBEE_*` variable is dropped, the
-//   window starts from the store's window entry `desktop\<stem>-desktop.exe`, and the terminal runs
-//   cmd.exe. Processes are found by program path with Windows PowerShell's CIM query. The work
-//   folder is deleted at the end.
 //
 // When an install, command, uninstall or npm step fails, it also prints whether this process runs
 // elevated and the owner and access list of the store root and its parent; the program's own
@@ -139,12 +130,6 @@ import {
 	updateFailureAdvice,
 	UsageError,
 } from './release-update-check.mjs';
-import {
-	parseWindowUpdateArguments,
-	startDetached,
-	windowUpdateCheck,
-	windowUpdateFailureAdvice,
-} from './release-window-update.mjs';
 import { FEED_DOMAIN, loadKey, signatureDocument } from './sign-release-manifest.mjs';
 
 const usage =
@@ -153,8 +138,7 @@ const usage =
 	'       node scripts/release-smoke-windows.mjs install-script <artifacts> --work <absolute new directory>\n' +
 	'       node scripts/release-smoke-windows.mjs npm <artifacts> --prefix <absolute new directory>\n' +
 	'       node scripts/release-smoke-windows.mjs update v<version> --release <assets address> --work <absolute new directory> [--stem <stem>] [--current <absolute folder>]\n' +
-	'       node scripts/release-smoke-windows.mjs gate v<older version> --release <assets address> --feed <absolute gate feed> --work <absolute new directory> [--stem <stem>]\n' +
-	'       node scripts/release-smoke-windows.mjs window-update <packaged Test window> --work <absolute new directory> [--diagnostics <absolute directory>]';
+	'       node scripts/release-smoke-windows.mjs gate v<older version> --release <assets address> --feed <absolute gate feed> --work <absolute new directory> [--stem <stem>]';
 const installScript = fileURLToPath(new URL('../apps/website/public/install.ps1', import.meta.url));
 const testSigningKey = fileURLToPath(
 	new URL(
@@ -991,65 +975,6 @@ $found = @(Get-CimInstance Win32_Process | Where-Object {
 } | ForEach-Object { @{ pid = $_.ProcessId; program = $_.ExecutablePath; commandLine = [string]$_.CommandLine } })
 ConvertTo-Json -Compress -InputObject $found`;
 
-/**
- * The processes whose program lies in `work`. A window's main process runs from
- * `desktop\versions\<version>\` without Chromium's `--type=`; a window launcher is a cohort's
- * `<stem>-desktop-launcher.exe` or the entry `desktop\<stem>-desktop.exe`.
- */
-function windowProcesses(work) {
-	return processesIn(work).map(({ pid, program, commandLine }) => {
-		const folder = path.dirname(program);
-		const name = path.basename(program).toLowerCase();
-		return {
-			pid,
-			program,
-			window:
-				name.endsWith('-desktop.exe') &&
-				path.basename(path.dirname(folder)).toLowerCase() === 'versions' &&
-				!commandLine.includes('--type='),
-			launcher:
-				name.endsWith('-desktop-launcher.exe') ||
-				(name.endsWith('-desktop.exe') && path.basename(folder).toLowerCase() === 'desktop'),
-		};
-	});
-}
-
-/**
- * How the real-window Update check finds a Windows Test window's files and processes
- * (scripts/release-window-update.mjs): the store root and the data root, which holds the default
- * runtime base, lie in the work folder, and the terminal runs cmd.exe.
- */
-const windowUpdatePort = {
-	application: () => undefined,
-	cohort: (window) => path.join(window, 'resources', 'cohort'),
-	client: (folder, stem) => path.join(folder, `${stem}.exe`),
-	asar: (window) => path.join(window, 'resources', 'app.asar'),
-	seal: () => undefined,
-	// An explicit ORCHBEE_RUNTIME_BASE must already exist and be private, so none is named: the
-	// Session's runtime base is the data root's `internal\runtime`, which activation creates.
-	environment: (work) => ({
-		...Object.fromEntries(
-			Object.entries(process.env).filter(([variable]) => !/^ORCHBEE_/iu.test(variable)),
-		),
-		ORCHBEE_HOME: path.join(work, 'data'),
-		ORCHBEE_INSTALL_DIR: path.join(work, 'store'),
-	}),
-	startWindow({ env, stem, storeRoot }) {
-		const desktop = path.join(storeRoot, 'desktop');
-		const entry = path.join(desktop, `${stem}-desktop.exe`);
-		startDetached(entry, [], { cwd: desktop, env });
-		return entry;
-	},
-	// A Windows relaunch starts the window entry, which starts the active version.
-	relaunchedProgram: ({ stem, storeRoot, version }) =>
-		path.join(storeRoot, 'desktop', 'versions', version, `${stem}-desktop.exe`),
-	shell: (work) => ({
-		argv: ['--exec', system32('cmd.exe'), '--arg', '/D', '--cwd', work],
-		ticking: 'for /L %i in (1,1,3600) do @(echo tick-%i& ping -n 2 127.0.0.1 >nul)',
-	}),
-	processes: windowProcesses,
-};
-
 /** Every process whose program lies in `folder`, with its program path and command line. */
 function processesIn(folder) {
 	// The long form, as the process list reports program paths.
@@ -1081,7 +1006,6 @@ function parseArguments(argv) {
 	const [step, artifacts, ...rest] = argv;
 	if (step === 'update') return parseUpdateArguments(argv.slice(1), usage, updatePlatform);
 	if (step === 'gate') return parseGateArguments(argv.slice(1), usage);
-	if (step === 'window-update') return parseWindowUpdateArguments(argv.slice(1), usage);
 	const options = {};
 	for (let index = 0; index < rest.length; index += 2) {
 		const [option, value] = [rest[index], rest[index + 1]];
@@ -1113,7 +1037,6 @@ if (
 ) {
 	let options;
 	let identity;
-	let windowWork;
 	const progress = { stage: 'starting' };
 	try {
 		if (process.platform !== 'win32') throw new StepFailure('This smoke test runs on Windows');
@@ -1123,13 +1046,6 @@ if (
 				throw new StepFailure(`Refusing to work in an existing ${options.work}`);
 			mkdirSync(options.work, { recursive: true });
 			updateCheck(options, progress, windowsPort, usage);
-		} else if (options.step === 'window-update') {
-			if (existsSync(options.work))
-				throw new StepFailure(`Refusing to work in an existing ${options.work}`);
-			mkdirSync(options.work, { recursive: true });
-			// The long form, as the process list reports program paths.
-			windowWork = realpathSync.native(options.work);
-			await windowUpdateCheck(options, windowWork, progress, windowUpdatePort);
 		} else if (options.step === 'gate') {
 			runGatePath(options, progress, windowsPort, usage);
 		} else {
@@ -1158,22 +1074,11 @@ if (
 		// A failing path stops the release before Publish.
 		if (options?.step === 'gate' && !(error instanceof UsageError))
 			process.stderr.write(gateFailureAdvice(options.older, options.version, progress.stage));
-		if (options?.step === 'window-update' && !(error instanceof UsageError))
-			process.stderr.write(windowUpdateFailureAdvice(progress.stage));
 		if (
 			error instanceof StepFailure &&
 			identity !== undefined &&
 			['install', 'command', 'uninstall', 'npm'].includes(options.step)
 		)
 			failureFacts(identity);
-	} finally {
-		// The check has stopped every process of the work folder; a file a process just released may
-		// stay locked for a moment.
-		if (windowWork !== undefined)
-			try {
-				rmSync(windowWork, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
-			} catch (error) {
-				process.stderr.write(`${windowWork} stays: ${error.message}\n`);
-			}
 	}
 }

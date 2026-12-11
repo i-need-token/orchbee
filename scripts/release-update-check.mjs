@@ -231,12 +231,7 @@ function sleep(milliseconds) {
 }
 
 /** Runs `program <argv>` without adding `--format json`; `document` is parsed stdout, or null. */
-export function runExactDocument(
-	program,
-	argv,
-	env,
-	{ deadline = setupDeadline, quiet = false } = {},
-) {
+function runExactDocument(program, argv, env, { deadline = setupDeadline, quiet = false } = {}) {
 	if (!quiet) log(`> ${program} ${argv.join(' ')}`);
 	const result = spawnSync(program, argv, {
 		encoding: 'utf8',
