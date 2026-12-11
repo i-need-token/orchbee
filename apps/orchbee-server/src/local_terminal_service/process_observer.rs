@@ -2,7 +2,7 @@
 use super::{
     LocalTerminalService,
     agent_quota_resume::QuotaResumes,
-    viewer_connection::{PendingCleanup, ScreenNeeds},
+    viewer_connection::{PendingCleanup, SampledScreen, ScreenNeeds},
 };
 use crate::agent_screen::{ScreenDetector, updating};
 use crate::session_coordinator::ProcessObservationTarget;
@@ -32,6 +32,9 @@ pub(super) struct Schedule {
     /// When each terminal was last sampled, from which one that no Client shows waits
     /// `UNSEEN_INTERVAL`.
     sampled: std::collections::BTreeMap<Cursor, Instant>,
+    /// The screen the last sample of each remote node's terminal read, which its next sample
+    /// names as seen.
+    screens: std::collections::BTreeMap<Cursor, SampledScreen>,
 }
 mod agent_resume;
 mod close;
@@ -345,12 +348,14 @@ fn turn(
     schedule
         .styled
         .retain(|key| agents.iter().any(|target| target.key() == *key));
-    schedule.sampled.retain(|key, _| {
+    let known = |key: &Cursor| {
         agents
             .iter()
             .chain(&discovery)
             .any(|target| target.key() == *key)
-    });
+    };
+    schedule.sampled.retain(|key, _| known(key));
+    schedule.screens.retain(|key, _| known(key));
     if agents.is_empty() {
         schedule.agents = None;
     }
@@ -415,6 +420,7 @@ fn turn(
         let mut needs = ScreenNeeds {
             agent: is_agent,
             styles: schedule.styled.contains(&key),
+            last: schedule.screens.remove(&key),
         };
         let pending = service.sample_process_target(
             target,
@@ -423,6 +429,9 @@ fn turn(
             Some(&mut schedule.quota_resumes),
             &mut needs,
         );
+        if let Some(screen) = needs.last {
+            schedule.screens.insert(key.clone(), screen);
+        }
         if needs.styles {
             schedule.styled.insert(key);
         } else {

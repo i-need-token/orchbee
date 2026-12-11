@@ -82,6 +82,16 @@ pub struct TerminalViewerRecordPushed {
     pub record: Vec<u8>,
 }
 
+/// One version of a terminal's screen: its content revision and the generation that revision
+/// belongs to. The Host advances the revision with every committed change to the terminal's
+/// content, its metadata, modes and colors included, so two fresh frames of one terminal with equal
+/// versions show the same screen; only their routes and theme revisions can differ.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ViewerFrameVersion {
+    pub generation: NonZeroU64,
+    pub revision: u64,
+}
+
 /// Projection delivery the Server requests the Worker to set on a viewer
 /// attachment. Binary `demand`: 1 `Active`, 2 `Paused`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -324,6 +334,9 @@ pub enum TerminalViewerAction {
     Sample {
         target: crate::HostTerminalIdentity,
         rows: ViewerSampleRows,
+        /// The version of the fresh frame the Server read last. A fresh frame of this version
+        /// comes back as [`TerminalViewerOutcome::FrameUnchanged`], and its rows are not read.
+        seen: Option<ViewerFrameVersion>,
     },
 }
 
@@ -382,6 +395,12 @@ pub enum TerminalViewerOutcome {
     RowsRejected(ViewerRowsRejectedReason),
     /// The steps a `Sample` took, in order.
     Sampled(Vec<ViewerSampleStep>),
+    /// A `Sample`'s Poll that took the frame a later snapshot of the same sample replaced. Its
+    /// bytes stay with the Worker; only a sample's step carries it.
+    FrameSuperseded,
+    /// A `Sample`'s Poll that took a fresh frame of the version the sample named as seen. Its
+    /// bytes stay with the Worker; only a sample's step carries it.
+    FrameUnchanged,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -458,12 +477,19 @@ impl TerminalViewerAction {
                 ) || failed
             }
             Self::Detach => matches!(outcome, TerminalViewerOutcome::Detached) || failed,
-            Self::Sample { .. } => {
+            Self::Sample { seen, .. } => {
                 let TerminalViewerOutcome::Sampled(steps) = outcome else {
                     return failed;
                 };
                 steps.iter().all(|step| {
-                    !matches!(step.action, Self::Sample { .. }) && step.action.admits(&step.outcome)
+                    let omitted = step.action == Self::Poll
+                        && match step.outcome {
+                            TerminalViewerOutcome::FrameSuperseded => true,
+                            TerminalViewerOutcome::FrameUnchanged => seen.is_some(),
+                            _ => false,
+                        };
+                    !matches!(step.action, Self::Sample { .. })
+                        && (omitted || step.action.admits(&step.outcome))
                 })
             }
         }

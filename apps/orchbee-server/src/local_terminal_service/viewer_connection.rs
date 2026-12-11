@@ -29,7 +29,9 @@ use std::time::{Duration, Instant};
 pub(in crate::local_terminal_service) mod process_sampling;
 mod routing;
 mod shown;
-pub(super) use process_sampling::{CapturedAgentExplanation, PendingCleanup, ScreenNeeds};
+pub(super) use process_sampling::{
+    CapturedAgentExplanation, PendingCleanup, SampledScreen, ScreenNeeds,
+};
 pub(super) use shown::ShownTerminals;
 
 const MAXIMUM_CONNECTION_VIEWERS: usize = 8;
@@ -248,7 +250,9 @@ impl<'service> LocalTerminalConnection<'service> {
                 | WorkerOutcome::LifecycleObserved { .. }
                 | WorkerOutcome::Detached
                 | WorkerOutcome::RowsRejected(..)
-                | WorkerOutcome::Sampled(..) => {
+                | WorkerOutcome::Sampled(..)
+                | WorkerOutcome::FrameSuperseded
+                | WorkerOutcome::FrameUnchanged => {
                     unavailable(Unavailable::TerminalRuntimeUnavailable)
                 }
             },

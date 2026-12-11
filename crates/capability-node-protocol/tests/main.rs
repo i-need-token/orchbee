@@ -15,5 +15,6 @@ mod request_declined;
 mod terminal_titles;
 mod viewer;
 mod viewer_push;
+mod viewer_sample_seen;
 mod worktree_mutation;
 mod worktree_source;

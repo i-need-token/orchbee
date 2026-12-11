@@ -1026,13 +1026,19 @@ Private viewer action tag 15 `ReadLifecycle` pins Host creation ID, epoch and te
 Private viewer action tag 21 `Sample` asks a Worker for one whole observation of a terminal in a
 single request, which spares a remote node's link a round trip for each step. It adds the target's
 Host creation ID, epoch and terminal ID (three 16-byte identities) and a rows byte: 1 `Skip`, 2
-`Text`, 3 `Styled`. The Worker attaches the request's attachment to that terminal, then takes the
-steps a Server sampling step by step requests, each under a fresh request ID that its Host
-exchanges carry as their correlation: `ReadProcessInfo`; `ReadLifecycle` of the target; a frame
-read; `NeedSnapshot` with `StoreReset` at that frame's sequence; a second frame read; then, unless
-the rows are `Skip`, the second frame's visible rows as text at its own sequence with
-`maximumBytes` 8,388,608, after a text record and with `Styled` the same rows rendered at the next
-sequence, and `ReadProcessInfo` again. A frame read polls at most eight times, waiting
+`Text`, 3 `Styled`. Tag 23 is the same `Sample` naming the frame version the Server read last: the
+same bytes, then that version's big-endian generation (`u64`, nonzero) and revision (`u64`); tag 21
+names none. The Worker attaches the request's attachment to that terminal, then takes the steps a
+Server sampling step by step requests, each under a fresh request ID that its Host exchanges carry
+as their correlation: `ReadProcessInfo`; `ReadLifecycle` of the target; a frame read;
+`NeedSnapshot` with `StoreReset` at that frame's sequence; a second frame read; then, unless the
+rows are `Skip`, the second frame's visible rows as text at its own sequence with `maximumBytes`
+8,388,608, after a text record and with `Styled` the same rows rendered at the next sequence, and
+`ReadProcessInfo` again. Once the snapshot is accepted, the first frame's step answers
+`FrameSuperseded` in place of its record. When the second frame is of the version the sample names,
+its step answers `FrameUnchanged` and the rows are not read; the Host advances that version with
+every committed change to the terminal's content, so the Server's last frame and rows of it still
+hold. A frame read polls at most eight times, waiting
 `VIEWER_FRAME_POLL_WAITS_MILLISECONDS` after each `Empty`; it reads past a history change (kind 53)
 and ends at the first text frame (kind 41) or any other answer. A sample that attached ends with
 `Detach`. A failed step is recorded as its own request answers it and the sample goes on; a step
@@ -1042,15 +1048,19 @@ The result uses the `OBNV` envelope: four-byte magic, big-endian version 1 (`u16
 field (`u16`) and big-endian body length (`u32`, 33 through `MAXIMUM_VIEWER_SAMPLE_BYTES`, two
 whole records and 1 MiB), then request ID (16), attachment ID (16), a step count (1 through 32) and
 the steps. A step is its request ID (16), its action as kind 5 encodes it, where a nested `Sample`
-is refused, and its outcome: one of kind 6's tags 1 through 7, or tag 8 with a big-endian `u32`
-length and one OBTP record of 64 through `64 + 36 MiB` bytes. `admits` accepts `Sampled` whose
-every step its own action admits, or `Rejected`; the carrier also requires each lifecycle read and
-observation in it to name the target. The Server reads the steps as the answers to its own
-requests in order: a request takes the next step with the same action, and a step it never asks
-for is passed over. It sends `Sample` only to a remote node's Worker, whose release the node
-channel requires to be its own ([link helper](../../apps/orchbee/docs/machines.md#link-helper)), so
-a node of an earlier release never receives it. An older decoder rejects tag 21 and the magic;
-upgrade and roll back the matched cohort together.
+is refused, and its outcome: one of kind 6's tags 1 through 7, tag 8 with a big-endian `u32` length
+and one OBTP record of 64 through `64 + 36 MiB` bytes, tag 9 `FrameSuperseded` or tag 10
+`FrameUnchanged`. Tags 9 and 10 exist only in a step, never in kind 6. `admits` accepts `Sampled`
+whose every step its own action admits, a `Poll` that answers `FrameSuperseded`, or one that answers
+`FrameUnchanged` when the sample names a version; or `Rejected`. The carrier also requires each
+lifecycle read and observation in it to name the target. The Server reads the steps as the answers
+to its own requests in order: a request takes the next step with the same action, and a step it
+never asks for is passed over; after a superseded first frame it asks for no snapshot, and an
+unchanged second frame stands for the frame and rows it read last. It sends `Sample` only to a
+remote node's Worker, whose release the node channel requires to be its own
+([link helper](../../apps/orchbee/docs/machines.md#link-helper)), so a node of an earlier release
+never receives it. An older decoder rejects tags 21 and 23 and the magic; upgrade and roll back the
+matched cohort together.
 
 ## Viewer-scoped PNG requests
 

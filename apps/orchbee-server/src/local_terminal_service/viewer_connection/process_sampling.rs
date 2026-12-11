@@ -7,23 +7,29 @@ use super::{
 use crate::agent_screen::ScreenDetector;
 use crate::local_terminal_service::agent_quota_resume::QuotaResumes;
 use crate::session_coordinator::ProcessObservationTarget;
-use orchbee_capability_node_protocol::{OperationId, ViewerSampleRows, ViewerSampleStep};
+use orchbee_capability_node_protocol::{
+    OperationId, ViewerFrameVersion, ViewerSampleRows, ViewerSampleStep,
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 pub(in crate::local_terminal_service) mod screen;
+pub(in crate::local_terminal_service) use screen::SampledScreen;
 
 /// What an observer sample reads of a terminal's screen, from what earlier samples of it found. A
 /// remote node's Worker takes the whole sample in one request, so it needs to know in advance; a
 /// sampler that asks step by step reads what each step shows it needs.
-#[derive(Clone, Copy, Default)]
+#[derive(Default)]
 pub(in crate::local_terminal_service) struct ScreenNeeds {
     /// An Agent runs there, whose screen a sample reads between two process samples.
     pub(in crate::local_terminal_service) agent: bool,
     /// The last screen captured held a dialog told apart by style, read with its text.
     pub(in crate::local_terminal_service) styles: bool,
+    /// The screen the last sample of a remote node's terminal read, which the next one names as
+    /// seen: while the terminal still shows it, the Worker sends neither its frame nor its rows.
+    pub(in crate::local_terminal_service) last: Option<SampledScreen>,
 }
 
 impl ScreenNeeds {
-    const fn rows(self) -> ViewerSampleRows {
+    const fn rows(&self) -> ViewerSampleRows {
         match (self.agent, self.styles) {
             (false, _) => ViewerSampleRows::Skip,
             (true, false) => ViewerSampleRows::Text,
@@ -178,15 +184,15 @@ impl LocalTerminalService {
         quota_resumes: Option<&mut QuotaResumes>,
         needs: &mut ScreenNeeds,
     ) -> Option<PendingCleanup> {
-        self.observation_viewer(target, stop, Some(needs.rows()), |viewer, template| {
-            screen::observe(
-                viewer,
-                template,
-                stop,
-                detector,
-                quota_resumes,
-                &mut needs.styles,
-            );
+        let rows = needs.rows();
+        let seen = needs
+            .last
+            .as_ref()
+            .and_then(|last| last.seen(target.target.identity, rows));
+        self.observation_viewer(target, stop, Some((rows, seen)), |viewer, template| {
+            let screen = screen::observe(viewer, template, stop, detector, quota_resumes, needs);
+            // Only a remote node's sample names the screen it read as seen the next time.
+            needs.last = screen.filter(|_| viewer.sample.is_some());
         })
     }
 
@@ -241,13 +247,14 @@ impl LocalTerminalService {
         self.observation_viewer(target, stop, None, observe)
     }
 
-    /// With `rows`, a remote node's Worker takes the whole sample in one request, reading those
-    /// rows, which spares the link a round trip for each step.
+    /// With `sample`, a remote node's Worker takes the whole sample in one request, which spares
+    /// the link a round trip for each step. It reads the rows `sample` names, and neither those
+    /// nor the fresh frame when that frame is of the version `sample` names as seen.
     fn observation_viewer(
         &self,
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
-        rows: Option<ViewerSampleRows>,
+        sample: Option<(ViewerSampleRows, Option<ViewerFrameVersion>)>,
         observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
     ) -> Option<PendingCleanup> {
         if stop.load(Ordering::Acquire) {
@@ -263,7 +270,7 @@ impl LocalTerminalService {
         let Ok(issued) = self.issue_binding_viewer(&session, &worker, &terminal) else {
             return None;
         };
-        self.with_issued_observation_viewer(target, stop, issued, rows, observe)
+        self.with_issued_observation_viewer(target, stop, issued, sample, observe)
     }
 
     pub(in crate::local_terminal_service) fn with_reference_observation_viewer(
@@ -287,7 +294,7 @@ impl LocalTerminalService {
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
         mut issued: IssuedViewer<'_>,
-        rows: Option<ViewerSampleRows>,
+        sample: Option<(ViewerSampleRows, Option<ViewerFrameVersion>)>,
         observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
     ) -> Option<PendingCleanup> {
         if issued.viewer.target != target.target || stop.load(Ordering::Acquire) {
@@ -296,11 +303,12 @@ impl LocalTerminalService {
             return None;
         }
         let template = issued.viewer.cleanup.expect("issued viewer cleanup");
-        let rows = rows.filter(|_| self.viewer_worker_addresses_node(&issued.viewer.handle));
-        let action = match rows {
-            Some(rows) => super::WorkerAction::Sample {
+        let sample = sample.filter(|_| self.viewer_worker_addresses_node(&issued.viewer.handle));
+        let action = match sample {
+            Some((rows, seen)) => super::WorkerAction::Sample {
                 target: issued.viewer.target.identity,
                 rows,
+                seen,
             },
             None => issued.action,
         };
@@ -312,7 +320,7 @@ impl LocalTerminalService {
                 action,
                 ..template
             }));
-        let (result, sample) = match rows {
+        let (result, sample) = match sample {
             Some(_) => split_sample(result, issued.action),
             None => (result, None),
         };

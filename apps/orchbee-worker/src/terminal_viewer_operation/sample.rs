@@ -1,15 +1,16 @@
 //! Runs a `Sample`: one observation of a terminal in a single request. The steps are those a
 //! Server sampling step by step requests, in its order and under its rules, each run as its own
 //! request would run and recorded with the request ID it ran under, so the Server reads them as
-//! its own answers.
+//! its own answers. Two frames stay with the Worker: the first, which the fresh snapshot replaces,
+//! and the fresh one when it is the screen the Server read last, whose rows are then not read.
 
 use std::{error::Error, num::NonZeroU64, time::Duration};
 
 use orchbee_capability_node_protocol::{
     HostTerminalIdentity, MAXIMUM_READ_ROWS_BYTES, MAXIMUM_VIEWER_SAMPLE_BYTES,
     MAXIMUM_VIEWER_SAMPLE_STEPS, OperationId, TerminalViewerAction, TerminalViewerOutcome,
-    TerminalViewerRequest, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerDelivery, ViewerRowDetail,
-    ViewerSampleRows, ViewerSampleStep, ViewerSnapshotReason,
+    TerminalViewerRequest, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerDelivery,
+    ViewerFrameVersion, ViewerRowDetail, ViewerSampleRows, ViewerSampleStep, ViewerSnapshotReason,
 };
 use orchbee_local_ipc::LocalStream as UnixStream;
 use orchbee_terminal_protocol::{
@@ -31,6 +32,7 @@ pub(super) fn run(
     request: TerminalViewerRequest,
     target: HostTerminalIdentity,
     rows: ViewerSampleRows,
+    seen: Option<ViewerFrameVersion>,
     host: &HostBrokerConnection,
     server: &UnixStream,
 ) -> Result<TerminalViewerOutcome, Box<dyn Error>> {
@@ -50,7 +52,7 @@ pub(super) fn run(
         delivery: ViewerDelivery::Hinted,
     };
     if matches!(sample.run(attach)?, Some(TerminalViewerOutcome::Attached)) {
-        sample.observe(target, rows)?;
+        sample.observe(target, rows, seen)?;
         sample.run(TerminalViewerAction::Detach)?;
     }
     Ok(TerminalViewerOutcome::Sampled(sample.steps))
@@ -68,15 +70,16 @@ struct Sample<'a> {
 
 impl Sample<'_> {
     /// The process sample, the terminal's lifecycle, and a fresh frame; with rows, the frame's
-    /// visible rows and a second process sample, which bracket them.
+    /// visible rows unless it is the one `seen`, and a second process sample, which bracket them.
     fn observe(
         &mut self,
         target: HostTerminalIdentity,
         rows: ViewerSampleRows,
+        seen: Option<ViewerFrameVersion>,
     ) -> Result<(), Box<dyn Error>> {
         self.run(TerminalViewerAction::ReadProcessInfo)?;
         self.run(TerminalViewerAction::ReadLifecycle { target })?;
-        let frame = self.fresh_frame()?;
+        let frame = self.fresh_frame(seen)?;
         if rows == ViewerSampleRows::Skip {
             return Ok(());
         }
@@ -95,9 +98,13 @@ impl Sample<'_> {
     }
 
     /// The frame that follows a snapshot asked for after the first one read, which can predate
-    /// the process sample.
-    fn fresh_frame(&mut self) -> Result<Option<TerminalTextFrame>, Box<dyn Error>> {
-        let Some(initial) = self.read_frame()? else {
+    /// the process sample; none when it is the one `seen`. The first frame stays with the Worker
+    /// once the snapshot is asked for, and so does the fresh one when it is the one `seen`.
+    fn fresh_frame(
+        &mut self,
+        seen: Option<ViewerFrameVersion>,
+    ) -> Result<Option<TerminalTextFrame>, Box<dyn Error>> {
+        let Some((initial, step)) = self.read_frame()? else {
             return Ok(None);
         };
         let snapshot = TerminalViewerAction::NeedSnapshot {
@@ -110,10 +117,23 @@ impl Sample<'_> {
         ) {
             return Ok(None);
         }
-        self.read_frame()
+        self.omit(step, TerminalViewerOutcome::FrameSuperseded);
+        let Some((fresh, step)) = self.read_frame()? else {
+            return Ok(None);
+        };
+        let version = ViewerFrameVersion {
+            generation: fresh.route.generation,
+            revision: fresh.route.revision,
+        };
+        if seen == Some(version) {
+            self.omit(step, TerminalViewerOutcome::FrameUnchanged);
+            return Ok(None);
+        }
+        Ok(Some(fresh))
     }
 
-    fn read_frame(&mut self) -> Result<Option<TerminalTextFrame>, Box<dyn Error>> {
+    /// The next frame, with the index of the step that took it.
+    fn read_frame(&mut self) -> Result<Option<(TerminalTextFrame, usize)>, Box<dyn Error>> {
         for wait in VIEWER_FRAME_POLL_WAITS_MILLISECONDS {
             match self.run(TerminalViewerAction::Poll)? {
                 Some(TerminalViewerOutcome::Empty) => self.wait(wait)?,
@@ -124,7 +144,8 @@ impl Sample<'_> {
                     match envelope.kind {
                         HISTORY_CHANGED_KIND => {}
                         TEXT_FRAME_KIND => {
-                            return Ok(decode_terminal_text_frame(envelope.payload).ok());
+                            let frame = decode_terminal_text_frame(envelope.payload).ok();
+                            return Ok(frame.map(|frame| (frame, self.steps.len() - 1)));
                         }
                         _ => return Ok(None),
                     }
@@ -133,6 +154,18 @@ impl Sample<'_> {
             }
         }
         Ok(None)
+    }
+
+    /// Keeps the record step `index` took with the Worker, answering `outcome` in its place, and
+    /// gives its bytes back to the sample.
+    fn omit(&mut self, index: usize, outcome: TerminalViewerOutcome) {
+        let Some(step) = self.steps.get_mut(index) else {
+            return;
+        };
+        if let TerminalViewerOutcome::Record(record) = std::mem::replace(&mut step.outcome, outcome)
+        {
+            self.room += record.len();
+        }
     }
 
     /// Waits as a Server sampling step by step waits after an empty Poll, then takes the Host

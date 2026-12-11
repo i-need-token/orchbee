@@ -9,11 +9,12 @@ use crate::{
     CapabilityNodeMessage, MAXIMUM_VIEWER_RECORD_BYTES, MAXIMUM_VIEWER_SAMPLE_BYTES,
     MAXIMUM_VIEWER_SAMPLE_STEPS, OperationId, ProtocolError, ReadMessageError,
     TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest, TerminalViewerResult,
-    ViewerDelivery, ViewerHistoryDemand, ViewerProjectionDemand, ViewerRejection, ViewerRowDetail,
-    ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand, ViewerSelectionExportCancelReason,
-    ViewerSelectionExportFormat, ViewerSelectionGestureAction, ViewerSelectionGestureGeometry,
-    ViewerSelectionGesturePosition, ViewerSelectionPoint, ViewerSelectionViewportPoint,
-    ViewerSnapshotReason, ViewportRowOrigin, WorkerGeneration, WorkerId,
+    ViewerDelivery, ViewerFrameVersion, ViewerHistoryDemand, ViewerProjectionDemand,
+    ViewerRejection, ViewerRowDetail, ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand,
+    ViewerSelectionExportCancelReason, ViewerSelectionExportFormat, ViewerSelectionGestureAction,
+    ViewerSelectionGestureGeometry, ViewerSelectionGesturePosition, ViewerSelectionPoint,
+    ViewerSelectionViewportPoint, ViewerSnapshotReason, ViewportRowOrigin, WorkerGeneration,
+    WorkerId,
 };
 
 const MAXIMUM_SELECTION_AXIS: i32 = 0xffff;
@@ -23,6 +24,9 @@ pub(super) const RECORD_READY_KIND: u8 = 33;
 /// The action tag of an Attach whose viewer's records the Worker pushes; tag 1 stays the hinted
 /// Attach, byte for byte.
 const PUSHED_ATTACH_TAG: u8 = 22;
+/// The action tag of a Sample that names the frame version the Server read last; tag 21 stays
+/// the Sample without one, byte for byte.
+const SEEN_SAMPLE_TAG: u8 = 23;
 
 pub(super) fn encode_record_ready(value: crate::TerminalViewerRecordReady) -> Vec<u8> {
     let mut bytes = vec![RECORD_READY_KIND];
@@ -273,14 +277,18 @@ fn encode_action(bytes: &mut Vec<u8>, action: TerminalViewerAction) {
                 ViewerSelectionExportCancelReason::User => 4,
             });
         }
-        TerminalViewerAction::Sample { target, rows } => {
-            bytes.push(21);
+        TerminalViewerAction::Sample { target, rows, seen } => {
+            bytes.push(if seen.is_some() { SEEN_SAMPLE_TAG } else { 21 });
             super::encode_host_identity(bytes, target);
             bytes.push(match rows {
                 ViewerSampleRows::Skip => 1,
                 ViewerSampleRows::Text => 2,
                 ViewerSampleRows::Styled => 3,
             });
+            if let Some(seen) = seen {
+                bytes.extend_from_slice(&seen.generation.get().to_be_bytes());
+                bytes.extend_from_slice(&seen.revision.to_be_bytes());
+            }
         }
     }
 }
@@ -499,13 +507,21 @@ fn decode_action(reader: &mut PayloadReader<'_>) -> Result<TerminalViewerAction,
                 command,
             }
         }
-        21 => TerminalViewerAction::Sample {
+        tag @ (21 | SEEN_SAMPLE_TAG) => TerminalViewerAction::Sample {
             target: super::decode_host_identity(reader)?,
             rows: match reader.read_u8()? {
                 1 => ViewerSampleRows::Skip,
                 2 => ViewerSampleRows::Text,
                 3 => ViewerSampleRows::Styled,
                 _ => return Err(ProtocolError::InvalidPayload),
+            },
+            seen: if tag == SEEN_SAMPLE_TAG {
+                Some(ViewerFrameVersion {
+                    generation: positive(reader.read_u64()?)?,
+                    revision: reader.read_u64()?,
+                })
+            } else {
+                None
             },
         },
         _ => return Err(ProtocolError::InvalidPayload),
@@ -640,6 +656,9 @@ fn encode_outcome(bytes: &mut Vec<u8>, outcome: &TerminalViewerOutcome) {
         }
         TerminalViewerOutcome::Record(_) => unreachable!("record uses OBNR framing"),
         TerminalViewerOutcome::Sampled(_) => unreachable!("sample uses OBNV framing"),
+        TerminalViewerOutcome::FrameSuperseded | TerminalViewerOutcome::FrameUnchanged => {
+            unreachable!("only a sample's step omits its frame")
+        }
     }
 }
 
@@ -724,6 +743,11 @@ fn decode_outcome(
 const SAMPLE_HEADER: [u8; 8] = *b"OBNV\0\x01\0\0";
 /// A step's outcome tag for a record, which a step carries inline after its length.
 const SAMPLE_RECORD: u8 = 8;
+/// Step outcome tags for a Poll whose frame stayed with the Worker: one a later snapshot of the
+/// sample replaced, and one of the version the sample named as seen. Only a sample's step
+/// carries them.
+const SAMPLE_FRAME_SUPERSEDED: u8 = 9;
+const SAMPLE_FRAME_UNCHANGED: u8 = 10;
 /// The two IDs and the step count.
 const MINIMUM_SAMPLE_BYTES: usize = 33;
 
@@ -759,6 +783,8 @@ pub(super) fn encode_sample(message: &CapabilityNodeMessage) -> Result<Vec<u8>, 
                 bytes.extend_from_slice(&(record.len() as u32).to_be_bytes());
                 bytes.extend_from_slice(record);
             }
+            TerminalViewerOutcome::FrameSuperseded => bytes.push(SAMPLE_FRAME_SUPERSEDED),
+            TerminalViewerOutcome::FrameUnchanged => bytes.push(SAMPLE_FRAME_UNCHANGED),
             TerminalViewerOutcome::Sampled(_) => return Err(ProtocolError::InvalidPayload),
             outcome => encode_outcome(&mut bytes, outcome),
         }
@@ -848,6 +874,8 @@ fn sample_payload(body: &[u8]) -> Result<CapabilityNodeMessage, ProtocolError> {
                     .ok_or(ProtocolError::InvalidPayload)?;
                 TerminalViewerOutcome::Record(reader.read_slice(length)?.to_vec())
             }
+            SAMPLE_FRAME_SUPERSEDED => TerminalViewerOutcome::FrameSuperseded,
+            SAMPLE_FRAME_UNCHANGED => TerminalViewerOutcome::FrameUnchanged,
             tag => decode_outcome(tag, &mut reader)?,
         };
         steps.push(ViewerSampleStep {

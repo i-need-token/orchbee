@@ -67,8 +67,8 @@ pub(crate) fn execute(
         TerminalViewerOutcome::Rejected(ViewerRejection::WrongWorker)
     } else if request.worker_generation.get() != generation.get() {
         TerminalViewerOutcome::Rejected(ViewerRejection::StaleWorkerGeneration)
-    } else if let TerminalViewerAction::Sample { target, rows } = request.action {
-        sample::run(request, target, rows, host, server)?
+    } else if let TerminalViewerAction::Sample { target, rows, seen } = request.action {
+        sample::run(request, target, rows, seen, host, server)?
     } else {
         step(request, host, server)?
     };

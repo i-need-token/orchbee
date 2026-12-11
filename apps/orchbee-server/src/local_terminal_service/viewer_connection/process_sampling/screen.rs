@@ -11,8 +11,10 @@ use crate::{
     local_terminal_service::tab_close::evidence::{CloseFacts, CloseSample, ShellReport},
     session_coordinator::host_time_as_creation,
 };
+use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_capability_node_protocol::{
-    MAXIMUM_READ_ROWS_BYTES, OperationId, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerRowDetail,
+    HostTerminalIdentity, MAXIMUM_READ_ROWS_BYTES, OperationId,
+    VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerFrameVersion, ViewerRowDetail, ViewerSampleRows,
     ViewerSnapshotReason,
 };
 use orchbee_terminal_protocol::{
@@ -86,12 +88,20 @@ enum Reading {
     Running,
     PastEnd,
 }
+/// What one frame read took: a frame, or the word of a sample's Worker that kept the frame.
+enum Read {
+    Frame(Box<TerminalTextFrame>),
+    /// A sample's first frame, which the snapshot the sample asked for replaced.
+    Superseded,
+    /// A sample's fresh frame, which shows the screen the sample named as seen.
+    Unchanged,
+}
 fn read_frame(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
     stop: &AtomicBool,
     reading: Reading,
-) -> Option<TerminalTextFrame> {
+) -> Option<Read> {
     for backoff in VIEWER_FRAME_POLL_WAITS_MILLISECONDS {
         let (_, outcome) = request(viewer, template, stop, WorkerAction::Poll)?;
         match outcome {
@@ -111,8 +121,12 @@ fn read_frame(
                 if envelope.kind != 41 {
                     return None;
                 }
-                return decode_terminal_text_frame(envelope.payload).ok();
+                return decode_terminal_text_frame(envelope.payload)
+                    .ok()
+                    .map(|frame| Read::Frame(Box::new(frame)));
             }
+            WorkerOutcome::FrameSuperseded => return Some(Read::Superseded),
+            WorkerOutcome::FrameUnchanged => return Some(Read::Unchanged),
             WorkerOutcome::Attached
             | WorkerOutcome::FeedbackAccepted
             | WorkerOutcome::LifecycleObserved { .. }
@@ -146,8 +160,30 @@ fn read_fresh_frame(
     stop: &AtomicBool,
     reading: Reading,
 ) -> Option<TerminalTextFrame> {
-    let initial = read_frame(viewer, template, stop, reading)?;
-    refresh_after_sequence(viewer, template, stop, initial.route.sequence, reading)
+    match read_fresh(viewer, template, stop, reading)? {
+        Read::Frame(frame) => Some(*frame),
+        Read::Superseded | Read::Unchanged => None,
+    }
+}
+/// A fresh frame, or a sample's word that it shows the screen the sample named as seen.
+fn read_fresh(
+    viewer: &mut ViewerAttachment<'_>,
+    template: WorkerRequest,
+    stop: &AtomicBool,
+    reading: Reading,
+) -> Option<Read> {
+    match read_frame(viewer, template, stop, reading)? {
+        Read::Frame(initial) => {
+            refresh_after_sequence(viewer, template, stop, initial.route.sequence, reading)
+        }
+        // The sample asked for the snapshot that replaced its first frame, so its next frame is
+        // the fresh one; this viewer's projection never held the first.
+        Read::Superseded => match read_frame(viewer, template, stop, reading)? {
+            Read::Superseded => None,
+            read => Some(read),
+        },
+        Read::Unchanged => None,
+    }
 }
 fn refresh_after_sequence(
     viewer: &mut ViewerAttachment<'_>,
@@ -155,7 +191,7 @@ fn refresh_after_sequence(
     stop: &AtomicBool,
     sequence: std::num::NonZeroU64,
     reading: Reading,
-) -> Option<TerminalTextFrame> {
+) -> Option<Read> {
     // Initial projection can predate process-before. Reset only our attachment to force a later capture.
     let feedback = Action::NeedSnapshot {
         attachment_id: viewer.attachment_id.clone(),
@@ -408,6 +444,18 @@ struct CapturedScreen {
     styles_refused: bool,
 }
 impl CapturedScreen {
+    fn new(frame: &TerminalTextFrame, text: String) -> Self {
+        Self {
+            text,
+            title: frame.title.as_deref().unwrap_or("").to_owned(),
+            progress: progress(frame.progress),
+            sequence: frame.route.sequence.get(),
+            generation: frame.route.generation.get(),
+            revision: frame.route.revision,
+            styles: None,
+            styles_refused: false,
+        }
+    }
     fn input(&self) -> ScreenInput<'_> {
         ScreenInput {
             screen: &self.text,
@@ -472,6 +520,16 @@ fn capture_frame(
     stop: &AtomicBool,
     frame: &TerminalTextFrame,
 ) -> Option<CapturedScreen> {
+    let text = visible_text(viewer, template, stop, frame)?;
+    Some(CapturedScreen::new(frame, text))
+}
+/// The text of the frame's visible rows, read at the frame's own sequence.
+fn visible_text(
+    viewer: &mut ViewerAttachment<'_>,
+    template: WorkerRequest,
+    stop: &AtomicBool,
+    frame: &TerminalTextFrame,
+) -> Option<String> {
     let record = visible_rows(
         viewer,
         template,
@@ -490,17 +548,102 @@ fn capture_frame(
     {
         return None;
     }
-    let text = bounded_text(window.rows.iter().map(|r| r.text.as_ref()))?;
-    Some(CapturedScreen {
-        text,
-        title: frame.title.as_deref().unwrap_or("").to_owned(),
-        progress: progress(frame.progress),
-        sequence: frame.route.sequence.get(),
-        generation: frame.route.generation.get(),
-        revision: frame.route.revision,
-        styles: None,
-        styles_refused: false,
+    bounded_text(window.rows.iter().map(|r| r.text.as_ref()))
+}
+/// The fresh screen one observer sample shows. A remote node's sample took the frame's visible
+/// rows with it, as many as it asked for, or kept the frame and its rows from the screen the last
+/// sample read when the Worker found the terminal showing that one still; a local sampler reads
+/// the rows only if it needs them.
+pub(in crate::local_terminal_service) struct SampledScreen {
+    identity: HostTerminalIdentity,
+    frame: TerminalTextFrame,
+    rows: Option<SampledRows>,
+}
+/// The visible rows a remote node's sample took with its frame: their text, and with it their
+/// styles, when the sample read them.
+struct SampledRows {
+    text: Option<String>,
+    styles: Option<Vec<StyledRow>>,
+}
+impl SampledScreen {
+    /// The version a sample of `identity` that reads `rows` names as seen: this screen's, when it
+    /// shows that terminal and holds every row that sample reads.
+    pub(in crate::local_terminal_service) fn seen(
+        &self,
+        identity: HostTerminalIdentity,
+        rows: ViewerSampleRows,
+    ) -> Option<ViewerFrameVersion> {
+        let held = self.rows.as_ref()?;
+        let holds = match rows {
+            ViewerSampleRows::Skip => true,
+            ViewerSampleRows::Text => held.text.is_some(),
+            ViewerSampleRows::Styled => held.text.is_some() && held.styles.is_some(),
+        };
+        (self.identity == identity && holds).then_some(ViewerFrameVersion {
+            generation: self.frame.route.generation,
+            revision: self.frame.route.revision,
+        })
+    }
+}
+/// The fresh screen a sample shows, with the rows `rows` names when a remote node's sample took
+/// them; `last` when the Worker found the terminal showing it still.
+fn sampled_screen(
+    viewer: &mut ViewerAttachment<'_>,
+    template: WorkerRequest,
+    stop: &AtomicBool,
+    rows: ViewerSampleRows,
+    last: Option<SampledScreen>,
+) -> Option<SampledScreen> {
+    let mut frame = match read_fresh(viewer, template, stop, Reading::Running)? {
+        Read::Frame(frame) => *frame,
+        Read::Unchanged => return last.filter(|last| last.identity == viewer.target.identity),
+        Read::Superseded => return None,
+    };
+    let rows = viewer.sample.is_some().then(|| {
+        // The next sample keeps this screen, and no observation reads the frame's graphics.
+        frame.graphics = None;
+        let text = (rows != ViewerSampleRows::Skip)
+            .then(|| visible_text(viewer, template, stop, &frame))
+            .flatten();
+        let styles = (rows == ViewerSampleRows::Styled && text.is_some())
+            .then(|| capture_styles(viewer, template, stop, &frame))
+            .flatten();
+        SampledRows { text, styles }
+    });
+    Some(SampledScreen {
+        identity: viewer.target.identity,
+        frame,
+        rows,
     })
+}
+/// The screen as an Agent's detection and confirmation read it, with the styles of its rows when
+/// its text holds a dialog told apart by style, which `styles` then records.
+fn captured_screen(
+    viewer: &mut ViewerAttachment<'_>,
+    template: WorkerRequest,
+    stop: &AtomicBool,
+    screen: &SampledScreen,
+    provider: AgentReportProvider,
+    styles: &mut bool,
+) -> Option<CapturedScreen> {
+    let frame = &screen.frame;
+    let text = match &screen.rows {
+        Some(rows) => rows.text.clone()?,
+        None => visible_text(viewer, template, stop, frame)?,
+    };
+    let mut captured = CapturedScreen::new(frame, text);
+    // Only a screen that holds a dialog told apart by style costs the styled read.
+    *styles = viewer
+        .service
+        .confirmation_needs_styles(provider, &captured.text);
+    if *styles {
+        captured.styles = match &screen.rows {
+            Some(rows) => rows.styles.clone(),
+            None => capture_styles(viewer, template, stop, frame),
+        };
+        captured.styles_refused = captured.styles.is_none();
+    }
+    Some(captured)
 }
 /// The frame's visible rows with each cell's style, for a confirmation layout that tells the
 /// chosen option by style. Read at the revision the text was read at, so both show one frame.
@@ -615,15 +758,16 @@ fn bounded_text<'a>(rows: impl Iterator<Item = &'a str>) -> Option<String> {
     text.truncate(text.trim_end().len());
     Some(text)
 }
-/// `styles` says whether the last screen this sample captured held a dialog told apart by style.
+/// `needs` says what this sample reads of the screen, and holds the screen the last remote sample
+/// read; the screen this sample read comes back.
 pub(super) fn observe(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
     stop: &AtomicBool,
     detector: &ScreenDetector,
     quota_resumes: Option<&mut QuotaResumes>,
-    styles: &mut bool,
-) {
+    needs: &mut super::ScreenNeeds,
+) -> Option<SampledScreen> {
     let started = Instant::now();
     // Bracket the same fresh projection used for lifecycle/directory observation. Sampling
     // it again after process-before adds latency and can miss a short Working footer entirely.
@@ -650,14 +794,14 @@ pub(super) fn observe(
         | WorkerOutcome::Detached
         | WorkerOutcome::Rejected(..)
         | WorkerOutcome::RowsRejected(..)
-        | WorkerOutcome::Sampled(..) => None,
+        | WorkerOutcome::Sampled(..)
+        | WorkerOutcome::FrameSuperseded
+        | WorkerOutcome::FrameUnchanged => None,
     });
-    let projection = fresh_frame(viewer, template, stop);
-    let version = projection
-        .as_ref()
-        .map(|frame| (frame.route.generation.get(), frame.route.revision));
+    let screen = sampled_screen(viewer, template, stop, needs.rows(), needs.last.take());
+    let projection = screen.as_ref().map(|screen| &screen.frame);
+    let version = projection.map(|frame| (frame.route.generation.get(), frame.route.revision));
     let reported = projection
-        .as_ref()
         .and_then(|frame| frame.current_directory.as_deref())
         .and_then(orchbee_local_runtime::reported_directory)
         .and_then(|path| orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(&path).ok());
@@ -667,7 +811,6 @@ pub(super) fn observe(
             viewer.target,
             version,
             projection
-                .as_ref()
                 .and_then(|frame| frame.command_observation)
                 .and_then(|observation| observation.command),
             lifecycle,
@@ -680,7 +823,7 @@ pub(super) fn observe(
                 .service
                 .observe_host_process_failure(&viewer.handle, viewer.target, started);
         }
-        return;
+        return screen;
     };
     let identify = viewer.service.agent_run_identifier(viewer.target);
     let selected = identify(&before);
@@ -688,24 +831,22 @@ pub(super) fn observe(
     let mut bracketed = None;
     let (sample, detection) = if let Some(selected) = selected {
         let status = reported_detection(
-            projection.as_ref().and_then(|frame| frame.program_status),
+            projection.and_then(|frame| frame.program_status),
             selected.created(),
         );
         // A confirmation decision reads the screen even when a status report decides the state.
         let captured = (status.is_none()
             || viewer.service.reads_agent_confirmation(selected.provider))
         .then(|| {
-            projection.as_ref().and_then(|frame| {
-                let mut captured = capture_frame(viewer, template, stop, frame)?;
-                // Only a screen that holds a dialog told apart by style costs the styled read.
-                *styles = viewer
-                    .service
-                    .confirmation_needs_styles(selected.provider, &captured.text);
-                if *styles {
-                    captured.styles = capture_styles(viewer, template, stop, frame);
-                    captured.styles_refused = captured.styles.is_none();
-                }
-                Some(captured)
+            screen.as_ref().and_then(|screen| {
+                captured_screen(
+                    viewer,
+                    template,
+                    stop,
+                    screen,
+                    selected.provider,
+                    &mut needs.styles,
+                )
             })
         })
         .flatten();
@@ -729,7 +870,7 @@ pub(super) fn observe(
     };
     let directory = checkpoint_directory(reported, &sample);
     if stop.load(Ordering::Acquire) {
-        return;
+        return screen;
     }
     viewer.service.observe_host_process(
         &viewer.handle,
@@ -761,7 +902,7 @@ pub(super) fn observe(
     );
     if !stop.load(Ordering::Acquire)
         && let Some((resumes, agent)) = quota_resumes.zip(agent)
-        && let Some(frame) = &projection
+        && let Some(frame) = projection
     {
         resumes.observe(
             viewer.service,
@@ -772,6 +913,7 @@ pub(super) fn observe(
             detection,
         );
     }
+    screen
 }
 
 /// The program status report decides when the Host received it after the Agent process was

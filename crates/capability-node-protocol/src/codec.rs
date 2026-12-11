@@ -149,6 +149,15 @@ pub fn encode_message(message: &CapabilityNodeMessage) -> Result<Vec<u8>, Protoc
     {
         return viewer::encode_sample(message);
     }
+    // Only a sample's step leaves its frame with the Worker.
+    if let CapabilityNodeMessage::TerminalViewerResult(crate::TerminalViewerResult {
+        outcome:
+            crate::TerminalViewerOutcome::FrameSuperseded | crate::TerminalViewerOutcome::FrameUnchanged,
+        ..
+    }) = message
+    {
+        return Err(ProtocolError::InvalidPayload);
+    }
     if let CapabilityNodeMessage::TerminalViewerRecordPushed(value) = message {
         return viewer::encode_push(value);
     }

@@ -507,7 +507,9 @@ impl LocalTerminalConnection<'_> {
                 WorkerOutcome::Rejected(_)
                 | WorkerOutcome::Attached
                 | WorkerOutcome::LifecycleObserved { .. }
-                | WorkerOutcome::Sampled(..) => self.release_viewer(index, request.action()),
+                | WorkerOutcome::Sampled(..)
+                | WorkerOutcome::FrameSuperseded
+                | WorkerOutcome::FrameUnchanged => self.release_viewer(index, request.action()),
             },
             Err(WorkerRequestError::Backpressure) => busy(forwarded.as_deref()),
             _ => self.release_viewer(index, request.action()),

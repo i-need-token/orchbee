@@ -160,6 +160,7 @@ fn viewer_controls_round_trip_every_closed_action_and_outcome() -> TestResult {
                 HostTerminalId::from_bytes([4; 16])?,
             ),
             rows: ViewerSampleRows::Styled,
+            seen: None,
         },
     ]
     .into_iter()
@@ -800,6 +801,7 @@ fn sample_steps_round_trip_in_their_own_envelope_and_fail_closed_at_their_bounds
     let nested = TerminalViewerAction::Sample {
         target,
         rows: ViewerSampleRows::Text,
+        seen: None,
     };
     for steps in [
         vec![],

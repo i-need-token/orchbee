@@ -84,7 +84,7 @@ pub use terminal_viewer::{
     MAXIMUM_VIEWER_SAMPLE_BYTES, MAXIMUM_VIEWER_SAMPLE_STEPS, MINIMUM_READ_ROWS_BYTES,
     TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRecordPushed,
     TerminalViewerRecordReady, TerminalViewerRequest, TerminalViewerResult,
-    VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerDelivery, ViewerHistoryDemand,
+    VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerDelivery, ViewerFrameVersion, ViewerHistoryDemand,
     ViewerProjectionDemand, ViewerRejection, ViewerRowDetail, ViewerRowsRejectedReason,
     ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand, ViewerSelectionExportCancelReason,
     ViewerSelectionExportFormat, ViewerSelectionGestureAction, ViewerSelectionGestureGeometry,
