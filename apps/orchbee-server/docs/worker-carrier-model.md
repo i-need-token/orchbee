@@ -11,8 +11,9 @@ counts under continuously enabled conditions, not wall-time guarantees.
 One Worker generation owns one carrier. A single wire-owner thread writes every request and reads
 every frame; at most one request is being written at a time (the single-writer invariant). The
 wire of a Worker on this computer holds one written request awaiting its answer, and a remote
-node's wire up to four, as [pipelined node wires](#pipelined-node-wires) describes. None is written
-while the Worker still owes a reply, as [failure scope](#failure-scope) describes. Producers are Client Connection
+node's wire up to eight, at most four of them from the low and idle lanes, as
+[pipelined node wires](#pipelined-node-wires) describes. None is written while the Worker still owes
+a reply, as [failure scope](#failure-scope) describes. Producers are Client Connection
 handler threads; each session has at most one outstanding request, so the producer count is
 bounded by the active-session bound (32).
 
@@ -79,6 +80,10 @@ elif low non-empty                          → pop low;  consecutive_high = 0
 else (low empty, high non-empty)            → pop high; consecutive_high += 1
 else (both empty)                           → take idle
 ```
+
+On a remote node's wire a low or idle request also waits while those lanes' share of the window is
+full, and the high lane goes past it meanwhile, as [pipelined node wires](#pipelined-node-wires)
+describes.
 
 The idle lane holds at most one title change read and is taken only when both lanes and the
 high waiters are empty, so a title read never goes ahead of input, a viewer poll or an Agent
@@ -164,21 +169,29 @@ reads the request written meanwhile as its next one.
 A remote node's Worker sits behind a link with a round trip of tens of milliseconds or more. With
 one request written at a time, every request waited a whole round trip for the answer before it, so
 a 100 ms link carried at most ten requests a second, fewer than a typing burst or the Agent screen
-observation that samples every 50 milliseconds. A node's carrier therefore writes up to four
-requests before their answers. Lanes, admission and dispatch order are unchanged, and the Worker
-still serves the requests one at a time, in the order written, so only the link's round trips
-overlap. The wire to a Worker on this computer has no round trip worth overlapping, so it keeps
-one. Answers that
-complete out of order were rejected: they would need a Worker serving requests at once, which its
-single serving thread and operation kernel exclude.
+observation that samples every 50 milliseconds. A node's carrier therefore writes up to eight
+requests before their answers. Lanes and admission are unchanged, and the Worker still serves the
+requests one at a time, in the order written, so only the link's round trips overlap. The wire to a
+Worker on this computer has no round trip worth overlapping, so it keeps one. Answers that complete
+out of order were rejected: they would need a Worker serving requests at once, which its single
+serving thread and operation kernel exclude.
+
+The low and idle lanes hold at most four of the eight. Every terminal that streams output sends
+frame feedback through the low lane, and on a slow link that feedback alone fills a window of four,
+so the other four places stay for the high lane, where a person's input goes, while feedback keeps
+the rate a window of four allows. A low or idle request that finds the share full keeps its place
+until one of the share's answers comes; only the high lane goes past it meanwhile, as far as the
+window allows, and its burst counter keeps counting, so the request at the head of the low lane
+still waits for at most four high-lane requests.
 
 The window admits any request when it is empty. Behind requests not yet answered it admits only a
 request of at most 64 KiB, and never a `Handoff` or `Shutdown`, which fence or end the generation,
 so each is written alone and nothing is written behind it until it is answered. A request the
 window does not admit keeps its place, and nothing queued behind it goes first. The requests behind
-the oldest wait in the link's buffers while the Worker serves it, and the bound keeps the three
-that may wait there far below what an SSH channel alone buffers, so their writes never wait for the
-Worker to read; a larger request waits for an empty window, when the Worker reads as it is written.
+the oldest wait in the link's buffers while the Worker serves it, and the bound keeps the seven
+that may wait there, 448 KiB at most, well below what an SSH channel alone buffers, so their writes
+never wait for the Worker to read; a larger request waits for an empty window, when the Worker
+reads as it is written.
 
 The Worker turns to a request only once it has answered the one before, so the oldest request's
 response window starts at its write into an empty window or at the answer before it. When that

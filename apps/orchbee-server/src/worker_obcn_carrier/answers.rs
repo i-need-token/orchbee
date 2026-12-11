@@ -11,9 +11,9 @@ use std::{collections::VecDeque, time::Instant};
 use orchbee_capability_node_protocol::{CapabilityNodeMessage, ProtocolError};
 
 use super::{
-    ABANDONED_REQUEST_LIMIT, AbandonedRequest, PendingRequest, ReplyKey, WorkerRequestError,
-    WorkerResponseFailure, WorkerWireExit, WorkerWireOwner, deliver_hint, deliver_note,
-    deliver_push, response_window, unknown, validate_response, wire_end,
+    ABANDONED_REQUEST_LIMIT, AbandonedRequest, PendingRequest, ReplyKey, RequestLane,
+    WorkerRequestError, WorkerResponseFailure, WorkerWireExit, WorkerWireOwner, deliver_hint,
+    deliver_note, deliver_push, response_window, unknown, validate_response, wire_end,
 };
 use crate::fault_records::{DroppedReply, worker_reply_dropped};
 
@@ -23,15 +23,26 @@ pub(super) struct Written {
     key: ReplyKey,
     /// When it left the queue.
     dispatched: Option<Instant>,
+    /// Whether it came from the low or idle lane, which share part of the window.
+    low_share: bool,
 }
 
 impl Written {
-    pub(super) fn new(pending: PendingRequest, dispatched: Option<Instant>) -> Self {
+    pub(super) fn new(
+        pending: PendingRequest,
+        dispatched: Option<Instant>,
+        lane: RequestLane,
+    ) -> Self {
         Self {
             key: ReplyKey::of(&pending.request),
             pending,
             dispatched,
+            low_share: lane != RequestLane::High,
         }
+    }
+
+    pub(super) const fn takes_low_share(&self) -> bool {
+        self.low_share
     }
 
     pub(super) fn into_parts(self) -> (PendingRequest, Option<Instant>) {
@@ -183,6 +194,7 @@ impl WorkerWireOwner {
             pending,
             key,
             dispatched,
+            ..
         } = written;
         let (response, consumed) = match frame {
             Ok(message) => {
@@ -238,6 +250,7 @@ impl WorkerWireOwner {
                 pending,
                 key,
                 dispatched,
+                ..
             } = written;
             let generation_scoped = pending.request.ends_wire_on_failure();
             let delivered = self.complete(

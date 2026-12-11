@@ -1040,7 +1040,8 @@ high-lane requests while the low lane is non-empty, then serves one low-lane req
 complete-write boundary. The [carrier scheduling model](docs/worker-carrier-model.md) owns
 lane classification, admission, dispatch bounds, drain and failure settlement. The owner writes each complete OBCN Launch,
 Start, or viewer request and reads exactly one result for it, in the order written; this computer's
-wire holds one written request awaiting its result, and a remote node's wire up to four
+wire holds one written request awaiting its result, and a remote node's wire up to eight, at
+most four of them from the low and idle lanes
 ([pipelined node wires](docs/worker-carrier-model.md#pipelined-node-wires)). It accepts only the matching result direction and
 kind, operation ID, complete authorization echo, and, for Start, target identity. A whole frame
 with invalid content and a mismatched reply fail only that request, a reply that misses its window
@@ -1252,8 +1253,8 @@ matching the authorization model's pending-result guard. The carrier may not con
 classification into a successful or failed OBCN result. The single submitted-slot occupancy this
 record explored has since been superseded by the dual bounded lanes in the
 [carrier scheduling model](docs/worker-carrier-model.md); the wire-phase, ambiguity-boundary and
-settlement obligations are unchanged, and hold for each of the up to four requests a remote node's
-wire writes before their results.
+settlement obligations are unchanged, and hold for each of the up to eight requests a remote
+node's wire writes before their results.
 
 ## Local Client Connection and OBCS modeling record
 

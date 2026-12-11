@@ -1,12 +1,13 @@
 //! Owns one Worker wire with bounded priority admission, exact response validation, and explicit
-//! queued versus uncertain-delivery failures. The Worker answers in order, so each answer belongs to
-//! the oldest request written and not yet answered: one request at a time on this computer's wire,
-//! and up to four on a remote node's, so link round trips overlap. A late, invalid, or mismatched
-//! reply fails only its own request; only lost framing or a failed transport ends the wire. Nothing
-//! is written while the Worker owes a reply that missed its window, so after a timeout the wire
-//! waits for the late replies and queued requests fail unwritten once their window passes. Handles
-//! submit work without owning the socket, and the carrier does not authorize product operations or
-//! replay effects.
+//! queued versus uncertain-delivery failures. The Worker answers in order, so each answer belongs
+//! to the oldest request written and not yet answered: one request at a time on this computer's
+//! wire, and up to eight on a remote node's, so link round trips overlap; the low and idle lanes
+//! hold at most four of them, which leaves room for input behind a terminal's frame feedback. A
+//! late, invalid, or mismatched reply fails only its own request; only lost framing or a failed
+//! transport ends the wire. Nothing is written while the Worker owes a reply that missed its
+//! window, so after a timeout the wire waits for the late replies and queued requests fail
+//! unwritten once their window passes. Handles submit work without owning the socket, and the
+//! carrier does not authorize product operations or replay effects.
 
 use orchbee_local_ipc::AsLocalIo;
 use orchbee_local_ipc::LocalStream as UnixStream;
@@ -61,9 +62,6 @@ const SHUTDOWN_REPLY_MARGIN: Duration = Duration::from_secs(5);
 // A Worker answers in order, so a reply to an older failed request has almost surely been dropped
 // or will never come; the bound keeps the remembered keys small.
 const ABANDONED_REQUEST_LIMIT: usize = 8;
-/// Requests a remote node's wire holds written before their answers. The Worker still serves them
-/// one at a time, in order; only the link's round trips overlap.
-const NODE_WIRE_WINDOW: usize = 4;
 /// The largest request written behind others. Those behind the oldest wait in the link's buffers
 /// while the Worker serves it, so only small ones go there; a larger one waits for an empty window,
 /// when the Worker reads as it is written.
@@ -960,7 +958,7 @@ enum AdmitOutcome {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum TakeNext {
     Closed,
-    Dispatched,
+    Dispatched(RequestLane),
     Idle,
 }
 
@@ -991,33 +989,39 @@ struct QueueState {
 
 impl QueueState {
     /// The lane the next dispatch takes and its request. Waiters only queue behind a full high lane,
-    /// so with both lanes empty the idle lane is next.
-    fn next_lane(&self) -> Option<(RequestLane, &PendingRequest)> {
+    /// so with both lanes empty the idle lane is next. Without `low_room` the low and idle lanes
+    /// wait for the wire to answer one of theirs, and the high lane, which takes none of their room,
+    /// goes past its burst limit.
+    fn next_lane(&self, low_room: bool) -> Option<(RequestLane, &PendingRequest)> {
         if self.consecutive_high < HIGH_LANE_BURST_LIMIT
             && let Some(next) = self.high.front()
         {
             return Some((RequestLane::High, next));
         }
-        if let Some(next) = self.low.front() {
+        if low_room && let Some(next) = self.low.front() {
             return Some((RequestLane::Low, next));
         }
         if let Some(next) = self.high.front() {
             return Some((RequestLane::High, next));
         }
-        self.idle.as_ref().map(|next| (RequestLane::Idle, next))
+        self.idle
+            .as_ref()
+            .filter(|_next| low_room)
+            .map(|next| (RequestLane::Idle, next))
     }
 
-    /// Takes the next request in dispatch order if `writable` admits it. One held back keeps its
-    /// place, and nothing queued behind it goes ahead.
+    /// Takes the next request in dispatch order, with its lane, if `writable` admits it. One held
+    /// back keeps its place, and nothing queued behind it goes ahead.
     fn dispatch_if(
         &mut self,
+        low_room: bool,
         writable: impl FnOnce(&PendingRequest) -> bool,
-    ) -> Option<PendingRequest> {
-        let (lane, next) = self.next_lane()?;
+    ) -> Option<(RequestLane, PendingRequest)> {
+        let (lane, next) = self.next_lane(low_room)?;
         if !writable(next) {
             return None;
         }
-        match lane {
+        let pending = match lane {
             // Dispatch frees the popped lane slot immediately; the oldest high waiter
             // then occupies that freed tail slot before any new try-admission can.
             RequestLane::High => {
@@ -1027,14 +1031,15 @@ impl QueueState {
                     self.high.push_back(waiter.request);
                     waiter.admitted.store(true, Ordering::Release);
                 }
-                Some(pending)
+                pending
             }
             RequestLane::Low => {
                 self.consecutive_high = 0;
-                self.low.pop_front()
+                self.low.pop_front()?
             }
-            RequestLane::Idle => self.idle.take(),
-        }
+            RequestLane::Idle => self.idle.take()?,
+        };
+        Some((lane, pending))
     }
 
     /// Takes every queued request and admission waiter.
@@ -1259,22 +1264,24 @@ impl CarrierQueue {
         }
     }
 
-    /// Dispatches the next request if `writable` admits it. Closed only once nothing is queued.
+    /// Dispatches the next request if `writable` admits it, the low and idle lanes only with
+    /// `low_room`. Closed only once nothing is queued.
     fn take_next(
         &self,
         timeout: Duration,
+        low_room: bool,
         writable: impl Fn(&PendingRequest) -> bool,
         dispatched: &mut Option<PendingRequest>,
     ) -> TakeNext {
         let deadline = Instant::now().checked_add(timeout);
         let mut state = self.lock();
         loop {
-            if let Some(pending) = state.dispatch_if(&writable) {
+            if let Some((lane, pending)) = state.dispatch_if(low_room, &writable) {
                 self.publish_change();
                 *dispatched = Some(pending);
-                return TakeNext::Dispatched;
+                return TakeNext::Dispatched(lane);
             }
-            if (state.closed || state.open_handles == 0) && state.next_lane().is_none() {
+            if (state.closed || state.open_handles == 0) && state.next_lane(true).is_none() {
                 return TakeNext::Closed;
             }
             let Some(remaining) = deadline
@@ -1414,7 +1421,10 @@ impl CarrierQueue {
 
     #[cfg(test)]
     fn dispatch_next(&self) -> Option<PendingRequest> {
-        let dispatched = self.lock().dispatch_if(|_next| true);
+        let dispatched = self
+            .lock()
+            .dispatch_if(true, |_next| true)
+            .map(|(_lane, pending)| pending);
         if dispatched.is_some() {
             self.publish_change();
         }
@@ -1511,8 +1521,30 @@ struct WorkerCarrierLimits {
     io_timeout: Duration,
     response_timeout: Duration,
     poll_interval: Duration,
-    /// How many requests may be written before their answers.
-    window: usize,
+    window: WireWindow,
+}
+
+/// How many requests a wire holds written before their answers, and how many of them the low and
+/// idle lanes may take.
+#[derive(Clone, Copy, Debug)]
+struct WireWindow {
+    requests: usize,
+    low_share: usize,
+}
+
+impl WireWindow {
+    /// This computer's Worker has no link round trip to overlap.
+    const LOCAL: Self = Self {
+        requests: 1,
+        low_share: 1,
+    };
+    /// A remote node's Worker still serves requests one at a time, in order; only the link's round
+    /// trips overlap. Frame feedback for terminals that stream output fills a slow link's share by
+    /// itself, so the rest stays free for the high lane, where a key's Input goes.
+    const NODE: Self = Self {
+        requests: 8,
+        low_share: 4,
+    };
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1543,7 +1575,7 @@ pub(crate) fn create_worker_carrier(worker_id: WorkerId, generation: NonZeroU64)
             io_timeout: OPERATION_IO_TIMEOUT,
             response_timeout: WORKER_RESPONSE_BUDGET,
             poll_interval: OWNER_POLL_INTERVAL,
-            window: 1,
+            window: WireWindow::LOCAL,
         },
     )
 }
@@ -1561,7 +1593,7 @@ pub(crate) fn create_node_worker_carrier(
             io_timeout: OPERATION_IO_TIMEOUT,
             response_timeout: WORKER_RESPONSE_BUDGET,
             poll_interval: OWNER_POLL_INTERVAL,
-            window: NODE_WIRE_WINDOW,
+            window: WireWindow::NODE,
         },
     )
 }
@@ -1702,27 +1734,35 @@ impl WorkerWireOwner {
 
     /// Writes the next queued request if the window takes it: any request into an empty window,
     /// and behind requests not yet answered only one that [pipelines](PendingRequest::pipelines),
-    /// never behind a request written alone. A request held back keeps its place in the queue.
+    /// never behind a request written alone, and from the low and idle lanes only while their share
+    /// of the window has room. A request held back keeps its place in the queue; only the high lane
+    /// goes past low and idle requests that wait for their share.
     fn write_next<Stream>(&mut self, stream: &mut Stream) -> Result<Wrote, WorkerWireExit>
     where
         Stream: AsLocalIo + Read + Write,
     {
         let empty = self.window.is_empty();
-        let behind = self.window.len() < self.limits.window
+        let behind = self.window.len() < self.limits.window.requests
             && self
                 .window
                 .back()
                 .is_none_or(|last| !last.pending.request.written_alone());
+        let low_room = self
+            .window
+            .iter()
+            .filter(|written| written.takes_low_share())
+            .count()
+            < self.limits.window.low_share;
         let writable = |next: &PendingRequest| empty || (behind && next.pipelines());
-        match self
+        let taken = self
             .queue
-            .take_next(Duration::ZERO, writable, &mut self.in_flight)
-        {
-            TakeNext::Dispatched => {}
+            .take_next(Duration::ZERO, low_room, writable, &mut self.in_flight);
+        let lane = match taken {
+            TakeNext::Dispatched(lane) => lane,
             TakeNext::Idle => return Ok(Wrote::Nothing),
             TakeNext::Closed if empty => return Ok(Wrote::Closed),
             TakeNext::Closed => return Ok(Wrote::Nothing),
-        }
+        };
         self.dispatched = Some(Instant::now());
         if !self.active.load(Ordering::Acquire) {
             self.complete_in_flight(Err(WorkerRequestError::Unavailable));
@@ -1741,7 +1781,7 @@ impl WorkerWireOwner {
             .take()
             .unwrap_or_else(|| unreachable!("a written request was in flight"));
         pending.complete_write.store(true, Ordering::Release);
-        let written = answers::Written::new(pending, self.dispatched.take());
+        let written = answers::Written::new(pending, self.dispatched.take(), lane);
         self.window.push_back(written);
         if self.window.len() == 1 {
             self.time_head(Instant::now());

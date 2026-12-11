@@ -34,7 +34,7 @@ use crate::worker_registry::{RegisteredWorkerWireOwner, WorkerAdmission, WorkerR
 
 use super::{
     Admission, AdmitOutcome, BlockAdmit, CompletionDelivery, ExchangeWait, FramingBreak,
-    NODE_WIRE_WINDOW, PendingRequest, RequestLane, UnwrittenWait, WorkerCarrierLimits,
+    PendingRequest, RequestLane, UnwrittenWait, WireWindow, WorkerCarrierLimits,
     WorkerCarrierShutdown, WorkerOperationRequest, WorkerOperationResult, WorkerRequestError,
     WorkerRequestHandle, WorkerResponseFailure, WorkerTransportFailure, WorkerWireExit,
     WorkerWireOwner, create_worker_carrier_with_limits, send_completion,
@@ -698,7 +698,7 @@ fn partial_request_frame_write_is_not_delivered() -> TestResult {
             io_timeout: TEST_IO_TIMEOUT,
             response_timeout: TEST_IO_TIMEOUT,
             poll_interval: TEST_POLL_INTERVAL,
-            window: 1,
+            window: WireWindow::LOCAL,
         },
     );
     let (_handle, _shutdown, mut owner) = carrier.into_parts();
@@ -983,7 +983,7 @@ fn a_large_request_crosses_a_large_push_and_an_effect_orders_with_the_wire() -> 
             io_timeout: TEST_COMPLETION_TIMEOUT,
             response_timeout: TEST_COMPLETION_TIMEOUT,
             poll_interval: TEST_POLL_INTERVAL,
-            window: 1,
+            window: WireWindow::LOCAL,
         },
     );
     let (handle, _shutdown, owner) = carrier.into_parts();
@@ -1320,7 +1320,7 @@ fn a_late_reply_is_awaited_unwritten_and_never_answers_the_next_request() -> Tes
 fn a_node_wire_writes_small_requests_before_earlier_answers_and_matches_answers_in_order()
 -> TestResult {
     let (handle, owner, _shutdown, server, mut worker) =
-        test_carrier_with(NODE_WIRE_WINDOW, TEST_COMPLETION_TIMEOUT)?;
+        test_carrier_with(WireWindow::NODE, TEST_COMPLETION_TIMEOUT)?;
     let first = launch_request(authorization(1, 1, GENERATION.get(), LOCAL_WORKER_ID)?)?;
     let unreadable = launch_request(authorization(2, 2, GENERATION.get(), LOCAL_WORKER_ID)?)?;
     // Too large to wait in the link's buffers behind another request.
@@ -1429,9 +1429,83 @@ fn a_node_wire_writes_small_requests_before_earlier_answers_and_matches_answers_
 }
 
 #[test]
+fn a_node_wire_writes_high_lane_requests_while_low_lane_requests_wait_for_their_share() -> TestResult
+{
+    use orchbee_capability_node_protocol::{TerminalViewerOutcome, TerminalViewerResult};
+    let (handle, owner, _shutdown, server, mut worker) =
+        test_carrier_with(WireWindow::NODE, TEST_COMPLETION_TIMEOUT)?;
+    let share = WireWindow::NODE.low_share;
+    // One poll more than the low and idle lanes' share of the window.
+    let polls = (1..=share + 1)
+        .map(|request_id| viewer_request(u8::try_from(request_id)?))
+        .collect::<TestResult<Vec<_>>>()?;
+    let mut poll_done = Vec::new();
+    for poll in &polls {
+        poll_done.push(enqueue_request(
+            &handle,
+            WorkerOperationRequest::Viewer(*poll),
+        )?);
+    }
+    let empty = |poll: &orchbee_capability_node_protocol::TerminalViewerRequest| {
+        CapabilityNodeMessage::TerminalViewerResult(TerminalViewerResult {
+            request_id: poll.request_id,
+            attachment_id: poll.attachment_id,
+            outcome: TerminalViewerOutcome::Empty,
+        })
+    };
+    let (exit_sender, exit_receiver) = mpsc::channel();
+    let owner_thread = spawn_owner(owner, server, exit_sender);
+    for poll in &polls[..share] {
+        assert_eq!(
+            read_message(&mut worker)?,
+            CapabilityNodeMessage::TerminalViewerRequest(*poll)
+        );
+    }
+    // The last poll waits for an answer to one of the low lanes'.
+    assert_nothing_written(&mut worker)?;
+    // A launch queued after it is written at once.
+    let launch = launch_request(authorization(9, 9, GENERATION.get(), LOCAL_WORKER_ID)?)?;
+    let launch_done = enqueue_request(&handle, WorkerOperationRequest::Launch(launch.clone()))?;
+    assert_eq!(
+        read_message(&mut worker)?,
+        CapabilityNodeMessage::AuthorizedTerminalLaunch(launch.clone())
+    );
+    // An answer frees room in the share, and the waiting poll follows.
+    write_message(&mut worker, &empty(&polls[0]))?;
+    assert_eq!(
+        read_message(&mut worker)?,
+        CapabilityNodeMessage::TerminalViewerRequest(polls[share])
+    );
+    for poll in &polls[1..share] {
+        write_message(&mut worker, &empty(poll))?;
+    }
+    write_message(
+        &mut worker,
+        &CapabilityNodeMessage::TerminalLaunchResult(launch_result(&launch)),
+    )?;
+    write_message(&mut worker, &empty(&polls[share]))?;
+    assert_eq!(
+        launch_done.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        Ok(WorkerOperationResult::Launch(launch_result(&launch)))
+    );
+    for done in poll_done {
+        assert!(done.recv_timeout(TEST_COMPLETION_TIMEOUT)?.is_ok());
+    }
+    drop(worker);
+    assert_eq!(
+        exit_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        WorkerWireExit::PeerClosed
+    );
+    owner_thread
+        .join()
+        .map_err(|_panic| "wire owner panicked")?;
+    Ok(())
+}
+
+#[test]
 fn a_silent_answer_fails_every_request_behind_it_and_the_wire_waits_for_each_reply() -> TestResult {
     let (handle, owner, _shutdown, server, mut worker) =
-        test_carrier_with(NODE_WIRE_WINDOW, TEST_IO_TIMEOUT)?;
+        test_carrier_with(WireWindow::NODE, TEST_IO_TIMEOUT)?;
     // Cwd validations, so the late replies' rate-limited records never hide the late launch
     // record another test reads.
     let silent = cwd_validation_request(1, GENERATION.get(), LOCAL_WORKER_ID, "/tmp/silent")?;
@@ -1847,10 +1921,10 @@ type TestCarrier = (
 );
 
 fn test_carrier() -> TestResult<TestCarrier> {
-    test_carrier_with(1, TEST_IO_TIMEOUT)
+    test_carrier_with(WireWindow::LOCAL, TEST_IO_TIMEOUT)
 }
 
-fn test_carrier_with(window: usize, response_timeout: Duration) -> TestResult<TestCarrier> {
+fn test_carrier_with(window: WireWindow, response_timeout: Duration) -> TestResult<TestCarrier> {
     let (server, worker) = UnixStream::pair()?;
     worker.set_read_timeout(Some(TEST_COMPLETION_TIMEOUT))?;
     worker.set_write_timeout(Some(TEST_COMPLETION_TIMEOUT))?;
@@ -1917,7 +1991,7 @@ fn registered_test_carrier() -> TestResult<(
             io_timeout: TEST_IO_TIMEOUT,
             response_timeout: TEST_IO_TIMEOUT,
             poll_interval: TEST_POLL_INTERVAL,
-            window: 1,
+            window: WireWindow::LOCAL,
         },
     );
     let handle = carrier.request_handle();
@@ -3124,16 +3198,22 @@ fn dropping_the_last_handle_closes_the_queue_like_all_senders_gone() -> TestResu
     let (handle, owner, _shutdown, server, _worker) = test_carrier()?;
     let mut dispatched = None;
     assert!(matches!(
-        owner
-            .queue
-            .take_next(Duration::from_millis(5), |_next| true, &mut dispatched),
+        owner.queue.take_next(
+            Duration::from_millis(5),
+            true,
+            |_next| true,
+            &mut dispatched
+        ),
         super::TakeNext::Idle
     ));
     drop(handle);
     assert!(matches!(
-        owner
-            .queue
-            .take_next(Duration::from_millis(5), |_next| true, &mut dispatched),
+        owner.queue.take_next(
+            Duration::from_millis(5),
+            true,
+            |_next| true,
+            &mut dispatched
+        ),
         super::TakeNext::Closed
     ));
     assert_eq!(owner.run(server), WorkerWireExit::Shutdown);
