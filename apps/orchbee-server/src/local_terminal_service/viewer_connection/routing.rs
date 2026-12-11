@@ -310,6 +310,36 @@ impl LocalTerminalConnection<'_> {
             action,
             ..template
         });
+        // A pushed viewer's feedback, which its projection has already judged, is answered at
+        // once. The Worker hears it in wire order before it can push the next frame, and a refusal
+        // reaches the Client's next request.
+        if feedback && let Some(pushed) = &pushed {
+            let mailbox = Arc::clone(pushed);
+            let sent = viewer.handle.request_in_background(
+                worker_request,
+                CompletionEffect::new(move |result| match result {
+                    Ok(WorkerOperationResult::Viewer(result))
+                        if matches!(result.outcome, WorkerOutcome::FeedbackAccepted) => {}
+                    Ok(WorkerOperationResult::Viewer(result))
+                        if matches!(
+                            result.outcome,
+                            WorkerOutcome::Rejected(ViewerRejection::HostRejected)
+                        ) =>
+                    {
+                        mailbox.fail(PushedFailure::HostRejected);
+                    }
+                    _ => mailbox.fail(PushedFailure::Lost),
+                }),
+            );
+            return match sent {
+                Ok(()) => {
+                    viewer.projection.complete_feedback(request.action());
+                    Outcome::FeedbackAccepted {}
+                }
+                Err(WorkerRequestError::Backpressure) => unavailable(Unavailable::ServerBusy),
+                Err(_) => self.release_viewer(index, request.action()),
+            };
+        }
         let completion = match &pushed {
             // The Worker abandons its frame slot with a pause, so the slot's record still waiting
             // here goes with it before anything the Worker pushes after the pause arrives.

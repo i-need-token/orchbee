@@ -1652,10 +1652,12 @@ Client's Poll takes it, which the Server answers without the Worker; with nothin
 Poll answers `Empty` at once. The Worker keeps at most one record of a viewer outside, so after the
 Client takes a record that is not a frame the Server sends its own Poll, which shows the Worker the
 record taken and brings the next one into the mailbox; a frame's feedback does that for a frame,
-and a pause drops a frame record still waiting, as the Worker abandons it. A hint for a pushed
-viewer means it closed or moved, so its next Poll goes to the Worker. A failure of the Server's own
-Poll is settled by the Client's next request on the viewer as that request's own failure would be,
-and a Poll answered busy leaves the Worker's Poll owed to the Client's retry.
+and a pause drops a frame record still waiting, as the Worker abandons it. The Server answers a
+pushed viewer's frame feedback itself once its projection accepts it, and sends it on in the
+background; the Worker hears it in wire order before it can push the next frame. A hint for a
+pushed viewer means it closed or moved, so its next Poll goes to the Worker. A failure of a request
+the Server sent on its own is settled by the Client's next request on the viewer as that request's
+own failure would be, and a Poll answered busy leaves the Worker's Poll owed to the Client's retry.
 
 A Worker's `TerminalTitlesChanged` note reaches the Session title registry (`terminal_titles`) for
 the note's own generation. One read pump, started by Session composition, reads the
