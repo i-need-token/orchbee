@@ -82,6 +82,9 @@ const START: Duration = Duration::from_secs(40);
 const SHORT_EXPIRY: &str = "20000";
 /// The shortest expiry override, which a hub without `presence` would outlive by little.
 const SHORTEST_EXPIRY: &str = "1000";
+/// The longest expiry override, which no exercise outlasts, for those whose hub must not close on
+/// its own while it waits between attachments.
+const LONGEST_EXPIRY: &str = "600000";
 const FIRST: &str = "11111111111111111111111111111111";
 /// The Worker ID a `node` open names, as a Session's Server chooses it.
 const WORKER: &str = "9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f";
@@ -103,7 +106,7 @@ const TERMINAL: [&str; 6] = [
 
 #[test]
 fn eight_attachments_at_once_reach_one_hub() {
-    let scratch = Scratch::new("mh4-eight-", None);
+    let scratch = Scratch::new("mh4-eight-", LONGEST_EXPIRY);
     let started = Instant::now();
     let printers: Vec<_> = (0..8)
         .map(|_| {
@@ -138,7 +141,7 @@ fn eight_attachments_at_once_reach_one_hub() {
 
 #[test]
 fn presence_holds_and_its_leave_expires_into_closing_and_a_new_hub() {
-    let scratch = Scratch::new("mh4-expiry-", Some(SHORT_EXPIRY));
+    let scratch = Scratch::new("mh4-expiry-", SHORT_EXPIRY);
     let first = scratch.print();
     // The printer holds nothing and no Session lives, so the new hub is already expiring.
     assert!(first.hub.starts_with("expiring"), "{first:?}");
@@ -202,7 +205,7 @@ fn presence_holds_and_its_leave_expires_into_closing_and_a_new_hub() {
 
 #[test]
 fn a_killed_hub_is_replaced_by_its_holder_whose_presence_returns() {
-    let scratch = Scratch::new("mh4-reattach-", Some(SHORTEST_EXPIRY));
+    let scratch = Scratch::new("mh4-reattach-", SHORTEST_EXPIRY);
     let mut hold = scratch
         .client("--machine-hub-hold")
         .stdin(Stdio::piped())
@@ -245,7 +248,7 @@ fn a_killed_hub_is_replaced_by_its_holder_whose_presence_returns() {
 
 #[test]
 fn a_holder_whose_hub_is_asked_to_stop_starts_no_hub() {
-    let scratch = Scratch::new("mh4-stopped-", None);
+    let scratch = Scratch::new("mh4-stopped-", LONGEST_EXPIRY);
     let mut hold = scratch
         .client("--machine-hub-hold")
         .stdin(Stdio::piped())
@@ -288,7 +291,7 @@ fn a_holder_whose_hub_is_asked_to_stop_starts_no_hub() {
 
 #[test]
 fn an_endpoint_that_stays_closing_fails_the_attachment_as_closing() {
-    let scratch = Scratch::new("mh4-closing-", None);
+    let scratch = Scratch::new("mh4-closing-", LONGEST_EXPIRY);
     let listener = LocalListener::bind(scratch.endpoint()).unwrap();
     listener.set_nonblocking(true).unwrap();
     let stop = Arc::new(AtomicBool::new(false));
@@ -344,7 +347,7 @@ fn an_endpoint_that_stays_closing_fails_the_attachment_as_closing() {
 
 #[test]
 fn a_full_hub_is_retried_and_then_reported() {
-    let scratch = Scratch::new("mh4-capacity-", None);
+    let scratch = Scratch::new("mh4-capacity-", LONGEST_EXPIRY);
     let first = scratch.print();
     let hub = Hub::observe(first.pid);
     let endpoint = scratch.endpoint();
@@ -385,7 +388,7 @@ fn a_full_hub_is_retried_and_then_reported() {
 
 #[test]
 fn the_catalog_of_two_machines_serves_events_requests_and_a_reload() {
-    let scratch = Scratch::new("mh4-catalog-", None);
+    let scratch = Scratch::new("mh4-catalog-", LONGEST_EXPIRY);
     scratch.write_catalog(1, true);
     let state = scratch.print();
     assert_eq!(state.revision, 1);
@@ -532,7 +535,7 @@ fn the_catalog_of_two_machines_serves_events_requests_and_a_reload() {
 
 #[test]
 fn each_session_reaches_only_its_own_machines_through_the_one_hub() {
-    let scratch = Scratch::new("mh4-sessions-", None);
+    let scratch = Scratch::new("mh4-sessions-", LONGEST_EXPIRY);
     // `default` reads the device copy until it saves its own.
     scratch.write_catalog(1, true);
     scratch.write_session_catalog("work", 3, WORK);
@@ -998,7 +1001,7 @@ fn a_carrier_child_receives_no_orchbee_or_terminal_variable_but_the_askpass_sett
 #[test]
 fn a_far_end_that_closes_at_once_is_a_machine_state_not_a_hub_failure() {
     // The scratch stand-in exits at once with an error, as a far end that closes would.
-    let scratch = Scratch::new("mh4-closes-", None);
+    let scratch = Scratch::new("mh4-closes-", LONGEST_EXPIRY);
     scratch.write_catalog(1, true);
     let output = scratch
         .client("machine")
@@ -2778,11 +2781,11 @@ fn another_child(hub: &Hub, known: &[u32]) -> Hub {
 /// A scratch data root with its own staged client, whose hub the test ends before the root goes.
 struct Scratch {
     root: PathBuf,
-    expiry: Option<&'static str>,
+    expiry: &'static str,
 }
 
 impl Scratch {
-    fn new(prefix: &str, expiry: Option<&'static str>) -> Self {
+    fn new(prefix: &str, expiry: &'static str) -> Self {
         let mut nonce = [0; 8];
         getrandom::fill(&mut nonce).unwrap();
         let root = std::env::temp_dir().join(format!("{prefix}{:016x}", u64::from_le_bytes(nonce)));
@@ -2847,10 +2850,8 @@ impl Scratch {
             .env("LOCALAPPDATA", self.root.join("local"))
             .env("LC_ALL", "en-US")
             .current_dir(&self.root)
-            .stdin(Stdio::null());
-        if let Some(expiry) = self.expiry {
-            command.env("ORCHBEE_MACHINE_HUB_EXPIRY_MS", expiry);
-        }
+            .stdin(Stdio::null())
+            .env("ORCHBEE_MACHINE_HUB_EXPIRY_MS", self.expiry);
         command
     }
 

@@ -542,11 +542,11 @@ false.
 
 The event `hub` carries `state` and, exactly in `expiring`, `expiresAt`, a time.
 
-| State      | Meaning                                                                                                                                                                                                                                      | Leaves to                               |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `held`     | A holder exists: a connection with `presence`, or a live local Session of the hub's data root whose Server is not newer than the hub                                                                                                         | `expiring`, `closing`                   |
-| `expiring` | No holder exists; every login ends at `expiresAt`, 600,000 ms after the latest of: the last holder leaving, the hub's start, and the last `connect` that ended with its Machine `online`, or once no work is in flight when that comes later | `held` when a holder appears, `closing` |
-| `closing`  | The expiry was reached with no work in flight, every live local Session's Server is newer than the hub with no holder and no work in flight, or a control request asked for it                                                               | Process exit                            |
+| State      | Meaning                                                                                                                                                                                                                                     | Leaves to                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `held`     | A holder exists: a connection with `presence`, or a live local Session of the hub's data root whose Server is not newer than the hub                                                                                                        | `expiring`, `closing`                   |
+| `expiring` | No holder exists; every login ends at `expiresAt`, 10,000 ms after the latest of: the last holder leaving, the hub's start, and the last `connect` that ended with its Machine `online`, or once no work is in flight when that comes later | `held` when a holder appears, `closing` |
+| `closing`  | The expiry was reached with no work in flight, every live local Session's Server is newer than the hub with no holder and no work in flight, or a control request asked for it                                                              | Process exit                            |
 
 - Holders of the second kind are observed by the hub, not announced through this protocol.
 - In `closing` the hub rejects offers with `stopping`, answers every request with outcome
@@ -902,7 +902,7 @@ one-time code, or any other answer to a login question.
 | `prompt`                                          | 4,096 bytes                                        | The hub truncates before sending                          |
 | Hub connection slots; control slots               | 256; 4                                             | `OBHS` rejection `capacity`                               |
 | Hub: wait of a `command` request for a login      | 120,000 ms                                         | `auth-required`                                           |
-| Hub: expiry; closing allowance                    | 600,000 ms; 60,000 ms                              | Logins end once no work is in flight; channels end `lost` |
+| Hub: expiry; closing allowance                    | 10,000 ms; 60,000 ms                               | Logins end once no work is in flight; channels end `lost` |
 | Link: hub send interval; helper receive silence   | 30 s; 90 s                                         | The helper exits                                          |
 | Helper: wait for a Session to report ready        | 30 s                                               | `close` with `unknown`                                    |
 | Hub: wait for a link `capacity-result`; its reuse | 2,000 ms; 3,000 ms                                 | `capacity-result` `unknown`; the link is asked again      |

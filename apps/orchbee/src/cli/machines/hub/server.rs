@@ -50,8 +50,9 @@ const CLOSED: u8 = 0;
 /// The status when the hub cannot serve: no data root, no lock, no endpoint, or no askpass
 /// endpoint.
 const CANNOT_SERVE: u8 = 1;
-/// The expiry, and the bound of the development override.
-const EXPIRY: Duration = Duration::from_secs(600);
+/// The expiry: a hub nothing holds closes this soon, so closing every window and Session leaves no
+/// process behind.
+const EXPIRY: Duration = Duration::from_secs(10);
 /// One Session read covers every Session within this.
 const SESSION_READ: Duration = Duration::from_secs(5);
 /// How long a name the hub cannot take is retried.

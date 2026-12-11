@@ -903,11 +903,11 @@ Server is not newer than the hub. The hub's state follows the contract's
   wake; the read at `expiresAt` then decides, so a Session that lives across the sleep holds the
   hub. The macOS monotonic clock stops while asleep, so a hub there closes that much later. In
   development and test builds `ORCHBEE_MACHINE_HUB_EXPIRY_MS`, from 1,000 to 600,000,
-  replaces the 600,000 ms expiry; a release build never reads it. The hub reads it from its
+  replaces the 10,000 ms expiry; a release build never reads it. The hub reads it from its
   view of the environment ([environment](#environment)); nothing in Orchbee sets it. It
   is listed with every other variable in [environment variables](environment-variables.md).
 - **A connect restarts the countdown.** Every `connect` reply `online`, joined or answered at once
-  for a Machine already `online`, moves `expiresAt` to 600,000 ms after that reply while the hub is
+  for a Machine already `online`, moves `expiresAt` to 10,000 ms after that reply while the hub is
   `expiring`, and the new state goes to every watcher; in `held` and `closing` it changes nothing.
   A channel, opening or ending, and any other request restart nothing.
 - **Expiry never ends work in flight.** A route is a hub `route` channel until its outcome, which
