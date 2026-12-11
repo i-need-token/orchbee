@@ -282,6 +282,7 @@ export function useWorkbenchQuickOpen({
 				preview: false,
 				sessions,
 				source: 'programmatic',
+				terminal: null,
 				workspaceId: shownId,
 			} as const;
 			opened = await openFileLink(context, link, signal);

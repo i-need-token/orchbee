@@ -128,6 +128,7 @@ export class LocalHistoryTimelineSource implements TimelineSource {
 				openLocalHistoryFileDiff(intl, version, {
 					focus,
 					preview,
+					terminal: session.terminal,
 					workspaceId: session.workspaceId,
 				}),
 			rename: {
@@ -152,8 +153,8 @@ export class LocalHistoryTimelineSource implements TimelineSource {
 	): readonly (readonly TimelineCommand[])[] {
 		const { commands, intl, session } = this.#options;
 		const { entry, resource } = version;
-		const { workspaceId } = session;
-		const options = { focus: true, preview: true, workspaceId };
+		const { terminal, workspaceId } = session;
+		const options = { focus: true, preview: true, terminal, workspaceId };
 		const open = (input: TimelineOpenInput, label: string): TimelineCommand => ({
 			actionId: FILE_OVERLAY_ACTION_IDS.openFile,
 			input,
@@ -195,7 +196,7 @@ export class LocalHistoryTimelineSource implements TimelineSource {
 				),
 				{
 					actionId: LOCAL_HISTORY_ACTION_IDS.restore,
-					input: { entry: entry.id, resource, workspaceId },
+					input: { entry: entry.id, resource, terminal: terminal ?? undefined, workspaceId },
 					label: intl.formatMessage(fileTimelineMessages.restore),
 				},
 			],

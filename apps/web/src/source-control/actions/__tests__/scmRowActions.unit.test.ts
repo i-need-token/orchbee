@@ -294,10 +294,12 @@ describe('opening files from rows', () => {
 			path,
 			repository: REPOSITORY,
 		});
+		// A row opens its file in the session its view shows, here the Workspace's own.
 		const file = (path: string, focus: boolean, preview: boolean) => ({
 			focus,
 			preview,
 			resource: { key: path, path },
+			terminal: null,
 			workspaceId: WORKSPACE,
 		});
 		await vi.waitFor(() =>

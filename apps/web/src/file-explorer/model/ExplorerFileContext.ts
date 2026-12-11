@@ -86,6 +86,8 @@ const NAMED_FILES = 10;
 export class ExplorerFileContext {
 	readonly format: FormatMessage;
 	readonly operations: ExplorerFileOperations;
+	/** The terminal whose files the tree shows, by its Presentation; null for its Workspace's own. */
+	readonly terminal: string | null;
 	readonly tree: ExplorerTree;
 	readonly workspaceId: string;
 	readonly #disposed = new AbortController();
@@ -100,6 +102,7 @@ export class ExplorerFileContext {
 	constructor(options: ExplorerFileContextOptions) {
 		this.format = options.formatMessage;
 		this.operations = options.operations;
+		this.terminal = options.session.terminal;
 		this.tree = options.tree;
 		this.workspaceId = options.session.workspaceId;
 		this.#notifications = options.notifications;
@@ -168,7 +171,7 @@ export class ExplorerFileContext {
 		work: (run: ExplorerFileRun) => Promise<Value>,
 		{ cancellable, label }: ExplorerFileRunOptions = {},
 	): Promise<Value> {
-		const hold = this.operations.hold(this.workspaceId);
+		const hold = this.operations.hold(this.workspaceId, this.terminal);
 		const cancel = new AbortController();
 		const ended = new AbortController();
 		const end = label === undefined ? null : this.operations.begin(this.workspaceId, label);
@@ -206,6 +209,7 @@ export class ExplorerFileContext {
 				focus,
 				preview: false,
 				resource: { key: filePathKey(path, rules), path },
+				terminal: this.terminal,
 				workspaceId: this.workspaceId,
 			},
 			{ scope: this.#scope, source: 'programmatic' },

@@ -34,6 +34,7 @@ describe('openTerminalFileLink', () => {
 			actionScope: new ActionRuntime().createScope('workbench'),
 			openFile,
 			sessions: new FileSessionRegistry(port),
+			terminal: null,
 			terminalDirectory: () => Promise.resolve(null),
 			workspaceId: WORKSPACE,
 		};
@@ -66,6 +67,7 @@ describe('openTerminalFileLink', () => {
 			actionScope: new ActionRuntime().createScope('workbench'),
 			openFile,
 			sessions: new FileSessionRegistry(port),
+			terminal: null,
 			terminalDirectory: () => Promise.resolve('/w/app'),
 			workspaceId: WORKSPACE,
 		};
@@ -110,6 +112,7 @@ describe('openTerminalFileLink', () => {
 			actionScope: new ActionRuntime().createScope('workbench'),
 			openFile,
 			sessions,
+			terminal: null,
 			terminalDirectory: () => Promise.resolve('/w'),
 			workspaceId: WORKSPACE,
 		};

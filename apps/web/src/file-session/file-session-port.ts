@@ -9,8 +9,16 @@ import type { FileTreePort } from './file-tree-port';
 import type { GitPort } from './git-port';
 import type { LocalHistoryPort } from './local-history-port';
 
-/** The File Bar capabilities a machine's Server negotiated, one per batch. */
-export type FileCapability = 'files' | 'files-edit' | 'files-history' | 'files-search';
+/**
+ * The File Bar capabilities a machine's Server negotiated, one per batch; `files-terminal` lets a
+ * session show one terminal's files in place of its Workspace's.
+ */
+export type FileCapability =
+	| 'files'
+	| 'files-edit'
+	| 'files-history'
+	| 'files-search'
+	| 'files-terminal';
 
 /** The Workspace's root: its current directory, which a missing directory keeps until it returns. */
 export type FileRoot =
@@ -81,9 +89,15 @@ export interface FileWorkspaceSession {
 	readonly remote: boolean;
 	/** Quick Open's file lists and typed paths, and the Search view's text searches; only with `files-search`. */
 	readonly search: FileSearchPort;
+	/**
+	 * The terminal whose files the session shows, by its Presentation: those of the machine that runs
+	 * it, rooted where it stands. Null where it shows its Workspace's own; only with `files-terminal`.
+	 */
+	readonly terminal: string | null;
 	/** Brings the Client's own files in; only with `files-edit`. */
 	readonly transfers: FileTransferPort;
 	readonly tree: FileTreePort;
+	/** The Workspace whose files, or whose terminal's, the session shows. */
 	readonly workspaceId: string;
 	/** Ends the session's streams, cursors and grants; its pending requests settle `cancelled`. */
 	close(): void;
@@ -91,7 +105,10 @@ export interface FileWorkspaceSession {
 	subscribe(listener: (event: FileRootEvent) => void): () => void;
 }
 
-/** Where the Client's file sessions come from: one per Workspace, opened on first need. */
+/**
+ * Where the Client's file sessions come from: one per Workspace, and one per terminal a File Bar
+ * follows, opened on first need.
+ */
 export interface FileSessionPort {
 	/** What every session it opens offers. */
 	readonly capabilities: ReadonlySet<FileCapability>;
@@ -102,10 +119,14 @@ export interface FileSessionPort {
 	 */
 	readonly session: string | null;
 	/**
-	 * The machine that holds a Workspace's files now, as the Server names it, `local` for this
-	 * computer; the Workspace's session follows them there.
+	 * The machine that holds a Workspace's files now, or that runs a terminal, given by its
+	 * Presentation, as the Server names it, `local` for this computer; the Workspace's session follows
+	 * its files there.
 	 */
-	machineOf(workspaceId: string): string;
-	/** Opens a session; the backend starts nothing until its first request or subscription. */
-	open(workspaceId: string): FileWorkspaceSession;
+	machineOf(id: string): string;
+	/**
+	 * Opens a session of a Workspace's files, or with `terminal` of that terminal's; the backend
+	 * starts nothing until its first request or subscription.
+	 */
+	open(workspaceId: string, terminal: string | null): FileWorkspaceSession;
 }

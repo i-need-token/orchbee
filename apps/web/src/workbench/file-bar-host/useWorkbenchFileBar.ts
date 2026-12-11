@@ -55,6 +55,7 @@ import {
 	type WorkbenchFileBarMoveCatcher,
 } from './useWorkbenchFileBarMoveDrag';
 import { useWorkbenchFileBarVisibility } from './useWorkbenchFileBarVisibility';
+import { FileBarWarmSessions } from './FileBarWarmSessions';
 
 /** The File Bar's panel in the Workbench's resizable group. */
 const FILE_BAR_PANEL_ID = 'file-bar';
@@ -299,6 +300,11 @@ interface UseWorkbenchFileBarOptions {
 	 */
 	readonly surfacesOverContent: boolean;
 	/**
+	 * The terminal of the active Workspace whose files the File Bar shows, by its Presentation: the one
+	 * the window focuses; null for the Workspace's own.
+	 */
+	readonly terminal: string | null;
+	/**
 	 * Called as a File Bar control acts, a view toggle, the File Bar's button or an item of the toggles
 	 * row's menu, to take away what covers the File Bar's views: the file overlay's full tier.
 	 */
@@ -374,6 +380,7 @@ export function useWorkbenchFileBar({
 	storage,
 	supplyFocusRegion,
 	surfacesOverContent,
+	terminal,
 	uncoverViews,
 	userSettings,
 	workspaceId,
@@ -924,15 +931,18 @@ export function useWorkbenchFileBar({
 		machineDeleted === null &&
 		(filesShown || shownWorkspaces.has(workspaceId));
 	const [session, setSession] = React.useState<FileWorkspaceSession | null>(null);
+	// The sessions of the terminals the File Bar showed last in the active Workspace stay open, so
+	// switching back to one shows its tree at once.
+	const [warm] = React.useState(() => new FileBarWarmSessions());
 	React.useEffect(() => {
 		if (sessions === null || !holding || workspaceId === null) return undefined;
-		const hold = sessions.hold(workspaceId);
-		setSession(hold.session);
-		return () => {
-			setSession(null);
-			hold.release();
-		};
-	}, [holding, sessions, workspaceId]);
+		setSession(warm.take(sessions, workspaceId, terminal));
+		return () => setSession(null);
+	}, [holding, sessions, terminal, warm, workspaceId]);
+	React.useEffect(() => {
+		if (sessions === null || !holding) return undefined;
+		return () => warm.clear();
+	}, [holding, sessions, warm, workspaceId]);
 	React.useEffect(() => {
 		if (!filesShown || load.kind !== 'idle') return undefined;
 		let current = true;

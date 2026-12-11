@@ -42,7 +42,13 @@ export function FileTabContent(): ReactNode {
 	if (active === null || input === null) return null;
 	if (input.kind === 'change') {
 		return documents === null ? null : (
-			<FileTabChange change={input} documents={documents} runtime={runtime} tabId={active.id} />
+			<FileTabChange
+				change={input}
+				documents={documents}
+				runtime={runtime}
+				tabId={active.id}
+				terminal={active.terminal}
+			/>
 		);
 	}
 	if (isFileTabChangeList(input)) {

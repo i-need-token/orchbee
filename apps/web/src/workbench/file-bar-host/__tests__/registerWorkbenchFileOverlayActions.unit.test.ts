@@ -27,6 +27,7 @@ function createHarness(paths: readonly string[]) {
 		dispatch: (event) => {
 			store.dispatch(event);
 		},
+		elsewhere: () => false,
 		fileOpened: () => false,
 		focusOverlay: () => undefined,
 		getState: () => store.state.getState(),

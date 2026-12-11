@@ -75,6 +75,7 @@ export function registerScmBlameActions(
 			},
 			focus: true,
 			preview: true,
+			terminal: session.terminal,
 			workspaceId: session.workspaceId,
 		});
 	};

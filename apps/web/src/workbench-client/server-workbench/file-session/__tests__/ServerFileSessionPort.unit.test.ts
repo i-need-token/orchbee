@@ -221,7 +221,7 @@ function openSession(remote = false): {
 		remote,
 		session: null,
 	});
-	return { connection, places, session: port.open(WORKSPACE) };
+	return { connection, places, session: port.open(WORKSPACE, null) };
 }
 
 function follow(session: FileWorkspaceSession): FileRootEvent[] {

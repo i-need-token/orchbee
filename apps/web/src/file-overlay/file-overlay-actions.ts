@@ -125,6 +125,8 @@ export interface FileOverlayGoToLineInput {
 export interface FileOverlayLocalHistoryInput {
 	readonly entry: string;
 	readonly resource: FileResource;
+	/** The terminal whose files these are, by its Presentation; absent for the Workspace's own. */
+	readonly terminal?: string | undefined;
 	readonly workspaceId: string;
 }
 
@@ -159,6 +161,12 @@ type FileOverlayOpenInput = {
 	 * false opens a pinned tab, or pins the file's preview tab.
 	 */
 	readonly preview: boolean;
+	/**
+	 * The terminal whose files these are, by its Presentation, as the File Bar that follows it shows
+	 * them: a new tab reads them on the machine that runs it. Null for the Workspace's own; absent, a
+	 * new tab reads where an open tab of the same file does, else the Workspace's own.
+	 */
+	readonly terminal?: string | null | undefined;
 	/** The Workspace whose overlay opens the file: the shown one, or the Action does nothing. */
 	readonly workspaceId: string;
 } & (
@@ -376,9 +384,10 @@ export const fileOverlayLocalHistoryInput: ActionInputValidation<FileOverlayLoca
 	parse: (input) => {
 		const resource = isRecord(input) ? fileResource(input['resource']) : null;
 		if (!isRecord(input) || resource === null) return HISTORY_FAILURE;
-		const { entry, workspaceId } = input;
+		const { entry, terminal, workspaceId } = input;
+		if (terminal !== undefined && !isName(terminal)) return HISTORY_FAILURE;
 		return isName(entry) && isName(workspaceId)
-			? { data: { entry, resource, workspaceId }, success: true }
+			? { data: { entry, resource, terminal, workspaceId }, success: true }
 			: HISTORY_FAILURE;
 	},
 };
@@ -400,10 +409,11 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 	name: 'FileOverlayOpenInput',
 	parse: (input) => {
 		if (!isRecord(input)) return FAILURE;
-		const { focus, preview, workspaceId } = input;
+		const { focus, preview, terminal, workspaceId } = input;
 		if (!isName(workspaceId) || typeof focus !== 'boolean' || typeof preview !== 'boolean') {
 			return FAILURE;
 		}
+		if (terminal !== undefined && terminal !== null && !isName(terminal)) return FAILURE;
 		const { fragment, grant } = input;
 		if (
 			grant !== undefined &&
@@ -417,7 +427,15 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		if (previewed !== null) {
 			if (fragment !== undefined && typeof fragment !== 'string') return FAILURE;
 			return {
-				data: { focus, fragment, grant, markdownPreview: previewed, preview, workspaceId },
+				data: {
+					focus,
+					fragment,
+					grant,
+					markdownPreview: previewed,
+					preview,
+					terminal,
+					workspaceId,
+				},
 				success: true,
 			};
 		}
@@ -427,7 +445,10 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		const selection = textRange(input['selection']);
 		if (cursors === null || selection === null) return FAILURE;
 		if (isName(untitled)) {
-			return { data: { cursors, focus, preview, selection, untitled, workspaceId }, success: true };
+			return {
+				data: { cursors, focus, preview, selection, terminal, untitled, workspaceId },
+				success: true,
+			};
 		}
 		if (resource !== null) {
 			const { acceptConflicts, before, editor } = input;
@@ -448,6 +469,7 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 					preview,
 					resource,
 					selection,
+					terminal,
 					workspaceId,
 				},
 				success: true,
@@ -456,6 +478,9 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		const opened = change(input['change']);
 		return opened === null
 			? FAILURE
-			: { data: { change: opened, focus, grant, preview, selection, workspaceId }, success: true };
+			: {
+					data: { change: opened, focus, grant, preview, selection, terminal, workspaceId },
+					success: true,
+				};
 	},
 };

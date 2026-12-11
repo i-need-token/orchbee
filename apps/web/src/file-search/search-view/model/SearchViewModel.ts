@@ -38,8 +38,11 @@ export interface SearchViewModelOptions {
 	readonly fileOperations: SearchViewFileOperations;
 	/** What the view opens with. */
 	readonly memory: SearchViewMemory;
-	/** The text a Workspace's open tabs hold, unsaved edits included, which each search reads first. */
-	readonly openTexts: (workspaceId: string) => FileSearchOpenTexts;
+	/**
+	 * The text a Workspace's open tabs hold of the files of the machine a search reads, the Workspace's
+	 * or with `terminal` that terminal's, unsaved edits included, which each search reads first.
+	 */
+	readonly openTexts: (workspaceId: string, terminal: string | null) => FileSearchOpenTexts;
 	readonly session: FileWorkspaceSession;
 }
 
@@ -116,11 +119,11 @@ export class SearchViewModel {
 			changedFiles,
 			dormant,
 			input: boxes.input,
-			openTexts: openTexts(workspaceId),
+			openTexts: openTexts(workspaceId, session.terminal),
 			replace: boxes.replace,
 			session,
 			undo: {
-				hold: () => fileOperations.hold(workspaceId),
+				hold: () => fileOperations.hold(workspaceId, session.terminal),
 				stack: fileOperations.undo(workspaceId),
 			},
 		});

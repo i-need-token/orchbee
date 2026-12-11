@@ -31,6 +31,7 @@ export function useExplorerOpen(
 				focus: event.sideBySide || !event.preserveFocus,
 				preview: !event.sideBySide && !event.pinned,
 				resource: { key: filePathKey(path, rules), path },
+				terminal: session.terminal,
 				workspaceId: session.workspaceId,
 			},
 			// The tree turned a click or a key into the open, so the view runs the Action itself.

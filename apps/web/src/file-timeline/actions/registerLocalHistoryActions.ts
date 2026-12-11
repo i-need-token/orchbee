@@ -27,8 +27,11 @@ interface LocalHistoryActionCatalog {
 
 interface LocalHistoryActionsOptions {
 	readonly commands: LocalHistoryCommands;
-	/** Holds a Workspace's session while a command runs. */
-	readonly hold: (workspaceId: string) => FileSessionHold;
+	/**
+	 * Holds the session of a Workspace's files, or with `terminal` of that terminal's, while a command
+	 * runs.
+	 */
+	readonly hold: (workspaceId: string, terminal: string | null) => FileSessionHold;
 	/** The Workspace shown; null without one. */
 	readonly workspaceId: () => string | null;
 }
@@ -56,9 +59,10 @@ export function registerLocalHistoryActions(
 	const typedRuntime = createTypedActionRuntime<LocalHistoryActionCatalog>(runtime);
 	const withSession = async (
 		workspaceId: string,
+		terminal: string | null,
 		run: (session: FileWorkspaceSession) => Promise<ActionResult<void>>,
 	): Promise<ActionResult<void>> => {
-		const held = hold(workspaceId);
+		const held = hold(workspaceId, terminal);
 		try {
 			return await run(held.session);
 		} finally {
@@ -77,7 +81,9 @@ export function registerLocalHistoryActions(
 					execute: async (context) => {
 						const workspaceId = shownWorkspaceId();
 						if (workspaceId === null) return { code: 'no-workspace', kind: 'blocked' };
-						return withSession(workspaceId, (session) => commands.findEntry(session, context));
+						return withSession(workspaceId, null, (session) =>
+							commands.findEntry(session, context),
+						);
 					},
 				},
 				id: LOCAL_HISTORY_ACTION_IDS.findEntry,
@@ -95,8 +101,8 @@ export function registerLocalHistoryActions(
 				getAvailability: () => ENABLED,
 				getDiscoveryAvailability: () => HIDDEN,
 				handler: {
-					execute: (context, { entry, resource, workspaceId }) =>
-						withSession(workspaceId, (session) =>
+					execute: (context, { entry, resource, terminal, workspaceId }) =>
+						withSession(workspaceId, terminal ?? null, (session) =>
 							commands.restore(session, { entry, resource }, context),
 						),
 				},

@@ -35,6 +35,11 @@ export const FileTabEditsSchema = z.strictObject({
 		z.strictObject({ kind: z.literal('untitled'), name: z.string().min(1) }),
 	]),
 	sticky: z.boolean(),
+	/** The terminal whose files the tab shows, by its Presentation; absent for its Workspace's own. */
+	terminal: z
+		.string()
+		.regex(/^[0-9a-f]{32}$/u)
+		.optional(),
 	text: CodeEditorHeldTextSchema,
 	viewState: CodeEditorHeldViewStateSchema.nullable(),
 });

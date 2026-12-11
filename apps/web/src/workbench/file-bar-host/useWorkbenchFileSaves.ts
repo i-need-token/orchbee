@@ -170,17 +170,25 @@ export function useWorkbenchFileSaves({
 }: UseWorkbenchFileSavesOptions): WorkbenchFileSavesView {
 	const intl = useOrchbeeIntl();
 	/**
-	 * The Workspace whose file session asks for a file and writes it: its own, or once it is gone
-	 * another of the Session whose files are on the same machine, since a gone Workspace admits no
-	 * file any more; without one, its own, which the Server refuses.
+	 * The file session that asks for a source's file and writes it: its tab's own, of its Workspace's
+	 * files or its terminal's; or, once a Workspace is gone, that of another Workspace of the Session
+	 * whose files are on the same machine, since a gone Workspace admits no file any more; without
+	 * one, its own, which the Server refuses. A terminal's keeps the files it was granted after the
+	 * terminal is gone, so it serves its own tabs to the end.
 	 */
-	const servingWorkspace = useMemoizedFn((id: string): string => {
-		if (!isGone(id)) return id;
+	const servingWorkspace = useMemoizedFn((id: string, terminal: string | undefined): string => {
+		if (!isGone(id) || terminal !== undefined) return id;
 		const machine = machineOf(id);
 		const serves = (other: string): boolean => machineOf(other) === machine;
 		if (workspaceId !== null && serves(workspaceId)) return workspaceId;
 		return [...workspaceIds].find(serves) ?? id;
 	});
+	const holdServing = useMemoizedFn(
+		({ terminal, workspaceId: id }: WorkbenchSaveAsSource): FileSessionHold => {
+			if (sessions === null) throw new Error('A file was saved without file sessions.');
+			return sessions.hold(servingWorkspace(id, terminal), terminal ?? null);
+		},
+	);
 	/**
 	 * The file on disk beside its text in Orchbee, opened pinned with the keys, as VS Code opens the
 	 * diffs of its save conflict and of Compare with Saved.
@@ -258,8 +266,8 @@ export function useWorkbenchFileSaves({
 			source: WorkbenchSaveAsSource,
 			signal: AbortSignal,
 		): Promise<FileResult<string | null>> => {
-			const serving = servingWorkspace(source.workspaceId);
-			const hold = registry.hold(serving);
+			const serving = servingWorkspace(source.workspaceId, source.terminal);
+			const hold = registry.hold(serving, source.terminal ?? null);
 			try {
 				let { path } = source.resource;
 				const { document } = source;
@@ -314,10 +322,6 @@ export function useWorkbenchFileSaves({
 			{ editor, focus: true, preview: false, resource: saved.resource, workspaceId },
 			{ scope: actionScope, source: 'programmatic' },
 		).completion;
-	});
-	const holdServing = useMemoizedFn((id: string): FileSessionHold => {
-		if (sessions === null) throw new Error('A file was saved without file sessions.');
-		return sessions.hold(servingWorkspace(id));
 	});
 	const saveAsContext = useMemoizedFn(
 		(): FileSaveAsContext => ({ hold: holdServing, isGone, moved, saves, showSaved }),
@@ -384,7 +388,7 @@ export function useWorkbenchFileSaves({
 	const rewrite = useMemoizedFn((target: WorkbenchFileSaveTarget) =>
 		isGone(target.workspaceId)
 			? rewriteThroughSession(target.resource.path, () => {
-					const id = servingWorkspace(target.workspaceId);
+					const id = servingWorkspace(target.workspaceId, target.terminal);
 					return id === target.workspaceId || sessions === null ? null : sessions.hold(id);
 				})
 			: undefined,

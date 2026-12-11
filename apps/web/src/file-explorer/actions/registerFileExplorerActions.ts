@@ -281,6 +281,7 @@ export function registerFileExplorerActions({
 								focus: true,
 								markdownPreview: { kind: 'markdown-preview', locked: false, resource },
 								preview: false,
+								terminal: session.terminal,
 								workspaceId: session.workspaceId,
 							},
 							{ scope, source: 'programmatic' },

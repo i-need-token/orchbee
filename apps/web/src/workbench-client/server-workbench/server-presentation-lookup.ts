@@ -74,6 +74,23 @@ export function findServerPresentationMachine(
 	return null;
 }
 
+/**
+ * The machine that runs a Presentation's terminal, `local` for this computer: its own machine, else
+ * its Workspace's; null when this snapshot holds no such Presentation.
+ */
+export function findServerPresentationPlacement(
+	snapshot: WorkbenchSnapshot,
+	presentationId: string,
+): string | null {
+	for (const context of snapshot.terminalContexts) {
+		for (const tab of context.tabs) {
+			const presentation = findInNode(tab.root, presentationId);
+			if (presentation !== null) return presentation.machine ?? workspaceMachine(snapshot, context);
+		}
+	}
+	return null;
+}
+
 /** The machine whose remote node serves the Directory of `context`'s Workspace; `local` there is none. */
 function workspaceMachine(snapshot: WorkbenchSnapshot, context: WorkbenchTerminalContext): string {
 	const { directories, workspaces } = snapshot.navigation;

@@ -9,10 +9,12 @@ import {
 	type LocalHistoryVersion,
 } from './local-history-titles';
 
-/** How an entry opens, and in which Workspace's overlay. */
+/** How an entry opens, in which Workspace's overlay, and from which terminal's files. */
 export interface LocalHistoryOpenOptions {
 	readonly focus: boolean;
 	readonly preview: boolean;
+	/** The terminal whose files these are, by its Presentation; null for the Workspace's own. */
+	readonly terminal: string | null;
 	readonly workspaceId: string;
 }
 

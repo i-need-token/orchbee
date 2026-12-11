@@ -345,7 +345,7 @@ function openSession(connection: ServerFileConnection): FileWorkspaceSession {
 		places: HERE,
 		remote: true,
 		session: null,
-	}).open(WORKSPACE);
+	}).open(WORKSPACE, null);
 }
 
 function folder(path: string): FileImportItem {

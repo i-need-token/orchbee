@@ -41,6 +41,8 @@ interface FileTabChangeProps {
 	readonly documents: CodeEditorOverlayDocuments;
 	readonly runtime: CodeEditorRuntime;
 	readonly tabId: string;
+	/** The terminal whose files the tab shows, by its Presentation; absent for the Workspace's own. */
+	readonly terminal: string | undefined;
 }
 
 /** Whether a side shows its text, once it is read, and no placeholder in its place. */
@@ -73,6 +75,7 @@ function comparesRanges({ left }: ChangeTabInput, version: FileTabGitVersion): b
 function titleItems(
 	{ right }: ChangeTabInput,
 	workspaceId: string | null,
+	terminal: string | undefined,
 ): readonly FileTabTitleItem[] {
 	switch (right.kind) {
 		case 'conflicts':
@@ -85,7 +88,7 @@ function titleItems(
 					actionId: FILE_OVERLAY_LOCAL_HISTORY_ACTION_IDS.restore,
 					icon: 'check',
 					id: 'workbench.action.localHistory.restoreViaEditor',
-					input: { entry: right.entry, resource: right.resource, workspaceId },
+					input: { entry: right.entry, resource: right.resource, terminal, workspaceId },
 					label: fileTimelineMessages.restore,
 				},
 			];
@@ -117,6 +120,7 @@ export function FileTabChange({
 	documents,
 	runtime,
 	tabId: openedId,
+	terminal,
 }: FileTabChangeProps): ReactNode {
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const diffView = useFileOverlayHostDiffView();
@@ -135,7 +139,10 @@ export function FileTabChange({
 	const { right } = change;
 	const side = right.kind === 'untitled' ? null : right;
 	const resource = side?.resource ?? null;
-	const items = useMemo(() => titleItems(change, workspaceId), [change, workspaceId]);
+	const items = useMemo(
+		() => titleItems(change, workspaceId, terminal),
+		[change, terminal, workspaceId],
+	);
 	useFileTabTitleButtons(items);
 	const original = held?.original ?? null;
 	const modified = held?.modified ?? null;

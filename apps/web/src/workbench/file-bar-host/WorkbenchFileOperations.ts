@@ -167,8 +167,8 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 		};
 	}
 
-	hold(workspaceId: string): FileSessionHold | null {
-		return this.#options.sessions?.hold(workspaceId) ?? null;
+	hold(workspaceId: string, terminal: string | null): FileSessionHold | null {
+		return this.#options.sessions?.hold(workspaceId, terminal) ?? null;
 	}
 
 	previews(workspaceId: string): WorkbenchReplacePreviews {

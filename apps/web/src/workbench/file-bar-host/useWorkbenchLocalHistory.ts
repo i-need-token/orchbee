@@ -109,7 +109,7 @@ export function useWorkbenchLocalHistory({
 		if (sessions === null || !sessions.capabilities.has('files-history')) return undefined;
 		const registered = registerLocalHistoryActions(actionRuntime, actionScope, {
 			commands,
-			hold: (id) => sessions.hold(id),
+			hold: (id, terminal) => sessions.hold(id, terminal),
 			workspaceId: shownWorkspaceId,
 		});
 		return () => registered.dispose();

@@ -138,7 +138,7 @@ export class LocalHistoryCommands {
 		context: ActionExecutionContext,
 	): Promise<ActionResult<void>> {
 		const { notifications, questions, tabs } = this.#options;
-		const { workspaceId } = session;
+		const { terminal, workspaceId } = session;
 		const intl = this.#options.intl();
 		const name = localHistoryFileName(resource);
 		const answer = await questions.ask(
@@ -166,7 +166,7 @@ export class LocalHistoryCommands {
 			return UNCHANGED;
 		}
 		await tabs.reload(workspaceId, resource);
-		await this.#open({ focus: true, preview: true, resource, workspaceId });
+		await this.#open({ focus: true, preview: true, resource, terminal, workspaceId });
 		tabs.closeEntries(workspaceId, resource, [entry]);
 		return COMPLETED;
 	}
@@ -286,7 +286,7 @@ export class LocalHistoryCommands {
 
 	/** An entry beside its file, or alone where the file is gone. */
 	async #entryOpening(
-		{ tree, workspaceId }: FileWorkspaceSession,
+		{ terminal, tree, workspaceId }: FileWorkspaceSession,
 		version: LocalHistoryVersion,
 		focus: boolean,
 		signal: AbortSignal,
@@ -294,7 +294,7 @@ export class LocalHistoryCommands {
 		const stat = await tree.stat([version.resource.path], signal);
 		const exists = stat.kind === 'ok' && stat.value[0]?.kind === 'entry';
 		const opening = exists ? openLocalHistoryFileDiff : openLocalHistoryContents;
-		return opening(this.#options.intl(), version, { focus, preview: true, workspaceId });
+		return opening(this.#options.intl(), version, { focus, preview: true, terminal, workspaceId });
 	}
 
 	/** The files that have entries, the recently opened first and the others by path. */

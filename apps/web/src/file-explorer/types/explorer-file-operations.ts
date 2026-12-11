@@ -67,11 +67,11 @@ export interface ExplorerFileOperations {
 	/** Brings the window to the front, as VS Code does before it copies in files dropped on it. */
 	readonly focusWindow: () => void;
 	/**
-	 * Holds a Workspace's file session, as an undo or a redo does while it runs: the session the
-	 * change was made in may have closed since, and the Workspace's next one carries the requests.
-	 * Null while the window reaches no files.
+	 * Holds the session of a Workspace's files, or with `terminal` of that terminal's, as an undo or a
+	 * redo does while it runs: the session the change was made in may have closed since, and the next
+	 * one of the same files carries the requests. Null while the window reaches no files.
 	 */
-	hold(workspaceId: string): FileSessionHold | null;
+	hold(workspaceId: string, terminal: string | null): FileSessionHold | null;
 	readonly tabs: ExplorerFileTabs;
 	/** A Workspace's undo stack for its files, which lives while the Workspace does. */
 	undo(workspaceId: string): FileUndoStack;

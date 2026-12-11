@@ -426,6 +426,8 @@ export class MemoryFileSessionPort implements FileSessionPort {
 			mutations: this.mutations.createPort(session),
 			transfers: this.transfers.createPort(session),
 			remote: false,
+			// It names no terminals, as it lists no `files-terminal`.
+			terminal: null,
 			search: {
 				list: (query) => {
 					let closed = false;

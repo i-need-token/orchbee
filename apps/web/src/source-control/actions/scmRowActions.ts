@@ -248,6 +248,7 @@ function multiDiffInput(
 		change: { group, kind: 'multi-diff', repository, reveal, title },
 		focus,
 		preview,
+		terminal: session.terminal,
 		workspaceId: session.workspaceId,
 	};
 }
@@ -445,6 +446,7 @@ function bindOpenFiles(
 			focus: false,
 			preview: false,
 			resource: { key, path },
+			terminal: options.session.terminal,
 			workspaceId,
 		});
 	}
@@ -471,7 +473,15 @@ function bindOpenChanges(
 			resource === null ? null : scmChangeOpening(resource, change.repository, rules, intl);
 		return opening === null
 			? []
-			: [{ ...opening, focus, preview, workspaceId: session.workspaceId }];
+			: [
+					{
+						...opening,
+						focus,
+						preview,
+						terminal: session.terminal,
+						workspaceId: session.workspaceId,
+					},
+				];
 	});
 	return bindOpen(runtime, scope, inputs, sourceControlMessages.openChange);
 }
@@ -857,6 +867,7 @@ function registerRowActions(
 			change: tab,
 			focus: true,
 			preview: false,
+			terminal: session.terminal,
 			workspaceId: session.workspaceId,
 		});
 	};
@@ -884,6 +895,7 @@ function registerRowActions(
 				...(compared ? comparison.opening : comparison.alone),
 				focus: true,
 				preview: true,
+				terminal: session.terminal,
 				workspaceId: session.workspaceId,
 			});
 		} finally {

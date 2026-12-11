@@ -127,6 +127,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly focusWindow: () => void;
 	/** This computer's file manager, which shows a tab's file; null where the files are not on it. */
 	readonly localFileHost: DesktopLocalFileHost | null;
+	/** Whether a tab shows the files of a terminal that runs on another computer than this one. */
+	readonly elsewhere: (tab: FileTab) => boolean;
 	/** Where a failed load of the overlay's chunk is reported. */
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	/** The quick input, where the tab picker lists the tabs. */
@@ -339,6 +341,7 @@ export function useWorkbenchFileOverlay({
 	changes,
 	coverTerminal,
 	currentTerminal,
+	elsewhere,
 	fileBarDocked,
 	fileBarPosition,
 	fileBarShown,
@@ -775,6 +778,7 @@ export function useWorkbenchFileOverlay({
 		const registrations = [
 			...registerWorkbenchFileOverlayActions({
 				dispatch,
+				elsewhere,
 				fileOpened,
 				focusOverlay,
 				getState: () => store.state.getState(),
@@ -812,6 +816,7 @@ export function useWorkbenchFileOverlay({
 	}, [
 		actionScope,
 		dispatch,
+		elsewhere,
 		fileOpened,
 		focusOverlay,
 		localFileHost,

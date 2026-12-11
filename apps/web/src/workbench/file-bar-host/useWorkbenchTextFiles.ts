@@ -105,12 +105,12 @@ export function useWorkbenchTextFiles({
 }: UseWorkbenchTextFilesOptions): SourceControlTextFiles {
 	const append = useMemoizedFn(
 		async (
-			...[{ signal, source }, { lines, resource, rules, workspaceId }]: Parameters<
+			...[{ signal, source }, { lines, resource, rules, terminal, workspaceId }]: Parameters<
 				SourceControlTextFiles['appendLines']
 			>
 		): Promise<FileResult<boolean>> => {
 			if (sessions === null) return { kind: 'ok', value: false };
-			const hold = sessions.hold(workspaceId);
+			const hold = sessions.hold(workspaceId, terminal);
 			try {
 				const lineBreak = rules.os === 'windows' ? '\r\n' : '\n';
 				const created = await hold.session.content.write(
@@ -126,7 +126,7 @@ export function useWorkbenchTextFiles({
 				);
 				if (created.kind === 'error' && created.error.code !== 'exists') return created;
 				const opened = await openFile(
-					{ editor: 'text-editor', focus: true, preview: false, resource, workspaceId },
+					{ editor: 'text-editor', focus: true, preview: false, resource, terminal, workspaceId },
 					{ scope: actionScope, source },
 				).completion;
 				if (created.kind === 'ok') return { kind: 'ok', value: true };

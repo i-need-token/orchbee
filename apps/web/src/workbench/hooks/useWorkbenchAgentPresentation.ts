@@ -52,6 +52,7 @@ import {
 	formatWorkbenchAgentStatus,
 	type WorkbenchAgentStatusView,
 } from '../utils/formatWorkbenchAgentStatus';
+import { focusedPresentationId } from '../utils/panel-presentations';
 import { resolveWorkbenchAgentDisplayState } from '../utils/resolveWorkbenchAgentDisplayState';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 import { useAgentSnapshot } from './useAgentSnapshot';
@@ -115,21 +116,6 @@ function displayedAgentStates(observation: WorkbenchAgentSnapshot): WorkbenchAge
 		presentations.set(id, state === current.state ? current : { ...current, state });
 	}
 	return changed ? { ...observation, presentations } : observation;
-}
-
-/** The active Tab's focused Panel's terminal: the open Workspace's current Agent, if it is one. */
-function focusedPresentationId(
-	panelTabs: ReturnType<WorkbenchTerminalContext['panelWorkspaceStore']['getSnapshot']>['tabs'],
-	activeTabId: string | null,
-): string | null {
-	const active = panelTabs.find((tab) => tab.tabId === activeTabId);
-	const panel =
-		active === undefined
-			? undefined
-			: collectPanelLeaves(active.root).find((leaf) => leaf.id === active.focusedPanelId);
-	return panel === undefined
-		? null
-		: (panel.activeChildPresentationId ?? panel.primaryPresentation.presentationId);
 }
 
 const TAB_ADORNMENT_KINDS: Readonly<Record<WorkbenchAgentState, TabStatusAdornmentKind>> = {
@@ -236,6 +222,7 @@ export function useWorkbenchAgentPresentation({
 		readActiveTabId,
 		readActiveTabId,
 	);
+	// The open Workspace's current Agent, if the terminal is one.
 	const currentPresentationId = focusedPresentationId(panelTabs, activeTabId);
 	const confirmationOffer = React.useMemo((): WorkbenchAgentConfirmationOfferView | null => {
 		const active = panelTabs.find((tab) => tab.tabId === activeTabId);

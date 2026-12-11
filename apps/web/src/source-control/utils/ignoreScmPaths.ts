@@ -32,6 +32,7 @@ export async function ignoreScmPaths(
 		lines: paths.map((each) => scmIgnoreLine(each, repository, rules)),
 		resource: { key: filePathKey(path, rules), path },
 		rules,
+		terminal: session.terminal,
 		workspaceId: session.workspaceId,
 	});
 	// VS Code's Git lists the repository's changes again after each of its operations.

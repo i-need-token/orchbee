@@ -70,9 +70,9 @@ function namedFile(tab: FileTab | undefined): FileResource | null {
 /**
  * VS Code's Copy Path and Copy Relative Path, and its Reveal in Explorer View, on a tab of the shown
  * Workspace's overlay: the one its menu is for, or the active one. A menu's Copy Path copies the files
- * of the tabs selected with its tab too, one to a line. The paths below the Workspace's root, as it is
- * when they run, are relative to it; a file outside it keeps its whole path and is not in the Explorer,
- * where VS Code reveals nothing either.
+ * of the tabs selected with its tab too, one to a line. The paths below the root of the tab's files,
+ * the Workspace's or its terminal's, as it is when they run, are relative to it; a file outside it
+ * keeps its whole path and is not in the Explorer, where VS Code reveals nothing either.
  */
 export function registerWorkbenchFileTabPathActions({
 	clipboard,
@@ -107,9 +107,12 @@ export function registerWorkbenchFileTabPathActions({
 		];
 	};
 	const offered = (file: unknown): ActionAvailability => (file === null ? HIDDEN : ENABLED);
-	/** The Workspace's root and path rules now; null once the execution or the wait for them ends. */
-	const snapshot = async (signal: AbortSignal) => {
-		const hold = sessions.hold(workspaceId);
+	/**
+	 * The root and path rules of the files a tab shows, the Workspace's or its terminal's, now; null once
+	 * the execution or the wait for them ends.
+	 */
+	const snapshot = async (named: FileTab | undefined, signal: AbortSignal) => {
+		const hold = sessions.hold(workspaceId, named?.terminal ?? null);
 		try {
 			return await readFileSnapshot(hold.session, signal);
 		} finally {
@@ -157,7 +160,7 @@ export function registerWorkbenchFileTabPathActions({
 					execute: async (context, input) => {
 						const paths = copied(input).map(({ path }) => path);
 						if (paths.length === 0) return SCOPE_CHANGED;
-						const read = await snapshot(context.signal);
+						const read = await snapshot(tab(input), context.signal);
 						if (read === null) return ROOT_UNAVAILABLE;
 						const { root, rules } = read;
 						return copy(
@@ -188,7 +191,7 @@ export function registerWorkbenchFileTabPathActions({
 						const named = tab(input);
 						const file = named === undefined ? null : fileTabFile(named.input);
 						if (file === null) return SCOPE_CHANGED;
-						const read = await snapshot(context.signal);
+						const read = await snapshot(named, context.signal);
 						if (read === null || read.root.state === 'none') return UNCHANGED;
 						const { path } = file.resource;
 						if (!isFilePathWithin(path, read.root.path, read.rules)) return UNCHANGED;

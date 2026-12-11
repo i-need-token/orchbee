@@ -29,6 +29,8 @@ export interface WorkbenchFileSaveTarget {
 	 * takes.
 	 */
 	readonly untitled?: { readonly contents: FileTabContents; readonly tabId: string } | undefined;
+	/** The terminal whose files the tab shows, by its Presentation; absent for the Workspace's own. */
+	readonly terminal?: string | undefined;
 	/** The Workspace whose overlay shows the file. */
 	readonly workspaceId: string;
 }
@@ -39,6 +41,8 @@ interface WorkbenchImageSaveTarget {
 	readonly resource: FileResource;
 	readonly searchFile?: undefined;
 	readonly untitled?: undefined;
+	/** The terminal whose files the tab shows, by its Presentation; absent for the Workspace's own. */
+	readonly terminal?: string | undefined;
 	/** The Workspace whose overlay shows the image. */
 	readonly workspaceId: string;
 }
@@ -53,7 +57,7 @@ export function imageSaveTargetOf(
 	workspaceId: string,
 ): WorkbenchImageSaveTarget | null {
 	return tab.input.kind === 'file' && contents.editorOf(tab) === 'image-preview'
-		? { document: null, resource: tab.input.resource, workspaceId }
+		? { document: null, resource: tab.input.resource, terminal: tab.terminal, workspaceId }
 		: null;
 }
 
@@ -76,6 +80,7 @@ export function fileSaveTargetOf(
 			: {
 					document,
 					resource: { key: tab.id, path: name },
+					terminal: tab.terminal,
 					untitled: { contents, tabId: tab.id },
 					workspaceId,
 				};
@@ -89,6 +94,7 @@ export function fileSaveTargetOf(
 					document,
 					resource: input.resource,
 					searchFile: { contents, fileName, tabId: tab.id },
+					terminal: tab.terminal,
 					workspaceId,
 				};
 	}
@@ -99,6 +105,7 @@ export function fileSaveTargetOf(
 			: {
 					document,
 					resource: { key: fileTabId(input.right), path: input.right.name },
+					terminal: tab.terminal,
 					untitled: { contents, tabId: tab.id },
 					workspaceId,
 				};
@@ -106,7 +113,9 @@ export function fileSaveTargetOf(
 	const file = fileTabFile(input);
 	if (file === null) return null;
 	const document = contents.fileDocument(file.resource.key);
-	return document?.writable === true ? { document, resource: file.resource, workspaceId } : null;
+	return document?.writable === true
+		? { document, resource: file.resource, terminal: tab.terminal, workspaceId }
+		: null;
 }
 
 /**
@@ -115,7 +124,7 @@ export function fileSaveTargetOf(
  */
 export function leftFileSaveTargetOf(
 	contents: FileTabContents,
-	{ id, input }: FileTab,
+	{ id, input, terminal }: FileTab,
 	workspaceId: string,
 ): WorkbenchFileSaveTarget | null {
 	if (input.kind !== 'change' || input.left?.kind !== 'file') return null;
@@ -126,6 +135,6 @@ export function leftFileSaveTargetOf(
 	const document = contents.leftDocument(id);
 	const state = document?.getState();
 	return document?.writable === true && state?.kind === 'text' && state.unsaved
-		? { document, resource, workspaceId }
+		? { document, resource, terminal, workspaceId }
 		: null;
 }

@@ -18,22 +18,36 @@ export interface FileLinkContext {
 	/** The Client's file sessions, which state a link's path. */
 	readonly sessions: FileSessionRegistry;
 	readonly source: ActionInvocationSource;
+	/**
+	 * The terminal, by its Presentation, whose files the link names, those of the machine that runs
+	 * it; null for the Workspace's.
+	 */
+	readonly terminal: string | null;
 	/** The Workspace whose overlay shows the text. */
 	readonly workspaceId: string;
 }
 
 /**
  * Opens the file that a link names, as VS Code opens a `file:` address, at the lines its fragment
- * names, and answers whether it did. What a person follows or chooses opens outside the Workspace's
- * root too, and what cannot open says why in its tab. A path that is no absolute path on the
- * Workspace's machine opens nothing.
+ * names, and answers whether it did. What a person follows or chooses opens outside the root of the
+ * files it names too, and what cannot open says why in its tab. A path that is no absolute path on
+ * the machine of those files opens nothing.
  */
 export async function openFileLink(
-	{ actionScope, focus, openFile, preview, sessions, source, workspaceId }: FileLinkContext,
+	{
+		actionScope,
+		focus,
+		openFile,
+		preview,
+		sessions,
+		source,
+		terminal,
+		workspaceId,
+	}: FileLinkContext,
 	{ fragment, path }: CodeEditorFileLink,
 	signal: AbortSignal,
 ): Promise<boolean> {
-	const hold = sessions.hold(workspaceId);
+	const hold = sessions.hold(workspaceId, terminal);
 	try {
 		const rules = await readFilePathRules(hold.session, signal);
 		if (rules === null || signal.aborted) return false;
@@ -53,6 +67,7 @@ export async function openFileLink(
 				preview,
 				resource: { key: filePathKey(resource, rules), path: resource },
 				selection: markdownLinkRange(fragment) ?? undefined,
+				terminal,
 				workspaceId,
 			},
 			{ scope: actionScope, source },

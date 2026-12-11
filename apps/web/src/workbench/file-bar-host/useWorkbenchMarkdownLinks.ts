@@ -79,7 +79,8 @@ async function followPath(
 
 /**
  * What the Markdown documents of the shown Workspace's overlay name beside themselves: files, read by
- * the Workspace's file session from where the document is, and addresses.
+ * the file session of the document's tab, of the Workspace's files or its terminal's, from where the
+ * document is, and addresses.
  */
 export function useWorkbenchMarkdownLinks({
 	openExternal,
@@ -89,10 +90,11 @@ export function useWorkbenchMarkdownLinks({
 }: UseWorkbenchMarkdownLinksOptions): FileOverlayMarkdownLinks {
 	const read = useMemoizedFn(
 		async <Read>(
+			terminal: string | null,
 			reader: (session: FileWorkspaceSession) => Promise<Read | null>,
 		): Promise<Read | null> => {
 			if (sessions === null || workspaceId === null) return null;
-			const hold = sessions.hold(workspaceId);
+			const hold = sessions.hold(workspaceId, terminal);
 			try {
 				return await reader(hold.session);
 			} finally {
@@ -103,10 +105,11 @@ export function useWorkbenchMarkdownLinks({
 	const openAddress = useMemoizedFn((address: string) => openExternal?.(address));
 	return React.useMemo(
 		() => ({
-			follow: (document, path, signal) =>
-				read((session) => followPath(session, document, path, signal)),
-			locate: async (document, path, signal) =>
-				(await read((session) => locateFile(session, document, path, signal)))?.resource ?? null,
+			follow: (document, path, signal, terminal) =>
+				read(terminal, (session) => followPath(session, document, path, signal)),
+			locate: async (document, path, signal, terminal) =>
+				(await read(terminal, (session) => locateFile(session, document, path, signal)))
+					?.resource ?? null,
 			openAddress,
 			revealFolder: revealInExplorer,
 		}),

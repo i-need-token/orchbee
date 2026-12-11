@@ -1,5 +1,6 @@
 import type { WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
 
+import { findServerPresentationPlacement } from '../server-presentation-lookup';
 import type { ServerFilePlaces, ServerMachineReturns } from './ServerFileSessionPort';
 
 /** What the Session publishes, whose Navigation places each Workspace's files. */
@@ -18,15 +19,18 @@ const NO_RETURNS: ServerMachineReturns = {
 
 /**
  * Where the Session keeps each Workspace's files, as the Server places the File Bar's calls about
- * it: on the machine of its primary Directory, this computer without one. They change with each
- * publication, and the machines that come back online with `returns`.
+ * it: on the machine of its primary Directory, this computer without one; and each terminal's, on
+ * the machine that runs it. They change with each publication, and the machines that come back
+ * online with `returns`.
  */
 export function createServerFilePlaces(
 	session: ServerPublications,
 	returns: ServerMachineReturns = NO_RETURNS,
 ): ServerFilePlaces {
 	return {
-		machineOf: (workspaceId) => workspaceMachine(session.snapshot, workspaceId),
+		machineOf: (id) =>
+			workspaceMachine(session.snapshot, id) ??
+			findServerPresentationPlacement(session.snapshot, id),
 		returnsOf: (machine) => returns.returnsOf(machine),
 		subscribe: (listener) => {
 			const unpublished = session.subscribe(() => listener());

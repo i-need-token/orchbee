@@ -23,6 +23,11 @@ export interface TerminalFileLinkContext {
 	readonly openFile: FileOverlayOpenFile;
 	/** The Client's file sessions, which state a link's path and grant one past the boundary. */
 	readonly sessions: FileSessionRegistry;
+	/**
+	 * The terminal, by its Presentation, whose own files the link names, where it runs on another
+	 * machine than its Workspace's; null where the link names the Workspace's.
+	 */
+	readonly terminal: string | null;
 	/** Where the terminal that showed the link stands now; null without an answer. */
 	readonly terminalDirectory: () => Promise<string | null>;
 	/** The Workspace whose terminal showed the link. */
@@ -59,7 +64,7 @@ function isRelativeLinkPath(path: string): boolean {
 }
 
 /**
- * A link's path as the Workspace's machine writes it. The terminal writes every link's path with
+ * A link's path as the machine of its files writes it. The terminal writes every link's path with
  * `/`, which a Windows machine's file session refuses, so there each one turns back into `\`.
  */
 function machinePath(path: string, rules: FilePathRules): string {
@@ -78,8 +83,8 @@ function descend(folder: string, names: readonly string[], rules: FilePathRules)
 
 /**
  * The files a relative link may name, in the order VS Code's terminal tries them: from the terminal's
- * directory; from there without the `../` the link starts with; and that from the Workspace's root,
- * VS Code's workspace folder.
+ * directory; from there without the `../` the link starts with; and that from the root of the files
+ * the link names, VS Code's workspace folder.
  */
 function relativeLinkPaths(
 	path: string,
@@ -156,24 +161,32 @@ async function findLinkFile(
 /**
  * Opens the file a followed terminal link names, as VS Code's terminal opens a link to a local file:
  * in the file overlay as a pinned tab that takes the keys, with the cursor at the line and column the
- * link names, wherever on the Workspace's machine the file lies. A relative path names its file from
- * where the terminal stands, the directory its shell reported or else its process's, and then as VS
- * Code also tries it, without the `../` it starts with and from the Workspace's root. The first of
- * those that is a file opens; without one, the link fails with the File Bar's code for why,
- * `not-found` where none exists.
+ * link names, wherever on the machine the file lies: the Workspace's, or the one that runs the
+ * terminal where that is another, whose files the terminal's own session reads, rooted where it
+ * stands. A relative path names its file from where the terminal stands, the directory its shell
+ * reported or else its process's, and then as VS Code also tries it, without the `../` it starts with
+ * and from the root of those files. The first of those that is a file opens; without one, the link
+ * fails with the File Bar's code for why, `not-found` where none exists.
  *
  * The Workbench loads this module as its own chunk the first time a link is followed, so the main
  * bundle carries none of it.
  */
 export async function openTerminalFileLink(
-	{ actionScope, openFile, sessions, terminalDirectory, workspaceId }: TerminalFileLinkContext,
+	{
+		actionScope,
+		openFile,
+		sessions,
+		terminal,
+		terminalDirectory,
+		workspaceId,
+	}: TerminalFileLinkContext,
 	target: WorkbenchTerminalFileTarget,
 	signal: AbortSignal,
 ): Promise<WorkbenchTerminalFileOpenResult> {
 	const relative = isRelativeLinkPath(target.path);
 	// The Server reads where the terminal stands while the session sends its root.
 	const standing = relative ? terminalDirectory().catch(() => null) : Promise.resolve(null);
-	const hold = sessions.hold(workspaceId);
+	const hold = sessions.hold(workspaceId, terminal);
 	// The file past the boundary that the lookup granted, which it holds until the open is done.
 	let lookedUp: string | null = null;
 	try {
@@ -213,6 +226,7 @@ export async function openTerminalFileLink(
 								startColumn: column,
 								startLineNumber: line,
 							},
+				terminal,
 				workspaceId,
 			},
 			// The terminal's Action turned the click into the open, so it runs the overlay's.

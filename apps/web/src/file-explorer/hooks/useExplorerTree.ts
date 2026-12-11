@@ -13,9 +13,42 @@ import { readFailureReason } from '../utils/readFailureReason';
 const LOADING: ExplorerTreeState = { kind: 'loading' };
 /** Workspaces whose Explorer memory stays while the Explorer shows, least recently shown going. */
 const REMEMBERED_WORKSPACES = 50;
+/**
+ * Trees kept over the sessions the Explorer showed last in one Workspace, as many as the File Bar
+ * keeps open, so that one shown again shows at once with what it loaded.
+ */
+const WARM_TREES = 4;
 
 function subscribeToNothing(): () => void {
 	return () => undefined;
+}
+
+/** The trees over the sessions of one Workspace the Explorer showed last, the shown one among them. */
+class ExplorerWarmTrees {
+	/** Least recently shown first. */
+	readonly #trees = new Map<FileWorkspaceSession, ExplorerTree>();
+	#workspaceId: string | null = null;
+
+	/** The tree over `session`, which `build` makes where none is kept; another Workspace's go. */
+	take(session: FileWorkspaceSession, build: () => ExplorerTree): ExplorerTree {
+		if (session.workspaceId !== this.#workspaceId) this.clear();
+		this.#workspaceId = session.workspaceId;
+		const tree = this.#trees.get(session) ?? build();
+		this.#trees.delete(session);
+		this.#trees.set(session, tree);
+		for (const [kept, left] of this.#trees) {
+			if (this.#trees.size <= WARM_TREES) break;
+			this.#trees.delete(kept);
+			left.dispose();
+		}
+		return tree;
+	}
+
+	clear(): void {
+		for (const tree of this.#trees.values()) tree.dispose();
+		this.#trees.clear();
+		this.#workspaceId = null;
+	}
 }
 
 interface ExplorerTreeOptions {
@@ -39,10 +72,12 @@ interface ExplorerTreeView {
 }
 
 /**
- * The Explorer's tree over the session it is given. Another session or locale builds another tree,
- * and the one it replaces is disposed, releasing the folders it loaded; what each Workspace's
- * Explorer remembers stays for its next tree. A folder that could not be listed is reported once
- * while its notification shows, as VS Code shows one notification for repeats of the same message.
+ * The Explorer's tree over the session it is given. Another session builds another tree, and those
+ * over the Workspace's sessions it showed last stay with the folders they loaded, so switching back
+ * to a terminal shows its tree at once; another Workspace or locale disposes them, releasing their
+ * folders. What each Workspace's Explorer remembers stays for its next tree, and its terminals on its
+ * machine share it, as a root move does. A folder that could not be listed is reported once while
+ * its notification shows, as VS Code shows one notification for repeats of the same message.
  */
 export function useExplorerTree({
 	notifications,
@@ -53,6 +88,7 @@ export function useExplorerTree({
 	const intl = useOrchbeeIntl();
 	const locale = resolveOrchbeeLocale([intl.locale]);
 	const [memories] = React.useState(() => new Map<string, ExplorerViewMemory>());
+	const [trees] = React.useState(() => new ExplorerWarmTrees());
 	const [shownReports] = React.useState(() => new Set<string>());
 	const [tree, setTree] = React.useState<ExplorerTree | null>(null);
 	const readExcludesGitIgnore = useMemoizedFn(() =>
@@ -77,34 +113,50 @@ export function useExplorerTree({
 			shownReports.delete(message);
 		});
 	});
+	React.useEffect(
+		() => () => trees.clear(),
+		[locale, readExcludesGitIgnore, reportUnreadable, storage, trees],
+	);
 	React.useEffect(() => {
-		if (session === null) return undefined;
-		const { workspaceId } = session;
+		if (session === null) {
+			trees.clear();
+			return undefined;
+		}
+		const { machine, workspaceId } = session;
+		// A terminal on another machine than its Workspace's files has paths of its own, which the
+		// Explorer remembers for the run alone.
+		const own = storage === undefined || storage.scopeOf(workspaceId).machine === machine;
+		const memoryKey = `${workspaceId} ${machine}`;
 		const memory =
-			memories.get(workspaceId) ??
-			new ExplorerViewMemory({
-				read: () => readExplorerExpansion(storage, workspaceId),
-				write: (expanded) => writeExplorerExpansion(storage, workspaceId, expanded),
-			});
-		memories.delete(workspaceId);
-		memories.set(workspaceId, memory);
+			memories.get(memoryKey) ??
+			new ExplorerViewMemory(
+				own
+					? {
+							read: () => readExplorerExpansion(storage, workspaceId),
+							write: (expanded) => writeExplorerExpansion(storage, workspaceId, expanded),
+						}
+					: null,
+			);
+		memories.delete(memoryKey);
+		memories.set(memoryKey, memory);
 		for (const remembered of memories.keys()) {
 			if (memories.size <= REMEMBERED_WORKSPACES) break;
 			memories.delete(remembered);
 		}
-		const built = new ExplorerTree({
-			excludesGitIgnore: readExcludesGitIgnore(),
-			locale,
-			memory,
-			reportUnreadable,
+		const built = trees.take(
 			session,
-		});
+			() =>
+				new ExplorerTree({
+					excludesGitIgnore: readExcludesGitIgnore(),
+					locale,
+					memory,
+					reportUnreadable,
+					session,
+				}),
+		);
 		setTree(built);
-		return () => {
-			setTree(null);
-			built.dispose();
-		};
-	}, [locale, memories, readExcludesGitIgnore, reportUnreadable, session, storage]);
+		return () => setTree(null);
+	}, [locale, memories, readExcludesGitIgnore, reportUnreadable, session, storage, trees]);
 	React.useEffect(() => {
 		tree?.setExcludesGitIgnore(excludesGitIgnore);
 	}, [excludesGitIgnore, tree]);

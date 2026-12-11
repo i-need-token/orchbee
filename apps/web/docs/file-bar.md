@@ -153,11 +153,21 @@ is 4 ms.
 - A Workspace whose files nothing has shown in this run costs nothing: no session, Git read or
   prefetch. The File Bar therefore starts hidden, and the session waits for the first display; a File
   Bar restored as docked and an overlay restored with its tabs are displays. From then on the
-  Workbench holds the Workspace's session while the Workspace is active, for the editors and Source
-  Control's questions and notices, also while both hide, and lets it go as another Workspace becomes
-  active.
-- Views, tabs, terminal file links, Quick Open and Search's Files share that session through one
-  `FileSessionRegistry`; a Workspace's session opens on its first hold and closes on its last release.
+  Workbench holds the session the File Bar shows while the Workspace is active, for the editors and
+  Source Control's questions and notices, also while both hide, and lets it go as another Workspace
+  becomes active.
+- The File Bar follows the terminal this window focuses in the active Workspace: the one its active
+  Tab's focused Panel shows, kept while the keys go elsewhere and remembered for each Workspace, so
+  two windows of one Workspace may show different files. It shows that terminal's files, on the
+  machine that runs it and rooted where it stands, in a session of its own, which a Server without
+  `files-terminal` cannot open; there it shows the Workspace's. The Workspace's first terminal on
+  the Workspace's own machine is the one its current directory follows, so the File Bar shows the
+  Workspace's own session for it.
+- Views, tabs, terminal file links, Quick Open and Search's Files share those sessions through one
+  `FileSessionRegistry`; a session opens on its first hold and closes on its last release. Quick
+  Open and search editors read the Workspace's own files whichever terminal the File Bar follows.
+- The File Bar keeps the last four sessions it showed in the active Workspace open and their trees
+  listed, so going back to a recent terminal shows its tree at once; another Workspace lets them go.
 - A Workspace's session follows the machine that holds the Workspace's files. A Workspace that
   changes machine lets go of what it loaded and was granted on the old one and lists its root on the
   new one. When a machine connects again, or the process serving its files ends while the Session
@@ -170,11 +180,24 @@ is 4 ms.
   mounted but hidden, so switching to another Workspace shows them as they were.
 - Each Workspace has one file overlay, which lives as long as the Workspace, and only the active
   Workspace's shows.
-- The root is the Workspace's current directory, which the Server follows. A root move never clears
-  the tree: the previous one stays until the new listing arrives.
+- The root is where the followed terminal stands, which the Server follows from the directory it
+  last sampled from that terminal; for the Workspace's own session it is the Workspace's current
+  directory, which only decides where a new Tab starts. A root move never clears the tree: the
+  previous one stays until the new listing arrives.
+- A tab keeps the session it opened its file in, the Workspace's or a terminal's, and so that file's
+  machine, however the File Bar moves; one path holds one tab, so the same path opened from another
+  machine shows the tab already open. Whatever acts on a tab's file uses its session: saves, Save As,
+  Local History, breadcrumbs, links in its text and Copy Relative Path, and Reveal in File Explorer
+  only for this computer's files; a search reads the unsaved text only of tabs on the machine it
+  searches. A terminal's tabs keep reading and saving their files after it closes, until the
+  window's connection ends; a new connection, as after a reload, cannot open them again, and nothing
+  falls back to another session or machine.
+- A terminal link opens its file on the machine that runs the terminal, from where it stands; one
+  that runs on another machine than the Workspace's opens it in that terminal's session.
 - The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path,
   or following a terminal link, which grants the one file it opens wherever it lies
-  ([why](../../orchbee-files/README.md#scope-and-grants)).
+  ([why](../../orchbee-files/README.md#scope-and-grants)). Grants are those of one session, so a tab
+  asks in its own.
 - Git's prompts show only in a window viewing the Workspace. A secret lives in the quick input's
   memory alone and is cleared as the prompt settles; leaving the Workspace closes the question
   unanswered.

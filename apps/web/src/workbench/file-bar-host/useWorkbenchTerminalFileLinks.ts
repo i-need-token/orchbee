@@ -16,6 +16,8 @@ interface UseWorkbenchTerminalFileLinksOptions {
 	readonly actionScope: ActionScope;
 	/** Opens a file in the shown Workspace's overlay. */
 	readonly openFile: FileOverlayOpenFile;
+	/** The machine that holds a Workspace's files, or that runs a terminal, given by its Presentation. */
+	readonly machineOf: (id: string) => string;
 	/** The Client's file sessions, which state a link's path; without them no link opens a file. */
 	readonly sessions: FileSessionRegistry | null;
 	/** Where the terminal a Panel shows stands; absent where nothing reads it. */
@@ -32,11 +34,13 @@ function failed(code: string): WorkbenchTerminalFileOpenResult {
 
 /**
  * Terminal file links in a window that offers the File Bar: a followed link's file opens in the file
- * overlay, as `openTerminalFileLink` does it. That code loads as its own chunk the first time a link
- * is followed, and a chunk that fails to load fails the link as a file that cannot open does.
+ * overlay, as `openTerminalFileLink` does it, from the files of the machine that runs the terminal.
+ * That code loads as its own chunk the first time a link is followed, and a chunk that fails to load
+ * fails the link as a file that cannot open does.
  */
 export function useWorkbenchTerminalFileLinks({
 	actionScope,
+	machineOf,
 	openFile,
 	sessions,
 	terminalDirectory,
@@ -50,10 +54,16 @@ export function useWorkbenchTerminalFileLinks({
 		): Promise<WorkbenchTerminalFileOpenResult> => {
 			// A link is followed in a shown terminal, which the active Workspace holds.
 			if (sessions === null || workspaceId === null) return failed('no-workspace');
+			// A terminal that runs on another machine than its Workspace's names that machine's files,
+			// which a session of its own reads, where the Session can name terminals.
+			const elsewhere =
+				sessions.capabilities.has('files-terminal') &&
+				machineOf(terminal.presentationId) !== machineOf(workspaceId);
 			const link = {
 				actionScope,
 				openFile,
 				sessions,
+				terminal: elsewhere ? terminal.presentationId : null,
 				terminalDirectory: async () => (await terminalDirectory?.(workspaceId, terminal)) ?? null,
 				workspaceId,
 			};

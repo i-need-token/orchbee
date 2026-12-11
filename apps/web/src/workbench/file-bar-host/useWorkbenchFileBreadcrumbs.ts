@@ -23,8 +23,6 @@ interface UseWorkbenchFileBreadcrumbsOptions {
 		WorkbenchFileOverlayView,
 		'focusBreadcrumbs' | 'openFile' | 'workspaceTabs'
 	>;
-	/** Where the active Workspace's files are now; null while it is not known. */
-	readonly place: () => FileOverlayPlace | null;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Client's file sessions; null without a file backend. */
 	readonly sessions: FileSessionRegistry | null;
@@ -41,7 +39,6 @@ export function useWorkbenchFileBreadcrumbs({
 	actionRuntime,
 	actionScope,
 	fileOverlay: { focusBreadcrumbs, openFile, workspaceTabs },
-	place,
 	reportActionOutcome,
 	sessions,
 	storage,
@@ -73,10 +70,16 @@ export function useWorkbenchFileBreadcrumbs({
 			for (const registration of registrations) registration.dispose();
 		};
 	}, [actionRuntime, actionScope, change, focusBreadcrumbs, isEnabled, named]);
+	// The files the folders last opened list, which a pick among them opens: the shown tab's own, of
+	// its Workspace or of its terminal, and where they are.
+	const picking = React.useRef<{
+		readonly place: FileOverlayPlace;
+		readonly terminal: string | null;
+	} | null>(null);
 	const openPicked: FileOverlayBreadcrumbs['openFile'] = useMemoizedFn((path, { preview }) => {
-		const now = place();
-		if (now === null || workspaceId === null) return;
-		const { root, rules } = now;
+		const picked = picking.current;
+		if (picked === null || workspaceId === null) return;
+		const { root, rules } = picked.place;
 		const outside = root === null || !isFilePathWithin(path, root, rules);
 		reportActionOutcome('pointer', () =>
 			openFile(
@@ -85,15 +88,21 @@ export function useWorkbenchFileBreadcrumbs({
 					grant: outside ? 'quick-open' : undefined,
 					preview,
 					resource: { key: filePathKey(path, rules), path },
+					terminal: picked.terminal,
 					workspaceId,
 				},
 				{ scope: actionScope, source: 'pointer' },
 			),
 		);
 	});
-	const openFolders: FileOverlayBreadcrumbs['openFolders'] = useMemoizedFn((signal) =>
-		openBreadcrumbsFolders(sessions, workspaceId, signal),
-	);
+	const openFolders: FileOverlayBreadcrumbs['openFolders'] = useMemoizedFn(async (signal) => {
+		const shown =
+			workspaceId === null ? undefined : workspaceTabs(workspaceId).store.state.getState().tabs;
+		const terminal = shown?.tabs.find(({ id }) => id === shown.activeId)?.terminal ?? null;
+		const opened = await openBreadcrumbsFolders(sessions, workspaceId, terminal, signal);
+		if (opened.kind === 'ok') picking.current = { place: opened.value.place, terminal };
+		return opened;
+	});
 	return React.useMemo(
 		() => ({ enabled, openFile: openPicked, openFolders }),
 		[enabled, openFolders, openPicked],

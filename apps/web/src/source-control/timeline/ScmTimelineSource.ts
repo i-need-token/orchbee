@@ -348,6 +348,7 @@ export class ScmTimelineSource implements TimelineSource {
 			},
 			focus,
 			preview,
+			terminal: session.terminal,
 			workspaceId: session.workspaceId,
 		});
 	}
@@ -438,6 +439,7 @@ export class ScmTimelineSource implements TimelineSource {
 			},
 			focus,
 			preview,
+			terminal: session.terminal,
 			workspaceId: session.workspaceId,
 		});
 	}
@@ -462,6 +464,7 @@ export class ScmTimelineSource implements TimelineSource {
 			},
 			focus,
 			preview,
+			terminal: session.terminal,
 			workspaceId: session.workspaceId,
 		});
 	}
@@ -507,6 +510,7 @@ export class ScmTimelineSource implements TimelineSource {
 			},
 			focus: true,
 			preview: true,
+			terminal: session.terminal,
 			workspaceId: session.workspaceId,
 		};
 		return [

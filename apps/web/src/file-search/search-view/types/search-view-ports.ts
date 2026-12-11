@@ -54,8 +54,11 @@ export interface SearchViewReplacePreviews {
 
 /** Where a Workspace's replaces keep their change for Undo, and its replace previews follow them. */
 export interface SearchViewFileOperations {
-	/** Holds a Workspace's file session while an undo runs; null once the Workspace is gone. */
-	hold(workspaceId: string): FileSessionHold | null;
+	/**
+	 * Holds the session of a Workspace's files, or with `terminal` of that terminal's, while an undo
+	 * runs; null once the Workspace is gone.
+	 */
+	hold(workspaceId: string, terminal: string | null): FileSessionHold | null;
 	/** Where the view's replacements reach the replace previews of a Workspace's files. */
 	previews(workspaceId: string): SearchViewReplacePreviews;
 	/** A Workspace's undo stack for its files, which the Explorer's changes share. */

@@ -48,8 +48,11 @@ type FileTabTextModel = Extract<
 	{ readonly kind: 'text' }
 >['model'];
 
-/** Holds the Workspace's file session for the documents. */
+/** Holds the file session of one set of documents. */
 type FileTabSessionLease = () => ReturnType<FileSessionRegistry['hold']>;
+
+/** Holds the session of the Workspace's files, or with `terminal` of that terminal's. */
+type FileTabSessionLeases = (terminal: string | null) => ReturnType<FileSessionRegistry['hold']>;
 
 /** The active tab's file, its own or a change's right side, and the document the tab holds. */
 export interface FileTabShown {
@@ -153,14 +156,20 @@ export class FileTabContents {
 	 * new document takes as an edit once it loads.
 	 */
 	private readonly carried = new Map<string, CodeEditorHeldText>();
+	/** Makes the documents of one session's files, from the time the code editor has loaded. */
+	private create: ((lease: FileTabSessionLease) => CodeEditorOverlayDocuments) | null = null;
 	private disposed = false;
-	private documents: CodeEditorOverlayDocuments | null = null;
+	/**
+	 * The documents of the tabs, by the terminal whose files they read, the empty key for the
+	 * Workspace's own, each holding its session while it has any open.
+	 */
+	private readonly documents = new Map<string, CodeEditorOverlayDocuments>();
 	/** The unsaved edits that came back with a tab, by its id, until its document takes them. */
 	private readonly edits = new Map<string, FileTabEdits>();
 	/** A retarget is moving tabs, whose documents are followed once it is through. */
 	private retargeting = false;
 	private readonly holds = new Map<string, CodeEditorOverlayHold>();
-	private readonly lease: FileTabSessionLease;
+	private readonly leases: FileTabSessionLeases;
 	/** By tab: the text on the left of its diff. */
 	private readonly lefts = new Map<string, FileTabLeft>();
 	private readonly listeners = new Set<() => void>();
@@ -174,6 +183,8 @@ export class FileTabContents {
 	/** Each open search editor, by its tab's id. */
 	private readonly searchEditors = new Map<string, FileTabSearchEditor>();
 	private shown: FileTabShown | null = null;
+	/** The documents of the active tab's files, or of the Workspace's own without one. */
+	private shownDocuments: CodeEditorOverlayDocuments | null = null;
 	private unfollow: (() => void) | null = null;
 	/** By tab: stops reporting its text document's unsaved edits on it. */
 	private readonly unwatch = new Map<string, () => void>();
@@ -181,10 +192,10 @@ export class FileTabContents {
 
 	public constructor(
 		store: FileOverlayStore,
-		lease: FileTabSessionLease,
+		leases: FileTabSessionLeases,
 		searchEditorOf: FileTabSearchEditorFactory,
 	) {
-		this.lease = lease;
+		this.leases = leases;
 		this.searchEditorOf = searchEditorOf;
 		this.store = store;
 		this.restored = new Set(store.state.getInitialState().tabs.tabs.map((tab) => tab.id));
@@ -196,8 +207,11 @@ export class FileTabContents {
 	 */
 	public readonly getShown = (): FileTabShown | null => this.shown;
 
-	/** The documents, once the code editor has loaded and they are attached. */
-	public readonly getDocuments = (): CodeEditorOverlayDocuments | null => this.documents;
+	/**
+	 * The documents of the active tab's files, or of the Workspace's own without one, once the code
+	 * editor has loaded and they are attached.
+	 */
+	public readonly getDocuments = (): CodeEditorOverlayDocuments | null => this.shownDocuments;
 
 	/** The editor a tab shows its file in; null for a tab that shows no file, or a change of one. */
 	public editorOf({ editor, input }: FileTab): FileTabEditor | 'search-editor' | null {
@@ -215,16 +229,19 @@ export class FileTabContents {
 		};
 	};
 
-	/** Gives the tabs their documents once the code editor has loaded; later calls change nothing. */
+	/**
+	 * Gives the tabs their documents once the code editor has loaded, those of each session's files
+	 * made the first time a tab needs them; later calls change nothing.
+	 */
 	public attach(create: (lease: FileTabSessionLease) => CodeEditorOverlayDocuments): void {
-		if (this.documents !== null || this.disposed) return;
-		const documents = create(this.lease);
-		this.documents = documents;
+		if (this.create !== null || this.disposed) return;
+		this.create = create;
 		const positions = this.store.positions?.read();
 		for (const tab of this.store.state.getState().tabs.tabs) {
 			const key = tabViewStateKey(tab);
 			const position = positions?.get(tab.id);
-			if (key !== null && position !== undefined) {
+			const documents = key === null || position === undefined ? null : this.documentsOf(tab);
+			if (key !== null && position !== undefined && documents !== null) {
 				showAtCodeEditorViewPosition(documents, key, position);
 			}
 		}
@@ -293,6 +310,15 @@ export class FileTabContents {
 		if (this.showsMarkdownPreview(tabId)) return false;
 		const state = this.textDocument(tabId)?.getState();
 		return state?.kind === 'text' && state.model.getLanguageId() === MARKDOWN_LANGUAGE_ID;
+	}
+
+	/**
+	 * The terminal whose files a tab shows, by its Presentation; null for the Workspace's own and for a
+	 * tab no longer open.
+	 */
+	public terminalOf(tabId: string): string | null {
+		const { tabs } = this.store.state.getState().tabs;
+		return tabs.find(({ id }) => id === tabId)?.terminal ?? null;
 	}
 
 	/** The text document a tab holds, which saves its file; null while it holds none. */
@@ -412,6 +438,7 @@ export class FileTabContents {
 				index,
 				input: file,
 				sticky: false,
+				terminal: tab.terminal,
 				type: 'tab-restored',
 			});
 		}
@@ -451,11 +478,10 @@ export class FileTabContents {
 	 * beside another where it is not open, unless an open tab that stays holds them already.
 	 */
 	private openBeside(tabId: string, file: FileTabFileInput, gone: ReadonlySet<string>): void {
-		const { documents } = this;
 		const { tabs } = this.store.state.getState().tabs;
 		const holds = (tab: FileTab): boolean =>
 			!gone.has(tab.id) && showsText(tab, file.resource.key) && this.textDocument(tab.id) !== null;
-		if (documents === null || tabs.some(holds)) return;
+		if (this.create === null || tabs.some(holds)) return;
 		const id = fileTabId(file);
 		this.takeHold(id)?.release();
 		this.store.dispatch({
@@ -464,10 +490,11 @@ export class FileTabContents {
 			index: tabs.findIndex((tab) => tab.id === tabId) + 1,
 			input: file,
 			sticky: false,
+			terminal: tabs.find((tab) => tab.id === tabId)?.terminal,
 			type: 'tab-restored',
 		});
 		const opened = this.store.state.getState().tabs.tabs.find((tab) => tab.id === id);
-		if (opened !== undefined) this.hold(documents, opened);
+		if (opened !== undefined) this.hold(opened);
 	}
 
 	/**
@@ -515,7 +542,7 @@ export class FileTabContents {
 			// What the saved tab's text was saved as holds its edits, so its close drops them.
 			const saved = tab.input.kind === 'change' ? tab.input.right : null;
 			const ids = saved?.kind === 'untitled' ? [tabId, fileTabId(saved)] : [tabId];
-			this.store.dispatch({ input, preview: false, type: 'file-opened' });
+			this.store.dispatch({ input, preview: false, terminal: tab.terminal, type: 'file-opened' });
 			this.store.dispatch({ ids, type: 'tabs-discarded' });
 		}
 		this.store.dispatch({ id, type: 'tab-kept' });
@@ -527,10 +554,12 @@ export class FileTabContents {
 	 * document goes, as VS Code reverts an editor it closes without saving: Undo in the file's next
 	 * editor brings them back. Asked as the tab closes, while its document is still held.
 	 */
-	public revertClosed({ input }: FileTab): void {
+	public revertClosed(tab: FileTab): void {
+		const { input } = tab;
 		const file = input.kind === 'search-file' ? null : fileTabFile(input);
-		if (this.documents === null || file === null) return;
-		const hold = this.documents.open(file.resource, { source: 'restored', text: true });
+		const documents = this.documentsOf(tab);
+		if (documents === null || file === null) return;
+		const hold = documents.open(file.resource, { source: 'restored', text: true });
 		if (hold.kind === 'text') void hold.document.revert().finally(() => hold.release());
 		else hold.release();
 	}
@@ -574,6 +603,7 @@ export class FileTabContents {
 			index: own ? index : index + 1,
 			input,
 			sticky: own && index < stickyCount,
+			terminal: shown.terminal,
 			text,
 			viewState: hold.viewStates.current(hold.viewStateKey) ?? null,
 		};
@@ -588,7 +618,7 @@ export class FileTabContents {
 		const parsed = FileTabEditsSchema.safeParse(held);
 		if (this.disposed || !parsed.success) return;
 		const edits = parsed.data;
-		const { active, index, input, sticky } = edits;
+		const { active, index, input, sticky, terminal } = edits;
 		const id = fileTabId(input);
 		const open = this.store.state.getState().tabs.tabs.find((tab) => tab.id === id);
 		this.edits.set(id, edits);
@@ -598,7 +628,7 @@ export class FileTabContents {
 		if (open === undefined && (input.kind === 'file' || input.kind === 'search-file')) {
 			this.restored.add(id);
 		}
-		this.store.dispatch({ active, editor, index, input, sticky, type: 'tab-restored' });
+		this.store.dispatch({ active, editor, index, input, sticky, terminal, type: 'tab-restored' });
 		this.follow();
 	}
 
@@ -621,13 +651,14 @@ export class FileTabContents {
 
 	/** Keeps where the tabs are on this device, for the next run to show them there. */
 	public keepPositions(): void {
-		const { documents } = this;
 		const { positions } = this.store;
-		if (documents === null || positions === null) return;
+		if (this.create === null || positions === null) return;
 		const kept = new Map<string, CodeEditorViewPosition>();
 		for (const tab of this.store.state.getState().tabs.tabs) {
 			const key = tabViewStateKey(tab);
-			const position = key === null ? null : codeEditorViewPosition(documents, key);
+			const documents = this.documents.get(tab.terminal ?? '');
+			const position =
+				key === null || documents === undefined ? null : codeEditorViewPosition(documents, key);
 			if (position !== null) kept.set(tab.id, position);
 		}
 		positions.keep(kept);
@@ -646,17 +677,18 @@ export class FileTabContents {
 		for (const { stop } of this.lefts.values()) stop();
 		this.lefts.clear();
 		this.holds.clear();
-		this.documents?.dispose();
-		this.documents = null;
+		for (const documents of this.documents.values()) documents.dispose();
+		this.documents.clear();
+		this.create = null;
 		this.shown = null;
+		this.shownDocuments = null;
 		this.notify();
 		this.listeners.clear();
 	}
 
 	/** Lets go of the documents of tabs that left the row, and holds the active tab's. */
 	private follow(): void {
-		const { documents } = this;
-		if (documents === null || this.retargeting) return;
+		if (this.create === null || this.retargeting) return;
 		// Each choice is a change of the tabs, which are followed as it is made.
 		for (const { id } of this.store.state.getState().tabs.tabs) {
 			const editor = this.store.openings.takeEditor(id);
@@ -694,12 +726,14 @@ export class FileTabContents {
 			const moved = tab.input.kind === 'file' && this.carried.has(tab.input.resource.key);
 			const side = this.store.openings.takeConflicts(tab.id);
 			if (!moved && side === null && !this.edits.has(tab.id)) continue;
-			const hold = this.hold(documents, tab);
-			if (side !== null && hold?.kind === 'text') documents.acceptConflicts(hold.document, side);
+			const hold = this.hold(tab);
+			if (side !== null && hold?.kind === 'text') {
+				this.documentsOf(tab)?.acceptConflicts(hold.document, side);
+			}
 		}
 		const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
 		let shown: FileTabShown | null = null;
-		const hold = active === undefined ? null : this.hold(documents, active);
+		const hold = active === undefined ? null : this.hold(active);
 		if (active !== undefined && hold !== null) {
 			// A rename that changes only case keeps the document under the new spelling.
 			const path = fileTabPath(active.input);
@@ -713,11 +747,35 @@ export class FileTabContents {
 					? this.shown
 					: { hold, markdownPreview, path, tabId };
 		}
-		if (shown === this.shown) return;
+		const shownDocuments = this.documentsOf(active);
+		if (shown === this.shown) {
+			if (shownDocuments === this.shownDocuments) return;
+			this.shownDocuments = shownDocuments;
+			this.notify();
+			return;
+		}
 		if (shown?.tabId !== this.shown?.tabId) this.arrived = shown?.tabId ?? null;
 		this.shown = shown;
+		this.shownDocuments = shownDocuments;
 		this.notify();
 		this.followMarkdown();
+	}
+
+	/**
+	 * The documents of a tab's files, those of the terminal whose files it shows, or of the
+	 * Workspace's own for a tab without one and for none; null until the code editor has loaded.
+	 */
+	private documentsOf(tab: FileTab | undefined): CodeEditorOverlayDocuments | null {
+		const { create } = this;
+		if (create === null) return null;
+		const terminal = tab?.terminal ?? null;
+		const key = terminal ?? '';
+		let documents = this.documents.get(key);
+		if (documents === undefined) {
+			documents = create(() => this.leases(terminal));
+			this.documents.set(key, documents);
+		}
+		return documents;
 	}
 
 	/**
@@ -766,7 +824,9 @@ export class FileTabContents {
 	 * The document a tab holds of its file or new file, opened the first time it is asked for with the
 	 * edits that came back with the tab; null for one that shows no file it can write.
 	 */
-	private hold(documents: CodeEditorOverlayDocuments, tab: FileTab): CodeEditorOverlayHold | null {
+	private hold(tab: FileTab): CodeEditorOverlayHold | null {
+		const documents = this.documentsOf(tab);
+		if (documents === null) return null;
 		const { id, input } = tab;
 		let held = this.holds.get(id);
 		if (

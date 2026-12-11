@@ -133,6 +133,7 @@ export function registerScmGraphActions(
 			change,
 			focus: true,
 			preview: true,
+			terminal: session.terminal,
 			workspaceId: session.workspaceId,
 		});
 

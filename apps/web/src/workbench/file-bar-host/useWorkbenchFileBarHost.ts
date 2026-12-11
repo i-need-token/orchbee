@@ -21,6 +21,7 @@ import { WorkbenchQuestions } from '../components/workbench-question-dialog/mode
 import { WorkbenchQuestionDialog } from '../components/workbench-question-dialog/WorkbenchQuestionDialog';
 import { WorkbenchQuickInputSurface } from '../components/workbench-search-surface/components/workbench-quick-input-surface/WorkbenchQuickInputSurface';
 import { useWorkbenchQuickInputSessions } from '../components/workbench-search-surface/hooks/useWorkbenchQuickInputSessions';
+import { useWorkbenchFocusedTerminal } from '../hooks/useWorkbenchFocusedTerminal';
 import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
 import { useWorkbenchBlame } from './useWorkbenchBlame';
 import { useWorkbenchCodeEditor } from './useWorkbenchCodeEditor';
@@ -106,17 +107,30 @@ export function useWorkbenchFileBarHost({
 		view.projectWorkspaceState.activeLocation.kind === 'workspace'
 			? view.projectWorkspaceState.activeLocation.workspaceId
 			: null;
-	// The Client's file sessions, one per Workspace, which the File Bar's views, the overlay's tabs and
-	// terminal file links share.
+	// The Client's file sessions, one per Workspace and one per terminal a File Bar follows, which the
+	// File Bar's views, the overlay's tabs and terminal file links share.
 	const sessions = React.useMemo(
 		() => (fileSessionPort === undefined ? null : new FileSessionRegistry(fileSessionPort)),
 		[fileSessionPort],
 	);
 	const gitSessions = React.useMemo(() => new WorkbenchGitSessions(sessions), [sessions]);
-	// The machine that holds a Workspace's files now, which its file session follows.
+	// The machine that holds a Workspace's files now, which its file session follows, or that runs a
+	// terminal.
 	const machineOf = useMemoizedFn(
 		(id: string): string => fileSessionPort?.machineOf(id) ?? THIS_COMPUTER,
 	);
+	// The File Bar shows the files of the terminal this window focuses in the active Workspace, where
+	// the Session can name terminals, and the Workspace's own elsewhere. The Workspace follows its
+	// first terminal on its own machine, so that terminal's files are the Workspace's own, which its
+	// tabs keep however its terminals come and go.
+	const { first, focused } = useWorkbenchFocusedTerminal(view.terminalContext);
+	const terminal =
+		workspaceId === null ||
+		focused === null ||
+		fileSessionPort?.capabilities.has('files-terminal') !== true ||
+		(focused === first && machineOf(focused) === machineOf(workspaceId))
+			? null
+			: focused;
 	// What the device keeps of a Workspace goes by its Session and the machine that holds its files
 	// now, which a Workspace that changes machine changes with it.
 	const recordStorage = React.useMemo<FileRecordStorage | undefined>(() => {
@@ -215,6 +229,7 @@ export function useWorkbenchFileBarHost({
 		supplyFocusRegion: view.supplyFocusRegion,
 		surfacesOverContent:
 			tabListShown || view.sidebarPresentation === 'overlay' || view.sidebarPresentation === 'fill',
+		terminal,
 		uncoverViews: uncoverFileBarViews,
 		userSettings,
 		workspaceId,
@@ -240,21 +255,29 @@ export function useWorkbenchFileBarHost({
 	const fileBarShortcutBindings =
 		scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform);
 	// The files of a Workspace that runs on another machine are there: they download to this computer,
-	// and its file manager and Save As dialog do not reach them.
+	// and its file manager and Save As dialog do not reach them. So are those of a terminal that runs
+	// there, which the File Bar shows while it follows that terminal, and its tabs.
 	const localFileHost = view.activeWorkspaceElsewhere ? null : (desktopFileHost?.local ?? null);
-	const downloads = localFileHost === null ? (desktopFileHost?.downloads ?? null) : null;
+	const fileBarElsewhere =
+		terminal === null ? view.activeWorkspaceElsewhere : machineOf(terminal) !== THIS_COMPUTER;
+	const fileBarLocalFileHost = fileBarElsewhere ? null : (desktopFileHost?.local ?? null);
+	const downloads = fileBarLocalFileHost === null ? (desktopFileHost?.downloads ?? null) : null;
+	const tabElsewhere = useMemoizedFn(
+		(tab: { readonly terminal?: string | undefined }): boolean =>
+			tab.terminal !== undefined && machineOf(tab.terminal) !== THIS_COMPUTER,
+	);
 	const heldEdits = desktopFileHost?.edits;
 	const focusWindow = useMemoizedFn(() => {
 		if (desktopFileHost === undefined) window.focus();
 		else desktopFileHost.focusWindow();
 	});
-	const place = useMemoizedFn(() => fileBar.gitSession?.changes?.place() ?? null);
 	const fileOverlay = useWorkbenchFileOverlay({
 		actionRuntime,
 		actionScope: view.actionScope,
 		changes: () => fileBar.gitSession?.changes ?? null,
 		coverTerminal: view.coverTerminal,
 		currentTerminal,
+		elsewhere: tabElsewhere,
 		fileBarDocked: fileBar.column !== null,
 		fileBarPosition: fileBar.position,
 		fileBarShown: fileBar.toggle.shown,
@@ -298,7 +321,6 @@ export function useWorkbenchFileBarHost({
 		actionRuntime,
 		actionScope: view.actionScope,
 		fileOverlay,
-		place,
 		reportActionOutcome: view.reportActionOutcome,
 		sessions,
 		storage: layoutStorage,
@@ -325,15 +347,25 @@ export function useWorkbenchFileBarHost({
 	});
 	const openTerminalFile = useWorkbenchTerminalFileLinks({
 		actionScope: view.actionScope,
+		machineOf,
 		openFile: fileOverlay.openFile,
 		sessions,
 		terminalDirectory,
 		workspaceId,
 	});
+	// The terminal whose files the shown tab of the active Workspace shows; null for its own.
+	const shownTerminal = useMemoizedFn((): string | null => {
+		const tabs =
+			workspaceId === null
+				? undefined
+				: fileOverlay.peekWorkspace(workspaceId)?.state.getState().tabs;
+		return tabs?.tabs.find(({ id }) => id === tabs.activeId)?.terminal ?? null;
+	});
 	useWorkbenchFileLinks({
 		actionScope: view.actionScope,
 		openFile: fileOverlay.openFile,
 		sessions,
+		shownTerminal,
 		workspaceId,
 	});
 	// A tab's search editor searches as the Search view does, and writes its results in the language
@@ -381,11 +413,15 @@ export function useWorkbenchFileBarHost({
 		() => new WorkbenchFileOperations({ contentsOf, focusWindow, sessions, tabsOf }),
 		[contentsOf, focusWindow, sessions, tabsOf],
 	);
-	const openTexts = useMemoizedFn((id: string) => {
+	// A search reads the texts of the tabs that show the files of the machine it searches.
+	const openTexts = useMemoizedFn((id: string, searched: string | null = null) => {
 		const { store } = tabsOf(id);
+		const machine = machineOf(searched ?? id);
 		return workbenchOpenTexts({
 			peek: () => contentsOf(id, store),
-			save: (document, resource) => saveText({ document, resource, workspaceId: id }),
+			save: (document, resource, held) =>
+				saveText({ document, resource, terminal: held, workspaceId: id }),
+			shows: (tab) => machineOf(tab.terminal ?? id) === machine,
 			start: () => fileTabContents.of(id, store),
 			store,
 		});
@@ -434,7 +470,7 @@ export function useWorkbenchFileBarHost({
 		actionRuntime,
 		actionScope: view.actionScope,
 		contentsOf,
-		localFileHost,
+		localFileHost: fileBarLocalFileHost,
 		notifications,
 		openFile: fileOverlay.openFile,
 		questions,
@@ -593,7 +629,7 @@ export function useWorkbenchFileBarHost({
 		fileTabContents: fileTabContents.shown,
 		gitSessions,
 		leaveWorkspaces: saveQuestion.leaveWorkspaces,
-		localFileHost,
+		localFileHost: fileBarLocalFileHost,
 		localHistory,
 		MachineDeleted: WorkbenchFileBarMachineDeleted,
 		NotificationCards: WorkbenchNotificationCards,

@@ -157,6 +157,7 @@ function registerGitActions(
 				change,
 				focus: true,
 				preview: true,
+				terminal: session.terminal,
 				workspaceId: session.workspaceId,
 			}),
 		rebasedBranchQuestion: keptQuestion('rebased-branch'),

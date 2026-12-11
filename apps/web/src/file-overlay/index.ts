@@ -49,6 +49,7 @@ export type {
 	FileTabChangeInput,
 	FileTabCommitMessageInput,
 	FileTabGitOutputInput,
+	FileTabInput,
 	FileTabSearch,
 	FileTabSearchEditorInput,
 	FileTabSearchFileInput,

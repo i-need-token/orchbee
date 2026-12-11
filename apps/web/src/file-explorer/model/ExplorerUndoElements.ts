@@ -264,7 +264,7 @@ export class ExplorerUndoElements {
 	async #held(
 		run: (mutations: FileMutationPort) => Promise<FileError | null>,
 	): Promise<FileError | null> {
-		const hold = this.#context.operations.hold(this.#context.workspaceId);
+		const hold = this.#context.operations.hold(this.#context.workspaceId, this.#context.terminal);
 		if (hold === null) return UNAVAILABLE;
 		try {
 			return await run(hold.session.mutations);

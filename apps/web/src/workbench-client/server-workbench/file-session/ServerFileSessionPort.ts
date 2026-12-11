@@ -14,9 +14,10 @@ export interface ServerMachineReturns {
 export interface ServerFilePlaces extends ServerMachineReturns {
 	/**
 	 * The machine that holds a Workspace's primary Directory, `local` for this computer and for a
-	 * Workspace without one; null for a Workspace the Session does not have.
+	 * Workspace without one, or the machine that runs a terminal, given by its Presentation; null for
+	 * a Workspace or terminal the Session does not have.
 	 */
-	machineOf(workspaceId: string): string | null;
+	machineOf(id: string): string | null;
 }
 
 export interface ServerFileSessionOptions {
@@ -36,6 +37,7 @@ const FILE_CAPABILITIES: readonly FileCapability[] = [
 	'files-edit',
 	'files-history',
 	'files-search',
+	'files-terminal',
 ];
 
 /** How the Server names this computer among the machines that hold a Workspace's files. */
@@ -67,25 +69,26 @@ export class ServerFileSessionPort implements FileSessionPort {
 	}
 
 	/**
-	 * Where a Workspace's files are: on the machine the Session places it, or, for one the Session no
-	 * longer has, where its open session last found them.
+	 * Where a Workspace's files are, or a terminal's: on the machine the Session places it, or, for
+	 * one the Session no longer has, where its open session last found them.
 	 */
-	machineOf(workspaceId: string): string {
-		const placed = this.#places.machineOf(workspaceId);
+	machineOf(id: string): string {
+		const placed = this.#places.machineOf(id);
 		if (placed !== null) return placed;
 		for (const session of this.#sessions.keys()) {
-			if (session.workspaceId === workspaceId) return session.machine;
+			if ((session.terminal ?? session.workspaceId) === id) return session.machine;
 		}
 		return THIS_COMPUTER;
 	}
 
-	open(workspaceId: string): FileWorkspaceSession {
-		const machine = this.machineOf(workspaceId);
+	open(workspaceId: string, terminal: string | null): FileWorkspaceSession {
+		const machine = this.machineOf(terminal ?? workspaceId);
 		const session: ServerFileSession = new ServerFileSession({
 			capabilities: this.capabilities,
 			channel: this.#channel,
 			machine,
 			onClosed: () => this.#forget(session),
+			terminal,
 			workspaceId,
 		});
 		this.#sessions.set(session, this.#places.returnsOf(machine));
@@ -97,10 +100,13 @@ export class ServerFileSessionPort implements FileSessionPort {
 		for (const session of this.#sessions.keys()) session.close();
 	}
 
-	/** Moves each session whose Workspace moved, and retries those whose machine came back. */
+	/**
+	 * Moves each session whose Workspace moved, and retries those whose machine came back. A
+	 * terminal's never moves, as one that moves is a new terminal.
+	 */
 	#follow(): void {
 		for (const [session, returns] of this.#sessions) {
-			const placed = this.#places.machineOf(session.workspaceId);
+			const placed = this.#places.machineOf(session.terminal ?? session.workspaceId);
 			if (placed !== null && placed !== session.machine) {
 				this.#sessions.set(session, this.#places.returnsOf(placed));
 				session.move(placed);

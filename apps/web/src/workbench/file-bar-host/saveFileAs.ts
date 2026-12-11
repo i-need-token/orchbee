@@ -15,8 +15,11 @@ import type { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 /** What a Save As needs of the Workbench. */
 export interface FileSaveAsContext {
-	/** Holds a file session that grants and writes the new file of the Workspace's machine. */
-	readonly hold: (workspaceId: string) => FileSessionHold;
+	/**
+	 * Holds a file session that grants and writes the new file on the machine of the files the source's
+	 * tab shows.
+	 */
+	readonly hold: (source: WorkbenchSaveAsSource) => FileSessionHold;
 	/** Whether a Workspace is gone, whose tabs nothing shows. */
 	readonly isGone: (workspaceId: string) => boolean;
 	/** Takes a file's tabs along as it is renamed. */
@@ -117,7 +120,7 @@ export async function saveFileAs(
 		});
 		return false;
 	};
-	const hold = holdSession(source.workspaceId);
+	const hold = holdSession(source);
 	const { session } = hold;
 	try {
 		const content = await savedContent(source, session, signal);

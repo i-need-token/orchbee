@@ -30,6 +30,11 @@ export interface FileTab {
 	/** Its kind with its sides' keys and Git references, so a file's text and diff tabs coexist. */
 	readonly id: string;
 	readonly input: FileTabInput;
+	/**
+	 * The terminal whose files it shows, by its Presentation, as the File Bar that opened it showed
+	 * them: they are on the machine that runs it. Absent for the Workspace's own files.
+	 */
+	readonly terminal?: string | undefined;
 	/** Whether its content holds edits not yet saved. */
 	readonly unsaved: boolean;
 	/** The words a new file's first line holds, which name its tab as VS Code's do; absent without any. */
@@ -43,6 +48,7 @@ interface ClosedFileTab {
 	readonly index: number;
 	readonly input: FileTabInput;
 	readonly sticky: boolean;
+	readonly terminal: string | undefined;
 }
 
 /** A close that waits for the person's save decision on the unsaved tabs among those it takes. */
@@ -142,6 +148,8 @@ export type FileTabsEvent =
 			readonly before?: string | null | undefined;
 			readonly input: FileTabInput;
 			readonly preview: boolean;
+			/** The terminal whose files a new tab shows; absent for the Workspace's own. */
+			readonly terminal?: string | undefined;
 			readonly type: 'file-opened';
 	  }
 	/**
@@ -186,6 +194,7 @@ export type FileTabsEvent =
 				{ readonly kind: 'file' | 'search-editor' | 'search-file' | 'untitled' }
 			>;
 			readonly sticky: boolean;
+			readonly terminal?: string | undefined;
 			readonly type: 'tab-restored';
 	  }
 	| { readonly id: string; readonly type: 'tab-stuck' }
@@ -555,7 +564,7 @@ function remove(draft: FileTabsDraft, id: string, pickNext: boolean): ClosedFile
 	if (pending?.ids.includes(id) === true) {
 		draft.pendingClose = { ...pending, ids: pending.ids.filter((other) => other !== id) };
 	}
-	return { editor: tab.editor, id, index, input: tab.input, sticky };
+	return { editor: tab.editor, id, index, input: tab.input, sticky, terminal: tab.terminal };
 }
 
 /** Moves a tab within the row, which makes it sticky or not by the side of the boundary it lands. */
@@ -615,6 +624,8 @@ interface OpenOptions {
 	readonly index: number | null;
 	readonly pinned: boolean;
 	readonly sticky: boolean;
+	/** The terminal whose files a tab that is not open shows. */
+	readonly terminal?: string | undefined;
 }
 
 /** The index of the tab `id` once it stands before the tab `before`, or last for null or a tab that is gone. */
@@ -670,7 +681,14 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 		draft.stickyCount += 1;
 		if (!isStickyIndex(draft, target)) target = draft.stickyCount - 1;
 	}
-	const tab: FileTab = { deleted: false, editor: options.editor, id, input, unsaved: false };
+	const tab: FileTab = {
+		deleted: false,
+		editor: options.editor,
+		id,
+		input,
+		terminal: options.terminal,
+		unsaved: false,
+	};
 	const replaced = pinned ? null : draft.previewId;
 	if (replaced === null) {
 		insert(draft, target, tab);
@@ -906,6 +924,7 @@ function reopen(draft: FileTabsDraft): void {
 			index: fits ? entry.index : null,
 			pinned: true,
 			sticky: entry.sticky,
+			terminal: entry.terminal,
 		});
 	}
 	const last = batch.at(-1);
@@ -915,7 +934,14 @@ function reopen(draft: FileTabsDraft): void {
 /** Brings back a tab with unsaved edits, which are never a preview's. */
 function restore(
 	draft: FileTabsDraft,
-	{ active, editor, index, input, sticky }: Extract<FileTabsEvent, { type: 'tab-restored' }>,
+	{
+		active,
+		editor,
+		index,
+		input,
+		sticky,
+		terminal,
+	}: Extract<FileTabsEvent, { type: 'tab-restored' }>,
 ): void {
 	const id = fileTabId(input);
 	const openIndex = indexOfTab(draft, id);
@@ -924,7 +950,7 @@ function restore(
 		forget(draft, id);
 		const { stickyCount } = draft;
 		const at = sticky ? Math.min(index, stickyCount) : Math.max(index, stickyCount);
-		insert(draft, at, { deleted: false, editor, id, input, unsaved: true });
+		insert(draft, at, { deleted: false, editor, id, input, terminal, unsaved: true });
 		if (sticky) draft.stickyCount += 1;
 	} else if (editor !== undefined && existing.editor === undefined) {
 		draft.tabs[openIndex] = { ...existing, editor };
@@ -979,6 +1005,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 				index: indexBefore(draft, event.before, fileTabId(event.input)),
 				pinned: !event.preview,
 				sticky: false,
+				terminal: event.terminal,
 			});
 			break;
 		case 'diff-replaced':
@@ -1086,6 +1113,8 @@ interface FileTabSnapshot {
 	/** The editor the person chose for its file; absent for the one the file's name opens in. */
 	readonly editor?: FileTabChosenEditor | undefined;
 	readonly input: FileTabRestorableInput;
+	/** The terminal whose files it shows; absent for the Workspace's own. */
+	readonly terminal?: string | undefined;
 }
 
 /**
@@ -1136,9 +1165,9 @@ function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
  */
 export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapshot | null {
 	const snapshots = new Map<string, FileTabSnapshot>();
-	for (const { editor, id, input } of tabs.tabs) {
+	for (const { editor, id, input, terminal } of tabs.tabs) {
 		const restorable = restorableInput(input);
-		if (restorable !== null) snapshots.set(id, { editor, input: restorable });
+		if (restorable !== null) snapshots.set(id, { editor, input: restorable, terminal });
 	}
 	const kept = new Set(tabs.recent.filter((id) => snapshots.has(id)).slice(0, limit));
 	const row = tabs.tabs.flatMap(({ id }) => {
@@ -1163,11 +1192,12 @@ export function snapshotFileTabs(tabs: FileTabs, limit: number): FileTabsSnapsho
  */
 export function restoreFileTabs(snapshot: FileTabsSnapshot): FileTabs | null {
 	const tabs = snapshot.tabs.map(
-		({ editor, input }): FileTab => ({
+		({ editor, input, terminal }): FileTab => ({
 			deleted: false,
 			editor,
 			id: fileTabId(input),
 			input,
+			terminal,
 			unsaved: false,
 		}),
 	);

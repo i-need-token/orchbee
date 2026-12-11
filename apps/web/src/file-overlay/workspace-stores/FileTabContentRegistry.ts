@@ -4,8 +4,9 @@ import type { FileTabSearchEditorFactory } from './file-tab-search-editor';
 import { FileTabContents } from './FileTabContents';
 
 /**
- * The content behind the tabs of one Workbench's Workspaces, each holding the Workspace's file
- * session from the registry while it shows a file. Each lives while its Workspace's overlay does.
+ * The content behind the tabs of one Workbench's Workspaces, each holding from the registry the
+ * session of the Workspace's files, or of a terminal's, while it shows one of them. Each lives while
+ * its Workspace's overlay does.
  */
 export class FileTabContentRegistry {
 	private readonly contents = new Map<string, FileTabContents>();
@@ -31,7 +32,7 @@ export class FileTabContentRegistry {
 		current?.dispose();
 		const contents = new FileTabContents(
 			store,
-			() => this.sessions.hold(workspaceId),
+			(terminal) => this.sessions.hold(workspaceId, terminal),
 			this.searchEditorsOf(workspaceId),
 		);
 		this.contents.set(workspaceId, contents);

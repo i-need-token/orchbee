@@ -49,6 +49,8 @@ interface ServerFileSessionOptions {
 	readonly machine: string;
 	/** The session closed, so its port forgets it. */
 	readonly onClosed: () => void;
+	/** The terminal whose files it shows, by its Presentation; null for its Workspace's own. */
+	readonly terminal: string | null;
 	readonly workspaceId: string;
 }
 
@@ -59,7 +61,8 @@ const THIS_COMPUTER = 'local';
 const PATHS_PER_STAT = 256;
 
 /**
- * One Workspace's file session over a Server connection. A request the caller gives up, or one
+ * One Workspace's file session over a Server connection, or one of its terminals', whose requests
+ * name that terminal's Presentation where a Workspace's name the Workspace. A request the caller gives up, or one
  * still running when the session closes, settles `cancelled` at once, but what the Server did for it
  * is still undone: a folder its listing loaded is released and a file it granted is ungranted. The
  * Server counts each grant, so this keeps one record per grant and ungrants each once; when the file
@@ -80,6 +83,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	readonly mutations: FileMutationPort;
 	readonly pickers: FilePickerPort;
 	readonly search: FileSearchPort;
+	readonly terminal: string | null;
 	readonly transfers: FileTransferPort;
 	readonly tree: FileTreePort;
 	readonly workspaceId: string;
@@ -93,37 +97,42 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	readonly #loaded = new Set<string>();
 	readonly #onClosed: () => void;
 	readonly #root: ServerFileRootStream;
+	/** What its requests name: the terminal, else the Workspace. */
+	readonly #scope: string;
 	readonly #unfollow: () => void;
 	/** Folders listed and not released since, which a listing in flight holds once it lands. */
 	readonly #wanted = new Set<string>();
 
 	constructor(options: ServerFileSessionOptions) {
+		const scope = options.terminal ?? options.workspaceId;
+		this.#scope = scope;
 		this.capabilities = options.capabilities;
-		this.git = new ServerGitPort(options.channel, options.workspaceId);
-		const history = new ServerLocalHistory(options.channel, options.workspaceId, (signal, run) =>
+		this.git = new ServerGitPort(options.channel, scope);
+		const history = new ServerLocalHistory(options.channel, scope, (signal, run) =>
 			this.#run(signal, run),
 		);
 		this.history = history;
 		this.#machine = options.machine;
 		this.mutations = new ServerFileMutations(
 			options.channel,
-			options.workspaceId,
+			scope,
 			(signal, run) => this.#run(signal, run),
 			() => history.recorded(null),
 		);
-		this.pickers = new ServerFilePickers(options.channel, options.workspaceId, (signal, run) =>
+		this.pickers = new ServerFilePickers(options.channel, scope, (signal, run) =>
 			this.#run(signal, run),
 		);
-		this.search = new ServerFileSearch(options.channel, options.workspaceId, (signal, run) =>
+		this.search = new ServerFileSearch(options.channel, scope, (signal, run) =>
 			this.#run(signal, run),
 		);
-		this.transfers = new ServerFileTransfers(options.channel, options.workspaceId, (signal, run) =>
+		this.transfers = new ServerFileTransfers(options.channel, scope, (signal, run) =>
 			this.#run(signal, run),
 		);
+		this.terminal = options.terminal;
 		this.workspaceId = options.workspaceId;
 		this.#channel = options.channel;
 		this.#onClosed = options.onClosed;
-		this.#root = new ServerFileRootStream(options.channel, options.workspaceId);
+		this.#root = new ServerFileRootStream(options.channel, scope);
 		this.content = {
 			guessEncoding: (path, signal) =>
 				this.#run(signal, (combined) =>
@@ -131,7 +140,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 						FILES_OPERATIONS['fs.guess-encoding'].encode({
 							op: 'fs.guess-encoding',
 							path,
-							workspaceId: this.workspaceId,
+							workspaceId: this.#scope,
 						}),
 						(answer) => FILES_OPERATIONS['fs.guess-encoding'].decode(answer),
 						{ signal: combined },
@@ -139,11 +148,11 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 				),
 			read: (request, signal) =>
 				this.#run(signal, (combined) =>
-					readServerFile(this.#channel, this.workspaceId, request, combined),
+					readServerFile(this.#channel, this.#scope, request, combined),
 				),
 			write: async (request, signal) => {
 				const result = await this.#run(signal, (combined) =>
-					writeServerFile(this.#channel, this.workspaceId, request, combined),
+					writeServerFile(this.#channel, this.#scope, request, combined),
 				);
 				if (result.kind === 'ok') history.recorded(request.path);
 				return result;
@@ -165,7 +174,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 					this.#channel.request(
 						FILES_OPERATIONS['fs.rewatch'].encode({
 							op: 'fs.rewatch',
-							workspaceId: this.workspaceId,
+							workspaceId: this.#scope,
 						}),
 						(answer) => FILES_OPERATIONS['fs.rewatch'].decode(answer),
 						{ signal: combined },
@@ -276,12 +285,12 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 			op: 'fs.list',
 			path,
 			singleChild: request.singleChild,
-			workspaceId: this.workspaceId,
+			workspaceId: this.#scope,
 		});
 		if (record === null) return fileFailure('invalid-request');
 		this.#wanted.add(path);
 		const { loads } = this.#channel;
-		await loads.list(this.workspaceId, path);
+		await loads.list(this.#scope, path);
 		const result = await this.#channel.request(
 			record,
 			(answer) => FILES_OPERATIONS['fs.list'].decode(answer),
@@ -291,25 +300,25 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 			result.kind === 'ok'
 				? [path, ...result.value.descendants.map((descendant) => descendant.path)]
 				: [];
-		loads.listed(this.workspaceId, path, loaded);
+		loads.listed(this.#scope, path, loaded);
 		// A listing its caller gave up, or one released meanwhile, holds nothing.
 		if (!signal.aborted && this.#wanted.has(path)) {
 			for (const folder of loaded) {
 				if (this.#loaded.has(folder)) continue;
 				this.#loaded.add(folder);
-				loads.hold(this.workspaceId, folder);
+				loads.hold(this.#scope, folder);
 			}
 		}
 		// A listing nobody wants any longer gives its folders back.
-		loads.settle(this.workspaceId, path);
-		for (const folder of loaded) loads.settle(this.workspaceId, folder);
+		loads.settle(this.#scope, path);
+		for (const folder of loaded) loads.settle(this.#scope, folder);
 		return result;
 	}
 
 	/** Gives back every folder the session holds loaded, and forgets the listings it waits for. */
 	#releaseFolders(): void {
 		const { loads } = this.#channel;
-		for (const folder of this.#loaded) loads.drop(this.workspaceId, folder);
+		for (const folder of this.#loaded) loads.drop(this.#scope, folder);
 		this.#loaded.clear();
 		this.#wanted.clear();
 	}
@@ -318,7 +327,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		for (const path of paths) {
 			this.#wanted.delete(path);
 			if (!this.#loaded.delete(path)) continue;
-			this.#channel.loads.drop(this.workspaceId, path);
+			this.#channel.loads.drop(this.#scope, path);
 		}
 	}
 
@@ -335,7 +344,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 					FILES_OPERATIONS['fs.stat'].encode({
 						op: 'fs.stat',
 						paths: [...batch],
-						workspaceId: this.workspaceId,
+						workspaceId: this.#scope,
 					}),
 					(answer) => FILES_OPERATIONS['fs.stat'].decode(answer),
 					{ signal },
@@ -410,7 +419,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 				op: 'fs.grant',
 				path,
 				source: record.source,
-				workspaceId: this.workspaceId,
+				workspaceId: this.#scope,
 			}),
 			(answer) => FILES_OPERATIONS['fs.grant'].decode(answer),
 			{ signal },
@@ -476,7 +485,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 				FILES_OPERATIONS['fs.ungrant'].encode({
 					op: 'fs.ungrant',
 					paths: [...batch],
-					workspaceId: this.workspaceId,
+					workspaceId: this.#scope,
 				}),
 				(answer) => FILES_OPERATIONS['fs.ungrant'].decode(answer),
 			);
@@ -488,7 +497,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		repository: string,
 		signal: AbortSignal,
 	): Promise<FileResult<null>> {
-		const { workspaceId } = this;
+		const workspaceId = this.#scope;
 		const record =
 			op === 'repository.close'
 				? FILES_OPERATIONS[op].encode({ op, repository, workspaceId })

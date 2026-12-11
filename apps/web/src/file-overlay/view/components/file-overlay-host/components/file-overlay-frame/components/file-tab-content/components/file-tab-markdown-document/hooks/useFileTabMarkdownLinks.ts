@@ -63,19 +63,21 @@ export function useFileTabMarkdownLinks({
 		looking.current = controller;
 		return controller.signal;
 	};
+	// A link names a file among the tab's own files, of its Workspace or of its terminal.
 	const openFile = (input: Readonly<Record<string, unknown>>): void => {
 		const invocation = { scope: actionScope, source: 'pointer' } as const;
+		const terminal = contents.terminalOf(tabId);
 		reportActionOutcome(invocation.source, () =>
 			actionRuntime.execute(
 				FILE_OVERLAY_ACTION_IDS.openFile,
-				{ focus: true, preview: true, workspaceId, ...input },
+				{ focus: true, preview: true, terminal, workspaceId, ...input },
 				invocation,
 			),
 		);
 	};
 	const followPath = async (path: string, fragment: string): Promise<void> => {
 		const signal = look();
-		const target = await markdownLinks.follow(resource, path, signal);
+		const target = await markdownLinks.follow(resource, path, signal, contents.terminalOf(tabId));
 		if (signal.aborted || target === null) return;
 		if (target.kind === 'directory') {
 			markdownLinks.revealFolder(target.resource);
@@ -102,7 +104,7 @@ export function useFileTabMarkdownLinks({
 	};
 	const openImage = useMemoizedFn((path: string) => {
 		const signal = look();
-		void markdownLinks.locate(resource, path, signal).then((file) => {
+		void markdownLinks.locate(resource, path, signal, contents.terminalOf(tabId)).then((file) => {
 			if (file !== null && !signal.aborted) openFile({ resource: file });
 		});
 	});

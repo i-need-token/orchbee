@@ -241,20 +241,23 @@ export interface FileOverlayMarkdownTarget {
 /** How a Markdown preview reaches what its document names outside itself. */
 export interface FileOverlayMarkdownLinks {
 	/**
-	 * What a link's path in `document`, or in a new file where it is null, leads to; null where the
-	 * path has no folder to start from, and once the signal ends. Nothing at a name without an
-	 * extension leads to the Markdown file of that name, as VS Code follows it.
+	 * What a link's path in `document`, or in a new file where it is null, leads to among the files of
+	 * its tab: the Workspace's, or with `terminal` that terminal's; null where the path has no folder to
+	 * start from, and once the signal ends. Nothing at a name without an extension leads to the
+	 * Markdown file of that name, as VS Code follows it.
 	 */
 	readonly follow: (
 		document: FileResource | null,
 		path: string,
 		signal: AbortSignal,
+		terminal: string | null,
 	) => Promise<FileOverlayMarkdownTarget | null>;
 	/** The file an image's path in `document` means, whether it exists or not; null as for `follow`. */
 	readonly locate: (
 		document: FileResource | null,
 		path: string,
 		signal: AbortSignal,
+		terminal: string | null,
 	) => Promise<FileResource | null>;
 	/** Opens an address outside the machine's files where the person's other links open. */
 	readonly openAddress: (address: string) => void;

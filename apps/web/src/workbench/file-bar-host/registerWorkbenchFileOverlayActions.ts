@@ -19,12 +19,14 @@ import {
 import {
 	FILE_OVERLAY_ACTION_IDS,
 	fileOverlayOpenInput,
+	fileTabFile,
 	isSearchEditorPath,
 	type FileOverlayEvent,
 	type FileOverlayOpenFile,
 	type FileOverlayRegistry,
 	type FileOverlayState,
 	type FileTab,
+	type FileTabInput,
 	type FileTabOpenings,
 	type FileTabs,
 } from '../../file-overlay';
@@ -96,6 +98,8 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	 * the Workbench's files are not on this computer, which offers no such Action.
 	 */
 	readonly localFileHost: DesktopLocalFileHost | null;
+	/** Whether a tab shows the files of a terminal that runs on another computer than this one. */
+	readonly elsewhere: (tab: FileTab) => boolean;
 	/** What opens ask of the shown overlay's tabs beyond their files. */
 	readonly openings: FileTabOpenings;
 	/** Whether files can open in preview, which Enable Preview Editors turns on and off. */
@@ -302,6 +306,7 @@ const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocke
  */
 export function registerWorkbenchFileOverlayActions({
 	dispatch,
+	elsewhere,
 	fileOpened,
 	focusOverlay,
 	getState,
@@ -350,6 +355,11 @@ export function registerWorkbenchFileOverlayActions({
 		const tab = namedFileTab(getState().tabs, workspaceId, input);
 		return tab === undefined ? null : fileOf(tab);
 	};
+	/** The file a tab shows among this computer's files, which its file manager reaches. */
+	const localFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
+		const tab = namedFileTab(getState().tabs, workspaceId, input);
+		return tab === undefined || elsewhere(tab) ? null : fileOf(tab);
+	};
 	/** The Markdown file that a tab shows, which its preview shows as well. */
 	const markdownFile = (input: WorkbenchFileOverlayTabInput): FileResource | null => {
 		const file = shownFile(input);
@@ -373,10 +383,35 @@ export function registerWorkbenchFileOverlayActions({
 		if (shown && input?.list !== undefined) focusOverlay(true);
 		return result;
 	};
+	/**
+	 * The terminal whose files a new tab shows: the one the open names, else that of an open tab of the
+	 * same file, as a diff or a preview of a tab's file reads where that tab does; none for the
+	 * Workspace's own.
+	 */
+	const terminalOf = (
+		input: Parameters<FileOverlayOpenFile>[0],
+		opened: FileTabInput,
+	): string | undefined => {
+		if (input.terminal !== undefined) return input.terminal ?? undefined;
+		const shown =
+			opened.kind === 'markdown-preview' ? opened.resource : fileTabFile(opened)?.resource;
+		if (shown === undefined) return undefined;
+		const { tabs } = getState().tabs;
+		const same = (tab: FileTab): boolean =>
+			fileOf(tab)?.key === shown.key ||
+			(tab.input.kind === 'markdown-preview' && tab.input.resource.key === shown.key);
+		return tabs.find(same)?.terminal;
+	};
 	const open = (input: Parameters<FileOverlayOpenFile>[0]): ActionResult<void> => {
 		const opened = noteOpening(openings, input, getState().tabs);
 		const before = 'resource' in input ? input.before : undefined;
-		const result = apply({ before, input: opened, preview: input.preview, type: 'file-opened' });
+		const result = apply({
+			before,
+			input: opened,
+			preview: input.preview,
+			terminal: terminalOf(input, opened),
+			type: 'file-opened',
+		});
 		const keysLeftFileBar = fileOpened();
 		focusOverlay(input.focus || keysLeftFileBar);
 		return result;
@@ -925,17 +960,18 @@ export function registerWorkbenchFileOverlayActions({
 						defineAction({
 							category: FILE_CATEGORY,
 							execution: tabExecution,
-							getAvailability: (_context, input) => (shownFile(input) === null ? HIDDEN : ENABLED),
+							getAvailability: (_context, input) => (localFile(input) === null ? HIDDEN : ENABLED),
 							handler: {
 								execute: (context, input) => {
-									const file = shownFile(input);
+									const file = localFile(input);
 									if (file === null) return SCOPE_CHANGED;
-									// Each one a list names, as VS Code reveals each resource it acts on.
+									// Each one a list names, as VS Code reveals each resource it acts on, of
+									// this computer's files.
 									const files =
 										input?.others === undefined
 											? [file]
-											: actedFileTabs(getState().tabs, workspaceId, input).flatMap(
-													(tab) => fileOf(tab) ?? [],
+											: actedFileTabs(getState().tabs, workspaceId, input).flatMap((tab) =>
+													elsewhere(tab) ? [] : (fileOf(tab) ?? []),
 												);
 									context.markCommitted();
 									for (const { path } of files) localFileHost.reveal(path);

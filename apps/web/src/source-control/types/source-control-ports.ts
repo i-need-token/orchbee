@@ -158,6 +158,8 @@ export interface SourceControlTextFiles {
 			readonly lines: readonly string[];
 			readonly resource: FileResource;
 			readonly rules: FilePathRules;
+			/** The terminal whose files these are, by its Presentation; null for the Workspace's own. */
+			readonly terminal: string | null;
 			readonly workspaceId: string;
 		},
 	): Promise<FileResult<boolean>>;

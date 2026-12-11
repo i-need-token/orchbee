@@ -180,7 +180,7 @@ function openGit() {
 		remote: false,
 		session: null,
 	});
-	const session = port.open(WORKSPACE);
+	const session = port.open(WORKSPACE, null);
 	return { connection, git: session.git, session };
 }
 

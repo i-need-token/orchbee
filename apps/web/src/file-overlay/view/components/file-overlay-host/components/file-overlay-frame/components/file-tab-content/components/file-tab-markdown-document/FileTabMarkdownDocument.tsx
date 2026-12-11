@@ -128,12 +128,24 @@ export function FileTabMarkdownDocument({
 			holdImage: (path) =>
 				runtime.imagePreviewMimeType(path) === undefined
 					? null
-					: holdMarkdownImage(documents, (signal) => markdownLinks.locate(resource, path, signal)),
+					: holdMarkdownImage(documents, (signal) =>
+							markdownLinks.locate(resource, path, signal, contents.terminalOf(tabId)),
+						),
 			openImage,
 			openLink,
 			openSource: onOpenSource,
 		}),
-		[documents, markdownLinks, onOpenSource, openImage, openLink, resource, runtime],
+		[
+			contents,
+			documents,
+			markdownLinks,
+			onOpenSource,
+			openImage,
+			openLink,
+			resource,
+			runtime,
+			tabId,
+		],
 	);
 	return (
 		<chunk.MarkdownPreview
