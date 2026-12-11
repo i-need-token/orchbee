@@ -17,6 +17,9 @@ pub(in crate::local_terminal_service::viewer_connection::tests) const SOURCE_EXI
 pub(in crate::local_terminal_service::viewer_connection::tests) const SOURCE_EXITED_UNREAD: u8 = 21;
 /// Fault: the terminal runs but paints no frame in time.
 pub(in crate::local_terminal_service::viewer_connection::tests) const SOURCE_UNPAINTED: u8 = 22;
+/// The terminal has not changed since its viewer's first frame, whose revision the lifecycle read
+/// names.
+pub(in crate::local_terminal_service::viewer_connection::tests) const SOURCE_UNCHANGED: u8 = 23;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::local_terminal_service::viewer_connection::tests) enum Effect {
@@ -120,6 +123,7 @@ pub(super) fn run(
                             match fault.load(std::sync::atomic::Ordering::Acquire) {
                                 SOURCE_EXITED_UNREAD => WorkerOutcome::Rejected(ViewerRejection::HostRejected),
                                 SOURCE_UNPAINTED => WorkerOutcome::LifecycleObserved { target, revision: 42, settled: false },
+                                SOURCE_UNCHANGED => WorkerOutcome::LifecycleObserved { target, revision: 1, settled: true },
                                 _ => WorkerOutcome::LifecycleObserved { target, revision: 42, settled: true },
                             }
                         },

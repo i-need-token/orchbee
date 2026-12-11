@@ -160,19 +160,27 @@ fn read_fresh_frame(
     stop: &AtomicBool,
     reading: Reading,
 ) -> Option<TerminalTextFrame> {
-    match read_fresh(viewer, template, stop, reading)? {
+    match read_fresh(viewer, template, stop, reading, None)? {
         Read::Frame(frame) => Some(*frame),
         Read::Superseded | Read::Unchanged => None,
     }
 }
-/// A fresh frame, or a sample's word that it shows the screen the sample named as seen.
+/// A fresh frame, or a sample's word that it shows the screen the sample named as seen. `current`
+/// is the revision a lifecycle read named after the process sample: a first frame at or past it
+/// shows a screen no older than that sample, so it is the fresh one.
 fn read_fresh(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
     stop: &AtomicBool,
     reading: Reading,
+    current: Option<u64>,
 ) -> Option<Read> {
     match read_frame(viewer, template, stop, reading)? {
+        Read::Frame(initial)
+            if current.is_some_and(|revision| initial.route.revision >= revision) =>
+        {
+            Some(Read::Frame(initial))
+        }
         Read::Frame(initial) => {
             refresh_after_sequence(viewer, template, stop, initial.route.sequence, reading)
         }
@@ -182,6 +190,8 @@ fn read_fresh(
             Read::Superseded => None,
             read => Some(read),
         },
+        // The sample's first frame was fresh and showed the screen it named as seen.
+        Read::Unchanged if current.is_some() => Some(Read::Unchanged),
         Read::Unchanged => None,
     }
 }
@@ -586,15 +596,17 @@ impl SampledScreen {
     }
 }
 /// The fresh screen a sample shows, with the rows `rows` names when a remote node's sample took
-/// them; `last` when the Worker found the terminal showing it still.
+/// them; `last` when the Worker found the terminal showing it still. `current` is the revision the
+/// sample's lifecycle read named.
 fn sampled_screen(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
     stop: &AtomicBool,
     rows: ViewerSampleRows,
     last: Option<SampledScreen>,
+    current: Option<u64>,
 ) -> Option<SampledScreen> {
-    let mut frame = match read_fresh(viewer, template, stop, Reading::Running)? {
+    let mut frame = match read_fresh(viewer, template, stop, Reading::Running, current)? {
         Read::Frame(frame) => *frame,
         Read::Unchanged => return last.filter(|last| last.identity == viewer.target.identity),
         Read::Superseded => return None,
@@ -798,7 +810,14 @@ pub(super) fn observe(
         | WorkerOutcome::FrameSuperseded
         | WorkerOutcome::FrameUnchanged => None,
     });
-    let screen = sampled_screen(viewer, template, stop, needs.rows(), needs.last.take());
+    let screen = sampled_screen(
+        viewer,
+        template,
+        stop,
+        needs.rows(),
+        needs.last.take(),
+        lifecycle.map(|(revision, _)| revision),
+    );
     let projection = screen.as_ref().map(|screen| &screen.frame);
     let version = projection.map(|frame| (frame.route.generation.get(), frame.route.revision));
     let reported = projection

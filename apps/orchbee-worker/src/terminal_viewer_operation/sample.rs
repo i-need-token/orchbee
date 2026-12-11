@@ -1,10 +1,14 @@
 //! Runs a `Sample`: one observation of a terminal in a single request. The steps are those a
 //! Server sampling step by step requests, in its order and under its rules, each run as its own
 //! request would run and recorded with the request ID it ran under, so the Server reads them as
-//! its own answers. Two frames stay with the Worker: the first, which the fresh snapshot replaces,
+//! its own answers. Two frames stay with the Worker: a first frame that a fresh snapshot replaces,
 //! and the fresh one when it is the screen the Server read last, whose rows are then not read.
 
-use std::{error::Error, num::NonZeroU64, time::Duration};
+use std::{
+    error::Error,
+    num::NonZeroU64,
+    time::{Duration, Instant},
+};
 
 use orchbee_capability_node_protocol::{
     HostTerminalIdentity, MAXIMUM_READ_ROWS_BYTES, MAXIMUM_VIEWER_SAMPLE_BYTES,
@@ -78,8 +82,15 @@ impl Sample<'_> {
         seen: Option<ViewerFrameVersion>,
     ) -> Result<(), Box<dyn Error>> {
         self.run(TerminalViewerAction::ReadProcessInfo)?;
-        self.run(TerminalViewerAction::ReadLifecycle { target })?;
-        let frame = self.fresh_frame(seen)?;
+        let current = match self.run(TerminalViewerAction::ReadLifecycle { target })? {
+            Some(TerminalViewerOutcome::LifecycleObserved {
+                target: observed,
+                revision,
+                ..
+            }) if *observed == target => Some(*revision),
+            _ => None,
+        };
+        let frame = self.fresh_frame(seen, current)?;
         if rows == ViewerSampleRows::Skip {
             return Ok(());
         }
@@ -97,16 +108,21 @@ impl Sample<'_> {
         Ok(())
     }
 
-    /// The frame that follows a snapshot asked for after the first one read, which can predate
-    /// the process sample; none when it is the one `seen`. The first frame stays with the Worker
-    /// once the snapshot is asked for, and so does the fresh one when it is the one `seen`.
+    /// A frame no older than the process sample; none when it is the one `seen`, which then stays
+    /// with the Worker. The first frame read is that frame when it is at or past `current`, the
+    /// revision the lifecycle read named after the sample; one before it can predate the sample,
+    /// so it stays with the Worker, and the frame that follows a snapshot asked for after it is.
     fn fresh_frame(
         &mut self,
         seen: Option<ViewerFrameVersion>,
+        current: Option<u64>,
     ) -> Result<Option<TerminalTextFrame>, Box<dyn Error>> {
         let Some((initial, step)) = self.read_frame()? else {
             return Ok(None);
         };
+        if current.is_some_and(|revision| initial.route.revision >= revision) {
+            return Ok(self.unless_seen(initial, step, seen));
+        }
         let snapshot = TerminalViewerAction::NeedSnapshot {
             sequence: initial.route.sequence,
             reason: ViewerSnapshotReason::StoreReset,
@@ -121,15 +137,26 @@ impl Sample<'_> {
         let Some((fresh, step)) = self.read_frame()? else {
             return Ok(None);
         };
+        Ok(self.unless_seen(fresh, step, seen))
+    }
+
+    /// `frame`, unless it is the one `seen`, when the record step `step` took stays with the
+    /// Worker.
+    fn unless_seen(
+        &mut self,
+        frame: TerminalTextFrame,
+        step: usize,
+        seen: Option<ViewerFrameVersion>,
+    ) -> Option<TerminalTextFrame> {
         let version = ViewerFrameVersion {
-            generation: fresh.route.generation,
-            revision: fresh.route.revision,
+            generation: frame.route.generation,
+            revision: frame.route.revision,
         };
         if seen == Some(version) {
             self.omit(step, TerminalViewerOutcome::FrameUnchanged);
-            return Ok(None);
+            return None;
         }
-        Ok(Some(fresh))
+        Some(frame)
     }
 
     /// The next frame, with the index of the step that took it.
@@ -168,15 +195,21 @@ impl Sample<'_> {
         }
     }
 
-    /// Waits as a Server sampling step by step waits after an empty Poll, then takes the Host
-    /// events that arrived meanwhile.
+    /// Waits at most as long as a Server sampling step by step waits after an empty Poll, taking
+    /// the Host events as they arrive, and ends once the sample's viewer holds something to Poll.
     fn wait(&self, milliseconds: u64) -> Result<(), Box<dyn Error>> {
-        std::thread::sleep(Duration::from_millis(milliseconds));
+        let deadline = Instant::now() + Duration::from_millis(milliseconds);
         let observation = HostExchange::observer(self.host, self.server);
-        observation
-            .observe_pending(EVENTS_PER_WAIT)
-            .map_err(|class| observation.error(class))?;
-        Ok(())
+        loop {
+            observation
+                .observe_until(EVENTS_PER_WAIT, deadline)
+                .map_err(|class| observation.error(class))?;
+            if Instant::now() >= deadline
+                || self.host.viewers.borrow().holds(self.request.attachment_id)
+            {
+                return Ok(());
+            }
+        }
     }
 
     /// Whether the visible rows of `frame` came back as a record.

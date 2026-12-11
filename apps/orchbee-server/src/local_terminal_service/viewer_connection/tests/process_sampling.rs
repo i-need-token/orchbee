@@ -1,6 +1,6 @@
 use super::fixture::{
-    Effect, Fixture, SOURCE_EXITED, SOURCE_EXITED_UNREAD, SOURCE_UNPAINTED, client_id,
-    static_codex_process,
+    Effect, Fixture, SOURCE_EXITED, SOURCE_EXITED_UNREAD, SOURCE_UNCHANGED, SOURCE_UNPAINTED,
+    client_id, static_codex_process,
 };
 use std::{
     sync::atomic::Ordering,
@@ -246,100 +246,97 @@ fn known_agent_is_sampled_each_round_while_nine_other_terminals_remain_fair() {
 }
 
 #[test]
-fn static_codex_refreshes_the_retained_frame_after_process_before() {
+fn static_codex_reads_its_screen_from_a_frame_no_older_than_process_before() {
     use orchbee_workbench_protocol::{
         PanelAgentAction, PanelAgentOutcome, PanelAgentRequest, PanelAgentState, ProtocolVersion,
         WorkbenchRequestId,
     };
-    let fixture = Fixture::with_static_codex();
-    let target = fixture
-        .service
-        .coordinator
-        .lock()
-        .unwrap()
-        .process_observation_targets()
-        .unwrap()
-        .remove(0);
-    let seed = static_codex_process(0, [1; 16]);
-    let origin = Instant::now() - Duration::from_secs(3);
-    let settle = origin - crate::session_coordinator::PROCESS_IDENTITY_SETTLE;
-    assert!(
-        fixture
+    // The first frame predates the lifecycle read unless the terminal has not changed since.
+    for (source, refreshed) in [(0, true), (SOURCE_UNCHANGED, false)] {
+        let fixture = Fixture::with_static_codex();
+        fixture.fault.store(source, Ordering::Release);
+        let target = fixture
             .service
             .coordinator
             .lock()
             .unwrap()
-            .observe_host_process(target.target, &seed, settle, settle)
-    );
-    assert!(
-        fixture
-            .service
-            .coordinator
-            .lock()
+            .process_observation_targets()
             .unwrap()
-            .observe_host_process(target.target, &seed, origin, origin,)
-    );
-    let stop = std::sync::atomic::AtomicBool::new(false);
-    assert!(
-        fixture
-            .service
-            .sample_process_target(
-                &target,
-                &stop,
-                &crate::agent_screen::ScreenDetector::bundled().unwrap(),
-                None,
-                &mut Default::default(),
-            )
-            .is_none(),
-        "the exact Detach must settle before the sampler returns",
-    );
-    let effects = fixture.barrier().unwrap();
-    let [
-        Effect::Attach(attachment, 0),
-        Effect::ProcessInfo(before),
-        Effect::Lifecycle(lifecycle),
-        Effect::Poll(first),
-        Effect::Feedback(first_reset),
-        Effect::Poll(captured),
-        Effect::ProcessInfo(after),
-        Effect::Detach(detach),
-    ] = effects.as_slice()
-    else {
-        panic!(
-            "one fresh snapshot must follow process-before and precede process-after: {effects:?}"
-        )
-    };
-    assert!(
-        [
-            lifecycle,
-            first,
-            first_reset,
-            before,
-            captured,
-            after,
-            detach,
-        ]
-        .into_iter()
-        .all(|id| id == attachment)
-    );
+            .remove(0);
+        let seed = static_codex_process(0, [1; 16]);
+        let origin = Instant::now() - Duration::from_secs(3);
+        let settle = origin - crate::session_coordinator::PROCESS_IDENTITY_SETTLE;
+        for at in [settle, origin] {
+            assert!(
+                fixture
+                    .service
+                    .coordinator
+                    .lock()
+                    .unwrap()
+                    .observe_host_process(target.target, &seed, at, at)
+            );
+        }
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        assert!(
+            fixture
+                .service
+                .sample_process_target(
+                    &target,
+                    &stop,
+                    &crate::agent_screen::ScreenDetector::bundled().unwrap(),
+                    None,
+                    &mut Default::default(),
+                )
+                .is_none(),
+            "the exact Detach must settle before the sampler returns",
+        );
+        let effects = fixture.barrier().unwrap();
+        let (attachment, steps) = match effects.as_slice() {
+            [
+                Effect::Attach(attachment, 0),
+                Effect::ProcessInfo(before),
+                Effect::Lifecycle(lifecycle),
+                Effect::Poll(first),
+                Effect::Feedback(reset),
+                Effect::Poll(captured),
+                Effect::ProcessInfo(after),
+                Effect::Detach(detach),
+            ] if refreshed => (
+                attachment,
+                vec![before, lifecycle, first, reset, captured, after, detach],
+            ),
+            [
+                Effect::Attach(attachment, 0),
+                Effect::ProcessInfo(before),
+                Effect::Lifecycle(lifecycle),
+                Effect::Poll(captured),
+                Effect::ProcessInfo(after),
+                Effect::Detach(detach),
+            ] if !refreshed => (attachment, vec![before, lifecycle, captured, after, detach]),
+            _ => panic!(
+                "source {source}: one frame no older than process-before must precede                  process-after: {effects:?}"
+            ),
+        };
+        assert!(steps.into_iter().all(|id| id == attachment));
 
-    let snapshot = super::fixture::read_snapshot(&fixture.service);
-    let pane = orchbee_server::semantic_panes_for_binding(&snapshot, &target.binding).remove(0);
-    let result = fixture.service.execute_panel_agent(PanelAgentRequest {
-        protocol_version: ProtocolVersion,
-        request_id: WorkbenchRequestId::parse(&format!("{:032x}", 77_777)).unwrap(),
-        session_id: snapshot.session_id,
-        action: PanelAgentAction::Read {
-            panel_ids: vec![pane.panel_id],
-        },
-    });
-    let mut panels = match result.outcome {
-        PanelAgentOutcome::Read { panels, .. } => panels,
-        other => panic!("agent read failed: {other:?}"),
-    };
-    let view = panels.remove(0).report.expect("bound Agent view");
-    assert_eq!(view.agent.as_deref(), Some("codex"));
-    assert_eq!(view.state, PanelAgentState::Working);
+        let snapshot = super::fixture::read_snapshot(&fixture.service);
+        let pane = orchbee_server::semantic_panes_for_binding(&snapshot, &target.binding).remove(0);
+        let result = fixture.service.execute_panel_agent(PanelAgentRequest {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&format!("{:032x}", 77_777)).unwrap(),
+            session_id: snapshot.session_id,
+            action: PanelAgentAction::Read {
+                panel_ids: vec![pane.panel_id],
+            },
+        });
+        let mut panels = match result.outcome {
+            PanelAgentOutcome::Read { panels, .. } => panels,
+            other => panic!("agent read failed: {other:?}"),
+        };
+        let view = panels.remove(0).report.expect("bound Agent view");
+        assert_eq!(view.agent.as_deref(), Some("codex"));
+        assert_eq!(view.state, PanelAgentState::Working, "source {source}");
+    }
 }
 
 #[test]

@@ -133,22 +133,39 @@ impl<'a> HostExchange<'a> {
     }
 
     pub(crate) fn prepare(&self) -> Result<(), PeerFailure> {
-        self.consume_pending(MAXIMUM_PREFLIGHT_EVENTS)
+        self.consume_pending(MAXIMUM_PREFLIGHT_EVENTS, PollTimeout::ZERO)
     }
 
     /// A read-only cache observation must yield to a continuously active Host stream.
     pub(crate) fn observe_pending(&self, maximum_events: usize) -> Result<(), PeerFailure> {
-        self.consume_pending(maximum_events)
+        self.consume_pending(maximum_events, PollTimeout::ZERO)
     }
 
-    /// Reads queued events that have arrived, at most `maximum_events` whole ones, without
-    /// waiting; one the Host has only begun stays partial for the exchange to finish.
-    fn consume_pending(&self, maximum_events: usize) -> Result<(), PeerFailure> {
+    /// Waits until the Host writes or `deadline` passes, then reads what arrived as
+    /// [`observe_pending`](Self::observe_pending) does.
+    pub(crate) fn observe_until(
+        &self,
+        maximum_events: usize,
+        deadline: Instant,
+    ) -> Result<(), PeerFailure> {
+        let timeout = poll_timeout(deadline.saturating_duration_since(Instant::now()))
+            .ok_or_else(|| self.fail(PeerFailure::Host))?;
+        self.consume_pending(maximum_events, timeout)
+    }
+
+    /// Reads queued events that have arrived, at most `maximum_events` whole ones, after waiting
+    /// at most `timeout` for the first; one the Host has only begun stays partial for the exchange
+    /// to finish.
+    fn consume_pending(
+        &self,
+        maximum_events: usize,
+        timeout: PollTimeout,
+    ) -> Result<(), PeerFailure> {
         self.host
             .stream()
             .set_nonblocking(true)
             .map_err(|_error| self.fail(PeerFailure::Host))?;
-        let (server_lost, host) = self.poll(PollFlags::POLLIN, PollTimeout::ZERO)?;
+        let (server_lost, host) = self.poll(PollFlags::POLLIN, timeout)?;
         if server_lost {
             return Err(self.fail(PeerFailure::Server));
         }
@@ -311,17 +328,7 @@ impl<'a> HostExchange<'a> {
     fn wait(&self, interest: PollFlags) -> Result<PollFlags, PeerFailure> {
         loop {
             let remaining = self.deadline.saturating_duration_since(Instant::now());
-            // Round up; a sub-millisecond remainder must not become an idle spin.
-            let milliseconds = if remaining.is_zero() {
-                0
-            } else {
-                remaining
-                    .as_millis()
-                    .saturating_add(1)
-                    .min(i32::MAX as u128)
-            };
-            let timeout = PollTimeout::try_from(milliseconds)
-                .map_err(|_error| self.fail(PeerFailure::Host))?;
+            let timeout = poll_timeout(remaining).ok_or_else(|| self.fail(PeerFailure::Host))?;
             let (server_lost, host) = self.poll(interest, timeout)?;
             if server_lost {
                 return Err(self.fail(PeerFailure::Server));
@@ -429,6 +436,17 @@ impl<'a> HostExchange<'a> {
         self.note(class);
         class
     }
+}
+
+/// A poll timeout of `remaining`, rounded up so a sub-millisecond remainder never becomes an idle
+/// spin; `None` past the poll's range.
+fn poll_timeout(remaining: Duration) -> Option<PollTimeout> {
+    let milliseconds = if remaining.is_zero() {
+        0
+    } else {
+        remaining.as_millis().saturating_add(1)
+    };
+    PollTimeout::try_from(milliseconds.min(i32::MAX as u128)).ok()
 }
 
 fn transient(error: &io::Error) -> bool {

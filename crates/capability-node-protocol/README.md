@@ -1030,19 +1030,21 @@ Host creation ID, epoch and terminal ID (three 16-byte identities) and a rows by
 same bytes, then that version's big-endian generation (`u64`, nonzero) and revision (`u64`); tag 21
 names none. The Worker attaches the request's attachment to that terminal, then takes the steps a
 Server sampling step by step requests, each under a fresh request ID that its Host exchanges carry
-as their correlation: `ReadProcessInfo`; `ReadLifecycle` of the target; a frame read;
-`NeedSnapshot` with `StoreReset` at that frame's sequence; a second frame read; then, unless the
-rows are `Skip`, the second frame's visible rows as text at its own sequence with `maximumBytes`
-8,388,608, after a text record and with `Styled` the same rows rendered at the next sequence, and
-`ReadProcessInfo` again. Once the snapshot is accepted, the first frame's step answers
-`FrameSuperseded` in place of its record. When the second frame is of the version the sample names,
-its step answers `FrameUnchanged` and the rows are not read; the Host advances that version with
-every committed change to the terminal's content, so the Server's last frame and rows of it still
-hold. A frame read polls at most eight times, waiting
-`VIEWER_FRAME_POLL_WAITS_MILLISECONDS` after each `Empty`; it reads past a history change (kind 53)
-and ends at the first text frame (kind 41) or any other answer. A sample that attached ends with
-`Detach`. A failed step is recorded as its own request answers it and the sample goes on; a step
-that would not fit ends the sample before its `Detach`.
+as their correlation: `ReadProcessInfo`; `ReadLifecycle` of the target; a frame read; unless that
+frame's revision is at or past the revision the lifecycle read named, which shows a screen no older
+than the process sample, `NeedSnapshot` with `StoreReset` at that frame's sequence and a second
+frame read; then, unless the rows are `Skip`, the fresh frame's visible rows as text at its own
+sequence with `maximumBytes` 8,388,608, after a text record and with `Styled` the same rows
+rendered at the next sequence, and `ReadProcessInfo` again. Once the snapshot is accepted, the first
+frame's step answers `FrameSuperseded` in place of its record. When the fresh frame is of the
+version the sample names, its step answers `FrameUnchanged` and the rows are not read; the Host
+advances that version with every committed change to the terminal's content, so the Server's last
+frame and rows of it still hold. A frame read polls at most eight times; after each `Empty` it waits
+until the Host sends the sample's viewer a record, at most
+`VIEWER_FRAME_POLL_WAITS_MILLISECONDS`; it reads past a history change (kind 53) and ends at the
+first text frame (kind 41) or any other answer. A sample that attached ends with `Detach`. A
+failed step is recorded as its own request answers it and the sample goes on; a step that would not
+fit ends the sample before its `Detach`.
 
 The result uses the `OBNV` envelope: four-byte magic, big-endian version 1 (`u16`), zero reserved
 field (`u16`) and big-endian body length (`u32`, 33 through `MAXIMUM_VIEWER_SAMPLE_BYTES`, two
@@ -1055,8 +1057,9 @@ whose every step its own action admits, a `Poll` that answers `FrameSuperseded`,
 `FrameUnchanged` when the sample names a version; or `Rejected`. The carrier also requires each
 lifecycle read and observation in it to name the target. The Server reads the steps as the answers
 to its own requests in order: a request takes the next step with the same action, and a step it
-never asks for is passed over; after a superseded first frame it asks for no snapshot, and an
-unchanged second frame stands for the frame and rows it read last. It sends `Sample` only to a
+never asks for is passed over; after a superseded first frame, or a first frame at or past the
+lifecycle's revision, it asks for no snapshot, and an unchanged fresh frame stands for the frame and
+rows it read last. It sends `Sample` only to a
 remote node's Worker, whose release the node channel requires to be its own
 ([link helper](../../apps/orchbee/docs/machines.md#link-helper)), so a node of an earlier release
 never receives it. An older decoder rejects tags 21 and 23 and the magic; upgrade and roll back the

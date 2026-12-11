@@ -24,7 +24,7 @@ mod worker;
 pub(super) use worker::Effect;
 #[cfg(windows)]
 pub(super) use worker::{
-    POPUP_INVENTORY_PAGES, SOURCE_EXITED, SOURCE_EXITED_UNREAD, SOURCE_UNPAINTED,
+    POPUP_INVENTORY_PAGES, SOURCE_EXITED, SOURCE_EXITED_UNREAD, SOURCE_UNCHANGED, SOURCE_UNPAINTED,
     static_codex_process,
 };
 

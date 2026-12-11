@@ -312,6 +312,16 @@ impl HostViewers {
             .is_some_and(|viewer| !viewer.closed)
     }
 
+    /// Whether a Poll of `id` would answer something other than `Empty`.
+    pub(crate) fn holds(&self, id: OperationId) -> bool {
+        self.viewers.get(&id.as_bytes()).is_none_or(|viewer| {
+            viewer.closed
+                || viewer.lifecycle.is_some()
+                || viewer.record.is_some()
+                || !viewer.events.is_empty()
+        })
+    }
+
     /// Viewers the Server has not been told hold something to Poll. Each hint is only a prompt: a
     /// lost one costs the Client's fallback poll.
     pub(crate) fn take_ready(&mut self) -> Vec<OperationId> {
