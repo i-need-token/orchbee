@@ -95,8 +95,8 @@ repository>`. Print each public half with the command in
    git's default cleanup deletes. A lightweight tag or an empty message fails the run's first job,
    before any build: delete the tag and tag again. The notes end with how to update:
 
-   > Update with `orchbee update`. Running terminals and Agents are not interrupted: they keep the
-   > old version until they are restarted. Open Orchbee again to use the new one.
+   > Update with `orchbee update`. Running terminals and Agents keep running; open Orchbee again to
+   > use the new one.
 
    Until 0.1.0, they add:
 
