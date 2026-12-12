@@ -38,6 +38,7 @@ pub const Projection = struct {
     captured_default_colors: render_encoding.DefaultColors = .{},
     captured_generation: u64 = 1,
     captured_interaction: u32 = 0,
+    captured_paste_events: bool = false,
     captured_revision: u64 = 0,
     captured_scrollback_rows: u64 = 0,
     captured_title: ?[]u8 = null,
@@ -87,6 +88,7 @@ pub const Projection = struct {
         self.captured_default_colors = .{};
         self.capture_full = false;
         self.captured_interaction = 0;
+        self.captured_paste_events = false;
         self.captured_revision = 0;
         self.captured_scrollback_rows = 0;
     }
@@ -192,6 +194,7 @@ pub const Projection = struct {
         self.captured_cell_pixel_height = cell_pixel_height;
         self.captured_scrollback_rows = terminal.screens.active.pages.total_rows - terminal.rows;
         self.captured_interaction = terminalInteraction(terminal);
+        self.captured_paste_events = terminal.modes.get(.kitty_paste_events);
     }
 
     pub fn endCapture(self: *Projection) void {

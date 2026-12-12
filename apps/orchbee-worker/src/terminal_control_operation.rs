@@ -5,6 +5,7 @@
 use crate::{
     diagnostic_events::{self, Site},
     host_connection::{HostBrokerConnection, NotStarted, exchange},
+    terminal_file_stage,
     terminal_viewer_operation::{DemandAnswer, UnexpectedAnswer, set_attachment_demand},
     worker_identity::fresh_identity,
 };
@@ -13,15 +14,16 @@ mod screen_control;
 #[cfg(test)]
 mod tests;
 use orchbee_capability_node_protocol::{
-    ControlRejection as Rejection, OperationId, TerminalControlAction as Action,
-    TerminalControlOutcome as Outcome, TerminalControlRequest, TerminalControlResult,
+    ControlRejection as Rejection, MAXIMUM_PASTE_EVENT_BYTES, OperationId,
+    TerminalControlAction as Action, TerminalControlOutcome as Outcome, TerminalControlRequest,
+    TerminalControlResult,
 };
 use orchbee_local_ipc::LocalStream as UnixStream;
 use orchbee_local_worker_protocol::WorkerId;
 use orchbee_terminal_protocol::{
     AttachTerminal, AttachmentCapabilityState, AttachmentControl, AttachmentId, AttachmentTarget,
-    ConnectionControl, CorrelationId, InputMessage, MessageRole, PasteAutoInput, PayloadEncoding,
-    ProjectionDemand, ResizeControl, ResizeTerminal, TerminalId, WriteInput,
+    ConnectionControl, CorrelationId, InputMessage, MessageRole, PasteAutoInput, PasteFileInput,
+    PayloadEncoding, ProjectionDemand, ResizeControl, ResizeTerminal, TerminalId, WriteInput,
     decode_attachment_control, decode_connection_control, decode_input_message,
     decode_resize_control, decode_transport_envelope, encode_attachment_control,
     encode_input_message, encode_resize_control,
@@ -64,7 +66,9 @@ pub(crate) fn execute(
 const fn not_started(action: &Action) -> Outcome {
     Outcome::Rejected(match action {
         Action::Acquire | Action::Takeover { .. } => Rejection::ControllerBusy,
-        Action::SemanticInput { .. } | Action::Paste { .. } => Rejection::HostInputBackpressure,
+        Action::SemanticInput { .. } | Action::Paste { .. } | Action::PasteFile { .. } => {
+            Rejection::HostInputBackpressure
+        }
         Action::Resize { .. } => Rejection::HostRejected,
         Action::Input { .. }
         | Action::Release
@@ -109,6 +113,7 @@ fn contain(
         | Action::SemanticInput { .. }
         | Action::Resize { .. }
         | Action::Paste { .. }
+        | Action::PasteFile { .. }
         | Action::HostColors { .. }
         | Action::Release
         | Action::Clear
@@ -148,6 +153,7 @@ fn apply(
             | Action::SemanticInput { .. }
             | Action::Resize { .. }
             | Action::Paste { .. }
+            | Action::PasteFile { .. }
     );
     let viewers = host.viewers.borrow();
     let target = viewers.target(request.viewer_id).or_else(|| {
@@ -294,6 +300,7 @@ fn apply(
         | Action::SemanticInput { sequence, .. }
         | Action::Resize { sequence, .. }
         | Action::Paste { sequence, .. }
+        | Action::PasteFile { sequence, .. }
         | Action::HostColors { sequence, .. } => *sequence,
         Action::Acquire
         | Action::Takeover { .. }
@@ -354,14 +361,39 @@ fn apply(
             (command.kind, command.payload, PayloadEncoding::ControlJson)
         }
         Action::Paste { content, .. } => {
+            // A paste through a controller is a person's: a Host with paste events offers it to a
+            // program that turned them on instead of typing it.
             let command =
                 match encode_input_message(&InputMessage::PasteAutoInput(PasteAutoInput {
                     attachment_id: id,
                     capability_revision: revision,
                     content: content.as_bytes().to_vec(),
+                    clipboard: host.paste_events(),
                 })) {
                     Ok(command) => command,
                     Err(error) => return Ok(unencodable(&error, Rejection::HostRejected)),
+                };
+            (command.kind, command.payload, PayloadEncoding::RawBytes)
+        }
+        Action::PasteFile {
+            media_type, path, ..
+        } => {
+            if !host.paste_events() {
+                return Ok(Outcome::Rejected(Rejection::HostInputUnavailable));
+            }
+            // The Host reads the file, so only one this Worker stored for a terminal is named.
+            if !terminal_file_stage::stored(path.as_str()) {
+                return Ok(Outcome::Rejected(Rejection::HostInputInvalid));
+            }
+            let command =
+                match encode_input_message(&InputMessage::PasteFileInput(PasteFileInput {
+                    attachment_id: id,
+                    capability_revision: revision,
+                    media_type: media_type.as_str().to_owned(),
+                    path: path.as_str().to_owned(),
+                })) {
+                    Ok(command) => command,
+                    Err(error) => return Ok(unencodable(&error, Rejection::HostInputInvalid)),
                 };
             (command.kind, command.payload, PayloadEncoding::RawBytes)
         }
@@ -378,13 +410,20 @@ fn apply(
         decode_connection_control(envelope.kind, envelope.role, envelope.payload)
     {
         let rejection = match &request.action {
-            Action::Paste { .. } | Action::SemanticInput { .. } => match failure.code.as_str() {
-                "invalid-field" => Rejection::HostInputInvalid,
-                "limit-exceeded" => Rejection::HostInputLimitExceeded,
-                "input-backpressure" => Rejection::HostInputBackpressure,
-                "invalid-phase" => Rejection::HostInputUnavailable,
-                _ => Rejection::HostRejected,
-            },
+            Action::Paste { .. } | Action::SemanticInput { .. } | Action::PasteFile { .. } => {
+                match failure.code.as_str() {
+                    "invalid-field" => Rejection::HostInputInvalid,
+                    "limit-exceeded" => Rejection::HostInputLimitExceeded,
+                    "input-backpressure" => Rejection::HostInputBackpressure,
+                    "invalid-phase" => Rejection::HostInputUnavailable,
+                    // The program turned paste events off before the file arrived, so the Client
+                    // pastes it the way it would without them.
+                    "input-mode-changed" if matches!(request.action, Action::PasteFile { .. }) => {
+                        Rejection::HostInputUnavailable
+                    }
+                    _ => Rejection::HostRejected,
+                }
+            }
             Action::Acquire
             | Action::Takeover { .. }
             | Action::Release
@@ -411,7 +450,7 @@ fn apply(
             }
             Ok(Outcome::InputAccepted)
         }
-        Action::SemanticInput { .. } => {
+        Action::SemanticInput { .. } | Action::PasteFile { .. } => {
             // Semantic encodings depend on terminal modes, so the admitted count is unpredictable.
             let Ok(InputMessage::InputAccepted(accepted)) =
                 decode_input_message(envelope.kind, envelope.role, envelope.payload)
@@ -441,11 +480,14 @@ fn apply(
                 return Err(UnexpectedAnswer::of(&response).into());
             };
             let content_length = content.as_bytes().len();
-            let bound = content_length
+            let mut bound = content_length
                 .checked_mul(2)
                 .and_then(|value| value.checked_add(12))
-                .ok_or_else(|| invalid("paste response bound overflowed"))?
-                .min(usize::try_from(host.negotiated_limits().input_bytes)?);
+                .ok_or_else(|| invalid("paste response bound overflowed"))?;
+            if host.paste_events() {
+                bound = bound.max(MAXIMUM_PASTE_EVENT_BYTES);
+            }
+            let bound = bound.min(usize::try_from(host.negotiated_limits().input_bytes)?);
             if accepted.attachment_id != id
                 || accepted.capability_revision != revision
                 || accepted.accepted_bytes == 0
@@ -505,7 +547,8 @@ fn controlled_semantic_input(
         | InputMessage::PasteInput(_)
         | InputMessage::PasteAutoInput(_)
         | InputMessage::PromptLineInput(_)
-        | InputMessage::ScreenGatedKeyInput(_) => return None,
+        | InputMessage::ScreenGatedKeyInput(_)
+        | InputMessage::PasteFileInput(_) => return None,
     }
     Some(message)
 }

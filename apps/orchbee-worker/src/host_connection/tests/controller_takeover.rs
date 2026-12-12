@@ -131,6 +131,7 @@ fn fixture() -> Result<(HostBrokerConnection, UnixStream), Box<dyn Error>> {
         keeper: crate::host_connection::KeeperTerms::default(),
         keeper_events: std::cell::Cell::default(),
         background_programs: false,
+        paste_events: false,
         program_exits: std::cell::RefCell::default(),
         negotiated_limits: NegotiatedHostLimits {
             frame_bytes: 1_048_576,

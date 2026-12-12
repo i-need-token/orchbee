@@ -18,6 +18,7 @@ const mouse_input_fixture = options.mouse_input_fixture;
 const focus_input_fixture = options.focus_input_fixture;
 const paste_input_fixture = options.paste_input_fixture;
 const paste_auto_input_fixture = options.paste_auto_input_fixture;
+const paste_file_input_fixture = options.paste_file_input_fixture;
 const prompt_line_input_fixture = options.prompt_line_input_fixture;
 const screen_gated_key_input_fixture = options.screen_gated_key_input_fixture;
 const row_window_fixture = options.row_window_fixture;
@@ -2248,6 +2249,32 @@ test "canonical TypeScript semantic-input fixtures conform in Zig" {
         "\x02\x80\xff\x1b\r\nraw-paste",
         paste_auto.content,
     );
+    try std.testing.expect(!paste_auto.clipboard);
+
+    // Flag bit 0 says the paste came from the clipboard.
+    const clipboard_paste = try std.testing.allocator.dupe(u8, paste_auto_input_fixture);
+    defer std.testing.allocator.free(clipboard_paste);
+    clipboard_paste[24] = 1;
+    const decoded_clipboard_paste = try protocol.validateSemanticInput(
+        protocol.MessageKind.paste_auto_input,
+        clipboard_paste,
+    );
+    switch (decoded_clipboard_paste.input) {
+        .paste_auto => |value| try std.testing.expect(value.clipboard),
+        else => return error.TestUnexpectedResult,
+    }
+
+    const decoded_paste_file = try protocol.validateSemanticInput(
+        protocol.MessageKind.paste_file_input,
+        paste_file_input_fixture,
+    );
+    const paste_file = switch (decoded_paste_file.input) {
+        .paste_file => |value| value,
+        else => return error.TestUnexpectedResult,
+    };
+    try std.testing.expectEqual(@as(u64, 7), decoded_paste_file.capability_revision);
+    try std.testing.expectEqualStrings("image/png", paste_file.media_type);
+    try std.testing.expectEqualStrings("/home/orchbee/.cache/orchbee/terminal-files/截图 1.png", paste_file.path);
 
     const decoded_prompt_line = try protocol.validateSemanticInput(
         protocol.MessageKind.prompt_line_input,

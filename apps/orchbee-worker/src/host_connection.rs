@@ -108,6 +108,8 @@ pub(crate) struct HostBrokerConnection {
     keeper_events: std::cell::Cell<KeeperEvents>,
     /// The Host's answer listed `background-programs`.
     background_programs: bool,
+    /// The Host's answer listed `paste-events`.
+    paste_events: bool,
     /// The `ProgramExited` events the Host sent since the Worker last took them.
     program_exits: RefCell<Vec<orchbee_terminal_protocol::ProgramExited>>,
     stream: UnixStream,
@@ -250,6 +252,7 @@ impl HostBrokerConnection {
             keeper: answer.keeper,
             keeper_events: std::cell::Cell::default(),
             background_programs: answer.background_programs,
+            paste_events: answer.paste_events,
             program_exits: RefCell::default(),
             stream: transport.stream,
             inbound: RefCell::default(),
@@ -305,6 +308,7 @@ impl HostBrokerConnection {
             keeper: answer.keeper,
             keeper_events: std::cell::Cell::default(),
             background_programs: answer.background_programs,
+            paste_events: answer.paste_events,
             program_exits: RefCell::default(),
             stream,
             inbound: RefCell::default(),
@@ -348,6 +352,12 @@ impl HostBrokerConnection {
     /// Whether this Host types an idle-prompt line only at a confirmed fresh prompt.
     pub(crate) const fn prompt_gated_input(&self) -> bool {
         self.prompt_gated_input
+    }
+
+    /// Whether this Host offers a person's paste as a kitty paste event to a program that turned
+    /// them on, and takes a pasted file this Worker staged.
+    pub(crate) const fn paste_events(&self) -> bool {
+        self.paste_events
     }
 
     pub(crate) const fn terminal_lifecycle_read(&self) -> bool {

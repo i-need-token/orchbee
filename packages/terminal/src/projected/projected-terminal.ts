@@ -496,6 +496,12 @@ export interface ProjectedTerminalOptions {
 	 * sends Control+V.
 	 */
 	readonly imagePaste?: (images: readonly File[]) => ProjectedTerminalImagePaste;
+	/**
+	 * Offers an image-only paste to a program that turned on kitty paste events, asked before
+	 * `imagePaste` and only while the program takes them. It settles `false` when nothing reached
+	 * the program, and the paste then goes as it would without paste events.
+	 */
+	readonly imagePasteEvent?: (images: readonly File[]) => Promise<boolean>;
 	readonly inputConfiguration?: TerminalInputConfiguration;
 	readonly inputEnabled?: boolean;
 	readonly labels: ProjectedTerminalLabels;
@@ -6464,11 +6470,31 @@ export class ProjectedTerminal {
 	}
 
 	#pasteImage(files: () => readonly File[]): void {
+		const images = files().filter((file) => file.type.toLowerCase().startsWith('image/'));
+		const imagePasteEvent = this.#options.imagePasteEvent;
+		if (
+			imagePasteEvent !== undefined &&
+			images.length > 0 &&
+			this.#store.metadata?.pasteEvents === true
+		) {
+			this.#observeDomPaste(this.#offerImagePaste(imagePasteEvent(images), images));
+			return;
+		}
+		this.#pasteImageWithoutEvent(images);
+	}
+
+	async #offerImagePaste(
+		offered: Promise<boolean>,
+		images: readonly File[],
+	): Promise<ProjectedPasteResult | null> {
+		if (!(await offered) && this.#canAdmitInput()) this.#pasteImageWithoutEvent(images);
+		return null;
+	}
+
+	#pasteImageWithoutEvent(images: readonly File[]): void {
 		const imagePaste = this.#options.imagePaste;
 		const action: ProjectedTerminalImagePaste =
-			imagePaste === undefined
-				? { key: 'control+v', kind: 'key' }
-				: imagePaste(files().filter((file) => file.type.toLowerCase().startsWith('image/')));
+			imagePaste === undefined ? { key: 'control+v', kind: 'key' } : imagePaste(images);
 		if (action.kind === 'text') {
 			// Typing goes on meanwhile: the text pastes where the cursor is once it arrives.
 			this.#observeDomPaste(this.#pasteHostText(action.text, 'clipboard'));

@@ -22,6 +22,7 @@ pub const terminal_frame_extension_command_completion: u16 = 4;
 pub const terminal_frame_extension_command_observation: u16 = 5;
 pub const terminal_frame_extension_command_start: u16 = 6;
 pub const terminal_frame_extension_program_status: u16 = 7;
+pub const terminal_frame_extension_paste_events: u16 = 8;
 pub const terminal_graphics_header_bytes = 40;
 pub const terminal_graphics_magic = "OBKG";
 pub const terminal_graphics_format_major: u8 = 1;
@@ -312,6 +313,7 @@ pub fn messageContract(kind: u16) ?MessageContract {
         M.paste_input => requestOnly("PasteInput", .semantic_input, .raw_bytes, M.input_accepted),
         M.paste_auto_input => requestOnly("PasteAutoInput", .semantic_input, .raw_bytes, M.input_accepted),
         M.prompt_line_input => requestOnly("PromptLineInput", .semantic_input, .raw_bytes, M.input_accepted),
+        M.paste_file_input => requestOnly("PasteFileInput", .semantic_input, .raw_bytes, M.input_accepted),
         M.screen_gated_key_input => requestOnly("ScreenGatedKeyInput", .semantic_input, .raw_bytes, M.input_accepted),
         M.read_terminal_lifecycle => requestAndResponse(
             "ReadTerminalLifecycle",

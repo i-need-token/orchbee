@@ -6,6 +6,10 @@ pub const client_capacity_bytes = protocol.Limits.pending_input_bytes;
 pub const client_capacity_entries = 4096;
 pub const terminal_reply_capacity_bytes = protocol.Limits.pty_read_batch_bytes;
 pub const terminal_reply_capacity_entries = 4096;
+/// Bulk terminal replies carry the clipboard content a program reads after a paste event, which the
+/// bounded reply queue cannot hold. The bound admits one reply for the largest paste, its content
+/// grown by base64 and packet headers, with room to spare.
+pub const bulk_reply_capacity_bytes = 128 * 1024 * 1024;
 pub const writer_slice_bytes = 64 * 1024;
 pub const terminal_reply_burst_slices = 64;
 
@@ -55,6 +59,8 @@ const Entry = struct {
     offset: usize = 0,
     reserved_bytes: usize,
     source: Source,
+    /// A terminal reply entry charged to `bulk_reply_charge`; see `publishBulkReply`.
+    bulk: bool = false,
     write_started: bool = false,
 };
 
@@ -63,6 +69,7 @@ const Entry = struct {
 /// queue publication and attachment held-input ownership share one commit.
 pub const Queue = struct {
     allocator: std.mem.Allocator,
+    bulk_reply_charge: Charge = .{},
     client_charge: Charge = .{},
     entries: std.ArrayList(Entry) = .empty,
     next_identifier: u64 = 1,
@@ -130,6 +137,40 @@ pub const Queue = struct {
         return self.reserveAssumeCapacity(byte_count, .client, .ordered);
     }
 
+    /// Publishes one terminal reply the bounded reply queue cannot hold, entry by entry in order:
+    /// the clipboard content a program reads after a paste event. The entries keep their place
+    /// among terminal replies, but their bytes are charged apart, so later bounded replies still
+    /// fit. It takes every entry, or none when it fails.
+    pub fn publishBulkReply(
+        self: *Queue,
+        entries: []const []u8,
+    ) error{ InputBackpressure, InputSequenceExhausted, OutOfMemory }!void {
+        var total: usize = 0;
+        for (entries) |bytes| {
+            std.debug.assert(bytes.len != 0);
+            total += bytes.len;
+        }
+        if (total > bulk_reply_capacity_bytes - self.bulk_reply_charge.bytes) {
+            return error.InputBackpressure;
+        }
+        if (entries.len > std.math.maxInt(u64) - self.next_identifier) {
+            return error.InputSequenceExhausted;
+        }
+        try self.entries.ensureUnusedCapacity(self.allocator, entries.len);
+        for (entries) |bytes| {
+            self.entries.appendAssumeCapacity(.{
+                .bulk = true,
+                .bytes = bytes,
+                .identifier = self.next_identifier,
+                .reserved_bytes = bytes.len,
+                .source = .terminal,
+            });
+            self.next_identifier += 1;
+        }
+        self.bulk_reply_charge.bytes += total;
+        self.bulk_reply_charge.entries += entries.len;
+    }
+
     pub fn reservationSource(self: *const Queue, identifier: u64) ?Source {
         const index = self.entryIndex(identifier) orelse return null;
         return self.entries.items[index].source;
@@ -148,9 +189,9 @@ pub const Queue = struct {
             return false;
         }
 
-        self.mutableCharge(entry.source).bytes -= reservation.reserved_bytes - bytes.len;
+        self.entryCharge(entry.*).bytes -= reservation.reserved_bytes - bytes.len;
         if (bytes.len == 0) {
-            self.mutableCharge(entry.source).entries -= 1;
+            self.entryCharge(entry.*).entries -= 1;
             _ = self.entries.orderedRemove(index);
             self.allocator.free(bytes);
             return true;
@@ -174,12 +215,14 @@ pub const Queue = struct {
             if (entry.bytes) |bytes| self.allocator.free(bytes);
         }
         self.entries.clearRetainingCapacity();
+        self.bulk_reply_charge = .{};
         self.client_charge = .{};
         self.terminal_reply_charge = .{};
     }
 
     pub fn pendingBytes(self: *const Queue) usize {
-        return self.client_charge.bytes + self.terminal_reply_charge.bytes;
+        return self.client_charge.bytes + self.terminal_reply_charge.bytes +
+            self.bulk_reply_charge.bytes;
     }
 
     pub fn entryCount(self: *const Queue) usize {
@@ -335,8 +378,12 @@ pub const Queue = struct {
         };
     }
 
+    fn entryCharge(self: *Queue, entry: Entry) *Charge {
+        return if (entry.bulk) &self.bulk_reply_charge else self.mutableCharge(entry.source);
+    }
+
     fn releaseCharge(self: *Queue, entry: Entry) void {
-        const source_charge = self.mutableCharge(entry.source);
+        const source_charge = self.entryCharge(entry);
         std.debug.assert(source_charge.bytes >= entry.reserved_bytes);
         std.debug.assert(source_charge.entries > 0);
         source_charge.bytes -= entry.reserved_bytes;

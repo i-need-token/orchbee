@@ -20,6 +20,7 @@ const reader_pause = @import("reader_pause.zig");
 const scrollback_compression_ops = @import("scrollback_compression.zig");
 const terminal_geometry_effects = @import("terminal_geometry_effects.zig");
 const terminal_reply = @import("terminal_reply.zig");
+const paste_events = @import("paste_events.zig");
 
 pub fn writePtyEffect(handler: *ghostty_vt.TerminalStream.Handler, bytes: []const u8) void {
     const self = runtimeFromHandler(handler);
@@ -90,6 +91,7 @@ pub fn fullResetEffect(handler: *terminal_stream.Handler) void {
     const self = runtimeFromHostHandler(handler);
     _ = mode_effects.resetLocked(self);
     program_status_feed.resetLocked(self);
+    paste_events.resetLocked(self);
 }
 
 pub fn colorSchemeEffect(

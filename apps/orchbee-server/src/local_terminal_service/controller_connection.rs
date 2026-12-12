@@ -206,6 +206,11 @@ pub(super) fn execute<'service>(
             sequence,
             ..
         }
+        | Action::PasteFile {
+            controller_id,
+            sequence,
+            ..
+        }
         | Action::HostColors {
             controller_id,
             sequence,
@@ -285,6 +290,31 @@ pub(super) fn execute<'service>(
             match orchbee_capability_node_protocol::PasteContent::new(content.as_bytes().to_vec()) {
                 Ok(content) => WorkerAction::Paste { sequence, content },
                 Err(_) => return rejected(Rejected::HostRejected),
+            }
+        }
+        Action::PasteFile {
+            path, media_type, ..
+        } => {
+            match orchbee_capability_node_protocol::StoredFilePath::new(path.as_str().to_owned()) {
+                Ok(path) => WorkerAction::PasteFile {
+                    sequence,
+                    media_type: match media_type {
+                        orchbee_client_server_protocol::PasteFileMediaType::Png => {
+                            orchbee_capability_node_protocol::PasteFileMediaType::Png
+                        }
+                        orchbee_client_server_protocol::PasteFileMediaType::Jpeg => {
+                            orchbee_capability_node_protocol::PasteFileMediaType::Jpeg
+                        }
+                        orchbee_client_server_protocol::PasteFileMediaType::Gif => {
+                            orchbee_capability_node_protocol::PasteFileMediaType::Gif
+                        }
+                        orchbee_client_server_protocol::PasteFileMediaType::Webp => {
+                            orchbee_capability_node_protocol::PasteFileMediaType::Webp
+                        }
+                    },
+                    path,
+                },
+                Err(_) => return rejected(Rejected::HostInputInvalid),
             }
         }
         Action::HostColors {

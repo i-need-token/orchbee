@@ -27,6 +27,7 @@ import {
 import { ContainedClientFault, reportContainedClientFault } from '../contained-client-fault';
 import type {
 	ProjectedTerminalFileTransfer,
+	ProjectedTerminalPasteFileMediaType,
 	ProjectedTerminalTakeControlOutcome,
 	ProjectedTerminalTransport,
 	TerminalProjection,
@@ -198,9 +199,12 @@ function delay(milliseconds: number): Promise<void> {
 	});
 }
 
-function failureContext(
-	command: ProjectedTerminalCommand,
-): Pick<ProjectedTerminalFailure, 'operation' | 'requestSequence'> {
+type FailureContext = Pick<ProjectedTerminalFailure, 'operation' | 'requestSequence'>;
+
+/** A file paste is input that no renderer command carries. */
+const FILE_PASTE_FAILURE: FailureContext = { operation: 'input' };
+
+function failureContext(command: ProjectedTerminalCommand): FailureContext {
 	switch (command.kind) {
 		case 'apply-terminal-theme':
 		case 'reconcile-terminal-theme':
@@ -645,6 +649,61 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 		return await submit();
 	}
 
+	/**
+	 * Hands a file stored on the terminal's machine to its program as a paste, in order behind the
+	 * input before it. Settles `false` when nothing reached the program because it no longer takes
+	 * paste events, the Worker holds no such file, or this window has no control; any other refusal
+	 * reports as an input's does and settles `true`, so the paste never goes twice.
+	 */
+	pasteFile(path: string, mediaType: ProjectedTerminalPasteFileMediaType): Promise<boolean> {
+		const { attachmentId } = this.#bootstrap;
+		return new Promise((resolve) => {
+			if (
+				this.#closed ||
+				this.#closing !== null ||
+				this.#controlSteps.length >= MAXIMUM_QUEUED_COMMANDS
+			) {
+				resolve(false);
+				return;
+			}
+			this.#controlSteps.push(async () => {
+				const controllerId = this.#controllerId;
+				if (this.#closed || controllerId === null) {
+					resolve(false);
+					return;
+				}
+				try {
+					const outcome = await this.#submitControl(() =>
+						encodeClientServerRequest({
+							action: {
+								attachmentId,
+								controllerId,
+								kind: 'paste-file',
+								mediaType,
+								path,
+								sequence: (this.#nextControlSequence++).toString(),
+							},
+							kind: 'terminal.control',
+							requestId: createClientServerRequestId(),
+						}),
+					);
+					if (
+						outcome.kind === 'rejected' &&
+						(outcome.reason === 'host-input-unavailable' || outcome.reason === 'host-input-invalid')
+					) {
+						resolve(false);
+						return;
+					}
+					this.#settleControlIn(FILE_PASTE_FAILURE, true, outcome);
+				} catch (error) {
+					this.#reportIn(FILE_PASTE_FAILURE, error);
+				}
+				resolve(true);
+				this.#pollAfterProgress();
+			});
+		});
+	}
+
 	#retire(notify: boolean): void {
 		if (this.#closed) return;
 		this.#closed = true;
@@ -680,10 +739,11 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 		message: string,
 		retryable: boolean,
 	): void {
-		this.#post({
-			failure: { code, message, ...failureContext(command), retryable },
-			kind: 'failure',
-		});
+		this.#failIn(failureContext(command), code, message, retryable);
+	}
+
+	#failIn(context: FailureContext, code: string, message: string, retryable: boolean): void {
+		this.#post({ failure: { code, message, ...context, retryable }, kind: 'failure' });
 	}
 
 	#protocolFailure(code: string, message: string): void {
@@ -710,13 +770,17 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 	 * never ran its request, so the command did not happen; any other failure leaves it unknown.
 	 */
 	#report(command: ProjectedTerminalCommand, error: unknown): void {
+		this.#reportIn(failureContext(command), error);
+	}
+
+	#reportIn(context: FailureContext, error: unknown): void {
 		if (error instanceof ServerConnectionEndedError) return;
 		if (error instanceof ServerStreamRefusedError) {
-			this.#fail(command, error.reason, error.message, error.retryable);
+			this.#failIn(context, error.reason, error.message, error.retryable);
 			return;
 		}
-		this.#fail(
-			command,
+		this.#failIn(
+			context,
 			'outcome-unknown',
 			error instanceof Error ? error.message : 'The Server exchange failed.',
 			false,
@@ -1011,7 +1075,18 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 	#settleControl(command: ProjectedTerminalCommand, outcome: ClientServerControlOutcome): void {
 		// Clear and reset act through the viewer; every other control action spends the grant, which
 		// the Server releases on an unknown outcome and on losing the terminal's runtime.
-		const spendsGrant = command.kind !== 'clear-terminal' && command.kind !== 'reset-terminal';
+		this.#settleControlIn(
+			failureContext(command),
+			command.kind !== 'clear-terminal' && command.kind !== 'reset-terminal',
+			outcome,
+		);
+	}
+
+	#settleControlIn(
+		context: FailureContext,
+		spendsGrant: boolean,
+		outcome: ClientServerControlOutcome,
+	): void {
 		switch (outcome.kind) {
 			case 'rejected':
 				// Another Client took over; the renderer only needs to become read-only.
@@ -1020,8 +1095,8 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 				} else if (outcome.reason === 'viewer-unavailable') {
 					this.#retire(true);
 				} else {
-					this.#fail(
-						command,
+					this.#failIn(
+						context,
 						outcome.reason,
 						`The terminal refused this action: ${outcome.reason}.`,
 						outcome.reason === 'host-input-backpressure',
@@ -1032,11 +1107,11 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 				if (spendsGrant && outcome.reason === 'terminal-runtime-unavailable') {
 					this.#setController(null);
 				}
-				this.#fail(command, outcome.reason, `Unavailable: ${outcome.reason}.`, true);
+				this.#failIn(context, outcome.reason, `Unavailable: ${outcome.reason}.`, true);
 				return;
 			case 'outcome-unknown':
 				if (spendsGrant) this.#setController(null);
-				this.#fail(command, 'outcome-unknown', 'The action may or may not have applied.', false);
+				this.#failIn(context, 'outcome-unknown', 'The action may or may not have applied.', false);
 				return;
 			default:
 		}

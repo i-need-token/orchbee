@@ -27,6 +27,13 @@ export type ProjectedTerminalFileTransfer =
 			readonly reason: 'no-space' | 'too-large' | 'unavailable' | 'unreadable';
 	  };
 
+/** The image types a terminal's program can be handed as a paste. */
+export type ProjectedTerminalPasteFileMediaType =
+	| 'image/gif'
+	| 'image/jpeg'
+	| 'image/png'
+	| 'image/webp';
+
 export interface ProjectedTerminalTransport {
 	close(): void;
 	/** Declares whether projection payloads cross an external validation boundary. */
@@ -45,6 +52,14 @@ export interface ProjectedTerminalTransport {
 	 * files over the bound of one paste in total send nothing.
 	 */
 	transferFiles?: ((files: readonly File[]) => Promise<ProjectedTerminalFileTransfer>) | undefined;
+	/**
+	 * Present where the Server can hand a file `transferFiles` stored to the terminal's program as
+	 * a kitty paste event, in order behind the input before it. Settles `false` when nothing reached
+	 * the program, so the paste can go another way.
+	 */
+	pasteFile?:
+		| ((path: string, mediaType: ProjectedTerminalPasteFileMediaType) => Promise<boolean>)
+		| undefined;
 }
 
 export interface TerminalProjection {

@@ -40,6 +40,9 @@ const pasteInputFixture = fileURLToPath(
 const pasteAutoInputFixture = fileURLToPath(
 	new URL('../../../schemas/terminal/v1/fixtures/paste-auto-input.bin', import.meta.url),
 );
+const pasteFileInputFixture = fileURLToPath(
+	new URL('../../../schemas/terminal/v1/fixtures/paste-file-input.bin', import.meta.url),
+);
 const promptLineInputFixture = fileURLToPath(
 	new URL('../../../schemas/terminal/v1/fixtures/prompt-line-input.bin', import.meta.url),
 );
@@ -82,6 +85,7 @@ const child = spawn(
 		`-Dfocus-input-fixture=${focusInputFixture}`,
 		`-Dpaste-input-fixture=${pasteInputFixture}`,
 		`-Dpaste-auto-input-fixture=${pasteAutoInputFixture}`,
+		`-Dpaste-file-input-fixture=${pasteFileInputFixture}`,
 		`-Dprompt-line-input-fixture=${promptLineInputFixture}`,
 		`-Dscreen-gated-key-input-fixture=${screenGatedKeyInputFixture}`,
 		`-Dterminal-failed-fixture=${terminalFailedFixture}`,

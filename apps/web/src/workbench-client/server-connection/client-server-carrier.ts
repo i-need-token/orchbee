@@ -320,6 +320,9 @@ export type ClientServerViewerAction =
 /** The Host semantic input record kinds a `semantic-input` control action may carry. */
 type ClientServerSemanticInputKind = 'focus' | 'key' | 'mouse' | 'text';
 
+/** The image types a `paste-file` control action hands a program. */
+type ClientServerPasteFileMediaType = 'image/gif' | 'image/jpeg' | 'image/png' | 'image/webp';
+
 export type ClientServerControlAction =
 	| {
 			readonly attachmentId: string;
@@ -360,6 +363,14 @@ export type ClientServerControlAction =
 			readonly kind: 'host-colors';
 			readonly cursor: number | null;
 			readonly palette: readonly (number | null)[];
+			readonly sequence: string;
+	  }
+	| {
+			readonly attachmentId: string;
+			readonly controllerId: string;
+			readonly kind: 'paste-file';
+			readonly mediaType: ClientServerPasteFileMediaType;
+			readonly path: string;
 			readonly sequence: string;
 	  };
 

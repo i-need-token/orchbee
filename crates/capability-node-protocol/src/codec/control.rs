@@ -5,10 +5,10 @@
 use super::{PayloadReader, decode_geometry, encode_geometry};
 use crate::{
     CapabilityNodeMessage, ControlInput, ControlRejection, HostDefaultColors,
-    MAXIMUM_PASTE_CONTENT_BYTES, OperationId, PasteAcceptedBytes, PasteContent, ProtocolError,
-    ReadMessageError, SemanticInput, SemanticInputKind, TerminalControlAction as Action,
-    TerminalControlOutcome as Outcome, TerminalControlRequest, TerminalControlResult,
-    WorkerGeneration, WorkerId,
+    MAXIMUM_PASTE_CONTENT_BYTES, OperationId, PasteAcceptedBytes, PasteContent, PasteFileMediaType,
+    ProtocolError, ReadMessageError, SemanticInput, SemanticInputKind, StoredFilePath,
+    TerminalControlAction as Action, TerminalControlOutcome as Outcome, TerminalControlRequest,
+    TerminalControlResult, WorkerGeneration, WorkerId,
 };
 use std::io::Read;
 use std::num::NonZeroU64;
@@ -202,6 +202,26 @@ pub(super) fn encode_request(request: &TerminalControlRequest) -> Vec<u8> {
             );
             bytes.extend(input.payload());
         }
+        Action::PasteFile {
+            sequence,
+            media_type,
+            path,
+        } => {
+            bytes.push(10);
+            bytes.extend(sequence.get().to_be_bytes());
+            bytes.push(match media_type {
+                PasteFileMediaType::Png => 1,
+                PasteFileMediaType::Jpeg => 2,
+                PasteFileMediaType::Gif => 3,
+                PasteFileMediaType::Webp => 4,
+            });
+            bytes.extend(
+                u16::try_from(path.as_str().len())
+                    .expect("bounded stored path")
+                    .to_be_bytes(),
+            );
+            bytes.extend(path.as_str().as_bytes());
+        }
         Action::Paste { .. } => unreachable!("paste requests use OBNQ framing"),
     }
     bytes
@@ -262,6 +282,24 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalControlRequest, Pro
             Action::SemanticInput {
                 sequence,
                 input: SemanticInput::new(kind, reader.read_slice(length)?.to_vec())?,
+            }
+        }
+        10 => {
+            let sequence = positive(reader.read_u64()?)?;
+            let media_type = match reader.read_u8()? {
+                1 => PasteFileMediaType::Png,
+                2 => PasteFileMediaType::Jpeg,
+                3 => PasteFileMediaType::Gif,
+                4 => PasteFileMediaType::Webp,
+                _ => return Err(ProtocolError::InvalidPayload),
+            };
+            let length = usize::from(reader.read_u16()?);
+            let path = std::str::from_utf8(reader.read_slice(length)?)
+                .map_err(|_| ProtocolError::InvalidPayload)?;
+            Action::PasteFile {
+                sequence,
+                media_type,
+                path: StoredFilePath::new(path.to_owned())?,
             }
         }
         _ => return Err(ProtocolError::InvalidPayload),

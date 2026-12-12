@@ -131,6 +131,7 @@ export const TerminalRowFlag = {
 const TerminalFrameExtensionKind = {
 	commandCompletion: 4,
 	kittyGraphics: 2,
+	pasteEvents: 8,
 	progress: 3,
 } as const;
 
@@ -445,6 +446,8 @@ export const TerminalFrameSchema = z
 		if (!progress.ok) addIssue(context, ['extensions'], progress.detail);
 		const commandCompletion = commandCompletionFromExtensions(frame.extensions);
 		if (!commandCompletion.ok) addIssue(context, ['extensions'], commandCompletion.detail);
+		const pasteEvents = pasteEventsFromExtensions(frame.extensions);
+		if (!pasteEvents.ok) addIssue(context, ['extensions'], pasteEvents.detail);
 	});
 
 export type TerminalColor = z.infer<typeof TerminalColorSchema>;
@@ -508,6 +511,11 @@ export interface DecodedTerminalFrame {
 	readonly ignoredOptionalFlags: number;
 	readonly interaction: TerminalInteraction;
 	readonly kind: TerminalFrameKind;
+	/**
+	 * The program turned on kitty paste events (mode 5522): a person's clipboard paste reaches it as
+	 * an offer it reads, not as typed text.
+	 */
+	readonly pasteEvents: boolean;
 	readonly progress: TerminalProgress;
 	readonly revision: bigint;
 	readonly rowData: DecodedTerminalRows;
@@ -1541,6 +1549,22 @@ function progressFromExtensions(
 	return protocolSuccess({ state, value });
 }
 
+function pasteEventsFromExtensions(
+	extensions: readonly TerminalFrameExtension[],
+): ProtocolResult<boolean> {
+	const matches = extensions.filter(
+		(extension) => extension.kind === TerminalFrameExtensionKind.pasteEvents,
+	);
+	if (matches.length === 0) return protocolSuccess(false);
+	if (matches.length !== 1 || matches[0]?.data.byteLength !== 0) {
+		return protocolFailure(
+			ProtocolErrorCode.invalidField,
+			'Terminal paste events extension is invalid',
+		);
+	}
+	return protocolSuccess(true);
+}
+
 function commandCompletionFromExtensions(
 	extensions: readonly TerminalFrameExtension[],
 ): ProtocolResult<TerminalCommandCompletion | null> {
@@ -1612,6 +1636,8 @@ export function decodeTerminalFrame(bytes: Uint8Array): ProtocolResult<DecodedTe
 	if (!progress.ok) return progress;
 	const commandCompletion = commandCompletionFromExtensions(extensions.value);
 	if (!commandCompletion.ok) return commandCompletion;
+	const pasteEvents = pasteEventsFromExtensions(extensions.value);
+	if (!pasteEvents.ok) return pasteEvents;
 	if (reader.failure) return reader.failure;
 	if (reader.offset !== bytes.byteLength) {
 		return protocolFailure(ProtocolErrorCode.lengthMismatch, 'Terminal frame has trailing bytes');
@@ -1657,6 +1683,7 @@ export function decodeTerminalFrame(bytes: Uint8Array): ProtocolResult<DecodedTe
 		ignoredOptionalFlags: header.value.ignoredOptionalFlags,
 		interaction: header.value.interaction,
 		kind: header.value.kind,
+		pasteEvents: pasteEvents.value,
 		progress: progress.value,
 		revision: header.value.revision,
 		rowData: scan.value.rows,

@@ -95,6 +95,20 @@ pub(crate) fn stage(
     }
 }
 
+/// Whether `path` names a file this Worker stored for a terminal: one directly in its folder
+/// under a completed name, as a `Stored` answer gave it. Nothing is opened.
+pub(crate) fn stored(path: &str) -> bool {
+    stored_below(&temporary_folder(), Path::new(path))
+}
+
+fn stored_below(temporary: &Path, path: &Path) -> bool {
+    path.parent() == Some(temporary.join(folder_name()).as_path())
+        && path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| !name.starts_with('.'))
+}
+
 /// Stores `chunk` in the private folder below `temporary`.
 fn write(temporary: &Path, chunk: &FileStageChunk, now: SystemTime) -> TerminalFileStageOutcome {
     match store(temporary, chunk, now) {

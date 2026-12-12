@@ -126,6 +126,9 @@ pub const Handler = struct {
     /// Offered each complete Kitty graphics command before Ghostty runs it. It returns true when
     /// it has taken the command, moving its data out, and false to let Ghostty run it now.
     kitty_graphics: ?*const fn (*Handler, *ghostty_vt.kitty.graphics.Command) bool = null,
+    /// Offered each OSC 5522 clipboard command before Ghostty runs it. It returns true when it
+    /// has answered the command, and false to let Ghostty run it.
+    kitty_clipboard: ?*const fn (*Handler, ghostty_vt.StreamAction.KittyClipboard) bool = null,
     discard_actions: bool = false,
     hyperlinks: hyperlink_budget.Admission = .{},
     /// Whether the parser is inside an APC string (or SOS or PM, which share its state).
@@ -211,6 +214,7 @@ pub const Handler = struct {
                 if (self.clipboard_contents) |apply| apply(self, value);
                 return;
             },
+            .kitty_clipboard => if (self.kitty_clipboard) |take| if (take(self, value)) return,
             .progress_report => {
                 if (self.progress_report) |apply| apply(self, value);
                 return;

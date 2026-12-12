@@ -62,7 +62,7 @@ import {
 	type TerminalPresentationConfigurationSource,
 } from '../../terminal-presentation';
 import type { ProjectedTerminalPasteRoute } from './agentImagePasteKey';
-import { transferredFileText } from './transferredFileText';
+import { offerTransferredImage, transferredFileText } from './terminal-file-transfer';
 import { createTerminalThemePresentationParticipant } from './createTerminalThemePresentationParticipant';
 import { showProjectedTerminalLinkAction } from './showProjectedTerminalLinkAction';
 import {
@@ -762,6 +762,7 @@ export async function startProjectedTerminalRenderer(
 	};
 	const takeFileDrop = platformEffects.takeFileDrop;
 	const transferFiles = transport.transferFiles?.bind(transport);
+	const pasteFile = transport.pasteFile?.bind(transport);
 	const fileTransferStatus = {
 		hideSending: () => {
 			slowFileTransfers -= 1;
@@ -834,6 +835,15 @@ export async function startProjectedTerminalRenderer(
 								? { key: readPasteRoute().imageKey, kind: 'key' as const }
 								: { kind: 'text' as const, text };
 						},
+					}),
+			// A program that turned on paste events reads a pasted image itself, from the terminal's
+			// machine, so the image goes there even for a terminal on this computer.
+			...(readPasteRoute === undefined || transferFiles === undefined || pasteFile === undefined
+				? {}
+				: {
+						imagePasteEvent: async (images: readonly File[]) =>
+							readPasteRoute().imagePasteEvents &&
+							(await offerTransferredImage(transferFiles, pasteFile, images, fileTransferStatus)),
 					}),
 			labels: terminalLabels,
 			showLinkAction: (action) => showProjectedTerminalLinkAction(action, intl),

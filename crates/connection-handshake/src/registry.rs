@@ -30,6 +30,11 @@ pub const TERMINAL_LIFECYCLE_READ: &str = "terminal-lifecycle-read";
 /// without it reads the failure without a reason, as its own release did.
 pub const SPAWN_FAILURE_REASON: &str = "spawn-failure-reason";
 
+/// The `worker-host` capability before a Worker may mark a `PasteAutoInput` as a clipboard paste
+/// or send a `PasteFileInput`: while the program has Kitty paste events (mode 5522) on, the Host
+/// offers such a paste as a paste event and answers the program's read only from it.
+pub const PASTE_EVENTS: &str = "paste-events";
+
 /// The additional `worker-host` capability for a screen-gated prompt line.
 pub const SCREEN_GATED_PROMPT: &str = "screen-gated-prompt";
 
@@ -395,6 +400,7 @@ impl ConnectionKind {
                 WORKSPACE_IDLE,
             ],
             Self::WorkerHost => &[
+                PASTE_EVENTS,
                 PROMPT_GATED_INPUT,
                 SCREEN_GATED_PROMPT,
                 SCREEN_GATED_SEND,
@@ -461,6 +467,7 @@ impl ConnectionKind {
                 BACKGROUND_PROGRAMS,
                 HANDOVER,
                 KEEPER,
+                PASTE_EVENTS,
                 PROMPT_GATED_INPUT,
                 RECOVERY,
                 SCREEN_GATED_INPUT,

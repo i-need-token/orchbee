@@ -33,6 +33,7 @@ fn host(row_window_bytes: u32) -> TestResult<(HostBrokerConnection, UnixStream)>
             keeper: crate::host_connection::KeeperTerms::default(),
             keeper_events: std::cell::Cell::default(),
             background_programs: false,
+            paste_events: false,
             program_exits: std::cell::RefCell::default(),
             negotiated_limits: NegotiatedHostLimits {
                 frame_bytes: 1_048_576,

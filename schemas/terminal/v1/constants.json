@@ -725,6 +725,16 @@
 		},
 		{
 			"event_encoding": null,
+			"kind": 87,
+			"name": "PasteFileInput",
+			"request": {
+				"payload_encoding": "raw-bytes",
+				"success_kind": 31
+			},
+			"response_encoding": null
+		},
+		{
+			"event_encoding": null,
 			"kind": 90,
 			"name": "AttachKeeper",
 			"request": {

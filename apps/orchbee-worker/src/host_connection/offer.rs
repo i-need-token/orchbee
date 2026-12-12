@@ -11,9 +11,10 @@ use std::{
 
 use orchbee_connection_handshake::{
     BACKGROUND_PROGRAMS, Build, CapabilityName, CapabilitySet, ConnectionKind, EnvironmentName,
-    HANDOVER, InitiatorMessage, KEEPER, Offer, OfferFailure, PROMPT_GATED_INPUT, ProductVersion,
-    RECOVERY, ReadError, RejectionReason, SCREEN_GATED_PROMPT, SCREEN_GATED_SEND, SourceCommit,
-    TERMINAL_LIFECYCLE_READ, conclude_offer, encode_initiator_frame, read_acceptor_message,
+    HANDOVER, InitiatorMessage, KEEPER, Offer, OfferFailure, PASTE_EVENTS, PROMPT_GATED_INPUT,
+    ProductVersion, RECOVERY, ReadError, RejectionReason, SCREEN_GATED_PROMPT, SCREEN_GATED_SEND,
+    SourceCommit, TERMINAL_LIFECYCLE_READ, conclude_offer, encode_initiator_frame,
+    read_acceptor_message,
 };
 
 /// How long a Worker waits before it dials a busy Host again.
@@ -48,6 +49,9 @@ pub(super) struct Answer {
     pub(super) keeper: super::KeeperTerms,
     /// Whether the Host runs this Worker's background programs (`background-programs`).
     pub(super) background_programs: bool,
+    /// Whether the Host offers a person's paste as a kitty paste event to a program that turned
+    /// them on, and takes a pasted file this Worker staged (`paste-events`).
+    pub(super) paste_events: bool,
 }
 
 /// This build's `worker-host` offer: the registry's generations and capabilities, the package
@@ -141,6 +145,7 @@ pub(super) fn exchange(
                 handover: answer.capabilities.contains(HANDOVER),
             },
             background_programs: answer.capabilities.contains(BACKGROUND_PROGRAMS),
+            paste_events: answer.capabilities.contains(PASTE_EVENTS),
         })),
         Err(OfferFailure::Rejected(rejection)) if rejection.reason == RejectionReason::Capacity => {
             Ok(Outcome::Busy)

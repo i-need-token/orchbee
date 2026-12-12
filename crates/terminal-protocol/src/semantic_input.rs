@@ -18,6 +18,12 @@ pub const TEXT_INPUT_HEADER_BYTES: usize = 28;
 pub const PASTE_INPUT_HEADER_BYTES: usize = 32;
 pub const PASTE_AUTO_INPUT_HEADER_BYTES: usize = 32;
 pub const PROMPT_LINE_INPUT_HEADER_BYTES: usize = 32;
+pub const PASTE_FILE_INPUT_HEADER_BYTES: usize = 32;
+/// The longest staged path a [`PasteFileInput`] names, in UTF-8 bytes.
+pub const MAXIMUM_PASTE_FILE_PATH_BYTES: usize = 4096;
+/// The types a pasted file may be offered as.
+pub const PASTE_FILE_MEDIA_TYPES: [&str; 4] =
+    ["image/png", "image/jpeg", "image/gif", "image/webp"];
 pub const SCREEN_GATED_KEY_INPUT_BYTES: usize = 64;
 pub const MOUSE_INPUT_BYTES: usize = 40;
 pub const FOCUS_INPUT_BYTES: usize = 28;
@@ -25,6 +31,7 @@ pub const FOCUS_INPUT_BYTES: usize = 28;
 const KEY_FLAGS_MASK: u8 = 0b11;
 const PASTE_FLAGS_MASK: u8 = 0b1;
 const PROMPT_LINE_FLAGS_MASK: u8 = 0b1;
+const PASTE_AUTO_CLIPBOARD_FLAG: u8 = 0b1;
 const SCREEN_GATED_HOLD_FLAG: u8 = 0b1;
 const SCREEN_GATED_PROMPT_FLAG: u8 = 0b10;
 const SCREEN_GATED_PROMPT_RIGHT_FLAGS: u8 = 0b110;
@@ -114,12 +121,29 @@ pub struct PasteInput {
 /// Raw-byte semantic paste. Unlike [`PasteInput`], the content is opaque:
 /// it is not UTF-8 validated and the Host decides whether to add the
 /// bracketed-paste markers from the terminal's own mode under the terminal
-/// mutex. The flags byte and the three reserved bytes must be zero.
+/// mutex. Flag bit 0 is `clipboard`; the other flags and the three reserved bytes must be zero.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PasteAutoInput {
     pub attachment_id: AttachmentId,
     pub capability_revision: NonZeroU64,
     pub content: Vec<u8>,
+    /// A person pasted this from the clipboard: while the program has Kitty paste events (mode
+    /// 5522) on, the Host offers it as a paste event instead of typing it. Only for a Host that
+    /// offers `paste-events`.
+    pub clipboard: bool,
+}
+
+/// A file a person pasted from the clipboard, staged on the Host's machine: the Host reads it and
+/// offers it to the program as a Kitty paste event, typing nothing. Only for a Host that offers
+/// `paste-events`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PasteFileInput {
+    pub attachment_id: AttachmentId,
+    pub capability_revision: NonZeroU64,
+    /// One of [`PASTE_FILE_MEDIA_TYPES`].
+    pub media_type: String,
+    /// The staged file's absolute path: 1 through 4,096 UTF-8 bytes without NUL.
+    pub path: String,
 }
 
 /// One shell command line the Host types only at a confirmed idle prompt: the content as one
@@ -389,7 +413,7 @@ pub(crate) fn decode_paste_auto_input(payload: &[u8]) -> Result<PasteAutoInput, 
     let authority = decode_input_authority(payload)?;
     let flags = read_u8(payload, 24)?;
     let reserved = bytes_at(payload, 25, 3)?;
-    if flags != 0 || reserved.iter().any(|byte| *byte != 0) {
+    if flags & !PASTE_AUTO_CLIPBOARD_FLAG != 0 || reserved.iter().any(|byte| *byte != 0) {
         return Err(unknown_required_flag(
             "PasteAutoInput has unknown flags or reserved bytes",
         ));
@@ -410,6 +434,7 @@ pub(crate) fn decode_paste_auto_input(payload: &[u8]) -> Result<PasteAutoInput, 
         attachment_id: authority.attachment_id,
         capability_revision: authority.capability_revision,
         content,
+        clipboard: flags & PASTE_AUTO_CLIPBOARD_FLAG != 0,
     })
 }
 
@@ -419,11 +444,95 @@ pub(crate) fn encode_paste_auto_input(value: &PasteAutoInput) -> Result<Vec<u8>,
         .map_err(|_error| invalid_field("PasteAutoInput content exceeds its wire length field"))?;
     let mut payload = Vec::with_capacity(PASTE_AUTO_INPUT_HEADER_BYTES + value.content.len());
     append_authority(&mut payload, value.attachment_id, value.capability_revision);
-    payload.push(0);
+    payload.push(if value.clipboard {
+        PASTE_AUTO_CLIPBOARD_FLAG
+    } else {
+        0
+    });
     payload.extend_from_slice(&[0; 3]);
     append_u32(&mut payload, content_length);
     payload.extend_from_slice(&value.content);
     Ok(payload)
+}
+
+/// The authority header, then byte 24 reserved zero, byte 25 the media type length, bytes 26-27
+/// reserved zero and bytes 28-31 the path length; then the media type and the path.
+pub(crate) fn decode_paste_file_input(payload: &[u8]) -> Result<PasteFileInput, ProtocolError> {
+    if payload.len() < PASTE_FILE_INPUT_HEADER_BYTES {
+        return Err(truncated("PasteFileInput header is truncated"));
+    }
+    let authority = decode_input_authority(payload)?;
+    let flags = read_u8(payload, 24)?;
+    let media_type_length = usize::from(read_u8(payload, 25)?);
+    let reserved = bytes_at(payload, 26, 2)?;
+    if flags != 0 || reserved.iter().any(|byte| *byte != 0) {
+        return Err(unknown_required_flag(
+            "PasteFileInput has unknown flags or reserved bytes",
+        ));
+    }
+    let path_length = usize::try_from(read_u32(payload, 28)?)
+        .map_err(|_error| length_mismatch("PasteFileInput length cannot fit this target"))?;
+    if media_type_length + path_length != payload.len() - PASTE_FILE_INPUT_HEADER_BYTES {
+        return Err(length_mismatch(
+            "PasteFileInput lengths do not match payload",
+        ));
+    }
+    let media_type = decode_utf8(
+        bytes_at(payload, PASTE_FILE_INPUT_HEADER_BYTES, media_type_length)?,
+        "PasteFileInput media type is not UTF-8",
+    )?;
+    let path = decode_utf8(
+        bytes_at(
+            payload,
+            PASTE_FILE_INPUT_HEADER_BYTES + media_type_length,
+            path_length,
+        )?,
+        "PasteFileInput path is not UTF-8",
+    )?;
+    let value = PasteFileInput {
+        attachment_id: authority.attachment_id,
+        capability_revision: authority.capability_revision,
+        media_type,
+        path,
+    };
+    validate_paste_file(&value)?;
+    Ok(value)
+}
+
+pub(crate) fn encode_paste_file_input(value: &PasteFileInput) -> Result<Vec<u8>, ProtocolError> {
+    validate_paste_file(value)?;
+    let media_type_length = u8::try_from(value.media_type.len())
+        .map_err(|_error| invalid_field("PasteFileInput media type exceeds its length field"))?;
+    let path_length = u32::try_from(value.path.len())
+        .map_err(|_error| invalid_field("PasteFileInput path exceeds its length field"))?;
+    let mut payload = Vec::with_capacity(
+        PASTE_FILE_INPUT_HEADER_BYTES + value.media_type.len() + value.path.len(),
+    );
+    append_authority(&mut payload, value.attachment_id, value.capability_revision);
+    payload.push(0);
+    payload.push(media_type_length);
+    payload.extend_from_slice(&[0; 2]);
+    append_u32(&mut payload, path_length);
+    payload.extend_from_slice(value.media_type.as_bytes());
+    payload.extend_from_slice(value.path.as_bytes());
+    Ok(payload)
+}
+
+fn validate_paste_file(value: &PasteFileInput) -> Result<(), ProtocolError> {
+    if !PASTE_FILE_MEDIA_TYPES.contains(&value.media_type.as_str()) {
+        return Err(invalid_field(
+            "PasteFileInput media type is not a pasted file type",
+        ));
+    }
+    if value.path.is_empty()
+        || value.path.len() > MAXIMUM_PASTE_FILE_PATH_BYTES
+        || value.path.contains('\0')
+    {
+        return Err(invalid_field(
+            "PasteFileInput path must hold 1 through 4,096 bytes without NUL",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_paste_auto_content(content: &[u8]) -> Result<(), ProtocolError> {

@@ -46,6 +46,16 @@ fn control_wire_preserves_scope_bytes_and_every_action_and_outcome() -> TestResu
                 std::array::from_fn(|index| (index % 2 == 0).then_some(index as u32)),
             )?,
         },
+        TerminalControlAction::PasteFile {
+            sequence: NonZeroU64::MAX,
+            media_type: PasteFileMediaType::Png,
+            path: StoredFilePath::new("/tmp/orchbee-paste-501/截图 1.png".to_owned())?,
+        },
+        TerminalControlAction::PasteFile {
+            sequence: NonZeroU64::MIN,
+            media_type: PasteFileMediaType::Webp,
+            path: StoredFilePath::new("a".repeat(MAXIMUM_FILE_STAGE_PATH_BYTES))?,
+        },
     ] {
         let message = CapabilityNodeMessage::TerminalControlRequest(TerminalControlRequest {
             action,

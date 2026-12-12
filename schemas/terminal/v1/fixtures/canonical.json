@@ -379,6 +379,12 @@
 		"capabilityRevision": "7",
 		"contentBase64": "AoD/Gw0KcmF3LXBhc3Rl"
 	},
+	"pasteFileInput": {
+		"attachmentId": "22222222222222222222222222222222",
+		"capabilityRevision": "7",
+		"mediaType": "image/png",
+		"path": "/home/orchbee/.cache/orchbee/terminal-files/截图 1.png"
+	},
 	"promptLineInput": {
 		"attachmentId": "22222222222222222222222222222222",
 		"capabilityRevision": "7",

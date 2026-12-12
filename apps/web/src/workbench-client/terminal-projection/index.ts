@@ -1,5 +1,6 @@
 export type {
 	ProjectedTerminalFileTransfer,
+	ProjectedTerminalPasteFileMediaType,
 	ProjectedTerminalTakeControlOutcome,
 	ProjectedTerminalTransport,
 	TerminalProjection,

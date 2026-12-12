@@ -1130,6 +1130,7 @@ describe('startProjectedTerminalRenderer', () => {
 						mouseUtf8: false,
 						mouseX10: false,
 					},
+					pasteEvents: false,
 					progress: { state: 'remove', value: null },
 					revision: 1n,
 					rows: 24,

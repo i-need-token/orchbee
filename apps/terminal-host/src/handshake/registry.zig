@@ -15,8 +15,9 @@ pub const worker_host = struct {
     pub const generations: message.GenerationRange = .{ .lowest = 1, .highest = 1 };
     const terminal_lifecycle_read = "terminal-lifecycle-read";
     const spawn_failure_reason = "spawn-failure-reason";
+    const paste_events = "paste-events";
     /// Every capability the registry declares for `worker-host`, in its order.
-    pub const declared_capabilities: []const []const u8 = &.{ "background-programs", "handover", "keeper", "prompt-gated-input", "recovery", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read };
+    pub const declared_capabilities: []const []const u8 = &.{ "background-programs", "handover", "keeper", paste_events, "prompt-gated-input", "recovery", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read };
     /// The declared capabilities this Host implements and offers. `background-programs`, on Windows,
     /// macOS and Linux: this Host runs programs without a terminal for its Worker. `keeper`, on
     /// Windows, macOS and Linux: this Host attaches Keepers, holds its running terminals there, and
@@ -30,21 +31,23 @@ pub const worker_host = struct {
     /// `terminal-lifecycle-read`: looks up the current state of one terminal.
     /// `spawn-failure-reason`: adds why to a `spawn-failed` typed failure that the terminal's
     /// working directory caused.
+    /// `paste-events`: offers a clipboard `PasteAutoInput` and a `PasteFileInput` as a Kitty paste
+    /// event while the program has mode 5522 on, and answers its reads only from that paste.
     /// `recovery`, on macOS and Linux: this Host recovers a terminal or a program the Keeper kept
     /// after its Host ended.
     pub const capabilities: []const []const u8 = if (builtin.os.tag == .windows)
-        &.{ "background-programs", "keeper", "prompt-gated-input", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read }
+        &.{ "background-programs", "keeper", paste_events, "prompt-gated-input", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read }
     else if (builtin.os.tag == .macos or builtin.os.tag == .linux)
-        &.{ "background-programs", "keeper", "prompt-gated-input", "recovery", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read }
+        &.{ "background-programs", "keeper", paste_events, "prompt-gated-input", "recovery", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read }
     else
-        &.{ "prompt-gated-input", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read };
+        &.{ paste_events, "prompt-gated-input", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read };
     /// `capabilities` with `handover` and `recovery`, on Windows, macOS and Linux: this Host moves
     /// running terminals to and from another Host through the Keeper, and recovers a program the
     /// Keeper kept after its Host ended. Each works without the other.
     pub const capabilities_with_handover: []const []const u8 = if (builtin.os.tag == .windows)
-        &.{ "background-programs", "handover", "keeper", "prompt-gated-input", "recovery", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read }
+        &.{ "background-programs", "handover", "keeper", paste_events, "prompt-gated-input", "recovery", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read }
     else if (builtin.os.tag == .macos or builtin.os.tag == .linux)
-        &.{ "background-programs", "handover", "keeper", "prompt-gated-input", "recovery", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read }
+        &.{ "background-programs", "handover", "keeper", paste_events, "prompt-gated-input", "recovery", "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read }
     else
         capabilities;
 

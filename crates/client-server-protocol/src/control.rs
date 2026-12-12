@@ -2,7 +2,9 @@
 //! result classes, including the exact resize echo. These values carry requested authority;
 //! they neither grant a controller nor validate live attachment ownership.
 
-use crate::{ControllerId, Geometry, ProtocolError, RequestId, ViewerId};
+use crate::{
+    ControllerId, Geometry, PasteFileMediaType, ProtocolError, RequestId, StoredFilePath, ViewerId,
+};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::num::NonZeroU64;
 
@@ -239,6 +241,16 @@ pub enum TerminalControlAction {
         cursor: Option<TerminalRgb>,
         palette: [Option<TerminalRgb>; 16],
     },
+    /// A file a person pasted that a file transfer stored on the terminal's machine: the Host
+    /// offers it to the program that turned on kitty paste events. Part of
+    /// `terminal-file-transfer`.
+    PasteFile {
+        attachment_id: ViewerId,
+        controller_id: ControllerId,
+        sequence: NonZeroU64,
+        path: StoredFilePath,
+        media_type: PasteFileMediaType,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -300,6 +312,14 @@ enum WireControlAction {
         #[serde(deserialize_with = "Option::deserialize")]
         cursor: Option<TerminalRgb>,
         palette: [Option<TerminalRgb>; 16],
+    },
+    PasteFile {
+        attachment_id: ViewerId,
+        controller_id: ControllerId,
+        #[serde(with = "crate::number::positive_decimal")]
+        sequence: NonZeroU64,
+        path: StoredFilePath,
+        media_type: PasteFileMediaType,
     },
 }
 
@@ -380,6 +400,19 @@ impl Serialize for TerminalControlAction {
                 cursor: *cursor,
                 palette: *palette,
             },
+            Self::PasteFile {
+                attachment_id,
+                controller_id,
+                sequence,
+                path,
+                media_type,
+            } => WireControlAction::PasteFile {
+                attachment_id: attachment_id.clone(),
+                controller_id: controller_id.clone(),
+                sequence: *sequence,
+                path: path.clone(),
+                media_type: *media_type,
+            },
             Self::Paste { .. } => {
                 return Err(serde::ser::Error::custom(
                     "paste actions require the OBCQ record encoding",
@@ -456,6 +489,19 @@ impl<'de> Deserialize<'de> for TerminalControlAction {
                 cursor,
                 palette,
             },
+            WireControlAction::PasteFile {
+                attachment_id,
+                controller_id,
+                sequence,
+                path,
+                media_type,
+            } => Self::PasteFile {
+                attachment_id,
+                controller_id,
+                sequence,
+                path,
+                media_type,
+            },
         })
     }
 }
@@ -488,7 +534,7 @@ impl TerminalControlAction {
             Self::Reset { .. } => {
                 matches!(outcome, TerminalControlOutcome::ResetAccepted { .. }) || failed
             }
-            Self::Input { .. } | Self::SemanticInput { .. } => {
+            Self::Input { .. } | Self::SemanticInput { .. } | Self::PasteFile { .. } => {
                 matches!(outcome, TerminalControlOutcome::InputAccepted {}) || failed
             }
             Self::Resize { geometry, .. } => {
@@ -517,6 +563,7 @@ impl TerminalControlAction {
             | Self::SemanticInput { attachment_id, .. }
             | Self::Resize { attachment_id, .. }
             | Self::Paste { attachment_id, .. }
+            | Self::PasteFile { attachment_id, .. }
             | Self::HostColors { attachment_id, .. } => attachment_id,
         }
     }

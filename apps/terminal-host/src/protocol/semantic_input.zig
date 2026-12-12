@@ -135,6 +135,24 @@ pub const PasteInput = struct {
 
 pub const PasteAutoInput = struct {
     content: []const u8,
+    /// A person pasted this from the clipboard. While the program has Kitty paste events (mode
+    /// 5522) on, such a paste is offered as a paste event instead of being typed.
+    clipboard: bool = false,
+};
+
+/// The most content one pasted file carries, as one file transfer does.
+pub const paste_file_max_bytes: usize = 64 * 1024 * 1024;
+
+/// The types a pasted file may be offered as.
+pub const paste_file_media_types = [_][]const u8{ "image/png", "image/jpeg", "image/gif", "image/webp" };
+
+/// A file a person pasted from the clipboard, which the Worker staged on this machine. The Host
+/// reads it and offers it to the program as a Kitty paste event; it types nothing.
+pub const PasteFileInput = struct {
+    /// One of `paste_file_media_types`, static.
+    media_type: []const u8,
+    /// The staged file's absolute path, UTF-8.
+    path: []const u8,
 };
 
 pub const TextInput = struct {
@@ -189,6 +207,7 @@ pub const SemanticInput = union(enum) {
     mouse: MouseInput,
     paste: PasteInput,
     paste_auto: PasteAutoInput,
+    paste_file: PasteFileInput,
     prompt_line: PromptLineInput,
     screen_gated_key: ScreenGatedKeyInput,
     text: TextInput,

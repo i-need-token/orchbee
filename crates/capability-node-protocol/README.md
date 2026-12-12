@@ -11,7 +11,8 @@ that carrier. It is not a public API or a compatibility promise.
 
 `TerminalControlAction::admits` owns control action/result pairing. Every action may be rejected;
 only Clear admits `ClearOutcomeUnknown`, and only Reset admits `ResetOutcomeUnknown`. Resize requires an exact geometry echo, and Paste accepts
-at most twice its content length plus 12 encoded bytes. The action match is exhaustive, so adding
+at most twice its content length plus 12 encoded bytes, or `MAXIMUM_PASTE_EVENT_BYTES` (256) when
+that is more: the Host may offer the paste as a kitty paste event instead of typing it. The action match is exhaustive, so adding
 an action requires declaring its admissible outcomes. The carrier separately validates request,
 viewer, and controller identities.
 
@@ -427,6 +428,13 @@ u16 geometry fields in the existing columns/rows/cell-width/cell-height order. O
 field. Integers use big-endian encoding; all IDs are nonzero. Input and resize share a strictly
 increasing per-grant sequence; admission consumes it even on a definite Host rejection.
 
+Action 10 `PasteFile` names a file a person pasted that the same Worker staged for the terminal:
+a positive u64 sequence, a media type byte (1 `image/png`, 2 `image/jpeg`, 3 `image/gif`,
+4 `image/webp`), a u16 length and 1 through 4,096 bytes of UTF-8 stored path without NUL. It shares
+the grant's sequence and answers `InputAccepted`. The Worker forwards only a path directly in its
+own staging folder, and only to a Host that negotiated `paste-events`; the Host then offers the
+file to the program that turned on kitty paste events.
+
 `Paste` requests use the dedicated `OBNQ` record instead of a kind-7 frame: four-byte magic,
 big-endian version 1 (`u16`), zero reserved field (`u16`), and big-endian body length (`u32`), then
 request ID (16), Worker ID (16), Worker generation (u64), viewer ID (16), controller ID (16),
@@ -441,7 +449,8 @@ byte: 1 WrongWorker, 2 StaleWorkerGeneration, 3 ViewerUnavailable, 4 ControllerB
 10 HostInputBackpressure, 11 HostInputUnavailable — or 6 Pasted with the positive u32
 `accepted_bytes` count the Host reported. Exact IDs and action/outcome compatibility are required;
 Resize must echo geometry, and the Server carrier also rejects a `Pasted` result whose
-`accepted_bytes` exceeds `min(2 × content + 12, negotiated input limit)`. Release is internal cleanup and is idempotent if that viewer has no controller;
+`accepted_bytes` exceeds the bound `admits` declares; the Worker also caps it at the negotiated
+input limit. Release is internal cleanup and is idempotent if that viewer has no controller;
 a different current grant rejects. An ambiguous Host exchange closes the Worker carrier instead
 of fabricating acceptance, and Server classifies complete delivery without a result as unknown.
 

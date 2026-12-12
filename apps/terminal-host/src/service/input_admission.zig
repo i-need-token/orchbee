@@ -51,7 +51,7 @@ pub fn fromRuntimeError(err: anyerror) Rejection {
         error.TerminalResizeFailed, error.TerminalRuntimeUnavailable => .terminal_runtime_unavailable,
         error.InputLimitExceeded => .input_limit_exceeded,
         error.FocusModeChanged, error.MouseModeChanged, error.PasteModeChanged => .input_mode_changed,
-        error.InvalidKey, error.EmptyInput => .invalid_input,
+        error.InvalidKey, error.EmptyInput, error.PasteFileUnreadable => .invalid_input,
         error.PromptNotShell => .prompt_not_shell,
         error.PromptBusy => .prompt_busy,
         error.PromptFullScreen => .prompt_full_screen,

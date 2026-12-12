@@ -145,7 +145,7 @@ pub fn Type(comptime Runtime: type, comptime PreparedInput: type) type {
             content: []const u8,
             max_output_bytes: usize,
         ) !PreparedInput {
-            return exposePreparedInput(try input_admission_ops.preparePasteAutoInput(stateFrom(self), content, max_output_bytes));
+            return exposePreparedInput(try input_admission_ops.preparePasteAutoInput(stateFrom(self), .{ .content = content }, max_output_bytes));
         }
 
         pub fn preparePromptLineInput(
@@ -221,6 +221,7 @@ pub fn Type(comptime Runtime: type, comptime PreparedInput: type) type {
                 .unattended = internal.unattended,
                 .prompt_gate_serial = internal.prompt_gate_serial,
                 .screen_gate = internal.screen_gate,
+                .paste_hold = internal.paste_hold,
                 .reservation = internal.reservation,
                 .runtime = @ptrCast(internal.runtime),
             };

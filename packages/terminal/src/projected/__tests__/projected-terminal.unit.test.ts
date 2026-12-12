@@ -231,6 +231,7 @@ function terminalFrame(
 		readonly cellPixelWidth?: number;
 		readonly rows?: number;
 	} = {},
+	extensions: TerminalFrame['extensions'] = [],
 ): Uint8Array {
 	const frame: TerminalFrame = {
 		activeScreen,
@@ -249,7 +250,7 @@ function terminalFrame(
 		},
 		currentDirectory: '/tmp',
 		defaultColors: { backgroundRgb: 0, cursorRgb: null, foregroundRgb: 0xff_ff_ff },
-		extensions: [],
+		extensions,
 		generation,
 		hostEpoch,
 		interaction: frameInteraction,
@@ -8785,6 +8786,86 @@ describe('ProjectedTerminal', () => {
 			{ action: KeyAction.press, alt: true, control: false, key: 'KeyV' },
 			{ action: KeyAction.release, alt: true, control: false, key: 'KeyV' },
 		]);
+		expect(commands.some((command) => command.kind === 'paste-input')).toBe(false);
+		terminal.dispose();
+	});
+
+	it('offers an image-only paste only to a program that takes paste events, as before otherwise', async () => {
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', {});
+		const commands: ProjectedTerminalCommand[] = [];
+		const offered: (readonly File[])[] = [];
+		let programTakesOffer = true;
+		const image = { name: 'image.png', type: 'image/png' };
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			creationId,
+			hostEpoch,
+			imagePaste: () => ({ key: 'control+v', kind: 'key' }),
+			imagePasteEvent: (images) => {
+				offered.push(images);
+				return Promise.resolve(programTakesOffer);
+			},
+			labels: { input: 'input', screen: 'screen' },
+			port: {
+				send: (command) => {
+					commands.push(command);
+				},
+			},
+			terminalId,
+		});
+		await terminal.open(browser.root);
+		const input = terminal.textarea as unknown as FakeElement;
+		const keys = () => commands.filter((command) => command.kind === 'key-input').length;
+		const pasteImage = () =>
+			input.dispatch('paste', {
+				clipboardData: {
+					files: [image],
+					getData: () => '',
+					items: [{ kind: 'file', type: 'image/png' }],
+				},
+				preventDefault: () => undefined,
+				stopPropagation: () => undefined,
+				type: 'paste',
+			} as unknown as ClipboardEvent);
+
+		terminal.applyFrame(terminalFrame('snapshot', 1n, 1n, ['a', 'b']));
+		pasteImage();
+		expect(offered).toEqual([]);
+		expect(keys()).toBe(2);
+
+		const pasteEvents = [{ data: new Uint8Array(), kind: 8, required: false }];
+		terminal.applyFrame(
+			terminalFrame(
+				'snapshot',
+				2n,
+				2n,
+				['a', 'b'],
+				null,
+				[0, 1],
+				0n,
+				interaction,
+				{ column: 0, row: 0 },
+				1n,
+				2,
+				ActiveScreen.primary,
+				0n,
+				{},
+				pasteEvents,
+			),
+		);
+		pasteImage();
+		await vi.waitFor(() => expect(offered).toEqual([[image]]));
+		await Promise.resolve();
+		expect(keys()).toBe(2);
+
+		// A program that stopped taking paste events gets the paste as it would without them.
+		programTakesOffer = false;
+		pasteImage();
+		await vi.waitFor(() => expect(keys()).toBe(4));
+		expect(offered).toEqual([[image], [image]]);
 		expect(commands.some((command) => command.kind === 'paste-input')).toBe(false);
 		terminal.dispose();
 	});

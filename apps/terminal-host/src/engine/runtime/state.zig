@@ -16,6 +16,7 @@ const terminal_stream = @import("../terminal_stream.zig");
 const program_status = @import("../program_status.zig");
 const contracts = @import("contracts.zig");
 const graphics_media = @import("graphics_media.zig");
+const paste_events = @import("paste_events.zig");
 
 pub const State = struct {
     allocator: std.mem.Allocator,
@@ -119,6 +120,8 @@ pub const State = struct {
     prompt_gate: @import("prompt_gate.zig").Tracker = .{},
     progress_staged: ?contracts.TerminalProgress = null,
     /// The committed OSC 7501 root record; staged with each reader batch.
+    /// Pastes offered as Kitty paste events that the program has not read yet.
+    paste_holds: paste_events.Holds = .{},
     program_status: ?contracts.TerminalProgramStatus = null,
     program_status_staged: ?contracts.TerminalProgramStatus = null,
     program_status_scanner: program_status.Scanner = .{},

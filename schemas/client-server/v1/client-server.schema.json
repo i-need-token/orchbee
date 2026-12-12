@@ -1512,6 +1512,35 @@
 				{
 					"type": "object",
 					"additionalProperties": false,
+					"required": ["kind", "attachmentId", "controllerId", "sequence", "path", "mediaType"],
+					"properties": {
+						"kind": {
+							"const": "paste-file"
+						},
+						"attachmentId": {
+							"$ref": "#/$defs/viewerId"
+						},
+						"controllerId": {
+							"$ref": "#/$defs/controllerId"
+						},
+						"sequence": {
+							"$ref": "#/$defs/projectionPositive"
+						},
+						"path": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 4096,
+							"pattern": "^[^\\u0000]+$",
+							"$comment": "The authoritative 4096 limit is UTF-8 encoded bytes; schema maxLength is an additional necessary code-point bound."
+						},
+						"mediaType": {
+							"enum": ["image/png", "image/jpeg", "image/gif", "image/webp"]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
 					"required": ["kind", "attachmentId"],
 					"properties": {
 						"kind": {

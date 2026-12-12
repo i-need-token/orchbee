@@ -727,8 +727,9 @@ opaque byte preservation. The current-context challenge pass is not independent 
 
 ## Controller grant and effects
 
-`terminal_control_operation` consumes Server-issued OBCN acquisition, input, resize, paste, and
-internal release requests; paste arrives as the dedicated `OBNQ` record on the same stream.
+`terminal_control_operation` consumes Server-issued OBCN acquisition, input, resize, paste, file
+paste, and internal release requests; paste arrives as the dedicated `OBNQ` record on the same
+stream.
 `host_connection::controllers` owns bounded pure grant state: one controller per
 Host terminal, the exact viewer and controller identities, pending or accepted Host capability
 revision, and the highest consumed sequence. No grant-state borrow spans Host I/O. Both viewer and
@@ -745,7 +746,16 @@ pauses. Input preserves
 entire byte count. Resize must acknowledge the complete geometry. Paste preserves 1 through
 262,144 opaque bytes as kind-39 `PasteAutoInput`; the Host must acknowledge a positive
 `accepted_bytes` no greater than `min(2 × content + 12, negotiated input limit)`, and its typed
-failures map to the four `HostInput*` rejections. These actions reject a wrong
+failures map to the four `HostInput*` rejections. A paste through a controller is a person's, so
+when the Host offers `paste-events` it carries the clipboard flag: a program that turned on kitty
+paste events receives it as a paste event, and the bound rises to at least 256 bytes, the longest
+event. A Send's paste never carries the flag, so it is typed in its place among the Send's records.
+A file paste names a file this Worker's [terminal file stage](#terminal-file-stage) stored and one
+of four image types, and becomes kind-87 `PasteFileInput`: a Host without `paste-events` answers
+it `HostInputUnavailable` before any Host I/O, a path that is not a completed file directly in the
+stage folder `HostInputInvalid`, and a Host whose program turned paste events off meanwhile
+`HostInputUnavailable`, so the Client pastes another way. The Host must acknowledge it with
+`InputAccepted` and any byte count. These actions reject a wrong
 viewer/grant or non-increasing sequence before Host I/O. Known Host rejection consumes the sequence
 and keeps the grant. A contradictory acknowledgement consumes it too and releases the grant, and the
 request answers `NotController`, so a Client that wants control acquires it anew; a lost exchange
@@ -1213,7 +1223,7 @@ next poll. The client rules are owned by the
 | Viewer Detach                     | `Detached`                                      |
 | Other viewer requests             | `HostBusy`                                      |
 | Acquire, Takeover                 | `ControllerBusy`                                |
-| Semantic input, paste             | `HostInputBackpressure`                         |
+| Semantic input, paste, file paste | `HostInputBackpressure`                         |
 | Resize                            | `HostRejected`                                  |
 | Raw input, Clear, Reset           | `HostInputUnavailable`                          |
 | Release                           | `Released`                                      |

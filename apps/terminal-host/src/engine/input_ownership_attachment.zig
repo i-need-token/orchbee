@@ -198,7 +198,7 @@ pub fn mutationForInput(
             } };
         },
         .mouse => |value| .{ .mouse = value },
-        .focus, .paste, .paste_auto, .prompt_line, .screen_gated_key, .text => null,
+        .focus, .paste, .paste_auto, .paste_file, .prompt_line, .screen_gated_key, .text => null,
     };
 }
 

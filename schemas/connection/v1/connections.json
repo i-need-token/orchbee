@@ -118,6 +118,7 @@
 				{ "name": "background-programs", "addedIn": "0.1.0-beta.23" },
 				{ "name": "handover", "addedIn": "0.1.0-beta.16" },
 				{ "name": "keeper", "addedIn": "0.1.0-beta.16" },
+				{ "name": "paste-events", "addedIn": "0.1.0-beta.32" },
 				{ "name": "prompt-gated-input", "addedIn": "0.1.0" },
 				{ "name": "recovery", "addedIn": "0.1.0-beta.23" },
 				{ "name": "screen-gated-input", "addedIn": "0.1.0-beta.22" },
@@ -303,6 +304,9 @@
 		{
 			"path": "schemas/terminal/v1/fixtures/paste-auto-input.bin",
 			"sha256": "a07629dd6528bc0c284310d2e6d11f83e28a4aac4f404fb52e33106a40853f13"
+		},
+		{
+			"path": "schemas/terminal/v1/fixtures/paste-file-input.bin"
 		},
 		{
 			"path": "schemas/terminal/v1/fixtures/paste-input.bin",

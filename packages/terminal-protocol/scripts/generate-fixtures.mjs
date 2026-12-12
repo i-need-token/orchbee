@@ -78,6 +78,7 @@ const mouseInputPath = path.join(fixturesDirectory, `mouse-input.bin`);
 const focusInputPath = path.join(fixturesDirectory, `focus-input.bin`);
 const pasteInputPath = path.join(fixturesDirectory, `paste-input.bin`);
 const pasteAutoInputPath = path.join(fixturesDirectory, `paste-auto-input.bin`);
+const pasteFileInputPath = path.join(fixturesDirectory, `paste-file-input.bin`);
 const promptLineInputPath = path.join(fixturesDirectory, `prompt-line-input.bin`);
 const screenGatedKeyInputPath = path.join(fixturesDirectory, `screen-gated-key-input.bin`);
 const selectionExportChunkPath = path.join(fixturesDirectory, `selection-export-chunk.bin`);
@@ -131,6 +132,25 @@ function promptLineInputFixture(record) {
 	view.setUint8(24, record.rightArrow ? 1 : 0);
 	view.setUint32(28, content.byteLength, true);
 	bytes.set(content, 32);
+	return bytes;
+}
+
+/**
+ * PasteFileInput has no TypeScript codec: only the Worker sends it. This writes the reference
+ * layout directly: attachment ID, capability revision, a reserved zero byte, the media type
+ * length, two reserved zero bytes, the path length, then the media type and the UTF-8 path.
+ */
+function pasteFileInputFixture(record) {
+	const mediaType = new TextEncoder().encode(record.mediaType);
+	const filePath = new TextEncoder().encode(record.path);
+	const bytes = new Uint8Array(32 + mediaType.byteLength + filePath.byteLength);
+	const view = new DataView(bytes.buffer);
+	bytes.set(Buffer.from(record.attachmentId, 'hex'), 0);
+	view.setBigUint64(16, BigInt(record.capabilityRevision), true);
+	view.setUint8(25, mediaType.byteLength);
+	view.setUint32(28, filePath.byteLength, true);
+	bytes.set(mediaType, 32);
+	bytes.set(filePath, 32 + mediaType.byteLength);
 	return bytes;
 }
 
@@ -2473,6 +2493,7 @@ const pasteAutoInputBytes = encodeOrThrow(
 	}),
 	'paste auto input',
 );
+const pasteFileInputBytes = pasteFileInputFixture(canonical.pasteFileInput);
 const promptLineInputBytes = promptLineInputFixture(canonical.promptLineInput);
 const screenGatedKeyInputBytes = screenGatedKeyInputFixture(canonical.screenGatedKeyInput);
 const selectionExportChunkBytes = encodeOrThrow(
@@ -2535,6 +2556,7 @@ if (checkOnly) {
 	await compareFile(focusInputPath, focusInputBytes);
 	await compareFile(pasteInputPath, pasteInputBytes);
 	await compareFile(pasteAutoInputPath, pasteAutoInputBytes);
+	await compareFile(pasteFileInputPath, pasteFileInputBytes);
 	await compareFile(promptLineInputPath, promptLineInputBytes);
 	await compareFile(screenGatedKeyInputPath, screenGatedKeyInputBytes);
 	await compareFile(selectionExportChunkPath, selectionExportChunkBytes);
@@ -2557,6 +2579,7 @@ if (checkOnly) {
 	await writeFile(focusInputPath, focusInputBytes);
 	await writeFile(pasteInputPath, pasteInputBytes);
 	await writeFile(pasteAutoInputPath, pasteAutoInputBytes);
+	await writeFile(pasteFileInputPath, pasteFileInputBytes);
 	await writeFile(promptLineInputPath, promptLineInputBytes);
 	await writeFile(screenGatedKeyInputPath, screenGatedKeyInputBytes);
 	await writeFile(selectionExportChunkPath, selectionExportChunkBytes);

@@ -137,6 +137,7 @@ pub fn destroyAfterShutdown(self: *state.State) void {
 pub fn free(self: *state.State) void {
     std.debug.assert(self.threads_joined);
     graphics_media.deinit(self);
+    self.paste_holds.deinit(self.allocator);
     self.stream.deinit();
     self.stream_allocator.deinit();
     feedback_ops.deinit(self);

@@ -1031,6 +1031,31 @@ publishes the prepared bytes exactly once. There is no `input-mode-changed` outc
 The acknowledged `accepted_bytes` counts encoded bytes admitted to the client-input queue, at most
 `2 × content + 12`; it is not a PTY write completion.
 
+A `PasteAutoInput` with the clipboard flag, which a Worker sets only for a person's paste through a
+controller, is typed as above unless the program has Kitty paste events (DEC mode `5522`) on when
+it is prepared. Then preparation keeps a copy of the content as a `text/plain` paste under a fresh
+one-time password from Ghostty's generator, and the queued bytes are Ghostty's paste event, which
+names the type and carries the password: at most 223 bytes, so `accepted_bytes` stays at most 256.
+Kind 87 `PasteFileInput` does the same for an image the Worker staged: preparation reads the file,
+at most 64 MiB, before it takes the terminal mutex, answers `invalid-field` when it cannot be read,
+and refuses with `input-mode-changed` when the mode is off by then. The prepared paste joins the
+terminal's holds as its event is published at commit, so no read for it can come first, and goes
+with a prepared input that is cancelled or fails. A terminal holds at most four pastes and 64 MiB
+of their content, dropping stale pastes and then the oldest to fit; a paste stays readable for five
+seconds after its event was prepared, and RIS and the reset control clear the holds.
+
+The Host takes every OSC 5522 read before Ghostty runs it and answers it by one rule,
+`paste_events.decide`. A data read is served only when its password and name match a paste this
+terminal holds, and only from that paste's own content, after which the paste is gone; every other
+data read gets `EPERM` and no prompt, and the primary selection holds no paste. A listing read is
+always answered, with the type of the paste its password names or with none. The Host never reads
+a system clipboard, and other OSC 5522 operations go on to Ghostty. A served paste is split into
+Ghostty's 4,096-byte `DATA` packets and queued as consecutive terminal-reply entries of whole
+packets, each at most one writer slice, under their own charge of at most 128 MiB, so a large
+image neither displaces nor is dropped like an ordinary reply; when that charge cannot take it, the
+read gets `EBUSY` and the paste stays for another read. `zig build test-paste-events` runs the
+paste-event tests alone.
+
 The client-byte and client-entry limits cannot consume the bounded terminal-reply byte and entry
 budgets. Exhausting a client budget is ordinary retryable backpressure and never becomes a terminal
 failure. A terminal-generated reply never fails the terminal either. When the independent reply
@@ -1081,6 +1106,7 @@ product owner acts; the other dispositions are intentionally not advertised as c
 | DECRQSS and the reviewed `xterm-256color` XTGETTCAP subset                                                                | Host effect                                    | The Host-owned DCS adapter supplies bounded, ordered, source-independent replies. It never installs child-supplied capabilities.                                                                                                                                                              |
 | OSC 8 hyperlinks and canonical color/palette changes                                                                      | Renderer/application effect                    | Hyperlink and color facts are projected from canonical state. Link activation and browser painting remain scoped application effects; child text does not grant local-file authority.                                                                                                         |
 | Bounded Kitty graphics                                                                                                    | Renderer/application effect (bounded)          | Ghostty owns direct/file/temporary/shared-memory media, animation, virtual/relative placement, crop, query/delete, and signed-z state. Host resolves those relationships and projects only owned decoded pixels and absolute placements; source capabilities never cross the native boundary. |
+| Mode `5522` paste events and OSC 5522 clipboard reads                                                                     | Host effect                                    | A person's paste becomes a paste event while the mode is on, and the Host answers every read from the pastes it holds by one rule; it never reads a system clipboard. Other OSC 5522 operations go on to Ghostty.                                                                             |
 | OSC 52 selection-kind `c` plain-text write                                                                                | Host effect plus application effect            | The Host publishes at most one bounded write intent; one selected readable attachment applies it. Query/read, other selection kinds, binary data, and unbounded content are deliberate product and security boundaries.                                                                       |
 | Private APC prefix `orchbee.agent.v1;`                                                                                    | Host transport plus application interpretation | The Host transactionally publishes a bounded FIFO of decoded UTF-8 application signals. It does not authenticate the emitter, infer Agent/provider semantics, or request a notification; the application validates any narrower payload meaning.                                              |
 | OSC 52 read, public notification channels, and OSC 22 pointer shape                                                       | Deliberate product boundary                    | OSC 9, OSC 777, OSC 99, OSC 1337, and related channels require permission, rate-limit, focus, precedence, and multi-client effect-owner decisions. They are neither silently promoted from canonical state nor advertised as current Host capabilities.                                       |

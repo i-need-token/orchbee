@@ -638,6 +638,13 @@ pub const MESSAGE_CONTRACTS: &[MessageContract] = &[
         Some(PayloadEncoding::ControlJson)
     ),
     contract!(
+        87,
+        "PasteFileInput",
+        None,
+        Some(request(PayloadEncoding::RawBytes, 31)),
+        None
+    ),
+    contract!(
         90,
         "AttachKeeper",
         None,

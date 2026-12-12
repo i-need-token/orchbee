@@ -19,6 +19,7 @@ const writer_ops = @import("writer.zig");
 const wait_thread_ops = @import("wait_thread.zig");
 const animation_ops = @import("animation.zig");
 const graphics_media = @import("graphics_media.zig");
+const paste_events = @import("paste_events.zig");
 const terminal_geometry_effects = @import("terminal_geometry_effects.zig");
 const terminal_stream = @import("../terminal_stream.zig");
 
@@ -170,6 +171,7 @@ pub fn wireStream(self: *state.State) void {
     self.stream.handler.semantic_prompt = feedback_ops.semanticPromptEffect;
     self.stream.handler.metadata_reset = output_ops.metadataResetEffect;
     self.stream.handler.kitty_graphics = graphics_media.takeEffect;
+    self.stream.handler.kitty_clipboard = paste_events.readEffect;
     self.stream.handler.terminal_handler.apc_handler.unknown_max_bytes =
         feedback_ops.max_private_application_signal_apc_bytes;
     self.stream.handler.terminal_handler.unknown_sequence =

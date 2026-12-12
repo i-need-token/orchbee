@@ -13,7 +13,7 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_local_worker_protocol::WorkerId;
 
-use super::{StoredName, folder, stage, sweep, write};
+use super::{StoredName, folder, stage, stored_below, sweep, write};
 
 static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(1);
 
@@ -57,6 +57,43 @@ fn names_keep_only_safe_characters_and_fall_back_to_the_media_type() {
     }
     let long = StoredName::new(&format!("{}.png", "é".repeat(100)), "");
     assert_eq!(long.stem.len(), 120);
+}
+
+#[test]
+fn only_a_completed_file_in_the_folder_counts_as_stored() -> TestResult {
+    let fixture = TestDirectory::new()?;
+    let now = SystemTime::now();
+    let stored = stored_path(write(
+        fixture.path(),
+        &chunk(transfer(3)?, 0, 2, "shot.png", b"ab")?,
+        now,
+    ))?;
+    assert!(stored_below(fixture.path(), &stored));
+    let folder = folder(fixture.path())?;
+    assert_eq!(
+        write(
+            fixture.path(),
+            &chunk(transfer(4)?, 0, 2, "next.png", b"a")?,
+            now
+        ),
+        TerminalFileStageOutcome::Accepted
+    );
+    let partial = fs::read_dir(&folder)?
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .find(|path| path != &stored)
+        .ok_or("the partial copy is missing")?;
+    for path in [
+        partial,
+        folder.clone(),
+        folder.join("nested").join("shot.png"),
+        folder.join("..").join("shot.png"),
+        fixture.path().join("shot.png"),
+    ] {
+        assert!(!stored_below(fixture.path(), &path), "{path:?}");
+    }
+    Ok(())
 }
 
 #[test]

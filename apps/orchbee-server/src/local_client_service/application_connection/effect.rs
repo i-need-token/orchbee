@@ -45,6 +45,7 @@ pub(super) fn terminal(request: &ClientMessage) -> Effect {
             | TerminalControlAction::SemanticInput { .. }
             | TerminalControlAction::Resize { .. }
             | TerminalControlAction::Paste { .. }
+            | TerminalControlAction::PasteFile { .. }
             | TerminalControlAction::HostColors { .. } => RuntimeIntent,
         },
         // A viewer's attachment, demand, acknowledgements and selection belong to that viewer.

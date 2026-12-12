@@ -314,7 +314,10 @@ impl Terminals {
                 control.sequence = sequence.get();
                 TerminalControlOutcome::HostColorsAccepted {}
             }
-            TerminalControlAction::SemanticInput { controller_id, .. } => {
+            // The page offers no paste events, so it declines a file paste as it declines
+            // semantic input.
+            TerminalControlAction::SemanticInput { controller_id, .. }
+            | TerminalControlAction::PasteFile { controller_id, .. } => {
                 if !control.controls(attachment, controller_id) {
                     return not_controller;
                 }

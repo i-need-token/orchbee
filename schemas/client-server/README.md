@@ -388,6 +388,15 @@ does not begin where the stored part of its file ends); `failed` with reason `no
 fieldless `outcome-unknown`. A file that stops before its last chunk is never typed and its partial
 copy is removed by the Worker's later cleanup.
 
+The same capability adds the `paste-file` control action, for a terminal whose program turned on
+kitty paste events, as its frames' paste-events extension shows. Instead of typing a stored image's
+path, the Client hands it to the terminal's program as a paste: under its grant it names the
+`attachmentId`, `controllerId` and next `sequence`, the `path` a `stored` outcome returned, and the
+`mediaType`, one of `image/png`, `image/jpeg`, `image/gif` and `image/webp`. The result is
+`input-accepted`. `host-input-unavailable` means the program no longer takes paste events and
+`host-input-invalid` that the path names no file the Worker stored; after either the Client may
+paste the file as it would without paste events.
+
 ## Submission, reference, and cancellation obligations
 
 A Client submits each mutating intent at most once. OBCS version 1 defines no replay lookup,
@@ -415,7 +424,7 @@ current exposed terminal; Server tests own that semantic refusal.
 A released corpus never changes ([frozen fixtures](../connection/README.md#frozen-fixtures)), so
 [`v1/client-server-file-transfer-v1.json`](v1/client-server-file-transfer-v1.json) holds the cases
 of [terminal file transfer](#terminal-file-transfer) in the same shape: its results, malformed
-results, and valid and invalid `OBCF` records.
+results, valid and invalid `paste-file` actions, and valid and invalid `OBCF` records.
 
 Run from the repository root:
 

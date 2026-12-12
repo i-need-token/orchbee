@@ -27,6 +27,8 @@ const PASTE_FIXTURE: &[u8] =
     include_bytes!("../../../schemas/terminal/v1/fixtures/paste-input.bin");
 const PASTE_AUTO_FIXTURE: &[u8] =
     include_bytes!("../../../schemas/terminal/v1/fixtures/paste-auto-input.bin");
+const PASTE_FILE_FIXTURE: &[u8] =
+    include_bytes!("../../../schemas/terminal/v1/fixtures/paste-file-input.bin");
 const PROMPT_LINE_FIXTURE: &[u8] =
     include_bytes!("../../../schemas/terminal/v1/fixtures/prompt-line-input.bin");
 const SCREEN_GATED_KEY_FIXTURE: &[u8] =
@@ -108,6 +110,19 @@ fn canonical_payloads_retain_complete_semantic_input_facts() -> Result<(), Box<d
     };
     assert_authority(paste.attachment_id.to_text(), paste.capability_revision);
     assert_eq!(paste.content, b"\x02\x80\xff\x1b\r\nraw-paste".as_slice());
+    assert!(!paste.clipboard);
+
+    let InputMessage::PasteFileInput(file) =
+        decode_input_message(87, MessageRole::Request, PASTE_FILE_FIXTURE)?
+    else {
+        return Err(fixture_error("paste-file fixture decoded to the wrong variant").into());
+    };
+    assert_authority(file.attachment_id.to_text(), file.capability_revision);
+    assert_eq!(file.media_type, "image/png");
+    assert_eq!(
+        file.path,
+        "/home/orchbee/.cache/orchbee/terminal-files/截图 1.png"
+    );
 
     let InputMessage::PromptLineInput(line) =
         decode_input_message(84, MessageRole::Request, PROMPT_LINE_FIXTURE)?
@@ -469,9 +484,23 @@ fn paste_auto_input_carries_opaque_bytes_with_exact_bounds() -> Result<(), Box<d
     assert_eq!(encoded.role, MessageRole::Request);
     assert_eq!(encoded.payload, PASTE_AUTO_FIXTURE);
 
-    for offset in 24..28 {
+    // Flag bit 0 says the paste came from the clipboard; every other flag bit and reserved byte
+    // stays refused.
+    let mut clipboard = PASTE_AUTO_FIXTURE.to_vec();
+    clipboard[24] = 1;
+    let InputMessage::PasteAutoInput(paste) =
+        decode_input_message(39, MessageRole::Request, &clipboard)?
+    else {
+        return Err(fixture_error("paste-auto fixture decoded to the wrong variant").into());
+    };
+    assert!(paste.clipboard);
+    assert_eq!(
+        encode_input_message(&InputMessage::PasteAutoInput(paste))?.payload,
+        clipboard
+    );
+    for (offset, value) in [(24, 1 << 1), (25, 1), (26, 1), (27, 1)] {
         let mut invalid = PASTE_AUTO_FIXTURE.to_vec();
-        invalid[offset] = 1;
+        invalid[offset] = value;
         assert_payload_code(39, &invalid, ProtocolErrorCode::UnknownRequiredFlag);
     }
 
@@ -495,6 +524,7 @@ fn paste_auto_input_carries_opaque_bytes_with_exact_bounds() -> Result<(), Box<d
         let encoded = encode_input_message(&InputMessage::PasteAutoInput(PasteAutoInput {
             attachment_id,
             capability_revision,
+            clipboard: false,
             content: content.clone(),
         }))?;
         assert_eq!(
@@ -507,6 +537,7 @@ fn paste_auto_input_carries_opaque_bytes_with_exact_bounds() -> Result<(), Box<d
             InputMessage::PasteAutoInput(PasteAutoInput {
                 attachment_id,
                 capability_revision,
+                clipboard: false,
                 content,
             })
         );
@@ -516,6 +547,7 @@ fn paste_auto_input_carries_opaque_bytes_with_exact_bounds() -> Result<(), Box<d
             encode_input_message(&InputMessage::PasteAutoInput(PasteAutoInput {
                 attachment_id,
                 capability_revision,
+                clipboard: false,
                 content: vec![0x61; length],
             })),
             ProtocolErrorCode::InvalidField,
@@ -742,7 +774,7 @@ fn fixture_gated_key() -> Result<ScreenGatedKeyRequest, io::Error> {
     })
 }
 
-fn fixture_cases() -> [(u16, &'static [u8]); 8] {
+fn fixture_cases() -> [(u16, &'static [u8]); 9] {
     [
         (34, KEY_FIXTURE),
         (35, TEXT_FIXTURE),
@@ -752,6 +784,7 @@ fn fixture_cases() -> [(u16, &'static [u8]); 8] {
         (39, PASTE_AUTO_FIXTURE),
         (84, PROMPT_LINE_FIXTURE),
         (85, SCREEN_GATED_KEY_FIXTURE),
+        (87, PASTE_FILE_FIXTURE),
     ]
 }
 

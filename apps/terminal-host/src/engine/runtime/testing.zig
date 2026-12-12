@@ -37,6 +37,8 @@ pub const testing = if (builtin.is_test) struct {
 
     pub const InputQueueSnapshot = struct {
         client_charge: contracts.InputCharge,
+        /// Entries of clipboard replies charged apart from the bounded reply queue.
+        bulk_reply_entries: usize,
         entry_count: usize,
         focused_attachment_count: usize,
         input_attachment_count: usize,
@@ -259,6 +261,7 @@ pub const testing = if (builtin.is_test) struct {
         defer runtime_state.input_mutex.unlock();
         return .{
             .client_charge = runtime_state.input_queue.charge(.client),
+            .bulk_reply_entries = runtime_state.input_queue.bulk_reply_charge.entries,
             .entry_count = runtime_state.input_queue.entryCount(),
             .focused_attachment_count = runtime_state.input_ownership.focusedCount(),
             .input_attachment_count = runtime_state.input_ownership.attachments.count(),
@@ -320,7 +323,8 @@ pub const testing = if (builtin.is_test) struct {
             return error.TerminalReplyChargeOverflow;
         }
         if (observation.input.client_charge.entries +
-            observation.input.terminal_reply_charge.entries != observation.input.entry_count)
+            observation.input.terminal_reply_charge.entries +
+            observation.input.bulk_reply_entries != observation.input.entry_count)
         {
             return error.InputQueueEntryCountMismatch;
         }
@@ -442,6 +446,7 @@ pub const testing = if (builtin.is_test) struct {
             .history_selection_count = runtime_state.history.selection_count,
             .history_viewing_count = runtime_state.history.viewing_count,
             .input = .{
+                .bulk_reply_entries = runtime_state.input_queue.bulk_reply_charge.entries,
                 .client_charge = client_charge,
                 .entry_count = runtime_state.input_queue.entryCount(),
                 .focused_attachment_count = runtime_state.input_ownership.focusedCount(),

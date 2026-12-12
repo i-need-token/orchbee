@@ -808,11 +808,14 @@ fn step_command(
             capability_revision,
             bytes.as_bytes().to_vec(),
         ),
+        // A sent paste is typed even for a program with paste events on, so it keeps its place
+        // before the records that follow it.
         SendRecord::Paste { content } => Ok((
             encode_input_message(&InputMessage::PasteAutoInput(PasteAutoInput {
                 attachment_id,
                 capability_revision,
                 content: content.as_bytes().to_vec(),
+                clipboard: false,
             }))?,
             None,
         )),

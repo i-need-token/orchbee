@@ -54,6 +54,7 @@ function metadata(
 		defaultColors: { backgroundRgb: 0, cursorRgb: null, foregroundRgb: 0xff_ff_ff },
 		generation: 1n,
 		interaction,
+		pasteEvents: false,
 		progress: { state: 'remove', value: null },
 		revision: 1n,
 		rows,

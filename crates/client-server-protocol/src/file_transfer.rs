@@ -163,6 +163,20 @@ impl<'de> Deserialize<'de> for StoredFilePath {
     }
 }
 
+/// The type of a stored file a person pasted, which a `paste-file` control action offers the
+/// terminal's program through a kitty paste event.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum PasteFileMediaType {
+    #[serde(rename = "image/png")]
+    Png,
+    #[serde(rename = "image/jpeg")]
+    Jpeg,
+    #[serde(rename = "image/gif")]
+    Gif,
+    #[serde(rename = "image/webp")]
+    Webp,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TerminalFileRejectedReason {

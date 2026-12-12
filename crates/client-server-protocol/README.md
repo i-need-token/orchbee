@@ -210,6 +210,8 @@ that is not, a name past 1,024 bytes or with NUL, and a media type that is not a
 ASCII bytes. Server-direction readers dispatch `OBCF` beside OBCS JSON and `OBCQ`; client-direction
 readers reject it. `TerminalFileResult` pairs a chunk with one `TerminalFileOutcome`; only `Stored`
 carries a path, a `StoredFilePath` of at most 4,096 bytes without NUL, with its `FilePathStyle`.
+`TerminalControlAction::PasteFile` names such a path with a `PasteFileMediaType` and admits
+`InputAccepted`.
 
 ## Launch read binding
 

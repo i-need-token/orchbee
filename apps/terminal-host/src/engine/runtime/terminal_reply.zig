@@ -23,6 +23,25 @@ pub fn enqueueInputLocked(self: *state.State, bytes: []const u8) void {
     publish(self, bytes) catch noteDropped(self);
 }
 
+/// Queues one clipboard reply too large for the bounded reply queue while terminal_mutex is held:
+/// its entries in order, each a run of whole packets with no carriage return, so neither client
+/// input the writer lets in between entries nor linefeed mode changes a packet. It takes every
+/// entry; a failed or exiting terminal discards them, as it discards every reply.
+pub fn enqueueBulkLocked(
+    self: *state.State,
+    entries: []const []u8,
+) error{ InputBackpressure, InputSequenceExhausted, OutOfMemory }!void {
+    var taken = false;
+    defer if (!taken) for (entries) |entry| self.allocator.free(entry);
+    for (entries) |entry| std.debug.assert(std.mem.indexOfScalar(u8, entry, '\r') == null);
+    self.input_mutex.lock();
+    defer self.input_mutex.unlock();
+    if (self.failure_fenced or self.writer_stop) return;
+    try self.input_queue.publishBulkReply(entries);
+    taken = true;
+    self.input_condition.broadcast();
+}
+
 /// Counts one reply that was produced but could not be queued.
 pub fn noteDropped(self: *state.State) void {
     _ = self.dropped_terminal_replies.fetchAdd(1, .monotonic);

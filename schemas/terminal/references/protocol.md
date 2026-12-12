@@ -367,12 +367,32 @@ output length and may be zero when the current terminal mode intentionally emits
 must preflight zero-output and paste bounds before queue admission, then charge only the encoded
 bytes to the ordered ingress budget.
 
-`PasteAutoInput` carries the same 24-byte authority header and a 32-byte header layout with every
-flag and reserved byte required zero; bytes `28-31` carry the little-endian content byte length and
-the remaining body is opaque paste content. Unlike `PasteInput`, the content is raw bytes with no
-UTF-8 requirement and no client-declared bracketed expectation: the Host snapshots the authoritative
-bracketed-paste mode under the same terminal lock used for encoding and wraps the content itself.
-Opaque paste content is bounded at 256 KiB, below the general semantic-input body bound.
+`PasteAutoInput` carries the same 24-byte authority header and a 32-byte header layout: byte `24`
+carries the clipboard flag in bit `0`, every other flag bit and reserved byte is required zero,
+bytes `28-31` carry the little-endian content byte length, and the remaining body is opaque paste
+content. Unlike `PasteInput`, the content is raw bytes with no UTF-8 requirement and no
+client-declared bracketed expectation: the Host snapshots the authoritative bracketed-paste mode
+under the same terminal lock used for encoding and wraps the content itself. Opaque paste content
+is bounded at 256 KiB, below the general semantic-input body bound. The clipboard flag marks a
+person's paste from the clipboard: while the program has Kitty paste events (DEC mode `5522`) on,
+the Host offers the content as a paste event the program reads instead of typing it, and
+`acceptedBytes` counts the event's bytes. Content without the flag is always typed.
+
+`PasteFileInput` (kind 87, raw-bytes request answered by `InputAccepted`) offers a program with
+Kitty paste events on an image a person pasted, which the Worker staged on the Host's machine. It
+carries the same 24-byte authority header and a 32-byte header: byte `24` is a reserved zero flag
+byte, byte `25` carries the media type's length, bytes `26-27` are reserved zero, and bytes `28-31`
+carry the little-endian path length. The media type follows, one of `image/png`, `image/jpeg`,
+`image/gif` and `image/webp`, then the absolute path, 1 to 4,096 bytes of UTF-8 without NUL. The
+Host reads the file, at most 64 MiB, and holds it for the program's read; it types nothing. With
+paste events off it refuses `input-mode-changed`, and a file it cannot read `invalid-field`.
+`acceptedBytes` counts the paste event's bytes. The Worker is its only intended sender; no
+TypeScript producer exists.
+
+A Host that offers paste events, the clipboard flag and `PasteFileInput` lists the capability
+`paste-events` in its `worker-host` handshake answer and adds the
+[paste events extension](#paste-events-extension) to its frames. A Worker whose Host answer lacks
+it sets no clipboard flag and refuses a file paste before any Host I/O.
 
 `PromptLineInput` (kind 84, raw-bytes request answered by `InputAccepted`) types one shell command
 line only while the Host confirms that the terminal's root shell waits at a fresh, empty prompt.
@@ -719,7 +739,7 @@ into the Host, and these kinds freeze with it.
 | `41-58`   | Projection and effects                     | `SnapshotFrame=41`, `DeltaFrame=42`, `FrameApplied=43`, `NeedSnapshot=44`, `ReadRows=45`, `RowsSnapshot=46`, `SetProjectionDemand=47`, `ProjectionDemandAccepted=48`, `ProjectionBlocked=49`, `RowsApplied=50`, `SetHistoryDemand=51`, `HistoryDemandAccepted=52`, `HistoryChanged=53`, `HistoryObserved=54`, `TerminalBell=55`, `TerminalClipboardWriteRequest=56`, `TerminalMetadataChanged=57`, `TerminalApplicationSignal=58` |
 | `60-68`   | Selection and export                       | `SelectionGesture=60`, `SelectionCommand=61`, `SelectionChanged=62`, `SelectionExport=63`, `SelectionExportStarted=64`, `SelectionExportChunk=65`, `SelectionExportChunkApplied=66`, `SelectionExportFinished=67`, `SelectionExportCancel=68`                                                                                                                                                                                     |
 | `70-78`   | Terminal configuration, control, and theme | `SetTerminalDefaults=70`, `TerminalDefaultsAccepted=71`, `UpdateTerminalConfiguration=72`, `TerminalConfigurationAccepted=73`, `ClearTerminal=74`, `ResetTerminal=75`, `TerminalControlAccepted=76`, `ApplyTerminalTheme=77`, `TerminalThemeResult=78`                                                                                                                                                                            |
-| `79-86`   | Host services                              | `ReadProcessInfo=79`, `DecodeGraphicsPng=80`, `GraphicsPngDecoded=81`, `StageTerminalOutput=82`, `TerminalOutputStaged=83`, `PromptLineInput=84`, `ScreenGatedKeyInput=85`, `ReadTerminalLifecycle=86`                                                                                                                                                                                                                            |
+| `79-87`   | Host services                              | `ReadProcessInfo=79`, `DecodeGraphicsPng=80`, `GraphicsPngDecoded=81`, `StageTerminalOutput=82`, `TerminalOutputStaged=83`, `PromptLineInput=84`, `ScreenGatedKeyInput=85`, `ReadTerminalLifecycle=86`, `PasteFileInput=87`                                                                                                                                                                                                       |
 | `90-106`  | Host handover                              | `AttachKeeper=90`, `DetachKeeper=91`, `KeeperLost=92`, `KeeperUnresponsive=93`, `TerminalUnheld=94`, `QuiesceTerminal=95`, `ReadHandoverRecord=96`, `HandoverRecordChunk=97`, `ResumeTerminal=98`, `DropTerminal=99`, `ImportTerminal=100`, `WriteHandoverRecord=101`, `HandoverRecordWritten=102`, `RestoreTerminal=103`, `ClaimTerminal=104`, `DiscardImport=105`, `RecoverTerminal=106`                                        |
 | `110-116` | Background programs                        | `StartProgram=110`, `ProgramExited=111`, `CancelProgram=112`, `ReadProgramOutput=113`, `DisposeProgram=114`, `ListPrograms=115`, `RecoverProgram=116`                                                                                                                                                                                                                                                                             |
 
@@ -900,6 +920,7 @@ The current optional extension registry is:
 |  `5` | `10` or `66` | Row-origin epoch and the latest correlated Shell invocation; see the extension contract below.                                                       |
 |  `6` |          `8` | Real-time start of the invocation in the same frame's kind `5`; see the extension contract below.                                                    |
 |  `7` |          `9` | The program's current OSC 7501 root-record state and the real time the Host received it; see the program status extension below.                     |
+|  `8` |          `0` | The program has Kitty paste events (DEC mode `5522`) on; see the paste events extension below.                                                       |
 
 Kind `1` is unassigned.
 
@@ -1263,6 +1284,8 @@ The handshake may select smaller transport payload bounds. It never raises these
 | `WriteInput` raw payload               |           1 MiB + 24 B |
 | `PasteAutoInput` raw payload           |         256 KiB + 32 B |
 | `PromptLineInput` raw payload          |         256 KiB + 32 B |
+| `PasteFileInput` raw payload           |          4 KiB + 287 B |
+| Pasted content one terminal holds      |       4 pastes, 64 MiB |
 | `ScreenGatedKeyInput` raw payload      |         256 KiB + 64 B |
 | Largest semantic input payload         |           1 MiB + 32 B |
 | Pending ordered input per terminal     |                  4 MiB |
@@ -1344,3 +1367,11 @@ the Host reads the clock, a process created later than this time did not send it
 unknown states, zero, or incorrect lengths reject the frame in consumers that understand this
 extension; older consumers skip it. The record is a program's claim, not process, lifecycle, or
 Agent identity authority.
+
+## Paste events extension
+
+Optional OBTF extension kind `8` is empty and present in every frame captured while the program
+has [Kitty paste events](https://sw.kovidgoyal.net/kitty/clipboard/) (DEC mode `5522`) on. A
+client that sees it may hand an image a person pasted to the program as a file paste, which the
+Host offers it through `PasteFileInput`, instead of typing where the image was stored. Duplicates or
+a payload reject the frame in consumers that understand this extension; older consumers skip it.

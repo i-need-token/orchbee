@@ -94,6 +94,8 @@ export interface ProjectedTerminalMetadata {
 	};
 	readonly generation: bigint;
 	readonly interaction: TerminalInteraction;
+	/** The program takes a person's clipboard paste as a kitty paste event it reads. */
+	readonly pasteEvents: boolean;
 	readonly progress: TerminalProgress;
 	readonly revision: bigint;
 	readonly rows: number;
@@ -624,6 +626,7 @@ function metadataFromFrame(frame: DecodedTerminalFrame): ProjectedTerminalMetada
 		defaultColors: frame.defaultColors,
 		generation: frame.generation,
 		interaction: frame.interaction,
+		pasteEvents: frame.pasteEvents,
 		progress: frame.progress,
 		revision: frame.revision,
 		rows: frame.rows,
@@ -647,6 +650,7 @@ function metadataFromProjectionBuffer(
 		defaultColors: frame.defaultColors,
 		generation: frame.generation,
 		interaction: frame.interaction,
+		pasteEvents: false,
 		progress: { state: 'remove', value: null },
 		revision: frame.revision,
 		rows: frame.rows,
@@ -903,7 +907,8 @@ function removeBudgetStyle(budget: RetainedPresentationBudget, value: string): v
 function metadataExtensionBytes(metadata: ProjectedTerminalMetadata): number {
 	return (
 		(metadata.progress.state === 'remove' && metadata.progress.value === null ? 0 : 8 + 2) +
-		(metadata.commandCompletion === null ? 0 : 8 + 25)
+		(metadata.commandCompletion === null ? 0 : 8 + 25) +
+		(metadata.pasteEvents ? 8 : 0)
 	);
 }
 

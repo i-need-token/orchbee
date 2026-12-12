@@ -629,11 +629,13 @@ export function createServerWorkbenchRuntime({
 		readTerminalPasteRoute: (presentationId) => {
 			// Only a terminal on this computer opens its paths and reads its clipboard; one on another
 			// machine gets copies of the files there where its Session stores them. The system another
-			// machine runs is unknown here, so its Agent gets the common image key.
+			// machine runs is unknown here, so its Agent gets the common image key. A program that reads
+			// pasted images itself, such as an Orchbee TUI reached over ssh, gets them wherever it runs.
 			if (findServerPresentationMachine(session.snapshot, presentationId) !== null) {
 				return {
 					copiedFilePaths: false,
 					imageKey: 'control+v',
+					imagePasteEvents: terminalFileTransfer,
 					transferFiles: terminalFileTransfer,
 				};
 			}
@@ -641,6 +643,7 @@ export function createServerWorkbenchRuntime({
 			return {
 				copiedFilePaths: true,
 				imageKey: agentImagePasteKey(agent, system),
+				imagePasteEvents: terminalFileTransfer,
 				transferFiles: false,
 			};
 		},

@@ -1194,6 +1194,10 @@ pub fn build(builder: *std.Build) void {
         screen_gate_tests.root_module.link_libc = true;
         screen_gate_step.dependOn(&addTestRun(builder, screen_gate_tests, test_home).step);
     }
+    const paste_events_tests = builder.addTest(.{ .root_module = engine_test_module, .filters = &.{"paste events:"} });
+    paste_events_tests.root_module.link_libc = true;
+    builder.step("test-paste-events", "Run kitty paste events and the clipboard read rule")
+        .dependOn(&addTestRun(builder, paste_events_tests, test_home).step);
     const input_tests = builder.addTest(.{
         .root_module = engine_test_module,
         .filters = &.{"programmatic key"},
@@ -1304,6 +1308,7 @@ pub fn build(builder: *std.Build) void {
         .{ "focus_input_fixture", "focus-input-fixture", "Canonical FocusInput fixture path" },
         .{ "paste_input_fixture", "paste-input-fixture", "Canonical PasteInput fixture path" },
         .{ "paste_auto_input_fixture", "paste-auto-input-fixture", "Canonical PasteAutoInput fixture path" },
+        .{ "paste_file_input_fixture", "paste-file-input-fixture", "Canonical PasteFileInput fixture path" },
         .{ "prompt_line_input_fixture", "prompt-line-input-fixture", "Canonical PromptLineInput fixture path" },
         .{ "screen_gated_key_input_fixture", "screen-gated-key-input-fixture", "Canonical ScreenGatedKeyInput fixture path" },
     }) |fixture| {

@@ -7,6 +7,7 @@ const prepared_input = @import("prepared_input.zig");
 const failure_ops = @import("failure.zig");
 const input_commit_ops = @import("input_commit.zig");
 const linefeed = @import("linefeed.zig");
+const paste_events = @import("paste_events.zig");
 const prompt_line_input_ops = @import("prompt_line_input.zig");
 const screen_gated_key_input_ops = @import("screen_gated_key_input.zig");
 const scrollback_compression_ops = @import("scrollback_compression.zig");
@@ -242,14 +243,18 @@ pub fn preparePasteInput(
 
 pub fn preparePasteAutoInput(
     self: *state.State,
-    content: []const u8,
+    input: terminal_input.PasteAutoInput,
     max_output_bytes: usize,
 ) !prepared_input.Internal {
+    const content = input.content;
     if (content.len == 0) return error.EmptyInput;
     if (self.child_exited.load(.acquire)) return error.TerminalExited;
     self.terminal_mutex.lock();
     defer self.terminal_mutex.unlock();
     try failure_ops.ensureRuntimeWorkAvailableLocked(self);
+    if (input.clipboard and self.terminal.modes.get(.kitty_paste_events)) {
+        return paste_events.prepareTextEventLocked(self, content, max_output_bytes);
+    }
     const encoded = try terminal_input_encoding.encodePaste(
         self.allocator,
         &self.terminal,
@@ -269,7 +274,8 @@ pub fn prepareSemanticInput(
         .key => |value| prepareKeyInput(self, value, maximum_bytes),
         .mouse => |value| prepareMouseInput(self, value, maximum_bytes),
         .paste => |value| preparePasteInput(self, value.text, value.bracketed, maximum_bytes),
-        .paste_auto => |value| preparePasteAutoInput(self, value.content, maximum_bytes),
+        .paste_auto => |value| preparePasteAutoInput(self, value, maximum_bytes),
+        .paste_file => |value| paste_events.prepareFileEvent(self, value, maximum_bytes),
         .prompt_line => |value| prompt_line_input_ops.prepare(self, value, maximum_bytes),
         .screen_gated_key => |value| screen_gated_key_input_ops.prepare(self, value, maximum_bytes),
         .text => |value| prepareTextInput(self, value.text, maximum_bytes),

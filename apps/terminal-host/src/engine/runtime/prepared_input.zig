@@ -2,6 +2,7 @@ const std = @import("std");
 const contracts = @import("contracts.zig");
 const state = @import("state.zig");
 const input_commit_ops = @import("input_commit.zig");
+const paste_events = @import("paste_events.zig");
 const PreparedInputState = enum {
     pending,
     consumed,
@@ -26,6 +27,8 @@ pub fn Type(comptime Runtime: type) type {
         prompt_gate_serial: ?u64 = null,
         /// A screen-gated key publishes only while this frame is still the screen.
         screen_gate: ?input_commit_ops.ScreenGate = null,
+        /// The paste a paste event offers; the program may read it once the event is published.
+        paste_hold: ?paste_events.Hold = null,
         reservation: ?contracts.InputReservation,
         runtime: *Runtime,
         state: PreparedInputState = .pending,
@@ -55,6 +58,8 @@ pub fn Type(comptime Runtime: type) type {
             };
             var ownership = self.ownership;
             const reservation = self.reservation;
+            const paste_hold = self.paste_hold;
+            self.paste_hold = null;
             self.bytes = null;
             self.focus_report = false;
             self.focus_reporting_enabled = null;
@@ -66,6 +71,7 @@ pub fn Type(comptime Runtime: type) type {
             self.reservation = null;
             self.state = .consumed;
             const runtime = self.runtimeState();
+            if (paste_hold) |hold| paste_events.holdForCommit(runtime, hold);
             if (bytes) |owned| {
                 input_commit_ops.publishPreparedInput(
                     runtime,
@@ -74,6 +80,7 @@ pub fn Type(comptime Runtime: type) type {
                     &ownership,
                     expectations,
                 ) catch |err| {
+                    if (paste_hold) |hold| paste_events.withdraw(runtime, &hold.password);
                     if (ownership) |*pending| input_commit_ops.cancelPreparedInputOwnership(runtime, pending);
                     return err;
                 };
@@ -95,6 +102,7 @@ pub fn Type(comptime Runtime: type) type {
                     input_commit_ops.cancelInput(runtime, reservation.identifier);
                 }
                 if (self.bytes) |bytes| runtime.allocator.free(bytes);
+                if (self.paste_hold) |*hold| hold.deinit(runtime.allocator);
                 if (self.ownership) |*ownership| {
                     input_commit_ops.cancelPreparedInputOwnership(runtime, ownership);
                 }

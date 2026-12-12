@@ -50,6 +50,11 @@
 			"direction": "server-to-client",
 			"name": "file-outcome-unknown",
 			"payload": "{\"kind\":\"terminal.file.result\",\"protocolVersion\":1,\"requestId\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"outcome\":{\"kind\":\"outcome-unknown\"}}"
+		},
+		{
+			"direction": "client-to-server",
+			"name": "control-paste-file",
+			"payload": "{\"kind\":\"terminal.control\",\"protocolVersion\":1,\"requestId\":\"11111111111111111111111111111111\",\"action\":{\"kind\":\"paste-file\",\"attachmentId\":\"33333333333333333333333333333333\",\"controllerId\":\"22222222222222222222222222222222\",\"sequence\":\"3\",\"path\":\"/tmp/orchbee-paste-501/截图 1.png\",\"mediaType\":\"image/png\"}}"
 		}
 	],
 	"invalidMessages": [
@@ -118,6 +123,36 @@
 			"direction": "client-to-server",
 			"name": "file-request-as-json",
 			"payload": "{\"kind\":\"terminal.file\",\"protocolVersion\":1,\"requestId\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"attachmentId\":\"22222222222222222222222222222222\",\"transferId\":\"33333333333333333333333333333333\",\"offset\":\"0\",\"size\":\"1\",\"content\":\"61\"}"
+		},
+		{
+			"boundary": "schema",
+			"direction": "client-to-server",
+			"name": "control-paste-file-text-type",
+			"payload": "{\"kind\":\"terminal.control\",\"protocolVersion\":1,\"requestId\":\"11111111111111111111111111111111\",\"action\":{\"kind\":\"paste-file\",\"attachmentId\":\"33333333333333333333333333333333\",\"controllerId\":\"22222222222222222222222222222222\",\"sequence\":\"3\",\"path\":\"/tmp/orchbee-paste-501/notes.txt\",\"mediaType\":\"text/plain\"}}"
+		},
+		{
+			"boundary": "schema",
+			"direction": "client-to-server",
+			"name": "control-paste-file-empty-path",
+			"payload": "{\"kind\":\"terminal.control\",\"protocolVersion\":1,\"requestId\":\"11111111111111111111111111111111\",\"action\":{\"kind\":\"paste-file\",\"attachmentId\":\"33333333333333333333333333333333\",\"controllerId\":\"22222222222222222222222222222222\",\"sequence\":\"3\",\"path\":\"\",\"mediaType\":\"image/png\"}}"
+		},
+		{
+			"boundary": "schema",
+			"direction": "client-to-server",
+			"name": "control-paste-file-path-with-nul",
+			"payload": "{\"kind\":\"terminal.control\",\"protocolVersion\":1,\"requestId\":\"11111111111111111111111111111111\",\"action\":{\"kind\":\"paste-file\",\"attachmentId\":\"33333333333333333333333333333333\",\"controllerId\":\"22222222222222222222222222222222\",\"sequence\":\"3\",\"path\":\"/tmp/a\\u0000.png\",\"mediaType\":\"image/png\"}}"
+		},
+		{
+			"boundary": "schema",
+			"direction": "client-to-server",
+			"name": "control-paste-file-without-media-type",
+			"payload": "{\"kind\":\"terminal.control\",\"protocolVersion\":1,\"requestId\":\"11111111111111111111111111111111\",\"action\":{\"kind\":\"paste-file\",\"attachmentId\":\"33333333333333333333333333333333\",\"controllerId\":\"22222222222222222222222222222222\",\"sequence\":\"3\",\"path\":\"/tmp/orchbee-paste-501/a.png\"}}"
+		},
+		{
+			"boundary": "schema",
+			"direction": "client-to-server",
+			"name": "control-paste-file-zero-sequence",
+			"payload": "{\"kind\":\"terminal.control\",\"protocolVersion\":1,\"requestId\":\"11111111111111111111111111111111\",\"action\":{\"kind\":\"paste-file\",\"attachmentId\":\"33333333333333333333333333333333\",\"controllerId\":\"22222222222222222222222222222222\",\"sequence\":\"0\",\"path\":\"/tmp/orchbee-paste-501/a.png\",\"mediaType\":\"image/png\"}}"
 		}
 	],
 	"validFileRecords": [

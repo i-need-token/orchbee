@@ -2,10 +2,45 @@
 //! admissible action-result pairs. It carries an authorization claim without checking live
 //! Worker, viewer, controller, or capability state.
 
-use crate::{OperationId, ProtocolError, TerminalPixelGeometry, WorkerGeneration, WorkerId};
+use crate::{
+    OperationId, ProtocolError, StoredFilePath, TerminalPixelGeometry, WorkerGeneration, WorkerId,
+};
 use std::num::NonZeroU64;
 pub const MAXIMUM_CONTROL_INPUT_BYTES: usize = 4096;
 pub const MAXIMUM_PASTE_CONTENT_BYTES: usize = 256 * 1024;
+/// The most bytes a paste admits when the Host offers it as a kitty paste event instead of typing
+/// it: the event names the content's type and carries a one-time password, whatever the content's
+/// length.
+pub const MAXIMUM_PASTE_EVENT_BYTES: usize = 256;
+
+/// The type of a file a person pasted, which the Host offers a program in a paste event.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PasteFileMediaType {
+    Png,
+    Jpeg,
+    Gif,
+    Webp,
+}
+impl PasteFileMediaType {
+    pub const ALL: [Self; 4] = [Self::Png, Self::Jpeg, Self::Gif, Self::Webp];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Png => "image/png",
+            Self::Jpeg => "image/jpeg",
+            Self::Gif => "image/gif",
+            Self::Webp => "image/webp",
+        }
+    }
+
+    pub fn parse(value: &str) -> Result<Self, ProtocolError> {
+        Self::ALL
+            .into_iter()
+            .find(|media_type| media_type.as_str() == value)
+            .ok_or(ProtocolError::InvalidPayload)
+    }
+}
 
 /// Bounded content byte limit for one `Paste` record carried by `OBNQ`.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -171,6 +206,13 @@ pub enum TerminalControlAction {
         sequence: NonZeroU64,
         colors: HostDefaultColors,
     },
+    /// A file a person pasted, which this Worker staged for the terminal: the Host offers it to
+    /// the program that turned on kitty paste events.
+    PasteFile {
+        sequence: NonZeroU64,
+        media_type: PasteFileMediaType,
+        path: StoredFilePath,
+    },
 }
 impl TerminalControlAction {
     /// Admits only this action's result, including its geometry or encoded paste bound.
@@ -197,7 +239,7 @@ impl TerminalControlAction {
                 ) || rejected
             }
             Self::Release => matches!(outcome, TerminalControlOutcome::Released) || rejected,
-            Self::Input { .. } | Self::SemanticInput { .. } => {
+            Self::Input { .. } | Self::SemanticInput { .. } | Self::PasteFile { .. } => {
                 matches!(outcome, TerminalControlOutcome::InputAccepted) || rejected
             }
             Self::Resize { geometry, .. } => {
@@ -208,6 +250,7 @@ impl TerminalControlAction {
                 matches!(outcome, TerminalControlOutcome::Pasted { accepted_bytes }
                     if content.as_bytes().len().checked_mul(2)
                         .and_then(|bound| bound.checked_add(12))
+                        .map(|bound| bound.max(MAXIMUM_PASTE_EVENT_BYTES))
                         .is_some_and(|bound| usize::try_from(accepted_bytes.get()).is_ok_and(|value| value <= bound)))
                     || rejected
             }

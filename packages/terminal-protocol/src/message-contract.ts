@@ -6,6 +6,7 @@ export const MessageKind = {
 	promptLineInput: 84,
 	screenGatedKeyInput: 85,
 	readTerminalLifecycle: 86,
+	pasteFileInput: 87,
 	attachKeeper: 90,
 	detachKeeper: 91,
 	keeperLost: 92,
@@ -183,6 +184,12 @@ export const MESSAGE_CONTRACTS = {
 		name: 'ReadTerminalLifecycle',
 		request: { payloadEncoding: control, successKind: MessageKind.readTerminalLifecycle },
 		responseEncoding: control,
+	},
+	[MessageKind.pasteFileInput]: {
+		eventEncoding: null,
+		name: 'PasteFileInput',
+		request: { payloadEncoding: raw, successKind: MessageKind.inputAccepted },
+		responseEncoding: null,
 	},
 	[MessageKind.attachKeeper]: {
 		eventEncoding: null,
@@ -783,13 +790,14 @@ type ControlRequestKind = Exclude<
 	RequestKindForEncoding<typeof PayloadEncoding.controlJson>,
 	(typeof WORKER_ONLY_CONTROL_REQUEST_KINDS)[number]
 >;
-// Staged output, prompt lines and screen-gated keys are raw bytes too, but only the Worker sends
-// them; no TypeScript producer encodes any, so none is a client input request here.
+// Staged output, prompt lines, screen-gated keys and pasted files are raw bytes too, but only the
+// Worker sends them; no TypeScript producer encodes any, so none is a client input request here.
 type InputRequestKind = Exclude<
 	RequestKindForEncoding<typeof PayloadEncoding.rawBytes>,
 	| typeof MessageKind.stageTerminalOutput
 	| typeof MessageKind.promptLineInput
 	| typeof MessageKind.screenGatedKeyInput
+	| typeof MessageKind.pasteFileInput
 >;
 
 export function isKnownMessageKind(value: number): value is MessageKind {
@@ -808,6 +816,7 @@ export function isInputRequestKind(kind: MessageKind): kind is InputRequestKind 
 		kind !== MessageKind.stageTerminalOutput &&
 		kind !== MessageKind.promptLineInput &&
 		kind !== MessageKind.screenGatedKeyInput &&
+		kind !== MessageKind.pasteFileInput &&
 		MESSAGE_CONTRACTS[kind].request?.payloadEncoding === PayloadEncoding.rawBytes
 	);
 }

@@ -238,6 +238,9 @@ pub(super) fn run(
                     TerminalControlAction::SemanticInput { .. } => {
                         panic!("unexpected semantic input in viewer fixture")
                     }
+                    TerminalControlAction::PasteFile { .. } => {
+                        panic!("unexpected file paste in viewer fixture")
+                    }
                     TerminalControlAction::Acquire => {
                         (Effect::Acquire(v, c), TerminalControlOutcome::Acquired)
                     }

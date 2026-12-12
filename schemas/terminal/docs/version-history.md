@@ -86,3 +86,8 @@ fixtures, not a compatibility artifact.
   that kept the process from starting, as
   [Start, termination and disposal](../references/protocol.md#start-termination-and-disposal)
   describes. Generations stay at 1.
+- 0.1.0-beta.32: the wire protocol declares the capability `paste-events`, which every Host
+  offers: the `PasteAutoInput` clipboard flag and `PasteFileInput` (87), as
+  [semantic input](../references/protocol.md#runtime-binding) describes, and the optional `OBTF`
+  [paste events extension](../references/protocol.md#paste-events-extension), kind 8. Generations
+  stay at 1.

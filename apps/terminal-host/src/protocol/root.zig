@@ -38,6 +38,7 @@ pub const terminal_frame_extension_command_completion = contract.terminal_frame_
 pub const terminal_frame_extension_command_observation = contract.terminal_frame_extension_command_observation;
 pub const terminal_frame_extension_command_start = contract.terminal_frame_extension_command_start;
 pub const terminal_frame_extension_program_status = contract.terminal_frame_extension_program_status;
+pub const terminal_frame_extension_paste_events = contract.terminal_frame_extension_paste_events;
 pub const terminal_graphics_header_bytes = contract.terminal_graphics_header_bytes;
 pub const terminal_graphics_magic = contract.terminal_graphics_magic;
 pub const terminal_graphics_format_major = contract.terminal_graphics_format_major;

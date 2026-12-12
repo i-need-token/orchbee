@@ -13,6 +13,11 @@ export interface ProjectedTerminalPasteRoute {
 	/** The key an image alone sends: the one the Agent in the terminal pastes a clipboard image on. */
 	readonly imageKey: ProjectedTerminalImagePasteKey;
 	/**
+	 * Whether an image pasted alone into a program that turned on kitty paste events is stored on
+	 * the terminal's machine and handed to the program, which reads it itself, instead.
+	 */
+	readonly imagePasteEvents: boolean;
+	/**
 	 * Whether copied and dropped files, and an image pasted alone, are sent to the machine the
 	 * terminal runs on and the paths there typed: a terminal on another machine whose Session
 	 * stores them there.

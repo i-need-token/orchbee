@@ -106,9 +106,9 @@ pub use identity::{
 };
 pub use input::{
     EncodedInputMessage, FOCUS_INPUT_KIND, InputAccepted, InputMessage, KEY_INPUT_KIND,
-    MAXIMUM_WRITE_INPUT_PAYLOAD_BYTES, MOUSE_INPUT_KIND, PROMPT_LINE_INPUT_KIND,
-    SCREEN_GATED_KEY_INPUT_KIND, TEXT_INPUT_KIND, WRITE_INPUT_HEADER_BYTES, WriteInput,
-    decode_input_message, encode_input_message,
+    MAXIMUM_WRITE_INPUT_PAYLOAD_BYTES, MOUSE_INPUT_KIND, PASTE_FILE_INPUT_KIND,
+    PROMPT_LINE_INPUT_KIND, SCREEN_GATED_KEY_INPUT_KIND, TEXT_INPUT_KIND, WRITE_INPUT_HEADER_BYTES,
+    WriteInput, decode_input_message, encode_input_message,
 };
 pub use inventory::{
     ColorScheme, EncodedInventoryControl, FailureContainment, HandoverState, InventoryControl,
@@ -203,12 +203,13 @@ pub use selection_export_chunk::{
     encode_selection_export_chunk,
 };
 pub use semantic_input::{
-    FOCUS_INPUT_BYTES, FocusInput, KEY_INPUT_HEADER_BYTES, KeyAction, KeyInput, MOUSE_INPUT_BYTES,
-    MouseAction, MouseButton, MouseInput, PASTE_AUTO_INPUT_HEADER_BYTES, PASTE_INPUT_HEADER_BYTES,
-    PROMPT_LINE_INPUT_HEADER_BYTES, PasteAutoInput, PasteInput, PromptLineInput,
-    SCREEN_GATED_KEY_INPUT_BYTES, ScreenGatedAction, ScreenGatedKey, ScreenGatedKeyInput,
-    ScreenGatedKeyRequest, ScreenGatedProcess, TEXT_INPUT_HEADER_BYTES, TerminalKeyCode,
-    TerminalModifiers, TextInput,
+    FOCUS_INPUT_BYTES, FocusInput, KEY_INPUT_HEADER_BYTES, KeyAction, KeyInput,
+    MAXIMUM_PASTE_FILE_PATH_BYTES, MOUSE_INPUT_BYTES, MouseAction, MouseButton, MouseInput,
+    PASTE_AUTO_INPUT_HEADER_BYTES, PASTE_FILE_INPUT_HEADER_BYTES, PASTE_FILE_MEDIA_TYPES,
+    PASTE_INPUT_HEADER_BYTES, PROMPT_LINE_INPUT_HEADER_BYTES, PasteAutoInput, PasteFileInput,
+    PasteInput, PromptLineInput, SCREEN_GATED_KEY_INPUT_BYTES, ScreenGatedAction, ScreenGatedKey,
+    ScreenGatedKeyInput, ScreenGatedKeyRequest, ScreenGatedProcess, TEXT_INPUT_HEADER_BYTES,
+    TerminalKeyCode, TerminalModifiers, TextInput,
 };
 pub use terminal_configuration::{
     EncodedTerminalConfigurationControl, SetTerminalDefaults, TerminalConfiguration,

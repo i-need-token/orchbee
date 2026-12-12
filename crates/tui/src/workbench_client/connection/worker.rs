@@ -3411,6 +3411,19 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 sequence: self.next_control_sequence(key)?,
                 content,
             }),
+            TerminalControlAction::PasteFile {
+                attachment_id,
+                controller_id,
+                path,
+                media_type,
+                ..
+            } => Ok(TerminalControlAction::PasteFile {
+                attachment_id,
+                controller_id,
+                sequence: self.next_control_sequence(key)?,
+                path,
+                media_type,
+            }),
             TerminalControlAction::HostColors {
                 attachment_id,
                 controller_id,

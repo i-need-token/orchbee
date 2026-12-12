@@ -460,6 +460,7 @@ fn canonical_corpus_reaches_every_closed_message_and_result_variant()
         "file-unavailable-server-busy",
         "file-unavailable-terminal-runtime-unavailable",
         "file-outcome-unknown",
+        "control-paste-file",
     ]);
     assert_eq!(reached, expected);
     Ok(())
@@ -747,6 +748,7 @@ fn record_coverage(message: &DecodedMessage, reached: &mut BTreeSet<&'static str
                 Action::SemanticInput { .. } => "control-semantic-input",
                 Action::Resize { .. } => "control-resize",
                 Action::Paste { .. } => "control-paste",
+                Action::PasteFile { .. } => "control-paste-file",
                 Action::HostColors { .. } => "control-host-colors",
             });
         }

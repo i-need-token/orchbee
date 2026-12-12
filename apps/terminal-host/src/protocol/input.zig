@@ -246,7 +246,7 @@ pub fn validatePasteAutoInput(bytes: []const u8) ProtocolError!DecodedSemanticIn
     const reserved_byte = try reader.readInt(u8);
     const reserved_word = try reader.readInt(u16);
     const content_length = try reader.readInt(u32);
-    if (flags != 0 or reserved_byte != 0 or reserved_word != 0) {
+    if (flags & ~@as(u8, 1) != 0 or reserved_byte != 0 or reserved_word != 0) {
         return error.UnknownRequiredFlag;
     }
     if (content_length != bytes.len - 32) return error.LengthMismatch;
@@ -255,9 +255,43 @@ pub fn validatePasteAutoInput(bytes: []const u8) ProtocolError!DecodedSemanticIn
     return .{
         .attachment_id = attachment_id,
         .capability_revision = capability_revision,
-        .input = .{ .paste_auto = .{ .content = content } },
+        .input = .{ .paste_auto = .{ .content = content, .clipboard = flags & 1 != 0 } },
     };
 }
+
+/// The 24-byte authority header, then byte `24` reserved zero, byte `25` the media type length,
+/// bytes `26-27` reserved zero and bytes `28-31` the path length; then the media type and the
+/// path.
+pub fn validatePasteFileInput(bytes: []const u8) ProtocolError!DecodedSemanticInput {
+    if (bytes.len < 32) return error.Truncated;
+    if (bytes.len > 32 + std.math.maxInt(u8) + max_paste_file_path_bytes) return error.LimitExceeded;
+    var reader = Reader.init(bytes, 0);
+    const attachment_id = try copyIdentifier(try reader.readBytes(16));
+    const capability_revision = try reader.readInt(u64);
+    if (capability_revision == 0) return error.InvalidField;
+    const flags = try reader.readInt(u8);
+    const media_type_length = try reader.readInt(u8);
+    const reserved_word = try reader.readInt(u16);
+    const path_length = try reader.readInt(u32);
+    if (flags != 0 or reserved_word != 0) return error.UnknownRequiredFlag;
+    if (@as(usize, media_type_length) + path_length != bytes.len - 32) return error.LengthMismatch;
+    if (path_length > max_paste_file_path_bytes) return error.InvalidField;
+    const named_type = try reader.readBytes(media_type_length);
+    const media_type = for (terminal_input.paste_file_media_types) |known| {
+        if (std.mem.eql(u8, known, named_type)) break known;
+    } else return error.InvalidField;
+    const path = try reader.readBytes(path_length);
+    if (path.len == 0 or !std.unicode.utf8ValidateSlice(path) or
+        std.mem.indexOfScalar(u8, path, 0) != null) return error.InvalidField;
+    return .{
+        .attachment_id = attachment_id,
+        .capability_revision = capability_revision,
+        .input = .{ .paste_file = .{ .media_type = media_type, .path = path } },
+    };
+}
+
+/// The longest staged path a `PasteFileInput` names, in UTF-8 bytes.
+pub const max_paste_file_path_bytes: usize = 4096;
 
 /// Uses the PasteAutoInput layout: flag bit 0 asks for Right between the paste
 /// and Enter. The content is one line of text, so control characters are refused.
@@ -445,6 +479,7 @@ pub fn validateSemanticInput(kind: u16, bytes: []const u8) ProtocolError!Decoded
         MessageKind.paste_input => validatePasteInput(bytes),
         MessageKind.paste_auto_input => validatePasteAutoInput(bytes),
         MessageKind.prompt_line_input => validatePromptLineInput(bytes),
+        MessageKind.paste_file_input => validatePasteFileInput(bytes),
         MessageKind.screen_gated_key_input => validateScreenGatedKeyInput(bytes),
         else => error.UnknownRequiredMessage,
     };

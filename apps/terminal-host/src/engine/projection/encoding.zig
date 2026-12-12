@@ -57,7 +57,8 @@ pub fn encodeOwned(
         @as(u16, @intFromBool(request.command_completion != null)) +
         @as(u16, @intFromBool(request.command_observation != null)) +
         @as(u16, @intFromBool(command_started)) +
-        @as(u16, @intFromBool(request.program_status != null));
+        @as(u16, @intFromBool(request.program_status != null)) +
+        @as(u16, @intFromBool(self.captured_paste_events));
     if (!snapshot and base_revision.? >= self.captured_revision) return error.ProjectionTooLarge;
 
     var strings = StringTable.init(self.allocator);
@@ -240,6 +241,11 @@ pub fn encodeOwned(
         try writer.appendInt(u32, 9);
         try writer.appendInt(u8, @intFromEnum(status.state));
         try writer.appendInt(u64, status.reported_at_nanoseconds);
+    }
+    if (self.captured_paste_events) {
+        try writer.appendInt(u16, protocol.terminal_frame_extension_paste_events);
+        try writer.appendInt(u16, 0);
+        try writer.appendInt(u32, 0);
     }
     if (request.command_completion) |completion| {
         try writer.appendInt(u16, protocol.terminal_frame_extension_command_completion);
