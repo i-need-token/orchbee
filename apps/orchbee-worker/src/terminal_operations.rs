@@ -482,6 +482,15 @@ fn serve(
             )?;
             continue;
         }
+        if let CapabilityNodeMessage::TerminalFileStageRequest(request) = request {
+            let result = crate::terminal_file_stage::stage(request, worker_id, generation);
+            answer(
+                &server,
+                primary,
+                &CapabilityNodeMessage::TerminalFileStageResult(result),
+            )?;
+            continue;
+        }
         if let CapabilityNodeMessage::TerminalLifecycleRequest(request) = request {
             use crate::terminal_authorization::LifecycleAdmission;
             let host = hosts.connection(hosts.by_epoch(request.target.host_epoch()));

@@ -5,6 +5,8 @@
 mod codec;
 mod control;
 mod error;
+mod file_record;
+mod file_transfer;
 mod geometry;
 mod identity;
 mod launch_read;
@@ -35,13 +37,21 @@ pub use control::{
     TerminalControlRequest, TerminalControlResult, TerminalControlState, TerminalRgb,
 };
 pub use error::{ProtocolError, ReadMessageError, WriteMessageError};
+pub use file_record::FILE_RECORD_MAGIC;
+pub use file_transfer::{
+    FilePathStyle, MAXIMUM_FILE_CHUNK_BYTES, MAXIMUM_FILE_MEDIA_TYPE_BYTES,
+    MAXIMUM_FILE_NAME_BYTES, MAXIMUM_FILE_TRANSFER_BYTES, MAXIMUM_STORED_FILE_PATH_BYTES,
+    StoredFilePath, TerminalFileFailedReason, TerminalFileOutcome, TerminalFileRejectedReason,
+    TerminalFileRequest, TerminalFileResult, TerminalFileUnavailableReason,
+};
 pub use geometry::{
     Geometry, GeometryError, GeometryField, MAXIMUM_GEOMETRY_VALUE, MAXIMUM_PIXEL_EXTENT,
     MAXIMUM_TERMINAL_CELLS,
 };
 pub use identity::{
-    ControllerId, HostCreationId, HostEpoch, HostTerminalId, IdentityError, PanelId,
-    PresentationId, RequestId, SessionId, TabId, TerminalContextId, TerminalId, ViewerId, WorkerId,
+    ControllerId, FileTransferId, HostCreationId, HostEpoch, HostTerminalId, IdentityError,
+    PanelId, PresentationId, RequestId, SessionId, TabId, TerminalContextId, TerminalId, ViewerId,
+    WorkerId,
 };
 pub use launch_read::{
     LaunchProfileProvenance, TerminalLaunchBoundTo, TerminalLaunchFact, TerminalLaunchReadOutcome,

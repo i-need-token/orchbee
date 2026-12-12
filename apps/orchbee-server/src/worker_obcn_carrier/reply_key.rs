@@ -47,6 +47,7 @@ pub(super) enum ReplyKey {
     FilesProcess(OperationId),
     AdoptHost(AdoptHostPageKey),
     MoveTurn(OperationId),
+    FileStage(OperationId),
 }
 
 impl ReplyKey {
@@ -100,6 +101,7 @@ impl ReplyKey {
             }
             WorkerOperationRequest::AdoptHost(request) => Self::AdoptHost(request.key()),
             WorkerOperationRequest::MoveTurn(request) => Self::MoveTurn(request.request_id),
+            WorkerOperationRequest::FileStage(request) => Self::FileStage(request.request_id),
         }
     }
 
@@ -183,6 +185,9 @@ impl ReplyKey {
             (Self::MoveTurn(id), Message::TerminalMoveTurnResult(result)) => {
                 result.request.request_id == id
             }
+            (Self::FileStage(id), Message::TerminalFileStageResult(result)) => {
+                result.request_id == id
+            }
             (key, Message::WorkerRequestDeclined(declined)) => key.declined() == *declined,
             _ => false,
         }
@@ -219,6 +224,7 @@ impl ReplyKey {
             Self::FilesProcess(id) => (Kind::FilesProcess, id),
             Self::AdoptHost(key) => (Kind::AdoptHost, key.adoption_id),
             Self::MoveTurn(id) => (Kind::MoveTurn, id),
+            Self::FileStage(id) => (Kind::FileStage, id),
         };
         WorkerRequestDeclined::operation(kind, id)
     }

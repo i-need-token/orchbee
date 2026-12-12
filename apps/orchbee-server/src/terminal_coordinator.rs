@@ -765,6 +765,19 @@ impl TerminalCoordinator {
                     Err(_) => unreachable!("validated send outcomes are encodable"),
                 },
             ),
+            // File chunks never enter the pending-operation path either; the connection whose
+            // viewer the chunk names stores it, so one reaching here names no viewer.
+            ClientMessage::TerminalFile(request) => PreparedOperation::Ready(
+                ServerMessage::TerminalFileResult(
+                orchbee_client_server_protocol::TerminalFileResult::new(
+                    request.request_id().clone(),
+                    orchbee_client_server_protocol::TerminalFileOutcome::Rejected {
+                        reason:
+                            orchbee_client_server_protocol::TerminalFileRejectedReason::ViewerUnavailable,
+                    },
+                ),
+            ),
+            ),
             // Launch reads never enter the pending-operation path; the service
             // answers them from the coordinator under one session lock.
             ClientMessage::TerminalLaunchRead(request) => PreparedOperation::Ready(
@@ -1146,7 +1159,8 @@ impl TerminalCoordinator {
             | ServerMessage::TerminalStartResult(..)
             | ServerMessage::TerminalViewerResult(..)
             | ServerMessage::TerminalSendResult(..)
-            | ServerMessage::TerminalLaunchReadResult(..) => None,
+            | ServerMessage::TerminalLaunchReadResult(..)
+            | ServerMessage::TerminalFileResult(..) => None,
         };
         Ok(PreparedTerminalCompletion {
             binding,
@@ -1330,6 +1344,12 @@ fn unknown_result(request: &ClientMessage) -> ServerMessage {
                     reason:
                         orchbee_client_server_protocol::TerminalLaunchReadUnavailableReason::ServerBusy,
                 },
+            ),
+        ),
+        ClientMessage::TerminalFile(request) => ServerMessage::TerminalFileResult(
+            orchbee_client_server_protocol::TerminalFileResult::new(
+                request.request_id().clone(),
+                orchbee_client_server_protocol::TerminalFileOutcome::OutcomeUnknown {},
             ),
         ),
     }

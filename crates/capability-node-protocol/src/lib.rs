@@ -60,6 +60,13 @@ pub use worker_shutdown::{
     WorkerShutdownOutcome, WorkerShutdownRequest, WorkerShutdownResult,
 };
 mod terminal_cwd_validation;
+mod terminal_file_stage;
+pub use terminal_file_stage::{
+    FilePathStyle, FileStageChunk, MAXIMUM_FILE_STAGE_BYTES, MAXIMUM_FILE_STAGE_CHUNK_BYTES,
+    MAXIMUM_FILE_STAGE_MEDIA_TYPE_BYTES, MAXIMUM_FILE_STAGE_NAME_BYTES,
+    MAXIMUM_FILE_STAGE_PATH_BYTES, StoredFilePath, TerminalFileStageOutcome,
+    TerminalFileStageRequest, TerminalFileStageResult,
+};
 mod terminal_graphics_decode;
 mod terminal_launch;
 mod terminal_lifecycle;
@@ -103,8 +110,8 @@ pub use codec::{
 };
 pub use error::{ProtocolError, ReadMessageError, WriteMessageError};
 pub use identity::{
-    HostCreationId, HostEpoch, HostTerminalId, LeaseId, OperationId, TerminalId, WorkerHandoffId,
-    WorkerId,
+    FileTransferId, HostCreationId, HostEpoch, HostTerminalId, LeaseId, OperationId, TerminalId,
+    WorkerHandoffId, WorkerId,
 };
 pub use terminal_cwd_validation::{
     TerminalCwdValidationOutcome, TerminalCwdValidationRequest, TerminalCwdValidationResult,

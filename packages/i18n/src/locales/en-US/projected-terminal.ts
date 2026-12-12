@@ -140,6 +140,15 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.link.shortcut': '{modifier} + Click',
 	'terminal.projected.link.stale': "Couldn't open the target: it changed.",
 	'terminal.projected.paste.failed': "Couldn't paste the clipboard text.",
+	'terminal.projected.paste.sendFailed':
+		"Couldn't paste: the files didn't reach this terminal's machine.",
+	'terminal.projected.paste.sending': "Sending to this terminal's machine…",
+	'terminal.projected.paste.sendNoSpace':
+		"Couldn't paste: this terminal's machine is out of disk space.",
+	'terminal.projected.paste.sendTooLarge':
+		"Couldn't paste: a paste to another machine carries at most 64 MB.",
+	'terminal.projected.paste.sendUnreadable':
+		"Couldn't paste: a file couldn't be read. Folders can't be pasted to another machine.",
 	'terminal.projected.pasteReview.cancel': 'Cancel',
 	'terminal.projected.pasteReview.confirm': 'Paste',
 	'terminal.projected.pasteReview.controls':

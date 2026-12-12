@@ -329,6 +329,7 @@ pub enum ResultKind {
     Control,
     Send,
     LaunchRead,
+    File,
 }
 
 impl fmt::Display for ResultKind {
@@ -340,6 +341,7 @@ impl fmt::Display for ResultKind {
             Self::Control => "terminal.control.result",
             Self::Send => "terminal.send.result",
             Self::LaunchRead => "terminal.launch.read.result",
+            Self::File => "terminal.file.result",
         })
     }
 }
@@ -352,6 +354,7 @@ fn result_kind(result: &ServerMessage) -> ResultKind {
         ServerMessage::TerminalControlResult(_) => ResultKind::Control,
         ServerMessage::TerminalSendResult(_) => ResultKind::Send,
         ServerMessage::TerminalLaunchReadResult(_) => ResultKind::LaunchRead,
+        ServerMessage::TerminalFileResult(_) => ResultKind::File,
     }
 }
 

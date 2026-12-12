@@ -8746,7 +8746,7 @@ describe('ProjectedTerminal', () => {
 			copiedFileText: () => Promise.resolve(''),
 			creationId,
 			hostEpoch,
-			imagePasteKey: () => 'alt+v',
+			imagePaste: () => ({ key: 'alt+v', kind: 'key' }),
 			labels: { input: 'input', screen: 'screen' },
 			port: {
 				send: (command) => {
@@ -8760,7 +8760,7 @@ describe('ProjectedTerminal', () => {
 
 		input.dispatch('paste', {
 			clipboardData: {
-				files: [{ name: 'image.png' }],
+				files: [{ name: 'image.png', type: 'image/png' }],
 				getData: () => '',
 				items: [{ kind: 'file', type: 'image/png' }],
 			},
@@ -8786,6 +8786,56 @@ describe('ProjectedTerminal', () => {
 			{ action: KeyAction.release, alt: true, control: false, key: 'KeyV' },
 		]);
 		expect(commands.some((command) => command.kind === 'paste-input')).toBe(false);
+		terminal.dispose();
+	});
+
+	it("types the host's text for an image-only paste in place of the image key", async () => {
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', {});
+		const commands: ProjectedTerminalCommand[] = [];
+		const handed: (readonly File[])[] = [];
+		const image = { name: 'image.png', type: 'image/png' };
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			creationId,
+			hostEpoch,
+			imagePaste: (images) => {
+				handed.push(images);
+				return { kind: 'text', text: Promise.resolve('/tmp/orchbee-paste-501/image.png ') };
+			},
+			labels: { input: 'input', screen: 'screen' },
+			port: {
+				send: (command) => {
+					commands.push(command);
+				},
+			},
+			terminalId,
+		});
+		await terminal.open(browser.root);
+		const input = terminal.textarea as unknown as FakeElement;
+
+		input.dispatch('paste', {
+			clipboardData: {
+				files: [image, { name: 'notes.txt', type: 'text/plain' }],
+				getData: () => '',
+				items: [{ kind: 'file', type: 'image/png' }],
+			},
+			preventDefault: () => undefined,
+			stopPropagation: () => undefined,
+			type: 'paste',
+		} as unknown as ClipboardEvent);
+
+		expect(handed).toEqual([[image]]);
+		await vi.waitFor(() =>
+			expect(
+				commands
+					.filter((command) => command.kind === 'paste-input')
+					.map((command) => command.payload.text),
+			).toEqual(['/tmp/orchbee-paste-501/image.png ']),
+		);
+		expect(commands.filter((command) => command.kind === 'key-input')).toEqual([]);
 		terminal.dispose();
 	});
 

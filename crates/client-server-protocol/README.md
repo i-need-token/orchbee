@@ -199,6 +199,18 @@ and both codec boundaries enforce the rule identically, and a `rejected`/`unavai
 with `not-needed` cleanup may still carry the pinned target. Consumers read the recorded target
 fields verbatim and never re-resolve them.
 
+## File binding
+
+`TerminalFileRequest` carries one chunk of a file a Client pastes or drops into a terminal, and
+like `Paste` it never appears in OBCS JSON: the codec encodes it as the dedicated `OBCF` record that
+[Terminal file transfer](../../schemas/client-server/README.md#terminal-file-transfer) lays out.
+`TerminalFileRequest::new` refuses a chunk past `MAXIMUM_FILE_CHUNK_BYTES` (262,144 bytes), a file
+past `MAXIMUM_FILE_TRANSFER_BYTES` (64 MiB), a chunk that ends past its file or is empty in a file
+that is not, a name past 1,024 bytes or with NUL, and a media type that is not at most 127 printable
+ASCII bytes. Server-direction readers dispatch `OBCF` beside OBCS JSON and `OBCQ`; client-direction
+readers reject it. `TerminalFileResult` pairs a chunk with one `TerminalFileOutcome`; only `Stored`
+carries a path, a `StoredFilePath` of at most 4,096 bytes without NUL, with its `FilePathStyle`.
+
 ## Launch read binding
 
 `TerminalLaunchReadRequest` (`terminal.launch.read`) and

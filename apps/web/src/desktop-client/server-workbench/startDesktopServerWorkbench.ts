@@ -529,9 +529,13 @@ async function run(
 		terminalInteractionConfigurationSource: terminalInteractionSettingsController,
 		terminalPlatformEffects: {
 			...browserPlatformEffects(targetWindow),
-			takeDroppedFileText: async () => (await takeFileDrop())?.text ?? null,
+			takeFileDrop,
 		},
 		terminalPresentationConfigurationSource: terminalSettingsController,
+		terminalFileTransfer: serverSessionServes(
+			bootstrap.negotiatedCapabilities,
+			'transfer-terminal-files',
+		),
 		terminalRuntime: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
 			'follow-terminal-runtime',

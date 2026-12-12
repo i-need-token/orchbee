@@ -86,7 +86,8 @@ impl Terminals {
             ClientMessage::TerminalCreate(_)
             | ClientMessage::TerminalStart(_)
             | ClientMessage::TerminalSend(_)
-            | ClientMessage::TerminalLaunchRead(_) => None,
+            | ClientMessage::TerminalLaunchRead(_)
+            | ClientMessage::TerminalFile(_) => None,
         }
     }
 

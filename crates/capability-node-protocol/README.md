@@ -629,7 +629,7 @@ is still answered and never ends the Worker or its terminals. The body after the
 request's kind (`u8`: 1 Launch, 2 Start, 3 viewer, 4 control, 5 lifecycle, 6 cwd validation, 7 Send,
 8 Worktree Job, 9 Agent drain, 10 shutdown, 11 Worktree mutation, 12 titles, 13 handoff, 14 Agent
 integration job, 15 Agent probe job, 16 Host query, 17 title changes, 18 plugin job, 19 graphics
-decode, 20 AdoptHost, 21 move turn, 22 files process) and its 16-byte identity: the request or operation ID it carries, the Launch
+decode, 20 AdoptHost, 21 move turn, 22 files process, 23 file stage) and its 16-byte identity: the request or operation ID it carries, the Launch
 or Start authorization's operation ID, an AdoptHost page's adoption ID, or for an Agent drain its
 token and acknowledged sequence, each a big-endian `u64`. `WorkerRequestDeclined::of` names the decline of every Server request and of no
 Worker-sent message, by an exhaustive match, so a new request kind must name its decline to build.
@@ -730,6 +730,28 @@ first); or 12 RejectedFencing. End outcomes: 5 Ended, 10 Unknown (the Worker hol
 that identity), 4 Failed (it did not end within the settle budget), or 12 RejectedFencing. The
 Server chooses the endpoint and the token and admits the process's link; the Worker
 [owns the process](../../apps/orchbee-worker/README.md#orchbee-files-process). The pair follows
+this protocol's exact-cohort rule.
+
+## Terminal file stage messages
+
+A chunk of a file the Worker that runs a terminal stores on its machine travels in its own `OBNF`
+record beside the frame stream: the four bytes `OBNF`, big-endian version 1 (`u16`), a zero
+reserved field (`u16`) and the big-endian body length (`u32`), checked against the bound before
+allocation. The body is the request ID (16), Worker ID (16), positive Worker generation (`u64`),
+the nonzero transfer ID that names the file (16), the chunk's offset and the file's size (`u64`
+each), the original name (`u16` length and at most 1,024 bytes of UTF-8 without NUL, empty when the
+file has none), the media type (`u8` length and at most 127 printable ASCII bytes, empty when
+unknown), then the content: at most 256 KiB, empty only for an empty file. The chunk lies within
+the file and the file holds at most 64 MiB. The chunk that ends the file completes it, and only its
+name and media type count.
+
+Kind 47 `TerminalFileStageResult` answers with the request ID and one outcome byte: 1 Accepted (the
+chunk is stored and the file is not complete), 2 Stored, followed by the path style (1 POSIX, 2
+Windows) and the stored path (`u16` length and 1 through 4,096 bytes of UTF-8 without NUL), 3
+OutOfOrder (the chunk does not begin where the Worker's copy of that file ends, or a first chunk
+names a transfer the Worker already holds), 4 NoSpace, 5 NotWritten, or 6 WorkerUnavailable (the
+request named another Worker or generation, and nothing was written). The request names no folder or stored name: the
+[Worker](../../apps/orchbee-worker/README.md#terminal-file-stage) chooses both. The pair follows
 this protocol's exact-cohort rule.
 
 ## Carrier and ownership boundaries

@@ -17,6 +17,7 @@ export type {
 	ProjectedTerminalCommandPort,
 	ProjectedTerminalErrorEvent,
 	ProjectedTerminalFrameTelemetry,
+	ProjectedTerminalImagePaste,
 	ProjectedTerminalImagePasteKey,
 	ProjectedTerminalInputCapability,
 	ProjectedTerminalInputCapabilityUpdateResult,

@@ -26,6 +26,7 @@ import {
 
 import { ContainedClientFault, reportContainedClientFault } from '../contained-client-fault';
 import type {
+	ProjectedTerminalFileTransfer,
 	ProjectedTerminalTakeControlOutcome,
 	ProjectedTerminalTransport,
 	TerminalProjection,
@@ -33,15 +34,20 @@ import type {
 import {
 	type ClientServerControlAction,
 	type ClientServerControlOutcome,
+	type ClientServerFileOutcome,
+	type ClientServerFileRecord,
 	type ClientServerRequest,
 	type ClientServerResponse,
 	type ClientServerViewerAction,
 	type ClientServerViewerOutcome,
+	MAXIMUM_FILE_CHUNK_BYTES,
+	MAXIMUM_FILE_TRANSFER_BYTES,
 	MAXIMUM_PASTE_CONTENT_BYTES,
 	MAXIMUM_SEMANTIC_INPUT_BYTES,
 	bytesToLowercaseHex,
 	createClientServerRequestId,
 	decodeClientServerResponse,
+	encodeClientServerFile,
 	encodeClientServerPaste,
 	encodeClientServerRequest,
 } from './client-server-carrier';
@@ -115,6 +121,22 @@ const UNREAD_BOOTSTRAP_THEME = {
 } as const;
 
 const utf8Encoder = new TextEncoder();
+const FILE_TRANSFER_UNAVAILABLE = { kind: 'failed', reason: 'unavailable' } as const;
+const FILE_TRANSFER_UNREADABLE = { kind: 'failed', reason: 'unreadable' } as const;
+
+type StoredFile =
+	| { readonly kind: 'stored'; readonly path: string; readonly pathStyle: 'posix' | 'windows' }
+	| Extract<ProjectedTerminalFileTransfer, { readonly kind: 'failed' }>;
+
+/** A file's name as its record carries it; one the record cannot carry leaves the Worker to name it. */
+function recordFileName(name: string): string {
+	return name.includes('\0') || utf8Encoder.encode(name).byteLength > 1024 ? '' : name;
+}
+
+/** A file's content kind as its record carries it, or none. */
+function recordMediaType(type: string): string {
+	return /^[\x21-\x7e]{0,127}$/u.test(type) ? type : '';
+}
 
 const SEMANTIC_INPUT_ROUTES = {
 	'focus-input': { inputKind: 'focus', messageKind: MessageKind.focusInput },
@@ -248,6 +270,7 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 	#capabilityRevision = 1n;
 	#closed = false;
 	#closing: Promise<void> | null = null;
+	#fileTransfers: Promise<unknown> = Promise.resolve();
 	#subscriberReadyResolve: (() => void) | null = null;
 	readonly #subscriberReady = new Promise<void>((resolve) => {
 		this.#subscriberReadyResolve = resolve;
@@ -533,6 +556,93 @@ class ServerProjectedTerminalTransport implements ProjectedTerminalTransport {
 			default:
 				return 'refused';
 		}
+	}
+
+	/**
+	 * One paste's files go one chunk at a time, each answered before the next, so a transfer never
+	 * holds more than a chunk of the lane's way; the person's typing goes between chunks. A chunk the
+	 * Server was too busy to take goes again; any other refusal ends the transfer, and a later paste
+	 * on that machine deletes the partial copy once it is an hour old.
+	 */
+	transferFiles(files: readonly File[]): Promise<ProjectedTerminalFileTransfer> {
+		let total = 0;
+		for (const file of files) total += file.size;
+		if (total > MAXIMUM_FILE_TRANSFER_BYTES) {
+			return Promise.resolve({ kind: 'failed', reason: 'too-large' });
+		}
+		const transfer = this.#fileTransfers.then(async (): Promise<ProjectedTerminalFileTransfer> => {
+			const paths: string[] = [];
+			let pathStyle: 'posix' | 'windows' | null = null;
+			for (const file of files) {
+				let stored: StoredFile;
+				try {
+					stored = await this.#transferFile(file);
+				} catch {
+					return FILE_TRANSFER_UNAVAILABLE;
+				}
+				if (stored.kind === 'failed') return stored;
+				paths.push(stored.path);
+				pathStyle = stored.pathStyle;
+			}
+			return pathStyle === null ? FILE_TRANSFER_UNAVAILABLE : { kind: 'stored', pathStyle, paths };
+		});
+		this.#fileTransfers = transfer.catch(() => undefined);
+		return transfer;
+	}
+
+	async #transferFile(file: File): Promise<StoredFile> {
+		const record = {
+			attachmentId: this.#bootstrap.attachmentId,
+			mediaType: recordMediaType(file.type),
+			name: recordFileName(file.name),
+			size: file.size,
+			transferId: createClientServerRequestId(),
+		};
+		for (let offset = 0; ;) {
+			if (this.#closed || this.#closing !== null) return FILE_TRANSFER_UNAVAILABLE;
+			const end = Math.min(record.size, offset + MAXIMUM_FILE_CHUNK_BYTES);
+			let content: Uint8Array;
+			try {
+				content = new Uint8Array(await file.slice(offset, end).arrayBuffer());
+			} catch {
+				return FILE_TRANSFER_UNREADABLE;
+			}
+			// A file that changed while it was read is not sent as part old and part new.
+			if (content.byteLength !== end - offset) return FILE_TRANSFER_UNREADABLE;
+			const outcome = await this.#submitFileChunk({ ...record, content, offset, requestId: '' });
+			const last = end === record.size;
+			if (outcome.kind === 'accepted' && !last) {
+				offset = end;
+				continue;
+			}
+			if (outcome.kind === 'stored' && last) {
+				return { kind: 'stored', path: outcome.path, pathStyle: outcome.pathStyle };
+			}
+			if (outcome.kind === 'failed' && outcome.reason === 'no-space') {
+				return { kind: 'failed', reason: 'no-space' };
+			}
+			return FILE_TRANSFER_UNAVAILABLE;
+		}
+	}
+
+	/** A busy Server took nothing, so each retry sends the chunk again with a new request ID. */
+	async #submitFileChunk(record: ClientServerFileRecord): Promise<ClientServerFileOutcome> {
+		const submit = async (): Promise<ClientServerFileOutcome> => {
+			const response = await this.#exchange(
+				encodeClientServerFile({ ...record, requestId: createClientServerRequestId() }),
+			);
+			if (response.kind !== 'terminal.file.result') {
+				throw new Error('The Server answered a file chunk with another message.');
+			}
+			return response.outcome;
+		};
+		for (const wait of BUSY_RETRY_DELAYS_MILLISECONDS) {
+			const outcome = await submit();
+			if (outcome.kind !== 'unavailable' || outcome.reason !== 'server-busy') return outcome;
+			await delay(wait);
+			if (this.#closed) return outcome;
+		}
+		return await submit();
 	}
 
 	#retire(notify: boolean): void {

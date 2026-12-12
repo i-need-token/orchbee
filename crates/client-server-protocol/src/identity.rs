@@ -77,6 +77,7 @@ define_identity!(HostEpoch);
 define_identity!(HostCreationId);
 define_identity!(HostTerminalId);
 define_identity!(ViewerId);
+define_identity!(FileTransferId);
 
 fn validate_identity(value: &str) -> Result<(), IdentityError> {
     if value.len() != IDENTITY_TEXT_LENGTH

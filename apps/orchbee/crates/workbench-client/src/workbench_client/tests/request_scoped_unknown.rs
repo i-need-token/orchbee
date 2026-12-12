@@ -228,7 +228,8 @@ fn serve_controlling_polls(
             ClientMessage::TerminalCreate(_)
             | ClientMessage::TerminalStart(_)
             | ClientMessage::TerminalSend(_)
-            | ClientMessage::TerminalLaunchRead(_) => {
+            | ClientMessage::TerminalLaunchRead(_)
+            | ClientMessage::TerminalFile(_) => {
                 return Err(io::Error::other("unexpected terminal launch message"));
             }
         }

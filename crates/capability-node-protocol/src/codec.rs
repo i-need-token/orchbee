@@ -29,6 +29,7 @@ mod agent_integration_job;
 mod agent_probe_job;
 mod control;
 mod cwd_validation;
+mod file_stage;
 mod files_process;
 mod graphics_decode;
 mod host_query;
@@ -114,6 +115,8 @@ pub enum CapabilityNodeMessage {
     HostQueryResult(crate::HostQueryResult),
     FilesProcessRequest(crate::FilesProcessRequest),
     FilesProcessResult(crate::FilesProcessResult),
+    TerminalFileStageRequest(crate::TerminalFileStageRequest),
+    TerminalFileStageResult(crate::TerminalFileStageResult),
     WorkerRequestDeclined(crate::WorkerRequestDeclined),
     /// The Worker's answer to a whole request frame it could not decode, which answers the one
     /// request the Server has outstanding.
@@ -168,6 +171,9 @@ pub fn encode_message(message: &CapabilityNodeMessage) -> Result<Vec<u8>, Protoc
     }
     if let CapabilityNodeMessage::TerminalSendRequest(request) = message {
         return send::encode_request_record(request);
+    }
+    if let CapabilityNodeMessage::TerminalFileStageRequest(request) = message {
+        return file_stage::encode_request(request);
     }
     if let CapabilityNodeMessage::TerminalTitlesResult(value) = message {
         return terminal_titles::encode_result(value);
@@ -235,6 +241,9 @@ pub fn decode_message(frame: &[u8]) -> Result<CapabilityNodeMessage, ProtocolErr
     if frame.starts_with(b"OBNS") {
         return send::decode_request_record(frame).map(CapabilityNodeMessage::TerminalSendRequest);
     }
+    if frame.starts_with(b"OBNF") {
+        return file_stage::decode_request(frame);
+    }
     let header: &[u8; FRAME_HEADER_BYTES] = frame
         .get(..FRAME_HEADER_BYTES)
         .ok_or(ProtocolError::InvalidPayload)?
@@ -296,6 +305,9 @@ pub fn read_framed_message(
     if header.starts_with(b"OBNS") {
         return send::read_request_record(reader, header)
             .map(|record| record.map(CapabilityNodeMessage::TerminalSendRequest));
+    }
+    if header.starts_with(b"OBNF") {
+        return file_stage::read_request(reader, header);
     }
     let payload_length = decode_header(&header)?;
     let mut payload = vec![0_u8; payload_length];
@@ -401,6 +413,10 @@ fn encode_payload(message: &CapabilityNodeMessage) -> Vec<u8> {
         CapabilityNodeMessage::HostQueryResult(_) => unreachable!("Host query results use OBNH"),
         CapabilityNodeMessage::FilesProcessRequest(value) => files_process::encode_request(value),
         CapabilityNodeMessage::FilesProcessResult(value) => files_process::encode_result(value),
+        CapabilityNodeMessage::TerminalFileStageRequest(_) => {
+            unreachable!("file chunks ride the dedicated OBNF record")
+        }
+        CapabilityNodeMessage::TerminalFileStageResult(value) => file_stage::encode_result(value),
         CapabilityNodeMessage::WorkerRequestDeclined(value) => request_declined::encode(*value),
         CapabilityNodeMessage::WorkerRequestUnreadable => request_declined::encode_unreadable(),
     }
@@ -521,6 +537,9 @@ fn decode_payload(payload: &[u8]) -> Result<CapabilityNodeMessage, ProtocolError
         }
         Some(files_process::RESULT_KIND) => {
             files_process::decode_result(payload).map(CapabilityNodeMessage::FilesProcessResult)
+        }
+        Some(file_stage::RESULT_KIND) => {
+            file_stage::decode_result(payload).map(CapabilityNodeMessage::TerminalFileStageResult)
         }
         Some(request_declined::KIND) => {
             request_declined::decode(payload).map(CapabilityNodeMessage::WorkerRequestDeclined)

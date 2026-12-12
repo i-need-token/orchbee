@@ -126,6 +126,23 @@ impl<'service> LocalTerminalConnection<'service> {
                     ),
                 );
             }
+            ClientMessage::TerminalFile(request) => {
+                let request_id = request.request_id().clone();
+                let outcome = super::file_transfer::execute(
+                    self.service,
+                    self.viewers
+                        .iter()
+                        .flatten()
+                        .find(|viewer| &viewer.attachment_id == request.attachment_id())
+                        .map(|viewer| super::file_transfer::ChunkViewer {
+                            handle: &viewer.handle,
+                            target: viewer.target,
+                            cleanup: viewer.cleanup,
+                        }),
+                    request,
+                );
+                return super::file_transfer::result(&request_id, outcome);
+            }
             request => request,
         };
         let ClientMessage::TerminalViewer(request) = request else {

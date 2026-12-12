@@ -12,6 +12,12 @@ export interface ProjectedTerminalPasteRoute {
 	readonly copiedFilePaths: boolean;
 	/** The key an image alone sends: the one the Agent in the terminal pastes a clipboard image on. */
 	readonly imageKey: ProjectedTerminalImagePasteKey;
+	/**
+	 * Whether copied and dropped files, and an image pasted alone, are sent to the machine the
+	 * terminal runs on and the paths there typed: a terminal on another machine whose Session
+	 * stores them there.
+	 */
+	readonly transferFiles: boolean;
 }
 
 /**

@@ -125,15 +125,18 @@ with authoritative Ghostty mode while holding the terminal lock and encodes only
 a mismatch rejects the paste without queue admission or automatic replay so a new paste can be
 inspected against current state.
 When an admitted clipboard event carries files and the host supplies `copiedFileText`, the adapter
-asks the host for their paths while the event is dispatched and pastes them through the same path,
-as a file drop does; a host supplies it only where the terminal's program can open those paths.
-When the files have no path on disk, as a picture copied from a page has none, the clipboard
-content decides instead. Plain text remains authoritative when both text and image items are
-present. When an admitted clipboard event has no plain text but contains an image item, the adapter
-leaves the system clipboard untouched and emits exactly one synthetic press/release pair of the
-host's `imagePasteKey`, Control+V without one, so that the foreground Agent reads the image itself.
-The adapter reads no image bytes, creates no file, and detects no Agent; the host chooses the key
-for the Agent it observes.
+hands the host the event's files while the event is dispatched, the only time they can be read,
+and pastes the text the host returns through the same path, as a file drop does: their paths, or
+where the host stored copies of them for a terminal on another machine. When the host has no text
+for them, as for a picture copied from a page, which has no path on disk, the clipboard content
+decides instead. Plain text remains authoritative when both text and image items are present. When
+an admitted clipboard event has no plain text but contains an image item, the host's `imagePaste`
+receives the event's image files and decides: by default, and when it answers with a key, the
+adapter leaves the system clipboard untouched and emits exactly one synthetic press/release pair
+of that key, Control+V without a host, so that the foreground Agent reads the image itself; when it
+answers with text, the adapter pastes that text once it settles. Text the host returns later pastes
+where the cursor is then, behind anything typed meanwhile. The adapter reads no file or image
+bytes, creates no file, and detects no Agent; the host chooses the key for the Agent it observes.
 
 The adapter tracks admitted desired ownership separately from ownership already published to the
 Host. Physical key presses and pointer buttons are persistent ownership; synthetic
@@ -687,8 +690,9 @@ input.
 
 Plain-text drops follow the same sanitization, review, ordering, and Host input path as paste. A
 file drop is accepted only when the host supplies `droppedFileText`, because only the host can read
-a dropped file's path: the terminal takes focus, asks for the drop's text, and pastes it through the
-same path. The package itself reads no path and receives no filesystem authority.
+a dropped file's path or store a copy of it: the terminal takes focus, hands the host the drop's
+files, and pastes the text it returns through the same path. The package itself reads no path and
+receives no filesystem or network authority.
 
 The off-screen accessibility mirror is a labeled `list` whose direct `listitem` rows preserve spaces, grapheme-to-column mappings, and absolute `aria-posinset`/`aria-setsize` positions. It labels rows and the cursor with caller-provided localized text. A separate polite status region announces only changed visible output, including localized deletion announcements. Retained-history inspection disables live updates without replacing the live-output baseline, so returning to the bottom announces only output changed since the last live frame.
 

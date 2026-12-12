@@ -28,6 +28,7 @@
 				{ "name": "prompt-gated-input", "addedIn": "0.1.0" },
 				{ "name": "reconnect", "addedIn": "0.1.0-beta.23" },
 				{ "name": "stream-outcome-unknown", "addedIn": "0.1.0-beta.14" },
+				{ "name": "terminal-file-transfer", "addedIn": "0.1.0-beta.32" },
 				{ "name": "terminal-focus", "addedIn": "0.1.0-beta.28" },
 				{ "name": "terminal-limit-reached", "addedIn": "0.1.0-beta.20" },
 				{ "name": "terminal-runtime", "addedIn": "0.1.0-beta.14" },
@@ -154,6 +155,9 @@
 		{
 			"path": "schemas/client-server/v1/client-server-conformance-v1.json",
 			"sha256": "aef9bfbe3b375efe0f3791510740aa8867183bd2274bd542ab203268ebd337c9"
+		},
+		{
+			"path": "schemas/client-server/v1/client-server-file-transfer-v1.json"
 		},
 		{
 			"path": "schemas/connection/v1/fixtures/admission.json",

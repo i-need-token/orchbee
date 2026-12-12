@@ -399,6 +399,15 @@ export type ProjectedPasteSource = 'api' | 'beforeinput' | 'clipboard' | 'drop';
  */
 export type ProjectedTerminalImagePasteKey = 'alt+v' | 'control+v';
 
+/**
+ * What an image-only paste does: send the key the foreground Agent pastes a clipboard image on, or
+ * type the host's text for the images, such as where it stored them on the terminal's machine, once
+ * it settles; null or empty types nothing.
+ */
+export type ProjectedTerminalImagePaste =
+	| { readonly key: ProjectedTerminalImagePasteKey; readonly kind: 'key' }
+	| { readonly kind: 'text'; readonly text: Promise<string | null> };
+
 export interface ProjectedTerminalInputCapability {
 	readonly attachmentId: AttachmentId;
 	readonly capabilityRevision: CanonicalUint64Text;
@@ -466,26 +475,27 @@ export interface ProjectedTerminalOptions {
 	/** Attachment authority stamped onto every Host-bound input record. */
 	readonly capabilityRevision?: CanonicalUint64Text;
 	/**
-	 * The text a paste of files copied in a file manager types, their paths, read after the paste;
-	 * null or empty when they have none. Without it such a paste keeps what the clipboard holds
-	 * besides the files: only the host can read where they are and knows whether the terminal's
-	 * program can open them there.
+	 * The text a paste of files copied in a file manager types, given the files the paste carries and
+	 * asked as it arrives: their paths, or where the host stored copies of them; null or empty when
+	 * they have none. Without it such a paste keeps what the clipboard holds besides the files: only
+	 * the host can read where they are and knows whether the terminal's program can open them there.
 	 */
-	readonly copiedFileText?: () => Promise<string | null>;
+	readonly copiedFileText?: (files: readonly File[]) => Promise<string | null>;
 	/** Copy a completed pointer or semantic-output selection, matching the legacy surface. */
 	readonly copyOnSelect?: boolean;
 	readonly creationId: CreationId;
 	/**
-	 * The text a drop of files pastes, read after the drop, or null when it has none. Without it the
-	 * terminal takes no file drops: only the host can read a dropped file's path.
+	 * The text a drop of files pastes, given the files it carries and asked as it arrives, or null
+	 * when it has none. Without it the terminal takes no file drops: only the host can read a dropped
+	 * file's path or store a copy of it.
 	 */
-	readonly droppedFileText?: () => Promise<string | null>;
+	readonly droppedFileText?: (files: readonly File[]) => Promise<string | null>;
 	readonly hostEpoch: HostEpoch;
 	/**
-	 * The chord an image-only paste sends, read at each paste: the key the foreground Agent pastes a
-	 * clipboard image on. Without it the paste sends Control+V.
+	 * What an image-only paste does, given its images and asked as it arrives. Without it the paste
+	 * sends Control+V.
 	 */
-	readonly imagePasteKey?: () => ProjectedTerminalImagePasteKey;
+	readonly imagePaste?: (images: readonly File[]) => ProjectedTerminalImagePaste;
 	readonly inputConfiguration?: TerminalInputConfiguration;
 	readonly inputEnabled?: boolean;
 	readonly labels: ProjectedTerminalLabels;
@@ -6401,15 +6411,16 @@ export class ProjectedTerminal {
 		const text = clipboardData?.getData('text/plain') ?? '';
 		const image = clipboardContainsImage(clipboardData);
 		// Files a file manager copied paste as their paths, as a drop of them does. The host reads where
-		// they are only after this event, so it is asked now, before the event returns; a copy that
-		// names no file on disk, such as a picture copied from a page, keeps the clipboard's own text or
-		// image.
+		// they are only after this event, and the event's files are readable only while it runs, so it
+		// is asked now, before the event returns; a copy that names no file on disk, such as a picture
+		// copied from a page, keeps the clipboard's own text or image.
 		const copiedFileText = this.#options.copiedFileText;
 		if (copiedFileText !== undefined && clipboardData !== null && clipboardData.files.length > 0) {
-			this.#observeDomPaste(this.#pasteCopiedFiles(copiedFileText(), text, image));
+			const files = Array.from(clipboardData.files);
+			this.#observeDomPaste(this.#pasteCopiedFiles(copiedFileText(files), text, image, files));
 			return;
 		}
-		this.#pasteClipboardContent(text, image);
+		this.#pasteClipboardContent(text, image, () => Array.from(clipboardData?.files ?? []));
 	};
 
 	/** Types the paths of copied files, or what the clipboard holds besides them when they have none. */
@@ -6417,23 +6428,22 @@ export class ProjectedTerminal {
 		paths: Promise<string | null>,
 		text: string,
 		image: boolean,
+		files: readonly File[],
 	): Promise<ProjectedPasteResult | null> {
 		const pathText = await paths;
 		if (pathText !== null && pathText !== '') return await this.paste(pathText, 'clipboard');
-		if (this.#canAdmitInput()) this.#pasteClipboardContent(text, image);
+		if (this.#canAdmitInput()) this.#pasteClipboardContent(text, image, () => files);
 		return null;
 	}
 
 	/**
-	 * Pastes the clipboard's plain text, which wins over an image beside it. An image alone is left on
-	 * the clipboard: one press of the foreground Agent's image key has the Agent read it.
+	 * Pastes the clipboard's plain text, which wins over an image beside it. An image alone does what
+	 * the host says: by default it is left on the clipboard, and one press of the foreground Agent's
+	 * image key has the Agent read it.
 	 */
-	#pasteClipboardContent(text: string, image: boolean): void {
+	#pasteClipboardContent(text: string, image: boolean, files: () => readonly File[]): void {
 		if (!text) {
-			if (image) {
-				const alt = this.#options.imagePasteKey?.() === 'alt+v';
-				this.#sendSyntheticKey('KeyV', { ...emptyModifiers(), alt, control: !alt }, 'v', 0x76);
-			}
+			if (image) this.#pasteImage(files);
 			return;
 		}
 		const decision = observeTerminalPaste(
@@ -6453,6 +6463,31 @@ export class ProjectedTerminal {
 		});
 	}
 
+	#pasteImage(files: () => readonly File[]): void {
+		const imagePaste = this.#options.imagePaste;
+		const action: ProjectedTerminalImagePaste =
+			imagePaste === undefined
+				? { key: 'control+v', kind: 'key' }
+				: imagePaste(files().filter((file) => file.type.toLowerCase().startsWith('image/')));
+		if (action.kind === 'text') {
+			// Typing goes on meanwhile: the text pastes where the cursor is once it arrives.
+			this.#observeDomPaste(this.#pasteHostText(action.text, 'clipboard'));
+			return;
+		}
+		const alt = action.key === 'alt+v';
+		this.#sendSyntheticKey('KeyV', { ...emptyModifiers(), alt, control: !alt }, 'v', 0x76);
+	}
+
+	/** Pastes the host's text for files once it arrives, or nothing when it has none. */
+	async #pasteHostText(
+		text: Promise<string | null>,
+		source: ProjectedPasteSource,
+	): Promise<ProjectedPasteResult | null> {
+		const resolved = await text;
+		if (resolved === null || resolved === '') return null;
+		return await this.paste(resolved, source);
+	}
+
 	readonly #handleDragOver = (event: DragEvent): void => {
 		if (!this.#canAdmitInput()) return;
 		const transfer = event.dataTransfer;
@@ -6466,11 +6501,15 @@ export class ProjectedTerminal {
 		if (!this.#canAdmitInput()) return;
 		const transfer = event.dataTransfer;
 		if (transfer === null) return;
-		if (this.#supportsFileDrop(transfer)) {
+		const droppedFileText = this.#options.droppedFileText;
+		if (droppedFileText !== undefined && this.#supportsFileDrop(transfer)) {
 			event.preventDefault();
 			event.stopPropagation();
 			this.focus();
-			this.#observeDomPaste(this.#pasteDroppedFiles());
+			// The drop's files are readable only while its event runs.
+			this.#observeDomPaste(
+				this.#pasteHostText(droppedFileText(Array.from(transfer.files)), 'drop'),
+			);
 			return;
 		}
 		if (!this.#supportsPlainTextDrop(transfer)) return;
@@ -6478,13 +6517,6 @@ export class ProjectedTerminal {
 		event.stopPropagation();
 		this.#observeDomPaste(this.paste(transfer.getData('text/plain'), 'drop'));
 	};
-
-	/** Pastes a drop of files as the host's text for it: their paths, as its own terminal types them. */
-	async #pasteDroppedFiles(): Promise<ProjectedPasteResult | null> {
-		const text = await this.#options.droppedFileText?.();
-		if (text === undefined || text === null || text === '') return null;
-		return await this.paste(text, 'drop');
-	}
 
 	#observeDomPaste(result: Promise<ProjectedPasteResult | null>): void {
 		void result.catch((error) => this.#errorEmitter.fire({ error, operation: 'command' }));

@@ -409,7 +409,8 @@ impl SessionCoordinator {
             | ClientMessage::TerminalCreate(..)
             | ClientMessage::TerminalViewer(..)
             | ClientMessage::TerminalSend(..)
-            | ClientMessage::TerminalLaunchRead(..) => false,
+            | ClientMessage::TerminalLaunchRead(..)
+            | ClientMessage::TerminalFile(..) => false,
         };
         self.terminals
             .prepare(start_fenced, request, worker, expiry, capture)

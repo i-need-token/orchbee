@@ -215,6 +215,12 @@ pub const UNBOUNDED_CHILD_TERMINALS: &str = "unbounded-child-terminals";
 /// that lists it.
 pub const TERMINAL_FOCUS: &str = "terminal-focus";
 
+/// The `client-server` capability before a Client may send `OBCF` file chunks for a terminal one of
+/// its viewers shows, which the Worker that runs that terminal stores in its machine's temporary
+/// folder and answers with the stored path. A Client whose Server lacks it pastes into a terminal
+/// on another machine as its own release did.
+pub const TERMINAL_FILE_TRANSFER: &str = "terminal-file-transfer";
+
 /// The `client-server` capability of a Client that copes with its Server being replaced, by coming
 /// back on its own or by ending with its lost-connection outcome. A Server restart waits while a
 /// connected Client lacks it, and a held Server refuses such a Client's connection as stopping, so
@@ -375,6 +381,7 @@ impl ConnectionKind {
                 PROMPT_GATED_INPUT,
                 RECONNECT,
                 STREAM_OUTCOME_UNKNOWN,
+                TERMINAL_FILE_TRANSFER,
                 TERMINAL_FOCUS,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
@@ -437,6 +444,7 @@ impl ConnectionKind {
                 PROMPT_GATED_INPUT,
                 RECONNECT,
                 STREAM_OUTCOME_UNKNOWN,
+                TERMINAL_FILE_TRANSFER,
                 TERMINAL_FOCUS,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,

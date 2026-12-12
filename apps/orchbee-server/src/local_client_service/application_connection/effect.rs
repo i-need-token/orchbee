@@ -31,7 +31,8 @@ pub(super) fn terminal(request: &ClientMessage) -> Effect {
     match request {
         ClientMessage::TerminalCreate(_)
         | ClientMessage::TerminalStart(_)
-        | ClientMessage::TerminalSend(_) => RuntimeIntent,
+        | ClientMessage::TerminalSend(_)
+        | ClientMessage::TerminalFile(_) => RuntimeIntent,
         ClientMessage::TerminalLaunchRead(_) => Read,
         ClientMessage::TerminalControl(request) => match request.action() {
             TerminalControlAction::Observe { .. } => Read,

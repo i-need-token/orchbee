@@ -263,6 +263,13 @@ enum DecodedServerMessage {
         request_id: RequestId,
         outcome: DecodedTerminalLaunchReadOutcome,
     },
+    #[serde(rename = "terminal.file.result")]
+    File {
+        #[serde(rename = "protocolVersion")]
+        _protocol_version: ProtocolVersion,
+        request_id: RequestId,
+        outcome: crate::TerminalFileOutcome,
+    },
 }
 
 /// The launch fact decodes into a checked intermediate shape: `createOutcome`
@@ -348,6 +355,12 @@ enum EncodedServerMessage<'a> {
         protocol_version: ProtocolVersion,
         request_id: &'a RequestId,
         outcome: &'a crate::TerminalLaunchReadOutcome,
+    },
+    #[serde(rename = "terminal.file.result")]
+    File {
+        protocol_version: ProtocolVersion,
+        request_id: &'a RequestId,
+        outcome: &'a crate::TerminalFileOutcome,
     },
 }
 
@@ -441,6 +454,9 @@ pub(crate) fn encode_client_payload(message: &ClientMessage) -> Result<Vec<u8>, 
         },
         ClientMessage::TerminalSend(_) => {
             unreachable!("send requests ride the dedicated OBSN record frame")
+        }
+        ClientMessage::TerminalFile(_) => {
+            unreachable!("file chunks ride the dedicated OBCF record frame")
         }
         ClientMessage::TerminalLaunchRead(request) => EncodedClientMessage::LaunchRead {
             protocol_version: ProtocolVersion,
@@ -538,6 +554,11 @@ pub(crate) fn decode_server_payload(payload: &[u8]) -> Result<ServerMessage, Pro
                 request_id, outcome,
             ))
         }
+        DecodedServerMessage::File {
+            _protocol_version: _,
+            request_id,
+            outcome,
+        } => ServerMessage::TerminalFileResult(crate::TerminalFileResult::new(request_id, outcome)),
     })
 }
 
@@ -592,6 +613,11 @@ pub(crate) fn encode_server_payload(message: &ServerMessage) -> Result<Vec<u8>, 
                 outcome: &result.outcome,
             }
         }
+        ServerMessage::TerminalFileResult(result) => EncodedServerMessage::File {
+            protocol_version: ProtocolVersion,
+            request_id: &result.request_id,
+            outcome: &result.outcome,
+        },
     };
     serde_json::to_vec(&encoded).map_err(|_error| ProtocolError::InvalidPayload)
 }

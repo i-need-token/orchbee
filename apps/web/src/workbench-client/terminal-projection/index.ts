@@ -1,4 +1,5 @@
 export type {
+	ProjectedTerminalFileTransfer,
 	ProjectedTerminalTakeControlOutcome,
 	ProjectedTerminalTransport,
 	TerminalProjection,

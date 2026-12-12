@@ -430,7 +430,9 @@ and the window then switches by itself.
   (`webUtils.getPathForFile`), so it listens for the drop before the page does and posts the text to
   its own window, which the terminal that took the drop pastes. The preload formats the text for its
   own platform with `@orchbee/terminal/dropped-paths`, as the platform's own terminal pastes a drop.
-  A served Web Client takes no file drops.
+  A terminal on another machine gets copies of the files instead where its Session stores them, as
+  [Terminal paste routing](../web/docs/keyboard-shortcuts.md#terminal-paste-routing) describes. A
+  served Web Client takes no file drops.
 - The window's place, restored and recorded as [Window lifecycle](docs/window-lifecycle.md)
   describes.
 - On Windows, the notification-area icon, from start until quit. Its image is the Orchbee mark

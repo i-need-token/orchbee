@@ -17,7 +17,8 @@ type ServerSessionAction =
 	| 'follow-update-phases'
 	| 'open-file-sessions'
 	| 'release-machines'
-	| 'report-client-kind';
+	| 'report-client-kind'
+	| 'transfer-terminal-files';
 
 /** Every capability this build's `client-server` offer lists, with the window actions that need it. */
 const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] = [
@@ -46,6 +47,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['machine-release', ['release-machines']],
 	// Only the TUI's start in the focused Panel needs it, which the window lacks.
 	['prompt-gated-input', []],
+	// A paste or drop of files into a terminal on another machine sends copies there only where it
+	// is listed; elsewhere it types this computer's paths, and an image alone sends the image key.
+	['terminal-file-transfer', ['transfer-terminal-files']],
 	// The terminal surface follows the Session's terminal-runtime read only where it is listed.
 	['terminal-runtime', ['follow-terminal-runtime']],
 	['update-check', ['check-for-updates']],

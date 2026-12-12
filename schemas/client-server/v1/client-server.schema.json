@@ -36,6 +36,9 @@
 		},
 		{
 			"$ref": "#/$defs/terminalLaunchReadResult"
+		},
+		{
+			"$ref": "#/$defs/terminalFileResult"
 		}
 	],
 	"$defs": {
@@ -2339,6 +2342,111 @@
 				},
 				"outcome": {
 					"$ref": "#/$defs/launchReadOutcome"
+				}
+			}
+		},
+		"fileTransferUnavailableReason": {
+			"enum": ["server-busy", "terminal-runtime-unavailable"]
+		},
+		"fileTransferOutcome": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "accepted"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "path", "pathStyle"],
+					"properties": {
+						"kind": {
+							"const": "stored"
+						},
+						"path": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 4096,
+							"pattern": "^[^\\u0000]+$",
+							"$comment": "The authoritative 4096 limit is UTF-8 encoded bytes; schema maxLength is an additional necessary code-point bound."
+						},
+						"pathStyle": {
+							"enum": ["posix", "windows"]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "reason"],
+					"properties": {
+						"kind": {
+							"const": "rejected"
+						},
+						"reason": {
+							"enum": ["viewer-unavailable", "out-of-order"]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "reason"],
+					"properties": {
+						"kind": {
+							"const": "failed"
+						},
+						"reason": {
+							"enum": ["no-space", "not-written"]
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "reason"],
+					"properties": {
+						"kind": {
+							"const": "unavailable"
+						},
+						"reason": {
+							"$ref": "#/$defs/fileTransferUnavailableReason"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "outcome-unknown"
+						}
+					}
+				}
+			]
+		},
+		"terminalFileResult": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "outcome"],
+			"properties": {
+				"kind": {
+					"const": "terminal.file.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"outcome": {
+					"$ref": "#/$defs/fileTransferOutcome"
 				}
 			}
 		},

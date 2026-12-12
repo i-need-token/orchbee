@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
+	type ClientServerFileRecord,
 	type ClientServerRequest,
 	decodeClientServerResponse,
+	encodeClientServerFile,
 	encodeClientServerPaste,
 	encodeClientServerRequest,
 } from '../client-server-carrier';
@@ -15,6 +17,7 @@ const BOUND_RESULTS = new Set([
 	'terminal.create.result',
 	'terminal.viewer.result',
 	'terminal.control.result',
+	'terminal.file.result',
 ]);
 const messageSchema = z.looseObject({
 	boundary: z.string().optional(),
@@ -22,19 +25,24 @@ const messageSchema = z.looseObject({
 	name: z.string(),
 	payload: z.string(),
 });
-const corpus = z
-	.looseObject({ invalidMessages: z.array(messageSchema), validMessages: z.array(messageSchema) })
-	.parse(
-		JSON.parse(
-			await readFile(
-				new URL(
-					'../../../../../../schemas/client-server/v1/client-server-conformance-v1.json',
-					import.meta.url,
-				),
-				'utf8',
-			),
+const corpusSchema = z.looseObject({
+	invalidMessages: z.array(messageSchema),
+	validMessages: z.array(messageSchema),
+});
+const readCorpus = async (name: string): Promise<unknown> =>
+	JSON.parse(
+		await readFile(
+			new URL(`../../../../../../schemas/client-server/v1/${name}`, import.meta.url),
+			'utf8',
 		),
 	);
+const corpus = corpusSchema.parse(await readCorpus('client-server-conformance-v1.json'));
+// Released corpora never change, so the file transfer that came later has a corpus of its own.
+const fileTransferCorpus = corpusSchema
+	.extend({
+		validFileRecords: z.array(z.strictObject({ frameHex: z.string(), name: z.string() })),
+	})
+	.parse(await readCorpus('client-server-file-transfer-v1.json'));
 const schema: unknown = JSON.parse(
 	await readFile(
 		new URL(
@@ -90,10 +98,10 @@ const selectionCommand = {
 };
 
 describe('Client-Server carrier binding', () => {
-	const valid = corpus.validMessages.filter(
+	const valid = [...corpus.validMessages, ...fileTransferCorpus.validMessages].filter(
 		(message) => message.direction === 'server-to-client' && boundResult(message.payload),
 	);
-	const invalid = corpus.invalidMessages.filter(
+	const invalid = [...corpus.invalidMessages, ...fileTransferCorpus.invalidMessages].filter(
 		(message) =>
 			message.boundary === 'schema' &&
 			message.direction === 'server-to-client' &&
@@ -285,6 +293,29 @@ describe('Client-Server carrier binding', () => {
 			`4f424351000100000000003a${'c'.repeat(32)}${'a'.repeat(32)}${'b'.repeat(32)}00000000000000070102`,
 		);
 	});
+
+	// The fields are read back by the record's layout, so the encoder must reproduce the corpus bytes.
+	it.each(fileTransferCorpus.validFileRecords)(
+		'encodes the file record $name as the corpus lays it out',
+		({ frameHex }) => {
+			const frame = Buffer.from(frameHex, 'hex');
+			const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+			const identity = (offset: number) => frame.subarray(offset, offset + 16).toString('hex');
+			const nameEnd = 78 + view.getUint16(76);
+			const mediaEnd = nameEnd + 1 + view.getUint8(nameEnd);
+			const record: ClientServerFileRecord = {
+				attachmentId: identity(28),
+				content: frame.subarray(mediaEnd),
+				mediaType: frame.subarray(nameEnd + 1, mediaEnd).toString('latin1'),
+				name: frame.subarray(78, nameEnd).toString('utf8'),
+				offset: Number(view.getBigUint64(60)),
+				requestId: identity(12),
+				size: Number(view.getBigUint64(68)),
+				transferId: identity(44),
+			};
+			expect(Buffer.from(encodeClientServerFile(record)).toString('hex')).toBe(frameHex);
+		},
+	);
 
 	it('decodes a Host record and refuses an unknown one', () => {
 		const hostRecord = new Uint8Array(64).fill(9);

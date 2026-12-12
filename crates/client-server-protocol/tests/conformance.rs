@@ -6,7 +6,7 @@ use orchbee_client_server_protocol::{
     MAXIMUM_FRAME_PAYLOAD_BYTES, MAXIMUM_WORKING_DIRECTORY_BYTES, ProtocolError, ServerMessage,
     StartFailureReason, StartMode, StartOutcome, StartRejectedReason, StartTransition,
     StartUnavailableReason, WorkerConstraint, decode_client_frame, decode_server_frame,
-    encode_client_frame, encode_server_frame,
+    encode_client_frame, encode_server_frame, read_client_message,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -14,6 +14,9 @@ use serde_json::Value;
 const SCHEMA: &str = include_str!("../../../schemas/client-server/v1/client-server.schema.json");
 const CORPUS: &str =
     include_str!("../../../schemas/client-server/v1/client-server-conformance-v1.json");
+/// Released corpora never change, so the file transfer that came later has a corpus of its own.
+const FILE_TRANSFER_CORPUS: &str =
+    include_str!("../../../schemas/client-server/v1/client-server-file-transfer-v1.json");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -28,6 +31,20 @@ struct Corpus {
     forbidden_client_fields: Vec<ForbiddenFieldFixture>,
     valid_send_records: Vec<SendRecordFixture>,
     invalid_send_records: Vec<SendRecordFixture>,
+    #[serde(skip)]
+    valid_file_records: Vec<SendRecordFixture>,
+    #[serde(skip)]
+    invalid_file_records: Vec<SendRecordFixture>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FileTransferCorpus {
+    contract_version: u8,
+    valid_messages: Vec<MessageFixture>,
+    invalid_messages: Vec<InvalidFixture>,
+    valid_file_records: Vec<SendRecordFixture>,
+    invalid_file_records: Vec<SendRecordFixture>,
 }
 
 #[derive(Deserialize)]
@@ -83,6 +100,47 @@ fn binary_send_corpus_is_canonical_directional_and_rejects_invalid_records()
             "duplicate binary fixture {}",
             fixture.name
         );
+        assert!(
+            decode_client_frame(&binary_frame(fixture)?).is_err(),
+            "{}",
+            fixture.name
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn binary_file_corpus_is_canonical_directional_and_rejects_invalid_records()
+-> Result<(), Box<dyn std::error::Error>> {
+    let corpus = read_corpus()?;
+    let mut names = BTreeSet::new();
+    for fixture in &corpus.valid_file_records {
+        assert!(names.insert(&fixture.name), "duplicate {}", fixture.name);
+        let frame = binary_frame(fixture)?;
+        let message = decode_client_frame(&frame)?;
+        assert!(
+            matches!(message, ClientMessage::TerminalFile(_)),
+            "{}",
+            fixture.name
+        );
+        assert_eq!(encode_client_frame(&message)?, frame, "{}", fixture.name);
+        assert_eq!(
+            read_client_message(&mut frame.as_slice())?,
+            message,
+            "{}",
+            fixture.name
+        );
+        assert!(decode_server_frame(&frame).is_err(), "{}", fixture.name);
+        for end in 0..frame.len() {
+            assert!(
+                decode_client_frame(&frame[..end]).is_err(),
+                "truncated {} at {end}",
+                fixture.name
+            );
+        }
+    }
+    for fixture in &corpus.invalid_file_records {
+        assert!(names.insert(&fixture.name), "duplicate {}", fixture.name);
         assert!(
             decode_client_frame(&binary_frame(fixture)?).is_err(),
             "{}",
@@ -183,7 +241,7 @@ fn schema_and_corpus_are_well_formed_and_every_canonical_message_round_trips()
             .pointer("/oneOf")
             .and_then(Value::as_array)
             .map(Vec::len),
-        Some(11)
+        Some(12)
     );
     assert!(jsonschema::draft202012::meta::is_valid(&schema));
     let schema_validator = jsonschema::draft202012::new(&schema)?;
@@ -243,7 +301,11 @@ fn canonical_corpus_reaches_every_closed_message_and_result_variant()
         record_coverage(&decoded, &mut reached);
     }
 
-    for fixture in &corpus.valid_send_records {
+    for fixture in corpus
+        .valid_send_records
+        .iter()
+        .chain(&corpus.valid_file_records)
+    {
         record_coverage(
             &DecodedMessage::Client(decode_client_frame(&binary_frame(fixture)?)?),
             &mut reached,
@@ -386,6 +448,18 @@ fn canonical_corpus_reaches_every_closed_message_and_result_variant()
         "launch-state-unknown",
         "launch-state-unavailable",
         "launch-state-not-tracked",
+        "file-chunk-partial",
+        "file-chunk-completing",
+        "file-accepted",
+        "file-stored-posix",
+        "file-stored-windows",
+        "file-rejected-viewer-unavailable",
+        "file-rejected-out-of-order",
+        "file-failed-no-space",
+        "file-failed-not-written",
+        "file-unavailable-server-busy",
+        "file-unavailable-terminal-runtime-unavailable",
+        "file-outcome-unknown",
     ]);
     assert_eq!(reached, expected);
     Ok(())
@@ -614,9 +688,19 @@ fn decoded_path_and_geometry_boundaries_match_the_language_neutral_contract()
 
 fn read_corpus() -> Result<Corpus, serde_json::Error> {
     let mut corpus: Corpus = serde_json::from_str(CORPUS)?;
+    let mut file_transfer: FileTransferCorpus = serde_json::from_str(FILE_TRANSFER_CORPUS)?;
+    assert_eq!(file_transfer.contract_version, corpus.contract_version);
     corpus
         .valid_messages
         .append(&mut corpus.control_observation_messages);
+    corpus
+        .valid_messages
+        .append(&mut file_transfer.valid_messages);
+    corpus
+        .invalid_messages
+        .append(&mut file_transfer.invalid_messages);
+    corpus.valid_file_records = file_transfer.valid_file_records;
+    corpus.invalid_file_records = file_transfer.invalid_file_records;
     Ok(corpus)
 }
 
@@ -982,6 +1066,52 @@ fn record_coverage(message: &DecodedMessage, reached: &mut BTreeSet<&'static str
                     reached.insert("launch-read-unavailable-server-busy");
                 }
             }
+        }
+        DecodedMessage::Client(ClientMessage::TerminalFile(request)) => {
+            reached.insert(
+                if request.offset() + request.content().len() as u64 == request.size() {
+                    "file-chunk-completing"
+                } else {
+                    "file-chunk-partial"
+                },
+            );
+        }
+        DecodedMessage::Server(ServerMessage::TerminalFileResult(result)) => {
+            use orchbee_client_server_protocol::{
+                FilePathStyle, TerminalFileFailedReason as Failed, TerminalFileOutcome as Outcome,
+                TerminalFileRejectedReason as Rejected,
+                TerminalFileUnavailableReason as Unavailable,
+            };
+            reached.insert(match result.outcome() {
+                Outcome::Accepted {} => "file-accepted",
+                Outcome::Stored {
+                    path_style: FilePathStyle::Posix,
+                    ..
+                } => "file-stored-posix",
+                Outcome::Stored {
+                    path_style: FilePathStyle::Windows,
+                    ..
+                } => "file-stored-windows",
+                Outcome::Rejected {
+                    reason: Rejected::ViewerUnavailable,
+                } => "file-rejected-viewer-unavailable",
+                Outcome::Rejected {
+                    reason: Rejected::OutOfOrder,
+                } => "file-rejected-out-of-order",
+                Outcome::Failed {
+                    reason: Failed::NoSpace,
+                } => "file-failed-no-space",
+                Outcome::Failed {
+                    reason: Failed::NotWritten,
+                } => "file-failed-not-written",
+                Outcome::Unavailable {
+                    reason: Unavailable::ServerBusy,
+                } => "file-unavailable-server-busy",
+                Outcome::Unavailable {
+                    reason: Unavailable::TerminalRuntimeUnavailable,
+                } => "file-unavailable-terminal-runtime-unavailable",
+                Outcome::OutcomeUnknown {} => "file-outcome-unknown",
+            });
         }
     }
 }

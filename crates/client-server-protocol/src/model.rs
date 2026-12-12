@@ -175,6 +175,7 @@ pub enum ClientMessage {
     TerminalViewer(crate::TerminalViewerRequest),
     TerminalSend(crate::TerminalSendRequest),
     TerminalLaunchRead(crate::TerminalLaunchReadRequest),
+    TerminalFile(crate::TerminalFileRequest),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -340,6 +341,7 @@ pub enum ServerMessage {
     TerminalViewerResult(crate::TerminalViewerResult),
     TerminalSendResult(crate::TerminalSendResult),
     TerminalLaunchReadResult(crate::TerminalLaunchReadResult),
+    TerminalFileResult(crate::TerminalFileResult),
 }
 
 #[cfg(test)]

@@ -6,6 +6,14 @@ type ProjectedTerminalClipboardReadResult =
 	| { readonly code: string; readonly kind: 'failed'; readonly retryable: boolean }
 	| { readonly kind: 'cancelled' };
 
+/** Where the files of one drop or paste are on this computer. */
+interface ProjectedTerminalFileDrop {
+	/** Each file's path in the event's order; empty for one that is nowhere on disk. */
+	readonly paths: readonly string[];
+	/** The paths as a terminal here types them; empty for none. */
+	readonly text: string;
+}
+
 export interface ProjectedTerminalPlatformEffects {
 	readonly isClipboardWriteAvailable?: () => boolean;
 	readonly playBellSound?: (event: WorkbenchTerminalBellEffect) => void;
@@ -14,10 +22,11 @@ export interface ProjectedTerminalPlatformEffects {
 		target: string,
 	) => ProjectedTerminalSideEffectResult | Promise<ProjectedTerminalSideEffectResult>;
 	/**
-	 * The text a drop or a paste of files types, their paths, read after the event; null when it has
-	 * none. Only Desktop supplies it, so elsewhere a terminal takes no file drops and pastes no paths.
+	 * Where the files of a drop or a paste are on this computer, asked as the event arrives and read
+	 * after it; null when it carried none. Only Desktop supplies it, so elsewhere a terminal takes no
+	 * file drops and pastes no paths.
 	 */
-	readonly takeDroppedFileText?: () => Promise<string | null>;
+	readonly takeFileDrop?: () => Promise<ProjectedTerminalFileDrop | null>;
 	readonly readClipboardText?: () =>
 		| ProjectedTerminalClipboardReadResult
 		| Promise<ProjectedTerminalClipboardReadResult>;

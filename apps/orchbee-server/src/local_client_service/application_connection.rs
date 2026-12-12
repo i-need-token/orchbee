@@ -11,8 +11,8 @@ use orchbee_agent_observation_protocol::{
     AGENT_MAGIC, AgentRequest, AgentResult, AgentWireError, read_agent_request, write_agent_result,
 };
 use orchbee_client_server_protocol::{
-    ClientMessage, FRAME_MAGIC, PASTE_RECORD_MAGIC, ReadMessageError, SEND_RECORD_MAGIC,
-    ServerMessage, WriteMessageError, read_client_message, write_server_message,
+    ClientMessage, FILE_RECORD_MAGIC, FRAME_MAGIC, PASTE_RECORD_MAGIC, ReadMessageError,
+    SEND_RECORD_MAGIC, ServerMessage, WriteMessageError, read_client_message, write_server_message,
 };
 use orchbee_workbench_protocol::{
     MultiplexLaneId, WORKBENCH_MAGIC, WorkbenchRequest, WorkbenchWireError, read_workbench_request,
@@ -90,24 +90,26 @@ impl ApplicationRequest {
             .get(..4)
             .ok_or(ApplicationConnectionError::UnknownProtocol)?;
         let mut reader = Cursor::new(bytes);
-        let kind =
-            if prefix == FRAME_MAGIC || prefix == PASTE_RECORD_MAGIC || prefix == SEND_RECORD_MAGIC
-            {
-                ApplicationRequestKind::Terminal(
-                    read_client_message(&mut reader).map_err(ApplicationConnectionError::Read)?,
-                )
-            } else if prefix == WORKBENCH_MAGIC {
-                ApplicationRequestKind::Workbench(
-                    read_workbench_request(&mut reader)
-                        .map_err(ApplicationConnectionError::Workbench)?,
-                )
-            } else if prefix == AGENT_MAGIC {
-                ApplicationRequestKind::Agent(
-                    read_agent_request(&mut reader).map_err(ApplicationConnectionError::Agent)?,
-                )
-            } else {
-                return Err(ApplicationConnectionError::UnknownProtocol);
-            };
+        let kind = if prefix == FRAME_MAGIC
+            || prefix == PASTE_RECORD_MAGIC
+            || prefix == SEND_RECORD_MAGIC
+            || prefix == FILE_RECORD_MAGIC
+        {
+            ApplicationRequestKind::Terminal(
+                read_client_message(&mut reader).map_err(ApplicationConnectionError::Read)?,
+            )
+        } else if prefix == WORKBENCH_MAGIC {
+            ApplicationRequestKind::Workbench(
+                read_workbench_request(&mut reader)
+                    .map_err(ApplicationConnectionError::Workbench)?,
+            )
+        } else if prefix == AGENT_MAGIC {
+            ApplicationRequestKind::Agent(
+                read_agent_request(&mut reader).map_err(ApplicationConnectionError::Agent)?,
+            )
+        } else {
+            return Err(ApplicationConnectionError::UnknownProtocol);
+        };
         if reader.position() != bytes.len() as u64 {
             return Err(ApplicationConnectionError::UnknownProtocol);
         }
@@ -441,7 +443,7 @@ where
             .read_exact(&mut prefix)
             .map_err(ApplicationConnectionError::Prefix)?;
         match prefix {
-            FRAME_MAGIC | PASTE_RECORD_MAGIC | SEND_RECORD_MAGIC => {
+            FRAME_MAGIC | PASTE_RECORD_MAGIC | SEND_RECORD_MAGIC | FILE_RECORD_MAGIC => {
                 let request = read_client_message(&mut Cursor::new(prefix).chain(&mut *stream))
                     .map_err(ApplicationConnectionError::Read)?;
                 let _permit = admitted(admit(effect::terminal(&request)))?;

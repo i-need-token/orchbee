@@ -1393,6 +1393,32 @@ supported local Linux filesystem cohort. Unit tests exercise a real directory, s
 symlink lookup, regular and missing paths, and Worker identity/generation rejection without a Host
 dependency.
 
+## Terminal file stage
+
+The integrated request loop stores the chunks of a `TerminalFileStageRequest`, the files a Client
+pastes or drops into one of this Worker's terminals; before the first Launch the request is
+declined, since no terminal is shown yet. A request naming another Worker ID or generation answers
+`WorkerUnavailable` and writes nothing. Each chunk is written on a helper thread the serving thread
+waits on for at most two seconds, as the cwd probe does; past that wait, or while two writes are
+still running, the answer is `NotWritten`.
+
+Files go to `orchbee-paste` in the system temporary folder (`$TMPDIR`, else `/tmp`, on macOS and
+Linux, where the folder also carries the account's user ID because `/tmp` is shared; `%TEMP%` on
+Windows). The folder is created private to the account; an existing one, or a link at its name,
+that another account owns or can reach is refused as `NotWritten`, never repaired. A file is
+written under `.partial-` and its transfer ID and takes its stored name only when its last chunk
+arrives: the original name's last component with every character a common shell reads specially
+replaced by `_`, a Windows device name prefixed with `_`, and the extension kept; a file without a
+name, such as a screenshot, is named `image` or `file` with the extension its media type names. A
+name already taken gets `-2` through `-99`, then part of the transfer ID; a hard link publishes it,
+so it never replaces another Worker's file. A chunk that does not continue its file where the
+stored part ends answers `OutOfOrder`, a full disk `NoSpace`.
+
+A file's first chunk also starts one cleanup of the folder on a thread that ends after one look at
+it: regular files older than seven days, and partial copies untouched for an hour, are deleted; it
+follows no link and looks at no more than 4,096 entries. Nothing else cleans the folder, and no
+process, timer or helper stays behind for it.
+
 ## Ownership
 
 The [`orchbee-local-worker-protocol`](../../crates/local-worker-protocol/README.md) crate owns the

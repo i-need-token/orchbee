@@ -100,6 +100,8 @@ pub(crate) enum WorkerOperationRequest {
     AdoptHost(orchbee_capability_node_protocol::AdoptHostRequest),
     /// One turn of a replacement's moves of terminals from older Hosts into its own.
     MoveTurn(orchbee_capability_node_protocol::TerminalMoveTurnRequest),
+    /// One chunk of a file the Worker stores on its machine for a terminal there.
+    FileStage(orchbee_capability_node_protocol::TerminalFileStageRequest),
 }
 
 #[cfg(any(windows, test))]
@@ -149,6 +151,7 @@ impl WorkerOperationRequest {
             Self::HostQuery(request) => (request.worker_id, request.worker_generation),
             Self::AdoptHost(request) => (request.key().worker_id, request.key().worker_generation),
             Self::MoveTurn(request) => (request.worker_id, request.worker_generation),
+            Self::FileStage(request) => (request.worker_id, request.worker_generation),
         }
     }
 
@@ -183,6 +186,8 @@ impl WorkerOperationRequest {
             Self::TitleChanges(_) => RequestLane::Idle,
             // A move holds every request queued behind it, so it never goes ahead of a person's.
             Self::MoveTurn(_) => RequestLane::Low,
+            // A file's chunks go behind the person's typing, which a long transfer never holds.
+            Self::FileStage(_) => RequestLane::Low,
             Self::Shutdown(_) | Self::AdoptHost(_) => RequestLane::High,
             Self::CwdValidation(_)
             | Self::Lifecycle(_)
@@ -243,6 +248,9 @@ impl WorkerOperationRequest {
             Self::HostQuery(request) => CapabilityNodeMessage::HostQueryRequest(*request),
             Self::AdoptHost(request) => CapabilityNodeMessage::AdoptHostRequest(request.clone()),
             Self::MoveTurn(request) => CapabilityNodeMessage::TerminalMoveTurnRequest(*request),
+            Self::FileStage(request) => {
+                CapabilityNodeMessage::TerminalFileStageRequest(request.clone())
+            }
         }
     }
 }
@@ -272,6 +280,7 @@ pub(crate) enum WorkerOperationResult {
     HostQuery(orchbee_capability_node_protocol::HostQueryResult),
     AdoptHost(orchbee_capability_node_protocol::AdoptHostResult),
     MoveTurn(orchbee_capability_node_protocol::TerminalMoveTurnResult),
+    FileStage(orchbee_capability_node_protocol::TerminalFileStageResult),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -2382,9 +2391,31 @@ fn validate_response(
         (_, CapabilityNodeMessage::WorkerShutdownRequest(_))
         | (_, CapabilityNodeMessage::AdoptHostRequest(_))
         | (_, CapabilityNodeMessage::TerminalMoveTurnRequest(_))
-        | (_, CapabilityNodeMessage::FilesProcessRequest(_)) => {
+        | (_, CapabilityNodeMessage::FilesProcessRequest(_))
+        | (_, CapabilityNodeMessage::TerminalFileStageRequest(_)) => {
             Err(WorkerResponseFailure::WrongDirection)
         }
+        (
+            WorkerOperationRequest::FileStage(expected),
+            CapabilityNodeMessage::TerminalFileStageResult(actual),
+        ) => {
+            if actual.request_id != expected.request_id {
+                return Err(WorkerResponseFailure::MismatchedCorrelation);
+            }
+            // Only the chunk that ends its file may name where the file is.
+            let stored = matches!(
+                actual.outcome,
+                orchbee_capability_node_protocol::TerminalFileStageOutcome::Stored { .. }
+            );
+            let accepted = actual.outcome
+                == orchbee_capability_node_protocol::TerminalFileStageOutcome::Accepted;
+            if (stored || accepted) && stored != expected.chunk.completes() {
+                return Err(WorkerResponseFailure::WrongResultKind);
+            }
+            Ok(WorkerOperationResult::FileStage(actual))
+        }
+        (_, CapabilityNodeMessage::TerminalFileStageResult(_))
+        | (WorkerOperationRequest::FileStage(_), _) => Err(WorkerResponseFailure::WrongResultKind),
         (
             WorkerOperationRequest::FilesProcess(expected),
             CapabilityNodeMessage::FilesProcessResult(actual),

@@ -62,6 +62,7 @@ import {
 	type TerminalPresentationConfigurationSource,
 } from '../../terminal-presentation';
 import type { ProjectedTerminalPasteRoute } from './agentImagePasteKey';
+import { transferredFileText } from './transferredFileText';
 import { createTerminalThemePresentationParticipant } from './createTerminalThemePresentationParticipant';
 import { showProjectedTerminalLinkAction } from './showProjectedTerminalLinkAction';
 import {
@@ -412,8 +413,10 @@ export async function startProjectedTerminalRenderer(
 		| 'connection-failure'
 		| 'copy'
 		| 'feature-failure'
+		| 'file-transfer'
 		| 'resize-failure'
 		| undefined;
+	let slowFileTransfers = 0;
 	let renderStatus: (() => string) | undefined;
 	let terminalOpened = false;
 	let bellTimer: ReturnType<typeof setTimeout> | undefined;
@@ -757,7 +760,38 @@ export async function startProjectedTerminalRenderer(
 		selectedText: (text: string) =>
 			intl.formatMessage(projectedTerminalMessages.accessibilitySelection, { text }),
 	};
-	const takeDroppedFileText = platformEffects.takeDroppedFileText;
+	const takeFileDrop = platformEffects.takeFileDrop;
+	const transferFiles = transport.transferFiles?.bind(transport);
+	const fileTransferStatus = {
+		hideSending: () => {
+			slowFileTransfers -= 1;
+			if (slowFileTransfers === 0 && statusKind === 'file-transfer') clearStatus();
+		},
+		showFailure: (message: ProjectedTerminalActionResultPresentation['message']) => {
+			if (!disposed) showActionStatus({ message, role: 'alert' });
+		},
+		showSending: () => {
+			slowFileTransfers += 1;
+			// A lost connection or a failed feature says more than a transfer still running.
+			if (disposed || statusKind === 'connection-failure' || statusKind === 'feature-failure') {
+				return;
+			}
+			clearActionStatusTimer();
+			statusKind = 'file-transfer';
+			status.setAttribute('role', 'status');
+			renderStatus = () => intl.formatMessage(projectedTerminalMessages.pasteSending);
+			status.textContent = renderStatus();
+			status.hidden = false;
+		},
+	};
+	/**
+	 * Copies of the files on the terminal's machine, where the route sends them there, or null where
+	 * it does not; the text is their paths there.
+	 */
+	const sentFileText = (files: readonly File[]): Promise<string | null> | null =>
+		transferFiles !== undefined && readPasteRoute?.().transferFiles === true
+			? transferredFileText(transferFiles, files, fileTransferStatus)
+			: null;
 	let terminal: ProjectedTerminalDriver;
 	try {
 		terminal = dependencies.createTerminal({
@@ -770,14 +804,37 @@ export async function startProjectedTerminalRenderer(
 			copyOnSelect: initialInteractionConfiguration.copyOnSelect,
 			trimTrailingBlankRows: initialTrimTrailingBlankRows,
 			inputEnabled: bootstrap.canInput !== false,
-			...(takeDroppedFileText === undefined ? {} : { droppedFileText: takeDroppedFileText }),
-			...(takeDroppedFileText === undefined || readPasteRoute === undefined
+			// A terminal on another machine takes copies of the files a drop or paste carries; one here
+			// takes their paths. Copied files go only where they are on disk: a picture copied from a page
+			// pastes as an image, which the clipboard's text beside it outranks.
+			...(takeFileDrop === undefined
 				? {}
 				: {
-						copiedFileText: async () =>
-							readPasteRoute().copiedFilePaths ? await takeDroppedFileText() : null,
+						droppedFileText: (files: readonly File[]) =>
+							sentFileText(files) ?? takeFileDrop().then((drop) => drop?.text ?? null),
 					}),
-			...(readPasteRoute === undefined ? {} : { imagePasteKey: () => readPasteRoute().imageKey }),
+			...(takeFileDrop === undefined || readPasteRoute === undefined
+				? {}
+				: {
+						copiedFileText: async (files: readonly File[]) => {
+							const route = readPasteRoute();
+							if (!route.transferFiles && !route.copiedFilePaths) return null;
+							const drop = await takeFileDrop();
+							if (!route.transferFiles) return drop?.text ?? null;
+							const copied = files.filter((_, index) => (drop?.paths[index] ?? '') !== '');
+							return copied.length === 0 ? null : await sentFileText(copied);
+						},
+					}),
+			...(readPasteRoute === undefined
+				? {}
+				: {
+						imagePaste: (images: readonly File[]) => {
+							const text = images.length === 0 ? null : sentFileText(images);
+							return text === null
+								? { key: readPasteRoute().imageKey, kind: 'key' as const }
+								: { kind: 'text' as const, text };
+						},
+					}),
 			labels: terminalLabels,
 			showLinkAction: (action) => showProjectedTerminalLinkAction(action, intl),
 			localFileEffects:

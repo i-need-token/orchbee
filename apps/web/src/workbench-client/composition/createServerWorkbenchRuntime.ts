@@ -209,6 +209,12 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly terminalRuntime?: boolean | undefined;
 	/**
+	 * Whether the Session's Server stores pasted and dropped files on the machine a terminal runs
+	 * on, as its handshake answer lists `terminal-file-transfer`. Without it, a terminal on another
+	 * machine gets this computer's paths and the image key, as before.
+	 */
+	readonly terminalFileTransfer?: boolean | undefined;
+	/**
 	 * The name a machine is saved under, which a terminal its machine stopped names; absent where
 	 * this window knows no saved machines.
 	 */
@@ -279,6 +285,7 @@ export function createServerWorkbenchRuntime({
 	terminalInteractionConfigurationSource = DEFAULT_TERMINAL_INTERACTION_CONFIGURATION_SOURCE,
 	terminalPlatformEffects = {},
 	terminalPresentationConfigurationSource = DEFAULT_TERMINAL_PRESENTATION_CONFIGURATION_SOURCE,
+	terminalFileTransfer = false,
 	terminalRuntime = false,
 	titleWindow,
 }: CreateServerWorkbenchRuntimeOptions): ServerWorkbenchRuntime {
@@ -620,13 +627,22 @@ export function createServerWorkbenchRuntime({
 		quitAll,
 		...(sessionSwitch === undefined ? {} : { sessionSwitch }),
 		readTerminalPasteRoute: (presentationId) => {
-			// Only a terminal on this computer opens its paths and reads its clipboard; the system another
+			// Only a terminal on this computer opens its paths and reads its clipboard; one on another
+			// machine gets copies of the files there where its Session stores them. The system another
 			// machine runs is unknown here, so its Agent gets the common image key.
 			if (findServerPresentationMachine(session.snapshot, presentationId) !== null) {
-				return { copiedFilePaths: false, imageKey: 'control+v' };
+				return {
+					copiedFilePaths: false,
+					imageKey: 'control+v',
+					transferFiles: terminalFileTransfer,
+				};
 			}
 			const agent = agentObservationSource.getSnapshot().presentations.get(presentationId)?.agent;
-			return { copiedFilePaths: true, imageKey: agentImagePasteKey(agent, system) };
+			return {
+				copiedFilePaths: true,
+				imageKey: agentImagePasteKey(agent, system),
+				transferFiles: false,
+			};
 		},
 		readTerminalLaunchFailure: (presentationId) => {
 			const failure = findServerPresentation(session.snapshot, presentationId)?.launchFailure;

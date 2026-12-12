@@ -1,8 +1,8 @@
 /**
  * The GUI Client's binding of the OBCS terminal contract: JSON control frames, the OBSR record a
- * Server returns for a Host record, and the OBCQ paste record. `schemas/client-server` is the
- * authority; its corpus checks this binding. Messages this Client never sends or reads, such as
- * `terminal.send`, stay out of the binding until a consumer needs them.
+ * Server returns for a Host record, the OBCQ paste record and the OBCF file record.
+ * `schemas/client-server` is the authority; its corpus checks this binding. Messages this Client
+ * never sends or reads, such as `terminal.send`, stay out of the binding until a consumer needs them.
  */
 import type {
 	SelectionCommand,
@@ -14,6 +14,7 @@ import { z } from 'zod';
 const FRAME_MAGIC = [0x4f, 0x42, 0x43, 0x53] as const; // OBCS
 const RECORD_MAGIC = [0x4f, 0x42, 0x53, 0x52] as const; // OBSR
 const PASTE_MAGIC = [0x4f, 0x42, 0x43, 0x51] as const; // OBCQ
+const FILE_MAGIC = [0x4f, 0x42, 0x43, 0x46] as const; // OBCF
 const VERSION = 1;
 const PROTOCOL_VERSION = 1;
 const FRAME_HEADER_BYTES = 8;
@@ -26,6 +27,12 @@ const MAXIMUM_CLIENT_SERVER_PAYLOAD_BYTES = 63 * 1024;
 /** One semantic input payload; its hexadecimal text must fit one OBCS frame. */
 export const MAXIMUM_SEMANTIC_INPUT_BYTES = 16 * 1024;
 export const MAXIMUM_PASTE_CONTENT_BYTES = 256 * 1024;
+/** The most one OBCF record carries of a file, and the most one file holds. */
+export const MAXIMUM_FILE_CHUNK_BYTES = 256 * 1024;
+export const MAXIMUM_FILE_TRANSFER_BYTES = 64 * 1024 * 1024;
+const MAXIMUM_FILE_NAME_BYTES = 1024;
+const MAXIMUM_FILE_MEDIA_TYPE_BYTES = 127;
+const MAXIMUM_STORED_FILE_PATH_BYTES = 4096;
 
 const utf8Encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
@@ -186,14 +193,36 @@ const ControlOutcomeSchema = z.discriminatedUnion('kind', [
 	reasonOutcome('unavailable', ['server-busy', 'terminal-runtime-unavailable']),
 ]);
 
+const FileOutcomeSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('accepted') }),
+	z.strictObject({
+		kind: z.literal('stored'),
+		path: z
+			.string()
+			.min(1)
+			.refine(
+				(path) =>
+					!path.includes('\0') &&
+					utf8Encoder.encode(path).byteLength <= MAXIMUM_STORED_FILE_PATH_BYTES,
+			),
+		pathStyle: z.enum(['posix', 'windows']),
+	}),
+	reasonOutcome('rejected', ['viewer-unavailable', 'out-of-order']),
+	reasonOutcome('failed', ['no-space', 'not-written']),
+	reasonOutcome('unavailable', ['server-busy', 'terminal-runtime-unavailable']),
+	OutcomeUnknownSchema,
+]);
+
 const ServerMessageSchema = z.discriminatedUnion('kind', [
 	resultEnvelope('terminal.create.result', CreateOutcomeSchema),
 	resultEnvelope('terminal.viewer.result', ViewerOutcomeSchema),
 	resultEnvelope('terminal.control.result', ControlOutcomeSchema),
+	resultEnvelope('terminal.file.result', FileOutcomeSchema),
 ]);
 
 export type ClientServerViewerOutcome = z.infer<typeof ViewerOutcomeSchema>;
 export type ClientServerControlOutcome = z.infer<typeof ControlOutcomeSchema>;
+export type ClientServerFileOutcome = z.infer<typeof FileOutcomeSchema>;
 
 export type ClientServerViewerAction =
 	| { readonly kind: 'attach'; readonly terminalCreateRequestId: string }
@@ -436,6 +465,65 @@ export function encodeClientServerPaste(record: ClientServerPasteRecord): Uint8A
 	writeIdentity(bytes, RECORD_HEADER_BYTES + IDENTITY_BYTES * 2, record.controllerId);
 	view.setBigUint64(RECORD_HEADER_BYTES + IDENTITY_BYTES * 3, record.sequence);
 	bytes.set(record.content, RECORD_HEADER_BYTES + IDENTITY_BYTES * 3 + 8);
+	return bytes;
+}
+
+/** One chunk of a file a paste or drop carries to the machine an attachment's terminal runs on. */
+export interface ClientServerFileRecord {
+	readonly attachmentId: string;
+	readonly content: Uint8Array;
+	/** Empty when unknown; the Worker then names a file without a name from its content kind. */
+	readonly mediaType: string;
+	/** The original name, empty for none; the Worker keeps only safe characters of it. */
+	readonly name: string;
+	readonly offset: number;
+	readonly requestId: string;
+	readonly size: number;
+	/** One file's identity across its chunks. */
+	readonly transferId: string;
+}
+
+/** File content is never carried by OBCS JSON; the Server answers each record with its result. */
+export function encodeClientServerFile(record: ClientServerFileRecord): Uint8Array {
+	const name = utf8Encoder.encode(record.name);
+	const mediaType = utf8Encoder.encode(record.mediaType);
+	const { content, offset, size } = record;
+	if (
+		name.byteLength > MAXIMUM_FILE_NAME_BYTES ||
+		name.includes(0) ||
+		mediaType.byteLength > MAXIMUM_FILE_MEDIA_TYPE_BYTES ||
+		mediaType.some((byte) => byte < 0x21 || byte > 0x7e) ||
+		!Number.isSafeInteger(offset) ||
+		!Number.isSafeInteger(size) ||
+		offset < 0 ||
+		size > MAXIMUM_FILE_TRANSFER_BYTES ||
+		content.byteLength > MAXIMUM_FILE_CHUNK_BYTES ||
+		offset + content.byteLength > size ||
+		(content.byteLength === 0 && size !== 0)
+	) {
+		throw new ClientServerProtocolError('File record is out of range.');
+	}
+	const prefix = IDENTITY_BYTES * 3 + 8 + 8 + 2;
+	const bodyLength = prefix + name.byteLength + 1 + mediaType.byteLength + content.byteLength;
+	const bytes = new Uint8Array(RECORD_HEADER_BYTES + bodyLength);
+	const view = new DataView(bytes.buffer);
+	bytes.set(FILE_MAGIC);
+	view.setUint16(4, VERSION);
+	view.setUint32(8, bodyLength);
+	writeIdentity(bytes, RECORD_HEADER_BYTES, record.requestId);
+	writeIdentity(bytes, RECORD_HEADER_BYTES + IDENTITY_BYTES, record.attachmentId);
+	writeIdentity(bytes, RECORD_HEADER_BYTES + IDENTITY_BYTES * 2, record.transferId);
+	view.setBigUint64(RECORD_HEADER_BYTES + IDENTITY_BYTES * 3, BigInt(offset));
+	view.setBigUint64(RECORD_HEADER_BYTES + IDENTITY_BYTES * 3 + 8, BigInt(size));
+	let cursor = RECORD_HEADER_BYTES + prefix - 2;
+	view.setUint16(cursor, name.byteLength);
+	cursor += 2;
+	bytes.set(name, cursor);
+	cursor += name.byteLength;
+	view.setUint8(cursor, mediaType.byteLength);
+	cursor += 1;
+	bytes.set(mediaType, cursor);
+	bytes.set(content, cursor + mediaType.byteLength);
 	return bytes;
 }
 

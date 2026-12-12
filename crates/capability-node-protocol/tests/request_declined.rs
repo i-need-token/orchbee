@@ -87,7 +87,8 @@ fn malformed_declines_are_refused() {
     // The header is 8 bytes; the kind 39, the declined kind and the identity follow.
     type Corruption = fn(&mut Vec<u8>);
     let cases: [(&str, Corruption); 4] = [
-        ("unknown declined kind", |bad| bad[9] = 23),
+        // Past every kind, so that adding one keeps this case unknown.
+        ("unknown declined kind", |bad| bad[9] = u8::MAX),
         ("no declined kind", |bad| bad[9] = 0),
         ("short identity", |bad| {
             bad.pop();

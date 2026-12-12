@@ -26,7 +26,8 @@ OBCS has these adjacent boundaries:
 Version 1 admits `terminal.create`, `terminal.create.result`, `terminal.start`,
 `terminal.start.result`, `terminal.viewer`, `terminal.viewer.result`, `terminal.control`, and
 `terminal.control.result`, plus the viewer
-`attach-binding` extension, `terminal.launch.read` / result and `terminal.send.result`. Send requests use OBSN binary records. It defines no close, cancel, retry transport, authentication,
+`attach-binding` extension, `terminal.launch.read` / result, `terminal.send.result` and
+`terminal.file.result`. Send requests use OBSN binary records and file chunks OBCF binary records. It defines no close, cancel, retry transport, authentication,
 authorization policy, Server state store, Worker operation, Host launch, or Workbench mutation.
 
 ## Controller query colors
@@ -359,6 +360,34 @@ replayed, including after reconnect or a new grant. Definite rejection grants no
 The conformance corpus covers all control actions, outcomes, reasons, byte bounds and invalid scope
 fields. Runtime ownership and Host admission remain with their owning Server and Worker guides.
 
+## Terminal file transfer
+
+A Client whose connection negotiated `terminal-file-transfer` hands the Server a file for the
+terminal one of its viewers shows, and the Worker that runs that terminal stores it in its own
+machine's temporary folder; the Client then types the returned path. The request names no folder,
+stored name or other path: the [Worker](../../apps/orchbee-worker/README.md#terminal-file-stage)
+chooses them.
+
+Each chunk is a binary `OBCF` record on the Client-to-Server stream, never OBCS JSON: four magic
+bytes, big-endian u16 version 1, two zero reserved bytes, then the big-endian u32 body length,
+checked against the bound before body allocation. The body is the request ID, the viewer's
+attachment ID and the transfer ID that names the file, 16 big-endian bytes each; the chunk's offset
+and the file's size, big-endian u64 each; the original name as a u16 length and at most 1,024 bytes
+of UTF-8 without NUL, empty when the file has none; the media type as a u8 length and at most 127
+printable ASCII bytes, empty when unknown; then the content, at most 262,144 bytes. The file holds
+at most 64 MiB, the chunk lies within it, and only an empty file has an empty chunk. The chunk that
+ends the file completes it, and only its name and media type count. A Client sends a file's chunks
+in order, one at a time, with a fresh transfer ID for each file.
+
+`terminal.file.result` uses the ordinary correlated JSON envelope. Outcomes are fieldless `accepted`
+(the chunk is stored and the file is not complete), `stored` with the absolute `path` (1 through
+4,096 UTF-8 bytes without NUL) and its `pathStyle`, `posix` or `windows`, which decides how the
+terminal's shell quotes it; `rejected` with reason `viewer-unavailable` or `out-of-order` (the chunk
+does not begin where the stored part of its file ends); `failed` with reason `no-space` or
+`not-written`; `unavailable` with reason `server-busy` or `terminal-runtime-unavailable`; and
+fieldless `outcome-unknown`. A file that stops before its last chunk is never typed and its partial
+copy is removed by the Worker's later cleanup.
+
 ## Submission, reference, and cancellation obligations
 
 A Client submits each mutating intent at most once. OBCS version 1 defines no replay lookup,
@@ -382,6 +411,11 @@ fixtures cover exact field names, required and additional fields, lexical identi
 sentinels, and wrong message/result kinds. Equal valid bytes across its separately typed identity
 domains are canonical. Schema validation cannot determine whether a well-formed tuple names the
 current exposed terminal; Server tests own that semantic refusal.
+
+A released corpus never changes ([frozen fixtures](../connection/README.md#frozen-fixtures)), so
+[`v1/client-server-file-transfer-v1.json`](v1/client-server-file-transfer-v1.json) holds the cases
+of [terminal file transfer](#terminal-file-transfer) in the same shape: its results, malformed
+results, and valid and invalid `OBCF` records.
 
 Run from the repository root:
 

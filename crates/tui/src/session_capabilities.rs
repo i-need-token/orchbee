@@ -9,9 +9,10 @@ use orchbee_connection_handshake::{
     CONFIGURED_COMMAND_SOURCE_EXITED, CURRENT_DIRECTORY_HOME, CapabilitySet, ENDED_BEFORE_RESTART,
     FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE,
     MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE, PROJECT_IDENTITY, PROMPT_GATED_INPUT,
-    RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME,
-    TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
+    RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS,
+    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINE_UPDATES,
+    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK,
+    UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -95,6 +96,8 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The connection reads it itself: without it, an intent that fails after it ran ends the
     // connection instead of closing its own stream as unknown.
     (STREAM_OUTCOME_UNKNOWN, &[]),
+    // The TUI sends no file chunks, so nothing it does needs a Session that stores them.
+    (TERMINAL_FILE_TRANSFER, &[]),
     // The Server reads it itself: without it, a command line's focus on one exact terminal is
     // refused as unsupported instead of reaching this TUI.
     (TERMINAL_FOCUS, &[]),

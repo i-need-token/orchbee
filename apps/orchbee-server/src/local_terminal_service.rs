@@ -52,6 +52,7 @@ mod controller_connection;
 mod controller_focus;
 mod current_directory;
 mod file_bar;
+mod file_transfer;
 mod moves_report;
 pub(crate) use moves_report::MovesEnd;
 mod operation_maintenance;
@@ -490,6 +491,7 @@ fn submit_request(handle: &WorkerRequestHandle, request: WorkerOperationRequest)
             | WorkerOperationResult::AgentIntegrationJob(_)
             | WorkerOperationResult::AgentProbeJob(_)
             | WorkerOperationResult::FilesProcess(_)
+            | WorkerOperationResult::FileStage(_)
             | WorkerOperationResult::WorktreeMutation(_),
         ) => Completion::Unknown,
         // The drain variant can never come back from the Launch/Start
@@ -720,6 +722,12 @@ fn busy_result(request: &ClientMessage) -> ServerMessage {
                 },
             ),
         ),
+        ClientMessage::TerminalFile(request) => file_transfer::result(
+            request.request_id(),
+            file_transfer::unavailable(
+                orchbee_client_server_protocol::TerminalFileUnavailableReason::ServerBusy,
+            ),
+        ),
     }
 }
 fn unknown_result(result: &ServerMessage) -> ServerMessage {
@@ -770,5 +778,9 @@ fn unknown_result(result: &ServerMessage) -> ServerMessage {
                 ),
             )
         }
+        ServerMessage::TerminalFileResult(result) => file_transfer::result(
+            result.request_id(),
+            orchbee_client_server_protocol::TerminalFileOutcome::OutcomeUnknown {},
+        ),
     }
 }

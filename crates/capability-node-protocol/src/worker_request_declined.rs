@@ -36,6 +36,7 @@ pub enum DeclinedRequestKind {
     AdoptHost,
     MoveTurn,
     FilesProcess,
+    FileStage,
 }
 
 /// A decline: the request's kind and its identity, the request or operation ID it carries, or for
@@ -110,8 +111,10 @@ impl WorkerRequestDeclined {
             Message::AdoptHostRequest(request) => (Kind::AdoptHost, request.key().adoption_id),
             Message::TerminalMoveTurnRequest(request) => (Kind::MoveTurn, request.request_id),
             Message::FilesProcessRequest(request) => (Kind::FilesProcess, request.operation_id),
+            Message::TerminalFileStageRequest(request) => (Kind::FileStage, request.request_id),
             Message::AdoptHostResult(_)
             | Message::FilesProcessResult(_)
+            | Message::TerminalFileStageResult(_)
             | Message::TerminalMoveTurnResult(_)
             | Message::WorkerHandoffResult(_)
             | Message::WorkerHandoffHello(_)

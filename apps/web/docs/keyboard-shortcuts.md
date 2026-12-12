@@ -111,9 +111,17 @@ The platform-default `terminal.clipboard.paste` chord has a native-event fallbac
 manager paste their paths into a terminal on this computer, as a drop of them does. Otherwise plain
 text is authoritative when present, while an image-only event emits exactly one synthetic
 press/release pair of the key the running Agent pastes an image on, without reading image bytes:
-`agentImagePasteKey` chooses it for a terminal on this computer, and a terminal on another machine,
-whose system the window does not know, gets `Control+V`. A custom paste chord cannot cause that
-browser event and therefore invokes the Paste Action.
+`agentImagePasteKey` chooses it for a terminal on this computer. A custom paste chord cannot cause
+that browser event and therefore invokes the Paste Action.
+
+A terminal on another machine has neither this computer's files nor its clipboard. Where the
+Session's handshake lists `terminal-file-transfer`, copied files that are on disk, an image pasted
+alone, and dropped files are sent to that machine, at most 64 MB in all for one paste, and the
+paths of the copies there are typed, quoted for that machine's shell, once every file has arrived.
+Typing and other pastes go on meanwhile; a transfer still running after a second shows in the
+terminal's status, and one that fails says why there and types nothing. Without the capability,
+copied files keep the clipboard's text or image, a drop types this computer's paths, and an image
+alone sends `Control+V`, since the window does not know the machine's system.
 
 The terminal's hidden textarea remains the sole browser-editing and IME owner while an ordinary
 Host selection is active; Canvas and accessibility descriptions project that selection without

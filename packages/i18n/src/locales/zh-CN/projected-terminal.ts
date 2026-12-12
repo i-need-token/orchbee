@@ -138,6 +138,12 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.link.shortcut': '{modifier} + 单击',
 	'terminal.projected.link.stale': '没能打开目标：它已变化。',
 	'terminal.projected.paste.failed': '没能粘贴剪贴板文本。',
+	'terminal.projected.paste.sendFailed': '没能粘贴：文件没有送达此终端所在的机器。',
+	'terminal.projected.paste.sending': '正在发送到此终端所在的机器…',
+	'terminal.projected.paste.sendNoSpace': '没能粘贴：此终端所在的机器磁盘空间不足。',
+	'terminal.projected.paste.sendTooLarge': '没能粘贴：粘贴到另一台机器的内容最多 64 MB。',
+	'terminal.projected.paste.sendUnreadable':
+		'没能粘贴：有文件无法读取。文件夹无法粘贴到另一台机器。',
 	'terminal.projected.pasteReview.cancel': '取消',
 	'terminal.projected.pasteReview.confirm': '粘贴',
 	'terminal.projected.pasteReview.controls': '{count} 个控制字符将替换为空格。',
