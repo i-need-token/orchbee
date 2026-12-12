@@ -656,7 +656,10 @@ pointer styling, product context, or activation. The `localFileEffects` option g
 Workbench sets it only for terminals in a window that offers the File Bar, whose file overlay opens
 file targets itself. Content revisions, viewport transitions, surface
 resize, device-pixel-ratio changes, presentation geometry changes, application-mouse ownership, and
-gesture transitions retire the hover cache. A modifier-assisted click revalidates the hovered
+gesture transitions retire the hover cache. In the window, permitted external links show a pointer
+and underline on hover. A plain primary click opens one only when the press and click agree on the
+same cell and target without a drag. The native TUI keeps Ctrl+click for its host's mouse protocol.
+Both plain and modifier-assisted clicks in the window revalidate the hovered
 generation, revision, hover epoch, clicked cell, exact typed target, and current capability before
 `ProjectedTerminal` emits one approved URL or local-file request. The application decides whether
 and how to perform that effect. This package never reads a path or invokes an operating-system

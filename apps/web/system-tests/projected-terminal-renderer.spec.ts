@@ -821,6 +821,21 @@ test('terminal-parity/FS-06-url-policy', async () => {
 				'mailto:terminal@orchbee.dev',
 			].join('|'),
 		);
+		// The final frame has a plain URL at the start of its first row. Exercise the browser's
+		// pointer capture and synthesized click, including a drag that ends inside that same URL.
+		const canvas = root.locator('canvas').first();
+		const before = await root.getAttribute('data-witness-opened-targets');
+		await canvas.hover({ position: { x: 4, y: 4 } });
+		await expect(canvas).toHaveCSS('cursor', 'pointer');
+		await page.mouse.down();
+		await canvas.hover({ position: { x: 44, y: 4 } });
+		await page.mouse.up();
+		await expect(root).toHaveAttribute('data-witness-opened-targets', String(before));
+		await canvas.hover({ position: { x: 80, y: 4 } });
+		await expect(canvas).toHaveCSS('cursor', 'pointer');
+		await page.mouse.down();
+		await page.mouse.up();
+		await expect(root).toHaveAttribute('data-witness-opened-targets', `${before}|https://o.dev/`);
 	} finally {
 		await page.context().browser()?.close();
 	}

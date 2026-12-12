@@ -1046,6 +1046,7 @@ export class ProjectedTerminal {
 	#liveCropStyle = '';
 	#listenerDisposers: Array<() => void> = [];
 	#hoveredLink: ILink | undefined;
+	#directLinkPress: ProjectedTerminalLinkOpenRequest | undefined;
 	#hoveredLinkPoint: PendingLinkPoint | undefined;
 	#linkAbortController: AbortController | undefined;
 	#linkCache: ProjectedLinkCache | undefined;
@@ -1331,6 +1332,9 @@ export class ProjectedTerminal {
 			inputHelper.style.left = '0px';
 			inputHelper.style.top = '0px';
 			inputHelper.style.zIndex = '5';
+			// The IME anchor covers the cursor cell. The canvas owns pointer input there too
+			// and focuses the textarea for keyboard and composition events.
+			inputHelper.style.pointerEvents = 'none';
 			root.appendChild(inputHelper);
 			this.#inputHelper = inputHelper;
 
@@ -4769,6 +4773,11 @@ export class ProjectedTerminal {
 		return this.#surfaceMouseModifiers.shift || !this.#applicationMouseTrackingOwnsSurface();
 	}
 
+	#plainLinkGesture(): boolean {
+		const { alt, control, meta, shift } = this.#surfaceMouseModifiers;
+		return !alt && !control && !meta && !shift;
+	}
+
 	#hoveredLinkIsActive(): boolean {
 		const link = this.#hoveredLink;
 		const point = this.#hoveredLinkPoint;
@@ -4777,7 +4786,8 @@ export class ProjectedTerminal {
 			link !== undefined &&
 			point !== undefined &&
 			this.#linkPointIsCurrent(point) &&
-			surfaceLinkModifierIsActive(this.#surfaceMousePlatform, this.#surfaceMouseModifiers) &&
+			((link.activation === 'direct' && this.#plainLinkGesture()) ||
+				surfaceLinkModifierIsActive(this.#surfaceMousePlatform, this.#surfaceMouseModifiers)) &&
 			isPermittedProjectedTerminalLink(link, this.#options.localFileEffects === true)
 		);
 	}
@@ -4839,6 +4849,7 @@ export class ProjectedTerminal {
 	}
 
 	#clearHoveredLink(): void {
+		this.#directLinkPress = undefined;
 		this.#pendingLinkPoint = undefined;
 		this.#linkAbortController?.abort();
 		this.#linkAbortController = undefined;
@@ -7029,6 +7040,7 @@ export class ProjectedTerminal {
 
 	readonly #handlePointerDown = (event: PointerEvent): void => {
 		if (!this.#inputAdmissionIsOpen()) return;
+		this.#directLinkPress = undefined;
 		this.#setSurfaceMouseModifiers(event);
 		const inputOperationEpoch = this.#inputRepairEpoch;
 		this.#clearApplicationMouseClickSuppression();
@@ -7113,6 +7125,14 @@ export class ProjectedTerminal {
 			this.#selectionClickSequence = undefined;
 			event.preventDefault();
 			return;
+		}
+		// An ordinary URL press can still start a selection. A drag, cancellation or a new
+		// projection retires the press before the browser dispatches its click.
+		if (clickCount === 1 && this.#plainLinkGesture() && this.#hoveredLinkIsActive()) {
+			const request = this.#linkOpenRequestAtPoint(event.clientX, event.clientY);
+			if (request?.target.kind === 'url' && request.target === hoveredLink?.target) {
+				this.#directLinkPress = request;
+			}
 		}
 		this.#clearOwnedAccessibilityDomSelection();
 		this.#selectionGestureActive = true;
@@ -7435,6 +7455,7 @@ export class ProjectedTerminal {
 	}
 
 	#cancelSelectionGesture(releaseCapture: boolean): void {
+		this.#directLinkPress = undefined;
 		if (!this.#selectionGestureActive) return;
 		const canvas = this.#canvas;
 		const pointerId = this.#selectionGesturePointerId;
@@ -7512,6 +7533,8 @@ export class ProjectedTerminal {
 
 	readonly #handleClick = (event: MouseEvent): void => {
 		if (!this.#inputAdmissionIsOpen()) return;
+		const press = this.#directLinkPress;
+		this.#directLinkPress = undefined;
 		this.#setSurfaceMouseModifiers(event);
 		if (this.#consumeHistoryScrollbarClickSuppression(event)) {
 			this.#clearHoveredLink();
@@ -7525,35 +7548,20 @@ export class ProjectedTerminal {
 			this.#clearHoveredLink();
 			return;
 		}
-		if (
-			!surfaceLinkModifierIsActive(this.#surfaceMousePlatform, {
-				control: event.ctrlKey,
-				meta: event.metaKey,
-			})
-		) {
-			return;
-		}
-		const point = this.#selectionPoint(event);
-		const link = this.#hoveredLink;
-		const hoveredPoint = this.#hoveredLinkPoint;
-		if (hoveredPoint !== undefined && !this.#linkPointIsCurrent(hoveredPoint)) {
-			this.#clearHoveredLink();
-			return;
-		}
-		if (
-			point === null ||
-			link === undefined ||
-			hoveredPoint === undefined ||
-			!terminalLinkContains(link, point.column, Number(BigInt(point.row))) ||
-			!isPermittedProjectedTerminalLink(link, this.#options.localFileEffects === true) ||
-			(link.target?.kind !== 'file' && link.target?.kind !== 'url')
-		) {
-			return;
-		}
+		if (!this.#hoveredLinkIsActive()) return;
 		const request = this.#linkOpenRequestAtPoint(event.clientX, event.clientY);
-		if (request === null) return;
-		this.#linkOpenEmitter.fire(request);
+		if (request === null || request.target !== this.#hoveredLink?.target) return;
+		if (
+			this.#plainLinkGesture() &&
+			(event.button !== 0 ||
+				press === undefined ||
+				press.context.column !== request.context.column ||
+				press.context.row !== request.context.row ||
+				!this.linkOpenRequestIsCurrent(press))
+		)
+			return;
 		event.preventDefault();
+		this.#linkOpenEmitter.fire(request);
 	};
 
 	readonly #handleWheel = (event: WheelEvent): void => {

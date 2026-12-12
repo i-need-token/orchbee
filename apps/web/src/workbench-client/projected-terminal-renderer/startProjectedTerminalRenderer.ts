@@ -1539,12 +1539,12 @@ export async function startProjectedTerminalRenderer(
 			viewport: workbenchHost?.viewport,
 		});
 		// A plain click on a terminal another Client controls takes control, as the view-only
-		// notice's button does. A terminal with nothing to take ignores it, and a click with a
-		// modifier keeps its own meaning, such as opening a link.
+		// notice's button does. Leave clicks consumed by a link or scrollbar with their owner.
 		const canvas = terminal.canvas;
 		if (canvas !== undefined) {
 			const takeControlOnClick = (event: MouseEvent): void => {
 				if (
+					event.defaultPrevented ||
 					event.button !== 0 ||
 					event.altKey ||
 					event.ctrlKey ||

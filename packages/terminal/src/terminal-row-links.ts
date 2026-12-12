@@ -120,10 +120,11 @@ function detectExplicitLinks(
 		| undefined;
 	const commit = (): void => {
 		if (active === undefined) return;
+		const target = explicitTerminalTarget(active.target, currentDirectory);
 		links.push({
-			activation: 'modifier',
+			activation: target.kind === 'url' ? 'direct' : 'modifier',
 			range: { end: active.end, start: active.start },
-			target: explicitTerminalTarget(active.target, currentDirectory),
+			target,
 			text: active.target,
 		});
 		active = undefined;
@@ -158,7 +159,7 @@ function detectUrlLinks(logical: LogicalTerminalText): readonly ILink[] {
 		const end = logical.positions[match.index + url.length - 1];
 		if (url.length > 0 && start !== undefined && end !== undefined) {
 			links.push({
-				activation: 'modifier',
+				activation: 'direct',
 				range: { end, start },
 				target: { kind: 'url', url },
 				text: url,
