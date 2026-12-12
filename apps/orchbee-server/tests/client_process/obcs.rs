@@ -126,7 +126,8 @@ fn start_request() -> Result<ClientMessage, Box<dyn std::error::Error>> {
 fn denied_result(request: &ClientMessage) -> ServerMessage {
     match request {
         ClientMessage::TerminalControl(_)
-        | ClientMessage::TerminalViewer(_) => {
+        | ClientMessage::TerminalViewer(_)
+        | ClientMessage::TerminalFile(_) => {
             unreachable!("launch-only test fixture")
         }
         ClientMessage::TerminalCreate(request) => {
