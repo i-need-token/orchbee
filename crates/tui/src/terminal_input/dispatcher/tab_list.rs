@@ -90,12 +90,11 @@ impl InputDispatcher {
                 Some(ClientAction::CreateTab)
             }
             Intent::OpenMenu(_) => {
-                if let Some((target, anchor)) = menu {
-                    mode(ModeRequest::BracketedPaste(true))?;
-                    if port.open_action_menu(target, Some(anchor), view.pointer_released()) {
-                        self.menu_packet = true;
-                        self.keys.capture_pending();
-                    }
+                if let Some((target, anchor)) = menu
+                    && port.open_action_menu(target, Some(anchor), view.pointer_released())
+                {
+                    self.menu_packet = true;
+                    self.keys.capture_pending();
                 }
                 None
             }

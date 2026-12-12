@@ -32,6 +32,7 @@ pub trait Diagnostics {
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub enum ContainedCommand {
     Input,
+    Paste,
     Resize,
     HostColors,
     /// A terminal poll the Server refused, which releases the viewer.
@@ -50,6 +51,7 @@ impl ContainedCommand {
     pub const fn token(self) -> &'static str {
         match self {
             Self::Input => "input",
+            Self::Paste => "paste",
             Self::Resize => "resize",
             Self::HostColors => "host-colors",
             Self::Poll => "poll",

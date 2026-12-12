@@ -908,68 +908,29 @@ fn directory_paste_uses_remaining_bytes_and_does_not_append_an_overflow_prefix()
 }
 
 #[test]
-fn an_asynchronous_step_reacquires_bracketed_paste_after_the_packet_boundary() {
+fn an_asynchronous_step_installs_its_epoch_after_the_packet_boundary() {
     let now = Instant::now();
     let mut port = SetupPort::new(SetupStage::WorkspaceProjectName);
     let mut dispatcher = InputDispatcher::default();
-    let mut modes = Vec::new();
-    dispatcher
-        .synchronize(&mut ClientView::new(120), &mut port, now, &mut |request| {
-            modes.push(request);
-            Ok::<_, io::Error>(())
-        })
-        .unwrap();
-    for _ in 0..3 {
+    let synchronize = |dispatcher: &mut InputDispatcher, port: &mut SetupPort, at| {
         dispatcher
-            .synchronize(&mut ClientView::new(120), &mut port, now, &mut |request| {
-                modes.push(request);
+            .synchronize(&mut ClientView::new(120), port, at, &mut |_| {
                 Ok::<_, io::Error>(())
             })
             .unwrap();
+    };
+    for _ in 0..4 {
+        synchronize(&mut dispatcher, &mut port, now);
     }
-    assert_eq!(modes, [ModeRequest::BracketedPaste(true)]);
     port.active = false;
-    dispatcher
-        .synchronize(&mut ClientView::new(120), &mut port, now, &mut |request| {
-            modes.push(request);
-            Ok::<_, io::Error>(())
-        })
-        .unwrap();
-    // The lease ends at the next read packet, not after a quiet window.
+    synchronize(&mut dispatcher, &mut port, now);
+    // The step's ownership ends at the next read packet, not after a quiet window.
     let later = now + Duration::from_millis(60);
     dispatch(&mut dispatcher, &mut port, b"", later);
-    dispatcher
-        .synchronize(
-            &mut ClientView::new(120),
-            &mut port,
-            later,
-            &mut |request| {
-                modes.push(request);
-                Ok::<_, io::Error>(())
-            },
-        )
-        .unwrap();
+    synchronize(&mut dispatcher, &mut port, later);
     port.next_step(SetupStage::WorkspaceProjectName);
     port.active = true;
-    dispatcher
-        .synchronize(
-            &mut ClientView::new(120),
-            &mut port,
-            later,
-            &mut |request| {
-                modes.push(request);
-                Ok::<_, io::Error>(())
-            },
-        )
-        .unwrap();
-    assert_eq!(
-        modes,
-        [
-            ModeRequest::BracketedPaste(true),
-            ModeRequest::BracketedPaste(false),
-            ModeRequest::BracketedPaste(true)
-        ]
-    );
+    synchronize(&mut dispatcher, &mut port, later);
     assert_eq!(dispatcher.epoch, Some(ModalEpoch::Setup(port.token())));
 }
 

@@ -39,7 +39,7 @@ fn timed_out_paste_reports_one_copy_refusal_and_keeps_its_tail_captured() {
         .synchronize(
             &mut view,
             &mut port,
-            now + Duration::from_millis(60),
+            now + crate::terminal_events::decoder::PASTE_WAIT,
             &mut |_| Ok::<_, io::Error>(()),
         )
         .unwrap();
@@ -49,7 +49,7 @@ fn timed_out_paste_reports_one_copy_refusal_and_keeps_its_tail_captured() {
             &mut view,
             b"q\x02U\x1b[201~",
             &mut port,
-            now + Duration::from_millis(61),
+            now + crate::terminal_events::decoder::PASTE_WAIT + Duration::from_millis(1),
             |_, _| Ok::<bool, io::Error>(false),
             &mut |_| Ok(()),
         )

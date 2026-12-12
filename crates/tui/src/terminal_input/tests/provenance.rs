@@ -2,7 +2,7 @@
 //! packet, abort/refeed ownership, UTF-8 timeout tails, and the `PasteEnd`
 //! terminator across drain/UTF-8 boundaries. Exercises the real `LegacyDecoder`.
 
-use super::super::decoder::{DecodedItem, DecodedKind, LegacyDecoder};
+use super::super::decoder::{DecodedItem, DecodedKind, LegacyDecoder, PASTE_WAIT};
 use crate::client_view::KeyCode;
 use std::time::{Duration, Instant};
 
@@ -240,13 +240,14 @@ fn paste_terminator_completes_across_timeout_drain() {
         t0 + Duration::from_millis(1),
         false,
     );
-    let expired = decoder.tick(t0 + Duration::from_millis(60));
+    let drained = t0 + Duration::from_millis(1) + PASTE_WAIT;
+    let expired = decoder.tick(drained);
     assert_eq!(expired.len(), 1);
     assert_eq!(expired[0].kind, DecodedKind::RejectedPaste);
     assert!(expired[0].raw.is_empty());
-    let rest = feed(&mut decoder, b"1~", t0 + Duration::from_millis(61), false);
+    let rest = feed(&mut decoder, b"1~", drained, false);
     assert!(rest.is_empty());
-    let after = feed(&mut decoder, b"q", t0 + Duration::from_millis(62), false);
+    let after = feed(&mut decoder, b"q", drained, false);
     assert!(
         after.iter().any(
             |item| matches!(&item.kind, DecodedKind::Key(event) if event.code == KeyCode::Char('q'))

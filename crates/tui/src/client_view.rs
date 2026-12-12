@@ -504,11 +504,11 @@ impl ClientView {
 
     /// Opens the Tab list in place of any other overlay, the sidebar list among them; only the
     /// Mobile tier has one.
-    pub(crate) fn open_tab_list(&mut self) -> bool {
+    pub(crate) fn open_tab_list(&mut self) {
         // A stopped Session's page has no Tabs to list.
         if self.viewport != ViewportClass::Mobile || self.tab_list_open() || self.sessions.stopped()
         {
-            return false;
+            return;
         }
         self.project_quick_entry_eligible = None;
         self.machines.leave_sidebar_navigation();
@@ -516,7 +516,6 @@ impl ClientView {
             self.close_navigator(None);
         }
         self.replace_overlay(Some(Overlay::TabList));
-        true
     }
 
     pub(crate) fn close_tab_list(&mut self) -> bool {

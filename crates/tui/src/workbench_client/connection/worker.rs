@@ -997,6 +997,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         let deadline = self.next_operation_deadline();
                         settle_ready_flow(self.run_input(&lease, tagged, deadline).await)
                     }
+                    QueuedCommand::Paste(tagged) => {
+                        let deadline = self.next_operation_deadline();
+                        settle_ready_flow(self.run_paste(&lease, tagged, deadline).await)
+                    }
                     QueuedCommand::Resize(tagged) => {
                         let deadline = self.next_operation_deadline();
                         settle_ready_flow(self.run_resize(&lease, tagged, deadline).await)
@@ -1097,6 +1101,51 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             TerminalControlOutcome::InputAccepted {} => Ok(()),
             outcome => {
                 self.settle_control_failure(lease, key, ControlAction::Input, &outcome, deadline)
+                    .await
+            }
+        }
+    }
+
+    /// A paste serves the pane focused at admission under the same fences as input. The Server
+    /// hands it to the terminal, which writes it as one paste in the mode its program asked for.
+    async fn run_paste(
+        &mut self,
+        lease: &CommandLease,
+        tagged: &Tagged<orchbee_client_server_protocol::PasteContent>,
+        deadline: Instant,
+    ) -> ReadyResult<()> {
+        let (key, content) = (tagged.key(), tagged.value().clone());
+        self.execution_desired(lease)?;
+        if self.attached_ref(key).is_err() {
+            return Ok(());
+        }
+        let Some(controller) = self.controller_for(key)? else {
+            return Ok(());
+        };
+        if !self
+            .sync_host_colors_for_lease(lease, key, controller.clone(), deadline)
+            .await?
+        {
+            return Ok(());
+        }
+        let sequence = self.next_control_sequence(key)?;
+        let outcome = self
+            .control_for_lease(
+                lease,
+                key,
+                TerminalControlAction::Paste {
+                    attachment_id: self.viewer_id_for(key)?,
+                    controller_id: controller,
+                    sequence,
+                    content,
+                },
+                deadline,
+            )
+            .await?;
+        match outcome {
+            TerminalControlOutcome::Pasted { .. } => Ok(()),
+            outcome => {
+                self.settle_control_failure(lease, key, ControlAction::Paste, &outcome, deadline)
                     .await
             }
         }
@@ -3539,6 +3588,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     ) -> ReadyResult<()> {
         let command = match action {
             ControlAction::Input => ContainedCommand::Input,
+            ControlAction::Paste => ContainedCommand::Paste,
             ControlAction::Resize => ContainedCommand::Resize,
         };
         if !matches!(

@@ -99,6 +99,10 @@ const CSI_BOUND: usize = 64;
 const SS3_BOUND: usize = 8;
 const PASTE_RAW_BOUND: usize = 4 * 1024 * 1024;
 const PASTE_TEXT_BOUND: usize = 256 * 1024;
+/// The bounded wait for the next byte of a paste body, separate from the `ESC` wait: long enough
+/// for a paste that a slow link, such as SSH over Wi-Fi, splits across reads with retransmission
+/// gaps. Only a longer gap inside the body times the paste out.
+pub(crate) const PASTE_WAIT: Duration = Duration::from_secs(5);
 /// Generic sequence drains preserve passthrough order in bounded chunks with a small suffix.
 /// Rejected paste has its own payload-free state and never enters this path.
 const DISCARD_CHUNK: usize = 64;
@@ -310,8 +314,9 @@ enum State {
 pub struct LegacyDecoder {
     state: State,
     /// The bounded wait shared by the lone-ESC disambiguation and every
-    /// truncated frame: a frame's deadline refreshes per byte, so only a
-    /// real gap longer than this ends the wait and drains the tail.
+    /// truncated frame but a paste body, which waits [`PASTE_WAIT`]: a
+    /// frame's deadline refreshes per byte, so only a real gap longer than
+    /// this ends the wait and drains the tail.
     wait: Duration,
 }
 
@@ -790,7 +795,7 @@ impl LegacyDecoder {
                         self.state = State::Paste {
                             raw,
                             end,
-                            deadline: now + self.wait,
+                            deadline: now + PASTE_WAIT,
                             owned,
                         };
                     }
@@ -1100,7 +1105,7 @@ impl LegacyDecoder {
                 self.state = State::Paste {
                     raw: Held::new(raw, CSI_BOUND),
                     end: PasteEnd::new(raw[0] == 0x9b),
-                    deadline: now + self.wait,
+                    deadline: now + PASTE_WAIT,
                     owned,
                 };
             }

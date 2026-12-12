@@ -59,7 +59,7 @@ use crate::{
 // The UI's tests build it over a clock they advance by hand.
 #[cfg(test)]
 use crate::time::TestClock;
-use orchbee_client_server_protocol::{ControlInput, Geometry, TerminalViewerAction};
+use orchbee_client_server_protocol::{ControlInput, Geometry, PasteContent, TerminalViewerAction};
 use orchbee_workbench_protocol::exchange::{
     WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest,
 };
@@ -2977,51 +2977,82 @@ impl WorkbenchClientUi {
         if let Some(consumed) = self.held_restore_key(input) {
             return consumed;
         }
-        // While the Server replaces its Worker, or once it gave up, or while the focused
-        // terminal's machine serves none of its terminals, or once a machine stopped the focused
-        // terminal for good, what is typed is dropped, never held or sent; the status already says
-        // why, so no refusal notice follows.
-        if self.terminal_runtime_state != TerminalRuntimeState::Serving
-            || self.shown_machine_unreachable()
-            || self.focused_machine_stopped()
-        {
+        if self.focus_input_dropped() {
             return true;
         }
         if let Some(admitted) = self.hold_focus_input(input) {
             return admitted;
         }
-        if self.retirement_failure.is_some() || self.navigation_pending() {
-            return false;
-        }
-        if !input.is_empty()
-            && let Some(state) = self.state.as_mut()
-        {
-            state.dismiss_unknown_outcome_notices();
-        }
-        let Some(state) = self.state.as_ref() else {
+        let Some(desired) = self.focus_input_target(!input.is_empty()) else {
             return false;
         };
-        if self.workspace_creation_replaces_content() {
-            return false;
-        }
-        if !state.takeover_input_ready() {
-            return false;
-        }
-        let Some(ready) = state.ready() else {
-            return false;
-        };
-        if !matches!(ready.mode(), ControllerMode::Controlling(_)) {
-            return false;
-        }
-        let Some(desired) = state.focus_pane_ref() else {
-            return false;
-        };
-        if state.close_suppresses_attachment(desired.pane().anchor()) {
-            return false;
-        }
         let Ok(input) = ControlInput::new(input.to_vec()) else {
             return false;
         };
+        self.enqueue_focus_input(desired, |key| QueuedCommand::Input(Tagged::new(key, input)))
+    }
+
+    /// Sends one paste to the focused terminal as one paste, which its terminal writes in the mode
+    /// its program asked for, under the admission typed input meets. A paste is never a held
+    /// placeholder's key, and while focus is still taking control of the terminal it is refused
+    /// rather than held behind the typed bytes held there.
+    pub fn paste(&mut self, text: &str) -> bool {
+        if self.focus_input_dropped() {
+            return true;
+        }
+        if self.hold_focus_input(&[]).is_some() {
+            return false;
+        }
+        let Some(desired) = self.focus_input_target(true) else {
+            return false;
+        };
+        let Ok(content) = PasteContent::new(text.as_bytes().to_vec()) else {
+            return false;
+        };
+        self.enqueue_focus_input(desired, |key| {
+            QueuedCommand::Paste(Tagged::new(key, content))
+        })
+    }
+
+    /// While the Server replaces its Worker, or once it gave up, or while the focused terminal's
+    /// machine serves none of its terminals, or once a machine stopped the focused terminal for
+    /// good, what is typed or pasted is dropped, never held or sent; the status already says why,
+    /// so no refusal notice follows.
+    fn focus_input_dropped(&self) -> bool {
+        self.terminal_runtime_state != TerminalRuntimeState::Serving
+            || self.shown_machine_unreachable()
+            || self.focused_machine_stopped()
+    }
+
+    /// The focus pane that input may reach now: a controlled, settled pane whose Tab no close
+    /// suppresses. `dismisses_notices` takes away the notices about actions of unknown outcome.
+    fn focus_input_target(&mut self, dismisses_notices: bool) -> Option<PaneRef> {
+        if self.retirement_failure.is_some() || self.navigation_pending() {
+            return None;
+        }
+        if dismisses_notices && let Some(state) = self.state.as_mut() {
+            state.dismiss_unknown_outcome_notices();
+        }
+        let state = self.state.as_ref()?;
+        if self.workspace_creation_replaces_content() || !state.takeover_input_ready() {
+            return None;
+        }
+        if !matches!(state.ready()?.mode(), ControllerMode::Controlling(_)) {
+            return None;
+        }
+        let desired = state.focus_pane_ref()?;
+        if state.close_suppresses_attachment(desired.pane().anchor()) {
+            return None;
+        }
+        Some(desired)
+    }
+
+    /// Queues one input command for `desired` behind any history recovery it needs first.
+    fn enqueue_focus_input(
+        &mut self,
+        desired: PaneRef,
+        command: impl FnOnce(PaneRef) -> QueuedCommand,
+    ) -> bool {
         let Some(mailbox) = self.mailbox.as_ref().map(Arc::clone) else {
             return false;
         };
@@ -3056,7 +3087,7 @@ impl WorkbenchClientUi {
                 return false;
             }
         }
-        match mailbox.try_enqueue(QueuedCommand::Input(Tagged::new(desired.clone(), input))) {
+        match mailbox.try_enqueue(command(desired.clone())) {
             Ok(_serial) => {
                 self.next_empty_poll = None;
                 // Typing before a saved position restores chooses Live, as it does in history.

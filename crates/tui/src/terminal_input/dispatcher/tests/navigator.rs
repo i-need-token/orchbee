@@ -366,30 +366,6 @@ fn stale_resize_and_unpresented_frame_never_authorize_or_leave_invisible_capture
 }
 
 #[test]
-fn paste_lease_failure_prevents_navigator_and_refresh_admission() {
-    let mut d = InputDispatcher::default();
-    let mut v = ClientView::new(80);
-    let mut p = Port::ready();
-    let result = d.dispatch(
-        &mut v,
-        b"\x02w",
-        &mut p,
-        Instant::now(),
-        |_, _| Ok::<_, io::Error>(false),
-        &mut |mode| {
-            if matches!(mode, ModeRequest::BracketedPaste(true)) {
-                Err(io::Error::other("lease refused"))
-            } else {
-                Ok(())
-            }
-        },
-    );
-    assert!(result.is_err());
-    assert!(!v.navigator_active());
-    assert!(p.calls.borrow().is_empty());
-}
-
-#[test]
 fn remapped_direct_and_disabled_toggles_stay_beneath_local_capture() {
     use orchbee_user_settings::keys::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
     let chord = |key: &str, ctrl| KeyChord {
@@ -459,6 +435,7 @@ fn remapped_direct_and_disabled_toggles_stay_beneath_local_capture() {
             .filter_map(|call| match call {
                 Call::Action(action) => Some(action.clone()),
                 Call::Forward(_)
+                | Call::Paste(_)
                 | Call::Focus(_)
                 | Call::Mode(_)
                 | Call::Confirmation(_)

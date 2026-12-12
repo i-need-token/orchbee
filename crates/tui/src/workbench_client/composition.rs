@@ -1056,6 +1056,14 @@ impl<H: ClientHost> TerminalInputPort for WorkbenchClient<H> {
         accepted.then_some(()).ok_or(TerminalInputUnavailable)
     }
 
+    fn paste(&mut self, text: &str) -> Result<(), TerminalInputUnavailable> {
+        let accepted = match &mut self.backend {
+            ClientBackend::Native(native) => native.paste(text),
+        };
+        self.finalize_native_retirement();
+        accepted.then_some(()).ok_or(TerminalInputUnavailable)
+    }
+
     fn navigation_pending(&self) -> bool {
         match &self.backend {
             ClientBackend::Native(native) => native.navigation_pending(),

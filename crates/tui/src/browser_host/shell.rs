@@ -296,10 +296,10 @@ impl Drop for Tui {
 /// the pointer is on.
 const STARTING_CAPTURE: PointerCaptureRequest = PointerCaptureRequest::ButtonOnly;
 
-/// The modes the page's terminal starts with, as the native shell sets its terminal's: focus
-/// reports, the starting pointer level, and no bracketed paste until a capture asks for it.
+/// The modes the page's terminal starts with, as the native shell sets its terminal's: bracketed
+/// paste, which stays on, focus reports and the starting pointer level.
 const STARTING_INTERACTION: Interaction = Interaction {
-    bracketed_paste: false,
+    bracketed_paste: true,
     focus_reporting: true,
     mouse_tracking: MouseTracking::None,
     mouse_format: MouseFormat::Default,
@@ -357,7 +357,6 @@ impl PageTerminal {
                 }
                 self.title = title;
             }
-            ModeRequest::BracketedPaste(enabled) => self.interaction.bracketed_paste = enabled,
             ModeRequest::PointerCapture(capture) => {
                 self.interaction = self.interaction.capturing(capture);
             }

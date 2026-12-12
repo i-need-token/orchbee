@@ -19,7 +19,8 @@ use crate::{
 };
 use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::{
-    ControlInput, Geometry, MAXIMUM_CONTROL_INPUT_BYTES, RequestId, TerminalViewerAction,
+    ControlInput, Geometry, MAXIMUM_CONTROL_INPUT_BYTES, PasteContent, RequestId,
+    TerminalViewerAction,
 };
 use orchbee_workbench_protocol::exchange::{
     WorkbenchTabCreateCommit, WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest,
@@ -252,6 +253,9 @@ impl RefreshMarker {
 #[derive(Debug)]
 pub(super) enum QueuedCommand {
     Input(Tagged<ControlInput>),
+    /// One paste for the focus pane, which its terminal writes as one paste in the mode its
+    /// program asked for. It never joins the typed input around it.
+    Paste(Tagged<PasteContent>),
     Resize(Tagged<Geometry>),
     Poll(Tagged<()>),
     /// One logical retained-history step for a pane incarnation — the
@@ -284,6 +288,7 @@ impl QueuedCommand {
     const fn kind(&self) -> &'static str {
         match self {
             Self::Input(_) => "input",
+            Self::Paste(_) => "paste",
             Self::Resize(_) => "resize",
             Self::Poll(_) => "poll",
             Self::Viewport(_) => "viewport",
@@ -377,6 +382,7 @@ impl QueuedCommand {
                 total: marker.deadline(),
             }),
             Self::Input(_)
+            | Self::Paste(_)
             | Self::Resize(_)
             | Self::Poll(_)
             | Self::Viewport(_)
@@ -858,6 +864,7 @@ pub(super) enum WorkerEvent {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum ControlAction {
     Input,
+    Paste,
     Resize,
 }
 
@@ -1592,6 +1599,11 @@ impl CommandMailbox {
     ) -> Result<u64, AdmissionError<std::convert::Infallible>> {
         match command {
             QueuedCommand::Input(input) => self.try_enqueue_input(input),
+            // A paste shares the Input close scope: only a close of the pane's own Tab refuses it.
+            QueuedCommand::Paste(paste) => {
+                let pane = paste.key().clone();
+                self.try_enqueue_scoped(Some(&pane), || Ok(QueuedCommand::Paste(paste)))
+            }
             // Typing into a scrolled-back pane first admits `Recover`, so viewport steps share
             // the Input close scope: only a close of the pane's own Tab refuses them.
             QueuedCommand::Viewport(step) => {
@@ -1710,6 +1722,7 @@ impl CommandMailbox {
         let current = match &command {
             // Focus-scoped input is admitted only for the focus pane itself.
             QueuedCommand::Input(tagged) => state.desired.key() == Some(tagged.key().pane()),
+            QueuedCommand::Paste(tagged) => state.desired.key() == Some(tagged.key().pane()),
             // Geometry serves each visible controlling pane. The state owner
             // gates zoom and controller mode; the mailbox fences incarnation.
             QueuedCommand::Resize(tagged) => state.desired.admits(tagged.key()),

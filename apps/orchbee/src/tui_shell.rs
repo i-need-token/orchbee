@@ -499,6 +499,11 @@ fn run_prepared_surface(
     modes
         .set_focus_reporting(true)
         .map_err(TuiFailure::Runtime)?;
+    // Bracketed paste stays on for the TUI's whole life: every paste arrives as one paste, which
+    // a capture takes or the focused terminal writes in the mode its program asked for.
+    modes
+        .set_bracketed_paste(true)
+        .map_err(TuiFailure::Runtime)?;
 
     // An inherited outer-host marker cannot admit effects through a multiplexer or nested host:
     // tmux, Zellij, screen, Herdr, an Orchbee terminal, or any host that names itself in
@@ -574,7 +579,6 @@ fn run_prepared_surface(
                             .map_or("Orchbee", orchbee_workbench_protocol::WindowTitle::as_str),
                     )
                 }),
-                ModeRequest::BracketedPaste(enabled) => modes.set_bracketed_paste(enabled),
                 ModeRequest::PointerCapture(request) => {
                     modes.set_pointer_capture_level(pointer_tracking_level(request))
                 }

@@ -448,25 +448,46 @@ fn rejected_paste_at_every_timeout_terminator_split_emits_nothing_more() {
             for &byte in start.iter().chain(b"payload\x02q").chain(&term[..split]) {
                 assert!(decoder.push(byte, now, true).is_empty());
             }
-            let items = decoder.tick(now + Duration::from_millis(50));
+            // A paste body waits its own bound, not the `ESC` wait.
+            assert!(decoder.tick(now + Duration::from_millis(50)).is_empty());
+            let items = decoder.tick(now + PASTE_WAIT);
             assert_eq!(items.len(), 1);
             assert_eq!(items[0].kind, DecodedKind::RejectedPaste);
             assert!(items[0].raw.is_empty());
             assert!(items[0].owned);
-            assert!(decoder.tick(now + Duration::from_millis(60)).is_empty());
+            let later = now + PASTE_WAIT + Duration::from_millis(10);
+            assert!(decoder.tick(later).is_empty());
             for &byte in &term[split..] {
-                assert!(
-                    decoder
-                        .push(byte, now + Duration::from_millis(70), false)
-                        .is_empty()
-                );
+                assert!(decoder.push(byte, later, false).is_empty());
             }
-            let fresh = decoder.push(b'z', now + Duration::from_millis(70), false);
+            let fresh = decoder.push(b'z', later, false);
             assert_eq!(fresh.len(), 1);
             assert_eq!(fresh[0].kind, press(KeyCode::Char('z')));
             assert!(!fresh[0].owned);
         }
     }
+}
+
+#[test]
+fn a_paste_split_by_gaps_shorter_than_its_wait_arrives_whole() {
+    let start = Instant::now();
+    let mut decoder = LegacyDecoder::new(Duration::from_millis(50));
+    let mut at = start;
+    let mut items = Vec::new();
+    for chunk in [b"\x1b[200~ab".as_slice(), b"c\nd", b"\x1b[20", b"1~"] {
+        for &byte in chunk {
+            items.extend(decoder.push(byte, at, false));
+        }
+        at += PASTE_WAIT - Duration::from_millis(1);
+        items.extend(decoder.tick(at));
+    }
+    assert_eq!(items.len(), 1);
+    assert_eq!(
+        items[0].kind,
+        DecodedKind::Paste {
+            text: "abc\nd".to_owned()
+        }
+    );
 }
 
 #[test]
@@ -504,26 +525,19 @@ fn rejected_c1_paste_keeps_utf8_continuations_and_other_notation_inside_the_tail
     for &byte in b"\x9b200~\xe4" {
         assert!(decoder.push(byte, now, false).is_empty());
     }
-    let rejected = decoder.tick(now + Duration::from_millis(50));
+    let rejected = decoder.tick(now + PASTE_WAIT);
     assert_eq!(rejected.len(), 1);
     assert_eq!(rejected[0].kind, DecodedKind::RejectedPaste);
     assert!(rejected[0].raw.is_empty());
+    let later = now + PASTE_WAIT + Duration::from_millis(10);
     for &byte in b"\x9b201~\x1b[201~\x02q" {
-        assert!(
-            decoder
-                .push(byte, now + Duration::from_millis(60), false)
-                .is_empty()
-        );
+        assert!(decoder.push(byte, later, false).is_empty());
     }
     decoder.capture_pending();
     for &byte in b"\x9b201~" {
-        assert!(
-            decoder
-                .push(byte, now + Duration::from_millis(70), false)
-                .is_empty()
-        );
+        assert!(decoder.push(byte, later, false).is_empty());
     }
-    let fresh = decoder.push(b'z', now + Duration::from_millis(70), false);
+    let fresh = decoder.push(b'z', later, false);
     assert_eq!(fresh.len(), 1);
     assert_eq!(fresh[0].kind, press(KeyCode::Char('z')));
     assert!(!fresh[0].owned);

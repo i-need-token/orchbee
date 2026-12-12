@@ -41,10 +41,14 @@ authority for current bindings and input behavior.
   followed by another C0 control byte is a lone `Esc` and then that control's own key, never an
   `Alt` chord, so `Esc` followed quickly by a prefix such as `Ctrl+b` delivers both.
 - Bracketed paste is always enabled. A paste arrives as one atomic text event, is never matched
-  against bindings, and is delivered to exactly one owner in its original order.
-- Reject malformed, over-bound, or timed-out pastes as whole input frames. Discard their payload
-  and drain silently through the terminator matching the opener; only subsequent bytes resume
-  ordinary input.
+  against bindings, and is delivered to exactly one owner in its original order. A paste for the
+  focused terminal pane reaches it as one paste, which the pane's terminal writes in the
+  bracketed-paste mode the pane's own program set; it never reaches the pane as typed keys or as
+  the host's markers.
+- A paste body waits up to five seconds for each next byte, separate from the `ESC` wait, so a
+  paste that a slow link splits across reads still arrives whole. Reject malformed, over-bound, or
+  timed-out pastes as whole input frames. Discard their payload and drain silently through the
+  terminator matching the opener; only subsequent bytes resume ordinary input.
 - Multi-byte UTF-8 fragments and split escape sequences are reassembled before dispatch. A
   truncated sequence at a read boundary waits for the next read within a bounded window.
 

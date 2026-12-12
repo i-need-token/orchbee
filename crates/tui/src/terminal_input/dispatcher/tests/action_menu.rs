@@ -246,24 +246,15 @@ fn sidebar_project_pointer_toggles_without_taking_keyboard_input() {
     let mut dispatcher = InputDispatcher::default();
     dispatcher.set_pointer_capture(&mut view, &mut port, true);
     let disclosure = revealed_disclosure(&mut dispatcher, &mut view, &mut port, &target);
-    let mut modes = Vec::new();
-    dispatcher
-        .dispatch(
-            &mut view,
-            &disclosure_packet(disclosure, false),
-            &mut port,
-            Instant::now(),
-            |_, _| Ok::<bool, io::Error>(false),
-            &mut |mode| {
-                modes.push(mode);
-                Ok(())
-            },
-        )
-        .unwrap();
+    dispatch_all(
+        &mut dispatcher,
+        &mut view,
+        &mut port,
+        &disclosure_packet(disclosure, false),
+    );
     assert!(!view.machines.sidebar_navigation_active());
     assert_eq!(view.machines.sidebar_group_expanded(&target), !expanded);
     assert!(view.machines.request.is_none());
-    assert!(!modes.contains(&ModeRequest::BracketedPaste(true)));
     assert!(forwarded_bytes(&port.calls).is_empty());
 }
 
@@ -295,20 +286,12 @@ fn context_disclosure_is_display_only_preserves_other_focus_and_fences_the_packe
             })
             .unwrap();
         let disclosure = revealed_disclosure(&mut dispatcher, &mut view, &mut port, &target);
-        let mut modes = Vec::new();
-        dispatcher
-            .dispatch(
-                &mut view,
-                &disclosure_packet(disclosure, true),
-                &mut port,
-                Instant::now(),
-                |_, _| Ok::<bool, io::Error>(false),
-                &mut |mode| {
-                    modes.push(mode);
-                    Ok(())
-                },
-            )
-            .unwrap();
+        dispatch_all(
+            &mut dispatcher,
+            &mut view,
+            &mut port,
+            &disclosure_packet(disclosure, true),
+        );
         assert_eq!(
             view.machines.sidebar_context_agents_expanded(&target),
             !before_expanded,
@@ -320,12 +303,6 @@ fn context_disclosure_is_display_only_preserves_other_focus_and_fences_the_packe
         );
         assert_eq!(view.machines.current_context, before_context);
         assert!(view.machines.request.is_none());
-        assert!(
-            modes
-                .iter()
-                .all(|mode| *mode != ModeRequest::BracketedPaste(true)),
-            "Context disclosure must not acquire terminal keyboard ownership"
-        );
         assert!(forwarded_bytes(&port.calls).is_empty());
     }
 }
@@ -342,27 +319,14 @@ fn stale_rendered_context_disclosure_rejects_mutation_but_still_fences_packet_ta
         crate::machine_agents::Observation::Unavailable,
     )]);
 
-    let mut modes = Vec::new();
-    dispatcher
-        .dispatch(
-            &mut view,
-            &disclosure_packet(disclosure, false),
-            &mut port,
-            Instant::now(),
-            |_, _| Ok::<bool, io::Error>(false),
-            &mut |mode| {
-                modes.push(mode);
-                Ok(())
-            },
-        )
-        .unwrap();
+    dispatch_all(
+        &mut dispatcher,
+        &mut view,
+        &mut port,
+        &disclosure_packet(disclosure, false),
+    );
     assert!(!view.machines.sidebar_context_agents_expanded(&target));
     assert!(view.machines.request.is_none());
-    assert!(
-        modes
-            .iter()
-            .all(|mode| *mode != ModeRequest::BracketedPaste(true))
-    );
     assert!(forwarded_bytes(&port.calls).is_empty());
 }
 
@@ -465,12 +429,6 @@ fn sidebar_keyboard_and_row_menu_share_drawn_identity_and_cancel_returns_to_navi
             assert!(view.machines.sidebar_navigation_active());
             assert_eq!(view.machines.sidebar_focused_target(), before.as_ref());
             assert!(forwarded_bytes(&port.calls).is_empty());
-            assert!(
-                modes
-                    .iter()
-                    .all(|mode| !matches!(mode, ModeRequest::BracketedPaste(_))),
-                "the child menu returns to the same Sidebar paste lease without reacquiring or releasing it"
-            );
             assert_eq!(
                 modes,
                 [ModeRequest::PointerCapture(
@@ -1614,8 +1572,7 @@ fn cancel_and_fragmented_captured_paste_never_reach_the_pane() {
 }
 
 #[test]
-fn invalidated_painted_menu_captures_input_until_a_fresh_frame_and_host_lease_precedes_mouse_admission()
- {
+fn invalidated_painted_menu_captures_input_until_a_fresh_frame() {
     let mut port = Port::new(MenuAction::Machines);
     let mut dispatcher = InputDispatcher::default();
     let mut view = ClientView::new(120);
@@ -1627,43 +1584,6 @@ fn invalidated_painted_menu_captures_input_until_a_fresh_frame_and_host_lease_pr
     dispatcher.publish_hit_map(HitMapBuilder::new().finish());
     dispatch_all(&mut dispatcher, &mut view, &mut port, b"normal");
     assert_eq!(forwarded_bytes(&port.calls), b"normal");
-    let mut port = Port::new(MenuAction::Machines);
-    let mut dispatcher = InputDispatcher::default();
-    let mut view = ClientView::new(120);
-    dispatcher.set_pointer_capture(&mut view, &mut port, true);
-    let source = view.machines.sidebar_source();
-    let target = view
-        .machines
-        .drawn_sidebar_fixed(&source, crate::machine_picker::SidebarFixedAction::Settings);
-    let mut hits = HitMapBuilder::new();
-    hits.record_interaction(
-        HitLayer::Foreground,
-        Rect::new(0, 0, 8, 1),
-        Rect::new(0, 0, 8, 1),
-        InteractionTarget::SidebarFixed(target),
-        InteractionSpec::enabled(PrimaryContract::ActivateOnRelease),
-    );
-    dispatcher.publish_hit_map(hits.finish());
-    assert!(
-        dispatcher
-            .dispatch(
-                &mut view,
-                b"\x1b[<0;2;1M\x1b[<0;2;1m",
-                &mut port,
-                Instant::now(),
-                |_, _| Ok::<bool, io::Error>(false),
-                &mut |request| {
-                    if request == ModeRequest::BracketedPaste(true) {
-                        Err(io::Error::other("lease refused"))
-                    } else {
-                        Ok(())
-                    }
-                }
-            )
-            .is_err()
-    );
-    assert!(!port.menu.active());
-    assert_eq!(port.target, None);
 }
 
 #[test]

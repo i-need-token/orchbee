@@ -11,7 +11,7 @@ use std::time::Instant;
 fn run_native_rename_resize(
     session: &mut crate::workbench_client::WorkbenchClient,
     server: &RenameServer,
-) -> io::Result<Vec<bool>> {
+) -> io::Result<()> {
     struct TimedInput<'a> {
         now: Instant,
         inputs: VecDeque<(u64, Option<Vec<u8>>)>,
@@ -93,19 +93,13 @@ fn run_native_rename_resize(
         ])),
         settled: initial,
     };
-    let mut leases = Vec::new();
     match super::super::run_event_loop_with_modes(
         &mut terminal,
         super::super::Chrome {
             locale: Locale::EnUs,
             theme: &crate::tui_theme::Theme::terminal_native(),
         },
-        (&mut inputs, &mut |request| {
-            if let ModeRequest::BracketedPaste(enabled) = request {
-                leases.push(enabled);
-            }
-            Ok(())
-        }),
+        (&mut inputs, &mut |_| Ok(())),
         session,
         &FixedTermination(false),
         &viewport,
@@ -113,7 +107,7 @@ fn run_native_rename_resize(
         true,
         crate::client_view::ClientView::new(initial.columns),
     ) {
-        Ok(LoopExit::User) => Ok(leases),
+        Ok(LoopExit::User) => Ok(()),
         Ok(other) => Err(io::Error::other(format!(
             "unexpected Rename loop exit {other:?}"
         ))),
@@ -131,9 +125,7 @@ fn actual_loop_outer_resize_blocks_hidden_enter_then_restores_the_draft() -> Tes
         &mut workbench_client,
         |workbench_client| workbench_client.status() == TerminalStatus::Controlling
     ));
-    let leases = run_native_rename_resize(&mut workbench_client, &server)?;
-    assert_eq!(leases.iter().filter(|enabled| **enabled).count(), 1);
-    assert_eq!(leases.last(), Some(&false));
+    run_native_rename_resize(&mut workbench_client, &server)?;
     let commands = server.commands.lock().unwrap();
     assert!(
         matches!(&commands[..], [command] if matches!(&command.action, WorkbenchAction::TabRename { label, .. } if label.as_str() == "renamed"))

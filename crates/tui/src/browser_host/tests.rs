@@ -564,7 +564,7 @@ fn a_page_runs_the_interface_over_its_workspace_screen_and_keyboard() -> TestRes
     assert_eq!(
         tui.interaction(),
         Interaction {
-            bracketed_paste: false,
+            bracketed_paste: true,
             focus_reporting: true,
             mouse_tracking: MouseTracking::Button,
             mouse_format: MouseFormat::Sgr,

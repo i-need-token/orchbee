@@ -156,6 +156,15 @@ impl WaitModeGuard for RecordingGuard {
 const ENTER_OPS: [&str; 3] = ["enable-raw", "enter-alt", "hide-cursor"];
 const RESTORE_OPS: [&str; 3] = ["show-cursor", "leave-alt", "disable-raw"];
 
+/// The guard's operations for a wait that entered its modes: those modes, bracketed paste, which
+/// stays on, and their restoration.
+fn waited_ops() -> Vec<&'static str> {
+    let mut ops = ENTER_OPS.to_vec();
+    ops.push("enable-bracketed-paste");
+    ops.extend(RESTORE_OPS);
+    ops
+}
+
 struct Harness {
     clock: Rc<RefCell<Instant>>,
     deadline: Instant,
@@ -279,9 +288,7 @@ fn waiting_draws_prompt_once_then_admits_valid_geometry() {
 
     assert_eq!(admitted.columns, 120);
     assert_eq!(admitted.rows, 40);
-    let mut expected = ENTER_OPS.to_vec();
-    expected.extend(RESTORE_OPS);
-    assert_eq!(harness.ops(), expected);
+    assert_eq!(harness.ops(), waited_ops());
     let drawn = String::from_utf8_lossy(&harness.output);
     assert!(drawn.contains("too small"));
     assert!(drawn.contains(Bindings::startup_wait_hint(Locale::EnUs).trim_end()));
@@ -317,10 +324,7 @@ fn prefix_exit_keys_cancel_the_wait() {
         let outcome = harness.run(&mut viewport, &mut input, &mut startup_presentable_area);
 
         assert!(matches!(outcome, StartupWait::Cancelled));
-        let mut expected = ENTER_OPS.to_vec();
-        expected.push("disable-bracketed-paste");
-        expected.extend(RESTORE_OPS);
-        assert_eq!(harness.ops(), expected);
+        assert_eq!(harness.ops(), waited_ops());
     }
 }
 
@@ -397,31 +401,6 @@ fn waiting_input_is_consumed_and_never_replayed() {
 }
 
 #[test]
-fn modal_request_toggles_then_restores_bracketed_paste() {
-    let mut harness = Harness::new(Duration::ZERO);
-    let small = dimensions(120, 4);
-    let big = dimensions(120, 40);
-    let mut viewport = ScriptedViewport::new(vec![result(small), result(big)], result(big));
-    let mut input = ScriptedInput::new(
-        vec![
-            (Duration::ZERO, Ok(Some(vec![0x02, b'a']))),
-            (Duration::ZERO, Ok(None)),
-        ],
-        Rc::clone(&harness.clock),
-    );
-
-    let admitted =
-        expect_available(harness.run(&mut viewport, &mut input, &mut startup_presentable_area));
-
-    assert_eq!(admitted.rows, 40);
-    let ops = harness.ops();
-    let paste_on = ops.iter().position(|op| *op == "enable-bracketed-paste");
-    let paste_off = ops.iter().rposition(|op| *op == "disable-bracketed-paste");
-    assert!(paste_on.is_some());
-    assert!(paste_off > paste_on);
-}
-
-#[test]
 fn deadline_wins_when_resize_lands_at_the_same_instant() {
     let mut harness = Harness::new(Duration::ZERO);
     let small = dimensions(120, 4);
@@ -435,9 +414,7 @@ fn deadline_wins_when_resize_lands_at_the_same_instant() {
     let outcome = harness.run(&mut viewport, &mut input, &mut startup_presentable_area);
 
     assert!(matches!(outcome, StartupWait::TimedOut));
-    let mut expected = ENTER_OPS.to_vec();
-    expected.extend(RESTORE_OPS);
-    assert_eq!(harness.ops(), expected);
+    assert_eq!(harness.ops(), waited_ops());
 }
 
 #[test]
@@ -512,9 +489,7 @@ fn real_geometry_fault_propagates_as_fault() {
         StartupWait::Fault(error) => assert_eq!(error.kind(), io::ErrorKind::PermissionDenied),
         _ => panic!("expected Fault, got {}", name(&outcome)),
     }
-    let mut expected = ENTER_OPS.to_vec();
-    expected.extend(RESTORE_OPS);
-    assert_eq!(harness.ops(), expected);
+    assert_eq!(harness.ops(), waited_ops());
 }
 
 #[test]

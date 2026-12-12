@@ -191,13 +191,12 @@ impl TerminalInputPort for Port {
     }
 }
 #[test]
-fn worktree_prefix_arms_paste_and_captures_same_packet_tail() {
+fn worktree_prefix_captures_same_packet_tail() {
     for key in *b"WO" {
         let mut port = Port::new();
         port.active = false;
         let mut dispatcher = InputDispatcher::default();
         let mut view = ClientView::new(100);
-        let mut modes = Vec::new();
         dispatcher
             .dispatch(
                 &mut view,
@@ -205,13 +204,9 @@ fn worktree_prefix_arms_paste_and_captures_same_packet_tail() {
                 &mut port,
                 Instant::now(),
                 |_, _| Ok::<bool, io::Error>(false),
-                &mut |mode| {
-                    modes.push(mode);
-                    Ok(())
-                },
+                &mut |_| Ok(()),
             )
             .unwrap();
-        assert!(modes.contains(&ModeRequest::BracketedPaste(true)));
         assert!(port.forwarded.is_empty());
         assert!(port.active);
         assert!(port.text.is_empty());

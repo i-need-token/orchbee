@@ -159,12 +159,17 @@ fn physical_reply_queue_is_bounded_preserves_prefix_and_excludes_literal_paste()
     let mut view = ClientView::new(80);
     dispatch_all(&mut dispatcher, &mut view, &mut port, &literal);
     assert_eq!(dispatcher.take_graphics_replies(), (Vec::new(), false));
-    assert_eq!(forwarded_bytes(&calls), literal);
+    assert_eq!(
+        calls.borrow().last(),
+        Some(&Call::Paste(String::from_utf8(reply.to_vec()).unwrap()))
+    );
+    assert!(forwarded_bytes(&calls).is_empty());
 }
 
 #[derive(Debug, Eq, PartialEq)]
 enum Call {
     Forward(Vec<u8>),
+    Paste(String),
     Focus(bool),
     Mode(ModeRequest),
     Action(ClientAction),
@@ -243,6 +248,11 @@ impl TerminalInputPort for UnavailablePort {
 
     fn forward(&mut self, bytes: &[u8]) -> Result<(), TerminalInputUnavailable> {
         self.0.borrow_mut().push(Call::Forward(bytes.to_vec()));
+        Ok(())
+    }
+
+    fn paste(&mut self, text: &str) -> Result<(), TerminalInputUnavailable> {
+        self.0.borrow_mut().push(Call::Paste(text.to_owned()));
         Ok(())
     }
 
@@ -578,38 +588,6 @@ fn cancelled_generic_press_fences_only_its_exact_late_release_packet() {
 }
 
 #[test]
-fn failed_mode_write_precedes_and_prevents_native_draft_request_and_packet_tail() {
-    let calls = Rc::new(RefCell::new(Vec::new()));
-    let mut port = UnavailablePort(Rc::clone(&calls));
-    let mut dispatcher = InputDispatcher::default();
-    let mut view = ClientView::new(100);
-    let result = dispatcher.dispatch(
-        &mut view,
-        b"before\x02\x1bOQafter",
-        &mut port,
-        Instant::now(),
-        |_, _| Ok::<bool, io::Error>(false),
-        &mut |request| {
-            calls.borrow_mut().push(Call::Mode(request.clone()));
-            if matches!(request, ModeRequest::BracketedPaste(true)) {
-                Err(io::Error::other("partial enable write"))
-            } else {
-                Ok(())
-            }
-        },
-    );
-    assert!(result.is_err());
-    assert_eq!(
-        *calls.borrow(),
-        [
-            Call::Mode(ModeRequest::BracketedPaste(false)),
-            Call::Forward(b"before".to_vec()),
-            Call::Mode(ModeRequest::BracketedPaste(true))
-        ]
-    );
-}
-
-#[test]
 fn prefix_then_arrow_sequence_is_one_unbound_event_without_tail_leak() {
     let calls = Rc::new(RefCell::new(Vec::new()));
     let mut port = UnavailablePort(Rc::clone(&calls));
@@ -776,7 +754,7 @@ fn alt_modified_key_does_not_match_a_plain_prefix_binding() {
 }
 
 #[test]
-fn paste_payload_never_enters_prefix_matching_and_forwards_whole() {
+fn paste_payload_never_enters_prefix_matching_and_reaches_the_terminal_whole() {
     let calls = Rc::new(RefCell::new(Vec::new()));
     let mut port = UnavailablePort(Rc::clone(&calls));
     let mut dispatcher = InputDispatcher::default();
@@ -791,10 +769,7 @@ fn paste_payload_never_enters_prefix_matching_and_forwards_whole() {
             &mut |_| Ok(()),
         )
         .unwrap();
-    assert_eq!(
-        *calls.borrow(),
-        [Call::Forward(b"\x1b[200~x\x1b[201~".to_vec())]
-    );
+    assert_eq!(*calls.borrow(), [Call::Paste("x".to_owned())]);
     assert!(
         !view.prefix_active(),
         "a terminal paste retires the interrupted prefix"
@@ -802,7 +777,7 @@ fn paste_payload_never_enters_prefix_matching_and_forwards_whole() {
 }
 
 #[test]
-fn paste_between_ordinary_bytes_forwards_as_one_atomic_run() {
+fn paste_between_ordinary_bytes_keeps_its_place_as_one_paste() {
     let calls = Rc::new(RefCell::new(Vec::new()));
     let mut port = UnavailablePort(Rc::clone(&calls));
     let mut dispatcher = InputDispatcher::default();
@@ -819,8 +794,39 @@ fn paste_between_ordinary_bytes_forwards_as_one_atomic_run() {
         .unwrap();
     assert_eq!(
         *calls.borrow(),
-        [Call::Forward(b"ab\x1b[200~xy\x1b[201~cd".to_vec())]
+        [
+            Call::Forward(b"ab".to_vec()),
+            Call::Paste("xy".to_owned()),
+            Call::Forward(b"cd".to_vec())
+        ]
     );
+}
+
+#[test]
+fn typed_input_past_one_record_goes_in_whole_items_within_the_record_bound() {
+    // A long unbracketed paste reaches the Client as typed input in reads of a few KiB; a
+    // character a read splits joins the next read, so one read's items can pass one input
+    // record's bound. Each forward stays within the bound and the bytes arrive whole, in order.
+    let bound = orchbee_client_server_protocol::MAXIMUM_CONTROL_INPUT_BYTES;
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let mut port = UnavailablePort(Rc::clone(&calls));
+    let mut dispatcher = InputDispatcher::default();
+    let mut view = ClientView::new(100);
+    let text =
+        "a".repeat(bound - 1) + "中" + &"b".repeat(bound - 2) + "中\r" + &"c".repeat(3 * bound);
+    let bytes = text.as_bytes();
+    for packet in [
+        &bytes[..bound],
+        &bytes[bound..2 * bound],
+        &bytes[2 * bound..],
+    ] {
+        dispatch_all(&mut dispatcher, &mut view, &mut port, packet);
+    }
+    assert!(calls.borrow().iter().all(|call| match call {
+        Call::Forward(bytes) => bytes.len() <= bound,
+        _ => false,
+    }));
+    assert_eq!(forwarded(&calls), bytes);
 }
 
 fn forwarded(calls: &Rc<RefCell<Vec<Call>>>) -> Vec<u8> {
@@ -860,8 +866,8 @@ fn a_utf8_continuation_9b_is_not_a_c1_paste_terminator() {
     // terminator: the run stays paste until `ESC[201~` in its own notation,
     // so the `\x02q` payload never reaches the prefix layer.
     assert_eq!(
-        forwarded(&calls),
-        b"\x1b[200~ab\xc2\x9b201~\x02q\x1b[201~".to_vec()
+        *calls.borrow(),
+        [Call::Paste("ab\u{9b}201~\x02q".to_owned())]
     );
 }
 
@@ -1085,10 +1091,12 @@ fn paste_rejection_after_timeout_keeps_payload_and_late_terminator_out_of_bindin
             first.push(2);
         }
         first.extend_from_slice(b"\x1b[200~partial\x02q\x1b[20");
+        let wait = crate::terminal_events::decoder::PASTE_WAIT;
+        let millisecond = std::time::Duration::from_millis(1);
         for (bytes, elapsed) in [
-            (first.as_slice(), 0),
-            (b"".as_slice(), 60),
-            (b"1~".as_slice(), 61),
+            (first.as_slice(), std::time::Duration::ZERO),
+            (b"".as_slice(), wait),
+            (b"1~".as_slice(), wait + millisecond),
         ] {
             assert_eq!(
                 dispatcher
@@ -1096,7 +1104,7 @@ fn paste_rejection_after_timeout_keeps_payload_and_late_terminator_out_of_bindin
                         &mut view,
                         bytes,
                         &mut port,
-                        now + std::time::Duration::from_millis(elapsed),
+                        now + elapsed,
                         |_, _| Ok::<bool, io::Error>(false),
                         &mut |_| Ok(())
                     )
@@ -1117,7 +1125,7 @@ fn paste_rejection_after_timeout_keeps_payload_and_late_terminator_out_of_bindin
                 &mut view,
                 if prefix { b"\x02" } else { b"after" },
                 &mut port,
-                now + std::time::Duration::from_millis(62),
+                now + wait + millisecond * 2,
                 |_, _| Ok::<bool, io::Error>(false),
                 &mut |_| Ok(()),
             )
@@ -1135,7 +1143,7 @@ fn paste_rejection_after_timeout_keeps_payload_and_late_terminator_out_of_bindin
 }
 
 #[test]
-fn unavailable_entry_restores_mode_and_preserves_ordinary_batch_order() {
+fn unavailable_entry_preserves_ordinary_batch_order() {
     let calls = Rc::new(RefCell::new(Vec::new()));
     let mut port = UnavailablePort(Rc::clone(&calls));
     let mut dispatcher = InputDispatcher::default();
@@ -1159,11 +1167,8 @@ fn unavailable_entry_restores_mode_and_preserves_ordinary_batch_order() {
     assert_eq!(
         *calls.borrow(),
         [
-            Call::Mode(ModeRequest::BracketedPaste(false)),
             Call::Forward(b"before".to_vec()),
-            Call::Mode(ModeRequest::BracketedPaste(true)),
             Call::Action(ClientAction::RequestRenameTab),
-            Call::Mode(ModeRequest::BracketedPaste(false)),
             Call::Forward(b"after".to_vec())
         ]
     );
@@ -1197,8 +1202,7 @@ fn prefixed_m_toggles_pointer_capture_through_the_mode_lease() {
                 },
             )
             .unwrap();
-        // The prefix arm itself takes the paste lease; the assertion is
-        // that exactly one pointer request of the expected direction ran.
+        // Exactly one pointer request of the expected direction ran.
         assert_eq!(
             calls
                 .borrow()
@@ -1562,7 +1566,7 @@ fn failed_query_or_tracking_transition_is_never_retried_or_published() {
 }
 
 #[test]
-fn workspace_shortcuts_acquire_the_modal_lease_and_leave_exit_bindings_intact() {
+fn workspace_shortcuts_leave_exit_bindings_intact() {
     for (key, action) in [
         (b'a', ClientAction::RequestWorkspaceCreate),
         (b'r', ClientAction::RequestWorkspaceRename),
@@ -1584,15 +1588,7 @@ fn workspace_shortcuts_acquire_the_modal_lease_and_leave_exit_bindings_intact() 
                 },
             )
             .unwrap();
-        assert_eq!(
-            *calls.borrow(),
-            [
-                Call::Mode(ModeRequest::BracketedPaste(false)),
-                Call::Mode(ModeRequest::BracketedPaste(true)),
-                Call::Action(action),
-                Call::Mode(ModeRequest::BracketedPaste(false))
-            ]
-        );
+        assert_eq!(*calls.borrow(), [Call::Action(action)]);
         for exit in *b"qd" {
             assert_eq!(
                 dispatcher
@@ -1698,7 +1694,7 @@ fn unknown_csi_and_paste_keep_their_passthrough_alongside_dropped_mouse() {
     let mut dispatcher = InputDispatcher::default();
     let mut view = ClientView::new(100);
     // Unknown non-mouse CSI still passes through in order; a bracketed
-    // paste forwards whole; only the malformed mouse bytes vanish.
+    // paste keeps its place as one paste; only the malformed mouse bytes vanish.
     dispatch_all(
         &mut dispatcher,
         &mut view,
@@ -1706,8 +1702,12 @@ fn unknown_csi_and_paste_keep_their_passthrough_alongside_dropped_mouse() {
         b"k\x1b[?25h\x1b[<0;0;1M\x1b[200~hi\x1b[201~z",
     );
     assert_eq!(
-        forwarded_bytes(&calls),
-        b"k\x1b[?25h\x1b[200~hi\x1b[201~z".to_vec()
+        *calls.borrow(),
+        [
+            Call::Forward(b"k\x1b[?25h".to_vec()),
+            Call::Paste("hi".to_owned()),
+            Call::Forward(b"z".to_vec())
+        ]
     );
 }
 
@@ -2423,7 +2423,7 @@ fn confirmation_capture_keeps_first_refusal_over_the_agent_board_prefix_route() 
 }
 
 #[test]
-fn opening_board_acquires_paste_before_installing_capture_and_fences_the_packet_tail() {
+fn opening_board_installs_capture_and_fences_the_packet_tail() {
     let calls = Rc::new(RefCell::new(Vec::new()));
     let owned = Rc::new(std::cell::Cell::new(false));
     let mut port = BoardPort::new(Rc::clone(&calls), Rc::clone(&owned));
@@ -2435,22 +2435,11 @@ fn opening_board_acquires_paste_before_installing_capture_and_fences_the_packet_
             &mut port,
             Instant::now(),
             |_, _| Ok::<bool, io::Error>(false),
-            &mut |request| {
-                if request == ModeRequest::BracketedPaste(true) {
-                    calls.borrow_mut().push(Call::Mode(request));
-                }
-                Ok(())
-            },
+            &mut |_| Ok(()),
         )
         .unwrap();
     assert!(owned.get());
-    assert_eq!(
-        *calls.borrow(),
-        [
-            Call::Mode(ModeRequest::BracketedPaste(true)),
-            Call::Action(ClientAction::StartAgent),
-        ]
-    );
+    assert_eq!(*calls.borrow(), [Call::Action(ClientAction::StartAgent)]);
 }
 
 #[test]

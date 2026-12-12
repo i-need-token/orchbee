@@ -67,8 +67,6 @@ pub enum ModeRequest {
     AppearanceQuery(crate::terminal_host_appearance::Query),
     WindowTitle(Option<orchbee_workbench_protocol::WindowTitle>),
     Notification(crate::client_view::notifications::Effect),
-    /// Bracketed-paste lease for modal capture.
-    BracketedPaste(bool),
     /// One complete outer pointer level, or release of every owned pointer mode.
     PointerCapture(PointerCaptureRequest),
 }
@@ -321,6 +319,12 @@ pub trait TerminalInputPort {
     }
 
     fn forward(&mut self, input: &[u8]) -> Result<(), TerminalInputUnavailable>;
+
+    /// One paste for the focused terminal, which writes it as one paste in the mode its program
+    /// asked for, as the window's paste does. The default refuses it.
+    fn paste(&mut self, _text: &str) -> Result<(), TerminalInputUnavailable> {
+        Err(TerminalInputUnavailable)
+    }
 
     /// Whether a requested navigation that changes the focused terminal has not landed yet.
     /// Focus still names the pane being left, so passthrough input belongs to no terminal.

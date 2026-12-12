@@ -3,17 +3,13 @@
 //! without editing a draft or releasing a partial paste tail.
 
 use orchbee_client_exchange::time::Instant;
-use std::time::Duration;
 
 use super::{ModalCapacity, utf8::Scalar};
+use crate::terminal_events::decoder::PASTE_WAIT;
 use crate::terminal_input::utf8::Continuation;
 
 const END_ESC: &[u8; 6] = b"\x1b[201~";
 const END_C1: &[u8; 5] = b"\x9b201~";
-/// The bounded wait for the next payload byte. On expiry the collected
-/// text is dropped and the run keeps draining to the real terminator —
-/// the only honest release boundary for a paste.
-const WAIT: Duration = Duration::from_millis(50);
 
 pub(super) struct Paste {
     text: String,
@@ -27,8 +23,11 @@ pub(super) struct Paste {
     end: &'static [u8],
     prefix: usize,
     state: State,
-    /// `None` once the run drains: a drained tail is consumed on arrival
-    /// with bounded memory and needs no further clock.
+    /// The bounded wait for the next payload byte. On expiry the collected
+    /// text is dropped and the run keeps draining to the real terminator —
+    /// the only honest release boundary for a paste. `None` once the run
+    /// drains: a drained tail is consumed on arrival with bounded memory and
+    /// needs no further clock.
     deadline: Option<Instant>,
 }
 
@@ -59,7 +58,7 @@ impl Paste {
             end: if c1 { END_C1 } else { END_ESC },
             prefix: 0,
             state: State::Collecting,
-            deadline: now.checked_add(WAIT),
+            deadline: now.checked_add(PASTE_WAIT),
         }
     }
 
@@ -82,7 +81,7 @@ impl Paste {
     }
 
     pub(super) fn push(&mut self, byte: u8, now: Instant) -> PasteStep {
-        self.deadline = self.deadline.and_then(|_| now.checked_add(WAIT));
+        self.deadline = self.deadline.and_then(|_| now.checked_add(PASTE_WAIT));
         let was_collecting = matches!(self.state, State::Collecting);
         // This must advance even after timeout or cancellation, when scalar
         // admission has stopped. Otherwise a stale scalar could own all C1 ends.

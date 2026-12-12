@@ -25,6 +25,7 @@ use super::{
     decoder::{DecodedItem, DecodedKind, LegacyDecoder},
     forward_or_report,
     modal::{ModalCapacity, ModalDecoder, ModalInputEvent},
+    paste_or_report,
 };
 
 mod fenced_chord;
@@ -838,12 +839,6 @@ impl InputDispatcher {
             false
         };
         let rewrite = self.settle_unanswered_probes();
-        // Compare the settled owner from the preceding boundary with the
-        // post-reconcile projection below. An asynchronously installed owner
-        // is already visible to the pure projector here, but it has not yet
-        // acquired the host paste lease.
-        let owned_input = self.decoder.owns_input() || self.capture_owner.is_some();
-        let owned_input = owned_input || view.surface_owns_input();
         // An idle read is a packet boundary too: a `Released` guard left
         // over from an earlier packet ends here so the lease is returned
         // even when no further bytes ever arrive. A release produced by
@@ -881,14 +876,6 @@ impl InputDispatcher {
         let pointer_owner = Self::projected_capture(view, port);
         changed |= self.pointer.tick(view, port, now, pointer_owner);
         changed |= self.reconcile(view, port, now);
-        let capturing = self.decoder.owns_input() || Self::projected_capture(view, port).is_some();
-        let capturing = capturing || view.surface_owns_input();
-        if !capturing {
-            mode(ModeRequest::BracketedPaste(false))?;
-        } else if !owned_input {
-            // A later wizard step can arrive after the previous decoder released its lease.
-            mode(ModeRequest::BracketedPaste(true))?;
-        }
         self.synchronize_pointer_admission(view, port, mode)?;
         Ok(changed)
     }
@@ -1323,9 +1310,6 @@ impl InputDispatcher {
                     != Some(CaptureOwner::Native(WorkbenchCaptureOwner::Settings))
                 {
                     self.settle_settings_closed(port);
-                    if Self::projected_capture(view, port).is_none() && !view.surface_owns_input() {
-                        mode(ModeRequest::BracketedPaste(false))?;
-                    }
                 }
             }
             (WorkbenchCaptureOwner::ActionMenu, Some(CaptureContext::ActionMenu(expected))) => {
@@ -1416,9 +1400,6 @@ impl InputDispatcher {
                     != Some(CaptureOwner::Native(WorkbenchCaptureOwner::ActionMenu))
                 {
                     self.settle_action_menu_closed(port);
-                    if Self::projected_capture(view, port).is_none() && !view.surface_owns_input() {
-                        mode(ModeRequest::BracketedPaste(false))?;
-                    }
                 }
             }
             (WorkbenchCaptureOwner::Popup, Some(CaptureContext::Popup(expected))) => {
@@ -1979,7 +1960,6 @@ impl InputDispatcher {
             && view.sidebar_covers_terminal()
             && !view.machines.sidebar_navigation_active()
         {
-            mode(ModeRequest::BracketedPaste(true))?;
             view.machines.enter_sidebar_navigation();
         }
         if self.sidebar_packet
@@ -2037,7 +2017,6 @@ impl InputDispatcher {
                     }
                     // Search opens over the sidebar, which has the keys again once it closes.
                     crate::machine_picker::SidebarIntent::Search => {
-                        mode(ModeRequest::BracketedPaste(true))?;
                         if port.open_search(
                             crate::localization::SearchFilter::All,
                             view.pointer_released(),
@@ -2046,8 +2025,6 @@ impl InputDispatcher {
                             self.menu_packet = true;
                             self.keys.capture_pending();
                             self.pointer.invalidate_map_with_port(port);
-                        } else {
-                            mode(ModeRequest::BracketedPaste(view.surface_owns_input()))?;
                         }
                     }
                     crate::machine_picker::SidebarIntent::None => {
@@ -2095,14 +2072,11 @@ impl InputDispatcher {
                                     row,
                                 });
                         if let Some(target) = self.pointer.sidebar_menu_target(view, &target) {
-                            mode(ModeRequest::BracketedPaste(true))?;
                             port.observe_sidebar_git(view.machines.sidebar_git_directory(&target));
                             if port.open_action_menu(target, anchor, view.pointer_released()) {
                                 self.menu_packet = true;
                                 self.keys.capture_pending();
                                 self.pointer.invalidate_map_with_port(port);
-                            } else {
-                                mode(ModeRequest::BracketedPaste(view.surface_owns_input()))?;
                             }
                         }
                     }
@@ -2122,12 +2096,12 @@ impl InputDispatcher {
                     // decision; the prefix stays armed for the next press.
                     return Ok(DispatchOutcome::Continue);
                 }
-                DecodedKind::Paste { .. } => {
+                DecodedKind::Paste { text } => {
                     // Paste is exclusive-capture data, never a binding key;
                     // the pane owns it in original order. The interrupted
                     // chord retires before later typed input reaches the pane.
                     view.cancel_prefix();
-                    forward_or_report(view, &item.raw, port);
+                    paste_or_report(view, &text, port);
                     return Ok(DispatchOutcome::Continue);
                 }
                 DecodedKind::RejectedPaste => {
@@ -2236,10 +2210,6 @@ impl InputDispatcher {
                                                 Some(ClientAction::Update)
                                             }
                                             crate::tui_hit_map::GlobalChromeAction::Sessions => {
-                                                // Paste reaches the switcher's search, never a pane.
-                                                if view.sessions.offered() {
-                                                    mode(ModeRequest::BracketedPaste(true))?;
-                                                }
                                                 Some(ClientAction::OpenSessions)
                                             }
                                             crate::tui_hit_map::GlobalChromeAction::StartSession => {
@@ -2249,10 +2219,7 @@ impl InputDispatcher {
                                             // The Tab list is the strip's own presentation; opening
                                             // or leaving it changes no Workbench state.
                                             crate::tui_hit_map::GlobalChromeAction::OpenTabList => {
-                                                // Paste reaches the list, never the terminal it covers.
-                                                if view.open_tab_list() {
-                                                    mode(ModeRequest::BracketedPaste(true))?;
-                                                }
+                                                view.open_tab_list();
                                                 None
                                             }
                                             crate::tui_hit_map::GlobalChromeAction::CloseTabList => {
@@ -2402,7 +2369,6 @@ impl InputDispatcher {
                                         // Search opens over the sidebar and gives the keys back
                                         // to what had them once it closes.
                                         Some(SidebarFixedActivation::Search) => {
-                                            mode(ModeRequest::BracketedPaste(true))?;
                                             if port.open_search(
                                                 crate::localization::SearchFilter::All,
                                                 view.pointer_released(),
@@ -2411,10 +2377,6 @@ impl InputDispatcher {
                                                 self.menu_packet = true;
                                                 self.keys.capture_pending();
                                                 self.pointer.invalidate_map_with_port(port);
-                                            } else {
-                                                mode(ModeRequest::BracketedPaste(
-                                                    view.surface_owns_input(),
-                                                ))?;
                                             }
                                             self.reconcile(view, port, now);
                                             after_layout(view, port)?;
@@ -2467,7 +2429,6 @@ impl InputDispatcher {
                             button,
                         } = &outcome
                         {
-                            mode(ModeRequest::BracketedPaste(true))?;
                             port.observe_sidebar_git(view.machines.sidebar_git_directory(target));
                             if port.open_action_menu(
                                 target.clone(),
@@ -2478,8 +2439,6 @@ impl InputDispatcher {
                                 self.menu_release = Some(*button);
                                 self.keys.capture_pending();
                                 self.pointer.invalidate_map_with_port(port);
-                            } else {
-                                mode(ModeRequest::BracketedPaste(view.surface_owns_input()))?;
                             }
                         }
                         if outcome == PointerOutcome::RegionsChanged {
@@ -2512,7 +2471,6 @@ impl InputDispatcher {
                     self.cancel_pointer(port);
                     self.copy_packet = true;
                     self.keys.capture_pending();
-                    mode(ModeRequest::BracketedPaste(true))?;
                     self.reconcile(view, port, now);
                 }
             }
@@ -2527,11 +2485,17 @@ impl InputDispatcher {
                     && SELECTION_COPY_KEY.is_some_and(|binding| binding.matches(event)) =>
             {
                 if port.pane_input(PaneInput::CopySelection) != PaneAdmission::Admitted {
-                    self.pending.extend_from_slice(&item.raw);
+                    self.queue_pending(view, port, &item.raw);
                 }
             }
+            // A paste reaches the focused terminal as one paste, which its terminal writes in the
+            // mode its program asked for; typed bytes before it go first.
+            DecodedKind::Paste { text } => {
+                self.flush_pending(view, port);
+                paste_or_report(view, &text, port);
+            }
             _ => {
-                self.pending.extend_from_slice(&item.raw);
+                self.queue_pending(view, port, &item.raw);
             }
         }
         Ok(DispatchOutcome::Continue)
@@ -2586,9 +2550,6 @@ impl InputDispatcher {
                 != Some(CaptureOwner::Native(WorkbenchCaptureOwner::ActionMenu))
             {
                 self.settle_action_menu_closed(port);
-                if Self::projected_capture(view, port).is_none() && !view.surface_owns_input() {
-                    mode(ModeRequest::BracketedPaste(false))?;
-                }
             }
             return Ok(DispatchOutcome::Continue);
         }
@@ -2626,45 +2587,6 @@ impl InputDispatcher {
         }
         let layout_changed = transition.layout_changed();
         let shell = transition.shell();
-        let requests_modal = matches!(
-            action,
-            Some(
-                ClientAction::RequestRenameTab
-                    | ClientAction::RequestRenamePanel
-                    | ClientAction::OpenSettings
-                    | ClientAction::OpenMachines
-                    | ClientAction::BrowseMachines
-                    | ClientAction::OpenSessions
-                    | ClientAction::StartAgent
-                    | ClientAction::RequestWorkspaceCreate
-                    | ClientAction::RequestQuickWorkspace
-                    | ClientAction::RequestWorkspaceAtDirectory
-                    | ClientAction::RequestProjectQuickWorkspace
-                    | ClientAction::RequestWorkspaceRename
-                    | ClientAction::RequestProjectRename
-                    | ClientAction::RequestTargetedProjectRename
-                    | ClientAction::RequestWorkspaceOrganization
-                    | ClientAction::RequestProjectCloseAll(_)
-                    | ClientAction::RequestWorkspaceCloseAt(_)
-                    | ClientAction::RequestSidebarWorkspaceDelete
-            )
-        );
-        let requests_modal = requests_modal
-            || matches!(
-                action,
-                Some(
-                    ClientAction::RequestWorktreeCreate
-                        | ClientAction::RequestWorktreeOpen
-                        | ClientAction::OpenActionMenu
-                        | ClientAction::OpenSearch
-                        | ClientAction::AgentConfirmations
-                        | ClientAction::FocusBusinessSidebar
-                )
-            );
-        if requests_modal || requests_copy || requests_navigator {
-            // The terminal lease must exist before the state can capture any draft authority.
-            mode(ModeRequest::BracketedPaste(true))?;
-        }
         if requests_navigator {
             self.cancel_pointer(port);
         }
@@ -2766,7 +2688,6 @@ impl InputDispatcher {
         if action == Some(ClientAction::ToggleBusinessSidebar)
             && view.machines.sidebar_navigation_active()
         {
-            mode(ModeRequest::BracketedPaste(true))?;
             self.sidebar_packet = true;
             self.keys.capture_pending();
             self.pointer.invalidate_map_with_port(port);
@@ -2811,14 +2732,6 @@ impl InputDispatcher {
             view.report_backend_unavailable(action);
         }
         self.reconcile(view, port, now);
-        let capture_admitted =
-            self.epoch.is_some() || Self::projected_capture(view, port).is_some();
-        let capture_admitted = capture_admitted || view.surface_owns_input();
-        if (requests_modal || requests_copy || requests_navigator || item.is_none())
-            && !capture_admitted
-        {
-            mode(ModeRequest::BracketedPaste(false))?;
-        }
         if layout_changed || opened || applied.is_some_and(ClientActionDisposition::changes_layout)
         {
             after_layout(view, port)?;
@@ -2897,6 +2810,23 @@ impl InputDispatcher {
         }
         let bytes = std::mem::take(&mut self.pending);
         forward_or_report(view, &bytes, port);
+    }
+
+    /// Typed bytes for the focused terminal join one forward in order. An item that would carry
+    /// the forward past one input record's bound sends the bytes before it first, so a long
+    /// unbracketed paste goes in whole items and is never refused as one oversized forward.
+    fn queue_pending(
+        &mut self,
+        view: &mut ClientView,
+        port: &mut (impl TerminalInputPort + ?Sized),
+        raw: &[u8],
+    ) {
+        if self.pending.len().saturating_add(raw.len())
+            > orchbee_client_server_protocol::MAXIMUM_CONTROL_INPUT_BYTES
+        {
+            self.flush_pending(view, port);
+        }
+        self.pending.extend_from_slice(raw);
     }
 
     fn capture_sidebar_redraw(&mut self, port: &mut (impl TerminalInputPort + ?Sized)) {

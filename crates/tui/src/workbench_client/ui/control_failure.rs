@@ -25,7 +25,7 @@ impl WorkbenchClientUi {
             return false;
         }
         let notice = match (action, failure) {
-            (ControlAction::Input, ControlActionFailure::NotDone) => {
+            (ControlAction::Input | ControlAction::Paste, ControlActionFailure::NotDone) => {
                 WorkbenchClientNotice::TerminalInputNotSent
             }
             (ControlAction::Resize, ControlActionFailure::NotDone) => {
@@ -36,7 +36,7 @@ impl WorkbenchClientUi {
         let until = self.clock.now().checked_add(Duration::from_secs(5));
         let shown = until.map(|until| (notice, until));
         match action {
-            ControlAction::Input => self.command_notice.set(shown),
+            ControlAction::Input | ControlAction::Paste => self.command_notice.set(shown),
             ControlAction::Resize => self.command_notice.set_for_resize(shown, key.clone()),
         }
         true

@@ -1113,7 +1113,6 @@ fn project_rename_dispatcher_captures_fragmented_handoff_and_paste_tail_even_whe
         let mut dispatcher = crate::terminal_input::InputDispatcher::default();
         let mut view = crate::client_view::ClientView::new(80);
         let mut now = Instant::now();
-        let mut modes = Vec::new();
         for bytes in [b"\x1b[13".as_slice(), b"uignored\x1b[200~paste\n\x1b[201~"] {
             dispatcher
                 .dispatch(
@@ -1122,14 +1121,10 @@ fn project_rename_dispatcher_captures_fragmented_handoff_and_paste_tail_even_whe
                     &mut input,
                     now,
                     |_, _| Ok::<bool, std::io::Error>(false),
-                    &mut |mode| {
-                        modes.push(mode);
-                        Ok(())
-                    },
+                    &mut |_| Ok(()),
                 )
                 .unwrap();
         }
-        assert!(modes.contains(&crate::terminal_input::ModeRequest::BracketedPaste(true)));
         assert!(input.forwarded.is_empty());
         assert!(!input.ui.action_menu_active());
         assert_eq!(input.ui.view().setup_draft().is_some(), !refused);

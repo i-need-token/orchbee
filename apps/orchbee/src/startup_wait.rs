@@ -177,6 +177,11 @@ where
         Ok(guard) => guard,
         Err(error) => return StartupWait::Fault(error),
     };
+    // Bracketed paste is always on, so a paste while waiting is one paste that reaches nothing,
+    // never keys that could act on the wait.
+    if let Err(error) = guard.set_bracketed_paste(true) {
+        return finish(&mut guard, StartupWait::Fault(error));
+    }
     if let Err(error) = draw_prompt(deps.output, deps.prompt) {
         return finish(&mut guard, StartupWait::Fault(error));
     }
@@ -219,9 +224,6 @@ where
                         | crate::terminal_input::ModeRequest::WindowTitle(_)
                         | crate::terminal_input::ModeRequest::Notification(_) => {
                             Err(io::ErrorKind::Unsupported.into())
-                        }
-                        crate::terminal_input::ModeRequest::BracketedPaste(enabled) => {
-                            guard.set_bracketed_paste(enabled)
                         }
                         crate::terminal_input::ModeRequest::PointerCapture(request) => {
                             guard.set_pointer_capture(request)

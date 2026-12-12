@@ -357,6 +357,7 @@ fn custom_direct_keys_respect_confirmation_board_history_paste_and_releases() {
         owner: u8,
         actions: Vec<ClientAction>,
         forwarded: Vec<u8>,
+        pasted: Vec<String>,
     }
     impl Port {
         fn capture_workspace_confirmation_key_for(
@@ -438,6 +439,10 @@ fn custom_direct_keys_respect_confirmation_board_history_paste_and_releases() {
             self.forwarded.extend_from_slice(bytes);
             Ok(())
         }
+        fn paste(&mut self, text: &str) -> Result<(), TerminalInputUnavailable> {
+            self.pasted.push(text.to_owned());
+            Ok(())
+        }
         fn pane_input(
             &mut self,
             input: crate::terminal_input::PaneInput<'_>,
@@ -461,6 +466,7 @@ fn custom_direct_keys_respect_confirmation_board_history_paste_and_releases() {
             owner,
             actions: Vec::new(),
             forwarded: Vec::new(),
+            pasted: Vec::new(),
         };
         run(
             &mut view,
@@ -477,12 +483,18 @@ fn custom_direct_keys_respect_confirmation_board_history_paste_and_releases() {
         owner: 0,
         actions: Vec::new(),
         forwarded: Vec::new(),
+        pasted: Vec::new(),
     };
     let mut dispatcher = InputDispatcher::default();
-    let paste = b"\x1b[200~\x1bOP\x02?\x1b[201~";
-    run(&mut view, &mut dispatcher, &mut port, paste);
+    run(
+        &mut view,
+        &mut dispatcher,
+        &mut port,
+        b"\x1b[200~\x1bOP\x02?\x1b[201~",
+    );
     run(&mut view, &mut dispatcher, &mut port, b"\x1b[57364;1:3u");
-    assert_eq!(port.forwarded, paste);
+    assert_eq!(port.pasted, ["\x1bOP\x02?"]);
+    assert!(port.forwarded.is_empty());
     assert!(port.actions.is_empty());
 }
 

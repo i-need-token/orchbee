@@ -73,6 +73,23 @@ fn forward_or_report(
     }
 }
 
+/// A paste for the focused terminal goes as one paste, under the admission typed input meets; an
+/// empty paste has nothing to send.
+fn paste_or_report(
+    view: &mut ClientView,
+    text: &str,
+    terminal_input: &mut (impl TerminalInputPort + ?Sized),
+) {
+    if text.is_empty() || navigation_holds_input(view, terminal_input) {
+        return;
+    }
+    terminal_input.observe_terminal(TerminalObservation::KeyboardIntent);
+    match terminal_input.paste(text) {
+        Ok(()) => {}
+        Err(_) => view.report_terminal_input_unavailable(),
+    }
+}
+
 impl ClientView {
     /// Whether something else holds the keyboard, so a login notice waits: the picker or a login
     /// question, another overlay, a mode, copy mode, a native capture, sidebar navigation, the Tab

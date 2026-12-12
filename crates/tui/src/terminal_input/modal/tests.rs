@@ -1,4 +1,5 @@
 use super::{LineKey, ModalCapacity, ModalDecoder, ModalInputEvent as Event};
+use crate::terminal_events::decoder::PASTE_WAIT;
 use std::time::{Duration, Instant};
 
 fn feed(decoder: &mut ModalDecoder, bytes: &[u8], now: Instant, remaining: usize) -> Vec<Event> {
@@ -259,7 +260,10 @@ fn paste_framing_drains_c1_continuations_and_controls_after_timeout() {
     let mut decoder = ModalDecoder::default();
     decoder.start();
     feed(&mut decoder, b"\x9b200~\xc2", now, 512);
-    let later = now + Duration::from_millis(50);
+    // A paste body waits its own bound, not the `ESC` wait.
+    assert!(decoder.tick(now + Duration::from_millis(50)).is_empty());
+    assert!(decoder.owns_input());
+    let later = now + PASTE_WAIT;
     assert!(decoder.tick(later).is_empty());
     assert!(feed(&mut decoder, b"\x9b201~\r\x02q", later, 512).is_empty());
     let mut events = feed(&mut decoder, b"\x9b201~", later, 512);
@@ -314,7 +318,7 @@ fn paste_framing_cancellation_suppresses_faults_without_releasing_the_tail() {
         let mut decoder = ModalDecoder::default();
         decoder.start();
         feed(&mut decoder, b"\x9b200~\xc2", now, 512);
-        let later = now + Duration::from_millis(50);
+        let later = now + PASTE_WAIT;
         if !cancel_after_timeout {
             assert!(decoder.cancel(now).is_empty());
         }
@@ -350,7 +354,7 @@ fn paste_framing_broken_scalars_cannot_hide_a_later_real_c1_terminator() {
             decoder.start();
             feed(&mut decoder, b"\x9b200~", now, 512);
             feed(&mut decoder, &[lead], now, 512);
-            let later = now + Duration::from_millis(50);
+            let later = now + PASTE_WAIT;
             if timed_out {
                 assert!(decoder.tick(later).is_empty());
             }
