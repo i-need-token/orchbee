@@ -57,6 +57,7 @@ pub mod sidebar_width;
 pub mod startup_directory;
 pub mod startup_preference;
 pub mod terminal_buffer_text;
+pub mod terminal_clipboard;
 pub mod terminal_content;
 pub mod terminal_copy;
 pub mod terminal_copy_mode;

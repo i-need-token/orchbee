@@ -65,6 +65,13 @@ pub enum ModeRequest {
     EnableGraphemeClustering,
     /// One bounded OSC 10/11 host-default color query at terminal admission.
     AppearanceQuery(crate::terminal_host_appearance::Query),
+    /// One complete clipboard read (OSC 5522) the outer terminal answers with packets that carry
+    /// its identity: the startup probe, a paste's text or image, or an image key's listing.
+    ClipboardRead(String),
+    /// Turns paste events (DEC mode 5522) on once the probe admitted the protocol, or off after
+    /// a paste's read failed; restored on exit. While on, each paste announces the clipboard's
+    /// types instead of arriving as a bracketed paste.
+    PasteEvents(bool),
     WindowTitle(Option<orchbee_workbench_protocol::WindowTitle>),
     Notification(crate::client_view::notifications::Effect),
     /// One complete outer pointer level, or release of every owned pointer mode.
@@ -326,6 +333,34 @@ pub trait TerminalInputPort {
         Err(TerminalInputUnavailable)
     }
 
+    /// The focused terminal an image pasted now would reach; none while input reaches no
+    /// terminal. The default reaches none.
+    fn image_paste_target(&self) -> Option<ImagePasteTarget> {
+        None
+    }
+
+    /// The outer terminal began sending the image pasted into `target`; once the paste has run for
+    /// a second, the status says the image is on its way. The default shows nothing.
+    fn begin_image_paste(
+        &mut self,
+        _target: &ImagePasteTarget,
+        _now: orchbee_client_exchange::time::Instant,
+    ) {
+    }
+
+    /// Ends the image paste into `target`: the image goes to the terminal's machine, where its
+    /// path is pasted once it has arrived, or the status says why nothing was pasted. The default
+    /// drops it.
+    fn finish_image_paste(
+        &mut self,
+        _target: ImagePasteTarget,
+        _image: Result<
+            crate::terminal_events::clipboard::Image,
+            crate::terminal_clipboard::Failure,
+        >,
+    ) {
+    }
+
     /// Whether a requested navigation that changes the focused terminal has not landed yet.
     /// Focus still names the pane being left, so passthrough input belongs to no terminal.
     fn navigation_pending(&self) -> bool {
@@ -490,6 +525,17 @@ impl TerminalInputPort for UnavailableTerminalInputPort {
     fn forward(&mut self, _input: &[u8]) -> Result<(), TerminalInputUnavailable> {
         Err(TerminalInputUnavailable)
     }
+}
+
+/// The terminal an image paste goes to, as focus named it when the paste began.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImagePasteTarget {
+    pub(crate) pane: crate::workbench_state::PaneRef,
+    pub(crate) presentation: orchbee_workbench_protocol::TerminalPresentationId,
+    /// The terminal runs on another machine than this Client.
+    pub(crate) on_another_machine: bool,
+    /// The Session stores a pasted file on the terminal's machine.
+    pub(crate) files_travel: bool,
 }
 
 /// Input during a requested navigation reaches no pane: the focused pane is the one being left,

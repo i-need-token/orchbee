@@ -28,6 +28,7 @@ use super::{
     paste_or_report,
 };
 
+mod clipboard;
 mod fenced_chord;
 mod navigator;
 mod tab_list;
@@ -61,6 +62,9 @@ pub struct InputDispatcher {
     /// The outer terminal prints queries it cannot parse, so it receives no capability probe.
     host_queries_withheld: bool,
     host_appearance: crate::terminal_host_appearance::Probe,
+    /// The outer terminal's clipboard: its probe, paste events, reads, and the input held behind
+    /// them.
+    clipboard: clipboard::Clipboard,
     /// Reads the host's own appearance once the probe's deadline passes unanswered.
     system_appearance: Option<fn() -> crate::host_appearance::HostAppearance>,
     host_background: Option<u32>,
@@ -271,7 +275,8 @@ impl InputDispatcher {
         self.keys.capture_pending();
         self.pointer.invalidate_map_with_port(port);
     }
-    /// Completes input decided before this packet boundary: an action menu choice that became
+    /// Completes input decided before this packet boundary: pastes the outer terminal's
+    /// clipboard settled and the input held behind them, an action menu choice that became
     /// available, then prefix chords a decision packet fenced.
     pub fn complete_deferred_input<Port: TerminalInputPort + ?Sized, Error>(
         &mut self,
@@ -281,10 +286,16 @@ impl InputDispatcher {
         after_layout: &mut impl FnMut(&mut ClientView, &mut Port) -> Result<bool, Error>,
         mode: &mut impl FnMut(ModeRequest) -> Result<(), Error>,
     ) -> Result<Option<DispatchOutcome>, Error> {
+        let clipboard = self.pump_clipboard(view, port, now, after_layout, mode)?;
+        if clipboard == Some(DispatchOutcome::Exit) {
+            return Ok(clipboard);
+        }
         if let Some(outcome) = self.complete_action_menu(view, port, now, after_layout, mode)? {
             return Ok(Some(outcome));
         }
-        self.replay_fenced_chords(view, port, now, after_layout, mode)
+        Ok(self
+            .replay_fenced_chords(view, port, now, after_layout, mode)?
+            .or(clipboard))
     }
 
     fn complete_action_menu<Port: TerminalInputPort + ?Sized, Error>(
@@ -353,6 +364,10 @@ impl InputDispatcher {
                 None
             }
             HostReply::Appearance(reply) => self.host_appearance.observe(reply, now),
+            HostReply::Clipboard(reply) => {
+                self.observe_clipboard(*reply, now);
+                None
+            }
         }
     }
 
@@ -471,12 +486,14 @@ impl InputDispatcher {
     fn settle_unanswered_probes(&mut self) -> bool {
         self.unanswered_probe |= self.graphics.take_unanswered()
             | self.pointer_admission.take_unanswered()
-            | self.grapheme_clustering.take_unanswered();
+            | self.grapheme_clustering.take_unanswered()
+            | self.clipboard.take_unanswered();
         if !self.unanswered_probe
             || self.graphics.pending()
             || self.pointer_admission.pending()
             || self.grapheme_clustering.pending()
             || self.host_appearance.pending()
+            || self.clipboard.pending()
         {
             return false;
         }
@@ -820,6 +837,7 @@ impl InputDispatcher {
         self.graphics.tick(now);
         self.pointer_admission.tick(now);
         self.grapheme_clustering.tick(now);
+        self.clipboard.tick(now);
         self.synchronize_pointer_admission(view, port, mode)?;
         let grapheme_enabled = self.synchronize_grapheme_clustering(mode)?;
         let appearance_changed = if self.host_appearance.timeout(now).is_some() {
@@ -849,7 +867,7 @@ impl InputDispatcher {
         if idle {
             let events = self.decoder.tick(now);
             changed |= !events.is_empty();
-            self.apply_events(view, port, events, now);
+            self.take_modal_events(view, port, events, now);
             self.synchronize_pointer_admission(view, port, mode)?;
         }
         self.confirm_packet = false;
@@ -866,7 +884,9 @@ impl InputDispatcher {
         if idle {
             for item in self.keys.tick(now) {
                 changed = true;
-                self.handle_item(view, port, now, item, &mut |_, _| Ok(false), mode)?;
+                if let Some(item) = self.hold_behind_clipboard(item) {
+                    self.handle_item(view, port, now, item, &mut |_, _| Ok(false), mode)?;
+                }
             }
         }
         self.flush_pending(view, port);
@@ -920,7 +940,7 @@ impl InputDispatcher {
                 redraw = true;
                 only_idle_motion = false;
                 self.flush_pending(view, port);
-                self.apply_events(view, port, events, now);
+                self.take_modal_events(view, port, events, now);
                 self.synchronize_pointer_admission(view, port, mode)?;
                 redraw |= self.reconcile(view, port, now);
                 if captured {
@@ -934,6 +954,9 @@ impl InputDispatcher {
             for item in self.keys.push(byte, now, owned) {
                 saw_item = true;
                 self.item_idle_motion = None;
+                let Some(item) = self.hold_behind_clipboard(item) else {
+                    continue;
+                };
                 if let DispatchOutcome::Exit =
                     self.handle_item(view, port, now, item, &mut after_layout, mode)?
                 {
@@ -2108,6 +2131,12 @@ impl InputDispatcher {
                     // A refusal is not a prefix decision; the next real key still owns it.
                     return Ok(DispatchOutcome::Continue);
                 }
+                DecodedKind::ImagePaste(event) => {
+                    // An image pasted alone interrupts the chord as a text paste does.
+                    view.cancel_prefix();
+                    self.paste_image(view, port, now, &event);
+                    return Ok(DispatchOutcome::Continue);
+                }
                 DecodedKind::Mouse(_) => {}
                 DecodedKind::Ignored | DecodedKind::Focus(_) | DecodedKind::HostReply(_) => {}
                 DecodedKind::Nondecision => {}
@@ -2488,11 +2517,21 @@ impl InputDispatcher {
                     self.queue_pending(view, port, &item.raw);
                 }
             }
+            // An Agent's image key first asks the outer terminal for an image when the clipboard
+            // is not the terminal's own; typed bytes before it go first.
+            DecodedKind::Key(event) if self.intercepts_image_key(view, port, event) => {
+                self.flush_pending(view, port);
+                self.read_image_key(port, now, item.raw);
+            }
             // A paste reaches the focused terminal as one paste, which its terminal writes in the
             // mode its program asked for; typed bytes before it go first.
             DecodedKind::Paste { text } => {
                 self.flush_pending(view, port);
                 paste_or_report(view, &text, port);
+            }
+            DecodedKind::ImagePaste(event) => {
+                self.flush_pending(view, port);
+                self.paste_image(view, port, now, &event);
             }
             _ => {
                 self.queue_pending(view, port, &item.raw);

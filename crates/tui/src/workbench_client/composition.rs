@@ -1064,6 +1064,33 @@ impl<H: ClientHost> TerminalInputPort for WorkbenchClient<H> {
         accepted.then_some(()).ok_or(TerminalInputUnavailable)
     }
 
+    fn image_paste_target(&self) -> Option<super::input::ImagePasteTarget> {
+        match &self.backend {
+            ClientBackend::Native(native) => native.image_paste_target(),
+        }
+    }
+
+    fn begin_image_paste(
+        &mut self,
+        target: &super::input::ImagePasteTarget,
+        now: orchbee_client_exchange::time::Instant,
+    ) {
+        match &mut self.backend {
+            ClientBackend::Native(native) => native.begin_image_paste(target, now),
+        }
+    }
+
+    fn finish_image_paste(
+        &mut self,
+        target: super::input::ImagePasteTarget,
+        image: Result<crate::terminal_events::clipboard::Image, crate::terminal_clipboard::Failure>,
+    ) {
+        match &mut self.backend {
+            ClientBackend::Native(native) => native.finish_image_paste(target, image),
+        }
+        self.finalize_native_retirement();
+    }
+
     fn navigation_pending(&self) -> bool {
         match &self.backend {
             ClientBackend::Native(native) => native.navigation_pending(),

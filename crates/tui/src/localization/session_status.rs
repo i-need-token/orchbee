@@ -261,6 +261,13 @@ impl Locale {
             }
             N::ConfirmationStopped => Some(self.confirmation_stopped_forms()[1].to_owned()),
             N::CopyModeSearchLimit => Some(self.say("Couldn't search for that.", "没能搜索。")),
+            N::ImagePasteNoSpace => {
+                Some(self.say("Couldn't paste: disk full.", "没能粘贴：磁盘已满。"))
+            }
+            N::ImagePasteTooLarge => {
+                Some(self.say("Couldn't paste: over 64 MB.", "没能粘贴：超过 64 MB。"))
+            }
+            N::ImagePasteNotSent => Some(self.say("Couldn't paste the image.", "没能粘贴图片。")),
             N::PopupUnavailable => Some(self.say(
                 "Popup connection or cleanup uncertain",
                 "popup 连接或清理状态不确定",
@@ -304,6 +311,26 @@ impl Locale {
             }
             N::TerminalInputNotSent => self.terminal_input_not_sent().to_owned(),
             N::TerminalResizeNotDone => say("Couldn't resize the terminal.", "没能调整终端大小。"),
+            N::ImagePasteSending => say(
+                "Sending to this terminal's machine…",
+                "正在发送到此终端所在的机器…",
+            ),
+            N::ImagePasteNoSpace => say(
+                "Couldn't paste: this terminal's machine is out of disk space.",
+                "没能粘贴：此终端所在的机器磁盘空间不足。",
+            ),
+            N::ImagePasteTooLarge => say(
+                "Couldn't paste: a paste to another machine carries at most 64 MB.",
+                "没能粘贴：粘贴到另一台机器的内容最多 64 MB。",
+            ),
+            N::ImagePasteNotRead => say(
+                "Couldn't paste the clipboard image.",
+                "没能粘贴剪贴板图片。",
+            ),
+            N::ImagePasteNotSent => say(
+                "Couldn't paste: the image didn't reach this terminal's machine.",
+                "没能粘贴：图片没有送达此终端所在的机器。",
+            ),
             N::TerminalClearUnconfirmed
             | N::TerminalClearUnknown
             | N::TerminalActionUnknown

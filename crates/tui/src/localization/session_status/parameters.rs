@@ -83,6 +83,16 @@ pub(crate) enum WorkbenchClientNotice {
     TerminalResizeNotDone,
     /// One input or resize may or may not have reached the terminal.
     TerminalActionUnknown,
+    /// An image pasted alone is still on its way to the machine its terminal runs on.
+    ImagePasteSending,
+    /// The machine of the terminal an image was pasted into has no room for it.
+    ImagePasteNoSpace,
+    /// A pasted image is larger than one paste to another machine carries.
+    ImagePasteTooLarge,
+    /// The outer terminal did not hand over the image pasted alone.
+    ImagePasteNotRead,
+    /// A pasted image did not reach the machine its terminal runs on.
+    ImagePasteNotSent,
     CloseRequestNotApplied,
     WorkspaceCloseUnavailable,
     /// A conditional Workspace Close reply no longer matched its target; nothing was closed.

@@ -57,6 +57,12 @@ fn session_admits(capability: Capability) -> bool {
     super::unix::admits(capability)
 }
 
+/// Whether this Client runs in a remote login, so the clipboard a paste comes from is another
+/// computer's.
+pub fn remote_login() -> bool {
+    super::remote_login(|name| std::env::var_os(name))
+}
+
 /// Whether the outer terminal is one known to print a capability query it cannot parse. Such a
 /// host receives no graphics probe and no DECRQM query; each capability keeps the value an
 /// unanswered probe settles to.

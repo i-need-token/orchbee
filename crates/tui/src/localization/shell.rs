@@ -540,6 +540,8 @@ impl Locale {
             }
             (Self::EnUs, Some(Notice::PointerInputDropped)) => "Couldn't handle the click.",
             (Self::ZhCn, Some(Notice::PointerInputDropped)) => "没能处理这次点击。",
+            (Self::EnUs, Some(Notice::PasteNotReceived)) => "Couldn't paste the clipboard text.",
+            (Self::ZhCn, Some(Notice::PasteNotReceived)) => "没能粘贴剪贴板文本。",
             (Self::EnUs, Some(Notice::NavigatorChanged)) => "Couldn't go there.",
             (Self::ZhCn, Some(Notice::NavigatorChanged)) => "没能前往那里。",
             (_, Some(Notice::NavigatorTooSmall)) => self.shell().overlay_refused,
@@ -671,6 +673,7 @@ impl Locale {
             Notice::ResizeUnknown
             | Notice::NotificationUnavailable
             | Notice::PointerInputDropped
+            | Notice::PasteNotReceived
             | Notice::BackendUnavailable(
                 BackendAction::SelectPreviousContext
                 | BackendAction::SelectNextContext

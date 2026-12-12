@@ -14,6 +14,7 @@ mod agent_start_failure;
 mod captured_actions;
 mod control_failure;
 mod held_restore;
+mod image_paste;
 mod last_panel;
 mod launch_profiles;
 mod machine_contexts;
@@ -1829,6 +1830,8 @@ pub struct WorkbenchClientUi {
     copy_query: crate::terminal_copy_query::driver::Driver,
     popup: crate::independent_popup::Driver,
     command_notice: super::command_notice::CommandNotice,
+    /// Images pasted into a terminal on their way to its machine.
+    image_pastes: super::image_pastes::ImagePastes,
     /// Whether closing one Tab or Panel first asks the Server if it may close unasked. Harnesses
     /// that script every Server exchange present each confirmation instead.
     idle_close: bool,
@@ -1927,6 +1930,7 @@ impl WorkbenchClientUi {
             .chain(self.machine_release.wake())
             .chain(self.held_intent_wake())
             .chain(self.find_wake())
+            .chain(self.image_pastes.wake(self.clock.now()))
             .min()
             .map(|at| at.saturating_duration_since(self.clock.now()))
     }
@@ -2033,6 +2037,7 @@ impl WorkbenchClientUi {
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
             popup: crate::independent_popup::Driver::default(),
             command_notice: super::command_notice::CommandNotice::default(),
+            image_pastes: super::image_pastes::ImagePastes::default(),
             idle_close: true,
             agent_index: crate::agent_board::PresentationIndex::default(),
             clock,
@@ -2090,7 +2095,8 @@ impl WorkbenchClientUi {
         let command_notice = self.settings.notice().map(WorkbenchClientNotice::Settings);
         let command_notice = command_notice
             .or_else(|| self.links.notice().and_then(link_notice))
-            .or_else(|| self.command_notice.current(self.clock.now()));
+            .or_else(|| self.command_notice.current(self.clock.now()))
+            .or_else(|| self.image_paste_notice());
         let state = self.state.as_ref();
         let focus = state.and_then(WorkbenchClientState::focus_panel_id);
         // Drop projections whose exact incarnation no longer exists — the
@@ -2476,7 +2482,8 @@ impl WorkbenchClientUi {
         let exit_hold_released = self.normal_exits.release(self.clock.now(), |key| {
             state.is_some_and(|state| state.pane_present(key))
         });
-        let command_notice_changed = self.command_notice.expire(self.clock.now());
+        let command_notice_changed =
+            self.command_notice.expire(self.clock.now()) | self.image_pastes.tick(self.clock.now());
 
         let effect_changed = self.settle_effect_delivery();
         if self.retirement_failure.is_some() {
@@ -2524,6 +2531,7 @@ impl WorkbenchClientUi {
                 .as_mut()
                 .is_some_and(|state| state.settle_stale_close_confirmations());
             self.reconcile_ordinary_poll(&mailbox);
+            changed |= self.reconcile_image_paste(&mailbox);
             changed |= self.state.as_mut().is_some_and(|state| {
                 state.settle_stale_workspace_close()
                     | state.settle_stale_quick_workspace()
@@ -3032,6 +3040,14 @@ impl WorkbenchClientUi {
         }
         if dismisses_notices && let Some(state) = self.state.as_mut() {
             state.dismiss_unknown_outcome_notices();
+        }
+        self.settled_focus_input_target()
+    }
+
+    /// [`Self::focus_input_target`] without taking any notice away.
+    fn settled_focus_input_target(&self) -> Option<PaneRef> {
+        if self.retirement_failure.is_some() || self.navigation_pending() {
+            return None;
         }
         let state = self.state.as_ref()?;
         if self.workspace_creation_replaces_content() || !state.takeover_input_ready() {
@@ -4467,6 +4483,9 @@ impl WorkbenchClientUi {
             if let WorkerEvent::TerminalClearOutcome { key, outcome } = event {
                 return self.apply_terminal_clear_outcome(key, outcome);
             }
+            if let WorkerEvent::ImagePasteSettled { key, failure } = event {
+                return self.apply_image_paste_settled(key, failure);
+            }
             if let WorkerEvent::ControlActionFailed {
                 key,
                 action,
@@ -4719,6 +4738,7 @@ impl WorkbenchClientUi {
                     return Err(CarrierFailure::Protocol);
                 }
                 WorkerEvent::TerminalClearOutcome { .. }
+                | WorkerEvent::ImagePasteSettled { .. }
                 | WorkerEvent::ControlActionFailed { .. }
                 | WorkerEvent::WorkspaceCloseObserved { .. } => {
                     return Err(CarrierFailure::Protocol);
@@ -5658,6 +5678,7 @@ impl WorkbenchClientUi {
             overlays.close();
         }
         self.links.close();
+        self.image_pastes.clear();
         self.copy_query.close();
         self.copy_mode.close();
         self.popup.shutdown();

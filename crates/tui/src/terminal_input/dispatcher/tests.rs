@@ -38,6 +38,7 @@ fn appearance_query_is_issued_once_without_waiting_for_a_reply() {
 }
 
 mod action_menu;
+mod clipboard;
 mod configured;
 mod copy;
 mod divider;

@@ -439,7 +439,7 @@ pub mod application {
         #[cfg(not(windows))]
         pub use crate::host_capabilities::Unsupported;
         pub use crate::host_capabilities::admission::{
-            available, for_host, host_prints_unparsed_queries, require,
+            available, for_host, host_prints_unparsed_queries, remote_login, require,
         };
         pub use crate::tui_capabilities::{Capabilities, Capability};
     }

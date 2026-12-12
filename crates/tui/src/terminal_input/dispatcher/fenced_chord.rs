@@ -60,7 +60,10 @@ impl InputDispatcher {
             }
             DecodedKind::Mouse(event) if button_free_motion(event.action, event.button) => {}
             // Paste or pointer input interrupts an unfinished chord as it would an armed prefix.
-            DecodedKind::Paste { .. } | DecodedKind::RejectedPaste | DecodedKind::Mouse(_) => {
+            DecodedKind::Paste { .. }
+            | DecodedKind::RejectedPaste
+            | DecodedKind::ImagePaste(_)
+            | DecodedKind::Mouse(_) => {
                 fenced.introducer = None;
             }
             DecodedKind::Ignored

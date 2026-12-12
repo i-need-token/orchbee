@@ -256,6 +256,10 @@ pub(super) enum QueuedCommand {
     /// One paste for the focus pane, which its terminal writes as one paste in the mode its
     /// program asked for. It never joins the typed input around it.
     Paste(Tagged<PasteContent>),
+    /// The next chunk of a pasted image on its way to the machine the pane's terminal runs on,
+    /// whose path is pasted once it has all arrived. Each chunk is one record, so typing and
+    /// other work go on between chunks.
+    PasteImage(Tagged<super::image_transfer::ImageTransfer>),
     Resize(Tagged<Geometry>),
     Poll(Tagged<()>),
     /// One logical retained-history step for a pane incarnation — the
@@ -289,6 +293,7 @@ impl QueuedCommand {
         match self {
             Self::Input(_) => "input",
             Self::Paste(_) => "paste",
+            Self::PasteImage(_) => "paste-image",
             Self::Resize(_) => "resize",
             Self::Poll(_) => "poll",
             Self::Viewport(_) => "viewport",
@@ -383,6 +388,7 @@ impl QueuedCommand {
             }),
             Self::Input(_)
             | Self::Paste(_)
+            | Self::PasteImage(_)
             | Self::Resize(_)
             | Self::Poll(_)
             | Self::Viewport(_)
@@ -851,6 +857,12 @@ pub(super) enum WorkerEvent {
         key: PaneRef,
         outcome: orchbee_client_server_protocol::TerminalControlOutcome,
     },
+    /// A pasted image reached the machine of `key`'s terminal and its path was pasted there, or
+    /// `failure` says why nothing was.
+    ImagePasteSettled {
+        key: PaneRef,
+        failure: Option<super::image_transfer::ImagePasteFailure>,
+    },
     /// One controller action did not take effect, or may not have; the pane's control follows its
     /// own fact, and only this action is lost.
     ControlActionFailed {
@@ -925,6 +937,7 @@ impl WorkerEvent {
                 | Self::ViewportOutcome { .. }
                 | Self::SelectionOutcome { .. }
                 | Self::TerminalClearOutcome { .. }
+                | Self::ImagePasteSettled { .. }
                 | Self::ControlActionFailed { .. }
                 | Self::ControllerObserved { .. }
                 | Self::WorkspaceCloseObserved { .. }
@@ -1064,6 +1077,7 @@ impl WorkerEvent {
                 return None;
             }
             Self::TerminalClearOutcome { .. }
+            | Self::ImagePasteSettled { .. }
             | Self::ControlActionFailed { .. }
             | Self::WorkspaceCloseObserved { .. } => return None,
         };
@@ -1268,6 +1282,8 @@ struct ActiveLease {
     /// Derived from the received `QueuedCommand`: exactly one ordinary Poll may be queued
     /// or active per Client, so the canonical lease must remember whether it owns one.
     ordinary_poll: bool,
+    /// Whether the lease carries a chunk of a pasted image, which the UI waits on.
+    paste_image: bool,
     /// The leased command's kind, which a failure closing the mailbox meanwhile interrupted.
     command: &'static str,
 }
@@ -1277,6 +1293,7 @@ impl ActiveLease {
         Self {
             serial,
             ordinary_poll: matches!(command, QueuedCommand::Poll(_)),
+            paste_image: matches!(command, QueuedCommand::PasteImage(_)),
             command: command.kind(),
         }
     }
@@ -1604,6 +1621,10 @@ impl CommandMailbox {
                 let pane = paste.key().clone();
                 self.try_enqueue_scoped(Some(&pane), || Ok(QueuedCommand::Paste(paste)))
             }
+            QueuedCommand::PasteImage(image) => {
+                let pane = image.key().clone();
+                self.try_enqueue_scoped(Some(&pane), || Ok(QueuedCommand::PasteImage(image)))
+            }
             // Typing into a scrolled-back pane first admits `Recover`, so viewport steps share
             // the Input close scope: only a close of the pane's own Tab refuses them.
             QueuedCommand::Viewport(step) => {
@@ -1723,6 +1744,9 @@ impl CommandMailbox {
             // Focus-scoped input is admitted only for the focus pane itself.
             QueuedCommand::Input(tagged) => state.desired.key() == Some(tagged.key().pane()),
             QueuedCommand::Paste(tagged) => state.desired.key() == Some(tagged.key().pane()),
+            // An image goes to the pane it was pasted into while that pane stays reconciled, even
+            // once focus moved on.
+            QueuedCommand::PasteImage(tagged) => state.desired.admits(tagged.key()),
             // Geometry serves each visible controlling pane. The state owner
             // gates zoom and controller mode; the mailbox fences incarnation.
             QueuedCommand::Resize(tagged) => state.desired.admits(tagged.key()),
@@ -1883,6 +1907,53 @@ impl CommandMailbox {
         });
         state.changes.note();
         Ok(())
+    }
+
+    /// Queues the rest of the image a leased chunk belonged to behind the work queued meanwhile.
+    /// It continues a record admitted earlier, so the queue's bound does not refuse it; one image
+    /// travels at a time.
+    pub(super) fn requeue_paste_image(
+        &self,
+        image: Tagged<super::image_transfer::ImageTransfer>,
+    ) -> Result<(), AdmissionError<std::convert::Infallible>> {
+        let mut state = self.lock();
+        Self::ensure_open_for_admission(&state)?;
+        Self::ensure_bootstrapped_for_admission(&state)?;
+        if state.close_targets(image.key()) {
+            return Err(AdmissionError::Full);
+        }
+        if !state.desired.admits(image.key()) {
+            return Err(AdmissionError::StaleAttachment);
+        }
+        let serial = match state.next_command_serial.checked_add(1) {
+            Some(serial) => serial,
+            None => {
+                return Err(self.close_admission(&mut state, CarrierFailure::IdentityExhausted));
+            }
+        };
+        state.next_command_serial = serial;
+        state.queue.push_back(QueuedRecord {
+            serial,
+            command: QueuedCommand::PasteImage(image),
+            retry_at: None,
+        });
+        state.changes.note();
+        Ok(())
+    }
+
+    /// Whether a pasted image is still on its way: queued, leased, or settled in an event the UI
+    /// has not taken yet. The worker publishes a settlement before it returns the lease, so once
+    /// this is false with no settlement taken, the image was dropped without one.
+    pub(super) fn image_paste_continues(&self) -> Result<bool, MailboxClosed> {
+        let state = self.lock();
+        Self::ensure_open(&state)?;
+        Ok(state
+            .queue
+            .iter()
+            .any(|record| matches!(record.command, QueuedCommand::PasteImage(_)))
+            || state.active_lease.is_some_and(|lease| lease.paste_image)
+            || matches!(&state.event, EventCell::Event(event)
+                if matches!(**event, WorkerEvent::ImagePasteSettled { .. })))
     }
 
     /// Whether an ordinary Poll is queued or executing. Setup and bootstrap polls never

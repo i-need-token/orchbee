@@ -4,10 +4,12 @@
 // module-layer: values
 
 pub mod appearance;
+pub mod clipboard;
 pub mod decoder;
 pub mod graphics;
 pub mod keys;
 pub mod mouse;
+pub mod osc;
 pub mod pointer;
 pub mod utf8;
 
@@ -30,12 +32,23 @@ pub enum ModeReportState {
 
 /// Metadata replies produced by the outer terminal. These are consumed before
 /// any keyboard, modal-editor or pane-input owner can observe their bytes.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum HostReply {
     Graphics(graphics::Reply),
     Pointer(pointer::HostReply),
     Appearance(appearance::ColorReply),
     Grapheme(ModeReportState),
+    /// One clipboard packet: a reply to this Client's read, or part of a paste event.
+    Clipboard(Box<clipboard::Reply>),
+}
+
+impl From<osc::OscReply> for HostReply {
+    fn from(reply: osc::OscReply) -> Self {
+        match reply {
+            osc::OscReply::Color(reply) => Self::Appearance(reply),
+            osc::OscReply::Clipboard(reply) => Self::Clipboard(reply),
+        }
+    }
 }
 
 /// Crate-internal `DecodedItem` facts the application's tests read.

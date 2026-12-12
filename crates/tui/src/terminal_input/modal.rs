@@ -94,15 +94,16 @@ enum Phase {
     },
     GraphicsStart(Instant),
     Graphics(Box<crate::terminal_events::graphics::ReplyString>),
-    /// A possible OSC 10/11 response; unrelated escape text returns to ordinary modal decoding.
+    /// A possible OSC color or clipboard reply; unrelated escape text returns to ordinary modal
+    /// decoding.
     Osc {
         introducer: Vec<u8>,
-        frame: crate::terminal_events::appearance::OscReplyFrame,
+        frame: crate::terminal_events::osc::OscReplyFrame,
         selector_deadline: Option<Instant>,
     },
     /// A response-shaped OSC exceeded its bound or deadline and owns a bounded tail.
     OscDrain {
-        drain: crate::terminal_events::appearance::OscDrain,
+        drain: crate::terminal_events::osc::OscDrain,
     },
     Paste(Paste),
     /// The modal released its lease: every remaining byte of the packet
@@ -204,6 +205,34 @@ impl ModalDecoder {
     }
     pub(super) fn owns_input(&self) -> bool {
         !matches!(self.phase, Phase::Idle)
+    }
+
+    /// The event a bracketed paste of `text` yields while this decoder edits a field with
+    /// `remaining` capacity: the paste when every character fits, else a refusal. Without an edit
+    /// the text goes back to its caller. A paste event's text arrives whole, outside any frame.
+    pub(super) fn pasted(&self, text: String, remaining: usize) -> Result<ModalInputEvent, String> {
+        if !self.editing {
+            return Err(text);
+        }
+        let bound = self.capacity.bound(remaining);
+        let cost: usize = text
+            .chars()
+            .map(|character| self.capacity.cost(character))
+            .sum();
+        Ok(if cost <= bound {
+            ModalInputEvent::Paste(text)
+        } else {
+            ModalInputEvent::Fault
+        })
+    }
+
+    /// The refusal a rejected paste yields while this decoder edits a field.
+    pub(super) const fn rejected_paste(&self) -> Option<ModalInputEvent> {
+        if self.editing {
+            Some(ModalInputEvent::Fault)
+        } else {
+            None
+        }
     }
 
     #[cfg(test)]
@@ -410,7 +439,7 @@ impl ModalDecoder {
                         0x9d => {
                             self.phase = Phase::Osc {
                                 introducer: vec![byte],
-                                frame: crate::terminal_events::appearance::OscReplyFrame::new(now),
+                                frame: crate::terminal_events::osc::OscReplyFrame::new(now),
                                 selector_deadline: None,
                             }
                         }
@@ -426,7 +455,7 @@ impl ModalDecoder {
                     b']' => {
                         self.phase = Phase::Osc {
                             introducer: vec![0x1b, byte],
-                            frame: crate::terminal_events::appearance::OscReplyFrame::new(now),
+                            frame: crate::terminal_events::osc::OscReplyFrame::new(now),
                             selector_deadline: Some(deadline),
                         }
                     }
@@ -492,7 +521,7 @@ impl ModalDecoder {
                         pending = Some(byte);
                     } else {
                         match frame.push(byte) {
-                            crate::terminal_events::appearance::OscStep::Pending => {
+                            crate::terminal_events::osc::OscStep::Pending => {
                                 self.phase = Phase::Osc {
                                     introducer,
                                     selector_deadline: if frame.target().is_some() {
@@ -503,18 +532,16 @@ impl ModalDecoder {
                                     frame,
                                 };
                             }
-                            crate::terminal_events::appearance::OscStep::NotColorReply(
-                                selector,
-                            ) => {
+                            crate::terminal_events::osc::OscStep::NotReply(selector) => {
                                 self.replay_osc_candidate(&introducer, &selector, now, &mut events);
                             }
-                            crate::terminal_events::appearance::OscStep::Complete(reply) => {
+                            crate::terminal_events::osc::OscStep::Complete(reply) => {
                                 self.finish_frame(now, &mut events);
-                                events.push(ModalInputEvent::HostReply(
-                                    super::HostReply::Appearance(reply),
-                                ));
+                                events.push(ModalInputEvent::HostReply(super::HostReply::from(
+                                    reply,
+                                )));
                             }
-                            crate::terminal_events::appearance::OscStep::OverBound(target) => {
+                            crate::terminal_events::osc::OscStep::OverBound(target) => {
                                 events.push(ModalInputEvent::HostReply(
                                     super::HostReply::Appearance(
                                         crate::terminal_events::appearance::ColorReply {
@@ -531,13 +558,13 @@ impl ModalDecoder {
                     }
                 }
                 Phase::OscDrain { mut drain } => match drain.push(byte, now) {
-                    crate::terminal_events::appearance::OscDrainStep::Pending => {
+                    crate::terminal_events::osc::OscDrainStep::Pending => {
                         self.phase = Phase::OscDrain { drain };
                     }
-                    crate::terminal_events::appearance::OscDrainStep::Finished => {
+                    crate::terminal_events::osc::OscDrainStep::Finished => {
                         self.finish_frame(now, &mut events);
                     }
-                    crate::terminal_events::appearance::OscDrainStep::Reprocess => {
+                    crate::terminal_events::osc::OscDrainStep::Reprocess => {
                         self.finish_frame(now, &mut events);
                         pending = Some(byte);
                     }
@@ -634,7 +661,7 @@ impl ModalDecoder {
                 events.push(ModalInputEvent::Completeness(false));
                 self.phase = Phase::Osc {
                     introducer: vec![byte],
-                    frame: crate::terminal_events::appearance::OscReplyFrame::new(now),
+                    frame: crate::terminal_events::osc::OscReplyFrame::new(now),
                     selector_deadline: None,
                 };
             }

@@ -1405,7 +1405,9 @@ impl UiDriver {
     ) -> TestResult<UiEvent> {
         let (wait_key, event) = taken.into_parts();
         match event {
-            WorkerEvent::TerminalClearOutcome { .. } | WorkerEvent::ControlActionFailed { .. } => {
+            WorkerEvent::TerminalClearOutcome { .. }
+            | WorkerEvent::ControlActionFailed { .. }
+            | WorkerEvent::ImagePasteSettled { .. } => {
                 Err(test_error("inspect the control outcome directly"))
             }
             WorkerEvent::ControllerObserved { .. } => {

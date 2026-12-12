@@ -16,7 +16,7 @@ pub fn system_fallback() -> HostAppearance {
         // A remote login's outer terminal shows another machine, which this Mac's setting does not
         // describe.
         from_macos_dark_appearance(
-            (!crate::host_capabilities::unix::remote_login(|name| std::env::var_os(name)))
+            (!crate::host_capabilities::remote_login(|name| std::env::var_os(name)))
                 .then(orchbee_local_runtime::read_macos_dark_appearance)
                 .flatten(),
         )

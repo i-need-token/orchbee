@@ -142,6 +142,42 @@ impl crossterm::Command for GraphemeClustering {
     }
 }
 
+/// Paste events (DEC mode 5522): each paste announces the clipboard's types instead of
+/// arriving as a bracketed paste.
+struct PasteEvents(bool);
+
+impl crossterm::Command for PasteEvents {
+    #[cfg(windows)]
+    fn execute_winapi(&self) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    #[cfg(windows)]
+    fn is_ansi_code_supported(&self) -> bool {
+        true
+    }
+
+    fn write_ansi(&self, output: &mut impl fmt::Write) -> fmt::Result {
+        output.write_str(if self.0 { "\x1b[?5522h" } else { "\x1b[?5522l" })
+    }
+}
+
+/// One complete clipboard read (OSC 5522) that the interface composed.
+struct ClipboardRead<'a>(&'a str);
+
+impl crossterm::Command for ClipboardRead<'_> {
+    #[cfg(windows)]
+    fn execute_winapi(&self) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    #[cfg(windows)]
+    fn is_ansi_code_supported(&self) -> bool {
+        true
+    }
+    fn write_ansi(&self, output: &mut impl fmt::Write) -> fmt::Result {
+        output.write_str(self.0)
+    }
+}
+
 /// The one outer-terminal tracking level selected inside the pointer lease.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum PointerTrackingLevel {
@@ -274,6 +310,15 @@ pub trait TerminalModes: Send + Sync + 'static {
     fn disable_grapheme_clustering(&self) -> io::Result<()> {
         Err(io::ErrorKind::Unsupported.into())
     }
+    fn read_clipboard(&self, _request: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    fn enable_paste_events(&self) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    fn disable_paste_events(&self) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
     fn notify_terminal(
         &self,
         _message: &orchbee_workbench_protocol::Notification,
@@ -315,6 +360,7 @@ enum RestorationStep {
     RestoreWindowTitle,
     RestoreHostBackground,
     DisableGraphemeClustering,
+    DisablePasteEvents,
     DisableBracketedPaste,
     DisablePointerCapture,
     DisableFocusReporting,
@@ -331,6 +377,7 @@ impl fmt::Display for RestorationStep {
             Self::RestoreHostBackground => formatter.write_str("restore host background"),
             Self::RestoreWindowTitle => formatter.write_str("restore window title"),
             Self::DisableGraphemeClustering => formatter.write_str("disable grapheme clustering"),
+            Self::DisablePasteEvents => formatter.write_str("disable paste events"),
             Self::DisableBracketedPaste => formatter.write_str("disable bracketed paste"),
             Self::DisableFocusReporting => formatter.write_str("disable focus reporting"),
             Self::DisablePointerCapture => formatter.write_str("disable pointer capture"),
@@ -465,6 +512,7 @@ struct TerminalModeState {
     window_title: ModeLease,
     bracketed_paste: ModeLease,
     grapheme_clustering: ModeLease,
+    paste_events: ModeLease,
     pointer_capture: ModeLease,
     focus_reporting: ModeLease,
     alternate_screen: ModeLease,
@@ -480,6 +528,7 @@ impl TerminalModeState {
             window_title: ModeLease::new(),
             bracketed_paste: ModeLease::new(),
             grapheme_clustering: ModeLease::new(),
+            paste_events: ModeLease::new(),
             pointer_capture: ModeLease::new(),
             focus_reporting: ModeLease::new(),
             alternate_screen: ModeLease::new(),
@@ -716,6 +765,47 @@ impl<C: TerminalModes> TerminalModeGuard<C> {
         self.control.enable_grapheme_clustering()
     }
 
+    /// Sends one clipboard read only while this terminal's lifecycle lease is active and outside
+    /// an open frame.
+    pub fn read_clipboard(&self, request: &str) -> io::Result<()> {
+        let lease = &self.state.synchronized_update;
+        if !self.state.raw_mode.restoration_required() || lease.frame_output_blocked() {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        if lease.frame_open() {
+            return Err(io::ErrorKind::WouldBlock.into());
+        }
+        self.control.read_clipboard(request)
+    }
+
+    /// Turns paste events on, or off again; exit turns them off, even after a failed write.
+    pub fn set_paste_events(&mut self, enabled: bool) -> io::Result<()> {
+        if !self.state.raw_mode.restoration_required()
+            || self.state.synchronized_update.frame_output_blocked()
+        {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        if enabled {
+            if self.state.paste_events.restoration_required() {
+                return Ok(());
+            }
+            self.state.paste_events.mark_operation_started();
+            return self.control.enable_paste_events();
+        }
+        let mut failures = Vec::new();
+        restore_mode(
+            &self.state.paste_events,
+            RestorationStep::DisablePasteEvents,
+            || self.control.disable_paste_events(),
+            &mut failures,
+        );
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(io::Error::other(TerminalRestoreError { failures }))
+        }
+    }
+
     pub fn set_bracketed_paste(&mut self, enabled: bool) -> io::Result<()> {
         if enabled {
             if self.bracketed_paste_enabled {
@@ -910,6 +1000,12 @@ fn restore_modes<C: TerminalModes>(
         &state.grapheme_clustering,
         RestorationStep::DisableGraphemeClustering,
         || control.disable_grapheme_clustering(),
+        &mut failures,
+    );
+    restore_mode(
+        &state.paste_events,
+        RestorationStep::DisablePasteEvents,
+        || control.disable_paste_events(),
         &mut failures,
     );
     restore_mode(
@@ -1325,6 +1421,15 @@ impl TerminalModes for InheritedTerminalModes {
     }
     fn disable_grapheme_clustering(&self) -> io::Result<()> {
         self.write_command(GraphemeClustering(false))
+    }
+    fn read_clipboard(&self, request: &str) -> io::Result<()> {
+        self.write_command(ClipboardRead(request))
+    }
+    fn enable_paste_events(&self) -> io::Result<()> {
+        self.write_command(PasteEvents(true))
+    }
+    fn disable_paste_events(&self) -> io::Result<()> {
+        self.write_command(PasteEvents(false))
     }
 
     fn disable_pointer_capture(&self) -> io::Result<()> {

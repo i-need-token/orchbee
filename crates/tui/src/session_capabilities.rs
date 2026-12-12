@@ -96,7 +96,8 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The connection reads it itself: without it, an intent that fails after it ran ends the
     // connection instead of closing its own stream as unknown.
     (STREAM_OUTCOME_UNKNOWN, &[]),
-    // The TUI sends no file chunks, so nothing it does needs a Session that stores them.
+    // The image paste reads it itself: without it, an image pasted alone sends the Agent's image
+    // key, as it does into a terminal on this computer.
     (TERMINAL_FILE_TRANSFER, &[]),
     // The Server reads it itself: without it, a command line's focus on one exact terminal is
     // refused as unsupported instead of reaching this TUI.

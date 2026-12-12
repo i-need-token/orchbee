@@ -360,12 +360,16 @@ impl PageTerminal {
             ModeRequest::PointerCapture(capture) => {
                 self.interaction = self.interaction.capturing(capture);
             }
+            // The page withholds every probe, the clipboard's too, so a paste stays the
+            // page's own paste and no image is read from its clipboard.
             ModeRequest::HostBackground(_)
             | ModeRequest::GraphicsQuery(_)
             | ModeRequest::PointerAdmissionQuery(_)
             | ModeRequest::GraphemeQuery(_)
             | ModeRequest::EnableGraphemeClustering
-            | ModeRequest::AppearanceQuery(_) => {}
+            | ModeRequest::AppearanceQuery(_)
+            | ModeRequest::ClipboardRead(_)
+            | ModeRequest::PasteEvents(_) => {}
         }
         Ok(())
     }

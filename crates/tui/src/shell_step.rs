@@ -136,6 +136,17 @@ pub trait StepHost: ViewportSource + FrameHost {
     /// The appearance the host's system shows, which the shell takes when the terminal does not
     /// report its own in time.
     fn system_appearance() -> HostAppearance;
+    /// A random password for this run's clipboard reads, which no other program learns; `None`
+    /// asks the host's terminal nothing about its clipboard, so every paste stays a bracketed
+    /// paste.
+    fn clipboard_secret(&self) -> Option<[u8; 16]> {
+        None
+    }
+    /// Whether the host's terminal, and the clipboard a paste comes from, belong to another
+    /// computer, as in a remote login.
+    fn remote_login(&self) -> bool {
+        false
+    }
 }
 
 /// One input dispatch's timing.

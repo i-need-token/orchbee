@@ -54,6 +54,7 @@ use std::{collections::VecDeque, io, num::NonZeroU64, sync::Arc, time::Duration}
 mod close_reconciliation;
 mod control_takeover;
 mod current_directory;
+mod image_paste;
 mod membership;
 mod panel;
 mod quick_workspace;
@@ -1000,6 +1001,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     QueuedCommand::Paste(tagged) => {
                         let deadline = self.next_operation_deadline();
                         settle_ready_flow(self.run_paste(&lease, tagged, deadline).await)
+                    }
+                    QueuedCommand::PasteImage(tagged) => {
+                        let deadline = self.next_operation_deadline();
+                        settle_ready_flow(self.run_paste_image(&lease, tagged, deadline).await)
                     }
                     QueuedCommand::Resize(tagged) => {
                         let deadline = self.next_operation_deadline();

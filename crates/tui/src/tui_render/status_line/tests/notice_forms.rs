@@ -45,6 +45,11 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::TerminalClearUnavailable,
         N::TerminalClearUnknown,
         N::TerminalInputNotSent,
+        N::ImagePasteSending,
+        N::ImagePasteNoSpace,
+        N::ImagePasteTooLarge,
+        N::ImagePasteNotRead,
+        N::ImagePasteNotSent,
         N::TerminalResizeNotDone,
         N::TerminalActionUnknown,
         N::CloseRequestNotApplied,
@@ -231,6 +236,11 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::TerminalClearUnavailable
             | N::TerminalClearUnknown
             | N::TerminalInputNotSent
+            | N::ImagePasteSending
+            | N::ImagePasteNoSpace
+            | N::ImagePasteTooLarge
+            | N::ImagePasteNotRead
+            | N::ImagePasteNotSent
             | N::TerminalResizeNotDone
             | N::TerminalActionUnknown
             | N::CloseRequestNotApplied
@@ -312,6 +322,7 @@ fn every_client_notice() -> Vec<Notice> {
         Notice::NotificationUnavailable,
         Notice::NotificationUnsupported,
         Notice::TerminalInputUnavailable,
+        Notice::PasteNotReceived,
         Notice::NavigationInputHeld,
         Notice::UnknownPrefix,
         Notice::PointerInputDropped,
@@ -408,6 +419,7 @@ fn every_client_notice() -> Vec<Notice> {
             | Notice::NotificationUnavailable
             | Notice::NotificationUnsupported
             | Notice::TerminalInputUnavailable
+            | Notice::PasteNotReceived
             | Notice::NavigationInputHeld
             | Notice::UnknownPrefix
             | Notice::PointerInputDropped

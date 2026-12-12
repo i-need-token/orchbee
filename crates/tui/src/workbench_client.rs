@@ -18,6 +18,8 @@ pub mod connection;
 pub mod copy_episode;
 pub mod diagnostics_port;
 pub mod host_facts;
+pub mod image_pastes;
+pub mod image_transfer;
 pub mod input;
 pub mod lane_origin;
 pub mod mailbox;

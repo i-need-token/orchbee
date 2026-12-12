@@ -21,6 +21,7 @@ fn kinds(items: &[DecodedItem]) -> Vec<String> {
             DecodedKind::Key(event) => format!("key:{:?}/{:?}", event.code, event.mods),
             DecodedKind::Paste { text } => format!("paste:{:?}", text),
             DecodedKind::RejectedPaste => "rejected-paste".into(),
+            DecodedKind::ImagePaste(event) => format!("image-paste:{event:?}"),
             DecodedKind::Mouse(event) => format!("mouse:{:?}", event),
             DecodedKind::Focus(focused) => format!("focus:{focused}"),
             DecodedKind::HostReply(reply) => format!("host:{reply:?}"),

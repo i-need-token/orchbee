@@ -96,6 +96,8 @@ pub enum Notice {
     /// A pointer gesture's queued input was dropped: the pending-focus
     /// queue overflowed or its bounded wait expired.
     PointerInputDropped,
+    /// The outer terminal announced a paste but did not hand over its text; nothing was pasted.
+    PasteNotReceived,
 }
 
 /// What a saved launch profile is called: its name, else the kind of command it starts, as both

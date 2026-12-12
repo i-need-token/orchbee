@@ -73,6 +73,9 @@ pub enum DecodedKind {
     },
     /// One malformed, over-bound or timed-out paste refusal, with no forwardable bytes.
     RejectedPaste,
+    /// An image pasted alone, which a paste event announced; only the terminal that takes typed
+    /// input acts on it. It has no bytes of its own.
+    ImagePaste(super::clipboard::PasteEvent),
     /// A complete, well-formed host mouse report (SGR `ESC[<…M/m`, or the
     /// defensive X10 `ESC[M`+3 form). Mouse reports are host→client data:
     /// the dispatcher routes them to hit-testing or pane passthrough and
@@ -243,16 +246,17 @@ enum State {
         reply: Box<crate::terminal_events::graphics::ReplyString>,
         owned: bool,
     },
-    /// A possible OSC 10/11 response; selector bytes stay bounded until ownership is known.
+    /// A possible OSC color or clipboard reply; selector bytes stay bounded until ownership is
+    /// known.
     Osc {
         introducer: Vec<u8>,
-        frame: crate::terminal_events::appearance::OscReplyFrame,
+        frame: crate::terminal_events::osc::OscReplyFrame,
         selector_deadline: Option<Instant>,
         owned: bool,
     },
-    /// A targeted appearance string expired mid-frame; drain a bounded tail through BEL/ST.
+    /// A targeted reply string expired mid-frame; drain a bounded tail through BEL/ST.
     OscDrain {
-        drain: crate::terminal_events::appearance::OscDrain,
+        drain: crate::terminal_events::osc::OscDrain,
         owned: bool,
     },
     /// An in-progress UTF-8 scalar; `raw` includes an optional leading ESC
@@ -629,7 +633,7 @@ impl LegacyDecoder {
                         pending = Some(byte);
                     } else {
                         match frame.push(byte) {
-                            crate::terminal_events::appearance::OscStep::Pending => {
+                            crate::terminal_events::osc::OscStep::Pending => {
                                 self.state = State::Osc {
                                     introducer,
                                     selector_deadline: if frame.target().is_some() {
@@ -641,9 +645,7 @@ impl LegacyDecoder {
                                     owned,
                                 };
                             }
-                            crate::terminal_events::appearance::OscStep::NotColorReply(
-                                selector,
-                            ) => {
+                            crate::terminal_events::osc::OscStep::NotReply(selector) => {
                                 replay_osc_candidate(
                                     self,
                                     &introducer,
@@ -653,7 +655,7 @@ impl LegacyDecoder {
                                     items,
                                 );
                             }
-                            crate::terminal_events::appearance::OscStep::OverBound(target) => {
+                            crate::terminal_events::osc::OscStep::OverBound(target) => {
                                 items.push(DecodedItem {
                                     kind: DecodedKind::HostReply(super::HostReply::Appearance(
                                         crate::terminal_events::appearance::ColorReply {
@@ -669,11 +671,9 @@ impl LegacyDecoder {
                                     owned,
                                 };
                             }
-                            crate::terminal_events::appearance::OscStep::Complete(reply) => {
+                            crate::terminal_events::osc::OscStep::Complete(reply) => {
                                 items.push(DecodedItem {
-                                    kind: DecodedKind::HostReply(super::HostReply::Appearance(
-                                        reply,
-                                    )),
+                                    kind: DecodedKind::HostReply(super::HostReply::from(reply)),
                                     raw: Box::default(),
                                     owned,
                                 });
@@ -682,11 +682,11 @@ impl LegacyDecoder {
                     }
                 }
                 State::OscDrain { mut drain, owned } => match drain.push(byte, now) {
-                    crate::terminal_events::appearance::OscDrainStep::Pending => {
+                    crate::terminal_events::osc::OscDrainStep::Pending => {
                         self.state = State::OscDrain { drain, owned };
                     }
-                    crate::terminal_events::appearance::OscDrainStep::Finished => {}
-                    crate::terminal_events::appearance::OscDrainStep::Reprocess => {
+                    crate::terminal_events::osc::OscDrainStep::Finished => {}
+                    crate::terminal_events::osc::OscDrainStep::Reprocess => {
                         pending = Some(byte);
                     }
                 },
@@ -923,7 +923,7 @@ impl LegacyDecoder {
             0x9d => {
                 self.state = State::Osc {
                     introducer: vec![byte],
-                    frame: crate::terminal_events::appearance::OscReplyFrame::new(now),
+                    frame: crate::terminal_events::osc::OscReplyFrame::new(now),
                     selector_deadline: None,
                     owned,
                 };
@@ -989,7 +989,7 @@ impl LegacyDecoder {
             b']' => {
                 self.state = State::Osc {
                     introducer: vec![0x1b, byte],
-                    frame: crate::terminal_events::appearance::OscReplyFrame::new(now),
+                    frame: crate::terminal_events::osc::OscReplyFrame::new(now),
                     selector_deadline: Some(escape_deadline),
                     owned: frame_owned,
                 };

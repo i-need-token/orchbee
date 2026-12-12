@@ -167,7 +167,11 @@ impl Input {
             DecodedKind::Key(_) | DecodedKind::Nondecision => {
                 push_input(actions, item.raw.into_vec())
             }
-            DecodedKind::Focus(_) | DecodedKind::Ignored | DecodedKind::HostReply(_) => {}
+            // The attach stream asks the terminal for no paste events, so no image paste arrives.
+            DecodedKind::Focus(_)
+            | DecodedKind::Ignored
+            | DecodedKind::HostReply(_)
+            | DecodedKind::ImagePaste(_) => {}
         }
     }
 }

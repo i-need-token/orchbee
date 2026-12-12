@@ -709,6 +709,11 @@ impl ClientView {
         self.notice = Some(Notice::NavigationInputHeld);
     }
 
+    /// The outer terminal announced a paste and then did not hand over its text.
+    pub(crate) fn report_paste_not_received(&mut self) {
+        self.notice = Some(Notice::PasteNotReceived);
+    }
+
     /// The pending-focus queue overflowed or expired — the queued pointer
     /// input was dropped and the user sees why.
     pub(crate) fn report_pointer_input_dropped(&mut self) {

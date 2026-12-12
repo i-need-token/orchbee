@@ -91,7 +91,7 @@ impl Facts {
         let text = |name: &str| env(name).and_then(|value| value.into_string().ok());
         // A remote login's desktop belongs to another machine, so only X forwarding and the
         // outer terminal can reach the user's own screen.
-        let remote = remote_login(&env);
+        let remote = super::remote_login(&env);
         let wayland = !macos && !remote && set("WAYLAND_DISPLAY");
         let x11 = !macos && set("DISPLAY");
         let term = text("TERM");
@@ -161,13 +161,6 @@ impl Facts {
             title_stack_ignored,
         }
     }
-}
-
-/// A remote login: the outer terminal, its desktop and its appearance belong to another machine.
-pub(crate) fn remote_login(env: impl Fn(&str) -> Option<OsString>) -> bool {
-    ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"]
-        .into_iter()
-        .any(|name| env(name).is_some_and(|value| !value.is_empty()))
 }
 
 /// A multiplexer or host pane between the Client and the terminal its variables name.

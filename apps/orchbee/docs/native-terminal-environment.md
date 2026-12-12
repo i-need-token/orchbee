@@ -262,6 +262,32 @@ stays aligned with the frame. A cluster on the last row whose overflow would run
 end is painted as blanks of its cell width on every terminal, including one that clusters, so the
 outer terminal never wraps and scrolls. There the cluster reads as blank.
 
+## Clipboard paste events
+
+Startup issues one OSC `5522` listing read, the kitty clipboard protocol's question about which
+types the clipboard holds, after the first frame, next to pointer admission. Only an answer that
+echoes the read's identity within one second admits the protocol and turns paste events
+(DEC `5522`) on; a refusal, silence or a late answer leaves the terminal as it is, so every paste
+stays a bracketed paste. A host that withholds capability queries is never asked. Restoration
+turns paste events off before bracketed paste. Windows Terminal does not implement the protocol,
+and the console host behind the Windows OpenSSH server drops the sequence on the way in, so a
+Client reached through either keeps bracketed paste.
+
+With paste events on, each paste lists its types with a one-time password. A text read with that
+password reaches its owner as the bracketed paste of it would, and input that arrives meanwhile
+waits behind it. A read the terminal refuses or leaves unanswered loses that paste with a notice
+and turns paste events off for the rest of the run.
+
+An image pasted alone goes to the terminal taking typed input. While the clipboard is this
+computer's and the terminal runs here, it becomes the key the terminal's Agent pastes an image on,
+as the window chooses it. In a remote login, or for a terminal on another machine, where the
+Session's handshake lists `terminal-file-transfer`, the Client reads the image and sends it to the
+terminal's machine as the window sends a pasted image, then types the stored path quoted for that
+machine; typing goes on meanwhile, and the transfer's progress and failure show in the status
+line. In those same places a recognized Agent's image key (`Ctrl+V`, and `Alt+V` for Claude Code)
+first lists the clipboard and reads a listed image with this run's own password, which the
+terminal may ask the person about; without an image the key goes on as typed.
+
 ## Synchronized frame output
 
 Each drawn frame — the complete cell diff plus its cursor placement — is wrapped in exactly one

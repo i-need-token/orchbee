@@ -1,5 +1,5 @@
 use super::{ColorReply, ColorTarget, HostAppearance, Probe};
-use crate::terminal_events::appearance::{OscReplyFrame, OscStep};
+use crate::terminal_events::osc::{OscReply, OscReplyFrame, OscStep};
 use std::time::{Duration, Instant};
 
 #[test]
@@ -20,7 +20,7 @@ fn ansi_queries_capture_only_observed_slots_and_expire_with_the_default_probe() 
         for byte in format!("{selector};rgb:12/34/56\x1b\\").bytes() {
             result = frame.push(byte);
         }
-        let OscStep::Complete(reply) = result else {
+        let OscStep::Complete(OscReply::Color(reply)) = result else {
             panic!("queried color was not decoded")
         };
         assert_eq!(reply.target, expected);
@@ -270,7 +270,7 @@ fn a_complete_late_background_reply_is_consumed_but_cannot_replace_fallback() {
     let mut frame = OscReplyFrame::new(start + Duration::from_millis(300));
     let mut late = None;
     for byte in b"11;#fefefe\x07" {
-        if let OscStep::Complete(reply) = frame.push(*byte) {
+        if let OscStep::Complete(OscReply::Color(reply)) = frame.push(*byte) {
             late = Some(reply);
         }
     }

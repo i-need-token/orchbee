@@ -338,6 +338,13 @@ impl<I: InputSource, T: TerminationSource, V: ViewportSource> StepHost for Nativ
     fn system_appearance() -> HostAppearance {
         crate::system_appearance::system_fallback()
     }
+    fn clipboard_secret(&self) -> Option<[u8; 16]> {
+        let mut secret = [0; 16];
+        getrandom::fill(&mut secret).ok().map(|()| secret)
+    }
+    fn remote_login(&self) -> bool {
+        crate::tui_capabilities::remote_login()
+    }
 }
 
 pub(crate) fn run(locale: Locale, mouse: bool) -> Result<(), TuiFailure> {
@@ -555,6 +562,8 @@ fn run_prepared_surface(
                 ModeRequest::GraphemeQuery(query) => modes.query_grapheme_clustering(query),
                 ModeRequest::EnableGraphemeClustering => modes.enable_grapheme_clustering(),
                 ModeRequest::AppearanceQuery(query) => modes.query_host_appearance(query),
+                ModeRequest::ClipboardRead(request) => modes.read_clipboard(&request),
+                ModeRequest::PasteEvents(enabled) => modes.set_paste_events(enabled),
                 ModeRequest::Notification(effect) => {
                     use orchbee_local_runtime::NotificationDelivery as Delivery;
                     let result = match effect.delivery {

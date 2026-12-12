@@ -49,6 +49,11 @@ authority for current bindings and input behavior.
   paste that a slow link splits across reads still arrives whole. Reject malformed, over-bound, or
   timed-out pastes as whole input frames. Discard their payload and drain silently through the
   terminator matching the opener; only subsequent bytes resume ordinary input.
+- Where the outer terminal admits paste events (the kitty clipboard protocol's DEC `5522`), a paste
+  arrives as a paste event whose text the Client reads with the event's one-time password. The
+  text then follows every rule above as if it had arrived bracketed, and input that arrives while
+  it is read waits behind it, so the original order holds. A read that fails reports the lost
+  paste and returns the host to bracketed paste.
 - Multi-byte UTF-8 fragments and split escape sequences are reassembled before dispatch. A
   truncated sequence at a read boundary waits for the next read within a bounded window.
 

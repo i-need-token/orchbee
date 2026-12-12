@@ -151,6 +151,12 @@ impl ShellStep {
         dispatcher.begin_grapheme_clustering(host.now(), &mut |request| {
             mode(request).map_err(LoopFailure::Input)
         })?;
+        dispatcher.begin_clipboard(
+            host.now(),
+            host.clipboard_secret(),
+            host.remote_login(),
+            &mut |request| mode(request).map_err(LoopFailure::Input),
+        )?;
         Ok(ControlFlow::Continue(*pointer_projection_redraw))
     }
 

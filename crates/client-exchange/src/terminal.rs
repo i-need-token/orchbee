@@ -1,5 +1,5 @@
-//! The Client's terminal exchanges: one OBCS viewer, control, send or launch-read request per
-//! exchange, exactly correlated with its result, which must answer the action that was sent. An
+//! The Client's terminal exchanges: one OBCS viewer, control, send, launch-read or file request
+//! per exchange, exactly correlated with its result, which must answer the action that was sent. An
 //! answer that breaks the contract, or a failure after the request may have reached the Server,
 //! leaves the outcome unknown and retires the connection; nothing is replayed.
 
@@ -8,9 +8,9 @@ use std::{fmt, io};
 
 use orchbee_client_server_protocol::{
     ClientMessage, ProtocolError, ReadMessageError, RequestId, ServerMessage,
-    TerminalControlRequest, TerminalControlResult, TerminalLaunchReadRequest,
-    TerminalLaunchReadResult, TerminalSendRequest, TerminalSendResult, TerminalViewerRequest,
-    TerminalViewerResult, encode_client_frame, read_server_message,
+    TerminalControlRequest, TerminalControlResult, TerminalFileRequest, TerminalFileResult,
+    TerminalLaunchReadRequest, TerminalLaunchReadResult, TerminalSendRequest, TerminalSendResult,
+    TerminalViewerRequest, TerminalViewerResult, encode_client_frame, read_server_message,
 };
 
 use super::{Exchange, ExchangeAttempt, Exchanges};
@@ -168,6 +168,38 @@ impl<X: Exchange> Exchanges<X> {
         }
         // Every typed outcome variant is a legitimate launch-read answer; the
         // conditional-null invariants were already enforced at the wire boundary.
+        Ok(result)
+    }
+
+    /// Sends one chunk of a file for the terminal a viewer shows. Whether the outcome fits the
+    /// chunk, such as a stored path only for the last one, is the sender's to judge.
+    pub fn submit_terminal_file_before(
+        &mut self,
+        request: TerminalFileRequest,
+        deadline: Instant,
+    ) -> Result<TerminalFileResult, SubmissionError> {
+        let request_id = request.request_id().clone();
+        let message = ClientMessage::TerminalFile(request);
+        let result = self.exchange_message(message, &request_id, Some(deadline))?;
+        let ServerMessage::TerminalFileResult(result) = result else {
+            return self.retire_with_unknown(
+                request_id,
+                OutcomeUnknownReason::UnexpectedResult {
+                    expected: ResultKind::File,
+                    received: result_kind(&result),
+                },
+            );
+        };
+        if result.request_id() != &request_id {
+            let received = result.request_id().clone();
+            return self.retire_with_unknown(
+                request_id.clone(),
+                OutcomeUnknownReason::CorrelationMismatch {
+                    expected: request_id,
+                    received,
+                },
+            );
+        }
         Ok(result)
     }
 
