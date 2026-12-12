@@ -86,6 +86,8 @@
 
 .creations {
 	display: grid;
+	flex: none;
+	grid-template-columns: minmax(var(--ob-ref-space-0), 1fr);
 	gap: var(--ob-ref-space-1);
 	max-height: 30%;
 	overflow-y: auto;
