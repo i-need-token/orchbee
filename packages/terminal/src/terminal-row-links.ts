@@ -29,6 +29,11 @@ const TRAILING_PATH_PUNCTUATION = /[.,;!?)\]，。！？）】]+$/u;
 const TRAILING_URL_PUNCTUATION = /[.,;!?)\]]+$/u;
 const URL_REGEX =
 	/(?:https?:\/\/|mailto:|ftp:\/\/|ssh:\/\/|git:\/\/|tel:|magnet:|gemini:\/\/|gopher:\/\/|news:)[\w\-.~:/?#@!$&*+,;=%]+/giu;
+// Keep an address out of paths, SSH remotes, and other URLs. Only try this on rows containing @.
+const EMAIL_REGEX =
+	/(?<![\w.%+@/\\-])[\w%+-][\w.%+-]{0,63}@(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z]{2,63}(?![\w@:/\\-]|\.\w)/giu;
+
+const URL_OR_EMAIL_REGEX = new RegExp(URL_REGEX.source + '|' + EMAIL_REGEX.source, 'giu');
 
 export interface LogicalTerminalText {
 	readonly positions: readonly { readonly x: number; readonly y: number }[];
@@ -48,13 +53,14 @@ export function detectTerminalRowLinks(
 	if (rows.length === 0) return [];
 	const explicit = detectExplicitLinks(rows, currentDirectory);
 	const logicalLines = buildLogicalTerminalTexts(rows);
-	const urls = logicalLines
-		.flatMap(detectUrlLinks)
-		.filter(isPermittedExternalTerminalTarget)
-		.filter((link) => !overlapsAny(link.range, explicit));
-	const paths = logicalLines
-		.flatMap((logical) => detectPathLinks(logical, currentDirectory))
-		.filter((link) => !overlapsAny(link.range, explicit) && !overlapsAny(link.range, urls));
+	const urls: ILink[] = [];
+	const paths: ILink[] = [];
+	for (const logical of logicalLines) {
+		const pathText = collectUrlLinks(logical, urls, explicit);
+		for (const path of detectPathLinks(logical, pathText, currentDirectory)) {
+			if (!overlapsAny(path.range, explicit)) paths.push(path);
+		}
+	}
 	return [...explicit, ...urls, ...paths];
 }
 
@@ -148,30 +154,38 @@ function detectExplicitLinks(
 	return links;
 }
 
-function detectUrlLinks(logical: LogicalTerminalText): readonly ILink[] {
-	const links: ILink[] = [];
-	URL_REGEX.lastIndex = 0;
-	let match: RegExpExecArray | null = URL_REGEX.exec(logical.text);
-	while (match !== null) {
-		const url = match[0].replace(TRAILING_URL_PUNCTUATION, '');
+// Hide URL spans from the spaced-path matcher without shifting the terminal's UTF-16 offsets.
+// In particular, "./file.png user@example.com" must leave the file and email independently active.
+function collectUrlLinks(
+	logical: LogicalTerminalText,
+	urls: ILink[],
+	explicit: readonly ILink[],
+): string {
+	const pattern = logical.text.includes('@') ? URL_OR_EMAIL_REGEX : URL_REGEX;
+	let offset = 0;
+	let pathText = '';
+	for (const match of logical.text.matchAll(pattern)) {
+		const text = match[0].replace(TRAILING_URL_PUNCTUATION, '');
 		const start = logical.positions[match.index];
-		const end = logical.positions[match.index + url.length - 1];
-		if (url.length > 0 && start !== undefined && end !== undefined) {
-			links.push({
-				activation: 'direct',
-				range: { end, start },
-				target: { kind: 'url', url },
-				text: url,
-			});
-		}
-		match = URL_REGEX.exec(logical.text);
+		const end = logical.positions[match.index + text.length - 1];
+		if (!text || !start || !end) continue;
+		const range = { end, start };
+		const url = text.includes(':') ? text : 'mailto:' + text;
+		const link: ILink = { activation: 'direct', range, target: { kind: 'url', url }, text };
+		if (isPermittedExternalTerminalTarget(link) && !overlapsAny(range, explicit)) urls.push(link);
+		pathText += logical.text.slice(offset, match.index) + ' '.repeat(text.length);
+		offset = match.index + text.length;
 	}
-	return links;
+	return offset === 0 ? logical.text : pathText + logical.text.slice(offset);
 }
 
-function detectPathLinks(logical: LogicalTerminalText, currentDirectory: string): readonly ILink[] {
+function detectPathLinks(
+	logical: LogicalTerminalText,
+	text: string,
+	currentDirectory: string,
+): readonly ILink[] {
 	const links: ILink[] = [];
-	for (const match of detectPathTextMatches(logical.text)) {
+	for (const match of detectPathTextMatches(text)) {
 		const start = logical.positions[match.index];
 		const end = logical.positions[match.index + match.original.length - 1];
 		const pathText = decodeDisplayedPath(match.pathText, match.quoted);

@@ -24,6 +24,7 @@ export type {
 	ProjectedTerminalInjectedInputResult,
 	ProjectedTerminalInjectedKeyModifiers,
 	ProjectedTerminalLabels,
+	ProjectedTerminalLinkAction,
 	ProjectedTerminalLinkOpenRequest,
 	ProjectedTerminalMetadata,
 	ProjectedTerminalOptions,

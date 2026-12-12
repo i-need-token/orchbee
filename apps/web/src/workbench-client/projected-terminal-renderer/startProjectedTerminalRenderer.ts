@@ -62,6 +62,7 @@ import {
 	type TerminalPresentationConfigurationSource,
 } from '../../terminal-presentation';
 import { createTerminalThemePresentationParticipant } from './createTerminalThemePresentationParticipant';
+import { showProjectedTerminalLinkAction } from './showProjectedTerminalLinkAction';
 import {
 	MobileTerminalInputController,
 	type MobileTerminalInputSubscription,
@@ -770,6 +771,7 @@ export async function startProjectedTerminalRenderer(
 				? {}
 				: { droppedFileText: platformEffects.takeDroppedFileText }),
 			labels: terminalLabels,
+			showLinkAction: (action) => showProjectedTerminalLinkAction(action, intl),
 			localFileEffects:
 				bootstrap.localFileEffects === true || workbenchHost?.openFile !== undefined,
 			port: {

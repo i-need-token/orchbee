@@ -648,7 +648,8 @@ soft-wrapped logical line. The admitted line is capped by the protocol row, cell
 an over-limit line produces no partial detection. OSC 8 targets and OSC 133 cell/row semantics
 arrive from Host-owned Ghostty state; this package never reparses their escape sequences. Explicit
 links take precedence over detected URL and path text. Automatic URL detection admits only
-`http`, `https`, and `mailto`; `normalizePermittedExternalTerminalUrl(...)` is the public policy
+`http`, `https`, and `mailto`, including bare email addresses mapped to `mailto`.
+`normalizePermittedExternalTerminalUrl(...)` is the public policy
 operation used again by Workbench Action and Browser effect adapters. Unsupported explicit OSC 8
 metadata and detected filesystem targets may remain in the bounded link cache. A caller must grant
 one attachment explicit local-filesystem-link capability before a filesystem target receives active
@@ -657,9 +658,10 @@ Workbench sets it only for terminals in a window that offers the File Bar, whose
 file targets itself. Content revisions, viewport transitions, surface
 resize, device-pixel-ratio changes, presentation geometry changes, application-mouse ownership, and
 gesture transitions retire the hover cache. In the window, permitted links show a pointer
-and underline on hover. A plain primary click opens one only when the press and click agree on the
-same cell and target without a drag. The native TUI keeps Ctrl+click for its host's mouse protocol.
-Both plain and modifier-assisted clicks in the window revalidate the hovered
+and blue underlined text on hover. A plain primary click offers an action through `showLinkAction`
+only when the press and click agree on the same cell and target without a drag. The action pins
+the bounded row cache until dismissal or invalidation. The native TUI keeps Ctrl+click for its
+host's mouse protocol. Both the action and modifier-assisted clicks in the window revalidate the hovered
 generation, revision, hover epoch, clicked cell, exact typed target, and current capability before
 `ProjectedTerminal` emits one approved URL or local-file request. The application decides whether
 and how to perform that effect. This package never reads a path or invokes an operating-system
@@ -668,9 +670,9 @@ opener.
 ### Local filesystem link model
 
 Local filesystem interaction is a per-attachment, default-off projection over the existing typed
-link cache. URLs retain the `http`/`https`/`mailto` policy. A plain primary click follows an enabled
-file link through the Workbench's file overlay, which chooses its normal viewer, including the image
-preview. Command-click on Apple platforms and Control-click elsewhere still work. An ordinary
+link cache. URLs retain the `http`/`https`/`mailto` policy. The file action opens the Workbench's
+file overlay, which chooses its normal viewer, including the image preview. Command-click on
+Apple platforms and Control-click elsewhere open the target directly. An ordinary
 primary drag remains terminal selection, and application mouse tracking retains ownership unless
 Shift returns the gesture to the product. Relative paths are resolved from the generation-pinned
 current directory before the target is exposed. Quoted and escaped path syntax affects detection

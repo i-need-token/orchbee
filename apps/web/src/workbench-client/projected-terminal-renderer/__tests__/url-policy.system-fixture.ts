@@ -1,4 +1,5 @@
 import { ActionRuntime, type ActionDiscoveryResult, type ActionScope } from '@orchbee/actions';
+import { createOrchbeeIntl } from '@orchbee/i18n';
 import '@orchbee/ui/styles.css';
 
 import {
@@ -31,6 +32,7 @@ import {
 } from '@orchbee/terminal-protocol';
 
 import { createBrowserTerminalPlatformEffects } from '../../projected-terminal-platform-effects';
+import { showProjectedTerminalLinkAction } from '../showProjectedTerminalLinkAction';
 import {
 	mountTerminalFindSurface,
 	type MountTerminalFindSurfaceOptions,
@@ -351,7 +353,8 @@ async function runLocalFileEffectsWitness(): Promise<void> {
 	surface.style.width = '720px';
 	document.body.appendChild(surface);
 
-	const localText = './images/old.png ./images/final.png';
+	const localText = './images/old.png ./images/final.png name@example.com';
+	const intl = createOrchbeeIntl('zh-CN');
 	const openedPaths: string[] = [];
 	let reads = 0;
 	let localTerminal: ProjectedTerminal;
@@ -362,9 +365,14 @@ async function runLocalFileEffectsWitness(): Promise<void> {
 				queueMicrotask(() => localTerminal.applyRows(localTerminalRows(command, localText)));
 				return;
 			}
-			if (command.kind === 'link-open' && command.payload.target.kind === 'file') {
-				openedPaths.push(command.payload.target.path);
-				root.dataset['witnessLocalOpenedPaths'] = openedPaths.join('|');
+			if (command.kind === 'link-open') {
+				const target = command.payload.target;
+				if (target.kind === 'file') {
+					openedPaths.push(target.path);
+					root.dataset['witnessLocalOpenedPaths'] = openedPaths.join('|');
+				} else if (target.kind === 'url') {
+					root.dataset['witnessLocalEmail'] = target.url;
+				}
 				localTerminal.notifyLinkOpened(command.payload.requestSequence);
 			}
 		},
@@ -378,6 +386,7 @@ async function runLocalFileEffectsWitness(): Promise<void> {
 		labels: { input: 'Terminal input', screen: 'Terminal screen' },
 		localFileEffects: true,
 		port: localPort,
+		showLinkAction: (action) => showProjectedTerminalLinkAction(action, intl),
 		projectionBufferTrust: 'local-host',
 		terminalId: localTerminalId,
 	});

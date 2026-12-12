@@ -25,6 +25,7 @@ export {
 	type ProjectedTerminalInjectedInputResult,
 	type ProjectedTerminalInjectedKeyModifiers,
 	type ProjectedTerminalLabels,
+	type ProjectedTerminalLinkAction,
 	type ProjectedTerminalLinkOpenRequest,
 	type ProjectedTerminalOptions,
 	type ProjectedTerminalPhase as ProjectedTerminalPhaseValue,

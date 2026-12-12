@@ -830,11 +830,22 @@ test('terminal-parity/FS-06-url-policy', async () => {
 		await page.mouse.down();
 		await canvas.hover({ position: { x: 44, y: 4 } });
 		await page.mouse.up();
+		const action = root.getByRole('button', { name: /Open link/u });
+		await expect(action).toHaveCount(0);
 		await expect(root).toHaveAttribute('data-witness-opened-targets', String(before));
 		await canvas.hover({ position: { x: 80, y: 4 } });
 		await expect(canvas).toHaveCSS('cursor', 'pointer');
 		await page.mouse.down();
 		await page.mouse.up();
+		await expect(action).toBeVisible();
+		await expect(action).toContainText(/(Ctrl|⌘) \+ Click/u);
+		await expect(root).toHaveAttribute('data-witness-opened-targets', String(before));
+		await page.keyboard.press('Escape');
+		await expect(action).toHaveCount(0);
+		await expect(root.getByRole('textbox', { name: 'Terminal input' })).toBeFocused();
+		await canvas.click({ position: { x: 4, y: 4 } });
+		await action.click();
+		await expect(action).toHaveCount(0);
 		await expect(root).toHaveAttribute('data-witness-opened-targets', `${before}|https://o.dev/`);
 	} finally {
 		await page.context().browser()?.close();
@@ -915,10 +926,29 @@ test('terminal-parity/FS-19-local-file-links', async () => {
 		await expect(root).toHaveAttribute('data-witness-local-reads', reads);
 		await page.mouse.down();
 		await page.mouse.up();
+		const action = page.getByRole('button', { name: /打开文件/u });
+		await expect(action).toBeVisible();
+		await expect(action).toContainText(/(Ctrl|⌘) \+ 单击/u);
+		await expect(root).toHaveAttribute(
+			'data-witness-local-opened-paths',
+			'/fixture/images/final.png',
+		);
+		await action.click();
+		await expect(action).toHaveCount(0);
 		await expect(root).toHaveAttribute(
 			'data-witness-local-opened-paths',
 			'/fixture/images/final.png|/fixture/images/old.png',
 		);
+		await canvas.click({ position: { x: 355, y: 4 } });
+		const email = page.getByRole('button', { name: /写邮件/u });
+		await expect(email).toBeVisible();
+		await expect(root).not.toHaveAttribute('data-witness-local-email', /.+/u);
+		await canvas.click({ position: { x: bounds.width - 4, y: 4 } });
+		await expect(email).toHaveCount(0);
+		await canvas.click({ position: { x: 380, y: 4 } });
+		await email.press('Enter');
+		await expect(root).toHaveAttribute('data-witness-local-email', 'mailto:name@example.com');
+		await expect(root).toHaveAttribute('data-witness-local-reads', reads);
 	} finally {
 		await page.context().browser()?.close();
 	}

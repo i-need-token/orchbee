@@ -473,6 +473,8 @@ export interface ProjectedTerminalOptions {
 	readonly labels: ProjectedTerminalLabels;
 	/** Explicit Desktop-local authority to open and preview local filesystem targets. */
 	readonly localFileEffects?: boolean;
+	/** Present the primary-click action while this exact target is still available. */
+	readonly showLinkAction?: (action: ProjectedTerminalLinkAction) => void;
 	readonly port: ProjectedTerminalCommandPort;
 	/** Previously painted, display-only state. It never participates in Host acknowledgement. */
 	readonly presentationSnapshot?: ProjectedTerminalPresentationSnapshot | undefined;
@@ -535,6 +537,16 @@ export interface ProjectedTerminalLinkOpenRequest {
 		readonly row: string;
 	};
 	readonly target: Extract<NonNullable<ILink['target']>, { readonly kind: 'file' | 'url' }>;
+}
+
+export interface ProjectedTerminalLinkAction {
+	readonly anchor: { readonly left: number; readonly top: number; readonly bottom: number };
+	readonly dismiss: () => void;
+	readonly macOS: boolean;
+	readonly open: () => void;
+	readonly root: HTMLElement;
+	readonly signal: AbortSignal;
+	readonly target: ProjectedTerminalLinkOpenRequest['target'];
 }
 
 export interface ProjectedTerminalActionContextRequest {
@@ -1044,10 +1056,11 @@ export class ProjectedTerminal {
 	#liveCropStyle = '';
 	#listenerDisposers: Array<() => void> = [];
 	#hoveredLink: ILink | undefined;
-	#directLinkPress: ProjectedTerminalLinkOpenRequest | undefined;
+	#plainLinkPress: ProjectedTerminalLinkOpenRequest | undefined;
 	#hoveredLinkPoint: PendingLinkPoint | undefined;
 	#linkAbortController: AbortController | undefined;
 	#linkCache: ProjectedLinkCache | undefined;
+	#linkAction: AbortController | undefined;
 	#linkEpoch = 0n;
 	#linkLookupActive = false;
 	#pendingLinkPoint: PendingLinkPoint | undefined;
@@ -3403,6 +3416,7 @@ export class ProjectedTerminal {
 		this.#stopSelectionAutoscroll();
 		this.#searchController?.dispose();
 		this.#searchController = undefined;
+		this.#dismissLinkAction();
 		this.#clearHoveredLink();
 		for (const complete of this.#copyCompletions.values()) complete({ kind: 'cancelled' });
 		for (const complete of this.#linkCompletions.values()) complete({ kind: 'cancelled' });
@@ -3479,6 +3493,7 @@ export class ProjectedTerminal {
 		this.#stopSelectionAutoscroll();
 		this.#searchController?.dispose();
 		this.#searchController = undefined;
+		this.#dismissLinkAction();
 		this.#clearHoveredLink();
 		for (const complete of this.#copyCompletions.values()) complete({ kind: 'cancelled' });
 		for (const complete of this.#linkCompletions.values()) complete({ kind: 'cancelled' });
@@ -4866,7 +4881,7 @@ export class ProjectedTerminal {
 	}
 
 	#clearHoveredLink(): void {
-		this.#directLinkPress = undefined;
+		this.#plainLinkPress = undefined;
 		this.#pendingLinkPoint = undefined;
 		this.#linkAbortController?.abort();
 		this.#linkAbortController = undefined;
@@ -4877,6 +4892,7 @@ export class ProjectedTerminal {
 	}
 
 	#invalidateLinkCache(): void {
+		this.#dismissLinkAction();
 		this.#cancelHintSession('stale');
 		this.#linkEpoch += 1n;
 		this.#linkCache = undefined;
@@ -6497,6 +6513,7 @@ export class ProjectedTerminal {
 	};
 
 	readonly #handleWindowBlur = (): void => {
+		this.#dismissLinkAction();
 		this.#cancelHintSession('cancelled');
 		this.#relinquishAccessibilitySelectionOwnership();
 		this.#renderer?.setFocused(this.#presentedFocus ?? false);
@@ -7046,7 +7063,7 @@ export class ProjectedTerminal {
 
 	readonly #handlePointerDown = (event: PointerEvent): void => {
 		if (!this.#inputAdmissionIsOpen()) return;
-		this.#directLinkPress = undefined;
+		this.#plainLinkPress = undefined;
 		this.#setSurfaceMouseModifiers(event);
 		const inputOperationEpoch = this.#inputRepairEpoch;
 		this.#clearApplicationMouseClickSuppression();
@@ -7137,7 +7154,7 @@ export class ProjectedTerminal {
 		if (clickCount === 1 && this.#plainLinkGesture() && this.#hoveredLinkIsActive()) {
 			const request = this.#linkOpenRequestAtPoint(event.clientX, event.clientY);
 			if (request !== null && request.target === hoveredLink?.target) {
-				this.#directLinkPress = request;
+				this.#plainLinkPress = request;
 			}
 		}
 		this.#clearOwnedAccessibilityDomSelection();
@@ -7354,7 +7371,9 @@ export class ProjectedTerminal {
 
 	readonly #handlePointerLeave = (event: PointerEvent): void => {
 		this.#setSurfaceMouseModifiers(event);
-		this.#clearHoveredLink();
+		if (!this.#linkAction || !this.#focusTargetIsWithinSurface(event.relatedTarget)) {
+			this.#clearHoveredLink();
+		}
 		if (this.#historyScrollbarGesture !== undefined) this.#ownHistoryScrollbarEvent(event);
 	};
 
@@ -7459,7 +7478,7 @@ export class ProjectedTerminal {
 	}
 
 	#cancelSelectionGesture(releaseCapture: boolean): void {
-		this.#directLinkPress = undefined;
+		this.#plainLinkPress = undefined;
 		if (!this.#selectionGestureActive) return;
 		const canvas = this.#canvas;
 		const pointerId = this.#selectionGesturePointerId;
@@ -7535,10 +7554,58 @@ export class ProjectedTerminal {
 		this.#selectionGestureHandle = undefined;
 	}
 
+	#dismissLinkAction(): void {
+		const action = this.#linkAction;
+		if (!action) return;
+		this.#linkAction = undefined;
+		action.abort();
+		if (!this.#canvas?.matches(':hover')) this.#clearHoveredLink();
+	}
+
+	#showLinkAction(request: ProjectedTerminalLinkOpenRequest, clientY: number): void {
+		const show = this.#options.showLinkAction;
+		const root = this.#root;
+		const renderer = this.#renderer;
+		const start = this.#hoveredLink?.range.start;
+		const clickedRow = this.#linkCache;
+		const bounds = this.#canvas?.getBoundingClientRect();
+		if (!show || !root || !renderer || !start || !clickedRow || !bounds) return;
+		const column = start.y === Number(request.context.row) ? start.x : 0;
+		const row = Math.floor((clientY - bounds.top) / renderer.charHeight);
+		const top = bounds.top + row * renderer.charHeight;
+		this.#dismissLinkAction();
+		const action = new AbortController();
+		this.#linkAction = action;
+		show({
+			anchor: {
+				left: bounds.left + column * renderer.charWidth,
+				top,
+				bottom: top + renderer.charHeight,
+			},
+			dismiss: () => {
+				if (!action.signal.aborted) this.#dismissLinkAction();
+			},
+			macOS: this.#surfaceMousePlatform === 'macos',
+			open: () => {
+				if (action.signal.aborted) return;
+				// The pointer may have crossed another row on its way to the button. Invalidation
+				// aborts the action, so only a live action can reuse its pinned row for validation.
+				this.#linkCache = clickedRow;
+				this.#dismissLinkAction();
+				if (this.#inputAdmissionIsOpen() && this.linkOpenRequestIsCurrent(request)) {
+					this.#linkOpenEmitter.fire(request);
+				}
+			},
+			root,
+			signal: action.signal,
+			target: request.target,
+		});
+	}
+
 	readonly #handleClick = (event: MouseEvent): void => {
 		if (!this.#inputAdmissionIsOpen()) return;
-		const press = this.#directLinkPress;
-		this.#directLinkPress = undefined;
+		const press = this.#plainLinkPress;
+		this.#plainLinkPress = undefined;
 		this.#setSurfaceMouseModifiers(event);
 		if (this.#consumeHistoryScrollbarClickSuppression(event)) {
 			this.#clearHoveredLink();
@@ -7555,20 +7622,25 @@ export class ProjectedTerminal {
 		if (!this.#hoveredLinkIsActive()) return;
 		const request = this.#linkOpenRequestAtPoint(event.clientX, event.clientY);
 		if (request === null || request.target !== this.#hoveredLink?.target) return;
-		if (
-			this.#plainLinkGesture() &&
-			(event.button !== 0 ||
+		if (this.#plainLinkGesture()) {
+			if (
+				event.button !== 0 ||
 				press === undefined ||
 				press.context.column !== request.context.column ||
 				press.context.row !== request.context.row ||
-				!this.linkOpenRequestIsCurrent(press))
-		)
+				!this.linkOpenRequestIsCurrent(press)
+			)
+				return;
+			event.preventDefault();
+			this.#showLinkAction(request, event.clientY);
 			return;
+		}
 		event.preventDefault();
 		this.#linkOpenEmitter.fire(request);
 	};
 
 	readonly #handleWheel = (event: WheelEvent): void => {
+		this.#dismissLinkAction();
 		if (!this.#inputAdmissionIsOpen()) return;
 		this.#setSurfaceMouseModifiers(event);
 		if (this.#historyScrollbarGesture !== undefined) {

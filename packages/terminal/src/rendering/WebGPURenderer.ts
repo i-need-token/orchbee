@@ -307,6 +307,7 @@ interface RectangleGeometry {
 
 const COLOR_GLYPH_CANDIDATE = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u{FE0F}\u{20E3}]/u;
 const CURSOR_BLINK_INTERVAL_MS = 530;
+const HOVERED_LINK_COLOR = rgbChannels(0x4a90e2);
 const INITIAL_GLYPH_ATLAS_DIMENSION = 1_024;
 const MAX_CACHED_SHAPING_RASTER_PIXELS = 8 * 1024 * 1024;
 const EMPTY_WEBGPU_VERTEX_DATA: readonly number[] = Object.freeze([]);
@@ -2161,6 +2162,9 @@ export class WebGPURenderer {
 		if (overlay === 'active-search') return rgbValue(presentation.searchActiveForeground);
 		if (overlay === 'selection') return rgbValue(presentation.selectionForeground);
 		if (overlay === 'search') return rgbValue(presentation.searchForeground);
+		if (this.hoveredLinkRange && isCellInRange(column, row, this.hoveredLinkRange)) {
+			return rgbValue(HOVERED_LINK_COLOR);
+		}
 		return baseForegroundRgb;
 	}
 
@@ -2586,6 +2590,7 @@ export class WebGPURenderer {
 			let foreground: readonly [number, number, number] = cellPresentation.foreground;
 			let background: readonly [number, number, number] = cellPresentation.background;
 			const overlay = this.getCellOverlay(x, rowIndex);
+			const onLink = this.hoveredLinkRange && isCellInRange(x, rowIndex, this.hoveredLinkRange);
 			if (overlay === 'active-search') {
 				background = presentation.searchActiveBackground;
 				foreground = presentation.searchActiveForeground;
@@ -2595,6 +2600,8 @@ export class WebGPURenderer {
 			} else if (overlay === 'search') {
 				background = presentation.searchBackground;
 				foreground = presentation.searchForeground;
+			} else if (onLink) {
+				foreground = HOVERED_LINK_COLOR;
 			}
 			if (isFullBlockCursor) background = cursorColor;
 			if (cellPresentation.requiresBackgroundFill || isFullBlockCursor || overlay !== null) {
@@ -2689,14 +2696,14 @@ export class WebGPURenderer {
 				underlineColor,
 				alpha,
 			);
-			if (this.hoveredLinkRange && isCellInRange(x, rowIndex, this.hoveredLinkRange)) {
+			if (onLink) {
 				pushRect(
 					overlayData,
 					cellX,
 					cellY + this.detailedMetrics.underlinePosition,
 					cellWidth,
 					this.detailedMetrics.underlineThickness,
-					[74, 144, 226],
+					HOVERED_LINK_COLOR,
 					alpha,
 				);
 			}
