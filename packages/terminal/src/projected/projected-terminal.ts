@@ -776,10 +776,8 @@ interface PendingSelectionPointer {
 
 interface PendingLinkPoint {
 	readonly column: number;
-	readonly control: boolean;
 	readonly generation: bigint;
 	readonly linkEpoch: bigint;
-	readonly meta: boolean;
 	readonly revision: bigint;
 	readonly row: bigint;
 }
@@ -2761,10 +2759,8 @@ export class ProjectedTerminal {
 		}
 		const point: PendingLinkPoint = {
 			column: request.context.column,
-			control: false,
 			generation,
 			linkEpoch,
-			meta: false,
 			revision,
 			row,
 		};
@@ -4496,10 +4492,8 @@ export class ProjectedTerminal {
 		if (point === null) return null;
 		const contextPoint: PendingLinkPoint = {
 			column: point.column,
-			control: false,
 			generation: this.#historyGeneration,
 			linkEpoch: this.#linkEpoch,
-			meta: false,
 			revision: this.#historyRevision,
 			row: BigInt(point.row),
 		};
@@ -4528,6 +4522,15 @@ export class ProjectedTerminal {
 			this.#clearHoveredLink();
 			return;
 		}
+		// Stay on the painted range without another scan or render. An outstanding row read
+		// still needs the newest point if the pointer crossed a row and came back.
+		const hovered = this.#hoveredLink;
+		if (
+			!this.#linkLookupActive &&
+			hovered !== undefined &&
+			terminalLinkContains(hovered, point.column, Number(point.row))
+		)
+			return;
 		const cache = this.#linkCache;
 		if (
 			cache !== undefined &&
@@ -4536,6 +4539,7 @@ export class ProjectedTerminal {
 			point.row >= cache.startRow &&
 			point.row <= cache.endRow
 		) {
+			if (this.#linkLookupActive) this.#pendingLinkPoint = point;
 			this.#presentHoveredLink(
 				cache.links.find((link) => terminalLinkContains(link, point.column, Number(point.row))),
 				point,
@@ -4787,21 +4791,29 @@ export class ProjectedTerminal {
 			point !== undefined &&
 			this.#linkPointIsCurrent(point) &&
 			((link.activation === 'direct' && this.#plainLinkGesture()) ||
-				surfaceLinkModifierIsActive(this.#surfaceMousePlatform, this.#surfaceMouseModifiers)) &&
-			isPermittedProjectedTerminalLink(link, this.#options.localFileEffects === true)
+				surfaceLinkModifierIsActive(this.#surfaceMousePlatform, this.#surfaceMouseModifiers))
 		);
 	}
 
 	#setSurfaceMouseModifiers(
 		event: Pick<MouseEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>,
 	): void {
+		const previous = this.#surfaceMouseModifiers;
+		if (
+			previous.alt === event.altKey &&
+			previous.control === event.ctrlKey &&
+			previous.meta === event.metaKey &&
+			previous.shift === event.shiftKey
+		)
+			return;
 		this.#surfaceMouseModifiers = {
 			alt: event.altKey,
 			control: event.ctrlKey,
 			meta: event.metaKey,
 			shift: event.shiftKey,
 		};
-		this.#updateSurfaceMouseCursor();
+		if (this.#hoveredLinkPoint === undefined) this.#updateSurfaceMouseCursor();
+		else this.#presentHoveredLink(this.#hoveredLink, this.#hoveredLinkPoint);
 	}
 
 	#resetSurfaceMouseModifiers(): void {
@@ -4826,7 +4838,12 @@ export class ProjectedTerminal {
 		});
 	}
 
-	#presentHoveredLink(link: ILink | undefined, point: PendingLinkPoint): void {
+	#presentHoveredLink(candidate: ILink | undefined, point: PendingLinkPoint): void {
+		const link =
+			candidate !== undefined &&
+			isPermittedProjectedTerminalLink(candidate, this.#options.localFileEffects === true)
+				? candidate
+				: undefined;
 		this.#hoveredLink = link;
 		this.#hoveredLinkPoint = point;
 		const enabled = this.#hoveredLinkIsActive();
@@ -5465,7 +5482,7 @@ export class ProjectedTerminal {
 		else this.#updateInputPosition();
 		if (this.#inputEnabled && !this.#canAdmitInput()) return;
 		this.#trackModifier(event.code, true);
-		this.#refreshHoveredLinkModifiers(event);
+		this.#setSurfaceMouseModifiers(event);
 		if (!this.#inputEnabled) {
 			if (!event.isComposing && event.keyCode !== 229) {
 				this.#handleLocalHistoryKey(event, trackedCode);
@@ -5539,7 +5556,7 @@ export class ProjectedTerminal {
 			pressedFacts ?? (eventKey === null ? undefined : this.#publishedKeys.get(eventKey));
 		this.#pressedKeys.delete(trackedCode);
 		this.#trackModifier(event.code, false);
-		this.#refreshHoveredLinkModifiers(event);
+		this.#setSurfaceMouseModifiers(event);
 		if (!this.#inputEnabled) return;
 		if (ownedFacts) {
 			const eventFacts = this.#keyFacts(event);
@@ -5688,17 +5705,6 @@ export class ProjectedTerminal {
 		if (!['AltLeft', 'AltRight', 'ControlRight', 'MetaRight', 'ShiftRight'].includes(code)) return;
 		if (pressed) this.#pressedModifierCodes.add(code);
 		else this.#pressedModifierCodes.delete(code);
-	}
-
-	#refreshHoveredLinkModifiers(event: KeyboardEvent): void {
-		this.#setSurfaceMouseModifiers(event);
-		const point = this.#hoveredLinkPoint;
-		if (point === undefined) return;
-		this.#presentHoveredLink(this.#hoveredLink, {
-			...point,
-			control: event.ctrlKey,
-			meta: event.metaKey,
-		});
 	}
 
 	readonly #handleBeforeInput = (event: InputEvent): void => {
@@ -7126,11 +7132,11 @@ export class ProjectedTerminal {
 			event.preventDefault();
 			return;
 		}
-		// An ordinary URL press can still start a selection. A drag, cancellation or a new
+		// An ordinary link press can still start a selection. A drag, cancellation or a new
 		// projection retires the press before the browser dispatches its click.
 		if (clickCount === 1 && this.#plainLinkGesture() && this.#hoveredLinkIsActive()) {
 			const request = this.#linkOpenRequestAtPoint(event.clientX, event.clientY);
-			if (request?.target.kind === 'url' && request.target === hoveredLink?.target) {
+			if (request !== null && request.target === hoveredLink?.target) {
 				this.#directLinkPress = request;
 			}
 		}
@@ -7339,10 +7345,8 @@ export class ProjectedTerminal {
 		}
 		this.#queueLinkLookup({
 			column: point.column,
-			control: event.ctrlKey,
 			generation: this.#historyGeneration,
 			linkEpoch: this.#linkEpoch,
-			meta: event.metaKey,
 			revision: this.#historyRevision,
 			row: BigInt(point.row),
 		});

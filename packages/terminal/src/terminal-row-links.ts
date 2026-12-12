@@ -120,11 +120,10 @@ function detectExplicitLinks(
 		| undefined;
 	const commit = (): void => {
 		if (active === undefined) return;
-		const target = explicitTerminalTarget(active.target, currentDirectory);
 		links.push({
-			activation: target.kind === 'url' ? 'direct' : 'modifier',
+			activation: 'direct',
 			range: { end: active.end, start: active.start },
-			target,
+			target: explicitTerminalTarget(active.target, currentDirectory),
 			text: active.target,
 		});
 		active = undefined;
@@ -186,7 +185,7 @@ function detectPathLinks(logical: LogicalTerminalText, currentDirectory: string)
 				isWindowsAbsolutePath(pathText)
 			) {
 				links.push({
-					activation: 'modifier',
+					activation: 'direct',
 					range: { end, start },
 					target: {
 						kind: 'file',

@@ -849,7 +849,7 @@ test('terminal-parity/FS-07-keyboard-hints', async () => {
 		await expect(root).toHaveAttribute('data-witness-ready', 'true');
 		await expect(root).toHaveAttribute('data-witness-hints-ready', 'true');
 		await expect(root).not.toHaveAttribute('data-witness-failure', /.+/u);
-		const input = page.getByRole('textbox', { name: 'Terminal input' });
+		const input = root.getByRole('textbox', { name: 'Terminal input' });
 		await input.focus();
 		await page.keyboard.press('Meta+Shift+KeyO');
 		const hints = root.locator('[data-projected-terminal-hint="true"]');
@@ -860,12 +860,15 @@ test('terminal-parity/FS-07-keyboard-hints', async () => {
 			),
 		).toEqual(['url', 'path', 'file-line', 'hash']);
 
+		// The shortcut's modifier presses reach the terminal before the hints own input.
+		// Neither the shortcut key, a hint label nor Escape may follow them.
+		const modifiersOnly = /^(?:MetaLeft,ShiftLeft)(?:,MetaLeft,ShiftLeft)*$/u;
 		const hashHint = root.locator('[data-projected-terminal-hint-kind="hash"]');
 		const resolvedHashLabel = await hashHint.getAttribute('data-projected-terminal-hint-label');
 		if (resolvedHashLabel === null) throw new Error('FS-07 hash hint has no keyboard label.');
 		await page.keyboard.press(resolvedHashLabel);
 		await expect(root).toHaveAttribute('data-witness-hint-insertions', 'deadbee');
-		await expect(root).toHaveAttribute('data-witness-hint-key-inputs', '0');
+		await expect(root).toHaveAttribute('data-witness-hint-key-inputs', modifiersOnly);
 		await expect(hints).toHaveCount(0);
 
 		await page.keyboard.press('Meta+Shift+KeyO');
@@ -875,7 +878,7 @@ test('terminal-parity/FS-07-keyboard-hints', async () => {
 		if (urlLabel === null) throw new Error('FS-07 URL hint has no keyboard label.');
 		await page.keyboard.press(urlLabel);
 		await expect(root).toHaveAttribute('data-witness-opened-targets', /\|https:\/\/o\.dev\/?$/u);
-		await expect(root).toHaveAttribute('data-witness-hint-key-inputs', '0');
+		await expect(root).toHaveAttribute('data-witness-hint-key-inputs', modifiersOnly);
 		await expect(hints).toHaveCount(0);
 
 		await page.keyboard.press('Meta+Shift+KeyO');
@@ -883,7 +886,7 @@ test('terminal-parity/FS-07-keyboard-hints', async () => {
 		await page.keyboard.press('Escape');
 		await expect(hints).toHaveCount(0);
 		await expect(root).toHaveAttribute('data-witness-hint-insertions', 'deadbee');
-		await expect(root).toHaveAttribute('data-witness-hint-key-inputs', '0');
+		await expect(root).toHaveAttribute('data-witness-hint-key-inputs', modifiersOnly);
 	} finally {
 		await page.context().browser()?.close();
 	}
@@ -900,6 +903,21 @@ test('terminal-parity/FS-19-local-file-links', async () => {
 		await expect(root).toHaveAttribute(
 			'data-witness-local-opened-paths',
 			'/fixture/images/final.png',
+		);
+		const canvas = page.locator('#local-file-effects-witness canvas').first();
+		const reads = await root.getAttribute('data-witness-local-reads');
+		if (reads === null) throw new Error('Missing the initial file link read.');
+		await canvas.hover({ position: { x: 20, y: 4 } });
+		await expect(canvas).toHaveCSS('cursor', 'pointer');
+		const bounds = await canvas.boundingBox();
+		if (bounds === null) throw new Error('Missing the file link surface.');
+		await page.mouse.move(bounds.x + 78, bounds.y + 4, { steps: 20 });
+		await expect(root).toHaveAttribute('data-witness-local-reads', reads);
+		await page.mouse.down();
+		await page.mouse.up();
+		await expect(root).toHaveAttribute(
+			'data-witness-local-opened-paths',
+			'/fixture/images/final.png|/fixture/images/old.png',
 		);
 	} finally {
 		await page.context().browser()?.close();

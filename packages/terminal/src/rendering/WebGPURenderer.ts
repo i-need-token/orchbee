@@ -3887,7 +3887,17 @@ export class WebGPURenderer {
 	setHoveredLinkRange(
 		range: { startX: number; startY: number; endX: number; endY: number } | null,
 	): void {
-		if (JSON.stringify(this.hoveredLinkRange) === JSON.stringify(range)) return;
+		const current = this.hoveredLinkRange;
+		if (
+			current === range ||
+			(current !== null &&
+				range !== null &&
+				current.startX === range.startX &&
+				current.startY === range.startY &&
+				current.endX === range.endX &&
+				current.endY === range.endY)
+		)
+			return;
 		this.hoveredLinkRange = range;
 		this.searchDirty = true;
 		this.requestRenderCallback?.();

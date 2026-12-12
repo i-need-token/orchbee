@@ -656,7 +656,7 @@ pointer styling, product context, or activation. The `localFileEffects` option g
 Workbench sets it only for terminals in a window that offers the File Bar, whose file overlay opens
 file targets itself. Content revisions, viewport transitions, surface
 resize, device-pixel-ratio changes, presentation geometry changes, application-mouse ownership, and
-gesture transitions retire the hover cache. In the window, permitted external links show a pointer
+gesture transitions retire the hover cache. In the window, permitted links show a pointer
 and underline on hover. A plain primary click opens one only when the press and click agree on the
 same cell and target without a drag. The native TUI keeps Ctrl+click for its host's mouse protocol.
 Both plain and modifier-assisted clicks in the window revalidate the hovered
@@ -668,8 +668,9 @@ opener.
 ### Local filesystem link model
 
 Local filesystem interaction is a per-attachment, default-off projection over the existing typed
-link cache. URLs retain the `http`/`https`/`mailto` policy. An enabled local file or directory uses
-Command plus primary click on Apple platforms and Control plus primary click elsewhere; ordinary
+link cache. URLs retain the `http`/`https`/`mailto` policy. A plain primary click follows an enabled
+file link through the Workbench's file overlay, which chooses its normal viewer, including the image
+preview. Command-click on Apple platforms and Control-click elsewhere still work. An ordinary
 primary drag remains terminal selection, and application mouse tracking retains ownership unless
 Shift returns the gesture to the product. Relative paths are resolved from the generation-pinned
 current directory before the target is exposed. Quoted and escaped path syntax affects detection

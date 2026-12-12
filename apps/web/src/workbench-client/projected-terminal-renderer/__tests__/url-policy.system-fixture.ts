@@ -120,7 +120,7 @@ const actionRuntime = new ActionRuntime();
 const workbenchScope = actionRuntime.createScope('workbench.fixture.url-policy');
 const openedTargets: string[] = [];
 const insertedHints: string[] = [];
-let terminalKeyInputs = 0;
+const terminalKeyInputs: string[] = [];
 const initialScenario = scenarios[0];
 if (initialScenario === undefined) throw new Error('URL policy witness has no scenarios.');
 let contextProvider: WorkbenchTerminalActionContextProvider | undefined;
@@ -144,8 +144,8 @@ const transport: ProjectedTerminalTransport = {
 	projectionBufferTrust: 'local-host',
 	send: (command) => {
 		if (command.kind === 'key-input') {
-			terminalKeyInputs += 1;
-			root.dataset['witnessHintKeyInputs'] = String(terminalKeyInputs);
+			terminalKeyInputs.push(command.payload.key);
+			root.dataset['witnessHintKeyInputs'] = terminalKeyInputs.join(',');
 			return;
 		}
 		if (command.kind === 'paste-input') {
@@ -319,7 +319,7 @@ async function runWitness(): Promise<void> {
 		root.dataset['witnessBlockedActivation'] = blockedActivation.join(',');
 		root.dataset['witnessOpenedTargets'] = openedTargets.join('|');
 		root.dataset['witnessDirectFileEffect'] = `${blockedFileEffect.kind}:${blockedFileEffect.code}`;
-		root.dataset['witnessHintKeyInputs'] = String(terminalKeyInputs);
+		root.dataset['witnessHintKeyInputs'] = terminalKeyInputs.join(',');
 		currentScenario = hintsScenario;
 		generation += 1n;
 		sequence += 1n;
@@ -353,10 +353,12 @@ async function runLocalFileEffectsWitness(): Promise<void> {
 
 	const localText = './images/old.png ./images/final.png';
 	const openedPaths: string[] = [];
+	let reads = 0;
 	let localTerminal: ProjectedTerminal;
 	const localPort = {
 		send: (command: TerminalSurfaceCommand): void => {
 			if (command.kind === 'read-rows') {
+				root.dataset['witnessLocalReads'] = String(++reads);
 				queueMicrotask(() => localTerminal.applyRows(localTerminalRows(command, localText)));
 				return;
 			}
