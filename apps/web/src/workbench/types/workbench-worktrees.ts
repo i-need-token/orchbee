@@ -88,7 +88,7 @@ export interface WorkbenchWorktreeStoppedRemoval {
 export type WorkbenchWorktreeCommand =
 	/**
 	 * Creates a checkout with what the New Worktree form submitted and opens it in a Workspace. A
-	 * missing branch is generated and a missing base is HEAD. From a Panel, whose repository nobody
+	 * missing branch is generated and a missing base uses the repository default. From a Panel, whose repository nobody
 	 * has read yet, the authority reads Git there first.
 	 */
 	| {

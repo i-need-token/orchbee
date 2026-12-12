@@ -84,6 +84,54 @@
 	opacity: var(--ob-sys-opacity-muted);
 }
 
+.creations {
+	display: grid;
+	gap: var(--ob-ref-space-1);
+	max-height: 30%;
+	overflow-y: auto;
+	margin: var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-0);
+}
+
+.creation {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.creationText {
+	display: flex;
+	flex-direction: column;
+	min-width: var(--ob-ref-space-0);
+}
+
+.progress {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.spinner {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-secondary);
+	animation: worktree-spin var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin)
+		infinite;
+}
+
+@keyframes worktree-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner {
+		animation: none;
+	}
+}
+
 .projectSection {
 	position: relative;
 	display: flex;

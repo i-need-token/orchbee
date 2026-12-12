@@ -3,6 +3,7 @@
 //! or replay an uncertain physical Git mutation.
 
 use super::LocalTerminalService;
+use crate::worker_obcn_carrier::WorkerRequestHandle;
 use orchbee_capability_node_protocol::{
     AbsoluteCwd, GitReference, WorktreeCheckoutSelector, WorktreeMutation,
 };
@@ -19,20 +20,22 @@ use std::{
 };
 mod git;
 mod restoration;
+mod setup;
 mod workspace;
 
 pub(super) fn run(
     service: &LocalTerminalService,
     plan: &mut WorktreeOperationPlan,
     stop: &AtomicBool,
-) -> Status {
+) {
     let mut driver = Driver {
         service,
         plan,
         stop,
+        repository: None,
         deadline: Instant::now() + Duration::from_secs(120),
     };
-    match driver.execute() {
+    let status = match driver.execute() {
         Ok(status) => status,
         Err(reason) => {
             let resumable = driver
@@ -72,15 +75,41 @@ pub(super) fn run(
                 resumable,
             }
         }
+    };
+    let fresh = matches!(&status, Status::Opened { reused: false, .. });
+    let published = service
+        .coordinator
+        .lock()
+        .ok()
+        .is_some_and(|mut coordinator| {
+            coordinator
+                .worktree_authority()
+                .is_some_and(|authority| authority.publish_worktree_operation(driver.plan, status))
+        });
+    // Publish the final receipt first. Setup owns a separate Tab and never changes the Git
+    // outcome, even if the Worker disappears or a command fails.
+    if published && fresh {
+        driver.start_setup();
     }
 }
 struct Driver<'a> {
     service: &'a LocalTerminalService,
     plan: &'a mut WorktreeOperationPlan,
     stop: &'a AtomicBool,
+    /// Captured only on the path through a fresh Create. Opening an existing checkout or
+    /// observing a partial Create on Resume cannot authorize a new setup launch.
+    repository: Option<setup::Repository>,
     deadline: Instant,
 }
 impl Driver<'_> {
+    fn matches_worker(&self, handle: &WorkerRequestHandle) -> bool {
+        crate::local_terminal_service::worker_identity(Some(handle)).is_some_and(
+            |(id, generation)| {
+                generation == self.plan.worker_generation && id == self.plan.source.worker_id
+            },
+        )
+    }
+
     fn execute(&mut self) -> Result<Status, Failure> {
         loop {
             self.check()?;
@@ -89,6 +118,7 @@ impl Driver<'_> {
                     let source = self.checkout_job(WorktreeMutation::InspectSource)?;
                     self.associate_source(source.clone())?;
                     if matches!(self.plan.intent, WorktreeIntent::Create { .. }) {
+                        self.repository = setup::repository(self.service, &source);
                         let (branch, _, path) = self.create_operands(Some(&source))?;
                         let _checked_branch = branch;
                         self.plan.progress.path = Some(path);
@@ -369,7 +399,11 @@ impl Driver<'_> {
             .ok_or(Failure::Internal {})?;
         Ok((
             reference(&branch)?,
-            reference(base.as_ref().map_or("HEAD", WorktreeReference::as_str))?,
+            reference(
+                base.as_ref()
+                    .or_else(|| self.repository.as_ref()?.defaults.base.as_ref())
+                    .map_or("HEAD", WorktreeReference::as_str),
+            )?,
             path,
         ))
     }

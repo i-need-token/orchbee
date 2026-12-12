@@ -91,7 +91,7 @@ impl Draft {
             stage,
             selected_checkout: 0,
             branch: LineEditor::new(String::new(), LengthLimit::Bytes(1024)),
-            base: LineEditor::new("HEAD".into(), LengthLimit::Bytes(1024)),
+            base: LineEditor::new(String::new(), LengthLimit::Bytes(1024)),
             complete: true,
             fault: false,
             agent: None,

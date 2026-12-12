@@ -11,6 +11,13 @@ pub(crate) enum Locale {
 }
 
 impl Locale {
+    pub(crate) const fn worktree_setup(self) -> &'static str {
+        match self {
+            Self::EnUs => "Worktree setup",
+            Self::ZhCn => "工作树初始化",
+        }
+    }
+
     /// The configured language; System reads `LC_ALL`, `LC_MESSAGES` and `LANG` in that order,
     /// ignoring empty values, and falls back to `en-US`.
     pub(crate) fn configured(

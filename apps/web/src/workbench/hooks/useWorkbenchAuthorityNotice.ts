@@ -54,6 +54,7 @@ import { formatWorkbenchAgentProvider } from '../utils/workbench-agent-names';
 
 export interface WorkbenchAuthorityNoticeView {
 	readonly authority: WorkbenchAuthority;
+	readonly creatingWorktrees: readonly { readonly id: number; readonly name: string }[];
 	/** A machine's saved name; one no longer saved goes by the start of its identity, as its mark does. */
 	readonly machineName: (machine: string) => string;
 	readonly notice: { readonly message: string; readonly persistent: boolean } | null;
@@ -140,21 +141,30 @@ function reportingConfiguredCommands(
 	};
 }
 
-/** A Worktree command says what runs and how it ended, since Git's work shows nowhere else. */
+/** The status line has room for one notice. Each creation also keeps its own sidebar row. */
 function reportingWorktrees(
 	worktrees: WorkbenchWorktrees,
 	setNotice: React.Dispatch<React.SetStateAction<WorkbenchAuthorityNotice | null>>,
+	beginCreation: (name: string) => () => void,
 ): WorkbenchWorktrees {
 	return {
 		discover: (workspaceId, panel, directory) => worktrees.discover(workspaceId, panel, directory),
 		run: async (command) => {
 			const progress = workbenchWorktreeProgressNotice(command);
 			setNotice(progress);
-			const outcome = await worktrees.run(command);
-			const next = workbenchWorktreeOutcomeNotice(command, outcome);
-			// Saying nothing removes only what this command said, not what later work says.
-			setNotice((current) => (next === null ? (current === progress ? null : current) : next));
-			return outcome;
+			const finish =
+				command.kind === 'create'
+					? beginCreation(command.branch ?? command.label ?? '')
+					: undefined;
+			try {
+				const outcome = await worktrees.run(command);
+				const next = workbenchWorktreeOutcomeNotice(command, outcome);
+				if (next !== null) setNotice(next);
+				return outcome;
+			} finally {
+				finish?.();
+				setNotice((current) => (current === progress ? null : current));
+			}
 		},
 	};
 }
@@ -280,6 +290,15 @@ export function useWorkbenchAuthorityNotice(
 			machine.slice(0, 8),
 	);
 	const [notice, setNoticeState] = React.useState<WorkbenchAuthorityNotice | null>(null);
+	const [creatingWorktrees, setCreatingWorktrees] = React.useState<
+		WorkbenchAuthorityNoticeView['creatingWorktrees']
+	>([]);
+	const creationSequence = React.useRef(0);
+	const beginCreation = useMemoizedFn((name: string) => {
+		const row = { id: ++creationSequence.current, name };
+		setCreatingWorktrees((rows) => [...rows, row]);
+		return () => setCreatingWorktrees((rows) => rows.filter((item) => item !== row));
+	});
 	const noticeRef = React.useRef<WorkbenchAuthorityNotice | null>(null);
 	/** Counts each notice written, so an Action's outcome can tell whether a surface already said what happened. */
 	const noticeWrites = React.useRef(0);
@@ -497,13 +516,13 @@ export function useWorkbenchAuthorityNotice(
 			worktrees:
 				authority.worktrees === undefined
 					? undefined
-					: reportingWorktrees(authority.worktrees, setNotice),
+					: reportingWorktrees(authority.worktrees, setNotice, beginCreation),
 			configuredCommands:
 				authority.configuredCommands === undefined
 					? undefined
 					: reportingConfiguredCommands(authority.configuredCommands, intl, setNotice),
 		}),
-		[authority, intl, machineName, projectWorkspaceRuntime, setNotice],
+		[authority, beginCreation, intl, machineName, projectWorkspaceRuntime, setNotice],
 	);
 	const reportDuplicationStopped = useMemoizedFn((stop: WorkbenchTabDuplicationStop) => {
 		setNotice(workbenchTabDuplicationStoppedNotice(stop));
@@ -659,6 +678,7 @@ export function useWorkbenchAuthorityNotice(
 	}, [notice, setNotice]);
 	return {
 		authority: reportingAuthority,
+		creatingWorktrees,
 		notice:
 			notice === null
 				? null

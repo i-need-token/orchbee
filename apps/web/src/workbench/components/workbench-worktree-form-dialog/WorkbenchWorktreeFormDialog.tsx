@@ -39,7 +39,7 @@ function refusal(text: string): Refusal | null {
 }
 
 /**
- * The TUI's New Worktree form: Branch, blank for a generated name, and Base, blank for HEAD. Text is
+ * The TUI's New Worktree form: blank fields use the generated branch and repository base. Text is
  * kept exactly as typed, a refused field says why when it is left or the form is submitted, and
  * Create sends only a form with no refused field.
  */
@@ -164,7 +164,7 @@ export function WorkbenchWorktreeFormDialog({
 						id: baseId,
 						input: baseInput,
 						label: intl.formatMessage(workbenchMessages.worktreeFormBase),
-						placeholder: 'HEAD',
+						placeholder: intl.formatMessage(workbenchMessages.worktreeFormBaseDefault),
 						setValue: setBase,
 						value: base,
 					})}

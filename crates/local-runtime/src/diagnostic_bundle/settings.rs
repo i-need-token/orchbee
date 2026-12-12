@@ -52,6 +52,8 @@ fn redact(value: &mut Value, key: &str, path: &str, redactor: &DiagnosticRedacto
         replace_leaves(value, CREDENTIAL_PLACEHOLDER);
     } else if ENVIRONMENT_KEYS.contains(&key) {
         replace_leaves(value, ENVIRONMENT_PLACEHOLDER);
+    } else if path == "worktrees.repositories[].after_create" {
+        replace_leaves(value, COMMAND_PLACEHOLDER);
     } else if COMMAND_KEYS.contains(&key) && scalar(value) {
         *value = COMMAND_PLACEHOLDER.into();
     } else if ARGUMENT_KEYS.contains(&key) {

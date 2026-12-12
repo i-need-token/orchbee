@@ -518,6 +518,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.form.branchHelp': 'Leave blank for a generated name.',
 	'workbench.worktrees.form.branchInvalid': 'Use a valid branch name.',
 	'workbench.worktrees.form.base': 'Base',
+	'workbench.worktrees.form.baseDefault': 'Repository default or HEAD',
 	'workbench.worktrees.form.baseInvalid': 'Use a valid branch, tag or commit.',
 	'workbench.worktrees.form.tooLong': 'Use at most 1024 bytes.',
 	'workbench.worktrees.open': 'Open Worktree',

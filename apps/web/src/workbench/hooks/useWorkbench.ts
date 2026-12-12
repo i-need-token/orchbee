@@ -256,6 +256,7 @@ export interface WorkbenchView {
 	readonly worktreeForm: WorkbenchWorktreeFormModel | undefined;
 	readonly authority: WorkbenchAuthorityNoticeView['authority'];
 	readonly authorityNotice: WorkbenchAuthorityNoticeView['notice'];
+	readonly creatingWorktrees: WorkbenchAuthorityNoticeView['creatingWorktrees'];
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
 	/** Answers about one Agent's confirmations, from its row's menu or the offer's buttons. */
 	readonly chooseAgentConfirmation: (
@@ -1551,6 +1552,7 @@ export function useWorkbench({
 		worktreeForm: worktreeForm.form,
 		authority: authorityNotice.authority,
 		authorityNotice: authorityNotice.notice,
+		creatingWorktrees: authorityNotice.creatingWorktrees,
 		navigateAgent: navigateAgentClosingOverlay,
 		actionScope: actions.scope,
 		activateWorkspace: activateWorkspaceClosingOverlay,

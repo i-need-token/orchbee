@@ -28,6 +28,10 @@ window_title = "https://deploy:pa55@updates.example.com/manifest.json?token=abc1
 [worktrees]
 directory = 'D:\runtime-base\trees'
 
+[[worktrees.repositories]]
+root = 'C:\Users\Person\repo'
+after_create = ["private-setup", "private-check"]
+
 [agents.quota_resume]
 enabled = true
 prompt = 'Continue the private research draft'
@@ -51,6 +55,8 @@ fn settings_keep_their_keys_without_any_private_value() {
         ("unrecognized key", "sk-live-unrecognized"),
         ("unrecognized table", "ghp_unrecognized_table"),
         ("command", "git push"),
+        ("worktree setup", "private-setup"),
+        ("worktree check", "private-check"),
         ("URL credential", "pa55"),
         ("URL query", "abc123"),
         ("home path", "users/person"),

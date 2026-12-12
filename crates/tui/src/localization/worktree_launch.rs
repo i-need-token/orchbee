@@ -85,9 +85,12 @@ impl Locale {
             Self::ZhCn => "打开",
         }
     }
-    /// An empty base starts the worktree from the current commit.
+    /// Only the Server knows which default the inspected repository selects.
     pub(crate) fn worktree_base_placeholder(self) -> &'static str {
-        "HEAD"
+        match self {
+            Self::EnUs => "Repository default or HEAD",
+            Self::ZhCn => "仓库默认起点或 HEAD",
+        }
     }
     pub(crate) fn worktree_branch_help(self) -> &'static str {
         match self {

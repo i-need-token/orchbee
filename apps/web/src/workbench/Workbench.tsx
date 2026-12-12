@@ -5,6 +5,7 @@ import {
 	sessionSwitcherMessages,
 	terminalSettingsMessages,
 	useOrchbeeIntl,
+	workbenchMessages,
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { TabTitleMark } from '@orchbee/tab-strip';
@@ -483,6 +484,8 @@ export function Workbench({
 			ref={fileOverlay?.sidebarReference}
 		>
 			<WorkbenchSidebar
+				creatingWorktrees={view.creatingWorktrees}
+				creatingWorktreeLabel={intl.formatMessage(workbenchMessages.worktreeCreating)}
 				subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
 				activateWorkspace={view.activateWorkspace}
 				createWorkspace={view.createWorkspace}

@@ -27,6 +27,7 @@ import type {
 	WorkbenchAuthorityCloseContext,
 	WorkbenchAuthorityClosure,
 } from '../../types/workbench-authority';
+import type { WorkbenchWorktreeOutcome, WorkbenchWorktrees } from '../../types/workbench-worktrees';
 import { useWorkbenchAuthorityNotice } from '../useWorkbenchAuthorityNotice';
 
 const STOPPED = FIXTURE_INTL.formatMessage(workbenchMessages.tabCloseFailed, {
@@ -145,6 +146,47 @@ afterEach(() => {
 });
 
 describe('useWorkbenchAuthorityNotice', () => {
+	it('keeps each same-named Worktree visible only while its own creation is pending', async () => {
+		const finish = new Map<string, (outcome: WorkbenchWorktreeOutcome) => void>();
+		const authority = inertWorkbenchAuthority({
+			worktrees: {
+				discover: vi.fn<WorkbenchWorktrees['discover']>(),
+				run: (command) => {
+					if (command.kind !== 'create') throw new Error('Expected Worktree creation.');
+					return new Promise((resolve) => {
+						finish.set(command.workspaceId, resolve);
+					});
+				},
+			},
+		});
+		const runtime = createSnapshotRuntime(workspacesSnapshot(1, [1, 2]));
+		const { result } = renderHook(() => useWorkbenchAuthorityNotice(authority, runtime), {
+			wrapper: I18nWrapper,
+		});
+		const worktrees = result.current.authority.worktrees;
+		if (worktrees === undefined) throw new Error('Missing Worktree authority.');
+		const create = (sequence: number) =>
+			worktrees.run({ kind: 'create', branch: 'topic', workspaceId: fixtureWorkspaceId(sequence) });
+		let one: Promise<WorkbenchWorktreeOutcome>;
+		let two: Promise<WorkbenchWorktreeOutcome>;
+		act(() => {
+			one = create(1);
+			two = create(2);
+		});
+		const pending = result.current.creatingWorktrees;
+		expect(pending.map(({ name }) => name)).toEqual(['topic', 'topic']);
+		await act(async () => {
+			finish.get(fixtureWorkspaceId(2))?.({ kind: 'failed', cause: 'git', resumable: null });
+			await two;
+		});
+		expect(result.current.creatingWorktrees).toEqual([pending[0]]);
+		await act(async () => {
+			finish.get(fixtureWorkspaceId(1))?.({ kind: 'opened', workspaceId: fixtureWorkspaceId(3) });
+			await one;
+		});
+		expect(result.current.creatingWorktrees).toEqual([]);
+	});
+
 	it('reports a close whose Workspace left and then stopped', async () => {
 		const close = closeShown();
 		close.leave();

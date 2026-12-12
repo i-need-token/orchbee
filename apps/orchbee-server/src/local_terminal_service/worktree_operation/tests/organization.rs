@@ -63,6 +63,69 @@ fn complete_one_shell(fixture: &mut Fixture) -> Option<String> {
     first_command
 }
 
+#[test]
+fn repository_defaults_yield_to_explicit_base_and_setup_cannot_undo_creation() {
+    use orchbee_capability_node_protocol::TerminalLaunchRejection;
+    use orchbee_local_runtime::{UserSettingsLoad, WorktreeRepository};
+    use orchbee_workbench_protocol::WorktreeReference;
+
+    for (explicit, expected) in [(None, "develop"), (Some("HEAD"), "HEAD")] {
+        let mut fixture = Fixture::new();
+        let mut load = UserSettingsLoad::default();
+        load.settings
+            .worktree_repositories
+            .push(WorktreeRepository {
+                root: r"c:\Repo".into(),
+                base: Some(WorktreeReference::parse("develop").unwrap()),
+                after_create: Some("echo marker".into()),
+            });
+        fixture.service.install_configuration(&load).unwrap();
+        let intent = WorktreeIntent::Create {
+            source: WorktreeSource::Workspace {
+                workspace_id: fixture.workspace.clone(),
+            },
+            branch: Some(WorktreeReference::parse("topic").unwrap()),
+            base: explicit.map(|value| WorktreeReference::parse(value).unwrap()),
+            path: Some(WorkbenchDirectoryPath::parse("C:/new-checkout").unwrap()),
+            label: None,
+            geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
+            trust_repository: false,
+            agent_start: None,
+        };
+        assert!(matches!(
+            fixture.start(intent.clone()),
+            Outcome::Available { .. }
+        ));
+        fixture.finish_job(checkout(false));
+        let create = fixture.finish_job(opened());
+        assert!(
+            matches!(create.action, WorktreeMutationJobAction::Start(intent)
+            if matches!(intent.mutation(), WorktreeMutation::Create { base, .. } if base.as_str() == expected))
+        );
+        complete_one_shell(&mut fixture);
+        let CapabilityNodeMessage::AuthorizedTerminalLaunch(setup) =
+            fixture.next_request().unwrap()
+        else {
+            panic!("independent setup shell")
+        };
+        assert_eq!(setup.cwd().unwrap().as_str(), r"C:\new-checkout");
+        assert!(setup.launch().is_some() && setup.agent_start().is_none());
+        let created = fixture.settled();
+        assert!(matches!(created, Status::Opened { reused: false, .. }));
+        let outcome = TerminalLaunchOutcome::Rejected(TerminalLaunchRejection::CapacityExceeded);
+        write_message(
+            &mut fixture.peer,
+            &CapabilityNodeMessage::TerminalLaunchResult(
+                TerminalLaunchResult::new(setup.authorization(), outcome).unwrap(),
+            ),
+        )
+        .unwrap();
+        assert!(
+            matches!(fixture.start(intent), Outcome::Available { status, .. } if *status == created)
+        );
+    }
+}
+
 /// The new Workspace's first shell runs the catalog Agent only when the Create named one.
 #[test]
 fn create_hands_its_agent_start_to_the_new_workspaces_first_shell_only_when_named() {

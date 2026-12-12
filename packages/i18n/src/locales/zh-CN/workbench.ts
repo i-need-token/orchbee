@@ -493,6 +493,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.worktrees.form.branchHelp': '留空则自动生成名称。',
 	'workbench.worktrees.form.branchInvalid': '请使用有效的分支名称。',
 	'workbench.worktrees.form.base': '起点',
+	'workbench.worktrees.form.baseDefault': '仓库默认起点或 HEAD',
 	'workbench.worktrees.form.baseInvalid': '请使用有效的分支、标签或提交。',
 	'workbench.worktrees.form.tooLong': '最多使用 1024 个字节。',
 	'workbench.worktrees.open': '打开工作树',

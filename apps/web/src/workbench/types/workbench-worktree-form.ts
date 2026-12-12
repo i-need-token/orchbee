@@ -1,6 +1,6 @@
 /** What the New Worktree form submitted; a field left blank is null and takes its default. */
 export interface WorkbenchWorktreeFormAnswer {
-	/** The branch, tag or commit to start from; null starts from HEAD. */
+	/** The branch, tag or commit to start from; null asks the Server for the repository default. */
 	readonly base: string | null;
 	/** The branch to create; null generates one and gives the Workspace a default name. */
 	readonly branch: string | null;

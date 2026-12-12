@@ -40,6 +40,8 @@ import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import styles from './WorkbenchSidebar.module.css';
 
 interface WorkbenchSidebarProps {
+	readonly creatingWorktrees: readonly { readonly id: number; readonly name: string }[];
+	readonly creatingWorktreeLabel: string;
 	readonly activateWorkspace: (
 		workspaceId: string,
 		origin: WorkbenchTerminalLocationActivationOrigin,
@@ -122,6 +124,8 @@ interface WorkbenchSidebarProps {
 // The Workbench renders on every Tab switch and focus move; the sidebar, its largest region, renders
 // only when one of its inputs changes.
 export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
+	creatingWorktrees,
+	creatingWorktreeLabel,
 	activateWorkspace,
 	createWorkspace,
 	setWorkspaceProject,
@@ -298,6 +302,21 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 						</Button>
 					</li>
 				</ul>
+				{creatingWorktrees.length === 0 ? null : (
+					<div className={styles['creations']} role='status'>
+						{creatingWorktrees.map(({ id, name }) => (
+							<div key={id} className={styles['creation']}>
+								<span className={styles['spinner']} aria-hidden='true'>
+									<ProductIcon name='loading' />
+								</span>
+								<div className={styles['creationText']}>
+									{name === '' ? null : <bdi className={styles['label']}>{name}</bdi>}
+									<span className={styles['progress']}>{creatingWorktreeLabel}</span>
+								</div>
+							</div>
+						))}
+					</div>
+				)}
 				<div ref={scrollbar.sectionReference} className={styles['projectSection']}>
 					<div
 						ref={keyboard.listReference}

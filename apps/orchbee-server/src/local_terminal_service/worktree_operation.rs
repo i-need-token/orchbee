@@ -3,7 +3,7 @@ use super::LocalTerminalService;
 use orchbee_server::WorkbenchGrant;
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeRequest,
-    WorkbenchWorktreeResult, WorkerId, WorktreeAdmissionFailure,
+    WorkbenchWorktreeResult, WorktreeAdmissionFailure,
 };
 use std::sync::Arc;
 use std::{io, time::Instant};
@@ -46,14 +46,7 @@ impl LocalTerminalService {
             let Some(authority) = coordinator.worktree_authority() else {
                 return unavailable(WorktreeAdmissionFailure::ServiceUnavailable);
             };
-            let worker = workers.request_handle().and_then(|handle| {
-                WorkerId::parse(&format!(
-                    "{:032x}",
-                    u128::from_be_bytes(handle.worker_id().as_bytes())
-                ))
-                .ok()
-                .map(|id| (id, handle.generation()))
-            });
+            let worker = super::worker_identity(workers.request_handle().as_ref());
             let grant = WorkbenchGrant::manage_navigation_and_terminal_create(
                 authority.session_id().clone(),
             )
@@ -83,12 +76,7 @@ impl LocalTerminalService {
         let Some(mut plan) = plan else {
             return;
         };
-        let status = driver::run(self, &mut plan, stop);
-        if let Ok(mut coordinator) = self.coordinator.lock()
-            && let Some(authority) = coordinator.worktree_authority()
-        {
-            let _published = authority.publish_worktree_operation(&plan, status);
-        }
+        driver::run(self, &mut plan, stop);
     }
 }
 

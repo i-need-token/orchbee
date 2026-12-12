@@ -1471,7 +1471,7 @@ looks and takes input (`general.language`, `appearance.*`, the terminal font, pa
 Option, selection-copy and blank-row keys, `notifications.*`, `keys.*`, and the File Bar's
 `explorer.*` and `git.*`) and are read from the file on that Client's machine. `Server` keys
 describe what the Server does (`terminal.new_cwd`, `scrollback_bytes`, `restore_after_restart`, the
-launch profiles and default profile, `worktrees.directory`, `agents.auto_allow.claude`,
+launch profiles and default profile, `worktrees.directory`, `worktrees.repositories`, `agents.auto_allow.claude`,
 `agents.auto_allow.codex`, `agents.auto_allow.gemini`, `agents.auto_allow.opencode`,
 `agents.auto_allow.offer`, `update.channel`, `update.automatic`) and are read from the attached
 Server's file. With a local Server both are the same file.
@@ -1558,7 +1558,7 @@ already has the repository formatter's layout, so commit it as written.
 
 Each top-level table names the page category whose keys it mainly holds: `[general]`,
 `[appearance]`, `[terminal]`, `[notifications]`, `[keys]` (Keyboard) and `[agents]`;
-`[worktrees]` and `[update]` hold one key each. `[explorer]` and `[git]` keep VS Code's names for
+`[worktrees]` holds checkout and [repository defaults](../../apps/orchbee/docs/windows-worktrees.md#repository-defaults). `[update]` holds update preferences. `[explorer]` and `[git]` keep VS Code's names for
 keys of the File Bar category. The page category is metadata,
 so a key can appear under another category's group, as the table below shows. Themes is the one
 category without a table of its own: its two keys keep their `[appearance]` paths, the single
@@ -1589,6 +1589,7 @@ every key's purpose, allowed values and default.
 | `terminal.default_profile.<platform>`                                                       | `"system-default"`               | Terminal / Profiles                  |
 | `[[terminal.profiles.<platform>]]` `id`, `name`, `kind`, `login`, `executable`, `arguments` | only the built-in profile        | Terminal / Profiles                  |
 | `worktrees.directory`                                                                       | unset (beside the repository)    | file only                            |
+| `[[worktrees.repositories]]` `root`, `base`, `after_create`                                 | no repository defaults           | file only                            |
 | `notifications.agent_reminder`                                                              | `"never"`                        | Notifications / When                 |
 | `notifications.completion_reminder`                                                         | `"never"`                        | Notifications / When                 |
 | `notifications.completion_minimum_seconds`                                                  | `5`                              | file only                            |
@@ -1696,7 +1697,7 @@ Diagnostics are deduplicated before display truncation, sorted by field and reas
 entries with an exact omitted count, and never retain source values or commands. See
 [configuration and precedence](../../apps/orchbee/docs/windows-cli-configuration.md). The reader
 and the editor run on every host and read `config.toml` as a plain file under the data root. Path
-keys (`terminal.new_cwd` folders and `worktrees.directory`) use the host's grammar. Windows takes
+keys (`terminal.new_cwd` folders, `worktrees.directory` and `worktrees.repositories[].root`) use the host's grammar. Windows takes
 the Windows user-path grammar below. macOS and Linux take an absolute path as written, `~` or
 `~/...` under `HOME`, or a path relative to the settings file's folder, resolved lexically; a
 Windows drive or share path there is `invalid-path`.

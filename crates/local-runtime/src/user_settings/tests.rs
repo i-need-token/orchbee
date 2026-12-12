@@ -3,6 +3,46 @@ use crate::NotificationDelivery;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[test]
+fn worktree_setup_is_private_and_ambiguous_or_invalid_rules_grant_nothing() {
+    let root = if cfg!(windows) {
+        "C:/code/example"
+    } else {
+        "/code/example"
+    };
+    let rule = format!(
+        "[[worktrees.repositories]]\nroot = '{root}'\nbase = 'main'\nafter_create = ['echo sensitive-marker', 'pnpm install']\n"
+    );
+    let read = |text: &str| parse(text, Path::new("config.toml"), &|_| None);
+    let loaded = read(&rule);
+    let [repo] = loaded.worktree_repositories.as_slice() else {
+        panic!("one repository")
+    };
+    assert_eq!(repo.base.as_ref().unwrap().as_str(), "main");
+    assert_eq!(
+        repo.after_create.as_deref(),
+        Some("echo sensitive-marker && pnpm install")
+    );
+    assert!(
+        !format!("{loaded:?} {:?}", settings_snapshot(&loaded, 1)).contains("sensitive-marker")
+    );
+    for invalid in [
+        format!("{rule}{rule}"),
+        rule.replace("'main'", "'--help'"),
+        rule.replace("'pnpm install'", "'  '"),
+    ] {
+        let rejected = read(&invalid);
+        assert!(rejected.worktree_repositories.is_empty());
+        assert!(
+            rejected
+                .diagnostics
+                .items()
+                .iter()
+                .any(|d| d.field == "worktrees.repositories")
+        );
+    }
+}
+
+#[test]
 fn agent_launch_configuration_projects_literals_and_rejects_invalid_arguments() {
     use orchbee_workbench_protocol::{AgentStartSelector, SettingPath, SettingScalar};
 

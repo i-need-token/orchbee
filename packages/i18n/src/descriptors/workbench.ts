@@ -1907,7 +1907,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.worktrees.form.base',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.base'],
 		description:
-			'Label of the New Worktree form field naming the branch, tag or commit the Worktree starts from; blank means HEAD.',
+			'Label of the New Worktree form field naming the branch, tag or commit the Worktree starts from.',
+	},
+	worktreeFormBaseDefault: {
+		id: 'workbench.worktrees.form.baseDefault',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.baseDefault'],
+		description: 'Placeholder for the base used when the New Worktree form leaves it blank.',
 	},
 	worktreeFormBaseInvalid: {
 		id: 'workbench.worktrees.form.baseInvalid',

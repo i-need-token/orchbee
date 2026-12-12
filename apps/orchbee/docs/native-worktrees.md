@@ -3,7 +3,8 @@
 ## Interaction and scope
 
 New Worktree… and `Ctrl+b Shift+W` open the New Worktree form after read-only source
-discovery, with Branch blank (a generated branch) and Base `HEAD`. Nothing is created until its
+discovery, with Branch blank (a generated branch) and Base blank for the
+[repository default](windows-worktrees.md#repository-defaults) or `HEAD`. Nothing is created until its
 Create or Enter; Esc or Cancel creates nothing. No Project chooser blocks this intent. Use the CLI
 for an explicit destination. `Ctrl+b Shift+O` opens an exact checkout
 selected from the repository listing. The action menu and `[keys].new_worktree` / `open_worktree` use the
@@ -79,7 +80,7 @@ focus. Reopening after a refused attempt creates a new presentation attempt for 
 operation, and a successful draw restores its newest operation status.
 
 `[x]`, Esc and Cancel share the current stage's cancellation. The New Worktree and Open Worktree
-dialogs title their fields Branch and Base; an empty Base shows its HEAD placeholder. An invalid
+dialogs title their fields Branch and Base; an empty Base indicates the repository default or `HEAD`. An invalid
 field disables Create, shows its error as soon as it is edited, and Enter moves to the first invalid
 field. Editable fields and their Open/Create button share the keyboard owner. Checkout rows act on matching plain-left release; list-only wheel moves three choices per notch, capped by visible two-line choices per pass without wrapping. Selection changes revoke submission until a fresh draw. A running operation keeps its primary in place, disabled, reads its own status, and offers only Close; a settled result offers Close plus explicit recovery for eligible Remove failures. These never replay Start or cancel accepted Server work.
 

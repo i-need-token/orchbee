@@ -860,7 +860,9 @@ Shared application and terminal themes apply to the native TUI from the same Ser
 
 `config check` also validates `config.toml` in the data root, `%USERPROFILE%/.orchbee` for release,
 which `ORCHBEE_HOME` moves, with an absolute `ORCHBEE_CONFIG_FILE` override. `[terminal] new_cwd`
-sets creation cwd defaults; `[worktrees] directory` selects the checkout root. See [configuration
+sets creation cwd defaults; `[worktrees] directory` selects the checkout root.
+[Repository defaults](docs/windows-worktrees.md#repository-defaults) select the base for new
+branches and optional setup commands. See [configuration
 and precedence](docs/windows-cli-configuration.md). Windows CLI creation reads these defaults from
 the running Session's published configuration, so file errors are reported by the Server and `config
 check`, not by creation; common TUI/CLI activation reads startup policy before commitment.

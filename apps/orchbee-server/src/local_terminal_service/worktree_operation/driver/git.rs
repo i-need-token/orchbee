@@ -31,12 +31,7 @@ impl Driver<'_> {
         let handle = workers
             .request_handle()
             .ok_or(Failure::WorkerUnavailable {})?;
-        if format!(
-            "{:032x}",
-            u128::from_be_bytes(handle.worker_id().as_bytes())
-        ) != self.plan.source.worker_id.as_str()
-            || handle.generation() != self.plan.worker_generation
-        {
+        if !self.matches_worker(&handle) {
             return Err(Failure::WorkerUnavailable {});
         }
         Ok(handle)

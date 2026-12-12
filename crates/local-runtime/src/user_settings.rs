@@ -28,6 +28,7 @@ mod snapshot;
 mod terminal_defaults;
 mod window_title;
 mod wire;
+mod worktrees;
 #[cfg(windows)]
 use crate::user_path::normalize_user_path;
 use crate::{DataRoot, SessionName, user_path::USER_PATH_LIMIT};
@@ -62,6 +63,7 @@ pub use terminal_defaults::UserTerminalLaunchIntent;
 pub use values::{UserSettingsField, settings_values, snapshot_values, value_changes};
 pub use window_title::{DEFAULT_WINDOW_TITLE, WindowTitleTemplate};
 pub use wire::{setting_changes, settings_refusal};
+pub use worktrees::WorktreeRepository;
 
 /// The Agent sidebar profile the configuration snapshot and `config check` carry. An Agent row is
 /// one fixed line with nothing to configure, so the profile is constant: the one an empty file
@@ -89,6 +91,7 @@ pub struct UserSettings {
     pub update_channel_source: &'static str,
     pub cwd: Option<(DirectoryPolicy, Option<String>)>,
     pub worktree_root: Option<String>,
+    pub worktree_repositories: Vec<WorktreeRepository>,
     /// Whether the Server may offer to answer an Agent's routine confirmations
     /// (`agents.auto_allow.offer`). No settings page shows it: a person's "no" to an offer turns
     /// it off, and the per-Agent setting stays theirs to turn on.
@@ -206,6 +209,7 @@ impl Default for UserSettings {
             update_channel_source: "default",
             cwd: None,
             worktree_root: None,
+            worktree_repositories: Vec::new(),
             auto_allow_offer: true,
             values: UserSettingsValues::default(),
             desktop: DesktopTerminalSettings::default(),
@@ -651,6 +655,12 @@ fn parse_table(
         match candidate {
             Ok(value) => settings.worktree_root = Some(value),
             Err(error) => fields.push_error(&error),
+        }
+    }
+    if let Some(value) = fields.value("worktrees.repositories") {
+        match worktrees::parse(value, base, env) {
+            Ok(repositories) => settings.worktree_repositories = repositories,
+            Err(reason) => fields.push("worktrees.repositories", reason),
         }
     }
     if let Some(value) = fields.value("update.channel") {
