@@ -2585,23 +2585,32 @@ fn controller_results_require_exact_request_viewer_grant_and_geometry() -> TestR
 #[test]
 fn paste_results_validate_count_boundaries_and_exact_result_class() -> TestResult {
     use orchbee_capability_node_protocol::{
-        ControlRejection, PasteAcceptedBytes, PasteContent, TerminalControlAction,
-        TerminalControlOutcome, TerminalControlRequest, TerminalControlResult,
+        ControlRejection, MAXIMUM_PASTE_EVENT_BYTES, PasteAcceptedBytes, PasteContent,
+        TerminalControlAction, TerminalControlOutcome, TerminalControlRequest,
+        TerminalControlResult,
     };
-    let content = PasteContent::new(b"payload".to_vec())?;
-    let paste_request = |request_id: u8| -> TestResult<TerminalControlRequest> {
-        Ok(TerminalControlRequest {
-            request_id: OperationId::from_bytes([request_id; 16])?,
-            worker_id: CapabilityWorkerId::from_bytes(LOCAL_WORKER_ID.as_bytes())?,
-            worker_generation: WorkerGeneration::new(GENERATION),
-            viewer_id: OperationId::from_bytes([2; 16])?,
-            controller_id: OperationId::from_bytes([3; 16])?,
-            action: TerminalControlAction::Paste {
-                sequence: NonZeroU64::MIN,
-                content: content.clone(),
-            },
-        })
-    };
+    // A paste writes either its encoded content or a paste event, so its count is bounded by the
+    // larger of 2 * content + 12 and the paste event's bound: the short content meets the event's
+    // bound first, the long one its encoded bound.
+    let short = PasteContent::new(b"payload".to_vec())?;
+    let long = PasteContent::new(vec![b'x'; 200])?;
+    let event_bound = u32::try_from(MAXIMUM_PASTE_EVENT_BYTES)?;
+    let encoded_bound = u32::try_from(2 * long.as_bytes().len() + 12)?;
+    assert!(encoded_bound > event_bound);
+    let paste_request =
+        |request_id: u8, content: &PasteContent| -> TestResult<TerminalControlRequest> {
+            Ok(TerminalControlRequest {
+                request_id: OperationId::from_bytes([request_id; 16])?,
+                worker_id: CapabilityWorkerId::from_bytes(LOCAL_WORKER_ID.as_bytes())?,
+                worker_generation: WorkerGeneration::new(GENERATION),
+                viewer_id: OperationId::from_bytes([2; 16])?,
+                controller_id: OperationId::from_bytes([3; 16])?,
+                action: TerminalControlAction::Paste {
+                    sequence: NonZeroU64::MIN,
+                    content: content.clone(),
+                },
+            })
+        };
     let result_for = |request: &TerminalControlRequest,
                       outcome: TerminalControlOutcome|
      -> TerminalControlResult {
@@ -2612,43 +2621,47 @@ fn paste_results_validate_count_boundaries_and_exact_result_class() -> TestResul
             outcome,
         }
     };
+    let pasted = |request: &TerminalControlRequest,
+                  accepted_bytes: u32|
+     -> TestResult<TerminalControlResult> {
+        Ok(result_for(
+            request,
+            TerminalControlOutcome::Pasted {
+                accepted_bytes: PasteAcceptedBytes::new(accepted_bytes)?,
+            },
+        ))
+    };
 
-    // A positive count, the exact 2 * content + 12 upper bound, and a
-    // definite Rejected outcome are all accepted on one serialized wire.
+    // A positive count, each exact upper bound, and a definite Rejected outcome are all accepted
+    // on one serialized wire.
     let (handle, owner, _shutdown, server, mut worker) = test_carrier()?;
     let (exit_sender, exit_receiver) = mpsc::channel();
     let owner_thread = spawn_owner(owner, server, exit_sender);
-    let first_request = paste_request(1)?;
-    let second_request = paste_request(4)?;
-    let third_request = paste_request(5)?;
-    let first_result = result_for(
-        &first_request,
-        TerminalControlOutcome::Pasted {
-            accepted_bytes: PasteAcceptedBytes::new(7)?,
-        },
-    );
-    let bounded_result = result_for(
-        &second_request,
-        TerminalControlOutcome::Pasted {
-            accepted_bytes: PasteAcceptedBytes::new(26)?,
-        },
-    );
-    let rejected_result = result_for(
-        &third_request,
-        TerminalControlOutcome::Rejected(ControlRejection::HostRejected),
-    );
-    let worker_requests = (
-        first_request.clone(),
-        second_request.clone(),
-        third_request.clone(),
-    );
-    let worker_results = (first_result, bounded_result, rejected_result);
+    let first_request = paste_request(1, &short)?;
+    let event_bounded_request = paste_request(4, &short)?;
+    let encoded_bounded_request = paste_request(5, &long)?;
+    let rejected_request = paste_request(7, &short)?;
+    let exchanges = vec![
+        (first_request.clone(), pasted(&first_request, 7)?),
+        (
+            event_bounded_request.clone(),
+            pasted(&event_bounded_request, event_bound)?,
+        ),
+        (
+            encoded_bounded_request.clone(),
+            pasted(&encoded_bounded_request, encoded_bound)?,
+        ),
+        (
+            rejected_request.clone(),
+            result_for(
+                &rejected_request,
+                TerminalControlOutcome::Rejected(ControlRejection::HostRejected),
+            ),
+        ),
+    ];
+    let worker_exchanges = exchanges.clone();
     let worker_thread = thread::spawn(move || -> TestResult {
-        for (request, result) in [
-            (worker_requests.0, worker_results.0),
-            (worker_requests.1, worker_results.1),
-            (worker_requests.2, worker_results.2),
-        ] {
+        for (request, result) in worker_exchanges {
             assert_eq!(
                 read_message(&mut worker)?,
                 CapabilityNodeMessage::TerminalControlRequest(request)
@@ -2660,18 +2673,12 @@ fn paste_results_validate_count_boundaries_and_exact_result_class() -> TestResul
         }
         Ok(())
     });
-    assert_eq!(
-        handle.request(WorkerOperationRequest::Control(first_request))?,
-        WorkerOperationResult::Control(first_result)
-    );
-    assert_eq!(
-        handle.request(WorkerOperationRequest::Control(second_request))?,
-        WorkerOperationResult::Control(bounded_result)
-    );
-    assert_eq!(
-        handle.request(WorkerOperationRequest::Control(third_request))?,
-        WorkerOperationResult::Control(rejected_result)
-    );
+    for (request, result) in exchanges {
+        assert_eq!(
+            handle.request(WorkerOperationRequest::Control(request))?,
+            WorkerOperationResult::Control(result)
+        );
+    }
     worker_thread
         .join()
         .map_err(|_panic| "fake Worker panicked")??;
@@ -2683,17 +2690,17 @@ fn paste_results_validate_count_boundaries_and_exact_result_class() -> TestResul
         .join()
         .map_err(|_panic| "wire owner panicked")?;
 
-    // One byte beyond the 2 * content + 12 bound is not a paste result.
-    let request = paste_request(6)?;
-    for accepted_bytes in [27u32, PasteAcceptedBytes::MAXIMUM] {
+    // One byte beyond either bound is not a paste result.
+    let request = paste_request(6, &short)?;
+    let long_request = paste_request(10, &long)?;
+    for (target, accepted_bytes) in [
+        (&request, event_bound + 1),
+        (&request, PasteAcceptedBytes::MAXIMUM),
+        (&long_request, encoded_bound + 1),
+    ] {
         assert_post_delivery_failure(
-            WorkerOperationRequest::Control(request.clone()),
-            CapabilityNodeMessage::TerminalControlResult(result_for(
-                &request,
-                TerminalControlOutcome::Pasted {
-                    accepted_bytes: PasteAcceptedBytes::new(accepted_bytes)?,
-                },
-            )),
+            WorkerOperationRequest::Control(target.clone()),
+            CapabilityNodeMessage::TerminalControlResult(pasted(target, accepted_bytes)?),
             WorkerResponseFailure::WrongResultKind,
         )?;
     }
@@ -2763,7 +2770,7 @@ fn paste_results_validate_count_boundaries_and_exact_result_class() -> TestResul
     // the carrier.
     assert_post_delivery_failure(
         WorkerOperationRequest::Control(request.clone()),
-        CapabilityNodeMessage::TerminalControlRequest(paste_request(8)?),
+        CapabilityNodeMessage::TerminalControlRequest(paste_request(8, &short)?),
         WorkerResponseFailure::WrongDirection,
     )?;
     let unrelated_launch = launch_request(authorization(9, 9, GENERATION.get(), LOCAL_WORKER_ID)?)?;
