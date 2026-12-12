@@ -2,9 +2,7 @@ use super::super::*;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 mod tab_close;
 mod workspace_setup;
-use super::memory::{
-    CarrierShutdown, MemoryServer, PrewriteGate, ResponseWaitLatch, ServerStream, TestClock,
-};
+use super::memory::{CarrierShutdown, ExchangeGate, MemoryServer, ServerStream, TestClock};
 use crate::terminal_projection::TerminalProjection;
 use crate::workbench_client::mailbox::{
     CausalSettlement, CommandMailbox, CreateMarker, EventError, MutationResult, PanelSettlement,
@@ -362,14 +360,32 @@ impl ScriptedCarrier {
     }
 }
 
+struct ResponseWait(Arc<ExchangeGate>);
+
+impl ResponseWait {
+    fn await_blocked(&self) -> TestResult {
+        if self.0.await_blocked_before(Instant::now() + WALL_GUARD) {
+            Ok(())
+        } else {
+            Err(test_error("native worker did not read its response"))
+        }
+    }
+}
+
+impl Drop for ResponseWait {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+
 pub(super) struct Harness {
     pub(super) mailbox: Arc<CommandMailbox>,
     pub(super) elapsed_millis: Arc<AtomicU64>,
     pub(super) carrier: ScriptedCarrier,
     pub(super) ui: UiDriver,
     ceiling_clock: Option<Arc<AtomicBool>>,
-    prewrite_gate: Option<Arc<PrewriteGate>>,
-    response_wait: Option<Arc<ResponseWaitLatch>>,
+    prewrite_gate: Option<Arc<ExchangeGate>>,
+    response_gate: Option<Arc<ExchangeGate>>,
     shutdown: CarrierShutdown,
     worker_done: Receiver<()>,
     worker: Option<JoinHandle<ClientConnectionExit>>,
@@ -402,7 +418,7 @@ impl Harness {
             steps,
             initial_geometry,
             None,
-            Some(Arc::new(PrewriteGate::default())),
+            Some(Arc::new(ExchangeGate::default())),
             IDENTITY_SEED,
             None,
         )
@@ -427,14 +443,14 @@ impl Harness {
         steps: Vec<WireKind>,
         initial_geometry: Geometry,
         ceiling_clock: Option<Arc<AtomicBool>>,
-        prewrite_gate: Option<Arc<PrewriteGate>>,
+        prewrite_gate: Option<Arc<ExchangeGate>>,
         identity_seed: u128,
         target: Option<crate::startup_directory::ClientStartupTarget>,
     ) -> TestResult<Self> {
         let carrier = ScriptedCarrier::start(steps)?;
         let elapsed_millis = Arc::new(AtomicU64::new(0));
         let server = carrier.server.as_ref().ok_or("memory Server")?;
-        let mut response_wait = None;
+        let mut response_gate = None;
         let clock = match (&ceiling_clock, &prewrite_gate) {
             (Some(at_ceiling), None) => {
                 TestClock::switchable_ceiling(Arc::clone(&elapsed_millis), Arc::clone(at_ceiling))?
@@ -442,9 +458,9 @@ impl Harness {
             (None, Some(prewrite_gate)) => TestClock::adjustable(Arc::clone(&elapsed_millis))
                 .gated_before_write(Arc::clone(prewrite_gate)),
             (None, None) => {
-                let latch = Arc::new(ResponseWaitLatch::default());
-                response_wait = Some(Arc::clone(&latch));
-                TestClock::adjustable(Arc::clone(&elapsed_millis)).reaching_after_write(latch)
+                let gate = Arc::new(ExchangeGate::default());
+                response_gate = Some(Arc::clone(&gate));
+                TestClock::adjustable(Arc::clone(&elapsed_millis)).gated_on_response(gate)
             }
             (Some(_), Some(_)) => return Err(test_error("Harness clock modes are exclusive")),
         };
@@ -474,7 +490,7 @@ impl Harness {
             ui,
             ceiling_clock,
             prewrite_gate,
-            response_wait,
+            response_gate,
             shutdown,
             worker_done,
             worker: Some(worker),
@@ -525,29 +541,14 @@ impl Harness {
         Ok(())
     }
 
-    /// Arms the latch that the next exchange reaches once its request is written inside its
-    /// deadline. Arm it while no exchange is between its write and that deadline check.
-    pub(super) fn arm_response_wait(&self) -> TestResult {
-        self.response_wait
+    /// Keep the worker in the response read until the scripted Server has written its reply.
+    fn arm_response_wait(&self) -> TestResult<ResponseWait> {
+        let gate = self
+            .response_gate
             .as_ref()
-            .ok_or_else(|| test_error("Harness does not observe response waits"))?
-            .arm()
-            .map_err(Into::into)
-    }
-
-    /// Awaits the armed exchange reading its response. A clock moved after this reaches that
-    /// exchange's response read, never its write deadline check.
-    pub(super) fn await_response_wait(&self) -> TestResult {
-        if self
-            .response_wait
-            .as_ref()
-            .ok_or_else(|| test_error("Harness does not observe response waits"))?
-            .await_reached_before(Instant::now() + WALL_GUARD)
-        {
-            Ok(())
-        } else {
-            Err(test_error("native worker did not read its response"))
-        }
+            .ok_or_else(|| test_error("Harness has no response gate"))?;
+        gate.arm()?;
+        Ok(ResponseWait(Arc::clone(gate)))
     }
 
     pub(super) fn finish(self) -> TestResult {

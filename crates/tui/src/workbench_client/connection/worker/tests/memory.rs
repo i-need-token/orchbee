@@ -325,7 +325,6 @@ impl Exchange for MemoryCarrier {
         if let Err(error) = deadline.remaining(self.clock.now()) {
             return ExchangeAttempt::WriteFailed(error);
         }
-        self.clock.after_request_write();
         match read(&mut Response::new(&mut io)) {
             Ok(result) => match deadline.remaining(self.clock.now()) {
                 Ok(_remaining) => ExchangeAttempt::Result(result),
@@ -375,6 +374,11 @@ impl Read for DeadlineIo<'_> {
         }
         loop {
             let remaining = self.deadline.remaining(self.clock.now())?;
+            // A late reply may span several writes. Keep this read parked until the
+            // scripted Server has finished the whole frame, including its payload.
+            if let Some(gate) = &self.clock.response_gate {
+                gate.block_if_armed();
+            }
             if self.pipes.to_client.wait_readable(remaining) {
                 break;
             }
@@ -417,8 +421,8 @@ impl CarrierShutdown {
 #[derive(Clone)]
 pub(super) struct TestClock {
     now: Arc<dyn Fn() -> Instant + Send + Sync>,
-    prewrite_gate: Option<Arc<PrewriteGate>>,
-    response_wait: Option<Arc<ResponseWaitLatch>>,
+    prewrite_gate: Option<Arc<ExchangeGate>>,
+    response_gate: Option<Arc<ExchangeGate>>,
 }
 
 impl TestClock {
@@ -462,19 +466,19 @@ impl TestClock {
         Self {
             now: Arc::new(now),
             prewrite_gate: None,
-            response_wait: None,
+            response_gate: None,
         }
     }
 
     /// This clock, holding each request before its write while `gate` is armed.
-    pub(super) fn gated_before_write(mut self, gate: Arc<PrewriteGate>) -> Self {
+    pub(super) fn gated_before_write(mut self, gate: Arc<ExchangeGate>) -> Self {
         self.prewrite_gate = Some(gate);
         self
     }
 
-    /// This clock, reaching `latch` after each request is written inside its deadline.
-    pub(super) fn reaching_after_write(mut self, latch: Arc<ResponseWaitLatch>) -> Self {
-        self.response_wait = Some(latch);
+    /// Holds the response read after the request has passed its write deadline check.
+    pub(super) fn gated_on_response(mut self, gate: Arc<ExchangeGate>) -> Self {
+        self.response_gate = Some(gate);
         self
     }
 
@@ -500,12 +504,6 @@ impl TestClock {
     fn before_request_write(&self) {
         if let Some(gate) = &self.prewrite_gate {
             gate.block_if_armed();
-        }
-    }
-
-    fn after_request_write(&self) {
-        if let Some(latch) = &self.response_wait {
-            latch.reach_if_armed();
         }
     }
 }
@@ -534,87 +532,26 @@ fn near_ceiling_from(origin: Instant, required_overflow: Duration) -> Option<Ins
 }
 
 #[derive(Debug, Default)]
-struct ResponseWaitState {
-    armed: bool,
-    reached: bool,
-}
-
-/// Reached by the next exchange that has written its request inside its deadline and reads its
-/// response. A test that moves the clock before it delivers a response arms the latch before the
-/// request is written and awaits it after: an exchange still checking its write deadline would
-/// otherwise observe the moved clock as a write failure instead of a response deadline.
-#[derive(Debug, Default)]
-pub(super) struct ResponseWaitLatch {
-    state: Mutex<ResponseWaitState>,
-    changed: Condvar,
-}
-
-impl ResponseWaitLatch {
-    pub(super) fn arm(&self) -> io::Result<()> {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        if state.armed {
-            return Err(io::Error::other("response wait latch is already armed"));
-        }
-        state.armed = true;
-        state.reached = false;
-        Ok(())
-    }
-
-    pub(super) fn await_reached_before(&self, wall_deadline: Instant) -> bool {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        while !state.reached {
-            let remaining = wall_deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return false;
-            }
-            state = match self.changed.wait_timeout(state, remaining) {
-                Ok((state, _timeout)) => state,
-                Err(poison) => poison.into_inner().0,
-            };
-        }
-        true
-    }
-
-    fn reach_if_armed(&self) {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        if state.armed {
-            state.armed = false;
-            state.reached = true;
-            self.changed.notify_all();
-        }
-    }
-}
-
-#[derive(Debug, Default)]
-struct PrewriteGateState {
+struct ExchangeGateState {
     armed: bool,
     blocked: bool,
     released: bool,
 }
 
 #[derive(Debug, Default)]
-pub(super) struct PrewriteGate {
-    state: Mutex<PrewriteGateState>,
+pub(super) struct ExchangeGate {
+    state: Mutex<ExchangeGateState>,
     changed: Condvar,
 }
 
-impl PrewriteGate {
+impl ExchangeGate {
     pub(super) fn arm(&self) -> io::Result<()> {
         let mut state = self
             .state
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
         if state.armed || state.blocked {
-            return Err(io::Error::other("prewrite gate is already armed"));
+            return Err(io::Error::other("exchange gate is already armed"));
         }
         state.armed = true;
         state.released = false;
