@@ -1,4 +1,7 @@
 use super::*;
+/// Longer than the decoder's wait for the next byte of a paste body, so a paste whose body stops
+/// arriving has timed out by then.
+const PAST_PASTE_WAIT: Duration = Duration::from_secs(60);
 #[test]
 fn rejected_paste_releases_the_held_prefix_once_then_drains_without_notices_or_detach() {
     for (start, term) in [
@@ -12,24 +15,29 @@ fn rejected_paste_releases_the_held_prefix_once_then_drains_without_notices_or_d
         first.extend_from_slice(b"partial\x02q");
         assert!(input.read(&first, now, 24, false).is_empty());
         assert_eq!(
-            input.tick(now + Duration::from_millis(60), 24, false),
+            input.tick(now + PAST_PASTE_WAIT, 24, false),
             [Action::Input(vec![2]), Action::Notice]
         );
         assert!(
             input
-                .tick(now + Duration::from_millis(120), 24, false)
+                .tick(now + PAST_PASTE_WAIT + Duration::from_millis(60), 24, false)
                 .is_empty()
         );
         assert!(
             input
-                .read(b"\xff\x02q", now + Duration::from_millis(121), 24, false)
+                .read(
+                    b"\xff\x02q",
+                    now + PAST_PASTE_WAIT + Duration::from_millis(61),
+                    24,
+                    false
+                )
                 .is_empty()
         );
         assert!(
             input
                 .read(
                     &term[..term.len() - 1],
-                    now + Duration::from_millis(122),
+                    now + PAST_PASTE_WAIT + Duration::from_millis(62),
                     24,
                     false
                 )
@@ -38,7 +46,12 @@ fn rejected_paste_releases_the_held_prefix_once_then_drains_without_notices_or_d
         let mut end = vec![term[term.len() - 1]];
         end.extend_from_slice(b"after");
         assert_eq!(
-            input.read(&end, now + Duration::from_millis(123), 24, false),
+            input.read(
+                &end,
+                now + PAST_PASTE_WAIT + Duration::from_millis(63),
+                24,
+                false
+            ),
             [Action::Input(b"after".to_vec())]
         );
 
@@ -48,7 +61,12 @@ fn rejected_paste_releases_the_held_prefix_once_then_drains_without_notices_or_d
         invalid.extend_from_slice(term);
         invalid.push(b'q');
         assert_eq!(
-            input.read(&invalid, now + Duration::from_millis(124), 24, false),
+            input.read(
+                &invalid,
+                now + PAST_PASTE_WAIT + Duration::from_millis(64),
+                24,
+                false
+            ),
             [
                 Action::Input(vec![2]),
                 Action::Notice,
@@ -68,7 +86,7 @@ fn timed_out_and_oversized_pastes_never_submit_fragments_or_detach() {
             .is_empty()
     );
     assert_eq!(
-        input.tick(now + Duration::from_millis(60), 24, false),
+        input.tick(now + PAST_PASTE_WAIT, 24, false),
         [Action::Notice]
     );
     assert!(input.read(&[b'x'; 256], now, 24, false).is_empty());
