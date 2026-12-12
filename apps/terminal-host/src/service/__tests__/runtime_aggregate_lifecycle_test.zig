@@ -1064,20 +1064,11 @@ test "configuration update preserves an unsynchronized terminal-driven geometry"
         connection_id,
         testId(core_module.ClientId, 0x87),
     );
-    var launch_fixture = try validatedLongRunningLaunch();
-    defer launch_fixture.deinit();
-    const validated = launch_fixture.validated;
-    var preparation = try aggregate.prepareCreateTerminal(
-        connection_id,
-        testId(core_module.CreationId, 0x88),
-        validated,
-    );
-    defer preparation.deinit();
-    const created = try aggregate.commitPreparedTerminal(&preparation);
-    const terminal_id = switch (created) {
-        .created => |identity| identity.terminal_id,
-        .replayed => return error.ExpectedCreatedTerminal,
-    };
+    // Keep native startup output from advancing the revision between the two observations.
+    const terminal_id = testId(core_module.TerminalId, 0x88);
+    var terminal: harness.ParkedReaderTerminal = .{};
+    defer terminal.release();
+    try terminal.adopt(&aggregate, connection_id, terminal_id);
     const runtime = aggregate.runtimeFor(terminal_id).?;
     try std.testing.expectEqual(
         terminal_runtime.testing.ReaderBatchOutcomeType.committed,
