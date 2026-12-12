@@ -311,6 +311,7 @@ export function useProjectedTerminalSurface(
 					preparedProjectionRequest?.takePresentationConfigurationSource() ??
 					capability.presentationConfigurationSource;
 				preparedProjectionRequest = undefined;
+				const readPasteRoute = capability.readTerminalPasteRoute;
 				const trailingBlankRowsPresentationSource =
 					createTerminalTrailingBlankRowsPresentationSource({
 						agentObservationSource: capability.agentObservationSource,
@@ -350,6 +351,9 @@ export function useProjectedTerminalSurface(
 					capability.applicationLocaleSource,
 					trailingBlankRowsPresentationSource,
 					capability.ctrlCCopiesSelection,
+					readPasteRoute === undefined
+						? undefined
+						: () => readPasteRoute(presentation.presentationId),
 				);
 			},
 		});

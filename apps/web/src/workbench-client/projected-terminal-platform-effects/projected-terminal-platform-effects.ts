@@ -14,8 +14,8 @@ export interface ProjectedTerminalPlatformEffects {
 		target: string,
 	) => ProjectedTerminalSideEffectResult | Promise<ProjectedTerminalSideEffectResult>;
 	/**
-	 * The text a drop of files pastes, read after the drop; null when it has none. Only Desktop
-	 * supplies it, so elsewhere a terminal takes no file drops.
+	 * The text a drop or a paste of files types, their paths, read after the event; null when it has
+	 * none. Only Desktop supplies it, so elsewhere a terminal takes no file drops and pastes no paths.
 	 */
 	readonly takeDroppedFileText?: () => Promise<string | null>;
 	readonly readClipboardText?: () =>

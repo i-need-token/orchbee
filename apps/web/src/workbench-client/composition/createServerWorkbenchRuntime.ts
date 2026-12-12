@@ -30,7 +30,9 @@ import { ContainedClientFault, reportContainedClientFault } from '../contained-c
 import type { ProjectedTerminalShortcutBindingSource } from '../projected-terminal-actions';
 import type { ProjectedTerminalPlatformEffects } from '../projected-terminal-platform-effects';
 import {
+	agentImagePasteKey,
 	DEFAULT_TERMINAL_PRESENTATION_CONFIGURATION_SOURCE,
+	type TerminalAgentSystem,
 	type TerminalPresentationConfigurationSource,
 } from '../projected-terminal-renderer';
 import {
@@ -228,6 +230,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly sessionSwitch?: ProjectedTerminalSurfaceCapability['sessionSwitch'];
 	/**
+	 * This computer's operating system, which the Agents in its terminals run on: some paste a
+	 * clipboard image on another key there.
+	 */
+	readonly system?: TerminalAgentSystem | undefined;
+	/**
 	 * The window named after the Session's title policy, as the TUI names its outer terminal; absent
 	 * where this Client names no window.
 	 */
@@ -264,6 +271,7 @@ export function createServerWorkbenchRuntime({
 	shortcutBindingSource,
 	shortcutPlatform,
 	ctrlCCopiesSelection = false,
+	system,
 	terminalColorsSource,
 	terminalCompletionReminderObserver,
 	terminalHostName,
@@ -611,6 +619,15 @@ export function createServerWorkbenchRuntime({
 		projectionClient,
 		quitAll,
 		...(sessionSwitch === undefined ? {} : { sessionSwitch }),
+		readTerminalPasteRoute: (presentationId) => {
+			// Only a terminal on this computer opens its paths and reads its clipboard; the system another
+			// machine runs is unknown here, so its Agent gets the common image key.
+			if (findServerPresentationMachine(session.snapshot, presentationId) !== null) {
+				return { copiedFilePaths: false, imageKey: 'control+v' };
+			}
+			const agent = agentObservationSource.getSnapshot().presentations.get(presentationId)?.agent;
+			return { copiedFilePaths: true, imageKey: agentImagePasteKey(agent, system) };
+		},
 		readTerminalLaunchFailure: (presentationId) => {
 			const failure = findServerPresentation(session.snapshot, presentationId)?.launchFailure;
 			if (failure === undefined) return null;

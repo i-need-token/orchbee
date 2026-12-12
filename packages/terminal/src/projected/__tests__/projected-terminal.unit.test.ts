@@ -8679,6 +8679,116 @@ describe('ProjectedTerminal', () => {
 		terminal.dispose();
 	});
 
+	it('pastes the paths of files copied in a file manager, asking the host as the paste arrives', async () => {
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', {});
+		const commands: ProjectedTerminalCommand[] = [];
+		let dispatching = false;
+		const askedWhileDispatching: boolean[] = [];
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			copiedFileText: () => {
+				askedWhileDispatching.push(dispatching);
+				return Promise.resolve('/Users/person/photo.png');
+			},
+			creationId,
+			hostEpoch,
+			labels: { input: 'input', screen: 'screen' },
+			port: {
+				send: (command) => {
+					commands.push(command);
+				},
+			},
+			terminalId,
+		});
+		await terminal.open(browser.root);
+		const input = terminal.textarea as unknown as FakeElement;
+
+		dispatching = true;
+		input.dispatch('paste', {
+			clipboardData: {
+				files: [{ name: 'photo.png' }],
+				getData: (type: string) => (type === 'text/plain' ? 'photo.png' : ''),
+				items: [
+					{ kind: 'string', type: 'text/plain' },
+					{ kind: 'file', type: 'image/png' },
+				],
+			},
+			preventDefault: () => undefined,
+			stopPropagation: () => undefined,
+			type: 'paste',
+		} as unknown as ClipboardEvent);
+		dispatching = false;
+
+		// The Desktop posts the paths for the next reader after the event, so the host is asked during it.
+		expect(askedWhileDispatching).toEqual([true]);
+		await vi.waitFor(() =>
+			expect(
+				commands
+					.filter((command) => command.kind === 'paste-input')
+					.map((command) => command.payload.text),
+			).toEqual(['/Users/person/photo.png']),
+		);
+		expect(commands.filter((command) => command.kind === 'key-input')).toEqual([]);
+		terminal.dispose();
+	});
+
+	it('sends the host image key when copied files name no file on disk', async () => {
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', {});
+		const commands: ProjectedTerminalCommand[] = [];
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			copiedFileText: () => Promise.resolve(''),
+			creationId,
+			hostEpoch,
+			imagePasteKey: () => 'alt+v',
+			labels: { input: 'input', screen: 'screen' },
+			port: {
+				send: (command) => {
+					commands.push(command);
+				},
+			},
+			terminalId,
+		});
+		await terminal.open(browser.root);
+		const input = terminal.textarea as unknown as FakeElement;
+
+		input.dispatch('paste', {
+			clipboardData: {
+				files: [{ name: 'image.png' }],
+				getData: () => '',
+				items: [{ kind: 'file', type: 'image/png' }],
+			},
+			preventDefault: () => undefined,
+			stopPropagation: () => undefined,
+			type: 'paste',
+		} as unknown as ClipboardEvent);
+
+		await vi.waitFor(() =>
+			expect(commands.filter((command) => command.kind === 'key-input')).toHaveLength(2),
+		);
+		expect(
+			commands
+				.filter((command) => command.kind === 'key-input')
+				.map((command) => ({
+					action: command.payload.action,
+					alt: command.payload.modifiers.alt,
+					control: command.payload.modifiers.control,
+					key: command.payload.key,
+				})),
+		).toEqual([
+			{ action: KeyAction.press, alt: true, control: false, key: 'KeyV' },
+			{ action: KeyAction.release, alt: true, control: false, key: 'KeyV' },
+		]);
+		expect(commands.some((command) => command.kind === 'paste-input')).toBe(false);
+		terminal.dispose();
+	});
+
 	it('reviews the original bracketed-paste terminator and publishes the reviewed mode', async () => {
 		const browser = createFakeBrowser();
 		vi.stubGlobal('document', browser.document);

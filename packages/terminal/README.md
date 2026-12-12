@@ -124,10 +124,16 @@ bracketed-paste mode and carries that expectation with the semantic input. Termi
 with authoritative Ghostty mode while holding the terminal lock and encodes only on an exact match;
 a mismatch rejects the paste without queue admission or automatic replay so a new paste can be
 inspected against current state.
-When an admitted clipboard event has no plain text but contains an image item, the adapter leaves
-the system clipboard untouched and emits exactly one synthetic Control+V press/release pair. This
-matches the Agent paste convention without reading image bytes, creating a file, or detecting a
-particular Agent. Plain text remains authoritative when both text and image items are present.
+When an admitted clipboard event carries files and the host supplies `copiedFileText`, the adapter
+asks the host for their paths while the event is dispatched and pastes them through the same path,
+as a file drop does; a host supplies it only where the terminal's program can open those paths.
+When the files have no path on disk, as a picture copied from a page has none, the clipboard
+content decides instead. Plain text remains authoritative when both text and image items are
+present. When an admitted clipboard event has no plain text but contains an image item, the adapter
+leaves the system clipboard untouched and emits exactly one synthetic press/release pair of the
+host's `imagePasteKey`, Control+V without one, so that the foreground Agent reads the image itself.
+The adapter reads no image bytes, creates no file, and detects no Agent; the host chooses the key
+for the Agent it observes.
 
 The adapter tracks admitted desired ownership separately from ownership already published to the
 Host. Physical key presses and pointer buttons are persistent ownership; synthetic

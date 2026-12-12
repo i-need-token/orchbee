@@ -393,6 +393,12 @@ export interface ProjectedPasteReview {
 
 export type ProjectedPasteSource = 'api' | 'beforeinput' | 'clipboard' | 'drop';
 
+/**
+ * The chord an image-only paste sends so that the foreground Agent reads the clipboard image itself:
+ * the key that Agent pastes an image on.
+ */
+export type ProjectedTerminalImagePasteKey = 'alt+v' | 'control+v';
+
 export interface ProjectedTerminalInputCapability {
 	readonly attachmentId: AttachmentId;
 	readonly capabilityRevision: CanonicalUint64Text;
@@ -459,6 +465,13 @@ export interface ProjectedTerminalOptions {
 	readonly canResize?: boolean;
 	/** Attachment authority stamped onto every Host-bound input record. */
 	readonly capabilityRevision?: CanonicalUint64Text;
+	/**
+	 * The text a paste of files copied in a file manager types, their paths, read after the paste;
+	 * null or empty when they have none. Without it such a paste keeps what the clipboard holds
+	 * besides the files: only the host can read where they are and knows whether the terminal's
+	 * program can open them there.
+	 */
+	readonly copiedFileText?: () => Promise<string | null>;
 	/** Copy a completed pointer or semantic-output selection, matching the legacy surface. */
 	readonly copyOnSelect?: boolean;
 	readonly creationId: CreationId;
@@ -468,6 +481,11 @@ export interface ProjectedTerminalOptions {
 	 */
 	readonly droppedFileText?: () => Promise<string | null>;
 	readonly hostEpoch: HostEpoch;
+	/**
+	 * The chord an image-only paste sends, read at each paste: the key the foreground Agent pastes a
+	 * clipboard image on. Without it the paste sends Control+V.
+	 */
+	readonly imagePasteKey?: () => ProjectedTerminalImagePasteKey;
 	readonly inputConfiguration?: TerminalInputConfiguration;
 	readonly inputEnabled?: boolean;
 	readonly labels: ProjectedTerminalLabels;
@@ -6381,9 +6399,40 @@ export class ProjectedTerminal {
 		event.stopPropagation();
 		const clipboardData = event.clipboardData;
 		const text = clipboardData?.getData('text/plain') ?? '';
+		const image = clipboardContainsImage(clipboardData);
+		// Files a file manager copied paste as their paths, as a drop of them does. The host reads where
+		// they are only after this event, so it is asked now, before the event returns; a copy that
+		// names no file on disk, such as a picture copied from a page, keeps the clipboard's own text or
+		// image.
+		const copiedFileText = this.#options.copiedFileText;
+		if (copiedFileText !== undefined && clipboardData !== null && clipboardData.files.length > 0) {
+			this.#observeDomPaste(this.#pasteCopiedFiles(copiedFileText(), text, image));
+			return;
+		}
+		this.#pasteClipboardContent(text, image);
+	};
+
+	/** Types the paths of copied files, or what the clipboard holds besides them when they have none. */
+	async #pasteCopiedFiles(
+		paths: Promise<string | null>,
+		text: string,
+		image: boolean,
+	): Promise<ProjectedPasteResult | null> {
+		const pathText = await paths;
+		if (pathText !== null && pathText !== '') return await this.paste(pathText, 'clipboard');
+		if (this.#canAdmitInput()) this.#pasteClipboardContent(text, image);
+		return null;
+	}
+
+	/**
+	 * Pastes the clipboard's plain text, which wins over an image beside it. An image alone is left on
+	 * the clipboard: one press of the foreground Agent's image key has the Agent read it.
+	 */
+	#pasteClipboardContent(text: string, image: boolean): void {
 		if (!text) {
-			if (clipboardContainsImage(clipboardData)) {
-				this.#sendSyntheticKey('KeyV', { ...emptyModifiers(), control: true }, 'v', 0x76);
+			if (image) {
+				const alt = this.#options.imagePasteKey?.() === 'alt+v';
+				this.#sendSyntheticKey('KeyV', { ...emptyModifiers(), alt, control: !alt }, 'v', 0x76);
 			}
 			return;
 		}
@@ -6402,7 +6451,7 @@ export class ProjectedTerminal {
 			text,
 			time: projectedNow(),
 		});
-	};
+	}
 
 	readonly #handleDragOver = (event: DragEvent): void => {
 		if (!this.#canAdmitInput()) return;

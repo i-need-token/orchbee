@@ -14,6 +14,7 @@ import type {
 } from '../../projected-terminal-actions';
 import type { TerminalPresentationConfigurationSource } from '../../../terminal-presentation';
 import type { ProjectedTerminalPlatformEffects } from '../../projected-terminal-platform-effects';
+import type { ProjectedTerminalPasteRoute } from '../../projected-terminal-renderer';
 import type { TerminalProjectionClient } from '../../terminal-projection';
 import type { TerminalCompletionReminderObserver } from '../../../terminal-feedback-settings';
 import type { TerminalInputConfigurationSource } from '../../../terminal-input-configuration';
@@ -176,6 +177,13 @@ export interface ProjectedTerminalSurfaceCapability {
 	 */
 	readonly readTerminalLaunchFailure?:
 		| ((presentationId: TerminalPresentationId) => ProjectedTerminalLaunchFailure | null)
+		| undefined;
+	/**
+	 * What a paste into a terminal does beyond typing its text, read at each paste. Without it an image
+	 * alone sends Control+V and files copied in a file manager paste what the clipboard holds besides.
+	 */
+	readonly readTerminalPasteRoute?:
+		| ((presentationId: TerminalPresentationId) => ProjectedTerminalPasteRoute)
 		| undefined;
 	readonly presentationSnapshots?:
 		| {

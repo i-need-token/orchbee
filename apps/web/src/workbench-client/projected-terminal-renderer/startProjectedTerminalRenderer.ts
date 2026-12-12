@@ -61,6 +61,7 @@ import {
 	DEFAULT_TERMINAL_PRESENTATION_CONFIGURATION_SOURCE,
 	type TerminalPresentationConfigurationSource,
 } from '../../terminal-presentation';
+import type { ProjectedTerminalPasteRoute } from './agentImagePasteKey';
 import { createTerminalThemePresentationParticipant } from './createTerminalThemePresentationParticipant';
 import { showProjectedTerminalLinkAction } from './showProjectedTerminalLinkAction';
 import {
@@ -315,6 +316,7 @@ export async function startProjectedTerminalRenderer(
 	applicationLocaleSource?: ApplicationLocaleSource,
 	trailingBlankRowsPresentationSource: TerminalTrailingBlankRowsPresentationSource = DEFAULT_TERMINAL_TRAILING_BLANK_ROWS_PRESENTATION_SOURCE,
 	ctrlCCopiesSelection = false,
+	readPasteRoute?: () => ProjectedTerminalPasteRoute,
 ): Promise<ProjectedTerminalRendererSession> {
 	if (!(rootElement instanceof HTMLElement)) {
 		throw new Error('The Orchbee projected terminal root element is missing.');
@@ -755,6 +757,7 @@ export async function startProjectedTerminalRenderer(
 		selectedText: (text: string) =>
 			intl.formatMessage(projectedTerminalMessages.accessibilitySelection, { text }),
 	};
+	const takeDroppedFileText = platformEffects.takeDroppedFileText;
 	let terminal: ProjectedTerminalDriver;
 	try {
 		terminal = dependencies.createTerminal({
@@ -767,9 +770,14 @@ export async function startProjectedTerminalRenderer(
 			copyOnSelect: initialInteractionConfiguration.copyOnSelect,
 			trimTrailingBlankRows: initialTrimTrailingBlankRows,
 			inputEnabled: bootstrap.canInput !== false,
-			...(platformEffects.takeDroppedFileText === undefined
+			...(takeDroppedFileText === undefined ? {} : { droppedFileText: takeDroppedFileText }),
+			...(takeDroppedFileText === undefined || readPasteRoute === undefined
 				? {}
-				: { droppedFileText: platformEffects.takeDroppedFileText }),
+				: {
+						copiedFileText: async () =>
+							readPasteRoute().copiedFilePaths ? await takeDroppedFileText() : null,
+					}),
+			...(readPasteRoute === undefined ? {} : { imagePasteKey: () => readPasteRoute().imageKey }),
 			labels: terminalLabels,
 			showLinkAction: (action) => showProjectedTerminalLinkAction(action, intl),
 			localFileEffects:

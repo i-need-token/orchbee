@@ -283,8 +283,8 @@ Scroll to Bottom, Clear, and Reset, plus Type here where the transport offers it
 terminal. Availability is
 synchronous and remains authoritative when a prepared invocation executes. Context-menu and custom-shortcut Paste read text only through an
 injected client capability. An idle platform-default paste chord preserves native DOM delivery so
-the terminal adapter can apply its plain-text-first and image-only `Control+V` policy without
-reading image bytes. When a manual selection Copy or another Paste Action is still in flight, the
+the terminal adapter can apply its paste policy, copied files as their paths, then plain text, then
+an image alone as the running Agent's image key, without reading image bytes. When a manual selection Copy or another Paste Action is still in flight, the
 default chord uses the Action path; Paste waits for the exact Copy operation to settle before it
 reads the current clipboard, then reuses the same terminal paste sanitation and review path. Every
 execution settles with a typed

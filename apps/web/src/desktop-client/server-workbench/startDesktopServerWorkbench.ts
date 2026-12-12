@@ -519,6 +519,7 @@ async function run(
 		relaunchPlace: bootstrap.relaunchPlace,
 		session,
 		ctrlCCopiesSelection,
+		system,
 		shortcutBindingSource: keyboardShortcutSettingsController,
 		shortcutPlatform,
 		terminalCompletionReminderObserver: terminalFeedbackSettingsController,

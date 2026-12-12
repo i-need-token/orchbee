@@ -107,10 +107,13 @@ Equalize Panels uses Apple `Control+Command+=` and Standard `Ctrl+Alt+=`. Same-a
 ## Terminal paste routing
 
 The platform-default `terminal.clipboard.paste` chord has a native-event fallback because
-`@orchbee/terminal` owns the MIME-aware DOM `paste` contract: plain text is authoritative when
-present, while an image-only event emits exactly one synthetic `Control+V` press/release pair for
-the running Agent without reading image bytes. A custom paste chord cannot cause that browser
-event and therefore invokes the Paste Action.
+`@orchbee/terminal` owns the MIME-aware DOM `paste` contract. On Desktop, files copied in a file
+manager paste their paths into a terminal on this computer, as a drop of them does. Otherwise plain
+text is authoritative when present, while an image-only event emits exactly one synthetic
+press/release pair of the key the running Agent pastes an image on, without reading image bytes:
+`agentImagePasteKey` chooses it for a terminal on this computer, and a terminal on another machine,
+whose system the window does not know, gets `Control+V`. A custom paste chord cannot cause that
+browser event and therefore invokes the Paste Action.
 
 The terminal's hidden textarea remains the sole browser-editing and IME owner while an ordinary
 Host selection is active; Canvas and accessibility descriptions project that selection without
