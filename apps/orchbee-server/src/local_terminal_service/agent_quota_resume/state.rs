@@ -22,6 +22,41 @@ pub(super) enum Screen {
     Quota(RetryTime),
 }
 
+/// What one observation decided, for the sampler to carry out and record.
+#[derive(Debug, Eq, PartialEq)]
+pub(super) enum Step {
+    /// Nothing to carry out or record.
+    Quiet,
+    /// The first sight of a notice.
+    Notice(Arming),
+    /// Type the prompt under this gate.
+    Send(SendScreenGate),
+    /// The delivery window closed before an attempt had a final outcome.
+    Expired(Expiry),
+}
+
+/// Whether a notice waits for a deadline.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Arming {
+    /// Due this many milliseconds after it was seen.
+    Armed(u64),
+    /// No observed turn, clear composer or birth came before it, as after a Session restart.
+    NoOrigin,
+    /// Its time has passed, lies too far ahead or names no unique local instant, or it gives
+    /// only a time and its evidence came from another day.
+    NoDeadline,
+}
+
+/// How a delivery window closed without a final outcome.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Expiry {
+    pub(super) attempts: u32,
+    /// The last transient refusal; none when no attempt was refused.
+    pub(super) refused: Option<&'static str>,
+    /// The switch was off at the last due sample.
+    pub(super) off: bool,
+}
+
 pub(super) struct Run {
     pub(super) identity: HostTerminalIdentity,
     pub(super) agent: HostAgentRun,
@@ -47,7 +82,13 @@ struct Notice {
 enum Origin {
     Born(u64),
     Clear(u64),
-    Working { at: u64, first_revision: u64 },
+    /// The latest screen of an observed turn that was still working. A person
+    /// may type into a working turn, as Codex takes a follow-up mid-turn; only
+    /// input after this screen can answer the notice the turn ends with.
+    Working {
+        at: u64,
+        revision: u64,
+    },
 }
 
 struct Wait {
@@ -57,6 +98,9 @@ struct Wait {
     /// samples, so its delivery window opens when it wakes.
     due_since: Option<u64>,
     retry_after: Option<Instant>,
+    attempts: u32,
+    refused: Option<&'static str>,
+    off: bool,
 }
 
 impl Origin {
@@ -64,13 +108,16 @@ impl Origin {
         let (observed_at, first_revision) = match self {
             Self::Born(at) => (at, 0),
             Self::Clear(at) => (at, revision),
-            Self::Working { at, first_revision } => (at, first_revision),
+            Self::Working { at, revision } => (at, revision),
         };
         Some(Wait {
             deadline: retry.deadline(now, observed_at)?,
             first_revision,
             due_since: None,
             retry_after: None,
+            attempts: 0,
+            refused: None,
+            off: false,
         })
     }
 }
@@ -96,14 +143,14 @@ impl Run {
         now: u64,
         tick: Instant,
         enabled: impl FnOnce() -> bool,
-    ) -> Option<SendScreenGate> {
+    ) -> Step {
         let TerminalFrameRoute {
             generation,
             revision,
             ..
         } = frame;
         if self.last_revision.is_some_and(|seen| revision < seen) {
-            return None;
+            return Step::Quiet;
         }
         let changed = self.last_revision != Some(revision);
         self.last_revision = Some(revision);
@@ -121,39 +168,35 @@ impl Run {
                 if replaces {
                     self.phase = Phase::BeforeNotice(Some(Origin::Clear(now)));
                 }
-                None
+                Step::Quiet
             }
             Screen::Working => {
-                // The first live work screen follows the submitting key. Keep
-                // its input floor throughout this turn, even during redraws.
-                let first_revision = match self.phase {
-                    Phase::BeforeNotice(Some(Origin::Working { first_revision, .. })) => {
-                        first_revision
-                    }
-                    _ => revision,
-                };
-                self.phase = Phase::BeforeNotice(Some(Origin::Working {
-                    at: now,
-                    first_revision,
-                }));
-                None
+                // Each working screen follows every key a person typed before
+                // it, the one that submitted the turn included.
+                self.phase = Phase::BeforeNotice(Some(Origin::Working { at: now, revision }));
+                Step::Quiet
             }
             Screen::Quota(retry) => {
-                let wait = match self.phase {
-                    Phase::BeforeNotice(origin) => {
-                        origin.and_then(|origin| origin.arm(retry, now, revision))
-                    }
+                let (wait, arming) = match self.phase {
+                    Phase::BeforeNotice(Some(origin)) => match origin.arm(retry, now, revision) {
+                        Some(wait) => {
+                            let delay = wait.deadline.saturating_sub(now);
+                            (Some(wait), Arming::Armed(delay))
+                        }
+                        None => (None, Arming::NoDeadline),
+                    },
+                    Phase::BeforeNotice(None) => (None, Arming::NoOrigin),
                     Phase::Notice(ref notice) if notice.retry == retry => {
                         return self.try_send(frame, now, tick, enabled);
                     }
-                    Phase::Notice(_) => None,
+                    Phase::Notice(_) => (None, Arming::NoOrigin),
                 };
                 self.phase = Phase::Notice(Notice {
                     retry,
                     generation,
                     wait,
                 });
-                None
+                Step::Notice(arming)
             }
         }
     }
@@ -164,25 +207,40 @@ impl Run {
         now: u64,
         tick: Instant,
         enabled: impl FnOnce() -> bool,
-    ) -> Option<SendScreenGate> {
+    ) -> Step {
         let Phase::Notice(notice) = &mut self.phase else {
-            return None;
+            return Step::Quiet;
         };
-        let wait = notice.wait.as_mut()?;
+        let Some(wait) = notice.wait.as_mut() else {
+            return Step::Quiet;
+        };
         if now < wait.deadline {
-            return None;
+            return Step::Quiet;
         }
         let due_since = *wait.due_since.get_or_insert(now);
         if now >= due_since.saturating_add(RETRY_WINDOW_MILLISECONDS) {
+            let expiry = Expiry {
+                attempts: wait.attempts,
+                refused: wait.refused,
+                off: wait.off,
+            };
             notice.wait = None;
-            return None;
+            return Step::Expired(expiry);
         }
-        if wait.retry_after.is_some_and(|after| tick < after) || !enabled() {
-            return None;
+        if wait.retry_after.is_some_and(|after| tick < after) {
+            return Step::Quiet;
         }
+        wait.off = !enabled();
+        if wait.off {
+            return Step::Quiet;
+        }
+        let Some(pid) = NonZeroU32::new(self.agent.pid()) else {
+            return Step::Quiet;
+        };
         wait.retry_after = Some(tick + RETRY_INTERVAL);
-        Some(SendScreenGate {
-            pid: NonZeroU32::new(self.agent.pid())?,
+        wait.attempts += 1;
+        Step::Send(SendScreenGate {
+            pid,
             creation_time: self.agent.created(),
             generation: frame.generation,
             revision: frame.revision,
@@ -190,9 +248,22 @@ impl Run {
         })
     }
 
-    pub(super) fn finish(&mut self) {
-        if let Phase::Notice(notice) = &mut self.phase {
-            notice.wait = None;
+    /// Records a transient refusal; the next due sample may try again.
+    pub(super) fn refused(&mut self, reason: &'static str) {
+        if let Phase::Notice(Notice {
+            wait: Some(wait), ..
+        }) = &mut self.phase
+        {
+            wait.refused = Some(reason);
+        }
+    }
+
+    /// Ends the notice's wait after an attempt with a final outcome, and returns how many
+    /// attempts it made.
+    pub(super) fn finish(&mut self) -> u32 {
+        match &mut self.phase {
+            Phase::Notice(notice) => notice.wait.take().map_or(0, |wait| wait.attempts),
+            Phase::BeforeNotice(_) => 0,
         }
     }
 }

@@ -1,5 +1,7 @@
 //! The Session's periodic sampler owns pending quota resumes. Every attempt
 //! needs fresh evidence from the same live Agent and the Host's input gate.
+//! Each notice's arming and the end of its delivery are recorded in the
+//! diagnostic log, so a resume that never came names why.
 use std::{
     collections::{BTreeMap, BTreeSet},
     time::Instant,
@@ -11,7 +13,7 @@ use orchbee_capability_node_protocol::{
     SendRecords, SendRejection, SendScreenGate, SendScreenState, SendStrokeKey, SendUnavailable,
     TerminalSendOutcome,
 };
-use orchbee_local_runtime::UserSettingsField;
+use orchbee_local_runtime::{LogLevel, LogValue, UserSettingsField, log_event};
 use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::PanelAgentState;
 
@@ -26,7 +28,17 @@ use crate::{
 mod codex;
 mod state;
 use codex::Composer;
-use state::{Run, Screen, unix_now};
+use state::{Arming, Run, Screen, Step, unix_now};
+
+const RECORD: &str = "agent-quota-resume";
+/// The switch was off, so nothing was sent.
+const OFF: &str = "off";
+/// The Session, its Worker or the Host could not take the prompt then; nothing was typed.
+const UNAVAILABLE: &str = "unavailable";
+/// The terminal's Host cannot type a screen-gated key.
+const UNSUPPORTED: &str = "unsupported";
+/// Any other refusal of the request.
+const REJECTED: &str = "rejected";
 
 pub(super) struct QuotaResumes {
     observed_since: Option<u64>,
@@ -79,20 +91,61 @@ impl QuotaResumes {
         } else if run.agent != agent {
             *run = Run::new(target.identity, agent, born);
         }
-        let Some(gate) = run.observe(frame.route, observed, now, Instant::now(), || {
+        let step = run.observe(frame.route, observed, now, Instant::now(), || {
             service.quota_resume_enabled()
-        }) else {
-            return;
-        };
-        let outcome = service.resume_quota_prompt(handle, target, agent, gate);
-        if !matches!(outcome, Delivery::Retry) {
-            run.finish();
+        });
+        match step {
+            Step::Quiet => {}
+            Step::Notice(arming) => record_notice(arming),
+            Step::Send(gate) => match service.resume_quota_prompt(handle, target, agent, gate) {
+                Delivery::Retry(reason) => run.refused(reason),
+                Delivery::Queued => record_end(LogLevel::Info, "queued", None, run.finish()),
+                Delivery::Refused(reason) => {
+                    record_end(LogLevel::Warning, "refused", Some(reason), run.finish());
+                }
+                Delivery::Unknown => record_end(LogLevel::Warning, "unknown", None, run.finish()),
+            },
+            Step::Expired(expiry) => record_end(
+                LogLevel::Warning,
+                "expired",
+                if expiry.off {
+                    Some(OFF)
+                } else {
+                    expiry.refused
+                },
+                expiry.attempts,
+            ),
         }
-        if let Some(diagnostic) = outcome.diagnostic() {
-            eprintln!(
-                "orchbee-server diagnostic component=agent-quota-resume outcome={diagnostic}"
-            );
-        }
+    }
+}
+
+fn record_notice(arming: Arming) {
+    let (outcome, detail) = match arming {
+        Arming::Armed(wait) => (
+            "armed",
+            ("waitSeconds", LogValue::Count(wait.div_ceil(1000))),
+        ),
+        Arming::NoOrigin => ("unarmed", ("reason", LogValue::Token("no-origin"))),
+        Arming::NoDeadline => ("unarmed", ("reason", LogValue::Token("no-deadline"))),
+    };
+    log_event(
+        LogLevel::Info,
+        RECORD,
+        &[("outcome", LogValue::Token(outcome)), detail],
+    );
+}
+
+/// Records how a notice's delivery ended after `attempts` attempts.
+fn record_end(level: LogLevel, outcome: &'static str, reason: Option<&'static str>, attempts: u32) {
+    let outcome = ("outcome", LogValue::Token(outcome));
+    let attempts = ("attempts", LogValue::Count(u64::from(attempts)));
+    match reason {
+        Some(reason) => log_event(
+            level,
+            RECORD,
+            &[outcome, ("reason", LogValue::Token(reason)), attempts],
+        ),
+        None => log_event(level, RECORD, &[outcome, attempts]),
     }
 }
 
@@ -123,23 +176,13 @@ fn screen_evidence(frame: &TerminalTextFrame, detection: Option<Detection>) -> O
 }
 
 /// A transient result can be tried again only with proof that no input queued.
+/// Each refusal carries the token its record names.
 #[derive(Debug, Eq, PartialEq)]
 enum Delivery {
     Queued,
-    Retry,
-    Refused,
+    Retry(&'static str),
+    Refused(&'static str),
     Unknown,
-}
-
-impl Delivery {
-    fn diagnostic(&self) -> Option<&'static str> {
-        match self {
-            Self::Queued => Some("queued"),
-            Self::Retry => None,
-            Self::Refused => Some("refused"),
-            Self::Unknown => Some("unknown"),
-        }
-    }
 }
 
 fn delivery(result: Result<WorkerOperationResult, WorkerRequestError>) -> Delivery {
@@ -149,33 +192,16 @@ fn delivery(result: Result<WorkerOperationResult, WorkerRequestError>) -> Delive
             TerminalSendOutcome::OutcomeUnknown { .. } => Delivery::Unknown,
             TerminalSendOutcome::Rejected {
                 reason, progress, ..
-            } if progress == SendProgress::none()
-                && matches!(
-                    reason,
-                    SendRejection::WrongWorker
-                        | SendRejection::StaleWorkerGeneration
-                        | SendRejection::StaleHostEpoch
-                        | SendRejection::TerminalUnavailable
-                        | SendRejection::HostInputBackpressure
-                        | SendRejection::HostInputUnavailable
-                        | SendRejection::ScreenRefused(
-                            SendScreenState::AgentGone
-                                | SendScreenState::Changed
-                                | SendScreenState::InputPending
-                                | SendScreenState::PersonRecent
-                        )
-                ) =>
-            {
-                Delivery::Retry
-            }
+            } => match rejection(reason) {
+                (true, token) if progress == SendProgress::none() => Delivery::Retry(token),
+                (_, token) => Delivery::Refused(token),
+            },
             TerminalSendOutcome::Unavailable {
                 reason: SendUnavailable::HostUnavailable | SendUnavailable::InputBudgetExhausted,
                 progress,
                 ..
-            } if progress == SendProgress::none() => Delivery::Retry,
-            TerminalSendOutcome::Rejected { .. } | TerminalSendOutcome::Unavailable { .. } => {
-                Delivery::Refused
-            }
+            } if progress == SendProgress::none() => Delivery::Retry(UNAVAILABLE),
+            TerminalSendOutcome::Unavailable { .. } => Delivery::Refused(REJECTED),
         },
         Ok(_) | Err(WorkerRequestError::PostDeliveryOutcomeUnknown(_)) => Delivery::Unknown,
         Err(
@@ -185,8 +211,35 @@ fn delivery(result: Result<WorkerOperationResult, WorkerRequestError>) -> Delive
             | WorkerRequestError::WrongGeneration
             | WorkerRequestError::NotDelivered(_)
             | WorkerRequestError::Declined,
-        ) => Delivery::Retry,
-        Err(WorkerRequestError::InvalidRequest(_)) => Delivery::Refused,
+        ) => Delivery::Retry(UNAVAILABLE),
+        Err(WorkerRequestError::InvalidRequest(_)) => Delivery::Refused(REJECTED),
+    }
+}
+
+/// Whether a rejection that typed nothing may be tried again, and the token it is recorded as.
+/// A screen refusal keeps the Host's own name for its rule.
+fn rejection(reason: SendRejection) -> (bool, &'static str) {
+    match reason {
+        SendRejection::ScreenRefused(state) => match state {
+            SendScreenState::AgentGone => (true, "screen-agent-gone"),
+            SendScreenState::Changed => (true, "screen-changed"),
+            SendScreenState::InputPending => (true, "screen-input-pending"),
+            SendScreenState::PersonRecent => (true, "screen-person-recent"),
+            SendScreenState::AlreadyTyped => (false, "screen-already-typed"),
+            SendScreenState::PersonInput => (false, "screen-person-input"),
+        },
+        SendRejection::WrongWorker
+        | SendRejection::StaleWorkerGeneration
+        | SendRejection::StaleHostEpoch
+        | SendRejection::TerminalUnavailable
+        | SendRejection::HostInputBackpressure
+        | SendRejection::HostInputUnavailable => (true, UNAVAILABLE),
+        SendRejection::HostScreenGateUnsupported => (false, UNSUPPORTED),
+        SendRejection::HostRejected
+        | SendRejection::HostInputInvalid
+        | SendRejection::HostInputLimitExceeded
+        | SendRejection::PromptUnconfirmed(_)
+        | SendRejection::HostPromptGateUnsupported => (false, REJECTED),
     }
 }
 
@@ -213,10 +266,10 @@ impl LocalTerminalService {
         gate: SendScreenGate,
     ) -> Delivery {
         let Some(prompt) = self.quota_resume_prompt() else {
-            return Delivery::Retry;
+            return Delivery::Retry(OFF);
         };
         let Some(records) = prompt_records(&prompt) else {
-            return Delivery::Refused;
+            return Delivery::Refused(REJECTED);
         };
         self.send_at_agent_screen(
             handle,
@@ -232,7 +285,7 @@ impl LocalTerminalService {
                     .unwrap_or(false)
             },
         )
-        .map_or(Delivery::Retry, delivery)
+        .map_or(Delivery::Retry(UNAVAILABLE), delivery)
     }
 }
 

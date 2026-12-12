@@ -74,6 +74,18 @@ the Server owes its Session a move (`owed`), starts its run (`started`), cannot 
 moves to, `attempts`, the attempts so far that ended without the move, and for an end `outcome` and
 `reason`; it is `warning` for `not-started` and for an end other than `restarted`.
 
+[Quota resume](docs/agent-screen-model.md#quota-resume) writes `agent-quota-resume` when it first
+reads a Codex usage-limit notice and when that notice's delivery ends. A notice records `outcome`
+`armed`, with `waitSeconds` until its deadline, or `unarmed`, with `reason` `no-origin` when no
+observed turn, clear composer or launch came before it, as for a notice already shown when the
+Session started, or `no-deadline` when its time names no instant ahead within reach. An end records
+`attempts` and `outcome`: `queued` when the Host took the prompt; `refused`, with `reason`
+`screen-person-input` for a person's input since the turn's last working screen or the notice,
+`screen-already-typed`, `unsupported` or `rejected`; `unknown` when the prompt may have been typed;
+or `expired` when the retry window closed, with the last retryable `reason`: `screen-person-recent`,
+`screen-changed`, `screen-input-pending`, `screen-agent-gone`, `unavailable` or `off`. `armed`,
+`unarmed` and `queued` are `info`, the rest `warning`. A record names no terminal or Agent.
+
 `listener-fault`, `candidate-dropped`, `worker-request-failed`, `worker-reply-dropped`,
 `client-stream-failed` and `panicked` are written at most once a minute per site, and `suppressed`
 counts the records left out since the last one. The Agent state writes `agent-change-refused`
@@ -89,8 +101,8 @@ delays bound both.
 `info` when the Server ended the connection or the Worker left after answering a shutdown, and
 `error` otherwise. Only a Windows Session holds its Worker's handle after admission; there the
 record waits up to two seconds for a Worker that ended its own connection to exit, so it can carry
-the exit code. Without that handle the record says `not-held`. The log records nothing else about
-Clients, terminals or requests.
+the exit code. Without that handle the record says `not-held`. Beyond these records and
+`agent-quota-resume`, the log records nothing about Clients, terminals or requests.
 
 ## Client handshake and process query
 

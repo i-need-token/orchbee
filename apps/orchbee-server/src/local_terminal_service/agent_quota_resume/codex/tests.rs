@@ -140,7 +140,7 @@ fn reset_time_uses_the_host_date_and_waits_through_the_displayed_minute() {
     }
 }
 
-use super::super::state::{Run, Screen};
+use super::super::state::{Run, Screen, Step};
 use crate::session_coordinator::{HostAgentRun, identify_host_agent};
 use orchbee_capability_node_protocol::{
     HostCreationId, HostEpoch, HostTerminalId, HostTerminalIdentity, SendScreenGate,
@@ -211,13 +211,16 @@ impl Timeline {
             revision,
             base_revision: None,
         };
-        self.run.observe(
+        match self.run.observe(
             frame,
             screen,
             now,
             self.tick + Duration::from_millis(now.saturating_sub(local_at(22, 0, 0))),
             || enabled,
-        )
+        ) {
+            Step::Send(gate) => Some(gate),
+            Step::Quiet | Step::Notice(_) | Step::Expired(_) => None,
+        }
     }
 }
 
@@ -328,9 +331,33 @@ fn a_new_observed_turn_can_hit_the_same_reset_time() {
     );
     assert!(timeline.see(1, 14, quota, due - 1000, true).is_none());
     let gate = timeline.see(1, 15, quota, due, true).unwrap();
-    assert_eq!(
-        (gate.pid.get(), gate.first_revision, gate.revision),
-        (4, 12, 15)
+    assert_eq!((gate.pid.get(), gate.revision), (4, 15));
+    assert!(
+        (13..=14).contains(&gate.first_revision),
+        "the floor lies between the turn's last working screen and the notice: {}",
+        gate.first_revision
+    );
+}
+
+#[test]
+fn input_that_a_working_turn_took_does_not_take_over_its_notice() {
+    let due = local_at(23, 17, 1);
+    let quota = same_time_quota();
+    let mut timeline = Timeline::new(None);
+    let start = due - 30 * MINUTE_MS;
+    assert!(timeline.see(1, 10, Screen::Working, start, true).is_none());
+    // A person's follow-up lands between these frames, and Codex takes it while the turn works.
+    assert!(
+        timeline
+            .see(1, 40, Screen::Working, start + MINUTE_MS, true)
+            .is_none()
+    );
+    assert!(timeline.see(1, 41, quota, due - MINUTE_MS, true).is_none());
+    let gate = timeline.see(1, 41, quota, due, true).unwrap();
+    assert!(
+        (40..=41).contains(&gate.first_revision),
+        "input before the turn's last working screen took over the notice: floor {}",
+        gate.first_revision
     );
 }
 
@@ -418,12 +445,12 @@ fn a_delivery_failure_is_retryable_only_below_the_input_frontier() {
         SendUnavailable, TerminalSendOutcome, TerminalSendResult,
     };
 
-    assert_eq!(
+    assert!(matches!(
         delivery(Err(WorkerRequestError::NotDelivered(
             WorkerTransportFailure::Closed
         ))),
-        Delivery::Retry
-    );
+        Delivery::Retry(_)
+    ));
     assert_eq!(
         delivery(Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
             WorkerResponseFailure::Disconnected
@@ -435,20 +462,20 @@ fn a_delivery_failure_is_retryable_only_below_the_input_frontier() {
             TerminalSendResult::new(OperationId::from_bytes([4; 16]).unwrap(), outcome).unwrap(),
         ))
     };
-    assert_eq!(
+    assert!(matches!(
         delivery(result(TerminalSendOutcome::Unavailable {
             reason: SendUnavailable::HostUnavailable,
             progress: SendProgress::none(),
             cleanup: SendCleanupStatus::Confirmed,
         })),
-        Delivery::Retry,
-    );
-    assert_eq!(
+        Delivery::Retry(_),
+    ));
+    assert!(matches!(
         delivery(result(TerminalSendOutcome::Rejected {
             reason: SendRejection::ScreenRefused(SendScreenState::PersonInput),
             progress: SendProgress::none(),
             cleanup: SendCleanupStatus::Confirmed,
         })),
-        Delivery::Refused,
-    );
+        Delivery::Refused(_),
+    ));
 }

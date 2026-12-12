@@ -154,13 +154,17 @@ turn may produce a separate notice with the same retry time. A new Host epoch re
 because it owns a different input record.
 
 The [Host screen gate](../../terminal-host/docs/runtime-model.md#screen-gated-input) checks human
-input since the first visible working frame or the first trusted notice. For an initial prompt
-launched with Codex, the gate uses revision zero and requires a terminal with no human input.
+input since the last visible working frame before the notice, or since the first trusted notice
+when a clear composer came before it. Codex takes text typed during a turn as a follow-up, so input
+that a later working frame followed belongs to the turn and does not take over its notice. For an
+initial prompt launched with Codex, the gate uses revision zero and requires a terminal with no
+human input.
 Transient refusals that prove zero queued input can retry from a fresh frame every three seconds
 for up to five minutes from the first sample after the deadline, so a machine that slept through
 the deadline still resumes when it wakes. A human takeover or an outcome that may have queued
 input consumes the notice. On Windows, Right ends the Codex paste burst before Enter submits the
-composer.
+composer. Each notice's arming and the end of its delivery are recorded as `agent-quota-resume` in
+the [diagnostic log](../README.md#diagnostic-log).
 
 ## Program status precedence
 
