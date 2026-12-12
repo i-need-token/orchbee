@@ -979,7 +979,13 @@ fn workspace_snapshot_failures_are_unavailable_without_an_attachment_fallback() 
             // A publication probe may still race the drop; only attachment traffic fails.
             stream.answer_probes();
             let mut rest = Vec::new();
-            stream.read_to_end(&mut rest)?;
+            // Dropping the client with an unread probe reply can reset the socket on Linux.
+            // Check every byte received before either form of close.
+            if let Err(error) = stream.read_to_end(&mut rest)
+                && error.kind() != io::ErrorKind::ConnectionReset
+            {
+                return Err(error);
+            }
             assert!(
                 rest.is_empty(),
                 "snapshot failure must not attach by any selector: {}",
