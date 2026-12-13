@@ -7,7 +7,7 @@ use crate::local_client::{LocalClient, LocalClientOrigin, LocalOperationClock};
 use crate::workbench_state::worktree_launch::{Discovery, WorktreeNotice};
 use orchbee_local_ipc::{AsLocalIo, LocalStream};
 use orchbee_tui::workbench_client::worktree_port::{
-    Action, ConfiguredRoot, Exchange, Job, Reply, WorktreeLane, listing_failure,
+    Action, Exchange, Job, Reply, WorktreeLane, listing_failure,
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, Snapshot, SnapshotReadIntent, WorkbenchRequestId, WorkbenchSnapshotOutcome,
@@ -184,7 +184,6 @@ fn execute(
     wake: &LocalStream,
 ) -> Reply {
     let [first, second, third, fourth, fifth, sixth] = job.requests;
-    let root = job.configured_root;
     match job.action {
         Action::SidebarQuery { episode, source } => {
             let result = sidebar::discover(
@@ -193,7 +192,6 @@ fn execute(
                     addressed: *source,
                     requests: [first, second, third, fourth],
                     expected: None,
-                    configured_root: root,
                 },
                 job.deadline,
                 clock,
@@ -209,7 +207,6 @@ fn execute(
         } => {
             let result = (|| {
                 let client = client.as_mut().ok_or(WorktreeNotice::SourceUnavailable)?;
-                let root = root?;
                 let reply = client
                     .query_worktrees(
                         WorkbenchWorktreeQuery {
@@ -243,7 +240,6 @@ fn execute(
                     source,
                     worker: worker_id,
                     entries,
-                    configured_root: root,
                 })
             })();
             Reply::Query { token, result }
@@ -268,7 +264,6 @@ fn execute(
                         addressed: addressed.addressed.clone(),
                         requests: [first.clone(), second.clone(), third.clone(), fourth.clone()],
                         expected: Some(addressed.source.clone()),
-                        configured_root: root.clone(),
                     },
                     job.deadline,
                     clock,
@@ -278,7 +273,6 @@ fn execute(
                     current.source != addressed.source
                         || current.discovery.source != addressed.discovery.source
                         || current.discovery.worker != addressed.discovery.worker
-                        || current.discovery.configured_root != addressed.discovery.configured_root
                         || plan.removal.as_ref().is_some_and(|target| {
                             crate::workbench_state::worktree_launch::Removal::capture(current)
                                 .as_ref()
@@ -310,7 +304,6 @@ fn execute(
                         .project_snapshot(&fresh)
                         .ok()
                         .is_none_or(|current| current.directory() != plan.origin.cache.directory())
-                        || root.map_err(|_| false)? != plan.discovery.configured_root
                     {
                         return Err(false);
                     }

@@ -14,7 +14,6 @@ pub(super) struct DiscoveryRequest {
     pub(crate) addressed: AddressedWorktreeSource,
     pub(crate) requests: [WorkbenchRequestId; 4],
     pub(crate) expected: Option<WorktreeSource>,
-    pub(crate) configured_root: super::ConfiguredRoot,
 }
 
 /// The Server's `workbench.current-directory` answer for the first Workspace, the read the Web and
@@ -63,7 +62,6 @@ pub(super) fn discover(
         addressed,
         requests,
         expected,
-        configured_root,
     } = input;
     let client = slot.as_mut().ok_or(WorktreeNotice::SourceUnavailable)?;
     let [before, directory, query, after] = requests;
@@ -86,7 +84,6 @@ pub(super) fn discover(
     {
         return Err(WorktreeNotice::SourceChanged);
     }
-    let root = configured_root?;
     let reply = client
         .query_worktrees(
             WorkbenchWorktreeQuery {
@@ -129,7 +126,6 @@ pub(super) fn discover(
             source: found,
             worker: worker_id,
             entries,
-            configured_root: root,
         },
     };
     discovered

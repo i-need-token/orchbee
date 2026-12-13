@@ -29,7 +29,6 @@ fn job(action: Action) -> Job {
         action,
         requests: [id(101), id(102), id(103), id(104), id(105), id(106)],
         deadline: Instant::now() + Duration::from_secs(3),
-        configured_root: Ok(None),
     }
 }
 fn lane(server: &FakeServer) -> Lane {

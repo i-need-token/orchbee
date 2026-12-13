@@ -521,14 +521,13 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.form.baseDefault': 'Repository default or HEAD',
 	'workbench.worktrees.form.baseInvalid': 'Use a valid branch, tag or commit.',
 	'workbench.worktrees.form.options': 'Base and location',
-	'workbench.worktrees.form.directorySettings': 'Change default directory',
+	'workbench.worktrees.form.locationSettings': 'Change default location',
 	'workbench.worktrees.form.custom': 'Custom',
-	'workbench.worktrees.form.path': 'Worktree directory',
+	'workbench.worktrees.form.path': 'Location',
 	'workbench.worktrees.form.pathDefault': 'Absolute path for this worktree only',
-	'workbench.worktrees.form.pathHelp':
-		'By default, worktrees go beside the repository in repo-worktrees/branch.',
-	'workbench.worktrees.form.pathConfigured':
-		'The default is {root}{separator}repo{separator}branch.',
+	'workbench.worktrees.form.location': 'Location: {path}',
+	'workbench.worktrees.form.locationUnavailable':
+		"This repository can't use the worktree location. Change it in Settings.",
 	'workbench.worktrees.form.pathInvalid':
 		'Enter the full absolute path to the new folder (up to 4096 bytes).',
 	'workbench.worktrees.form.tooLong': 'Use at most 1024 bytes.',
@@ -559,8 +558,6 @@ export const enUSWorkbenchMessages = {
 		'Git no longer lists this checkout as a worktree.',
 	'workbench.worktrees.failure.closeIncomplete':
 		"Couldn't close every terminal. Check pinned Tabs and Tab groups.",
-	'workbench.worktrees.failure.configurationUnavailable':
-		"Couldn't read the worktree configuration. Run orchbee config check.",
 	'workbench.worktrees.failure.denied': 'This window may not change worktrees.',
 	'workbench.worktrees.failure.directoryInUse':
 		'The checkout directory is in use or cannot be deleted. Close programs using it.',

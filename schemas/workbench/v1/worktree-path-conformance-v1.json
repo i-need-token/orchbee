@@ -1,0 +1,272 @@
+{
+	"contractVersion": 1,
+	"defaultPattern": "../{repo}-worktrees/{branch}",
+	"validPatterns": [
+		"../{repo}-worktrees/{branch}",
+		"~/worktrees/{repo}/{branch}",
+		".worktrees/{branch}",
+		"D:\\worktrees\\{repo}.{branch}",
+		"/srv/trees/{branch}/{branch}"
+	],
+	"invalidPatterns": [
+		{
+			"pattern": "",
+			"reason": "invalid-path"
+		},
+		{
+			"pattern": "   ",
+			"reason": "invalid-path"
+		},
+		{
+			"pattern": "trees/\u0007{branch}",
+			"reason": "invalid-path"
+		},
+		{
+			"pattern": "~/worktrees/{repo}",
+			"reason": "missing-branch"
+		},
+		{
+			"pattern": "~/{user}/{branch}",
+			"reason": "unknown-variable"
+		},
+		{
+			"pattern": "~/{Branch}",
+			"reason": "unknown-variable"
+		},
+		{
+			"pattern": "~/{branch",
+			"reason": "unknown-variable"
+		},
+		{
+			"pattern": "~/branch}/{branch}",
+			"reason": "unknown-variable"
+		},
+		{
+			"pattern": "~/{{branch}}",
+			"reason": "unknown-variable"
+		}
+	],
+	"folderNames": [
+		{
+			"branch": "feature/login",
+			"folder": "feature-login"
+		},
+		{
+			"branch": "Feature/Login_Page",
+			"folder": "Feature-Login_Page"
+		},
+		{
+			"branch": "release/1.2",
+			"folder": "release-1.2"
+		},
+		{
+			"branch": "功能/登录",
+			"folder": "功能-登录"
+		},
+		{
+			"branch": "fix: a  b",
+			"folder": "fix-a-b"
+		},
+		{
+			"branch": "--edge--",
+			"folder": "edge"
+		},
+		{
+			"branch": ".dotted.",
+			"folder": "dotted"
+		},
+		{
+			"branch": "a//b",
+			"folder": "a-b"
+		},
+		{
+			"branch": "///",
+			"folder": "worktree"
+		},
+		{
+			"branch": "worktree/0123456789abcdef",
+			"folder": "worktree-0123456789abcdef"
+		}
+	],
+	"resolutions": [
+		{
+			"pattern": "../{repo}-worktrees/{branch}",
+			"repositoryRoot": "/home/me/code/app",
+			"branch": "feature/login",
+			"path": "/home/me/code/app-worktrees/feature-login"
+		},
+		{
+			"pattern": "../{repo}-worktrees/{branch}",
+			"repositoryRoot": "C:/Users/me/code/app",
+			"branch": "fix/x",
+			"path": "C:/Users/me/code/app-worktrees/fix-x"
+		},
+		{
+			"pattern": "..\\{repo}-worktrees\\{branch}",
+			"repositoryRoot": "C:\\code\\app\\",
+			"branch": "fix/x",
+			"path": "C:\\code\\app-worktrees\\fix-x"
+		},
+		{
+			"pattern": ".worktrees/{branch}",
+			"repositoryRoot": "/srv/app",
+			"branch": "b",
+			"path": "/srv/app/.worktrees/b"
+		},
+		{
+			"pattern": "./trees/./{branch}/",
+			"repositoryRoot": "/srv/app/",
+			"branch": "b",
+			"path": "/srv/app/trees/b"
+		},
+		{
+			"pattern": "D:\\worktrees\\{repo}\\{branch}",
+			"repositoryRoot": "C:/code/app",
+			"branch": "b",
+			"path": "D:\\worktrees\\app\\b"
+		},
+		{
+			"pattern": "d:/worktrees/{repo}.{branch}",
+			"repositoryRoot": "C:\\code\\app",
+			"branch": "b",
+			"path": "d:/worktrees/app.b"
+		},
+		{
+			"pattern": "/srv/trees/{repo}/{branch}",
+			"repositoryRoot": "/home/me/app",
+			"branch": "b",
+			"path": "/srv/trees/app/b"
+		},
+		{
+			"pattern": "../../{branch}",
+			"repositoryRoot": "/a/b",
+			"branch": "x",
+			"path": "/x"
+		},
+		{
+			"pattern": "{repo}/{branch}",
+			"repositoryRoot": "/",
+			"branch": "x",
+			"path": "/repository/x"
+		},
+		{
+			"pattern": "{repo}/{branch}",
+			"repositoryRoot": "C:/",
+			"branch": "x",
+			"path": "C:/repository/x"
+		},
+		{
+			"pattern": "\\\\?\\D:\\trees\\{branch}",
+			"repositoryRoot": "C:/code/app",
+			"branch": "a/b",
+			"path": "\\\\?\\D:\\trees\\a-b"
+		},
+		{
+			"pattern": "../{repo}-worktrees/{branch}",
+			"repositoryRoot": "\\\\?\\C:\\code\\app",
+			"branch": "b",
+			"path": "\\\\?\\C:\\code\\app-worktrees\\b"
+		}
+	],
+	"unresolvable": [
+		{
+			"pattern": "../../../{branch}",
+			"repositoryRoot": "/a/b",
+			"branch": "x"
+		},
+		{
+			"pattern": "~/worktrees/{branch}",
+			"repositoryRoot": "/a",
+			"branch": "x"
+		},
+		{
+			"pattern": "/srv/{branch}",
+			"repositoryRoot": "C:/code/app",
+			"branch": "x"
+		},
+		{
+			"pattern": "\\trees\\{branch}",
+			"repositoryRoot": "C:/code/app",
+			"branch": "x"
+		},
+		{
+			"pattern": "C:trees\\{branch}",
+			"repositoryRoot": "C:/code/app",
+			"branch": "x"
+		},
+		{
+			"pattern": "C:\\trees\\{branch}",
+			"repositoryRoot": "/home/me/app",
+			"branch": "x"
+		}
+	],
+	"directories": [
+		{
+			"folder": "~/worktrees",
+			"settingsFile": null,
+			"pattern": "~/worktrees/{repo}/{branch}"
+		},
+		{
+			"folder": "C:\\trees\\",
+			"settingsFile": null,
+			"pattern": "C:\\trees\\{repo}\\{branch}"
+		},
+		{
+			"folder": "/srv/trees",
+			"settingsFile": null,
+			"pattern": "/srv/trees/{repo}/{branch}"
+		},
+		{
+			"folder": "trees",
+			"settingsFile": "C:\\Users\\me\\.orchbee\\config.toml",
+			"pattern": "C:\\Users\\me\\.orchbee\\trees\\{repo}\\{branch}"
+		},
+		{
+			"folder": "../trees",
+			"settingsFile": "/home/me/.orchbee/config.toml",
+			"pattern": "/home/me/.orchbee/../trees/{repo}/{branch}"
+		},
+		{
+			"folder": "trees",
+			"settingsFile": null,
+			"pattern": null
+		},
+		{
+			"folder": "C:/{x}",
+			"settingsFile": null,
+			"pattern": null
+		}
+	],
+	"examples": [
+		{
+			"pattern": "../{repo}-worktrees/{branch}",
+			"repositoryRoot": "C:\\code\\my-app",
+			"branch": "feature/login",
+			"example": "C:\\code\\my-app-worktrees\\feature-login"
+		},
+		{
+			"pattern": "~/worktrees/{repo}/{branch}",
+			"repositoryRoot": "/home/me/code/my-app",
+			"branch": "feature/login",
+			"example": "~/worktrees/my-app/feature-login"
+		},
+		{
+			"pattern": "/{branch}/../..",
+			"repositoryRoot": "/srv/app",
+			"branch": "b",
+			"example": null
+		},
+		{
+			"pattern": "../{repo}-worktrees/{branch}",
+			"repositoryRoot": "C:/Users/me/code/app",
+			"branch": null,
+			"example": "C:/Users/me/code/app-worktrees/{branch}"
+		},
+		{
+			"pattern": "~/worktrees/{repo}/{branch}",
+			"repositoryRoot": "C:\\code\\my-app",
+			"branch": null,
+			"example": "~/worktrees/my-app/{branch}"
+		}
+	]
+}

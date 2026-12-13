@@ -4,7 +4,7 @@ use crate::peer_support as support;
 use orchbee_local_ipc::{LocalListener, LocalStream};
 use orchbee_workbench_protocol::*;
 use serde_json::{Value, json};
-use support::{Fixture, activating_peer, assert_closed, configuration_reply, peer_for, validate};
+use support::{Fixture, assert_closed, configuration_reply, peer_for, validate};
 
 #[test]
 fn channel_show_uses_the_effective_channel_and_preserves_warning_input() {
@@ -449,15 +449,15 @@ fn config_check_reports_the_actual_file_without_creating_it() {
     assert_eq!(check["status"], "pass");
     assert_eq!(check["details"]["newCwd"], "home");
     assert_eq!(
-        std::path::Path::new(check["details"]["worktreeDirectory"].as_str().unwrap()),
-        fixture.0.join(r"appdata\trees")
+        std::path::Path::new(check["details"]["worktreesPath"].as_str().unwrap()),
+        fixture.0.join(r"appdata\trees\{repo}\{branch}")
     );
     std::fs::write(&config, "[worktrees]\ndirectory=3").unwrap();
     let doc = config_check_document(&fixture);
     assert_warning_diagnostic(&doc, "worktrees.directory", "wrong-type", "defaulted");
     assert_eq!(
-        doc["result"]["checks"][5]["details"]["worktreeDirectory"],
-        Value::Null
+        doc["result"]["checks"][5]["details"]["worktreesPath"],
+        "../{repo}-worktrees/{branch}"
     );
 }
 
@@ -519,7 +519,7 @@ fn workspace_tab_and_panel_creation_apply_the_session_cwd_and_allow_override() {
             move |mut stream| {
                 snapshot(&mut stream, true);
                 if expected == "C:/configured" {
-                    configuration_reply(&mut stream, "C:/configured", None);
+                    configuration_reply(&mut stream, "C:/configured");
                 }
                 let WorkbenchRequest::Command(request) =
                     read_workbench_request(&mut stream).unwrap()
@@ -558,143 +558,6 @@ fn workspace_tab_and_panel_creation_apply_the_session_cwd_and_allow_override() {
             String::from_utf8_lossy(&output.stderr)
         );
         assert_eq!(output.status.code(), Some(3));
-    }
-}
-
-#[test]
-fn configured_checkout_query_precedes_setup_and_explicit_path_skips_it() {
-    for mode in ["configured", "generated", "explicit", "query-failed"] {
-        let fixture = Fixture::new();
-        let config = fixture.0.join("config.toml");
-        std::fs::write(&config, "[worktrees]\ndirectory='C:/file-only'").unwrap();
-        let rendezvous = fixture.rendezvous();
-        let handler = activating_peer(
-            &fixture,
-            LocalListener::bind(rendezvous.client_socket_path()).unwrap(),
-            move |mut stream| {
-                snapshot(&mut stream, mode != "query-failed");
-                if mode != "explicit" {
-                    configuration_reply(&mut stream, "follow", Some("C:/configured"));
-                    let WorkbenchRequest::WorktreeQuery(request) =
-                        read_workbench_request(&mut stream).unwrap()
-                    else {
-                        panic!("repository query before any Project/Git mutation");
-                    };
-                    assert_eq!(
-                        json!(request.source),
-                        json!({"kind":"directory","path":"C:/repo"})
-                    );
-                    assert!(request.trust_repository);
-                    let outcome = if mode == "query-failed" {
-                        json!({"kind":"failed","reason":{"kind":"not-found"}})
-                    } else {
-                        json!({"kind":"found","sessionId":id(2),"workbenchRevision":"12","workerId":id(9),"source":{"requestedPath":"C:/repo","repositoryRoot":"C:/repo","commonDirectory":"C:/repo/.git","checkoutPath":"C:/repo","workspaceId":null},"entries":[{"checkout":{"worktreePath":"C:/repo","head":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","branch":"refs/heads/main","bare":false,"detached":false,"locked":false,"prunable":false},"linked":false,"workspaces":[]}]})
-                    };
-                    write_workbench_response(
-                        &mut stream,
-                        &WorkbenchResponse::WorktreeQuery(WorkbenchWorktreeQueryResult {
-                            protocol_version: ProtocolVersion,
-                            request_id: request.request_id,
-                            outcome: serde_json::from_value(outcome).unwrap(),
-                        }),
-                    )
-                    .unwrap();
-                    if mode == "query-failed" {
-                        assert_closed(&mut stream);
-                        return;
-                    }
-                }
-                let WorkbenchRequest::WorktreeOperation(request) =
-                    read_workbench_request(&mut stream).unwrap()
-                else {
-                    panic!("single worktree operation");
-                };
-                let WorkbenchWorktreeAction::Start {
-                    operation_id,
-                    intent,
-                    ..
-                } = request.action
-                else {
-                    panic!("Start");
-                };
-                let WorktreeIntent::Create {
-                    path: Some(path),
-                    branch: Some(branch),
-                    ..
-                } = intent
-                else {
-                    panic!("fixed path and branch");
-                };
-                let expected = match mode {
-                    "explicit" => "C:/explicit".to_owned(),
-                    "generated" => format!("C:/configured/repo/worktree-{operation_id}"),
-                    _ => "C:/configured/repo/feature-one".to_owned(),
-                };
-                assert_eq!(
-                    std::path::Path::new(path.as_str()),
-                    std::path::Path::new(&expected)
-                );
-                assert_eq!(
-                    branch.as_str(),
-                    if mode == "generated" {
-                        format!("worktree/{operation_id}")
-                    } else {
-                        "Feature/One".to_owned()
-                    }
-                );
-                write_workbench_response(
-                    &mut stream,
-                    &WorkbenchResponse::WorktreeOperation(WorkbenchWorktreeResult {
-                        protocol_version: ProtocolVersion,
-                        request_id: request.request_id,
-                        operation_id,
-                        outcome: WorkbenchWorktreeOutcome::Unavailable {
-                            reason: WorktreeAdmissionFailure::Busy,
-                        },
-                    }),
-                )
-                .unwrap();
-                assert_closed(&mut stream);
-            },
-        );
-        let mut args = vec![
-            "worktree",
-            "create",
-            "--cwd=C:/repo",
-            "--trust-repository",
-            "--format=json",
-        ];
-        if mode != "generated" {
-            args.push("--branch=Feature/One");
-        }
-        if mode == "explicit" {
-            args.push("--path=C:/explicit");
-        }
-        let output = fixture.run_with_env(
-            &args,
-            None,
-            None,
-            &[("ORCHBEE_CONFIG_FILE", config.as_os_str())],
-        );
-        assert!(
-            handler.join().is_ok(),
-            "{} {}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let doc = document(output);
-        if mode == "query-failed" {
-            validate(
-                &doc,
-                include_str!("../src/cli/schemas/orchbee.cli.failure.configuration.json"),
-            );
-            assert_eq!(doc["failure"]["details"]["reason"], "source-query-failed");
-        } else {
-            validate(
-                &doc,
-                include_str!("../src/cli/schemas/orchbee.worktree.operation.json"),
-            );
-        }
     }
 }
 

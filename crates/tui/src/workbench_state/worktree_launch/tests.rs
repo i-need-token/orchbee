@@ -1,6 +1,5 @@
 use super::test_support::{
-    canonical, confirm, discovery, fixture, fixture_starting, fixture_with_discovery, path,
-    request, sidebar_fixture,
+    canonical, confirm, discovery, fixture, fixture_starting, path, request, sidebar_fixture,
 };
 use super::*;
 use crate::localization::Locale;
@@ -579,49 +578,6 @@ fn an_expired_read_keeps_the_known_opened_workspace_receipt() {
     ));
     assert_eq!(l.notice(), WorktreeNotice::Unknown);
     assert_eq!(l.view().unwrap().workspace(), Some(workspace.as_str()));
-}
-
-#[test]
-fn configured_worktree_create_consumes_canonical_worker_receipt_not_operand_spelling() {
-    for root in [
-        r"C:\trees",
-        r"\\?\C:\trees",
-        "c:/Trees/",
-        "C:/trees/../trees",
-    ] {
-        let mut listing = discovery();
-        listing.configured_root = Some(path(root));
-        let (mut l, origin) = fixture_with_discovery(1, WorktreeMode::Create, listing);
-        edit(&mut l, WorktreeEdit::Append("feature/one"));
-        let plan = confirm(&mut l, &origin).unwrap();
-        assert!(matches!(
-            &plan.intent,
-            WorktreeIntent::Create { path: Some(_), .. }
-        ));
-        let opened = WorkbenchWorktreeOutcome::Available {
-            project_id: plan.project.clone(),
-            attempt: 1,
-            status: Box::new(WorktreeOperationStatus::Opened {
-                checkout: WorktreeCheckoutFacts {
-                    repository_root: path("C:/repo"),
-                    common_directory: path("C:/repo/.git"),
-                    path: path("C:/trees/repo/feature-one"),
-                    branch: Some(WorktreeReference::parse("feature/one").unwrap()),
-                    dirty: false,
-                },
-                workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!(
-                    "{:032x}",
-                    80
-                ))
-                .unwrap(),
-                reused: false,
-                terminal_outcome: None,
-            }),
-        };
-        assert!(l.start_settled(&plan.operation_id, Ok(opened)), "{root}");
-        assert_eq!(l.notice(), WorktreeNotice::Opened, "{root}");
-        assert!(l.operation().unwrap().focus_allowed, "{root}");
-    }
 }
 
 #[test]

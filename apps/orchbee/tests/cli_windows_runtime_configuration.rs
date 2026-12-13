@@ -58,7 +58,7 @@ fn reload_rejections_and_lost_reply_have_closed_typed_receipts_without_replay() 
                     "{hostname}: {workspace}"
                 }
                 .into(),
-                worktrees_directory: None,
+                worktrees_path: orchbee_workbench_protocol::DEFAULT_WORKTREE_PATH.into(),
                 new_cwd: "follow".into(),
             };
             let outcome = match case {
@@ -200,7 +200,7 @@ fn public_configuration_requires_complete_current_snapshots() {
                 "outcome":{"kind":"current","snapshot":{"revision":"0","keysProfile":"[keys]",
                     "windowTitle":"{tab}","notificationProfile":"[notifications]",
                     "agentSidebarProfile":"{}","spacesSidebarProfile":"{}",
-                    "worktreesDirectory":null,"newCwd":"follow",
+                    "worktreesPath":"../{repo}-worktrees/{branch}","newCwd":"follow",
                     "diagnostics":{"items":[{"field":"keys.help","reason":"invalid-keybinding","disposition":"disabled"}],"omittedCount":0}}}}}
     });
     assert!(validator.is_valid(&document));
@@ -209,7 +209,7 @@ fn public_configuration_requires_complete_current_snapshots() {
         "notificationProfile",
         "agentSidebarProfile",
         "spacesSidebarProfile",
-        "worktreesDirectory",
+        "worktreesPath",
         "newCwd",
         "diagnostics",
     ] {

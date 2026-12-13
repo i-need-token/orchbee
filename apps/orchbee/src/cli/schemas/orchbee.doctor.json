@@ -1066,7 +1066,7 @@
 									"path",
 									"exists",
 									"newCwd",
-									"worktreeDirectory",
+									"worktreesPath",
 									"keyPrefix",
 									"keyOverrides",
 									"windowTitle",
@@ -1097,8 +1097,8 @@
 										"minLength": 1,
 										"maxLength": 4096
 									},
-									"worktreeDirectory": {
-										"type": ["string", "null"],
+									"worktreesPath": {
+										"type": "string",
 										"minLength": 1,
 										"maxLength": 4096
 									},

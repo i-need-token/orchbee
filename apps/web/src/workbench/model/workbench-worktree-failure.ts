@@ -14,7 +14,6 @@ const WORKTREE_FAILURE_DESCRIPTORS: Readonly<
 	'checkout-in-use': workbenchMessages.worktreeFailureCheckoutInUse,
 	'checkout-not-found': workbenchMessages.worktreeFailureCheckoutNotFound,
 	'close-incomplete': workbenchMessages.worktreeFailureCloseIncomplete,
-	'configuration-unavailable': workbenchMessages.worktreeFailureConfigurationUnavailable,
 	denied: workbenchMessages.worktreeFailureDenied,
 	'directory-in-use': workbenchMessages.worktreeFailureDirectoryInUse,
 	dirty: workbenchMessages.worktreeFailureDirty,
@@ -35,7 +34,6 @@ const WORKTREE_FAILURE_DESCRIPTORS: Readonly<
 const WORKTREE_COMMAND_FAILURES: ReadonlySet<WorkbenchWorktreeFailureCause> = new Set([
 	'launch-request-too-large',
 	'checkout-not-found',
-	'configuration-unavailable',
 	'denied',
 	'internal',
 	'listing-unavailable',

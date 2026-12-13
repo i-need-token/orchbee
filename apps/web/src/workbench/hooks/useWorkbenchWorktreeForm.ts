@@ -15,6 +15,8 @@ export interface WorkbenchWorktreeFormModel {
 	readonly finalFocus: () => HTMLElement | null;
 	/** Changes with each request, so a new form starts from its own prefill. */
 	readonly key: number;
+	/** The repository's main checkout, once Git reports it, for the location line. */
+	readonly repositoryRoot: string | null;
 	/** Cancel, Escape, the close button and the backdrop: nothing is created. */
 	readonly onCancel: () => void;
 	readonly onSubmit: (answer: WorkbenchWorktreeFormAnswer) => void;
@@ -41,9 +43,11 @@ export function useWorkbenchWorktreeForm({
 	readonly form: WorkbenchWorktreeFormModel | undefined;
 	readonly request: WorkbenchWorktreeFormRequest;
 } {
-	const [shown, setShown] = React.useState<{ readonly branch: string; readonly id: number } | null>(
-		null,
-	);
+	const [shown, setShown] = React.useState<{
+		readonly branch: string;
+		readonly id: number;
+		readonly repositoryRoot: string | null;
+	} | null>(null);
 	const pending = React.useRef<Pending | null>(null);
 	const sequence = React.useRef(0);
 	const returnFocus = React.useRef<HTMLElement | null>(null);
@@ -90,7 +94,13 @@ export function useWorkbenchWorktreeForm({
 						resolve(answer);
 					},
 				};
-				setShown({ branch: prefill.branch, id });
+				setShown({ branch: prefill.branch, id, repositoryRoot: null });
+				// The form opens at once; its location fills in when Git answers.
+				void prefill.repository.then(
+					(repositoryRoot) =>
+						setShown((current) => (current?.id === id ? { ...current, repositoryRoot } : current)),
+					() => undefined,
+				);
 			}),
 	);
 	const finalFocus = useMemoizedFn((): HTMLElement | null => {
@@ -109,6 +119,7 @@ export function useWorkbenchWorktreeForm({
 						branch: shown.branch,
 						finalFocus,
 						key: shown.id,
+						repositoryRoot: shown.repositoryRoot,
 						onCancel: () => finish(shown.id, null),
 						onSubmit: (answer) => finish(shown.id, answer),
 					},

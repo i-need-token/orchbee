@@ -4,6 +4,7 @@ import {
 	type AgentYoloProvider,
 	type WorkbenchAgentStartProvider,
 } from './agent-launch-settings';
+import { worktreePathPatternRefusal } from './worktree-path-pattern';
 
 /**
  * The settings registry's key table, mirrored from `schemas/workbench/v1/setting-keys-v1.json`,
@@ -431,6 +432,19 @@ export const SETTING_KEY_TABLE = {
 			page: true,
 		},
 		{
+			path: 'worktrees.path',
+			type: 'text',
+			maximumBytes: 4096,
+			default: '../{repo}-worktrees/{branch}',
+			scope: 'server',
+			owner: 'session',
+			clients: 'both',
+			effect: 'immediate',
+			category: 'worktrees',
+			group: 'location',
+			page: true,
+		},
+		{
 			path: 'worktrees.directory',
 			type: 'path',
 			default: null,
@@ -438,9 +452,9 @@ export const SETTING_KEY_TABLE = {
 			owner: 'session',
 			clients: 'both',
 			effect: 'immediate',
-			category: 'terminal',
-			group: 'panels',
-			page: true,
+			category: 'worktrees',
+			group: 'location',
+			page: false,
 		},
 		{
 			path: 'worktrees.repositories',
@@ -452,8 +466,8 @@ export const SETTING_KEY_TABLE = {
 			owner: 'session',
 			clients: 'both',
 			effect: 'immediate',
-			category: 'terminal',
-			group: 'panels',
+			category: 'worktrees',
+			group: 'repositories',
 			page: false,
 		},
 		{
@@ -464,8 +478,8 @@ export const SETTING_KEY_TABLE = {
 			owner: 'session',
 			clients: 'both',
 			effect: 'immediate',
-			category: 'terminal',
-			group: 'panels',
+			category: 'worktrees',
+			group: 'repositories',
 			page: false,
 		},
 		{
@@ -477,8 +491,8 @@ export const SETTING_KEY_TABLE = {
 			owner: 'session',
 			clients: 'both',
 			effect: 'immediate',
-			category: 'terminal',
-			group: 'panels',
+			category: 'worktrees',
+			group: 'repositories',
 			page: false,
 		},
 		{
@@ -491,8 +505,8 @@ export const SETTING_KEY_TABLE = {
 			owner: 'session',
 			clients: 'both',
 			effect: 'immediate',
-			category: 'terminal',
-			group: 'panels',
+			category: 'worktrees',
+			group: 'repositories',
 			page: false,
 		},
 		{
@@ -1161,6 +1175,7 @@ function isSettingValue<Key extends SettingKey>(
 			return text(value, definition.maximumBytes) && THEME_ID.test(value);
 		case 'text':
 			if (!text(value, definition.maximumBytes)) return false;
+			if (key === 'worktrees.path') return worktreePathPatternRefusal(value) === null;
 			return (
 				key !== 'agents.quota_resume.prompt' ||
 				(/\P{White_Space}/u.test(value) &&

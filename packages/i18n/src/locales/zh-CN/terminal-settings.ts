@@ -106,6 +106,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.categories.appearance': '外观',
 	'terminal.settings.page.categories.themes': '主题',
 	'terminal.settings.page.categories.terminal': '终端',
+	'terminal.settings.page.categories.worktrees': '工作树',
 	'terminal.settings.page.categories.fileBar': '文件栏',
 	'terminal.settings.page.categories.notifications': '通知',
 	'terminal.settings.page.categories.keyboard': '快捷键',
@@ -187,13 +188,19 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.about.updates.unavailableSession':
 		'会话更新后可用。也可以从 orchbee.com 下载安装最新版本——运行中的终端和 Agent 不会中断。',
 	'terminal.settings.page.about.updates.unavailableInstallation': '此安装不支持检查更新。',
-	'terminal.settings.page.groups.worktrees': 'Git 工作树',
-	'terminal.settings.page.worktrees.directory.label': '工作树默认目录',
-	'terminal.settings.page.worktrees.directory.aliases':
-		'worktrees.directory, worktree, 工作树, 起始目录, 根目录, 文件夹',
-	'terminal.settings.page.worktrees.directory.description':
-		'在这里按仓库名分目录存放工作树。留空则在仓库同级创建工作树。',
-	'terminal.settings.page.worktrees.directory.placeholder': '仓库同级目录',
+	'terminal.settings.page.groups.worktreeLocation': '位置',
+	'terminal.settings.page.worktrees.path.label': '工作树位置',
+	'terminal.settings.page.worktrees.path.aliases':
+		'worktrees.path, worktrees.directory, worktree, 工作树, 目录, 文件夹, 路径, 规则',
+	'terminal.settings.page.worktrees.path.description':
+		'用 {repo} 表示仓库文件夹的名称，{branch} 表示分支。相对路径从仓库所在文件夹开始，~ 表示主文件夹。',
+	'terminal.settings.page.worktrees.path.example': '示例：{repository} 的 {branch} 分支',
+	'terminal.settings.page.worktrees.path.unresolvable': '这台电脑上的仓库用不了这个位置。',
+	'terminal.settings.page.worktrees.path.invalid':
+		'请使用不超过 4096 字节、不含控制字符的文件夹路径。',
+	'terminal.settings.page.worktrees.path.unknownVariable': '花括号里只能写 {repo} 或 {branch}。',
+	'terminal.settings.page.worktrees.path.missingBranch':
+		'请包含 {branch}，让每个工作树有自己的文件夹。',
 	'terminal.settings.page.updating': '正在更新设置…',
 	'terminal.settings.page.groups.afterRestart': '重启之后',
 	'terminal.settings.page.groups.appAppearance': '应用外观',

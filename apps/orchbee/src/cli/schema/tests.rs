@@ -560,7 +560,7 @@ fn configuration_admits_bounded_warnings_and_requires_current_fields() {
         "path": null,
         "exists": false,
         "newCwd": "follow",
-        "worktreeDirectory": null,
+        "worktreesPath": "../{repo}-worktrees/{branch}",
         "keyPrefix": "Ctrl+B",
         "keyOverrides": 0,
         "windowTitle": "{hostname}: {workspace}",

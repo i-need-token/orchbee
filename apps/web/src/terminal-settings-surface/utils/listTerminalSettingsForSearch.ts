@@ -7,7 +7,7 @@ import {
 	type SettingValues,
 } from '@orchbee/workbench-client-protocol';
 
-import { readSetting } from '../../user-settings';
+import { readSetting, readWorktreePath } from '../../user-settings';
 import { COLOR_THEME_NAME_MESSAGES } from '../constants/color-theme-names';
 import {
 	FILE_BAR_EXPLORER_SWITCHES,
@@ -97,6 +97,7 @@ export function listTerminalSettingsForSearch({
 	};
 	const onPage = (key: SettingKey, row: SearchRow): readonly SearchRow[] =>
 		isSettingOnPage(key) ? [row] : [];
+	const worktreePath = readWorktreePath(settings);
 	const fontFamily = read('terminal.font_family');
 	const custom = read('appearance.terminal_colors') === 'custom';
 	// The quota rows show only while the Server publishes their keys, as an older one does not.
@@ -142,13 +143,13 @@ export function listTerminalSettingsForSearch({
 					] as const,
 				]),
 		[entries.restoreTerminals, toggle('terminal.restore_after_restart')],
-		...(settings !== null && Object.hasOwn(settings.values, 'worktrees.directory')
-			? onPage('worktrees.directory', [
-					entries.worktreeDirectory,
-					null,
-					messages.pageGroupWorktrees,
-				])
-			: []),
+		...(worktreePath === null
+			? []
+			: onPage('worktrees.path', [
+					entries.worktreePath,
+					{ text: worktreePath },
+					messages.pageGroupWorktreeLocation,
+				])),
 		...onPage('appearance.file_bar.position', [
 			entries.fileBarPosition,
 			choice('appearance.file_bar.position'),

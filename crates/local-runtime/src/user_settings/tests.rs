@@ -377,10 +377,30 @@ fn paths_keep_file_parent_home_and_literal_operand_semantics() {
         Path::new(settings.cwd.as_ref().unwrap().1.as_ref().unwrap()),
         Path::new(parent_sibling)
     );
-    assert_eq!(
-        Path::new(settings.worktree_root.as_ref().unwrap()),
-        Path::new(home_child)
+    let separator = if cfg!(windows) { '\\' } else { '/' };
+    let under_directory = format!("{home_child}{separator}{{repo}}{separator}{{branch}}");
+    assert_eq!(settings.worktree_destination.as_str(), under_directory);
+    // `worktrees.path` decides over the earlier key; only a leading `~` resolves on load.
+    let settings = parse(
+        "[worktrees]\ndirectory = '~/worktrees'\npath = '~/trees/{branch}'",
+        Path::new(file),
+        &|key| (key == home_variable).then(|| home.into()),
     );
+    assert_eq!(settings.worktree_path.as_str(), "~/trees/{branch}");
+    assert_eq!(
+        settings.worktree_destination.as_str(),
+        format!("{home}{separator}trees{separator}{{branch}}")
+    );
+    // A refused pattern is reported and the earlier key's folder stays in force.
+    let settings = parse(
+        "[worktrees]\ndirectory = '~/worktrees'\npath = 'trees/{user}/{branch}'",
+        Path::new(file),
+        &|key| (key == home_variable).then(|| home.into()),
+    );
+    assert_eq!(settings.worktree_destination.as_str(), under_directory);
+    assert!(settings.diagnostics.items().iter().any(|diagnostic| {
+        diagnostic.field == "worktrees.path" && diagnostic.reason == "unknown-variable"
+    }));
     for (value, policy) in [
         ("", DirectoryPolicy::Follow),
         ("follow", DirectoryPolicy::Follow),
@@ -659,7 +679,7 @@ fn printed_default_configuration_roundtrips_without_freezing_action_defaults() {
     assert_eq!(admitted.window_title, defaults.window_title);
     assert_eq!(admitted.update_channel, defaults.update_channel);
     assert_eq!(admitted.cwd, None);
-    assert_eq!(admitted.worktree_root, None);
+    assert_eq!(admitted.worktree_path, defaults.worktree_path);
     assert_eq!(admitted.path, Some(PathBuf::from(r"C:\config.toml")));
     assert!(admitted.exists);
     assert!(!admitted.location.explicit);

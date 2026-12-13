@@ -44,7 +44,7 @@ const configurationResult = (notificationProfile: string) => ({
 			notificationProfile,
 			agentSidebarProfile: '{}',
 			spacesSidebarProfile: '{}',
-			worktreesDirectory: null,
+			worktreesPath: '../{repo}-worktrees/{branch}',
 			newCwd: 'follow',
 		},
 	},
@@ -81,7 +81,7 @@ describe('Session configuration publication', () => {
 			notificationProfile: '[ui.toast]',
 			agentSidebarProfile: profile('agent'),
 			spacesSidebarProfile: profile('workspace'),
-			worktreesDirectory: null,
+			worktreesPath: '../{repo}-worktrees/{branch}',
 			newCwd: 'follow',
 		};
 		const document = {
@@ -113,7 +113,7 @@ describe('Session configuration publication', () => {
 						notificationProfile: '[ui.toast]',
 						agentSidebarProfile: '{}',
 						spacesSidebarProfile: '{}',
-						worktreesDirectory: null,
+						worktreesPath: '../{repo}-worktrees/{branch}',
 						newCwd: 'follow',
 					},
 				},

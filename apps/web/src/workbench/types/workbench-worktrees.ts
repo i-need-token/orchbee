@@ -56,7 +56,6 @@ export type WorkbenchWorktreeFailureCause =
 	| 'checkout-in-use'
 	| 'checkout-not-found'
 	| 'close-incomplete'
-	| 'configuration-unavailable'
 	| 'denied'
 	| 'directory-in-use'
 	| 'dirty'
@@ -101,7 +100,7 @@ export type WorkbenchWorktreeCommand =
 			/** The Workspace's name; without it the Server names the Workspace after the branch. */
 			readonly label?: string | undefined;
 			readonly panel?: WorkbenchPanelTerminal;
-			/** The new checkout's exact path. An omitted path follows the Session's configuration. */
+			/** The new checkout's exact path. An omitted path follows the Session's `worktrees.path`. */
 			readonly path?: string;
 			readonly workspaceId: string;
 	  }
@@ -148,6 +147,15 @@ export interface WorkbenchWorktrees {
 		panel?: WorkbenchPanelTerminal,
 		directory?: string,
 	): Promise<WorkbenchWorktreeDiscoveryResult>;
+	/**
+	 * The folder of the repository's main checkout where a creation from this source reads Git, for
+	 * the New Worktree form's location; null when Git cannot say. Commands do not act on it.
+	 */
+	locate(
+		workspaceId: string,
+		panel?: WorkbenchPanelTerminal,
+		directory?: string,
+	): Promise<string | null>;
 	/** Reports the repository Git identifies for a creation or opening, then settles with the operation. */
 	run(
 		command: WorkbenchWorktreeCommand,

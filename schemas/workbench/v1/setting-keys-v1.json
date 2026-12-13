@@ -417,6 +417,19 @@
 			"page": true
 		},
 		{
+			"path": "worktrees.path",
+			"type": "text",
+			"maximumBytes": 4096,
+			"default": "../{repo}-worktrees/{branch}",
+			"scope": "server",
+			"owner": "session",
+			"clients": "both",
+			"effect": "immediate",
+			"category": "worktrees",
+			"group": "location",
+			"page": true
+		},
+		{
 			"path": "worktrees.directory",
 			"type": "path",
 			"default": null,
@@ -424,9 +437,9 @@
 			"owner": "session",
 			"clients": "both",
 			"effect": "immediate",
-			"category": "terminal",
-			"group": "panels",
-			"page": true
+			"category": "worktrees",
+			"group": "location",
+			"page": false
 		},
 		{
 			"path": "worktrees.repositories",
@@ -438,8 +451,8 @@
 			"owner": "session",
 			"clients": "both",
 			"effect": "immediate",
-			"category": "terminal",
-			"group": "panels",
+			"category": "worktrees",
+			"group": "repositories",
 			"page": false
 		},
 		{
@@ -450,8 +463,8 @@
 			"owner": "session",
 			"clients": "both",
 			"effect": "immediate",
-			"category": "terminal",
-			"group": "panels",
+			"category": "worktrees",
+			"group": "repositories",
 			"page": false
 		},
 		{
@@ -463,8 +476,8 @@
 			"owner": "session",
 			"clients": "both",
 			"effect": "immediate",
-			"category": "terminal",
-			"group": "panels",
+			"category": "worktrees",
+			"group": "repositories",
 			"page": false
 		},
 		{
@@ -477,8 +490,8 @@
 			"owner": "session",
 			"clients": "both",
 			"effect": "immediate",
-			"category": "terminal",
-			"group": "panels",
+			"category": "worktrees",
+			"group": "repositories",
 			"page": false
 		},
 		{

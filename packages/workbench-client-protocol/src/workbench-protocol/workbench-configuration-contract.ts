@@ -5,6 +5,7 @@ import {
 	WorkbenchRevisionSchema,
 	WORKBENCH_PROTOCOL_VERSION,
 } from './workbench-semantic-contract';
+import { worktreePathPatternRefusal } from '../worktree-path-pattern';
 
 export const WORKBENCH_MAXIMUM_ENCODED_CONFIGURATION_BYTES = 256 * 1024;
 const MAXIMUM_NOTIFICATION_PROFILE_BYTES = 16 * 1024;
@@ -68,7 +69,7 @@ const ConfigurationSnapshotSchema = z.strictObject({
 	notificationProfile: bounded(MAXIMUM_NOTIFICATION_PROFILE_BYTES),
 	agentSidebarProfile: bounded(32768),
 	spacesSidebarProfile: bounded(32768),
-	worktreesDirectory: configuredPath.nullable(),
+	worktreesPath: z.string().refine((value) => worktreePathPatternRefusal(value) === null),
 	newCwd: z.union([z.enum(['follow', 'home', 'current', 'workspace']), configuredPath]),
 });
 const failure = z

@@ -21,7 +21,8 @@ export type TerminalSettingsCategory =
 	| 'machines'
 	| 'notifications'
 	| 'terminal'
-	| 'themes';
+	| 'themes'
+	| 'worktrees';
 
 /**
  * What Check for updates shows: a run checking, downloading `version` with the whole `percent` that

@@ -28,10 +28,12 @@ new Workspace's first shell; the retained operation keeps it in memory only, for
 correlation and Resume, and no record on disk stores it. A failed create shows the form's own
 failure and starts nothing.
 
-The directory follows the [CLI Worktree policy](windows-worktrees.md). The native Client takes
-`worktrees.directory` from the Session's applied configuration snapshot and never reads
-`config.toml`; before the first snapshot is applied, Worktree launch reports configuration as
-unavailable. A worktree-backed Workspace
+The Server places the checkout by the [Worktree location](windows-worktrees.md#repository-defaults);
+the native create sends no path. Under Base the form shows where the checkout goes, from
+`worktreesPath` in the Session's applied configuration snapshot: the folder for the typed branch,
+`{branch}` while Branch is blank, or an error when the rule gives this repository no folder, which
+does not block Create. It never reads `config.toml`, and before the first snapshot is applied it
+shows no location. A worktree-backed Workspace
 is a peer of ordinary Workspaces. Creating from an ungrouped source Workspace atomically creates
 a Project containing source and new Workspace; a grouped source uses its current Project at
 the authoritative commit. An existing linked source creates another peer. Opening a checkout reuses

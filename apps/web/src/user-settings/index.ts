@@ -10,6 +10,7 @@ export {
 	settingChange,
 	settingFailure,
 } from './user-settings-control';
+export { isWorktreePathSet, readWorktreePath, worktreePathChanges } from './worktree-path-setting';
 export type {
 	UserSettingsControl,
 	UserSettingsFailure,

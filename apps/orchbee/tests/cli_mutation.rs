@@ -324,7 +324,7 @@ fn configuration_response(
                     notification_profile: "[notifications]\ncli_delivery='off'\n".into(),
                     agent_sidebar_profile: "{}".into(),
                     spaces_sidebar_profile: "{}".into(),
-                    worktrees_directory: None,
+                    worktrees_path: orchbee_workbench_protocol::DEFAULT_WORKTREE_PATH.into(),
                     new_cwd: "workspace".into(),
                 },
             },

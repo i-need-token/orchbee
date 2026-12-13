@@ -89,3 +89,10 @@ export {
 } from './agent-launch-settings';
 /** @internal The file state, for Web fixtures that publish one. */
 export type { SettingsFile } from './workbench-protocol';
+/** The Worktree path rule the Server creates checkouts by, for previews of `worktrees.path`. */
+export {
+	worktreePathExample,
+	worktreePathForDirectory,
+	worktreePathPatternRefusal,
+	type WorktreePathPatternRefusal,
+} from './worktree-path-pattern';

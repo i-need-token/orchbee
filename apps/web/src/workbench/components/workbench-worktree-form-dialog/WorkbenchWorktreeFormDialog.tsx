@@ -12,6 +12,7 @@ import {
 import {
 	WorkbenchDirectoryPathSchema,
 	WorktreeReferenceSchema,
+	worktreePathExample,
 } from '@orchbee/workbench-client-protocol';
 import {
 	useId,
@@ -22,7 +23,7 @@ import {
 	type RefObject,
 } from 'react';
 
-import { readSetting, type UserSettingsControl } from '../../../user-settings';
+import { readWorktreePath, type UserSettingsControl } from '../../../user-settings';
 import type { WorkbenchWorktreeFormAnswer } from '../../types/workbench-worktree-form';
 import { ResourceDialogForm } from '../resource-dialog-form/ResourceDialogForm';
 import { ResourceDialogFooter } from '../resource-dialog-footer/ResourceDialogFooter';
@@ -41,9 +42,11 @@ interface WorkbenchWorktreeFormDialogProps {
 	readonly finalFocus?: (() => HTMLElement | null) | undefined;
 	/** Cancel, Escape, the close button and the backdrop. */
 	readonly onCancel: () => void;
-	readonly onOpenDirectorySetting?: (() => void) | undefined;
+	readonly onOpenLocationSetting?: (() => void) | undefined;
 	readonly visible?: boolean;
 	readonly onSubmit: (answer: WorkbenchWorktreeFormAnswer) => void;
+	/** The repository's main checkout, once Git reports it; until then the location shows the rule. */
+	readonly repositoryRoot: string | null;
 	readonly settings?: UserSettingsControl | undefined;
 }
 
@@ -56,13 +59,18 @@ function refusal(text: string): Refusal | null {
 	return WorktreeReferenceSchema.safeParse(text).success ? null : 'invalid';
 }
 
-/** Defaults come from the Session at creation time. Only explicit overrides leave the form. */
+/**
+ * Defaults come from the Session at creation time. Only explicit overrides leave the form. The
+ * location line shows where the checkout goes as the person types: the exact folder they gave, or
+ * the one `worktrees.path` gives this repository and branch.
+ */
 export function WorkbenchWorktreeFormDialog({
 	branch: initialBranch,
 	finalFocus,
 	onCancel,
-	onOpenDirectorySetting,
+	onOpenLocationSetting,
 	onSubmit,
+	repositoryRoot,
 	visible = true,
 	settings,
 }: WorkbenchWorktreeFormDialogProps): ReactNode {
@@ -76,7 +84,7 @@ export function WorkbenchWorktreeFormDialog({
 		() => settings?.getSnapshot().snapshot ?? null,
 		() => null,
 	);
-	const root = readSetting(snapshot, 'worktrees.directory');
+	const pattern = readWorktreePath(snapshot);
 	const [expanded, setExpanded] = useState(false);
 	const options = useRef<HTMLDetailsElement>(null);
 	// Not `autoFocus`: the menu this opens from returns focus as it closes, after that has run.
@@ -94,6 +102,15 @@ export function WorkbenchWorktreeFormDialog({
 		branch: refusal(branch),
 		path: path === '' || WorkbenchDirectoryPathSchema.safeParse(path).success ? null : 'invalid',
 	};
+	let location: string | null = null;
+	if (path !== '' && errors.path === null) location = path;
+	else if (pattern !== null && repositoryRoot === null) location = pattern;
+	else if (pattern !== null && repositoryRoot !== null) {
+		const named = branch !== '' && errors.branch === null;
+		location = worktreePathExample(pattern, repositoryRoot, named ? branch : null);
+	}
+	// The Session's rule gives this repository no folder, so creating without a path would fail.
+	const unplaceable = location === null && pattern !== null && repositoryRoot !== null;
 	const message = (field: FieldName, cause: Refusal): string => {
 		if (field === 'path') return intl.formatMessage(workbenchMessages.worktreeFormPathInvalid);
 		if (cause === 'too-long') return intl.formatMessage(workbenchMessages.worktreeFormTooLong);
@@ -205,23 +222,24 @@ export function WorkbenchWorktreeFormDialog({
 						setValue: setBranch,
 						value: branch,
 					})}
-					<div className={styles['location']}>
-						<FieldDescription>
-							{root === null
-								? intl.formatMessage(workbenchMessages.worktreeFormPathHelp)
-								: intl.formatMessage(workbenchMessages.worktreeFormPathConfigured, {
-										root: root.replace(/[/\\]+$/u, ''),
-										separator: root.includes('\\') ? '\\' : '/',
-									})}
-						</FieldDescription>
-						{onOpenDirectorySetting !== undefined &&
-						snapshot !== null &&
-						Object.hasOwn(snapshot.values, 'worktrees.directory') ? (
-							<Button variant='link' size='xs' type='button' onClick={onOpenDirectorySetting}>
-								{intl.formatMessage(workbenchMessages.worktreeFormDirectorySettings)}
-							</Button>
-						) : null}
-					</div>
+					{location === null && !unplaceable ? null : (
+						<div className={styles['location']}>
+							{unplaceable ? (
+								<p className={styles['error']}>
+									{intl.formatMessage(workbenchMessages.worktreeFormLocationUnavailable)}
+								</p>
+							) : (
+								<FieldDescription>
+									{intl.formatMessage(workbenchMessages.worktreeFormLocation, { path: location })}
+								</FieldDescription>
+							)}
+							{onOpenLocationSetting === undefined || pattern === null ? null : (
+								<Button variant='link' size='xs' type='button' onClick={onOpenLocationSetting}>
+									{intl.formatMessage(workbenchMessages.worktreeFormLocationSettings)}
+								</Button>
+							)}
+						</div>
+					)}
 					<details
 						className={styles['options']}
 						ref={options}

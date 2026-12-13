@@ -356,7 +356,7 @@ fn headless_defaults_use_home_and_explicit_destination_can_differ_from_source() 
         (None, None),
         move |mut stream| {
             snapshot(&mut stream, state(0, false, false, 12));
-            configuration_reply(&mut stream, "follow", None);
+            configuration_reply(&mut stream, "follow");
             clients(&mut stream, vec![]);
             launch(&mut stream, &home, "pending");
             assert_closed(&mut stream);
@@ -628,7 +628,7 @@ fn source_directory_policy_does_not_confuse_destination_project_or_other_panels(
                     mode,
                     "workspace" | "explicit-ignore-source" | "many-projects"
                 ) {
-                    configuration_reply(&mut stream, "follow", None);
+                    configuration_reply(&mut stream, "follow");
                 }
                 if mode == "invalid-caller" {
                     assert_closed(&mut stream);
@@ -702,7 +702,6 @@ fn worktree_directory_start_has_one_operation_without_project_setup() {
             (None, None),
             move |mut stream| {
                 snapshot(&mut stream, state(0, false, false, 12));
-                configuration_reply(&mut stream, "follow", None);
                 let WorkbenchRequest::WorktreeOperation(request) =
                     read_workbench_request(&mut stream).unwrap()
                 else {

@@ -938,11 +938,7 @@ pub(super) fn bound_snapshot_reply(stream: &mut LocalStream) {
     dead_code,
     reason = "Shared integration fixture helpers are consumed by separate test crate owners."
 )]
-pub(super) fn configuration_reply(
-    stream: &mut LocalStream,
-    new_cwd: &str,
-    worktrees_directory: Option<&str>,
-) {
+pub(super) fn configuration_reply(stream: &mut LocalStream, new_cwd: &str) {
     use orchbee_workbench_protocol::*;
     let WorkbenchRequest::Configuration(request) = read_workbench_request(stream).unwrap() else {
         panic!("Session configuration read");
@@ -963,7 +959,7 @@ pub(super) fn configuration_reply(
                     notification_profile: "[notifications]\ncli_delivery='off'\n".into(),
                     agent_sidebar_profile: "{}".into(),
                     spaces_sidebar_profile: "{}".into(),
-                    worktrees_directory: worktrees_directory.map(Into::into),
+                    worktrees_path: DEFAULT_WORKTREE_PATH.into(),
                     new_cwd: new_cwd.into(),
                 },
             },

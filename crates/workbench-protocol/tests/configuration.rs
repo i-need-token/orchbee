@@ -30,7 +30,7 @@ fn configuration_roundtrips_have_distinct_carrier_kinds_and_exact_correlation() 
                 revision: WorkbenchRevision::new(1),
                 diagnostics: ConfigurationDiagnostics::default(),
                 keys_profile: format!("[keys]\n#{}", "x".repeat(20_000)),
-                worktrees_directory: Some("C:/trees".into()),
+                worktrees_path: "C:/trees/{repo}/{branch}".into(),
                 new_cwd: "C:/项目".into(),
                 notification_profile: "[ui.toast]\ndelivery='off'\n".into(),
                 agent_sidebar_profile: r#"{"rows":null,"rows_by_agent":{},"row_gap":0}"#.into(),
@@ -68,7 +68,7 @@ fn configuration_roundtrips_have_distinct_carrier_kinds_and_exact_correlation() 
                 if new_cwd {
                     snapshot.new_cwd = path.clone();
                 } else {
-                    snapshot.worktrees_directory = Some(path.clone());
+                    snapshot.worktrees_path = path.clone();
                 }
             }
             assert!(invalid.validate().is_err(), "{path:?}");
@@ -110,7 +110,7 @@ fn configuration_rejects_unknown_fields_oversize_and_invalid_failure_shapes() {
             notification_profile: "[ui.toast]".into(),
             agent_sidebar_profile: r#"{"rows":null,"rows_by_agent":{},"row_gap":0}"#.into(),
             spaces_sidebar_profile: r#"{"rows":[],"row_gap":0}"#.into(),
-            worktrees_directory: None,
+            worktrees_path: DEFAULT_WORKTREE_PATH.into(),
             new_cwd: "follow".into(),
             window_title: "{hostname}: {workspace}".into(),
         },
@@ -222,7 +222,7 @@ fn configuration_notification_profile_has_a_closed_16_kib_wire_bound() {
                 notification_profile,
                 agent_sidebar_profile: r#"{"rows":null,"rows_by_agent":{},"row_gap":0}"#.into(),
                 spaces_sidebar_profile: r#"{"rows":[],"row_gap":0}"#.into(),
-                worktrees_directory: None,
+                worktrees_path: DEFAULT_WORKTREE_PATH.into(),
                 new_cwd: "follow".into(),
                 window_title: String::new(),
             },
@@ -254,7 +254,7 @@ fn configuration_frame_fits_both_bounded_escaped_profiles_and_checks_header_befo
                 agent_sidebar_profile: agent,
                 spaces_sidebar_profile: space,
                 window_title: String::new(),
-                worktrees_directory: None,
+                worktrees_path: DEFAULT_WORKTREE_PATH.into(),
                 new_cwd: "follow".into(),
             },
         },

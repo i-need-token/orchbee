@@ -1,0 +1,95 @@
+import { readFile } from 'node:fs/promises';
+import { expect, it } from 'vitest';
+import { z } from 'zod';
+
+import {
+	worktreePathExample,
+	worktreePathForDirectory,
+	worktreePathPatternRefusal,
+} from '../worktree-path-pattern';
+
+const resolution = z.strictObject({
+	branch: z.string(),
+	path: z.string().optional(),
+	pattern: z.string(),
+	repositoryRoot: z.string(),
+});
+const corpusSchema = z.strictObject({
+	contractVersion: z.literal(1),
+	defaultPattern: z.string(),
+	directories: z.array(
+		z.strictObject({
+			folder: z.string(),
+			pattern: z.string().nullable(),
+			settingsFile: z.string().nullable(),
+		}),
+	),
+	examples: z.array(
+		z.strictObject({
+			branch: z.string().nullable(),
+			example: z.string().nullable(),
+			pattern: z.string(),
+			repositoryRoot: z.string(),
+		}),
+	),
+	folderNames: z.array(z.strictObject({ branch: z.string(), folder: z.string() })),
+	invalidPatterns: z.array(
+		z.strictObject({
+			pattern: z.string(),
+			reason: z.enum(['invalid-path', 'missing-branch', 'unknown-variable']),
+		}),
+	),
+	resolutions: z.array(resolution),
+	unresolvable: z.array(resolution),
+	validPatterns: z.array(z.string()),
+});
+
+const corpus = async () =>
+	corpusSchema.parse(
+		JSON.parse(
+			await readFile(
+				new URL(
+					'../../../../schemas/workbench/v1/worktree-path-conformance-v1.json',
+					import.meta.url,
+				),
+				'utf8',
+			),
+		),
+	);
+
+it('admits and refuses the patterns the Rust binding does', async () => {
+	const cases = await corpus();
+	expect(worktreePathPatternRefusal(cases.defaultPattern)).toBeNull();
+	for (const pattern of cases.validPatterns) expect(worktreePathPatternRefusal(pattern)).toBeNull();
+	for (const { pattern, reason } of cases.invalidPatterns) {
+		expect(worktreePathPatternRefusal(pattern)).toBe(reason);
+	}
+});
+
+it('gives branches the folder names the Rust binding does', async () => {
+	for (const { branch, folder } of (await corpus()).folderNames) {
+		expect(worktreePathExample('/trees/{branch}', '/srv/app', branch)).toBe(`/trees/${folder}`);
+	}
+});
+
+it('previews the destinations the Server creates', async () => {
+	const cases = await corpus();
+	for (const { branch, path, pattern, repositoryRoot } of cases.resolutions) {
+		expect(worktreePathExample(pattern, repositoryRoot, branch)).toBe(path);
+	}
+	// A rule at `~` shows as written, as the examples pin; every other one the Server refuses has none.
+	const refused = cases.unresolvable.filter(({ pattern }) => !pattern.startsWith('~'));
+	for (const { branch, pattern, repositoryRoot } of refused) {
+		expect(worktreePathExample(pattern, repositoryRoot, branch)).toBeNull();
+	}
+});
+
+it('shows the patterns and examples the Rust binding does', async () => {
+	const cases = await corpus();
+	for (const { folder, pattern, settingsFile } of cases.directories) {
+		expect(worktreePathForDirectory(folder, settingsFile)).toBe(pattern);
+	}
+	for (const { branch, example, pattern, repositoryRoot } of cases.examples) {
+		expect(worktreePathExample(pattern, repositoryRoot, branch)).toBe(example);
+	}
+});

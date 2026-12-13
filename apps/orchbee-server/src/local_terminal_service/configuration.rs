@@ -660,7 +660,7 @@ fn snapshot(
         notification_profile: current.notifications.profile(),
         agent_sidebar_profile: orchbee_local_runtime::AGENT_SIDEBAR_PROFILE.into(),
         spaces_sidebar_profile: current.space_sidebar.profile(),
-        worktrees_directory: current.worktree_root.clone(),
+        worktrees_path: current.worktree_path.as_str().to_owned(),
         new_cwd: match &current.cwd {
             Some((DirectoryPolicy::Explicit, Some(path))) => path.clone(),
             Some((DirectoryPolicy::Home, _)) => "home".into(),

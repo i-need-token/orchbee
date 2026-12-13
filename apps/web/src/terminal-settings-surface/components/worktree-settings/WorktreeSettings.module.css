@@ -1,0 +1,22 @@
+.pattern {
+	inline-size: var(--ob-ref-container-3xs);
+	max-inline-size: 100%;
+}
+
+.example {
+	display: grid;
+	gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.example output {
+	overflow-wrap: anywhere;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.example output[data-refused] {
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+}

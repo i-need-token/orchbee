@@ -10,8 +10,8 @@ use draft::Draft;
 pub(crate) use draft::{WorktreeEdit, WorktreeStage};
 use orchbee_workbench_protocol::{
     WorkbenchDirectoryPath, WorkbenchProjectId, WorkbenchRequestId, WorkbenchWorktreeOutcome,
-    WorkerId, WorktreeIntent, WorktreeOperationStatus, WorktreeQueryEntry, WorktreeQuerySource,
-    WorktreeSource, same_directory_spelling,
+    WorkerId, WorktreeIntent, WorktreeOperationStatus, WorktreePathPattern, WorktreeQueryEntry,
+    WorktreeQuerySource, WorktreeSource, same_directory_spelling,
 };
 pub(crate) use origin::{Origin, Preparation};
 use removal::Recovery;
@@ -40,7 +40,6 @@ pub struct Discovery {
     pub source: WorktreeQuerySource,
     pub worker: WorkerId,
     pub entries: Vec<WorktreeQueryEntry>,
-    pub configured_root: Option<WorkbenchDirectoryPath>,
 }
 #[derive(Clone, Debug)]
 pub struct Plan {
@@ -94,6 +93,9 @@ pub(crate) struct Launcher {
     /// This Client process's working directory, supplied only where a process keeps its working
     /// directory in use (Windows).
     client_directory: Option<String>,
+    /// `worktrees.path` from the applied Server configuration, for the New Worktree form's
+    /// location preview; the Server resolves the checkout's path itself.
+    worktree_path: Option<WorktreePathPattern>,
 }
 impl Default for Launcher {
     fn default() -> Self {
@@ -109,12 +111,16 @@ impl Default for Launcher {
             presentation_notice: None,
             requested: WorktreeMode::Create,
             client_directory: None,
+            worktree_path: None,
         }
     }
 }
 impl Launcher {
     pub(crate) fn set_client_directory(&mut self, directory: Option<String>) {
         self.client_directory = directory;
+    }
+    pub(crate) fn set_worktree_path(&mut self, pattern: Option<WorktreePathPattern>) {
+        self.worktree_path = pattern;
     }
     pub(crate) fn open_sidebar(
         &mut self,

@@ -39,20 +39,6 @@ pub(super) fn apply_directory(
     Ok(true)
 }
 
-/// `worktrees.directory`; `None` selects the sibling checkout.
-pub(super) fn worktree_root(
-    client: &mut LocalClient,
-    session_id: &SessionId,
-    deadline: Instant,
-    signals: &mut impl SignalWatch,
-) -> Result<Option<WorkbenchDirectoryPath>, Failure> {
-    current(client, session_id, deadline, signals)?
-        .worktrees_directory
-        .as_deref()
-        .map(admitted)
-        .transpose()
-}
-
 fn admitted(path: &str) -> Result<WorkbenchDirectoryPath, Failure> {
     WorkbenchDirectoryPath::parse(path).map_err(|_| Failure::new(FailureKind::ProtocolInvalid))
 }

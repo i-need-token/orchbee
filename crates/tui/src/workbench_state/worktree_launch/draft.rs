@@ -211,7 +211,6 @@ impl Draft {
             g.cell_pixel_height(),
         )
         .ok()?;
-        let generated_branch = format!("worktree/{}", operation_id.as_str());
         let intent = match self.mode {
             WorktreeMode::Create => WorktreeIntent::Create {
                 source: self.source.clone(),
@@ -225,21 +224,8 @@ impl Draft {
                 } else {
                     Some(WorktreeReference::parse(self.base.text()).ok()?)
                 },
-                path: match &self.discovery.configured_root {
-                    Some(root) => Some(
-                        crate::worktree_destination::destination(
-                            root,
-                            &self.discovery.source.repository_root,
-                            if self.branch.text().is_empty() {
-                                &generated_branch
-                            } else {
-                                self.branch.text()
-                            },
-                        )
-                        .ok()?,
-                    ),
-                    None => None,
-                },
+                // The Server places the checkout by `worktrees.path`.
+                path: None,
                 label: None,
                 geometry,
                 trust_repository: false,
@@ -367,6 +353,19 @@ impl<'a> WorktreeView<'a> {
             Phase::Draft(d) => Some(d.discovery.source.requested_path.as_str()),
             _ => None,
         }
+    }
+    /// Where the Server will create the checkout by `worktrees.path`, for the form to show: the
+    /// path, a leading `~` as written, or `None` inside for a pattern this repository cannot
+    /// resolve. Absent before the Server's configuration arrives.
+    pub(crate) fn location(&self) -> Option<Option<String>> {
+        let Phase::Draft(d) = &self.launcher.phase else {
+            return None;
+        };
+        let branch = d.branch.text();
+        Some(self.launcher.worktree_path.as_ref()?.example(
+            &d.discovery.source.repository_root,
+            (!branch.is_empty()).then_some(branch),
+        ))
     }
     pub(crate) fn choice_count(&self) -> usize {
         match &self.launcher.phase {

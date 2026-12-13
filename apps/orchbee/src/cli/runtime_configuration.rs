@@ -121,12 +121,10 @@ pub(crate) fn run(action: ConfigurationAction, format: OutputFormat, locale: Loc
                             crate::cli_text::escape::escape(&snapshot.spaces_sidebar_profile),
                             crate::cli_text::escape::escape(&snapshot.new_cwd),
                         ));
-                        if let Some(directory) = &snapshot.worktrees_directory {
-                            text.push_str(&format!(
-                                "worktreesDirectory={}\n",
-                                crate::cli_text::escape::escape(directory)
-                            ));
-                        }
+                        text.push_str(&format!(
+                            "worktreesPath={}\n",
+                            crate::cli_text::escape::escape(&snapshot.worktrees_path)
+                        ));
                         text.push_str(&CliText::new(locale).cli_configuration_sidebar(
                             &crate::cli_text::escape::escape(&snapshot.agent_sidebar_profile),
                         ));

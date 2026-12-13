@@ -4,9 +4,7 @@ use super::{
     WorkbenchClientNotice, WorkbenchClientUi, WorkbenchClientView,
 };
 use crate::workbench_client::lane_origin::LaneOrigin;
-use crate::workbench_client::worktree_port::{
-    Action, ConfiguredRoot, Exchange, Job, Reply, WorktreeLane,
-};
+use crate::workbench_client::worktree_port::{Action, Exchange, Job, Reply, WorktreeLane};
 use crate::workbench_port::ChangeWatch;
 use crate::workbench_state::worktree_launch::addressed::SidebarDiscovery;
 use crate::workbench_state::worktree_launch::{Launcher, Origin, Plan, Preparation};
@@ -49,8 +47,6 @@ pub(super) struct Coordinator {
     /// The last automatic read delay; zero restarts the backoff.
     read_delay: Duration,
     entry: Option<Entry>,
-    /// Absent until the first Server configuration snapshot is applied.
-    configured_root: Option<ConfiguredRoot>,
 }
 impl Coordinator {
     /// A hidden Opened result whose terminal entry has finished.
@@ -174,9 +170,10 @@ impl<'a> WorkbenchClientView<'a> {
     }
 }
 impl WorkbenchClientUi {
-    pub fn configure_worktrees_directory(&mut self, directory: Option<&str>) {
-        self.worktrees.configured_root = Some(
-            crate::workbench_client::worktree_port::configured_root(directory),
+    /// The `worktrees.path` the Server published, for the New Worktree form's preview.
+    pub fn configure_worktree_path(&mut self, pattern: &str) {
+        self.worktrees.launcher.set_worktree_path(
+            orchbee_workbench_protocol::WorktreePathPattern::parse(pattern).ok(),
         );
     }
     pub(in crate::workbench_client) fn choose_worktree(
@@ -537,11 +534,6 @@ impl WorkbenchClientUi {
                 action,
                 requests,
                 deadline,
-                configured_root: self
-                    .worktrees
-                    .configured_root
-                    .clone()
-                    .unwrap_or(Err(WorktreeNotice::ConfigurationUnavailable)),
             })
         })
     }

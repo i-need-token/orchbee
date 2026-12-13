@@ -1201,6 +1201,14 @@ fn render_row(
                     .to_owned()
             } else if is_focused && !enabled {
                 locale.settings_detail(page)
+            } else if row == Row::WorktreePath
+                && let Some(example) = page.worktree_example()
+            {
+                // Where the pattern puts a branch, the preview the location needs.
+                locale.settings_worktree_example(
+                    &sanitize_terminal_text(&example),
+                    crate::native_settings::WORKTREE_EXAMPLE_BRANCH,
+                )
             } else {
                 row.description(locale).to_owned()
             };

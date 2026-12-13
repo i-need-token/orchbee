@@ -14,7 +14,6 @@ use orchbee_workbench_protocol::{
 };
 use serde_json::json;
 
-mod configured_path;
 mod focus;
 mod post_open;
 mod selection;

@@ -12,6 +12,11 @@ export interface WorkbenchWorktreeFormAnswer {
 interface WorkbenchWorktreeFormPrefill {
 	/** Blank for the default, or the branch Start Agent proposes for its Agent. */
 	readonly branch: string;
+	/**
+	 * The folder of the repository's main checkout once Git reports it, which the form's location
+	 * fills in; null when Git cannot say.
+	 */
+	readonly repository: Promise<string | null>;
 }
 
 /**

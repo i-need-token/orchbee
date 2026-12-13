@@ -4,8 +4,10 @@
 //! derive their key knowledge from [`SETTING_KEYS`]; no second list of keys exists.
 use super::notifications::MAXIMUM_NOTIFICATION_DELAY_SECONDS;
 use orchbee_workbench_protocol::{
-    AgentStartSelector, DEFAULT_QUOTA_RESUME_PROMPT, MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES,
-    MAXIMUM_QUOTA_RESUME_PROMPT_BYTES, parse_agent_arguments, valid_quota_resume_prompt,
+    AgentStartSelector, DEFAULT_QUOTA_RESUME_PROMPT, DEFAULT_WORKTREE_PATH,
+    MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES, MAXIMUM_QUOTA_RESUME_PROMPT_BYTES,
+    MAXIMUM_WORKTREE_PATH_PATTERN_BYTES, WorktreePathPattern, WorktreePathPatternError,
+    parse_agent_arguments, valid_quota_resume_prompt,
 };
 
 /// Every action that a `keys.<action>` key can rebind.
@@ -63,6 +65,7 @@ pub const MAXIMUM_STRUCTURED_VALUE_BYTES: usize = 64 * 1024;
 pub const AGENT_ARGUMENTS_PATH: &str = "agents.launch.<agent>.arguments";
 pub const AGENT_YOLO_PATH: &str = "agents.launch.<yolo-agent>.yolo";
 const QUOTA_RESUME_PROMPT_PATH: &str = "agents.quota_resume.prompt";
+const WORKTREE_PATH: &str = "worktrees.path";
 
 /// Longest color-theme id, the bound the typed values admit.
 const THEME_ID_BYTES: usize = 64;
@@ -75,6 +78,8 @@ pub enum SettingCategory {
     /// Holds the light and dark theme choices, whose keys stay in the `appearance` table.
     Themes,
     Terminal,
+    /// Where new worktrees go and each repository's creation defaults.
+    Worktrees,
     /// The File Bar's placement and what its views confirm; only a window that offers the File Bar
     /// shows it.
     FileBar,
@@ -93,6 +98,7 @@ impl SettingCategory {
             Self::Appearance => "appearance",
             Self::Themes => "themes",
             Self::Terminal => "terminal",
+            Self::Worktrees => "worktrees",
             Self::FileBar => "file-bar",
             Self::Notifications => "notifications",
             Self::Keyboard => "keyboard",
@@ -131,6 +137,10 @@ pub enum SettingGroup {
     Explorer,
     /// How the File Bar's Source Control view works with Git.
     SourceControl,
+    /// Where a new worktree goes.
+    Location,
+    /// Creation defaults kept for each repository.
+    Repositories,
 }
 
 impl SettingGroup {
@@ -160,6 +170,8 @@ impl SettingGroup {
             Self::Placement => "placement",
             Self::Explorer => "explorer",
             Self::SourceControl => "source-control",
+            Self::Location => "location",
+            Self::Repositories => "repositories",
         }
     }
 }
@@ -720,19 +732,31 @@ pub const SETTING_KEYS: &[SettingKey] = &[
     .page()
     .effect(SettingEffect::NewTerminals),
     key(
-        "worktrees.directory",
-        V::Path,
-        unset("worktrees go beside their repository", "\"~/worktrees\""),
-        (C::Terminal, G::Panels),
+        "worktrees.path",
+        V::Text {
+            maximum_bytes: MAXIMUM_WORKTREE_PATH_PATTERN_BYTES,
+            shape: "a folder with {branch} and optionally {repo}; a relative one starts in the repository's folder, ~ in the home folder",
+        },
+        D::Text(DEFAULT_WORKTREE_PATH),
+        (C::Worktrees, G::Location),
         SERVER,
-        "Folder that holds created worktrees.",
+        "Where a new worktree goes: {repo} is the repository's folder name and {branch} the branch, as a folder name.",
     )
     .page(),
+    key(
+        "worktrees.directory",
+        V::Path,
+        unset("worktrees.path decides", "\"~/worktrees\""),
+        (C::Worktrees, G::Location),
+        SERVER,
+        "Earlier form of worktrees.path: the folder that holds {repo}/{branch}. Ignored when worktrees.path is set.",
+    )
+    .unreferenced(),
     key(
         "worktrees.repositories",
         V::Structured("up to 64 repository tables with distinct roots"),
         unset("no repository defaults", ""),
-        (C::Terminal, G::Panels),
+        (C::Worktrees, G::Repositories),
         SERVER,
         "Defaults for creating worktrees, including from linked checkouts.",
     ),
@@ -740,7 +764,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "worktrees.repositories[].root",
         V::Path,
         unset("required", "\"~/code/example\""),
-        (C::Terminal, G::Panels),
+        (C::Worktrees, G::Repositories),
         SERVER,
         "The main checkout of a repository you trust.",
     ),
@@ -751,7 +775,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
             shape: "a branch, tag or commit",
         },
         unset("HEAD", "\"main\""),
-        (C::Terminal, G::Panels),
+        (C::Worktrees, G::Repositories),
         SERVER,
         "Starting point for a new branch when no base is given.",
     ),
@@ -759,7 +783,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "worktrees.repositories[].after_create",
         V::Structured("an array of shell commands, up to 4096 bytes joined with &&"),
         unset("no setup commands", "[\"pnpm install\", \"pnpm build\"]"),
-        (C::Terminal, G::Panels),
+        (C::Worktrees, G::Repositories),
         SERVER,
         "Run these commands in a separate Tab in each new worktree. Only enable this for trusted code.",
     ),
@@ -1259,7 +1283,8 @@ impl Scalar {
 
 impl SettingKey {
     /// Admit `value` by this key's declared type, or return the diagnostic reason: `wrong-type`,
-    /// `invalid-value`, `invalid-mode` for a string outside the choices, or `value-too-long`.
+    /// `invalid-value`, `invalid-mode` for a string outside the choices, `value-too-long`, or for a
+    /// Worktree path pattern `invalid-path`, `unknown-variable` or `missing-branch`.
     pub fn admit(&self, value: &toml::Value) -> Result<Scalar, &'static str> {
         match self.value {
             V::Boolean => value.as_bool().map(Scalar::Boolean).ok_or("wrong-type"),
@@ -1293,6 +1318,9 @@ impl SettingKey {
                 }
                 if self.path == QUOTA_RESUME_PROMPT_PATH && !valid_quota_resume_prompt(value) {
                     return Err("invalid-value");
+                }
+                if self.path == WORKTREE_PATH {
+                    WorktreePathPattern::parse(value).map_err(WorktreePathPatternError::reason)?;
                 }
                 Ok(Scalar::Text(value.to_owned()))
             }

@@ -1924,10 +1924,10 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.options'],
 		description: 'Disclosure for the optional settings of one Worktree.',
 	},
-	worktreeFormDirectorySettings: {
-		id: 'workbench.worktrees.form.directorySettings',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.directorySettings'],
-		description: 'Opens the default Worktree directory in Settings.',
+	worktreeFormLocationSettings: {
+		id: 'workbench.worktrees.form.locationSettings',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.locationSettings'],
+		description: 'Opens the Worktree location setting in Settings.',
 	},
 	worktreeFormCustom: {
 		id: 'workbench.worktrees.form.custom',
@@ -1945,16 +1945,17 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Placeholder explaining the optional override is an absolute path for this creation.',
 	},
-	worktreeFormPathHelp: {
-		id: 'workbench.worktrees.form.pathHelp',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.pathHelp'],
-		description: 'How the checkout location is derived and which setting changes the root.',
-	},
-	worktreeFormPathConfigured: {
-		id: 'workbench.worktrees.form.pathConfigured',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.pathConfigured'],
+	worktreeFormLocation: {
+		id: 'workbench.worktrees.form.location',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.location'],
 		description:
-			'Location under the configured root. The root uses the spelling in the settings file.',
+			'Where the new checkout goes: the folder the Worktree location setting gives this repository and branch, or the location rule itself until the repository is known.',
+	},
+	worktreeFormLocationUnavailable: {
+		id: 'workbench.worktrees.form.locationUnavailable',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.locationUnavailable'],
+		description:
+			'The Worktree location setting gives no folder for this repository, so creating would fail.',
 	},
 	worktreeFormPathInvalid: {
 		id: 'workbench.worktrees.form.pathInvalid',
@@ -2082,12 +2083,6 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.worktrees.failure.closeIncomplete',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.closeIncomplete'],
 		description: 'Worktree removal stopped because not every terminal closed.',
-	},
-	worktreeFailureConfigurationUnavailable: {
-		id: 'workbench.worktrees.failure.configurationUnavailable',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.configurationUnavailable'],
-		description:
-			'Worktree creation stopped because the configured Worktrees directory was unreadable.',
 	},
 	worktreeFailureDenied: {
 		id: 'workbench.worktrees.failure.denied',

@@ -24,12 +24,12 @@ Remove requires `--workspace` and `--confirm`. It checks registration, common Gi
 
 ## Repository defaults
 
-The Server uses the user's `config.toml` for GUI, TUI and CLI creation. Set `worktrees.directory` at the top level to place checkouts under `<directory>/<repository>/<branch-slug>` across repositories. Without it, checkouts go beside the main repository. An explicit GUI Worktree directory or CLI `--path` specifies the entire destination for one creation.
+The Server uses the user's `config.toml` for GUI, TUI and CLI creation and alone places a new checkout: Clients send a path only when the person gives one. `worktrees.path` is the location rule for every repository. `{repo}` stands for the repository folder's name and `{branch}`, which the rule must hold, for the branch as one folder name, so `feature/login` becomes `feature-login`. A relative rule starts in the main repository's folder and `~` in the home folder; the default `../{repo}-worktrees/{branch}` puts checkouts beside the repository. Settings → Worktrees shows where the rule puts a branch of an example repository, and the New Worktree forms show where this checkout goes. The earlier `worktrees.directory` still places checkouts under `<directory>/{repo}/{branch}` while `worktrees.path` is unset, and saving the location in Settings removes it. An explicit GUI location or CLI `--path` specifies the entire destination for one creation.
 
 Add one `[[worktrees.repositories]]` entry per trusted repository. Its `root` names the main checkout, even when you start in a linked checkout or subdirectory.
 
 ```toml
-worktrees.directory = '~/worktrees'
+worktrees.path = '~/worktrees/{repo}/{branch}'
 
 [[worktrees.repositories]]
 root = '~/code/example'

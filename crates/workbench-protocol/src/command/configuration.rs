@@ -96,9 +96,9 @@ pub struct ConfigurationSnapshot {
     /// Canonical presentation-only JSON admitted by the Windows settings owner.
     pub agent_sidebar_profile: String,
     pub spaces_sidebar_profile: String,
-    /// `worktrees.directory` as an admitted absolute path; null selects the sibling checkout.
-    #[serde(deserialize_with = "super::agent_manifests::nullable")]
-    pub worktrees_directory: Option<String>,
+    /// The `worktrees.path` pattern in force as written, or the one `worktrees.directory` stands
+    /// for, or the default; a leading `~` stays for the Server to resolve.
+    pub worktrees_path: String,
     /// `terminal.new_cwd`: `follow`, `home`, `current`, `workspace`, or an admitted absolute path.
     pub new_cwd: String,
 }
@@ -195,10 +195,7 @@ impl ConfigurationResult {
                     && snapshot.spaces_sidebar_profile.len() <= 32 * 1024
                     && !snapshot.agent_sidebar_profile.is_empty()
                     && snapshot.agent_sidebar_profile.len() <= 32 * 1024
-                    && snapshot
-                        .worktrees_directory
-                        .as_deref()
-                        .is_none_or(configured_path)
+                    && crate::WorktreePathPattern::parse(&snapshot.worktrees_path).is_ok()
                     && (NEW_CWD_POLICIES.contains(&snapshot.new_cwd.as_str())
                         || configured_path(&snapshot.new_cwd))
             }

@@ -24,7 +24,8 @@ pub enum Row {
     /// Whether a restart resumes Agents and replays other terminals' output
     /// (`terminal.restore_after_restart`).
     RestoreTerminals,
-    WorktreeDirectory,
+    /// Where new worktrees go (`worktrees.path`), shown with an example of where it puts one.
+    WorktreePath,
     Reminders,
     CompletionReminders,
     CompletionThreshold,
@@ -423,12 +424,13 @@ impl Row {
                 )
                 .setting(F::LaunchProfiles, C::Catalog, E::NewDefaultLaunch)
                 .applies(NEW_TERMINALS),
-            Self::WorktreeDirectory => row("Default worktree directory", "工作树默认目录")
+            // The page shows an example in place of this line; search still finds it.
+            Self::WorktreePath => row("Worktree location", "工作树位置")
                 .described(
-                    "Adds a folder per repository. Leave blank to create worktrees beside the repository.",
-                    "按仓库名分目录存放。留空则在仓库同级创建工作树。",
+                    "Where a new worktree goes; {repo} and {branch} fill in.",
+                    "新工作树的位置，{repo} 和 {branch} 会被替换。",
                 )
-                .text_key("worktrees.directory"),
+                .text_key("worktrees.path"),
             Self::PrefixKey => row("Prefix key", "前缀键")
                 .described(
                     "Press it first, then a command key.",
@@ -554,6 +556,14 @@ impl Row {
         self.declaration().text_key
     }
 
+    /// An earlier key this row's key replaces: the row's edits and restore clear it too.
+    pub(crate) const fn replaced_key(self) -> Option<&'static str> {
+        match self {
+            Self::WorktreePath => Some("worktrees.directory"),
+            _ => None,
+        }
+    }
+
     pub(super) fn agent_launch_key(self) -> Option<String> {
         match self {
             Self::AgentArguments(provider) => Some(provider.arguments_key()),
@@ -577,8 +587,8 @@ impl Row {
             Self::ProfileName => Some(512),
             Self::Executable | Self::ArgumentValue => Some(32 * 1024),
             Self::PrefixKey => Some(64),
-            Self::WorktreeDirectory => {
-                Some(orchbee_workbench_protocol::MAXIMUM_DIRECTORY_PATH_BYTES)
+            Self::WorktreePath => {
+                Some(orchbee_workbench_protocol::MAXIMUM_WORKTREE_PATH_PATTERN_BYTES)
             }
             Self::AgentArguments(_) => Some(MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES),
             Self::MachineName => Some(crate::machines::LABEL_LIMIT),

@@ -21,7 +21,6 @@ pub enum WorktreeNotice {
     ListingUnavailable,
     /// Git's probe refused the source: not a repository, or an untrusted owner.
     NotRepository,
-    ConfigurationUnavailable,
     Busy,
     NotSubmitted,
     Pending,
@@ -90,6 +89,20 @@ impl Locale {
         match self {
             Self::EnUs => "Repository default or HEAD",
             Self::ZhCn => "仓库默认起点或 HEAD",
+        }
+    }
+    /// The heading over the path the new checkout takes, which `worktrees.path` decides.
+    pub(crate) fn worktree_location_label(self) -> &'static str {
+        match self {
+            Self::EnUs => "Location",
+            Self::ZhCn => "位置",
+        }
+    }
+    /// A `worktrees.path` this repository cannot resolve; Settings is where it changes.
+    pub(crate) fn worktree_location_unavailable(self) -> &'static str {
+        match self {
+            Self::EnUs => "This repository can't use the worktree location. Change it in Settings.",
+            Self::ZhCn => "这个仓库用不了当前的工作树位置。请在设置中修改。",
         }
     }
     pub(crate) fn worktree_branch_help(self) -> &'static str {
@@ -162,13 +175,6 @@ impl Locale {
             }
             (Self::ZhCn, N::NotRepository) => {
                 "这个目录不在 Git 仓库中，或 Git 不信任其所有者。请在该目录运行 git status 查看原因。"
-            }
-            // The configuration file is the one place that fixes this, and its check names the line.
-            (Self::EnUs, N::ConfigurationUnavailable) => {
-                "Couldn't read the worktree settings. Run orchbee config check."
-            }
-            (Self::ZhCn, N::ConfigurationUnavailable) => {
-                "没能读取工作树设置。请运行 orchbee config check。"
             }
             (Self::EnUs, N::Busy) => "Wait for the current switch to finish.",
             (Self::ZhCn, N::Busy) => "请等待当前切换完成。",

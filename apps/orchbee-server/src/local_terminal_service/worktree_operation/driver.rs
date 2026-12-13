@@ -11,7 +11,7 @@ use orchbee_server::WorktreeOperationPlan;
 use orchbee_workbench_protocol::{
     WorkbenchDirectoryPath, WorkbenchRequestId, WorktreeCheckoutFacts, WorktreeGitEffect,
     WorktreeIntent, WorktreeOperationFailure as Failure, WorktreeOperationPhase as Phase,
-    WorktreeOperationStatus as Status, WorktreeReference, WorktreeSelector,
+    WorktreeOperationStatus as Status, WorktreePathPattern, WorktreeReference, WorktreeSelector,
     WorktreeWorkspaceDisposition,
 };
 use std::{
@@ -378,23 +378,18 @@ impl Driver<'_> {
             || format!("worktree/{}", self.plan.operation_id.as_str()),
             |branch| branch.as_str().to_owned(),
         );
+        // A create without a path of its own goes where the Session's `worktrees.path` puts it,
+        // resolved once from the source and kept in progress for every later step.
         let path = path
             .clone()
             .or_else(|| self.plan.progress.path.clone())
             .or_else(|| {
-                let root = source?.repository_root.as_str().trim_end_matches('/');
-                let (parent, name) = root.rsplit_once('/')?;
-                let slug: String = branch
-                    .chars()
-                    .map(|ch| {
-                        if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
-                            ch
-                        } else {
-                            '-'
-                        }
-                    })
-                    .collect();
-                WorkbenchDirectoryPath::parse(&format!("{parent}/{name}-worktrees/{slug}")).ok()
+                let pattern = self
+                    .service
+                    .configuration
+                    .with_settings(|settings| settings.worktree_destination.clone())
+                    .unwrap_or_else(WorktreePathPattern::default_pattern);
+                pattern.resolve(&source?.repository_root, &branch).ok()
             })
             .ok_or(Failure::Internal {})?;
         Ok((

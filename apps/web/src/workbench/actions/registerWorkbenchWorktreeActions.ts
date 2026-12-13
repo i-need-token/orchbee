@@ -143,7 +143,13 @@ export function registerWorkbenchWorktreeActions({
 				getAvailability: (_context, input) => workspaceAvailability(input),
 				handler: {
 					execute: async (context, input) => {
-						const answer = await requestWorktreeForm({ branch: '' }, context.signal);
+						const answer = await requestWorktreeForm(
+							{
+								branch: '',
+								repository: worktrees.locate(input.workspaceId, undefined, input.directory),
+							},
+							context.signal,
+						);
 						if (answer === null) return { kind: 'cancelled' };
 						// The Workspace may have closed while the form was open.
 						if (workspaceName(input.workspaceId) === undefined) {
@@ -189,8 +195,12 @@ export function registerWorkbenchWorktreeActions({
 						if (focused === null) return { kind: 'blocked', code: 'focused-panel-unavailable' };
 						const agentStart = input?.agentStart;
 						// Start Agent proposes a branch for its Agent, which stays editable.
+						const panel = { panelId: focused.panelId, presentationId: focused.presentationId };
 						const answer = await requestWorktreeForm(
-							{ branch: agentStart === undefined ? '' : `agent/${agentStart}` },
+							{
+								branch: agentStart === undefined ? '' : `agent/${agentStart}`,
+								repository: worktrees.locate(focused.workspaceId, panel),
+							},
 							context.signal,
 						);
 						if (answer === null) return { kind: 'cancelled' };
@@ -199,7 +209,7 @@ export function registerWorkbenchWorktreeActions({
 							await send(context, {
 								...creation(answer),
 								...(agentStart === undefined ? {} : { agentStart }),
-								panel: { panelId: focused.panelId, presentationId: focused.presentationId },
+								panel,
 								workspaceId: focused.workspaceId,
 							}),
 						);

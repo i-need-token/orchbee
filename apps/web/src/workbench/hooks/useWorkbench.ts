@@ -254,7 +254,8 @@ export interface WorkbenchView {
 	readonly startAgent: (input: WorkbenchAgentStartInput) => void;
 	/** Present while the New Worktree form is open. */
 	readonly worktreeForm: WorkbenchWorktreeFormModel | undefined;
-	readonly openWorktreeDirectorySetting: (() => void) | undefined;
+	/** Opens Settings at the Worktree location, from the New Worktree form. */
+	readonly openWorktreeLocationSetting: (() => void) | undefined;
 	readonly authority: WorkbenchAuthorityNoticeView['authority'];
 	readonly authorityNotice: WorkbenchAuthorityNoticeView['notice'];
 	readonly progress: WorkbenchAuthorityNoticeView['progress'];
@@ -1501,12 +1502,8 @@ export function useWorkbench({
 		searchReturnFocus.current = returnFocus;
 		actions.invoke(WORKBENCH_ACTION_IDS.openSearch, { filter: 'all' }, 'button');
 	});
-	const openWorktreeDirectorySetting = useMemoizedFn(() => {
-		actions.invoke(
-			WORKBENCH_ACTION_IDS.openSetting,
-			{ settingId: 'worktrees.directory' },
-			'button',
-		);
+	const openWorktreeLocationSetting = useMemoizedFn(() => {
+		actions.invoke(WORKBENCH_ACTION_IDS.openSetting, { settingId: 'worktrees.path' }, 'button');
 	});
 	const openSettings = useMemoizedFn(() => {
 		closeSidebarOverlay();
@@ -1562,8 +1559,8 @@ export function useWorkbench({
 		reportSessionSwitcherFailure: authorityNotice.reportSessionSwitcherFailure,
 		startAgent,
 		worktreeForm: worktreeForm.form,
-		openWorktreeDirectorySetting:
-			onSettingOpen === undefined ? undefined : openWorktreeDirectorySetting,
+		openWorktreeLocationSetting:
+			onSettingOpen === undefined ? undefined : openWorktreeLocationSetting,
 		authority: authorityNotice.authority,
 		authorityNotice: authorityNotice.notice,
 		progress: authorityNotice.progress,

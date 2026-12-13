@@ -36,4 +36,5 @@ mod workspace_group_close;
 mod workspace_idle;
 mod workspace_metadata;
 mod worktree_operation;
+mod worktree_path;
 mod worktree_query;

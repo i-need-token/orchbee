@@ -111,6 +111,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.categories.appearance': 'Appearance',
 	'terminal.settings.page.categories.themes': 'Themes',
 	'terminal.settings.page.categories.terminal': 'Terminal',
+	'terminal.settings.page.categories.worktrees': 'Worktrees',
 	'terminal.settings.page.categories.fileBar': 'File Bar',
 	'terminal.settings.page.categories.notifications': 'Notifications',
 	'terminal.settings.page.categories.keyboard': 'Keyboard',
@@ -195,13 +196,21 @@ export const enUSTerminalSettingsMessages = {
 		'Available once the Session updates. Or install from orchbee.com—terminals and Agents keep running.',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'Not available for this installation.',
-	'terminal.settings.page.groups.worktrees': 'Git worktrees',
-	'terminal.settings.page.worktrees.directory.label': 'Default worktree directory',
-	'terminal.settings.page.worktrees.directory.aliases':
-		'worktrees.directory, worktree, git, folder, root',
-	'terminal.settings.page.worktrees.directory.description':
-		'Each repository gets its own folder here. Leave blank to create worktrees beside the repository.',
-	'terminal.settings.page.worktrees.directory.placeholder': 'Beside the repository',
+	'terminal.settings.page.groups.worktreeLocation': 'Location',
+	'terminal.settings.page.worktrees.path.label': 'Worktree location',
+	'terminal.settings.page.worktrees.path.aliases':
+		'worktrees.path, worktrees.directory, worktree, git, folder, directory, path, rule',
+	'terminal.settings.page.worktrees.path.description':
+		"Use {repo} for the repository folder's name and {branch} for the branch. A relative path starts in the repository's folder, and ~ in your home folder.",
+	'terminal.settings.page.worktrees.path.example': 'Example: branch {branch} of {repository}',
+	'terminal.settings.page.worktrees.path.unresolvable':
+		"Repositories on this computer can't use this location.",
+	'terminal.settings.page.worktrees.path.invalid':
+		'Use a folder path of up to 4096 bytes without control characters.',
+	'terminal.settings.page.worktrees.path.unknownVariable':
+		'Only {repo} and {branch} can go in braces.',
+	'terminal.settings.page.worktrees.path.missingBranch':
+		'Include {branch}, so each worktree gets its own folder.',
 	'terminal.settings.page.updating': 'Updating settings…',
 	'terminal.settings.page.groups.afterRestart': 'After a restart',
 	'terminal.settings.page.groups.appAppearance': 'App appearance',

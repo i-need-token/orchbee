@@ -68,7 +68,6 @@ fn notice_role(notice: WorktreeNotice) -> Role {
         | WorktreeNotice::SourceUnavailable
         | WorktreeNotice::ListingUnavailable
         | WorktreeNotice::NotRepository
-        | WorktreeNotice::ConfigurationUnavailable
         | WorktreeNotice::NotSubmitted
         | WorktreeNotice::Failed
         | WorktreeNotice::ClientInCheckout => Role::StatusError,
@@ -87,7 +86,8 @@ fn worktree_target(view: &WorktreeView<'_>, control: ModalControl) -> HitTarget 
     }
 }
 
-/// The New Worktree form: Branch and Base under the source checkout. Editing keys live in Help.
+/// The New Worktree form: Branch and Base under the source checkout, then where the checkout
+/// goes. Editing keys live in Help.
 fn render_form(
     frame: &mut Frame<'_>,
     locale: Locale,
@@ -124,6 +124,18 @@ fn render_form(
         },
         help(errors[1], true),
     ];
+    // The path `worktrees.path` gives this repository and branch, once the Server published it.
+    if let Some(location) = view.location() {
+        rows.push(DialogRow::Blank);
+        rows.push(DialogRow::Label(
+            locale.worktree_location_label().into(),
+            false,
+        ));
+        rows.push(match location {
+            Some(path) => DialogRow::TargetPath(Cow::Owned(native_path(&path).into_owned())),
+            None => DialogRow::Error(locale.worktree_location_unavailable().into()),
+        });
+    }
     // A refusal that names no field, such as a destination the branch cannot form.
     if let Some(notice) = view
         .stated_notice()

@@ -261,7 +261,7 @@ fn source_observation_is_exact_bounded_read_only_and_never_replays_creation() {
         let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
         let handler = peer(&fixture, listener, move |mut stream| {
             snapshot(&mut stream);
-            configuration_reply(&mut stream, "follow", None);
+            configuration_reply(&mut stream, "follow");
             if observe(&mut stream, cut) {
                 create(
                     &mut stream,
@@ -368,7 +368,7 @@ fn explicit_directory_modes_skip_viewer_and_tab_source_respects_the_destination_
         let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
         let handler = peer(&fixture, listener, move |mut stream| {
             snapshot(&mut stream);
-            configuration_reply(&mut stream, "follow", None);
+            configuration_reply(&mut stream, "follow");
             if let Some(same) = client_context {
                 selected_client(&mut stream, same);
             }

@@ -12,7 +12,7 @@ fn snapshot(revision: u64, profile: &str) -> ConfigurationSnapshot {
         spaces_sidebar_profile:
             orchbee_user_settings::space_sidebar::SpaceSidebarSettings::default().profile(),
         window_title: "{hostname}: {workspace}".into(),
-        worktrees_directory: None,
+        worktrees_path: orchbee_workbench_protocol::DEFAULT_WORKTREE_PATH.into(),
         new_cwd: "follow".into(),
     }
 }
@@ -260,7 +260,7 @@ fn a_newer_publication_hands_its_creation_defaults_and_policy_over_once() {
     watcher.shared.0.lock().unwrap().snapshot = Some(snapshot(1, "[keys]\nprefix='ctrl+b'"));
     assert!(watcher.tick(&mut view));
     watcher.shared.0.lock().unwrap().snapshot = Some(ConfigurationSnapshot {
-        worktrees_directory: Some("C:/trees".into()),
+        worktrees_path: "C:/trees/{repo}/{branch}".into(),
         ..snapshot(2, "[keys]\nprefix='ctrl+x'")
     });
     assert!(watcher.tick(&mut view));
@@ -272,7 +272,7 @@ fn a_newer_publication_hands_its_creation_defaults_and_policy_over_once() {
     );
     assert_eq!(watcher.take_notification_update(), Some(2));
     let defaults = watcher.take_creation_update().unwrap();
-    assert_eq!(defaults.worktrees_directory.as_deref(), Some("C:/trees"));
+    assert_eq!(defaults.worktrees_path, "C:/trees/{repo}/{branch}");
     assert!(!watcher.tick(&mut view));
     assert!(watcher.take_notification_update().is_none());
     assert!(watcher.take_creation_update().is_none());

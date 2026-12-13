@@ -20,7 +20,8 @@ pub(super) struct Settings {
     pub(super) path: Option<PathBuf>,
     pub(super) exists: bool,
     cwd: Option<(CreationDirectory, Option<WorkbenchDirectoryPath>)>,
-    worktree_root: Option<WorkbenchDirectoryPath>,
+    /// `worktrees.path` in force, as written.
+    worktrees_path: String,
     pub(super) diagnostics: SettingsDiagnostics,
 }
 
@@ -165,10 +166,7 @@ fn project(load: UserSettingsLoad) -> Result<Settings, Error> {
                 ))
             })
             .transpose()?,
-        worktree_root: raw
-            .worktree_root
-            .map(|value| path(value, "worktrees.directory"))
-            .transpose()?,
+        worktrees_path: raw.worktree_path.as_str().to_owned(),
         diagnostics,
     })
 }
@@ -247,8 +245,8 @@ impl Settings {
                 ),
             ),
             (
-                "worktreeDirectory".into(),
-                serde_json::json!(self.worktree_root),
+                "worktreesPath".into(),
+                serde_json::json!(self.worktrees_path),
             ),
         ]);
         details.insert(

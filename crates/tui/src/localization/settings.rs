@@ -231,6 +231,13 @@ impl Locale {
     pub(crate) fn settings_pending(self) -> &'static str {
         self.setting("[..] Opening", "[..] 正在打开")
     }
+    /// The Worktrees page's preview: where the location puts `branch` of an example repository.
+    pub(crate) fn settings_worktree_example(self, path: &str, branch: &str) -> String {
+        match self {
+            Self::EnUs => format!("Example: {path} (for {branch} of my-app)"),
+            Self::ZhCn => format!("示例：{path}（my-app 的 {branch} 分支）"),
+        }
+    }
     pub(crate) fn settings_no_color(self) -> &'static str {
         self.setting(
             "NO_COLOR: terminal colors disabled.",

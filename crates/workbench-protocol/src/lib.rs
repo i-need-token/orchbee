@@ -210,6 +210,11 @@ pub use directory::{
     MAXIMUM_DIRECTORY_PATH_BYTES, WorkbenchDirectoryPath, WorkbenchDirectoryPathError,
     same_directory_spelling,
 };
+mod worktree_path;
+pub use worktree_path::{
+    DEFAULT_WORKTREE_PATH, MAXIMUM_WORKTREE_PATH_PATTERN_BYTES, WorktreePathPattern,
+    WorktreePathPatternError, worktree_folder_name,
+};
 
 pub use identity::{
     IdentityError, ProtocolVersion, RevisionError, SessionId, TerminalId, TerminalPresentationId,

@@ -16,7 +16,7 @@ use orchbee_tui::{
     terminal_host_appearance, terminal_input, terminal_links, terminal_notification,
     terminal_pointer_admission, terminal_projection, terminal_text, terminal_viewport, time,
     tui_capabilities, tui_hit_map, tui_layout, tui_render, tui_theme, update_status,
-    versioned_records, workbench_port, workbench_projection, workbench_state, worktree_destination,
+    versioned_records, workbench_port, workbench_projection, workbench_state,
 };
 #[cfg(any(test, feature = "test-support"))]
 use orchbee_tui::{terminal_events, tui_composition, tui_pointer};
@@ -481,10 +481,6 @@ pub mod application {
             RetainedFrameBank, ShellSurface, StartupDirectory, TerminalStatus, UiWakeup,
             WorkbenchClient, WorkbenchClientView, rejoin_local, start, start_local, start_target,
         };
-    }
-
-    pub mod worktree_destination {
-        pub use crate::worktree_destination::destination;
     }
 }
 

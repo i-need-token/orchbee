@@ -16,7 +16,7 @@ import type {
 import type { ServerLeavingView } from './ServerLeaving';
 import { observedServerTerminalEnd, type ObservedServerTerminalEnds } from './server-terminal-ends';
 import { inDisplayOrder } from './inDisplayOrder';
-import { sameDirectorySpelling } from './worktree-paths';
+import { sameDirectorySpelling } from './sameDirectorySpelling';
 import { nameServerTerminalProgram } from './server-terminal-names';
 
 type Navigation = WorkbenchSnapshot['navigation'];

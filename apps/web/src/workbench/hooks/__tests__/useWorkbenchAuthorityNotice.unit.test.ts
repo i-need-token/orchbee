@@ -151,6 +151,7 @@ describe('useWorkbenchAuthorityNotice', () => {
 		const authority = inertWorkbenchAuthority({
 			worktrees: {
 				discover: vi.fn<WorkbenchWorktrees['discover']>(),
+				locate: vi.fn<WorkbenchWorktrees['locate']>(),
 				run: (command) => {
 					if (command.kind !== 'create') throw new Error('Expected Worktree creation.');
 					return new Promise((resolve) => {

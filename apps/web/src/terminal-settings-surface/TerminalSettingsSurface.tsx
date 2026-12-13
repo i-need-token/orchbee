@@ -26,6 +26,7 @@ import { SettingsBanner } from './components/settings-banner/SettingsBanner';
 import { SettingsFileStatus } from './components/settings-file-status/SettingsFileStatus';
 import { TerminalBehaviorSettings } from './components/terminal-behavior-settings/TerminalBehaviorSettings';
 import { ThemeSettings } from './components/theme-settings/ThemeSettings';
+import { WorktreeSettings } from './components/worktree-settings/WorktreeSettings';
 import { TERMINAL_SETTINGS_CATEGORIES } from './constants/terminal-settings-categories';
 import { SettingsSurfaceSlotsContext } from './contexts/settings-surface-slots';
 import { useUserSettings } from './hooks/useUserSettings';
@@ -284,6 +285,8 @@ function CategoryContent({
 					userSettings={userSettings}
 				/>
 			);
+		case 'worktrees':
+			return <WorktreeSettings query={query} userSettings={userSettings} />;
 		case 'file-bar':
 			return <FileBarSettings query={query} userSettings={userSettings} />;
 		case 'notifications':

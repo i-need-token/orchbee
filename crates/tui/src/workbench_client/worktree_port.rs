@@ -11,8 +11,8 @@ use crate::workbench_state::worktree_launch::{
 };
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
-    Snapshot, WorkbenchDirectoryPath, WorkbenchRequestId, WorkbenchWorktreeOutcome,
-    WorkbenchWorktreeQueryOutcome, WorktreeListStage, WorktreeQueryFailure, WorktreeSource,
+    Snapshot, WorkbenchRequestId, WorkbenchWorktreeOutcome, WorkbenchWorktreeQueryOutcome,
+    WorktreeListStage, WorktreeQueryFailure, WorktreeSource,
 };
 use std::io;
 
@@ -44,11 +44,7 @@ pub struct Job {
     pub action: Action,
     pub requests: [WorkbenchRequestId; 6],
     pub deadline: Instant,
-    /// `worktrees.directory` from the applied Server configuration snapshot at submission.
-    pub configured_root: ConfiguredRoot,
 }
-/// The Client never reads `config.toml`; an unapplied or unusable snapshot value stays unavailable.
-pub type ConfiguredRoot = Result<Option<WorkbenchDirectoryPath>, WorktreeNotice>;
 pub enum Reply {
     SidebarQuery {
         episode: u64,
@@ -100,10 +96,4 @@ pub fn listing_failure(outcome: &WorkbenchWorktreeQueryOutcome) -> WorktreeNotic
         } => WorktreeNotice::NotRepository,
         _ => WorktreeNotice::ListingUnavailable,
     }
-}
-pub(super) fn configured_root(directory: Option<&str>) -> ConfiguredRoot {
-    directory
-        .map(WorkbenchDirectoryPath::parse)
-        .transpose()
-        .map_err(|_| WorktreeNotice::ConfigurationUnavailable)
 }

@@ -37,6 +37,12 @@ export const TERMINAL_SETTINGS_CATEGORIES: readonly TerminalSettingsCategoryDefi
 		id: 'terminal',
 		label: terminalSettingsMessages.pageCategoryTerminal,
 	},
+	{
+		configFile: true,
+		icon: 'worktree',
+		id: 'worktrees',
+		label: terminalSettingsMessages.pageCategoryWorktrees,
+	},
 	// Every File Bar key is on the page, so it ends without the config.toml row.
 	{
 		configFile: false,

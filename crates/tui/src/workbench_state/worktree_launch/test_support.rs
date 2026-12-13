@@ -90,7 +90,6 @@ pub fn discovery() -> Discovery {
             checkout_path: path("C:/repo"),
             workspace_id: None,
         },
-        configured_root: None,
         entries: ["C:/repo", "C:/trees/猫"]
             .into_iter()
             .enumerate()

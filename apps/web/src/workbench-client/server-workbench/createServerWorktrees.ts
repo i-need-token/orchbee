@@ -21,7 +21,7 @@ import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import { readServerCurrentDirectory } from './readServerCurrentDirectory';
 import type { ServerWorkbenchAnswer, ServerWorkbenchSession } from './ServerWorkbenchSession';
 import { DEFAULT_TERMINAL_GEOMETRY } from './workspace-launch';
-import { sameDirectorySpelling, worktreeDestination } from './worktree-paths';
+import { sameDirectorySpelling } from './sameDirectorySpelling';
 
 type WorktreeSession = Pick<ServerWorkbenchSession, 'ask' | 'snapshot'>;
 type AskedRequest = Parameters<WorktreeSession['ask']>[0];
@@ -81,7 +81,6 @@ interface StoppedOperation {
 
 /** The native Clients' discovery deadline, which covers the directory sample and Git's listing. */
 const DISCOVERY_MILLISECONDS = 10_000;
-const CONFIGURATION_MILLISECONDS = 5_000;
 /** The carrier's response budget for a request that starts or resumes an operation. */
 const START_MILLISECONDS = 20_000;
 /** How long the native Clients follow an operation before its outcome counts as unknown. */
@@ -401,28 +400,6 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 		return follow(operation, await session.ask(request, START_MILLISECONDS));
 	}
 
-	async function worktreesDirectory(): Promise<{ readonly root: string | null } | null> {
-		const requestId = createWorkbenchRequestId();
-		const request = readRequest({
-			kind: 'workbench.configuration',
-			protocolVersion: WORKBENCH_PROTOCOL_VERSION,
-			requestId,
-			sessionId: session.snapshot.sessionId,
-			action: 'current',
-		});
-		if (request === null) return null;
-		const answer = await session.ask(request, CONFIGURATION_MILLISECONDS);
-		if (
-			answer.kind !== 'answered' ||
-			answer.response.kind !== 'workbench.configuration.result' ||
-			answer.response.requestId !== requestId ||
-			answer.response.outcome.kind === 'failed'
-		) {
-			return null;
-		}
-		return { root: answer.response.outcome.snapshot.worktreesDirectory };
-	}
-
 	async function run(
 		command: WorkbenchWorktreeCommand,
 		onRepository?: (root: string) => void,
@@ -472,21 +449,8 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 		switch (command.kind) {
 			case 'create': {
 				onRepository?.(facts.repositoryRoot);
-				// An explicit checkout path wins over the configured root, just as CLI --path does.
-				let path = command.path;
-				if (path === undefined) {
-					const configured = await worktreesDirectory();
-					if (configured === null) return failed('configuration-unavailable');
-					if (configured.root !== null) {
-						const destination = worktreeDestination(
-							configured.root,
-							facts.repositoryRoot,
-							command.branch ?? `worktree/${operationId}`,
-						);
-						if (destination === null) return failed('internal');
-						path = destination;
-					}
-				}
+				// Without an exact path the Server places the checkout by the Session's `worktrees.path`.
+				const { path } = command;
 				return start(
 					{
 						kind: 'start',
@@ -644,6 +608,20 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 			return result.kind === 'discovered'
 				? { kind: 'discovered', discovery: result.facts.discovery, stoppedRemoval }
 				: { ...result, stoppedRemoval };
+		},
+		async locate(
+			workspaceId: string,
+			panel?: WorkbenchPanelTerminal,
+			directory?: string,
+		): Promise<string | null> {
+			// A Panel's terminal may have moved since it was last read, so Git is read where it stands now.
+			const known =
+				panel === undefined
+					? discoveries.get(sourceKey(workspaceId, undefined, directory))
+					: undefined;
+			if (known !== undefined) return known.repositoryRoot;
+			const reading = await listCheckouts(workspaceId, panel, directory);
+			return reading.kind === 'discovered' ? reading.facts.repositoryRoot : null;
 		},
 		run,
 	};

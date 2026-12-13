@@ -217,7 +217,7 @@ fn rejects_bound_and_foreign_targets_before_any_launch() {
         let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
         let handler = peer(&fixture, listener, move |mut stream| {
             initial(&mut stream, snapshot(1, mode == 0));
-            configuration_reply(&mut stream, "follow", None);
+            configuration_reply(&mut stream, "follow");
             assert_closed(&mut stream);
         });
         let panel = id(6);
@@ -244,7 +244,7 @@ fn selected_client_routes_read_only_and_retains_profile_refusal() {
     let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
     let handler = peer(&fixture, listener, move |mut stream| {
         initial(&mut stream, snapshot(1, false));
-        configuration_reply(&mut stream, "follow", None);
+        configuration_reply(&mut stream, "follow");
         let WorkbenchRequest::ClientView(request) = read_workbench_request(&mut stream).unwrap()
         else {
             panic!("Client list only")

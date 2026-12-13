@@ -86,7 +86,7 @@
 				"notificationProfile",
 				"agentSidebarProfile",
 				"spacesSidebarProfile",
-				"worktreesDirectory",
+				"worktreesPath",
 				"newCwd"
 			],
 			"additionalProperties": false,
@@ -125,12 +125,12 @@
 					"minLength": 1,
 					"maxLength": 32768
 				},
-				"worktreesDirectory": {
-					"type": ["string", "null"],
+				"worktreesPath": {
+					"type": "string",
 					"minLength": 1,
 					"maxLength": 4096,
-					"pattern": "^(?:/|(?:\\\\\\\\\\?\\\\)?[A-Za-z]:[/\\\\])[^\\u0000-\\u001f\\u007f-\\u009f]*$",
-					"$comment": "Bindings additionally enforce the 4096-byte UTF-8 limit."
+					"pattern": "^(?=.*\\{branch\\})(?:[^{}\\u0000-\\u001f\\u007f-\\u009f]|\\{repo\\}|\\{branch\\})+$",
+					"$comment": "A Worktree path pattern; bindings additionally enforce the 4096-byte UTF-8 limit and a non-blank value."
 				},
 				"newCwd": {
 					"type": "string",

@@ -41,7 +41,7 @@ pub use keys::{
     CommandSize, CustomCommand, CustomCommandAction, CustomCommandEntry, KeyChord, KeyOverride,
     KeySettings, KeyTrigger, trigger_label,
 };
-use orchbee_workbench_protocol::UserSettingsValues;
+use orchbee_workbench_protocol::{UserSettingsValues, WorkbenchDirectoryPath, WorktreePathPattern};
 pub use reference::{
     DefaultActionBindings, default_user_settings_toml, default_user_settings_toml_with_actions,
 };
@@ -90,7 +90,12 @@ pub struct UserSettings {
     pub update_channel: UpdateChannel,
     pub update_channel_source: &'static str,
     pub cwd: Option<(DirectoryPolicy, Option<String>)>,
-    pub worktree_root: Option<String>,
+    /// Where new worktrees go: `worktrees.path` as written, else the pattern the earlier
+    /// `worktrees.directory` stands for, else the default. A leading `~` stays, for display.
+    pub worktree_path: WorktreePathPattern,
+    /// [`Self::worktree_path`] with a leading `~` resolved to the home folder: the pattern a
+    /// create without a path of its own follows.
+    pub worktree_destination: WorktreePathPattern,
     pub worktree_repositories: Vec<WorktreeRepository>,
     /// Whether the Server may offer to answer an Agent's routine confirmations
     /// (`agents.auto_allow.offer`). No settings page shows it: a person's "no" to an offer turns
@@ -208,7 +213,8 @@ impl Default for UserSettings {
             update_channel: UpdateChannel::Stable,
             update_channel_source: "default",
             cwd: None,
-            worktree_root: None,
+            worktree_path: WorktreePathPattern::default_pattern(),
+            worktree_destination: WorktreePathPattern::default_pattern(),
             worktree_repositories: Vec::new(),
             auto_allow_offer: true,
             values: UserSettingsValues::default(),
@@ -647,16 +653,7 @@ fn parse_table(
     };
     parse_appearance(&mut fields, &mut settings);
     parse_terminal(&mut fields, &mut settings, base, env);
-    if let Some(value) = fields.value("worktrees.directory") {
-        let candidate = value
-            .as_str()
-            .ok_or(SettingsError::new("worktrees.directory", "wrong-type"))
-            .and_then(|value| normalize(value, base, env, "worktrees.directory"));
-        match candidate {
-            Ok(value) => settings.worktree_root = Some(value),
-            Err(error) => fields.push_error(&error),
-        }
-    }
+    parse_worktree_path(&mut fields, &mut settings, base, env);
     if let Some(value) = fields.value("worktrees.repositories") {
         match worktrees::parse(value, base, env) {
             Ok(repositories) => settings.worktree_repositories = repositories,
@@ -730,6 +727,53 @@ fn report_unknown(table: &toml::Table, parent: &str, diagnostics: &mut Diagnosti
 
 /// Registry-typed reads from one parsed file; every refused value leaves its default and a
 /// diagnostic.
+/// `worktrees.path`, else the pattern the earlier `worktrees.directory` stands for: that folder,
+/// then the repository's folder name and the branch's. A malformed earlier key is still reported
+/// while the newer one decides.
+fn parse_worktree_path(
+    fields: &mut Fields<'_>,
+    settings: &mut UserSettings,
+    base: &Path,
+    env: &impl Fn(&str) -> Option<OsString>,
+) {
+    let directory = fields.value("worktrees.directory").and_then(|value| {
+        let candidate = value
+            .as_str()
+            .ok_or(SettingsError::new("worktrees.directory", "wrong-type"))
+            .and_then(|value| normalize(value, base, env, "worktrees.directory"))
+            .and_then(|folder| {
+                WorkbenchDirectoryPath::parse(&folder)
+                    .ok()
+                    .and_then(|folder| WorktreePathPattern::under(&folder).ok())
+                    .ok_or(SettingsError::new("worktrees.directory", "invalid-path"))
+            });
+        candidate.map_err(|error| fields.push_error(&error)).ok()
+    });
+    let written = fields
+        .text("worktrees.path")
+        .and_then(|text| WorktreePathPattern::parse(&text).ok())
+        .and_then(|pattern| {
+            if !pattern.starts_at_home() {
+                return Some((pattern.clone(), pattern));
+            }
+            // Only the home folder resolves here: a relative pattern starts in each repository.
+            let resolved = normalize(pattern.as_str(), base, env, "worktrees.path")
+                .ok()
+                .and_then(|text| WorktreePathPattern::parse(&text).ok());
+            if resolved.is_none() {
+                fields.push("worktrees.path", "invalid-path");
+            }
+            resolved.map(|resolved| (pattern, resolved))
+        });
+    if let Some((pattern, resolved)) = written {
+        settings.worktree_path = pattern;
+        settings.worktree_destination = resolved;
+    } else if let Some(pattern) = directory {
+        settings.worktree_path = pattern.clone();
+        settings.worktree_destination = pattern;
+    }
+}
+
 struct Fields<'a> {
     root: &'a toml::Table,
     diagnostics: &'a mut DiagnosticsCollector,

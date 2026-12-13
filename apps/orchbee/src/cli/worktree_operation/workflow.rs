@@ -118,18 +118,6 @@ fn observe(
     if interrupted(answer, signals, deadline)? {
         return Ok(());
     }
-    // An explicit checkout path needs no configured root.
-    let root = if matches!(command, WorktreeCommand::Start(start) if matches!(start.kind, WorktreeStartKind::Create { path: None, .. }))
-    {
-        crate::cli::creation_defaults::worktree_root(
-            &mut client,
-            &snapshot.session_id,
-            deadline,
-            signals,
-        )?
-    } else {
-        None
-    };
     let mut selected = None;
     let action = match command {
         WorktreeCommand::Start(start) => {
@@ -153,22 +141,6 @@ fn observe(
                 if let Some(receipt) = &mut answer.post_open {
                     receipt.client_id = selected.as_ref().map(|client| client.client_id.clone());
                 }
-                let mut configured = start.as_ref().clone();
-                if let Some(root) = &root {
-                    super::configured_path::Source {
-                        client: &mut client,
-                        snapshot: &snapshot,
-                        deadline,
-                        signals,
-                    }
-                    .prepare(
-                        &mut configured,
-                        &prepared.source,
-                        &answer.operation_id,
-                        root,
-                    )?;
-                }
-                let start = &configured;
                 super::selection::intent_from_source(start, prepared.project, prepared.source)?
             };
             WorkbenchWorktreeAction::Start {

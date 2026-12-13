@@ -14,6 +14,8 @@ pub enum Category {
     Appearance,
     Themes,
     Terminal,
+    /// Where new worktrees go; each repository's creation defaults stay in the settings file.
+    Worktrees,
     Notifications,
     Keyboard,
     Agents,
@@ -24,11 +26,12 @@ pub enum Category {
 }
 
 /// Every category, in the left column's order.
-const EVERY: [Category; 9] = [
+const EVERY: [Category; 10] = [
     Category::General,
     Category::Appearance,
     Category::Themes,
     Category::Terminal,
+    Category::Worktrees,
     Category::Notifications,
     Category::Keyboard,
     Category::Agents,
@@ -37,11 +40,12 @@ const EVERY: [Category; 9] = [
 ];
 
 /// The categories where the host saves no machines.
-const WITHOUT_MACHINES: [Category; 8] = [
+const WITHOUT_MACHINES: [Category; 9] = [
     Category::General,
     Category::Appearance,
     Category::Themes,
     Category::Terminal,
+    Category::Worktrees,
     Category::Notifications,
     Category::Keyboard,
     Category::Agents,
@@ -67,9 +71,9 @@ impl Category {
                 Group::SelectionKeys,
                 Group::Output,
                 Group::AfterRestart,
-                Group::Worktrees,
                 Group::LaunchProfiles,
             ],
+            Self::Worktrees => &[Group::Worktrees],
             Self::Notifications => &[Group::WhenToNotify, Group::SoundDelivery],
             Self::Keyboard => &[Group::Prefix],
             // Launch options list every Agent, so they come last, as in the window's Settings.
@@ -94,6 +98,7 @@ impl Category {
             Self::Appearance => words("Appearance", "外观"),
             Self::Themes => words("Themes", "主题"),
             Self::Terminal => words("Terminal", "终端"),
+            Self::Worktrees => words("Worktrees", "工作树"),
             Self::Notifications => words("Notifications", "通知"),
             Self::Keyboard => words("Keyboard", "快捷键"),
             Self::Agents => words("Agents", "智能体"),
@@ -196,7 +201,10 @@ impl Group {
                 "其他电脑在这里运行的终端。Orchbee 不显示其中的内容，但登录这台电脑的用户仍能像其他进程一样看到并结束它们。",
             ),
             Self::AfterRestart => titled("After a restart", "重启之后"),
-            Self::Worktrees => titled("Git worktrees", "Git 工作树"),
+            Self::Worktrees => titled("Location", "位置").described(
+                "Use {repo} for the repository folder's name and {branch} for the branch. A relative path starts in the repository's folder, and ~ in your home folder.",
+                "用 {repo} 表示仓库文件夹的名称，{branch} 表示分支。相对路径从仓库所在文件夹开始，~ 表示主文件夹。",
+            ),
             Self::AppAppearance => titled("App appearance", "应用外观"),
             Self::TerminalColors => titled("Terminal colors", "终端颜色"),
             Self::LightThemes => titled("Light theme", "浅色主题").described(
@@ -257,7 +265,7 @@ impl Group {
         match self {
             Self::Language => vec![Row::Language],
             Self::AfterRestart => vec![Row::RestoreTerminals],
-            Self::Worktrees => vec![Row::WorktreeDirectory],
+            Self::Worktrees => vec![Row::WorktreePath],
             Self::AppAppearance => vec![Row::Theme],
             Self::TerminalColors => vec![Row::TerminalTheme, Row::Foreground, Row::Background],
             Self::LightThemes => theme_rows(Row::LightTheme),
@@ -315,7 +323,7 @@ impl Group {
     /// A group whose description is longer than a line, which wraps over as many as it needs
     /// instead of being shortened.
     pub(crate) const fn wraps(self) -> bool {
-        matches!(self, Self::Lent)
+        matches!(self, Self::Lent | Self::Worktrees)
     }
 
     pub(crate) const fn is_theme_list(self) -> bool {
@@ -391,7 +399,7 @@ impl Filter<'_> {
         match row {
             Row::Foreground | Row::Background => self.custom_colors,
             Row::CompletionThreshold => self.completion_reminders,
-            Row::WorktreeDirectory => self.publishes("worktrees.directory"),
+            Row::WorktreePath => self.publishes("worktrees.path"),
             Row::AutoAllowClaude => self.publishes("agents.auto_allow.claude"),
             Row::AutoAllowCodex => self.publishes("agents.auto_allow.codex"),
             Row::AutoAllowGemini => self.publishes("agents.auto_allow.gemini"),

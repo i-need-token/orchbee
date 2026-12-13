@@ -1,11 +1,12 @@
 use super::*;
+use orchbee_workbench_protocol::WorktreePathPattern;
 
 #[test]
 fn config_check_projects_file_creation_defaults() {
     let settings = project(UserSettingsLoad {
         settings: UserSettings {
             cwd: Some((DirectoryPolicy::Explicit, Some(r"C:\项目".into()))),
-            worktree_root: Some(r"C:\worktrees".into()),
+            worktree_path: WorktreePathPattern::parse(r"C:\worktrees\{branch}").unwrap(),
             ..UserSettings::default()
         },
         diagnostics: SettingsDiagnostics::default(),
@@ -15,7 +16,7 @@ fn config_check_projects_file_creation_defaults() {
     .unwrap();
     let details = settings.check_details();
     assert_eq!(details["newCwd"], r"C:\项目");
-    assert_eq!(details["worktreeDirectory"], r"C:\worktrees");
+    assert_eq!(details["worktreesPath"], r"C:\worktrees\{branch}");
 }
 
 #[test]

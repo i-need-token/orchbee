@@ -45,7 +45,8 @@ Paths use the Windows CLI path adapter: relative paths resolve against the folde
 or of the file `ORCHBEE_CONFIG_FILE` names, in every settings file, tilde paths use Windows home,
 and ambiguous drive-relative, UNC and device paths are rejected. A path must also be a workbench
 directory path, so a bare verbatim drive such as `\\?\C:` is invalid; the same rules apply to
-`worktrees.directory`. A missing `USERPROFILE`, with no `ORCHBEE_HOME`, leaves no data root, so
+`worktrees.directory`. `worktrees.path` takes only the home expansion, since its relative rules
+start in each repository's folder. A missing `USERPROFILE`, with no `ORCHBEE_HOME`, leaves no data root, so
 every command that opens one, `config check` and Session activation included, fails as
 configuration `USERPROFILE`/`missing` (exit 1) before it reads or starts anything. An explicit
 malformed value does not silently fall back.
@@ -93,18 +94,15 @@ read-only repository query uses the same source and trust policy as creation. Th
 rechecks the source and owns every Git and canonical Workspace effect; the query is not a filesystem
 transaction.
 
-Creation reads its defaults from the running Session, not from the file. Right after the Session snapshot read and before any other request, a Workspace, Tab, Panel or Worktree creation that omits its cwd or checkout path reads the current configuration snapshot once (`workbench.configuration` `current`) and applies `newCwd` or `worktreesDirectory`. An explicit cwd or checkout path skips that read, and a plugin panel never applies `newCwd`. A busy reply is retried until the command deadline; a denied, unavailable or Session-mismatch reply stops the command before any effect. Configuration errors therefore belong to the Server: a fatal file refuses Session startup, a file that does not parse starts it on defaults with a `file` warning, a fatal edit keeps the last published snapshot and fails `config reload`, and field fallbacks appear as snapshot diagnostics and the Client warning. A broken file on disk no longer fails creation; creation keeps using the last published values, and without a running Session it fails as `service-unavailable`.
+Creation reads its defaults from the running Session, not from the file. Right after the Session snapshot read and before any other request, a Workspace, Tab or Panel creation that omits its cwd reads the current configuration snapshot once (`workbench.configuration` `current`) and applies `newCwd`. An explicit cwd skips that read, and a plugin panel never applies `newCwd`. A Worktree creation reads no configuration: without `--path` the Server places the checkout by `worktrees.path`. A busy reply is retried until the command deadline; a denied, unavailable or Session-mismatch reply stops the command before any effect. Configuration errors therefore belong to the Server: a fatal file refuses Session startup, a file that does not parse starts it on defaults with a `file` warning, a fatal edit keeps the last published snapshot and fails `config reload`, and field fallbacks appear as snapshot diagnostics and the Client warning. A broken file on disk no longer fails creation; creation keeps using the last published values, and without a running Session it fails as `service-unavailable`.
 
 The creation settings govern Windows CLI creation. The legacy explicit empty-Workspace command, TUI direct creation, existing terminals, Server configuration reload and keybindings retain their own contracts; every creation surface takes its default program from the shared launch profile described below.
 
 ## Check and correctness
 
-Failed source discovery stops configured-path creation before first-Project setup; no mutation is
-retried.
-
 `orchbee.cli.failure.configuration` v1 details are one closed object `{field, reason, line?,
 column?}`. `field` is `file`, an environment variable name such as `ORCHBEE_CONFIG_FILE` or
-`USERPROFILE`, or a settings key path such as `worktrees.directory`; the schema checks it by
+`USERPROFILE`, or a settings key path such as `worktrees.path`; the schema checks it by
 pattern, so a new key needs no schema change.
 
 The shared Windows settings reader owns bounded file inspection, deterministic field admission and

@@ -412,9 +412,12 @@ impl PageState {
                 .unwrap_or_default();
         }
         if let Some(key) = row.text_key() {
-            return orchbee_workbench_protocol::SettingPath::parse(key)
-                .map(|key| vec![SettingChange::Restore { key }])
-                .unwrap_or_default();
+            return [Some(key), row.replaced_key()]
+                .into_iter()
+                .flatten()
+                .filter_map(|key| orchbee_workbench_protocol::SettingPath::parse(key).ok())
+                .map(|key| SettingChange::Restore { key })
+                .collect();
         }
         let Some(field) = row.setting().map(|metadata| metadata.key) else {
             return Vec::new();
@@ -755,6 +758,12 @@ impl<'a> PageView<'a> {
     }
     pub(crate) fn text_value(self, row: Row) -> Option<&'a str> {
         self.state.text_value(row)
+    }
+    /// Where the shown `worktrees.path` puts the page's example branch.
+    pub(crate) fn worktree_example(self) -> Option<String> {
+        self.state
+            .confirmed
+            .worktree_example(self.state.text_value(Row::WorktreePath)?)
     }
     /// The theme list whose slot the app shows now: the slot Appearance fixes, or under System
     /// the one of the host's polarity.

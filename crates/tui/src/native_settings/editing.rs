@@ -475,7 +475,15 @@ impl Editor {
                 Some(value),
             )
         };
-        let change = Change::new(row, vec![change], Some(text), &page.values, &page.values);
+        let mut changes = vec![change];
+        // The earlier key the row replaces goes with any edit, so the file keeps one of them.
+        if let Some(replaced) = row.replaced_key()
+            && page.confirmed.sets(replaced)
+            && let Ok(key) = SettingPath::parse(replaced)
+        {
+            changes.push(SettingChange::Restore { key });
+        }
+        let change = Change::new(row, changes, Some(text), &page.values, &page.values);
         self.queue(change)
     }
 

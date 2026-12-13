@@ -71,7 +71,7 @@
 														"notificationProfile",
 														"agentSidebarProfile",
 														"spacesSidebarProfile",
-														"worktreesDirectory",
+														"worktreesPath",
 														"newCwd"
 													],
 													"additionalProperties": false,
@@ -143,8 +143,8 @@
 																}
 															}
 														},
-														"worktreesDirectory": {
-															"type": ["string", "null"],
+														"worktreesPath": {
+															"type": "string",
 															"minLength": 1,
 															"maxLength": 4096
 														},
@@ -175,7 +175,7 @@
 														"notificationProfile",
 														"agentSidebarProfile",
 														"spacesSidebarProfile",
-														"worktreesDirectory",
+														"worktreesPath",
 														"newCwd"
 													],
 													"additionalProperties": false,
@@ -247,8 +247,8 @@
 																}
 															}
 														},
-														"worktreesDirectory": {
-															"type": ["string", "null"],
+														"worktreesPath": {
+															"type": "string",
 															"minLength": 1,
 															"maxLength": 4096
 														},

@@ -6,7 +6,8 @@
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use orchbee_workbench_protocol::{
-    SettingScalar, SettingsFile, SettingsOperation, SettingsSnapshot, UserSettingsValues,
+    SettingScalar, SettingsFile, SettingsOperation, SettingsPlatform, SettingsSnapshot,
+    UserSettingsValues,
 };
 mod about;
 use about::About;
@@ -125,11 +126,13 @@ pub(crate) struct Confirmed {
     texts: Vec<(&'static str, Option<String>)>,
     /// The [`PUBLISHED_ROWS`] keys the Server publishes.
     published: Vec<&'static str>,
+    /// The platform of the Session's computer, whose paths an example on the page uses.
+    platform: Option<SettingsPlatform>,
 }
 /// The keys whose rows show only while the Server publishes them, as an older Session's Server
 /// does not.
 const PUBLISHED_ROWS: [&str; 7] = [
-    "worktrees.directory",
+    "worktrees.path",
     "agents.auto_allow.claude",
     "agents.auto_allow.codex",
     "agents.auto_allow.gemini",
@@ -160,15 +163,34 @@ impl Confirmed {
                 .iter()
                 .map(|key| key.as_str().to_owned())
                 .collect(),
-            texts: vec![text("keys.prefix"), text("worktrees.directory")],
+            texts: vec![
+                text("keys.prefix"),
+                ("worktrees.path", worktree_path(snapshot, text)),
+            ],
             published: PUBLISHED_ROWS
                 .into_iter()
                 .filter(|key| snapshot.values.keys().any(|path| path.as_str() == *key))
                 .collect(),
+            platform: Some(snapshot.platform),
         }
     }
     fn sets(&self, key: &str) -> bool {
         self.set.iter().any(|set| set == key)
+    }
+    /// Where the shown `worktrees.path` puts a branch of an example repository on the Session's
+    /// computer; `None` for text that is no pattern.
+    pub(crate) fn worktree_example(&self, pattern: &str) -> Option<String> {
+        let root = match self.platform? {
+            SettingsPlatform::Windows => r"C:\code\my-app",
+            SettingsPlatform::Macos => "/Users/me/code/my-app",
+            SettingsPlatform::Linux => "/home/me/code/my-app",
+        };
+        orchbee_workbench_protocol::WorktreePathPattern::parse(pattern)
+            .ok()?
+            .example(
+                &orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(root).ok()?,
+                Some(WORKTREE_EXAMPLE_BRANCH),
+            )
     }
     fn text(&self, key: &str) -> Option<&str> {
         self.texts
@@ -176,6 +198,31 @@ impl Confirmed {
             .find(|(candidate, _)| *candidate == key)
             .and_then(|(_, value)| value.as_deref())
     }
+}
+/// The branch the Worktrees page's example places.
+pub(crate) const WORKTREE_EXAMPLE_BRANCH: &str = "feature/login";
+
+/// `worktrees.path` as the page shows it: the file's value, else the pattern the earlier
+/// `worktrees.directory` stands for, else the default the snapshot lists.
+fn worktree_path(
+    snapshot: &SettingsSnapshot,
+    text: impl Fn(&'static str) -> (&'static str, Option<String>),
+) -> Option<String> {
+    let set = |key: &str| snapshot.set.iter().any(|path| path.as_str() == key);
+    let (_, path) = text("worktrees.path");
+    if set("worktrees.path") {
+        return path;
+    }
+    text("worktrees.directory")
+        .1
+        .and_then(|folder| {
+            orchbee_workbench_protocol::WorktreePathPattern::for_directory(
+                &folder,
+                snapshot.file_path.as_deref(),
+            )
+        })
+        .map(|pattern| pattern.as_str().to_owned())
+        .or(path)
 }
 /// What the newest snapshot says of the settings file, for the page's file line. The values the
 /// page shows stay the last valid ones whatever the file holds.
