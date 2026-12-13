@@ -65,7 +65,7 @@ function nameProblemMessage(intl: IntlShape, problem: SessionNameProblem): strin
 
 /**
  * New Session: its name, an optional display name and what it starts from. A field says why it is
- * refused once it is left or the form is submitted, and Create, never disabled, then focuses the
+ * refused once it is left or the form is submitted, and Create focuses the
  * first refused field. The form stays while the Client creates the Session, and keeps what was typed
  * when it refuses.
  */
@@ -138,6 +138,7 @@ export function SessionNewDialog({
 					data-code-like={code || undefined}
 					id={id}
 					ref={input}
+					readOnly={creating}
 					spellCheck={false}
 					value={value}
 					onBlur={() => validate(which)}
@@ -202,7 +203,7 @@ export function SessionNewDialog({
 							}
 						});
 					}}
-					submitDisabled={false}
+					submitDisabled={creating}
 				>
 					{field({
 						code: true,
@@ -232,6 +233,7 @@ export function SessionNewDialog({
 						</FieldLabel>
 						<Select
 							items={items}
+							disabled={creating}
 							value={source}
 							onValueChange={(value) => {
 								if (typeof value === 'string') setSource(value);
@@ -264,8 +266,11 @@ export function SessionNewDialog({
 					cancelLabel={intl.formatMessage(sessionSwitcherMessages.cancel)}
 					formId={formId}
 					onCancel={onCancel}
-					submitDisabled={false}
-					submitLabel={intl.formatMessage(sessionSwitcherMessages.newSubmit)}
+					submitDisabled={creating}
+					showSubmitShortcut={!creating}
+					submitLabel={intl.formatMessage(
+						creating ? sessionSwitcherMessages.creating : sessionSwitcherMessages.newSubmit,
+					)}
 				/>
 			</DialogContent>
 		</Dialog>

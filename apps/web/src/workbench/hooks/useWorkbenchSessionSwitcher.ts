@@ -17,6 +17,7 @@ import {
 	typedLabel,
 } from '../model/workbench-session-rows';
 import type {
+	WorkbenchSessionChange,
 	WorkbenchSessionChangeAnswer,
 	WorkbenchSessionMachine,
 	WorkbenchSessionRow,
@@ -72,6 +73,8 @@ export interface WorkbenchSessionSwitcherNotice {
 }
 
 export interface WorkbenchSessionSwitcherView {
+	readonly progress: string | undefined;
+	readonly rowProgress: (name: string) => string | undefined;
 	/** The Session the window shows; null while the list does not hold it. */
 	readonly current: WorkbenchSessionSwitcherRow | null;
 	readonly dialog: WorkbenchSessionDialog | null;
@@ -158,6 +161,30 @@ export function useWorkbenchSessionSwitcher({
 		getSnapshot,
 		getSnapshot,
 	);
+	const [pending, setPending] = React.useState<readonly WorkbenchSessionChange[]>([]);
+	const change = useMemoizedFn(
+		async (request: WorkbenchSessionChange): Promise<WorkbenchSessionChangeAnswer> => {
+			if (sessions === undefined) return { outcome: 'failed', reason: null };
+			setPending((current) => [...current, request]);
+			try {
+				return await sessions.change(request);
+			} catch {
+				return { outcome: 'failed', reason: null };
+			} finally {
+				setPending((current) => current.filter((entry) => entry !== request));
+			}
+		},
+	);
+	const progressLabel = (request: WorkbenchSessionChange | undefined): string | undefined => {
+		if (request === undefined) return undefined;
+		const labels = {
+			create: sessionSwitcherMessages.creating,
+			delete: sessionSwitcherMessages.deleting,
+			rename: sessionSwitcherMessages.renaming,
+			stop: sessionSwitcherMessages.stopping,
+		};
+		return intl.formatMessage(labels[request.kind]);
+	};
 	const [menuOpen, setMenuOpenState] = React.useState(false);
 	// Switch Session… asked for the menu while the layout left the switcher out.
 	const [openOnShow, setOpenOnShow] = React.useState(false);
@@ -223,7 +250,7 @@ export function useWorkbenchSessionSwitcher({
 		async (draft: WorkbenchSessionDraft): Promise<WorkbenchSessionCreationRefusal | null> => {
 			if (sessions === undefined) return 'failed';
 			const mark = creationDialog.current;
-			const answer = await sessions.change({ kind: 'create', ...draft });
+			const answer = await change({ kind: 'create', ...draft });
 			if (answer.outcome === 'done') {
 				if (mark === null || creationDialog.current !== mark) return null;
 				creationDialog.current = null;
@@ -237,11 +264,11 @@ export function useWorkbenchSessionSwitcher({
 	const rename = useMemoizedFn(() => {
 		if (sessions === undefined || dialog?.kind !== 'rename') return;
 		setDialog(null);
-		void sessions
-			.change({ kind: 'rename', label: typedLabel(dialog.text), name: dialog.row.name })
-			.then((answer) => {
+		void change({ kind: 'rename', label: typedLabel(dialog.text), name: dialog.row.name }).then(
+			(answer) => {
 				if (answer.outcome !== 'done') report({ descriptor: sessionSwitcherMessages.renameFailed });
-			});
+			},
+		);
 	});
 	const confirm = useMemoizedFn(() => {
 		if (sessions === undefined || (dialog?.kind !== 'stop' && dialog?.kind !== 'delete')) return;
@@ -249,7 +276,7 @@ export function useWorkbenchSessionSwitcher({
 		const values = { session: row.label };
 		setDialog(null);
 		if (kind === 'stop') {
-			void sessions.change({ kind: 'stop', name: row.name }).then((answer) => {
+			void change({ kind: 'stop', name: row.name }).then((answer) => {
 				if (answer.outcome === 'done' || answer.outcome === 'cancelled') return;
 				report(
 					unknown(answer)
@@ -259,7 +286,7 @@ export function useWorkbenchSessionSwitcher({
 			});
 			return;
 		}
-		void sessions.change({ kind: 'delete', name: row.name }).then((answer) => {
+		void change({ kind: 'delete', name: row.name }).then((answer) => {
 			if (answer.outcome === 'done') {
 				// The window cannot keep showing a Session that no longer exists.
 				if (row.current) sessions.switchTo(DEFAULT_SESSION);
@@ -323,6 +350,9 @@ export function useWorkbenchSessionSwitcher({
 		current,
 		dialog: shownDialog,
 		menuOpen,
+		progress: progressLabel(pending[0]),
+		rowProgress: (name) =>
+			progressLabel(pending.find((request) => sameSession(request.name, name))),
 		openDialog,
 		rename,
 		rows,

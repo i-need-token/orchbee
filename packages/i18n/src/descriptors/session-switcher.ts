@@ -65,6 +65,10 @@ export const sessionSwitcherMessages = defineMessages({
 	newTitle: message('session.switcher.new.title'),
 	noMatch: message('session.switcher.noMatch'),
 	rename: message('session.switcher.rename'),
+	creating: message('session.switcher.creating'),
+	renaming: message('session.switcher.renaming'),
+	deleting: message('session.switcher.deleting'),
+	stopping: message('session.switcher.stopping'),
 	renameFailed: message('session.switcher.rename.failed'),
 	renameHelp: message(
 		'session.switcher.rename.help',

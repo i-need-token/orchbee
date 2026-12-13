@@ -11,6 +11,7 @@ import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
+	ViewProgress,
 } from '@orchbee/ui/components';
 import { useRef, useState, type ReactNode } from 'react';
 
@@ -79,6 +80,7 @@ export function WorkbenchSessionSwitcher({
 						/>
 					}
 				>
+					{switcher.progress === undefined ? null : <ViewProgress label={switcher.progress} />}
 					<span className={styles['name']} ref={name}>
 						{label}
 					</span>
@@ -101,6 +103,7 @@ export function WorkbenchSessionSwitcher({
 								key={row.name}
 								actionsOpen={actionsOpen === row.name}
 								row={row}
+								progress={switcher.rowProgress(row.name)}
 								onActionsOpenChange={(open) => {
 									if (open) setActionsOpen(row.name);
 									else setActionsOpen((shown) => (shown === row.name ? null : shown));

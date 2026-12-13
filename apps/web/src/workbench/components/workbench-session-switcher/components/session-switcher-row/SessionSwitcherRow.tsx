@@ -23,6 +23,7 @@ const ACTIONS_MARK = '[data-session-actions]';
 
 interface SessionSwitcherRowProps {
 	readonly actionsOpen: boolean;
+	readonly progress: string | undefined;
 	readonly onActionsOpenChange: (open: boolean) => void;
 	readonly onDialog: (kind: Exclude<WorkbenchSessionDialog['kind'], 'new'>) => void;
 	readonly onSwitch: () => void;
@@ -39,6 +40,7 @@ function onMark(target: EventTarget | null | undefined): boolean {
  */
 export function SessionSwitcherRow({
 	actionsOpen,
+	progress,
 	onActionsOpenChange,
 	onDialog,
 	onSwitch,
@@ -46,7 +48,9 @@ export function SessionSwitcherRow({
 }: SessionSwitcherRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	let state: string | null = null;
-	if (row.state === 'starting') state = intl.formatMessage(sessionSwitcherMessages.stateStarting);
+	if (progress !== undefined) state = progress;
+	else if (row.state === 'starting')
+		state = intl.formatMessage(sessionSwitcherMessages.stateStarting);
 	else if (row.state === 'stopping')
 		state = intl.formatMessage(sessionSwitcherMessages.stateStopping);
 	else if (row.state === 'stopped')
@@ -58,13 +62,14 @@ export function SessionSwitcherRow({
 			data-current={row.current || undefined}
 			data-slot='session-switcher-row'
 			disclosure={false}
+			disabled={progress !== undefined}
 			openOnHover={false}
 			onClick={(event) => {
-				if (!onMark(event.target)) onSwitch();
+				if (progress === undefined && !onMark(event.target)) onSwitch();
 			}}
 			onContextMenu={(event) => {
 				event.preventDefault();
-				onActionsOpenChange(true);
+				if (progress === undefined) onActionsOpenChange(true);
 			}}
 		>
 			<span className={styles['check']}>
