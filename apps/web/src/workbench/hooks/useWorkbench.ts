@@ -257,7 +257,7 @@ export interface WorkbenchView {
 	readonly openWorktreeDirectorySetting: (() => void) | undefined;
 	readonly authority: WorkbenchAuthorityNoticeView['authority'];
 	readonly authorityNotice: WorkbenchAuthorityNoticeView['notice'];
-	readonly creatingWorktrees: WorkbenchAuthorityNoticeView['creatingWorktrees'];
+	readonly progress: WorkbenchAuthorityNoticeView['progress'];
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
 	/** Answers about one Agent's confirmations, from its row's menu or the offer's buttons. */
 	readonly chooseAgentConfirmation: (
@@ -1435,19 +1435,23 @@ export function useWorkbench({
 				return;
 			}
 			// Beside a Workspace on another machine, the directory names a folder of that machine.
-			void otherMachinePlace(resolveFocusedPanel(projectWorkspaceRuntime)).then((place) => {
-				if (place === null) {
-					projectCreation.requestWorkspaceDirectory(input.projectId, title);
-					return;
-				}
-				projectCreation.requestWorkspaceDirectory(input.projectId, title, {
-					...place,
-					help: intl.formatMessage(workbenchMessages.projectCreatePathOnMachine, {
-						home: place.home === null ? 'unknown' : 'known',
-						machine: authorityNotice.machineName(place.machine),
-					}),
+			void authorityNotice
+				.track({ type: 'workspace-directory', projectId: input.projectId }, () =>
+					otherMachinePlace(resolveFocusedPanel(projectWorkspaceRuntime)),
+				)
+				.then((place) => {
+					if (place === null) {
+						projectCreation.requestWorkspaceDirectory(input.projectId, title);
+						return;
+					}
+					projectCreation.requestWorkspaceDirectory(input.projectId, title, {
+						...place,
+						help: intl.formatMessage(workbenchMessages.projectCreatePathOnMachine, {
+							home: place.home === null ? 'unknown' : 'known',
+							machine: authorityNotice.machineName(place.machine),
+						}),
+					});
 				});
-			});
 		} else actions.invoke(WORKBENCH_ACTION_IDS.createWorkspace, input, 'menu');
 	});
 	const deleteWorkspace = useMemoizedFn((workspaceId: string) => {
@@ -1497,16 +1501,16 @@ export function useWorkbench({
 		searchReturnFocus.current = returnFocus;
 		actions.invoke(WORKBENCH_ACTION_IDS.openSearch, { filter: 'all' }, 'button');
 	});
-	const openSettings = useMemoizedFn(() => {
-		closeSidebarOverlay();
-		actions.invoke(WORKBENCH_ACTION_IDS.openSettings, undefined, 'button');
-	});
 	const openWorktreeDirectorySetting = useMemoizedFn(() => {
 		actions.invoke(
 			WORKBENCH_ACTION_IDS.openSetting,
 			{ settingId: 'worktrees.directory' },
 			'button',
 		);
+	});
+	const openSettings = useMemoizedFn(() => {
+		closeSidebarOverlay();
+		actions.invoke(WORKBENCH_ACTION_IDS.openSettings, undefined, 'button');
 	});
 	const openShortcuts = useMemoizedFn(() => {
 		closeSidebarOverlay();
@@ -1558,12 +1562,12 @@ export function useWorkbench({
 		reportSessionSwitcherFailure: authorityNotice.reportSessionSwitcherFailure,
 		startAgent,
 		worktreeForm: worktreeForm.form,
-		authority: authorityNotice.authority,
-		authorityNotice: authorityNotice.notice,
-		creatingWorktrees: authorityNotice.creatingWorktrees,
-		navigateAgent: navigateAgentClosingOverlay,
 		openWorktreeDirectorySetting:
 			onSettingOpen === undefined ? undefined : openWorktreeDirectorySetting,
+		authority: authorityNotice.authority,
+		authorityNotice: authorityNotice.notice,
+		progress: authorityNotice.progress,
+		navigateAgent: navigateAgentClosingOverlay,
 		actionScope: actions.scope,
 		activateWorkspace: activateWorkspaceClosingOverlay,
 		cancelProjectWorkspaceConfirmation: () => pendingProjectWorkspaceConfirmation.current?.(false),

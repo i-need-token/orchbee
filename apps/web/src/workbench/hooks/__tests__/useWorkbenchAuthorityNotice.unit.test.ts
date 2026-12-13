@@ -173,18 +173,18 @@ describe('useWorkbenchAuthorityNotice', () => {
 			one = create(1);
 			two = create(2);
 		});
-		const pending = result.current.creatingWorktrees;
+		const pending = result.current.progress;
 		expect(pending.map(({ name }) => name)).toEqual(['topic', 'topic']);
 		await act(async () => {
 			finish.get(fixtureWorkspaceId(2))?.({ kind: 'failed', cause: 'git', resumable: null });
 			await two;
 		});
-		expect(result.current.creatingWorktrees).toEqual([pending[0]]);
+		expect(result.current.progress).toEqual([pending[0]]);
 		await act(async () => {
 			finish.get(fixtureWorkspaceId(1))?.({ kind: 'opened', workspaceId: fixtureWorkspaceId(3) });
 			await one;
 		});
-		expect(result.current.creatingWorktrees).toEqual([]);
+		expect(result.current.progress).toEqual([]);
 	});
 
 	it('reports a close whose Workspace left and then stopped', async () => {

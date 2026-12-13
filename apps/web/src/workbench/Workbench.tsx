@@ -1,11 +1,15 @@
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@orchbee/ui/components';
+import {
+	ResizableHandle,
+	ResizablePanel,
+	ResizablePanelGroup,
+	ViewProgress,
+} from '@orchbee/ui/components';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	keyboardShortcutMessages,
 	sessionSwitcherMessages,
 	terminalSettingsMessages,
 	useOrchbeeIntl,
-	workbenchMessages,
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { TabTitleMark } from '@orchbee/tab-strip';
@@ -484,8 +488,7 @@ export function Workbench({
 			ref={fileOverlay?.sidebarReference}
 		>
 			<WorkbenchSidebar
-				creatingWorktrees={view.creatingWorktrees}
-				creatingWorktreeLabel={intl.formatMessage(workbenchMessages.worktreeCreating)}
+				progress={view.progress}
 				subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
 				activateWorkspace={view.activateWorkspace}
 				createWorkspace={view.createWorkspace}
@@ -868,6 +871,11 @@ export function Workbench({
 			)}
 		</div>
 	);
+	const terminalProgress = view.progress.find(({ target }) =>
+		target.kind === 'terminal'
+			? target.terminalContextId === terminalContext?.terminalContextId
+			: !view.isSidebarVisible,
+	);
 	const workbench = (
 		<div
 			className={styles['root']}
@@ -1031,6 +1039,9 @@ export function Workbench({
 										data-workbench-focus-region='terminal'
 										ref={fileOverlay?.terminalAreaReference}
 									>
+										{terminalProgress === undefined ? null : (
+											<ViewProgress label={intl.formatMessage(terminalProgress.label)} />
+										)}
 										{terminalContext !== null && view.hasVisibleTerminalTabs ? (
 											<WorkbenchPanelWorkspace
 												actionRuntime={actionRuntime}
@@ -1251,7 +1262,9 @@ export function Workbench({
 					finalFocus={view.worktreeForm.finalFocus}
 					key={view.worktreeForm.key}
 					onCancel={view.worktreeForm.onCancel}
+					onOpenDirectorySetting={view.openWorktreeDirectorySetting}
 					onSubmit={view.worktreeForm.onSubmit}
+					visible={isShortcutScopeActive}
 					settings={userSettings}
 				/>
 			)}
@@ -1262,7 +1275,6 @@ export function Workbench({
 			{sessionSwitcher === null ? null : <WorkbenchSessionDialogs switcher={sessionSwitcher} />}
 			<WorkbenchProjectCreation
 				messages={view.projectCreationMessages}
-					onOpenDirectorySetting={view.openWorktreeDirectorySetting}
 				view={view.projectCreation}
 			/>
 		</div>

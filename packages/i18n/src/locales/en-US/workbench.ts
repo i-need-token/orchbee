@@ -542,6 +542,11 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.removeDescription':
 		'Orchbee closes “{workspace}”{terminals, plural, =0 {} one { and its terminal} other { and its # terminals}}, then deletes the checkout at {path}.{kept, select, true { The branch {branch} is kept.} other {}}',
 	'workbench.worktrees.removeConfirm': 'Remove',
+	'workbench.workspaces.creating': 'Creating workspace…',
+	'workbench.workspaces.closing': 'Closing workspace…',
+	'workbench.workspaces.updating': 'Updating workspace…',
+	'workbench.projects.updating': 'Updating project…',
+	'workbench.terminals.starting': 'Starting terminal…',
 	'workbench.worktrees.creating': 'Creating worktree…',
 	'workbench.worktrees.opening': 'Opening worktree…',
 	'workbench.worktrees.removing': 'Removing worktree…',

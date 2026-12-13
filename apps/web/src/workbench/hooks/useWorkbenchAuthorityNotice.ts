@@ -46,7 +46,8 @@ import type {
 } from '../types/workbench-client-update';
 import type { WorkbenchConfiguredCommands } from '../types/workbench-configured-commands';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
-import type { WorkbenchWorktreeCreation, WorkbenchWorktrees } from '../types/workbench-worktrees';
+import { useWorkbenchProgress, type WorkbenchProgress } from './useWorkbenchProgress';
+import type { WorkbenchWorktrees } from '../types/workbench-worktrees';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
 import type { WorkbenchSessionUpdateOffer } from './useWorkbenchClientUpdate';
 import type { WorkbenchSessionSwitcherNotice } from './useWorkbenchSessionSwitcher';
@@ -54,7 +55,8 @@ import { formatWorkbenchAgentProvider } from '../utils/workbench-agent-names';
 
 export interface WorkbenchAuthorityNoticeView {
 	readonly authority: WorkbenchAuthority;
-	readonly creatingWorktrees: readonly WorkbenchWorktreeCreation[];
+	readonly progress: readonly WorkbenchProgress[];
+	readonly track: ReturnType<typeof useWorkbenchProgress>['track'];
 	/** A machine's saved name; one no longer saved goes by the start of its identity, as its mark does. */
 	readonly machineName: (machine: string) => string;
 	readonly notice: { readonly message: string; readonly persistent: boolean } | null;
@@ -145,30 +147,21 @@ function reportingConfiguredCommands(
 function reportingWorktrees(
 	worktrees: WorkbenchWorktrees,
 	setNotice: React.Dispatch<React.SetStateAction<WorkbenchAuthorityNotice | null>>,
-	beginCreation: (
-		sourceWorkspaceId: string,
-		name: string,
-	) => {
-		readonly finish: () => void;
-		readonly onRepository: (root: string) => void;
-	},
+	track: ReturnType<typeof useWorkbenchProgress>['track'],
 ): WorkbenchWorktrees {
 	return {
 		discover: (workspaceId, panel, directory) => worktrees.discover(workspaceId, panel, directory),
 		run: async (command) => {
 			const progress = workbenchWorktreeProgressNotice(command);
 			setNotice(progress);
-			const creation =
-				command.kind === 'create'
-					? beginCreation(command.workspaceId, command.branch ?? command.label ?? '')
-					: undefined;
 			try {
-				const outcome = await worktrees.run(command, creation?.onRepository);
+				const outcome = await track(command, (onRepository) =>
+					worktrees.run(command, onRepository),
+				);
 				const next = workbenchWorktreeOutcomeNotice(command, outcome);
 				if (next !== null) setNotice(next);
 				return outcome;
 			} finally {
-				creation?.finish();
 				setNotice((current) => (current === progress ? null : current));
 			}
 		},
@@ -296,25 +289,7 @@ export function useWorkbenchAuthorityNotice(
 			machine.slice(0, 8),
 	);
 	const [notice, setNoticeState] = React.useState<WorkbenchAuthorityNotice | null>(null);
-	const [creatingWorktrees, setCreatingWorktrees] = React.useState<
-		WorkbenchAuthorityNoticeView['creatingWorktrees']
-	>([]);
-	const creationSequence = React.useRef(0);
-	const beginCreation = useMemoizedFn((sourceWorkspaceId: string, name: string) => {
-		const id = ++creationSequence.current;
-		const previousWorkspaceIds = new Set(
-			projectWorkspaceRuntime.getSnapshot().workspaces.map((workspace) => workspace.id),
-		);
-		const row = { id, name, sourceWorkspaceId, previousWorkspaceIds, repositoryRoot: null };
-		setCreatingWorktrees((rows) => [...rows, row]);
-		return {
-			onRepository: (repositoryRoot: string) =>
-				setCreatingWorktrees((rows) =>
-					rows.map((item) => (item.id === id ? { ...item, repositoryRoot } : item)),
-				),
-			finish: () => setCreatingWorktrees((rows) => rows.filter((item) => item.id !== id)),
-		};
-	});
+	const { progress: activities, track } = useWorkbenchProgress(projectWorkspaceRuntime);
 	const noticeRef = React.useRef<WorkbenchAuthorityNotice | null>(null);
 	/** Counts each notice written, so an Action's outcome can tell whether a surface already said what happened. */
 	const noticeWrites = React.useRef(0);
@@ -365,7 +340,7 @@ export function useWorkbenchAuthorityNotice(
 			agentStartNotices: undefined,
 			change: async (context, change) => {
 				setNotice(null);
-				const result = await authority.change(context, change);
+				const result = await track(change, () => authority.change(context, change));
 				if (change.type === 'tab-renamed') {
 					setNotice(workbenchNamedFailureNotice(result, workbenchMessages.tabsRenameNotApplied));
 				} else if (change.type === 'tabs-changed' && change.change.kind === 'tab-moved') {
@@ -441,9 +416,11 @@ export function useWorkbenchAuthorityNotice(
 					context.markLeft?.();
 				};
 				try {
-					const result = await authority.close(
-						{ markCommitted: () => context.markCommitted(), markLeft, signal: context.signal },
-						closure,
+					const result = await track(closure, () =>
+						authority.close(
+							{ markCommitted: () => context.markCommitted(), markLeft, signal: context.signal },
+							closure,
+						),
 					);
 					if (settled && result.kind === 'completed') return result;
 					const next = workbenchCloseResultNotice(subject, result);
@@ -463,7 +440,7 @@ export function useWorkbenchAuthorityNotice(
 			},
 			create: async (context, creation) => {
 				setNotice(null);
-				const result = await authority.create(context, creation);
+				const result = await track(creation, () => authority.create(context, creation));
 				setNotice(
 					workbenchRefusedMachineNotice(
 						workbenchCreationFailureNotice(creation, result),
@@ -475,7 +452,10 @@ export function useWorkbenchAuthorityNotice(
 			},
 			createChildTerminal: async (context, creation) => {
 				setNotice(null);
-				const result = await authority.createChildTerminal(context, creation);
+				const result = await track(
+					{ type: 'terminal-start', terminalContextId: creation.terminalContextId },
+					() => authority.createChildTerminal(context, creation),
+				);
 				setNotice(
 					workbenchRefusedMachineNotice(
 						workbenchNamedFailureNotice(result, workbenchMessages.childTerminalNotCreated),
@@ -487,7 +467,10 @@ export function useWorkbenchAuthorityNotice(
 			},
 			createPanelTerminal: async (context, creation) => {
 				setNotice(null);
-				const result = await authority.createPanelTerminal(context, creation);
+				const result = await track(
+					{ type: 'terminal-start', terminalContextId: creation.terminalContextId },
+					() => authority.createPanelTerminal(context, creation),
+				);
 				setNotice(
 					workbenchRefusedMachineNotice(
 						workbenchNamedFailureNotice(result, workbenchMessages.panelsSplitNotApplied),
@@ -499,7 +482,10 @@ export function useWorkbenchAuthorityNotice(
 			},
 			createTab: async (context, creation) => {
 				setNotice(null);
-				const result = await authority.createTab(context, creation);
+				const result = await track(
+					{ type: 'terminal-start', terminalContextId: creation.terminalContextId },
+					() => authority.createTab(context, creation),
+				);
 				setNotice(
 					workbenchRefusedMachineNotice(
 						workbenchTabCreationFailureNotice(result),
@@ -511,7 +497,10 @@ export function useWorkbenchAuthorityNotice(
 			},
 			duplicateTabs: async (context, duplication) => {
 				setNotice(null);
-				const result = await authority.duplicateTabs(context, duplication);
+				const result = await track(
+					{ type: 'terminal-start', terminalContextId: duplication.terminalContextId },
+					() => authority.duplicateTabs(context, duplication),
+				);
 				setNotice(workbenchTabDuplicationFailureNotice(result));
 				return result;
 			},
@@ -532,13 +521,13 @@ export function useWorkbenchAuthorityNotice(
 			worktrees:
 				authority.worktrees === undefined
 					? undefined
-					: reportingWorktrees(authority.worktrees, setNotice, beginCreation),
+					: reportingWorktrees(authority.worktrees, setNotice, track),
 			configuredCommands:
 				authority.configuredCommands === undefined
 					? undefined
 					: reportingConfiguredCommands(authority.configuredCommands, intl, setNotice),
 		}),
-		[authority, beginCreation, intl, machineName, projectWorkspaceRuntime, setNotice],
+		[authority, track, intl, machineName, projectWorkspaceRuntime, setNotice],
 	);
 	const reportDuplicationStopped = useMemoizedFn((stop: WorkbenchTabDuplicationStop) => {
 		setNotice(workbenchTabDuplicationStoppedNotice(stop));
@@ -694,7 +683,8 @@ export function useWorkbenchAuthorityNotice(
 	}, [notice, setNotice]);
 	return {
 		authority: reportingAuthority,
-		creatingWorktrees,
+		progress: activities,
+		track,
 		notice:
 			notice === null
 				? null

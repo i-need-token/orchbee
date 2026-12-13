@@ -249,6 +249,7 @@ export interface WorkbenchWorktreeRemovalInput {
 
 /** A removal the authority reported as stopped where it may continue. */
 export interface WorkbenchWorktreeResumeInput {
+	readonly workspaceId?: string | undefined;
 	readonly cause: WorkbenchWorktreeFailureCause;
 	readonly operationId: string;
 }
@@ -1278,8 +1279,16 @@ export const workbenchWorktreeResumeInput: ActionInputValidation<WorkbenchWorktr
 	parse: (input) =>
 		isRecord(input) &&
 		isWorkbenchWorktreeFailureCause(input['cause']) &&
-		typeof input['operationId'] === 'string'
-			? { success: true, data: { cause: input['cause'], operationId: input['operationId'] } }
+		typeof input['operationId'] === 'string' &&
+		(input['workspaceId'] === undefined || typeof input['workspaceId'] === 'string')
+			? {
+					success: true,
+					data: {
+						cause: input['cause'],
+						operationId: input['operationId'],
+						workspaceId: input['workspaceId'],
+					},
+				}
 			: { success: false, code: 'expected-workbench-worktree-resume-input' },
 };
 

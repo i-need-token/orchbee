@@ -2013,6 +2013,31 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeConfirm'],
 		description: 'Destructive confirmation button that removes the Worktree.',
 	},
+	workspaceCreating: {
+		id: 'workbench.workspaces.creating',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.creating'],
+		description: 'A new Workspace waiting for its first terminal.',
+	},
+	workspaceClosing: {
+		id: 'workbench.workspaces.closing',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.closing'],
+		description: 'A Workspace being closed in the sidebar.',
+	},
+	workspaceUpdating: {
+		id: 'workbench.workspaces.updating',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.updating'],
+		description: 'A Workspace changing its name, project or machine.',
+	},
+	projectUpdating: {
+		id: 'workbench.projects.updating',
+		defaultMessage: enUSWorkbenchMessages['workbench.projects.updating'],
+		description: 'A Project change in progress in the sidebar.',
+	},
+	terminalStarting: {
+		id: 'workbench.terminals.starting',
+		defaultMessage: enUSWorkbenchMessages['workbench.terminals.starting'],
+		description: 'A new terminal starting in a Tab, Panel or child terminal.',
+	},
 	worktreeCreating: {
 		id: 'workbench.worktrees.creating',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.creating'],

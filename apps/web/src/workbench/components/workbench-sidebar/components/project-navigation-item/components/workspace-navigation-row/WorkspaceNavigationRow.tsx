@@ -103,6 +103,7 @@ function WorkspaceChanges({
 }
 
 interface WorkspaceNavigationRowProps {
+	readonly progress?: string | undefined;
 	readonly active: boolean;
 	readonly activateWorkspace: (
 		workspaceId: string,
@@ -338,7 +339,13 @@ export function WorkspaceNavigationRow(
 						<span className={styles['line1']}>
 							<span className={styles['lead']} data-lead={lead}>
 								<span className={styles['leadIcon']}>
-									<ProductIcon name={leadIcon(lead, expanded)} />
+									{props.progress === undefined ? (
+										<ProductIcon name={leadIcon(lead, expanded)} />
+									) : (
+										<span className={styles['spinner']}>
+											<ProductIcon name='loading' />
+										</span>
+									)}
 								</span>
 								{!foldable || dragging ? null : (
 									<button
@@ -463,7 +470,14 @@ export function WorkspaceNavigationRow(
 							</span>
 						</span>
 						<span className={styles['line2']}>
-							{line === null ? null : <span className={styles['lineText']}>{line}</span>}
+							{(props.progress ?? line) === null ? null : (
+								<span
+									className={styles['lineText']}
+									role={props.progress === undefined ? undefined : 'status'}
+								>
+									{props.progress ?? line}
+								</span>
+							)}
 							{disconnected ? (
 								<span className={styles['disconnected']}>
 									{messages.workspaceMachineDisconnected}

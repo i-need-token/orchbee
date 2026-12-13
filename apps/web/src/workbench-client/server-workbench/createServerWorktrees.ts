@@ -506,6 +506,7 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 				);
 			}
 			case 'open': {
+				onRepository?.(facts.repositoryRoot);
 				// Nobody was shown the checkouts of a folder, so the one that holds it can be meant as well.
 				const path = [
 					...facts.discovery.checkouts.map((checkout) => checkout.path),

@@ -1,4 +1,6 @@
+import { useOrchbeeIntl } from '@orchbee/i18n';
 import {
+	ViewProgress,
 	ContextMenu,
 	ContextMenuTrigger,
 	ProductIcon,
@@ -69,7 +71,6 @@ interface ProjectNavigationItemProps {
 		| undefined;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly group: SidebarNavigationGroup;
-	readonly creatingWorktreeLabel: string;
 	readonly projectWorktreeRows: (sourceWorkspaceId: string | null) => ProjectWorktreeRows;
 	/**
 	 * Reads a Workspace's repository again. A Workspace menu calls it for its Workspace when it opens,
@@ -120,7 +121,6 @@ export function ProjectNavigationItem({
 	messages,
 	navigateAgent,
 	group,
-	creatingWorktreeLabel,
 	projectWorktreeRows,
 	refreshWorktrees,
 	onEntryPointerDown,
@@ -139,7 +139,9 @@ export function ProjectNavigationItem({
 	worktreeMenu,
 }: ProjectNavigationItemProps): ReactNode {
 	const menuFocus = useProjectNavigationMenuFocus();
-	const { project, workspaces, creations, pendingTitle } = group;
+	const intl = useOrchbeeIntl();
+	const { project, workspaces, creations, pendingTitle, busy } = group;
+	const headerProgress = group.progress ?? (expanded ? undefined : busy.values().next().value);
 	// A folded heading is never current, but sidebar focus lands on the one hiding the active Workspace.
 	const holdsHiddenActiveWorkspace =
 		!expanded &&
@@ -194,6 +196,9 @@ export function ProjectNavigationItem({
 	// the group is folded, and while open only under the pointer or focus, as the TUI's does.
 	const headingContent = (
 		<>
+			{headerProgress === undefined ? null : (
+				<ViewProgress label={intl.formatMessage(headerProgress.label)} />
+			)}
 			<SidebarTruncationTooltip content={name} render={<span className={styles['headingName']} />}>
 				{name}
 			</SidebarTruncationTooltip>
@@ -226,9 +231,12 @@ export function ProjectNavigationItem({
 			data-dragging={dragging || undefined}
 			data-project-id={project?.id}
 		>
-			{project === null || newWorkspaceMenu === null ? (
+			{project === null || newWorkspaceMenu === null || group.progress !== undefined ? (
 				// Recents only folds: it has no menu and is neither held nor a destination.
-				<div className={styles['heading']} data-recents-row={pendingTitle === null || undefined}>
+				<div
+					className={styles['heading']}
+					data-recents-row={(project === null && pendingTitle === null) || undefined}
+				>
 					{headingContent}
 				</div>
 			) : (
@@ -312,48 +320,60 @@ export function ProjectNavigationItem({
 			)}
 			{(shownWorkspaces.length > 0 || creations.length > 0) && (
 				<ul className={styles['workspaceList']}>
-					{shownWorkspaces.map((workspace) => (
-						<WorkspaceNavigationRow
-							key={workspace.id}
-							active={
-								activeLocation.kind === 'workspace' && activeLocation.workspaceId === workspace.id
-							}
-							activateWorkspace={activateWorkspace}
-							agentOverview={workspaceAgentOverviews.find(
-								(overview) => overview.workspaceId === workspace.id,
-							)}
-							agentMenu={agentMenu}
-							machineMenu={machineMenu}
-							fileBarMenu={fileBarMenu}
-							deleteWorkspace={deleteWorkspace}
-							dragging={workspace.id === heldWorkspaceId}
-							location={workspaceLocations.get(workspace.id)}
-							menuFocus={menuFocus}
-							messages={messages}
-							navigateAgent={navigateAgent}
-							acknowledgeAgentCompletion={acknowledgeAgentCompletion}
-							menuHandlers={menuHandlers}
-							onPointerDown={(event) =>
-								onEntryPointerDown({ id: workspace.id, kind: 'workspace' }, event)
-							}
-							refreshWorktrees={refreshWorktrees}
-							setWorkspaceProject={setWorkspaceProject}
-							showWorkspaceProjectCreation={showWorkspaceProjectCreation}
-							showWorkspaceRename={showWorkspaceRename}
-							state={state}
-							toggleMainAgentRow={toggleMainAgentRow}
-							toggleWorkspaceAgents={toggleWorkspaceAgents}
-							workspace={workspace}
-							worktrees={worktreeMenu(workspace.id)}
-							agentMarks={machineMarks?.agents}
-							machineMark={machineMarks?.workspaces[workspace.id] ?? null}
-						/>
-					))}
-					{creations.map(({ id, name: pendingName }) => (
+					{shownWorkspaces.map((workspace) => {
+						const progress = busy.get(workspace.id);
+						if (progress?.target.kind === 'close' || progress?.target.kind === 'close-project')
+							return (
+								<WorkspaceNavigationRow
+									key={workspace.id}
+									pendingName={workspace.name}
+									progress={intl.formatMessage(progress.label)}
+								/>
+							);
+						return (
+							<WorkspaceNavigationRow
+								key={workspace.id}
+								progress={progress === undefined ? undefined : intl.formatMessage(progress.label)}
+								active={
+									activeLocation.kind === 'workspace' && activeLocation.workspaceId === workspace.id
+								}
+								activateWorkspace={activateWorkspace}
+								agentOverview={workspaceAgentOverviews.find(
+									(overview) => overview.workspaceId === workspace.id,
+								)}
+								agentMenu={agentMenu}
+								machineMenu={machineMenu}
+								fileBarMenu={fileBarMenu}
+								deleteWorkspace={deleteWorkspace}
+								dragging={workspace.id === heldWorkspaceId}
+								location={workspaceLocations.get(workspace.id)}
+								menuFocus={menuFocus}
+								messages={messages}
+								navigateAgent={navigateAgent}
+								acknowledgeAgentCompletion={acknowledgeAgentCompletion}
+								menuHandlers={menuHandlers}
+								onPointerDown={(event) =>
+									onEntryPointerDown({ id: workspace.id, kind: 'workspace' }, event)
+								}
+								refreshWorktrees={refreshWorktrees}
+								setWorkspaceProject={setWorkspaceProject}
+								showWorkspaceProjectCreation={showWorkspaceProjectCreation}
+								showWorkspaceRename={showWorkspaceRename}
+								state={state}
+								toggleMainAgentRow={toggleMainAgentRow}
+								toggleWorkspaceAgents={toggleWorkspaceAgents}
+								workspace={workspace}
+								worktrees={worktreeMenu(workspace.id)}
+								agentMarks={machineMarks?.agents}
+								machineMark={machineMarks?.workspaces[workspace.id] ?? null}
+							/>
+						);
+					})}
+					{creations.map(({ id, name: pendingName, label }) => (
 						<WorkspaceNavigationRow
 							key={`creating-${id}`}
-							pendingName={pendingName}
-							progress={creatingWorktreeLabel}
+							pendingName={pendingName || messages.createWorkspace}
+							progress={intl.formatMessage(label)}
 						/>
 					))}
 				</ul>

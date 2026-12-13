@@ -2,16 +2,6 @@ import type { WorkbenchAgentStartProvider } from '@orchbee/workbench-client-prot
 
 import type { WorkbenchPanelTerminal } from './workbench-focused-panel';
 
-/** A local placeholder until the Server publishes the new Workspace or stops the creation. */
-export interface WorkbenchWorktreeCreation {
-	readonly id: number;
-	readonly name: string;
-	readonly sourceWorkspaceId: string;
-	readonly repositoryRoot: string | null;
-	/** Distinguishes an earlier Workspace with this name from a newly published peer. */
-	readonly previousWorkspaceIds: ReadonlySet<string>;
-}
-
 /** One Git checkout a Workspace can open, other than the one it stands in. */
 interface WorkbenchWorktreeCheckout {
 	/** The checked-out branch without `refs/heads/`, or null when HEAD is detached. */
@@ -130,7 +120,11 @@ export type WorkbenchWorktreeCommand =
 			readonly path: string;
 			readonly workspaceId: string;
 	  }
-	| { readonly kind: 'resume'; readonly operationId: string };
+	| {
+			readonly kind: 'resume';
+			readonly operationId: string;
+			readonly workspaceId?: string | undefined;
+	  };
 
 export type WorkbenchWorktreeOutcome =
 	| { readonly kind: 'opened'; readonly workspaceId: string }
@@ -154,7 +148,7 @@ export interface WorkbenchWorktrees {
 		panel?: WorkbenchPanelTerminal,
 		directory?: string,
 	): Promise<WorkbenchWorktreeDiscoveryResult>;
-	/** Reports a creation's repository once Git identifies it, then settles with the operation. */
+	/** Reports the repository Git identifies for a creation or opening, then settles with the operation. */
 	run(
 		command: WorkbenchWorktreeCommand,
 		onRepository?: (root: string) => void,

@@ -515,6 +515,11 @@ export const zhCNWorkbenchMessages = {
 	'workbench.worktrees.removeDescription':
 		'Orchbee 会关闭“{workspace}”{terminals, plural, =0 {} other {及其 # 个终端}}，然后删除位于 {path} 的检出目录。{kept, select, true {分支 {branch} 会保留。} other {}}',
 	'workbench.worktrees.removeConfirm': '移除',
+	'workbench.workspaces.creating': '正在创建工作区…',
+	'workbench.workspaces.closing': '正在关闭工作区…',
+	'workbench.workspaces.updating': '正在更新工作区…',
+	'workbench.projects.updating': '正在更新项目…',
+	'workbench.terminals.starting': '正在启动终端…',
 	'workbench.worktrees.creating': '正在创建工作树…',
 	'workbench.worktrees.opening': '正在打开工作树…',
 	'workbench.worktrees.removing': '正在移除工作树…',

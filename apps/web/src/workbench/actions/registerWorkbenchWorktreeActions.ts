@@ -298,7 +298,13 @@ export function registerWorkbenchWorktreeActions({
 				getAvailability: () => ({ kind: 'enabled' }),
 				handler: {
 					execute: async (context, input) =>
-						removalResult(await send(context, { kind: 'resume', operationId: input.operationId })),
+						removalResult(
+							await send(context, {
+								kind: 'resume',
+								operationId: input.operationId,
+								workspaceId: input.workspaceId,
+							}),
+						),
 				},
 				id: WORKBENCH_ACTION_IDS.resumeWorktreeRemoval,
 				input: workbenchWorktreeResumeInput,

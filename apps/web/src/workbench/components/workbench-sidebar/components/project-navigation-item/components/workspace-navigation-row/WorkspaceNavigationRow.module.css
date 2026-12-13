@@ -179,11 +179,11 @@
 
 .spinner {
 	display: inline-flex;
-	animation: worktree-spin var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin)
+	animation: sidebar-spin var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin)
 		infinite;
 }
 
-@keyframes worktree-spin {
+@keyframes sidebar-spin {
 	to {
 		transform: rotate(360deg);
 	}

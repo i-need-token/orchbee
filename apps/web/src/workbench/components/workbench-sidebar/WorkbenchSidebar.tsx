@@ -10,7 +10,7 @@ import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { ProjectWorkspaceState } from '../../../project-workspace';
-import type { WorkbenchWorktreeCreation } from '../../types/workbench-worktrees';
+import type { WorkbenchProgress } from '../../hooks/useWorkbenchProgress';
 import { sidebarNavigationGroups } from './model/sidebarNavigationGroups';
 import type { WorkbenchAgentNavigationInput } from '../../model/project-workbench-agent-overview';
 import type { WorkbenchAgentRowMenuHandlers } from '../../utils/workbench-agent-row-menu';
@@ -42,8 +42,7 @@ import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import styles from './WorkbenchSidebar.module.css';
 
 interface WorkbenchSidebarProps {
-	readonly creatingWorktrees: readonly WorkbenchWorktreeCreation[];
-	readonly creatingWorktreeLabel: string;
+	readonly progress: readonly WorkbenchProgress[];
 	readonly activateWorkspace: (
 		workspaceId: string,
 		origin: WorkbenchTerminalLocationActivationOrigin,
@@ -126,8 +125,7 @@ interface WorkbenchSidebarProps {
 // The Workbench renders on every Tab switch and focus move; the sidebar, its largest region, renders
 // only when one of its inputs changes.
 export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
-	creatingWorktrees,
-	creatingWorktreeLabel,
+	progress,
 	activateWorkspace,
 	createWorkspace,
 	setWorkspaceProject,
@@ -214,8 +212,8 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	);
 	const heldWorkspaceId = drag.held?.kind === 'workspace' ? drag.held.id : null;
 	const navigationGroups = React.useMemo(
-		() => sidebarNavigationGroups(shownState, creatingWorktrees),
-		[shownState, creatingWorktrees],
+		() => sidebarNavigationGroups(shownState, progress),
+		[shownState, progress],
 	);
 	// Where remote nodes run, a Workspace changes the machine it runs on as every level does; its list
 	// says itself when it opens.
@@ -322,7 +320,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 							{navigationGroups.map((group) => (
 								<ProjectNavigationItem
 									key={group.key}
-									creatingWorktreeLabel={creatingWorktreeLabel}
 									machineMarks={machineMarks}
 									activateWorkspace={(workspaceId, origin) => {
 										workspaceActivation.cancel();

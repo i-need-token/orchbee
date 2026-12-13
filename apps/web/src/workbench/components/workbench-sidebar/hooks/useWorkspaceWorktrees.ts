@@ -233,7 +233,12 @@ export function useWorkspaceWorktrees({
 						label: intl.formatMessage(workbenchMessages.worktreeRemove),
 						onSelect: () =>
 							follow(
-								() => commands.resume({ cause: stopped.cause, operationId: stopped.operationId }),
+								() =>
+									commands.resume({
+										cause: stopped.cause,
+										operationId: stopped.operationId,
+										workspaceId,
+									}),
 								() => undefined,
 							),
 					},
