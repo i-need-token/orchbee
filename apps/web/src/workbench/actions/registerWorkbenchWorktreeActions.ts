@@ -70,8 +70,8 @@ function openingResult(outcome: WorkbenchWorktreeOutcome): ActionResult<Workbenc
 /**
  * The Workspace menu's Worktree commands, and the TUI's `Ctrl+B W` and `Ctrl+B O` as Search's
  * commands from the focused Panel. The authority owns Git and the operation, and its notices report
- * progress and outcomes; these Actions own the person's decisions. New Worktree asks for a branch and
- * base in the New Worktree form and creates nothing until it is submitted. Removal asks first; a
+ * progress and outcomes; these Actions own the person's decisions. New Worktree creates nothing
+ * until the person submits the form with any overrides. Removal asks first; a
  * removal that stops reports its cause, and Remove Worktree… then asks again and continues it.
  */
 export function registerWorkbenchWorktreeActions({
@@ -125,6 +125,7 @@ export function registerWorkbenchWorktreeActions({
 	const creation = (answer: WorkbenchWorktreeFormAnswer) => ({
 		...(answer.branch === null ? { label: defaultLabel() } : { branch: answer.branch }),
 		...(answer.base === null ? {} : { base: answer.base }),
+		...(answer.path === undefined ? {} : { path: answer.path }),
 		kind: 'create' as const,
 	});
 	/** A removal that stops reports its cause; Remove Worktree… again continues it. */

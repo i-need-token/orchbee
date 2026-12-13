@@ -153,36 +153,59 @@ interface WorkspaceNavigationRowProps {
  * main Agent's glyph and title or the main Agents' status lines. The fold chevron and tools act on
  * their own. A press elsewhere selects the Workspace, and a right-click anywhere opens its menu.
  */
-export function WorkspaceNavigationRow({
-	active,
-	activateWorkspace,
-	agentOverview,
-	agentMenu,
-	agentMarks,
-	machineMenu,
-	fileBarMenu,
-	deleteWorkspace,
-	dragging,
-	location,
-	menuFocus,
-	messages,
-	acknowledgeAgentCompletion,
-	menuHandlers,
-	navigateAgent,
-	onPointerDown,
-	refreshWorktrees,
-	setWorkspaceProject,
-	showWorkspaceProjectCreation,
-	showWorkspaceRename,
-	state,
-	toggleMainAgentRow,
-	toggleWorkspaceAgents,
-	workspace,
-	worktrees,
-	machineMark,
-}: WorkspaceNavigationRowProps): ReactNode {
+export function WorkspaceNavigationRow(
+	props: WorkspaceNavigationRowProps | { readonly pendingName: string; readonly progress: string },
+): ReactNode {
 	// The tooltip of a cut name opens under the whole row, clear of its lower lines.
 	const rowReference = useRef<HTMLDivElement>(null);
+	// Match the two lines of the future Workspace without making it a navigation or drag target.
+	if ('pendingName' in props) {
+		return (
+			<li className={styles['workspace']}>
+				<div className={styles['row']} role='status'>
+					<span className={styles['line1']}>
+						<span className={styles['lead']} aria-hidden='true'>
+							<span className={styles['spinner']}>
+								<ProductIcon name='loading' />
+							</span>
+						</span>
+						<bdi className={styles['name']}>{props.pendingName}</bdi>
+					</span>
+					<span className={styles['line2']}>
+						<span className={styles['lineText']}>{props.progress}</span>
+					</span>
+				</div>
+			</li>
+		);
+	}
+	const {
+		active,
+		activateWorkspace,
+		agentOverview,
+		agentMenu,
+		agentMarks,
+		machineMenu,
+		fileBarMenu,
+		deleteWorkspace,
+		dragging,
+		location,
+		menuFocus,
+		messages,
+		acknowledgeAgentCompletion,
+		menuHandlers,
+		navigateAgent,
+		onPointerDown,
+		refreshWorktrees,
+		setWorkspaceProject,
+		showWorkspaceProjectCreation,
+		showWorkspaceRename,
+		state,
+		toggleMainAgentRow,
+		toggleWorkspaceAgents,
+		workspace,
+		worktrees,
+		machineMark,
+	} = props;
 	const expanded = agentOverview?.expanded ?? false;
 	// Every Workspace with Agent rows folds them.
 	const foldable = agentOverview !== undefined;

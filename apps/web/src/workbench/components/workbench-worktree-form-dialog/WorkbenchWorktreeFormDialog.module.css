@@ -1,5 +1,77 @@
+.surface {
+	max-block-size: calc(100% - var(--ob-ref-space-8));
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* Leave space around the fields for the focus ring when the form needs to scroll. */
+.surface > form {
+	overflow-y: auto;
+	margin: calc(-1 * var(--ob-ref-space-1));
+	padding: var(--ob-ref-space-1);
+}
+
 .error {
 	margin: 0;
 	color: var(--ob-sys-color-status-danger-text);
 	font: var(--ob-sys-typography-body-sm);
+}
+
+.options {
+	min-inline-size: 0;
+}
+
+.summary {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	min-block-size: var(--ob-ref-size-control-xs);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-control-sm);
+	cursor: pointer;
+	list-style: none;
+}
+
+.summary::-webkit-details-marker {
+	display: none;
+}
+
+.summary:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.chevron {
+	display: inline-flex;
+}
+
+.options[open] .chevron {
+	transform: rotate(90deg);
+}
+
+.mode {
+	margin-inline-start: auto;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.fields {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-space-3);
+	margin-block-start: var(--ob-ref-space-3);
+	overflow-wrap: anywhere;
+}
+
+.config {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	user-select: text;
+}
+
+.config > button {
+	margin-inline-start: auto;
 }

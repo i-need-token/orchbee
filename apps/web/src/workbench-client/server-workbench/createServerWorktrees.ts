@@ -423,7 +423,10 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 		return { root: answer.response.outcome.snapshot.worktreesDirectory };
 	}
 
-	async function run(command: WorkbenchWorktreeCommand): Promise<WorkbenchWorktreeOutcome> {
+	async function run(
+		command: WorkbenchWorktreeCommand,
+		onRepository?: (root: string) => void,
+	): Promise<WorkbenchWorktreeOutcome> {
 		if (command.kind === 'resume') {
 			const stopped = stoppedRemovals.get(command.operationId);
 			if (stopped === undefined) return failed('source-changed');
@@ -468,18 +471,22 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 		};
 		switch (command.kind) {
 			case 'create': {
-				const configured = await worktreesDirectory();
-				if (configured === null) return failed('configuration-unavailable');
-				// As in the TUI, the configured destination follows the typed branch or the generated one.
-				const path =
-					configured.root === null
-						? undefined
-						: worktreeDestination(
-								configured.root,
-								facts.repositoryRoot,
-								command.branch ?? `worktree/${operationId}`,
-							);
-				if (path === null) return failed('internal');
+				onRepository?.(facts.repositoryRoot);
+				// An explicit checkout path wins over the configured root, just as CLI --path does.
+				let path = command.path;
+				if (path === undefined) {
+					const configured = await worktreesDirectory();
+					if (configured === null) return failed('configuration-unavailable');
+					if (configured.root !== null) {
+						const destination = worktreeDestination(
+							configured.root,
+							facts.repositoryRoot,
+							command.branch ?? `worktree/${operationId}`,
+						);
+						if (destination === null) return failed('internal');
+						path = destination;
+					}
+				}
 				return start(
 					{
 						kind: 'start',

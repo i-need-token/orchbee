@@ -10,6 +10,8 @@ import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { ProjectWorkspaceState } from '../../../project-workspace';
+import type { WorkbenchWorktreeCreation } from '../../types/workbench-worktrees';
+import { sidebarNavigationGroups } from './model/sidebarNavigationGroups';
 import type { WorkbenchAgentNavigationInput } from '../../model/project-workbench-agent-overview';
 import type { WorkbenchAgentRowMenuHandlers } from '../../utils/workbench-agent-row-menu';
 
@@ -40,7 +42,7 @@ import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import styles from './WorkbenchSidebar.module.css';
 
 interface WorkbenchSidebarProps {
-	readonly creatingWorktrees: readonly { readonly id: number; readonly name: string }[];
+	readonly creatingWorktrees: readonly WorkbenchWorktreeCreation[];
 	readonly creatingWorktreeLabel: string;
 	readonly activateWorkspace: (
 		workspaceId: string,
@@ -211,10 +213,10 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 		[drag.order, projectWorkspaceState],
 	);
 	const heldWorkspaceId = drag.held?.kind === 'workspace' ? drag.held.id : null;
-	// Recents, the Workspaces outside any Project, is the last group, listed only while it has one.
-	const navigationGroups = shownState.workspaces.some((workspace) => workspace.projectId === null)
-		? [...shownState.projects, null]
-		: shownState.projects;
+	const navigationGroups = React.useMemo(
+		() => sidebarNavigationGroups(shownState, creatingWorktrees),
+		[shownState, creatingWorktrees],
+	);
 	// Where remote nodes run, a Workspace changes the machine it runs on as every level does; its list
 	// says itself when it opens.
 	const workspaceMachineMenu = React.useMemo<WorkspaceMachineMenu | undefined>(
@@ -302,21 +304,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 						</Button>
 					</li>
 				</ul>
-				{creatingWorktrees.length === 0 ? null : (
-					<div className={styles['creations']} role='status'>
-						{creatingWorktrees.map(({ id, name }) => (
-							<div key={id} className={styles['creation']}>
-								<span className={styles['spinner']} aria-hidden='true'>
-									<ProductIcon name='loading' />
-								</span>
-								<div className={styles['creationText']}>
-									{name === '' ? null : <bdi className={styles['label']}>{name}</bdi>}
-									<span className={styles['progress']}>{creatingWorktreeLabel}</span>
-								</div>
-							</div>
-						))}
-					</div>
-				)}
 				<div ref={scrollbar.sectionReference} className={styles['projectSection']}>
 					<div
 						ref={keyboard.listReference}
@@ -332,9 +319,10 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 							className={styles['projectList']}
 							data-sidebar-dragging={drag.held === null ? undefined : drag.held.kind}
 						>
-							{navigationGroups.map((project) => (
+							{navigationGroups.map((group) => (
 								<ProjectNavigationItem
-									key={project?.id ?? 'ungrouped'}
+									key={group.key}
+									creatingWorktreeLabel={creatingWorktreeLabel}
 									machineMarks={machineMarks}
 									activateWorkspace={(workspaceId, origin) => {
 										workspaceActivation.cancel();
@@ -344,12 +332,14 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									createWorkspace={createWorkspace}
 									deleteWorkspace={deleteWorkspace}
 									expanded={
-										project === null
-											? projectWorkspaceState.recentsExpanded
-											: projectWorkspaceState.expandedProjectIds.includes(project.id)
+										group.project === null
+											? group.pendingTitle !== null || projectWorkspaceState.recentsExpanded
+											: projectWorkspaceState.expandedProjectIds.includes(group.project.id)
 									}
 									dragging={
-										project !== null && drag.held?.kind === 'project' && drag.held.id === project.id
+										group.project !== null &&
+										drag.held?.kind === 'project' &&
+										drag.held.id === group.project.id
 									}
 									heldWorkspaceId={heldWorkspaceId}
 									messages={projectNavigationMessages}
@@ -359,7 +349,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									}}
 									acknowledgeAgentCompletion={acknowledgeAgentCompletion}
 									menuHandlers={menuHandlers}
-									project={project}
+									group={group}
 									projectWorktreeRows={workspaceWorktrees.projectRows}
 									refreshWorktrees={workspaceWorktrees.refresh}
 									onEntryPointerDown={drag.onEntryPointerDown}

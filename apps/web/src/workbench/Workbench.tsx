@@ -1252,6 +1252,7 @@ export function Workbench({
 					key={view.worktreeForm.key}
 					onCancel={view.worktreeForm.onCancel}
 					onSubmit={view.worktreeForm.onSubmit}
+					settings={userSettings}
 				/>
 			)}
 			{projectWorkspaceConfirmationSurface}

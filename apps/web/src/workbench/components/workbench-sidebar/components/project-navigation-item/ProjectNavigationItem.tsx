@@ -9,7 +9,7 @@ import {
 import type { PointerEvent, ReactNode } from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
-import type { ProjectWorkspaceState, WorkbenchProject } from '../../../../../project-workspace';
+import type { ProjectWorkspaceState } from '../../../../../project-workspace';
 import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-machines';
 import type { WorkbenchAgentNavigationInput } from '../../../../model/project-workbench-agent-overview';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../utils/workbench-agent-row-menu';
@@ -19,6 +19,7 @@ import { WorkbenchActionContextMenuContent } from '../../../workbench-action-con
 import type { WorkbenchActionMenuEntry } from '../../../../types/workbench-action-menu';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../types/workbench-agent-overview';
 import type { SidebarDragItem } from '../../model/sidebar-drag-destination';
+import type { SidebarNavigationGroup } from '../../model/sidebarNavigationGroups';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkspaceAgentMenu } from '../../hooks/useWorkspaceAgentMenu';
 import type { ProjectWorktreeRows, WorkspaceWorktreeMenu } from '../../hooks/useWorkspaceWorktrees';
@@ -67,7 +68,8 @@ interface ProjectNavigationItemProps {
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
-	readonly project: WorkbenchProject | null;
+	readonly group: SidebarNavigationGroup;
+	readonly creatingWorktreeLabel: string;
 	readonly projectWorktreeRows: (sourceWorkspaceId: string | null) => ProjectWorktreeRows;
 	/**
 	 * Reads a Workspace's repository again. A Workspace menu calls it for its Workspace when it opens,
@@ -117,7 +119,8 @@ export function ProjectNavigationItem({
 	menuHandlers,
 	messages,
 	navigateAgent,
-	project,
+	group,
+	creatingWorktreeLabel,
 	projectWorktreeRows,
 	refreshWorktrees,
 	onEntryPointerDown,
@@ -136,9 +139,7 @@ export function ProjectNavigationItem({
 	worktreeMenu,
 }: ProjectNavigationItemProps): ReactNode {
 	const menuFocus = useProjectNavigationMenuFocus();
-	const workspaces = state.workspaces.filter(
-		(workspace) => workspace.projectId === (project?.id ?? null),
-	);
+	const { project, workspaces, creations, pendingTitle } = group;
 	// A folded heading is never current, but sidebar focus lands on the one hiding the active Workspace.
 	const holdsHiddenActiveWorkspace =
 		!expanded &&
@@ -185,7 +186,7 @@ export function ProjectNavigationItem({
 						onSelect: () => removeProject(project.id),
 					},
 				];
-	const name = project?.name ?? messages.recents;
+	const name = project?.name ?? pendingTitle ?? messages.recents;
 	const projectFoldLabel = expanded ? messages.collapseProject : messages.expandProject;
 	const recentsFoldLabel = expanded ? messages.collapseRecents : messages.expandRecents;
 	const chevronLabel = project === null ? recentsFoldLabel : `${projectFoldLabel}: ${project.name}`;
@@ -196,25 +197,27 @@ export function ProjectNavigationItem({
 			<SidebarTruncationTooltip content={name} render={<span className={styles['headingName']} />}>
 				{name}
 			</SidebarTruncationTooltip>
-			<button
-				aria-expanded={expanded}
-				aria-keyshortcuts={project === null ? undefined : navigationRowAriaKeyShortcuts}
-				aria-label={chevronLabel}
-				className={styles['chevron']}
-				data-holds-active-workspace={holdsHiddenActiveWorkspace || undefined}
-				data-navigation-reorder-excluded='true'
-				data-sidebar-nav='heading'
-				data-slot={project === null ? 'workbench-sidebar-recents' : 'workbench-sidebar-project'}
-				tabIndex={-1}
-				type='button'
-				onClick={() =>
-					project === null ? toggleRecentsExpansion() : toggleProjectExpansion(project.id)
-				}
-			>
-				<span className={styles['chevronIcon']} data-open={expanded || undefined}>
-					<ProductIcon name='chevron-right' size='disclosure' />
-				</span>
-			</button>
+			{pendingTitle === null && (
+				<button
+					aria-expanded={expanded}
+					aria-keyshortcuts={project === null ? undefined : navigationRowAriaKeyShortcuts}
+					aria-label={chevronLabel}
+					className={styles['chevron']}
+					data-holds-active-workspace={holdsHiddenActiveWorkspace || undefined}
+					data-navigation-reorder-excluded='true'
+					data-sidebar-nav='heading'
+					data-slot={project === null ? 'workbench-sidebar-recents' : 'workbench-sidebar-project'}
+					tabIndex={-1}
+					type='button'
+					onClick={() =>
+						project === null ? toggleRecentsExpansion() : toggleProjectExpansion(project.id)
+					}
+				>
+					<span className={styles['chevronIcon']} data-open={expanded || undefined}>
+						<ProductIcon name='chevron-right' size='disclosure' />
+					</span>
+				</button>
+			)}
 		</>
 	);
 	return (
@@ -225,7 +228,7 @@ export function ProjectNavigationItem({
 		>
 			{project === null || newWorkspaceMenu === null ? (
 				// Recents only folds: it has no menu and is neither held nor a destination.
-				<div className={styles['heading']} data-recents-row='true'>
+				<div className={styles['heading']} data-recents-row={pendingTitle === null || undefined}>
 					{headingContent}
 				</div>
 			) : (
@@ -307,7 +310,7 @@ export function ProjectNavigationItem({
 					/>
 				</ContextMenu>
 			)}
-			{shownWorkspaces.length > 0 && (
+			{(shownWorkspaces.length > 0 || creations.length > 0) && (
 				<ul className={styles['workspaceList']}>
 					{shownWorkspaces.map((workspace) => (
 						<WorkspaceNavigationRow
@@ -344,6 +347,13 @@ export function ProjectNavigationItem({
 							worktrees={worktreeMenu(workspace.id)}
 							agentMarks={machineMarks?.agents}
 							machineMark={machineMarks?.workspaces[workspace.id] ?? null}
+						/>
+					))}
+					{creations.map(({ id, name: pendingName }) => (
+						<WorkspaceNavigationRow
+							key={`creating-${id}`}
+							pendingName={pendingName}
+							progress={creatingWorktreeLabel}
 						/>
 					))}
 				</ul>

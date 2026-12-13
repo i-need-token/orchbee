@@ -46,7 +46,7 @@ import type {
 } from '../types/workbench-client-update';
 import type { WorkbenchConfiguredCommands } from '../types/workbench-configured-commands';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
-import type { WorkbenchWorktrees } from '../types/workbench-worktrees';
+import type { WorkbenchWorktreeCreation, WorkbenchWorktrees } from '../types/workbench-worktrees';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
 import type { WorkbenchSessionUpdateOffer } from './useWorkbenchClientUpdate';
 import type { WorkbenchSessionSwitcherNotice } from './useWorkbenchSessionSwitcher';
@@ -54,7 +54,7 @@ import { formatWorkbenchAgentProvider } from '../utils/workbench-agent-names';
 
 export interface WorkbenchAuthorityNoticeView {
 	readonly authority: WorkbenchAuthority;
-	readonly creatingWorktrees: readonly { readonly id: number; readonly name: string }[];
+	readonly creatingWorktrees: readonly WorkbenchWorktreeCreation[];
 	/** A machine's saved name; one no longer saved goes by the start of its identity, as its mark does. */
 	readonly machineName: (machine: string) => string;
 	readonly notice: { readonly message: string; readonly persistent: boolean } | null;
@@ -145,24 +145,30 @@ function reportingConfiguredCommands(
 function reportingWorktrees(
 	worktrees: WorkbenchWorktrees,
 	setNotice: React.Dispatch<React.SetStateAction<WorkbenchAuthorityNotice | null>>,
-	beginCreation: (name: string) => () => void,
+	beginCreation: (
+		sourceWorkspaceId: string,
+		name: string,
+	) => {
+		readonly finish: () => void;
+		readonly onRepository: (root: string) => void;
+	},
 ): WorkbenchWorktrees {
 	return {
 		discover: (workspaceId, panel, directory) => worktrees.discover(workspaceId, panel, directory),
 		run: async (command) => {
 			const progress = workbenchWorktreeProgressNotice(command);
 			setNotice(progress);
-			const finish =
+			const creation =
 				command.kind === 'create'
-					? beginCreation(command.branch ?? command.label ?? '')
+					? beginCreation(command.workspaceId, command.branch ?? command.label ?? '')
 					: undefined;
 			try {
-				const outcome = await worktrees.run(command);
+				const outcome = await worktrees.run(command, creation?.onRepository);
 				const next = workbenchWorktreeOutcomeNotice(command, outcome);
 				if (next !== null) setNotice(next);
 				return outcome;
 			} finally {
-				finish?.();
+				creation?.finish();
 				setNotice((current) => (current === progress ? null : current));
 			}
 		},
@@ -294,10 +300,20 @@ export function useWorkbenchAuthorityNotice(
 		WorkbenchAuthorityNoticeView['creatingWorktrees']
 	>([]);
 	const creationSequence = React.useRef(0);
-	const beginCreation = useMemoizedFn((name: string) => {
-		const row = { id: ++creationSequence.current, name };
+	const beginCreation = useMemoizedFn((sourceWorkspaceId: string, name: string) => {
+		const id = ++creationSequence.current;
+		const previousWorkspaceIds = new Set(
+			projectWorkspaceRuntime.getSnapshot().workspaces.map((workspace) => workspace.id),
+		);
+		const row = { id, name, sourceWorkspaceId, previousWorkspaceIds, repositoryRoot: null };
 		setCreatingWorktrees((rows) => [...rows, row]);
-		return () => setCreatingWorktrees((rows) => rows.filter((item) => item !== row));
+		return {
+			onRepository: (repositoryRoot: string) =>
+				setCreatingWorktrees((rows) =>
+					rows.map((item) => (item.id === id ? { ...item, repositoryRoot } : item)),
+				),
+			finish: () => setCreatingWorktrees((rows) => rows.filter((item) => item.id !== id)),
+		};
 	});
 	const noticeRef = React.useRef<WorkbenchAuthorityNotice | null>(null);
 	/** Counts each notice written, so an Action's outcome can tell whether a surface already said what happened. */

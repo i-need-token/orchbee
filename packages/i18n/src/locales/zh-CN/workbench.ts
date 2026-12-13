@@ -495,6 +495,18 @@ export const zhCNWorkbenchMessages = {
 	'workbench.worktrees.form.base': '起点',
 	'workbench.worktrees.form.baseDefault': '仓库默认起点或 HEAD',
 	'workbench.worktrees.form.baseInvalid': '请使用有效的分支、标签或提交。',
+	'workbench.worktrees.form.options': '起点和目录',
+	'workbench.worktrees.form.defaults': '默认值 · config.toml',
+	'workbench.worktrees.form.custom': '已自定义',
+	'workbench.worktrees.form.baseHelp':
+		'在 config.toml 的 [[worktrees.repositories]] 中设置 base，可为每个仓库指定默认起点。',
+	'workbench.worktrees.form.path': '工作树目录',
+	'workbench.worktrees.form.pathDefault': '仅本次使用的绝对路径，留空用默认值',
+	'workbench.worktrees.form.pathHelp':
+		'默认在仓库同级的「仓库名-worktrees/分支名」下创建。可在 config.toml 中设置 worktrees.directory，改用「根目录/仓库名/分支名」。',
+	'workbench.worktrees.form.pathConfigured':
+		'默认在「{root}{separator}仓库名{separator}分支名」下创建。可在 config.toml 中修改 worktrees.directory。',
+	'workbench.worktrees.form.pathInvalid': '请输入新目录的完整绝对路径，最多 4096 字节。',
 	'workbench.worktrees.form.tooLong': '最多使用 1024 个字节。',
 	'workbench.worktrees.open': '打开工作树',
 	'workbench.worktrees.remove': '移除工作树…',

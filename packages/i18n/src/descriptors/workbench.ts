@@ -1919,6 +1919,53 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.baseInvalid'],
 		description: 'Error under the Base field when its text cannot name a branch, tag or commit.',
 	},
+	worktreeFormOptions: {
+		id: 'workbench.worktrees.form.options',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.options'],
+		description: 'Disclosure for the optional settings of one Worktree.',
+	},
+	worktreeFormDefaults: {
+		id: 'workbench.worktrees.form.defaults',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.defaults'],
+		description: 'Summary when both the base and checkout path follow the configuration.',
+	},
+	worktreeFormCustom: {
+		id: 'workbench.worktrees.form.custom',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.custom'],
+		description: 'Summary when this creation overrides the base or checkout path.',
+	},
+	worktreeFormBaseHelp: {
+		id: 'workbench.worktrees.form.baseHelp',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.baseHelp'],
+		description: 'Where the user can configure the default Git base for future branches.',
+	},
+	worktreeFormPath: {
+		id: 'workbench.worktrees.form.path',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.path'],
+		description: 'Exact folder of the new checkout for this creation.',
+	},
+	worktreeFormPathDefault: {
+		id: 'workbench.worktrees.form.pathDefault',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.pathDefault'],
+		description:
+			'Placeholder explaining the optional override is an absolute path for this creation.',
+	},
+	worktreeFormPathHelp: {
+		id: 'workbench.worktrees.form.pathHelp',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.pathHelp'],
+		description: 'How the checkout location is derived and which setting changes the root.',
+	},
+	worktreeFormPathConfigured: {
+		id: 'workbench.worktrees.form.pathConfigured',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.pathConfigured'],
+		description:
+			'Location under the configured root. The root uses the spelling in the settings file.',
+	},
+	worktreeFormPathInvalid: {
+		id: 'workbench.worktrees.form.pathInvalid',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.pathInvalid'],
+		description: 'Invalid checkout path in the New Worktree form.',
+	},
 	worktreeFormTooLong: {
 		id: 'workbench.worktrees.form.tooLong',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.tooLong'],

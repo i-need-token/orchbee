@@ -5,8 +5,9 @@
 New Worktree… and `Ctrl+b Shift+W` open the New Worktree form after read-only source
 discovery, with Branch blank (a generated branch) and Base blank for the
 [repository default](windows-worktrees.md#repository-defaults) or `HEAD`. Nothing is created until its
-Create or Enter; Esc or Cancel creates nothing. No Project chooser blocks this intent. Use the CLI
-for an explicit destination. `Ctrl+b Shift+O` opens an exact checkout
+Create or Enter; Esc or Cancel creates nothing. No Project chooser blocks this intent. The native
+form follows the configured destination. For a one-time destination use CLI `--path` or expand
+Base and location in the GUI's New Worktree form. `Ctrl+b Shift+O` opens an exact checkout
 selected from the repository listing. The action menu and `[keys].new_worktree` / `open_worktree` use the
 existing binding registry. Both start only from a settled Workspace view. Without one, such as
 in a Workspace whose terminals ended while its close waits on a failed removal, they start

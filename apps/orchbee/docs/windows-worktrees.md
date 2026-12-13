@@ -24,9 +24,13 @@ Remove requires `--workspace` and `--confirm`. It checks registration, common Gi
 
 ## Repository defaults
 
-The Server uses the user's `config.toml` for GUI, TUI and CLI creation. Add one entry per trusted repository. The root names its main checkout, even when you start in a linked checkout or subdirectory.
+The Server uses the user's `config.toml` for GUI, TUI and CLI creation. Set `worktrees.directory` at the top level to place checkouts under `<directory>/<repository>/<branch-slug>` across repositories. Without it, checkouts go beside the main repository. An explicit GUI Worktree directory or CLI `--path` specifies the entire destination for one creation.
+
+Add one `[[worktrees.repositories]]` entry per trusted repository. Its `root` names the main checkout, even when you start in a linked checkout or subdirectory.
 
 ```toml
+worktrees.directory = '~/worktrees'
+
 [[worktrees.repositories]]
 root = '~/code/example'
 base = 'main'

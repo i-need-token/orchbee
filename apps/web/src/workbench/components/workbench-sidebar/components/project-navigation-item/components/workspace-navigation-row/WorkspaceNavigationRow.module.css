@@ -177,6 +177,24 @@
 	color: var(--ob-sys-color-icon-primary);
 }
 
+.spinner {
+	display: inline-flex;
+	animation: worktree-spin var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin)
+		infinite;
+}
+
+@keyframes worktree-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner {
+		animation: none;
+	}
+}
+
 .leadIcon {
 	display: inline-flex;
 }

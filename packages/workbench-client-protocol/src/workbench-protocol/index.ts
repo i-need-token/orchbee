@@ -3,6 +3,7 @@ export {
 	WORKBENCH_MAXIMUM_LABEL_LENGTH,
 	WORKBENCH_PROTOCOL_VERSION,
 	WorkbenchAgentStartProviderSchema,
+	WorkbenchDirectoryPathSchema,
 	WorkbenchLabelSchema,
 	WorkbenchMachineIdSchema,
 	WorkbenchRequestIdSchema,
