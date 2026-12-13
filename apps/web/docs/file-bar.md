@@ -199,9 +199,10 @@ is 4 ms.
   is left to read another machine's file through, so its tab says that the file is no longer
   available here, and nothing falls back to another machine.
 - A terminal link opens its file on the machine that runs the terminal, from where it stands; one
-  that runs on another machine than the Workspace's opens it in that terminal's session. A folder
-  ends the lookup without opening a tab. A folder notice or a link failure appears in the
-  Workbench's notification cards, leaving the terminal available.
+  that runs on another machine than the Workspace's opens it in that terminal's session. A leading
+  `~` stands for that machine's home folder, which a session that cannot edit files does not
+  report, so there the link fails. A folder ends the lookup without opening a tab. A folder notice
+  or a link failure appears in the Workbench's notification cards, leaving the terminal available.
 - The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path,
   or following a terminal link, which grants the one file it opens wherever it lies
   ([why](../../orchbee-files/README.md#scope-and-grants)). Grants are those of one session, so a tab

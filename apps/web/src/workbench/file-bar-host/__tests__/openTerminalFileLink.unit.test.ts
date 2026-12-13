@@ -96,6 +96,48 @@ describe('openTerminalFileLink', () => {
 		]);
 	});
 
+	// The files service takes absolute paths only, so `~` must not reach it as written.
+	it("opens a link from `~` in the home folder of the terminal's machine", async () => {
+		const follow = async (capabilities: readonly ('files' | 'files-edit')[]) => {
+			const port = new MemoryFileSessionPort({
+				capabilities,
+				rules: { caseSensitive: true, os: 'linux', separator: '/' },
+			});
+			// The memory machine's home is its root.
+			port.writeFile('/notes/today.md', 'today');
+			port.setRoot(WORKSPACE, '/w');
+			const opened: string[] = [];
+			const openFile: FileOverlayOpenFile = (input) => {
+				if ('resource' in input) opened.push(input.resource.path);
+				return OPENED;
+			};
+			const link = {
+				actionScope: new ActionRuntime().createScope('workbench'),
+				openFile,
+				sessions: new FileSessionRegistry(port),
+				terminal: null,
+				terminalDirectory: () => Promise.resolve('/w'),
+				workspaceId: WORKSPACE,
+			};
+			const outcome = await openTerminalFileLink(
+				link,
+				{ path: '~/notes/today.md' },
+				new AbortController().signal,
+			);
+			return { opened, outcome };
+		};
+
+		await expect(follow(['files', 'files-edit'])).resolves.toEqual({
+			opened: ['/notes/today.md'],
+			outcome: { kind: 'completed' },
+		});
+		// A session that cannot edit files does not report the home folder.
+		await expect(follow(['files'])).resolves.toEqual({
+			opened: [],
+			outcome: { code: 'unsupported', kind: 'failed', retryable: false },
+		});
+	});
+
 	// The click grants the one file it opens, as a pick in Quick Open does; its tab takes its own grant.
 	it("opens a file past the Workspace's root by the link's grant, and grants nothing else", async () => {
 		const port = new MemoryFileSessionPort({

@@ -654,7 +654,11 @@ if (result.kind === 'failed') reportCopyFailure(result.code);
 
 Link discovery expands bounded generation/revision-pinned row reads until it has one complete
 soft-wrapped logical line. The admitted line is capped by the protocol row, cell, and byte limits;
-an over-limit line produces no partial detection. OSC 8 targets and OSC 133 cell/row semantics
+an over-limit line produces no partial detection. As VS Code bounds its terminal's link context,
+recognition then scans only the rows within 2,048 characters, the longest URL VS Code detects, of
+the rows the hover cache covers, so its cost does not grow with the line; a word cut short at either
+end of the scanned rows yields no link. Recognition time is linear in the scanned text. URLs longer
+than 2,048 characters and paths longer than 1,024 are not links. OSC 8 targets and OSC 133 cell/row semantics
 arrive from Host-owned Ghostty state; this package never reparses their escape sequences. Explicit
 links take precedence over detected URL and path text. Automatic URL detection admits only
 `http`, `https`, and `mailto`, including bare email addresses mapped to `mailto`.
@@ -694,6 +698,17 @@ Shift returns the gesture to the product. Relative paths are resolved from the g
 current directory before the target is exposed. Quoted and escaped path syntax affects detection
 only; the effect boundary receives the normalized path and separately validates it as untrusted
 input.
+
+An unquoted path ends at a space unless a backslash escapes it, as in `My\ Docs/a.md`. A path that
+starts at a root, a drive, `~/`, `./`, `../`, or `file://` may also contain single spaces when it
+ends in a file name whose extension starts with a letter. It ends at the first such name, and a word
+after a space that starts with a separator, `~`, `-`, `./`, or `../` does not continue it. So
+`/Users/me/Desktop/Screenshot 2026-08-29 at 10.00.00.png` and
+`C:\Users\John Smith\Pictures\My Photo.png` are one link each, `Compiled src/main.ts in 1.2s` links
+only `src/main.ts`, and `see ./a.ts and README.md` links `./a.ts` and `README.md`. A quote opens a
+path only where no letter or digit precedes it, so an apostrophe does not. A Windows network path
+such as `\\server\share\f.txt` is not a link, because the file sessions open none. A leading `~`
+stays in the target for the application to expand on the terminal's machine.
 
 Plain-text drops follow the same sanitization, review, ordering, and Host input path as paste. A
 file drop is accepted only when the host supplies `droppedFileText`, because only the host can read

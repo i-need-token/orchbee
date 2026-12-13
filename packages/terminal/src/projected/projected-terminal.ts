@@ -140,7 +140,7 @@ import {
 import { addUniformSurfacePadding, calculateSurfaceGrid } from '../surface-size';
 import { loadTerminalFonts } from '../font-metrics';
 import {
-	detectTerminalRowLinks,
+	detectTerminalRowLinksAround,
 	isPermittedExternalTerminalTarget,
 	terminalLinkContains,
 } from '../terminal-row-links';
@@ -4707,13 +4707,16 @@ export class ProjectedTerminal {
 					this.#pendingLinkPoint = currentPoint;
 					continue;
 				}
-				const logicalStartRow = lookup.rows[0]?.index;
-				const endRow = lookup.rows.at(-1)?.index;
-				if (logicalStartRow === undefined || endRow === undefined) {
+				const found = detectTerminalRowLinksAround(
+					lookup.rows,
+					currentPoint.row,
+					this.metadata?.currentDirectory ?? '',
+				);
+				if (found === undefined) {
 					this.#presentHoveredLink(undefined, currentPoint);
 					continue;
 				}
-				const links = detectTerminalRowLinks(lookup.rows, this.metadata?.currentDirectory ?? '');
+				const { endRow, links, startRow: logicalStartRow } = found;
 				this.#linkCache = {
 					endRow,
 					firstRevision: lookup.revision,

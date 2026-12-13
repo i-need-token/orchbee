@@ -3,36 +3,30 @@ import { normalizePermittedExternalTerminalUrl } from './normalizePermittedExter
 import type { TerminalOpenTarget } from './terminal-contracts';
 import type { ILink, ILinkRange } from './types';
 
-const PATH_COMPONENT = String.raw`[\p{L}\p{N}\p{M}_.@%+,-]+`;
-const PATH_SEPARATOR = String.raw`[\\/]`;
-const FILE_EXTENSION = String.raw`(?:[\p{L}\p{N}]{2,7}|[ahcmo])`;
-// A leading dot belongs to the name, including when there is no other extension (.gitignore).
-// Require a token boundary and a name so decimals, punctuation and parent directories stay out.
-const DOTFILE = String.raw`(?<![\p{L}\p{N}\p{M}_.])\.(?=[\p{L}_])${PATH_COMPONENT}`;
-const BARE_FILE = String.raw`(?:${DOTFILE}|[\p{L}\p{N}\p{M}_@%+,-][\p{L}\p{N}\p{M}_.@%+,-]*\.${FILE_EXTENSION})`;
+// Characters of one file or folder name. A path's other characters are its separators, a leading
+// `~`, a drive's colon, a `file://` address's scheme, and spaces escaped with a backslash.
+const NAME_CHARACTER = String.raw`[\p{L}\p{N}\p{M}_.@%+,-]`;
+// An extension that starts with a letter ends a name that contains spaces: `1.2s` and `10.00` do not.
+const NAMED_FILE_EXTENSION_REGEX = /^(?:\p{L}[\p{L}\p{N}]{1,6}|[ahcmo])$/u;
+const BARE_FILE_REGEX = new RegExp(
+	String.raw`^(?:\.(?=[\p{L}_])${NAME_CHARACTER}+|[\p{L}\p{N}\p{M}_@%+,-]${NAME_CHARACTER}*\.(?:[\p{L}\p{N}]{2,7}|[ahcmo]))$`,
+	'u',
+);
+// A path token: names, separators and escaped spaces, with an optional leading `~`. Nothing follows
+// the repetition, so a match never backtracks: scanning is linear in the text.
+const PATH_TOKEN_REGEX = new RegExp(
+	String.raw`~?(?:\\ (?=${NAME_CHARACTER})|${NAME_CHARACTER}|[\\/])+`,
+	'gu',
+);
+const LOCATION_SUFFIX_REGEX = /:(\d+)(?::(\d+))?/y;
 // PowerShell's table identifies folders such as .git and prints a path-like date before the name.
 const POWERSHELL_LISTING_PREFIX =
 	/^\s*([d-])[arhsl-]{4,5}\s+\d{1,4}[-./]\d{1,2}[-./]\d{1,4}\s+\d{1,2}:\d{2}\s+/u;
-const PATH_REGEX = new RegExp(
-	String.raw`(?:file:\/\/(?:[A-Za-z]:|${PATH_COMPONENT})?(?:${PATH_SEPARATOR}${PATH_COMPONENT})+|[A-Za-z]:${PATH_SEPARATOR}(?:${PATH_COMPONENT}${PATH_SEPARATOR})*${PATH_COMPONENT}|(?:~|\.{1,2})?${PATH_SEPARATOR}(?:${PATH_COMPONENT}${PATH_SEPARATOR})*${PATH_COMPONENT}|(?:${PATH_COMPONENT}${PATH_SEPARATOR})+${PATH_COMPONENT}|${BARE_FILE})(?::(\d+)(?::(\d+))?)?`,
-	'gu',
-);
-const DIRECTORY_WORD = String.raw`[\p{L}\p{N}\p{M}_@%+,-]+`;
-const PATH_COMPONENT_WITH_SPACES = String.raw`(?:${PATH_COMPONENT}|${DIRECTORY_WORD}(?:(?: |\\ )${DIRECTORY_WORD})+)`;
-const SPACED_BARE_FILE = String.raw`${PATH_COMPONENT}(?:(?: |\\ )${PATH_COMPONENT})*\.${FILE_EXTENSION}`;
-const SPACED_FILE_PATH_REGEX = new RegExp(
-	String.raw`(?:file:\/\/(?:[A-Za-z]:)?${PATH_SEPARATOR}|[A-Za-z]:${PATH_SEPARATOR}|(?:~|\.{1,2})${PATH_SEPARATOR}|(?<![\p{L}\p{N}\p{M}_~/:])\/(?!\/)|(?:${PATH_COMPONENT}${PATH_SEPARATOR})+)(?:${PATH_COMPONENT_WITH_SPACES}${PATH_SEPARATOR})*${SPACED_BARE_FILE}(?::(\d+)(?::(\d+))?)?(?=$|[\s"'),;!?\]])`,
-	'gu',
-);
-const SHELL_ESCAPED_PATH_COMPONENT = String.raw`${PATH_COMPONENT}(?:\\ ${PATH_COMPONENT})+`;
-const SHELL_PATH_COMPONENT = String.raw`(?:${PATH_COMPONENT}|${SHELL_ESCAPED_PATH_COMPONENT})`;
-const SHELL_ESCAPED_PATH_REGEX = new RegExp(
-	String.raw`(?:(?:~|\.{1,2})\/|(?<![\p{L}\p{N}\p{M}_~/:])\/(?!\/)|(?:${PATH_COMPONENT}\/)+)(?:${SHELL_PATH_COMPONENT}\/)*${SHELL_ESCAPED_PATH_COMPONENT}(?:\/${SHELL_PATH_COMPONENT})*(?::(\d+)(?::(\d+))?)?(?=$|[\s"'),;!?\]])`,
-	'gu',
-);
-const QUOTED_PATH_REGEX = /(["'])([^"'\r\n]+)\1(?::(\d+)(?::(\d+))?)?/gu;
-const TRAILING_PATH_PUNCTUATION = /[.,;!?)\]，。！？）】]+$/u;
-const TRAILING_URL_PUNCTUATION = /[.,;!?)\]]+$/u;
+// A quote opens a path only where no letter or digit precedes it, so an apostrophe does not.
+const QUOTED_PATH_REGEX = /(?<![\p{L}\p{N}])(["'])([^"'\r\n]+)\1(?::(\d+)(?::(\d+))?)?/gu;
+// Where an unquoted path that contains spaces may end.
+const SPACED_PATH_END_REGEX = /^[\s"'),:;!?\]}，。！？）】]$/u;
+const TRAILING_URL_PUNCTUATION = '.,;!?)]';
 const URL_REGEX =
 	/(?:https?:\/\/|mailto:|ftp:\/\/|ssh:\/\/|git:\/\/|tel:|magnet:|gemini:\/\/|gopher:\/\/|news:)[\w\-.~:/?#@!$&*+,;=%]+/giu;
 // Keep an address out of paths, SSH remotes, and other URLs. Only try this on rows containing @.
@@ -48,6 +42,32 @@ export interface LogicalTerminalText {
 }
 
 /**
+ * The longest URL VS Code's terminal detects, 2,048 characters. A hovered row's links are read from
+ * at least this many characters on each side of the rows they are complete for.
+ */
+const MAXIMUM_URL_LENGTH = 2048;
+/** The longest path VS Code's terminal resolves against the file system, 1,024 characters. */
+const MAXIMUM_PATH_LENGTH = 1024;
+
+/** Links detected around one hovered row, and the rows for which they are complete. */
+export interface TerminalRowLinksAround {
+	/** The last row whose links are all complete. */
+	readonly endRow: bigint;
+	readonly links: readonly ILink[];
+	/** The first row whose links are all complete. */
+	readonly startRow: bigint;
+}
+
+interface TextClipping {
+	/** The text starts inside a longer logical line, so its first word may be cut short. */
+	readonly end: boolean;
+	/** The text ends inside a longer logical line, so its last word may be cut short. */
+	readonly start: boolean;
+}
+
+const UNCLIPPED: TextClipping = { end: false, start: false };
+
+/**
  * Detect explicit, URL, and path links from one bounded contiguous logical-row window. A relative
  * path resolves from `currentDirectory`, the directory the shell reported, and stays relative
  * without one.
@@ -56,18 +76,100 @@ export function detectTerminalRowLinks(
 	rows: readonly TerminalBufferRow[],
 	currentDirectory = '',
 ): readonly ILink[] {
+	return detectLinks(rows, currentDirectory, UNCLIPPED);
+}
+
+/**
+ * Detect the links around `row` in one logical line, as VS Code bounds its terminal's link context:
+ * only the rows within the longest link's length of the hovered row are scanned, so recognition
+ * costs the same on a logical line of any length. A partly scanned word at either end of the
+ * scanned rows yields no link.
+ */
+export function detectTerminalRowLinksAround(
+	rows: readonly TerminalBufferRow[],
+	row: bigint,
+	currentDirectory = '',
+): TerminalRowLinksAround | undefined {
+	const first = rows[0];
+	const last = rows.at(-1);
+	if (first === undefined || last === undefined) return undefined;
+	let target = rows.findIndex((candidate) => candidate.index === row);
+	if (target < 0) target = row < first.index ? 0 : rows.length - 1;
+	const completeStart = rowReachedBefore(rows, target);
+	const completeEnd = rowReachedAfter(rows, target);
+	const scanStart = rowReachedBefore(rows, completeStart);
+	const scanEnd = rowReachedAfter(rows, completeEnd);
+	const clipping = { end: scanEnd < rows.length - 1, start: scanStart > 0 };
+	return {
+		endRow: (clipping.end ? rows[completeEnd] : last)?.index ?? last.index,
+		links: detectLinks(rows.slice(scanStart, scanEnd + 1), currentDirectory, clipping),
+		startRow: (clipping.start ? rows[completeStart] : first)?.index ?? first.index,
+	};
+}
+
+/** The row that `MAXIMUM_URL_LENGTH` characters before row `index` begin in. */
+function rowReachedBefore(rows: readonly TerminalBufferRow[], index: number): number {
+	let reached = index;
+	let characters = 0;
+	while (reached > 0 && characters < MAXIMUM_URL_LENGTH) {
+		reached -= 1;
+		characters += rows[reached]?.text.length ?? 0;
+	}
+	return reached;
+}
+
+/** The row that `MAXIMUM_URL_LENGTH` characters after row `index` end in. */
+function rowReachedAfter(rows: readonly TerminalBufferRow[], index: number): number {
+	let reached = index;
+	let characters = 0;
+	while (reached < rows.length - 1 && characters < MAXIMUM_URL_LENGTH) {
+		reached += 1;
+		characters += rows[reached]?.text.length ?? 0;
+	}
+	return reached;
+}
+
+function detectLinks(
+	rows: readonly TerminalBufferRow[],
+	currentDirectory: string,
+	clipping: TextClipping,
+): readonly ILink[] {
 	if (rows.length === 0) return [];
 	const explicit = detectExplicitLinks(rows, currentDirectory);
 	const logicalLines = buildLogicalTerminalTexts(rows);
 	const urls: ILink[] = [];
 	const paths: ILink[] = [];
-	for (const logical of logicalLines) {
-		const pathText = collectUrlLinks(logical, urls, explicit);
-		for (const path of detectPathLinks(logical, pathText, currentDirectory)) {
-			if (!overlapsAny(path.range, explicit)) paths.push(path);
+	for (const [index, logical] of logicalLines.entries()) {
+		const text = clipText(logical.text, {
+			end: clipping.end && index === logicalLines.length - 1,
+			start: clipping.start && index === 0,
+		});
+		const pathText = collectUrlLinks(logical, text, urls);
+		for (const path of detectPathLinks(logical, pathText, currentDirectory)) paths.push(path);
+	}
+	return explicit.concat(withoutOverlaps(urls, explicit), withoutOverlaps(paths, explicit));
+}
+
+/** The text with a word cut short at a clipped end blanked, keeping every UTF-16 offset. */
+function clipText(text: string, clipping: TextClipping): string {
+	let start = 0;
+	let end = text.length;
+	if (clipping.start) {
+		const space = text.search(/\s/u);
+		start = space < 0 ? text.length : space;
+	}
+	if (clipping.end) {
+		end = start;
+		for (let index = text.length - 1; index >= start; index -= 1) {
+			if (/\s/u.test(text.charAt(index))) {
+				end = index + 1;
+				break;
+			}
 		}
 	}
-	return [...explicit, ...urls, ...paths];
+	if (start === 0 && end === text.length) return text;
+	if (end <= start) return ' '.repeat(text.length);
+	return ' '.repeat(start) + text.slice(start, end) + ' '.repeat(text.length - end);
 }
 
 export function terminalLinkContains(link: ILink, column: number, row: number): boolean {
@@ -160,29 +262,31 @@ function detectExplicitLinks(
 	return links;
 }
 
-// Hide URL spans from the spaced-path matcher without shifting the terminal's UTF-16 offsets.
+// Hide URL spans from the path matcher without shifting the terminal's UTF-16 offsets.
 // In particular, "./file.png user@example.com" must leave the file and email independently active.
-function collectUrlLinks(
-	logical: LogicalTerminalText,
-	urls: ILink[],
-	explicit: readonly ILink[],
-): string {
-	const pattern = logical.text.includes('@') ? URL_OR_EMAIL_REGEX : URL_REGEX;
+function collectUrlLinks(logical: LogicalTerminalText, text: string, urls: ILink[]): string {
+	const pattern = text.includes('@') ? URL_OR_EMAIL_REGEX : URL_REGEX;
 	let offset = 0;
 	let pathText = '';
-	for (const match of logical.text.matchAll(pattern)) {
-		const text = match[0].replace(TRAILING_URL_PUNCTUATION, '');
+	for (const match of text.matchAll(pattern)) {
+		const url = trimTrailing(match[0], TRAILING_URL_PUNCTUATION);
 		const start = logical.positions[match.index];
-		const end = logical.positions[match.index + text.length - 1];
-		if (!text || !start || !end) continue;
-		const range = { end, start };
-		const url = text.includes(':') ? text : 'mailto:' + text;
-		const link: ILink = { activation: 'direct', range, target: { kind: 'url', url }, text };
-		if (isPermittedExternalTerminalTarget(link) && !overlapsAny(range, explicit)) urls.push(link);
-		pathText += logical.text.slice(offset, match.index) + ' '.repeat(text.length);
-		offset = match.index + text.length;
+		const end = logical.positions[match.index + url.length - 1];
+		if (!url || !start || !end) continue;
+		const target = url.includes(':') ? url : 'mailto:' + url;
+		const link: ILink = {
+			activation: 'direct',
+			range: { end, start },
+			target: { kind: 'url', url: target },
+			text: url,
+		};
+		if (url.length <= MAXIMUM_URL_LENGTH && isPermittedExternalTerminalTarget(link)) {
+			urls.push(link);
+		}
+		pathText += text.slice(offset, match.index) + ' '.repeat(url.length);
+		offset = match.index + url.length;
 	}
-	return offset === 0 ? logical.text : pathText + logical.text.slice(offset);
+	return offset === 0 ? text : pathText + text.slice(offset);
 }
 
 function detectPathLinks(
@@ -194,12 +298,14 @@ function detectPathLinks(
 	if (listing?.[1] === 'd') return [];
 	const offset = listing?.[0].length ?? 0;
 	const links: ILink[] = [];
+	const rowsByIndex = new Map(logical.rows.map((row) => [Number(row.index), row]));
 	for (const match of detectPathTextMatches(text.slice(offset))) {
+		if (match.original.length > MAXIMUM_PATH_LENGTH || isUncPath(match.pathText)) continue;
 		const start = logical.positions[offset + match.index];
 		const end = logical.positions[offset + match.index + match.original.length - 1];
 		const pathText = decodeDisplayedPath(match.pathText, match.quoted);
 		if (pathText && start !== undefined && end !== undefined) {
-			const row = logical.rows.find((candidate) => Number(candidate.index) === start.y);
+			const row = rowsByIndex.get(start.y);
 			const semantic = row?.cells?.find((cell) => cell.column === start.x)?.semanticContent;
 			if (
 				semantic !== 'prompt' ||
@@ -233,11 +339,26 @@ interface PathTextMatch {
 	readonly quoted: 'double' | 'single' | 'unquoted';
 }
 
+/** Quoted paths, then unquoted paths outside them, in text order and never overlapping. */
 function detectPathTextMatches(text: string): readonly PathTextMatch[] {
+	const quoted = detectQuotedPathMatches(text);
+	const matches = [...quoted];
+	let next = 0;
+	for (const match of detectUnquotedPathMatches(text)) {
+		while (next < quoted.length && matchEnd(quoted[next]) <= match.index) next += 1;
+		const blocker = quoted[next];
+		if (blocker === undefined || blocker.index >= matchEnd(match)) matches.push(match);
+	}
+	return matches.sort((left, right) => left.index - right.index);
+}
+
+function matchEnd(match: PathTextMatch | undefined): number {
+	return match === undefined ? 0 : match.index + match.original.length;
+}
+
+function detectQuotedPathMatches(text: string): PathTextMatch[] {
 	const matches: PathTextMatch[] = [];
-	QUOTED_PATH_REGEX.lastIndex = 0;
-	let quoted: RegExpExecArray | null = QUOTED_PATH_REGEX.exec(text);
-	while (quoted !== null) {
+	for (const quoted of text.matchAll(QUOTED_PATH_REGEX)) {
 		const quote = quoted[1];
 		let pathText = quoted[2] ?? '';
 		let line = parseOptionalPositiveInteger(quoted[3]);
@@ -260,43 +381,229 @@ function detectPathTextMatches(text: string): readonly PathTextMatch[] {
 				quoted: quote === '"' ? 'double' : 'single',
 			});
 		}
-		quoted = QUOTED_PATH_REGEX.exec(text);
 	}
-	collectUnquotedPathMatches(text, SPACED_FILE_PATH_REGEX, matches);
-	collectUnquotedPathMatches(text, SHELL_ESCAPED_PATH_REGEX, matches);
-	collectUnquotedPathMatches(text, PATH_REGEX, matches);
-	return matches
-		.filter(
-			(candidate, index, all) =>
-				all.findIndex(
-					(other) =>
-						candidate.index >= other.index &&
-						candidate.index + candidate.original.length <= other.index + other.original.length,
-				) === index,
-		)
-		.sort((left, right) => left.index - right.index);
+	return matches;
 }
 
-function collectUnquotedPathMatches(text: string, regex: RegExp, matches: PathTextMatch[]): void {
-	regex.lastIndex = 0;
-	let match: RegExpExecArray | null = regex.exec(text);
-	while (match !== null) {
-		const original = stripTrailingPathPunctuation(match[0]);
-		const suffixLength =
-			(match[1] ? match[1].length + 1 : 0) + (match[2] ? match[2].length + 1 : 0);
-		const pathText = original.slice(0, Math.max(0, original.length - suffixLength));
-		if (pathText) {
-			matches.push({
-				column: parseOptionalPositiveInteger(match[2]),
-				index: match.index,
-				line: parseOptionalPositiveInteger(match[1]),
-				original,
-				pathText,
-				quoted: 'unquoted',
-			});
-		}
-		match = regex.exec(text);
+/** One maximal run of path characters: names, separators, and escaped spaces. */
+interface PathToken {
+	readonly end: number;
+	readonly start: number;
+	readonly text: string;
+}
+
+/** The start of a path: one token, or the tokens a drive's or a `file:` address's colon joins. */
+interface PathCandidate {
+	readonly end: number;
+	/** The next token after the candidate. */
+	readonly next: number;
+	readonly start: number;
+}
+
+/**
+ * Unquoted paths, read token by token in one pass. A path ends at a space unless a backslash escapes
+ * it. A path that starts at a root, a drive, `~/`, `./`, `../`, or `file://` may also contain single
+ * spaces when it ends in a file name with an extension that starts with a letter; it ends at the
+ * first such name, and no word after a space may start another path or an option.
+ */
+function detectUnquotedPathMatches(text: string): PathTextMatch[] {
+	const tokens = Array.from(text.matchAll(PATH_TOKEN_REGEX), (match) => ({
+		end: match.index + match[0].length,
+		start: match.index,
+		text: match[0],
+	}));
+	const matches: PathTextMatch[] = [];
+	let index = 0;
+	while (index < tokens.length) {
+		const candidate = readPathCandidate(text, tokens, index);
+		const spaced = readSpacedPath(text, tokens, candidate);
+		const match = spaced?.match ?? readPlainPath(text, candidate);
+		index = spaced?.next ?? candidate.next;
+		if (match === null) continue;
+		matches.push(match);
+		const end = matchEnd(match);
+		while ((tokens[index]?.start ?? end) < end) index += 1;
 	}
+	return matches;
+}
+
+function readPathCandidate(
+	text: string,
+	tokens: readonly PathToken[],
+	index: number,
+): PathCandidate {
+	const token = tokens[index] ?? { end: 0, start: 0, text: '' };
+	let end = token.end;
+	let next = index + 1;
+	const joined = (): PathToken | undefined => {
+		const following = tokens[next];
+		return text[end] === ':' && following?.start === end + 1 ? following : undefined;
+	};
+	let following = joined();
+	if (/^[A-Za-z]$/u.test(token.text) && following !== undefined && isSeparator(following.text[0])) {
+		end = following.end;
+		next += 1;
+	} else if (token.text === 'file' && following?.text.startsWith('//') === true) {
+		end = following.end;
+		next += 1;
+		// A drive in a `file:` address: `file:///C:/a`.
+		following = joined();
+		if (/[\\/][A-Za-z]$/u.test(text.slice(token.start, end)) && isSeparator(following?.text[0])) {
+			end = following?.end ?? end;
+			next += 1;
+		}
+	}
+	return { end, next, start: token.start };
+}
+
+/** The path one candidate names without spaces; null where it names none. */
+function readPlainPath(text: string, candidate: PathCandidate): PathTextMatch | null {
+	let start = candidate.start;
+	let body = text.slice(start, candidate.end);
+	if (!containsSeparator(body) && body.startsWith('..')) {
+		// Dots before a name are an ellipsis, not part of it: `...main.ts`.
+		const dots = body.length - body.replace(/^\.+/u, '').length;
+		start += dots;
+		body = body.slice(dots);
+	}
+	const length = trimmedPathLength(body);
+	const pathText = body.slice(0, length);
+	if (!isPlainPath(pathText)) return null;
+	const location = length === body.length ? readLocationSuffix(text, candidate.end) : undefined;
+	return {
+		column: location?.column,
+		index: start,
+		line: location?.line,
+		original: text.slice(start, location?.end ?? start + length),
+		pathText,
+		quoted: 'unquoted',
+	};
+}
+
+function isPlainPath(path: string): boolean {
+	if (path === '') return false;
+	if (path.startsWith('file://')) return /^file:\/\/[^\\/]*[\\/]./u.test(path);
+	if (path.startsWith('~') && !isSeparator(path[1])) return false;
+	if (containsSeparator(path)) return true;
+	return BARE_FILE_REGEX.test(path.replaceAll('\\ ', '_'));
+}
+
+/** A path with spaces that starts at `candidate`, and the token after it; null for none. */
+function readSpacedPath(
+	text: string,
+	tokens: readonly PathToken[],
+	candidate: PathCandidate,
+): { readonly match: PathTextMatch; readonly next: number } | null {
+	const first = text.slice(candidate.start, candidate.end);
+	if (
+		text[candidate.start - 1] === ':' ||
+		text[candidate.end] !== ' ' ||
+		!/^(?:file:\/\/|[A-Za-z]:[\\/]|~[\\/]|\.{1,2}[\\/]|\/(?!\/))/u.test(first) ||
+		trimmedPathLength(first) !== first.length ||
+		isSeparator(first.at(-1)) ||
+		endsWithNamedFile(first)
+	) {
+		return null;
+	}
+	let end = candidate.end;
+	let next = candidate.next;
+	while (text[end] === ' ') {
+		const token = tokens[next];
+		if (
+			token === undefined ||
+			token.start !== end + 1 ||
+			/^(?:[-~\\/]|\.{1,2}[\\/])/u.test(token.text)
+		) {
+			return null;
+		}
+		end = token.end;
+		next += 1;
+		const length = trimmedPathLength(token.text);
+		if (endsWithNamedFile(token.text.slice(0, length))) {
+			const location = length === token.text.length ? readLocationSuffix(text, end) : undefined;
+			const pathEnd = token.start + length;
+			const after = location?.end ?? end;
+			if (after < text.length && !SPACED_PATH_END_REGEX.test(text.charAt(after))) return null;
+			return {
+				match: {
+					column: location?.column,
+					index: candidate.start,
+					line: location?.line,
+					original: text.slice(candidate.start, location?.end ?? pathEnd),
+					pathText: text.slice(candidate.start, pathEnd),
+					quoted: 'unquoted',
+				},
+				next,
+			};
+		}
+		if (length !== token.text.length) return null;
+	}
+	return null;
+}
+
+/** Whether a path's last name has an extension that starts with a letter, as `Photo.png` does. */
+function endsWithNamedFile(path: string): boolean {
+	const name = path.slice(lastSeparatorIndex(path) + 1);
+	const dot = name.lastIndexOf('.');
+	return dot > 0 && NAMED_FILE_EXTENSION_REGEX.test(name.slice(dot + 1));
+}
+
+function readLocationSuffix(
+	text: string,
+	index: number,
+):
+	| { readonly column: number | undefined; readonly end: number; readonly line: number }
+	| undefined {
+	LOCATION_SUFFIX_REGEX.lastIndex = index;
+	const suffix = LOCATION_SUFFIX_REGEX.exec(text);
+	const line = parseOptionalPositiveInteger(suffix?.[1]);
+	if (suffix === null || line === undefined) return undefined;
+	return {
+		column: parseOptionalPositiveInteger(suffix[2]),
+		end: index + suffix[0].length,
+		line,
+	};
+}
+
+/** The length of a path without its trailing separators and sentence punctuation. */
+function trimmedPathLength(path: string): number {
+	let end = path.length;
+	while (end > 0 && isSeparator(path[end - 1])) end -= 1;
+	const kept = path.slice(Math.max(0, end - 3), end);
+	if (kept.endsWith('..') || /(?:^|[\\/])\.$/u.test(kept)) {
+		return end;
+	}
+	while (end > 0 && (path[end - 1] === '.' || path[end - 1] === ',')) end -= 1;
+	while (end > 0 && isSeparator(path[end - 1])) end -= 1;
+	return end;
+}
+
+function trimTrailing(text: string, characters: string): string {
+	let end = text.length;
+	while (end > 0 && characters.includes(text.charAt(end - 1))) end -= 1;
+	return text.slice(0, end);
+}
+
+function isSeparator(character: string | undefined): boolean {
+	return character === '/' || character === '\\';
+}
+
+/** Whether a path has a separator; a backslash before a space escapes it instead. */
+function containsSeparator(path: string): boolean {
+	return lastSeparatorIndex(path) >= 0;
+}
+
+function lastSeparatorIndex(path: string): number {
+	for (let index = path.length - 1; index >= 0; index -= 1) {
+		const character = path[index];
+		if (character === '/' || (character === '\\' && path[index + 1] !== ' ')) return index;
+	}
+	return -1;
+}
+
+/** A Windows network path, `\\server\share\…`, which the file sessions do not open. */
+function isUncPath(path: string): boolean {
+	return path.startsWith('\\\\');
 }
 
 function looksLikeTerminalPath(value: string): boolean {
@@ -312,8 +619,6 @@ function looksLikeTerminalPath(value: string): boolean {
 		BARE_FILE_REGEX.test(value)
 	);
 }
-
-const BARE_FILE_REGEX = new RegExp(String.raw`^${BARE_FILE}$`, 'u');
 
 function decodeDisplayedPath(value: string, quoted: PathTextMatch['quoted']): string {
 	if (quoted === 'single' || isWindowsAbsolutePath(value)) return value;
@@ -346,13 +651,36 @@ function positionsTouch(
 	return next.y === previous.y + 1 && previousRow?.wrap === true;
 }
 
-function overlapsAny(range: ILinkRange, links: readonly ILink[]): boolean {
-	return links.some(
-		(link) =>
-			terminalLinkContains(link, range.start.x, range.start.y) ||
-			terminalLinkContains(link, range.end.x, range.end.y) ||
-			terminalLinkContains({ range, text: '' }, link.range.start.x, link.range.start.y),
-	);
+function comparePoints(
+	left: { readonly x: number; readonly y: number },
+	right: { readonly x: number; readonly y: number },
+): number {
+	return left.y === right.y ? left.x - right.x : left.y - right.y;
+}
+
+/**
+ * The candidates that overlap none of the blockers. Both are in text order and neither overlaps
+ * itself, so one pass decides.
+ */
+export function withoutOverlaps<T extends { readonly range: ILinkRange }>(
+	candidates: readonly T[],
+	blockers: readonly { readonly range: ILinkRange }[],
+): T[] {
+	const kept: T[] = [];
+	let next = 0;
+	for (const candidate of candidates) {
+		while (
+			next < blockers.length &&
+			comparePoints(blockers[next]?.range.end ?? candidate.range.start, candidate.range.start) < 0
+		) {
+			next += 1;
+		}
+		const blocker = blockers[next];
+		if (blocker === undefined || comparePoints(blocker.range.start, candidate.range.end) > 0) {
+			kept.push(candidate);
+		}
+	}
+	return kept;
 }
 
 function resolvePath(path: string, currentDirectory: string): string {
@@ -405,11 +733,6 @@ function isWindowsAbsolutePath(path: string): boolean {
 
 function normalizeFileUrlPath(path: string): string {
 	return /^\/[A-Za-z]:\//u.test(path) ? path.slice(1) : path;
-}
-
-function stripTrailingPathPunctuation(path: string): string {
-	if (/(?:^|[\\/])\.{1,2}$/u.test(path) || path.endsWith('..')) return path;
-	return path.replace(TRAILING_PATH_PUNCTUATION, '');
 }
 
 function explicitTerminalTarget(target: string, currentDirectory: string): TerminalOpenTarget {

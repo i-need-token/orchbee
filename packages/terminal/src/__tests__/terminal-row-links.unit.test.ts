@@ -2,7 +2,11 @@ import { RowPromptClass, SemanticContent } from '@orchbee/terminal-protocol';
 import { describe, expect, it } from 'vitest';
 
 import type { TerminalBufferRenderCell, TerminalBufferRow } from '../buffer-rows';
-import { detectTerminalRowLinks, isPermittedExternalTerminalTarget } from '../terminal-row-links';
+import {
+	detectTerminalRowLinks,
+	detectTerminalRowLinksAround,
+	isPermittedExternalTerminalTarget,
+} from '../terminal-row-links';
 
 describe('source-neutral terminal row links', () => {
 	it('gives an overlapping OSC 8 target precedence over plain URL detection', () => {
@@ -201,6 +205,45 @@ describe('source-neutral terminal row links', () => {
 		]);
 	});
 
+	it('ends an unquoted path at the words after it, unless its names contain spaces', () => {
+		const pathsIn = (text: string) =>
+			detectTerminalRowLinks([row(3n, text)], '/w').map((link) =>
+				link.target?.kind === 'file' ? [link.text, link.target.path] : 'unreachable',
+			);
+
+		expect(pathsIn('Compiled src/main.ts in 1.2s')[0]).toEqual(['src/main.ts', '/w/src/main.ts']);
+		expect(pathsIn('see ./a.ts and README.md')).toEqual([
+			['./a.ts', '/w/a.ts'],
+			['README.md', '/w/README.md'],
+		]);
+		expect(pathsIn('./logs/run.log for details.md')).toEqual([
+			['./logs/run.log', '/w/logs/run.log'],
+			['details.md', '/w/details.md'],
+		]);
+		expect(pathsIn('/Users/me/Desktop/Screenshot 2026-08-29 at 10.00.00.png')).toEqual([
+			[
+				'/Users/me/Desktop/Screenshot 2026-08-29 at 10.00.00.png',
+				'/Users/me/Desktop/Screenshot 2026-08-29 at 10.00.00.png',
+			],
+		]);
+		expect(pathsIn(String.raw`C:\Users\John Smith\Pictures\My Photo.png`)).toEqual([
+			[
+				String.raw`C:\Users\John Smith\Pictures\My Photo.png`,
+				'C:/Users/John Smith/Pictures/My Photo.png',
+			],
+		]);
+		expect(pathsIn(String.raw`My\ Docs/a.md`)).toEqual([
+			[String.raw`My\ Docs/a.md`, '/w/My Docs/a.md'],
+		]);
+	});
+
+	// The files service opens no network path, and a link must never overlap another.
+	it('offers no link inside a Windows network path', () => {
+		expect(
+			detectTerminalRowLinks([row(3n, String.raw`open \\server\share\f.txt now`)], '/w'),
+		).toEqual([]);
+	});
+
 	it('extracts line and column suffixes placed inside or after path quotes', () => {
 		const links = detectTerminalRowLinks(
 			[row(4n, `"./art/final image.png:12:3" '/tmp/other image.jpg':9:2`)],
@@ -223,6 +266,46 @@ describe('source-neutral terminal row links', () => {
 				target: { kind: 'file', path: '/tmp/agent shots/result.PNG' },
 			}),
 		]);
+	});
+
+	// Overlapping quantifiers once took 23 s on 4,000 characters of `a/a/…` and minutes on longer
+	// rows, all on the window's main thread. A logical line can reach about 260,000 characters.
+	it('detects links in time linear in the length of the text', () => {
+		const length = 240_000;
+		const shapes = [
+			'a/'.repeat(length / 2),
+			'a'.repeat(length),
+			'/a ' + 'b '.repeat(length / 2),
+			String.raw`a\ `.repeat(length / 3),
+		];
+		for (const text of shapes) {
+			const started = performance.now();
+			detectTerminalRowLinks(wrappedRows(text, 200));
+			expect(performance.now() - started).toBeLessThan(3000);
+		}
+	});
+
+	it('scans a long logical line only around the hovered row', () => {
+		const filler = 'x'.repeat(199) + ' ';
+		const texts = Array.from({ length: 200 }, () => filler);
+		texts[100] = 'see src/near.ts' + ' '.repeat(185);
+		texts[20] = 'src/far.ts' + ' '.repeat(190);
+		const rows = texts.map((text, index) => row(BigInt(index), text, null, index < 199, index > 0));
+
+		const around = detectTerminalRowLinksAround(rows, 100n, '/w');
+
+		expect(around?.links.map((link) => link.target)).toEqual([
+			{ kind: 'file', path: '/w/src/near.ts' },
+		]);
+		expect(around?.startRow).toBeGreaterThan(20n);
+		expect(around?.startRow).toBeLessThanOrEqual(100n);
+		expect(around?.endRow).toBeGreaterThanOrEqual(100n);
+		expect(around?.endRow).toBeLessThan(199n);
+		// A short line is scanned whole, as before.
+		expect(detectTerminalRowLinksAround(rows.slice(15, 25), 16n)).toMatchObject({
+			endRow: 24n,
+			startRow: 15n,
+		});
 	});
 
 	it('maps URLs in implicit narrow ASCII rows', () => {
@@ -277,6 +360,23 @@ function row(
 		wrap,
 		wrapContinuation,
 	};
+}
+
+function wrappedRows(text: string, columns: number): TerminalBufferRow[] {
+	const rows: TerminalBufferRow[] = [];
+	for (let start = 0; start < text.length; start += columns) {
+		const index = start / columns;
+		rows.push(
+			row(
+				BigInt(index),
+				text.slice(start, start + columns),
+				null,
+				start + columns < text.length,
+				index > 0,
+			),
+		);
+	}
+	return rows;
 }
 
 function unreachableLink(): never {

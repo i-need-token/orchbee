@@ -4,7 +4,7 @@ import {
 	buildLogicalTerminalTexts,
 	detectTerminalRowLinks,
 	isPermittedExternalTerminalTarget,
-	terminalLinkContains,
+	withoutOverlaps,
 } from './terminal-row-links';
 import type { ILinkRange } from './types';
 
@@ -48,6 +48,7 @@ export function detectTerminalHints(
 			});
 		}
 	}
+	const hashes: TerminalHint[] = [];
 	for (const logical of buildLogicalTerminalTexts(rows)) {
 		HASH_REGEX.lastIndex = 0;
 		let match: RegExpExecArray | null = HASH_REGEX.exec(logical.text);
@@ -58,25 +59,20 @@ export function detectTerminalHints(
 			const start = logical.positions[startIndex];
 			const end = text === undefined ? undefined : logical.positions[startIndex + text.length - 1];
 			if (text !== undefined && start !== undefined && end !== undefined) {
-				const range = { end, start };
-				if (!hints.some((hint) => rangesOverlap(range, hint.range))) {
-					hints.push({
-						kind: 'hash',
-						range,
-						target: { kind: 'unknown', value: text },
-						text,
-					});
-				}
+				hashes.push({
+					kind: 'hash',
+					range: { end, start },
+					target: { kind: 'unknown', value: text },
+					text,
+				});
 			}
 			match = HASH_REGEX.exec(logical.text);
 		}
 	}
+	hints.sort(compareHints);
 	return hints
-		.sort((left, right) =>
-			left.range.start.y === right.range.start.y
-				? left.range.start.x - right.range.start.x
-				: left.range.start.y - right.range.start.y,
-		)
+		.concat(withoutOverlaps(hashes, hints))
+		.sort(compareHints)
 		.slice(0, MAXIMUM_VISIBLE_TERMINAL_HINTS);
 }
 
@@ -128,10 +124,8 @@ function encodeHint(index: number, width: number): string {
 	return encoded.join('');
 }
 
-function rangesOverlap(left: ILinkRange, right: ILinkRange): boolean {
-	return (
-		terminalLinkContains({ range: left, text: '' }, right.start.x, right.start.y) ||
-		terminalLinkContains({ range: left, text: '' }, right.end.x, right.end.y) ||
-		terminalLinkContains({ range: right, text: '' }, left.start.x, left.start.y)
-	);
+function compareHints(left: TerminalHint, right: TerminalHint): number {
+	return left.range.start.y === right.range.start.y
+		? left.range.start.x - right.range.start.x
+		: left.range.start.y - right.range.start.y;
 }

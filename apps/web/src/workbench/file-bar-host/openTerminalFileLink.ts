@@ -111,6 +111,21 @@ function relativeLinkPaths(
 }
 
 /**
+ * The home folder of the machine whose files the session reads, as Quick Open asks for it; null
+ * where the session cannot tell.
+ */
+async function machineHome(
+	session: FileWorkspaceSession,
+	signal: AbortSignal,
+): Promise<string | null> {
+	if (!session.capabilities.has('files-edit')) return null;
+	const opened = await session.pickers.open(signal);
+	if (opened.kind === 'error') return null;
+	opened.value.close();
+	return opened.value.home;
+}
+
+/**
  * The file a link opens, with whether the link's grant admits it past the Workspace's boundary; or
  * the File Bar's code for why no path is one.
  */
@@ -167,7 +182,8 @@ async function findLinkFile(
  * terminal where that is another, whose files the terminal's own session reads, rooted where it
  * stands. A relative path names its file from where the terminal stands, the directory its shell
  * reported or else its process's, and then as VS Code also tries it, without the `../` it starts with
- * and from the root of those files. A folder ends the lookup without opening a tab. A missing
+ * and from the root of those files. A leading `~` stands for the home folder of that machine, as
+ * Quick Open takes it. A folder ends the lookup without opening a tab. A missing
  * path reports `not-found` where none exists.
  *
  * The Workbench loads this module as its own chunk the first time a link is followed, so the main
@@ -196,14 +212,22 @@ export async function openTerminalFileLink(
 		if (signal.aborted) return CANCELLED;
 		if (snapshot === null) return failed('timeout');
 		const { root, rules } = snapshot;
-		const paths = relative
-			? relativeLinkPaths(
-					target.path,
-					await standing,
-					root.state === 'present' ? root.path : null,
-					rules,
-				)
-			: [machinePath(target.path, rules)];
+		let paths: readonly string[];
+		if (relative) {
+			paths = relativeLinkPaths(
+				target.path,
+				await standing,
+				root.state === 'present' ? root.path : null,
+				rules,
+			);
+		} else if (target.path === '~' || target.path.startsWith('~/')) {
+			const home = await machineHome(hold.session, signal);
+			if (signal.aborted) return CANCELLED;
+			if (home === null) return failed('unsupported');
+			paths = [descend(home, target.path.slice(2).split('/'), rules)];
+		} else {
+			paths = [machinePath(target.path, rules)];
+		}
 		if (signal.aborted) return CANCELLED;
 		if (paths.length === 0) return failed('not-found');
 		const found = await findLinkFile(hold.session, paths, signal);
