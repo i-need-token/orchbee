@@ -39,6 +39,7 @@ import {
 	type ProjectedTerminalCommand,
 	type ProjectedTerminalErrorEvent,
 	type ProjectedTerminalFrameTelemetry,
+	type ProjectedTerminalLinkAction,
 } from '../projected-terminal';
 
 const emptyGraphics = {
@@ -201,6 +202,87 @@ function terminalHintRow(index: bigint, text: string): TerminalBufferRow {
 		wrap: false,
 		wrapContinuation: false,
 	};
+}
+
+/** Two rows: a detected URL on row 0, which the tests keep or change, and output on row 1. */
+function linkActionFrame(
+	revision: bigint,
+	text: readonly [string, string],
+	baseRevision: bigint | null = null,
+): Uint8Array {
+	return baseRevision === null
+		? terminalFrame('snapshot', revision, revision, text)
+		: terminalFrame('delta', revision, revision, text, baseRevision);
+}
+
+function linkClick(
+	clientX: number,
+	clientY: number,
+	overrides: Partial<MouseEvent> = {},
+): MouseEvent {
+	return {
+		button: 0,
+		clientX,
+		clientY,
+		ctrlKey: false,
+		metaKey: false,
+		preventDefault: () => undefined,
+		shiftKey: false,
+		type: 'click',
+		...overrides,
+	} as unknown as MouseEvent;
+}
+
+async function openLinkActionTerminal() {
+	const browser = createFakeBrowser();
+	vi.stubGlobal('document', browser.document);
+	vi.stubGlobal('window', browser.document.defaultView);
+	vi.stubGlobal('navigator', {});
+	const commands: ProjectedTerminalCommand[] = [];
+	const actions: ProjectedTerminalLinkAction[] = [];
+	const terminal = new ProjectedTerminal({
+		attachmentId,
+		creationId,
+		hostEpoch,
+		labels: { input: 'input', screen: 'screen' },
+		port: {
+			send: (command) => {
+				commands.push(command);
+			},
+		},
+		showLinkAction: (action) => actions.push(action),
+		terminalId,
+	});
+	const linkRequests = vi.fn<Parameters<ProjectedTerminal['onLinkOpenRequest']>[0]>();
+	terminal.onLinkOpenRequest(linkRequests);
+	await terminal.open(browser.root);
+	terminal.applyFrame(linkActionFrame(1n, ['https://e.co', '|']));
+	const canvas = terminal.canvas as unknown as FakeElement & { matches?: () => boolean };
+	canvas.matches = () => true;
+	const hover = async (): Promise<void> => {
+		canvas.dispatch('pointermove', pointerEvent('pointermove', 0, 0, 2, 2));
+		await vi.waitFor(() =>
+			expect(commands.some((command) => command.kind === 'read-rows')).toBe(true),
+		);
+		const read = commands.at(-1);
+		if (read?.kind !== 'read-rows') throw new Error('link lookup did not request rows');
+		terminal.applyRows(
+			renderRowWindow(BigInt(read.payload.requestSequence), 1n, 0n, 2n, ['https://e.co', '|']),
+		);
+		await vi.waitFor(() => expect(canvas.style['cursor']).toBe('pointer'));
+	};
+	// Presses far apart in time, so none of them counts as a double click.
+	let pressTime = 0;
+	const press = (
+		clientX: number,
+		clientY: number,
+		overrides: Partial<PointerEvent> = {},
+	): PointerEvent =>
+		pointerEvent('pointerdown', 0, 1, clientX, clientY, {
+			timeStamp: (pressTime += 1000),
+			...overrides,
+		});
+	return { actions, canvas, commands, hover, linkRequests, press, terminal };
 }
 
 afterEach(() => {
@@ -14032,7 +14114,7 @@ describe('ProjectedTerminal', () => {
 			context: {
 				column: 0,
 				generation: '1',
-				linkEpoch: '1',
+				linkEpoch: '0',
 				revision: '1',
 				row: '0',
 			},
@@ -14053,7 +14135,7 @@ describe('ProjectedTerminal', () => {
 				context: {
 					column: 0,
 					generation: '1',
-					linkEpoch: '1',
+					linkEpoch: '0',
 					revision: '1',
 					row: '0',
 				},
@@ -14314,13 +14396,112 @@ describe('ProjectedTerminal', () => {
 			context: {
 				column: 0,
 				generation: '1',
-				linkEpoch: '1',
+				linkEpoch: '0',
 				revision: '1',
 				row: '0',
 			},
 			target: { kind: 'file', path: '/tmp/output.png' },
 		});
 		expect(preventDefault).toHaveBeenCalledOnce();
+		terminal.dispose();
+	});
+
+	it('keeps a link and its action while other rows print, and looks again when its row changes', async () => {
+		const { actions, canvas, commands, hover, linkRequests, press, terminal } =
+			await openLinkActionTerminal();
+		await hover();
+
+		// Output on another row neither drops the hover nor asks the Host again.
+		const reads = commands.filter((command) => command.kind === 'read-rows').length;
+		terminal.applyFrame(linkActionFrame(2n, ['https://e.co', '/'], 1n));
+		expect(canvas.style['cursor']).toBe('pointer');
+
+		canvas.dispatch('pointerdown', press(2, 2));
+		terminal.applyFrame(linkActionFrame(3n, ['https://e.co', '-'], 2n));
+		canvas.dispatch('pointerup', pointerEvent('pointerup', 0, 0, 2, 2));
+		canvas.dispatch('click', linkClick(2, 2));
+		expect(actions).toHaveLength(1);
+		terminal.applyFrame(linkActionFrame(4n, ['https://e.co', '\\'], 3n));
+		expect(actions[0]?.signal.aborted).toBe(false);
+		actions[0]?.open();
+		expect(linkRequests).toHaveBeenCalledOnce();
+		expect(linkRequests.mock.calls[0]?.[0].target).toEqual({ kind: 'url', url: 'https://e.co' });
+		expect(commands.filter((command) => command.kind === 'read-rows')).toHaveLength(reads);
+
+		// A change to the link's own row closes the action and looks up at the resting pointer.
+		canvas.dispatch('pointerdown', press(2, 2));
+		canvas.dispatch('pointerup', pointerEvent('pointerup', 0, 0, 2, 2));
+		canvas.dispatch('click', linkClick(2, 2));
+		expect(actions).toHaveLength(2);
+		terminal.applyFrame(linkActionFrame(5n, ['https://f.co', '|'], 4n));
+		expect(actions[1]?.signal.aborted).toBe(true);
+		await vi.waitFor(() =>
+			expect(commands.filter((command) => command.kind === 'read-rows')).toHaveLength(reads + 1),
+		);
+		terminal.dispose();
+	});
+
+	it('counts a link press that moves within the click slop as a click', async () => {
+		const { actions, canvas, hover, linkRequests, press, terminal } =
+			await openLinkActionTerminal();
+		await hover();
+
+		canvas.dispatch('pointerdown', press(2, 2));
+		canvas.dispatch('pointermove', pointerEvent('pointermove', 0, 1, 4, 3));
+		canvas.dispatch('pointerup', pointerEvent('pointerup', 0, 0, 4, 3));
+		canvas.dispatch('click', linkClick(4, 3));
+		expect(actions).toHaveLength(1);
+
+		// A larger move is a selection drag and offers nothing.
+		canvas.dispatch('pointerdown', press(2, 2));
+		canvas.dispatch('pointermove', pointerEvent('pointermove', 0, 1, 9, 2));
+		canvas.dispatch('pointerup', pointerEvent('pointerup', 0, 0, 9, 2));
+		canvas.dispatch('click', linkClick(9, 2));
+		expect(actions).toHaveLength(1);
+
+		const modifier = { ctrlKey: true };
+		canvas.dispatch('pointermove', pointerEvent('pointermove', 0, 0, 2, 2, modifier));
+		await vi.waitFor(() => expect(canvas.style['cursor']).toBe('pointer'));
+		canvas.dispatch('pointerdown', press(2, 2, modifier));
+		canvas.dispatch('pointermove', pointerEvent('pointermove', 0, 1, 3, 4, modifier));
+		canvas.dispatch('pointerup', pointerEvent('pointerup', 0, 0, 3, 4, modifier));
+		canvas.dispatch('click', linkClick(3, 4, modifier));
+		expect(linkRequests).toHaveBeenCalledOnce();
+		terminal.dispose();
+	});
+
+	it('leaves keys with the terminal while the link action is shown', async () => {
+		const { actions, canvas, commands, hover, linkRequests, press, terminal } =
+			await openLinkActionTerminal();
+		const input = terminal.textarea as unknown as FakeElement;
+		await hover();
+		const showAction = (): void => {
+			canvas.dispatch('pointerdown', press(2, 2));
+			canvas.dispatch('pointerup', pointerEvent('pointerup', 0, 0, 2, 2));
+			canvas.dispatch('click', linkClick(2, 2));
+		};
+		const keyInputs = (): string[] =>
+			commands.flatMap((command) =>
+				command.kind === 'key-input' && command.payload.action === KeyAction.press
+					? [command.payload.key]
+					: [],
+			);
+
+		showAction();
+		input.dispatch('keydown', keyboardEvent('keydown', 'ShiftLeft', 'Shift', 16));
+		expect(actions[0]?.signal.aborted).toBe(false);
+		input.dispatch('keydown', keyboardEvent('keydown', 'Enter', 'Enter', 13));
+		expect(actions[0]?.signal.aborted).toBe(true);
+		expect(keyInputs().at(-1)).toBe('Enter');
+		expect(linkRequests).not.toHaveBeenCalled();
+
+		showAction();
+		const before = keyInputs().length;
+		const preventDefault = vi.fn<() => void>();
+		input.dispatch('keydown', keyboardEvent('keydown', 'Escape', 'Escape', 27, { preventDefault }));
+		expect(actions[1]?.signal.aborted).toBe(true);
+		expect(preventDefault).toHaveBeenCalledOnce();
+		expect(keyInputs()).toHaveLength(before);
 		terminal.dispose();
 	});
 

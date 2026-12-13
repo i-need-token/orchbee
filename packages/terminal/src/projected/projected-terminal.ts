@@ -153,6 +153,7 @@ import {
 } from '../terminal-hints';
 import type { ILink, RendererOptions, SurfacePadding } from '../types';
 import { TerminalHintSession } from './TerminalHintSession';
+import { paintedRowShowsLinkRow } from './paintedRowShowsLinkRow';
 import {
 	PackedTerminalStore,
 	PackedTerminalTailComposition,
@@ -194,6 +195,9 @@ const MAX_PTY_PIXEL_DIMENSION = 0xffff;
 const MAX_HISTORY_CACHE_BYTES = 8 * 1024 * 1024;
 const HISTORY_OVERSCAN_ROWS = 16;
 const LINK_LOOKUP_INITIAL_PAGE_ROWS = 16;
+/** How far, in CSS pixels, a press on a link may move and still count as a click. */
+const LINK_CLICK_SLOP_PX = 4;
+const MODIFIER_ONLY_KEYS = new Set(['Alt', 'AltGraph', 'CapsLock', 'Control', 'Meta', 'Shift']);
 const SELECTION_AUTOSCROLL_INTERVAL_MS = 16;
 const SELECTION_CLICK_REPEAT_INTERVAL_MS = 500;
 const MAX_PENDING_SELECTION_GESTURES = 64;
@@ -760,6 +764,10 @@ type ProjectedVisibleSource =
 	| PackedTerminalTailComposition
 	| PackedTerminalViewport;
 
+function linkPressFromEvent(event: PointerEvent): ProjectedLinkPress {
+	return { clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId };
+}
+
 /**
  * Whether a grid's cursor lies on one of its cells. The Host keeps the cursor's place while a
  * program hides it, so a hidden cursor on the grid still marks that program's input.
@@ -842,12 +850,32 @@ interface PointerClickSuppression {
 	readonly clientY: number;
 }
 
+/**
+ * One logical line's links. `firstRevision` is the revision its rows were read at; `revision` is the
+ * latest revision at which the painted rows still showed them unchanged.
+ */
 interface ProjectedLinkCache {
 	readonly endRow: bigint;
+	readonly firstRevision: bigint;
 	readonly generation: bigint;
 	readonly links: readonly ILink[];
 	readonly revision: bigint;
+	readonly rows: readonly TerminalBufferRow[];
 	readonly startRow: bigint;
+}
+
+/** The link action on screen, pinned to the row cache and screen position it opened on. */
+interface ProjectedLinkActionState {
+	cache: ProjectedLinkCache;
+	readonly controller: AbortController;
+	readonly visibleStart: bigint;
+}
+
+/** A primary press on a link, which stays a click until the pointer moves past the threshold. */
+interface ProjectedLinkPress {
+	readonly clientX: number;
+	readonly clientY: number;
+	readonly pointerId: number;
 }
 
 interface ProjectedLinkLogicalLine {
@@ -1091,10 +1119,15 @@ export class ProjectedTerminal {
 	#listenerDisposers: Array<() => void> = [];
 	#hoveredLink: ILink | undefined;
 	#plainLinkPress: ProjectedTerminalLinkOpenRequest | undefined;
+	#linkPress: ProjectedLinkPress | undefined;
 	#hoveredLinkPoint: PendingLinkPoint | undefined;
+	/** Where the pointer last asked for a link, so new content can be looked up without a move. */
+	#linkPointer:
+		| { readonly clientX: number; readonly clientY: number; readonly generation: bigint }
+		| undefined;
 	#linkAbortController: AbortController | undefined;
 	#linkCache: ProjectedLinkCache | undefined;
-	#linkAction: AbortController | undefined;
+	#linkAction: ProjectedLinkActionState | undefined;
 	#linkEpoch = 0n;
 	#linkLookupActive = false;
 	#pendingLinkPoint: PendingLinkPoint | undefined;
@@ -1979,7 +2012,6 @@ export class ProjectedTerminal {
 		const viewport = new PackedTerminalViewport(staged, 0, flight.visibleRowCount);
 		this.#historyStore?.dispose();
 		this.#historyStore = viewport;
-		this.#invalidateLinkCache();
 		this.#historyGeneration = window.generation;
 		if (window.revision >= this.#historyRevision) {
 			this.#historyRevision = window.revision;
@@ -1991,6 +2023,8 @@ export class ProjectedTerminal {
 		);
 		this.#historyPhase = ProjectedHistoryPhase.viewingHistory;
 		if (supersedesPendingHistoryTransition) this.#pendingHistoryTransition = undefined;
+		this.#cancelHintSession('stale');
+		this.#reconcileLinksWithContent();
 		this.#syncPreeditPresentation();
 		this.#send({
 			kind: 'rows-applied',
@@ -2081,7 +2115,8 @@ export class ProjectedTerminal {
 		this.#tailPresentationStore = viewport;
 		this.#tailPresentationStartRow = window.startRow;
 		this.#tailPresentationRowsBefore = flight.rowsBefore;
-		this.#invalidateLinkCache();
+		this.#cancelHintSession('stale');
+		this.#reconcileLinksWithContent();
 		this.#syncPreeditPresentation();
 		this.#metadataEmitter.fire(visibleMetadata);
 		this.#updateAccessibility(visibleMetadata);
@@ -2405,7 +2440,8 @@ export class ProjectedTerminal {
 		this.#historyEmitter.fire(event);
 		if (changed) this.#searchController?.invalidate();
 		if (changed) {
-			this.#invalidateLinkCache();
+			this.#cancelHintSession('stale');
+			this.#reconcileLinksWithContent();
 		}
 		if (
 			this.#historyPhase === ProjectedHistoryPhase.followingBottom ||
@@ -2804,15 +2840,9 @@ export class ProjectedTerminal {
 		} catch {
 			return false;
 		}
-		const point: PendingLinkPoint = {
-			column: request.context.column,
-			generation,
-			linkEpoch,
-			revision,
-			row,
-		};
-		if (!this.#linkPointIsCurrent(point)) return false;
-		const link = this.#linkAtPoint(point);
+		// Output elsewhere does not retire the request: the link's own rows decide, through the cache.
+		if (generation !== this.#historyGeneration || linkEpoch !== this.#linkEpoch) return false;
+		const link = this.#linkAtPoint({ column: request.context.column, generation, revision, row });
 		return (
 			link?.target !== undefined &&
 			(link.target.kind === 'file' || link.target.kind === 'url') &&
@@ -3790,9 +3820,12 @@ export class ProjectedTerminal {
 				this.#composeTailPresentation(metadata);
 			}
 			if (metadata.generation !== previousGeneration || metadata.revision !== previousRevision) {
-				this.#invalidateLinkCache();
+				this.#cancelHintSession('stale');
 				this.#searchController?.invalidate();
 			}
+			// Also after a commit that keeps the revision: a history event may have announced it first,
+			// before these rows were painted.
+			this.#reconcileLinksWithContent();
 			if (
 				this.#historyPhase === ProjectedHistoryPhase.recovering &&
 				this.#store.lastFrameKind === TerminalFrameKind.snapshot
@@ -4519,12 +4552,18 @@ export class ProjectedTerminal {
 		);
 	}
 
+	/**
+	 * The link at a point captured while the current row cache was shown: the cache's rows are still
+	 * painted unchanged, and the point's revision falls within the revisions that showed them.
+	 */
 	#linkAtPoint(point: Pick<PendingLinkPoint, 'column' | 'generation' | 'revision' | 'row'>) {
 		const cache = this.#linkCache;
 		if (
 			cache === undefined ||
 			cache.generation !== point.generation ||
-			cache.revision !== point.revision ||
+			cache.revision !== this.#historyRevision ||
+			point.revision < cache.firstRevision ||
+			point.revision > cache.revision ||
 			point.row < cache.startRow ||
 			point.row > cache.endRow
 		) {
@@ -4578,25 +4617,38 @@ export class ProjectedTerminal {
 			!this.#linkLookupActive &&
 			hovered !== undefined &&
 			terminalLinkContains(hovered, point.column, Number(point.row))
-		)
+		) {
+			// Unchanged rows under newer content keep the range; only the point's revision advances.
+			if (this.#hoveredLinkPoint?.revision !== point.revision) {
+				this.#presentHoveredLink(hovered, point);
+			}
 			return;
+		}
+		if (this.#linkLookupActive && this.#linkCacheCovers(point)) this.#pendingLinkPoint = point;
+		if (this.#presentCachedLink(point)) return;
+		this.#pendingLinkPoint = point;
+		if (!this.#linkLookupActive) void this.#drainLinkLookups();
+	}
+
+	#linkCacheCovers(point: PendingLinkPoint): boolean {
 		const cache = this.#linkCache;
-		if (
+		return (
 			cache !== undefined &&
 			cache.generation === this.#historyGeneration &&
 			cache.revision === this.#historyRevision &&
 			point.row >= cache.startRow &&
 			point.row <= cache.endRow
-		) {
-			if (this.#linkLookupActive) this.#pendingLinkPoint = point;
-			this.#presentHoveredLink(
-				cache.links.find((link) => terminalLinkContains(link, point.column, Number(point.row))),
-				point,
-			);
-			return;
-		}
-		this.#pendingLinkPoint = point;
-		if (!this.#linkLookupActive) void this.#drainLinkLookups();
+		);
+	}
+
+	#presentCachedLink(point: PendingLinkPoint): boolean {
+		const cache = this.#linkCache;
+		if (cache === undefined || !this.#linkCacheCovers(point)) return false;
+		this.#presentHoveredLink(
+			cache.links.find((link) => terminalLinkContains(link, point.column, Number(point.row))),
+			point,
+		);
+		return true;
 	}
 
 	async #drainLinkLookups(): Promise<void> {
@@ -4612,6 +4664,7 @@ export class ProjectedTerminal {
 					this.#clearHoveredLink();
 					continue;
 				}
+				if (this.#presentCachedLink(requestedPoint)) continue;
 				const snapshot = this.getBufferRowsSnapshot();
 				if (
 					requestedPoint.generation !== snapshot.generation ||
@@ -4642,7 +4695,9 @@ export class ProjectedTerminal {
 					continue;
 				}
 				if (lookup === undefined) {
-					this.#presentHoveredLink(undefined, currentPoint);
+					// Newer content made the read stale; the newer point reads again.
+					if (currentPoint !== requestedPoint) this.#pendingLinkPoint = currentPoint;
+					else this.#presentHoveredLink(undefined, currentPoint);
 					continue;
 				}
 				if (
@@ -4661,9 +4716,11 @@ export class ProjectedTerminal {
 				const links = detectTerminalRowLinks(lookup.rows, this.metadata?.currentDirectory ?? '');
 				this.#linkCache = {
 					endRow,
+					firstRevision: lookup.revision,
 					generation: lookup.generation,
 					links,
 					revision: lookup.revision,
+					rows: lookup.rows,
 					startRow: logicalStartRow,
 				};
 				if (currentPoint.row < logicalStartRow || currentPoint.row > endRow) {
@@ -4826,6 +4883,16 @@ export class ProjectedTerminal {
 		return this.#surfaceMouseModifiers.shift || !this.#applicationMouseTrackingOwnsSurface();
 	}
 
+	/** Whether a move keeps a press on a link a click; a move past the slop retires the press. */
+	#linkPressHolds(event: PointerEvent): boolean {
+		const press = this.#linkPress;
+		if (press === undefined || press.pointerId !== event.pointerId) return false;
+		const distance = Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY);
+		if (distance <= LINK_CLICK_SLOP_PX) return true;
+		this.#linkPress = undefined;
+		return false;
+	}
+
 	#plainLinkGesture(): boolean {
 		const { alt, control, meta, shift } = this.#surfaceMouseModifiers;
 		return !alt && !control && !meta && !shift;
@@ -4916,6 +4983,8 @@ export class ProjectedTerminal {
 
 	#clearHoveredLink(): void {
 		this.#plainLinkPress = undefined;
+		this.#linkPress = undefined;
+		this.#linkPointer = undefined;
 		this.#pendingLinkPoint = undefined;
 		this.#linkAbortController?.abort();
 		this.#linkAbortController = undefined;
@@ -4931,6 +5000,103 @@ export class ProjectedTerminal {
 		this.#linkEpoch += 1n;
 		this.#linkCache = undefined;
 		this.#clearHoveredLink();
+	}
+
+	/**
+	 * New content keeps the hover, a press, and an open action while the link's own rows are still
+	 * painted unchanged; otherwise it drops them and looks up again at the pointer's last position
+	 * without waiting for it to move, as xterm.js's linkifier does after a render. A new generation
+	 * rewrites history as a whole, so it retires all link state as a viewport change does.
+	 */
+	#reconcileLinksWithContent(): void {
+		const generation = this.#historyGeneration;
+		if (
+			(this.#linkCache !== undefined && this.#linkCache.generation !== generation) ||
+			(this.#linkAction !== undefined && this.#linkAction.cache.generation !== generation) ||
+			(this.#linkPointer !== undefined && this.#linkPointer.generation !== generation)
+		) {
+			this.#invalidateLinkCache();
+			return;
+		}
+		const previous = this.#linkCache;
+		const cache = this.#linkCacheStillPainted(previous);
+		this.#linkCache = cache;
+		const action = this.#linkAction;
+		if (action !== undefined) {
+			const pinned = action.cache === previous ? cache : this.#linkCacheStillPainted(action.cache);
+			if (pinned === undefined || this.#currentVisibleStart() !== action.visibleStart) {
+				this.#dismissLinkAction();
+			} else {
+				action.cache = pinned;
+			}
+		}
+		const hovered = this.#hoveredLink;
+		const point = this.#hoveredLinkPoint;
+		if (hovered !== undefined && cache?.links.includes(hovered) === true && point !== undefined) {
+			// Repaint the range too: the rows may have moved on screen.
+			this.#presentHoveredLink(hovered, { ...point, revision: this.#historyRevision });
+		} else if (hovered !== undefined) {
+			this.#plainLinkPress = undefined;
+			this.#linkPress = undefined;
+			this.#hoveredLink = undefined;
+			this.#renderer?.setHoveredLinkRange(null);
+			this.#updateSurfaceMouseCursor();
+		}
+		this.#lookUpLinkAtLastPointer();
+	}
+
+	#lookUpLinkAtLastPointer(): void {
+		const pointer = this.#linkPointer;
+		if (
+			pointer === undefined ||
+			this.#selectionGestureActive ||
+			this.#linkPress !== undefined ||
+			!this.#surfaceSelectionOwned()
+		) {
+			return;
+		}
+		const point = this.#selectionPointFromClient(pointer.clientX, pointer.clientY);
+		if (point === null) {
+			this.#clearHoveredLink();
+			return;
+		}
+		this.#queueLinkLookup({
+			column: point.column,
+			generation: this.#historyGeneration,
+			linkEpoch: this.#linkEpoch,
+			revision: this.#historyRevision,
+			row: BigInt(point.row),
+		});
+	}
+
+	/**
+	 * The cache, advanced to the current revision, while the rows it was read from are still painted
+	 * unchanged. Rows above the visible start are scrollback, which output does not rewrite within a
+	 * generation; a row below the visible end cannot be checked and retires the cache.
+	 */
+	#linkCacheStillPainted(cache: ProjectedLinkCache | undefined): ProjectedLinkCache | undefined {
+		if (cache === undefined || cache.generation !== this.#historyGeneration) return undefined;
+		const store = this.#visibleStore();
+		const metadata = store.metadata;
+		if (metadata === null || metadata.generation !== cache.generation) return undefined;
+		const visibleStart = this.#historyVisibleStart(metadata);
+		const visibleRows = BigInt(metadata.rows);
+		for (const row of cache.rows) {
+			const offset = row.index - visibleStart;
+			if (offset < 0n) continue;
+			const painted = offset < visibleRows ? store.rows[Number(offset)] : undefined;
+			if (painted === undefined || !paintedRowShowsLinkRow(painted, row, metadata.columns)) {
+				return undefined;
+			}
+		}
+		return cache.revision === this.#historyRevision
+			? cache
+			: { ...cache, revision: this.#historyRevision };
+	}
+
+	#currentVisibleStart(): bigint | undefined {
+		const metadata = this.metadata;
+		return metadata === null ? undefined : this.#historyVisibleStart(metadata);
 	}
 
 	#cancelHintSession(kind: 'cancelled' | 'stale'): void {
@@ -5525,6 +5691,7 @@ export class ProjectedTerminal {
 
 	readonly #handleKeyDown = (event: KeyboardEvent): void => {
 		if (this.#hintSession?.handleKeyDown(event) === true) return;
+		if (this.#dismissLinkActionForKey(event)) return;
 		if (!this.#inputAdmissionIsOpen()) return;
 		const trackedCode = normalizedKeyboardCode(event.code);
 		const preserveNativeDefault = this.#shouldPreserveMacOsShiftDefault(event, trackedCode);
@@ -6599,6 +6766,7 @@ export class ProjectedTerminal {
 
 	readonly #handleBlur = (event: FocusEvent): void => {
 		if (this.#focusTargetIsWithinSurface(event.relatedTarget)) return;
+		this.#dismissLinkAction();
 		this.#cancelHintSession('cancelled');
 		this.#relinquishAccessibilitySelectionOwnership();
 		this.#renderer?.setFocused(this.#presentedFocus ?? false);
@@ -7171,6 +7339,7 @@ export class ProjectedTerminal {
 	readonly #handlePointerDown = (event: PointerEvent): void => {
 		if (!this.#inputAdmissionIsOpen()) return;
 		this.#plainLinkPress = undefined;
+		this.#linkPress = undefined;
 		this.#setSurfaceMouseModifiers(event);
 		const inputOperationEpoch = this.#inputRepairEpoch;
 		this.#clearApplicationMouseClickSuppression();
@@ -7238,6 +7407,7 @@ export class ProjectedTerminal {
 			isPermittedProjectedTerminalLink(hoveredLink, this.#options.localFileEffects === true)
 		) {
 			this.#selectionClickSequence = undefined;
+			this.#linkPress = linkPressFromEvent(event);
 			event.preventDefault();
 			return;
 		}
@@ -7256,12 +7426,14 @@ export class ProjectedTerminal {
 			event.preventDefault();
 			return;
 		}
-		// An ordinary link press can still start a selection. A drag, cancellation or a new
-		// projection retires the press before the browser dispatches its click.
+		// An ordinary link press can still start a selection. A drag past the click slop,
+		// cancellation, or a change to the link's rows retires the press before the browser
+		// dispatches its click.
 		if (clickCount === 1 && this.#plainLinkGesture() && this.#hoveredLinkIsActive()) {
 			const request = this.#linkOpenRequestAtPoint(event.clientX, event.clientY);
 			if (request !== null && request.target === hoveredLink?.target) {
 				this.#plainLinkPress = request;
+				this.#linkPress = linkPressFromEvent(event);
 			}
 		}
 		this.#clearOwnedAccessibilityDomSelection();
@@ -7411,6 +7583,11 @@ export class ProjectedTerminal {
 			(this.#selectionGesturePointerId === undefined ||
 				this.#selectionGesturePointerId === event.pointerId)
 		) {
+			// A press on a link stays a click, with no selection, until it moves past the slop.
+			if (this.#linkPressHolds(event)) {
+				event.preventDefault();
+				return;
+			}
 			this.#clearHoveredLink();
 			this.#updateSelectionAutoscroll({
 				clientX: event.clientX,
@@ -7459,7 +7636,7 @@ export class ProjectedTerminal {
 			return;
 		}
 		if (event.buttons !== 0) {
-			this.#clearHoveredLink();
+			if (!this.#linkPressHolds(event)) this.#clearHoveredLink();
 			return;
 		}
 		const point = this.#selectionPoint(event);
@@ -7467,6 +7644,12 @@ export class ProjectedTerminal {
 			this.#clearHoveredLink();
 			return;
 		}
+		this.#linkPress = undefined;
+		this.#linkPointer = {
+			clientX: event.clientX,
+			clientY: event.clientY,
+			generation: this.#historyGeneration,
+		};
 		this.#queueLinkLookup({
 			column: point.column,
 			generation: this.#historyGeneration,
@@ -7665,8 +7848,20 @@ export class ProjectedTerminal {
 		const action = this.#linkAction;
 		if (!action) return;
 		this.#linkAction = undefined;
-		action.abort();
+		action.controller.abort();
 		if (!this.#canvas?.matches(':hover')) this.#clearHoveredLink();
+	}
+
+	/** Keys stay with the terminal: Escape only closes an open link action, any other key also types. */
+	#dismissLinkActionForKey(event: KeyboardEvent): boolean {
+		if (this.#linkAction === undefined || event.isComposing || MODIFIER_ONLY_KEYS.has(event.key)) {
+			return false;
+		}
+		this.#dismissLinkAction();
+		if (event.key !== 'Escape') return false;
+		event.preventDefault();
+		event.stopPropagation();
+		return true;
 	}
 
 	#showLinkAction(request: ProjectedTerminalLinkOpenRequest, clientY: number): void {
@@ -7676,12 +7871,15 @@ export class ProjectedTerminal {
 		const start = this.#hoveredLink?.range.start;
 		const clickedRow = this.#linkCache;
 		const bounds = this.#canvas?.getBoundingClientRect();
+		const visibleStart = this.#currentVisibleStart();
 		if (!show || !root || !renderer || !start || !clickedRow || !bounds) return;
+		if (visibleStart === undefined) return;
 		const column = start.y === Number(request.context.row) ? start.x : 0;
 		const row = Math.floor((clientY - bounds.top) / renderer.charHeight);
 		const top = bounds.top + row * renderer.charHeight;
 		this.#dismissLinkAction();
-		const action = new AbortController();
+		const controller = new AbortController();
+		const action: ProjectedLinkActionState = { cache: clickedRow, controller, visibleStart };
 		this.#linkAction = action;
 		show({
 			anchor: {
@@ -7690,21 +7888,21 @@ export class ProjectedTerminal {
 				bottom: top + renderer.charHeight,
 			},
 			dismiss: () => {
-				if (!action.signal.aborted) this.#dismissLinkAction();
+				if (!controller.signal.aborted) this.#dismissLinkAction();
 			},
 			macOS: this.#surfaceMousePlatform === 'macos',
 			open: () => {
-				if (action.signal.aborted) return;
-				// The pointer may have crossed another row on its way to the button. Invalidation
-				// aborts the action, so only a live action can reuse its pinned row for validation.
-				this.#linkCache = clickedRow;
+				if (controller.signal.aborted) return;
+				// The pointer may have crossed another row on its way to the button. A change to the
+				// pinned rows aborts the action, so a live action's pinned cache still validates.
+				this.#linkCache = action.cache;
 				this.#dismissLinkAction();
 				if (this.#inputAdmissionIsOpen() && this.linkOpenRequestIsCurrent(request)) {
 					this.#linkOpenEmitter.fire(request);
 				}
 			},
 			root,
-			signal: action.signal,
+			signal: controller.signal,
 			target: request.target,
 		});
 	}
@@ -7713,6 +7911,7 @@ export class ProjectedTerminal {
 		if (!this.#inputAdmissionIsOpen()) return;
 		const press = this.#plainLinkPress;
 		this.#plainLinkPress = undefined;
+		this.#linkPress = undefined;
 		this.#setSurfaceMouseModifiers(event);
 		if (this.#consumeHistoryScrollbarClickSuppression(event)) {
 			this.#clearHoveredLink();
@@ -7730,11 +7929,11 @@ export class ProjectedTerminal {
 		const request = this.#linkOpenRequestAtPoint(event.clientX, event.clientY);
 		if (request === null || request.target !== this.#hoveredLink?.target) return;
 		if (this.#plainLinkGesture()) {
+			// The release may land on another cell of the pressed link: each link owns its target.
 			if (
 				event.button !== 0 ||
 				press === undefined ||
-				press.context.column !== request.context.column ||
-				press.context.row !== request.context.row ||
+				press.target !== request.target ||
 				!this.linkOpenRequestIsCurrent(press)
 			)
 				return;

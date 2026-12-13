@@ -664,15 +664,22 @@ metadata and detected filesystem targets may remain in the bounded link cache. A
 one attachment explicit local-filesystem-link capability before a filesystem target receives active
 pointer styling, product context, or activation. The `localFileEffects` option grants it. The Web
 Workbench sets it only for terminals in a window that offers the File Bar, whose file overlay opens
-file targets itself. Content revisions, viewport transitions, surface
-resize, device-pixel-ratio changes, presentation geometry changes, application-mouse ownership, and
-gesture transitions retire the hover cache. In the window, permitted links show a pointer
-and blue underlined text on hover. A plain primary click offers an action through `showLinkAction`
-only when the press and click agree on the same cell and target without a drag. The action pins
-the bounded row cache until dismissal or invalidation. The native TUI keeps Ctrl+click for its
-host's mouse protocol. Both the action and modifier-assisted clicks in the window revalidate the hovered
-generation, revision, hover epoch, clicked cell, exact typed target, and current capability before
-`ProjectedTerminal` emits one approved URL or local-file request. The application decides whether
+file targets itself. New content, including a revision or a refreshed viewport or tail window,
+keeps the hover cache, a press, and an open action while the rows their link was read from are
+still painted unchanged; otherwise it drops them and looks up again at the pointer's last position
+without waiting for a move. A new generation, user scrolling, surface resize, device-pixel-ratio
+changes, presentation geometry changes, application-mouse ownership, and gesture transitions retire
+the hover cache. In the window, permitted links show a pointer and blue underlined text on hover. A
+plain primary click offers an action through `showLinkAction` when the press and release land on
+the same link and the pointer moved at most 4 CSS pixels between them; a longer move stays a
+selection drag, and the same tolerance applies to modifier-assisted clicks. The action pins the
+bounded row cache and its screen position until dismissal, a change to those rows, or
+invalidation. It never takes keyboard focus: Escape closes it without reaching the terminal, and
+any other key closes it and reaches the terminal. The native TUI keeps Ctrl+click for its host's
+mouse protocol. Both the action and modifier-assisted clicks in the window revalidate the hovered
+generation, hover epoch, that the request's revision showed the current row cache, the clicked
+link's exact typed target, and current capability before `ProjectedTerminal` emits one approved
+URL or local-file request. The application decides whether
 and how to perform that effect. This package never reads a path or invokes an operating-system
 opener.
 

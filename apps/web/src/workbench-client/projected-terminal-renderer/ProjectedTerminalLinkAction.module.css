@@ -21,10 +21,6 @@
 	border-color: var(--ob-sys-color-border-focus);
 }
 
-.action:focus-visible {
-	outline: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
-}
-
 .action kbd {
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);

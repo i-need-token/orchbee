@@ -19,6 +19,7 @@ import {
 	encodeTerminalFrame,
 	encodeTerminalRowWindow,
 	HostEpochSchema,
+	KeyAction,
 	RowPromptClass,
 	SemanticContent,
 	TerminalColorKind,
@@ -356,10 +357,16 @@ async function runLocalFileEffectsWitness(): Promise<void> {
 	const localText = './images/old.png ./images/final.png name@example.com';
 	const intl = createOrchbeeIntl('zh-CN');
 	const openedPaths: string[] = [];
+	const terminalInputs: string[] = [];
 	let reads = 0;
 	let localTerminal: ProjectedTerminal;
 	const localPort = {
 		send: (command: TerminalSurfaceCommand): void => {
+			if (command.kind === 'key-input') {
+				if (command.payload.action === KeyAction.press) terminalInputs.push(command.payload.key);
+				root.dataset['witnessLocalInputs'] = terminalInputs.join(',');
+				return;
+			}
 			if (command.kind === 'read-rows') {
 				root.dataset['witnessLocalReads'] = String(++reads);
 				queueMicrotask(() => localTerminal.applyRows(localTerminalRows(command, localText)));

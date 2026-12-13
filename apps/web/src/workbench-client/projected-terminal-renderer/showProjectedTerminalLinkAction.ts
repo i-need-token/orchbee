@@ -13,10 +13,12 @@ export function showProjectedTerminalLinkAction(
 		dismiss();
 		return;
 	}
-	const previous = document.activeElement;
 	const button = document.createElement('button');
 	button.type = 'button';
 	button.popover = 'manual';
+	// Keys stay with the terminal, which closes the action on a key; a press must not take focus.
+	button.tabIndex = -1;
+	button.addEventListener('mousedown', (event) => event.preventDefault());
 	button.className = styles['action'] ?? '';
 	let label = projectedTerminalMessages.linkOpenUrl;
 	if (target.kind === 'file') label = projectedTerminalMessages.linkOpenFile;
@@ -30,13 +32,6 @@ export function showProjectedTerminalLinkAction(
 		event.stopPropagation();
 		open();
 	});
-	button.addEventListener('keydown', (event) => {
-		if (event.key !== 'Escape') return;
-		event.preventDefault();
-		event.stopPropagation();
-		dismiss();
-	});
-	button.addEventListener('blur', dismiss);
 	document.addEventListener(
 		'pointerdown',
 		(event) => {
@@ -46,15 +41,7 @@ export function showProjectedTerminalLinkAction(
 	);
 	view.addEventListener('scroll', dismiss, { capture: true, signal });
 	view.addEventListener('resize', dismiss, { signal });
-	signal.addEventListener(
-		'abort',
-		() => {
-			const restore = document.activeElement === button;
-			button.remove();
-			if (restore && previous instanceof view.HTMLElement) previous.focus({ preventScroll: true });
-		},
-		{ once: true },
-	);
+	signal.addEventListener('abort', () => button.remove(), { once: true });
 
 	// Stay inside the terminal focus boundary while escaping clipping by the pane and its splits.
 	root.appendChild(button);
@@ -65,5 +52,4 @@ export function showProjectedTerminalLinkAction(
 	const top = above >= 0 ? above : Math.min(anchor.bottom, view.innerHeight - height);
 	button.style.left = `${Math.max(0, left)}px`;
 	button.style.top = `${Math.max(0, top)}px`;
-	button.focus({ preventScroll: true });
 }

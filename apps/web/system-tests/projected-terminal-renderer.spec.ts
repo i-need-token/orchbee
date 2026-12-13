@@ -946,9 +946,24 @@ test('terminal-parity/FS-19-local-file-links', async () => {
 		await canvas.click({ position: { x: bounds.width - 4, y: 4 } });
 		await expect(email).toHaveCount(0);
 		await canvas.click({ position: { x: 380, y: 4 } });
-		await email.press('Enter');
+		await email.click();
 		await expect(root).toHaveAttribute('data-witness-local-email', 'mailto:name@example.com');
 		await expect(root).toHaveAttribute('data-witness-local-reads', reads);
+
+		// Keys stay with the terminal while the action is shown: typing closes it and opens nothing.
+		await canvas.click({ position: { x: 20, y: 4 } });
+		await expect(action).toBeVisible();
+		await expect(
+			page.locator('#local-file-effects-witness').getByRole('textbox', { name: 'Terminal input' }),
+		).toBeFocused();
+		await page.keyboard.type('ls');
+		await page.keyboard.press('Enter');
+		await expect(action).toHaveCount(0);
+		await expect(root).toHaveAttribute('data-witness-local-inputs', 'KeyL,KeyS,Enter');
+		await expect(root).toHaveAttribute(
+			'data-witness-local-opened-paths',
+			'/fixture/images/final.png|/fixture/images/old.png',
+		);
 	} finally {
 		await page.context().browser()?.close();
 	}
