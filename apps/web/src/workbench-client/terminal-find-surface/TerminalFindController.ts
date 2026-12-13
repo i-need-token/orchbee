@@ -4,8 +4,6 @@ import type { HistoryChanged, SelectionChanged } from '@orchbee/terminal-protoco
 export type TerminalFindNotice =
 	| { readonly kind: 'history-evicted' }
 	| { readonly kind: 'history-unavailable' }
-	| { readonly kind: 'link-blocked' }
-	| { readonly kind: 'link-failed' }
 	| { readonly kind: 'selection-evicted' };
 
 export interface TerminalFindSnapshot {

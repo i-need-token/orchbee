@@ -14,7 +14,10 @@ import {
 } from '../../../model/WorkbenchTerminalBellEffectCoordinator';
 import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
-import type { WorkbenchPanelTerminalFileOpener } from '../../../types/workbench-terminal-surface';
+import type {
+	WorkbenchPanelTerminalFileOpener,
+	WorkbenchTerminalNotifications,
+} from '../../../types/workbench-terminal-surface';
 import type { WorkbenchMachineMenu } from '../../../types/workbench-machine-menu';
 import type {
 	WorkbenchAuthority,
@@ -80,6 +83,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
 	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
+	readonly terminalNotifications?: WorkbenchTerminalNotifications | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
@@ -149,6 +153,7 @@ export function useWorkbenchPanelWorkspace({
 	machineMarks,
 	machineMenu,
 	openTerminalFile,
+	terminalNotifications,
 	panelWorkspaceStore,
 	parentActionScope,
 	presentationAgentStatuses,
@@ -836,6 +841,7 @@ export function useWorkbenchPanelWorkspace({
 		activeTab,
 		onTerminalEdit,
 		openTerminalFile,
+		terminalNotifications,
 		childTerminalCreation,
 		childTerminalDrawerStart,
 		resizeChildTerminalDrawer,

@@ -5,7 +5,10 @@ import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAge
 import type { WorkbenchTerminalBellEffect } from '../../../model/WorkbenchTerminalBellEffectCoordinator';
 import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
-import type { WorkbenchPanelTerminalFileOpener } from '../../../types/workbench-terminal-surface';
+import type {
+	WorkbenchPanelTerminalFileOpener,
+	WorkbenchTerminalNotifications,
+} from '../../../types/workbench-terminal-surface';
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
 import type {
 	WorkbenchActionMenuChoice,
@@ -123,6 +126,7 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly onTerminalEdit?: ((presentationId: string) => void) | undefined;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
 	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
+	readonly terminalNotifications?: WorkbenchTerminalNotifications | undefined;
 	readonly actionRuntime: ActionRuntime;
 	readonly actionScope: ActionScope;
 	readonly admitTerminalBellEffect: (event: WorkbenchTerminalBellEffect) => boolean;

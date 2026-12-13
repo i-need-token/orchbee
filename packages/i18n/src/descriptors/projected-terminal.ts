@@ -64,6 +64,7 @@ export const projectedTerminalMessages = defineMessages({
 	linkFailed: message('terminal.projected.link.failed'),
 	linkFileMissing: message('terminal.projected.link.fileMissing'),
 	linkFileOutside: message('terminal.projected.link.fileOutside'),
+	linkFolder: message('terminal.projected.link.folder'),
 	linkOpenEmail: message('terminal.projected.link.openEmail'),
 	linkOpenFile: message('terminal.projected.link.openFile'),
 	linkOpenUrl: message('terminal.projected.link.openUrl'),

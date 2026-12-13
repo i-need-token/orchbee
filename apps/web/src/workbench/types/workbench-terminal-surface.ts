@@ -77,7 +77,16 @@ export type WorkbenchPanelTerminalFileOpener = (
 	signal: AbortSignal,
 ) => Promise<WorkbenchTerminalFileOpenResult>;
 
+/** Link feedback shares the window's existing, non-blocking notification cards. */
+export interface WorkbenchTerminalNotifications {
+	notify(request: {
+		readonly message: string;
+		readonly severity: 'info' | 'warning';
+	}): Promise<unknown>;
+}
+
 export interface WorkbenchTerminalSurfaceProps {
+	readonly notifications?: WorkbenchTerminalNotifications | undefined;
 	/** Accepted terminal editing input, distinct from focus, navigation and input rejection. */
 	readonly onTerminalEdit?: (() => void) | undefined;
 	readonly actionRuntime: ActionRuntime;

@@ -1041,6 +1041,7 @@ export function Workbench({
 												createPanelTerminal={view.createPanelTerminal}
 												machineMarks={machineMarks}
 												machineMenu={machineMenu}
+												terminalNotifications={fileBarView?.notifications}
 												openTerminalFile={fileBarView?.openTerminalFile}
 												panelWorkspaceStore={terminalContext.panelWorkspaceStore}
 												parentActionScope={view.actionScope}

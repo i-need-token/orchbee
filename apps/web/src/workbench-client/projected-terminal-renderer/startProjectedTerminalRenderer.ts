@@ -30,6 +30,7 @@ import {
 import type {
 	WorkbenchTerminalActionContextProvider,
 	WorkbenchTerminalBellEffect,
+	WorkbenchTerminalSurfaceProps,
 } from '../../workbench';
 
 import type { TerminalCompletionReminderObserver } from '../../terminal-feedback-settings';
@@ -163,6 +164,7 @@ type ProjectedTerminalDriver = Pick<
 	>;
 
 export interface ProjectedTerminalWorkbenchHost {
+	readonly notifications?: WorkbenchTerminalSurfaceProps['notifications'];
 	readonly onTerminalEdit?: (() => void) | undefined;
 	readonly admitBellEffect: (event: WorkbenchTerminalBellEffect) => boolean;
 	readonly bindContextProvider: (
@@ -575,6 +577,13 @@ export async function startProjectedTerminalRenderer(
 		}
 		const presentation = projectedTerminalActionResultPresentation(event);
 		if (presentation === null) return;
+		if (event.actionId === PROJECTED_TERMINAL_ACTION_IDS.openLink && workbenchHost?.notifications) {
+			void workbenchHost.notifications.notify({
+				message: intl.formatMessage(presentation.message),
+				severity: presentation.role === 'status' ? 'info' : 'warning',
+			});
+			return;
+		}
 		showActionStatus(presentation);
 	};
 	const observeCommandCompletion = (metadata: ProjectedTerminalMetadata): void => {
@@ -693,6 +702,8 @@ export async function startProjectedTerminalRenderer(
 			return;
 		}
 		if (failure.operation === 'history') return;
+		// The corresponding link Action reports its own result once the broker reply settles it.
+		if (failure.operation === 'link' && failure.requestSequence !== undefined) return;
 		if (failure.operation === 'input' || failure.operation === 'resize') {
 			// Only this action is lost and it is never replayed. A lost connection, a recovery or a
 			// lost runtime already says more than the action's notice would, and an ended terminal
@@ -1952,6 +1963,9 @@ function projectedTerminalActionResultPresentation(
 		return { message: projectedTerminalMessages.hintsFailed, role: 'alert' };
 	}
 	if (event.actionId === PROJECTED_TERMINAL_ACTION_IDS.openLink) {
+		if (event.result.kind === 'unchanged') {
+			return { message: projectedTerminalMessages.linkFolder, role: 'status' };
+		}
 		let message = projectedTerminalMessages.linkFailed;
 		if (event.result.kind === 'blocked') {
 			message =
@@ -1962,6 +1976,8 @@ function projectedTerminalActionResultPresentation(
 			// A file the Workbench opens fails with the File Bar's code for why.
 			if (event.result.failure.code === 'not-found') {
 				message = projectedTerminalMessages.linkFileMissing;
+			} else if (event.result.failure.code === 'link-policy-blocked') {
+				message = projectedTerminalMessages.linkBlocked;
 			} else if (event.result.failure.code === 'outside-scope') {
 				message = projectedTerminalMessages.linkFileOutside;
 			}

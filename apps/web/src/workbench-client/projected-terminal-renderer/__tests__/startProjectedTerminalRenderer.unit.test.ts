@@ -2,6 +2,7 @@ import { ActionRuntime } from '@orchbee/actions';
 import type {
 	WorkbenchTerminalActionContextProvider,
 	WorkbenchTerminalBellEffect,
+	WorkbenchTerminalSurfaceProps,
 } from '../../../workbench';
 import {
 	AttachmentIdSchema,
@@ -415,6 +416,9 @@ describe('startProjectedTerminalRenderer', () => {
 		const actionRuntime = new ActionRuntime();
 		const actionScope = actionRuntime.createScope('test.workbench.terminal');
 		const admitBellEffect = vi.fn<(event: WorkbenchTerminalBellEffect) => boolean>(() => true);
+		const notify = vi.fn<NonNullable<WorkbenchTerminalSurfaceProps['notifications']>['notify']>(
+			() => Promise.resolve(),
+		);
 		const onTerminalEdit = vi.fn<() => void>();
 		let contextProvider: WorkbenchTerminalActionContextProvider | undefined;
 		const disposeContextProvider = vi.fn<() => void>();
@@ -460,6 +464,12 @@ describe('startProjectedTerminalRenderer', () => {
 				{
 					admitBellEffect,
 					bindContextProvider,
+					notifications: { notify },
+					openFile: async ({ path }) => ({
+						code: path === '/folder' ? 'is-directory' : 'not-found',
+						kind: 'failed',
+						retryable: false,
+					}),
 					onTerminalEdit,
 					runtime: actionRuntime,
 					scope: actionScope,
@@ -616,10 +626,31 @@ describe('startProjectedTerminalRenderer', () => {
 				},
 				target: { kind: 'url', url: 'https://example.com/from-osc-8' },
 			});
-			await vi.waitFor(() =>
-				expect(openExternal).toHaveBeenCalledWith('https://example.com/from-osc-8'),
-			);
+			await vi.waitFor(() => {
+				expect(dataset['projectedTerminalActionId']).toBe('terminal.link.open');
+				expect(dataset['projectedTerminalActionResult']).toBe('completed');
+			});
+			expect(openExternal).toHaveBeenCalledWith('https://example.com/from-osc-8');
 			expect(notifyLinkOpened).toHaveBeenCalledWith('9');
+			// A path notice must leave the live terminal and any existing status alone.
+			const previousStatus = status.textContent;
+			for (const [path, severity] of [
+				['/folder', 'info'],
+				['/gone', 'warning'],
+			] as const) {
+				emitLinkOpenRequest({
+					context: { column: 0, generation: '1', linkEpoch: '1', revision: '1', row: '1' },
+					target: { kind: 'file', path },
+				});
+				await vi.waitFor(() =>
+					expect(notify).toHaveBeenCalledWith({
+						message: expect.any(String),
+						severity,
+					}),
+				);
+				expect(status.textContent).toBe(previousStatus);
+			}
+			expect(notify).toHaveBeenCalledTimes(2);
 			await vi.waitFor(() => expect(writeClipboardText).toHaveBeenCalledWith('copied from Host'));
 			expect(notifySelectionCopied).toHaveBeenCalledWith(16, '10');
 			expect(notifyBrokerFailure).not.toHaveBeenCalled();

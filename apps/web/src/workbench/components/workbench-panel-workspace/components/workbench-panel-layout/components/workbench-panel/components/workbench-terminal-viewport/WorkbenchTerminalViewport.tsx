@@ -159,6 +159,7 @@ export function WorkbenchTerminalViewport({
 							terminalRole === 'child' ? view.childTerminalCreation(panelId)?.create : undefined
 						}
 						createTab={view.createTerminalTab}
+						notifications={view.terminalNotifications}
 						openFile={
 							openTerminalFile === undefined
 								? undefined

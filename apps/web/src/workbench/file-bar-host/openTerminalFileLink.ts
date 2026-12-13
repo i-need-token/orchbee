@@ -122,9 +122,8 @@ type LinkFile =
  * The first of `paths` that is a file, or a symbolic link to one, in their order. A path past the
  * Workspace's boundary is looked up only now, by the grant the click on the link gives, as a pick in
  * Quick Open gives one: a folder or a missing path is granted nothing, and the file found stays
- * granted for the caller to release. Without a file, the code for why: the first path there that is
- * no file, or that the session refused; a folder past the boundary is `outside-scope`, since VS Code
- * opens one in a window of its own; and `not-found` where none exists.
+ * granted for the caller to release. A folder resolves the link too. Stop there so that a fallback
+ * with the same name cannot open a different file. No grant or preview belongs to a folder.
  */
 async function findLinkFile(
 	session: FileWorkspaceSession,
@@ -138,7 +137,10 @@ async function findLinkFile(
 		if (signal.aborted) break;
 		if (item.kind === 'entry') {
 			if (item.entry.type === 'file') return { granted: false, kind: 'file', path: item.path };
-			missed ??= item.entry.type === 'directory' ? 'is-directory' : 'not-file';
+			if (item.entry.type === 'directory') return { code: 'is-directory', kind: 'missed' };
+			missed ??= 'not-file';
+		} else if (item.error.code === 'is-directory') {
+			return { code: 'is-directory', kind: 'missed' };
 		} else if (item.error.code === 'outside-scope') {
 			const granted = await session.grants.grant(item.path, 'terminal-link', signal);
 			if (granted.kind === 'ok') {
@@ -147,7 +149,7 @@ async function findLinkFile(
 				session.grants.ungrant([item.path]);
 				missed ??= 'not-file';
 			} else if (granted.error.code === 'is-directory') {
-				missed ??= 'outside-scope';
+				return { code: 'is-directory', kind: 'missed' };
 			} else if (granted.error.code !== 'not-found') {
 				missed ??= granted.error.code;
 			}
@@ -165,8 +167,8 @@ async function findLinkFile(
  * terminal where that is another, whose files the terminal's own session reads, rooted where it
  * stands. A relative path names its file from where the terminal stands, the directory its shell
  * reported or else its process's, and then as VS Code also tries it, without the `../` it starts with
- * and from the root of those files. The first of those that is a file opens; without one, the link
- * fails with the File Bar's code for why, `not-found` where none exists.
+ * and from the root of those files. A folder ends the lookup without opening a tab. A missing
+ * path reports `not-found` where none exists.
  *
  * The Workbench loads this module as its own chunk the first time a link is followed, so the main
  * bundle carries none of it.

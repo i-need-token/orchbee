@@ -90,6 +90,7 @@ type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 			| 'onPresentationReady'
 			| 'presentationMode'
 			| 'onTerminalEdit'
+			| 'notifications'
 			| 'openFile'
 			| 'viewportRef'
 		>
@@ -117,6 +118,7 @@ export function useProjectedTerminalSurface(
 	const focusRequest = workbenchHost?.focusRequest ?? 0;
 	const onPresentationReady = workbenchHost?.onPresentationReady;
 	const onTerminalEdit = workbenchHost?.onTerminalEdit;
+	const notifications = workbenchHost?.notifications;
 	const openFile = workbenchHost?.openFile;
 	// Whether the host opens files decides, as the terminal starts, whether its file links are live.
 	const opensFiles = openFile !== undefined;
@@ -340,6 +342,7 @@ export function useProjectedTerminalSurface(
 						: {
 								admitBellEffect,
 								onTerminalEdit: reportTerminalEdit,
+								notifications,
 								bindContextProvider: bindActionContextProvider,
 								openFile: opensFiles ? openLinkedFile : undefined,
 								runtime: actionRuntime,
@@ -408,6 +411,7 @@ export function useProjectedTerminalSurface(
 		admitBellEffect,
 		bindActionContextProvider,
 		capability,
+		notifications,
 		openLinkedFile,
 		opensFiles,
 		presentation.presentationId,

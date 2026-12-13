@@ -132,10 +132,6 @@ export function useTerminalFindSurface({
 				return intl.formatMessage(projectedTerminalMessages.historyEvicted);
 			case 'history-unavailable':
 				return intl.formatMessage(projectedTerminalMessages.historyUnavailable);
-			case 'link-blocked':
-				return intl.formatMessage(projectedTerminalMessages.linkBlocked);
-			case 'link-failed':
-				return intl.formatMessage(projectedTerminalMessages.linkFailed);
 			case 'selection-evicted':
 				return intl.formatMessage(projectedTerminalMessages.selectionEvicted);
 		}

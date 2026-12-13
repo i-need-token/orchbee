@@ -132,6 +132,7 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.link.failed': '没能打开链接或文件。',
 	'terminal.projected.link.fileMissing': '没能打开文件：它不存在。',
 	'terminal.projected.link.fileOutside': '没能打开文件：它不在工作区的当前目录里。',
+	'terminal.projected.link.folder': '这个路径指向文件夹，只能预览文件。',
 	'terminal.projected.link.openEmail': '写邮件',
 	'terminal.projected.link.openFile': '打开文件',
 	'terminal.projected.link.openUrl': '打开链接',

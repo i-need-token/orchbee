@@ -537,11 +537,9 @@ export function registerProjectedTerminalActions({
 							return { kind: 'completed' };
 						}
 						if (result.kind === 'cancelled') return { kind: 'cancelled' };
-						findController.setNotice(
-							result.code === 'link-policy-blocked'
-								? { kind: 'link-blocked' }
-								: { kind: 'link-failed' },
-						);
+						if (target.kind === 'file' && result.code === 'is-directory') {
+							return { kind: 'unchanged' };
+						}
 						return { failure: { code: result.code }, kind: 'failed' };
 					},
 				},

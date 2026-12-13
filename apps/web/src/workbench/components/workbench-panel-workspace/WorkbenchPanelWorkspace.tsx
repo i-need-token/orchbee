@@ -9,6 +9,7 @@ import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import type {
 	WorkbenchPanelTerminalFileOpener,
+	WorkbenchTerminalNotifications,
 	WorkbenchTerminalSurface,
 } from '../../types/workbench-terminal-surface';
 import type { WorkbenchAuthorityNoticeView } from '../../hooks/useWorkbenchAuthorityNotice';
@@ -44,6 +45,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
 	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
+	readonly terminalNotifications?: WorkbenchTerminalNotifications | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
@@ -75,6 +77,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	machineMarks,
 	machineMenu,
 	openTerminalFile,
+	terminalNotifications,
 	panelWorkspaceStore,
 	parentActionScope,
 	presentationAgentStatuses,
@@ -101,6 +104,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		machineMarks,
 		machineMenu,
 		openTerminalFile,
+		terminalNotifications,
 		panelWorkspaceStore,
 		parentActionScope,
 		presentationAgentStatuses,

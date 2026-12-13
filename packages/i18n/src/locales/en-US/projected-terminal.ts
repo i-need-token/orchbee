@@ -134,6 +134,7 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.link.fileMissing': "Couldn't open the file: it doesn't exist.",
 	'terminal.projected.link.fileOutside':
 		"Couldn't open the file: it's outside the Workspace's current directory.",
+	'terminal.projected.link.folder': 'This path points to a folder. Only files can be previewed.',
 	'terminal.projected.link.openEmail': 'Compose email',
 	'terminal.projected.link.openFile': 'Open file',
 	'terminal.projected.link.openUrl': 'Open link',

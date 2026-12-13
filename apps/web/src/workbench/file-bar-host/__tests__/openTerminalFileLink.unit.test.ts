@@ -57,6 +57,8 @@ describe('openTerminalFileLink', () => {
 		port.writeFile('/w/app/README.md', 'app');
 		port.writeFile('/w/README.md', 'root');
 		port.writeFile('/w/docs/guide.md', 'guide');
+		port.writeFile('/w/app/logs/today.txt', 'today');
+		port.writeFile('/w/logs', 'a different file at the root');
 		port.setRoot(WORKSPACE, '/w');
 		const opened: unknown[] = [];
 		const openFile: FileOverlayOpenFile = (input) => {
@@ -77,6 +79,8 @@ describe('openTerminalFileLink', () => {
 
 		await expect(follow({ column: 2, line: 3, path: 'README.md' })).resolves.toEqual(completed);
 		await expect(follow({ path: 'docs/guide.md' })).resolves.toEqual(completed);
+		// An existing folder wins over an unrelated file at a fallback location.
+		await expect(follow({ path: 'logs' })).resolves.toMatchObject({ code: 'is-directory' });
 		// From `/w/app` it climbs out of the Workspace, so it is tried without the climb.
 		await expect(follow({ path: '../../docs/guide.md' })).resolves.toEqual(completed);
 		await expect(follow({ path: 'gone.md' })).resolves.toEqual({
@@ -126,8 +130,8 @@ describe('openTerminalFileLink', () => {
 			kind: 'completed',
 		});
 		await expect(follow({ path: '../other/notes.md' })).resolves.toEqual({ kind: 'completed' });
-		// VS Code opens such a folder in a window of its own.
-		await expect(follow({ path: '/other' })).resolves.toEqual(failure('outside-scope'));
+		// A folder beyond the root grants no access and opens no tab.
+		await expect(follow({ path: '/other' })).resolves.toMatchObject({ code: 'is-directory' });
 		await expect(follow({ path: '/other/gone.md' })).resolves.toEqual(failure('not-found'));
 
 		expect(opened).toEqual([
