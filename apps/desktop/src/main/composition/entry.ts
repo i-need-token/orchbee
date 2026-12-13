@@ -622,6 +622,8 @@ async function createBackground(): Promise<DesktopBackgroundRuntime | undefined>
 			return application?.window;
 		},
 		stay,
+		stopListedSessions: () =>
+			sessions?.stopEvery(intl.formatMessage(sessionSwitcherMessages.defaultLabel)),
 	});
 }
 
@@ -850,8 +852,9 @@ function helperEnvironment(): NodeJS.ProcessEnv {
 }
 
 /**
- * Tells the icon which Session the window shows where the build offers the Session switcher: the
- * icon then counts that Session and, while two or more Sessions exist, names it.
+ * Tells the icon about this computer's Sessions where the build offers the Session switcher: the
+ * icon names the window's Session while two or more exist, and Quit All counts what every Session
+ * runs.
  */
 function followWindowSession(): void {
 	const process = sessions;
@@ -862,6 +865,7 @@ function followWindowSession(): void {
 	}
 	const intl = createOrchbeeIntl(resolveOrchbeeLocale(app.getPreferredSystemLanguages()));
 	background.switcherChanged({
+		...process.activity(),
 		label: process.windowLabel(intl.formatMessage(sessionSwitcherMessages.defaultLabel)),
 	});
 }

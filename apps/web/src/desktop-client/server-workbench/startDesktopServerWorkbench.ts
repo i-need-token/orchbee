@@ -335,8 +335,8 @@ async function run(
 	// The list is read every few seconds; a connection that ends reads it at once, so a window whose
 	// Session stopped says so without waiting.
 	session.onEnded(() => sessions.refresh());
-	// Quit All in the menu of Main's notification-area or menu-bar icon stops the Session through
-	// this connection.
+	// Main stops the Session through this connection for a Session update, and for Quit All where it
+	// cannot reach this computer's Sessions.
 	backgroundStatus.serveSessionStop((stopId) => stopServerSession(session, stopId));
 
 	// Check for updates asks this Session's Server to run its update job now, and follows the run's

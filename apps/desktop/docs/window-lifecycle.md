@@ -73,21 +73,23 @@ StatusNotifierItem, so long-running terminals and Agents stay one click away.
 
 On Windows and Linux a close while terminals run hides the window instead of closing it, so Desktop and its
 Client connection keep running with the window's document intact. The page reports a summary over
-its background-status port: the running terminal and working Agent counts for Stop Session, whether a
-finished turn still awaits acknowledgement, and the named Agents waiting for attention or in error.
-Main keeps the latest report across document replacement. A Session that ends reports none.
+its background-status port: the running terminal and working Agent counts of the window's
+Session, whether a finished turn still awaits acknowledgement, and the named Agents waiting for
+attention or in error. Main keeps the latest report across document replacement. A Session that
+ends reports none.
 
 `desktop-background-lifecycle.ts` holds the model: the window as `absent`, `shown`, or `hidden`; the
 application as running, `quitting`, or `session-ending`; Quit All as `idle`, `confirming`,
-`asking`, `stopping`, or `failed` with its reason; the latest summary; whether the one-time notice
-has been shown; where the window offers the Session switcher, the window's Session and whether the
-window shows that Session after a Quit All stopped it; and the platform's release, what ends a
-hidden window that nothing is left to reopen for (`quit` on Windows and Linux, `close-window` on
-macOS). `transitionDesktopBackground` applies
-close, show, closed, summary, quit, held-quit, session-end, notice, and Quit All events and returns
-`hide-window`, `close-window`, `quit`, `show-notice`, `record-notice`, `confirm-quit-all`,
-`ask-to-leave`, `stop-session`, `report-quit-all-failure`, and `stay` commands; `projectDesktopTray` derives the icon and
-`projectDesktopBackgroundMenu` its menu, which the macOS application menu's background items follow.
+`asking`, `stopping`, or `failed`; the latest summary; whether the one-time notice has been shown;
+where the window offers the Session switcher, the window's Session label and what the other
+Sessions run, as the Sessions' list last read them; and the platform's release, what ends a hidden
+window that nothing is left to reopen for (`quit` on Windows and Linux, `close-window` on macOS).
+`transitionDesktopBackground` applies close, show, closed, summary, switcher, quit, held-quit,
+session-end, notice, and Quit All events and returns `hide-window`, `close-window`, `quit`,
+`show-notice`, `record-notice`, `confirm-quit-all`, `ask-to-leave`, `stop-sessions`,
+`report-quit-all-failure`, and `stay` commands; `projectDesktopTray` derives the icon,
+`projectDesktopBackgroundMenu` its menu, which the macOS application menu's background items follow,
+and `countDesktopQuitAll` what Quit All's confirmation counts.
 `DesktopBackgroundRuntime` runs the model for every platform behind one surface port,
 `desktop-background-surface.ts`, which `DesktopBackgroundTray` implements as the notification-area
 icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
@@ -112,13 +114,13 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   navigation to open its Workspace, Tab, Panel and terminal. The page resolves the target's
   terminal binding. This entry point belongs
   to Desktop's system tray. The TUI opens Agents through its sidebar. Open Orchbee follows the list,
-  followed by Stop Session… and Quit Orchbee. Stop Session… is the item this
-  record and the code call Quit All, and its name matches `orchbee session stop`; it is offered only
-  while a page reports running terminals, the application is not ending, and no Quit All is under
-  way, and an item that is not offered is left out rather than disabled.
+  followed by Stop All Sessions and Quit… and Quit Orchbee. Stop All Sessions and Quit… is the item
+  this record and the code call Quit All; it is offered only while a window is open and a Session
+  runs, the application is not ending, and no Quit All is under way, and an item that is not
+  offered is left out rather than disabled. A Session runs while the page reports running terminals
+  or the Sessions' list reads one as running, starting, or stopping.
 - When the last terminal ends while the window is hidden, Desktop quits, unless a Quit All is
-  stopping the Session, which ends every terminal before it completes, or has failed, or, where the
-  window offers the Session switcher, the window shows the Session a Quit All stopped.
+  stopping the Sessions, which ends every terminal before it completes, or has failed.
 - The first hide shows a notice: from the icon on Windows, which withholds it during Do Not
   Disturb, and as a notification on Linux. Only a notice the system reports as shown is recorded in
   `internal/state/desktop-tray.json`, so a withheld one is shown at a later hide. Each distribution profile records its own.
@@ -129,24 +131,27 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   because a page cannot show a window Main hid. Quit Orchbee quits Desktop
   and leaves the Session running. A switch through Update quits the same way once the window entry
   has started ([Window Update](../README.md#window-update)).
-- Stop Session… asks every time, in a native dialog that needs no window, with Cancel focused and on
-  Esc; its body counts the terminals that stop and the Agents working in them. Cancel changes
-  nothing. Only a confirmation stops the Session, once unsaved edits let it
-  ([Unsaved edits](#unsaved-edits)): Main chooses a stop identity and asks the page
-  over the background-status port. The page sends `workbench.session-stop` once through its Server
-  connection and answers, and Main then reads `operation status` every half second. Desktop quits
-  only once a stopped receipt proves the stop, which also ends every Client, an attached TUI
+- Stop All Sessions and Quit… asks every time, in a native dialog that needs no window, with Cancel
+  focused and on Esc; its body counts the terminals that stop in every Session and the Agents
+  working in them, the window's Session as its page reports it and the others as the Sessions' list
+  last read them. Cancel changes nothing. Only a confirmation stops the Sessions, once unsaved edits
+  let it ([Unsaved edits](#unsaved-edits)), and one confirmed Quit All stops them all and quits.
+  Where the window offers the Session switcher, Main asks the Sessions' process to stop the window's
+  Session and every other one its list reads as running, starting, or stopping, side by side, each
+  as the switcher's Stop and `orchbee session stop` do; a Session the process no longer finds has
+  nothing to stop. Where it does not, or while the list names no Session, Main stops the window's
+  Session alone through its page: Main chooses a stop identity and asks the page over the
+  background-status port, the page sends `workbench.session-stop` once through its Server connection
+  and answers, and Main then reads `operation status` every half second. Desktop quits only once
+  every stop has completed, which also ends every Client of those Sessions, an attached TUI
   included. A stop that was refused, never sent, failed, or not proven within 75 seconds shows the
-  window with the reason in plain words, records the reason in the diagnostic log, and nothing
-  quits. Where the window offers the Session switcher, the dialog is titled Stop Session?, its body
-  leaves out terminal windows, whose TUI stays on its stopped page, and its button is Stop; a proven
-  stop ends only that Session: Desktop, the icon and the window stay, shown or hidden, the window
-  showing the stopped Session, whose page keeps the other Sessions' notifications, until that
-  Session runs terminals again or the person quits.
-  Once the Server gave up reconnecting a lost Worker's terminals, each terminal's Stop Session… button
-  opens the same confirmation: the page asks for it over the background-status port, and the
-  bootstrap's `quitAllAvailable` offers the button only to a window whose Main keeps Quit All.
-  While the stop runs, the menu holds only its status line and Open Orchbee.
+  window with each Session that did not stop and why, in plain words, naming the Session by its
+  label where more than one was stopped, records each reason in the diagnostic log, and nothing
+  quits.
+  Once the Server gave up reconnecting a lost Worker's terminals, each terminal's Stop All Sessions
+  and Quit… button opens the same confirmation: the page asks for it over the background-status
+  port, and the bootstrap's `quitAllAvailable` offers the button only to a window whose Main keeps
+  Quit All. While the stops run, the menu holds only its status line and Open Orchbee.
 - Only a release icon has a fixed GUID, so Windows remembers whether it is shown in the taskbar and
   macOS keeps the place the person dragged it to in the menu bar; Linux ignores it. Test and Dev
   run from changing paths, to which Windows ties an unsigned executable's GUID.
@@ -173,21 +178,21 @@ whether or not terminals run, and never quits by itself.
   release, the environment's circle or square in its upper-left corner. One color cannot tell the
   states apart, so the image marks none; the item's title beside it counts, in monospaced digits,
   the Agents waiting for attention or in error, and is empty while there are none or Quit All stops
-  the Session.
+  the Sessions.
 - The Dock keeps what macOS gives every application: clicking its icon reopens the window, and its
-  menu is the system's, with the window list, Options, Hide, and Quit, which keeps the terminals
+  menu is the system's, with the window list, Options, Hide, and Quit, which keeps the Sessions
   running. Orchbee adds no Dock menu items, because they would repeat the menu-bar icon's menu.
 - The application menu ends with `Command+Q`, Quit Orchbee, which stays the native quit and asks
   nothing, because nothing ends with it, unless the File Bar holds unsaved edits
-  ([Unsaved edits](#unsaved-edits)). Stop Session… comes just above it and is enabled as in the
-  icon's menu. The Window menu holds Open Orchbee while no window shows.
+  ([Unsaved edits](#unsaved-edits)). Stop All Sessions and Quit… comes just above it and is enabled
+  as in the icon's menu. The Window menu holds Open Orchbee while no window shows.
 - Clicking the Dock icon, starting Orchbee again, Open Orchbee, and a notification clicked while
   the window is hidden show and focus the window. Open Orchbee also makes Orchbee the active
   application, because a menu-bar menu leaves the application that was active before it.
-- Quit All asks, stops the Session, reports a failure, and quits exactly as on Windows.
+- Quit All asks, stops the Sessions, reports a failure, and quits exactly as on Windows.
 - The first hide shows a notification, the macOS counterpart of the icon's notice, that names the
-  running terminals and says how to reopen Orchbee from the Dock and reach Stop Session from the
-  menu-bar icon. Only a notification macOS reports as shown is recorded, in the same
+  running terminals and says how to reopen Orchbee from the Dock and reach Stop All Sessions and
+  Quit from the menu-bar icon. Only a notification macOS reports as shown is recorded, in the same
   `internal/state/desktop-tray.json`; one that is never delivered is shown at a later hide, and
   clicking it reopens the window.
 
@@ -203,10 +208,10 @@ for a machine the window does not show included. The page's answer lets the quit
 or cancels it and changes nothing else.
 
 - What Main does that ends in a quit, a close or a stopped Session asks the same question before it
-  starts, because nothing can be saved once the Session has stopped: Stop Session… after its
-  confirmation, a terminal Host's replacement before its stop, and a switch to another window version
-  before it starts that version's Client and again before it starts the launcher, which waits for
-  this window to end. A switch the window makes by itself, which nobody pressed, does not ask before
+  starts, because nothing can be saved once the Session has stopped: Stop All Sessions and Quit…
+  after its confirmation, a terminal Host's replacement before its stop, and a switch to another
+  window version before it starts that version's Client and again before it starts the launcher,
+  which waits for this window to end. A switch the window makes by itself, which nobody pressed, does not ask before
   that Client: it waits while edits are unsaved and tries again later. Cancelling the question stops
   and starts nothing, and is not reported as a failure.
   Edits the person let go unsaved are not asked about again by the quit or close that follows, unless

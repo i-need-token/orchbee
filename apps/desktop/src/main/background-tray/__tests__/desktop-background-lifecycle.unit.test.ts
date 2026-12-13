@@ -6,11 +6,13 @@ import {
 } from '@orchbee/desktop-client-protocol';
 
 import {
+	countDesktopQuitAll,
 	createDesktopBackgroundState,
 	projectDesktopTray,
 	transitionDesktopBackground,
 	type DesktopBackgroundEvent,
 	type DesktopBackgroundState,
+	type DesktopBackgroundSwitcher,
 } from '../desktop-background-lifecycle';
 
 function summary(
@@ -57,6 +59,11 @@ function shown(terminals: number): DesktopBackgroundState {
 
 const close: DesktopBackgroundEvent = { kind: 'close-requested' };
 
+/** Two Sessions run, the window's and one in the background with `terminals` running terminals. */
+function background(terminals: number): DesktopBackgroundSwitcher {
+	return { backgroundTerminals: terminals, backgroundWorkingAgents: 0, label: null, running: 2 };
+}
+
 describe('Desktop background lifecycle', () => {
 	it('hides the window on close while terminals run, and lets the close proceed without them', () => {
 		const hidden = transitionDesktopBackground(shown(2), close);
@@ -100,7 +107,7 @@ describe('Desktop background lifecycle', () => {
 		expect(visible.commands).toEqual([]);
 	});
 
-	it('stops the Session only once the person confirms Quit All, and a cancel changes nothing', () => {
+	it('stops every Session only once the person confirms Quit All, and a cancel changes nothing', () => {
 		const hidden = run(shown(3), [close]);
 		const asked = transitionDesktopBackground(hidden, { kind: 'quit-all-requested' });
 		expect(asked.commands).toEqual([{ kind: 'confirm-quit-all' }]);
@@ -108,13 +115,13 @@ describe('Desktop background lifecycle', () => {
 		expect(cancelled.commands).toEqual([]);
 		expect(cancelled.state).toEqual(hidden);
 
-		// Unsaved edits are asked about first, since nothing can save them once the Session has stopped.
+		// Unsaved edits are asked about first, since nothing can save them once their Session stopped.
 		const confirmed = transitionDesktopBackground(asked.state, { kind: 'quit-all-confirmed' });
 		expect(confirmed.commands).toEqual([{ kind: 'ask-to-leave' }]);
 		expect(run(confirmed.state, [{ kind: 'quit-all-cancelled' }])).toEqual(hidden);
 		const stopping = transitionDesktopBackground(confirmed.state, { kind: 'quit-all-let' });
-		expect(stopping.commands).toEqual([{ kind: 'stop-session' }]);
-		// The stop ends every terminal before it completes, and only its completion quits.
+		expect(stopping.commands).toEqual([{ kind: 'stop-sessions' }]);
+		// The stops end every terminal before they complete, and only the completion of all quits.
 		const ended = transitionDesktopBackground(stopping.state, {
 			kind: 'summary-changed',
 			summary: summary(0),
@@ -126,20 +133,21 @@ describe('Desktop background lifecycle', () => {
 		expect(projectDesktopTray(stopped.state)).toBeNull();
 	});
 
-	it('shows the window with the reason when the stop fails, and nothing quits', () => {
+	it('shows the window with each Session that did not stop when a stop fails, and nothing quits', () => {
 		const stopping = run(shown(2), [
 			close,
 			{ kind: 'quit-all-requested' },
 			{ kind: 'quit-all-confirmed' },
 			{ kind: 'quit-all-let' },
 		]);
-		const failed = transitionDesktopBackground(stopping, {
-			kind: 'quit-all-failed',
-			reason: 'stop-failed',
-		});
+		const failures = [
+			{ reason: 'stop-failed', session: 'Default' },
+			{ reason: 'unconfirmed', session: 'Review' },
+		] as const;
+		const failed = transitionDesktopBackground(stopping, { failures, kind: 'quit-all-failed' });
 		expect(failed.commands).toEqual([
 			{ kind: 'stay' },
-			{ kind: 'report-quit-all-failure', reason: 'stop-failed' },
+			{ failures, kind: 'report-quit-all-failure' },
 		]);
 		const reported = run(failed.state, [
 			{ kind: 'window-shown' },
@@ -156,6 +164,21 @@ describe('Desktop background lifecycle', () => {
 		);
 	});
 
+	it('offers Quit All while any Session runs and counts what every Session runs', () => {
+		const idle = run(shown(0), [{ kind: 'switcher-changed', switcher: background(3) }]);
+		expect(projectDesktopTray(idle)?.menu.quitAll).toBe(true);
+		expect(countDesktopQuitAll(idle).terminals).toBe(3);
+		const busy = run(idle, [{ kind: 'summary-changed', summary: summary(2) }]);
+		expect(countDesktopQuitAll(busy).terminals).toBe(5);
+		const alone = run(shown(0), [
+			{
+				kind: 'switcher-changed',
+				switcher: { backgroundTerminals: 0, backgroundWorkingAgents: 0, label: null, running: 0 },
+			},
+		]);
+		expect(projectDesktopTray(alone)?.menu.quitAll).toBe(false);
+	});
+
 	it('keeps the icon and hides on close again once unsaved edits held its own quit', () => {
 		const ended = run(shown(1), [close, { kind: 'summary-changed', summary: summary(0) }]);
 		const held = run(ended, [
@@ -169,7 +192,7 @@ describe('Desktop background lifecycle', () => {
 		});
 	});
 
-	it('shows the icon until the application quits, stops the Session only on confirmation, and quits macOS only through Quit All', () => {
+	it('shows the icon until the application quits, stops the Sessions only on confirmation, and quits macOS only through Quit All', () => {
 		const events: readonly DesktopBackgroundEvent[] = [
 			close,
 			{ kind: 'notice-shown' },
@@ -178,7 +201,7 @@ describe('Desktop background lifecycle', () => {
 			{ kind: 'quit-all-confirmed' },
 			{ kind: 'quit-all-let' },
 			{ kind: 'quit-all-stopped' },
-			{ kind: 'quit-all-failed', reason: 'unconfirmed' },
+			{ kind: 'quit-all-failed', failures: [{ reason: 'unconfirmed', session: null }] },
 			{ kind: 'quit-all-failure-dismissed' },
 			{ kind: 'quit-held' },
 			{ kind: 'quit-requested' },
@@ -189,7 +212,7 @@ describe('Desktop background lifecycle', () => {
 				kind: 'summary-changed',
 				summary: summary(2, { attentionAgents: [agent('error')], hasUnseenCompletion: true }),
 			},
-			{ kind: 'switcher-changed', switcher: { label: null } },
+			{ kind: 'switcher-changed', switcher: background(1) },
 			{ kind: 'switcher-changed', switcher: null },
 			{ kind: 'window-closed' },
 			{ kind: 'window-shown' },
@@ -223,11 +246,11 @@ describe('Desktop background lifecycle', () => {
 			}
 			for (const event of events) {
 				const next = transitionDesktopBackground(state, event);
-				// Only the person's confirmation ever stops the Session, once unsaved edits were asked about.
+				// Only the person's confirmation ever stops the Sessions, once unsaved edits were asked about.
 				if (
 					(next.commands.some(({ kind }) => kind === 'ask-to-leave') &&
 						(event.kind !== 'quit-all-confirmed' || state.quitAll.kind !== 'confirming')) ||
-					(next.commands.some(({ kind }) => kind === 'stop-session') &&
+					(next.commands.some(({ kind }) => kind === 'stop-sessions') &&
 						(event.kind !== 'quit-all-let' || state.quitAll.kind !== 'asking'))
 				) {
 					violations.push(state);
@@ -240,13 +263,13 @@ describe('Desktop background lifecycle', () => {
 				) {
 					violations.push(state);
 				}
-				// Where the Session switcher is offered, a completed stop ends only that Session: it
-				// neither quits Desktop nor closes the window, shown or hidden, and nothing ends a window
-				// showing the stopped Session by itself.
+				// Once every Session's stop completed, Quit All quits, whether or not the Session switcher
+				// is offered: one confirmed Quit All is enough.
 				if (
-					((state.switcher !== null && event.kind === 'quit-all-stopped') ||
-						(state.stopped && event.kind !== 'quit-requested')) &&
-					next.commands.some(({ kind }) => kind === 'quit' || kind === 'close-window')
+					event.kind === 'quit-all-stopped' &&
+					state.quitAll.kind === 'stopping' &&
+					state.ending === 'none' &&
+					!next.commands.some(({ kind }) => kind === 'quit')
 				) {
 					violations.push(state);
 				}

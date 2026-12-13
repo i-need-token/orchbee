@@ -8,9 +8,9 @@ export interface DesktopBackgroundSurfaceActions {
 	readonly onNoticeShown: () => void;
 	/** Shows and focuses the window and sends this Agent to its Workbench. */
 	readonly onOpenAgent: (target: DesktopBackgroundAgentTarget) => void;
-	/** Quit Orchbee, which keeps the terminals running. */
+	/** Quit Orchbee, which keeps the Sessions and their terminals running. */
 	readonly onQuit: () => void;
-	/** Stop Session…, which the code calls Quit All. */
+	/** Stop All Sessions and Quit…, which the code calls Quit All. */
 	readonly onQuitAll: () => void;
 	/** Open Orchbee: shows and focuses the window, or opens one. */
 	readonly onReopen: () => void;

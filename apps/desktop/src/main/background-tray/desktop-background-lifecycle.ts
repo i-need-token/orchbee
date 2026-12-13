@@ -9,18 +9,15 @@
  * operating system ends the person's session, so Desktop never holds up a quit, a restart, logoff,
  * or shutdown.
  *
- * Quit All, the Stop Session… item of the icon's menu and the macOS application menu, stops the
- * Session and then quits,
- * but only once the person confirms it, unsaved edits hold it no longer and the stop has completed;
- * a stop that fails shows the window with the reason and nothing quits. Where the build offers the
- * Session switcher, the icon follows the window's Session: its tooltip names that Session
- * while two or more exist, and a completed stop ends only that Session: Desktop, its icon and its
- * window stay, shown or hidden, the window showing the stopped Session, so the person's other
- * Sessions go on notifying.
+ * Quit All, the Stop All Sessions and Quit… item of the icon's menu and the macOS application menu,
+ * stops every Session and then quits, but only once the person confirms it, unsaved edits hold it
+ * no longer and every stop has completed; a stop that fails shows the window with each Session that
+ * did not stop and why, and nothing quits. Where the build offers the Session switcher, the icon
+ * follows the window's Session: its tooltip names that Session while two or more exist.
  *
- * Invariants: a hidden window has terminals running, a Quit All stopping or reporting its failure,
- * or the Session a Quit All stopped, unless the application is ending; the icon shows until the
- * application quits, so a hidden window always has an icon to reopen it from.
+ * Invariants: a hidden window has terminals running, or a Quit All stopping or reporting its
+ * failure, unless the application is ending; the icon shows until the application quits, so a
+ * hidden window always has an icon to reopen it from.
  */
 import type { DesktopBackgroundStatusSummary } from '@orchbee/desktop-client-protocol';
 
@@ -37,8 +34,8 @@ type DesktopBackgroundWindow = 'absent' | 'hidden' | 'shown';
  */
 type DesktopBackgroundEnding = 'none' | 'quitting' | 'session-ending';
 
-/** Why a Quit All left Desktop running, as its report names it. */
-export type DesktopQuitAllFailure =
+/** Why a Quit All left a Session running, as its report names it. */
+export type DesktopQuitAllFailureReason =
 	| 'busy'
 	| 'not-sent'
 	| 'refused'
@@ -47,14 +44,23 @@ export type DesktopQuitAllFailure =
 	| 'unmanaged';
 
 /**
+ * A Session a Quit All did not stop: its label, or null where the stop named only one Session, and
+ * why.
+ */
+export interface DesktopQuitAllFailure {
+	readonly reason: DesktopQuitAllFailureReason;
+	readonly session: string | null;
+}
+
+/**
  * Quit All's progress: `confirming` while the person decides, `asking` while the page asks about
- * unsaved edits, `stopping` from then until the Session's stop completes or fails, and `failed` while
- * the shown window reports why.
+ * unsaved edits, `stopping` from then until every Session's stop completes or one fails, and
+ * `failed` while the shown window reports why.
  */
 type DesktopQuitAll =
 	| { readonly kind: 'asking' }
 	| { readonly kind: 'confirming' }
-	| { readonly kind: 'failed'; readonly reason: DesktopQuitAllFailure }
+	| { readonly kind: 'failed' }
 	| { readonly kind: 'idle' }
 	| { readonly kind: 'stopping' };
 
@@ -65,11 +71,21 @@ type DesktopQuitAll =
 export type DesktopBackgroundRelease = 'close-window' | 'quit';
 
 /**
- * The window's Session as the icon follows it where the build offers the Session switcher: its
- * label, while two or more Sessions exist, or null, when the tooltip names none.
+ * This computer's Sessions where the build offers the Session switcher, as the Sessions' list last
+ * read them: the window's Session as the icon follows it, and what Quit All would stop.
  */
 export interface DesktopBackgroundSwitcher {
+	/** The terminals of the running Sessions the window does not show, as their Servers count them. */
+	readonly backgroundTerminals: number;
+	/** The Agents working in those Sessions. */
+	readonly backgroundWorkingAgents: number;
+	/**
+	 * The window's Session's label while two or more Sessions exist, or null, when the tooltip names
+	 * none.
+	 */
 	readonly label: string | null;
+	/** How many Sessions read as running, starting or stopping, the window's included. */
+	readonly running: number;
 }
 
 export interface DesktopBackgroundState {
@@ -78,15 +94,10 @@ export interface DesktopBackgroundState {
 	readonly noticeShown: boolean;
 	readonly quitAll: DesktopQuitAll;
 	readonly release: DesktopBackgroundRelease;
-	/**
-	 * Whether the window shows the Session a Quit All stopped where the build offers the Session
-	 * switcher; nothing ends the window for it until that Session runs terminals again.
-	 */
-	readonly stopped: boolean;
 	/** The page's latest summary; all zero until it reports one. */
 	readonly summary: DesktopBackgroundStatusSummary;
 	/**
-	 * The window's Session while the window offers the Session switcher: null until the Sessions'
+	 * This computer's Sessions while the window offers the Session switcher: null until the Sessions'
 	 * process has started, and after it ends.
 	 */
 	readonly switcher: DesktopBackgroundSwitcher | null;
@@ -104,10 +115,10 @@ export type DesktopBackgroundEvent =
 	| { readonly kind: 'quit-all-confirmed' }
 	/** No unsaved edit holds the stop, or the person let them go or saved them. */
 	| { readonly kind: 'quit-all-let' }
-	/** The Session's stop completed. */
+	/** Every Session's stop completed. */
 	| { readonly kind: 'quit-all-stopped' }
-	/** The Session's stop failed. */
-	| { readonly kind: 'quit-all-failed'; readonly reason: DesktopQuitAllFailure }
+	/** At least one Session did not stop: each that did not, and why. */
+	| { readonly kind: 'quit-all-failed'; readonly failures: readonly DesktopQuitAllFailure[] }
 	/** The person dismissed the failure report. */
 	| { readonly kind: 'quit-all-failure-dismissed' }
 	/** Unsaved edits hold a quit, which returns as another once the person lets it go ahead. */
@@ -116,16 +127,19 @@ export type DesktopBackgroundEvent =
 	/** Windows asked whether its session may end, or said it is ending. */
 	| { readonly kind: 'session-ending' }
 	| { readonly kind: 'summary-changed'; readonly summary: DesktopBackgroundStatusSummary }
-	/** The Session switcher became offered or withdrawn, or the window's Session or its label changed. */
+	/**
+	 * The Session switcher became offered or withdrawn, the window's Session or its label changed, or
+	 * the Sessions' list read them again.
+	 */
 	| { readonly kind: 'switcher-changed'; readonly switcher: DesktopBackgroundSwitcher | null }
 	| { readonly kind: 'window-closed' }
 	/** The window showed, however it was asked to: the icon, another start, a notification. */
 	| { readonly kind: 'window-shown' };
 
 type DesktopBackgroundCommand =
-	/** Ask the page about unsaved edits, which nothing can save once the Session has stopped. */
+	/** Ask the page about unsaved edits, which nothing can save once its Session has stopped. */
 	| { readonly kind: 'ask-to-leave' }
-	/** Ask the person to confirm Quit All, naming the terminals and Agents it stops. */
+	/** Ask the person to confirm Quit All, counting the terminals and Agents it stops. */
 	| { readonly kind: 'confirm-quit-all' }
 	/** Close the hidden window, which nothing is left to reopen for; Desktop keeps running. */
 	| { readonly kind: 'close-window' }
@@ -134,13 +148,16 @@ type DesktopBackgroundCommand =
 	| { readonly kind: 'quit' }
 	/** Persist that the notice has been shown, so later runs do not show it again. */
 	| { readonly kind: 'record-notice' }
-	/** Show the window and report why Quit All left Desktop running. */
-	| { readonly kind: 'report-quit-all-failure'; readonly reason: DesktopQuitAllFailure }
+	/** Show the window and report which Sessions Quit All left running, and why. */
+	| {
+			readonly kind: 'report-quit-all-failure';
+			readonly failures: readonly DesktopQuitAllFailure[];
+	  }
 	| { readonly kind: 'show-notice' }
 	/** Desktop stays after all, so a later quit asks about unsaved edits again. */
 	| { readonly kind: 'stay' }
-	/** Stop the Session; its completion or failure returns as an event. */
-	| { readonly kind: 'stop-session' };
+	/** Stop every Session; the completion of all or a failure returns as an event. */
+	| { readonly kind: 'stop-sessions' };
 
 export interface DesktopBackgroundTransition {
 	readonly commands: readonly DesktopBackgroundCommand[];
@@ -152,15 +169,16 @@ export type DesktopTrayStatus = 'attention' | 'done' | 'failed' | 'none';
 
 /**
  * What the icon's menu offers besides Open Orchbee, which it always offers; the macOS application
- * menu's Quit All… and Open Orchbee follow it.
+ * menu's Stop All Sessions and Quit… and Open Orchbee follow it.
  */
 export interface DesktopBackgroundMenuView {
 	readonly agents: Readonly<DesktopBackgroundStatusSummary['attentionAgents']>;
-	/** Whether Quit Orchbee is offered; not while Quit All stops the Session. */
+	/** Whether Quit Orchbee is offered; not while Quit All stops the Sessions. */
 	readonly quit: boolean;
 	/**
-	 * Whether Quit All can be asked for: a window's page reports running terminals, the application
-	 * is not ending, and no Quit All is under way.
+	 * Whether Quit All can be asked for: a window is open, a Session runs, the application is not
+	 * ending, and no Quit All is under way. A Session runs while the page reports running terminals
+	 * or the Sessions' list reads one as running, starting or stopping.
 	 */
 	readonly quitAll: boolean;
 	readonly stopping: boolean;
@@ -171,8 +189,14 @@ export interface DesktopBackgroundMenuView {
 export interface DesktopTrayView {
 	readonly menu: DesktopBackgroundMenuView;
 	readonly sessionLabel: string | null;
-	/** The Agent state the image marks; none while Quit All stops the Session. */
+	/** The Agent state the image marks; none while Quit All stops the Sessions. */
 	readonly status: DesktopTrayStatus;
+}
+
+/** What Quit All's confirmation counts: every running terminal and the Agents working in them. */
+export interface DesktopQuitAllCounts {
+	readonly agents: number;
+	readonly terminals: number;
 }
 
 const EMPTY_SUMMARY: DesktopBackgroundStatusSummary = {
@@ -191,7 +215,6 @@ export function createDesktopBackgroundState(
 		noticeShown,
 		quitAll: { kind: 'idle' },
 		release,
-		stopped: false,
 		summary: EMPTY_SUMMARY,
 		switcher: null,
 		window: 'absent',
@@ -248,34 +271,25 @@ export function transitionDesktopBackground(
 			if (state.quitAll.kind !== 'asking') return unchanged(state);
 			return state.ending === 'none'
 				? {
-						commands: [{ kind: 'stop-session' }],
+						commands: [{ kind: 'stop-sessions' }],
 						state: { ...state, quitAll: { kind: 'stopping' } },
 					}
 				: { commands: [], state: { ...state, quitAll: { kind: 'idle' } } };
-		case 'quit-all-stopped': {
+		case 'quit-all-stopped':
 			if (state.quitAll.kind !== 'stopping' || state.ending !== 'none') return unchanged(state);
-			if (state.switcher === null) {
-				return { commands: [{ kind: 'quit' }], state: { ...state, ending: 'quitting' } };
-			}
-			// Where the Session switcher is offered, the stop ends only that Session: the window stays,
-			// shown or hidden, on the stopped Session, and Desktop goes on for the others.
-			return {
-				commands: [{ kind: 'stay' }],
-				state: { ...state, quitAll: { kind: 'idle' }, stopped: true },
-			};
-		}
+			return { commands: [{ kind: 'quit' }], state: { ...state, ending: 'quitting' } };
 		case 'quit-all-failed':
 			if (state.quitAll.kind !== 'stopping' || state.ending !== 'none') return unchanged(state);
 			return {
-				commands: [{ kind: 'stay' }, { kind: 'report-quit-all-failure', reason: event.reason }],
-				state: { ...state, quitAll: { kind: 'failed', reason: event.reason } },
+				commands: [{ kind: 'stay' }, { kind: 'report-quit-all-failure', failures: event.failures }],
+				state: { ...state, quitAll: { kind: 'failed' } },
 			};
 		case 'quit-all-failure-dismissed': {
 			if (state.quitAll.kind !== 'failed') return unchanged(state);
 			const next: DesktopBackgroundState = { ...state, quitAll: { kind: 'idle' } };
 			// The report shows over the window; if the window stayed hidden and no terminal runs, the
 			// window has nothing left to reopen for, as when the last terminal ends.
-			return state.ending === 'none' && state.window === 'hidden' && nothingToReopen(next)
+			return state.ending === 'none' && state.window === 'hidden' && !hasRunningTerminals(next)
 				? releaseHiddenWindow(next)
 				: { commands: [], state: next };
 		}
@@ -291,17 +305,14 @@ export function transitionDesktopBackground(
 		case 'session-ending':
 			return { commands: [], state: { ...state, ending: 'session-ending' } };
 		case 'summary-changed': {
-			const summarized = { ...state, summary: event.summary };
-			// A Session that runs terminals again, by Start or anything else, is no longer the one
-			// a Quit All stopped.
-			const next = hasRunningTerminals(summarized) ? { ...summarized, stopped: false } : summarized;
+			const next = { ...state, summary: event.summary };
 			// The last terminal ended while the window was hidden: nothing remains to reopen. A Quit
-			// All that is stopping the Session ends every terminal first and quits only once the stop
-			// completes; one that failed leaves Desktop running.
+			// All that is stopping the Sessions ends every terminal first and quits only once every
+			// stop completes; one that failed leaves Desktop running.
 			if (
 				state.ending === 'none' &&
 				state.window === 'hidden' &&
-				nothingToReopen(next) &&
+				!hasRunningTerminals(next) &&
 				!quitAllUnderWay(state)
 			) {
 				return releaseHiddenWindow(next);
@@ -309,14 +320,7 @@ export function transitionDesktopBackground(
 			return { commands: [], state: next };
 		}
 		case 'switcher-changed':
-			return {
-				commands: [],
-				state: {
-					...state,
-					stopped: state.stopped && event.switcher !== null,
-					switcher: event.switcher,
-				},
-			};
+			return { commands: [], state: { ...state, switcher: event.switcher } };
 		case 'window-closed':
 			return { commands: [], state: { ...state, window: 'absent' } };
 		case 'window-shown':
@@ -354,9 +358,20 @@ export function projectDesktopBackgroundMenu(
 			reporting &&
 			state.ending === 'none' &&
 			state.quitAll.kind === 'idle' &&
-			hasRunningTerminals(state),
+			(hasRunningTerminals(state) || (state.switcher?.running ?? 0) > 0),
 		stopping,
 		windowShown: state.window === 'shown',
+	};
+}
+
+/**
+ * What Quit All stops, as its confirmation counts it: the window's Session as its page reports it,
+ * and the Sessions in the background as the Sessions' list last read them.
+ */
+export function countDesktopQuitAll(state: DesktopBackgroundState): DesktopQuitAllCounts {
+	return {
+		agents: state.summary.workingAgents + (state.switcher?.backgroundWorkingAgents ?? 0),
+		terminals: state.summary.runningTerminals + (state.switcher?.backgroundTerminals ?? 0),
 	};
 }
 
@@ -374,15 +389,7 @@ function hasRunningTerminals(state: DesktopBackgroundState): boolean {
 	return state.summary.runningTerminals > 0;
 }
 
-/**
- * Whether a hidden window has nothing left to reopen for: no terminal runs, and it does not show the
- * Session a Quit All stopped, which stays for the other Sessions where the switcher is offered.
- */
-function nothingToReopen(state: DesktopBackgroundState): boolean {
-	return !hasRunningTerminals(state) && !state.stopped;
-}
-
-/** Whether a confirmed Quit All is stopping the Session or reporting why it could not. */
+/** Whether a confirmed Quit All is stopping the Sessions or reporting why it could not. */
 function quitAllUnderWay(state: DesktopBackgroundState): boolean {
 	return state.quitAll.kind === 'stopping' || state.quitAll.kind === 'failed';
 }

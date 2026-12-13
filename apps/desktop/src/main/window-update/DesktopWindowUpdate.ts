@@ -159,8 +159,8 @@ export interface DesktopWindowUpdateOptions {
 	/** This window stays after `askToLeave` let it leave, so its next leave asks again. */
 	readonly stay: () => void;
 	/**
-	 * Stops the Session through the window's page, as Quit All does, and settles true once the stop
-	 * has ended; a confirmed Host replacement runs it before the switch.
+	 * Stops the Session through the window's page and settles true once the stop has ended; a
+	 * confirmed Host replacement runs it before the switch.
 	 */
 	readonly stopSession: () => Promise<boolean>;
 	/**
@@ -1181,7 +1181,7 @@ export class DesktopWindowUpdate {
 	 * The person confirmed that every terminal restarts for this window's version. The move decides
 	 * again first, since the Session may have moved since the question: a Session that runs this
 	 * version by now, or one a restart moved keeping its terminals, restarts nothing. Only while no
-	 * restart can keep the terminals still does the Session stop, as Quit All stops it, and the
+	 * restart can keep the terminals still does the Session stop, through the window's page, and the
 	 * document load again, which starts it with this window's Client. Unsaved edits that hold the
 	 * stop leave the move offered.
 	 */

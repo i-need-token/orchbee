@@ -44,6 +44,31 @@ export interface DesktopSessionsAttachment {
 	close(): void;
 }
 
+/**
+ * How Main's own request ended, as the process answers it; a request the process ended before
+ * answering has failed without a reason, and one Main could not write has failed as `unavailable`.
+ */
+export interface DesktopSessionsAnswer {
+	readonly outcome: 'done' | 'failed' | 'refused';
+	readonly reason: string | null;
+}
+
+/** One Session's stop that Main asked the process for, with the label the switcher shows it by. */
+export interface DesktopSessionsStop {
+	readonly answer: Promise<DesktopSessionsAnswer>;
+	readonly label: string;
+}
+
+/** What this computer's Sessions run, as the list last read them. */
+export interface DesktopSessionsActivity {
+	/** The terminals of the Sessions the window does not show. */
+	readonly backgroundTerminals: number;
+	/** The Agents working in the Sessions the window does not show. */
+	readonly backgroundWorkingAgents: number;
+	/** The Sessions that run, start or stop, the window's included. */
+	readonly running: number;
+}
+
 export interface DesktopSessionsProcessOptions {
 	/**
 	 * What the process offers changed: it said whether the build offers the switcher, read the
@@ -65,17 +90,20 @@ export interface DesktopSessionsProcessOptions {
 	readonly switchTo: (session: string, place: DesktopRelaunchPlace | null) => void;
 }
 
-/** A document's request in flight, by the number Main gave it, and the page's own number. */
-interface PendingRequest {
-	readonly document: string;
-	readonly request: number;
-}
+/**
+ * A request in flight, by the number Main gave it: a document's, with the page's own number, or
+ * Main's own, which settles with its answer.
+ */
+type PendingRequest =
+	| { readonly document: string; readonly kind: 'page'; readonly request: number }
+	| { readonly kind: 'main'; readonly settle: (answer: DesktopSessionsAnswer) => void };
 
 /**
  * Supervises `orchbee --desktop-sessions` for Desktop's life: carries the attached document's
  * requests to it and its list and answers back, and gives the document the Session the window shows.
- * A switch is Main's own, which reloads the window. One that says this build offers no Session
- * switcher, or exits, is not started again, and every document's port closes.
+ * A switch is Main's own, which reloads the window, as is Quit All's stop of every Session. One that
+ * says this build offers no Session switcher, or exits, is not started again, and every document's
+ * port closes.
  */
 export class DesktopSessionsProcess {
 	#attached: { readonly document: string; readonly port: MessagePortMain } | undefined;
@@ -103,6 +131,39 @@ export class DesktopSessionsProcess {
 		return this.#offered;
 	}
 
+	/** What the Sessions run, as the list last read them; nothing before the first reading. */
+	activity(): DesktopSessionsActivity {
+		const background = this.#background();
+		return {
+			backgroundTerminals: background.reduce((sum, row) => sum + (row.terminals ?? 0), 0),
+			backgroundWorkingAgents: background.reduce(
+				(sum, row) => sum + (row.agents ?? []).filter(({ state }) => state === 'working').length,
+				0,
+			),
+			running: (this.#sessions ?? []).filter(({ state }) => state !== 'stopped').length,
+		};
+	}
+
+	/**
+	 * Asks the process to stop the window's Session and every other one the list read as running,
+	 * starting or stopping, side by side, as the switcher's Stop does each; labels them as the
+	 * switcher does, `defaultLabel` for an unnamed `default`. Undefined while there is no list to read
+	 * them from, or no Session the window names.
+	 */
+	stopEvery(defaultLabel: string): readonly DesktopSessionsStop[] | undefined {
+		const rows = this.#sessions;
+		const current = this.current;
+		if (this.#child === undefined || rows === undefined || rows.length === 0 || current === null)
+			return undefined;
+		const shown = this.#row(current);
+		return [shown ?? { label: null, name: current }, ...this.#background()].map(
+			({ label, name }) => ({
+				answer: this.#ask({ kind: 'stop', name }),
+				label: label ?? (name.toLowerCase() === DEFAULT_SESSION ? defaultLabel : name),
+			}),
+		);
+	}
+
 	/**
 	 * The label the window's Session shows while two or more Sessions exist, `defaultLabel` for an
 	 * unnamed `default`; null with fewer, or before the first reading.
@@ -111,11 +172,9 @@ export class DesktopSessionsProcess {
 		const rows = this.#sessions ?? [];
 		const current = this.current;
 		if (rows.length < 2 || current === null) return null;
-		// Letter case does not tell Sessions apart.
-		const named = current.toLowerCase();
-		const row = rows.find((candidate) => candidate.name.toLowerCase() === named);
+		const row = this.#row(current);
 		if (row !== undefined && row.label !== null) return row.label;
-		return named === DEFAULT_SESSION ? defaultLabel : (row?.name ?? current);
+		return current.toLowerCase() === DEFAULT_SESSION ? defaultLabel : (row?.name ?? current);
 	}
 
 	start(): void {
@@ -140,6 +199,9 @@ export class DesktopSessionsProcess {
 			this.#child = undefined;
 			this.#offered = false;
 			this.#sessions = undefined;
+			for (const pending of this.#pending.values()) {
+				if (pending.kind === 'main') pending.settle({ outcome: 'failed', reason: null });
+			}
 			this.#pending.clear();
 			this.#attached?.port.close();
 			this.#attached = undefined;
@@ -188,6 +250,25 @@ export class DesktopSessionsProcess {
 		this.#child?.stdin.end();
 	}
 
+	/** Writes Main's own request; settles with the process's answer. */
+	#ask(intent: { readonly kind: 'stop'; readonly name: string }): Promise<DesktopSessionsAnswer> {
+		return new Promise((settle) => {
+			const own = this.#take({ kind: 'main', settle });
+			if (!this.#write({ intent, kind: 'request', request: own })) {
+				this.#pending.delete(own);
+				settle({ outcome: 'failed', reason: 'unavailable' });
+			}
+		});
+	}
+
+	/** The Sessions the list read as running, starting or stopping, but the window's. */
+	#background(): readonly DesktopSessionRow[] {
+		const current = this.current?.toLowerCase();
+		return (this.#sessions ?? []).filter(
+			({ name, state }) => state !== 'stopped' && name.toLowerCase() !== current,
+		);
+	}
+
 	#fromPage(document: string, data: unknown): void {
 		const message = DesktopSessionsRendererMessageSchema.safeParse(data);
 		if (!message.success) {
@@ -203,7 +284,7 @@ export class DesktopSessionsProcess {
 				return;
 			case 'desktop-sessions-request': {
 				const { intent, request } = message.data;
-				const own = this.#take({ document, request });
+				const own = this.#take({ document, kind: 'page', request });
 				if (!this.#write({ intent, kind: 'request', request: own })) {
 					this.#pending.delete(own);
 					this.#send({
@@ -215,6 +296,12 @@ export class DesktopSessionsProcess {
 				}
 			}
 		}
+	}
+
+	/** The listed Session `name`; letter case does not tell Sessions apart. */
+	#row(name: string): DesktopSessionRow | undefined {
+		const named = name.toLowerCase();
+		return this.#sessions?.find((row) => row.name.toLowerCase() === named);
 	}
 
 	#post(): void {
@@ -248,16 +335,16 @@ export class DesktopSessionsProcess {
 				this.#options.changed();
 				return;
 			case 'answer': {
-				const pending = this.#pending.get(line.data.request);
-				this.#pending.delete(line.data.request);
+				const { outcome, reason, request } = line.data;
+				const pending = this.#pending.get(request);
+				this.#pending.delete(request);
+				if (pending?.kind === 'main') {
+					pending.settle({ outcome, reason });
+					return;
+				}
 				// An answer to a document no longer attached goes no further.
 				if (pending === undefined || pending.document !== this.#attached?.document) return;
-				this.#send({
-					outcome: line.data.outcome,
-					reason: line.data.reason,
-					request: pending.request,
-					type: 'desktop-sessions-answer',
-				});
+				this.#send({ outcome, reason, request: pending.request, type: 'desktop-sessions-answer' });
 			}
 		}
 	}

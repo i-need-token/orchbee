@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { DesktopSessionStopAnswer } from '@orchbee/desktop-client-protocol';
 
 import type { ServerStopStatus } from '../server-connection';
-import type { DesktopQuitAllFailure } from './desktop-background-lifecycle';
+import type { DesktopQuitAllFailureReason } from './desktop-background-lifecycle';
 
 /** The page asks with a 10-second reply budget of its own; this bounds a page that never answers. */
 const ANSWER_MILLISECONDS = 15_000;
@@ -12,7 +12,11 @@ const COMPLETION_MILLISECONDS = 75_000;
 const STATUS_INTERVAL_MILLISECONDS = 500;
 
 export type DesktopSessionStopResult =
-	| { readonly kind: 'failed'; readonly reason: DesktopQuitAllFailure; readonly stopId: string }
+	| {
+			readonly kind: 'failed';
+			readonly reason: DesktopQuitAllFailureReason;
+			readonly stopId: string;
+	  }
 	| { readonly kind: 'stopped' };
 
 export interface DesktopSessionStopOptions {
@@ -23,9 +27,11 @@ export interface DesktopSessionStopOptions {
 }
 
 /**
- * Quit All's Session stop. Main chooses the stop's identity and the page asks the Server for it
- * through its own connection, once; the stop has completed only when `operation status` proves
- * it, as `server stop` waits. A stop that cannot have been recorded fails at once.
+ * The window's Session's stop through its page: a Session update's, and Quit All's where Desktop
+ * cannot reach this computer's Sessions. Main chooses the stop's identity and the page asks the
+ * Server for it through its own connection, once; the stop has completed only when
+ * `operation status` proves it, as `server stop` waits. A stop that cannot have been recorded fails
+ * at once.
  */
 export class DesktopSessionStop {
 	#awaiting:

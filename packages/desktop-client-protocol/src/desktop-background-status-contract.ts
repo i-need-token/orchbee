@@ -26,7 +26,10 @@ const DesktopBackgroundStatusSummarySchema = z.strictObject({
 	workingAgents: DesktopBackgroundCountSchema,
 });
 
-/** The identity Main chose for Quit All's Session stop, which `operation status` reads it under. */
+/**
+ * The identity Main chose for a stop of the window's Session, which `operation status` reads it
+ * under.
+ */
 const DesktopSessionStopIdSchema = z.string().regex(/^(?!0{32}$)[0-9a-f]{32}$/u);
 
 /**

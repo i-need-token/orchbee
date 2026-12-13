@@ -28,9 +28,9 @@ icon, or the last terminal ends, as
 [Window lifecycle](docs/window-lifecycle.md#running-in-the-notification-area) describes; with no
 terminal running, closing it quits as before. On macOS the same close hides the window, and Desktop
 stays in the Dock whatever runs, as
-[Running in the menu bar](docs/window-lifecycle.md#running-in-the-menu-bar) describes. Stop
-Session… (Quit All in the code), in the icon's menu and the macOS application menu, is the one quit
-that stops the Session, and it asks first.
+[Running in the menu bar](docs/window-lifecycle.md#running-in-the-menu-bar) describes. Stop All
+Sessions and Quit… (Quit All in the code), in the icon's menu and the macOS application menu, is the
+one quit that stops every Session, and it asks first.
 
 ## Server connection
 
@@ -45,8 +45,9 @@ ends that connection alone. The second is the document's
 as long as the connection; the third is its background-status port, over which the page reports how
 many terminals run and which Agent states need the person, and asks for the window when a
 notification is clicked. Main parses each report and counts nothing itself; where Desktop keeps no
-notification-area or menu-bar icon, on Linux and for a window started hidden, it closes that port. Over the same port Main asks the page for Quit
-All's Session stop, which the page sends through its Server connection because Main never speaks
+notification-area or menu-bar icon, on Linux and for a window started hidden, it closes that port. Over the same port Main asks the page to stop
+the window's Session, for a Host replacement and for Quit All where Main cannot reach this
+computer's Sessions, which the page sends through its Server connection because Main never speaks
 the Client protocol. The fourth is its window-update port, described under
 [Window Update](#window-update). The fifth is its machines port, which `src/main/remote-machines/` connects to
 the saved machines' process, `orchbee --desktop-machines` ([contract](../orchbee/docs/machines.md#desktop-machines-process));
@@ -133,18 +134,18 @@ that Update relaunched opens at its place; nothing stores it. Moving the documen
 place was rejected: every port a document holds was made for the Session it connected to, and a
 reload makes them all again.
 
-The window stays when its Session stops, by the switcher's Stop Session… or anywhere else, as the
-TUI stays. Once its connection has ended and the Sessions' list reads that Session stopped, the page
+The window stays when its Session stops, by the switcher's Stop Session… or anywhere else but Quit
+All, as the TUI stays. Once its connection has ended and the Sessions' list reads that Session stopped, the page
 says the Session is stopped and offers Start, which loads the window again and so starts it. The
 switcher shows on that page and on a start refusal's, so the window can always go to another
 Session.
 
-Where the switcher is offered, the icon follows the window's Session: it counts that Session, its
-first line begins with that Session's label while two or more Sessions exist, and Stop Session…
-stops that Session and keeps Desktop. The confirmation is titled Stop Session? and leaves out the
-sentence about terminal windows, which stay too; once the stop completes, the window shows the
-stopped Session, and a hidden window stays hidden with the icon, so the other Sessions go on
-notifying ([Window lifecycle](docs/window-lifecycle.md#running-in-the-notification-area)).
+Where the switcher is offered, the icon follows the window's Session: it counts that Session's
+Agents, and its first line begins with that Session's label while two or more Sessions exist. Stop
+All Sessions and Quit… stops every Session through the Sessions' process, as the switcher's Stop
+does each, and quits once all have stopped; its confirmation counts the terminals and working
+Agents of every Session, the other Sessions' as the list last read them
+([Window lifecycle](docs/window-lifecycle.md#running-in-the-notification-area)).
 
 ## Window Update
 
@@ -334,8 +335,8 @@ replacement too. A Host replacement asks first, as a window switch's does. While
 open Main reads `status server` every ten seconds, and once the Session runs the version the
 question is about or a newer one, the question is withdrawn and the page says the Session was
 updated in the meantime and no terminal restarts. The confirmed replacement decides again first and
-stops the Session through the page's connection, as Quit All does, only while the Session still
-runs an older version and still needs the replacement; the window then reloads, and its start runs
+stops the Session through the page's connection only while the Session still runs an older version
+and still needs the replacement; the window then reloads, and its start runs
 the Session on this version with every terminal restarted. A switch to a newer window version, or a
 ready version to install, takes Update's place. The diagnostic log records each outcome as
 `session-update-restarted`, `session-update-waiting`, `session-update-refused`, or
@@ -440,18 +441,17 @@ and the window then switches by itself.
   attention, green for a finished turn not yet seen, and outside a release the Dev circle or Test
   square. Hovering shows the number of Agents waiting for attention or in error. The menu opens
   those Agents directly. Left click and double-click show and focus the window, hidden, minimized
-  or behind others. The menu also holds Open Orchbee, then, while terminals run, Stop Session…,
-  which asks in a native dialog before
-  it stops every terminal and quits, or keeps Desktop where the
-  [Session switcher](#session-switching) is offered, and last Quit Orchbee. The icons are generated
+  or behind others. The menu also holds Open Orchbee, then, while a Session runs, Stop All Sessions
+  and Quit…, which asks in a native dialog before it stops every Session and quits, and last Quit
+  Orchbee. The icons are generated
   into `resources/brand/ico/tray/`, which a Windows package carries as `resources/tray`.
 - On macOS, the menu-bar icon, from start until quit, with the same menu, which a click opens. Its
   image is a template image that follows the menu bar's color: the hive ring and, outside a
   release, the Dev circle or Test square. The item's title counts the Agents in the menu.
   The icons are generated into `resources/brand/png/tray/`, which a macOS package carries as
-  `resources/tray`. The Dock keeps the system's own menu. The application menu ends with Stop
-  Session… and then `Command+Q` Quit Orchbee, and the Window menu holds Open Orchbee while no window
-  shows.
+  `resources/tray`. The Dock keeps the system's own menu. The application menu ends with Stop All
+  Sessions and Quit… and then `Command+Q` Quit Orchbee, and the Window menu holds Open Orchbee while
+  no window shows.
 - On Linux, the panel icon, a StatusNotifierItem, from start until quit, with the Windows icon's
   state hexagon and the same menu; the activation the panel sends shows and focuses the window.
   GNOME shows it only with its AppIndicator extension. The icons are generated into
@@ -777,8 +777,8 @@ A build whose window updates are still switched off stops instead while any prog
 below `desktop\` is loaded, and exits with code 7, saying which program to quit. When the bundled cohort's Server,
 Worker or Terminal Host is among them, a Session runs from there, started by an earlier version's
 window or by a start that found no usable store version: Setup asks the person to close those
-terminals or choose Stop Session…, which is needed only once, because a later window starts its Session
-from the store. Otherwise only the window runs from there, and Setup asks the person to quit it
+terminals or choose Stop All Sessions and Quit…, which is needed only once, because a later window
+starts its Session from the store. Otherwise only the window runs from there, and Setup asks the person to quit it
 while keeping its terminals running. Sessions that run from the store keep running, because
 installing only adds a version directory and replaces `desktop\`; the new window joins them while
 they are compatible and otherwise says they are too old.

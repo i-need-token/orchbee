@@ -352,7 +352,8 @@ every later record, that connection's included. Status and retry use the unadmit
 with the same identity. On a multiplexed connection the answer can still lose the race with the
 stop's Client shutdown, so a requester treats a missing answer as possibly recorded and reads the
 status. A Server without the lifecycle owner answers `unmanaged`, and the Workbench service, which
-holds no stop authority, answers `denied`. Desktop's Quit All takes this path.
+holds no stop authority, answers `denied`. Desktop takes this path to stop the window's Session
+for a Host replacement, and for Quit All where it cannot reach this computer's Sessions.
 
 The owner retains the exact Worker child, drains and joins its single checkpoint saver, joins the
 periodic process sampler and the retained Worktree/Workspace-group owners, then stops Close and

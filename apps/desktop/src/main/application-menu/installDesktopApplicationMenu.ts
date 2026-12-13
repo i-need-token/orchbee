@@ -52,8 +52,8 @@ interface DesktopApplicationMenuDiagnostics {
 }
 
 /**
- * The macOS background items: Stop Session…, which the code calls Quit All, just above Command-Q in
- * the application menu, and Open Orchbee in the Window menu while no window shows.
+ * The macOS background items: Stop All Sessions and Quit…, which the code calls Quit All, just above
+ * Command-Q in the application menu, and Open Orchbee in the Window menu while no window shows.
  */
 interface DesktopApplicationMenuBackground {
 	getQuitAllAvailability(): ActionAvailability;
@@ -141,8 +141,8 @@ export function installDesktopApplicationMenu(
 								id: DESKTOP_APPLICATION_MENU_ITEM_IDS.quitAll,
 								label: format(desktopTrayMessages.quitAll),
 							},
-							// Command-Q stays the native quit and the menu's last item; it leaves the Session
-							// running, which Stop Session… just above it does not.
+							// Command-Q stays the native quit and the menu's last item; it leaves the Sessions
+							// running, which Stop All Sessions and Quit… just above it does not.
 							{
 								accelerator: 'Command+Q',
 								id: DESKTOP_APPLICATION_MENU_ITEM_IDS.quitKeepRunning,

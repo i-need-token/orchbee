@@ -327,7 +327,7 @@ function isSupersededLoad(error: unknown): boolean {
  * instead, as the background lifecycle decides.
  */
 export class DesktopServerClientApplication {
-	/** The current document's connection, which Quit All's Session stop goes through. */
+	/** The current document's connection, which a stop of the window's Session goes through. */
 	#document: DocumentConnection | undefined;
 	/** Where the last download of this run went. */
 	#downloadFolder: string | null = null;

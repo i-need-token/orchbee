@@ -9,6 +9,7 @@ import type { BrowserWindow } from 'electron';
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
 import type { ServerStopStatus } from '../server-connection';
 import {
+	countDesktopQuitAll,
 	createDesktopBackgroundState,
 	projectDesktopBackgroundMenu,
 	transitionDesktopBackground,
@@ -25,12 +26,13 @@ import type {
 import { DesktopSessionStop } from './DesktopSessionStop';
 import type { FileDesktopTrayRecord } from './FileDesktopTrayRecord';
 import { confirmDesktopQuitAll, reportDesktopQuitAllFailure } from './quit-all-dialogs';
+import { stopEverySession, type DesktopListedSessionStop } from './stopEverySession';
 
 /** What a document's background-status port delivers. */
 export interface DesktopBackgroundStatusSink {
 	/** Opens Quit All's confirmation, as its menu item does; the page asks once its Server gave up. */
 	quitAllRequested(): void;
-	/** The page's answer to the Session stop Quit All asked it for. */
+	/** The page's answer to the Session stop Main asked it for. */
 	sessionStopAnswered(stopId: string, answer: DesktopSessionStopAnswer): void;
 	summaryChanged(summary: DesktopBackgroundStatusSummary): void;
 	/** The page asks for the window, as a notification click does while it is hidden. */
@@ -49,7 +51,7 @@ export interface DesktopWindowBackground extends DesktopBackgroundStatusSink {
 export interface DesktopBackgroundRuntimeOptions {
 	/** The application name, such as `Orchbee Test`, which titles Quit All's dialogs. */
 	readonly applicationName: string;
-	/** Asks the page about unsaved edits before the Session stops; settles whether it may. */
+	/** Asks the page about unsaved edits before the Sessions stop; settles whether they may. */
 	readonly askToLeave: () => Promise<boolean>;
 	/** Closes the hidden window, where the platform's release keeps Desktop running without one. */
 	readonly closeWindow: () => void;
@@ -72,6 +74,12 @@ export interface DesktopBackgroundRuntimeOptions {
 	readonly showWindow: () => Promise<BrowserWindow | undefined>;
 	/** Desktop stays after `askToLeave` let it go, so a later quit asks about unsaved edits again. */
 	readonly stay: () => void;
+	/**
+	 * Starts the stop of every Session of this computer through the Sessions' process, as the Session
+	 * switcher's Stop does; undefined where Desktop cannot reach them, when Quit All stops the window's
+	 * Session alone, through its page.
+	 */
+	readonly stopListedSessions: () => readonly DesktopListedSessionStop[] | undefined;
 }
 
 /**
@@ -129,7 +137,7 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 		this.#dispatch({ kind: 'session-ending' });
 	}
 
-	/** Stops the Session as Quit All does, without quitting; true once the stop has ended. */
+	/** Stops the window's Session through its page, without quitting; true once the stop has ended. */
 	async stopSession(): Promise<boolean> {
 		const result = await this.#sessionStop.stop().catch(() => undefined);
 		return result?.kind === 'stopped';
@@ -143,7 +151,10 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 		this.#dispatch({ kind: 'summary-changed', summary });
 	}
 
-	/** The window's Session as the icon follows it; null while the build offers no Session switcher. */
+	/**
+	 * This computer's Sessions as the icon follows them; null while the build offers no Session
+	 * switcher.
+	 */
 	switcherChanged(switcher: DesktopBackgroundSwitcher | null): void {
 		this.#dispatch({ kind: 'switcher-changed', switcher });
 	}
@@ -181,13 +192,9 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 						);
 					break;
 				case 'confirm-quit-all':
-					void confirmDesktopQuitAll(
-						intl,
-						applicationName,
-						state.summary,
-						state.switcher !== null,
-					).then((confirmed) =>
-						this.#dispatch({ kind: confirmed ? 'quit-all-confirmed' : 'quit-all-cancelled' }),
+					void confirmDesktopQuitAll(intl, applicationName, countDesktopQuitAll(state)).then(
+						(confirmed) =>
+							this.#dispatch({ kind: confirmed ? 'quit-all-confirmed' : 'quit-all-cancelled' }),
 					);
 					break;
 				case 'close-window':
@@ -203,11 +210,13 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 					void this.#options.record.recordNoticeShown();
 					break;
 				case 'report-quit-all-failure': {
-					const { reason } = command;
-					// The words say only what happened; the reason goes to the diagnostic log.
-					this.#options.recordEvent('warning', 'quit-all-failed', { reason });
+					const { failures } = command;
+					// The words say only what happened; each reason goes to the diagnostic log.
+					for (const { reason } of failures) {
+						this.#options.recordEvent('warning', 'quit-all-failed', { reason });
+					}
 					const report = (window: BrowserWindow | undefined): Promise<void> =>
-						reportDesktopQuitAllFailure(intl, applicationName, window, reason);
+						reportDesktopQuitAllFailure(intl, applicationName, window, failures);
 					// Whatever becomes of the report, Quit All is offered again afterwards.
 					void this.#options
 						.showWindow()
@@ -222,16 +231,21 @@ export class DesktopBackgroundRuntime implements DesktopWindowBackground {
 				case 'stay':
 					this.#options.stay();
 					break;
-				case 'stop-session':
-					void this.#sessionStop
-						.stop()
-						// A stop that failed in Main may still have reached the page, so it is unconfirmed.
-						.catch(() => ({ kind: 'failed', reason: 'unconfirmed' }) as const)
+				case 'stop-sessions':
+					void stopEverySession(this.#options.stopListedSessions, () => this.#sessionStop.stop())
+						// A stop that failed in Main may still have reached a Session, so it is unconfirmed.
+						.catch(
+							() =>
+								({
+									failures: [{ reason: 'unconfirmed', session: null }],
+									kind: 'failed',
+								}) as const,
+						)
 						.then((result) =>
 							this.#dispatch(
 								result.kind === 'stopped'
 									? { kind: 'quit-all-stopped' }
-									: { kind: 'quit-all-failed', reason: result.reason },
+									: { failures: result.failures, kind: 'quit-all-failed' },
 							),
 						);
 					break;

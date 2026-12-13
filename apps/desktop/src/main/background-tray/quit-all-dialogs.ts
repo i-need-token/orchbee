@@ -1,8 +1,11 @@
-import type { DesktopBackgroundStatusSummary } from '@orchbee/desktop-client-protocol';
 import { desktopTrayMessages, type IntlShape } from '@orchbee/i18n';
 import { dialog, type BrowserWindow, type MessageBoxOptions } from 'electron';
 
-import type { DesktopQuitAllFailure } from './desktop-background-lifecycle';
+import type {
+	DesktopQuitAllCounts,
+	DesktopQuitAllFailure,
+	DesktopQuitAllFailureReason,
+} from './desktop-background-lifecycle';
 
 const FAILURE_MESSAGES = {
 	busy: desktopTrayMessages.quitAllFailureBusy,
@@ -11,39 +14,28 @@ const FAILURE_MESSAGES = {
 	'stop-failed': desktopTrayMessages.quitAllFailureStopFailed,
 	unconfirmed: desktopTrayMessages.quitAllFailureUnconfirmed,
 	unmanaged: desktopTrayMessages.quitAllFailureUnmanaged,
-} as const satisfies Readonly<Record<DesktopQuitAllFailure, unknown>>;
+} as const satisfies Readonly<Record<DesktopQuitAllFailureReason, unknown>>;
 
 /**
- * Asks, in a native dialog that needs no window, whether to stop every terminal and quit, or, where
- * the stop `keepsDesktop` because the build offers the Session switcher, whether to stop the
- * window's Session. Cancel has the focus and answers Esc. Resolves whether the person confirmed.
+ * Asks, in a native dialog that needs no window, whether to stop every Session and quit, counting
+ * the terminals that stop and the Agents working in them. Cancel has the focus and answers Esc.
+ * Resolves whether the person confirmed.
  */
 export function confirmDesktopQuitAll(
 	intl: IntlShape,
 	applicationName: string,
-	summary: DesktopBackgroundStatusSummary,
-	keepsDesktop: boolean,
+	counts: DesktopQuitAllCounts,
 ): Promise<boolean> {
-	const counts = { agents: summary.workingAgents, terminals: summary.runningTerminals };
 	return dialog
 		.showMessageBox({
 			buttons: [
 				intl.formatMessage(desktopTrayMessages.quitAllCancel),
-				intl.formatMessage(
-					keepsDesktop
-						? desktopTrayMessages.stopSessionConfirm
-						: desktopTrayMessages.quitAllConfirm,
-				),
+				intl.formatMessage(desktopTrayMessages.quitAllConfirm),
 			],
 			cancelId: 0,
 			defaultId: 0,
-			detail: intl.formatMessage(
-				keepsDesktop ? desktopTrayMessages.stopSessionDetail : desktopTrayMessages.quitAllDetail,
-				counts,
-			),
-			message: intl.formatMessage(
-				keepsDesktop ? desktopTrayMessages.stopSessionTitle : desktopTrayMessages.quitAllTitle,
-			),
+			detail: intl.formatMessage(desktopTrayMessages.quitAllDetail, { ...counts }),
+			message: intl.formatMessage(desktopTrayMessages.quitAllTitle),
 			noLink: true,
 			title: applicationName,
 			type: 'warning',
@@ -54,17 +46,33 @@ export function confirmDesktopQuitAll(
 		);
 }
 
-/** Reports over `window` why Quit All left everything running; resolves once it is dismissed. */
+/**
+ * Reports over `window` which Sessions Quit All left running and why, one line each, by its label
+ * where the stop named more than one; resolves once it is dismissed.
+ */
 export async function reportDesktopQuitAllFailure(
 	intl: IntlShape,
 	applicationName: string,
 	window: BrowserWindow | undefined,
-	reason: DesktopQuitAllFailure,
+	failures: readonly DesktopQuitAllFailure[],
 ): Promise<void> {
+	const lines = failures.map(({ reason, session }) => {
+		const sentence = intl.formatMessage(FAILURE_MESSAGES[reason]);
+		return session === null
+			? sentence
+			: intl.formatMessage(desktopTrayMessages.quitAllFailureSession, {
+					reason: sentence,
+					session,
+				});
+	});
 	const options: MessageBoxOptions = {
 		buttons: [intl.formatMessage(desktopTrayMessages.quitAllFailureClose)],
-		detail: intl.formatMessage(FAILURE_MESSAGES[reason]),
-		message: intl.formatMessage(desktopTrayMessages.quitAllFailureTitle),
+		detail: lines.join('\n'),
+		message: intl.formatMessage(
+			failures.some(({ session }) => session !== null)
+				? desktopTrayMessages.quitAllFailureSessionsTitle
+				: desktopTrayMessages.quitAllFailureTitle,
+		),
 		noLink: true,
 		title: applicationName,
 		type: 'warning',
