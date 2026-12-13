@@ -12,6 +12,7 @@ const meta = {
 		finalFocus: () => null,
 		onCancel: () => undefined,
 		onSubmit: () => undefined,
+		repositoryRoot: null,
 	},
 	render: (arguments_) => (
 		<OrchbeeI18nProvider locale='en-US'>
