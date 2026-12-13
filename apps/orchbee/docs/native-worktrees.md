@@ -48,7 +48,9 @@ that already has a Project stays in it. Several Workspaces standing at one check
 failure.
 
 The Open list shows main and linked checkouts and resolves exact canonical paths, never duplicate
-branch or Workspace labels. Keyboard arrows, Enter and mouse selection operate the same choices;
+branch or Workspace labels; choosing one where a Workspace stands enters that Workspace. A sidebar
+Worktrees submenu lists only the checkouts no Workspace stands in, under the heading Open existing
+Worktree, by the Workspaces the Server's query names for each checkout. Keyboard arrows, Enter and mouse selection operate the same choices;
 Esc cancels before submission. Bounded scrolling exposes long lists. Bare entries cannot be opened.
 Selecting an exact checkout in a sidebar submenu first opens the existing source form with that
 checkout selected. Its first complete draw authorizes that one Open without a second Enter; a
@@ -89,7 +91,7 @@ field. Editable fields and their Open/Create button share the keyboard owner. Ch
 
 ## Safe removal
 
-A Workspace's Worktrees ▸ submenu ends with **Remove Worktree…** when the
+A Workspace's menu ends with **Close and Remove Worktree…**, under Close Workspace… (shown as Close), when the
 read-only listing proves that Workspace's exact primary directory is an associated linked,
 non-bare checkout on the same Worker. Project and creation menus do not infer a removal target.
 That directory proof compares spellings without touching the filesystem under
@@ -136,8 +138,8 @@ Each reason names its cause, such as a checkout Git no longer lists, a directory
 failed Git step, instead of presenting every Git-stage failure as a refusal. A nonresumable failure
 whose Workspace Close is still held says to close the Workspace from its menu in the sidebar, which
 releases that hold without Git.
-For a known resumable failure, the receipt's **Remove Worktree…** row, worded as the ordinary
-removal row, opens a new confirmation for the original target; cancelling it restores the failure
+For a known resumable failure, the receipt's **Close and Remove Worktree…** row, worded as the
+ordinary removal row, opens a new confirmation for the original target; cancelling it restores the failure
 receipt. Confirming sends one Resume with the original operation ID and exact failed attempt,
 followed only by reads. No ID transcription is needed. A new draw is required before that
 confirmation can act. Attempt exhaustion, unknown results and nonresumable failures never offer

@@ -269,6 +269,8 @@ export function WorkspaceNavigationRow(
 			label: messages.workspaceMenuClose,
 			onSelect: () => deleteWorkspace(workspace.id),
 		},
+		// Discovery only ever appends this row, so no row above it moves.
+		...(worktrees.removal === null ? [] : [worktrees.removal]),
 	];
 	// A press anywhere on the row selects the Workspace; its chevron and tools act on their own, and
 	// portaled menus and tooltips sit outside the row.

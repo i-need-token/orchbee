@@ -842,7 +842,8 @@ export const workbenchMessages = defineMessages({
 	projectFolders: {
 		id: 'workbench.projects.groups.folders',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.groups.folders'],
-		description: 'Menu group for regular Project folders.',
+		description:
+			"Heading of a Project's folders in its New Workspace menus; choosing one creates a Workspace there.",
 	},
 	recents: {
 		id: 'workbench.sidebar.sections.recents',
@@ -1885,13 +1886,14 @@ export const workbenchMessages = defineMessages({
 	worktreeFormBranch: {
 		id: 'workbench.worktrees.form.branch',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.branch'],
-		description: 'Label of the New Worktree form field naming the Git branch to create.',
+		description:
+			'Label of the New Worktree form field naming the Git branch to check out or create.',
 	},
 	worktreeFormBranchHelp: {
 		id: 'workbench.worktrees.form.branchHelp',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.branchHelp'],
 		description:
-			'Help under the Branch field: a blank branch is generated and the Workspace gets a default name.',
+			'Help under the Branch field: an existing branch is checked out, and a blank branch is generated with a default Workspace name.',
 	},
 	worktreeFormBranchInvalid: {
 		id: 'workbench.worktrees.form.branchInvalid',
@@ -1972,7 +1974,13 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.worktrees.menu',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.menu'],
 		description:
-			"Project and Workspace submenu holding New Worktree…, the repository's checkouts and, for a Workspace, Remove Worktree….",
+			"Project and Workspace submenu holding New Worktree… and the repository's checkouts to open.",
+	},
+	worktreeOpenExisting: {
+		id: 'workbench.worktrees.openExisting',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.openExisting'],
+		description:
+			'Heading of the Worktrees submenu checkouts no Workspace stands in; choosing one opens it in a new Workspace.',
 	},
 	worktreeSearch: {
 		id: 'workbench.worktrees.search',
@@ -1988,7 +1996,8 @@ export const workbenchMessages = defineMessages({
 	worktreeRemove: {
 		id: 'workbench.worktrees.remove',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.remove'],
-		description: "Destructive Workspace menu command that removes the Workspace's own checkout.",
+		description:
+			'Destructive Workspace menu command under Close that closes the Workspace and removes its own checkout.',
 	},
 	worktreeReading: {
 		id: 'workbench.worktrees.reading',
@@ -1999,6 +2008,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.worktrees.noOtherCheckouts',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.noOtherCheckouts'],
 		description: 'Disabled menu row when the repository has no other checkout to open.',
+	},
+	worktreeAllOpen: {
+		id: 'workbench.worktrees.allOpen',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.allOpen'],
+		description:
+			'Disabled menu row when a Workspace already stands in every other checkout of the repository.',
 	},
 	worktreeNotRepository: {
 		id: 'workbench.worktrees.notRepository',

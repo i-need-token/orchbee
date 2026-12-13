@@ -58,12 +58,12 @@ pub enum MenuTarget {
     },
     Workspace(crate::workbench_projection::ClientContextLocation),
     WorkspaceProjects(crate::workbench_projection::ClientContextLocation),
-    /// One Workspace's Worktrees submenu under a search: New Worktree…, the Git Worktrees other
-    /// than its own checkout, and Remove Worktree… where its checkout may be removed.
+    /// One Workspace's Worktrees submenu under a search: New Worktree… and the Git Worktrees no
+    /// Workspace stands in, which its own checkout always has.
     WorkspaceWorktrees(crate::workbench_projection::ClientContextLocation),
     /// The Worktrees submenu of a Project's menu or `+`, or without a Project of the sidebar's
-    /// `+`, under a search: New Worktree… and every Git Worktree of the repository the entry
-    /// reads, as its creation choices did.
+    /// `+`, under a search: New Worktree… and the Git Worktrees no Workspace stands in, of the
+    /// repository the entry reads.
     CreationWorktrees(Option<orchbee_workbench_protocol::WorkbenchProjectId>),
     /// One level's Change machine submenu: This computer and every saved machine. It holds the
     /// entry of the level it changes: a Workspace, a Tab, a Pane, an Agent row or a main terminal
@@ -193,13 +193,15 @@ pub(crate) const TAB_ACTIONS: &[MenuAction] = &[
     MenuAction::CloseSelectedTabs,
     MenuAction::CloseOtherTabs,
 ];
-/// Worktrees ▸ waits for Git discovery; its submenu holds every Worktree row.
+/// Worktrees ▸ waits for Git discovery; its submenu holds New Worktree… and the checkouts to open.
+/// Close and Remove Worktree… stands under Close, for a checkout Git proves the Workspace may remove.
 pub(crate) const WORKSPACE_ACTIONS: &[MenuAction] = &[
     MenuAction::WorkspaceProjects,
     MenuAction::ChangeMachine,
     MenuAction::RenameWorkspace,
     MenuAction::WorkspaceWorktrees,
     MenuAction::DeleteWorkspace,
+    MenuAction::RemoveWorktree,
 ];
 /// Worktrees ▸ waits for Git discovery of the Project's first Workspace, as the Workspace's does.
 pub(crate) const PROJECT_ACTIONS: &[MenuAction] = &[
@@ -739,14 +741,19 @@ fn heading_before(
         return (agent_row(&actions[index]) && !previous.is_some_and(agent_row))
             .then_some(MenuHeading::Agents);
     }
-    if !matches!(source, MenuTarget::WorkspaceCreation(_)) {
-        return None;
-    }
-    match &actions[index] {
-        MenuAction::WorkspaceInFolder(_)
-            if !matches!(previous, Some(MenuAction::WorkspaceInFolder(_))) =>
-        {
+    // Each list says what its rows are and what choosing one does.
+    match (source, &actions[index]) {
+        (
+            MenuTarget::WorkspaceCreation(_) | MenuTarget::Create(_),
+            MenuAction::WorkspaceInFolder(_),
+        ) if !matches!(previous, Some(MenuAction::WorkspaceInFolder(_))) => {
             Some(MenuHeading::Folders)
+        }
+        (
+            MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_),
+            MenuAction::OpenWorktreeAt(_),
+        ) if !matches!(previous, Some(MenuAction::OpenWorktreeAt(_))) => {
+            Some(MenuHeading::OpenWorktree)
         }
         _ => None,
     }

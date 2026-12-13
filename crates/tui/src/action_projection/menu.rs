@@ -545,7 +545,7 @@ impl MenuAction {
                 operation::OPEN_WORKTREE,
             ),
             Self::RemoveWorktree => declared(
-                words("Remove Worktree…", "移除工作树…"),
+                words("Close and Remove Worktree…", "关闭并移除工作树…"),
                 built_in("orchbee.native.worktree.remove", C::Workspace, WORKTREE),
             )
             .destructive(),

@@ -98,7 +98,8 @@ interface ProjectNavigationItemProps {
 
 /**
  * The Project's `+` menu: New Workspace ▸'s rows as one menu, one click shorter, its groups kept
- * apart, and, with no Project menu beside it, Worktrees ▸ after its leading rows.
+ * apart under their headings, and, with no Project menu beside it, Worktrees ▸ after its leading
+ * rows.
  */
 function projectAddMenu(
 	entry: WorkbenchActionMenuEntry,
@@ -107,7 +108,8 @@ function projectAddMenu(
 	if (entry.kind !== 'submenu') return [entry];
 	return entry.groups.flatMap((group, index): WorkbenchActionMenuEntry[] => [
 		...(index === 0 ? [] : [{ id: `${group.id}-separator`, kind: 'separator' as const }]),
-		...group.commands,
+		// A group's heading says what its rows are, as the folders' does.
+		...(group.label === undefined ? group.commands : [{ ...group, kind: 'group' as const }]),
 		...(index === 0 && worktrees !== null ? [worktrees] : []),
 	]);
 }

@@ -338,15 +338,15 @@ fn exact_linked_workspace_menu_opens_removal_confirmation_without_selecting_or_c
     ui.menus.mark_discovery_querying();
     let id = ui.menus.discovery().unwrap().id();
     ui.settle_sidebar_worktrees(id, Ok(Box::new(discovery)));
-    open_worktrees(&mut ui);
     let token = draw(&mut ui);
     let (source, index) = {
         let view = ui.view();
         let menu = view.action_menu().unwrap();
         let index = menu.actions.len() - 1;
         assert_eq!(menu.actions[index], MenuAction::RemoveWorktree);
-        // The destructive row stands apart at the end of the submenu.
-        assert!(menu.result_separator_before(menu.result_actions, index));
+        // The destructive row stands under Close, in the menu's close section.
+        assert_eq!(menu.actions[index - 1], MenuAction::DeleteWorkspace);
+        assert!(!menu.result_separator_before(menu.result_actions, index));
         (menu.source.clone(), index)
     };
     ui.activate_action_menu_row(&source, token, index);
@@ -1096,6 +1096,8 @@ fn worktrees_submenu_lists_the_other_checkouts_and_opens_the_chosen_one_alongsid
         );
         assert_eq!(menu.labels[1].as_deref(), Some("same"));
         assert!(menu.result_separator_before(menu.result_actions, 1));
+        // The list says what its rows are and what choosing one does.
+        assert!(menu.result_heading_before(menu.result_actions, 1).is_some());
     }
     choose(&mut ui, &MenuAction::OpenWorktreeAt(linked.clone()));
     assert!(ui.take_action_menu_action(false).is_none());
@@ -1129,6 +1131,28 @@ fn worktrees_submenu_lists_the_other_checkouts_and_opens_the_chosen_one_alongsid
         } if *path == linked
     ));
     assert!(mailbox.try_recv().unwrap().is_none());
+
+    // A checkout another Workspace stands in is left out too: opening it would only enter that
+    // Workspace.
+    let mut taken = discovery.clone();
+    taken.discovery.entries[1].workspaces.push(
+        orchbee_workbench_protocol::WorktreeWorkspaceAssociation {
+            project_id: None,
+            workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!(
+                "{:032x}",
+                81
+            ))
+            .unwrap(),
+            label: orchbee_workbench_protocol::WorkbenchLabel::parse("other").unwrap(),
+        },
+    );
+    let (mut ui, _, _) = ungrouped_git_workspace();
+    settle(&mut ui, Ok(Box::new(taken)));
+    open_worktrees(&mut ui);
+    assert_eq!(
+        ui.view().action_menu().unwrap().actions,
+        [MenuAction::NewWorktree]
+    );
 
     // Without another checkout the submenu offers New Worktree… alone.
     let mut only = discovery;

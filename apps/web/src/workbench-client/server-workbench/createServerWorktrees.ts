@@ -565,6 +565,8 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 				.map((entry) => ({
 					branch: shortBranch(entry.checkout.branch),
 					path: entry.checkout.worktreePath,
+					// The Server names the Workspaces standing there, the ones Open would reuse.
+					workspaceStands: entry.workspaces.length > 0,
 				})),
 			removal: removalTarget(session.snapshot, workspaceId, listing),
 			workspaceId,

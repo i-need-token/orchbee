@@ -3,8 +3,8 @@
 //! terminal of a second Session, driven by pointer. Opening the linked checkout from Worktrees ▸
 //! creates the Project that holds the Workspace and the opened one, and a Worktree created from
 //! the form its New Worktree… opens joins it. The same holds wherever the first terminal stands, by process cwd or by a
-//! directory its shell only reports, and for a checkout another Workspace already holds. A checkout
-//! belongs to the Workspace the sidebar shows there, not to the one created there.
+//! directory its shell only reports. Worktrees ▸ leaves out a checkout a Workspace stands in, since
+//! opening it would only enter that Workspace, and offers one that every Workspace created there left.
 #![cfg(windows)]
 
 #[allow(dead_code)]
@@ -28,6 +28,8 @@ const DISCOVERY: Duration = Duration::from_secs(15);
 /// Bounds one Worktree operation, from the click through Git to the committed Workspace.
 const OPERATION: Duration = Duration::from_secs(60);
 const LINKED_BRANCH: &str = "feature-linked";
+/// A second linked checkout's branch, which no Workspace stands in.
+const FREE_BRANCH: &str = "feature-free";
 const NEW_WORKTREE: &str = "New Worktree…";
 const WORKTREES: &str = "Worktrees ▸";
 
@@ -141,12 +143,15 @@ fn worktree_rows_of_an_ungrouped_workspace_group_it_with_every_worktree_they_add
     );
 
     known.push(opened);
+    // The opened Workspace stands in the linked checkout, so the list that follows offers only one
+    // no Workspace stands in.
+    free_checkout(&fixture);
     fixture.settle_ready(&tui.client);
     open_menu(&fixture, &tui, &mut control, "source");
     // Known Git facts enable New Worktree… while the checkouts still load. Waiting for the list
     // keeps the click on the settled submenu: an answer that recomposes the rows voids a click
     // spanning it.
-    worktrees_listed(&fixture, &tui, &mut control);
+    worktrees_listing(&fixture, &tui, &mut control, FREE_BRANCH);
     choose(&fixture, &tui, &mut control, NEW_WORKTREE, form_ready);
     submit_form(&fixture, &tui, &mut control);
     let created = added(&fixture, &tui, &known);
@@ -357,99 +362,30 @@ fn a_directory_the_shell_only_reports_enables_the_rows_and_groups_the_workspace(
     control.release();
 }
 
+/// A checkout another Workspace stands in is not offered, since opening it would only enter that
+/// Workspace; a checkout no Workspace stands in still is.
 #[test]
-fn opening_a_checkout_another_workspace_holds_groups_that_workspace_too() {
-    let fixture = Fixture::new("orchbee-worktree-reuse-", &["repo"]);
+fn a_checkout_another_workspace_stands_in_is_not_offered() {
+    let fixture = Fixture::new("orchbee-worktree-taken-", &["repo"]);
     repository(&fixture);
-    let source = fixture.workspace_in("source", "repo")["workspaceId"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let holder = fixture.workspace_in("holder", "linked-checkout")["workspaceId"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    free_checkout(&fixture);
+    fixture.workspace_in("source", "repo");
+    fixture.workspace_in("holder", "linked-checkout");
     let tui = fixture.start_tui(COLUMNS, ROWS);
     fixture.settle_ready(&tui.client);
     let mut control = Control::hold(&fixture, &tui.terminal, COLUMNS, ROWS);
     control.input(b"\x1b[I");
 
-    // The same branch label behind the menu must not satisfy the submenu selector.
-    let deadline = Instant::now() + DISCOVERY;
-    while !fixture.screen(&tui.terminal).contains(LINKED_BRANCH) {
-        assert!(
-            Instant::now() < deadline,
-            "the holder branch never appeared"
-        );
-        thread::sleep(Duration::from_millis(100));
-    }
-    assert!(
-        menu_row(&fixture.screen(&tui.terminal), LINKED_BRANCH).is_none(),
-        "a branch behind the menu is not a submenu row"
-    );
-    let known = workspace_ids(&fixture);
     open_menu(&fixture, &tui, &mut control, "source");
-    worktrees_listed(&fixture, &tui, &mut control);
-    choose(&fixture, &tui, &mut control, LINKED_BRANCH, menu_closed);
-    let deadline = Instant::now() + OPERATION;
-    while !record(&fixture, &holder)["projectId"].is_string() {
-        assert!(
-            Instant::now() < deadline,
-            "the Workspace holding the checkout stayed ungrouped: {}",
-            snapshot(&fixture)
-        );
-        thread::sleep(Duration::from_millis(250));
-    }
-    assert_same_new_project(&fixture, &source, &holder);
-    assert_eq!(
-        workspace_ids(&fixture),
-        known,
-        "the checkout's Workspace is reused"
-    );
-    control.release();
-}
-
-/// `arrived` was created elsewhere and stands in the checkout; `gone` was created in the checkout and
-/// stands in a folder outside Git. The sidebar shows the first at the checkout.
-#[test]
-fn opening_a_checkout_reuses_the_workspace_shown_there_not_the_one_created_there() {
-    let fixture = Fixture::new("orchbee-worktree-shown-", &["repo", "plain", "elsewhere"]);
-    repository(&fixture);
-    let source = fixture.workspace_in("source", "repo")["workspaceId"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let gone = move_workspace(&fixture, "gone", "linked-checkout", "plain");
-    let arrived = move_workspace(&fixture, "arrived", "elsewhere", "linked-checkout");
-    let tui = fixture.start_tui(COLUMNS, ROWS);
-    fixture.settle_ready(&tui.client);
-    let mut control = Control::hold(&fixture, &tui.terminal, COLUMNS, ROWS);
-    control.input(b"[I");
-
-    let known = workspace_ids(&fixture);
-    open_menu(&fixture, &tui, &mut control, "source");
-    worktrees_listed(&fixture, &tui, &mut control);
-    choose(&fixture, &tui, &mut control, LINKED_BRANCH, menu_closed);
-    grouped(&fixture, &source);
-    assert_same_new_project(&fixture, &source, &arrived);
+    worktrees_listing(&fixture, &tui, &mut control, FREE_BRANCH);
+    let screen = fixture.screen(&tui.terminal);
+    // The holder's sidebar row shows its branch beside the menus; only the submenu's own rows count.
     assert!(
-        record(&fixture, &gone)["projectId"].is_null(),
-        "a Workspace that left the checkout was grouped: {}",
-        snapshot(&fixture)
+        framed_menu(&screen, FREE_BRANCH)
+            .iter()
+            .all(|line| !line.contains(LINKED_BRANCH)),
+        "the checkout the holder stands in is offered:\n{screen}"
     );
-    assert_eq!(workspace_ids(&fixture), known, "the Workspace is reused");
-    // The Client enters the Workspace it reused.
-    let context = record(&fixture, &arrived)["terminalContextId"].clone();
-    let deadline = Instant::now() + OPERATION;
-    while fixture.client(&tui.client)["view"]["selection"]["terminalContextId"] != context {
-        assert!(
-            Instant::now() < deadline,
-            "the Client never entered the reused Workspace:
-{}",
-            fixture.screen(&tui.terminal)
-        );
-        thread::sleep(Duration::from_millis(250));
-    }
     control.release();
 }
 
@@ -466,7 +402,7 @@ fn opening_a_checkout_every_workspace_left_starts_a_new_workspace_there() {
     let tui = fixture.start_tui(COLUMNS, ROWS);
     fixture.settle_ready(&tui.client);
     let mut control = Control::hold(&fixture, &tui.terminal, COLUMNS, ROWS);
-    control.input(b"[I");
+    control.input(b"\x1b[I");
 
     let known = workspace_ids(&fixture);
     open_menu(&fixture, &tui, &mut control, "source");
@@ -525,9 +461,54 @@ fn git_in(fixture: &Fixture, name: &str, words: &[&str]) {
 
 /// Opens Worktrees ▸ from the open Workspace menu and waits for Git's list of checkouts in it.
 fn worktrees_listed(fixture: &Fixture, tui: &Tui, control: &mut Control) {
+    worktrees_listing(fixture, tui, control, LINKED_BRANCH);
+}
+
+/// Opens Worktrees ▸ from the open Workspace menu and waits for `branch`'s checkout in it.
+fn worktrees_listing(fixture: &Fixture, tui: &Tui, control: &mut Control, branch: &str) {
     choose(fixture, tui, control, WORKTREES, |screen| {
-        menu_row(screen, LINKED_BRANCH).is_some()
+        menu_row(screen, branch).is_some()
     });
+}
+
+/// A second linked checkout of the fixture's `repo`, on `FREE_BRANCH`.
+fn free_checkout(fixture: &Fixture) {
+    let free = fixture.path("free-checkout");
+    git_in(
+        fixture,
+        "repo",
+        &["worktree", "add", "--quiet", "-b", FREE_BRANCH, &free],
+    );
+}
+
+/// The lines inside the framed menu that shows `anchor`, each from its left border to the next
+/// border, which leaves out the sidebar and any parent menu beside it.
+fn framed_menu(screen: &str, anchor: &str) -> Vec<String> {
+    let lines: Vec<Vec<char>> = screen.lines().map(|line| line.chars().collect()).collect();
+    let wanted: Vec<char> = anchor.chars().collect();
+    let (row, at) = lines
+        .iter()
+        .enumerate()
+        .find_map(|(row, line)| {
+            line.windows(wanted.len())
+                .position(|window| window == wanted.as_slice())
+                .map(|at| (row, at))
+        })
+        .unwrap_or_else(|| panic!("{anchor} is not shown:\n{screen}"));
+    let left = lines[row][..at]
+        .iter()
+        .rposition(|character| *character == '│')
+        .unwrap_or_else(|| panic!("{anchor} is not in a framed menu:\n{screen}"));
+    lines
+        .iter()
+        .filter(|line| line.get(left) == Some(&'│'))
+        .map(|line| {
+            line[left + 1..]
+                .iter()
+                .take_while(|character| **character != '│')
+                .collect()
+        })
+        .collect()
 }
 
 /// Closes the open menu and waits for a frame without it: until that frame the closed menu keeps

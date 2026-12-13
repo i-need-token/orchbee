@@ -47,6 +47,7 @@ fn sidebar_delete_and_tab_close_intents_share_destructive_tone_without_status_ro
             matches!(
                 action,
                 MenuAction::DeleteWorkspace
+                    | MenuAction::RemoveWorktree
                     | MenuAction::ClosePane
                     | MenuAction::CloseChildTerminal
                     | MenuAction::CloseSelectedTabs

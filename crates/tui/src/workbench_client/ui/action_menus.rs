@@ -2602,13 +2602,16 @@ impl WorkbenchClientUi {
         if setup_row(intent.target(), &action) && self.state.as_ref()?.background_refresh_only() {
             return None;
         }
-        if matches!(
-            action,
-            MenuAction::NewWorktree | MenuAction::OpenWorktreeAt(_) | MenuAction::RemoveWorktree
-        ) && matches!(
-            intent.entry(),
-            MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_)
-        ) {
+        let worktree_row = match &action {
+            MenuAction::NewWorktree | MenuAction::OpenWorktreeAt(_) => matches!(
+                intent.entry(),
+                MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_)
+            ),
+            // Close and Remove Worktree… stands under Close in the Workspace's own menu.
+            MenuAction::RemoveWorktree => matches!(intent.entry(), MenuTarget::Workspace(_)),
+            _ => false,
+        };
+        if worktree_row {
             // Its row may show the answer from before a `cd`. The action runs against the answer
             // about where the first terminal stands now, which later turns bring or expire.
             let discovery = self.menus.discovery()?.ready()?.clone();

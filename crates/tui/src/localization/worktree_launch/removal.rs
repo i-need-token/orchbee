@@ -45,8 +45,9 @@ impl Locale {
             (Self::ZhCn, WorktreeStage::Remove | WorktreeStage::ResumeRemove) => "移除",
             (Self::EnUs, WorktreeStage::AbandonRemove) => "Stop Tracking",
             (Self::ZhCn, WorktreeStage::AbandonRemove) => "停止跟踪",
-            (Self::EnUs, _) => "Remove Worktree…",
-            (Self::ZhCn, _) => "移除工作树…",
+            // Worded as the menu's removal row.
+            (Self::EnUs, _) => "Close and Remove Worktree…",
+            (Self::ZhCn, _) => "关闭并移除工作树…",
         }
     }
     pub(crate) fn worktree_remove_failure(self, reason: &WorktreeOperationFailure) -> &'static str {

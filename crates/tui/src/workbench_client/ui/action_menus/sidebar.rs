@@ -155,24 +155,16 @@ impl ChoiceLabels {
     }
 }
 
-fn checkout_actions(discovery: &SidebarDiscovery) -> Vec<MenuAction> {
-    checkouts(discovery, |_| true)
-}
-
-/// A Workspace's Worktrees submenu lists every other openable checkout.
-fn other_checkout_actions(discovery: &SidebarDiscovery) -> Vec<MenuAction> {
-    checkouts(discovery, |entry| !discovery.own_checkout(entry))
-}
-
-fn checkouts(
-    discovery: &SidebarDiscovery,
-    keep: impl Fn(&orchbee_workbench_protocol::WorktreeQueryEntry) -> bool,
-) -> Vec<MenuAction> {
+/// The checkouts a Worktrees submenu opens: those no Workspace stands in, the addressed one's own
+/// included, since opening a checkout with a Workspace would only enter it.
+fn openable_checkouts(discovery: &SidebarDiscovery) -> Vec<MenuAction> {
     discovery
         .discovery
         .entries
         .iter()
-        .filter(|entry| !entry.checkout.bare && keep(entry))
+        .filter(|entry| {
+            !entry.checkout.bare && entry.workspaces.is_empty() && !discovery.own_checkout(entry)
+        })
         .filter_map(|entry| {
             let orchbee_workbench_protocol::WorktreeEntryText::Utf8(path) = &entry.checkout.path
             else {
@@ -224,29 +216,25 @@ pub(super) fn actions(
     // Worktrees ▸ and every row of its submenu are Git-only.
     let worktrees = (!outside_git).then_some(MenuAction::WorkspaceWorktrees);
     let actions = match entry {
+        // Close and Remove Worktree… is offered only for a checkout Git proved removable, and it
+        // comes last, so its late arrival leaves every row above it in place.
         MenuTarget::Workspace(_) | MenuTarget::Project(_) => actions
             .into_iter()
-            .filter(|action| !(outside_git && *action == MenuAction::WorkspaceWorktrees))
+            .filter(|action| match action {
+                MenuAction::WorkspaceWorktrees => !outside_git,
+                MenuAction::RemoveWorktree => {
+                    ready.is_some_and(|ready| Removal::capture(ready).is_some())
+                }
+                _ => true,
+            })
             .collect(),
-        // New Worktree… leads; the checkouts follow once Git lists them. Removal is offered only
-        // for a proven linked checkout and comes last, so its late arrival leaves every row above
-        // it in place.
+        // New Worktree… leads; the checkouts follow once Git lists them.
         MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_) if outside_git => {
             Vec::new()
         }
-        MenuTarget::WorkspaceWorktrees(_) => {
+        MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_) => {
             let mut actions = vec![MenuAction::NewWorktree];
-            if let Some(ready) = ready {
-                actions.extend(other_checkout_actions(ready));
-                if Removal::capture(ready).is_some() {
-                    actions.push(MenuAction::RemoveWorktree);
-                }
-            }
-            actions
-        }
-        MenuTarget::CreationWorktrees(_) => {
-            let mut actions = vec![MenuAction::NewWorktree];
-            actions.extend(ready.map(checkout_actions).unwrap_or_default());
+            actions.extend(ready.map(openable_checkouts).unwrap_or_default());
             actions
         }
         // A Project's New Workspace ▸ creates in its folders; its menu's Worktrees ▸ holds the
@@ -306,9 +294,8 @@ pub(super) fn unavailable(
             entry,
             MenuTarget::Workspace(_) | MenuTarget::Project(_) | MenuTarget::Create(_)
         ),
-        MenuAction::NewWorktree | MenuAction::OpenWorktreeAt(_) | MenuAction::RemoveWorktree => {
-            submenu
-        }
+        MenuAction::NewWorktree | MenuAction::OpenWorktreeAt(_) => submenu,
+        MenuAction::RemoveWorktree => matches!(entry, MenuTarget::Workspace(_)),
         _ => false,
     };
     if !waits {

@@ -72,7 +72,8 @@ function openingResult(outcome: WorkbenchWorktreeOutcome): ActionResult<Workbenc
  * commands from the focused Panel. The authority owns Git and the operation, and its notices report
  * progress and outcomes; these Actions own the person's decisions. New Worktree creates nothing
  * until the person submits the form with any overrides. Removal asks first; a
- * removal that stops reports its cause, and Remove Worktree… then asks again and continues it.
+ * removal that stops reports its cause, and Close and Remove Worktree… then asks again and
+ * continues it.
  */
 export function registerWorkbenchWorktreeActions({
 	leaveWorkspaces,
@@ -128,7 +129,7 @@ export function registerWorkbenchWorktreeActions({
 		...(answer.path === undefined ? {} : { path: answer.path }),
 		kind: 'create' as const,
 	});
-	/** A removal that stops reports its cause; Remove Worktree… again continues it. */
+	/** A removal that stops reports its cause; Close and Remove Worktree… again continues it. */
 	const removalResult = (outcome: WorkbenchWorktreeOutcome): ActionResult<void> =>
 		outcome.kind === 'opened' || outcome.kind === 'removed'
 			? { kind: 'completed' }

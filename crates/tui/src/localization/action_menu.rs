@@ -4,7 +4,10 @@ use std::borrow::Cow;
 /// A labeled group inside a submenu; never a candidate and never an action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MenuHeading {
+    /// A Project's folders in its New Workspace menus, where a choice creates a Workspace.
     Folders,
+    /// The checkouts a Worktrees submenu opens, those no Workspace stands in.
+    OpenWorktree,
     /// The new-Tab menu's Agents, after its shells.
     Agents,
     /// The machines a Change machine lists: where a Workspace runs, or where a terminal runs.
@@ -238,8 +241,10 @@ impl Locale {
     /// A heading's words; the text a line that says nothing matched shows as typed.
     pub fn menu_heading(self, heading: MenuHeading, query: &str) -> Cow<'static, str> {
         Cow::Borrowed(match (self, heading) {
-            (Self::EnUs, MenuHeading::Folders) => "Folders",
-            (Self::ZhCn, MenuHeading::Folders) => "文件夹",
+            (Self::EnUs, MenuHeading::Folders) => "New Workspace in folder",
+            (Self::ZhCn, MenuHeading::Folders) => "在文件夹中新建工作区",
+            (Self::EnUs, MenuHeading::OpenWorktree) => "Open existing Worktree",
+            (Self::ZhCn, MenuHeading::OpenWorktree) => "打开已有工作树",
             (Self::EnUs, MenuHeading::Agents) => "Agents",
             (Self::ZhCn, MenuHeading::Agents) => "智能体",
             (Self::EnUs, MenuHeading::RunsOn) => "Runs on",

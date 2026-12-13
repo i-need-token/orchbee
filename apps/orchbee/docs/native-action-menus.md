@@ -181,7 +181,7 @@ notice, without falling back or creating a replacement. Profile choices in an em
 slot require selecting or creating a Workspace first. Esc and the existing parent-return, scrolling,
 narrow-layout and draw-authority rules apply unchanged. The local adapter matches Desktop's
 saved-profile semantics; command catalog IDs and CLI `--profile` retain their separate existing
-catalog authority. Close Workspace…, Remove Worktree…, Close panel… and Tab Close intents declare
+catalog authority. Close Workspace…, Close and Remove Worktree…, Close panel… and Tab Close intents declare
 `ActionTone::Destructive`; the shared metadata and action/row controls resolve that label through
 `accent-destructive`. The Tab Close confirmation uses the same intent tone. Cancel, metadata edits,
 Project Ungroup, Tab group Ungroup and color choices remain ordinary; a red palette choice is a
@@ -440,8 +440,8 @@ outcome from read-only machine observations.
 
 Project menus expose New Workspace, Worktrees and Rename Project, then a separated Ungroup, shown as Rename and Ungroup.
 The New Workspace submenu uses the same choices as the exact Project's sidebar `+` button: New Workspace,
-Choose directory for new Workspace…, and the Project's folders; the `+` button, which has no Project menu beside it, also lists Worktrees ▸ after Choose directory for new Workspace…. The Project's folders are its Workspaces' current directories in sidebar order, one row per directory spelling on each machine, each named by its folder name, or by its full path where folder names on one machine repeat, and followed by its machine's [mark](machines.md#machine-marks) where that is not this computer; choosing one creates a Workspace there in the Project, on that machine. The submenu heads them Folders. Both creation entries
-use the same composition and availability rules, including empty and noncurrent Projects. A Project's Worktrees ▸, from its menu or its `+`, opens the Worktrees submenu below for the repository of its first Workspace, listing every discovered non-bare checkout, and the sidebar's own `+` offers the same for the current Workspace's repository. Directory
+Choose directory for new Workspace…, and the Project's folders; the `+` button, which has no Project menu beside it, also lists Worktrees ▸ after Choose directory for new Workspace…. The Project's folders are its Workspaces' current directories in sidebar order, one row per directory spelling on each machine, each named by its folder name, or by its full path where folder names on one machine repeat, and followed by its machine's [mark](machines.md#machine-marks) where that is not this computer; choosing one creates a Workspace there in the Project, on that machine. The submenu and the `+` button head them New Workspace in folder, which says what a choice does. Both creation entries
+use the same composition and availability rules, including empty and noncurrent Projects. A Project's Worktrees ▸, from its menu or its `+`, opens the Worktrees submenu below for the repository of its first Workspace, listing the discovered non-bare checkouts no Workspace stands in, and the sidebar's own `+` offers the same for the current Workspace's repository. Directory
 entry runs the existing setup workflow; default creation runs the Project quick path. The submenu
 stays a submenu even when only one choice is enabled. Rename
 and Ungroup also target the drawn Project without entering a child. Ungroup removes only
@@ -458,8 +458,10 @@ Setup retains the current source and focus, checks the original menu deadline at
 bounded preparation without timing optional human editing.
 
 Workspace menus lead with Start Agent ▸ while an Agent can start, then contain Move to Project ▸,
-Change machine ▸ where the TUI reaches saved machines, Rename Workspace (shown as Rename), a
-separated Worktree section and a separated close section. Start Agent ▸ lists the new-Tab menu's
+Change machine ▸ where the TUI reaches saved machines, Rename Workspace (shown as Rename),
+Worktrees ▸ and a separated close section: Close Workspace… (shown as Close) and, where the Workspace directory is a
+linked non-bare checkout, a destructive Close and Remove Worktree…, the one Remove entry, which asks
+first and then closes the Workspace and deletes its checkout. Start Agent ▸ lists the new-Tab menu's
 Agents, fixed when the menu opens; a row starts that Agent in a new Tab of the addressed Workspace,
 which it selects first when another Workspace is current. The row is absent while no Agent is found.
 Where the addressed Workspace's new Tabs open on another machine than this computer, Start Agent ▸
@@ -468,10 +470,11 @@ this computer's; the [machines](machines.md) document owns the rule.
 Worktrees ▸
 opens the Worktrees submenu, which a search field leads, as Start Agent ▸ does: typing filters its
 rows by name. It holds New Worktree…, which opens the New Worktree form with its defaults for the
-sidebar Create route and creates only on that form's Create, then the discovered non-bare checkouts
-other than the Workspace's own, each named by its branch, else its path, which open the chosen one
-through the sidebar Open route, and, where the Workspace directory is a linked non-bare checkout, a
-separated destructive Remove Worktree….
+sidebar Create route and creates only on that form's Create, then, under the heading Open existing
+Worktree, the discovered non-bare checkouts no Workspace stands in, each named by its branch, else its
+path, which open the chosen one through the sidebar Open route. A checkout where a Workspace stands,
+the Workspace's own included, is left out, since opening it would only enter that Workspace; the
+Server's query names the Workspaces standing in each checkout.
 Its rows act on the addressed Workspace without selecting it; their source and grouping follow
 [native-worktrees.md](native-worktrees.md), so an ungrouped Workspace and the Worktree it adds land in
 one new Project. Move to Project ▸ lists the other Projects in canonical order, then a
@@ -510,9 +513,9 @@ they change only if the answer differs. Any other move, or a failed answer, remo
 move, because it holds its old facts until its own read arrives. A row chosen meanwhile waits for the
 new answer, bounded by discovery's 10 s deadline, and runs only against it; an answer that no longer offers
 the row, or a move out of the checkout, closes the menu with the localized unavailable notice.
-Success enables them, lists the discovered paths in the Worktrees submenus and, when the
-Workspace directory is a linked non-bare checkout, ends the Workspace's with a destructive Remove
-Worktree…. Git-only rows follow the current discovery result; unrelated actions preserve their identities. Completion changes availability
+Success enables them, lists the openable paths in the Worktrees submenus and, when the
+Workspace directory is a linked non-bare checkout, ends the Workspace menu with a destructive Close
+and Remove Worktree… under Close Workspace…. Git-only rows follow the current discovery result; unrelated actions preserve their identities. Completion changes availability
 under a fresh menu token and requires repaint; it never changes the candidate or the selected
 action's identity, and a click held on a row it leaves enabled in place completes on release.
 

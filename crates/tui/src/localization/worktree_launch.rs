@@ -107,8 +107,10 @@ impl Locale {
     }
     pub(crate) fn worktree_branch_help(self) -> &'static str {
         match self {
-            Self::EnUs => "Leave blank for a generated name.",
-            Self::ZhCn => "留空则自动生成名称。",
+            Self::EnUs => {
+                "Enter an existing branch to check it out, or leave blank for a generated name."
+            }
+            Self::ZhCn => "填已有分支会直接检出；留空则自动生成名称。",
         }
     }
     pub(crate) fn worktree_field_error(
