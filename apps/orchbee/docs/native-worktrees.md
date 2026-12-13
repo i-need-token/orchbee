@@ -89,7 +89,7 @@ field. Editable fields and their Open/Create button share the keyboard owner. Ch
 
 ## Safe removal
 
-A Workspace's row menu appends **Remove Worktree…** after Close Workspace… when the
+A Workspace's Worktrees ▸ submenu ends with **Remove Worktree…** when the
 read-only listing proves that Workspace's exact primary directory is an associated linked,
 non-bare checkout on the same Worker. Project and creation menus do not infer a removal target.
 That directory proof compares spellings without touching the filesystem under
@@ -237,8 +237,8 @@ keep a success only while its checkout contains the new directory, and otherwise
 Git answers. A row chosen meanwhile waits for the new answer and runs only against it. A later menu
 starts from the last success for the same source under the same rule, or omits the Worktree rows
 after Git refused that exact directory, and a sidebar row that already shows a branch for the
-directory it stands in opens its menu with New Worktree… enabled, under the same wait for the first
-answer. A launch form already open reports the source change at Start. Sidebar preparation uses the
+directory it stands in opens its menu with Worktrees ▸ and its New Worktree… enabled, under the same
+wait for the first answer. A launch form already open reports the source change at Start. Sidebar preparation uses the
 existing background Worktree lane's own authenticated Session: it reads the Server's answer after a
 scope snapshot and checks the scope again after Git. It attaches no Viewer and never borrows the
 interactive Viewer or its controller. Every failure path retires that auxiliary Session within the

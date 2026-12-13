@@ -1890,7 +1890,6 @@ function projectWorkbenchNavigationMessages(
 		projectMenuRename: intl.formatMessage(workbenchMessages.projectMenuRename),
 		projectOptions: intl.formatMessage(workbenchMessages.projectOptions),
 		projectRenameTitle: intl.formatMessage(workbenchMessages.projectRenameTitle),
-		projectWorktrees: intl.formatMessage(workbenchMessages.projectWorktrees),
 		recents: intl.formatMessage(workbenchMessages.recents),
 		workspaceMenuClose: intl.formatMessage(workbenchMessages.workspaceMenuClose),
 		workspaceMenuNewProject: intl.formatMessage(workbenchMessages.workspaceMenuNewProject),

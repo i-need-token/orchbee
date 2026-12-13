@@ -4,7 +4,6 @@ import type {
 	WorkbenchActionMenuEntry,
 } from '../../../../../types/workbench-action-menu';
 import type { WorkbenchMachineMarks } from '../../../../../types/workbench-other-machines';
-import type { ProjectWorktreeRows } from '../../../hooks/useWorkspaceWorktrees';
 import type {
 	WorkbenchProjectNavigationMessages,
 	WorkbenchSidebarWorkspaceCreation,
@@ -16,7 +15,6 @@ interface ProjectNewWorkspaceMenuOptions {
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly messages: WorkbenchProjectNavigationMessages;
 	readonly project: WorkbenchProject;
-	readonly worktrees: ProjectWorktreeRows;
 }
 
 /** Folder names may differ only in ASCII case on hosts that ignore it, as the TUI compares them. */
@@ -34,16 +32,14 @@ function folderName(path: string): string {
 
 /**
  * A Project's New Workspace submenu, as the TUI composes it: New Workspace, the directory choice,
- * New Worktree from the repository of the Project's first Workspace, a Folders group with the
- * Project's folders, where its Workspaces stand, one row for each machine a folder is on, and a Git
- * Worktrees group once Git answers.
+ * and a Folders group with the Project's folders, where its Workspaces stand, one row for each
+ * machine a folder is on. The Project's Worktrees ▸ stands beside it.
  */
 export function projectNewWorkspaceMenu({
 	createWorkspace,
 	machineMarks,
 	messages,
 	project,
-	worktrees,
 }: ProjectNewWorkspaceMenuOptions): WorkbenchActionMenuEntry {
 	const names = project.folders.map(({ path }) => asciiLowerCase(folderName(path)));
 	const folderRows = project.folders.map(
@@ -72,7 +68,7 @@ export function projectNewWorkspaceMenu({
 			};
 		},
 	);
-	const leadingRows: WorkbenchActionMenuCommand[] = [
+	const leadingRows: readonly WorkbenchActionMenuCommand[] = [
 		{
 			icon: 'add',
 			id: 'project-workspace',
@@ -88,12 +84,10 @@ export function projectNewWorkspaceMenu({
 			onSelect: () => createWorkspace({ projectId: project.id, selectDirectory: true }),
 		},
 	];
-	if (worktrees.create !== null) leadingRows.push(worktrees.create);
 	return {
 		groups: [
 			{ commands: leadingRows, id: 'project-create' },
 			{ commands: folderRows, id: 'project-folders', label: messages.projectFolders },
-			{ commands: worktrees.checkouts, id: 'project-worktrees', label: messages.projectWorktrees },
 		].filter((group) => group.commands.length > 0),
 		icon: 'add',
 		id: 'create-workspace',

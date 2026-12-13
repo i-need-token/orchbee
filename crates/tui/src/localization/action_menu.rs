@@ -5,7 +5,6 @@ use std::borrow::Cow;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MenuHeading {
     Folders,
-    Worktrees,
     /// The new-Tab menu's Agents, after its shells.
     Agents,
     /// The machines a Change machine lists: where a Workspace runs, or where a terminal runs.
@@ -69,7 +68,6 @@ pub enum MenuUnavailable {
     WorktreeChecking,
     WorktreeUnavailable,
     NotGitRepository,
-    NoOtherWorktrees,
     NoSelection,
     /// A key row's key works only in keyboard copy mode.
     KeyInCopyMode,
@@ -242,8 +240,6 @@ impl Locale {
         Cow::Borrowed(match (self, heading) {
             (Self::EnUs, MenuHeading::Folders) => "Folders",
             (Self::ZhCn, MenuHeading::Folders) => "文件夹",
-            (Self::EnUs, MenuHeading::Worktrees) => "Git Worktrees",
-            (Self::ZhCn, MenuHeading::Worktrees) => "Git 工作树",
             (Self::EnUs, MenuHeading::Agents) => "Agents",
             (Self::ZhCn, MenuHeading::Agents) => "智能体",
             (Self::EnUs, MenuHeading::RunsOn) => "Runs on",

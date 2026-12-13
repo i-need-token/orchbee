@@ -212,7 +212,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		"Couldn't check the selected folder.",
 	'workbench.projects.groups.folders': 'Folders',
-	'workbench.projects.groups.worktrees': 'Git Worktrees',
 	'workbench.resource.actions.cancel': 'Cancel',
 	'workbench.resource.actions.close': 'Close',
 	'workbench.resource.actions.create': 'Create',
@@ -532,6 +531,9 @@ export const enUSWorkbenchMessages = {
 		'Enter the full absolute path to the new folder (up to 4096 bytes).',
 	'workbench.worktrees.form.tooLong': 'Use at most 1024 bytes.',
 	'workbench.worktrees.open': 'Open Worktree',
+	'workbench.worktrees.menu': 'Worktrees',
+	'workbench.worktrees.search': 'Search Worktrees',
+	'workbench.worktrees.noMatch': 'No matching Worktrees',
 	'workbench.worktrees.remove': 'Remove Worktree…',
 	'workbench.worktrees.reading': 'Reading repository…',
 	'workbench.worktrees.noOtherCheckouts': 'No other checkouts',

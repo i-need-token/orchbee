@@ -81,43 +81,19 @@ fn open_creation(ui: &mut WorkbenchClientUi) -> Vec<MenuAction> {
 }
 
 #[test]
-fn project_creation_submenu_and_button_share_choices_before_and_after_discovery() {
-    let (mut ui, _, _, _) = context_selection::ready(false);
-    let target = project_target(&ui);
-    assert!(ui.open_action_menu(target, None, false));
-    let SidebarWorktreeTarget::Project(project) =
-        ui.menus.discovery().unwrap().source().target.clone()
-    else {
-        unreachable!()
-    };
-    let submenu = MenuTarget::WorkspaceCreation(project.clone());
-    let button = MenuTarget::Create(Some(project));
-    for discovered in [false, true] {
-        if discovered {
-            let discovery = ready_discovery(&ui);
-            ui.menus.mark_discovery_querying();
-            let id = ui.menus.discovery().unwrap().id();
-            ui.settle_sidebar_worktrees(id, Ok(Box::new(discovery)));
-        }
-        let submenu_rows = actions(&submenu, Vec::new(), ui.menus.discovery(), &[], |_| true);
-        let button_rows = actions(&button, Vec::new(), ui.menus.discovery(), &[], |_| true);
-        assert_eq!(submenu_rows, button_rows);
-        assert!(submenu_rows.contains(&MenuAction::QuickWorkspace));
-        assert!(submenu_rows.contains(&MenuAction::WorkspaceAtDirectory));
-    }
-}
-
-#[test]
-fn discovery_appends_checkouts_to_new_workspace_and_requires_a_fresh_draw_without_navigation() {
+fn discovery_adds_worktrees_to_the_project_menu_and_requires_a_fresh_draw_without_navigation() {
     let (mut ui, mailbox, _, _) = context_selection::ready(false);
     let original = Origin::capture(ui.state.as_ref());
     let target = project_target(&ui);
     assert!(ui.open_action_menu(target, Some((8, 5).into()), false));
-    assert_eq!(
-        ui.view().action_menu().unwrap().actions,
-        crate::action_menu::PROJECT_ACTIONS
+    assert!(
+        !ui.view()
+            .action_menu()
+            .unwrap()
+            .actions
+            .contains(&MenuAction::WorkspaceWorktrees),
+        "Git is not known yet"
     );
-    open_creation(&mut ui);
     let old = draw(&mut ui);
     ui.menus.mark_discovery_querying();
     let id = ui.menus.discovery().unwrap().id();
@@ -128,9 +104,7 @@ fn discovery_appends_checkouts_to_new_workspace_and_requires_a_fresh_draw_withou
         let menu = view.action_menu().unwrap();
         assert_ne!(menu.token, old);
         assert!(menu.candidate_hidden, "discovery does not choose a row");
-        assert!(menu.actions.contains(&MenuAction::OpenWorktreeAt(
-            WorkbenchDirectoryPath::parse("C:/trees/猫").unwrap()
-        )));
+        assert_eq!(menu.actions, crate::action_menu::PROJECT_ACTIONS);
         menu.source.clone()
     };
     ui.activate_action_menu_row(&source, old, 0);
@@ -295,7 +269,7 @@ fn cancelled_or_replaced_episode_cannot_reopen_or_populate_a_new_menu() {
 }
 
 #[test]
-fn creation_menu_has_no_orphan_worktree_separator_when_the_checkout_list_is_empty() {
+fn creation_menus_have_no_orphan_worktree_separator_when_the_checkout_list_is_empty() {
     let (mut ui, _, _, _) = context_selection::ready(false);
     let target = project_target(&ui);
     assert!(ui.open_action_menu(target, None, false));
@@ -315,18 +289,33 @@ fn creation_menu_has_no_orphan_worktree_separator_when_the_checkout_list_is_empt
     else {
         unreachable!()
     };
-    let entry = MenuTarget::Create(Some(project));
-    let composed = actions(&entry, Vec::new(), ui.menus.discovery(), &[], |_| true);
-    assert_eq!(
-        composed,
-        vec![MenuAction::QuickWorkspace, MenuAction::WorkspaceAtDirectory]
-    );
-    let mut model = ActionMenu::default();
-    assert!(model.open_for(entry, String::new(), composed, None));
-    let view = model.view().unwrap();
-    assert!(!view.result_separator_before(view.result_actions, 0));
-    assert!(!view.result_separator_before(view.result_actions, 1));
-    assert_eq!(view.result_row_height(view.result_actions, 0, 1), 1);
+    for (entry, rows) in [
+        (
+            MenuTarget::Create(Some(project.clone())),
+            vec![
+                MenuAction::QuickWorkspace,
+                MenuAction::WorkspaceAtDirectory,
+                MenuAction::WorkspaceWorktrees,
+            ],
+        ),
+        (
+            MenuTarget::CreationWorktrees(Some(project)),
+            vec![MenuAction::NewWorktree],
+        ),
+    ] {
+        let composed = actions(&entry, Vec::new(), ui.menus.discovery(), &[], |_| true);
+        assert_eq!(composed, rows);
+        let mut model = ActionMenu::default();
+        assert!(model.open_for(entry, String::new(), composed, None));
+        let view = model.view().unwrap();
+        for position in 0..rows.len() {
+            assert!(!view.result_separator_before(view.result_actions, position));
+            assert_eq!(
+                view.result_row_height(view.result_actions, position, position + 1),
+                1
+            );
+        }
+    }
 }
 
 #[test]
@@ -349,16 +338,15 @@ fn exact_linked_workspace_menu_opens_removal_confirmation_without_selecting_or_c
     ui.menus.mark_discovery_querying();
     let id = ui.menus.discovery().unwrap().id();
     ui.settle_sidebar_worktrees(id, Ok(Box::new(discovery)));
+    open_worktrees(&mut ui);
     let token = draw(&mut ui);
     let (source, index) = {
         let view = ui.view();
         let menu = view.action_menu().unwrap();
         let index = menu.actions.len() - 1;
         assert_eq!(menu.actions[index], MenuAction::RemoveWorktree);
-        assert_eq!(menu.actions[index - 1], MenuAction::DeleteWorkspace);
-        // Close and removal share the trailing section.
-        assert!(menu.result_separator_before(menu.result_actions, index - 1));
-        assert!(!menu.result_separator_before(menu.result_actions, index));
+        // The destructive row stands apart at the end of the submenu.
+        assert!(menu.result_separator_before(menu.result_actions, index));
         (menu.source.clone(), index)
     };
     ui.activate_action_menu_row(&source, token, index);
@@ -411,6 +399,27 @@ fn choose(ui: &mut WorkbenchClientUi, action: &MenuAction) {
     let source = ui.view().action_menu().unwrap().source.clone();
     let index = row(ui, action);
     ui.activate_action_menu_row(&source, token, index);
+}
+
+/// Opens Worktrees ▸ from the open Workspace menu.
+fn open_worktrees(ui: &mut WorkbenchClientUi) {
+    choose(ui, &MenuAction::WorkspaceWorktrees);
+    assert!(ui.take_action_menu_action(false).is_none(), "a submenu");
+    assert!(matches!(
+        ui.view().action_menu().unwrap().source,
+        MenuTarget::WorkspaceWorktrees(_)
+    ));
+}
+
+/// The checkouts the open Worktrees submenu lists.
+fn listed_checkouts(ui: &WorkbenchClientUi) -> usize {
+    ui.view()
+        .action_menu()
+        .unwrap()
+        .actions
+        .iter()
+        .filter(|action| matches!(action, MenuAction::OpenWorktreeAt(_)))
+        .count()
 }
 
 fn closed_ungrouped_git_workspace() -> (
@@ -545,8 +554,7 @@ fn unavailable(
 
 #[test]
 fn a_move_within_the_answered_checkout_keeps_the_worktree_rows_and_any_other_drops_them() {
-    use crate::action_menu::MenuUnavailable;
-    let rows = [MenuAction::NewWorktree, MenuAction::WorkspaceWorktrees];
+    let rows = [MenuAction::WorkspaceWorktrees];
     let (mut ui, _, _) = ungrouped_git_workspace();
     let discovery = workspace_discovery(&ui);
     settle(&mut ui, Ok(Box::new(discovery)));
@@ -566,15 +574,11 @@ fn a_move_within_the_answered_checkout_keeps_the_worktree_rows_and_any_other_dro
     }
     assert_eq!(ui.view().action_menu().unwrap().token, token);
 
-    // A different answer changes the rows once, with the read.
+    // A different answer leaves Worktrees ▸, which New Worktree… keeps worth opening.
     first_terminal_moves(&mut ui, &label, "C:/first-repository/other");
     let fewer = answer_where_it_stands(&ui, 1);
     settle(&mut ui, Ok(Box::new(fewer)));
-    assert_eq!(unavailable(&ui, &MenuAction::NewWorktree), None);
-    assert_eq!(
-        unavailable(&ui, &MenuAction::WorkspaceWorktrees),
-        Some(MenuUnavailable::NoOtherWorktrees)
-    );
+    assert_eq!(unavailable(&ui, &MenuAction::WorkspaceWorktrees), None);
 
     // A path that only starts like the checkout's, or climbs out of it, stands elsewhere.
     for elsewhere in ["C:/first-repository-two", "C:/first-repository/../plain"] {
@@ -584,7 +588,7 @@ fn a_move_within_the_answered_checkout_keeps_the_worktree_rows_and_any_other_dro
     }
     // The shell's own spelling of a directory in the checkout stands in it.
     first_terminal_moves(&mut ui, &label, "c:\\First-Repository\\sub");
-    assert_eq!(unavailable(&ui, &MenuAction::NewWorktree), None);
+    assert_eq!(unavailable(&ui, &MenuAction::WorkspaceWorktrees), None);
     let answer = answer_where_it_stands(&ui, 2);
     settle(&mut ui, Ok(Box::new(answer)));
 
@@ -605,11 +609,10 @@ fn a_move_within_the_answered_checkout_keeps_the_worktree_rows_and_any_other_dro
     }
 }
 
-/// Open Worktree ▸ depends on the checkout list, so a menu starts it from the last list Git gave
-/// for the same Workspace in the same checkout, and from nothing else.
+/// Worktrees ▸ lists the checkouts, so its submenu starts from the last list Git gave for the same
+/// Workspace in the same checkout, and from nothing else.
 #[test]
-fn open_worktree_starts_from_the_last_list_for_the_same_checkout() {
-    use crate::action_menu::MenuUnavailable;
+fn the_worktrees_submenu_starts_from_the_last_list_for_the_same_checkout() {
     let (mut ui, _, _, target) = closed_ungrouped_git_workspace();
     let open = |ui: &mut WorkbenchClientUi| {
         ui.observe_sidebar_git(Some(
@@ -629,26 +632,26 @@ fn open_worktree_starts_from_the_last_list_for_the_same_checkout() {
     open(&mut ui);
     let label = ui.view().action_menu().unwrap().title.to_owned();
 
-    // The only checkout: every later menu says so from its first paint.
+    // The only checkout: every later submenu lists no other from its first paint.
     let mut only = workspace_discovery(&ui);
     only.discovery.entries.truncate(1);
     settle(&mut ui, Ok(Box::new(only)));
     close(&mut ui);
     open(&mut ui);
-    assert_eq!(worktrees(&ui), Some(MenuUnavailable::NoOtherWorktrees));
+    assert_eq!(worktrees(&ui), None);
+    open_worktrees(&mut ui);
+    assert_eq!(listed_checkouts(&ui), 0);
+    close(&mut ui);
 
-    // A linked checkout: the next menu offers the list at once.
+    // A linked checkout: the next submenu lists it at once.
+    open(&mut ui);
     let answer = workspace_discovery(&ui);
     settle(&mut ui, Ok(Box::new(answer)));
     close(&mut ui);
     open(&mut ui);
     assert_eq!(worktrees(&ui), None);
-    choose(&mut ui, &MenuAction::WorkspaceWorktrees);
-    assert!(ui.take_action_menu_action(false).is_none());
-    assert!(matches!(
-        ui.view().action_menu().unwrap().source,
-        MenuTarget::WorkspaceWorktrees(_)
-    ));
+    open_worktrees(&mut ui);
+    assert_eq!(listed_checkouts(&ui), 1);
     close(&mut ui);
 
     // Nothing is kept for a checkout the Workspace left, or after Git stopped answering there.
@@ -661,17 +664,21 @@ fn open_worktree_starts_from_the_last_list_for_the_same_checkout() {
     assert_eq!(worktrees(&ui), None);
     settle(&mut ui, Err(WorktreeNotice::ListingUnavailable));
     assert!(
-        [MenuAction::NewWorktree, MenuAction::WorkspaceWorktrees]
-            .iter()
-            .all(|row| !ui.view().action_menu().unwrap().actions.contains(row)),
+        !ui.view()
+            .action_menu()
+            .unwrap()
+            .actions
+            .contains(&MenuAction::WorkspaceWorktrees),
         "a failed discovery must revoke previously known Git rows"
     );
     close(&mut ui);
     open(&mut ui);
     assert!(
-        [MenuAction::NewWorktree, MenuAction::WorkspaceWorktrees]
-            .iter()
-            .all(|row| !ui.view().action_menu().unwrap().actions.contains(row))
+        !ui.view()
+            .action_menu()
+            .unwrap()
+            .actions
+            .contains(&MenuAction::WorkspaceWorktrees)
     );
 }
 
@@ -688,12 +695,14 @@ fn unknown_or_failed_workspace_has_no_git_actions_from_its_first_menu_paint() {
         first_terminal_moves(&mut ui, "plain", "C:/plain");
         assert!(ui.open_action_menu(target.clone(), None, false));
         let hidden = |ui: &WorkbenchClientUi| {
-            for action in [MenuAction::NewWorktree, MenuAction::WorkspaceWorktrees] {
-                assert!(
-                    !ui.view().action_menu().unwrap().actions.contains(&action),
-                    "unknown or failed repository status must not advertise {action:?}"
-                );
-            }
+            assert!(
+                !ui.view()
+                    .action_menu()
+                    .unwrap()
+                    .actions
+                    .contains(&MenuAction::WorkspaceWorktrees),
+                "unknown or failed repository status must not advertise Worktrees ▸"
+            );
         };
         hidden(&ui);
         settle(&mut ui, Err(failure));
@@ -728,7 +737,7 @@ fn transient_failure_is_asked_again_when_the_creation_submenu_reopens() {
 
 #[test]
 fn non_git_discovery_removes_worktree_actions_and_a_new_repository_restores_them() {
-    let rows = [MenuAction::NewWorktree, MenuAction::WorkspaceWorktrees];
+    let rows = [MenuAction::WorkspaceWorktrees];
     let (mut ui, _, _, target) = closed_ungrouped_git_workspace();
     assert!(ui.open_action_menu(target.clone(), None, false));
     draw(&mut ui);
@@ -768,8 +777,7 @@ fn a_chosen_row_never_acts_on_what_git_said_about_another_directory() {
         let (mut ui, _, _) = ungrouped_git_workspace();
         let discovery = workspace_discovery(&ui);
         settle(&mut ui, Ok(Box::new(discovery)));
-        choose(&mut ui, &MenuAction::WorkspaceWorktrees);
-        assert!(ui.take_action_menu_action(false).is_none(), "a submenu");
+        open_worktrees(&mut ui);
         ui
     };
     let linked = MenuAction::OpenWorktreeAt(WorkbenchDirectoryPath::parse("C:/trees/猫").unwrap());
@@ -777,6 +785,7 @@ fn a_chosen_row_never_acts_on_what_git_said_about_another_directory() {
     // Chosen on what the sidebar showed, then the Workspace leaves before Git answers.
     let mut ui = opened_on_sidebar_git(SIDEBAR_DIRECTORY);
     let label = ui.view().action_menu().unwrap().title.to_owned();
+    open_worktrees(&mut ui);
     choose(&mut ui, &MenuAction::NewWorktree);
     assert!(ui.take_action_menu_action(false).is_none());
     assert!(ui.action_menu_active(), "it waits for the answer");
@@ -813,11 +822,9 @@ fn a_row_chosen_during_the_read_waits_for_the_answer_and_acts_on_it() {
     let (mut ui, _, _) = ungrouped_git_workspace();
     let discovery = workspace_discovery(&ui);
     settle(&mut ui, Ok(Box::new(discovery)));
+    open_worktrees(&mut ui);
     first_terminal_moves(&mut ui, "sub", "C:/first-repository/sub");
-    let token = draw(&mut ui);
-    let source = ui.view().action_menu().unwrap().source.clone();
-    let index = row(&ui, &MenuAction::NewWorktree);
-    ui.activate_action_menu_row(&source, token, index);
+    choose(&mut ui, &MenuAction::NewWorktree);
     assert!(ui.take_action_menu_action(false).is_none());
     assert!(ui.action_menu_active(), "it waits for the answer");
     assert!(ui.worktrees.launcher.view().is_none());
@@ -854,11 +861,7 @@ fn a_chosen_checkout_the_new_answer_no_longer_lists_is_reported() {
     let (mut ui, _, _) = ungrouped_git_workspace();
     let discovery = workspace_discovery(&ui);
     settle(&mut ui, Ok(Box::new(discovery)));
-    let token = draw(&mut ui);
-    let source = ui.view().action_menu().unwrap().source.clone();
-    let index = row(&ui, &MenuAction::WorkspaceWorktrees);
-    ui.activate_action_menu_row(&source, token, index);
-    assert!(ui.take_action_menu_action(false).is_none(), "a submenu");
+    open_worktrees(&mut ui);
 
     first_terminal_moves(&mut ui, "sub", "C:/first-repository/sub");
     let token = draw(&mut ui);
@@ -886,20 +889,24 @@ const SIDEBAR_DIRECTORY: &str = "C:/first-repository";
 
 #[test]
 fn new_worktree_starts_enabled_where_the_sidebar_shows_a_branch_and_waits_when_chosen() {
-    use crate::action_menu::MenuUnavailable;
-    let rows = [MenuAction::NewWorktree, MenuAction::WorkspaceWorktrees];
-
-    // Git facts prove New Worktree…, and Open Worktree ▸ waits for the checkouts it lists.
+    // Git facts prove Worktrees ▸ and New Worktree…; the checkouts wait for Git's list.
     let mut ui = opened_on_sidebar_git(SIDEBAR_DIRECTORY);
+    assert_eq!(unavailable(&ui, &MenuAction::WorkspaceWorktrees), None);
+    open_worktrees(&mut ui);
     assert_eq!(unavailable(&ui, &MenuAction::NewWorktree), None);
+    assert_eq!(listed_checkouts(&ui), 0);
 
     let answer = workspace_discovery(&ui);
     settle(&mut ui, Ok(Box::new(answer.clone())));
-    for action in &rows {
-        assert_eq!(unavailable(&ui, action), None, "{action:?} after the read");
-    }
+    assert_eq!(unavailable(&ui, &MenuAction::NewWorktree), None);
+    assert_eq!(
+        listed_checkouts(&ui),
+        1,
+        "the list arrives in the open submenu"
+    );
 
     let mut ui = opened_on_sidebar_git(SIDEBAR_DIRECTORY);
+    open_worktrees(&mut ui);
     choose(&mut ui, &MenuAction::NewWorktree);
     assert!(ui.take_action_menu_action(false).is_none());
     assert!(ui.action_menu_active(), "it waits");
@@ -913,6 +920,7 @@ fn new_worktree_starts_enabled_where_the_sidebar_shows_a_branch_and_waits_when_c
     let mut only = answer;
     only.discovery.entries.truncate(1);
     let mut ui = opened_on_sidebar_git(SIDEBAR_DIRECTORY);
+    open_worktrees(&mut ui);
     choose(&mut ui, &MenuAction::NewWorktree);
     assert!(ui.take_action_menu_action(false).is_none());
     settle(&mut ui, Err(WorktreeNotice::ListingUnavailable));
@@ -926,11 +934,7 @@ fn new_worktree_starts_enabled_where_the_sidebar_shows_a_branch_and_waits_when_c
     // An answer that differs changes the rows it concerns, and the rows it leaves stay.
     let mut ui = opened_on_sidebar_git(SIDEBAR_DIRECTORY);
     settle(&mut ui, Ok(Box::new(only)));
-    assert_eq!(unavailable(&ui, &MenuAction::NewWorktree), None);
-    assert_eq!(
-        unavailable(&ui, &MenuAction::WorkspaceWorktrees),
-        Some(MenuUnavailable::NoOtherWorktrees)
-    );
+    assert_eq!(unavailable(&ui, &MenuAction::WorkspaceWorktrees), None);
     let mut ui = opened_on_sidebar_git(SIDEBAR_DIRECTORY);
     settle(&mut ui, Err(WorktreeNotice::ListingUnavailable));
 
@@ -939,7 +943,7 @@ fn new_worktree_starts_enabled_where_the_sidebar_shows_a_branch_and_waits_when_c
     let mut ui = opened_on_sidebar_git(SIDEBAR_DIRECTORY);
     let label = ui.view().action_menu().unwrap().title.to_owned();
     first_terminal_moves(&mut ui, &label, "C:/first-repository/sub");
-    assert_eq!(unavailable(&ui, &MenuAction::NewWorktree), None);
+    assert_eq!(unavailable(&ui, &MenuAction::WorkspaceWorktrees), None);
     first_terminal_moves(&mut ui, &label, "C:/plain");
 }
 
@@ -1011,11 +1015,7 @@ fn the_menu_heading_follows_the_workspace_name_beside_an_open_submenu() {
 
     let answer = answer_where_it_stands(&ui, 2);
     settle(&mut ui, Ok(Box::new(answer)));
-    let token = draw(&mut ui);
-    let source = ui.view().action_menu().unwrap().source.clone();
-    let index = row(&ui, &MenuAction::WorkspaceWorktrees);
-    ui.activate_action_menu_row(&source, token, index);
-    assert!(ui.take_action_menu_action(false).is_none(), "a submenu");
+    open_worktrees(&mut ui);
     first_terminal_moves(&mut ui, "deeper", "C:/first-repository/sub/deeper");
     let view = ui.view();
     assert_eq!(view.action_menu_cascade()[0].title, "deeper");
@@ -1031,11 +1031,9 @@ fn ungrouped_git_workspace_menu_creates_a_worktree_from_the_workspace_so_the_ser
     let original = Origin::capture(ui.state.as_ref());
     let discovery = workspace_discovery(&ui);
     settle(&mut ui, Ok(Box::new(discovery)));
+    open_worktrees(&mut ui);
     assert_eq!(unavailable(&ui, &MenuAction::NewWorktree), None);
-    let token = draw(&mut ui);
-    let source = ui.view().action_menu().unwrap().source.clone();
-    let index = row(&ui, &MenuAction::NewWorktree);
-    ui.activate_action_menu_row(&source, token, index);
+    choose(&mut ui, &MenuAction::NewWorktree);
     assert!(ui.take_action_menu_action(false).is_none());
     assert!(!ui.action_menu_active());
     assert_eq!(
@@ -1070,18 +1068,14 @@ fn ungrouped_git_workspace_menu_creates_a_worktree_from_the_workspace_so_the_ser
 }
 
 #[test]
-fn open_worktree_submenu_lists_the_other_checkouts_and_opens_the_chosen_one_alongside() {
+fn worktrees_submenu_lists_the_other_checkouts_and_opens_the_chosen_one_alongside() {
     use crate::workbench_state::worktree_launch::WorktreeMode;
     let (mut ui, mailbox, _) = ungrouped_git_workspace();
     let original = Origin::capture(ui.state.as_ref());
     let discovery = workspace_discovery(&ui);
     settle(&mut ui, Ok(Box::new(discovery.clone())));
     assert_eq!(unavailable(&ui, &MenuAction::WorkspaceWorktrees), None);
-    let token = draw(&mut ui);
-    let source = ui.view().action_menu().unwrap().source.clone();
-    let index = row(&ui, &MenuAction::WorkspaceWorktrees);
-    ui.activate_action_menu_row(&source, token, index);
-    assert!(ui.take_action_menu_action(false).is_none(), "a submenu");
+    open_worktrees(&mut ui);
     let linked = WorkbenchDirectoryPath::parse("C:/trees/猫").unwrap();
     {
         let view = ui.view();
@@ -1091,14 +1085,19 @@ fn open_worktree_submenu_lists_the_other_checkouts_and_opens_the_chosen_one_alon
             "the Workspace menu stays"
         );
         let menu = view.action_menu().unwrap();
-        assert!(matches!(menu.source, MenuTarget::WorkspaceWorktrees(_)));
+        assert!(menu.query.is_some(), "a search leads the list");
         // The Workspace's own checkout would only reuse it, so the list leaves it out.
-        assert_eq!(menu.actions, [MenuAction::OpenWorktreeAt(linked.clone())]);
-        assert_eq!(menu.labels[0].as_deref(), Some("same"));
+        assert_eq!(
+            menu.actions,
+            [
+                MenuAction::NewWorktree,
+                MenuAction::OpenWorktreeAt(linked.clone())
+            ]
+        );
+        assert_eq!(menu.labels[1].as_deref(), Some("same"));
+        assert!(menu.result_separator_before(menu.result_actions, 1));
     }
-    let token = draw(&mut ui);
-    let source = ui.view().action_menu().unwrap().source.clone();
-    ui.activate_action_menu_row(&source, token, 0);
+    choose(&mut ui, &MenuAction::OpenWorktreeAt(linked.clone()));
     assert!(ui.take_action_menu_action(false).is_none());
     assert!(!ui.action_menu_active());
     assert_eq!(
@@ -1131,13 +1130,14 @@ fn open_worktree_submenu_lists_the_other_checkouts_and_opens_the_chosen_one_alon
     ));
     assert!(mailbox.try_recv().unwrap().is_none());
 
-    // Without another checkout the submenu has nothing to offer.
+    // Without another checkout the submenu offers New Worktree… alone.
     let mut only = discovery;
     only.discovery.entries.truncate(1);
     let (mut ui, _, _) = ungrouped_git_workspace();
     settle(&mut ui, Ok(Box::new(only)));
+    open_worktrees(&mut ui);
     assert_eq!(
-        unavailable(&ui, &MenuAction::WorkspaceWorktrees),
-        Some(crate::action_menu::MenuUnavailable::NoOtherWorktrees)
+        ui.view().action_menu().unwrap().actions,
+        [MenuAction::NewWorktree]
     );
 }

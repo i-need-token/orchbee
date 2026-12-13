@@ -261,7 +261,7 @@ pub enum MenuAction {
     RenameProject,
     WorkspaceProjects,
     WorkspaceCreation,
-    /// A Workspace's Open Worktree submenu of its other Git Worktrees.
+    /// Worktrees ▸: a Workspace's, a Project's or a `+` menu's submenu of its Worktree rows.
     WorkspaceWorktrees,
     /// A Workspace's Change machine submenu: the machines it can run on.
     ChangeMachine,

@@ -502,7 +502,7 @@ impl MenuAction {
                 ),
             ),
             Self::WorkspaceWorktrees => declared(
-                words("Open Worktree", "打开工作树"),
+                words("Worktrees", "工作树"),
                 built_in(
                     "orchbee.native.workspace.worktree-menu.open",
                     C::Workspace,

@@ -75,12 +75,12 @@ function renderWorktrees(initial: ReadonlyMap<string, WorkbenchSidebarWorkspaceL
 			}),
 		{ initialProps: { locations: initial }, wrapper: I18nWrapper },
 	);
-	/** Whether the Workspace menu and the Project menu each show Worktree rows now. */
+	/** Whether the Workspace menu and the Project menu each show Worktrees ▸ now. */
 	const shown = () => {
-		const { menu, projectRows } = rendered.result.current;
+		const { menu, projectEntry } = rendered.result.current;
 		return {
-			project: projectRows(WORKSPACE).create !== null,
-			workspace: menu(WORKSPACE).section.length > 0,
+			project: projectEntry(WORKSPACE) !== null,
+			workspace: menu(WORKSPACE).entry !== null,
 		};
 	};
 	const read = async (result: WorkbenchWorktreeDiscoveryResult) => {
@@ -98,7 +98,7 @@ describe('useWorkspaceWorktrees', () => {
 	const hidden = { project: false, workspace: false };
 	const visible = { project: true, workspace: true };
 
-	it('never shows Worktree rows for a folder outside Git, before, during, or after its read', async () => {
+	it('never shows Worktrees ▸ for a folder outside Git, before, during, or after its read', async () => {
 		const worktrees = renderWorktrees(location({ kind: 'folder', text: 'C:\\notes' }));
 
 		expect(worktrees.shown()).toEqual(hidden);
@@ -109,7 +109,7 @@ describe('useWorkspaceWorktrees', () => {
 		await expect(worktrees.read(TIMED_OUT)).resolves.toEqual({ after: hidden, during: hidden });
 	});
 
-	it('shows the rows once Git is known there, and hides them again after a failed read', async () => {
+	it('shows Worktrees ▸ once Git is known there, and hides it again after a failed read', async () => {
 		const worktrees = renderWorktrees(location({ kind: 'folder', text: 'C:\\notes' }));
 		await worktrees.read(NOT_REPOSITORY);
 
@@ -118,7 +118,7 @@ describe('useWorkspaceWorktrees', () => {
 		expect(worktrees.shown()).toEqual(visible);
 		await expect(worktrees.read(TIMED_OUT)).resolves.toEqual({ after: hidden, during: visible });
 
-		// A detached checkout shows no branch, so only a read that finds Git shows the rows.
+		// A detached checkout shows no branch, so only a read that finds Git shows the submenu.
 		worktrees.rerender({ locations: location({ kind: 'folder', text: 'C:\\repo' }) });
 		expect(worktrees.shown()).toEqual(hidden);
 		await expect(worktrees.read(GIT)).resolves.toEqual({ after: visible, during: hidden });

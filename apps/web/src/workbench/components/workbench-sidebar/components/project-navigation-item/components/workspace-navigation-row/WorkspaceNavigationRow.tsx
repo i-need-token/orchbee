@@ -237,7 +237,7 @@ export function WorkspaceNavigationRow(
 	let lead: WorkspaceLead = 'folder';
 	if (machineMark !== null) lead = disconnected ? 'disconnected' : 'machine';
 	// A Workspace Git lists as a linked worktree stays with its repository.
-	const machineEntry = machineMenu?.submenu(startTarget, worktrees.removal.length > 0);
+	const machineEntry = machineMenu?.submenu(startTarget, worktrees.linked);
 	const menuEntries: readonly WorkbenchActionMenuEntry[] = [
 		// The File Bar's items lead in a group of their own, as VS Code's navigation group leads.
 		...(fileBarMenu === undefined
@@ -259,7 +259,7 @@ export function WorkspaceNavigationRow(
 			label: messages.workspaceMenuRename,
 			onSelect: () => showWorkspaceRename(workspace.id),
 		},
-		...worktrees.section,
+		...(worktrees.entry === null ? [] : [worktrees.entry]),
 		{ id: 'close-workspace-separator', kind: 'separator' },
 		{
 			destructive: true,
@@ -269,8 +269,6 @@ export function WorkspaceNavigationRow(
 			label: messages.workspaceMenuClose,
 			onSelect: () => deleteWorkspace(workspace.id),
 		},
-		// Discovery only ever appends this row, so no row above it moves.
-		...worktrees.removal,
 	];
 	// A press anywhere on the row selects the Workspace; its chevron and tools act on their own, and
 	// portaled menus and tooltips sit outside the row.

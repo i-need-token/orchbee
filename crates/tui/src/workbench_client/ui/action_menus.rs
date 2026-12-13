@@ -252,8 +252,8 @@ fn action_availability(
     {
         return ActionAvailability::Disabled(MenuUnavailable::WorkspaceRequired);
     }
-    // Open Worktree ▸ needs the same host effect as the global Open Worktree…, and the Agent rows
-    // and Start Agent ▸ the same as Start Agent….
+    // Worktrees ▸ needs the same host effect as the global Open Worktree…, and the Agent rows and
+    // Start Agent ▸ the same as Start Agent….
     let effect = match action {
         MenuAction::WorkspaceWorktrees => MenuAction::OpenWorktree.client_action(),
         MenuAction::StartAgentInTab(_)
@@ -834,7 +834,10 @@ impl WorkbenchClientUi {
             }
             target => target,
         };
-        let creation_only = matches!(target, MenuTarget::Create(_));
+        let creation_only = matches!(
+            target,
+            MenuTarget::Create(_) | MenuTarget::CreationWorktrees(_)
+        );
         let entry = target.clone();
         let tab_creation = matches!(target, MenuTarget::TabCreate(_));
         if let MenuTarget::ChildProfiles(ref drawn) | MenuTarget::PanelTerminals(ref drawn) = target
@@ -856,10 +859,10 @@ impl WorkbenchClientUi {
             return false;
         }
         let target = match target {
-            MenuTarget::WorkspaceCreation(project) | MenuTarget::Create(Some(project)) => {
-                MenuTarget::Project(project)
-            }
-            MenuTarget::Create(None) => MenuTarget::Global,
+            MenuTarget::WorkspaceCreation(project)
+            | MenuTarget::Create(Some(project))
+            | MenuTarget::CreationWorktrees(Some(project)) => MenuTarget::Project(project),
+            MenuTarget::Create(None) | MenuTarget::CreationWorktrees(None) => MenuTarget::Global,
             MenuTarget::TabCreate(_)
             | MenuTarget::TabProfiles(_)
             | MenuTarget::ChildProfiles(_)
@@ -1094,12 +1097,16 @@ impl WorkbenchClientUi {
             | MenuTarget::ChildProfiles(_)
             | MenuTarget::PanelTerminals(_)
             | MenuTarget::WorkspaceCreation(_)
+            | MenuTarget::CreationWorktrees(_)
             | MenuTarget::Machines(_) => {
                 return false;
             }
         };
-        if matches!(entry, MenuTarget::WorkspaceWorktrees(_)) {
-            // Discovery supplies every row of the Open Worktree submenu.
+        if matches!(
+            entry,
+            MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_)
+        ) {
+            // Discovery supplies every row of a Worktrees submenu.
             actions = Vec::new();
         }
         if matches!(entry, MenuTarget::WorkspaceAgents(_)) {
@@ -1957,6 +1964,7 @@ impl WorkbenchClientUi {
                         | MenuAction::WorkspaceAtDirectory
                         | MenuAction::DeleteProject
                         | MenuAction::WorkspaceCreation
+                        | MenuAction::WorkspaceWorktrees
                         | MenuAction::WorkspaceInFolder(_)
                         | MenuAction::NewWorktree
                         | MenuAction::OpenWorktreeAt(_)
@@ -2410,6 +2418,16 @@ impl WorkbenchClientUi {
             (Target::Workspace { location, .. }, MenuAction::WorkspaceWorktrees) => {
                 Some(MenuTarget::WorkspaceWorktrees(location.clone()))
             }
+            // A Project's menu and its `+` read the repository of its first Workspace, the
+            // sidebar's `+` the current Workspace's.
+            (Target::Project { project, .. }, MenuAction::WorkspaceWorktrees) => Some(
+                MenuTarget::CreationWorktrees(Some(project.project_id.clone())),
+            ),
+            (Target::Global, MenuAction::WorkspaceWorktrees)
+                if matches!(intent.entry(), MenuTarget::Create(None)) =>
+            {
+                Some(MenuTarget::CreationWorktrees(None))
+            }
             (Target::Workspace { location, .. }, MenuAction::ChangeMachine) => Some(
                 MenuTarget::Machines(Box::new(MenuTarget::Workspace(location.clone()))),
             ),
@@ -2459,12 +2477,6 @@ impl WorkbenchClientUi {
             }
             _ => None,
         };
-        // Open Worktree ▸ lists only what Git answered.
-        if action == MenuAction::WorkspaceWorktrees
-            && self.menus.discovery()?.recognized().is_none()
-        {
-            return None;
-        }
         if let Some(child) = child {
             self.open_child_action_menu(child, action, pointer_released);
             return None;
@@ -2595,10 +2607,7 @@ impl WorkbenchClientUi {
             MenuAction::NewWorktree | MenuAction::OpenWorktreeAt(_) | MenuAction::RemoveWorktree
         ) && matches!(
             intent.entry(),
-            MenuTarget::WorkspaceCreation(_)
-                | MenuTarget::Create(_)
-                | MenuTarget::Workspace(_)
-                | MenuTarget::WorkspaceWorktrees(_)
+            MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_)
         ) {
             // Its row may show the answer from before a `cd`. The action runs against the answer
             // about where the first terminal stands now, which later turns bring or expire.

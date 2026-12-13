@@ -1,12 +1,13 @@
 import type { ActionExecution, ActionResult } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { type MessageDescriptor, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { WorkbenchWorktreeOpening } from '../../../actions/workbench-action-ids';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
+	WorkbenchActionMenuGroup,
 } from '../../../types/workbench-action-menu';
 import type {
 	WorkbenchWorktreeDiscovery,
@@ -25,24 +26,19 @@ interface WorkspaceWorktreeState {
 }
 
 export interface WorkspaceWorktreeMenu {
-	/** The destructive command that follows Close, when the Workspace may remove its checkout. */
-	readonly removal: readonly WorkbenchActionMenuEntry[];
-	/** The separated Worktree section. */
-	readonly section: readonly WorkbenchActionMenuEntry[];
-}
-
-/** What a Project's New Workspace submenu offers from the repository of its first Workspace. */
-export interface ProjectWorktreeRows {
-	/** The Git Worktrees group: the repository's other checkouts, once Git answers. */
-	readonly checkouts: readonly WorkbenchActionMenuCommand[];
-	/** New Worktree, or null where the authority cannot reach Git. */
-	readonly create: WorkbenchActionMenuCommand | null;
+	/** Worktrees ▸, while Git is known there or a removal of the Workspace stopped. */
+	readonly entry: WorkbenchActionMenuEntry | null;
+	/** Whether the Workspace stands in a checkout it may remove, which keeps it with its repository. */
+	readonly linked: boolean;
 }
 
 export interface WorkspaceWorktreesView {
 	readonly menu: (workspaceId: string) => WorkspaceWorktreeMenu;
-	/** For a Project whose first Workspace is the one named, or for a Project with none. */
-	readonly projectRows: (sourceWorkspaceId: string | null) => ProjectWorktreeRows;
+	/**
+	 * A Project's Worktrees ▸, read from its first Workspace, the one named; null for a Project with
+	 * none or where Git is not known there.
+	 */
+	readonly projectEntry: (sourceWorkspaceId: string | null) => WorkbenchActionMenuEntry | null;
 	/** Reads the Workspace's repository again; a menu calls it each time it opens. */
 	readonly refresh: (workspaceId: string) => void;
 }
@@ -54,13 +50,19 @@ interface UseWorkspaceWorktreesOptions {
 	readonly locations: ReadonlyMap<string, WorkbenchSidebarWorkspaceLocation>;
 }
 
-const NO_MENU: WorkspaceWorktreeMenu = { removal: [], section: [] };
-const NO_PROJECT_ROWS: ProjectWorktreeRows = { checkouts: [], create: null };
+const NO_MENU: WorkspaceWorktreeMenu = { entry: null, linked: false };
+
+/** Whether `query` names a row: any part of one of its texts, without regard to case. */
+function matches(query: string, ...texts: readonly (string | null)[]): boolean {
+	const wanted = query.trim().toLocaleLowerCase();
+	return wanted === '' || texts.some((text) => text?.toLocaleLowerCase().includes(wanted) === true);
+}
 
 /**
- * The Worktree rows of Project and Workspace menus, as the TUI offers them: discovery starts when the
- * menu opens and the rows stay disabled until Git answers. Rows show only where Git is known, from
- * the row's branch or a discovery that found Git, so a Workspace outside Git never shows them. A
+ * The Worktrees ▸ submenu of Project and Workspace menus, as the TUI offers it: New Worktree…, the
+ * checkouts under a search, and for a Workspace, Remove Worktree…. Discovery starts when the menu
+ * opens and the rows stay disabled until Git answers. The submenu shows only where Git is known, from
+ * the row's branch or a discovery that found Git, so a Workspace outside Git never shows it. A
  * Project reads the repository of its first Workspace. The rows invoke Workbench Actions, which own
  * the decisions; while one runs, the rows wait for it.
  */
@@ -163,64 +165,100 @@ export function useWorkspaceWorktrees({
 		onSelect: () => openInto(() => available.create({ workspaceId })),
 	});
 
+	/**
+	 * The checkouts a query names. Until Git lists them, one disabled row says what is known, which a
+	 * query leaves in place, since it speaks for the whole list.
+	 */
 	const checkoutRows = (
 		available: WorkbenchWorktreeCommands,
 		workspaceId: string,
-		discovery: WorkbenchWorktreeDiscovery,
-	): readonly WorkbenchActionMenuCommand[] =>
-		discovery.checkouts.map((checkout, index) => ({
-			disabled: pending,
-			icon: 'git-branch',
-			id: `worktree-checkout-${index}`,
-			kind: 'command',
-			label: checkout.branch ?? checkout.path,
-			onSelect: () => openInto(() => available.open({ path: checkout.path, workspaceId })),
-		}));
+		state: WorkspaceDiscovery,
+		query: string,
+	): readonly WorkbenchActionMenuCommand[] => {
+		const status = (message: MessageDescriptor): readonly WorkbenchActionMenuCommand[] => [
+			{
+				disabled: true,
+				icon: 'git-branch',
+				id: 'worktree-status',
+				kind: 'command',
+				label: intl.formatMessage(message),
+				onSelect: () => undefined,
+			},
+		];
+		if (state.kind === 'reading') return status(workbenchMessages.worktreeReading);
+		if (state.kind === 'failed') {
+			return status(
+				state.reason === 'not-repository'
+					? workbenchMessages.worktreeNotRepository
+					: workbenchMessages.worktreeListingUnavailable,
+			);
+		}
+		const { checkouts } = state.discovery;
+		if (checkouts.length === 0) {
+			return query.trim() === '' ? status(workbenchMessages.worktreeNoOtherCheckouts) : [];
+		}
+		return checkouts.flatMap((checkout, index): WorkbenchActionMenuCommand[] =>
+			matches(query, checkout.branch, checkout.path)
+				? [
+						{
+							disabled: pending,
+							icon: 'git-branch',
+							id: `worktree-checkout-${index}`,
+							kind: 'command',
+							label: checkout.branch ?? checkout.path,
+							onSelect: () => openInto(() => available.open({ path: checkout.path, workspaceId })),
+						},
+					]
+				: [],
+		);
+	};
 
-	const projectRows = (sourceWorkspaceId: string | null): ProjectWorktreeRows => {
+	const worktreeSubmenu = (
+		groups: (query: string) => readonly WorkbenchActionMenuGroup[],
+	): WorkbenchActionMenuEntry => ({
+		emptyLabel: () => intl.formatMessage(workbenchMessages.worktreeNoMatch),
+		groups,
+		icon: 'git-branch',
+		id: 'worktrees',
+		kind: 'search-submenu',
+		label: intl.formatMessage(workbenchMessages.worktreeMenu),
+		searchLabel: intl.formatMessage(workbenchMessages.worktreeSearch),
+	});
+
+	/** The rows a query names among commands that are no checkout, by their labels. */
+	const named = (
+		rows: readonly WorkbenchActionMenuCommand[],
+		query: string,
+	): readonly WorkbenchActionMenuCommand[] => rows.filter((row) => matches(query, row.label));
+
+	const projectEntry = (sourceWorkspaceId: string | null): WorkbenchActionMenuEntry | null => {
 		// A Project without Workspaces has no source.
 		if (commands === undefined || sourceWorkspaceId === null || !rowsShown(sourceWorkspaceId)) {
-			return NO_PROJECT_ROWS;
+			return null;
 		}
 		const state = discoveryOf(sourceWorkspaceId);
 		const discovery = state.kind === 'discovered' ? state.discovery : null;
-		return {
-			checkouts: discovery === null ? [] : checkoutRows(commands, sourceWorkspaceId, discovery),
-			create: newWorktreeRow(commands, sourceWorkspaceId, discovery),
-		};
+		return worktreeSubmenu((query) => [
+			{
+				commands: named([newWorktreeRow(commands, sourceWorkspaceId, discovery)], query),
+				id: 'worktree-create',
+			},
+			{
+				commands: checkoutRows(commands, sourceWorkspaceId, state, query),
+				id: 'worktree-checkouts',
+			},
+		]);
 	};
 
 	const menu = (workspaceId: string): WorkspaceWorktreeMenu => {
 		if (commands === undefined) return NO_MENU;
 		const state = discoveryOf(workspaceId);
 		const discovery = state.kind === 'discovered' ? state.discovery : null;
-		const status = (() => {
-			if (state.kind === 'reading') return workbenchMessages.worktreeReading;
-			if (state.kind === 'failed') {
-				return state.reason === 'not-repository'
-					? workbenchMessages.worktreeNotRepository
-					: workbenchMessages.worktreeListingUnavailable;
-			}
-			return workbenchMessages.worktreeNoOtherCheckouts;
-		})();
-		const checkouts: readonly WorkbenchActionMenuCommand[] =
-			discovery === null || discovery.checkouts.length === 0
-				? [
-						{
-							disabled: true,
-							icon: 'git-branch',
-							id: 'worktree-status',
-							kind: 'command',
-							label: intl.formatMessage(status),
-							onSelect: () => undefined,
-						},
-					]
-				: checkoutRows(commands, workspaceId, discovery);
 		/**
 		 * Remove Worktree… is the one removal entry. Where a removal of this Workspace stopped, it
 		 * continues that removal, since a new one beside it is not proven safe.
 		 */
-		const removalEntries = (): readonly WorkbenchActionMenuEntry[] => {
+		const removalRows = (): readonly WorkbenchActionMenuCommand[] => {
 			const stopped = state.kind === 'reading' ? null : state.stoppedRemoval;
 			if (stopped !== null) {
 				return [
@@ -268,22 +306,26 @@ export function useWorkspaceWorktrees({
 				},
 			];
 		};
-		if (!rowsShown(workspaceId)) return { removal: removalEntries(), section: [] };
+		const removal = removalRows();
+		// A stopped removal stays reachable even where Git no longer answers there.
+		const shown = rowsShown(workspaceId);
+		if (!shown && removal.length === 0) return NO_MENU;
 		return {
-			removal: removalEntries(),
-			section: [
-				{ id: 'worktree-separator', kind: 'separator' },
-				newWorktreeRow(commands, workspaceId, discovery),
+			entry: worktreeSubmenu((query) => [
 				{
-					groups: [{ commands: checkouts, id: 'worktree-checkouts' }],
-					icon: 'git-branch',
-					id: 'open-worktree',
-					kind: 'submenu',
-					label: intl.formatMessage(workbenchMessages.worktreeOpen),
+					commands: shown ? named([newWorktreeRow(commands, workspaceId, discovery)], query) : [],
+					id: 'worktree-create',
 				},
-			],
+				{
+					commands: shown ? checkoutRows(commands, workspaceId, state, query) : [],
+					id: 'worktree-checkouts',
+				},
+				// Discovery only ever appends this row, so no row above it moves.
+				{ commands: named(removal, query), id: 'worktree-removal' },
+			]),
+			linked: removal.length > 0,
 		};
 	};
 
-	return { menu, projectRows, refresh };
+	return { menu, projectEntry, refresh };
 }

@@ -24,7 +24,7 @@ import type { SidebarDragItem } from '../../model/sidebar-drag-destination';
 import type { SidebarNavigationGroup } from '../../model/sidebarNavigationGroups';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkspaceAgentMenu } from '../../hooks/useWorkspaceAgentMenu';
-import type { ProjectWorktreeRows, WorkspaceWorktreeMenu } from '../../hooks/useWorkspaceWorktrees';
+import type { WorkspaceWorktreeMenu } from '../../hooks/useWorkspaceWorktrees';
 import type {
 	WorkbenchProjectNavigationMessages,
 	WorkbenchSidebarWorkspaceCreation,
@@ -71,7 +71,8 @@ interface ProjectNavigationItemProps {
 		| undefined;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly group: SidebarNavigationGroup;
-	readonly projectWorktreeRows: (sourceWorkspaceId: string | null) => ProjectWorktreeRows;
+	/** The Project's Worktrees ▸, read from its first Workspace, the one named. */
+	readonly projectWorktrees: (sourceWorkspaceId: string | null) => WorkbenchActionMenuEntry | null;
 	/**
 	 * Reads a Workspace's repository again. A Workspace menu calls it for its Workspace when it opens,
 	 * and a Project menu for the Project's first Workspace.
@@ -95,12 +96,19 @@ interface ProjectNavigationItemProps {
 	readonly worktreeMenu: (workspaceId: string) => WorkspaceWorktreeMenu;
 }
 
-/** The + menu: New Workspace's rows as one menu, one click shorter, its groups kept apart. */
-function flattenSubmenu(entry: WorkbenchActionMenuEntry): readonly WorkbenchActionMenuEntry[] {
+/**
+ * The Project's `+` menu: New Workspace ▸'s rows as one menu, one click shorter, its groups kept
+ * apart, and, with no Project menu beside it, Worktrees ▸ after its leading rows.
+ */
+function projectAddMenu(
+	entry: WorkbenchActionMenuEntry,
+	worktrees: WorkbenchActionMenuEntry | null,
+): readonly WorkbenchActionMenuEntry[] {
 	if (entry.kind !== 'submenu') return [entry];
 	return entry.groups.flatMap((group, index): WorkbenchActionMenuEntry[] => [
 		...(index === 0 ? [] : [{ id: `${group.id}-separator`, kind: 'separator' as const }]),
 		...group.commands,
+		...(index === 0 && worktrees !== null ? [worktrees] : []),
 	]);
 }
 
@@ -121,7 +129,7 @@ export function ProjectNavigationItem({
 	messages,
 	navigateAgent,
 	group,
-	projectWorktreeRows,
+	projectWorktrees,
 	refreshWorktrees,
 	onEntryPointerDown,
 	removeProject,
@@ -151,8 +159,9 @@ export function ProjectNavigationItem({
 	const shownWorkspaces = expanded
 		? workspaces
 		: workspaces.filter((workspace) => workspace.id === heldWorkspaceId);
-	// A Project's Worktree rows read the repository of its first Workspace, as the TUI's do.
+	// A Project's Worktrees ▸ reads the repository of its first Workspace, as the TUI's does.
 	const worktreeSourceId = workspaces[0]?.id ?? null;
+	const worktreesEntry = project === null ? null : projectWorktrees(worktreeSourceId);
 	const refreshProjectWorktrees = (open: boolean) => {
 		if (open && worktreeSourceId !== null) refreshWorktrees(worktreeSourceId);
 	};
@@ -164,13 +173,13 @@ export function ProjectNavigationItem({
 					machineMarks,
 					messages,
 					project,
-					worktrees: projectWorktreeRows(worktreeSourceId),
 				});
 	const projectMenuEntries: readonly WorkbenchActionMenuEntry[] =
 		project === null || newWorkspaceMenu === null
 			? []
 			: [
 					newWorkspaceMenu,
+					...(worktreesEntry === null ? [] : [worktreesEntry]),
 					{
 						icon: 'edit',
 						id: 'rename-project',
@@ -269,7 +278,7 @@ export function ProjectNavigationItem({
 							<Tooltip>
 								<WorkbenchSidebarDropdownMenu
 									onOpenChange={refreshProjectWorktrees}
-									entries={flattenSubmenu(newWorkspaceMenu)}
+									entries={projectAddMenu(newWorkspaceMenu, worktreesEntry)}
 									trigger={
 										<TooltipTrigger
 											render={

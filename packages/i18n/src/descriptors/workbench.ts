@@ -844,11 +844,6 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.groups.folders'],
 		description: 'Menu group for regular Project folders.',
 	},
-	projectWorktrees: {
-		id: 'workbench.projects.groups.worktrees',
-		defaultMessage: enUSWorkbenchMessages['workbench.projects.groups.worktrees'],
-		description: 'Menu group for Git worktree folders.',
-	},
 	recents: {
 		id: 'workbench.sidebar.sections.recents',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.sections.recents'],
@@ -1971,7 +1966,24 @@ export const workbenchMessages = defineMessages({
 	worktreeOpen: {
 		id: 'workbench.worktrees.open',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.open'],
-		description: "Workspace submenu listing the repository's other Git checkouts to open.",
+		description: "Action that opens one of the repository's other Git checkouts as a Workspace.",
+	},
+	worktreeMenu: {
+		id: 'workbench.worktrees.menu',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.menu'],
+		description:
+			"Project and Workspace submenu holding New Worktree…, the repository's checkouts and, for a Workspace, Remove Worktree….",
+	},
+	worktreeSearch: {
+		id: 'workbench.worktrees.search',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.search'],
+		description:
+			'Placeholder and accessible name of the search field leading the Worktrees submenu.',
+	},
+	worktreeNoMatch: {
+		id: 'workbench.worktrees.noMatch',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.noMatch'],
+		description: 'Shown in the Worktrees submenu when no row matches the search.',
 	},
 	worktreeRemove: {
 		id: 'workbench.worktrees.remove',

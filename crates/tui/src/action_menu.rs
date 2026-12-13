@@ -58,15 +58,20 @@ pub enum MenuTarget {
     },
     Workspace(crate::workbench_projection::ClientContextLocation),
     WorkspaceProjects(crate::workbench_projection::ClientContextLocation),
-    /// One Workspace's Open Worktree submenu: the Git Worktrees other than its own checkout.
+    /// One Workspace's Worktrees submenu under a search: New Worktree…, the Git Worktrees other
+    /// than its own checkout, and Remove Worktree… where its checkout may be removed.
     WorkspaceWorktrees(crate::workbench_projection::ClientContextLocation),
+    /// The Worktrees submenu of a Project's menu or `+`, or without a Project of the sidebar's
+    /// `+`, under a search: New Worktree… and every Git Worktree of the repository the entry
+    /// reads, as its creation choices did.
+    CreationWorktrees(Option<orchbee_workbench_protocol::WorkbenchProjectId>),
     /// One level's Change machine submenu: This computer and every saved machine. It holds the
     /// entry of the level it changes: a Workspace, a Tab, a Pane, an Agent row or a main terminal
     /// row.
     Machines(Box<Self>),
     /// One Workspace's Start Agent submenu: the Agents the new-Tab menu lists, starting there.
     WorkspaceAgents(crate::workbench_projection::ClientContextLocation),
-    /// One Project's New Workspace submenu: a new Worktree, its folders and its Git Worktrees.
+    /// One Project's New Workspace submenu: New Workspace, the directory choice and its folders.
     WorkspaceCreation(orchbee_workbench_protocol::WorkbenchProjectId),
     /// An object entry must still belong to the exact Session snapshot that painted it.
     Drawn {
@@ -188,17 +193,18 @@ pub(crate) const TAB_ACTIONS: &[MenuAction] = &[
     MenuAction::CloseSelectedTabs,
     MenuAction::CloseOtherTabs,
 ];
-/// The Worktree rows wait for Git discovery, which may also add Remove Worktree….
+/// Worktrees ▸ waits for Git discovery; its submenu holds every Worktree row.
 pub(crate) const WORKSPACE_ACTIONS: &[MenuAction] = &[
     MenuAction::WorkspaceProjects,
     MenuAction::ChangeMachine,
     MenuAction::RenameWorkspace,
-    MenuAction::NewWorktree,
     MenuAction::WorkspaceWorktrees,
     MenuAction::DeleteWorkspace,
 ];
+/// Worktrees ▸ waits for Git discovery of the Project's first Workspace, as the Workspace's does.
 pub(crate) const PROJECT_ACTIONS: &[MenuAction] = &[
     MenuAction::WorkspaceCreation,
+    MenuAction::WorkspaceWorktrees,
     MenuAction::RenameProject,
     MenuAction::DeleteProject,
 ];
@@ -742,11 +748,6 @@ fn heading_before(
         {
             Some(MenuHeading::Folders)
         }
-        MenuAction::OpenWorktreeAt(_)
-            if !matches!(previous, Some(MenuAction::OpenWorktreeAt(_))) =>
-        {
-            Some(MenuHeading::Worktrees)
-        }
         _ => None,
     }
 }
@@ -772,17 +773,8 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
         return true;
     }
     if matches!(source, MenuTarget::Workspace(_)) {
-        // The Worktree rows form one section; the close and removal rows form the trailing one.
-        let worktree = |action: &MenuAction| {
-            matches!(
-                action,
-                MenuAction::NewWorktree | MenuAction::WorkspaceWorktrees
-            )
-        };
-        return worktree(action) && !worktree(previous)
-            || matches!(action, MenuAction::DeleteWorkspace)
-            || matches!(action, MenuAction::RemoveWorktree)
-                && !matches!(previous, MenuAction::DeleteWorkspace);
+        // The close row forms the trailing section.
+        return matches!(action, MenuAction::DeleteWorkspace);
     }
     match action {
         MenuAction::WorkspaceInFolder(_) => !matches!(previous, MenuAction::WorkspaceInFolder(_)),
@@ -1063,6 +1055,18 @@ impl ActionMenu {
         })
     }
 
+    /// The row the candidate stands on: the one a query's pending choice names, else the selected
+    /// row of the results.
+    pub(crate) fn selected_action(&self) -> Option<MenuAction> {
+        let menu = self.menu.as_ref()?;
+        menu.pending_selected_action.clone().or_else(|| {
+            menu.result_actions
+                .get(menu.selected)
+                .and_then(|index| menu.actions.get(*index))
+                .cloned()
+        })
+    }
+
     pub(crate) fn select_action(&mut self, action: MenuAction) {
         if self.menu.as_ref().is_some_and(|menu| {
             menu.listing.is_none()
@@ -1273,7 +1277,9 @@ impl ActionMenu {
             | MenuTarget::TabCreate(_)
             | MenuTarget::TabProfiles(_)
             | MenuTarget::ChildProfiles(_)
-            | MenuTarget::WorkspaceAgents(_) => true,
+            | MenuTarget::WorkspaceAgents(_)
+            | MenuTarget::WorkspaceWorktrees(_)
+            | MenuTarget::CreationWorktrees(_) => true,
             // Past eight saved machines the list leads with its query row; This computer is the
             // one row that is no saved machine.
             MenuTarget::Machines(_) => {

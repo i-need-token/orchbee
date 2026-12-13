@@ -1,8 +1,8 @@
 //! The Worktree rows of an ungrouped Workspace's sidebar menu: the CLI, Server, Worker and Zig Host
 //! under test, a real Git repository with one linked checkout, and a TUI Client running in a
-//! terminal of a second Session, driven by pointer. Opening the linked checkout from Open Worktree
+//! terminal of a second Session, driven by pointer. Opening the linked checkout from Worktrees ▸
 //! creates the Project that holds the Workspace and the opened one, and a Worktree created from
-//! the form New Worktree… opens joins it. The same holds wherever the first terminal stands, by process cwd or by a
+//! the form its New Worktree… opens joins it. The same holds wherever the first terminal stands, by process cwd or by a
 //! directory its shell only reports, and for a checkout another Workspace already holds. A checkout
 //! belongs to the Workspace the sidebar shows there, not to the one created there.
 #![cfg(windows)]
@@ -29,7 +29,7 @@ const DISCOVERY: Duration = Duration::from_secs(15);
 const OPERATION: Duration = Duration::from_secs(60);
 const LINKED_BRANCH: &str = "feature-linked";
 const NEW_WORKTREE: &str = "New Worktree…";
-const OPEN_WORKTREE: &str = "Open Worktree ▸";
+const WORKTREES: &str = "Worktrees ▸";
 
 #[test]
 fn a_plain_workspace_first_menu_hides_git_actions_and_moves_between_new_projects() {
@@ -118,9 +118,7 @@ fn worktree_rows_of_an_ungrouped_workspace_group_it_with_every_worktree_they_add
 
     let mut known = workspace_ids(&fixture);
     open_menu(&fixture, &tui, &mut control, "source");
-    choose(&fixture, &tui, &mut control, OPEN_WORKTREE, |screen| {
-        menu_row(screen, LINKED_BRANCH).is_some()
-    });
+    worktrees_listed(&fixture, &tui, &mut control);
     choose(&fixture, &tui, &mut control, LINKED_BRANCH, menu_closed);
     let opened = added(&fixture, &tui, &known);
     let project = record(&fixture, &source)["projectId"].clone();
@@ -145,10 +143,10 @@ fn worktree_rows_of_an_ungrouped_workspace_group_it_with_every_worktree_they_add
     known.push(opened);
     fixture.settle_ready(&tui.client);
     open_menu(&fixture, &tui, &mut control, "source");
-    // Known Git facts enable New Worktree… while Open Worktree ▸ still checks. Waiting for the
-    // answer keeps the click on the settled menu: an answer that recomposes the rows voids a click
-    // spanning it, while one that only enables Open Worktree ▸ does not.
-    enabled_row(&fixture, &tui, OPEN_WORKTREE);
+    // Known Git facts enable New Worktree… while the checkouts still load. Waiting for the list
+    // keeps the click on the settled submenu: an answer that recomposes the rows voids a click
+    // spanning it.
+    worktrees_listed(&fixture, &tui, &mut control);
     choose(&fixture, &tui, &mut control, NEW_WORKTREE, form_ready);
     submit_form(&fixture, &tui, &mut control);
     let created = added(&fixture, &tui, &known);
@@ -174,8 +172,9 @@ fn a_first_terminal_in_a_subdirectory_groups_its_workspace_with_the_worktree() {
 
     let known = workspace_ids(&fixture);
     open_menu(&fixture, &tui, &mut control, "source");
-    // One movement report, as a terminal sends for a real pointer. The row may still wait for Git.
-    rest_on(&fixture, &tui, &mut control, OPEN_WORKTREE, |screen| {
+    // One movement report, as a terminal sends for a real pointer. The checkouts may still wait
+    // for Git.
+    rest_on(&fixture, &tui, &mut control, WORKTREES, |screen| {
         menu_row(screen, LINKED_BRANCH).is_some()
     });
     choose(&fixture, &tui, &mut control, LINKED_BRANCH, menu_closed);
@@ -205,69 +204,52 @@ fn a_directory_change_under_the_open_menu_keeps_it_and_asks_git_again() {
     let deadline = Instant::now() + DISCOVERY;
     loop {
         let read = MenuRead::first(&fixture, &tui);
-        if read.row(NEW_WORKTREE).is_some()
-            && read.row(OPEN_WORKTREE).is_some()
-            && read.enabled(NEW_WORKTREE)
-            && read.enabled(OPEN_WORKTREE)
-        {
+        if read.row(WORKTREES).is_some() && read.enabled(WORKTREES) {
             break;
         }
         assert!(
             Instant::now() < deadline,
-            "the rows never enabled:\n{}",
+            "the row never enabled:\n{}",
             read.text()
         );
         thread::sleep(Duration::from_millis(100));
     }
-    choose(&fixture, &tui, &mut control, OPEN_WORKTREE, |screen| {
-        menu_row(screen, LINKED_BRANCH).is_some()
-    });
+    worktrees_listed(&fixture, &tui, &mut control);
     control.release();
 }
 
-/// Open Worktree ▸ depends on the checkout list, so a menu starts it from the last list Git gave for
-/// the same checkout: a repository with one checkout never offers it, and one with a linked checkout
-/// offers it from the first paint of every menu after its first.
+/// Worktrees ▸ lists the checkouts, so its submenu starts from the last list Git gave for the same
+/// checkout: a repository with a linked checkout lists it from the first paint of every submenu
+/// after its first.
 #[test]
-fn open_worktree_starts_from_the_last_list_for_the_same_checkout() {
-    let fixture = Fixture::new("orchbee-worktree-list-", &["repo", "solo"]);
+fn the_worktrees_submenu_starts_from_the_last_list_for_the_same_checkout() {
+    let fixture = Fixture::new("orchbee-worktree-list-", &["repo"]);
     repository(&fixture);
-    only_checkout(&fixture, "solo");
-    fixture.workspace_in("alone", "solo");
     fixture.workspace_in("pair", "repo");
     let tui = fixture.start_tui(COLUMNS, ROWS);
     fixture.settle_ready(&tui.client);
     let mut control = Control::hold(&fixture, &tui.terminal, COLUMNS, ROWS);
     control.input(b"\x1b[I");
-    // Both rows show their branch, so New Worktree… starts enabled from the sidebar.
-    let deadline = Instant::now() + DISCOVERY;
-    while fixture.screen(&tui.terminal).matches("main").count() < 2 {
-        assert!(
-            Instant::now() < deadline,
-            "the rows never showed their branch"
-        );
-        thread::sleep(Duration::from_millis(100));
-    }
-
-    for _ in 0..2 {
-        open_menu(&fixture, &tui, &mut control, "alone");
-        // Spans Git's answer.
-        let watch = Instant::now() + Duration::from_secs(3);
-        while Instant::now() < watch {
-            let read = MenuRead::first(&fixture, &tui);
-            assert!(!read.enabled(OPEN_WORKTREE), "{}", read.text());
-        }
-        close_menu(&fixture, &tui, &mut control);
-    }
+    // The row shows its branch, so Worktrees ▸ starts enabled from the sidebar.
+    shows_branch(&fixture, &tui, true);
 
     open_menu(&fixture, &tui, &mut control, "pair");
-    worktrees_enable(&fixture, &tui);
+    worktrees_listed(&fixture, &tui, &mut control);
     close_menu(&fixture, &tui, &mut control);
     open_menu(&fixture, &tui, &mut control, "pair");
+    choose(&fixture, &tui, &mut control, WORKTREES, |screen| {
+        let open = menu_row(screen, NEW_WORKTREE).is_some();
+        assert!(
+            !open || menu_row(screen, LINKED_BRANCH).is_some(),
+            "the submenu waited for Git:\n{screen}"
+        );
+        open
+    });
+    // Spans Git's answer.
     let watch = Instant::now() + Duration::from_secs(2);
     while Instant::now() < watch {
-        let read = MenuRead::first(&fixture, &tui);
-        assert!(read.enabled(OPEN_WORKTREE), "{}", read.text());
+        let screen = fixture.screen(&tui.terminal);
+        assert!(menu_row(&screen, LINKED_BRANCH).is_some(), "{screen}");
     }
     control.release();
 }
@@ -288,7 +270,7 @@ fn a_workspace_that_left_its_repository_offers_no_worktree_rows() {
 
     // The menu used there.
     open_menu(&fixture, &tui, &mut control, "source");
-    worktrees_enable(&fixture, &tui);
+    worktrees_listed(&fixture, &tui, &mut control);
     close_menu(&fixture, &tui, &mut control);
 
     let command = format!("cd \"{}\"", fixture.path("plain"));
@@ -324,7 +306,7 @@ fn a_menu_on_a_known_repository_keeps_its_actions_enabled_through_a_directory_ch
     control.input(b"\x1b[I");
     shows_branch(&fixture, &tui, true);
     open_menu(&fixture, &tui, &mut control, "source");
-    worktrees_enable(&fixture, &tui);
+    worktrees_listed(&fixture, &tui, &mut control);
     close_menu(&fixture, &tui, &mut control);
 
     open_menu(&fixture, &tui, &mut control, "source");
@@ -343,9 +325,7 @@ fn a_menu_on_a_known_repository_keeps_its_actions_enabled_through_a_directory_ch
     }
     stands_in(&fixture, source, "repo/sub");
     menu_rows_are_enabled(&fixture, &tui);
-    choose(&fixture, &tui, &mut control, OPEN_WORKTREE, |screen| {
-        menu_row(screen, LINKED_BRANCH).is_some()
-    });
+    worktrees_listed(&fixture, &tui, &mut control);
     control.release();
 }
 
@@ -370,9 +350,7 @@ fn a_directory_the_shell_only_reports_enables_the_rows_and_groups_the_workspace(
 
     let known = workspace_ids(&fixture);
     open_menu(&fixture, &tui, &mut control, "source");
-    choose(&fixture, &tui, &mut control, OPEN_WORKTREE, |screen| {
-        menu_row(screen, LINKED_BRANCH).is_some()
-    });
+    worktrees_listed(&fixture, &tui, &mut control);
     choose(&fixture, &tui, &mut control, LINKED_BRANCH, menu_closed);
     let opened = added(&fixture, &tui, &known);
     assert_same_new_project(&fixture, source, &opened);
@@ -411,9 +389,7 @@ fn opening_a_checkout_another_workspace_holds_groups_that_workspace_too() {
     );
     let known = workspace_ids(&fixture);
     open_menu(&fixture, &tui, &mut control, "source");
-    choose(&fixture, &tui, &mut control, OPEN_WORKTREE, |screen| {
-        menu_row(screen, LINKED_BRANCH).is_some()
-    });
+    worktrees_listed(&fixture, &tui, &mut control);
     choose(&fixture, &tui, &mut control, LINKED_BRANCH, menu_closed);
     let deadline = Instant::now() + OPERATION;
     while !record(&fixture, &holder)["projectId"].is_string() {
@@ -452,9 +428,7 @@ fn opening_a_checkout_reuses_the_workspace_shown_there_not_the_one_created_there
 
     let known = workspace_ids(&fixture);
     open_menu(&fixture, &tui, &mut control, "source");
-    choose(&fixture, &tui, &mut control, OPEN_WORKTREE, |screen| {
-        menu_row(screen, LINKED_BRANCH).is_some()
-    });
+    worktrees_listed(&fixture, &tui, &mut control);
     choose(&fixture, &tui, &mut control, LINKED_BRANCH, menu_closed);
     grouped(&fixture, &source);
     assert_same_new_project(&fixture, &source, &arrived);
@@ -496,9 +470,7 @@ fn opening_a_checkout_every_workspace_left_starts_a_new_workspace_there() {
 
     let known = workspace_ids(&fixture);
     open_menu(&fixture, &tui, &mut control, "source");
-    choose(&fixture, &tui, &mut control, OPEN_WORKTREE, |screen| {
-        menu_row(screen, LINKED_BRANCH).is_some()
-    });
+    worktrees_listed(&fixture, &tui, &mut control);
     choose(&fixture, &tui, &mut control, LINKED_BRANCH, menu_closed);
     grouped(&fixture, &source);
     assert!(
@@ -551,31 +523,36 @@ fn git_in(fixture: &Fixture, name: &str, words: &[&str]) {
     );
 }
 
-/// Waits for the open menu's New Worktree… and Open Worktree ▸ to enable.
-fn worktrees_enable(fixture: &Fixture, tui: &Tui) {
-    let deadline = Instant::now() + DISCOVERY;
-    loop {
-        let read = MenuRead::first(fixture, tui);
-        if read.enabled(NEW_WORKTREE) && read.enabled(OPEN_WORKTREE) {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the rows never enabled:\n{}",
-            read.text()
-        );
-        thread::sleep(Duration::from_millis(100));
-    }
+/// Opens Worktrees ▸ from the open Workspace menu and waits for Git's list of checkouts in it.
+fn worktrees_listed(fixture: &Fixture, tui: &Tui, control: &mut Control) {
+    choose(fixture, tui, control, WORKTREES, |screen| {
+        menu_row(screen, LINKED_BRANCH).is_some()
+    });
 }
 
 /// Closes the open menu and waits for a frame without it: until that frame the closed menu keeps
-/// the input that follows, so a click sent sooner never reaches the sidebar.
+/// the input that follows, so a click sent sooner never reaches the sidebar. Esc in the Worktrees
+/// submenu returns to its parent, and one more closes the menu.
 fn close_menu(fixture: &Fixture, tui: &Tui, control: &mut Control) {
-    control.input(b"\x1b");
     let deadline = Instant::now() + DISCOVERY;
-    while !menu_closed(&fixture.screen(&tui.terminal)) {
-        assert!(Instant::now() < deadline, "the menu never closed");
-        thread::sleep(Duration::from_millis(100));
+    loop {
+        let screen = fixture.screen(&tui.terminal);
+        if menu_closed(&screen) {
+            return;
+        }
+        let submenu = menu_row(&screen, NEW_WORKTREE).is_some();
+        control.input(b"\x1b");
+        loop {
+            let screen = fixture.screen(&tui.terminal);
+            if menu_closed(&screen) || (submenu && menu_row(&screen, NEW_WORKTREE).is_none()) {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the menu never closed:\n{screen}"
+            );
+            thread::sleep(Duration::from_millis(100));
+        }
     }
 }
 
@@ -616,7 +593,7 @@ fn no_worktree_rows(fixture: &Fixture, tui: &Tui) {
     loop {
         let read = MenuRead::first(fixture, tui);
         assert!(
-            [NEW_WORKTREE, OPEN_WORKTREE]
+            [NEW_WORKTREE, WORKTREES]
                 .iter()
                 .all(|text| read.row(text).is_none()),
             "non-Git menu advertised Git actions before discovery settled:\n{}",
@@ -777,7 +754,7 @@ impl MenuRead {
 /// Known repository actions remain usable while a current-directory refresh runs.
 fn menu_rows_are_enabled(fixture: &Fixture, tui: &Tui) {
     let read = MenuRead::first(fixture, tui);
-    for text in ["Move to Project", NEW_WORKTREE, OPEN_WORKTREE] {
+    for text in ["Move to Project", WORKTREES] {
         assert!(
             read.enabled(text),
             "{text} is not enabled:\n{}",

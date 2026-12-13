@@ -205,11 +205,15 @@ fn open(ui: &mut WorkbenchClientUi, project: &Project) -> bool {
     )
 }
 
-/// Opens New Workspace ▸ from an open Project menu.
+/// Opens New Workspace ▸ from an open Project menu, which offers no Worktrees ▸ without Git proof.
 fn open_creation(ui: &mut WorkbenchClientUi) {
     assert_eq!(
         ui.view().action_menu().unwrap().actions,
         crate::action_menu::PROJECT_ACTIONS
+            .iter()
+            .filter(|action| **action != MenuAction::WorkspaceWorktrees)
+            .cloned()
+            .collect::<Vec<_>>()
     );
     let token = arm(ui);
     activate_row(ui, token, action_row(ui, MenuAction::WorkspaceCreation));

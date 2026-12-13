@@ -707,6 +707,11 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
             crate::action_menu::MenuAction::NewWorkspace
                 .title(locale)
                 .to_owned()
+        } else if matches!(menu.source, MenuTarget::CreationWorktrees(None)) {
+            // The sidebar's `+` names no object, so its Worktrees submenu names itself.
+            crate::action_menu::MenuAction::WorkspaceWorktrees
+                .title(locale)
+                .to_owned()
         } else if let MenuTarget::MainTerminal { main, .. } = match menu.source {
             // A level's Change machine list names the level as its own menu does.
             MenuTarget::Machines(level) => level.as_ref(),

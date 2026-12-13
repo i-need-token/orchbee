@@ -6,8 +6,8 @@ use crate::action_menu::{
 use crate::client_actions::ProjectFolder;
 use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchProjectId};
 
-/// Lines of the Project menu: two rows, a separator and the dissolve row.
-const PROJECT_LINES: u16 = 4;
+/// Lines of the Project menu: three rows, a separator and the dissolve row.
+const PROJECT_LINES: u16 = 5;
 
 fn project() -> WorkbenchProjectId {
     WorkbenchProjectId::parse(&format!("{:032x}", 2)).unwrap()
@@ -116,10 +116,10 @@ fn project_menu(anchor: MenuAnchor) -> ActionMenu {
     menu
 }
 
-/// The New Workspace submenu and its line count: its new-Worktree row, a separator, the Folders
+/// The New Workspace submenu and its line count: its New Workspace row, a separator, the Folders
 /// heading and one row per folder.
 fn creation_menu(folders: usize, anchor: MenuAnchor) -> (ActionMenu, u16) {
-    let mut actions = vec![MenuAction::NewWorktree];
+    let mut actions = vec![MenuAction::QuickWorkspace];
     actions.extend((0..folders).map(|index| {
         MenuAction::WorkspaceInFolder(ProjectFolder {
             path: WorkbenchDirectoryPath::parse(&format!("C:/folder-{index}")).unwrap(),
@@ -261,7 +261,7 @@ fn cascade_opens_level_with_its_row_right_else_left_else_over_the_parent_end() {
         ((80, 24), (6, 2), 2, Side::Right, false),
         ((80, 24), (60, 2), 2, Side::Left, false),
         ((60, 24), (20, 2), 2, Side::Over, false),
-        ((80, 10), (6, 9), 3, Side::Right, true),
+        ((80, 10), (6, 9), 4, Side::Right, true),
     ];
     for theme in [Theme::terminal_native(), Theme::orchbee_dark()] {
         for (size, (column, row), folders, side, moved) in cases {
@@ -317,7 +317,9 @@ fn cascade_opens_level_with_its_row_right_else_left_else_over_the_parent_end() {
             assert!(title.contains("Project"), "{title}: {context}");
             // Each other parent row returns with itself as the candidate, so a resting pointer
             // can choose it; the open row and the frame return to the opening row.
-            let rows = [1, 2].map(|position| (alone.row(position).y, position));
+            let rows = (1..PROJECT_ACTIONS.len())
+                .map(|position| (alone.row(position).y, position))
+                .collect::<Vec<_>>();
             for y in parent_frame.y..parent_frame.bottom() {
                 for x in (parent_frame.x..parent_frame.right()).filter(|x| !inside(frame, *x, y)) {
                     assert!(
@@ -466,7 +468,7 @@ fn clicked_submenu_paints_no_candidate_or_reason_until_a_key_reveals_its_first_r
     let retained = project_menu(anchor).retain().unwrap();
     let (mut child, _) = creation_menu(1, anchor);
     child.refresh_availability(|action| {
-        matches!(action, MenuAction::NewWorktree).then_some(MenuUnavailable::NoSelection)
+        matches!(action, MenuAction::QuickWorkspace).then_some(MenuUnavailable::NoSelection)
     });
     child.hide_candidate();
     let reasons = [Locale::EnUs

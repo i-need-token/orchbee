@@ -58,7 +58,6 @@ export interface WorkbenchProjectNavigationMessages {
 	readonly projectMenuRename: string;
 	readonly projectOptions: string;
 	readonly projectRenameTitle: string;
-	readonly projectWorktrees: string;
 	readonly recents: string;
 	readonly workspaceMenuClose: string;
 	readonly workspaceMenuNewProject: string;
