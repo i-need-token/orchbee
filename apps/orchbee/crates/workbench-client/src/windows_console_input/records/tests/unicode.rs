@@ -152,30 +152,54 @@ fn supplementary_repeat_tails_stay_ordered_when_a_read_splits_utf8() {
 }
 
 #[test]
-fn malformed_utf16_and_inconsistent_pair_metadata_refuse_the_read() {
-    for records in [
-        vec![key(0, 0xdc00, true, 1, 0)],
-        vec![key(0, 0xd83d, true, 1, 0), key(0, 0xd842, true, 1, 0)],
-        vec![
-            key(0, 0xd83d, true, 1, 0),
-            key(0, u16::from(b'x'), true, 1, 0),
-        ],
-        vec![key(0, 0xd83d, true, 1, 0), key(13, 13, true, 1, 0)],
-        vec![key(0, 0xd83d, true, 2, 0), key(0, 0xde80, true, 1, 0)],
-        vec![
-            key(0xe7, 0xd83d, true, 1, 0),
-            key(0xe7, 0xde80, true, 1, 0x10),
-        ],
+fn a_utf16_half_without_its_partner_is_dropped_and_the_rest_of_the_read_arrives() {
+    // Each case: the malformed records, and the text that must survive them.
+    for (records, kept) in [
+        // A low half with no high half before it.
+        (vec![key(0, 0xdc00, true, 1, 0)], ""),
+        // A high half followed by another: the second still pairs with its low half.
+        (
+            vec![
+                key(0, 0xd83d, true, 1, 0),
+                key(0, 0xd842, true, 1, 0),
+                key(0, 0xdfb7, true, 1, 0),
+            ],
+            "𠮷",
+        ),
+        // A high half followed by text or by a key.
+        (
+            vec![
+                key(0, 0xd83d, true, 1, 0),
+                key(0, u16::from(b'x'), true, 1, 0),
+            ],
+            "x",
+        ),
+        (
+            vec![key(0, 0xd83d, true, 1, 0), key(13, 13, true, 1, 0)],
+            "\r",
+        ),
+        // Halves whose repeat counts or modifiers disagree belong to no one character.
+        (
+            vec![key(0, 0xd83d, true, 2, 0), key(0, 0xde80, true, 1, 0)],
+            "",
+        ),
+        (
+            vec![
+                key(0xe7, 0xd83d, true, 1, 0),
+                key(0xe7, 0xde80, true, 1, 0x10),
+            ],
+            "",
+        ),
     ] {
         let mut source = PacketConsole::new();
+        source.records.extend(text_records("a", false));
         source.records.extend(records);
-        let result = collect_input(
-            &mut source,
-            &mut Codec::default(),
-            &mut None,
-            Duration::ZERO,
-            || false,
-        );
-        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+        source.records.extend(text_records("b🚀", false));
+        let mut codec = Codec::default();
+        let mut pending = None;
+        let actual = source.read(&mut codec, &mut pending).unwrap_or_default();
+        assert_eq!(actual, format!("a{kept}b🚀").as_bytes(), "kept={kept:?}");
+        assert!(codec.high.is_none());
+        assert!(pending.is_none());
     }
 }

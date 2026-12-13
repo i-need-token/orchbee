@@ -7,6 +7,7 @@
 //! collected output, which never grows into a second allocation.
 use super::{Event, KeyCode, KeyModifiers, MouseButton, MouseEventKind, encode};
 use crossterm::event::{KeyEvent, MouseEvent};
+use orchbee_local_runtime::{LogLevel, LogValue, log_event};
 use orchbee_machine_protocol::wipe;
 use orchbee_windows_console_host::{
     ConsoleInput, ConsoleOutput, InputRecord, InputWait, InputWake, KeyRecord,
@@ -18,6 +19,8 @@ use std::{
 };
 
 const BURST: usize = 4096;
+/// The shortest time between two records of dropped UTF-16 halves.
+const DROP_RECORD_INTERVAL: Duration = Duration::from_secs(60);
 /// Records taken from the console in one read. Every console call is a round trip to the console
 /// host, so a burst read in one call still arrives whole when that round trip is slow.
 const READ_BATCH: usize = 256;
@@ -257,12 +260,48 @@ struct Codec {
     high: Option<Surrogate>,
     prefix_down: bool,
     buttons: u8,
+    dropped: DroppedHalves,
 }
 
 struct Surrogate {
     unit: u16,
     repeat: u16,
     modifiers: KeyModifiers,
+}
+
+/// The record of UTF-16 halves dropped for want of a partner, bounded in time.
+#[derive(Default)]
+struct DroppedHalves {
+    last: Option<Instant>,
+    suppressed: u64,
+}
+
+impl DroppedHalves {
+    /// Records a dropped half by its class alone, never the text around it: the first drop, then
+    /// at most one record a minute with the drops suppressed since, so a console that garbles every
+    /// key cannot flood the log.
+    fn record(&mut self, reason: &'static str) {
+        let now = Instant::now();
+        if self
+            .last
+            .is_some_and(|last| now.saturating_duration_since(last) < DROP_RECORD_INTERVAL)
+        {
+            self.suppressed = self.suppressed.saturating_add(1);
+            return;
+        }
+        self.last = Some(now);
+        log_event(
+            LogLevel::Warning,
+            "console-input-contained",
+            &[
+                ("reason", LogValue::Token(reason)),
+                (
+                    "suppressed",
+                    LogValue::Count(std::mem::take(&mut self.suppressed)),
+                ),
+            ],
+        );
+    }
 }
 
 impl Codec {
@@ -274,14 +313,14 @@ impl Codec {
         let mut bytes = Vec::new();
         match record {
             InputRecord::Key(key) => {
-                return self.key(
+                return Ok(self.key(
                     key.virtual_key_code,
                     key.utf16_unit,
                     key.key_down,
                     key.repeat_count,
                     modifiers(key.control_key_state),
                     key.control_key_state & 1 != 0 && key.control_key_state & 12 != 0,
-                );
+                ));
             }
             InputRecord::Focus(focused) => encode(
                 if focused {
@@ -384,6 +423,9 @@ impl Codec {
         self.buttons = current;
         Pending::new(bytes, 1)
     }
+    /// A UTF-16 half without its partner is dropped and the read goes on: a console that splits or
+    /// garbles a pair costs that one character, never the rest of the input, and no replacement
+    /// text that a pane or editor could accept is made up for it.
     fn key(
         &mut self,
         vk: u16,
@@ -392,20 +434,20 @@ impl Codec {
         repeat: u16,
         mut mods: KeyModifiers,
         alt_graph: bool,
-    ) -> io::Result<Option<Pending>> {
+    ) -> Option<Pending> {
         if vk == 0x42 && !down {
             self.prefix_down = false;
         }
         let alt_code = vk == 0x12 && !down && unit != 0;
         if !down && !alt_code {
-            return Ok(None);
+            return None;
         }
         if matches!(vk, 0x10..=0x12) && !alt_code {
-            return Ok(None);
+            return None;
         }
         let is_prefix = vk == 0x42 && unit == 2;
         if is_prefix && std::mem::replace(&mut self.prefix_down, true) {
-            return Ok(None);
+            return None;
         }
         let mut bytes = Vec::new();
         // VK=0 denotes already translated VT characters, including literal C0.
@@ -415,19 +457,24 @@ impl Codec {
         let repeat = repeat.max(1);
         if (0xd800..=0xdbff).contains(&unit) {
             if self.high.take().is_some() {
-                return Err(io::ErrorKind::InvalidData.into());
+                self.dropped.record("unpaired-high-surrogate");
             }
             self.high = Some(Surrogate {
                 unit,
                 repeat,
                 modifiers: mods,
             });
-            return Ok(None);
+            return None;
         }
         if (0xdc00..=0xdfff).contains(&unit) {
-            let high = self.high.take().ok_or(io::ErrorKind::InvalidData)?;
+            let Some(high) = self.high.take() else {
+                self.dropped.record("unpaired-low-surrogate");
+                return None;
+            };
             if high.repeat != repeat || high.modifiers != mods {
-                return Err(io::ErrorKind::InvalidData.into());
+                // Neither half can be told to belong with the other, so both go.
+                self.dropped.record("mismatched-surrogate-pair");
+                return None;
             }
             // Both ranges were checked, so decoding must yield exactly one scalar.
             let ch = char::decode_utf16([high.unit, unit])
@@ -438,7 +485,7 @@ impl Codec {
                 Event::Key(KeyEvent::new(KeyCode::Char(ch), mods)),
                 &mut bytes,
             );
-            return Ok(Pending::new(bytes, repeat));
+            return Pending::new(bytes, repeat);
         }
         let special = match vk {
             8 => Some(KeyCode::Backspace),
@@ -469,15 +516,13 @@ impl Codec {
         } else {
             // A key record without text or a supported key is metadata, not a
             // Unicode boundary. IME/process-key records may separate a pair.
-            return Ok(None);
+            return None;
         };
         if self.high.take().is_some() {
-            // Never manufacture replacement text that a pane or editor could
-            // accept. The existing input-error path refuses this read instead.
-            return Err(io::ErrorKind::InvalidData.into());
+            self.dropped.record("unpaired-high-surrogate");
         }
         encode(Event::Key(KeyEvent::new(code, mods)), &mut bytes);
-        Ok(Pending::new(bytes, if is_prefix { 1 } else { repeat }))
+        Pending::new(bytes, if is_prefix { 1 } else { repeat })
     }
 }
 fn modifiers(state: u32) -> KeyModifiers {

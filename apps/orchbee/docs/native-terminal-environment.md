@@ -40,11 +40,13 @@ the process.
 UTF-16 text is assembled before UTF-8 encoding. A high surrogate stays pending across read
 boundaries and character-free key records, including modifier and IME/process-key records; ConPTY's
 character-bearing Alt releases use the same assembly path as zero-virtual-key text. The completed
-pair emits one scalar with its repeat count, never two replacement characters. An unpaired low
-surrogate, a high surrogate followed by another text/key boundary, or mismatched repeat/modifier
-metadata refuses the read with `InvalidData` through the existing localized interface-failure path;
-malformed input cannot become a saved label or shell payload. An idle poll does not complete or
-replace a pending high surrogate. A literal user-supplied U+FFFD remains ordinary text.
+pair emits one scalar with its repeat count, never two replacement characters. A half without its
+partner is dropped and the read goes on: an unpaired low surrogate, a high surrogate followed by
+another high surrogate or by a text/key boundary, and both halves of a pair whose repeat or modifier
+metadata disagree. No replacement character is made up for them, so malformed input cannot become a
+saved label or shell payload, and the rest of the batch still arrives. Each drop is a contained
+fault recorded as `console-input-contained`. An idle poll does not complete or replace a pending
+high surrogate. A literal user-supplied U+FFFD remains ordinary text.
 
 Raw mode keeps `ENABLE_VIRTUAL_TERMINAL_INPUT` enabled and disables cooked processing. Turning VT
 input off lets ConPTY discard paste delimiters; interpreting its zero-key-code ESC through a

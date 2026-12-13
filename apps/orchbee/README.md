@@ -775,7 +775,9 @@ Panel instead, such as a refused input, resize, poll or frame acknowledgement, i
 suppressed since, at most once a minute for each command and answer. When it refuses one
 projection record and contains it to the Panel, it writes `client-record-contained`: the record
 family, the validation stage and whether the record was dropped, the Panel resynced or the Panel
-stopped. A stop always writes; the others write at most once a minute for each stage. The TUI has
+stopped. A stop always writes; the others write at most once a minute for each stage. On Windows,
+the console reader writes `console-input-contained` when it drops a UTF-16 half that has no partner:
+the `reason` token and the number of drops suppressed since, at most once a minute. The TUI has
 no entry of its own: the command is one line in any terminal, and Desktop offers it as an Action.
 
 ## Windows Panel layout queries
