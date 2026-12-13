@@ -1,4 +1,5 @@
 use std::{
+    cell::Cell,
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
@@ -41,6 +42,8 @@ struct Link {
     services: Arc<Services>,
     outbound: Arc<Outbound>,
     frames: mpsc::Receiver<Vec<u8>>,
+    /// The open subscription call whose file reports [`Self::next`] passes over.
+    reporting: Cell<Option<u64>>,
 }
 
 impl Link {
@@ -66,7 +69,36 @@ impl Link {
             services,
             outbound,
             frames,
+            reporting: Cell::new(None),
         }
+    }
+
+    /// Lets [`Self::next`] pass over the file reports of open subscription call `id`. Its notices
+    /// travel independently of every request's Result, so a late report of a fixture's own write,
+    /// such as a Windows change notification for a file written before the subscription opened,
+    /// can come before, between or after them.
+    fn pass_over_reports(&self, id: u64) {
+        self.reporting.set(Some(id));
+    }
+
+    /// Whether `message` is a file report of the subscription [`Self::pass_over_reports`] named.
+    fn passed_over(&self, message: &LinkMessage) -> bool {
+        let Some(id) = self.reporting.get() else {
+            return false;
+        };
+        let LinkMessage::Frame(LinkFrame {
+            call: streamed,
+            kind: FrameKind::Update,
+            ..
+        }) = message
+        else {
+            return false;
+        };
+        *streamed == call(id)
+            && matches!(
+                notice_of(message.clone(), id, NoticeKind::Update),
+                FilesNotice::FsUpdate(FsUpdate::Changes { .. } | FsUpdate::Rescan { .. })
+            )
     }
 
     fn scope(&self, scope: WorkspaceScope) {
@@ -110,8 +142,14 @@ impl Link {
     }
 
     fn next(&self) -> LinkMessage {
-        self.within(Duration::from_secs(20))
-            .expect("the process sends a frame")
+        loop {
+            let message = self
+                .within(Duration::from_secs(20))
+                .expect("the process sends a frame");
+            if !self.passed_over(&message) {
+                return message;
+            }
+        }
     }
 
     /// The next frame, when one comes within `wait`.
@@ -132,13 +170,13 @@ impl Link {
 
     /// The one Result of request call `id`, which completes it.
     fn reply(&self, id: u64, operation: Operation) -> FilesReply {
-        let LinkMessage::Frame(LinkFrame {
-            call: answered,
-            kind: FrameKind::Result,
-            record,
-        }) = self.next()
-        else {
-            panic!("expected the result of call {id}");
+        let (answered, record) = match self.next() {
+            LinkMessage::Frame(LinkFrame {
+                call: answered,
+                kind: FrameKind::Result,
+                record,
+            }) => (answered, record),
+            other => panic!("expected the result of call {id}, got {other:?}"),
         };
         assert_eq!(answered, call(id));
         let Ok(FilesRecord::Result(json)) = decode_files_record(&record, RecordPlace::ResultFrame)
@@ -424,6 +462,8 @@ fn grants_and_root_facts_follow_the_scope() {
             watch: WatchState::Full,
         })
     );
+    // The fixture wrote `inside.txt` just before the subscription opened.
+    link.pass_over_reports(1);
 
     let inside = FilePath::new(format!(
         "{}{}inside.txt",
