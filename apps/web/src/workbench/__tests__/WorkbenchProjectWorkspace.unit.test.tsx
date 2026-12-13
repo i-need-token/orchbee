@@ -1609,7 +1609,10 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			type: 'project-renamed',
 		});
 
-		fireEvent.click(screen.getByRole('button', { name: 'Project options: orchbee' }));
+		// The Project's row offers its menus again once the rename settles, as a new menu button.
+		fireEvent.click(
+			await screen.findByRole('button', { expanded: false, name: 'Project options: orchbee' }),
+		);
 		fireEvent.click(await screen.findByRole('menuitem', { name: 'Ungroup' }));
 		await waitFor(() =>
 			expect(change).toHaveBeenLastCalledWith(expect.anything(), {
