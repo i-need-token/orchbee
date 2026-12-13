@@ -521,16 +521,14 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.form.baseDefault': 'Repository default or HEAD',
 	'workbench.worktrees.form.baseInvalid': 'Use a valid branch, tag or commit.',
 	'workbench.worktrees.form.options': 'Base and location',
-	'workbench.worktrees.form.defaults': 'Defaults · config.toml',
+	'workbench.worktrees.form.directorySettings': 'Change default directory',
 	'workbench.worktrees.form.custom': 'Custom',
-	'workbench.worktrees.form.baseHelp':
-		'Set base under [[worktrees.repositories]] in config.toml for a repository default.',
 	'workbench.worktrees.form.path': 'Worktree directory',
 	'workbench.worktrees.form.pathDefault': 'Absolute path for this worktree only',
 	'workbench.worktrees.form.pathHelp':
-		'By default, worktrees go beside the repository in repo-worktrees/branch. Set worktrees.directory in config.toml to use root/repo/branch.',
+		'By default, worktrees go beside the repository in repo-worktrees/branch.',
 	'workbench.worktrees.form.pathConfigured':
-		'The default is {root}{separator}repo{separator}branch. Change worktrees.directory in config.toml to use a different root.',
+		'The default is {root}{separator}repo{separator}branch.',
 	'workbench.worktrees.form.pathInvalid':
 		'Enter the full absolute path to the new folder (up to 4096 bytes).',
 	'workbench.worktrees.form.tooLong': 'Use at most 1024 bytes.',

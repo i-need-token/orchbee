@@ -24,6 +24,7 @@ pub enum Row {
     /// Whether a restart resumes Agents and replays other terminals' output
     /// (`terminal.restore_after_restart`).
     RestoreTerminals,
+    WorktreeDirectory,
     Reminders,
     CompletionReminders,
     CompletionThreshold,
@@ -422,6 +423,12 @@ impl Row {
                 )
                 .setting(F::LaunchProfiles, C::Catalog, E::NewDefaultLaunch)
                 .applies(NEW_TERMINALS),
+            Self::WorktreeDirectory => row("Default worktree directory", "工作树默认目录")
+                .described(
+                    "Adds a folder per repository. Leave blank to create worktrees beside the repository.",
+                    "按仓库名分目录存放。留空则在仓库同级创建工作树。",
+                )
+                .text_key("worktrees.directory"),
             Self::PrefixKey => row("Prefix key", "前缀键")
                 .described(
                     "Press it first, then a command key.",
@@ -570,6 +577,9 @@ impl Row {
             Self::ProfileName => Some(512),
             Self::Executable | Self::ArgumentValue => Some(32 * 1024),
             Self::PrefixKey => Some(64),
+            Self::WorktreeDirectory => {
+                Some(orchbee_workbench_protocol::MAXIMUM_DIRECTORY_PATH_BYTES)
+            }
             Self::AgentArguments(_) => Some(MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES),
             Self::MachineName => Some(crate::machines::LABEL_LIMIT),
             // A custom color's `#rrggbb`.

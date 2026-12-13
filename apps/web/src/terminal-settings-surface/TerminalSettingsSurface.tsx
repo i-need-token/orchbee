@@ -4,7 +4,7 @@ import {
 	useOrchbeeIntl,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
-import { Input, ProductIcon } from '@orchbee/ui/components';
+import { Input, ProductIcon, ViewProgress } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import {
@@ -47,7 +47,8 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 	const intl = useOrchbeeIntl();
 	const page = useTerminalSettingsSurface(props);
 	const userSettings = props.controller.userSettings;
-	const filePath = useUserSettings(userSettings).snapshot?.filePath ?? null;
+	const { snapshot, pending } = useUserSettings(userSettings);
+	const filePath = snapshot?.filePath ?? null;
 	if (!page.open) return null;
 	const searchLabel = intl.formatMessage(terminalSettingsMessages.searchPlaceholder);
 	const currentCategory = TERMINAL_SETTINGS_CATEGORIES.find(
@@ -91,6 +92,9 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 				role='dialog'
 			>
 				<SettingsSurfaceSlotsContext.Provider value={page.slots}>
+					{pending ? (
+						<ViewProgress label={intl.formatMessage(terminalSettingsMessages.pageUpdating)} />
+					) : null}
 					<nav aria-label={title} className={styles['sidebar']}>
 						<label className={styles['search']}>
 							<ProductIcon name='search' />

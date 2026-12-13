@@ -142,6 +142,13 @@ export function listTerminalSettingsForSearch({
 					] as const,
 				]),
 		[entries.restoreTerminals, toggle('terminal.restore_after_restart')],
+		...(settings !== null && Object.hasOwn(settings.values, 'worktrees.directory')
+			? onPage('worktrees.directory', [
+					entries.worktreeDirectory,
+					null,
+					messages.pageGroupWorktrees,
+				])
+			: []),
 		...onPage('appearance.file_bar.position', [
 			entries.fileBarPosition,
 			choice('appearance.file_bar.position'),

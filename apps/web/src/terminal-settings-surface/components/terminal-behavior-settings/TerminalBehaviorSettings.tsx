@@ -34,10 +34,7 @@ interface TerminalBehaviorSettingsProps {
 	readonly userSettings: UserSettingsControl;
 }
 
-/**
- * Selection and keys, terminal history, what a restart brings back, and launch profiles; each part
- * but the restart switch needs its host control.
- */
+/** Terminal preferences and the default location for new Git worktrees. */
 export function TerminalBehaviorSettings({
 	defaultSettingsControl,
 	interactionController,
@@ -96,6 +93,7 @@ export function TerminalBehaviorSettings({
 			<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupAfterRestart)}>
 				<RestoreTerminalsRow query={query} userSettings={userSettings} />
 			</SettingsGroup>
+			<WorktreeDirectoryRow query={query} userSettings={userSettings} />
 			{launchProfileClient === undefined ? null : (
 				<TerminalLaunchProfileSettings client={launchProfileClient} query={query} />
 			)}
@@ -106,6 +104,56 @@ export function TerminalBehaviorSettings({
 interface SettingRowProps {
 	readonly query: string;
 	readonly userSettings: UserSettingsControl;
+}
+
+/** The Session resolves this path on its machine when creating a worktree. */
+function WorktreeDirectoryRow({ query, userSettings }: SettingRowProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const setting = useSetting(userSettings, 'worktrees.directory');
+	const editor = useSettingDraft(setting.value ?? '', setting.failure);
+	if (!setting.supported) return null;
+	const entry = TERMINAL_SETTING_ENTRIES.worktreeDirectory;
+	return (
+		<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupWorktrees)}>
+			<SettingsRow
+				description={intl.formatMessage(terminalSettingsMessages.pageWorktreeDirectoryDescription)}
+				modified={setting.modified}
+				query={query}
+				setting={entry}
+				status={<SettingFailure message={setting.failureMessage} />}
+				onRestore={setting.readOnly ? undefined : setting.restore}
+			>
+				<Input
+					aria-label={intl.formatMessage(entry.label)}
+					autoComplete='off'
+					data-code-like='true'
+					placeholder={intl.formatMessage(
+						terminalSettingsMessages.pageWorktreeDirectoryPlaceholder,
+					)}
+					readOnly={setting.readOnly}
+					spellCheck={false}
+					value={editor.draft}
+					onBlur={(event) => {
+						// Moving to Restore must not save a draft the user is discarding.
+						if (
+							event.relatedTarget instanceof HTMLButtonElement &&
+							event.currentTarget.closest('[data-settings-row]')?.contains(event.relatedTarget)
+						)
+							return;
+						const value = editor.draft === '' ? null : editor.draft;
+						if (!setting.readOnly && value !== setting.value) setting.set(value);
+					}}
+					onChange={(event) => editor.change(event.currentTarget.value)}
+					onKeyDown={(event) => {
+						if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+							event.preventDefault();
+							event.currentTarget.blur();
+						}
+					}}
+				/>
+			</SettingsRow>
+		</SettingsGroup>
+	);
 }
 
 /** Whether a restart resumes supported Agents and shows other terminals' recent output again. */

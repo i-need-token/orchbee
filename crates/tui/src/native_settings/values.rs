@@ -247,7 +247,9 @@ pub(super) fn text(draft: &Draft) -> Option<String> {
                 .get(&provider)
                 .map_or_else(String::new, |launch| launch.arguments.clone()),
         ),
-        Row::PrefixKey => Some(draft.text_value(draft.row).unwrap_or_default().to_owned()),
+        Row::PrefixKey | Row::WorktreeDirectory => {
+            Some(draft.text_value(draft.row).unwrap_or_default().to_owned())
+        }
         Row::Foreground => Some(values.custom_foreground.clone()),
         Row::Background => Some(values.custom_background.clone()),
         Row::CompletionThreshold => Some(values.completion_reminder_minimum_seconds.to_string()),

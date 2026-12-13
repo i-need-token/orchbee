@@ -210,6 +210,16 @@ export const terminalSettingsMessages = defineMessages({
 	pageAboutUpdatesUnavailableInstallation: message(
 		'terminal.settings.page.about.updates.unavailableInstallation',
 	),
+	pageGroupWorktrees: message('terminal.settings.page.groups.worktrees'),
+	pageWorktreeDirectoryLabel: message('terminal.settings.page.worktrees.directory.label'),
+	pageWorktreeDirectoryAliases: message('terminal.settings.page.worktrees.directory.aliases'),
+	pageWorktreeDirectoryDescription: message(
+		'terminal.settings.page.worktrees.directory.description',
+	),
+	pageWorktreeDirectoryPlaceholder: message(
+		'terminal.settings.page.worktrees.directory.placeholder',
+	),
+	pageUpdating: message('terminal.settings.page.updating'),
 	pageGroupAfterRestart: message('terminal.settings.page.groups.afterRestart'),
 	pageGroupAppAppearance: message('terminal.settings.page.groups.appAppearance'),
 	pageGroupLightTheme: message('terminal.settings.page.groups.lightTheme'),

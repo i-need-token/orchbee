@@ -440,7 +440,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'terminal',
 			group: 'panels',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'worktrees.repositories',

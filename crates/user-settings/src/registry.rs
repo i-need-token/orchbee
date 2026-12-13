@@ -726,7 +726,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Terminal, G::Panels),
         SERVER,
         "Folder that holds created worktrees.",
-    ),
+    )
+    .page(),
     key(
         "worktrees.repositories",
         V::Structured("up to 64 repository tables with distinct roots"),

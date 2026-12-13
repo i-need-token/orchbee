@@ -62,16 +62,10 @@
 	overflow-wrap: anywhere;
 }
 
-.config {
+.location {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--ob-ref-space-2);
-	color: var(--ob-sys-color-text-secondary);
-	user-select: text;
-}
-
-.config > button {
-	margin-inline-start: auto;
+	gap: var(--ob-ref-space-1);
+	overflow-wrap: anywhere;
 }

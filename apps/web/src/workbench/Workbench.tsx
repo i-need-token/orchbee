@@ -1262,6 +1262,7 @@ export function Workbench({
 			{sessionSwitcher === null ? null : <WorkbenchSessionDialogs switcher={sessionSwitcher} />}
 			<WorkbenchProjectCreation
 				messages={view.projectCreationMessages}
+					onOpenDirectorySetting={view.openWorktreeDirectorySetting}
 				view={view.projectCreation}
 			/>
 		</div>

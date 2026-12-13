@@ -254,6 +254,7 @@ export interface WorkbenchView {
 	readonly startAgent: (input: WorkbenchAgentStartInput) => void;
 	/** Present while the New Worktree form is open. */
 	readonly worktreeForm: WorkbenchWorktreeFormModel | undefined;
+	readonly openWorktreeDirectorySetting: (() => void) | undefined;
 	readonly authority: WorkbenchAuthorityNoticeView['authority'];
 	readonly authorityNotice: WorkbenchAuthorityNoticeView['notice'];
 	readonly creatingWorktrees: WorkbenchAuthorityNoticeView['creatingWorktrees'];
@@ -1500,6 +1501,13 @@ export function useWorkbench({
 		closeSidebarOverlay();
 		actions.invoke(WORKBENCH_ACTION_IDS.openSettings, undefined, 'button');
 	});
+	const openWorktreeDirectorySetting = useMemoizedFn(() => {
+		actions.invoke(
+			WORKBENCH_ACTION_IDS.openSetting,
+			{ settingId: 'worktrees.directory' },
+			'button',
+		);
+	});
 	const openShortcuts = useMemoizedFn(() => {
 		closeSidebarOverlay();
 		actions.invoke(WORKBENCH_ACTION_IDS.openShortcuts, undefined, 'button');
@@ -1554,6 +1562,8 @@ export function useWorkbench({
 		authorityNotice: authorityNotice.notice,
 		creatingWorktrees: authorityNotice.creatingWorktrees,
 		navigateAgent: navigateAgentClosingOverlay,
+		openWorktreeDirectorySetting:
+			onSettingOpen === undefined ? undefined : openWorktreeDirectorySetting,
 		actionScope: actions.scope,
 		activateWorkspace: activateWorkspaceClosingOverlay,
 		cancelProjectWorkspaceConfirmation: () => pendingProjectWorkspaceConfirmation.current?.(false),

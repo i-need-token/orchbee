@@ -190,6 +190,12 @@ export const TERMINAL_SETTING_ENTRIES = {
 		id: 'agents.quota-resume.prompt',
 		label: messages.pageQuotaResumePrompt,
 	},
+	worktreeDirectory: {
+		aliases: messages.pageWorktreeDirectoryAliases,
+		category: 'terminal',
+		id: 'worktrees.directory',
+		label: messages.pageWorktreeDirectoryLabel,
+	},
 	restoreTerminals: {
 		category: 'terminal',
 		id: 'terminal.restore-after-restart',

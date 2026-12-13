@@ -195,6 +195,14 @@ export const enUSTerminalSettingsMessages = {
 		'Available once the Session updates. Or install from orchbee.com—terminals and Agents keep running.',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'Not available for this installation.',
+	'terminal.settings.page.groups.worktrees': 'Git worktrees',
+	'terminal.settings.page.worktrees.directory.label': 'Default worktree directory',
+	'terminal.settings.page.worktrees.directory.aliases':
+		'worktrees.directory, worktree, git, folder, root',
+	'terminal.settings.page.worktrees.directory.description':
+		'Each repository gets its own folder here. Leave blank to create worktrees beside the repository.',
+	'terminal.settings.page.worktrees.directory.placeholder': 'Beside the repository',
+	'terminal.settings.page.updating': 'Updating settings…',
 	'terminal.settings.page.groups.afterRestart': 'After a restart',
 	'terminal.settings.page.groups.appAppearance': 'App appearance',
 	'terminal.settings.page.groups.lightTheme': 'Light theme',

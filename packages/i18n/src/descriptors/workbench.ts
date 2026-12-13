@@ -1924,20 +1924,15 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.options'],
 		description: 'Disclosure for the optional settings of one Worktree.',
 	},
-	worktreeFormDefaults: {
-		id: 'workbench.worktrees.form.defaults',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.defaults'],
-		description: 'Summary when both the base and checkout path follow the configuration.',
+	worktreeFormDirectorySettings: {
+		id: 'workbench.worktrees.form.directorySettings',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.directorySettings'],
+		description: 'Opens the default Worktree directory in Settings.',
 	},
 	worktreeFormCustom: {
 		id: 'workbench.worktrees.form.custom',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.custom'],
 		description: 'Summary when this creation overrides the base or checkout path.',
-	},
-	worktreeFormBaseHelp: {
-		id: 'workbench.worktrees.form.baseHelp',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.baseHelp'],
-		description: 'Where the user can configure the default Git base for future branches.',
 	},
 	worktreeFormPath: {
 		id: 'workbench.worktrees.form.path',

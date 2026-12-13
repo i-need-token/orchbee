@@ -1,4 +1,4 @@
-import { terminalSettingsMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import {
 	Button,
 	Dialog,
@@ -41,6 +41,8 @@ interface WorkbenchWorktreeFormDialogProps {
 	readonly finalFocus?: (() => HTMLElement | null) | undefined;
 	/** Cancel, Escape, the close button and the backdrop. */
 	readonly onCancel: () => void;
+	readonly onOpenDirectorySetting?: (() => void) | undefined;
+	readonly visible?: boolean;
 	readonly onSubmit: (answer: WorkbenchWorktreeFormAnswer) => void;
 	readonly settings?: UserSettingsControl | undefined;
 }
@@ -59,7 +61,9 @@ export function WorkbenchWorktreeFormDialog({
 	branch: initialBranch,
 	finalFocus,
 	onCancel,
+	onOpenDirectorySetting,
 	onSubmit,
+	visible = true,
 	settings,
 }: WorkbenchWorktreeFormDialogProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -73,8 +77,7 @@ export function WorkbenchWorktreeFormDialog({
 		() => null,
 	);
 	const root = readSetting(snapshot, 'worktrees.directory');
-	const filePath = snapshot?.filePath ?? null;
-	const [copied, setCopied] = useState(false);
+	const [expanded, setExpanded] = useState(false);
 	const options = useRef<HTMLDetailsElement>(null);
 	// Not `autoFocus`: the menu this opens from returns focus as it closes, after that has run.
 	const branchInput = useRef<HTMLInputElement>(null);
@@ -156,6 +159,8 @@ export function WorkbenchWorktreeFormDialog({
 		);
 	};
 
+	// Leave the draft mounted while Settings owns focus.
+	if (!visible) return null;
 	return (
 		<Dialog
 			onOpenChange={(open) => {
@@ -200,23 +205,42 @@ export function WorkbenchWorktreeFormDialog({
 						setValue: setBranch,
 						value: branch,
 					})}
-					<details className={styles['options']} ref={options}>
+					<div className={styles['location']}>
+						<FieldDescription>
+							{root === null
+								? intl.formatMessage(workbenchMessages.worktreeFormPathHelp)
+								: intl.formatMessage(workbenchMessages.worktreeFormPathConfigured, {
+										root: root.replace(/[/\\]+$/u, ''),
+										separator: root.includes('\\') ? '\\' : '/',
+									})}
+						</FieldDescription>
+						{onOpenDirectorySetting !== undefined &&
+						snapshot !== null &&
+						Object.hasOwn(snapshot.values, 'worktrees.directory') ? (
+							<Button variant='link' size='xs' type='button' onClick={onOpenDirectorySetting}>
+								{intl.formatMessage(workbenchMessages.worktreeFormDirectorySettings)}
+							</Button>
+						) : null}
+					</div>
+					<details
+						className={styles['options']}
+						ref={options}
+						open={expanded}
+						onToggle={(event) => setExpanded(event.currentTarget.open)}
+					>
 						<summary className={styles['summary']}>
 							<span className={styles['chevron']}>
 								<ProductIcon name='chevron-right' size='disclosure' />
 							</span>
 							{intl.formatMessage(workbenchMessages.worktreeFormOptions)}
-							<span className={styles['mode']}>
-								{intl.formatMessage(
-									base === '' && path === ''
-										? workbenchMessages.worktreeFormDefaults
-										: workbenchMessages.worktreeFormCustom,
-								)}
-							</span>
+							{base === '' && path === '' ? null : (
+								<span className={styles['mode']}>
+									{intl.formatMessage(workbenchMessages.worktreeFormCustom)}
+								</span>
+							)}
 						</summary>
 						<div className={styles['fields']}>
 							{field('base', {
-								help: intl.formatMessage(workbenchMessages.worktreeFormBaseHelp),
 								id: baseId,
 								input: baseInput,
 								label: intl.formatMessage(workbenchMessages.worktreeFormBase),
@@ -225,13 +249,6 @@ export function WorkbenchWorktreeFormDialog({
 								value: base,
 							})}
 							{field('path', {
-								help:
-									root === null
-										? intl.formatMessage(workbenchMessages.worktreeFormPathHelp)
-										: intl.formatMessage(workbenchMessages.worktreeFormPathConfigured, {
-												root: root.replace(/[/\\]+$/u, ''),
-												separator: root.includes('\\') ? '\\' : '/',
-											}),
 								id: pathId,
 								input: pathInput,
 								label: intl.formatMessage(workbenchMessages.worktreeFormPath),
@@ -239,30 +256,6 @@ export function WorkbenchWorktreeFormDialog({
 								setValue: setPath,
 								value: path,
 							})}
-							{filePath === null ? null : (
-								<div className={styles['config']}>
-									<bdi data-code-like='true'>{filePath}</bdi>
-									<Button
-										disabled={navigator.clipboard === undefined}
-										size='xs'
-										variant='outline'
-										type='button'
-										onBlur={() => setCopied(false)}
-										onClick={() => {
-											void navigator.clipboard.writeText(filePath).then(
-												() => setCopied(true),
-												() => setCopied(false),
-											);
-										}}
-									>
-										{intl.formatMessage(
-											copied
-												? terminalSettingsMessages.pageConfigFileCopied
-												: terminalSettingsMessages.pageConfigFileCopy,
-										)}
-									</Button>
-								</div>
-							)}
 						</div>
 					</details>
 				</ResourceDialogForm>

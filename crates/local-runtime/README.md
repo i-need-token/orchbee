@@ -1588,7 +1588,7 @@ every key's purpose, allowed values and default.
 | `terminal.background_opacity`                                                               | `100`                            | file only (Desktop)                  |
 | `terminal.default_profile.<platform>`                                                       | `"system-default"`               | Terminal / Profiles                  |
 | `[[terminal.profiles.<platform>]]` `id`, `name`, `kind`, `login`, `executable`, `arguments` | only the built-in profile        | Terminal / Profiles                  |
-| `worktrees.directory`                                                                       | unset (beside the repository)    | file only                            |
+| `worktrees.directory`                                                                       | unset (beside the repository)    | Terminal / Git worktrees             |
 | `[[worktrees.repositories]]` `root`, `base`, `after_create`                                 | no repository defaults           | file only                            |
 | `notifications.agent_reminder`                                                              | `"never"`                        | Notifications / When                 |
 | `notifications.completion_reminder`                                                         | `"never"`                        | Notifications / When                 |

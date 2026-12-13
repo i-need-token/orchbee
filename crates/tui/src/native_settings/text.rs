@@ -153,7 +153,9 @@ pub(super) fn setting_value<'a>(
         Row::Scrollback => {
             SettingsValue::ScrollbackMegabytes(super::scrollback_megabytes(values.scrollback_bytes))
         }
-        Row::PrefixKey => text.map_or(SettingsValue::Default, SettingsValue::Text),
+        Row::PrefixKey | Row::WorktreeDirectory => {
+            text.map_or(SettingsValue::Default, SettingsValue::Text)
+        }
         Row::LaunchProfiles => match values
             .launch_profiles
             .profiles

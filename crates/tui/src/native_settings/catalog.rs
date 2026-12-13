@@ -67,6 +67,7 @@ impl Category {
                 Group::SelectionKeys,
                 Group::Output,
                 Group::AfterRestart,
+                Group::Worktrees,
                 Group::LaunchProfiles,
             ],
             Self::Notifications => &[Group::WhenToNotify, Group::SoundDelivery],
@@ -118,6 +119,7 @@ impl Category {
 pub enum Group {
     Language,
     AfterRestart,
+    Worktrees,
     AppAppearance,
     TerminalColors,
     LightThemes,
@@ -194,6 +196,7 @@ impl Group {
                 "其他电脑在这里运行的终端。Orchbee 不显示其中的内容，但登录这台电脑的用户仍能像其他进程一样看到并结束它们。",
             ),
             Self::AfterRestart => titled("After a restart", "重启之后"),
+            Self::Worktrees => titled("Git worktrees", "Git 工作树"),
             Self::AppAppearance => titled("App appearance", "应用外观"),
             Self::TerminalColors => titled("Terminal colors", "终端颜色"),
             Self::LightThemes => titled("Light theme", "浅色主题").described(
@@ -254,6 +257,7 @@ impl Group {
         match self {
             Self::Language => vec![Row::Language],
             Self::AfterRestart => vec![Row::RestoreTerminals],
+            Self::Worktrees => vec![Row::WorktreeDirectory],
             Self::AppAppearance => vec![Row::Theme],
             Self::TerminalColors => vec![Row::TerminalTheme, Row::Foreground, Row::Background],
             Self::LightThemes => theme_rows(Row::LightTheme),
@@ -387,6 +391,7 @@ impl Filter<'_> {
         match row {
             Row::Foreground | Row::Background => self.custom_colors,
             Row::CompletionThreshold => self.completion_reminders,
+            Row::WorktreeDirectory => self.publishes("worktrees.directory"),
             Row::AutoAllowClaude => self.publishes("agents.auto_allow.claude"),
             Row::AutoAllowCodex => self.publishes("agents.auto_allow.codex"),
             Row::AutoAllowGemini => self.publishes("agents.auto_allow.gemini"),
