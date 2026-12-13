@@ -1,5 +1,5 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
-import { ProductIcon } from '@orchbee/ui/components';
+import { Button, ProductIcon } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { useNotificationCardFocus } from './hooks/useNotificationCardFocus';
@@ -46,27 +46,35 @@ export function WorkbenchNotificationCards({
 						queue.dismiss(card.id);
 					}}
 				>
+					<span className={styles['severity']} aria-hidden='true'>
+						<ProductIcon name={card.severity === 'info' ? 'info' : 'warning'} />
+					</span>
 					<p className={styles['message']}>{card.message}</p>
-					<div className={styles['actions']}>
-						{card.buttons.map((label, index) => (
-							<button
-								className={styles['button']}
-								key={label}
-								type='button'
-								onClick={() => queue.choose(card.id, index)}
-							>
-								{label}
-							</button>
-						))}
-						<button
-							aria-label={intl.formatMessage(workbenchMessages.notificationClose)}
-							className={styles['close']}
-							type='button'
-							onClick={() => queue.dismiss(card.id)}
-						>
-							<ProductIcon name='close' />
-						</button>
-					</div>
+					<Button
+						aria-label={intl.formatMessage(workbenchMessages.notificationClose)}
+						className={styles['close']}
+						size='icon-xs'
+						variant='ghost'
+						type='button'
+						onClick={() => queue.dismiss(card.id)}
+					>
+						<ProductIcon name='close' />
+					</Button>
+					{card.buttons.length === 0 ? null : (
+						<div className={styles['actions']}>
+							{card.buttons.map((label, index) => (
+								<Button
+									key={label}
+									size='xs'
+									variant='outline'
+									type='button'
+									onClick={() => queue.choose(card.id, index)}
+								>
+									{label}
+								</Button>
+							))}
+						</div>
+					)}
 				</div>
 			))}
 		</div>

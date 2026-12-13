@@ -1,17 +1,21 @@
 .cards {
 	display: flex;
 	flex-direction: column;
-	align-items: stretch;
+	align-items: flex-end;
 	gap: var(--ob-ref-space-2);
 	inline-size: min(calc(var(--ob-ref-space-8) * 12), 100%);
-	pointer-events: auto;
+	pointer-events: none;
 }
 
 .card {
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: start;
+	box-sizing: border-box;
+	max-inline-size: 100%;
+	pointer-events: auto;
 	gap: var(--ob-ref-space-2);
-	padding: var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-3);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	border-radius: var(--ob-ref-radius-ui-lg);
 	background: var(--ob-sys-color-surface-overlay);
@@ -28,54 +32,37 @@
 	border-color: var(--ob-sys-color-status-danger-border);
 }
 
+.severity {
+	display: inline-flex;
+	align-items: center;
+	block-size: var(--ob-ref-size-control-xs);
+	color: var(--ob-sys-color-status-info);
+}
+
+.card[data-severity='warning'] .severity {
+	color: var(--ob-sys-color-status-warning);
+}
+
+.card[data-severity='error'] .severity {
+	color: var(--ob-sys-color-status-danger);
+}
+
+.close {
+	color: var(--ob-sys-color-text-secondary);
+}
+
 .message {
+	padding-block: var(--ob-ref-space-1);
 	margin: var(--ob-ref-space-0);
 	font: var(--ob-sys-typography-body-sm);
 	overflow-wrap: anywhere;
 }
 
 .actions {
+	grid-column: 2 / -1;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--ob-ref-space-2);
-}
-
-.button,
-.close {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	padding-block: var(--ob-ref-space-1);
-	padding-inline: var(--ob-ref-space-3);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-md);
-	background: transparent;
-	color: inherit;
-	font: var(--ob-sys-typography-label-sm);
-	cursor: default;
-}
-
-.button:hover,
-.close:hover {
-	background: var(--ob-sys-color-surface-hovered);
-}
-
-.button:active,
-.close:active {
-	background: var(--ob-sys-color-surface-pressed);
-}
-
-.button:focus-visible,
-.close:focus-visible {
-	outline: none;
-	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
-}
-
-.close {
-	order: -1;
-	margin-inline-end: auto;
-	padding-inline: var(--ob-ref-space-1);
-	border-color: transparent;
 }
