@@ -80,6 +80,11 @@ export interface WorkbenchSearchProviderResult {
 	readonly keywords: readonly string[];
 	readonly label: string;
 	/**
+	 * Whether the text names the result whole, as a file's typed path does: it needs no word of the
+	 * text to match it, and comes first of its kind, wholly highlighted.
+	 */
+	readonly named?: boolean | undefined;
+	/**
 	 * A file's folder and name from its root. A file also matches a term whose letters come in order
 	 * in its name, or along this path for a term with `/`.
 	 */
@@ -93,6 +98,11 @@ export interface WorkbenchSearchProviderSection {
 	/** Whether more match than the results, which Search then says it lists only the first of. */
 	readonly limited?: boolean | undefined;
 	readonly order: number;
+	/**
+	 * The part of the text its results match, where the provider takes the rest as its own, as Files
+	 * takes a line typed after a file's name; the whole text where absent.
+	 */
+	readonly query?: string | undefined;
 	readonly results: readonly WorkbenchSearchProviderResult[];
 }
 

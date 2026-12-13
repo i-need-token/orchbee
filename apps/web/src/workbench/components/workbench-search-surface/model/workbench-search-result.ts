@@ -62,6 +62,11 @@ export interface WorkbenchSearchResult {
 	readonly invocation: WorkbenchSearchResultInvocation;
 	readonly kind: WorkbenchSearchKind;
 	readonly label: string;
+	/**
+	 * Whether the text names it whole, as a file's typed path does, which then needs no word of the
+	 * text to match it and comes first of its kind, wholly highlighted.
+	 */
+	readonly named?: boolean | undefined;
 	/** Its place among the results of its kind as they come, which settles ties last. */
 	readonly order: number;
 	/** A file's folder and name from its root, along which a term with `/` finds it. */
@@ -69,6 +74,11 @@ export interface WorkbenchSearchResult {
 	/** Where the result goes, which then takes the keys; none for a result that goes nowhere. */
 	readonly place?: WorkbenchSearchPlace | undefined;
 	readonly providerId: string;
+	/**
+	 * The part of the text it matches, where its provider takes the rest as its own, as Files takes
+	 * a line typed after a file's name; the whole text where absent.
+	 */
+	readonly query?: string | undefined;
 	readonly shortcut?: string | undefined;
 	/**
 	 * Its place among the few results Search offers before anything is typed, to someone new to the

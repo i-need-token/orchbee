@@ -25,6 +25,7 @@ export { parseQuickOpenLink } from './parseQuickOpenLink';
 export type { QuickOpenLink } from './parseQuickOpenLink';
 export { plainTextSearchInput } from './plainTextSearchInput';
 export { resolveQuickOpenPath } from './resolveQuickOpenPath';
+export type { QuickOpenTypedPath } from './resolveQuickOpenPath';
 export { sameFileRoot } from './sameFileRoot';
 export {
 	addSearched,

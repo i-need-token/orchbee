@@ -233,6 +233,26 @@ describe('Workbench search ranking', () => {
 		]);
 	});
 
+	// Files take a line typed after a file's name as their own, and a typed path names its file.
+	it('matches a result by its own part of the text, and lists what the text names first, wholly', () => {
+		const results = [
+			result('action', 'Notes'),
+			result('found', 'notes', { kind: 'files', path: 'notes', query: 'notes' }),
+			result('named', 'notes.txt', {
+				description: 'C:\\outside',
+				kind: 'files',
+				named: true,
+				query: 'notes',
+			}),
+		];
+		const listing = list(results, { query: 'notes:3' });
+
+		expect(shown(listing.entries)).toEqual(['# files', 'named', 'found']);
+		expect(listing.entries[1]).toMatchObject({
+			match: { detail: [[0, 10]], name: [[0, 9]] },
+		});
+	});
+
 	it('matches an Action’s options by their names and words, best first', () => {
 		const options = [
 			{ id: 'horizontal', input: {}, keywords: ['top'], label: 'Horizontal tabs' },

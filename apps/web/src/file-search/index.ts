@@ -1,4 +1,5 @@
 export {
+	extractQuickOpenRange,
 	FILE_SEARCH_DEFAULT_EXCLUDES,
 	foundFileToOpen,
 	FuzzyItemComparer,
@@ -7,7 +8,7 @@ export {
 	searchBoxHistories,
 	searchFolderIncludes,
 } from './model';
-export type { TextSearchSeed } from './model';
+export type { QuickOpenRange, TextSearchSeed } from './model';
 export { FileQuickOpen } from './quick-open';
 export type {
 	FileQuickOpenChoice,

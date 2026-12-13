@@ -1,17 +1,15 @@
-import {
-	filePathKey,
-	type FileError,
-	type FilePathRules,
-	type FileResource,
-	type FileRoot,
-	type FileRootEvent,
-	type FileWorkspaceSession,
+import type {
+	FileError,
+	FilePathRules,
+	FileResource,
+	FileRoot,
+	FileRootEvent,
+	FileWorkspaceSession,
 } from '../../file-session';
 import {
 	extractQuickOpenRange,
 	prepareFuzzyQuery,
 	removeQuickOpenHistory,
-	resolveQuickOpenPath,
 	sameFileRoot,
 	scopeQuickOpenHistory,
 	type FuzzyItemComparer,
@@ -19,6 +17,7 @@ import {
 	type QuickOpenHistory,
 	type QuickOpenRange,
 } from '../model';
+import { findQuickOpenFiles } from './findQuickOpenFiles';
 import type { QuickOpenFileLists } from './QuickOpenFileLists';
 import {
 	matchQuickOpenHistory,
@@ -30,16 +29,13 @@ import {
 	type QuickOpenRowTexts,
 } from './quick-open-picks';
 import type { QuickOpenUpdate } from './quick-open-rows';
-import { searchQuickOpenList, type QuickOpenSearched } from './searchQuickOpenList';
-import { waited } from './waited';
+import { QuickOpenTypedPaths } from './QuickOpenTypedPaths';
 
 /**
  * VS Code's merge delay for Quick Open's history: how long it waits for the file results before it
  * shows the history alone.
  */
 const MERGE_DELAY_MILLISECONDS = 200;
-/** VS Code's file query delayer: how long typing pauses before a search while no list is made. */
-const SEARCH_DELAY_MILLISECONDS = 200;
 
 /** The files session's copy, in the person's language. */
 export interface QuickOpenFileTexts extends QuickOpenRowTexts {
@@ -90,13 +86,6 @@ interface QuickOpenFound {
 
 const NOTHING_FOUND: QuickOpenFound = Object.freeze({ failure: null, files: [], truncated: false });
 
-const NO_SEARCH: QuickOpenSearched = Object.freeze({
-	failure: null,
-	limitHit: false,
-	resources: [],
-	truncated: false,
-});
-
 function keyOf({ resource }: QuickOpenPick): string {
 	return resource.key;
 }
@@ -110,16 +99,14 @@ function keyOf({ resource }: QuickOpenPick): string {
  * come.
  */
 export class QuickOpenRun {
-	readonly #ended = new AbortController();
 	readonly #options: QuickOpenRunOptions;
 	#ask: QuickOpenAsk | null = null;
 	/** The current pass's recently opened files, which a press of a row's button changes. */
 	#history: readonly QuickOpenPick[] = [];
-	/** The home directory of the Workspace's machine, once a typed `~` needs it. */
-	#home: Promise<string | null> | null = null;
 	/** The rows shown last, which a removal and a slow search keep. */
 	#lastUpdate: QuickOpenUpdate | null = null;
 	#pass: QuickOpenPass | null = null;
+	readonly #paths: QuickOpenTypedPaths;
 	#range: QuickOpenRange | null = null;
 	#root: FileRoot | null = null;
 	#rules: FilePathRules | null = null;
@@ -127,6 +114,7 @@ export class QuickOpenRun {
 
 	constructor(options: QuickOpenRunOptions) {
 		this.#options = options;
+		this.#paths = new QuickOpenTypedPaths(options.session);
 		this.#unsubscribe = options.session.subscribe((event) => this.#follow(event));
 	}
 
@@ -137,7 +125,7 @@ export class QuickOpenRun {
 
 	/** Stops following the root and finding rows. */
 	dispose(): void {
-		this.#ended.abort();
+		this.#paths.dispose();
 		this.#unsubscribe();
 		this.stop();
 	}
@@ -313,73 +301,23 @@ export class QuickOpenRun {
 	): Promise<QuickOpenFound> {
 		const { rules } = context;
 		const root = this.#root?.state === 'present' ? this.#root.path : null;
-		const typed = query.containsPathSeparator
-			? resolveQuickOpenPath(await this.#untildify(query.original), rules, root)
-			: null;
-		if (typed?.absolute === true) {
-			const resource = await this.#stat(typed.path, rules, signal);
-			if (signal.aborted) return NOTHING_FOUND;
-			if (resource !== null) {
-				const files = excluded.has(resource.key) ? [] : [typedQuickOpenPick(resource, context)];
-				return { failure: null, files, truncated: false };
-			}
+		const { lists } = this.#options.workspace;
+		const found = await findQuickOpenFiles(
+			query,
+			{ excluded, paths: this.#paths, root, rules, target: () => lists.target() },
+			signal,
+		);
+		if (found === null) return NOTHING_FOUND;
+		if (found.kind === 'typed') {
+			const { resource } = found;
+			const files = excluded.has(resource.key) ? [] : [typedQuickOpenPick(resource, context)];
+			return { failure: null, files, truncated: false };
 		}
-		const target = root === null ? null : this.#options.workspace.lists.target();
-		if (target === null && (typed === null || typed.absolute)) return NOTHING_FOUND;
-		if (target !== null && !target.loaded) {
-			if (!(await waited(SEARCH_DELAY_MILLISECONDS, signal))) return NOTHING_FOUND;
-		}
-		const [searched, typedBelow] = await Promise.all([
-			target === null
-				? Promise.resolve(NO_SEARCH)
-				: searchQuickOpenList(target, query, rules, signal),
-			typed === null || typed.absolute
-				? Promise.resolve(null)
-				: this.#stat(typed.path, rules, signal),
-		]);
-		if (signal.aborted) return NOTHING_FOUND;
-		const candidates: { readonly resource: FileResource; readonly source: 'file' | 'typed' }[] = [];
-		for (const resource of searched.resources) {
-			if (excluded.has(resource.key) || resource.key === typedBelow?.key) continue;
-			candidates.push({ resource, source: 'file' });
-		}
-		if (typedBelow !== null && !excluded.has(typedBelow.key)) {
-			candidates.push({ resource: typedBelow, source: 'typed' });
-		}
+		const { candidates, searched } = found;
 		return {
 			failure: searched.failure,
 			files: rankQuickOpenFiles(candidates, query, context),
 			truncated: searched.truncated,
 		};
-	}
-
-	/** A typed path with the home directory in place of a leading `~`, as VS Code takes one. */
-	async #untildify(typed: string): Promise<string> {
-		if (!/^~[/\\]/u.test(typed)) return typed;
-		this.#home ??= this.#findHome();
-		const home = await this.#home;
-		return home === null ? typed : home + typed.slice(1);
-	}
-
-	async #findHome(): Promise<string | null> {
-		const { session } = this.#options;
-		if (!session.capabilities.has('files-edit')) return null;
-		const opened = await session.pickers.open(this.#ended.signal);
-		if (opened.kind === 'error') return null;
-		opened.value.close();
-		return opened.value.home;
-	}
-
-	/** The file a typed path names, stated alone; null where it names no file. */
-	async #stat(
-		path: string,
-		rules: FilePathRules,
-		signal: AbortSignal,
-	): Promise<FileResource | null> {
-		const result = await this.#options.session.search.statTyped(path, signal);
-		if (result.kind === 'error') return null;
-		const item = result.value;
-		if (item.kind !== 'entry' || item.entry.type !== 'file') return null;
-		return { key: filePathKey(item.path, rules), path: item.path };
 	}
 }

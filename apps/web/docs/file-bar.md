@@ -360,9 +360,9 @@ Beyond those:
   instructions.
 - Lines too long to send and a truncated Quick Open list are said on notices VS Code does not have.
 - Where Search offers its `Files` filter, Go to File opens Search there, which before any text lists
-  the files shown in this run rather than Quick Open's kept history, and finds files by name and
-  path alone, without sessions such as `:` and `%`, typed lines or addresses; Go to Line keeps its
-  own key.
+  the files shown in this run rather than Quick Open's kept history, and offers neither Quick Open's
+  `%` and `?` sessions nor its addresses; a `:` typed first goes to Go to Line, which keeps its own
+  key.
 - Quick Search (`%`) shows no preview of a match as the keys pass it, because the picker covers the
   overlay, and Open in Search View searches again where VS Code hands its results over.
 - New Search Editor, its to-the-side form and the Search view's Open New Search Editor take the view's

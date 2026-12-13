@@ -60,9 +60,10 @@ availability, and either a prepared or unbound Action invocation.
 
 The coordinator assigns repository-wide result identity from provider ID plus provider-local result
 ID, and keeps the order in which its provider listed each result. Provider completion order is not
-ranking input. How well the query matched, how urgently an Agent waits for the person, the results
-used in the current run, the kind's place among the filters, the shorter name, the provider's own
-order, and stable identity form the complete deterministic comparison.
+ranking input. Whether the text names a result whole, how well the query matched, how urgently an
+Agent waits for the person, the results used in the current run, the kind's place among the filters,
+the shorter name, the provider's own order, and stable identity form the complete deterministic
+comparison.
 
 One provider run records:
 
@@ -111,7 +112,8 @@ says in which Workspace a typed name is looked for.
 Typed text splits into words, each of which must match a result's name, its name in the other
 application language, a reviewed alias, or its detail, with the matcher Settings and pickers share;
 a file also matches a word whose letters come in order in its name, or along its path from its root
-for a word with `/`.
+for a word with `/`. Files match the text without a line typed after it, and the file a typed path
+names needs no match: it comes first of the files, wholly highlighted.
 `All` then shows the best match that can run, other than a file, as the Top hit, then each kind in
 the filters' order with its four best and, while more of the kind can run, a Show all row that turns
 to that kind's filter. A filter lists every match. A result that cannot run is listed only where the
@@ -172,14 +174,18 @@ the destination terminal the keys once it shows.
 
 Where the window opens files, the File Bar host composes a Files provider for the shown Workspace
 from Quick Open's file search. Its files come last in `All` and are never the Top hit, as they are
-often late. It answers each text once, whichever filter asks, so every filter's count includes them,
-and searches again only once the root moves or a failed search is retried. It lists the first 200
-files Quick Open's scorer ranks best, and past them the `Files` filter ends with a line that says it
-lists only the first. Each file is bound through `prepareInvocation(...)` to `file-overlay.file.open`,
-which declares discovery availability for this; choosing one opens it pinned in the overlay with the
-keys there. A file's row shows its icon, its name, and its folder below the root, which gives way
-from its start. The provider holds the Workspace's file session from the first text, or from the
-first file it lists before any, until Search closes, so a Search that lists no file costs nothing.
+often late. As in Quick Open, a line typed after the file part, as `:12`, is where the chosen file
+opens; a path typed whole, from the machine's root or from `~`, that names a file lists that file
+alone, and one typed below the root that names a file joins the files found. It answers each file
+part once, whichever filter asks, so every filter's count includes them, and searches again only
+once the root moves or a failed search is retried. It lists the first 200 files Quick Open's scorer
+ranks best, and past them the `Files` filter ends with a line that says it lists only the first.
+Each file is bound through `prepareInvocation(...)` to `file-overlay.file.open`, which declares
+discovery availability for this; choosing one opens it pinned in the overlay with the keys there,
+and a file a typed path names or Recent lists opens even outside the root. A file's row shows its
+icon, its name, and its folder below the root, which gives way from its start. The provider holds
+the Workspace's file session from the first text, or from the first file it lists before any, until
+Search closes, so a Search that lists no file costs nothing.
 While the shown Workspace's machine is not connected, `Files` says so in its place instead of
 searching, and searches as soon as the machine connects.
 

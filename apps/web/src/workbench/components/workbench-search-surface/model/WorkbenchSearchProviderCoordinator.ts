@@ -352,9 +352,11 @@ function normalizeProviderResult(
 		invocation: result.invocation,
 		kind: provider.kind,
 		label: result.label,
+		...(result.named === true ? { named: true } : {}),
 		order,
 		...(result.path === undefined ? {} : { path: result.path }),
 		providerId: provider.id,
+		...(section.query === undefined ? {} : { query: section.query }),
 		...(result.shortcut === undefined ? {} : { shortcut: result.shortcut }),
 	};
 }

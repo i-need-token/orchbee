@@ -8,11 +8,13 @@ import type {
 import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
 import type { FileResource } from '../../file-session';
 import {
+	extractQuickOpenRange,
 	foundFileToOpen,
 	type FileQuickOpen,
 	type QuickOpenFinder,
 	type QuickOpenFound,
 	type QuickOpenFoundFile,
+	type QuickOpenRange,
 } from '../../file-search';
 import { WORKBENCH_SEARCH_FILTERS } from '../types/workbench-search';
 import type {
@@ -37,19 +39,31 @@ interface WorkbenchSearchFilesOptions {
 	readonly workspaceId: string;
 }
 
-/** A text's answer, which every request for that text shares, as Search's filters do. */
+/**
+ * A text's file part's answer, which every request for that part shares, as Search's filters and
+ * the lines typed after it do.
+ */
 interface FilesAnswer {
 	readonly controller: AbortController;
 	readonly found: Promise<QuickOpenFound>;
 	readonly text: string;
 }
 
+/** A text's file part, which its files match, and the line typed after it, where they open. */
+interface FilesPart {
+	readonly range: QuickOpenRange | null;
+	readonly text: string;
+}
+
 /**
  * Search's Files: the files of the shown Workspace a text finds, by Quick Open's search, each opening
- * in the overlay with the keys there; before any text, the files the overlay showed in this run.
- * Search answers each text once, whichever filter asks, and again only once the root moves or a
- * failed search is retried. From the first text, or the first file it lists, it holds the
- * Workspace's file session until Search closes, so a Search that lists no file costs nothing.
+ * in the overlay with the keys there; before any text, the files the overlay showed in this run. As
+ * in VS Code's Quick Open, a line typed after the file part, as `:12`, is where the chosen file
+ * opens, and a path typed as the file part names its file, which comes first, wholly highlighted;
+ * that file and one the overlay showed open even outside the root. Search answers each file part
+ * once, whichever filter asks, and again only once the root moves or a failed search is retried.
+ * From the first text, or the first file it lists, it holds the Workspace's file session until
+ * Search closes, so a Search that lists no file costs nothing.
  */
 export class WorkbenchSearchFiles implements WorkbenchSearchProvider {
 	readonly filters = WORKBENCH_SEARCH_FILTERS;
@@ -92,7 +106,7 @@ export class WorkbenchSearchFiles implements WorkbenchSearchProvider {
 		const finder = shown.length === 0 ? null : this.#held();
 		if (finder === null) return [];
 		const files = await finder.describe(shown, signal);
-		return signal.aborted ? [] : this.#sections(files, false);
+		return signal.aborted ? [] : this.#sections(files, false, null);
 	}
 
 	async search(
@@ -100,8 +114,9 @@ export class WorkbenchSearchFiles implements WorkbenchSearchProvider {
 		_context: unknown,
 		signal: AbortSignal,
 	): Promise<readonly WorkbenchSearchProviderSection[]> {
-		const text = query.trim();
-		const finder = text === '' ? null : this.#held();
+		// VS Code's Quick Open takes a line typed after the file part off before it finds files.
+		const { filter: text, range } = extractQuickOpenRange(query.trim());
+		const finder = text.trim() === '' ? null : this.#held();
 		if (finder === null) return [];
 		if (this.#answer?.text !== text) {
 			this.#forget();
@@ -116,7 +131,7 @@ export class WorkbenchSearchFiles implements WorkbenchSearchProvider {
 			if (this.#answer === answer) this.#answer = null;
 			throw new Error(`Search could not find files: ${found.error.code}`);
 		}
-		return this.#sections(found.files, found.limited);
+		return this.#sections(found.files, found.limited, { range, text });
 	}
 
 	/** The finder while Search shows, made at its first need; null once Search closed. */
@@ -139,20 +154,26 @@ export class WorkbenchSearchFiles implements WorkbenchSearchProvider {
 		for (const listener of this.#listeners) listener();
 	}
 
+	/** The files' section; for the files a text found, `part` is that text's file part and line. */
 	#sections(
 		files: readonly QuickOpenFoundFile[],
 		limited: boolean,
+		part: FilesPart | null,
 	): readonly WorkbenchSearchProviderSection[] {
 		const open = this.#openFileAction();
 		if (open === null) return [];
 		const { currentFile, runtime, workspaceId } = this.#options;
 		const current = currentFile()?.key;
 		const results = files.flatMap((file): readonly WorkbenchSearchProviderResult[] => {
-			// VS Code's Quick Open opens a pinned editor and focuses it.
+			// VS Code's Quick Open opens a pinned editor and focuses it, at the line typed after the
+			// file's name; what it does not find itself, a path typed or a file opened before, it opens
+			// wherever it lies.
 			const prepared = runtime.prepareInvocation(open, {
 				...foundFileToOpen(file.resource),
 				focus: true,
+				grant: file.source === 'file' ? undefined : 'quick-open',
 				preview: false,
+				selection: part?.range ?? undefined,
 				workspaceId,
 			});
 			if (prepared === null) return [];
@@ -166,11 +187,21 @@ export class WorkbenchSearchFiles implements WorkbenchSearchProvider {
 					invocation: { kind: 'ready', prepared: prepared.invocation },
 					keywords: [],
 					label: file.name,
+					...(file.source === 'typed' ? { named: true } : {}),
 					path: file.path,
 				},
 			];
 		});
-		return [{ id: 'files', label: this.label, limited, order: 0, results }];
+		return [
+			{
+				id: 'files',
+				label: this.label,
+				limited,
+				order: 0,
+				...(part === null ? {} : { query: part.text }),
+				results,
+			},
+		];
 	}
 
 	/** The overlay's Open File, offered without its file, which each file found is bound to. */

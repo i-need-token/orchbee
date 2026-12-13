@@ -118,7 +118,8 @@ function isWorkbenchSearchResultEnabled(result: WorkbenchSearchResult): boolean 
 
 /**
  * The rows Search lists for a filter and its text. Unsearched, a filter offers what is likely
- * wanted first; searched, results rank by how well they match, then by an Agent waiting for the
+ * wanted first; searched, each result matches its own part of the text, and what the text names
+ * whole ranks first, then results rank by how well they match, then by an Agent waiting for the
  * person, then by having been used in this run, then by their kind, then by the shorter name, then
  * by their own order. All shows the best result that is no file first, then each kind in its fixed
  * place, a few of each; a result that cannot run shows only where the text matched it, after those
@@ -144,12 +145,13 @@ export function listWorkbenchSearch({
 			total: null,
 		};
 	}
+	const termsOf = resultTerms(terms);
 	const compare = comparing(recent);
 	const ranked = new Map<WorkbenchSearchKind, readonly Ranked[]>();
 	for (const kind of KIND_ORDER) {
 		const matched = results.flatMap((result) => {
 			if (result.kind !== kind) return [];
-			const match = matchSearchItem(searchItem(result), terms);
+			const match = matchResult(result, termsOf(result));
 			return match === null ? [] : [{ match, result }];
 		});
 		ranked.set(kind, runnableFirst(matched.sort(compare)));
@@ -219,9 +221,38 @@ function searchItem(result: WorkbenchSearchResult) {
 	};
 }
 
+/** The terms each result matches: those of its own part of the text, else the text's. */
+function resultTerms(
+	terms: readonly string[],
+): (result: WorkbenchSearchResult) => readonly string[] {
+	const parts = new Map<string, readonly string[]>();
+	return ({ query }) => {
+		if (query === undefined) return terms;
+		let part = parts.get(query);
+		if (part === undefined) {
+			part = searchTerms(query);
+			parts.set(query, part);
+		}
+		return part;
+	};
+}
+
+/** How a result matches its terms; one the text names whole matches whole, whatever they are. */
+function matchResult(result: WorkbenchSearchResult, terms: readonly string[]): SearchMatch | null {
+	if (result.named !== true) return matchSearchItem(searchItem(result), terms);
+	const detail = result.description ?? '';
+	return {
+		alternateName: null,
+		detail: detail === '' ? [] : [[0, detail.length]],
+		name: [[0, result.label.length]],
+		score: 0,
+	};
+}
+
 function comparing(recent: readonly string[]): (left: Ranked, right: Ranked) => number {
 	const recency = recencyOf(recent);
 	return (left, right) =>
+		namedOf(left.result) - namedOf(right.result) ||
 		left.match.score - right.match.score ||
 		waitingOf(left.result) - waitingOf(right.result) ||
 		recency(left.result) - recency(right.result) ||
@@ -241,6 +272,11 @@ function recencyOf(recent: readonly string[]): (result: WorkbenchSearchResult) =
 
 function waitingOf(result: WorkbenchSearchResult): number {
 	return result.waiting ?? NOT_WAITING;
+}
+
+/** What the text names whole comes before every match. */
+function namedOf(result: WorkbenchSearchResult): number {
+	return result.named === true ? 0 : 1;
 }
 
 /** Results that can run before those that cannot, each in their order. */
