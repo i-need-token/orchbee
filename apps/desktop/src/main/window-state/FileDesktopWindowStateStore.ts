@@ -89,11 +89,11 @@ export class FileDesktopWindowStateStore implements DesktopWindowStateStore {
 	save(state: DesktopWindowState): Promise<boolean> {
 		const canonical = parseDesktopWindowState(state);
 		if (canonical === null) return Promise.resolve(false);
-		if (this.#memory !== undefined) {
-			this.#memory.state = canonical;
-			return Promise.resolve(true);
-		}
 		const result = this.#operationTail.then(async () => {
+			if (this.#memory !== undefined) {
+				this.#memory.state = canonical;
+				return true;
+			}
 			try {
 				await this.#writeState(canonical);
 				return true;

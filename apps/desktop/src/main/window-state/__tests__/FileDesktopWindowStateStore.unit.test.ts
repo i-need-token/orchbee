@@ -104,6 +104,30 @@ describe('FileDesktopWindowStateStore', () => {
 		expect(await readFile(filePath, 'utf8')).toBe(newer);
 	});
 
+	it('keeps queued captures in order when a load switches the store to memory', async () => {
+		const directory = await createTemporaryDirectory();
+		const filePath = path.join(directory, 'window.json');
+		const newer = JSON.stringify({ placement: 'later', version: 2 });
+		await writeFile(filePath, newer);
+		const store = createStore(directory, filePath);
+		const first = requiredState({ height: 720, width: 1_024, x: 20, y: 0 }, false);
+		const second = requiredState({ ...first.bounds, x: 40 }, true);
+
+		const opening = store.load();
+		const saving = store.save(first);
+		expect(await opening).toEqual({ kind: 'unusable', problem: 'newer-format', version: 2 });
+		expect(await saving).toBe(true);
+		await store.flush();
+		expect(await readFile(filePath, 'utf8')).toBe(newer);
+
+		const reading = store.load();
+		const moving = store.save(second);
+		expect(await reading).toEqual({ kind: 'available', state: first });
+		expect(await moving).toBe(true);
+		expect(await store.load()).toEqual({ kind: 'available', state: second });
+		expect(await readFile(filePath, 'utf8')).toBe(newer);
+	});
+
 	it('reports an atomic-write failure without replacing the current file', async () => {
 		const directory = await createTemporaryDirectory();
 		const filePath = path.join(directory, 'window.json');
@@ -216,8 +240,10 @@ describe('FileDesktopWindowStateStore migration', () => {
 				randomToken: () => 'collision',
 				steps: injected,
 			});
-			expect(await store.load()).toEqual({ kind: 'unusable', problem: 'not-updated', version: 0 });
-			expect(await store.save(requiredState({ ...bounds, x: 40 }, false))).toBe(true);
+			const opening = store.load();
+			const saving = store.save(requiredState({ ...bounds, x: 40 }, false));
+			expect(await opening).toEqual({ kind: 'unusable', problem: 'not-updated', version: 0 });
+			expect(await saving).toBe(true);
 			await store.flush();
 			expect(await readFile(filePath, 'utf8')).toBe(earlier);
 		},
