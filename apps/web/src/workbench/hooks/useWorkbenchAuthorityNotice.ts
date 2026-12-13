@@ -31,6 +31,7 @@ import {
 	isWorkbenchAgentConfirmationAllowedNotice,
 } from '../model/workbench-agent-confirmation-news';
 import { formatWorkbenchConfiguredCommandName } from '../model/workbench-configured-command-name';
+import { workbenchWorktreeFailureDescriptor } from '../model/workbench-worktree-failure';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
 	WorkbenchAgentNotResumed,
@@ -47,7 +48,10 @@ import type {
 import type { WorkbenchConfiguredCommands } from '../types/workbench-configured-commands';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import { useWorkbenchProgress, type WorkbenchProgress } from './useWorkbenchProgress';
-import type { WorkbenchWorktrees } from '../types/workbench-worktrees';
+import type {
+	WorkbenchWorktreeFailureCause,
+	WorkbenchWorktrees,
+} from '../types/workbench-worktrees';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
 import type { WorkbenchSessionUpdateOffer } from './useWorkbenchClientUpdate';
 import type { WorkbenchSessionSwitcherNotice } from './useWorkbenchSessionSwitcher';
@@ -98,6 +102,11 @@ export interface WorkbenchAuthorityNoticeView {
 	readonly reportUpdateInstall: (state: WorkbenchUpdateInstallState) => void;
 	/** Update had nothing to carry out when it ran; the TUI says the same. */
 	readonly reportUpdateUnavailable: () => void;
+	/**
+	 * A Worktree removal chosen from an earlier answer that Git's answer now no longer offers, for
+	 * `cause`; it stays until a press, as a failed removal does.
+	 */
+	readonly reportWorktreeRemovalRefused: (cause: WorkbenchWorktreeFailureCause) => void;
 	/**
 	 * Update could not switch yet, for the reason named, and the Session's Server moves the Session
 	 * by itself once that ends when `movesItself`; the TUI says the same.
@@ -542,6 +551,12 @@ export function useWorkbenchAuthorityNotice(
 	const reportUpdateUnavailable = useMemoizedFn(() => {
 		setNotice({ descriptor: workbenchMessages.updateUnavailable, lifetime: 'until-press' });
 	});
+	const reportWorktreeRemovalRefused = useMemoizedFn((cause: WorkbenchWorktreeFailureCause) => {
+		setNotice({
+			descriptor: workbenchWorktreeFailureDescriptor('remove', cause),
+			lifetime: 'until-press',
+		});
+	});
 	const reportUpdateWaiting = useMemoizedFn((reason: WorkbenchUpdateWait, movesItself: boolean) => {
 		setNotice({
 			descriptor: (movesItself ? UPDATE_WAITS_BY_ITSELF : UPDATE_WAITS)[reason],
@@ -704,6 +719,7 @@ export function useWorkbenchAuthorityNotice(
 		reportUpdateHostReplacementWithdrawn,
 		reportUpdateInstall,
 		reportUpdateUnavailable,
+		reportWorktreeRemovalRefused,
 		reportUpdateWaiting,
 		reportUpdatingMachines,
 		withdrawDirectoryRefusal,

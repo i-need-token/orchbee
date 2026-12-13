@@ -8,7 +8,10 @@ import type {
 	WorkbenchWorktreeResumeInput,
 } from '../../../actions/workbench-action-ids';
 import type { WorkbenchActionMenuEntry } from '../../../types/workbench-action-menu';
-import type { WorkbenchWorktreeDiscoveryResult } from '../../../types/workbench-worktrees';
+import type {
+	WorkbenchWorktreeDiscoveryResult,
+	WorkbenchWorktreeFailureCause,
+} from '../../../types/workbench-worktrees';
 
 /** What the Workbench's menus read about Worktrees and the Actions they invoke on them. */
 export interface WorkbenchWorktreeCommands {
@@ -23,6 +26,8 @@ export interface WorkbenchWorktreeCommands {
 	readonly open: (
 		input: WorkbenchWorktreeCheckoutInput,
 	) => ActionExecution<WorkbenchWorktreeOpening>;
+	/** Says why a removal chosen from an earlier answer cannot go on, by Git's answer now. */
+	readonly refuse: (cause: WorkbenchWorktreeFailureCause) => void;
 	readonly remove: (input: WorkbenchWorktreeRemovalInput) => ActionExecution<void>;
 	readonly resume: (input: WorkbenchWorktreeResumeInput) => ActionExecution<void>;
 }

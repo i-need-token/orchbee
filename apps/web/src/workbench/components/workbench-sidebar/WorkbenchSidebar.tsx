@@ -348,6 +348,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									menuHandlers={menuHandlers}
 									group={group}
 									projectWorktrees={workspaceWorktrees.projectEntry}
+									prefetchWorktrees={workspaceWorktrees.prefetch}
 									refreshWorktrees={workspaceWorktrees.refresh}
 									onEntryPointerDown={drag.onEntryPointerDown}
 									removeProject={removeProject}

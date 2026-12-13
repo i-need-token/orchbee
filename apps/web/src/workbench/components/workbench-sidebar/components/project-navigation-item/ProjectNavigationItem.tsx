@@ -78,6 +78,8 @@ interface ProjectNavigationItemProps {
 	 * and a Project menu for the Project's first Workspace.
 	 */
 	readonly refreshWorktrees: (workspaceId: string) => void;
+	/** Reads a Workspace's repository ahead of its menu, as the pointer or focus comes to its row. */
+	readonly prefetchWorktrees: (workspaceId: string) => void;
 	readonly onEntryPointerDown: (item: SidebarDragItem, event: PointerEvent<HTMLElement>) => void;
 	readonly removeProject: (projectId: string) => void;
 	readonly showProjectRename: (projectId: string) => void;
@@ -133,6 +135,7 @@ export function ProjectNavigationItem({
 	group,
 	projectWorktrees,
 	refreshWorktrees,
+	prefetchWorktrees,
 	onEntryPointerDown,
 	removeProject,
 	showProjectRename,
@@ -366,6 +369,7 @@ export function ProjectNavigationItem({
 								onPointerDown={(event) =>
 									onEntryPointerDown({ id: workspace.id, kind: 'workspace' }, event)
 								}
+								prefetchWorktrees={prefetchWorktrees}
 								refreshWorktrees={refreshWorktrees}
 								setWorkspaceProject={setWorkspaceProject}
 								showWorkspaceProjectCreation={showWorkspaceProjectCreation}

@@ -131,6 +131,8 @@ interface WorkspaceNavigationRowProps {
 		| undefined;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
+	/** Reads the Workspace's repository ahead of its menu as the pointer or focus comes to the row. */
+	readonly prefetchWorktrees: (workspaceId: string) => void;
 	readonly refreshWorktrees: (workspaceId: string) => void;
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
 	readonly showWorkspaceProjectCreation: (workspaceId: string) => void;
@@ -196,6 +198,7 @@ export function WorkspaceNavigationRow(
 		menuHandlers,
 		navigateAgent,
 		onPointerDown,
+		prefetchWorktrees,
 		refreshWorktrees,
 		setWorkspaceProject,
 		showWorkspaceProjectCreation,
@@ -312,7 +315,9 @@ export function WorkspaceNavigationRow(
 								onKeyDown={(event) =>
 									handleNavigationRowKeyDown(event, () => showWorkspaceRename(workspace.id))
 								}
+								onFocus={() => prefetchWorktrees(workspace.id)}
 								onPointerDown={onPointerDown}
+								onPointerEnter={() => prefetchWorktrees(workspace.id)}
 							/>
 						}
 					>

@@ -14,7 +14,11 @@ export interface WorktreeRowsEvidence {
 	readonly settled: { readonly git: boolean; readonly line: WorktreeRowLine | null } | null;
 }
 
-function sameLine(left: WorktreeRowLine | null, right: WorktreeRowLine | null): boolean {
+/** Whether two of a row's second lines say the same: an answer begun under one speaks for the other. */
+export function sameWorktreeRowLine(
+	left: WorktreeRowLine | null,
+	right: WorktreeRowLine | null,
+): boolean {
 	return left === null || right === null
 		? left === right
 		: left.kind === right.kind && left.text === right.text;
@@ -27,6 +31,6 @@ function sameLine(left: WorktreeRowLine | null, right: WorktreeRowLine | null): 
  * them. Otherwise only a branch on the row shows them; a folder alone says nothing about Git.
  */
 export function worktreeRowsShown({ line, settled }: WorktreeRowsEvidence): boolean {
-	if (settled !== null && sameLine(settled.line, line)) return settled.git;
+	if (settled !== null && sameWorktreeRowLine(settled.line, line)) return settled.git;
 	return line?.kind === 'branch';
 }

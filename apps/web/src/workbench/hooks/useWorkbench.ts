@@ -1535,6 +1535,7 @@ export function useWorkbench({
 		actions.invoke(WORKBENCH_ACTION_IDS.updateWorkspace, { name, workspaceId }, 'button');
 	});
 	const invokeAction = actions.invoke;
+	const { reportWorktreeRemovalRefused } = authorityNotice;
 	const worktreeCommands = React.useMemo<WorkbenchWorktreeCommands | undefined>(
 		() =>
 			worktrees === undefined
@@ -1544,11 +1545,12 @@ export function useWorkbench({
 						discover: (workspaceId, directory) =>
 							worktrees.discover(workspaceId, undefined, directory),
 						open: (input) => invokeAction(WORKBENCH_ACTION_IDS.openWorktree, input, 'menu'),
+						refuse: reportWorktreeRemovalRefused,
 						remove: (input) => invokeAction(WORKBENCH_ACTION_IDS.removeWorktree, input, 'menu'),
 						resume: (input) =>
 							invokeAction(WORKBENCH_ACTION_IDS.resumeWorktreeRemoval, input, 'menu'),
 					},
-		[invokeAction, worktrees],
+		[invokeAction, reportWorktreeRemovalRefused, worktrees],
 	);
 
 	return {
