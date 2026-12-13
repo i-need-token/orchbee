@@ -88,6 +88,26 @@ describe('source-neutral terminal row links', () => {
 		]);
 	});
 
+	it('keeps the leading dot in both the clickable span and the file opened from a listing', () => {
+		const prefix = '-a---    8/20/2026    03:15    389 ';
+		const links = detectTerminalRowLinks(
+			[
+				row(2n, 'd----    10/27/2026    17:51        .github'),
+				row(3n, prefix + '.gitleaks.toml'),
+				row(4n, '.gitignore .env ".mcp.json:12:3"'),
+			],
+			'file://WINMINI/C:/code/repo',
+		);
+
+		expect(links[0]?.range.start).toEqual({ x: prefix.length, y: 3 });
+		expect(links.map((link) => link.target)).toEqual([
+			{ kind: 'file', path: 'C:/code/repo/.gitleaks.toml' },
+			{ kind: 'file', path: 'C:/code/repo/.gitignore' },
+			{ kind: 'file', path: 'C:/code/repo/.env' },
+			{ kind: 'file', path: 'C:/code/repo/.mcp.json', line: 12, column: 3 },
+		]);
+	});
+
 	// Shells name their machine in OSC 7: bash and zsh always, Windows prompts often.
 	it('resolves a relative path from the directory a shell reports with its machine name', () => {
 		const pathFrom = (currentDirectory: string) =>

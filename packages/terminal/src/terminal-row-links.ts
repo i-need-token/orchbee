@@ -6,7 +6,13 @@ import type { ILink, ILinkRange } from './types';
 const PATH_COMPONENT = String.raw`[\p{L}\p{N}\p{M}_.@%+,-]+`;
 const PATH_SEPARATOR = String.raw`[\\/]`;
 const FILE_EXTENSION = String.raw`(?:[\p{L}\p{N}]{2,7}|[ahcmo])`;
-const BARE_FILE = String.raw`[\p{L}\p{N}\p{M}_@%+,-][\p{L}\p{N}\p{M}_.@%+,-]*\.${FILE_EXTENSION}`;
+// A leading dot belongs to the name, including when there is no other extension (.gitignore).
+// Require a token boundary and a name so decimals, punctuation and parent directories stay out.
+const DOTFILE = String.raw`(?<![\p{L}\p{N}\p{M}_.])\.(?=[\p{L}_])${PATH_COMPONENT}`;
+const BARE_FILE = String.raw`(?:${DOTFILE}|[\p{L}\p{N}\p{M}_@%+,-][\p{L}\p{N}\p{M}_.@%+,-]*\.${FILE_EXTENSION})`;
+// PowerShell's table identifies folders such as .git and prints a path-like date before the name.
+const POWERSHELL_LISTING_PREFIX =
+	/^\s*([d-])[arhsl-]{4,5}\s+\d{1,4}[-./]\d{1,2}[-./]\d{1,4}\s+\d{1,2}:\d{2}\s+/u;
 const PATH_REGEX = new RegExp(
 	String.raw`(?:file:\/\/(?:[A-Za-z]:|${PATH_COMPONENT})?(?:${PATH_SEPARATOR}${PATH_COMPONENT})+|[A-Za-z]:${PATH_SEPARATOR}(?:${PATH_COMPONENT}${PATH_SEPARATOR})*${PATH_COMPONENT}|(?:~|\.{1,2})?${PATH_SEPARATOR}(?:${PATH_COMPONENT}${PATH_SEPARATOR})*${PATH_COMPONENT}|(?:${PATH_COMPONENT}${PATH_SEPARATOR})+${PATH_COMPONENT}|${BARE_FILE})(?::(\d+)(?::(\d+))?)?`,
 	'gu',
@@ -184,10 +190,13 @@ function detectPathLinks(
 	text: string,
 	currentDirectory: string,
 ): readonly ILink[] {
+	const listing = POWERSHELL_LISTING_PREFIX.exec(text);
+	if (listing?.[1] === 'd') return [];
+	const offset = listing?.[0].length ?? 0;
 	const links: ILink[] = [];
-	for (const match of detectPathTextMatches(text)) {
-		const start = logical.positions[match.index];
-		const end = logical.positions[match.index + match.original.length - 1];
+	for (const match of detectPathTextMatches(text.slice(offset))) {
+		const start = logical.positions[offset + match.index];
+		const end = logical.positions[offset + match.index + match.original.length - 1];
 		const pathText = decodeDisplayedPath(match.pathText, match.quoted);
 		if (pathText && start !== undefined && end !== undefined) {
 			const row = logical.rows.find((candidate) => Number(candidate.index) === start.y);
