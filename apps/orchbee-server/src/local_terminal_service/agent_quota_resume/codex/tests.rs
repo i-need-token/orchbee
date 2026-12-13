@@ -24,7 +24,7 @@ fn row(text: &str, foreground: u32, flags: u16) -> TerminalTextRow {
 }
 
 #[test]
-fn timed_error_has_to_be_the_latest_entry_at_a_live_empty_composer() {
+fn timed_error_has_to_end_the_transcript_at_a_live_empty_composer() {
     let red = COLOR_PALETTE | 1;
     let mut history = vec![
         row("• Earlier progress", COLOR_DEFAULT, 0),
@@ -97,6 +97,25 @@ fn timed_error_has_to_be_the_latest_entry_at_a_live_empty_composer() {
         row("  Enter to confirm · Esc", COLOR_DEFAULT, 0),
     ];
     assert!(composer_rows(&history, &input, &separate_overlay, 2).is_none());
+    // Codex can flush a generated image after the error that ends its turn.
+    let mut flushed = history.clone();
+    flushed.extend([
+        row("  Generated image", COLOR_DEFAULT, 0),
+        row("", COLOR_DEFAULT, 0),
+    ]);
+    assert!(matches!(
+        composer_rows(&flushed, &input, &footer, 2),
+        Some(Composer::Quota(_))
+    ));
+    flushed.extend([
+        row("› Next prompt", COLOR_DEFAULT, 0),
+        row("", COLOR_DEFAULT, 0),
+        row("  Generated image", COLOR_DEFAULT, 0),
+    ]);
+    assert!(matches!(
+        composer_rows(&flushed, &input, &footer, 2),
+        Some(Composer::Clear)
+    ));
     history[2].cells[0].style.foreground = COLOR_DEFAULT;
     assert!(composer_rows(&history, &input, &footer, 2).is_none());
     history[2].cells[0].style.foreground = red;

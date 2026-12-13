@@ -148,7 +148,8 @@ owns that format.
 
 The same process brackets every frame. A due prompt requires a current idle or completed
 screen status, the latest red usage-limit entry, an empty live composer, and a recognized footer.
-An incomplete or hidden notice preserves the original deadline and suspends delivery. A resize or
+Every turn starts with a marked message entry, so an unmarked cell that Codex prints after the
+notice, such as a generated image, leaves the notice the latest entry. An incomplete or hidden notice preserves the original deadline and suspends delivery. A resize or
 Worker reconnect on the same Host terminal preserves the original input floor. A newly observed
 turn may produce a separate notice with the same retry time. A new Host epoch requires new evidence
 because it owns a different input record.

@@ -1,5 +1,6 @@
 //! Codex renders a timed usage error as a red history entry and puts the cursor
-//! back at the empty composer. Only the latest visible entry can arm a resume.
+//! back at the empty composer. Only the latest visible entry can arm a resume;
+//! an unmarked cell after it cannot start a turn and does not replace it.
 use orchbee_local_runtime::{LocalClock, local_clock, unix_milliseconds_at_local};
 use orchbee_terminal_protocol::{
     TerminalTextCell, TerminalTextFrame, TerminalTextRow, terminal_palette_index,
@@ -77,7 +78,7 @@ pub(super) fn active_turn(frame: &TerminalTextFrame) -> bool {
     let Some(above) = frame.rows.get(..usize::from(frame.cursor.row)) else {
         return false;
     };
-    latest_entry(above).is_some_and(|entry| {
+    latest_entry(above).is_some_and(|(_, entry)| {
         let Some(first) = entry.first() else {
             return false;
         };
@@ -106,40 +107,57 @@ fn composer_rows(
     if !empty_composer(input, cursor) || !normal_footer(below) {
         return None;
     }
-    let entry = latest_entry(above)?;
-    let [first, ..] = entry else {
-        return None;
-    };
-    let lead = first_text_cell(first)?;
-    if matches!(terminal_palette_index(lead.style.foreground), Some(1 | 9)) {
-        if lead.text.as_ref() != "■" || entry.len() > MAX_NOTICE_ROWS {
+    let mut above = above;
+    let mut unmarked_rows = 0;
+    loop {
+        let (earlier, entry) = latest_entry(above)?;
+        let [first, ..] = entry else {
+            return None;
+        };
+        let lead = first_text_cell(first)?;
+        let red = matches!(terminal_palette_index(lead.style.foreground), Some(1 | 9));
+        let error = lead.text.as_ref() == "■";
+        if red || error {
+            if !red || !error || entry.len() > MAX_NOTICE_ROWS {
+                return None;
+            }
+            let message = entry
+                .iter()
+                .map(row_text)
+                .map(|row| row.trim().to_owned())
+                .collect::<Vec<_>>()
+                .join(" ");
+            return retry_time(&message).map(Composer::Quota);
+        }
+        // A new baseline needs a visible Codex message marker or welcome card.
+        if matches!(lead.text.as_ref(), "›" | "»" | "•" | "◦")
+            || entry
+                .iter()
+                .take(MAX_NOTICE_ROWS)
+                .any(|row| row_text(row).contains(">_ OpenAI Codex (v"))
+        {
+            return Some(Composer::Clear);
+        }
+        // Every turn starts with a marked entry, so an unmarked one, such as a
+        // generated image that Codex flushes after the turn's error, leaves the
+        // entry above it as the latest. An empty spacer or the tail of a clipped
+        // entry has none above it.
+        unmarked_rows += entry.len();
+        if unmarked_rows > MAX_NOTICE_ROWS {
             return None;
         }
-        let message = entry
-            .iter()
-            .map(row_text)
-            .map(|row| row.trim().to_owned())
-            .collect::<Vec<_>>()
-            .join(" ");
-        return retry_time(&message).map(Composer::Quota);
+        above = earlier;
     }
-    // An empty spacer or the tail of a clipped/error entry cannot establish a
-    // new baseline. Require a visible Codex message marker or welcome card.
-    (matches!(lead.text.as_ref(), "›" | "»" | "•" | "◦")
-        || entry
-            .iter()
-            .take(MAX_NOTICE_ROWS)
-            .any(|row| row_text(row).contains(">_ OpenAI Codex (v")))
-    .then_some(Composer::Clear)
 }
 
-fn latest_entry(above: &[TerminalTextRow]) -> Option<&[TerminalTextRow]> {
+/// The rows before the latest entry, and the entry.
+fn latest_entry(above: &[TerminalTextRow]) -> Option<(&[TerminalTextRow], &[TerminalTextRow])> {
     let last = above.iter().rposition(|row| !blank_row(row))?;
     let first = above[..last]
         .iter()
         .rposition(blank_row)
         .map_or(0, |blank| blank + 1);
-    Some(&above[first..=last])
+    Some((&above[..first], &above[first..=last]))
 }
 
 fn blank_cell(cell: &TerminalTextCell) -> bool {
