@@ -563,6 +563,8 @@ export const enUSWorkbenchMessages = {
 		'Git no longer lists this checkout as a worktree.',
 	'workbench.worktrees.failure.closeIncomplete':
 		"Couldn't close every terminal. Check pinned Tabs and Tab groups.",
+	'workbench.worktrees.failure.configurationUnavailable':
+		"Couldn't read the worktree configuration. Run orchbee config check.",
 	'workbench.worktrees.failure.denied': 'This window may not change worktrees.',
 	'workbench.worktrees.failure.directoryInUse':
 		'The checkout directory is in use or cannot be deleted. Close programs using it.',

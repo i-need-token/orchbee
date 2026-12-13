@@ -94,4 +94,5 @@ pub mod workbench_client;
 pub mod workbench_port;
 pub mod workbench_projection;
 pub mod workbench_state;
+pub mod worktree_destination;
 pub mod xterm_palette;

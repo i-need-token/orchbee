@@ -72,6 +72,11 @@ interface ServerWorkbenchAuthorityOptions {
 	 * answer lists `current-directory-home`.
 	 */
 	readonly machineHome?: boolean;
+	/**
+	 * The Session places a new worktree without a path by its `worktrees.path` rule, as its handshake
+	 * answer lists `worktrees-path`.
+	 */
+	readonly worktreesPath?: boolean;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** The Session's Agent catalog, which Start Agent reads over this window's connection. */
@@ -375,6 +380,7 @@ export function createServerWorkbenchAuthority({
 	machinePlacement = false,
 	session,
 	terminalStopped,
+	worktreesPath = false,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
 	return {
 		...createServerWorkbenchClose(session, leave, childTerminalActions),
@@ -566,6 +572,6 @@ export function createServerWorkbenchAuthority({
 			listServerPresentations(session.snapshot).find(
 				(presentation) => presentation.binding?.terminalId === terminalId,
 			)?.presentationId ?? null,
-		worktrees: createServerWorktrees(session),
+		worktrees: createServerWorktrees(session, worktreesPath),
 	};
 }

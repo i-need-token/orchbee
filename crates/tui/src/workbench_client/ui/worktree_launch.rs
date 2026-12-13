@@ -170,10 +170,14 @@ impl<'a> WorkbenchClientView<'a> {
     }
 }
 impl WorkbenchClientUi {
-    /// The `worktrees.path` the Server published, for the New Worktree form's preview.
-    pub fn configure_worktree_path(&mut self, pattern: &str) {
-        self.worktrees.launcher.set_worktree_path(
-            orchbee_workbench_protocol::WorktreePathPattern::parse(pattern).ok(),
+    /// Where the Server's configuration places a create without a path: by the rule the New
+    /// Worktree form previews, or for a Server without `worktrees-path` by its sealed folder.
+    pub fn configure_worktree_location(
+        &mut self,
+        location: &orchbee_workbench_protocol::WorktreeLocation,
+    ) {
+        self.worktrees.launcher.set_placement(
+            crate::workbench_state::worktree_launch::Placement::of(location),
         );
     }
     pub(in crate::workbench_client) fn choose_worktree(

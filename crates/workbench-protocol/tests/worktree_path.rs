@@ -74,19 +74,39 @@ fn patterns_resolve_to_the_shared_destinations() {
 
 #[test]
 fn a_worktrees_directory_folder_stands_for_repository_and_branch_folders_under_it() {
-    for (directory, pattern) in [
+    for (directory, pattern, folder) in [
         (
             r"C:\Users\me\worktrees\",
             r"C:\Users\me\worktrees\{repo}\{branch}",
+            r"C:\Users\me\worktrees",
         ),
-        ("C:/trees", "C:/trees/{repo}/{branch}"),
-        ("/home/me/trees", "/home/me/trees/{repo}/{branch}"),
-        ("/", "/{repo}/{branch}"),
+        ("C:/trees", "C:/trees/{repo}/{branch}", "C:/trees"),
+        (
+            "/home/me/trees",
+            "/home/me/trees/{repo}/{branch}",
+            "/home/me/trees",
+        ),
+        ("/", "/{repo}/{branch}", "/"),
+        ("C:/", "C:/{repo}/{branch}", "C:/"),
     ] {
         let directory = WorkbenchDirectoryPath::parse(directory).unwrap();
+        let under = WorktreePathPattern::under(&directory).unwrap();
+        assert_eq!(under.as_str(), pattern);
+        // The sealed `worktreesDirectory` an earlier peer reads states the same folder.
+        assert_eq!(under.folder().unwrap().as_str(), folder, "{pattern}");
+    }
+    for pattern in [
+        DEFAULT_WORKTREE_PATH,
+        "~/trees/{repo}/{branch}",
+        "C:/trees/{branch}",
+        "C:/trees/{branch}/{repo}",
+        r"C:/trees/{repo}\{branch}",
+        "/{repo}/trees/{repo}/{branch}",
+    ] {
         assert_eq!(
-            WorktreePathPattern::under(&directory).unwrap().as_str(),
-            pattern
+            WorktreePathPattern::parse(pattern).unwrap().folder(),
+            None,
+            "{pattern}"
         );
     }
 }

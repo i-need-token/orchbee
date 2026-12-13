@@ -61,17 +61,32 @@ export const ConfigurationDiagnosticsSchema = z
 const configuredPath = bounded(4096).refine(
 	(value) => /^(?:\/|(?:\\\\\?\\)?[A-Za-z]:[/\\])/u.test(value) && !/\p{Cc}/u.test(value),
 );
-const ConfigurationSnapshotSchema = z.strictObject({
-	revision: WorkbenchRevisionSchema,
-	diagnostics: ConfigurationDiagnosticsSchema,
-	keysProfile: bounded(65536),
-	windowTitle: bounded(4096, 0),
-	notificationProfile: bounded(MAXIMUM_NOTIFICATION_PROFILE_BYTES),
-	agentSidebarProfile: bounded(32768),
-	spacesSidebarProfile: bounded(32768),
-	worktreesPath: z.string().refine((value) => worktreePathPatternRefusal(value) === null),
-	newCwd: z.union([z.enum(['follow', 'home', 'current', 'workspace']), configuredPath]),
-});
+/**
+ * Where a new worktree goes travels as exactly one member: `worktreesPath`, the rule, which a
+ * Server sends only where the handshake lists `worktrees-path`, or the sealed `worktreesDirectory`
+ * for any other peer: a folder the Client places a create under itself, or null for the Server's
+ * place beside the repository.
+ */
+const ConfigurationSnapshotSchema = z
+	.strictObject({
+		revision: WorkbenchRevisionSchema,
+		diagnostics: ConfigurationDiagnosticsSchema,
+		keysProfile: bounded(65536),
+		windowTitle: bounded(4096, 0),
+		notificationProfile: bounded(MAXIMUM_NOTIFICATION_PROFILE_BYTES),
+		agentSidebarProfile: bounded(32768),
+		spacesSidebarProfile: bounded(32768),
+		worktreesPath: z
+			.string()
+			.refine((value) => worktreePathPatternRefusal(value) === null)
+			.optional(),
+		worktreesDirectory: configuredPath.nullable().optional(),
+		newCwd: z.union([z.enum(['follow', 'home', 'current', 'workspace']), configuredPath]),
+	})
+	.refine(
+		(snapshot) =>
+			(snapshot.worktreesPath === undefined) !== (snapshot.worktreesDirectory === undefined),
+	);
 const failure = z
 	.strictObject({
 		kind: z.literal('failed'),

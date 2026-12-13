@@ -58,6 +58,7 @@ export type WorkbenchWorktreeFailureCause =
 	| 'checkout-in-use'
 	| 'checkout-not-found'
 	| 'close-incomplete'
+	| 'configuration-unavailable'
 	| 'denied'
 	| 'directory-in-use'
 	| 'dirty'

@@ -541,7 +541,7 @@ impl<H: ClientHost> WorkbenchClient<H> {
                         native.configure_agent_notifications(revision, view.notifications.policy());
                     }
                     if let Some(defaults) = watcher.take_creation_update() {
-                        native.configure_worktree_path(&defaults.worktrees_path);
+                        native.configure_worktree_location(&defaults.worktrees);
                     }
                 }
                 native.observe_session_agents(crate::agent_board::SessionAgents::from_rows(

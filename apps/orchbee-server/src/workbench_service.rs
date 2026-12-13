@@ -1229,7 +1229,33 @@ impl WorkbenchClientConnection<'_> {
         if changes {
             self.service.changes.notify();
         }
+        let result = if self.named.worktrees_path {
+            result
+        } else {
+            self.earlier_worktree_location(result)
+        };
         named_for_client(result, self.named)
+    }
+
+    /// A configuration answer in the sealed shape a Client without `worktrees-path`, such as
+    /// 0.1.0-beta.31, reads: `worktreesDirectory`, the folder the Session's rule places checkouts
+    /// under where the earlier key can state it, else null, which leaves each create without a
+    /// path to this Server's rule.
+    fn earlier_worktree_location(&self, execution: WorkbenchExecution) -> WorkbenchExecution {
+        use orchbee_workbench_protocol::ConfigurationOutcome as Outcome;
+        let WorkbenchExecution::Response(WorkbenchResponse::Configuration(mut result)) = execution
+        else {
+            return execution;
+        };
+        if let Outcome::Current { snapshot } | Outcome::Reloaded { snapshot, .. } =
+            &mut result.outcome
+        {
+            *snapshot = self
+                .service
+                .terminals
+                .configuration_for_earlier_peer(snapshot.clone());
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::Configuration(result))
     }
 
     fn execute_inner(
@@ -1493,8 +1519,9 @@ impl Drop for WorkbenchClientConnection<'_> {
 /// What a Client can decode only when its handshake answer lists the capability of the same name:
 /// two `unavailable` reasons, a terminal runtime's machines, their update states and stops, a
 /// Panel's child terminals past the first 16, a control that focuses one exact terminal, a launch
-/// failure's cause, a restore's hold of a terminal that had ended before the restart, and each
-/// Agent provider that joined the startable catalog after a release sealed it.
+/// failure's cause, a restore's hold of a terminal that had ended before the restart, each Agent
+/// provider that joined the startable catalog after a release sealed it, and the configuration
+/// snapshot's Worktree location rule.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -1526,6 +1553,8 @@ pub(crate) struct Naming {
     pub(crate) workspace_git_changes: bool,
     /// `agent-provider-doubao`: Doubao CLI as an Agent provider.
     pub(crate) agent_provider_doubao: bool,
+    /// `worktrees-path`: the configuration snapshot's Worktree location rule.
+    pub(crate) worktrees_path: bool,
 }
 
 /// Whether a Client decodes the Agent provider whose canonical id is `id`: one of

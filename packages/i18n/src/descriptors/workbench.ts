@@ -2111,6 +2111,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.closeIncomplete'],
 		description: 'Worktree removal stopped because not every terminal closed.',
 	},
+	worktreeFailureConfigurationUnavailable: {
+		id: 'workbench.worktrees.failure.configurationUnavailable',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.configurationUnavailable'],
+		description:
+			'Worktree creation stopped because the configured Worktrees directory was unreadable.',
+	},
 	worktreeFailureDenied: {
 		id: 'workbench.worktrees.failure.denied',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.denied'],

@@ -30,7 +30,7 @@ fn configuration_roundtrips_have_distinct_carrier_kinds_and_exact_correlation() 
                 revision: WorkbenchRevision::new(1),
                 diagnostics: ConfigurationDiagnostics::default(),
                 keys_profile: format!("[keys]\n#{}", "x".repeat(20_000)),
-                worktrees_path: "C:/trees/{repo}/{branch}".into(),
+                worktrees: WorktreeLocation::Rule("C:/trees/{repo}/{branch}".into()),
                 new_cwd: "C:/项目".into(),
                 notification_profile: "[ui.toast]\ndelivery='off'\n".into(),
                 agent_sidebar_profile: r#"{"rows":null,"rows_by_agent":{},"row_gap":0}"#.into(),
@@ -62,13 +62,13 @@ fn configuration_roundtrips_have_distinct_carrier_kinds_and_exact_correlation() 
         "trees".into(),
         r"\\?\C:".into(),
     ] {
-        for new_cwd in [false, true] {
+        for field in 0..3 {
             let mut invalid = result.clone();
             if let ConfigurationOutcome::Reloaded { snapshot, .. } = &mut invalid.outcome {
-                if new_cwd {
-                    snapshot.new_cwd = path.clone();
-                } else {
-                    snapshot.worktrees_path = path.clone();
+                match field {
+                    0 => snapshot.new_cwd = path.clone(),
+                    1 => snapshot.worktrees = WorktreeLocation::Rule(path.clone()),
+                    _ => snapshot.worktrees = WorktreeLocation::Directory(Some(path.clone())),
                 }
             }
             assert!(invalid.validate().is_err(), "{path:?}");
@@ -110,7 +110,7 @@ fn configuration_rejects_unknown_fields_oversize_and_invalid_failure_shapes() {
             notification_profile: "[ui.toast]".into(),
             agent_sidebar_profile: r#"{"rows":null,"rows_by_agent":{},"row_gap":0}"#.into(),
             spaces_sidebar_profile: r#"{"rows":[],"row_gap":0}"#.into(),
-            worktrees_path: DEFAULT_WORKTREE_PATH.into(),
+            worktrees: WorktreeLocation::Rule(DEFAULT_WORKTREE_PATH.into()),
             new_cwd: "follow".into(),
             window_title: "{hostname}: {workspace}".into(),
         },
@@ -189,20 +189,55 @@ fn configuration_diagnostics_are_bounded_closed_and_canonical() {
 
 #[test]
 fn configuration_matches_shared_corpus() {
-    let corpus: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../schemas/workbench/v1/workbench-configuration-conformance-v1.json"
-    ))
-    .unwrap();
-    for (group, accepted) in [("valid", true), ("invalid", false)] {
-        for case in corpus[group].as_array().unwrap() {
-            let bytes = serde_json::to_vec(&case["document"]).unwrap();
-            let result = if case["direction"] == "request" {
-                parse_workbench_request(&bytes).is_ok()
-            } else {
-                parse_workbench_response(&bytes).is_ok()
-            };
-            assert_eq!(result, accepted, "{}", case["name"]);
+    // The sealed corpus states `worktreesDirectory`, the shape a peer without `worktrees-path`
+    // reads; the second states `worktreesPath`, which a Server sends only to a peer with it.
+    for corpus in [
+        include_str!("../../../schemas/workbench/v1/workbench-configuration-conformance-v1.json"),
+        include_str!(
+            "../../../schemas/workbench/v1/workbench-configuration-worktrees-path-conformance-v1.json"
+        ),
+    ] {
+        let corpus: serde_json::Value = serde_json::from_str(corpus).unwrap();
+        for (group, accepted) in [("valid", true), ("invalid", false)] {
+            for case in corpus[group].as_array().unwrap() {
+                let bytes = serde_json::to_vec(&case["document"]).unwrap();
+                let result = if case["direction"] == "request" {
+                    parse_workbench_request(&bytes).is_ok()
+                } else {
+                    parse_workbench_response(&bytes).is_ok()
+                };
+                assert_eq!(result, accepted, "{}", case["name"]);
+            }
         }
+    }
+}
+
+/// A peer without `worktrees-path`, such as 0.1.0-beta.31, reads the sealed `worktreesDirectory`:
+/// the folder a rule of that release's shape names, and null for any other rule, under which that
+/// Client sends no path and the Server places the checkout by the rule itself.
+#[test]
+fn an_earlier_peer_reads_the_folder_a_rule_can_state() {
+    let snapshot = ConfigurationSnapshot {
+        revision: WorkbenchRevision::new(1),
+        diagnostics: ConfigurationDiagnostics::default(),
+        keys_profile: "[keys]".into(),
+        notification_profile: "[ui.toast]".into(),
+        agent_sidebar_profile: r#"{"rows":null,"rows_by_agent":{},"row_gap":0}"#.into(),
+        spaces_sidebar_profile: r#"{"rows":[],"row_gap":0}"#.into(),
+        worktrees: WorktreeLocation::Rule("C:/trees/{repo}/{branch}".into()),
+        new_cwd: "follow".into(),
+        window_title: "{hostname}: {workspace}".into(),
+    };
+    for (rule, directory) in [
+        ("C:/trees/{repo}/{branch}", serde_json::json!("C:/trees")),
+        (DEFAULT_WORKTREE_PATH, serde_json::Value::Null),
+    ] {
+        let earlier = snapshot
+            .clone()
+            .for_earlier_peer(&WorktreePathPattern::parse(rule).unwrap());
+        let document = serde_json::to_value(&earlier).unwrap();
+        assert_eq!(document["worktreesDirectory"], directory, "{rule}");
+        assert!(document.get("worktreesPath").is_none());
     }
 }
 
@@ -222,7 +257,7 @@ fn configuration_notification_profile_has_a_closed_16_kib_wire_bound() {
                 notification_profile,
                 agent_sidebar_profile: r#"{"rows":null,"rows_by_agent":{},"row_gap":0}"#.into(),
                 spaces_sidebar_profile: r#"{"rows":[],"row_gap":0}"#.into(),
-                worktrees_path: DEFAULT_WORKTREE_PATH.into(),
+                worktrees: WorktreeLocation::Rule(DEFAULT_WORKTREE_PATH.into()),
                 new_cwd: "follow".into(),
                 window_title: String::new(),
             },
@@ -254,7 +289,7 @@ fn configuration_frame_fits_both_bounded_escaped_profiles_and_checks_header_befo
                 agent_sidebar_profile: agent,
                 spaces_sidebar_profile: space,
                 window_title: String::new(),
-                worktrees_path: DEFAULT_WORKTREE_PATH.into(),
+                worktrees: WorktreeLocation::Rule(DEFAULT_WORKTREE_PATH.into()),
                 new_cwd: "follow".into(),
             },
         },

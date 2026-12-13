@@ -85,7 +85,10 @@ impl ConfigurationDiagnostics {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(
+    try_from = "ConfigurationSnapshotWire",
+    into = "ConfigurationSnapshotWire"
+)]
 pub struct ConfigurationSnapshot {
     pub revision: WorkbenchRevision,
     pub diagnostics: ConfigurationDiagnostics,
@@ -96,11 +99,116 @@ pub struct ConfigurationSnapshot {
     /// Canonical presentation-only JSON admitted by the Windows settings owner.
     pub agent_sidebar_profile: String,
     pub spaces_sidebar_profile: String,
-    /// The `worktrees.path` pattern in force as written, or the one `worktrees.directory` stands
-    /// for, or the default; a leading `~` stays for the Server to resolve.
-    pub worktrees_path: String,
+    /// Where a new worktree goes, in the shape the peer's handshake reads.
+    pub worktrees: WorktreeLocation,
     /// `terminal.new_cwd`: `follow`, `home`, `current`, `workspace`, or an admitted absolute path.
     pub new_cwd: String,
+}
+
+/// Where a new worktree goes, as a configuration snapshot states it. A Server sends
+/// [`Self::Rule`] only to a peer whose handshake lists `worktrees-path`, and the sealed
+/// [`Self::Directory`] to any other.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum WorktreeLocation {
+    /// `worktreesPath`: the `worktrees.path` rule in force as written, or the one
+    /// `worktrees.directory` stands for, or the default; a leading `~` stays for the Server to
+    /// resolve. The Server places a create without a path of its own by it.
+    Rule(String),
+    /// `worktreesDirectory`: an admitted absolute folder under which the Client places a create
+    /// itself, as the folder, the repository's folder name and a slug of the branch; `None` leaves
+    /// the place to the Server, beside the repository.
+    Directory(Option<String>),
+}
+
+/// The members as they travel: exactly one of `worktreesPath` and `worktreesDirectory`.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ConfigurationSnapshotWire {
+    revision: WorkbenchRevision,
+    diagnostics: ConfigurationDiagnostics,
+    keys_profile: String,
+    window_title: String,
+    notification_profile: String,
+    agent_sidebar_profile: String,
+    spaces_sidebar_profile: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    worktrees_path: Option<String>,
+    /// Present as `null` or a folder, or absent; `Some(None)` is a present `null`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_nullable"
+    )]
+    worktrees_directory: Option<Option<String>>,
+    new_cwd: String,
+}
+
+fn present_nullable<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(d).map(Some)
+}
+
+impl TryFrom<ConfigurationSnapshotWire> for ConfigurationSnapshot {
+    type Error = &'static str;
+    fn try_from(wire: ConfigurationSnapshotWire) -> Result<Self, Self::Error> {
+        let worktrees = match (wire.worktrees_path, wire.worktrees_directory) {
+            (Some(rule), None) => WorktreeLocation::Rule(rule),
+            (None, Some(directory)) => WorktreeLocation::Directory(directory),
+            (None, None) => return Err("missing worktreesPath or worktreesDirectory"),
+            (Some(_), Some(_)) => return Err("both worktreesPath and worktreesDirectory"),
+        };
+        Ok(Self {
+            revision: wire.revision,
+            diagnostics: wire.diagnostics,
+            keys_profile: wire.keys_profile,
+            window_title: wire.window_title,
+            notification_profile: wire.notification_profile,
+            agent_sidebar_profile: wire.agent_sidebar_profile,
+            spaces_sidebar_profile: wire.spaces_sidebar_profile,
+            worktrees,
+            new_cwd: wire.new_cwd,
+        })
+    }
+}
+
+impl From<ConfigurationSnapshot> for ConfigurationSnapshotWire {
+    fn from(snapshot: ConfigurationSnapshot) -> Self {
+        let (worktrees_path, worktrees_directory) = match snapshot.worktrees {
+            WorktreeLocation::Rule(rule) => (Some(rule), None),
+            WorktreeLocation::Directory(directory) => (None, Some(directory)),
+        };
+        Self {
+            revision: snapshot.revision,
+            diagnostics: snapshot.diagnostics,
+            keys_profile: snapshot.keys_profile,
+            window_title: snapshot.window_title,
+            notification_profile: snapshot.notification_profile,
+            agent_sidebar_profile: snapshot.agent_sidebar_profile,
+            spaces_sidebar_profile: snapshot.spaces_sidebar_profile,
+            worktrees_path,
+            worktrees_directory,
+            new_cwd: snapshot.new_cwd,
+        }
+    }
+}
+
+impl ConfigurationSnapshot {
+    /// This snapshot in the sealed shape a peer without `worktrees-path` reads: the folder that
+    /// `destination`, the rule with a leading `~` resolved, places checkouts under where the rule
+    /// is that folder, the repository's folder name and the branch's; `None` otherwise, which
+    /// leaves each create without a path to the Server and its rule.
+    #[must_use]
+    pub fn for_earlier_peer(self, destination: &crate::WorktreePathPattern) -> Self {
+        Self {
+            worktrees: WorktreeLocation::Directory(
+                destination
+                    .folder()
+                    .map(|folder| folder.as_str().to_owned()),
+            ),
+            ..self
+        }
+    }
 }
 
 /// The `terminal.new_cwd` keywords; any other admitted value is an absolute path.
@@ -195,7 +303,14 @@ impl ConfigurationResult {
                     && snapshot.spaces_sidebar_profile.len() <= 32 * 1024
                     && !snapshot.agent_sidebar_profile.is_empty()
                     && snapshot.agent_sidebar_profile.len() <= 32 * 1024
-                    && crate::WorktreePathPattern::parse(&snapshot.worktrees_path).is_ok()
+                    && match &snapshot.worktrees {
+                        WorktreeLocation::Rule(rule) => {
+                            crate::WorktreePathPattern::parse(rule).is_ok()
+                        }
+                        WorktreeLocation::Directory(directory) => {
+                            directory.as_deref().is_none_or(configured_path)
+                        }
+                    }
                     && (NEW_CWD_POLICIES.contains(&snapshot.new_cwd.as_str())
                         || configured_path(&snapshot.new_cwd))
             }

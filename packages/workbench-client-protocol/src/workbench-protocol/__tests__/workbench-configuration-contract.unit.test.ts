@@ -184,7 +184,12 @@ describe('Session configuration publication', () => {
 			}),
 		).toBe(false);
 	});
-	it('matches the shared Rust configuration corpus and closed shapes', async () => {
+	// The sealed corpus states `worktreesDirectory`, the shape a peer without `worktrees-path` reads;
+	// the second states `worktreesPath`, which a Server sends only to a peer with it.
+	it.each([
+		'workbench-configuration-conformance-v1.json',
+		'workbench-configuration-worktrees-path-conformance-v1.json',
+	])('matches the shared Rust configuration corpus %s and closed shapes', async (file) => {
 		const corpus = z
 			.strictObject({
 				contractVersion: z.literal(1),
@@ -194,10 +199,7 @@ describe('Session configuration publication', () => {
 			.parse(
 				JSON.parse(
 					await readFile(
-						new URL(
-							'../../../../../schemas/workbench/v1/workbench-configuration-conformance-v1.json',
-							import.meta.url,
-						),
+						new URL(`../../../../../schemas/workbench/v1/${file}`, import.meta.url),
 						'utf8',
 					),
 				),

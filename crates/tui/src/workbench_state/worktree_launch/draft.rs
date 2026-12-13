@@ -199,7 +199,13 @@ impl Draft {
         }
         Ok(changed)
     }
-    pub(crate) fn plan(&self, operation_id: WorkbenchRequestId) -> Option<Plan> {
+    /// The operation this draft asks for. `folder` is the one a Server without `worktrees-path`
+    /// names, under which this Client places a create without a path itself.
+    pub(crate) fn plan(
+        &self,
+        operation_id: WorkbenchRequestId,
+        folder: Option<&orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+    ) -> Option<Plan> {
         if !self.complete || self.fault {
             return None;
         }
@@ -211,6 +217,7 @@ impl Draft {
             g.cell_pixel_height(),
         )
         .ok()?;
+        let generated_branch = format!("worktree/{}", operation_id.as_str());
         let intent = match self.mode {
             WorktreeMode::Create => WorktreeIntent::Create {
                 source: self.source.clone(),
@@ -224,8 +231,22 @@ impl Draft {
                 } else {
                     Some(WorktreeReference::parse(self.base.text()).ok()?)
                 },
-                // The Server places the checkout by `worktrees.path`.
-                path: None,
+                // A Server with `worktrees-path` places the checkout by `worktrees.path`.
+                path: match folder {
+                    Some(folder) => Some(
+                        crate::worktree_destination::destination(
+                            folder,
+                            &self.discovery.source.repository_root,
+                            if self.branch.text().is_empty() {
+                                &generated_branch
+                            } else {
+                                self.branch.text()
+                            },
+                        )
+                        .ok()?,
+                    ),
+                    None => None,
+                },
                 label: None,
                 geometry,
                 trust_repository: false,
@@ -356,13 +377,17 @@ impl<'a> WorktreeView<'a> {
     }
     /// Where the Server will create the checkout by `worktrees.path`, for the form to show: the
     /// path, a leading `~` as written, or `None` inside for a pattern this repository cannot
-    /// resolve. Absent before the Server's configuration arrives.
+    /// resolve. Absent before the Server's configuration arrives, and from a Server without
+    /// `worktrees-path`, which publishes no rule.
     pub(crate) fn location(&self) -> Option<Option<String>> {
         let Phase::Draft(d) = &self.launcher.phase else {
             return None;
         };
+        let Some(super::Placement::Rule(rule)) = &self.launcher.placement else {
+            return None;
+        };
         let branch = d.branch.text();
-        Some(self.launcher.worktree_path.as_ref()?.example(
+        Some(rule.example(
             &d.discovery.source.repository_root,
             (!branch.is_empty()).then_some(branch),
         ))

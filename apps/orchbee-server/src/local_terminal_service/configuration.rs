@@ -12,7 +12,7 @@ use orchbee_workbench_protocol::{
     ConfigurationSnapshot, ContractError, MAXIMUM_CONFIGURATION_DIAGNOSTICS_OMITTED,
     ProtocolVersion, SessionId, SettingChange, SettingsFile, SettingsOutcome, SettingsRefusal,
     SettingsResult, SettingsSnapshot, UserSettingsValues, WorkbenchRequestId, WorkbenchResponse,
-    WorkbenchRevision,
+    WorkbenchRevision, WorktreeLocation, WorktreePathPattern,
 };
 use std::{
     path::Path,
@@ -660,7 +660,7 @@ fn snapshot(
         notification_profile: current.notifications.profile(),
         agent_sidebar_profile: orchbee_local_runtime::AGENT_SIDEBAR_PROFILE.into(),
         spaces_sidebar_profile: current.space_sidebar.profile(),
-        worktrees_path: current.worktree_path.as_str().to_owned(),
+        worktrees: WorktreeLocation::Rule(current.worktree_path.as_str().to_owned()),
         new_cwd: match &current.cwd {
             Some((DirectoryPolicy::Explicit, Some(path))) => path.clone(),
             Some((DirectoryPolicy::Home, _)) => "home".into(),
@@ -730,6 +730,18 @@ impl super::LocalTerminalService {
     pub(super) fn sample_configuration(&self, sampler: &mut Sampler, now: Instant) {
         let output_off = self.configuration.sample(sampler, now, read_frozen);
         self.after_configuration_commit(output_off);
+    }
+    /// `snapshot` in the sealed shape a peer without `worktrees-path` reads, by the destination
+    /// the Session's settings give a create without a path.
+    pub(crate) fn configuration_for_earlier_peer(
+        &self,
+        snapshot: ConfigurationSnapshot,
+    ) -> ConfigurationSnapshot {
+        let destination = self
+            .configuration
+            .with_settings(|settings| settings.worktree_destination.clone())
+            .unwrap_or_else(WorktreePathPattern::default_pattern);
+        snapshot.for_earlier_peer(&destination)
     }
     pub(crate) fn watch_configuration(
         &self,

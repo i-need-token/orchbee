@@ -64,8 +64,8 @@ pub struct Watcher {
 }
 /// Creation defaults the native Workbench owner consumes outside the shared Client view.
 pub struct CreationDefaults {
-    /// `worktrees.path` in force, as the Server published it.
-    pub worktrees_path: String,
+    /// Where a new worktree goes, as the Server published it.
+    pub worktrees: orchbee_workbench_protocol::WorktreeLocation,
 }
 struct Connection {
     origin: Rc<dyn WorkbenchPort>,
@@ -141,7 +141,7 @@ impl Watcher {
                     view.notifications.configure(notifications);
                     self.notification_update = Some(snapshot.revision.value());
                     self.creation_update = Some(CreationDefaults {
-                        worktrees_path: snapshot.worktrees_path.clone(),
+                        worktrees: snapshot.worktrees.clone(),
                     });
                     view.configure_keys(&keys);
                     names_wanted = !keys.commands.is_empty();

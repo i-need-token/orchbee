@@ -71,8 +71,17 @@
 														"notificationProfile",
 														"agentSidebarProfile",
 														"spacesSidebarProfile",
-														"worktreesPath",
 														"newCwd"
+													],
+													"oneOf": [
+														{
+															"required": ["worktreesDirectory"],
+															"properties": { "worktreesDirectory": true }
+														},
+														{
+															"required": ["worktreesPath"],
+															"properties": { "worktreesPath": true }
+														}
 													],
 													"additionalProperties": false,
 													"properties": {
@@ -142,6 +151,11 @@
 																	"maximum": 65536
 																}
 															}
+														},
+														"worktreesDirectory": {
+															"type": ["string", "null"],
+															"minLength": 1,
+															"maxLength": 4096
 														},
 														"worktreesPath": {
 															"type": "string",
@@ -175,8 +189,17 @@
 														"notificationProfile",
 														"agentSidebarProfile",
 														"spacesSidebarProfile",
-														"worktreesPath",
 														"newCwd"
+													],
+													"oneOf": [
+														{
+															"required": ["worktreesDirectory"],
+															"properties": { "worktreesDirectory": true }
+														},
+														{
+															"required": ["worktreesPath"],
+															"properties": { "worktreesPath": true }
+														}
 													],
 													"additionalProperties": false,
 													"properties": {
@@ -246,6 +269,11 @@
 																	"maximum": 65536
 																}
 															}
+														},
+														"worktreesDirectory": {
+															"type": ["string", "null"],
+															"minLength": 1,
+															"maxLength": 4096
 														},
 														"worktreesPath": {
 															"type": "string",

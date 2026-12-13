@@ -58,7 +58,9 @@ fn reload_rejections_and_lost_reply_have_closed_typed_receipts_without_replay() 
                     "{hostname}: {workspace}"
                 }
                 .into(),
-                worktrees_path: orchbee_workbench_protocol::DEFAULT_WORKTREE_PATH.into(),
+                worktrees: orchbee_workbench_protocol::WorktreeLocation::Rule(
+                    orchbee_workbench_protocol::DEFAULT_WORKTREE_PATH.into(),
+                ),
                 new_cwd: "follow".into(),
             };
             let outcome = match case {
@@ -204,6 +206,19 @@ fn public_configuration_requires_complete_current_snapshots() {
                     "diagnostics":{"items":[{"field":"keys.help","reason":"invalid-keybinding","disposition":"disabled"}],"omittedCount":0}}}}}
     });
     assert!(validator.is_valid(&document));
+    // A Server without `worktrees-path` answers with the sealed `worktreesDirectory` instead.
+    let mut earlier = document.clone();
+    earlier["result"]["reply"]["outcome"]["snapshot"]
+        .as_object_mut()
+        .unwrap()
+        .remove("worktreesPath");
+    for directory in [Value::Null, "C:/trees".into()] {
+        earlier["result"]["reply"]["outcome"]["snapshot"]["worktreesDirectory"] = directory;
+        assert!(validator.is_valid(&earlier));
+    }
+    earlier["result"]["reply"]["outcome"]["snapshot"]["worktreesPath"] =
+        "../{repo}-worktrees/{branch}".into();
+    assert!(!validator.is_valid(&earlier));
     for field in [
         "windowTitle",
         "notificationProfile",

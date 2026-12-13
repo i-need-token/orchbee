@@ -10,8 +10,8 @@ use draft::Draft;
 pub(crate) use draft::{WorktreeEdit, WorktreeStage};
 use orchbee_workbench_protocol::{
     WorkbenchDirectoryPath, WorkbenchProjectId, WorkbenchRequestId, WorkbenchWorktreeOutcome,
-    WorkerId, WorktreeIntent, WorktreeOperationStatus, WorktreePathPattern, WorktreeQueryEntry,
-    WorktreeQuerySource, WorktreeSource, same_directory_spelling,
+    WorkerId, WorktreeIntent, WorktreeLocation, WorktreeOperationStatus, WorktreePathPattern,
+    WorktreeQueryEntry, WorktreeQuerySource, WorktreeSource, same_directory_spelling,
 };
 pub(crate) use origin::{Origin, Preparation};
 use removal::Recovery;
@@ -93,9 +93,33 @@ pub(crate) struct Launcher {
     /// This Client process's working directory, supplied only where a process keeps its working
     /// directory in use (Windows).
     client_directory: Option<String>,
-    /// `worktrees.path` from the applied Server configuration, for the New Worktree form's
-    /// location preview; the Server resolves the checkout's path itself.
-    worktree_path: Option<WorktreePathPattern>,
+    /// Where a create without a path of its own goes, by the applied Server configuration.
+    placement: Option<Placement>,
+}
+/// Where a create without a path of its own goes, by the applied Server configuration.
+#[derive(Clone, Debug)]
+pub(crate) enum Placement {
+    /// A Server whose handshake lists `worktrees-path` places it by this rule, which the New
+    /// Worktree form previews.
+    Rule(WorktreePathPattern),
+    /// A Server without it, such as 0.1.0-beta.31: this Client places it under the folder the
+    /// sealed `worktreesDirectory` names, as that release's Clients did.
+    Folder(WorkbenchDirectoryPath),
+    /// A Server without it and no folder: that Server places it beside the repository.
+    Server,
+}
+impl Placement {
+    pub(crate) fn of(location: &WorktreeLocation) -> Self {
+        match location {
+            WorktreeLocation::Rule(rule) => {
+                WorktreePathPattern::parse(rule).map_or(Self::Server, Self::Rule)
+            }
+            WorktreeLocation::Directory(Some(folder)) => {
+                WorkbenchDirectoryPath::parse(folder).map_or(Self::Server, Self::Folder)
+            }
+            WorktreeLocation::Directory(None) => Self::Server,
+        }
+    }
 }
 impl Default for Launcher {
     fn default() -> Self {
@@ -111,7 +135,7 @@ impl Default for Launcher {
             presentation_notice: None,
             requested: WorktreeMode::Create,
             client_directory: None,
-            worktree_path: None,
+            placement: None,
         }
     }
 }
@@ -119,8 +143,8 @@ impl Launcher {
     pub(crate) fn set_client_directory(&mut self, directory: Option<String>) {
         self.client_directory = directory;
     }
-    pub(crate) fn set_worktree_path(&mut self, pattern: Option<WorktreePathPattern>) {
-        self.worktree_path = pattern;
+    pub(crate) fn set_placement(&mut self, placement: Placement) {
+        self.placement = Some(placement);
     }
     pub(crate) fn open_sidebar(
         &mut self,
@@ -488,7 +512,11 @@ impl Launcher {
             self.fail(WorktreeNotice::ClientInCheckout);
             return None;
         }
-        let Some(mut plan) = draft.plan(operation_id) else {
+        let folder = match &self.placement {
+            Some(Placement::Folder(folder)) => Some(folder),
+            _ => None,
+        };
+        let Some(mut plan) = draft.plan(operation_id, folder) else {
             self.notice = WorktreeNotice::InvalidInput;
             return None;
         };

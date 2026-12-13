@@ -199,6 +199,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly machineHome?: boolean | undefined;
 	/**
+	 * Whether the Session's Server places a new worktree without a path by its `worktrees.path` rule,
+	 * as its handshake answer lists `worktrees-path`.
+	 */
+	readonly worktreesPath?: boolean | undefined;
+	/**
 	 * Whether the Session's Server answers Agent confirmations, as its handshake answer lists
 	 * `agent-confirmation`. Without it, the window neither reads nor changes them.
 	 */
@@ -257,6 +262,7 @@ export function createServerWorkbenchRuntime({
 	clientKind = false,
 	machineHome = false,
 	machinePlacement = false,
+	worktreesPath = false,
 	agentConfirmations = false,
 	applicationLocaleSource,
 	connection,
@@ -432,6 +438,7 @@ export function createServerWorkbenchRuntime({
 		childTerminalActions,
 		machineHome,
 		machinePlacement,
+		worktreesPath,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,

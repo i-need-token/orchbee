@@ -33,7 +33,9 @@ the native create sends no path. Under Base the form shows where the checkout go
 `worktreesPath` in the Session's applied configuration snapshot: the folder for the typed branch,
 `{branch}` while Branch is blank, or an error when the rule gives this repository no folder, which
 does not block Create. It never reads `config.toml`, and before the first snapshot is applied it
-shows no location. A worktree-backed Workspace
+shows no location. A Server whose handshake answer lacks `worktrees-path`, such as 0.1.0-beta.31,
+publishes the folder `worktreesDirectory` instead: the form shows no location, and a create sends
+the path under that folder that release's Clients sent, or none where the folder is null. A worktree-backed Workspace
 is a peer of ordinary Workspaces. Creating from an ungrouped source Workspace atomically creates
 a Project containing source and new Workspace; a grouped source uses its current Project at
 the authoritative commit. An existing linked source creates another peer. Opening a checkout reuses

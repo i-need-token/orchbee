@@ -533,6 +533,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.worktrees.failure.checkoutInUse': '其他工作区仍在使用此检出目录。请先关闭对应工作区。',
 	'workbench.worktrees.failure.checkoutNotFound': 'Git 已不再将此检出登记为工作树。',
 	'workbench.worktrees.failure.closeIncomplete': '没能关闭所有终端。请检查固定标签页和标签页组。',
+	'workbench.worktrees.failure.configurationUnavailable':
+		'没能读取工作树配置。请运行 orchbee config check。',
 	'workbench.worktrees.failure.denied': '此窗口无权更改工作树。',
 	'workbench.worktrees.failure.directoryInUse': '检出目录正被占用或无法删除。请关闭占用它的程序。',
 	'workbench.worktrees.failure.dirty': '检出目录含修改或未跟踪文件。请先提交、贮藏或清理。',

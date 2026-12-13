@@ -2,7 +2,7 @@
 use super::{Failure, FailureKind, Output, failure_output};
 use crate::cli_text::CliText;
 use crate::{invocation::OutputFormat, localization::Locale};
-use orchbee_workbench_protocol::ConfigurationAction;
+use orchbee_workbench_protocol::{ConfigurationAction, WorktreeLocation};
 
 pub(crate) fn run(action: ConfigurationAction, format: OutputFormat, locale: Locale) -> Output {
     if let Err(failure) = super::execution::admit(super::execution::Capability::Reports) {
@@ -121,10 +121,20 @@ pub(crate) fn run(action: ConfigurationAction, format: OutputFormat, locale: Loc
                             crate::cli_text::escape::escape(&snapshot.spaces_sidebar_profile),
                             crate::cli_text::escape::escape(&snapshot.new_cwd),
                         ));
-                        text.push_str(&format!(
-                            "worktreesPath={}\n",
-                            crate::cli_text::escape::escape(&snapshot.worktrees_path)
-                        ));
+                        // A Server without `worktrees-path` states the sealed folder, if any.
+                        match &snapshot.worktrees {
+                            WorktreeLocation::Rule(rule) => text.push_str(&format!(
+                                "worktreesPath={}\n",
+                                crate::cli_text::escape::escape(rule)
+                            )),
+                            WorktreeLocation::Directory(Some(directory)) => {
+                                text.push_str(&format!(
+                                    "worktreesDirectory={}\n",
+                                    crate::cli_text::escape::escape(directory)
+                                ));
+                            }
+                            WorktreeLocation::Directory(None) => {}
+                        }
                         text.push_str(&CliText::new(locale).cli_configuration_sidebar(
                             &crate::cli_text::escape::escape(&snapshot.agent_sidebar_profile),
                         ));

@@ -22,6 +22,7 @@ import { readServerCurrentDirectory } from './readServerCurrentDirectory';
 import type { ServerWorkbenchAnswer, ServerWorkbenchSession } from './ServerWorkbenchSession';
 import { DEFAULT_TERMINAL_GEOMETRY } from './workspace-launch';
 import { sameDirectorySpelling } from './sameDirectorySpelling';
+import { worktreeDestination } from './worktreeDestination';
 
 type WorktreeSession = Pick<ServerWorkbenchSession, 'ask' | 'snapshot'>;
 type AskedRequest = Parameters<WorktreeSession['ask']>[0];
@@ -81,6 +82,7 @@ interface StoppedOperation {
 
 /** The native Clients' discovery deadline, which covers the directory sample and Git's listing. */
 const DISCOVERY_MILLISECONDS = 10_000;
+const CONFIGURATION_MILLISECONDS = 5_000;
 /** The carrier's response budget for a request that starts or resumes an operation. */
 const START_MILLISECONDS = 20_000;
 /** How long the native Clients follow an operation before its outcome counts as unknown. */
@@ -242,9 +244,15 @@ function failed(cause: WorkbenchWorktreeFailureCause): WorkbenchWorktreeOutcome 
 
 /**
  * The Git Worktree port of one Server Session. Discovery and operations use the native Clients'
- * requests and rules, so every Client offers, starts and follows the same operations.
+ * requests and rules, so every Client offers, starts and follows the same operations. With
+ * `placesByRule`, as the Session's handshake answer lists `worktrees-path`, the Server places a
+ * create without a path by its `worktrees.path` rule; any other Session's configuration may name a
+ * folder this window places the create under itself, as that release's Clients did.
  */
-export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktrees {
+export function createServerWorktrees(
+	session: WorktreeSession,
+	placesByRule = false,
+): WorkbenchWorktrees {
 	/** The latest discovery of each source, which its commands act on. */
 	const discoveries = new Map<string, DiscoveryFacts>();
 	const readings = new Map<string, number>();
@@ -400,6 +408,29 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 		return follow(operation, await session.ask(request, START_MILLISECONDS));
 	}
 
+	/** The folder an earlier Server's sealed `worktreesDirectory` names; null where it names none. */
+	async function worktreesDirectory(): Promise<{ readonly root: string | null } | null> {
+		const requestId = createWorkbenchRequestId();
+		const request = readRequest({
+			kind: 'workbench.configuration',
+			protocolVersion: WORKBENCH_PROTOCOL_VERSION,
+			requestId,
+			sessionId: session.snapshot.sessionId,
+			action: 'current',
+		});
+		if (request === null) return null;
+		const answer = await session.ask(request, CONFIGURATION_MILLISECONDS);
+		if (
+			answer.kind !== 'answered' ||
+			answer.response.kind !== 'workbench.configuration.result' ||
+			answer.response.requestId !== requestId ||
+			answer.response.outcome.kind === 'failed'
+		) {
+			return null;
+		}
+		return { root: answer.response.outcome.snapshot.worktreesDirectory ?? null };
+	}
+
 	async function run(
 		command: WorkbenchWorktreeCommand,
 		onRepository?: (root: string) => void,
@@ -449,8 +480,22 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 		switch (command.kind) {
 			case 'create': {
 				onRepository?.(facts.repositoryRoot);
-				// Without an exact path the Server places the checkout by the Session's `worktrees.path`.
-				const { path } = command;
+				// Without an exact path the Server places the checkout by the Session's `worktrees.path`,
+				// or an earlier Server's configured folder takes it, just as CLI --path wins over it.
+				let { path } = command;
+				if (path === undefined && !placesByRule) {
+					const configured = await worktreesDirectory();
+					if (configured === null) return failed('configuration-unavailable');
+					if (configured.root !== null) {
+						const destination = worktreeDestination(
+							configured.root,
+							facts.repositoryRoot,
+							command.branch ?? `worktree/${operationId}`,
+						);
+						if (destination === null) return failed('internal');
+						path = destination;
+					}
+				}
 				return start(
 					{
 						kind: 'start',

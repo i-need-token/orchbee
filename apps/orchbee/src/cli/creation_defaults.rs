@@ -8,6 +8,7 @@ use crate::{
 use orchbee_workbench_protocol::{
     ConfigurationAction, ConfigurationFailure, ConfigurationOutcome, ConfigurationRequest,
     ConfigurationSnapshot, LaunchOptions, ProtocolVersion, SessionId, WorkbenchDirectoryPath,
+    WorktreeLocation,
 };
 use std::time::Instant;
 
@@ -37,6 +38,21 @@ pub(super) fn apply_directory(
         }
     };
     Ok(true)
+}
+
+/// The folder a Server without `worktrees-path`, such as 0.1.0-beta.31, names in its sealed
+/// `worktreesDirectory`, under which this Client places a create without a path itself; `None`
+/// where the Server places it, by its rule or beside the repository.
+pub(super) fn worktree_root(
+    client: &mut LocalClient,
+    session_id: &SessionId,
+    deadline: Instant,
+    signals: &mut impl SignalWatch,
+) -> Result<Option<WorkbenchDirectoryPath>, Failure> {
+    match current(client, session_id, deadline, signals)?.worktrees {
+        WorktreeLocation::Directory(Some(folder)) => admitted(&folder).map(Some),
+        WorktreeLocation::Directory(None) | WorktreeLocation::Rule(_) => Ok(None),
+    }
 }
 
 fn admitted(path: &str) -> Result<WorkbenchDirectoryPath, Failure> {

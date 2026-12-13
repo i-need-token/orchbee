@@ -91,6 +91,12 @@ pub const UPDATE_PHASES: &str = "update-phases";
 /// check what runs in the Workspace, and asks.
 pub const WORKSPACE_IDLE: &str = "workspace-idle";
 
+/// The `client-server` capability of a peer that reads the Worktree location rule: a Server sends
+/// its configuration snapshot's `worktreesPath` and places a create without a path by that rule,
+/// and a Client may edit `worktrees.path`. A peer without it, such as 0.1.0-beta.31, reads and
+/// sends the sealed `worktreesDirectory` instead, where a Client joins a configured folder itself.
+pub const WORKTREES_PATH: &str = "worktrees-path";
+
 /// The `client-server` capability before a Server's `workbench.workspace-git` answer adds
 /// `changes`, the lines a Workspace's uncommitted changes add and remove. A Client without it
 /// reads the answer without them, as its own release did.
@@ -398,6 +404,7 @@ impl ConnectionKind {
                 UPDATE_PHASES,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
+                WORKTREES_PATH,
             ],
             Self::WorkerHost => &[
                 PASTE_EVENTS,
@@ -462,6 +469,7 @@ impl ConnectionKind {
                 UPDATE_PHASES,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
+                WORKTREES_PATH,
             ]),
             Self::WorkerHost => capability_set(&[
                 BACKGROUND_PROGRAMS,

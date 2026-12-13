@@ -123,6 +123,26 @@ impl WorktreePathPattern {
         Self::under_folder(&format!("{parent}{separator}{folder}")).ok()
     }
 
+    /// The absolute folder this pattern places checkouts under when it is that folder, then the
+    /// repository's folder name and the branch's, each after the same separator: the inverse of
+    /// [`Self::under`], which the sealed `worktreesDirectory` can state. `None` for any other
+    /// pattern, a leading `~` included.
+    #[must_use]
+    pub fn folder(&self) -> Option<WorkbenchDirectoryPath> {
+        let (folder, separator) = ['/', '\\'].into_iter().find_map(|separator| {
+            self.0
+                .strip_suffix(&format!("{separator}{REPO}{separator}{BRANCH}"))
+                .map(|folder| (folder, separator))
+        })?;
+        if folder.contains(['{', '}']) {
+            return None;
+        }
+        // A root folder lost its separator to the join, as `/` or `C:` does.
+        WorkbenchDirectoryPath::parse(folder)
+            .or_else(|_| WorkbenchDirectoryPath::parse(&format!("{folder}{separator}")))
+            .ok()
+    }
+
     fn under_folder(folder: &str) -> Result<Self, WorktreePathPatternError> {
         let separator = if folder.starts_with('/') || !folder.contains('\\') {
             '/'

@@ -63,6 +63,7 @@ use orchbee_workbench_client::application::tui_theme;
 #[cfg(windows)]
 use orchbee_workbench_client::application::windows_signal;
 use orchbee_workbench_client::application::workbench_client;
+use orchbee_workbench_client::application::worktree_destination;
 use std::{
     env,
     io::{self, Write},

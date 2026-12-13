@@ -12,7 +12,7 @@ use orchbee_connection_handshake::{
     RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS,
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINE_UPDATES,
     TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK,
-    UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
+    UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE, WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -129,6 +129,10 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The command line reads it for a Workspace's close or move: without it, the move says it
     // could not check what runs in the Workspace and asks.
     (WORKSPACE_IDLE, &[]),
+    // The Server reads it itself: without it, its configuration names the sealed folder, if any,
+    // under which the New Worktree form places a checkout itself; the form shows no location and
+    // Settings no Worktree location row.
+    (WORKTREES_PATH, &[]),
 ];
 
 /// Whether `action` is available under the Session's handshake answer. Without an answer, as

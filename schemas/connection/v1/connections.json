@@ -39,7 +39,8 @@
 				{ "name": "update-check", "addedIn": "0.1.0-beta.15" },
 				{ "name": "update-phases", "addedIn": "0.1.0-beta.26" },
 				{ "name": "workspace-git-changes", "addedIn": "0.1.0-beta.30" },
-				{ "name": "workspace-idle", "addedIn": "0.1.0-beta.23" }
+				{ "name": "workspace-idle", "addedIn": "0.1.0-beta.23" },
+				{ "name": "worktrees-path", "addedIn": "0.1.0-beta.32" }
 			],
 			"fingerprintInputs": [
 				"crates/agent-observation-protocol/src",
@@ -402,6 +403,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-configuration-conformance-v1.json",
 			"sha256": "ff671c45cddb42dc1f8bb18e640d05b97ee4204b46c1a8011e3d4f138ed7af76"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-configuration-worktrees-path-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-configured-command-conformance-v1.json",
