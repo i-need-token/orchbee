@@ -16,8 +16,9 @@ interface WorkbenchMachineMarkTextProps {
 	/** Beside a glyph, the mark sits on the glyph's center line, as the title it follows does (G19). */
 	readonly besideGlyph?: boolean | undefined;
 	/**
-	 * At the end of its line, apart from the title, as a Workspace row's: the mark has no cap, a name
-	 * of up to eight characters stays whole, and a longer one keeps more of its start.
+	 * At the end of its line, apart from the title, as a Workspace row's or an Agent row's: the mark
+	 * has no cap, a name of up to eight characters stays whole, and a longer one keeps more of its
+	 * start.
 	 */
 	readonly lineEnd?: boolean | undefined;
 	readonly mark: WorkbenchMachineMark;

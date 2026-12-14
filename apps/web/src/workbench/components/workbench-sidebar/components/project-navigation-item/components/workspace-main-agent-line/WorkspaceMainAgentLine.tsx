@@ -15,17 +15,18 @@ interface WorkspaceMainAgentLineProps {
 }
 
 /**
- * A folded Workspace's line for its one main Agent row without sub-Agents: the main terminal's state
- * glyph, or the terminal icon where it runs no Agent, its name, the machine it runs on where that
- * differs from its Workspace's, and, at the line's end, its product's mark, whether the Agent sets a
- * title or not; a product without a mark is named after the name in quieter text instead, unless
- * the name is that already, as on an Agent row. It is no target and has no tooltip or menu of its
- * own: a press or a right-click on it is one on the Workspace row.
+ * A folded Workspace's line for its one main Agent row without sub-Agents, laid out as that row: the
+ * main terminal's state glyph, or the terminal icon where it runs no Agent, and its name, and at the
+ * line's end its product's mark, whether the Agent sets a title or not, with the machine it runs on
+ * just before it where that differs from its Workspace's; a product without a mark is named after
+ * the name in quieter text instead, unless the name is that already. It is no target and has no
+ * tooltip or menu of its own: a press or a right-click on it is one on the Workspace row.
  */
 export function WorkspaceMainAgentLine({ mark, row }: WorkspaceMainAgentLineProps): ReactNode {
 	const { main } = row;
 	const markPrefix = useId();
 	let name: string;
+	let provider: ReactNode = null;
 	let product: ReactNode = null;
 	if (main.kind === 'terminal') {
 		name = main.title;
@@ -40,7 +41,7 @@ export function WorkspaceMainAgentLine({ mark, row }: WorkspaceMainAgentLineProp
 				</span>
 			);
 		} else if (main.titleLabel !== '') {
-			product = <span className={styles['provider']}>{main.agentLabel}</span>;
+			provider = <span className={styles['provider']}>{main.agentLabel}</span>;
 		}
 	}
 	return (
@@ -57,7 +58,8 @@ export function WorkspaceMainAgentLine({ mark, row }: WorkspaceMainAgentLineProp
 				)}
 			</span>
 			<span className={styles['name']}>{name}</span>
-			{mark === undefined ? null : <WorkbenchMachineMarkText besideGlyph mark={mark} />}
+			{provider}
+			{mark === undefined ? null : <WorkbenchMachineMarkText besideGlyph lineEnd mark={mark} />}
 			{product}
 		</span>
 	);

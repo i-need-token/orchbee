@@ -13,11 +13,12 @@
    row. The row's fills span the Workspace row's full width: the current Agent takes the current
    fill, which its Workspace then leaves to it, a selection-accent stretch of the guide, a heavier
    title and a full-strength product mark, and the pointer takes the hover fill and raises the title
-   and mark. */
+   and mark. The title keeps its whole width while the end gives way, down to the least the end
+   keeps, and only then shortens: the end's column takes what the title leaves. */
 .row {
 	position: relative;
 	display: grid;
-	grid-template-columns: var(--ob-ref-size-icon-sm) minmax(0, 1fr) auto;
+	grid-template-columns: var(--ob-ref-size-icon-sm) minmax(0, max-content) 1fr;
 	grid-template-rows: var(--ob-ref-size-control-sm);
 	column-gap: var(--ob-ref-space-1-5);
 	padding: 0 var(--ob-ref-space-2) 0
@@ -266,11 +267,6 @@
 	font: var(--ob-sys-typography-label-sm-strong);
 }
 
-/* The machine's mark stands one space after the title. */
-.title + [data-slot='workbench-machine-mark'] {
-	margin-inline-start: var(--ob-ref-space-1);
-}
-
 /* The provider stays whole while the title truncates first (ORC-319). */
 .provider {
 	flex: 0 0 auto;
@@ -283,16 +279,31 @@
 	content: '·';
 }
 
+/* The row's end: the machine's mark, where the row names one, then the product's mark, an
+   icon-label gap apart. A row without a product mark keeps its room, so the machine marks line up
+   down the Sidebar. */
 .end {
 	display: flex;
 	grid-column: 3;
 	grid-row: 1;
 	align-items: stretch;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-1-5);
+}
+
+.end > [data-slot='workbench-machine-mark'] {
+	align-self: center;
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.end > [data-slot='workbench-machine-mark']:last-child {
+	margin-inline-end: calc(var(--ob-ref-size-icon-md) + var(--ob-ref-space-1-5));
 }
 
 /* The title leads the row; the product is a quieter cue beside it, at full strength on the current
    Agent and under the pointer. */
 .mark {
+	flex: none;
 	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 

@@ -32,7 +32,7 @@ interface WorkspaceAgentListProps {
 	readonly acknowledgeAgentCompletion?:
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
-	/** The machine each row names after its title, by Presentation ID, where one does. */
+	/** The machine each row names at its end, by Presentation ID, where one does. */
 	readonly marks: Readonly<Record<string, WorkbenchMachineMark>> | undefined;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly messages: WorkbenchProjectNavigationMessages;
@@ -156,14 +156,15 @@ interface WorkspaceAgentRowProps {
 }
 
 /**
- * One row, as in the TUI: the state glyph, or the terminal icon, the title, the machine it runs on
- * where that differs from the level above it, and the provider's product mark at the row's end,
- * whether its Agent sets a title or not; a product without a mark is named after the title instead,
- * unless the title is that name already. A press anywhere on the row but its fold opens its
- * terminal. The current row takes the current fill across its whole width, as the Workspace above it
- * does. A title the row cuts short shows whole in a tooltip; nothing else on the row has one. A
- * double-click on a finished Agent marks its turn as seen, as typing into it does, where the Server
- * takes that. A right-click opens the row's menu, where it has one.
+ * One row: the state glyph, or the terminal icon, and the title, as in the TUI, and at the row's end
+ * the provider's product mark, whether its Agent sets a title or not, with the machine it runs on
+ * just before it where that differs from the level above it; a row without a product mark keeps
+ * the mark's room, so the machine marks line up down the Sidebar. A product without a mark is named
+ * after the title instead, unless the title is that name already. A press anywhere on the row but
+ * its fold opens its terminal. The current row takes the current fill across its whole width, as
+ * the Workspace above it does. A title the row cuts short shows whole in a tooltip; nothing else on
+ * the row has one. A double-click on a finished Agent marks its turn as seen, as typing into it
+ * does, where the Server takes that. A right-click opens the row's menu, where it has one.
  */
 function WorkspaceAgentRow({
 	accessibleLabel,
@@ -256,12 +257,14 @@ function WorkspaceAgentRow({
 				render={<span className={styles['text']} />}
 			>
 				<span className={styles['title']}>{title}</span>
-				{machine === undefined ? null : <WorkbenchMachineMarkText besideGlyph mark={machine} />}
 				{provider === null || marked ? null : (
 					<span className={styles['provider']}>{provider}</span>
 				)}
 			</SidebarTruncationTooltip>
 			<span className={styles['end']}>
+				{machine === undefined ? null : (
+					<WorkbenchMachineMarkText besideGlyph lineEnd mark={machine} />
+				)}
 				{marked ? (
 					<span className={styles['mark']}>
 						<AgentProviderMark
