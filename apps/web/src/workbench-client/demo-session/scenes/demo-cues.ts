@@ -93,16 +93,16 @@ export type DemoViewEffect =
 /** How long each cue takes, the same whether the tour plays it or a jump plays it ahead. */
 export const DEMO_CUE_MILLISECONDS = {
 	/** The cursor's travel to its target, and its press. */
-	click: 1_100,
+	click: 880,
 	/** The cursor's travel to something it rests beside. */
-	point: 800,
+	point: 600,
 	/** A key the tour presses in a terminal. */
-	press: 650,
+	press: 520,
 	/** A terminal or Workspace the window turns to without the cursor. */
 	reveal: 350,
 	/** Each character the tour types, and the pause before it presses Enter. */
-	typeCharacter: 38,
-	typeSettle: 450,
+	typeCharacter: 29,
+	typeSettle: 350,
 	/** The window's change to another app: it fades out, and in again on the other. */
 	window: 1_000,
 } as const;

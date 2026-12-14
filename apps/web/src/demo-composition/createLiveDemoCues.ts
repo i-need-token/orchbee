@@ -41,6 +41,8 @@ export interface DemoTourHand {
 	desk(): DemoDeskPlace;
 	/** Fades the window out, or back in. */
 	fade(fading: boolean): void;
+	/** Bring the real control into view before the cursor lands on it. */
+	focus(target: DemoTarget): void;
 	hideNote(): void;
 	/** Moves the cursor to `point` and shows it there; once `resting`, it idles there gently. */
 	moveCursor(point: DemoPoint, resting: boolean): void;
@@ -73,7 +75,7 @@ export interface DemoTourHand {
 /** The step between two of the cursor's positions as it travels. */
 const CURSOR_STEP_MILLISECONDS = 16;
 /** Of a click's time, the cursor's travel; its press and what the click opens take the rest. */
-const CLICK_TRAVEL_MILLISECONDS = 800;
+const CLICK_TRAVEL_MILLISECONDS = 610;
 /** How long a click holds the button down, as a person's quick click does. */
 const PRESS_HOLD_MILLISECONDS = 90;
 /** After a click, how long the tour gives the window to show what the click opened. */
@@ -188,6 +190,7 @@ export function createLiveDemoCues(
 
 	/** Moves the cursor onto `target` over `duration`, following the element should it move. */
 	const travel = async (target: DemoTarget, duration: number): Promise<HTMLElement | null> => {
+		hand.focus(target);
 		const started = timeline.now();
 		const end = started + duration;
 		const stage = hand.stageRect();
@@ -357,9 +360,12 @@ export function createLiveDemoCues(
 			const started = timeline.now();
 			story.view.note = null;
 			hand.hideNote();
+			// A slow frame can cover several characters. Keep the same cadence as a jump.
+			let next = started;
 			for (const character of text) {
 				session.input(presentationId, { kind: 'text', text: character });
-				await wait(DEMO_CUE_MILLISECONDS.typeCharacter);
+				next += DEMO_CUE_MILLISECONDS.typeCharacter;
+				if (next > timeline.now()) await waitUntil(next);
 			}
 			await waitUntil(started + demoTypingMilliseconds(text));
 			session.input(presentationId, { key: 'enter', kind: 'key' });

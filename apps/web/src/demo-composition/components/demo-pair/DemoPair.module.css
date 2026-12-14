@@ -43,39 +43,31 @@
 	transform-origin: 50% 0;
 }
 
-/* A window, edged and rounded, stands as far clear of its panel's bottom edge as of its top and
-   left edges, so its left side, its bottom edge and all four corners show, and the panel cuts it
-   only on the right. It takes the panel's height less that room, losing rows rather than scale, and
-   lays out at a width of its own, which its panel never changes, so a panel that widens or narrows
-   shows more or less of it, from its left side: as wide as the whole stage's panel holds, and on a
-   narrow stage at least as wide as the desktop app's wide layout. */
+/* Lay the app out inside its share of the stage. Keep the Desktop's controls at their real size
+   on smaller screens and follow the active control within the available space. */
 .frame {
 	position: absolute;
 	top: var(--ob-comp-demo-pair-room);
 	bottom: var(--ob-comp-demo-pair-room);
 	left: var(--ob-comp-demo-pair-room);
-	width: max(
-		calc(
-			min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-room)
-		),
-		var(--ob-comp-demo-pair-min-inline-size)
-	);
+	width: calc(100% - 2 * var(--ob-comp-demo-pair-room));
 	overflow: hidden;
 	border-radius: var(--ob-ref-radius-xl);
+	outline: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	outline-offset: calc(-1 * var(--ob-ref-border-width-default));
 	background: var(--ob-sys-color-surface-canvas);
 	box-shadow: var(--ob-sys-shadow-overlay);
 	isolation: isolate;
 }
 
-/* The edge lies over the window it frames, and over the dimness its spotlight casts. */
-.frame::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	z-index: var(--ob-ref-layer-raised);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: inherit;
-	pointer-events: none;
+.desk .frame {
+	min-width: calc(var(--ob-comp-demo-pair-min-inline-size) * 2 / 3);
+	translate: var(--ob-comp-demo-pair-window-offset) 0;
+	transition: translate var(--ob-sys-motion-duration-demo-pan) var(--ob-sys-motion-easing-standard);
+}
+
+.pair[data-desk='wide'] .desk .frame {
+	min-width: var(--ob-comp-demo-pair-min-inline-size);
 }
 
 .deskWindow,
@@ -150,16 +142,39 @@
 		width: min(100cqw, var(--ob-comp-demo-pair-shown-inline-size));
 	}
 
-	.frame {
-		width: calc(
-			min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-room)
-		);
+	/* While the Desktop leads, keep the terminal interface's Sidebar beside the Agents. */
+	.pair[data-window='desktop']:not([data-desk='aside']):not([data-desk='closed']) .terminal .frame {
+		min-width: var(--ob-comp-demo-pair-min-inline-size);
 	}
 }
 
 /* A frame no wider than 48rem shows one panel at a time, the one the step is about, across the
    whole width its page shows; the other fades out where it stands. */
 @media (width <= 48rem) {
+	/* The child terminal gets the full visible width once the Sidebar moves off screen. */
+	.desk .frame {
+		min-width: min(
+			calc(var(--ob-comp-demo-pair-min-inline-size) * 2 / 3),
+			calc(
+				100% - 2 * var(--ob-comp-demo-pair-room) +
+					var(--ob-comp-workbench-sidebar-overlay-inline-size) + var(--ob-ref-border-width-default)
+			)
+		);
+	}
+
+	/* Lay out both build columns side by side when they fit. On a phone the release column
+	   can fill the available width on its own. */
+	.desk .frame:has([data-presentation-mode='active'] > [data-slot='resizable-panel-group']) {
+		min-width: calc(
+			var(--ob-comp-workbench-sidebar-overlay-inline-size) + var(--ob-ref-border-width-default) +
+				clamp(
+					100% - 2 * var(--ob-comp-demo-pair-room),
+					var(--ob-comp-demo-pair-min-inline-size) * 2 / 3,
+					2 * (100% - 2 * var(--ob-comp-demo-pair-room) + var(--ob-ref-border-width-default))
+				)
+		);
+	}
+
 	.pair[data-window='desktop']:not([data-desk='aside']):not([data-desk='closed']) .terminal,
 	.pair[data-desk='aside'] .desk,
 	.pair:not([data-window='desktop']) .desk {

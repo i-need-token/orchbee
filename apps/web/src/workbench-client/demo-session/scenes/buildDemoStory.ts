@@ -19,16 +19,16 @@ import { DemoWorker, demoWorkPlace, type DemoPace, type DemoWorkPlace } from './
 import { cargoBuildOutput, cargoDuration, DEMO_BENCH_COMMAND, TolvaBuild } from './tolva-build';
 import {
 	ALIGNED_ALLOCATOR,
-	DEMO_FEATURED_MODULE,
 	DEMO_PORT_MODULES,
+	DEMO_PORT_PARTS,
 	DEMO_PORT_TESTS,
 	DEMO_PORT_ZIG_LINES,
 	DEMO_SHARED_MODULE,
+	demoPartModules,
 	demoPortCompileError,
 	demoPortCrate,
 	demoPortFixes,
 	demoPortPlan,
-	demoPortRustPath,
 	demoPortWrites,
 	demoPortZigPath,
 	TOLVA,
@@ -96,7 +96,6 @@ interface DemoReceiptRow {
 	readonly value: string;
 }
 
-const PARTS: readonly DemoPart[] = ['a', 'b', 'c'];
 /** Brisk, so the port fills the window within seconds of the prompt. */
 const PACE: DemoPace = { answerAfter: 30_000, beat: 350 };
 /** A sub-Agent's pace: slower, so the Sidebar shows them all at work before they finish. */
@@ -137,7 +136,6 @@ const WORKTREE_OPERATION = '6f1c9e2a4b7d4c08a3e5f17b92d0c4e6';
 const REPOSITORY = 'acme/tolva';
 const COMMIT = { hash: '3e8b1c4', subject: 'Port the runtime from Zig to Rust' } as const;
 const PULL_REQUEST = '1874';
-const FEATURED = DEMO_PORT_MODULES.find((module) => module.name === DEMO_FEATURED_MODULE);
 /**
  * What the Build & test Tab runs: the jobs of the repository's `bacon.toml`, which build the release
  * binary on every change and run the whole suite on every binary it makes; and the suite once on
@@ -169,10 +167,6 @@ function normalizePrompt(prompt: string): string {
 
 function lineCount(text: string): number {
 	return text.replace(/\n$/u, '').split('\n').length;
-}
-
-function partModules(part: DemoPart): readonly DemoPortModule[] {
-	return DEMO_PORT_MODULES.filter((module) => module.part === part);
 }
 
 /** What the runtime's test runner prints for a module's existing tests. */
@@ -242,10 +236,14 @@ export function buildDemoStory(
 	const claude = session.agentTerminal(main, 'claude');
 	const claudePanel = session.panel(claude.presentation);
 	const mainTab = session.addTab(main, claudePanel);
-	// The prompt waits in Claude Code's composer for the tour to send it.
+	// In the paired tour the visitor sees the last clause typed into the real composer.
+	const request = intl().formatMessage(websiteDemoMessages.storyCoordinatorPrompt);
+	const typedAt = paired
+		? Math.max(request.lastIndexOf(','), request.lastIndexOf('，')) + 1
+		: request.length;
 	session.input(claude.presentation.presentationId, {
 		kind: 'text',
-		text: intl().formatMessage(websiteDemoMessages.storyCoordinatorPrompt),
+		text: request.slice(0, typedAt),
 	});
 
 	// The terminal interface and the command line run in the person's own terminal, beside the app.
@@ -528,11 +526,11 @@ export function buildDemoStory(
 				prompt: report,
 				task: { message: websiteDemoMessages.storyCoordinatorTask },
 			});
-			if (reported.length < PARTS.length) {
+			if (reported.length < DEMO_PORT_PARTS.length) {
 				await worker.think(1);
 				await worker.say({
 					message: websiteDemoMessages.storyCoordinatorAck,
-					values: { left: PARTS.length - reported.length, part: partName(part) },
+					values: { left: DEMO_PORT_PARTS.length - reported.length, part: partName(part) },
 				});
 				worker.rest();
 				return;
@@ -637,7 +635,7 @@ export function buildDemoStory(
 		const place = portPlace();
 		if (place === null) return;
 		const label = PART_LEADS[part];
-		const modules = partModules(part);
+		const modules = demoPartModules(part);
 		const worker = new DemoWorker(agent, place, PACE, {
 			prompt,
 			task: { message: websiteDemoMessages.storyLeadTask, values: { part: partName(part) } },
@@ -739,7 +737,7 @@ export function buildDemoStory(
 			part: partName(part),
 		});
 		return intl().formatMessage(websiteDemoMessages.storyLeadPrompt, {
-			count: partModules(part).length,
+			count: demoPartModules(part).length,
 			file: `port/${part}.txt`,
 			report: `orchbee agent prompt @agent:claude ${shellWord(shape)}`,
 			start,
@@ -796,8 +794,8 @@ export function buildDemoStory(
 		const placed: {
 			baseline: DemoWorldPanel | null;
 			opened: { readonly panel: DemoWorldPanel; readonly tab: DemoWorldTab } | null;
-			suite: DemoWorldPanel | null;
-		} = { baseline: null, opened: null, suite: null };
+			release: DemoWorldPanel | null;
+		} = { baseline: null, opened: null, release: null };
 		await worker.run(
 			`orchbee tab create --workspace ${resourceHandle('workspace', workspace.workspaceId)} --label ${shellWord(label)}`,
 			() => {
@@ -809,27 +807,27 @@ export function buildDemoStory(
 		);
 		if (placed.opened === null) return;
 		const { tab } = placed.opened;
-		const release = placed.opened.panel;
+		const suite = placed.opened.panel;
 		await worker.run(
-			`orchbee panel split ${session.panelHandle(release)} --direction right`,
+			`orchbee panel split ${session.panelHandle(suite)} --direction right`,
 			() => {
-				const split = splitCheck(workspace, tab, release, 'right');
-				placed.suite = split.created;
+				const split = splitCheck(workspace, tab, suite, 'right');
+				placed.release = split.created;
 				return split.receipt;
 			},
 			{ beats: 1 },
 		);
 		await worker.run(
-			`orchbee panel split ${session.panelHandle(release)} --direction down`,
+			`orchbee panel split ${session.panelHandle(suite)} --direction down`,
 			() => {
-				const split = splitCheck(workspace, tab, release, 'down');
+				const split = splitCheck(workspace, tab, suite, 'down');
 				placed.baseline = split.created;
 				return split.receipt;
 			},
 			{ beats: 1 },
 		);
-		const { baseline, suite } = placed;
-		if (baseline === null || suite === null) return;
+		const { baseline, release } = placed;
+		if (baseline === null || release === null) return;
 		const ready: DemoChecks = { baseline, release, suite, tab };
 		const runs = (['release', 'suite', 'baseline'] as const).map((role) => ({
 			command: CHECK_COMMANDS[role],
@@ -906,7 +904,7 @@ export function buildDemoStory(
 			message: websiteDemoMessages.storyCoordinatorPlan,
 			values: { lines: DEMO_PORT_ZIG_LINES, modules: DEMO_PORT_MODULES.length },
 		});
-		for (const part of PARTS) {
+		for (const part of DEMO_PORT_PARTS) {
 			const path = `port/${part}.txt`;
 			await worker.edit(
 				{ find: '', path, replace: demoPortPlan(part) },
@@ -914,7 +912,7 @@ export function buildDemoStory(
 			);
 		}
 		const workspaceHandle = resourceHandle('workspace', worktree.workspace.workspaceId);
-		for (const part of PARTS) {
+		for (const part of DEMO_PORT_PARTS) {
 			const label = intl().formatMessage(websiteDemoMessages.storyTabPart, {
 				part: partName(part),
 			});
@@ -983,10 +981,12 @@ export function buildDemoStory(
 		}
 	});
 
-	/** The sub-Agent a part's lead started first, which the tour opens in its child terminal. */
-	const firstChild = (part: DemoPart): string | null =>
-		leads.get(part)?.children[0]?.presentationId ?? null;
-	const childCount = (part: DemoPart): number => leads.get(part)?.children.length ?? 0;
+	/** The same child writes the FFI module, fails its build and requests the shared edit. */
+	const ffi = (): string | null => subAgents.get(DEMO_SHARED_MODULE) ?? null;
+	const needsApproval = (): boolean => {
+		const child = ffi();
+		return allocatorChanged || (child !== null && session.agentIn(child)?.state === 'blocked');
+	};
 	const lead = claude.presentation.presentationId;
 	/** The window the terminal interface and the shell show in. */
 	const shownWindow: DemoTarget = paired ? { kind: 'interface' } : { kind: 'window' };
@@ -998,14 +998,16 @@ export function buildDemoStory(
 			chapter: 0,
 			whole: true,
 			play: async (cues) => {
-				await cues.wait(300);
+				await cues.wait(paired ? 100 : 300);
 				await cues.note(
 					websiteDemoMessages.noteOnePrompt,
 					{ kind: 'panel', presentationId: lead },
-					2_000,
+					paired ? 350 : 2_000,
 				);
-				await cues.press(lead, 'enter');
-				await cues.until(() => port !== null);
+				if (typedAt < request.length) await cues.type(lead, request.slice(typedAt));
+				else await cues.press(lead, 'enter');
+				// Keep the coordinator's output on screen while it creates and plans the worktree.
+				await cues.lapse(() => leads.has('a'), paired ? LAPSE_RATE : 1);
 				const worktree: DemoPort | null = port;
 				if (worktree === null) return;
 				const { workspaceId } = worktree.workspace;
@@ -1013,20 +1015,23 @@ export function buildDemoStory(
 					{ kind: 'sidebar-workspace', workspaceId },
 					{ kind: 'workspace', workspaceId },
 				);
-				await cues.until(() => leads.size === PARTS.length);
+				if (paired) session.focusInterface({ tabId: worktree.tab.tabId, workspaceId });
+				await cues.lapse(() => leads.size === DEMO_PORT_PARTS.length, paired ? 3 : 1);
 				const middle = partTabs.get('b');
 				if (middle !== undefined) {
 					await cues.note(
 						websiteDemoMessages.noteLeads,
 						{ kind: 'tab', tabId: middle.tabId },
-						2_600,
+						paired ? 850 : 2_600,
 					);
 				}
-				await cues.until(() => childCount('a') === partModules('a').length);
+				await cues.lapse(() => subAgents.size === DEMO_PORT_MODULES.length, paired ? 2 : 1);
 				await cues.note(
 					websiteDemoMessages.noteChildren,
-					{ kind: 'child-strip', presentationId: worktree.panel.primary.presentationId },
-					2_600,
+					paired
+						? { kind: 'sidebar-agents', workspaceId }
+						: { kind: 'child-strip', presentationId: worktree.panel.primary.presentationId },
+					paired ? 950 : 2_600,
 				);
 			},
 		},
@@ -1034,7 +1039,7 @@ export function buildDemoStory(
 			// A sub-Agent at work, in the child terminal its lead started.
 			chapter: 0,
 			play: async (cues) => {
-				const working = firstChild('a');
+				const working = ffi();
 				if (working === null) return;
 				await cues.click(
 					{ kind: 'child-item', presentationId: working },
@@ -1043,7 +1048,7 @@ export function buildDemoStory(
 				await cues.note(
 					websiteDemoMessages.noteWork,
 					{ kind: 'panel', presentationId: working },
-					3_500,
+					paired ? 2_400 : 3_500,
 				);
 			},
 		},
@@ -1052,7 +1057,7 @@ export function buildDemoStory(
 			// the cursor in the Desktop window and from the keyboard in the terminal interface.
 			chapter: 0,
 			play: async (cues) => {
-				const working = firstChild('a');
+				const working = ffi();
 				const worktree: DemoPort | null = port;
 				const leadPanel = leads.get('a');
 				const lastPanel = leads.get('c');
@@ -1077,7 +1082,7 @@ export function buildDemoStory(
 				await cues.note(
 					websiteDemoMessages.noteSubAgents,
 					{ kind: 'sidebar-agents', workspaceId: worktree.workspace.workspaceId },
-					3_000,
+					paired ? 1_650 : 3_000,
 				);
 			},
 		},
@@ -1092,7 +1097,21 @@ export function buildDemoStory(
 					{ kind: 'tab', tabId: opened.tab.tabId },
 					{ kind: 'tab', tabId: opened.tab.tabId },
 				);
-				await cues.note(websiteDemoMessages.noteBuild, { kind: 'panels' }, 3_500);
+				if (paired && port !== null) {
+					session.focusInterface({
+						tabId: opened.tab.tabId,
+						workspaceId: port.workspace.workspaceId,
+					});
+				}
+				await cues.note(websiteDemoMessages.noteBuild, { kind: 'panels' }, paired ? 1_050 : 3_500);
+				if (paired) {
+					// The suite still describes the last successful binary. Follow the release job to
+					// the compiler diagnostic that explains the child's request in the next step.
+					const presentationId = opened.release.primary.presentationId;
+					await cues.lapse(needsApproval, 3);
+					await cues.note(websiteDemoMessages.noteBuild, { kind: 'panel', presentationId }, 1_050);
+					await cues.lapse(() => allocatorChanged || build.failed(), 3);
+				}
 			},
 		},
 		{
@@ -1100,35 +1119,39 @@ export function buildDemoStory(
 			chapter: 1,
 			play: async (cues) => {
 				const partA = partTabs.get('a');
-				const asking = (): string | null => subAgents.get(DEMO_SHARED_MODULE) ?? null;
+
 				if (partA === undefined) return;
-				await cues.until(() => {
-					const presentationId = asking();
-					return (
-						allocatorChanged ||
-						(presentationId !== null && session.agentIn(presentationId)?.state === 'blocked')
-					);
-				});
-				const waiting = asking();
+				await cues.until(needsApproval);
+				const waiting = ffi();
 				if (waiting === null) return;
 				const partTab = { kind: 'tab', tabId: partA.tabId } as const;
 				if (!allocatorChanged) {
 					await cues.wait(400);
-					await cues.note(websiteDemoMessages.noteNeedsYou, partTab, 2_600);
+					await cues.note(websiteDemoMessages.noteNeedsYou, partTab, paired ? 900 : 2_600);
 				}
 				await cues.click(partTab, partTab);
+				if (paired && port !== null) {
+					session.focusInterface({ tabId: partA.tabId, workspaceId: port.workspace.workspaceId });
+				}
 				await cues.click(
-					{ kind: 'sidebar-agent', presentationId: waiting },
+					{ kind: 'child-item', presentationId: waiting },
 					{ kind: 'terminal', presentationId: waiting },
 				);
 				if (allocatorChanged) return;
 				await cues.note(
 					websiteDemoMessages.noteApprove,
 					{ kind: 'panel', presentationId: waiting },
-					2_200,
+					paired ? 1_750 : 2_200,
 				);
 				await cues.press(waiting, 'enter');
-				await cues.wait(1_800);
+				if (paired) {
+					await cues.lapse(() => allocatorChanged, 2);
+					await cues.note(
+						websiteDemoMessages.noteWork,
+						{ kind: 'panel', presentationId: waiting },
+						1_050,
+					);
+				} else await cues.wait(1_800);
 			},
 		},
 		{
@@ -1157,7 +1180,7 @@ export function buildDemoStory(
 				await cues.note(
 					websiteDemoMessages.noteVerified,
 					paired ? { kind: 'interface' } : { kind: 'panels' },
-					3_000,
+					paired ? 1_650 : 3_000,
 				);
 			},
 		},
@@ -1179,11 +1202,14 @@ export function buildDemoStory(
 					{ kind: 'file-bar-view', view: 'source-control' },
 					{ files: { view: 'source-control' }, kind: 'files' },
 				);
-				await cues.note(websiteDemoMessages.noteSourceControl, { kind: 'file-bar-content' }, 2_600);
-				if (FEATURED === undefined) return;
-				const path = demoPortRustPath(FEATURED);
+				await cues.note(
+					websiteDemoMessages.noteSourceControl,
+					{ kind: 'file-bar-content' },
+					paired ? 1_000 : 2_600,
+				);
+				const { path } = ALIGNED_ALLOCATOR;
 				await cues.click({ kind: 'scm-file', path }, { files: { diff: path }, kind: 'files' });
-				await cues.note(websiteDemoMessages.noteDiff, { kind: 'diff' }, 3_500);
+				await cues.note(websiteDemoMessages.noteDiff, { kind: 'diff' }, paired ? 2_400 : 3_500);
 			},
 		},
 		{
@@ -1212,11 +1238,11 @@ export function buildDemoStory(
 					: { kind: 'panel', presentationId: lead };
 				if (!coordinatorDone) {
 					if (paired) await cues.point(approving);
-					await cues.note(websiteDemoMessages.noteApproveCommit, approving, 2_600);
+					await cues.note(websiteDemoMessages.noteApproveCommit, approving, paired ? 1_700 : 2_600);
 					await cues.press(lead, 'enter', approving);
-					await cues.until(() => coordinatorDone);
+					await cues.lapse(() => coordinatorDone, paired ? 3 : 1);
 				}
-				await cues.note(websiteDemoMessages.notePr, approving, 2_600);
+				await cues.note(websiteDemoMessages.notePr, approving, paired ? 1_550 : 2_600);
 			},
 		},
 		{
@@ -1233,7 +1259,7 @@ export function buildDemoStory(
 				}
 				await cues.show({ kind: 'window', mode: 'tui' });
 				await cues.point(shownWindow);
-				await cues.note(websiteDemoMessages.noteTui, shownWindow, 3_500);
+				await cues.note(websiteDemoMessages.noteTui, shownWindow, paired ? 2_400 : 3_500);
 			},
 		},
 		{
@@ -1242,12 +1268,12 @@ export function buildDemoStory(
 			play: async (cues) => {
 				await cues.show({ kind: 'window', mode: 'cli' });
 				await cues.point(shownWindow);
-				await cues.type(cli.presentationId, 'orchbee agent list --limit 6');
+				await cues.type(cli.presentationId, 'orchbee agent list --limit 100');
 				await cues.wait(800);
-				await cues.note(websiteDemoMessages.noteCli, shownWindow, 3_000);
+				await cues.note(websiteDemoMessages.noteCli, shownWindow, paired ? 1_650 : 3_000);
 				await cues.type(
 					cli.presentationId,
-					`orchbee agent read --panel ${session.panelHandle(claudePanel)} --lines 10`,
+					`orchbee agent read --panel ${session.panelHandle(claudePanel)} --lines 18`,
 				);
 				await cues.wait(1_500);
 			},

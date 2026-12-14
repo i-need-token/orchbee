@@ -10,7 +10,6 @@ import { ProjectedTerminalSurfaceCapabilityContext } from '../../../workbench-cl
 import type { DemoTour } from '../../DemoTour';
 import { DemoCursor } from '../demo-cursor/DemoCursor';
 import { DemoFailure } from '../demo-failure/DemoFailure';
-import { DemoSpotlight } from '../demo-spotlight/DemoSpotlight';
 import { DemoTerminalWindow } from '../demo-terminal-window/DemoTerminalWindow';
 import { DemoWindowControls } from '../demo-window-controls/DemoWindowControls';
 
@@ -47,9 +46,7 @@ const NEVER = { getSnapshot: () => false, subscribe: () => () => undefined };
  * follows its system does, and runs the real terminal interface, or for the command line a shell.
  * The Desktop window can close while the Agents work on, leaving the terminal window's panel the
  * whole stage, and open again; for the review its own panel takes the whole stage, and it hides its
- * Sidebar, so its File Bar shows. What a step is about stays bright while the rest dims faintly,
- * and the cursor keeps to what each window shows. Neither window takes the visitor's pointer, keys
- * or focus: only the tour drives them.
+ * Sidebar, so its File Bar shows. The cursor keeps to the visible part of each window.
  */
 export function DemoPair({
 	applicationLocaleSource,
@@ -138,7 +135,6 @@ export function DemoPair({
 							<div className={styles['popups']} ref={setPopups} />
 							<DemoWindowControls />
 						</div>
-						<DemoSpotlight tour={tour} />
 					</div>
 				</div>
 				<div className={styles['terminal']} data-demo-shown=''>
@@ -170,7 +166,6 @@ export function DemoPair({
 								</ProjectedTerminalSurfaceCapabilityContext.Provider>
 							)}
 						</div>
-						<DemoSpotlight tour={tour} />
 					</div>
 				</div>
 				<DemoCursor tour={tour} />

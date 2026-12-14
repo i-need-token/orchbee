@@ -3,7 +3,9 @@ import { span, type DemoLine, type DemoStyle } from '../screen';
 import { BaconScreen } from './BaconScreen';
 import {
 	DEMO_PORT_MODULES,
+	DEMO_PORT_PARTS,
 	DEMO_PORT_TESTS,
+	demoPartModules,
 	demoPortCrate,
 	type DemoPortCompileError,
 	type DemoPortModule,
@@ -19,10 +21,9 @@ export interface TolvaCrateState {
 
 /** A release binary: what the suite and the benchmarks find in it. */
 interface TolvaBinary {
-	readonly failing: number;
+	/** Modules built in Rust at the start of this build. The others still forward to Zig. */
+	readonly modules: ReadonlyMap<string, TolvaCrateState>;
 	readonly id: number;
-	/** Of the modules, how many it runs in Rust; the rest still forward to Zig through the bridge. */
-	readonly ported: number;
 }
 
 /** One benchmark: its time on the Zig build, and the Rust build's share of it before and after the port. */
@@ -200,6 +201,7 @@ export class TolvaBuild {
 	readonly #path: string;
 	#binary: TolvaBinary | null = null;
 	#building = false;
+	#failed = false;
 	/** How many changes there were, which a watcher compares with the last it ran for. */
 	#changes = 0;
 	#tested = 0;
@@ -221,12 +223,18 @@ export class TolvaBuild {
 		this.#changes += 1;
 	}
 
+	/** The last release job left compiler diagnostics on screen, with no new build running. */
+	public failed(): boolean {
+		return this.#failed && !this.#building;
+	}
+
 	/** Whether the last change is built, and that binary passed the whole suite. */
 	public verified(): boolean {
 		const binary = this.#binary;
 		return (
 			binary !== null &&
-			binary.failing === 0 &&
+			binary.modules.size === DEMO_PORT_MODULES.length &&
+			[...binary.modules.values()].every((module) => module.failing === 0) &&
 			!this.#building &&
 			this.#pending.size === 0 &&
 			this.#tested === binary.id
@@ -335,9 +343,10 @@ export class TolvaBuild {
 		const root = port ? this.#path : io.place.path;
 		const changed = port ? [...this.#pending] : [];
 		if (port) this.#pending.clear();
+		const modules = new Map(this.#crates);
 		const broken = port
 			? DEMO_PORT_MODULES.flatMap((module) => {
-					const error = this.#crates.get(module.name)?.error ?? null;
+					const error = modules.get(module.name)?.error ?? null;
 					return error === null ? [] : [{ crate: demoPortCrate(module), error }];
 				})
 			: [];
@@ -353,11 +362,14 @@ export class TolvaBuild {
 			: [...new Set([...changed, ...broken.map(({ crate }) => crate)])];
 		this.#building = port;
 		try {
-			for (const crate of crates) {
+			// Print every line due by this frame, including during a time-lapse.
+			for (const [index, crate] of crates.entries()) {
 				io.print(compiling(crate, root));
-				await io.wait(COMPILE_LINE_MILLISECONDS);
+				const remaining = started + (index + 1) * COMPILE_LINE_MILLISECONDS - io.now();
+				if (remaining > 0) await io.wait(remaining);
 			}
 			await io.wait(Math.max(0, started + BUILD_MILLISECONDS - io.now()));
+			if (port && release) this.#failed = broken.length > 0;
 			if (broken.length > 0) {
 				// Cargo starts nothing more after the first failure, and waits for the crates compiling
 				// beside it, which report their own.
@@ -391,12 +403,9 @@ export class TolvaBuild {
 			]);
 			// With nothing compiled, Cargo leaves the binary as it was, so nothing watching it runs.
 			if (port && release && crates.length > 0) {
-				let failing = 0;
-				for (const state of this.#crates.values()) failing += state.failing;
 				this.#binary = {
-					failing,
 					id: (this.#binary?.id ?? 0) + 1,
-					ported: this.#crates.size,
+					modules,
 				};
 			}
 			return 0;
@@ -412,10 +421,32 @@ export class TolvaBuild {
 			io.print([span(`sh: ${SUITE_COMMAND.split(' ')[0] ?? ''}: No such file or directory`)]);
 			return 127;
 		}
-		await io.wait(SUITE_MILLISECONDS);
-		io.print(suiteSummary(binary.failing, SUITE_SECONDS + ((binary.id * 7) % 12)));
+		// One dot per module in the same order as its lead's manifest. The three rows
+		// and the final total describe the same build, even if a new one finishes during a run.
+		const ported = binary.modules.size;
+		io.print([span(`Zig ${DEMO_PORT_MODULES.length - ported}`), span(`    Rust ${ported}`, BOLD)]);
+		let failing = 0;
+		for (const part of DEMO_PORT_PARTS) {
+			await io.wait(SUITE_MILLISECONDS / DEMO_PORT_PARTS.length);
+			let total = 0;
+			let failed = 0;
+			const dots = demoPartModules(part).map((module) => {
+				total += module.tests;
+				const state = binary.modules.get(module.name);
+				if (state === undefined) return span('·');
+				failed += state.failing;
+				return state.failing === 0 ? span('•', GREEN) : span('×', RED_BOLD);
+			});
+			failing += failed;
+			io.print(
+				[span(`port/${part}.txt`, BOLD)],
+				[...dots, span(`  ${total - failed}/${total}`)],
+				[],
+			);
+		}
+		io.print(suiteSummary(failing, SUITE_SECONDS + ((binary.id * 7) % 12)));
 		this.#tested = binary.id;
-		return binary.failing === 0 ? 0 : 1;
+		return failing === 0 ? 0 : 1;
 	}
 
 	/** Each benchmark on the Zig build and the release binary: the more it runs in Rust, the less the bridge costs. */
@@ -428,7 +459,7 @@ export class TolvaBuild {
 			return 127;
 		}
 		await io.wait(BENCH_MILLISECONDS);
-		const share = binary.ported / DEMO_PORT_MODULES.length;
+		const share = binary.modules.size / DEMO_PORT_MODULES.length;
 		io.print(
 			benchRow(['bench', 'zig', 'rust', 'rust/zig'], BOLD),
 			...BENCHMARKS.map((benchmark) => {

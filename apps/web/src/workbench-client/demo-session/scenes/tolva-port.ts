@@ -2,7 +2,7 @@ import type { DemoEdit, DemoRepositorySeed } from './demoCheckout';
 
 /**
  * Tolva, a JavaScript runtime written in Zig that the story ports to Rust: its repository, its 48
- * modules, what each sub-Agent writes for one, the compile error its first build stops at, and how
+ * modules, what each sub-Agent writes for one, any error its first build stops at, and how
  * its existing tests fare on each run. Tolva and every number here are made up for the demo. Each
  * file the sub-Agents write is kept as its start, which is all the window ever shows of it;
  * `rustLines` is how long the module's Rust is in full.
@@ -41,8 +41,8 @@ type ModuleRow = readonly [
 	failing: readonly number[],
 ];
 
-/** The module whose diff the review opens, written out in full. */
-export const DEMO_FEATURED_MODULE = 'buffer';
+/** A complete port that builds without a correction. */
+const DEMO_FEATURED_MODULE = 'buffer';
 /**
  * The module whose sub-Agent needs the shared allocator changed. It falls in the first part, whose
  * Panel stands first beside the Sidebar, so the Desktop window shows where the person approves it.
@@ -50,6 +50,7 @@ export const DEMO_FEATURED_MODULE = 'buffer';
 export const DEMO_SHARED_MODULE = 'ffi';
 
 const PART_A: readonly ModuleRow[] = [
+	['ffi', 'Calls into native libraries', 'ffi', 'Library', 'call', 1402, 1531, 156, [14]],
 	['http', 'The node:http server', 'server', 'Server', 'handle', 2914, 3102, 412, [37, 6]],
 	['http2', 'HTTP/2 sessions', 'session', 'Session', 'frame', 2206, 2391, 268, [22]],
 	['fetch', 'fetch() and its Request', 'fetch', 'Request', 'send', 1842, 1960, 356, [41, 9]],
@@ -72,7 +73,6 @@ const PART_A: readonly ModuleRow[] = [
 	['crypto', 'Hashes and ciphers', 'hash', 'Hasher', 'update', 2318, 2476, 344, [26]],
 	['zlib', 'Deflate and gzip', 'deflate', 'Deflate', 'write', 1264, 1331, 142, [11]],
 	['brotli', 'Brotli compression', 'encoder', 'Encoder', 'write', 708, 742, 64, [4]],
-	['ffi', 'Calls into native libraries', 'ffi', 'Library', 'call', 1402, 1531, 156, [14]],
 	['streams', 'Web streams', 'readable', 'ReadableStream', 'pull', 2036, 2197, 318, [29, 7]],
 	['buffer', 'node:buffer', 'buffer', 'Buffer', 'subarray', 1412, 1516, 402, [9]],
 	['events', 'EventEmitter', 'emitter', 'EventEmitter', 'emit', 748, 802, 186, [8]],
@@ -141,12 +141,19 @@ function modules(part: DemoPortModule['part'], rows: readonly ModuleRow[]): Demo
 	}));
 }
 
+export const DEMO_PORT_PARTS: readonly DemoPortModule['part'][] = ['a', 'b', 'c'];
+
 /** The 48 modules, in the order the plan lists them: 16 to a part. */
 export const DEMO_PORT_MODULES: readonly DemoPortModule[] = [
 	...modules('a', PART_A),
 	...modules('b', PART_B),
 	...modules('c', PART_C),
 ];
+
+/** The manifest a lead works through and the suite reports against. */
+export function demoPartModules(part: DemoPortModule['part']): readonly DemoPortModule[] {
+	return DEMO_PORT_MODULES.filter((module) => module.part === part);
+}
 
 /** The Zig the runtime holds, and the existing tests it passes, before and after the port. */
 export const DEMO_PORT_ZIG_LINES = DEMO_PORT_MODULES.reduce(
@@ -185,6 +192,8 @@ export interface DemoPortCompileError {
 
 /** The share of a module's Rust its type's file holds; the crate's root holds the rest. */
 const FILE_SHARE = 0.75;
+/** One local borrow error the compression Agent can fix while FFI waits for the shared edit. */
+const SCRATCH_MODULE = 'zlib';
 const SCRATCH_FIRST = '        let scratch = self.alloc.scratch(input.len())?;\n';
 const SCRATCH = '        let mut scratch = self.alloc.scratch(input.len())?;\n';
 const COPY = '        scratch.copy_from(input);\n';
@@ -206,7 +215,7 @@ impl ${module.type} {
     }
 
     pub fn ${module.verb}(&mut self, input: &[u8]) -> JsResult<JsValue> {
-${SCRATCH_FIRST}${COPY}${FINISH}    }
+${module.name === SCRATCH_MODULE ? SCRATCH_FIRST : SCRATCH}${COPY}${FINISH}    }
 }
 `;
 }
@@ -427,9 +436,9 @@ function rustcDetail(
 export function demoPortCompileError(
 	module: DemoPortModule,
 ): { readonly error: DemoPortCompileError; readonly fix: DemoEdit | null } | null {
+	if (module.name !== DEMO_SHARED_MODULE && module.name !== SCRATCH_MODULE) return null;
 	const path = demoPortRustPath(module);
 	const content = rustFile(module);
-	if (module.name === DEMO_FEATURED_MODULE) return null;
 	if (module.name === DEMO_SHARED_MODULE) {
 		const message =
 			'no method named `zeroed_aligned` found for struct `Allocator` in the current scope';
@@ -560,7 +569,7 @@ const PORT_FILES: Readonly<Record<string, string>> = Object.fromEntries(
 
 /** The plan file a part's lead reads, one module to a line. */
 export function demoPortPlan(part: DemoPortModule['part']): string {
-	return `${DEMO_PORT_MODULES.filter((module) => module.part === part)
+	return `${demoPartModules(part)
 		.map((module) => module.name)
 		.join('\n')}\n`;
 }

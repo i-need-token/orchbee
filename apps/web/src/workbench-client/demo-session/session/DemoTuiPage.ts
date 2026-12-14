@@ -7,6 +7,7 @@ import {
 	type SettingsSnapshot,
 	type TerminalPresentationId,
 	type WorkbenchRequest,
+	type WorkbenchResponse,
 } from '@orchbee/workbench-client-protocol';
 import type { TuiPage, TuiPageStream, TuiPageViewer, TuiStreamMode } from '@orchbee/web-tui';
 import { z } from 'zod';
@@ -58,6 +59,11 @@ interface DemoTuiFeed {
 
 /** A read of the Panel Agent that answers with one row per Presentation it names. */
 type DemoTuiRowsRequest = Extract<WorkbenchRequest, { readonly kind: 'workbench.panel-agent' }>;
+
+type ConfirmationView = Extract<
+	Extract<WorkbenchResponse, { kind: 'workbench.panel-agent.result' }>['outcome'],
+	{ kind: 'confirmations' }
+>['presentations'][number]['confirmation'];
 
 /** The outcomes a request the page serves no part of may be refused with, by the result's shape. */
 const REFUSALS: readonly Readonly<Record<string, string>>[] = [
@@ -430,9 +436,12 @@ export class DemoTuiPage implements DemoTuiPageHandle {
 	#confirmationRow(presentationId: TerminalPresentationId): Record<string, unknown> {
 		const shown = this.#source.presentation(presentationId);
 		if (shown === null) return { binding: null, confirmation: null, presentationId };
+		const view = this.#source.confirmations().get(presentationId);
+		// Automatic answers are off in the demo. The wire format still needs the wait field.
+		const confirmation: ConfirmationView = view === undefined ? null : { ...view, wait: null };
 		return {
 			binding: { terminalId: shown.terminalId, workerId: this.#source.workerId },
-			confirmation: this.#source.confirmations().get(presentationId) ?? null,
+			confirmation,
 			presentationId,
 		};
 	}

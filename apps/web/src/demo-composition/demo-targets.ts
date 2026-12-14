@@ -87,38 +87,12 @@ function stripOf(scope: DemoTargetScope, presentationId: string): HTMLElement | 
 	return shown(strip) ? strip : null;
 }
 
-/**
- * A child terminal's item in its Panel's strip. The strip keeps the children's order and shows the
- * first of them, the one its drawer shows taking the last place when it lies further on, so every
- * item but the last stands at its child's index.
- */
+/** Overflow and an open child can change which terminals the strip shows. */
 function childItem(scope: DemoTargetScope, presentationId: string): HTMLElement | null {
-	const panel = scope.session.locate(presentationId)?.panel;
-	const index = panel?.children.findIndex((child) => child.presentationId === presentationId) ?? -1;
-	if (panel === undefined || index === -1) return null;
-	const items = stripOf(scope, presentationId)?.querySelectorAll('button[aria-pressed]') ?? [];
-	const item = items[index];
-	const settled = index < items.length - 1 || items.length === panel.children.length;
-	return settled && shown(item) ? item : null;
-}
-
-function agentRow(scope: DemoTargetScope, presentationId: string): HTMLElement | null {
-	const row = first(scope, `[data-agent-row]${attribute('data-presentation-id', presentationId)}`);
-	if (row !== null) return row;
-	const located = scope.session.locate(presentationId);
-	if (located === null) return null;
-	const { panel, workspace } = located;
-	if (panel.primary.presentationId !== presentationId) {
-		// A sub-Agent shows as a glyph on its lead's row, the ones that wait for the person first.
-		const lead = first(
-			scope,
-			`[data-agent-row]${attribute('data-presentation-id', panel.primary.presentationId)}`,
-		);
-		const glyph = lead?.querySelector('[data-slot="workbench-workspace-agent-status"] button');
-		if (shown(glyph)) return glyph;
-		if (lead !== null) return lead;
-	}
-	return workspaceRow(scope, workspace.workspaceId);
+	const item = stripOf(scope, presentationId)?.querySelector(
+		attribute('data-child-terminal', presentationId),
+	);
+	return shown(item) ? item : null;
 }
 
 /**
@@ -143,7 +117,10 @@ export function demoTargetElement(scope: DemoTargetScope, target: DemoTarget): H
 		case 'sidebar-workspace':
 			return workspaceRow(scope, target.workspaceId);
 		case 'sidebar-agent':
-			return agentRow(scope, target.presentationId);
+			return first(
+				scope,
+				`[data-agent-row]${attribute('data-presentation-id', target.presentationId)}`,
+			);
 		case 'sidebar-agent-fold':
 			return agentFold(scope, target.presentationId);
 		case 'sidebar-agents':

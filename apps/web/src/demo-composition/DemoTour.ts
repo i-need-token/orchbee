@@ -56,12 +56,6 @@ export interface DemoNoteState {
 	readonly id: number;
 }
 
-/** Inside another page's frame, what the step is about, which stays bright while the rest dims. */
-export interface DemoSpotState {
-	readonly id: number;
-	readonly target: DemoTarget;
-}
-
 export interface DemoTourOptions {
 	/** Inside another page's frame, the tour shows the step that page asks for. */
 	readonly embedded: boolean;
@@ -107,10 +101,9 @@ const CURSOR_FOLLOW_MILLISECONDS = 250;
 const CURSOR_EDGE = 4;
 /**
  * Where the cursor goes to a terminal window as a whole, clear of its text, as shares across and
- * down what shows of the window: low in the terminal interface's Sidebar, or low on a shell's
- * right.
+ * down what shows of the window. Keep the left edge clear for the approval and its result.
  */
-const REST_INTERFACE = { x: 0.1, y: 0.8 } as const;
+const REST_INTERFACE = { x: 0.86, y: 0.84 } as const;
 const REST_SHELL = { x: 0.78, y: 0.82 } as const;
 /** The cursor's press, and the ripple it leaves. */
 const PRESS_MILLISECONDS = 280;
@@ -128,7 +121,7 @@ const MESSAGE_TYPE = 'orchbee-demo';
  * row's status line, so it shows at once, as the Desktop app shows it.
  */
 const ARRIVAL_SELECTOR =
-	'[data-agent-row]:not([data-level="sub-agent"]), [data-slot="workbench-workspace-agent-status"] button';
+	'[data-agent-row]:not([data-level="sub-agent"]), [data-slot="workbench-workspace-agent-status"] [data-agent-state-glyph]';
 const ARRIVAL_MILLISECONDS = 360;
 const ARRIVAL_EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 /** The furthest step a framing page may ask for; the story's own count bounds it further. */
@@ -251,11 +244,11 @@ export class DemoTour {
 	/** How many steps the episode's Session stands after. */
 	#position = 0;
 	#posted = '';
+	#panObserver: ResizeObserver | null = null;
+	#panTarget: DemoTarget | null = null;
 	#railState: DemoRailState;
 	/** Whether the episode's Sidebar and File Bar have yet to show as the story's view records. */
 	#restoreColumns = false;
-	#spot: DemoSpotState | null = null;
-	#spots = 0;
 	#stage: HTMLElement | null = null;
 	#stageState: DemoStageState;
 	#title = PRODUCT_TITLE;
@@ -291,8 +284,6 @@ export class DemoTour {
 
 	public readonly note = (): DemoNoteState | null => this.#note;
 
-	public readonly spotlight = (): DemoSpotState | null => this.#spot;
-
 	/** Inside another page's frame, which shows the tour's place and controls in its stead. */
 	public get embedded(): boolean {
 		return this.#options.embedded;
@@ -322,6 +313,7 @@ export class DemoTour {
 		this.#live?.abort();
 		this.#wake?.();
 		this.#observer?.disconnect();
+		this.#panObserver?.disconnect();
 		this.#pointer?.dispose();
 		this.#pointer = null;
 		this.#stopCodeEditorStart();
@@ -353,6 +345,15 @@ export class DemoTour {
 	public readonly attachWindow = (element: HTMLElement | null): void => {
 		this.#windowElement = element;
 		this.#pointer?.attach(element);
+		this.#panObserver?.disconnect();
+		this.#panObserver = null;
+		const frame = element?.parentElement;
+		const panel = frame?.closest('[data-demo-shown]');
+		if (frame && panel && this.#options.embedded) {
+			this.#panObserver = new ResizeObserver(this.#pan);
+			this.#panObserver.observe(frame);
+			this.#panObserver.observe(panel);
+		}
 	};
 
 	public readonly attachCursor = (element: HTMLElement | null): void => {
@@ -362,27 +363,6 @@ export class DemoTour {
 	/** The terminal window beside the Desktop window, inside another page's frame. */
 	public readonly attachInterface = (element: HTMLElement | null): void => {
 		this.#interfaceElement = element;
-	};
-
-	/**
-	 * Where the spotlit target lies on the page when it lies in `frame`, one of the windows:
-	 * 'elsewhere' while it lies in the other, and null while neither shows it.
-	 */
-	public readonly spotRect = (
-		target: DemoTarget,
-		frame: HTMLElement,
-	): DOMRect | 'elsewhere' | null => {
-		const episode = this.#episode;
-		if (episode === null) return null;
-		const scope = this.#scope(episode);
-		const element = demoTargetElement(scope, target);
-		if (element === null) return null;
-		// The other window shows none of this one.
-		if (!frame.contains(element)) return 'elsewhere';
-		const rect = demoTargetRect(scope, target);
-		return rect === null
-			? null
-			: new DOMRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
 	};
 
 	/** Where a note of `size` stands on the stage, or null while its target is not shown. */
@@ -495,7 +475,7 @@ export class DemoTour {
 		this.#phase = 'loading';
 		this.#stopFollowing();
 		this.#hideCursor();
-		this.#spot = null;
+		this.#focus(null);
 		this.#setNote(null);
 		this.#emit();
 		let parts: DemoEpisodeParts;
@@ -706,6 +686,7 @@ export class DemoTour {
 			cursor: () => this.#cursorAt,
 			desk: () => this.#desk,
 			fade: (fading) => this.#setFading(fading),
+			focus: (target) => this.#focus(target),
 			hideNote: () => this.#setNote(null),
 			moveCursor: (point, resting) => this.#moveCursor(point, resting),
 			pressCursor: (element) => this.#pressCursor(element),
@@ -795,7 +776,7 @@ export class DemoTour {
 		this.#desk = place;
 		if (place === 'closed') {
 			if (!this.#cursorOnTerminal()) this.#hideCursor();
-			this.#spot = null;
+			this.#focus(null);
 		}
 		this.#emit();
 	}
@@ -812,11 +793,12 @@ export class DemoTour {
 				for (const node of record.addedNodes) {
 					if (!(node instanceof Element)) continue;
 					for (const arrived of arrivals(node)) {
-						const glyph = arrived.matches('button');
+						const glyph = arrived.hasAttribute('data-agent-state-glyph');
 						arrived.animate(
 							glyph
 								? [
-										{ opacity: 0, scale: '0.2' },
+										{ opacity: 0, scale: '0.25' },
+										{ offset: 0.56, opacity: 1, scale: '1.22' },
 										{ opacity: 1, scale: '1' },
 									]
 								: [
@@ -839,14 +821,35 @@ export class DemoTour {
 		this.#emit();
 	}
 
-	#setNote(content: DemoNoteContent | null): void {
-		// Inside another page's frame, that page words each step, so the tour shows no note: what it
-		// points at stays bright instead, until the next note points elsewhere.
-		if (this.#options.embedded && content !== null) {
-			this.#spots += 1;
-			this.#spot = { id: this.#spots, target: content.target };
-			for (const listener of new Set(this.#listeners)) listener();
+	#focus(target: DemoTarget | null): void {
+		if (!this.#options.embedded) return;
+		this.#panTarget = isTerminalWindow(target) ? null : target;
+		this.#pan();
+	}
+
+	/** Move only a Desktop window wider than its panel. Center small controls and keep
+	 * the start of a long terminal line or diff visible without resizing the grid. */
+	readonly #pan = (): void => {
+		const frame = this.#windowElement?.parentElement;
+		const panel = frame?.closest('[data-demo-shown]');
+		if (!frame || !panel) return;
+		const available = panel.clientWidth - 2 * frame.offsetLeft;
+		const limit = frame.offsetWidth - available;
+		if (limit <= 0 || this.#panTarget === null || this.#episode === null) {
+			frame.style.removeProperty('--ob-comp-demo-pair-window-offset');
+			return;
 		}
+		const target = demoTargetRect(this.#scope(this.#episode), this.#panTarget);
+		if (target === null) return;
+		const inset = Math.max(0, (available - (target.right - target.left)) / 2);
+		const left = target.left - frame.getBoundingClientRect().left - inset;
+		const shift = Math.round(Math.min(limit, Math.max(0, left)));
+		frame.style.setProperty('--ob-comp-demo-pair-window-offset', `${-shift}px`);
+	};
+
+	#setNote(content: DemoNoteContent | null): void {
+		// Inside a frame the parent supplies the caption. Keep its subject in view.
+		if (content !== null) this.#focus(content.target);
 		const shown = this.#options.embedded ? null : content;
 		if (shown === null && this.#note === null) return;
 		this.#noteIds += 1;
@@ -1054,8 +1057,19 @@ export class DemoTour {
 			return;
 		}
 		const rest = (): void => {
+			if (this.#panTarget !== null) this.#pan();
 			const element = demoTargetElement(this.#scope(episode), target);
-			const point = element === null ? null : this.#aim(element);
+			if (element === null) {
+				this.#hideCursor();
+				return;
+			}
+			const shown = this.#shownPart(element);
+			const rect = element.getBoundingClientRect();
+			if (shown !== null && (rect.right <= shown.left || rect.left >= shown.right)) {
+				this.#hideCursor();
+				return;
+			}
+			const point = this.#aim(element);
 			if (point !== null) this.#moveCursor(point, false);
 		};
 		rest();
