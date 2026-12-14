@@ -294,6 +294,87 @@ test "export then import restores a screen holding more history than its limit e
     try std.testing.expectEqual(exported.limit, scrollbackUse(imported.runtime).limit);
 }
 
+/// Fills the first page of an 80-column screen, its last row a red word, and starts the next page
+/// with a blue and a green line, then deletes two lines at the red row, which copies that green
+/// line into it across the page boundary. The pinned Ghostty releases red, finds green already live
+/// in the first page under another ID, and counts one more live style for each green cell.
+fn overCountingCorpus(page_rows: usize) ![]u8 {
+    var bytes: std.ArrayList(u8) = .empty;
+    errdefer bytes.deinit(allocator);
+    try bytes.appendSlice(allocator, "\x1b[32mgreen\x1b[0m\r\n");
+    for (2..page_rows) |_| try bytes.appendSlice(allocator, "plain\r\n");
+    try bytes.appendSlice(allocator, "\x1b[31mred\x1b[0m\r\n\x1b[34mblue\x1b[0m\r\n\x1b[32mgreen\x1b[0m");
+    for (0..8) |_| try bytes.appendSlice(allocator, "\r\nplain");
+    // Of the 24 rows, the red one is the 14th and the green one on the next page the 16th.
+    try bytes.appendSlice(allocator, "\x1b[14;1H\x1b[2M");
+    return bytes.toOwnedSlice(allocator);
+}
+
+/// The rows the first page of the primary screen has room for.
+fn firstPageRows(runtime: *TerminalRuntime) usize {
+    const state = harness.runtimeState(runtime);
+    state.terminal_mutex.lock();
+    defer state.terminal_mutex.unlock();
+    return state.terminal.screens.get(.primary).?.pages.pages.first.?.capacity().rows;
+}
+
+/// Whether a page of the primary screen counts more live styles than it holds. A compressed page
+/// is read from a decoded copy and stays compressed.
+fn countsMoreStyles(runtime: *TerminalRuntime) !bool {
+    const state = harness.runtimeState(runtime);
+    state.terminal_mutex.lock();
+    defer state.terminal_mutex.unlock();
+    var node = state.terminal.screens.get(.primary).?.pages.pages.first;
+    while (node) |current| : (node = current.next) {
+        var copy = try current.pagePreservingState(allocator);
+        defer copy.deinit();
+        const page = copy.page();
+        var held: usize = 0;
+        var entries = page.styles.iterator(page.memory);
+        while (entries.next()) |_| held += 1;
+        if (page.styles.count() > held) return true;
+    }
+    return false;
+}
+
+/// Compresses the primary screen's history, which holds only its first page.
+fn compressFirstPage(runtime: *TerminalRuntime) !void {
+    const state = harness.runtimeState(runtime);
+    state.terminal_mutex.lock();
+    defer state.terminal_mutex.unlock();
+    try std.testing.expectEqual(.complete, state.terminal.compress(.full));
+    try std.testing.expectEqual(.compressed, state.terminal.screens.get(.primary).?.pages.pages.first.?.storage());
+}
+
+test "export then import restores pages that count more styles than they hold, resident or compressed" {
+    for ([_]bool{ false, true }) |compressed| {
+        var stand_in: fixture.StandIn = try .init();
+        defer stand_in.deinit();
+        var source_output: ScriptedOutput = .{};
+        const source = try fixture.createScripted(&source_output, &stand_in, 80, 24);
+        defer source.destroy();
+        const corpus = try overCountingCorpus(firstPageRows(source));
+        defer allocator.free(corpus);
+        source_output.commit(corpus);
+        if (compressed) {
+            // The first page leaves the active area, and compression keeps its counts.
+            source_output.commit("\x1b[24;1H" ++ ("\r\nmore" ** 30));
+            try compressFirstPage(source);
+        }
+        // Should this fail after a pin change, Ghostty counts only live styles: remove this test
+        // and the export's recount.
+        try std.testing.expect(try countsMoreStyles(source));
+
+        const record = try fixture.exportParked(source);
+        defer allocator.free(record);
+        var imported_output: ScriptedOutput = .{};
+        var imported = try fixture.importScripted(record, &imported_output, &stand_in);
+        defer imported.deinit();
+        try fixture.expectSameTerminal(source, imported.runtime);
+        try fixture.expectSameSections(source, imported.runtime);
+    }
+}
+
 test "export then import restores a busy shell exactly" {
     const flood = "busy-";
     // A slow reader of a flood gets the PTY's whole buffer each read, 4,095 bytes on Linux. Lines

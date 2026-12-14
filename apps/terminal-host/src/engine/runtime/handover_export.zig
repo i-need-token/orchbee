@@ -1,6 +1,7 @@
-//! Exports one terminal's handover record. The export only reads the runtime, under the terminal
-//! lock and then the input lock, so every refusal or failure leaves the terminal exactly as it was
-//! and a resumed reader reads on.
+//! Exports one terminal's handover record. The export reads the runtime under the terminal lock and
+//! then the input lock, and changes no terminal state: it writes only the page counts the pinned
+//! Ghostty can overstate, setting them to what each page holds. Every refusal or failure therefore
+//! leaves the terminal as it was, and a resumed reader reads on.
 const std = @import("std");
 const ghostty_vt = @import("ghostty-vt");
 const model = @import("terminal-host-model");
@@ -13,6 +14,8 @@ const reader_pause = @import("reader_pause.zig");
 const handover_shell = @import("handover_shell.zig");
 const handover_input = @import("handover_input.zig");
 const handover_images = @import("handover_images.zig");
+
+const Page = ghostty_vt.page.Page;
 
 /// The exporting Host's Ghostty pin: the package hash its build fetched.
 pub const pin = handover_options.ghostty_package_hash;
@@ -84,6 +87,7 @@ fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs
     var arena: std.heap.ArenaAllocator = .init(allocator);
     defer arena.deinit();
     const engine = try engineState(self, arena.allocator(), kind);
+    try recountPageSets(&self.terminal, allocator);
     var screen: std.Io.Writer.Allocating = .init(allocator);
     defer screen.deinit();
     ghostty_vt.snapshot.encode(allocator, &screen.writer, &self.terminal, .{ .continuation = .ground }) catch |err| {
@@ -120,6 +124,41 @@ fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs
         .console = inputs.console,
         .images = try handover_images.exportScreens(self, arena.allocator()),
     });
+}
+
+/// Sets each page's style and link counts to the live entries it holds. The pinned Ghostty's
+/// `RefCountedSet.addWithIdContext` also counts a style or link that a row copied from another page
+/// finds already live under another ID, and a PAGE record announces the count but writes only the
+/// live entries, so an import reads past them. A compressed page keeps its counts outside its
+/// encoded memory: a decoded copy supplies them and the page stays compressed. Remove this once the
+/// pin includes Ghostty's fix, which counts only an entry it inserts.
+fn recountPageSets(terminal: *ghostty_vt.Terminal, allocator: std.mem.Allocator) error{OutOfMemory}!void {
+    var screens = terminal.screens.all.iterator();
+    while (screens.next()) |entry| {
+        var node = entry.value.*.pages.pages.first;
+        while (node) |current| : (node = current.next) {
+            switch (current.data) {
+                .resident => |*page| recount(page, page),
+                .compressed => |*compressed| {
+                    var copy = try current.pagePreservingState(allocator);
+                    defer copy.deinit();
+                    recount(&compressed.page, copy.page());
+                },
+            }
+        }
+    }
+}
+
+fn recount(counts: *Page, contents: *const Page) void {
+    counts.styles.living = liveEntries(&contents.styles, contents.memory);
+    counts.hyperlink_set.living = liveEntries(&contents.hyperlink_set, contents.memory);
+}
+
+fn liveEntries(set: anytype, memory: anytype) usize {
+    var entries = set.iterator(memory);
+    var count: usize = 0;
+    while (entries.next()) |_| count += 1;
+    return count;
 }
 
 fn engineState(self: *state.State, arena: std.mem.Allocator, kind: Kind) error{ InputPending, OutOfMemory }!handover.EngineState {
