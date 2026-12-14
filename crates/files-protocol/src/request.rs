@@ -479,6 +479,21 @@ pub enum StatSource {
     /// A path the user typed in Quick Open, which `files-search` adds: exactly one path, which
     /// may lie outside every member and is stated without being listed.
     QuickOpen,
+    /// The places a file link the pointer rests on in a terminal may name: 1 to 3 paths, in the
+    /// order following the link tries them, which may lie outside every member and are stated
+    /// without being listed or granted.
+    TerminalLink,
+}
+
+impl StatSource {
+    /// How many paths one `fs.stat` from this source names at most.
+    #[must_use]
+    pub const fn maximum_paths(self) -> usize {
+        match self {
+            Self::QuickOpen => 1,
+            Self::TerminalLink => 3,
+        }
+    }
 }
 
 /// `fs.stat`.
@@ -487,7 +502,7 @@ pub enum StatSource {
 pub struct FsStat {
     /// The Workspace.
     pub workspace_id: WorkspaceId,
-    /// 1 to 256 paths; exactly one with a source.
+    /// 1 to 256 paths; with a source, at most as many as it names.
     pub paths: List<FilePath, 1, 256>,
     /// Why a path outside the scope is named; absent for paths the scope holds.
     pub source: Option<StatSource>,
@@ -510,7 +525,9 @@ impl TryFrom<WireFsStat> for FsStat {
     type Error = InvalidValue;
 
     fn try_from(wire: WireFsStat) -> Result<Self, InvalidValue> {
-        if wire.source.is_some() && wire.paths.as_slice().len() != 1 {
+        if let Some(source) = wire.source
+            && wire.paths.as_slice().len() > source.maximum_paths()
+        {
             return Err(InvalidValue);
         }
         Ok(Self {

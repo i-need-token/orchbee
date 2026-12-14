@@ -56,6 +56,7 @@ export type {
 export type { FileDeleted, FileMutationPort, FileTransferItem } from './file-mutation-port';
 export type { FilePicker, FilePickerPort } from './file-picker-port';
 export type { FileEntry, FileListPage, FileStatItem, FileTreePort } from './file-tree-port';
+export { TERMINAL_LINK_PLACES } from './file-tree-port';
 export type {
 	FileFindResult,
 	FileList,

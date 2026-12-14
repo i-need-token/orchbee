@@ -1113,11 +1113,15 @@ export const FILES_OPERATIONS = {
 			.strictObject({
 				op: z.literal('fs.stat'),
 				paths: pathsSchema,
-				// The one path the person typed in Quick Open, which may lie outside the scope.
-				source: z.literal('quick-open').optional(),
+				// The one path the person typed in Quick Open, or up to three places a terminal file
+				// link may name; either may lie outside the scope.
+				source: z.enum(['quick-open', 'terminal-link']).optional(),
 				workspaceId: identitySchema,
 			})
-			.refine(({ paths, source }) => source === undefined || paths.length === 1),
+			.refine(
+				({ paths, source }) =>
+					source === undefined || paths.length <= (source === 'quick-open' ? 1 : 3),
+			),
 		fsStatResultSchema,
 	),
 	'fs.ungrant': requestOperation(pathsRequestSchema('fs.ungrant'), emptyResultSchema),

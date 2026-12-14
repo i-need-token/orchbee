@@ -104,14 +104,15 @@ fn a_view_keeps_its_scope_and_opened_files_outlive_the_close() {
 }
 
 #[test]
-fn quick_open_states_one_typed_path_anywhere_and_reads_only_what_it_picks() {
+fn a_typed_path_or_a_terminal_links_place_is_stated_anywhere_and_read_only_once_picked() {
     let scopes = Scopes::new();
     scopes.update(state(WorkspaceScope::Root(native(&["w", "project"]))));
     let reader = connection(1);
     let open = view(&scopes, reader);
     let typed = file(&["etc", "hosts"]);
     assert_eq!(code(open.statable(&typed, StatSource::QuickOpen)), None);
-    // Stating the typed path admits nothing to read; picking it grants the file.
+    assert_eq!(code(open.statable(&typed, StatSource::TerminalLink)), None);
+    // Stating the path admits nothing to read; picking it grants the file.
     assert_eq!(code(open.read(&typed)), Some(ErrorCode::OutsideScope));
     grant(&scopes, reader, &typed, GrantSource::QuickOpen);
     assert_eq!(code(view(&scopes, reader).read(&typed)), None);

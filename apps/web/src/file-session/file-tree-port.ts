@@ -69,4 +69,15 @@ export interface FileTreePort {
 	rewatch(signal: AbortSignal): Promise<FileResult<null>>;
 	/** Stats each path on its own, such as a terminal file link before it opens. */
 	stat(paths: readonly string[], signal: AbortSignal): Promise<FileResult<readonly FileStatItem[]>>;
+	/**
+	 * Stats the places a terminal file link may name, at most `TERMINAL_LINK_PLACES`, wherever on the
+	 * machine they lie, and grants none of them.
+	 */
+	statTerminalLink(
+		paths: readonly string[],
+		signal: AbortSignal,
+	): Promise<FileResult<readonly FileStatItem[]>>;
 }
+
+/** How many places one terminal file link may name, which `statTerminalLink` states at once. */
+export const TERMINAL_LINK_PLACES = 3;

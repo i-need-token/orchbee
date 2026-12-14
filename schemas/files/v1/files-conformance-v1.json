@@ -699,6 +699,19 @@
 				}
 			},
 			{
+				"name": "fs-stat-terminal-link",
+				"json": {
+					"op": "fs.stat",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"paths": [
+						"/home/dev/project/build/src/main.rs",
+						"/home/dev/project/src/main.rs",
+						"/etc/hosts"
+					],
+					"source": "terminal-link"
+				}
+			},
+			{
 				"name": "fs-grant-terminal-link",
 				"json": {
 					"op": "fs.grant",
@@ -1632,6 +1645,15 @@
 						"/a255",
 						"/a256"
 					]
+				}
+			},
+			{
+				"name": "fs-stat-terminal-link-four-paths",
+				"json": {
+					"op": "fs.stat",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"paths": ["/a0", "/a1", "/a2", "/a3"],
+					"source": "terminal-link"
 				}
 			},
 			{

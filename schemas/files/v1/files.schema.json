@@ -398,22 +398,48 @@
 					"$ref": "#/$defs/paths"
 				},
 				"source": {
-					"description": "`quick-open` states exactly one path the user typed in Quick Open, which may lie outside the scope; it needs `files-search`.",
-					"const": "quick-open"
+					"description": "`quick-open` states exactly one path the user typed in Quick Open, which may lie outside the scope; it needs `files-search`. `terminal-link` states 1 to 3 places a terminal file link the pointer rests on may name, in the order following the link tries them, which may lie outside the scope and are granted nothing.",
+					"enum": ["quick-open", "terminal-link"]
 				}
 			},
 			"required": ["op", "workspaceId", "paths"],
 			"additionalProperties": false,
-			"if": {
-				"required": ["source"]
-			},
-			"then": {
-				"properties": {
-					"paths": {
-						"maxItems": 1
+			"allOf": [
+				{
+					"if": {
+						"required": ["source"],
+						"properties": {
+							"source": {
+								"const": "quick-open"
+							}
+						}
+					},
+					"then": {
+						"properties": {
+							"paths": {
+								"maxItems": 1
+							}
+						}
+					}
+				},
+				{
+					"if": {
+						"required": ["source"],
+						"properties": {
+							"source": {
+								"const": "terminal-link"
+							}
+						}
+					},
+					"then": {
+						"properties": {
+							"paths": {
+								"maxItems": 3
+							}
+						}
 					}
 				}
-			}
+			]
 		},
 		"fsGrantRequest": {
 			"description": "`save-as` needs `files-edit`: the destination a Save As picker or dialog chose, anywhere on the machine and possibly not yet existing, which then counts as an opened file.",

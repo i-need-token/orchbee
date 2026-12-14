@@ -60,6 +60,12 @@ They are the contract a Client builds on; no single declaration holds them.
   can already read it. The entry is read before the grant is recorded, so a grant that fails grants
   nothing, and a directory is refused; a Save As destination where nothing is yet is granted
   without an entry, and the save creates it.
+- `fs.stat` with source `terminal-link` states the places a terminal file link may name, at most
+  three in the order following it tries them, wherever they lie, and admits nothing. The owner
+  decided on 2026-12-13 that a terminal shows a file link only once its file is known to exist, so
+  that following one never ends at a missing path or a folder; the Client asks while the pointer
+  rests on the link. Following the link grants the file it opens wherever it lies, so stating its
+  places first tells the Client nothing that following it would not.
 - An open picker session lists any directory; it grants nothing else. `picker.close`, ten minutes
   without a request or the connection's end closes it. The paths of a connection's last
   `fs.clipboard`, each in scope when it arrived, stay readable and copyable, and movable when cut,

@@ -5,9 +5,10 @@
 //! or as its real location, or inside a member the Git engine establishes: the working tree of a
 //! repository consented to in that Workspace, or the file an open editor prompt names. It is also
 //! readable when it is a file the requesting connection opened in that Workspace. Links inside are
-//! followed, as VS Code follows them. Two acts of the person reach past these for one request:
-//! `fs.stat` states the one path typed in Quick Open, and a text search reads a folder typed as an
-//! include, for that search only. A mutation's path passes [`View::mutable`] when its execution
+//! followed, as VS Code follows them. Acts of the person reach past these for one request:
+//! `fs.stat` states the one path typed in Quick Open, or the places a terminal link the pointer
+//! rests on may name, and a text search reads a folder typed as an include, for that search only.
+//! A mutation's path passes [`View::mutable`] when its execution
 //! starts: the real location it changes must also lie inside a member's real location, so a link
 //! or junction inside cannot carry the change outside. An operation keeps the view it started
 //! under, so a later root change never moves it. Opened files outlive their Workspace's close and
@@ -409,8 +410,9 @@ impl View {
         }
     }
 
-    /// Admits `path` for `fs.stat` from `source`: the one path the person typed in Quick Open,
-    /// wherever it lies, which is stated and nothing more.
+    /// Admits `path` for `fs.stat` from `source`, wherever it lies, which is stated and nothing
+    /// more: the one path the person typed in Quick Open, or a place a terminal link the pointer
+    /// rests on may name, which following the link would grant if a file is there.
     ///
     /// # Errors
     ///
@@ -421,7 +423,7 @@ impl View {
         source: StatSource,
     ) -> Result<NativePath, FilesError> {
         match source {
-            StatSource::QuickOpen => NativePath::parse(path.as_str()),
+            StatSource::QuickOpen | StatSource::TerminalLink => NativePath::parse(path.as_str()),
         }
     }
 

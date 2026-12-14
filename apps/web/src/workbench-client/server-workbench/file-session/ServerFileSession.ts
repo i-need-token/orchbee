@@ -14,6 +14,7 @@ import {
 	type FileTransferPort,
 	type FileTreePort,
 	type FileWorkspaceSession,
+	TERMINAL_LINK_PLACES,
 	filePathBatches,
 } from '../../../file-session';
 import { FILES_OPERATIONS } from './files-contract';
@@ -185,6 +186,8 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 					),
 				),
 			stat: (paths, signal) => this.#run(signal, (combined) => this.#stat(paths, combined)),
+			statTerminalLink: (paths, signal) =>
+				this.#run(signal, (combined) => this.#statTerminalLink(paths, combined)),
 		};
 		this.#unfollow = options.channel.follow(this);
 	}
@@ -381,6 +384,28 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 			items.push(...result.value);
 		}
 		return { kind: 'ok', value: items };
+	}
+
+	/** `fs.stat` of the places a terminal link may name, wherever they lie: one item each, in order. */
+	async #statTerminalLink(
+		paths: readonly string[],
+		signal: AbortSignal,
+	): Promise<FileResult<readonly FileStatItem[]>> {
+		if (paths.length === 0) return { kind: 'ok', value: [] };
+		if (paths.length > TERMINAL_LINK_PLACES) return fileFailure('invalid-request');
+		const result = await this.#channel.request(
+			FILES_OPERATIONS['fs.stat'].encode({
+				op: 'fs.stat',
+				paths: [...paths],
+				source: 'terminal-link',
+				workspaceId: this.#scope,
+			}),
+			(answer) => FILES_OPERATIONS['fs.stat'].decode(answer),
+			{ signal },
+		);
+		return result.kind === 'ok' && result.value.length !== paths.length
+			? fileFailure('failed')
+			: result;
 	}
 
 	#grant(

@@ -12,7 +12,7 @@ import type {
 	FileWorkspaceSession,
 } from '../file-session-port';
 import type { FileFindResult, FileNamesResult, FileTextSearchEnd } from '../file-search-port';
-import type { FileListPage, FileStatItem } from '../file-tree-port';
+import { TERMINAL_LINK_PLACES, type FileListPage, type FileStatItem } from '../file-tree-port';
 import { MemoryAnswering } from './MemoryAnswering';
 import { MemoryFileSystem, type MemoryFileOptions, type MemoryNode } from './MemoryFileSystem';
 import { MemoryGit } from './MemoryGit';
@@ -535,6 +535,12 @@ export class MemoryFileSessionPort implements FileSessionPort {
 							? failure('invalid-request')
 							: ok(paths.map((path) => this.stat(session, path))),
 					),
+				statTerminalLink: (paths, signal) =>
+					this.answering.answer(session, signal, () =>
+						paths.length > TERMINAL_LINK_PLACES
+							? failure('invalid-request')
+							: ok(paths.map((path) => this.statAnywhere(path))),
+					),
 			},
 			workspaceId,
 		};
@@ -717,6 +723,11 @@ export class MemoryFileSessionPort implements FileSessionPort {
 	private stat(session: MemorySessionState, path: string): FileStatItem {
 		if (!this.readable(session, path))
 			return { error: { code: 'outside-scope' }, kind: 'error', path };
+		return this.statAnywhere(path);
+	}
+
+	/** A path's entry wherever it lies, as a terminal link's places are stated. */
+	private statAnywhere(path: string): FileStatItem {
 		const node = this.files.node(path);
 		if (node === null) return { error: { code: 'not-found' }, kind: 'error', path };
 		return { entry: this.files.entry(node), kind: 'entry', path };
