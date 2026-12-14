@@ -40,6 +40,19 @@ impl PanelMachineChange {
         self.replaces.as_ref()
     }
 
+    /// The Presentation that shows the terminal now, which a fresh one replaces.
+    #[must_use]
+    pub const fn presentation_id(&self) -> &TerminalPresentationId {
+        &self.presentation_id
+    }
+
+    /// Whether the terminal starts again on the machine it runs on, as one left on a Host older
+    /// than its Worker does.
+    #[must_use]
+    pub fn in_place(&self) -> bool {
+        self.replaces.is_some() && self.current == self.target
+    }
+
     /// The machine the terminal runs on now.
     #[must_use]
     pub const fn current(&self) -> &WorkbenchPlacement {
@@ -187,7 +200,7 @@ impl WorkbenchAuthority {
         let left = change
             .replaces
             .as_ref()
-            .filter(|_| change.current == change.target)
+            .filter(|_| change.in_place())
             .map_or(&[][..], |binding| {
                 std::slice::from_ref(&binding.terminal_id)
             });

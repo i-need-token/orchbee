@@ -51,7 +51,7 @@ pub(crate) struct LeftTerminalsList {
 
 impl LeftTerminalsList {
     /// Every button the keyboard can reach, in reading order: each row's Go to, then its Restart
-    /// unless it restarts already, then Restart All while a row can restart, then Close.
+    /// unless it restarts already, then Restart All while it restarts anything, then Close.
     fn stops(&self) -> Vec<LeftControl> {
         let mut stops = Vec::new();
         for row in &self.list.rows {
@@ -145,11 +145,19 @@ impl LeftTerminalsList {
     }
 }
 
-/// Whether Restart All restarts anything: a row is not restarting yet.
+/// Whether the list offers Restart All: it lists more than one terminal, as a single row's own
+/// Restart does all it would.
+pub(crate) fn restart_all_offered(list: &LeftList) -> bool {
+    list.rows.len() > 1
+}
+
+/// Whether Restart All restarts anything: the list offers it and a row is not restarting yet.
 pub(crate) fn restart_all_enabled(list: &LeftList) -> bool {
-    list.rows
-        .iter()
-        .any(|row: &LeftRow| row.restart != LeftRestart::Restarting)
+    restart_all_offered(list)
+        && list
+            .rows
+            .iter()
+            .any(|row: &LeftRow| row.restart != LeftRestart::Restarting)
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

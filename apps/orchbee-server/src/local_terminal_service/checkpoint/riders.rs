@@ -1,6 +1,8 @@
 //! Agent resume and output replay ride on a checkpoint: a save records each terminal's retained
 //! Agent session and kept output, a restore resumes the one and replays the other, and a held
-//! restore does both for its one Presentation. The Session's settings turn each on. Agent resume
+//! restore does both for its one Presentation. A restart in place of a terminal left on an older
+//! Terminal Host does both too, as a restart would: it reads the terminal's Agent session and
+//! recent output before that terminal stops. The Session's settings turn each on. Agent resume
 //! rides through `resume`, and a Presentation whose Agent resumes replays no output. One setting
 //! turns both on.
 //! It does not sample directories or publish a checkpoint.
@@ -10,7 +12,7 @@ use crate::{
     session_coordinator::{PendingHeldRestore, ProcessObservationTarget, SessionCoordinator},
     terminal_coordinator::{PendingOperation, WorkerPlacement},
 };
-use orchbee_server::WorkbenchRestoreTarget;
+use orchbee_server::{RetainedAgentSession, WorkbenchRestoreTarget};
 use orchbee_workbench_protocol::{
     PresentationBinding, TerminalPresentationId, UserSettingsValues, WorkbenchDirectoryPath,
     WorkerId,
@@ -34,6 +36,20 @@ pub(super) struct RestoredOutput {
 
 /// Earlier output a held Presentation shows when it starts, if any.
 pub(in crate::local_terminal_service) type Seed = Option<Vec<u8>>;
+
+/// What a restart in place carries from the terminal it replaces, read outside every gate while
+/// that terminal still runs.
+pub(in crate::local_terminal_service) struct RestartReads {
+    entries: resume::Entries,
+    seed: Seed,
+}
+
+impl RestartReads {
+    /// The earlier output the new terminal shows before its program starts, if any.
+    pub(in crate::local_terminal_service) fn into_seed(self) -> Seed {
+        self.seed
+    }
+}
 
 /// Whether Agent resume and output replay are on for one save or restore.
 #[derive(Clone, Copy)]
@@ -198,6 +214,40 @@ impl Riders {
             .and_then(|(presentation, token)| service.restored_output_seed(presentation, *token))
     }
 
+    /// What a restart in place of the terminal `binding` names, which `presentation` shows, carries
+    /// to the terminal that replaces it, read outside every gate while it still runs: what Agent
+    /// resume reads, and its recent output, captured now where the shared observer is free, else
+    /// the output a save kept for it in this run. None while both are off.
+    pub(in crate::local_terminal_service) fn restart_reads(
+        self,
+        service: &LocalTerminalService,
+        binding: &PresentationBinding,
+        presentation: &TerminalPresentationId,
+    ) -> Option<RestartReads> {
+        if !self.restore {
+            return None;
+        }
+        service.capture_output_before_restart(binding, presentation);
+        Some(RestartReads {
+            entries: self.entries(service),
+            seed: service.kept_output_seed(binding, presentation),
+        })
+    }
+
+    /// The Agent reference a restart in place carries from the terminal `binding` names, which
+    /// `presentation` shows, read under the coordinator gate before that terminal's stop is
+    /// recorded; none without `reads`, as while Agent resume is off.
+    pub(in crate::local_terminal_service) fn restart_agent(
+        self,
+        coordinator: &mut SessionCoordinator,
+        binding: &PresentationBinding,
+        presentation: &TerminalPresentationId,
+        reads: Option<&RestartReads>,
+    ) -> Option<RetainedAgentSession> {
+        let reads = reads.filter(|_| self.restore)?;
+        coordinator.replaced_agent_session(binding, presentation, &reads.entries)
+    }
+
     /// Hands a held Presentation's retained Agent reference to the resume driver once its shell
     /// started where the reference was recorded. It joins the running driver or starts a new run;
     /// only a stopping Server refuses, and the final checkpoint then carries the reference.
@@ -265,7 +315,10 @@ pub(super) fn attach_seed(
 
 /// Attaches kept output already read to a launch, which reaches the Host before the program's
 /// first byte.
-pub(super) fn attach_read_seed(terminal: &mut PendingOperation, seed: Seed) {
+pub(in crate::local_terminal_service) fn attach_read_seed(
+    terminal: &mut PendingOperation,
+    seed: Seed,
+) {
     if let Some(seed) = seed
         && terminal.set_output_seed(seed).is_err()
     {

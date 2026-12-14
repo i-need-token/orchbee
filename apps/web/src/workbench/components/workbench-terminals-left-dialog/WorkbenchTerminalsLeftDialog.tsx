@@ -24,8 +24,9 @@ interface WorkbenchTerminalsLeftDialogProps {
 
 /**
  * The terminals left on older Terminal Hosts, one row each with the glyph, name, Agent and state its
- * sidebar row shows, and Go to and Restart. Restart all restarts them one at a time; Close holds the
- * focus, so Enter restarts nothing. A row says its restart while it runs and its failure after.
+ * sidebar row shows, and Go to and Restart. Restart all, beside more than one row, restarts them one
+ * at a time; Close holds the focus, so Enter restarts nothing. A row says its restart while it runs
+ * and its failure after.
  */
 export function WorkbenchTerminalsLeftDialog({
 	list,
@@ -64,15 +65,17 @@ export function WorkbenchTerminalsLeftDialog({
 					))}
 				</ul>
 				<DialogFooter>
-					<Button
-						className={styles['action']}
-						disabled={list.restartAll === null}
-						type='button'
-						variant='outline'
-						onClick={list.restartAll ?? undefined}
-					>
-						{intl.formatMessage(workbenchMessages.updateTerminalsLeftRestartAll)}
-					</Button>
+					{list.rows.length > 1 ? (
+						<Button
+							className={styles['action']}
+							disabled={list.restartAll === null}
+							type='button'
+							variant='outline'
+							onClick={list.restartAll ?? undefined}
+						>
+							{intl.formatMessage(workbenchMessages.updateTerminalsLeftRestartAll)}
+						</Button>
+					) : null}
 					<Button ref={closeButton} className={styles['action']} type='button' onClick={list.close}>
 						{closeLabel}
 					</Button>

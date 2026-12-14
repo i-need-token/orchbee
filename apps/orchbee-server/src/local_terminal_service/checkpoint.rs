@@ -29,7 +29,7 @@ use std::{
 
 mod reopen;
 mod riders;
-pub(super) use riders::{Riders, attach_held_seed};
+pub(super) use riders::{Riders, attach_held_seed, attach_read_seed};
 
 /// What a Server that adopts its predecessor's running Host restores from: the binding record that
 /// Host's terminals are named in, and the adoption that offers them to the Host and answers the

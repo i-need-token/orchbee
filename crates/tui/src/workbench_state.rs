@@ -724,6 +724,8 @@ impl WorkbenchClientNotice {
                 | Self::BellUnknown
                 | Self::RecordUnusable(..)
                 | Self::AgentStart(AgentStartStatus::Unknown)
+                // Terminals left on an older Host keep running there until the person acts.
+                | Self::TerminalsLeft(_)
         )
     }
 }

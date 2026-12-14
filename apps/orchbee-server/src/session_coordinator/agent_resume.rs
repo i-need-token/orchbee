@@ -526,6 +526,29 @@ impl super::SessionCoordinator {
             .cloned()
     }
 
+    /// The Agent reference a restart in place carries from the live terminal `binding` names to the
+    /// one that replaces it: the session its Agent holds now, captured as a checkpoint captures it,
+    /// else the reference still pending for `presentation`, the Presentation that shows it.
+    pub(crate) fn replaced_agent_session(
+        &mut self,
+        binding: &orchbee_workbench_protocol::PresentationBinding,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+        entries: &[ProcessSourceEntry],
+    ) -> Option<RetainedAgentSession> {
+        let target = self
+            .checkpoint_observation_targets()
+            .ok()
+            .and_then(|(_, targets)| targets.into_iter().find(|t| t.binding == *binding));
+        target
+            .and_then(|target| {
+                self.checkpoint_agent_sessions(std::slice::from_ref(&target), entries)
+                    .into_iter()
+                    .next()
+            })
+            .map(|(_, session)| session)
+            .or_else(|| self.pending_agent_session(presentation))
+    }
+
     /// Consumes the pending restart reference, so no later attempt or capture carries it.
     pub(crate) fn take_pending_agent_session(
         &mut self,

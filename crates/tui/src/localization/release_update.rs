@@ -195,15 +195,16 @@ impl Locale {
         }
     }
 
-    /// What the list says before its rows: what happens to a terminal left, and what a restart
-    /// does, a sentence each.
+    /// What the list says before its rows: what happens to a terminal left, what a restart does,
+    /// and what it restores while Restore terminals after restart is on, in sentences that each fit
+    /// the list's two lines of prose.
     pub(crate) const fn left_list_description(self) -> &'static str {
         match self {
             Self::EnUs => {
-                "They keep running as they are. Restarting one ends the program in it and starts it again in its folder on the new version."
+                "They keep running as they are. Restarting one ends the program in it. A new terminal starts in its place, in its folder, on the new version. With Restore terminals after restart on, it shows the earlier output. A supported Agent continues its conversation instead."
             }
             Self::ZhCn => {
-                "它们会照常运行。重启会结束其中正在运行的程序，并在原文件夹中用新版本重新启动。"
+                "它们会照常运行。重启会结束其中正在运行的程序，在原位置、原文件夹中用新版本启动一个新终端。开启“重启后恢复终端”时，支持的 Agent 会接着之前的对话，其他终端会显示之前的输出。"
             }
         }
     }

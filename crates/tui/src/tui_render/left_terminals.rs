@@ -1,8 +1,8 @@
 //! Paints the list of the terminals the Session's moves left on older Terminal Hosts: what happens
 //! to them and what a restart does, then each terminal as the sidebar shows it, its mark, name and
 //! Workspace over its Agent and state, or its restart, with Go to and Restart beside it, then
-//! Restart All and Close. It records only the buttons tied to its token, and neither restarts nor
-//! moves anything.
+//! Restart All beside more than one row, and Close. It records only the buttons tied to its token,
+//! and neither restarts nor moves anything.
 
 use super::controls::{ActionKind, PointerPresentation, action_rect};
 use super::modal::{
@@ -12,7 +12,9 @@ use super::modal::{
 use crate::client_view::{Binding, KeyCode, Modifiers};
 use crate::localization::Locale;
 use crate::machine_change::{LeftRestart, LeftRow};
-use crate::machine_picker::{LeftControl, LeftTerminalsList, restart_all_enabled};
+use crate::machine_picker::{
+    LeftControl, LeftTerminalsList, restart_all_enabled, restart_all_offered,
+};
 use crate::terminal_text::{display_width, sanitize_terminal_text, truncate_display};
 use crate::tui_hit_map::{HitMapBuilder, HitTarget, ListScrollTarget};
 use crate::tui_theme::{Role, Theme};
@@ -53,18 +55,25 @@ pub(super) fn render(
         .unwrap_or(0);
     let letter = modal_key_label(theme, &Binding::new(KeyCode::Char('a'), Modifiers::NONE));
     let enter = modal_key_label(theme, &Binding::new(KeyCode::Enter, Modifiers::NONE));
-    let actions = [
-        ModalAction::new(
+    let close = ModalAction::new(locale.left_list_close(), ActionKind::Primary, true)
+        .with_shortcut(&enter)
+        .focused(shown.focus == LeftControl::Close);
+    // A single row's own Restart does all Restart All would.
+    let (actions, controls) = if restart_all_offered(&shown.list) {
+        let restart_all = ModalAction::new(
             locale.left_list_restart_all(),
             ActionKind::Secondary,
             restart_all_enabled(&shown.list),
         )
         .with_shortcut(&letter)
-        .focused(shown.focus == LeftControl::RestartAll),
-        ModalAction::new(locale.left_list_close(), ActionKind::Primary, true)
-            .with_shortcut(&enter)
-            .focused(shown.focus == LeftControl::Close),
-    ];
+        .focused(shown.focus == LeftControl::RestartAll);
+        (
+            vec![restart_all, close],
+            vec![target(LeftControl::RestartAll), target(LeftControl::Close)],
+        )
+    } else {
+        (vec![close], vec![target(LeftControl::Close)])
+    };
     let dialog = Dialog {
         title: locale.left_list_title(),
         class: DialogClass::Medium,
@@ -100,7 +109,7 @@ pub(super) fn render(
         &layout,
         &DialogTargets {
             close: target(LeftControl::Close),
-            actions: &[target(LeftControl::RestartAll), target(LeftControl::Close)],
+            actions: &controls,
             // A press outside loses nothing: a restart already asked for goes on.
             dismiss_outside: true,
             scroll: (rows.len() > capacity).then_some(HitTarget::ListScroll(

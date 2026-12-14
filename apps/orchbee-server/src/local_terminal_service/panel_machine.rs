@@ -4,11 +4,16 @@
 //! it chooses the folder the new terminal starts in there: the old terminal's folder, else its
 //! Workspace's, at the same place under that machine's home, else the same folder, else that home;
 //! and it launches the new terminal in a fresh Presentation in the old one's place, whose terminal
-//! the maintenance turn then stops. It holds no gate while it reaches a machine, reads a terminal,
-//! asks the Worker about its Hosts or asks a Worker about a folder.
+//! the maintenance turn then stops. A restart in place carries over what a restart restores: the
+//! old terminal's Agent conversation resumes once the new shell started in the folder it was last
+//! seen in, and otherwise its recent output shows before the new program starts. It holds no gate
+//! while it reaches a machine, reads a terminal, asks the Worker about its Hosts or asks a Worker
+//! about a folder.
 
 use super::{
-    LocalTerminalService, create_reference, lease_expiry, placement,
+    LocalTerminalService,
+    checkpoint::{Riders, attach_read_seed},
+    create_reference, lease_expiry, placement,
     tab_close::idle::LEAF_EVIDENCE_BUDGET,
 };
 use crate::session_coordinator::PostcommitCoordinationError;
@@ -19,7 +24,10 @@ use orchbee_workbench_protocol::{
     ProtocolVersion, TerminalId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchPlacement,
 };
-use std::time::{Duration, Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 /// How long a restart in place waits for the Worker to list its Hosts.
 const HOSTS_DUE: Duration = Duration::from_secs(1);
@@ -27,7 +35,7 @@ const HOSTS_DUE: Duration = Duration::from_secs(1);
 impl LocalTerminalService {
     /// Executes `command`, a `panel.set-machine` or `panel.set-machine-if-idle`.
     pub(crate) fn execute_panel_machine(
-        &self,
+        self: &Arc<Self>,
         command: WorkbenchCommand,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
         let busy = |command: &WorkbenchCommand| {
@@ -92,11 +100,19 @@ impl LocalTerminalService {
             Some(folder) => (folder, change.current()),
             None => (change.folder(), change.workspace()),
         };
-        let cwd = self
-            .folder_moved(&target, worker, folder, from, change.target())
-            .and_then(|path| WorkingDirectory::parse(path.as_str()).ok());
+        let moved = self.folder_moved(&target, worker, folder, from, change.target());
+        // A restart in place carries over what a restart restores, read while the old terminal
+        // still runs. Its Agent resumes only in the folder the old terminal was last seen in.
+        let riders = Riders::current(self);
+        let replaced = change.replaces().filter(|_| change.in_place());
+        let reads = replaced
+            .and_then(|binding| riders.restart_reads(self, binding, change.presentation_id()));
+        let resume_in = moved
+            .clone()
+            .filter(|path| replaced.is_some() && probe.folder.as_ref() == Some(path));
+        let cwd = moved.and_then(|path| WorkingDirectory::parse(path.as_str()).ok());
         let capture = self.launch_capture().placed_on(change.target().machine());
-        let (pending, handle) = {
+        let (mut pending, handle) = {
             let Ok(workers) = self.workers.lock() else {
                 return Ok(busy(&command));
             };
@@ -111,11 +127,28 @@ impl LocalTerminalService {
             let Ok(mut coordinator) = self.coordinator.lock() else {
                 return Ok(busy(&command));
             };
-            match coordinator.prepare_panel_machine(&command, change, inputs, cwd) {
+            let agent = replaced.zip(resume_in).and_then(|(binding, directory)| {
+                riders
+                    .restart_agent(
+                        &mut coordinator,
+                        binding,
+                        change.presentation_id(),
+                        reads.as_ref(),
+                    )
+                    .map(|session| (session, directory))
+            });
+            match coordinator.prepare_panel_machine(&command, change, inputs, cwd, agent) {
                 Ok(pending) => (pending, handle),
                 Err(result) => return Ok(*result),
             }
         };
+        // A terminal whose Agent resumes shows its conversation, not the earlier output.
+        if !pending.agent_resumes() {
+            attach_read_seed(
+                pending.terminal_mut(),
+                reads.and_then(|reads| reads.into_seed()),
+            );
+        }
         // The replaced terminal's recorded stop is carried out on its Worker.
         self.close_maintenance.notify();
         let completion = handle.map_or(Completion::Unavailable, |handle| {
@@ -131,7 +164,9 @@ impl LocalTerminalService {
             .coordinator
             .lock()
             .map_err(|_poison| PostcommitCoordinationError)?;
-        coordinator.complete_panel_machine(pending, completion, current)
+        let completed = coordinator.complete_panel_machine(pending, completion, current)?;
+        riders.resume_held_agent(self, &coordinator, current, completed.agent_resume);
+        Ok(completed.result)
     }
 
     /// The change `command` makes, with the Session's serving Workers' handles, where `left`

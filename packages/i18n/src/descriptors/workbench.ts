@@ -1631,7 +1631,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.update.terminalsLeft.description',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.description'],
 		description:
-			"The one line under that title: the terminals keep running untouched, and restarting one ends its program and starts it again in its folder on this window's version.",
+			"The lines under that title: the terminals keep running untouched; restarting one ends its program and starts a new terminal in its place and folder on this window's version; with the Restore terminals after restart setting on, a supported Agent resumes its conversation there and every other terminal shows its earlier output, as after a restart.",
 	},
 	updateTerminalsLeftGoTo: {
 		id: 'workbench.update.terminalsLeft.goTo',

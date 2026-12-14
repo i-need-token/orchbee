@@ -2,15 +2,19 @@
 //! new terminal on that machine's Worker and shows it in a fresh Presentation in the old one's
 //! place in one revision, records the stop of the terminal it replaces, which the maintenance turn
 //! carries out on that terminal's Worker, or retires a binding whose terminal never ran or no
-//! longer runs; and it settles the one launch. It neither reaches a machine, reads a terminal's
-//! processes nor dispatches the launch.
+//! longer runs; and it settles the one launch. A restart in place carries the Agent reference the
+//! caller read from the old terminal into the fresh Presentation, where it resumes once the new
+//! shell started. It neither reaches a machine, reads a terminal's processes nor dispatches the
+//! launch.
 
 use super::{IdleCloseMember, PostcommitCoordinationError, SessionCoordinator};
 use crate::terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement};
 use orchbee_client_server_protocol::{
     StartMode, TerminalCreateRequest, WorkerConstraint, WorkerId, WorkingDirectory,
 };
-use orchbee_server::{PanelMachineChange, PanelMachinePreflight, WorkbenchGrant};
+use orchbee_server::{
+    PanelMachineChange, PanelMachinePreflight, RetainedAgentSession, WorkbenchGrant,
+};
 use orchbee_workbench_protocol::{
     PresentationBinding, ProtocolVersion, TerminalPresentationId, WorkbenchAction,
     WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
@@ -38,12 +42,30 @@ pub(crate) struct PendingPanelMachine {
     binding: PresentationBinding,
     revision: WorkbenchRevision,
     geometry: WorkbenchTerminalGeometry,
+    /// The folder the Agent reference carried into the fresh Presentation resumes in.
+    agent_resume: Option<WorkbenchDirectoryPath>,
 }
 
 impl PendingPanelMachine {
     pub(crate) fn command(&self) -> &orchbee_capability_node_protocol::CapabilityNodeMessage {
         self.terminal.command()
     }
+
+    pub(crate) fn terminal_mut(&mut self) -> &mut PendingOperation {
+        &mut self.terminal
+    }
+
+    /// Whether an Agent reference waits in the fresh Presentation for its shell to start.
+    pub(crate) const fn agent_resumes(&self) -> bool {
+        self.agent_resume.is_some()
+    }
+}
+
+/// A settled change of a terminal's machine: the command's answer, and the fresh Presentation and
+/// folder whose carried Agent reference resumes now that its shell started there.
+pub(crate) struct CompletedPanelMachine {
+    pub(crate) result: WorkbenchCommandResult,
+    pub(crate) agent_resume: Option<(TerminalPresentationId, WorkbenchDirectoryPath)>,
 }
 
 impl SessionCoordinator {
@@ -111,13 +133,15 @@ impl SessionCoordinator {
 
     /// Reserves the new terminal on the Worker `inputs` admit, in `cwd`, none for its home, and
     /// shows it in a fresh Presentation in place of the one `change` replaces, whose terminal's
-    /// stop is recorded; no launch IPC is performed here.
+    /// stop is recorded; no launch IPC is performed here. `agent`, the Agent reference the replaced
+    /// terminal carries and the folder it resumes in, waits in the fresh Presentation.
     pub(crate) fn prepare_panel_machine(
         &mut self,
         command: &WorkbenchCommand,
         change: &PanelMachineChange,
         inputs: CreateInputs,
         cwd: Option<WorkingDirectory>,
+        agent: Option<(RetainedAgentSession, WorkbenchDirectoryPath)>,
     ) -> Result<PendingPanelMachine, Box<WorkbenchCommandResult>> {
         let busy = || unavailable(command, WorkbenchCommandUnavailableReason::ServerBusy);
         let geometry = match &command.action {
@@ -212,6 +236,12 @@ impl SessionCoordinator {
         let presentation_id = prepared.presentation_id().clone();
         let pending = terminal.commit();
         let revision = prepared.commit();
+        let agent_resume = agent.and_then(|(session, directory)| {
+            self.workbench
+                .as_mut()?
+                .return_pending_agent_session(&presentation_id, session);
+            Some(directory)
+        });
         if let Some((terminal, worker, ended)) = replaced {
             // No committed Presentation shows the replaced terminal any more.
             if ended {
@@ -229,17 +259,19 @@ impl SessionCoordinator {
             binding,
             revision,
             geometry,
+            agent_resume,
         })
     }
 
     /// Settles the new terminal's one launch and records a known failure on its Presentation, as
-    /// any creation does; the command's answer. Nothing here retries.
+    /// any creation does; the command's answer, and the carried Agent reference to resume once
+    /// the new shell started. Nothing here retries.
     pub(crate) fn complete_panel_machine(
         &mut self,
         pending: PendingPanelMachine,
         completion: Completion,
         current_worker: Option<WorkerPlacement>,
-    ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
+    ) -> Result<CompletedPanelMachine, PostcommitCoordinationError> {
         let reference = pending.terminal.create_reference().clone();
         let directory_cause =
             super::tab_create::launch_directory_cause(pending.terminal.command(), &completion);
@@ -259,18 +291,29 @@ impl SessionCoordinator {
                 directory_cause,
             );
         }
+        let started = matches!(
+            terminal_outcome,
+            orchbee_workbench_protocol::WorkbenchTerminalOutcome::Started { .. }
+        );
+        let agent_resume = pending
+            .agent_resume
+            .filter(|_| started)
+            .map(|directory| (pending.presentation_id.clone(), directory));
         let change = pending.change;
-        Ok(WorkbenchCommandResult {
-            protocol_version: ProtocolVersion,
-            request_id: pending.request_id,
-            outcome: WorkbenchCommandOutcome::PanelTerminalCreated {
-                revision: pending.revision,
-                terminal_context_id: change.terminal_context_id().clone(),
-                tab_id: change.tab_id().clone(),
-                panel_id: change.panel_id().clone(),
-                presentation_id: pending.presentation_id,
-                terminal_outcome,
+        Ok(CompletedPanelMachine {
+            result: WorkbenchCommandResult {
+                protocol_version: ProtocolVersion,
+                request_id: pending.request_id,
+                outcome: WorkbenchCommandOutcome::PanelTerminalCreated {
+                    revision: pending.revision,
+                    terminal_context_id: change.terminal_context_id().clone(),
+                    tab_id: change.tab_id().clone(),
+                    panel_id: change.panel_id().clone(),
+                    presentation_id: pending.presentation_id,
+                    terminal_outcome,
+                },
             },
+            agent_resume,
         })
     }
 }

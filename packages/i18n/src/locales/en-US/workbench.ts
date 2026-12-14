@@ -144,7 +144,7 @@ export const enUSWorkbenchMessages = {
 		'{count, plural, =1 {Show terminal} other {Show terminals}}',
 	'workbench.update.terminalsLeft.title': 'Terminals on the old version',
 	'workbench.update.terminalsLeft.description':
-		'They keep running as they are. Restarting one ends the program in it and starts it again in its folder on the new version.',
+		'They keep running as they are. Restarting one ends the program in it. A new terminal starts in its place, in its folder, on the new version. With Restore terminals after restart on, it shows the earlier output. A supported Agent continues its conversation instead.',
 	'workbench.update.terminalsLeft.goTo': 'Go to',
 	'workbench.update.terminalsLeft.restart': 'Restart',
 	'workbench.update.terminalsLeft.restarting': 'Restarting…',

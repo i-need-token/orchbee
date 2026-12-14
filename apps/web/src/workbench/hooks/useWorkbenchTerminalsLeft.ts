@@ -21,7 +21,7 @@ export interface WorkbenchTerminalLeftRow {
 	/** Closes the list and shows the terminal, as its sidebar row does. */
 	readonly goTo: () => void;
 	readonly key: string;
-	/** The name its sidebar row shows. */
+	/** The name it goes by where the person finds it: its sidebar row's, else its Tab's or Panel's. */
 	readonly name: string;
 	/** Restarts it now, after any restart already asked for; null while it restarts. */
 	readonly restart: (() => void) | null;
@@ -71,22 +71,32 @@ type RestartState = 'failed' | 'restarted' | 'restarting';
 
 interface LeftTerminal {
 	readonly destination: WorkbenchAgentDestination;
+	/** Whether it is its Tab's only terminal, which the Tab strip names. */
+	readonly soleInTab: boolean;
 	readonly state: RestartState | undefined;
 	readonly terminalId: string;
+}
+
+/** The terminals the list showed last, by their ids and restart states. */
+interface ShownTerminals {
+	readonly key: string;
+	readonly terminals: readonly LeftTerminal[];
 }
 
 const NO_OFFER = (): null => null;
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
 const NO_RESTARTS: ReadonlyMap<string, RestartState> = new Map();
+const NONE_SHOWN: ShownTerminals = { key: '', terminals: [] };
 
 /**
  * The terminals a Session that runs this Client's version left on older Terminal Hosts, as the host
- * names them, in the sidebar's order and by its names. The status line names the first of them and
- * how many more, and its button opens the list; nothing restarts until the person chooses Restart on
- * a row or Restart all, which restart through the terminal's own Change machine to this computer,
- * one at a time and without asking again. A failure stays on its row, and a restarted terminal
- * leaves the list, which closes once none is left. Closing the list stops no restart, and the
- * terminals not restarted are named again.
+ * names them, in the sidebar's order and by the names the person finds them by. The status line
+ * names the first of them and how many more, and its button opens the list; nothing restarts until
+ * the person chooses Restart on a row or Restart all, which restart through the terminal's own
+ * Change machine to this computer, one at a time and without asking again. A failure stays on its
+ * row, and a restarted terminal leaves the list, which closes once none is left and shows its last
+ * rows while it closes. Closing the list stops no restart, and the terminals not restarted are
+ * named again.
  */
 export function useWorkbenchTerminalsLeft({
 	agentRows,
@@ -127,15 +137,33 @@ export function useWorkbenchTerminalsLeft({
 			if (presentationId !== null) byPresentation.set(presentationId, terminalId);
 		}
 		if (byPresentation.size > 0) {
-			for (const destination of collectWorkbenchTerminalDestinations(projectWorkspaceRuntime)) {
+			const destinations = collectWorkbenchTerminalDestinations(projectWorkspaceRuntime);
+			const tabKey = (destination: WorkbenchAgentDestination): string =>
+				`${destination.terminalContextId} ${destination.tabId}`;
+			const perTab = new Map<string, number>();
+			for (const destination of destinations) {
+				perTab.set(tabKey(destination), (perTab.get(tabKey(destination)) ?? 0) + 1);
+			}
+			for (const destination of destinations) {
 				const terminalId = byPresentation.get(destination.presentationId);
 				if (terminalId === undefined) continue;
 				const state = restarts.get(terminalId);
-				if (state !== 'restarted') terminals.push({ destination, state, terminalId });
+				if (state === 'restarted') continue;
+				const soleInTab = perTab.get(tabKey(destination)) === 1;
+				terminals.push({ destination, soleInTab, state, terminalId });
 			}
 		}
 	}
 	if (listOpen && terminals.length === 0) setListOpen(false);
+	// A list that closes once the last terminal left shows its last rows until it is gone.
+	const shownKey = terminals
+		.map(({ state, terminalId }) => `${terminalId}:${state ?? ''}`)
+		.join(' ');
+	const [lastShown, setLastShown] = React.useState(NONE_SHOWN);
+	if (terminals.length > 0 && lastShown.key !== shownKey) {
+		setLastShown({ key: shownKey, terminals });
+	}
+	const listed = terminals.length > 0 ? terminals : lastShown.terminals;
 
 	const setRestart = (terminalIds: readonly string[], state: RestartState): void =>
 		setRestarts((current) => {
@@ -239,19 +267,21 @@ export function useWorkbenchTerminalsLeft({
 		return findActiveTerminalFocusTarget(projectWorkspaceRuntime) ?? true;
 	});
 
-	const rows = terminals.map(({ destination, state, terminalId }): WorkbenchTerminalLeftRow => {
+	const toRow = (terminal: LeftTerminal): WorkbenchTerminalLeftRow => {
+		const { destination, state, terminalId } = terminal;
 		const agent = agentRows.get(destination.presentationId) ?? null;
 		return {
 			agent,
 			goTo: () => goTo(destination),
 			key: terminalId,
-			name: terminalName(agent, destination),
+			name: terminalName(agent, terminal),
 			restart: state === 'restarting' ? null : () => restart([terminalId]),
 			state: state === 'restarting' || state === 'failed' ? state : null,
 			workspaceName: destination.workspaceName,
 		};
-	});
-	const startable = rows.filter((row) => row.state !== 'restarting');
+	};
+	const rows = listed.map(toRow);
+	const startable = terminals.map(toRow).filter((row) => row.state !== 'restarting');
 	const startableIds = startable.map((row) => row.key);
 	const [first] = startable;
 	const message =
@@ -289,11 +319,15 @@ export function useWorkbenchTerminalsLeft({
 	};
 }
 
-/** The name the terminal's sidebar row shows: an Agent's title, else the Agent; else the terminal's. */
+/**
+ * The name the person finds the terminal by: an Agent's title, else the Agent, as its sidebar row
+ * names it; else the Tab's name when it is the Tab's only terminal, as the Tab strip shows it; else
+ * the terminal's own, as its Panel names it.
+ */
 function terminalName(
 	agent: WorkbenchWorkspaceAgentRowView | null,
-	destination: WorkbenchAgentDestination,
+	{ destination, soleInTab }: LeftTerminal,
 ): string {
-	if (agent === null) return destination.terminalTitle;
-	return agent.titleLabel === '' ? agent.agentLabel : agent.titleLabel;
+	if (agent !== null) return agent.titleLabel === '' ? agent.agentLabel : agent.titleLabel;
+	return soleInTab ? destination.tabTitle : destination.terminalTitle;
 }

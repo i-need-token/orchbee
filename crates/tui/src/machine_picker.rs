@@ -31,7 +31,7 @@ pub use crate::localization::MenuItem;
 use agents::Navigation;
 pub(crate) use host_replacement::HostReplacementQuestion;
 pub use left_terminals::LeftControl;
-pub(crate) use left_terminals::{LeftTerminalsList, restart_all_enabled};
+pub(crate) use left_terminals::{LeftTerminalsList, restart_all_enabled, restart_all_offered};
 pub(crate) use login::{LoginControl, LoginOverlay};
 pub(crate) use login_notice::LoginNotice;
 pub(crate) use manage::{AddForm, Check, MENU_KEY, Page, SWATCH_COLUMNS};

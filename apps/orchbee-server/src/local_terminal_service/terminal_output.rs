@@ -1,8 +1,9 @@
 //! Connects kept terminal output to the Session: it reads the setting, captures each live
 //! terminal's recent output on a temporary viewer before a save, a remote node's through that
-//! node's Worker before a background save only, prunes files after a committed save, and builds
-//! the seed a restored or reopened terminal shows before its program starts. The format, caps and
-//! storage belong to `crate::terminal_output`.
+//! node's Worker before a background save only, and one terminal's before a restart in place stops
+//! it, prunes files after a committed save, and builds the seed a restored, reopened or restarted
+//! terminal shows before its program starts. The format, caps and storage belong to
+//! `crate::terminal_output`.
 
 use super::LocalTerminalService;
 use super::viewer_connection::process_sampling::screen::{ReplayCapture, replay_capture};
@@ -104,7 +105,6 @@ impl LocalTerminalService {
         let Ok(targets) = self.output_targets() else {
             return;
         };
-        let stop = AtomicBool::new(false);
         for (target, presentation) in targets {
             if Instant::now() >= deadline {
                 eprintln!(
@@ -112,25 +112,77 @@ impl LocalTerminalService {
                 );
                 return;
             }
-            let Ok(mut pending) = self.observer.claim(self) else {
-                continue;
-            };
-            let mut captured = None;
-            *pending = self.with_observation_viewer(&target, &stop, |viewer, template| {
-                captured = Some(replay_capture(
-                    viewer,
-                    template,
-                    &stop,
-                    terminal_output::LINES,
-                    output.known(&target.binding),
-                ));
-            });
-            if pending.is_some() {
+            if !self.capture_claimed(output, &target, &presentation) {
                 return;
             }
-            drop(pending);
-            self.keep_capture(output, &target.binding, &presentation, captured);
         }
+    }
+
+    /// Captures the recent output of the live terminal `binding` names, which `presentation`
+    /// shows, through the shared observer before a restart in place stops it. A busy observer or a
+    /// failed capture keeps its previous file.
+    pub(crate) fn capture_output_before_restart(
+        &self,
+        binding: &PresentationBinding,
+        presentation: &TerminalPresentationId,
+    ) {
+        let Some(output) = self.terminal_output() else {
+            return;
+        };
+        let target = self.coordinator.lock().ok().and_then(|coordinator| {
+            let (_, targets) = coordinator.checkpoint_observation_targets().ok()?;
+            targets
+                .into_iter()
+                .find(|target| target.binding == *binding)
+        });
+        if let Some(target) = target {
+            self.capture_claimed(output, &target, presentation);
+        }
+    }
+
+    /// The seed a terminal that replaces `binding`'s shows before its program starts: the output
+    /// last kept for it in this run, under `presentation`, which showed it.
+    pub(crate) fn kept_output_seed(
+        &self,
+        binding: &PresentationBinding,
+        presentation: &TerminalPresentationId,
+    ) -> Option<Vec<u8>> {
+        let (_, token) = *self
+            .terminal_output()?
+            .tokens_for(std::slice::from_ref(binding))
+            .first()?;
+        self.restored_output_seed(presentation, token)
+    }
+
+    /// Captures `target`'s recent output on a temporary viewer through the shared observer; a busy
+    /// observer or a failed capture keeps its previous file. Answers false once the viewer's
+    /// cleanup is uncertain, which the observer then retains and no later capture may run past.
+    fn capture_claimed(
+        &self,
+        output: &TerminalOutput,
+        target: &ProcessObservationTarget,
+        presentation: &TerminalPresentationId,
+    ) -> bool {
+        let Ok(mut pending) = self.observer.claim(self) else {
+            return true;
+        };
+        let stop = AtomicBool::new(false);
+        let mut captured = None;
+        *pending = self.with_observation_viewer(target, &stop, |viewer, template| {
+            captured = Some(replay_capture(
+                viewer,
+                template,
+                &stop,
+                terminal_output::LINES,
+                output.known(&target.binding),
+            ));
+        });
+        if pending.is_some() {
+            return false;
+        }
+        drop(pending);
+        self.keep_capture(output, &target.binding, presentation, captured);
+        true
     }
 
     /// Captures one terminal during the final save, whose viewer cleanup the caller settles.

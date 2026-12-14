@@ -21,6 +21,7 @@ mod exit_close;
 mod failed_launch_close;
 mod launch_read;
 mod multileaf_membership;
+mod panel_machine;
 mod panel_split;
 mod tab_create;
 mod terminal_retirement;

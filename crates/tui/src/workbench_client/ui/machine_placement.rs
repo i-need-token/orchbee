@@ -97,6 +97,8 @@ struct Left {
     restarted: Vec<TerminalId>,
     /// The machine picker shows their list.
     shown: bool,
+    /// They were reported before the Workbench loaded, which names them; the notice waits for it.
+    unannounced: bool,
 }
 
 impl Left {
@@ -536,8 +538,8 @@ impl WorkbenchClientUi {
     }
 
     /// Takes the terminals the Session's moves left on older Terminal Hosts, and names them in the
-    /// status line's notice; true when it shows. A restart asked for, or one that failed, stays with
-    /// its terminal.
+    /// status line's notice; true when it shows. Before the Workbench loads, the notice waits for
+    /// it. A restart asked for, or one that failed, stays with its terminal.
     pub fn report_left_terminals(&mut self, reported: LeftTerminals) -> bool {
         let left = self
             .machine_placement
@@ -549,6 +551,8 @@ impl WorkbenchClientUi {
         left.restarted
             .retain(|terminal| terminals.contains(terminal));
         left.terminals = terminals;
+        // A Client started after the move hears of them before its Workbench loads.
+        left.unannounced = self.state.is_none() && !left.terminals.is_empty();
         self.show_left_notice()
     }
 
@@ -683,9 +687,10 @@ impl WorkbenchClientUi {
             .collect()
     }
 
-    /// How a terminal left is named, as the sidebar names it: an Agent by its title, else its
-    /// Agent, with that Agent's state; another terminal by the name its Panel shows for it. Then
-    /// its Workspace's name. `projections` keeps each other Workspace's Tabs, once projected.
+    /// How a terminal left is named, as the person finds it: an Agent by its title, else its
+    /// Agent, with that Agent's state, as the sidebar names it; another terminal by its Tab's name
+    /// when it is the Tab's only one, else by the name its Panel shows for it. Then its
+    /// Workspace's name. `projections` keeps each other Workspace's Tabs, once projected.
     fn left_names(
         &self,
         entry: &LeftEntry,
@@ -754,8 +759,9 @@ impl WorkbenchClientUi {
         )
     }
 
-    /// The name the Panel `panel` of the Tab `tab` in `context` shows for its terminal `member`: its
-    /// custom label, the title its program set, or the program it launched.
+    /// The name the Tab strip shows for the Tab `tab` in `context` when its terminal `member` is
+    /// the Tab's only one and the Tab has a name of its own; else the name the Panel `panel` shows
+    /// for that terminal: its custom label, the title its program set, or the program it launched.
     fn left_terminal_name(
         &self,
         context: &WorkbenchTerminalContextId,
@@ -796,6 +802,10 @@ impl WorkbenchClientUi {
         let tab = tabs.tabs().get(tabs.tab_index(tab)?)?;
         let panel = tab.panel(tab.panel_index(panel)?)?;
         let member = panel.presentation(panel.presentation_index(member)?)?;
+        // An automatic Tab name follows its only terminal's, which the Panel's name gives.
+        if !tab.automatic_label() && tab.panel_count() == 1 && panel.presentation_count() == 1 {
+            return Some(tab.tab_label().as_str().to_owned());
+        }
         Some(
             self.view()
                 .presentation_label(panel, member, self.authored_locale())
@@ -1000,8 +1010,15 @@ impl WorkbenchClientUi {
     }
 
     /// Keeps the notice about the terminals left in step with them while it shows: it names the
-    /// first one not restarting and counts them, and goes once there is none. True when it changed.
+    /// first one not restarting and counts them, and goes once there is none. Terminals reported
+    /// before the Workbench loaded are named once it has. True when it changed.
     fn refresh_left_notice(&mut self) -> bool {
+        if self.state.is_some()
+            && let Some(left) = self.machine_placement.left.as_mut()
+            && std::mem::take(&mut left.unannounced)
+        {
+            return self.show_left_notice();
+        }
         let Some(WorkbenchClientNotice::TerminalsLeft(shown)) = self
             .state
             .as_ref()

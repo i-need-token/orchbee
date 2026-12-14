@@ -136,7 +136,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.update.terminalsLeft.action': '{count, plural, other {查看终端}}',
 	'workbench.update.terminalsLeft.title': '仍在旧版本上的终端',
 	'workbench.update.terminalsLeft.description':
-		'它们会照常运行。重启会结束其中正在运行的程序，并在原文件夹中用新版本重新启动。',
+		'它们会照常运行。重启会结束其中正在运行的程序，在原位置、原文件夹中用新版本启动一个新终端。开启“重启后恢复终端”时，支持的 Agent 会接着之前的对话，其他终端会显示之前的输出。',
 	'workbench.update.terminalsLeft.goTo': '前往',
 	'workbench.update.terminalsLeft.restart': '重启',
 	'workbench.update.terminalsLeft.restarting': '正在重启…',
