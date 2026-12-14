@@ -13,7 +13,7 @@ impl WorkbenchClientUi {
                 panel: target.panel.clone(),
                 presentation: target.member.clone(),
             },
-            Some((&target.terminal, &target.physical)),
+            Some((&target.terminal, Some(&target.physical))),
         )
     }
 
@@ -25,13 +25,27 @@ impl WorkbenchClientUi {
         self.navigate_member(context, member.clone(), None)
     }
 
+    /// Goes to the terminal `member` names while the Workbench still binds it as `binding`, a
+    /// Panel's main terminal or a child alike.
+    pub(super) fn navigate_terminal(
+        &mut self,
+        context: &crate::client_context::ClientContextTarget,
+        member: ClientMemberTarget,
+        binding: &orchbee_workbench_protocol::PresentationBinding,
+    ) -> Admission {
+        self.navigate_member(context, member, Some((binding, None)))
+    }
+
+    /// Goes to `member`. With an expected binding, any terminal of the Panel that the Workbench
+    /// still binds so, and with an expected Agent host, only while that host runs it; without one,
+    /// only the Panel's main terminal.
     fn navigate_member(
         &mut self,
         context: &crate::client_context::ClientContextTarget,
         member: ClientMemberTarget,
-        expected_agent: Option<(
+        expected: Option<(
             &orchbee_workbench_protocol::PresentationBinding,
-            &orchbee_agent_observation_protocol::AgentLaunchBinding,
+            Option<&orchbee_agent_observation_protocol::AgentLaunchBinding>,
         )>,
     ) -> Admission {
         // Each retry re-decides whether background reads keep yielding to it.
@@ -63,7 +77,7 @@ impl WorkbenchClientUi {
             return Admission::Unavailable;
         };
         let binding = terminal.binding();
-        if let Some((expected, _)) = expected_agent {
+        if let Some((expected, _)) = expected {
             if binding.is_none_or(|bound| {
                 bound.worker_id() != &expected.worker_id
                     || bound.terminal_id() != &expected.terminal_id
@@ -73,7 +87,7 @@ impl WorkbenchClientUi {
         } else if panel.presentation_id() != &member.presentation {
             return Admission::Unavailable;
         }
-        let host = expected_agent.map(|(_, host)| host);
+        let host = expected.and_then(|(_, host)| host);
         let selection = ClientMemberSelection {
             member: member.clone(),
             binding: binding.map(|binding| orchbee_workbench_protocol::PresentationBinding {

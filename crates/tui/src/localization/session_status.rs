@@ -197,17 +197,18 @@ impl Locale {
                 // One form: the line cuts a long command at its end.
                 return vec![self.confirmation_allowed(kind, text)];
             }
-            // The Hosts' version is the notice's own subject, so every form names it.
-            (N::TerminalsLeft(count), Some(NoticeContext::HostVersion(version))) => {
+            // The terminal it names is the notice's own subject: the shorter form keeps it, and
+            // only the shortest stands without it.
+            (N::TerminalsLeft(count), Some(NoticeContext::LeftTerminal { name, workspace })) => {
+                let (name, workspace) = (
+                    crate::terminal_text::sanitize_terminal_text(name),
+                    crate::terminal_text::sanitize_terminal_text(workspace),
+                );
+                let others = count.saturating_sub(1);
                 return vec![
-                    self.terminals_left(count, version),
-                    self.terminals_left_shorter(count, Some(version)),
-                ];
-            }
-            (N::TerminalsNotRestarted(count), Some(NoticeContext::HostVersion(version))) => {
-                return vec![
-                    self.terminals_not_restarted(count, version),
-                    self.terminals_not_restarted_shorter(count),
+                    self.terminals_left(&name, &workspace, others),
+                    self.terminals_left_shorter(&name, &workspace, others),
+                    self.terminals_left_counted(count),
                 ];
             }
             _ => {}
@@ -234,9 +235,11 @@ impl Locale {
                 "{} · {message}",
                 crate::terminal_text::sanitize_terminal_text(id)
             ),
-            // Only their own notices name them: a confirmation's has one form, and those about
-            // terminals left on older Hosts name the version in their own words.
-            NoticeContext::Confirmation(_) | NoticeContext::HostVersion(_) => message.to_owned(),
+            // Only their own notices name them: a confirmation's has one form, and the one about
+            // terminals left on older Hosts names its terminal in its own words.
+            NoticeContext::Confirmation(_) | NoticeContext::LeftTerminal { .. } => {
+                message.to_owned()
+            }
         }
     }
 
@@ -352,9 +355,8 @@ impl Locale {
                 "此会话已达到 1,024 个终端的上限，请关闭一些终端后再打开新终端。",
             ),
             N::MachineChangeFailed => say("Couldn't change the machine.", "没能更换机器。"),
-            // Without the Hosts' version, which their context carries, the shorter form stands.
-            N::TerminalsLeft(count) => self.terminals_left_shorter(count, None),
-            N::TerminalsNotRestarted(count) => self.terminals_not_restarted_shorter(count),
+            // Without the terminal its context names, the count stands alone.
+            N::TerminalsLeft(count) => self.terminals_left_counted(count),
             N::CreateOrderConflict => {
                 say("Couldn't create the Tab there.", "没能在这里创建标签页。")
             }

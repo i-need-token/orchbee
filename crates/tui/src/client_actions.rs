@@ -286,10 +286,10 @@ pub enum MenuAction {
     Settings,
     /// Shown only while the Update control is Ready; its row carries the control's tooltip.
     Update,
-    /// Restart terminals…: shown only while terminals the Session's moves left on older Terminal
-    /// Hosts run, the Session runs the store's active version, and no machine change runs; asks
-    /// before it restarts them on this computer's current Host.
-    RestartLeftTerminals,
+    /// Terminals on the old version…: shown only while terminals the Session's moves left on older
+    /// Terminal Hosts run and no Update is offered; opens their list, where each restarts on this
+    /// computer's current Host.
+    ShowLeftTerminals,
     /// Opens Search on All.
     OpenSearch,
     Machines,
@@ -567,8 +567,8 @@ impl MenuAction {
             | Self::ChangeMachine
             | Self::MoveToMachine(_)
             | Self::ManageMachines
-            // The menu's owner asks, then restarts the terminals left on older Hosts itself.
-            | Self::RestartLeftTerminals
+            // The menu's owner shows the list of the terminals left on older Hosts itself.
+            | Self::ShowLeftTerminals
             | Self::WorkspaceInFolder(_)
             | Self::CreateWorkspaceProject
             | Self::LeaveWorkspaceProject

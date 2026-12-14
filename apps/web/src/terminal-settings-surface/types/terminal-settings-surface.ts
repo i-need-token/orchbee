@@ -87,8 +87,8 @@ export interface TerminalSettingsAbout {
 	readonly downloadInstaller?: (() => void) | undefined;
 	/**
 	 * The newer version the window can switch to now, or the move of an older Session onto this
-	 * window's version, which puts Update in Check's place; terminals left on an older Host put
-	 * Restart terminals… there instead.
+	 * window's version, which puts Update in Check's place; terminals left on an older Host keep
+	 * Check, and {@link terminalsLeft} says them.
 	 */
 	readonly offer:
 		| {
@@ -108,10 +108,17 @@ export interface TerminalSettingsAbout {
 		  }
 		| undefined;
 	/**
-	 * Asks the Workbench's question before restarting the terminals left on an older Host, the
-	 * same one its status line asks; absent where no Workbench asks it.
+	 * The terminals left on an older Host as the Workbench says them: its status line's notice and
+	 * how many it names, null while none is left, and Show terminals, which opens its list; absent
+	 * where no Workbench shows them.
 	 */
-	readonly restartTerminalsLeft?: (() => void) | undefined;
+	readonly terminalsLeft?:
+		| {
+				readonly getSnapshot: () => { readonly count: number; readonly message: string } | null;
+				readonly show: () => void;
+				readonly subscribe: (listener: () => void) => () => void;
+		  }
+		| undefined;
 	/** Runs Update, the same Action as the sidebar footer's control. */
 	readonly update: () => void;
 	/** Increments each time Update refuses synchronously or before launch; About re-shows its notice. */

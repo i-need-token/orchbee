@@ -46,10 +46,6 @@ pub enum SessionWait {
 pub struct LeftTerminals {
     /// The terminals as the Workbench binds them, in the order the Session listed them.
     pub terminals: Vec<orchbee_workbench_protocol::TerminalId>,
-    /// The oldest version of the Hosts they run on.
-    pub version: String,
-    /// The version the Session's Server runs, on whose Host a restarted terminal starts again.
-    pub session_version: String,
 }
 
 /// What a click on Update came to, or what an update reached since: the click's install of the

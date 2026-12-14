@@ -366,6 +366,21 @@ impl<H: ClientHost> WorkbenchClient<H> {
         }
     }
 
+    /// The rows of the list of the terminals the Session's moves left on older Hosts while a
+    /// person has it open; none once it closed or no terminal is left.
+    pub fn left_terminals_list(&mut self) -> Option<crate::machine_change::LeftList> {
+        self.backend
+            .native_mut()
+            .and_then(|native| native.left_terminals_list())
+    }
+
+    /// What the person chose in that list.
+    pub fn answer_left_terminals(&mut self, intent: crate::machine_change::LeftIntent) {
+        if let Some(native) = self.backend.native_mut() {
+            native.answer_left_terminals(intent);
+        }
+    }
+
     /// Whether an open menu offers Change machine, so the TUI reads what the machines have free.
     pub fn machine_change_wanted(&self) -> bool {
         match &self.backend {

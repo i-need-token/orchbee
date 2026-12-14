@@ -1,0 +1,99 @@
+.surface {
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100% - var(--ob-ref-space-8));
+}
+
+.header {
+	padding-inline-end: var(--ob-ref-space-6);
+}
+
+.title {
+	font: var(--ob-sys-typography-heading-xs);
+}
+
+.description {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+/* The list scrolls once it holds more terminals than the window shows, so the footer stays. */
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	min-height: var(--ob-ref-space-0);
+	margin: var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-0);
+	overflow-y: auto;
+	list-style: none;
+}
+
+/* The glyph, the names over the detail line, then the row's actions, as the sidebar row leads with its glyph. */
+.row {
+	display: grid;
+	grid-template-columns: auto minmax(var(--ob-ref-space-0), 1fr) auto;
+	align-items: start;
+	column-gap: var(--ob-ref-space-2);
+}
+
+.glyph {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--ob-ref-size-control-xs);
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.text {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-width: var(--ob-ref-space-0);
+	min-height: var(--ob-ref-size-control-xs);
+}
+
+.names {
+	display: flex;
+	gap: var(--ob-ref-space-2);
+	min-width: var(--ob-ref-space-0);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.name {
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The Workspace gives way first, so the terminal's own name stays readable. */
+.workspace {
+	flex: 1 1 var(--ob-ref-space-0);
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.detail {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.detail:empty {
+	display: none;
+}
+
+.detail[data-state='failed'] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.actions {
+	display: flex;
+	gap: var(--ob-ref-space-1);
+}
+
+.action {
+	font: var(--ob-sys-typography-control-sm);
+}

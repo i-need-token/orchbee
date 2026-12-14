@@ -587,15 +587,10 @@ impl MenuAction {
                 words("Update", "更新"),
                 built_in("workbench.client.update", C::Client, NONE),
             ),
-            Self::RestartLeftTerminals => declared(
-                words("Restart terminals…", "重启这些终端…"),
-                built_in(
-                    "orchbee.native.update.restart-left-terminals",
-                    C::Client,
-                    NONE,
-                ),
-            )
-            .destructive(),
+            Self::ShowLeftTerminals => declared(
+                words("Terminals on the old version…", "仍在旧版本上的终端…"),
+                built_in("orchbee.native.update.left-terminals.open", C::Client, NONE),
+            ),
             Self::OpenSearch => declared(
                 words("Search", "搜索"),
                 built_in("workbench.search.open", C::Navigation, NONE),

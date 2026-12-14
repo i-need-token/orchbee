@@ -28,7 +28,8 @@ import {
 import { WorkbenchKeyboardScopeContext } from '../workbench-keyboard-scopes';
 import { WorkbenchAgentConfirmationOffer } from './components/workbench-agent-confirmation-offer/WorkbenchAgentConfirmationOffer';
 import { WorkbenchStatusOffer } from './components/workbench-status-offer/WorkbenchStatusOffer';
-import type { WorkbenchTerminalsLeftRequests } from './model/WorkbenchTerminalsLeftRequests';
+import type { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLeftChannel';
+import { WorkbenchTerminalsLeftDialog } from './components/workbench-terminals-left-dialog/WorkbenchTerminalsLeftDialog';
 import { WorkbenchAgentStartDialog } from './components/workbench-agent-start-dialog/WorkbenchAgentStartDialog';
 import { WorkbenchActionContextMenuItems } from './components/workbench-action-context-menu-items/WorkbenchActionContextMenuItems';
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
@@ -54,6 +55,7 @@ import {
 import { EMPTY_WORKBENCH_SEARCH_PROVIDERS } from './constants/search-providers';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
+import { useWorkbenchTerminalsLeft } from './hooks/useWorkbenchTerminalsLeft';
 import { useWorkbenchSessionAgentNotifications } from './hooks/useWorkbenchSessionAgentNotifications';
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
 import { useWorkbenchMachineMenu } from './hooks/useWorkbenchMachineMenu';
@@ -180,8 +182,11 @@ interface WorkbenchProps {
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
 	readonly terminalActionShortcutLabels?: WorkbenchTerminalActionShortcutLabels | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
-	/** Asks from surfaces beside the Workbench, as About does, to restart the terminals left. */
-	readonly terminalsLeftRequests?: WorkbenchTerminalsLeftRequests | undefined;
+	/**
+	 * The surfaces beside the Workbench, as About is, that say its notice of the terminals left on
+	 * older Terminal Hosts and open its list of them.
+	 */
+	readonly terminalsLeft?: WorkbenchTerminalsLeftChannel | undefined;
 	/** The user's settings, which the File Bar's views read and answer into; without them they keep defaults. */
 	readonly userSettings?: UserSettingsControl | undefined;
 	/** Where each Workspace stands; without it the sidebar names Workspaces alone. */
@@ -229,7 +234,7 @@ export function Workbench({
 	suppressClientUpdateFailureNotice = false,
 	terminalActionShortcutLabels,
 	terminalSurface,
-	terminalsLeftRequests,
+	terminalsLeft: terminalsLeftChannel,
 	userSettings,
 	workspaceLocationSource,
 	otherMachines,
@@ -284,7 +289,6 @@ export function Workbench({
 		storage: layoutStorage,
 		suppressClientUpdateFailureNotice,
 		terminalSurfaceAvailable: terminalSurface !== undefined,
-		terminalsLeftRequests,
 	});
 	const { navigateAgent } = view;
 	React.useEffect(
@@ -396,6 +400,15 @@ export function Workbench({
 		readMachineMarks,
 	);
 	const confirmationOffer = agentPresentation.confirmationOffer;
+	// The host's own authority: a restart that fails says so on its row, and nowhere else.
+	const terminalsLeft = useWorkbenchTerminalsLeft({
+		agentRows: agentPresentation.agentRows,
+		authority,
+		channel: terminalsLeftChannel,
+		clientUpdate,
+		navigate: view.navigateAgent,
+		projectWorkspaceRuntime,
+	});
 	// The Agents of this computer's other Sessions notify too, and each notification shows its Session.
 	useWorkbenchSessionAgentNotifications({ intl, observer: agentNotificationObserver, sessions });
 	const environmentMarkerView = React.useMemo(
@@ -578,22 +591,6 @@ export function Workbench({
 				onCancel={view.hostReplacement.cancel}
 				onConfirm={view.hostReplacement.confirm}
 				title={view.hostReplacement.title}
-			/>
-		);
-	const terminalsLeftConfirmation = view.terminalsLeft.confirmation;
-	const terminalsLeftSurface =
-		terminalsLeftConfirmation === null ? null : (
-			// Restarting ends what runs in them, so Cancel holds the focus.
-			<WorkbenchConfirmationDialog
-				appearsOnItsOwn={false}
-				cancelLabel={terminalsLeftConfirmation.cancelLabel}
-				confirmLabel={terminalsLeftConfirmation.confirmLabel}
-				defaultAnswer='cancel'
-				description={terminalsLeftConfirmation.description}
-				onCancel={terminalsLeftConfirmation.cancel}
-				onConfirm={terminalsLeftConfirmation.confirm}
-				terminals={terminalsLeftConfirmation.terminals}
-				title={terminalsLeftConfirmation.title}
 			/>
 		);
 	const nameEditorSurface =
@@ -817,7 +814,7 @@ export function Workbench({
 	// An offer never covers what just happened: it shows once the line is free.
 	const statusLineFree =
 		!preferencesUnreadable && sequenceNotice === null && view.authorityNotice === null;
-	const terminalsLeftOffer = view.terminalsLeft.offer;
+	const terminalsLeftNotice = terminalsLeft.notice;
 	const statusNotice = (
 		<div className={styles['statusNotice']} data-slot='workbench-status-notice' role='status'>
 			{sequenceNotice === null ? null : (
@@ -862,11 +859,11 @@ export function Workbench({
 				/>
 			)}
 			{/* An Agent's question is answered first; the terminals left wait for no one. */}
-			{terminalsLeftOffer === null || confirmationOffer !== null || !statusLineFree ? null : (
+			{terminalsLeftNotice === null || confirmationOffer !== null || !statusLineFree ? null : (
 				<WorkbenchStatusOffer
-					answers={[['restart', terminalsLeftOffer.actionLabel]]}
-					message={terminalsLeftOffer.message}
-					onAnswer={terminalsLeftOffer.open}
+					answers={[['show', terminalsLeftNotice.actionLabel]]}
+					message={terminalsLeftNotice.message}
+					onAnswer={terminalsLeftNotice.open}
 				/>
 			)}
 		</div>
@@ -1271,7 +1268,7 @@ export function Workbench({
 			)}
 			{projectWorkspaceConfirmationSurface}
 			{hostReplacementSurface}
-			{terminalsLeftSurface}
+			<WorkbenchTerminalsLeftDialog list={terminalsLeft.list} />
 			{nameEditorSurface}
 			{sessionSwitcher === null ? null : <WorkbenchSessionDialogs switcher={sessionSwitcher} />}
 			<WorkbenchProjectCreation

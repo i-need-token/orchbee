@@ -1064,7 +1064,8 @@ impl InputDispatcher {
                 || view.machines.waiting_shown()
                 || view.machines.move_shown()
                 || view.machines.host_replacement_shown()
-                || view.machines.refusal_shown();
+                || view.machines.refusal_shown()
+                || view.machines.left_terminals_shown();
             match item.kind {
                 DecodedKind::Key(key) => {
                     // Keyboard input settles at most one exposed wheel chunk
@@ -1084,6 +1085,7 @@ impl InputDispatcher {
                         .and_then(|text| view.machines.move_paste(text))
                         .and_then(|text| view.machines.host_replacement_paste(text))
                         .and_then(|text| view.machines.refusal_paste(text))
+                        .and_then(|text| view.machines.left_terminals_paste(text))
                         .and_then(|text| view.machines.manage_paste(text));
                     regions_changed = true;
                 }

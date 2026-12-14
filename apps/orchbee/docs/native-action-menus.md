@@ -316,22 +316,32 @@ still run terminals on a Terminal Host of an older version. Its own `orchbee` th
 `status server` every two seconds for three minutes, then every fifteen, for at most twelve
 minutes, while [`server.moves`](native-runtime-status.md#status-server) says `running`. Once the
 moves end, `stopped` or `settled`, with terminals in `left`, while Update offers nothing newer,
-the status line says {count} terminals still run on Orchbee {version}. They keep running;
-restart them to use this version. (`有 {count} 个终端仍在 Orchbee {version} 上运行。它们会继续运行；重启后即可使用当前版本。`),
-naming the oldest Host's version, until the person's next action. No Update is offered for them and
-nothing restarts the Session, whose Worker does not move them again. The global Restart terminals…
-row (`重启这些终端…`), identity `orchbee.native.update.restart-left-terminals`, with no default key,
-appears while such terminals still run, no Update is offered and no machine change runs. It asks
-Restart these {count} terminals? (`重启这 {count} 个终端？`), listing up to eight by their Tab's
-label, then, where the Tab holds more than that terminal, its pane title or its own name, and
-counting the rest, then says Each one starts again in its folder on Orchbee {version}, the
-Session's version. The program running in it ends. Restart, armed as a move's question, places each
-terminal on This computer
-again, one at a time, without asking whether it is idle, which restarts it in its folder on the
-Session's own Host; Cancel closes the question and leaves the row offered.
-Restarts that fail say {count} terminals couldn't restart. They keep running on Orchbee {version}.
-(`有 {count} 个终端未能重启，它们仍在 Orchbee {version} 上运行。`). While Update offers a newer
-version, the row is not offered, and that version's Worker moves those terminals again.
+the status line names the first of them in the sidebar's order, by the name the sidebar shows for
+its Agent, else by the name its Panel shows, with its Workspace, until the person's next action:
+"api" (orchbee) couldn't move to the new version. It keeps running on the old one.
+(`“api”（orchbee）没能迁到新版本，会继续在旧版本上运行。`), or with more, "api" (orchbee) and 2
+other terminals couldn't move to the new version. They keep running on the old one.
+(`“api”（orchbee）等 3 个终端没能迁到新版本，会继续在旧版本上运行。`). No Update is offered for
+them and nothing restarts the Session, whose Worker does not move them again. The global Terminals
+on the old version… row (`仍在旧版本上的终端…`), identity
+`orchbee.native.update.left-terminals.open`, with no default key, appears while such terminals still
+run and no Update is offered. It opens their list over the TUI, Terminals on the Old Version
+(`仍在旧版本上的终端`): They keep running as they are. Restarting one ends the program in it and
+starts it again in its folder on the new version.
+(`它们会照常运行。重启会结束其中正在运行的程序，并在原文件夹中用新版本重新启动。`), then each
+terminal in the sidebar's order by that name and its Workspace, over its Agent and state as the
+sidebar words them, with Go to (`前往`) and Restart (`重启`) on its row, then Restart All
+(`全部重启`) and Close (`关闭`). The list opens with the focus on Close; Tab and Shift+Tab move
+through its enabled buttons, ↑ and ↓ to the same button of the row above or below, Enter takes the
+focused one, `a` is Restart All, and Esc, Close, `[x]` and a press outside close it. Go to closes
+the list and shows the terminal, focused, as its sidebar row does. Restart asks nothing more: it
+places the terminal on This computer again, one at a time, without asking whether it is idle, which
+restarts it in its folder on the Session's own Host. Its row says Restarting… (`正在重启…`) until
+the terminal leaves the list, and a restart that fails says Couldn't restart. It keeps running on
+the old version. (`未能重启，仍在旧版本上运行。`) on its row only. Closing the list stops no
+restart, and the status line then names the terminals still left; once none is left, the list
+closes and the notice clears. While Update offers a newer version, the row is not offered, and
+that version's Worker moves those terminals again.
 
 Each displayed chord occupies a separate right-aligned slot after the navigation track and localized
 label, with at least one blank cell between the label and chord. The chord remains complete;

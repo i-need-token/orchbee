@@ -188,6 +188,12 @@ pub enum HitTarget {
     MachineRefusal {
         token: u64,
     },
+    /// A button, `[x]` or a press outside the list of the terminals left on older Terminal Hosts
+    /// painted with `token`.
+    LeftTerminals {
+        token: u64,
+        control: crate::machine_picker::LeftControl,
+    },
     /// A control actually painted by the Workspace setup owner.
     Setup {
         token: crate::workbench_state::workspace_setup::SetupToken,

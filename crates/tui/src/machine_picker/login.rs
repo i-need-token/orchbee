@@ -173,6 +173,7 @@ impl Picker {
             || self.move_shown()
             || self.host_replacement_shown()
             || self.refusal_shown()
+            || self.left_terminals_shown()
     }
 
     pub(crate) const fn login(&self) -> Option<&LoginOverlay> {

@@ -1,8 +1,10 @@
 //! Change machine, the machine manager's side: hands the action menu the facts its list shows,
-//! asks the question the Client hands over before it restarts a terminal on another machine, and
-//! shows the notice of a task the Client hands over as refused for a disconnected machine. The
-//! Client changes a level's machine itself. `apps/orchbee/docs/machines.md#change-machine` owns
-//! the rules.
+//! asks the question the Client hands over before it restarts a terminal on another machine,
+//! shows the notice of a task the Client hands over as refused for a disconnected machine, and
+//! shows the list of the terminals the Session's moves left on older Hosts while the Client has it
+//! open, handing back what the person chose there. The Client changes a level's machine and
+//! restarts a left terminal itself. `apps/orchbee/docs/machines.md#change-machine` owns the
+//! rules.
 
 use super::{Manager, SurfaceSlot};
 use crate::{client_view::ClientView, machine_change::Facts};
@@ -50,6 +52,27 @@ impl Manager {
         if let Some(refusal) = surface.active().take_machine_refusal() {
             view.machines.show_refusal(refusal);
             redraw = true;
+        }
+        redraw |= Self::exchange_left_terminals(surface, view);
+        redraw
+    }
+
+    /// Hands the Client what the person chose in the list of the terminals left on older Hosts,
+    /// then shows the rows the Client has for it now, or closes it once the Client has none.
+    fn exchange_left_terminals(surface: &mut SurfaceSlot<'_>, view: &mut ClientView) -> bool {
+        let mut redraw = false;
+        while let Some(intent) = view.machines.take_left_intent() {
+            surface.active().answer_left_terminals(intent);
+            redraw = true;
+        }
+        let shown = view.machines.left_terminals_shown();
+        match surface.active().left_terminals_list() {
+            Some(list) => redraw |= view.machines.show_left_terminals(list),
+            None if shown => {
+                view.machines.close_left_terminals();
+                redraw = true;
+            }
+            None => {}
         }
         redraw
     }

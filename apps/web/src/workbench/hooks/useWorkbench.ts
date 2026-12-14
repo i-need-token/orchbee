@@ -177,11 +177,6 @@ import {
 	useWorkbenchHostReplacement,
 	type WorkbenchHostReplacementView,
 } from './useWorkbenchHostReplacement';
-import {
-	useWorkbenchTerminalsLeft,
-	type WorkbenchTerminalsLeftView,
-} from './useWorkbenchTerminalsLeft';
-import type { WorkbenchTerminalsLeftRequests } from '../model/WorkbenchTerminalsLeftRequests';
 import type { WorkbenchClientUpdate } from '../types/workbench-client-update';
 import type { WorkbenchAgentNavigationInput } from '../model/project-workbench-agent-overview';
 import {
@@ -417,8 +412,6 @@ export interface WorkbenchView {
 	readonly update: WorkbenchClientUpdateView | undefined;
 	/** The question an Update asks before a Terminal Host replacement restarts every terminal. */
 	readonly hostReplacement: WorkbenchHostReplacementView | null;
-	/** The terminals left on older Terminal Hosts, which the status line names, and their restart. */
-	readonly terminalsLeft: WorkbenchTerminalsLeftView;
 	readonly settingsShortcutId: string;
 	readonly settingsShortcutLabel: string | undefined;
 	readonly sidebarFocusRequest: number;
@@ -520,8 +513,6 @@ interface UseWorkbenchOptions {
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
 	readonly terminalSurfaceAvailable: boolean;
-	/** Asks from surfaces beside the Workbench to restart the terminals left on older Hosts. */
-	readonly terminalsLeftRequests?: WorkbenchTerminalsLeftRequests | undefined;
 }
 
 export function useWorkbench({
@@ -549,7 +540,6 @@ export function useWorkbench({
 	storage,
 	suppressClientUpdateFailureNotice = false,
 	terminalSurfaceAvailable,
-	terminalsLeftRequests,
 }: UseWorkbenchOptions): WorkbenchView {
 	const intl = useOrchbeeIntl();
 	const visibleShortcutLabel = (label: string | null): string | undefined =>
@@ -975,13 +965,6 @@ export function useWorkbench({
 		suppressFailureNotice: suppressClientUpdateFailureNotice,
 	});
 	const hostReplacement = useWorkbenchHostReplacement(clientUpdate);
-	const terminalsLeft = useWorkbenchTerminalsLeft({
-		authority,
-		clientUpdate,
-		projectWorkspaceRuntime,
-		reportFailed: authorityNotice.reportTerminalsRestartFailed,
-		requests: terminalsLeftRequests,
-	});
 	const startAgent = useMemoizedFn((input: WorkbenchAgentStartInput) => {
 		// No stacked dialogs: New Worktree… closes Start Agent and its form opens in its place.
 		agentDialogs.endStart(input.place === 'new-worktree');
@@ -1754,7 +1737,6 @@ export function useWorkbench({
 		shortcuts: onShortcuts === undefined ? undefined : openShortcuts,
 		update,
 		hostReplacement,
-		terminalsLeft,
 		settingsShortcutId: WORKBENCH_SHORTCUTS.settings.id,
 		settingsShortcutLabel: visibleShortcutLabel(
 			formatWorkbenchShortcut('settings', shortcutPlatform, shortcutBindings),

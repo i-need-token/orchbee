@@ -2,7 +2,9 @@
 //! saved machines in bands, usable ones with room first, then usable ones low on something, ones
 //! that need a login, and ones that cannot take a Workspace now; inside a band by name in natural
 //! order. Its order is taken once, when it opens. Each level changes its machine within the
-//! Session, and a terminal's change asks before it restarts a terminal that runs a program.
+//! Session, and a terminal's change asks before it restarts a terminal that runs a program. The
+//! terminals the Session's moves left on older Terminal Hosts restart through the same change, from
+//! the list the Client hands the machine picker.
 //! Drawing-free: the action menu lays the rows out, the Client runs a change, and `localization`
 //! words both. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 
@@ -185,8 +187,7 @@ pub fn level_rows(
     rows
 }
 
-/// What a terminal's change asks before it restarts a terminal that runs a program, and what
-/// Restart terminals… asks before the terminals left on older Terminal Hosts restart here.
+/// What a terminal's change asks before it restarts a terminal that runs a program.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Question {
     /// Where it goes: that machine's name, empty for this computer.
@@ -201,21 +202,61 @@ pub enum Stops {
     Busy { count: usize, names: Vec<Name> },
     /// What runs in them could not be read.
     Unread,
-    /// Restart terminals…: the terminals the Session's moves left on older Terminal Hosts, by the
-    /// names the Workbench shows, in its order, each restarting in its folder on `version`, the
-    /// Session's; whatever runs in them ends.
-    Left {
-        names: Vec<LeftName>,
-        version: String,
-    },
 }
 
-/// How Restart terminals… names one terminal: by its Tab's label, then, where that Tab shows more
-/// than this one terminal, by the name its Panel shows for it.
+/// The terminals the Session's moves left on older Terminal Hosts, as the Client hands them to the
+/// machine picker's list while it shows: in the sidebar's order, by the names the sidebar shows.
+/// Only a person's choice in the list restarts one.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct LeftName {
-    pub tab: String,
-    pub terminal: Option<String>,
+pub struct LeftList {
+    pub rows: Vec<LeftRow>,
+}
+
+/// One terminal left on an older Terminal Host.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LeftRow {
+    /// The terminal as the Workbench binds it; a restarted terminal has another.
+    pub terminal: orchbee_workbench_protocol::TerminalId,
+    /// The name the sidebar shows for it: an Agent's title, else its Agent; else the terminal's
+    /// own name.
+    pub name: String,
+    /// The name of its Workspace.
+    pub workspace: String,
+    /// The Agent it runs, as the sidebar shows it; `None` for a terminal that runs none.
+    pub agent: Option<LeftAgent>,
+    pub restart: LeftRestart,
+}
+
+/// The Agent a left terminal runs: its name and state, worded and marked as the sidebar does.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LeftAgent {
+    pub name: String,
+    pub state: orchbee_workbench_protocol::MetadataState,
+    pub state_label: String,
+}
+
+/// Where a left terminal's restart stands.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LeftRestart {
+    /// None was asked for.
+    Idle,
+    /// It restarts now or waits its turn.
+    Restarting,
+    /// The last restart did not restart it; it keeps running on its older Host.
+    Failed,
+}
+
+/// What a person chose in the list of the terminals left.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum LeftIntent {
+    /// Close the list and show that terminal, as its sidebar row does.
+    GoTo(orchbee_workbench_protocol::TerminalId),
+    /// Restart that terminal now, after any restart already asked for, without asking again.
+    Restart(orchbee_workbench_protocol::TerminalId),
+    /// Restart every terminal the list shows that is not restarting yet, one at a time.
+    RestartAll,
+    /// Close the list; restarts already asked for go on.
+    Close,
 }
 
 /// How a terminal that may run a program is named, as `workspace set-machine` names it.

@@ -63,6 +63,7 @@ pub fn synchronize_viewport<B: Backend + ResizableBackend>(
             view.machines.login_undrawn();
             view.machines.waiting_undrawn();
             view.machines.move_undrawn();
+            view.machines.left_terminals_undrawn();
         }
         terminal_input.observe_terminal(TerminalObservation::DisplayInvalidated);
         terminal.backend_mut().set_window_dimensions(next);

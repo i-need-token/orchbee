@@ -84,11 +84,6 @@ export interface WorkbenchAuthorityNoticeView {
 	/** A change the Session switcher asked for did not finish; it stays until a press. */
 	readonly reportSessionSwitcherFailure: (failure: WorkbenchSessionSwitcherNotice) => void;
 	/**
-	 * Some of the terminals left on an older Host that the person restarted did not restart: `count`
-	 * of them keep running on Orchbee `version`; it stays until a press.
-	 */
-	readonly reportTerminalsRestartFailed: (count: number, version: string) => void;
-	/**
 	 * The window could not open the newer version it switches to: Update tries again, or, once a
 	 * confirmed Host replacement stopped the Session (`sessionStopped`), Reconnect starts it again.
 	 */
@@ -600,13 +595,6 @@ export function useWorkbenchAuthorityNotice(
 			values: { count: pending },
 		});
 	});
-	const reportTerminalsRestartFailed = useMemoizedFn((count: number, version: string) => {
-		setNotice({
-			descriptor: workbenchMessages.updateTerminalsLeftFailed,
-			lifetime: 'until-press',
-			values: { count, version },
-		});
-	});
 	const reportSessionUpdate = useMemoizedFn((offer: WorkbenchSessionUpdateOffer | null) => {
 		if (offer === null) {
 			setNotice((current) => (isSessionUpdateNotice(current) ? null : current));
@@ -714,7 +702,6 @@ export function useWorkbenchAuthorityNotice(
 		reportDuplicationStopped,
 		reportSessionSwitcherFailure,
 		reportSessionUpdate,
-		reportTerminalsRestartFailed,
 		reportUpdateFailed,
 		reportUpdateHostReplacementWithdrawn,
 		reportUpdateInstall,

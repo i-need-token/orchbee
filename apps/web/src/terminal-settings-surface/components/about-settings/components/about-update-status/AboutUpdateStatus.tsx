@@ -67,6 +67,7 @@ const NO_INSTALLATION: TerminalSettingsUpdateCheckStatus = {
 };
 const readNoInstallation = (): TerminalSettingsUpdateCheckStatus => NO_INSTALLATION;
 const readNoOffer = (): null => null;
+const readNoTerminalsLeft = (): null => null;
 const subscribeToNothing = (): (() => void) => () => undefined;
 
 /**
@@ -75,16 +76,21 @@ const subscribeToNothing = (): (() => void) => () => undefined;
  * runs; while the install Update asked for runs, Update is disabled and says so. While a run is
  * under way, Check for updates is disabled and reads its stage: checking, the version and
  * percentage it downloads, or installing. Terminals left on an older Host keep Check for updates
- * and add Restart terminals…, which asks the Workbench's question, with the notice as the
- * description while no check result shows. The card's remaining rows follow Updates.
+ * and add Show terminals, which opens the Workbench's list of them, with the Workbench's notice as
+ * the description while no check result shows. The card's remaining rows follow Updates.
  */
 export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const { check, offer: offerSource } = about;
+	const { check, offer: offerSource, terminalsLeft } = about;
 	const offer = React.useSyncExternalStore(
 		offerSource?.subscribe ?? subscribeToNothing,
 		offerSource?.getSnapshot ?? readNoOffer,
 		offerSource?.getSnapshot ?? readNoOffer,
+	);
+	const terminalsLeftNotice = React.useSyncExternalStore(
+		terminalsLeft?.subscribe ?? subscribeToNothing,
+		terminalsLeft?.getSnapshot ?? readNoTerminalsLeft,
+		terminalsLeft?.getSnapshot ?? readNoTerminalsLeft,
 	);
 	const status = React.useSyncExternalStore(
 		check?.subscribe ?? subscribeToNothing,
@@ -126,7 +132,6 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 	const failureMessage = events.failure ?? workbenchMessages.updateUnavailable;
 
 	const updatesLabel = intl.formatMessage(terminalSettingsMessages.pageAboutUpdatesLabel);
-	const left = offer?.kind === 'terminals-left' ? offer : null;
 	const updateOffer = offer?.kind === 'terminals-left' ? null : offer;
 	let description: string;
 	let tone: 'danger' | 'positive' | undefined;
@@ -152,25 +157,19 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 	} else {
 		tone = statusTone(status);
 		description =
-			left !== null && tone === undefined
-				? intl.formatMessage(workbenchMessages.updateTerminalsLeftNotice, {
-						count: left.terminalIds.length,
-						version: left.hostVersion,
-					})
+			terminalsLeftNotice !== null && tone === undefined
+				? terminalsLeftNotice.message
 				: intl.formatMessage(updatesDescription(status));
 		const running =
 			status.kind === 'checking' || status.kind === 'downloading' || status.kind === 'installing';
 		const installerOffered = status.kind === 'failed' || isSessionUnavailable(status);
 		control = (
 			<div className={styles['actions']}>
-				{left === null || about.restartTerminalsLeft === undefined ? null : (
-					<Button
-						data-about-restart-terminals
-						size='sm'
-						type='button'
-						onClick={about.restartTerminalsLeft}
-					>
-						{intl.formatMessage(workbenchMessages.updateTerminalsLeftAction)}
+				{terminalsLeftNotice === null || terminalsLeft === undefined ? null : (
+					<Button data-about-show-terminals size='sm' type='button' onClick={terminalsLeft.show}>
+						{intl.formatMessage(workbenchMessages.updateTerminalsLeftAction, {
+							count: terminalsLeftNotice.count,
+						})}
 					</Button>
 				)}
 				{installerOffered && about.downloadInstaller !== undefined ? (

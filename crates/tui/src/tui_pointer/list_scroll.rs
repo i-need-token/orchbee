@@ -116,6 +116,10 @@ impl PointerState {
                 .machines
                 .scroll_drawn_picker(target, pending.up, lines)
                 .map(Target::MachinePicker),
+            Target::LeftTerminals { token, top } => view
+                .machines
+                .scroll_left_terminals(*token, *top, pending.up, lines.div_ceil(2))
+                .map(|top| Target::LeftTerminals { token: *token, top }),
             Target::TabList { .. } => map.tab_list_paint().and_then(|paint| {
                 let state = view.tab_list_mut()?;
                 state

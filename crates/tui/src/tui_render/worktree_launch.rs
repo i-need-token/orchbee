@@ -527,6 +527,7 @@ fn render_checkouts<'a>(
             DialogRow::Blank,
             DialogRow::List {
                 len: count.saturating_mul(2),
+                width: 0,
             },
         ],
         footer: DialogFooter::Hints(&hints),

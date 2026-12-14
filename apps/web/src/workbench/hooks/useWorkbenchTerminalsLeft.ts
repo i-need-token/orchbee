@@ -2,32 +2,51 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
+import {
+	collectWorkbenchTerminalDestinations,
+	type WorkbenchAgentDestination,
+	type WorkbenchAgentNavigationInput,
+} from '../model/project-workbench-agent-overview';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
-import type { WorkbenchTerminalsLeftRequests } from '../model/WorkbenchTerminalsLeftRequests';
+import type { WorkbenchTerminalsLeftChannel } from '../model/WorkbenchTerminalsLeftChannel';
+import type { WorkbenchWorkspaceAgentRowView } from '../types/workbench-agent-overview';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchClientUpdate } from '../types/workbench-client-update';
-import {
-	locateWorkbenchTerminal,
-	type WorkbenchTerminalLocation,
-} from '../utils/locateWorkbenchTerminal';
 import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus-target';
-import type { WorkbenchConfirmationTerminal } from '../components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 
-/** The question before the terminals left on older Hosts restart. */
-interface WorkbenchTerminalsLeftConfirmationView {
-	readonly cancel: () => void;
-	readonly cancelLabel: string;
-	readonly confirm: () => void;
-	readonly confirmLabel: string;
-	readonly description: string;
-	readonly terminals: readonly WorkbenchConfirmationTerminal[];
-	readonly title: string;
+/** One terminal left on an older Terminal Host, as the list shows it. */
+export interface WorkbenchTerminalLeftRow {
+	/** Its Agent as its sidebar row shows it; null for a terminal that runs none. */
+	readonly agent: WorkbenchWorkspaceAgentRowView | null;
+	/** Closes the list and shows the terminal, as its sidebar row does. */
+	readonly goTo: () => void;
+	readonly key: string;
+	/** The name its sidebar row shows. */
+	readonly name: string;
+	/** Restarts it now, after any restart already asked for; null while it restarts. */
+	readonly restart: (() => void) | null;
+	/** Restarting, or waiting its turn to; failed once a restart did not restart it; else null. */
+	readonly state: 'failed' | 'restarting' | null;
+	readonly workspaceName: string;
+}
+
+/** The list of the terminals left, which only a person's choice restarts. */
+export interface WorkbenchTerminalsLeftList {
+	readonly close: () => void;
+	/** Where the keys go once the list closed: nowhere for Go to, which hands them to its terminal. */
+	readonly finalFocus: () => boolean | HTMLElement;
+	/** Shows the terminal Go to closed the list for, once it has closed. */
+	readonly onClosed: () => void;
+	readonly open: boolean;
+	/** Restarts every row not restarting yet, one at a time; null while every row restarts. */
+	readonly restartAll: (() => void) | null;
+	readonly rows: readonly WorkbenchTerminalLeftRow[];
 }
 
 export interface WorkbenchTerminalsLeftView {
-	readonly confirmation: WorkbenchTerminalsLeftConfirmationView | null;
-	/** What the status line says while terminals are left, with the action that asks; null for none. */
-	readonly offer: {
+	readonly list: WorkbenchTerminalsLeftList;
+	/** What the status line says while a terminal is left and not restarting, and its button. */
+	readonly notice: {
 		readonly actionLabel: string;
 		readonly message: string;
 		readonly open: () => void;
@@ -35,39 +54,47 @@ export interface WorkbenchTerminalsLeftView {
 }
 
 interface UseWorkbenchTerminalsLeftOptions {
-	/** The authority as the host gave it: the restart says its own failure, once for every terminal. */
+	/** The sidebar's Agent rows by Presentation, whose names and states the rows show. */
+	readonly agentRows: ReadonlyMap<string, WorkbenchWorkspaceAgentRowView>;
+	/** The authority as the host gave it: a restart says its own failure on its row. */
 	readonly authority: WorkbenchAuthority;
+	/** The surfaces beside the Workbench, as About › Updates, that show its notice and open its list. */
+	readonly channel?: WorkbenchTerminalsLeftChannel | undefined;
 	readonly clientUpdate: WorkbenchClientUpdate | undefined;
+	/** Goes to a terminal as its sidebar row does. */
+	readonly navigate: (input: WorkbenchAgentNavigationInput) => void;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
-	/** Says that `count` terminals did not restart and keep running on Orchbee `version`. */
-	readonly reportFailed: (count: number, version: string) => void;
-	/** Asks from surfaces beside the Workbench, as About › Updates does. */
-	readonly requests?: WorkbenchTerminalsLeftRequests | undefined;
 }
 
-interface Asking {
-	readonly hostVersion: string;
-	readonly targets: readonly WorkbenchTerminalLocation[];
-	readonly version: string;
+/** A restart asked for: running or waiting its turn, done, or failed. */
+type RestartState = 'failed' | 'restarted' | 'restarting';
+
+interface LeftTerminal {
+	readonly destination: WorkbenchAgentDestination;
+	readonly state: RestartState | undefined;
+	readonly terminalId: string;
 }
 
 const NO_OFFER = (): null => null;
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
+const NO_RESTARTS: ReadonlyMap<string, RestartState> = new Map();
 
 /**
  * The terminals a Session that runs this Client's version left on older Terminal Hosts, as the host
- * names them: the status line says how many run on which version, and Restart terminals… asks, listing
- * them by the names the Workbench shows, before each starts again in its folder on this version
- * through the terminal's own Change machine to this computer, one at a time. Cancel only closes the
- * question; nothing asks again by itself, and a question whose terminals are no longer left closes.
- * Terminals that did not restart are said once, and the host reads what is left again.
+ * names them, in the sidebar's order and by its names. The status line names the first of them and
+ * how many more, and its button opens the list; nothing restarts until the person chooses Restart on
+ * a row or Restart all, which restart through the terminal's own Change machine to this computer,
+ * one at a time and without asking again. A failure stays on its row, and a restarted terminal
+ * leaves the list, which closes once none is left. Closing the list stops no restart, and the
+ * terminals not restarted are named again.
  */
 export function useWorkbenchTerminalsLeft({
+	agentRows,
 	authority,
+	channel,
 	clientUpdate,
+	navigate,
 	projectWorkspaceRuntime,
-	reportFailed,
-	requests,
 }: UseWorkbenchTerminalsLeftOptions): WorkbenchTerminalsLeftView {
 	const intl = useOrchbeeIntl();
 	const offer = React.useSyncExternalStore(
@@ -76,95 +103,197 @@ export function useWorkbenchTerminalsLeft({
 		clientUpdate?.getSnapshot ?? NO_OFFER,
 	);
 	const left = offer?.kind === 'terminals-left' ? offer : null;
-	const [asking, setAsking] = React.useState<Asking | null>(null);
-	const [restarting, setRestarting] = React.useState(false);
-	if (asking !== null && left === null) setAsking(null);
 	const terminalPresentation = authority.terminalPresentation;
-	const open = useMemoizedFn(() => {
-		if (left === null || restarting || terminalPresentation === undefined) return;
-		const targets = left.terminalIds.flatMap((terminalId) => {
+	// While terminals are left, a terminal that restarted, moved or closed changes the rows.
+	const readTopology = (): string | null =>
+		left === null ? null : projectWorkspaceRuntime.getTerminalTopologyRevision();
+	React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeTerminalTopology,
+		readTopology,
+		readTopology,
+	);
+	const [restarts, setRestarts] = React.useState(NO_RESTARTS);
+	const [listOpen, setListOpen] = React.useState(false);
+	const queueReference = React.useRef<string[]>([]);
+	const drainingReference = React.useRef(false);
+	const openerReference = React.useRef<Element | null>(null);
+	const goingToReference = React.useRef<WorkbenchAgentDestination | null>(null);
+
+	const terminals: LeftTerminal[] = [];
+	if (left !== null && terminalPresentation !== undefined) {
+		const byPresentation = new Map<string, string>();
+		for (const terminalId of left.terminalIds) {
 			const presentationId = terminalPresentation(terminalId);
-			const location =
-				presentationId === null
-					? null
-					: locateWorkbenchTerminal(projectWorkspaceRuntime, presentationId);
-			return location === null ? [] : [location];
-		});
-		if (targets.length === 0) return;
-		setAsking({ hostVersion: left.hostVersion, targets, version: left.version });
-	});
-	React.useEffect(() => requests?.subscribe(open), [open, requests]);
-	// The status line's action left with the question; the keys go back to the terminal.
-	React.useEffect(() => {
-		if (!restarting) return;
-		const active = document.activeElement;
-		if (active === null || active === document.body) {
-			findActiveTerminalFocusTarget(projectWorkspaceRuntime)?.focus();
+			if (presentationId !== null) byPresentation.set(presentationId, terminalId);
 		}
-	}, [projectWorkspaceRuntime, restarting]);
-	const restart = useMemoizedFn(async ({ hostVersion, targets }: Asking) => {
-		setAsking(null);
-		setRestarting(true);
-		const context = { markCommitted: () => undefined, signal: new AbortController().signal };
-		let failed = 0;
+		if (byPresentation.size > 0) {
+			for (const destination of collectWorkbenchTerminalDestinations(projectWorkspaceRuntime)) {
+				const terminalId = byPresentation.get(destination.presentationId);
+				if (terminalId === undefined) continue;
+				const state = restarts.get(terminalId);
+				if (state !== 'restarted') terminals.push({ destination, state, terminalId });
+			}
+		}
+	}
+	if (listOpen && terminals.length === 0) setListOpen(false);
+
+	const setRestart = (terminalIds: readonly string[], state: RestartState): void =>
+		setRestarts((current) => {
+			const next = new Map(current);
+			for (const terminalId of terminalIds) next.set(terminalId, state);
+			return next;
+		});
+	// One restart, where the Workbench shows the terminal by the time its turn comes.
+	const restartNow = useMemoizedFn(async (terminalId: string): Promise<void> => {
+		const presentationId = authority.terminalPresentation?.(terminalId) ?? null;
+		const destination =
+			presentationId === null
+				? undefined
+				: collectWorkbenchTerminalDestinations(projectWorkspaceRuntime).find(
+						(candidate) => candidate.presentationId === presentationId,
+					);
+		if (destination === undefined) {
+			setRestart([terminalId], 'restarted');
+			return;
+		}
+		let restarted = false;
 		try {
-			for (const target of targets) {
-				const result = await authority
-					.change(context, {
-						level: {
-							kind: 'terminal',
-							panelId: target.panelId,
-							...(target.presentationId === undefined
-								? {}
-								: { presentationId: target.presentationId }),
-							tabId: target.tabId,
-							terminalContextId: target.terminalContextId,
-						},
-						machine: 'local',
-						type: 'machine-set',
-						whenIdle: false,
-					})
-					.catch(() => null);
-				if (result?.kind !== 'completed' && result?.kind !== 'unchanged') failed += 1;
+			const result = await authority.change(
+				{ markCommitted: () => undefined, signal: new AbortController().signal },
+				{
+					level: {
+						kind: 'terminal',
+						panelId: destination.panelId,
+						...(destination.terminalPosition.kind === 'primary'
+							? {}
+							: { presentationId: destination.presentationId }),
+						tabId: destination.tabId,
+						terminalContextId: destination.terminalContextId,
+					},
+					machine: 'local',
+					type: 'machine-set',
+					whenIdle: false,
+				},
+			);
+			restarted = result.kind === 'completed' || result.kind === 'unchanged';
+		} catch {
+			restarted = false;
+		}
+		setRestart([terminalId], restarted ? 'restarted' : 'failed');
+		clientUpdate?.refresh?.();
+	});
+	const drain = useMemoizedFn(async (): Promise<void> => {
+		if (drainingReference.current) return;
+		drainingReference.current = true;
+		try {
+			for (
+				let terminalId = queueReference.current.shift();
+				terminalId !== undefined;
+				terminalId = queueReference.current.shift()
+			) {
+				await restartNow(terminalId);
 			}
 		} finally {
-			setRestarting(false);
-			clientUpdate?.refresh?.();
+			drainingReference.current = false;
 		}
-		if (failed > 0) reportFailed(failed, hostVersion);
 	});
-	const confirmation: WorkbenchTerminalsLeftConfirmationView | null =
-		asking === null
+	const restart = useMemoizedFn((terminalIds: readonly string[]): void => {
+		const asked = terminalIds.filter(
+			(terminalId) =>
+				restarts.get(terminalId) !== 'restarting' && !queueReference.current.includes(terminalId),
+		);
+		if (asked.length === 0) return;
+		queueReference.current.push(...asked);
+		setRestart(asked, 'restarting');
+		void drain();
+	});
+	const open = useMemoizedFn((): void => {
+		if (terminals.length === 0) return;
+		goingToReference.current = null;
+		openerReference.current = document.activeElement;
+		setListOpen(true);
+	});
+	React.useEffect(() => channel?.subscribeShow(open), [channel, open]);
+	const close = useMemoizedFn((): void => setListOpen(false));
+	const goTo = useMemoizedFn((destination: WorkbenchAgentDestination): void => {
+		goingToReference.current = destination;
+		setListOpen(false);
+	});
+	// The terminal takes the keys only once the modal list no longer holds them.
+	const onClosed = useMemoizedFn((): void => {
+		const destination = goingToReference.current;
+		goingToReference.current = null;
+		if (destination === null) return;
+		navigate({
+			presentationId: destination.presentationId,
+			terminal: true,
+			workspaceId: destination.workspaceId,
+		});
+	});
+	const finalFocus = useMemoizedFn((): boolean | HTMLElement => {
+		if (goingToReference.current !== null) return false;
+		const opener = openerReference.current;
+		if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) {
+			return opener;
+		}
+		return findActiveTerminalFocusTarget(projectWorkspaceRuntime) ?? true;
+	});
+
+	const rows = terminals.map(({ destination, state, terminalId }): WorkbenchTerminalLeftRow => {
+		const agent = agentRows.get(destination.presentationId) ?? null;
+		return {
+			agent,
+			goTo: () => goTo(destination),
+			key: terminalId,
+			name: terminalName(agent, destination),
+			restart: state === 'restarting' ? null : () => restart([terminalId]),
+			state: state === 'restarting' || state === 'failed' ? state : null,
+			workspaceName: destination.workspaceName,
+		};
+	});
+	const startable = rows.filter((row) => row.state !== 'restarting');
+	const startableIds = startable.map((row) => row.key);
+	const [first] = startable;
+	const message =
+		first === undefined
 			? null
-			: {
-					cancel: () => setAsking(null),
-					cancelLabel: intl.formatMessage(workbenchMessages.panelCancel),
-					confirm: () => void restart(asking),
-					confirmLabel: intl.formatMessage(workbenchMessages.updateTerminalsLeftConfirm),
-					description: intl.formatMessage(workbenchMessages.updateTerminalsLeftDescription, {
-						activeVersion: asking.version,
-					}),
-					terminals: asking.targets.map((target) => ({
-						key: `${target.terminalContextId}:${target.tabId}:${target.panelId}:${target.presentationId ?? ''}`,
-						title: target.title,
-						workspaceName: target.workspaceName,
-					})),
-					title: intl.formatMessage(workbenchMessages.updateTerminalsLeftTitle, {
-						count: asking.targets.length,
-					}),
-				};
+			: intl.formatMessage(workbenchMessages.updateTerminalsLeftNotice, {
+					count: startable.length,
+					title: first.name,
+					workspace: first.workspaceName,
+				});
+	const count = startable.length;
+	React.useEffect(() => {
+		channel?.publish(message === null ? null : { count, message });
+	}, [channel, count, message]);
+	React.useEffect(() => () => channel?.publish(null), [channel]);
 	return {
-		confirmation,
-		offer:
-			left === null || restarting || terminalPresentation === undefined
+		list: {
+			close,
+			finalFocus,
+			onClosed,
+			open: listOpen,
+			restartAll: startable.length === 0 ? null : () => restart(startableIds),
+			rows,
+		},
+		notice:
+			message === null
 				? null
 				: {
-						actionLabel: intl.formatMessage(workbenchMessages.updateTerminalsLeftAction),
-						message: intl.formatMessage(workbenchMessages.updateTerminalsLeftNotice, {
-							count: left.terminalIds.length,
-							version: left.hostVersion,
+						actionLabel: intl.formatMessage(workbenchMessages.updateTerminalsLeftAction, {
+							count: startable.length,
 						}),
+						message,
 						open,
 					},
 	};
+}
+
+/** The name the terminal's sidebar row shows: an Agent's title, else the Agent; else the terminal's. */
+function terminalName(
+	agent: WorkbenchWorkspaceAgentRowView | null,
+	destination: WorkbenchAgentDestination,
+): string {
+	if (agent === null) return destination.terminalTitle;
+	return agent.titleLabel === '' ? agent.agentLabel : agent.titleLabel;
 }

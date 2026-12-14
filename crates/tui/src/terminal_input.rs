@@ -99,6 +99,7 @@ impl ClientView {
             || self.machines.login_shown()
             || self.machines.move_shown()
             || self.machines.refusal_shown()
+            || self.machines.left_terminals_shown()
             || self.overlay().is_some()
             || self.prefix_active()
             || self.surface_owns_input()

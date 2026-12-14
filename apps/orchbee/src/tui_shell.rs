@@ -1072,6 +1072,12 @@ trait TerminalSurface: crate::workbench_client::ShellSurface {
     fn take_machine_refusal(&mut self) -> Option<crate::machine_refusal::Refusal> {
         None
     }
+    /// The rows of the list of the terminals left on older Hosts while a person has it open.
+    fn left_terminals_list(&mut self) -> Option<crate::machine_change::LeftList> {
+        None
+    }
+    /// What the person chose in that list.
+    fn answer_left_terminals(&mut self, _intent: crate::machine_change::LeftIntent) {}
 }
 impl TerminalSurface for UnavailableTerminalInputPort {}
 impl TerminalSurface for crate::workbench_client::WorkbenchClient {
@@ -1197,6 +1203,12 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
     }
     fn take_machine_refusal(&mut self) -> Option<crate::machine_refusal::Refusal> {
         crate::workbench_client::WorkbenchClient::take_machine_refusal(self)
+    }
+    fn left_terminals_list(&mut self) -> Option<crate::machine_change::LeftList> {
+        crate::workbench_client::WorkbenchClient::left_terminals_list(self)
+    }
+    fn answer_left_terminals(&mut self, intent: crate::machine_change::LeftIntent) {
+        crate::workbench_client::WorkbenchClient::answer_left_terminals(self, intent);
     }
 }
 

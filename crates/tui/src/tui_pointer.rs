@@ -2222,6 +2222,7 @@ impl PointerState {
                 | HitTarget::Sessions { .. }
                 | HitTarget::HostReplacement { .. }
                 | HitTarget::MachineRefusal { .. }
+                | HitTarget::LeftTerminals { .. }
                 | HitTarget::TabClose { .. }
                 | HitTarget::PanelClose { .. }
                 | HitTarget::Rename { .. }

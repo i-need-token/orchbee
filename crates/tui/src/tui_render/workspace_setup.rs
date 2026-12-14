@@ -371,7 +371,10 @@ fn render_projects<'a>(
         rows.push(DialogRow::Blank);
     }
     let list = rows.len();
-    rows.push(DialogRow::List { len: count });
+    rows.push(DialogRow::List {
+        len: count,
+        width: 0,
+    });
     let dialog = Dialog {
         title: locale.setup_title(picker.stage),
         class: DialogClass::Medium,
@@ -519,6 +522,7 @@ fn render_quick(
         rows.push(DialogRow::Heading(locale.quick_workspace_recent().into()));
         rows.push(DialogRow::List {
             len: count.min(RECENT_ROWS),
+            width: 0,
         });
     }
     let escape = modal_key_label(theme, &Binding::new(KeyCode::Esc, Modifiers::NONE));

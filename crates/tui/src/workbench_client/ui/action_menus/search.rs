@@ -20,6 +20,13 @@ pub(in crate::workbench_client::ui) struct SearchSources {
     chosen: Option<SidebarTarget>,
 }
 
+impl SearchSources {
+    /// The sidebar's Agents and Workspaces in its order, as composition last handed them over.
+    pub(in crate::workbench_client::ui) const fn places(&self) -> &SearchPlaces {
+        &self.places
+    }
+}
+
 impl WorkbenchClientUi {
     /// Opens Search on `filter`. While Search is open, its key shows `filter` and keeps the text,
     /// or closes Search if it already shows `filter`.

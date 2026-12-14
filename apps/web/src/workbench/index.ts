@@ -24,7 +24,7 @@ export type {
 	WorkbenchUpdateWait,
 } from './types/workbench-client-update';
 export { WorkbenchUpdateCheckModel } from './model/WorkbenchUpdateCheckModel';
-export { WorkbenchTerminalsLeftRequests } from './model/WorkbenchTerminalsLeftRequests';
+export { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLeftChannel';
 export { invokeWorkbenchClientUpdate } from './actions/invokeWorkbenchClientUpdate';
 export type { WorkbenchEnvironmentMarker } from './types/workbench-environment-marker';
 export type {

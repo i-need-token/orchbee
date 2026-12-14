@@ -205,6 +205,26 @@ export function collectWorkbenchPanelIds(
 	return panelIds;
 }
 
+/**
+ * Every terminal in the order the sidebar lists it: Projects in their order, each with its
+ * Workspaces, then the Workspaces of no Project; within each, by Tab and Panel, a Panel's main
+ * terminal before its children.
+ */
+export function collectWorkbenchTerminalDestinations(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+): WorkbenchAgentDestination[] {
+	const { projects, workspaces } = runtime.getSnapshot();
+	const rank = new Map(projects.map((project, index) => [project.id, index] as const));
+	const rankOf = (workspace: WorkbenchWorkspace): number =>
+		workspace.projectId === null
+			? projects.length
+			: (rank.get(workspace.projectId) ?? projects.length + 1);
+	return workspaces
+		.map((workspace, index) => ({ index, rank: rankOf(workspace), workspace }))
+		.sort((left, right) => left.rank - right.rank || left.index - right.index)
+		.flatMap(({ workspace }) => collectWorkspaceDestinations(runtime, workspace));
+}
+
 /** Where a Presentation sits, in whichever Workspace holds it. */
 export function findWorkbenchAgentDestination(
 	runtime: WorkbenchProjectWorkspaceRuntime,

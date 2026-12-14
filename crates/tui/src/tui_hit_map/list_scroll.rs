@@ -10,6 +10,12 @@ pub enum Target {
     Menu(crate::action_menu::MenuToken),
     Navigator(crate::client_view::navigator::Row),
     MachinePicker(crate::machine_picker::DrawnPickerList),
+    /// The list of the terminals left on older Terminal Hosts painted with `token`, by the first
+    /// row it showed.
+    LeftTerminals {
+        token: u64,
+        top: usize,
+    },
     /// The Tab list, by the first row it painted.
     TabList {
         first: usize,

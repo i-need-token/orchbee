@@ -183,7 +183,7 @@ impl NativeClientHost {
         let version = updater.offered().map(str::to_owned);
         let about = native.observe_about(version.as_deref(), updater.check());
         let offered = native.observe_update(version.as_deref());
-        // Terminals the moves left on older Hosts are offered a restart, one at a time.
+        // Terminals the moves left on older Hosts are named in a notice that opens their list.
         let left = updater
             .take_left_terminals()
             .is_some_and(|left| native.report_left_terminals(left));

@@ -357,15 +357,19 @@ two seconds for three minutes and then every fifteen seconds, for at most twelve
 Once it is `stopped` or `settled` with product terminals listed in `left`, the port names them as
 `terminals-left`, with their terminal identities and `hostVersion`, the oldest such Host's version,
 and offers no Update: neither a press nor anything else restarts the Session for them, since its
-new Worker would fail on them the same way. The page's status line says how many terminals still
-run on that version and that they keep running, with Restart terminals…, which About › Updates
-offers too beside Check for updates. It asks first, listing the terminals by the names the
-Workbench shows; the confirmed restart changes each one's machine to this computer, the same
-`panel.set-machine` the machine picker sends, which starts it again in its folder on the current
-Terminal Host and ends what ran in it. Terminals that did not restart are said once, and the page
-asks Main to read the moves again. Cancel only closes the question; nothing asks again by itself.
-Moves that run again, or a Session that lists none left, withdraw the notice, and another
-document's connect keeps it until its own read says so. The diagnostic log records the terminals
+new Worker would fail on them the same way. The page's status line names the first of them in the
+sidebar's order, by the name its sidebar row shows, with its Workspace, and counts the rest, with
+Show terminals, which About › Updates offers too beside Check for updates. It opens their list: each
+terminal by that name and its Workspace, with its Agent and state as the sidebar shows them, Go to,
+which closes the list and shows the terminal, focused, and Restart, then Restart all and Close.
+Restart asks nothing more: it changes the terminal's machine to this computer, the same
+`panel.set-machine` the machine picker sends, without waiting for it to be idle, which starts it
+again in its folder on the current Terminal Host and ends what ran in it. Restarts run one at a
+time; a restarting row says so until its terminal leaves the list, a restart that fails says so on
+its row only, and after each one the page asks Main to read the moves again. Closing the list stops
+no restart, and the status line names the terminals still left; once none is left, the list closes
+and the notice goes. Moves that run again, or a Session that lists none left, withdraw the notice,
+and another document's connect keeps it until its own read says so. The diagnostic log records the terminals
 left as `session-terminals-left` with their count.
 
 A window switch never asks about terminals that could not move: the newer version's restart reads

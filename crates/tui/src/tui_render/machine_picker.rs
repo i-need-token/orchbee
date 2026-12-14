@@ -313,6 +313,14 @@ impl Picker {
             }
             return;
         }
+        // The list of the terminals left on older Hosts, while nothing above asks.
+        if let Some(shown) = self.left_terminals() {
+            let drawn = (ViewportTier::from_area(frame.area()) != ViewportTier::TooSmall)
+                .then(|| super::left_terminals::render(frame, shown, locale, theme, hits))
+                .flatten();
+            self.set_left_terminals_drawn(drawn);
+            return;
+        }
         let Some(source) = self.picker_source() else {
             return;
         };

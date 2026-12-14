@@ -13,6 +13,7 @@ use std::{num::NonZeroU64, sync::Arc};
 mod agents;
 mod forget;
 mod host_replacement;
+mod left_terminals;
 mod login;
 mod login_notice;
 mod manage;
@@ -29,6 +30,8 @@ pub use crate::localization::ManageProblem;
 pub use crate::localization::MenuItem;
 use agents::Navigation;
 pub(crate) use host_replacement::HostReplacementQuestion;
+pub use left_terminals::LeftControl;
+pub(crate) use left_terminals::{LeftTerminalsList, restart_all_enabled};
 pub(crate) use login::{LoginControl, LoginOverlay};
 pub(crate) use login_notice::LoginNotice;
 pub(crate) use manage::{AddForm, Check, MENU_KEY, Page, SWATCH_COLUMNS};
@@ -319,6 +322,8 @@ pub struct Picker {
     host_replacement: host_replacement::HostReplacement,
     /// The notice of a task refused because a person disconnected the machine it needs.
     refusals: refusal::Refusals,
+    /// The list of the terminals the Session's moves left on older Terminal Hosts.
+    left_terminals: left_terminals::LeftTerminals,
     /// The card over the terminals of a machine that is not connected.
     /// The machines that need a login and were seen on Settings › Machines since they began to.
     login_seen: Vec<Choice>,
@@ -386,6 +391,7 @@ impl Default for Picker {
             moving: moving::Moving::default(),
             host_replacement: host_replacement::HostReplacement::default(),
             refusals: refusal::Refusals::default(),
+            left_terminals: left_terminals::LeftTerminals::default(),
             login_seen: Vec::new(),
             manage: manage::Manage::default(),
         }
@@ -748,6 +754,7 @@ impl Picker {
             || self.move_key(key)
             || self.host_replacement_key(key)
             || self.refusal_key(key)
+            || self.left_terminals_key(key)
             || key.kind == KeyKind::Release
         {
             return;

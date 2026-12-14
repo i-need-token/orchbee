@@ -69,6 +69,7 @@ impl WorkbenchClientUi {
                 .map(ListScrollTarget::Menu),
             ListScrollTarget::Navigator(_)
             | ListScrollTarget::MachinePicker(_)
+            | ListScrollTarget::LeftTerminals { .. }
             | ListScrollTarget::TabList { .. } => None,
         }
     }

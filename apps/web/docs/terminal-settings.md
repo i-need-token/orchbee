@@ -457,8 +457,8 @@ words:
   described by why the move waits, and while that move runs it shows its notice's sentence with no
   control, as [Desktop's Session update](../../desktop/README.md#session-update) describes. While
   terminals stay on an older Terminal Host after moves ended, Check for updates stays, and
-  Restart terminals… sits beside it: it asks the Workbench's own confirmation, and the description
-  is the status line's notice until a check result replaces it.
+  Show terminals sits beside it: it opens the Workbench's own list of them, and the description is
+  the status line's notice until a check result replaces it.
   Otherwise it is Check for updates, which is disabled and reads the stage of a run under way:
   “Checking…” while the run is queued or reads the feed, “Downloading 0.1.0-beta.26… 42%”, with the
   percentage formatted in the page's locale, while it downloads, and “Installing…” while it

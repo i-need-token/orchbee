@@ -139,15 +139,19 @@ export const enUSWorkbenchMessages = {
 	'workbench.update.session.other':
 		"The Session still runs Orchbee {sessionVersion} because its update didn't finish. Press Update to try again.",
 	'workbench.update.terminalsLeft.notice':
-		'{count, plural, one {# terminal still runs} other {# terminals still run}} on Orchbee {version}. {count, plural, one {It keeps} other {They keep}} running; restart {count, plural, one {it} other {them}} to use this version.',
-	'workbench.update.terminalsLeft.action': 'Restart terminals…',
-	'workbench.update.terminalsLeft.title':
-		'Restart {count, plural, one {this terminal} other {these # terminals}}?',
+		"{count, plural, offset:1 =1 {“{title}” ({workspace}) couldn't move to the new version. It keeps running on the old one.} one {“{title}” ({workspace}) and # other terminal couldn't move to the new version. They keep running on the old one.} other {“{title}” ({workspace}) and # other terminals couldn't move to the new version. They keep running on the old one.}}",
+	'workbench.update.terminalsLeft.action':
+		'{count, plural, =1 {Show terminal} other {Show terminals}}',
+	'workbench.update.terminalsLeft.title': 'Terminals on the old version',
 	'workbench.update.terminalsLeft.description':
-		'Each one starts again in its folder on Orchbee {activeVersion}. The program running in it ends.',
-	'workbench.update.terminalsLeft.confirm': 'Restart',
-	'workbench.update.terminalsLeft.failed':
-		"{count, plural, one {# terminal couldn't restart. It keeps} other {# terminals couldn't restart. They keep}} running on Orchbee {version}.",
+		'They keep running as they are. Restarting one ends the program in it and starts it again in its folder on the new version.',
+	'workbench.update.terminalsLeft.goTo': 'Go to',
+	'workbench.update.terminalsLeft.restart': 'Restart',
+	'workbench.update.terminalsLeft.restarting': 'Restarting…',
+	'workbench.update.terminalsLeft.restartFailed':
+		"Couldn't restart. It keeps running on the old version.",
+	'workbench.update.terminalsLeft.restartAll': 'Restart all',
+	'workbench.update.terminalsLeft.close': 'Close',
 	'workbench.update.hostReplacement.title': 'Restart terminals to update?',
 	'workbench.update.hostReplacement.description':
 		"This update can't keep the terminals running. Each terminal restarts in its folder, and the programs running in them end.",

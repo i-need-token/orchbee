@@ -86,6 +86,7 @@ mod environment_marker;
 mod find_bar;
 mod held_restore;
 mod host_replacement;
+mod left_terminals;
 mod machine_login;
 pub(crate) mod machine_marks;
 mod machine_move;

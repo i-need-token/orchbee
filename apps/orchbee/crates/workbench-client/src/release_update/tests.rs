@@ -242,8 +242,6 @@ fn terminals_left_by_ended_moves_offer_no_update_and_no_restart() {
     let mut updater = Updater::with_store(store(CLIENT_VERSION, None), Box::new(|_| None));
     let left = LeftTerminals {
         terminals: vec![orchbee_workbench_protocol::TerminalId::parse(&"ab".repeat(16)).unwrap()],
-        version: "0.1.0-beta.29".to_owned(),
-        session_version: CLIENT_VERSION.to_owned(),
     };
     updater.session_move = SessionMove::Watching(
         restart::Job::reporting(restart::Progress::Left(left.clone())).unwrap(),

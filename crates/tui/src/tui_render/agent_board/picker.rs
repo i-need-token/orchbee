@@ -114,7 +114,10 @@ pub(super) fn render(
             minimum: QUERY_WIDTH,
         },
         DialogRow::Blank,
-        DialogRow::List { len: items.len() },
+        DialogRow::List {
+            len: items.len(),
+            width: 0,
+        },
     ];
     rows.extend(status);
     let dialog = Dialog {

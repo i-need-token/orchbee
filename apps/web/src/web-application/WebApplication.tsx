@@ -1,7 +1,7 @@
 import type { ActionRuntime } from '@orchbee/actions';
 import {
 	Workbench,
-	WorkbenchTerminalsLeftRequests,
+	WorkbenchTerminalsLeftChannel,
 	findActiveTerminalFocusTarget,
 	invokeWorkbenchClientUpdate,
 	type WorkbenchAgentNameSource,
@@ -186,8 +186,8 @@ export const WebApplication = React.memo(function WebApplication({
 		() => (openExternal === undefined ? undefined : () => openExternal(ORCHBEE_ISSUES_URL)),
 		[openExternal],
 	);
-	// About's Restart terminals… asks the Workbench's question, which the status line asks too.
-	const [terminalsLeftRequests] = React.useState(() => new WorkbenchTerminalsLeftRequests());
+	// About says the Workbench's notice of the terminals left and opens its list, as the status line does.
+	const [terminalsLeft] = React.useState(() => new WorkbenchTerminalsLeftChannel());
 	const about = React.useMemo<TerminalSettingsAbout>(
 		() => ({
 			build: clientBuild?.distribution ?? null,
@@ -195,7 +195,7 @@ export const WebApplication = React.memo(function WebApplication({
 			downloadInstaller:
 				openExternal === undefined ? undefined : () => openExternal(ORCHBEE_INSTALL_URL),
 			offer: clientUpdate,
-			restartTerminalsLeft: terminalsLeftRequests.request,
+			terminalsLeft,
 			update: () =>
 				invokeWorkbenchClientUpdate(actionRuntime, hostActionScope, {
 					onUnavailable: () => setAboutUpdateFailureCount((count) => count + 1),
@@ -210,7 +210,7 @@ export const WebApplication = React.memo(function WebApplication({
 			clientUpdate,
 			hostActionScope,
 			openExternal,
-			terminalsLeftRequests,
+			terminalsLeft,
 		],
 	);
 	const settingsFile = React.useSyncExternalStore(
@@ -308,7 +308,7 @@ export const WebApplication = React.memo(function WebApplication({
 					suppressClientUpdateFailureNotice={view.settingsOpen}
 					terminalActionShortcutLabels={terminalActionShortcutLabels}
 					terminalSurface={terminalSurface}
-					terminalsLeftRequests={terminalsLeftRequests}
+					terminalsLeft={terminalsLeft}
 					userSettings={terminalSettingsController.userSettings}
 					workspaceLocationSource={workspaceLocationSource}
 					otherMachines={otherMachines}

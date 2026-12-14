@@ -446,6 +446,10 @@ impl PointerState {
         view: &mut crate::client_view::ClientView,
         event: MouseEvent,
     ) -> bool {
+        // The wheel over a list that scrolls moves it at the next packet boundary.
+        if self.queue_list_scroll(event) {
+            return false;
+        }
         self.observe_modal_motion(event, accepts_login);
         let admit_new = self.can_admit_modal_press();
         let ControlEvent::Released(target) = control_event(
@@ -473,6 +477,9 @@ impl PointerState {
             }
             Some(ControlTarget::Refusal(token)) => {
                 view.machines.refusal_control(token);
+            }
+            Some(ControlTarget::LeftTerminals(token, control)) => {
+                view.machines.left_terminals_control(token, control);
             }
             Some(_) => {}
             None => self.modal_projection.clear_transport(),

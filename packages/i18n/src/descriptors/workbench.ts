@@ -1613,36 +1613,61 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.update.terminalsLeft.notice',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.notice'],
 		description:
-			"Persistent notice once the Session runs this window's version but {count} terminals could not move off an older Terminal Host; version is that Host's older Orchbee version. They keep running there, and only restarting them moves them; nothing asks to press Update.",
+			"Persistent notice once the Session runs this window's version but {count} terminals could not move off an older Terminal Host. title is the first of them as the sidebar lists them, by the name its sidebar row shows, and workspace is its Workspace's name; with more than one, the English names how many more there are through the plural offset. They keep running there; nothing restarts until the person chooses it in the list.",
 	},
 	updateTerminalsLeftAction: {
 		id: 'workbench.update.terminalsLeft.action',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.action'],
 		description:
-			'Button beside that notice, and in About › Updates, that opens the question before restarting those terminals; the ellipsis says a question follows.',
+			'Button beside that notice, and in About › Updates, that opens the list of those {count} terminals; it restarts nothing itself.',
 	},
 	updateTerminalsLeftTitle: {
 		id: 'workbench.update.terminalsLeft.title',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.title'],
 		description:
-			'Title of the question before restarting the {count} terminals that still run on an older Terminal Host; the question lists them by the names the Workbench shows.',
+			'Title of the list of the terminals that still run on an older Terminal Host, one row per terminal by the names the sidebar shows.',
 	},
 	updateTerminalsLeftDescription: {
 		id: 'workbench.update.terminalsLeft.description',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.description'],
 		description:
-			"Body of that question: each terminal starts again in its folder on activeVersion, this window's Orchbee version, and the program running in it ends.",
+			"The one line under that title: the terminals keep running untouched, and restarting one ends its program and starts it again in its folder on this window's version.",
 	},
-	updateTerminalsLeftConfirm: {
-		id: 'workbench.update.terminalsLeft.confirm',
-		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.confirm'],
-		description: 'Destructive button of that question, which restarts only the terminals it lists.',
-	},
-	updateTerminalsLeftFailed: {
-		id: 'workbench.update.terminalsLeft.failed',
-		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.failed'],
+	updateTerminalsLeftGoTo: {
+		id: 'workbench.update.terminalsLeft.goTo',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.goTo'],
 		description:
-			'Notice after that restart when {count} of the listed terminals could not restart; they keep running on version, the older Orchbee version.',
+			'Button on a row of that list that closes the list and shows that terminal, as its sidebar row does.',
+	},
+	updateTerminalsLeftRestart: {
+		id: 'workbench.update.terminalsLeft.restart',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.restart'],
+		description:
+			"Button on a row of that list that restarts that terminal at once on this window's version, without asking again.",
+	},
+	updateTerminalsLeftRestarting: {
+		id: 'workbench.update.terminalsLeft.restarting',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.restarting'],
+		description:
+			'What a row of that list says while its terminal restarts or waits for its turn to.',
+	},
+	updateTerminalsLeftRestartFailed: {
+		id: 'workbench.update.terminalsLeft.restartFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.restartFailed'],
+		description:
+			'What a row of that list says once its terminal did not restart; it keeps running on the older Host, and the row stays.',
+	},
+	updateTerminalsLeftRestartAll: {
+		id: 'workbench.update.terminalsLeft.restartAll',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.restartAll'],
+		description:
+			'Button in the footer of that list that restarts every terminal it lists, one at a time, without asking again.',
+	},
+	updateTerminalsLeftClose: {
+		id: 'workbench.update.terminalsLeft.close',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.terminalsLeft.close'],
+		description:
+			'Button that closes that list; restarts it already started go on, and the terminals not restarted stay left.',
 	},
 	updateUnavailable: {
 		id: 'workbench.update.unavailable',

@@ -1126,9 +1126,9 @@ impl WorkbenchClientUi {
             // The switch exists only while a newer version is active.
             actions.retain(|action| *action != MenuAction::Update);
         }
-        if !self.left_restart_offered() {
-            // The restart exists only while terminals the moves left on older Hosts run.
-            actions.retain(|action| *action != MenuAction::RestartLeftTerminals);
+        if !self.left_list_offered() {
+            // The list exists only while terminals the moves left on older Hosts run.
+            actions.retain(|action| *action != MenuAction::ShowLeftTerminals);
         }
         let answerable = match &target {
             Target::Agent { target } => self.agent_confirmation(&target.member).is_some(),
@@ -2496,10 +2496,10 @@ impl WorkbenchClientUi {
             }
             return None;
         }
-        if action == MenuAction::RestartLeftTerminals {
+        if action == MenuAction::ShowLeftTerminals {
             self.menus.menu.take()?;
             self.menus.end();
-            self.ask_left_restart();
+            self.show_left_terminals();
             return None;
         }
         if action == MenuAction::ManageMachines {

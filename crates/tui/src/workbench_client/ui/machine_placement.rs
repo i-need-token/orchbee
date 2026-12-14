@@ -4,14 +4,19 @@
 //! runs at a time; the Server decides each, and this Client says only when one did not land.
 //! `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 //!
-//! Restart terminals… uses the same changes: once the Session's moves left terminals on older
-//! Terminal Hosts, it asks once, naming them, then places each on this computer again, one at a
-//! time, which restarts it in its folder on the current Host, and says how many did not restart.
+//! The terminals the Session's moves left on older Terminal Hosts restart through the same changes.
+//! The status line's notice names the first of them and counts the rest, and their list shows in
+//! the machine picker from the action menu. A Restart there places that terminal on this computer
+//! again without asking, one at a time, which restarts it in its folder on the current Host. A
+//! restart that fails says so on its row only, and once the list closes the notice names the
+//! terminals still left.
 
 use super::WorkbenchClientUi;
 use crate::{
     localization::{NoticeContext, WorkbenchClientNotice},
-    machine_change::{LeftName, Name, Question, Stops},
+    machine_change::{
+        LeftAgent, LeftIntent, LeftList, LeftRestart, LeftRow, Name, Question, Stops,
+    },
     machine_refusal::{Refusal, Refused},
     session_capabilities::{SessionAction, serves},
     update_status::LeftTerminals,
@@ -19,8 +24,8 @@ use crate::{
 };
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
-    PanelNode, ProtocolVersion, TabConfiguration, TerminalId, TerminalPresentationId,
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome as Outcome,
+    PanelNode, PresentationBinding, ProtocolVersion, TabConfiguration, TerminalId,
+    TerminalPresentationId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome as Outcome,
     WorkbenchCommandUnavailableReason as Unavailable, WorkbenchPanelId, WorkbenchPlacement,
     WorkbenchRejectionReason as Rejection, WorkbenchRequest, WorkbenchResponse, WorkbenchRevision,
     WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalGeometry, WorkbenchWorkspaceId,
@@ -71,20 +76,51 @@ pub(super) struct MachinePlacement {
     change: Option<Change>,
     /// The question for the machine manager, until it takes it.
     question: Option<Question>,
-    /// The terminals the Session's moves left on older Terminal Hosts, which Restart terminals…
-    /// restarts on this computer.
-    left: Option<LeftTerminals>,
-    /// Restart terminals…, from its question until its last restart settles.
-    restarts: Option<Restarts>,
+    /// The terminals the Session's moves left on older Terminal Hosts.
+    left: Option<Left>,
 }
 
-/// Restart terminals…: while the person answers, the terminals it asks about; once confirmed,
-/// those whose restart is still to be sent.
-struct Restarts {
-    queue: VecDeque<Level>,
-    asking: bool,
-    /// How many restarts sent did not restart their terminal.
-    failed: u32,
+/// The terminals the Session's moves left on older Terminal Hosts, and what a person asked of them
+/// in their list.
+#[derive(Default)]
+struct Left {
+    /// Each as the Workbench bound it when the moves left it. One that restarted or ended since has
+    /// another binding or none, so it is left no more.
+    terminals: Vec<TerminalId>,
+    /// Restarts asked for and not sent yet, in the order they were asked for.
+    queue: VecDeque<TerminalId>,
+    /// The restart in flight.
+    sending: Option<TerminalId>,
+    /// Terminals whose last restart did not restart them; each keeps running on its older Host.
+    failed: Vec<TerminalId>,
+    /// Terminals a restart placed here though the Workbench may still bind them as before.
+    restarted: Vec<TerminalId>,
+    /// The machine picker shows their list.
+    shown: bool,
+}
+
+impl Left {
+    /// Whether `terminal` restarts now or waits its turn.
+    fn restarting(&self, terminal: &TerminalId) -> bool {
+        self.sending.as_ref() == Some(terminal) || self.queue.contains(terminal)
+    }
+
+    fn restart(&self, terminal: &TerminalId) -> LeftRestart {
+        if self.restarting(terminal) {
+            LeftRestart::Restarting
+        } else if self.failed.contains(terminal) {
+            LeftRestart::Failed
+        } else {
+            LeftRestart::Idle
+        }
+    }
+}
+
+/// A terminal left on an older Host as the Workbench holds it now.
+struct LeftEntry {
+    terminal: TerminalId,
+    binding: PresentationBinding,
+    level: Level,
 }
 
 struct Change {
@@ -118,9 +154,14 @@ impl MachinePlacement {
         self.origin = Some(origin);
     }
 
-    /// Whether a change or Restart terminals… is under way, so no list offers another.
-    pub(super) const fn busy(&self) -> bool {
-        self.change.is_some() || self.restarts.is_some()
+    /// Whether a change, or a restart of a terminal left on an older Host, is under way, so no list
+    /// offers another change.
+    pub(super) fn busy(&self) -> bool {
+        self.change.is_some()
+            || self
+                .left
+                .as_ref()
+                .is_some_and(|left| left.sending.is_some() || !left.queue.is_empty())
     }
 
     pub(super) fn wake(&self) -> Option<Instant> {
@@ -227,14 +268,14 @@ fn settle(command: &WorkbenchCommand, reply: Result<WorkbenchResponse, bool>) ->
     }
 }
 
-/// The levels of the terminals under `node` of the Tab `tab` in `context` that `left` names, each
-/// Panel's main terminal before its children.
+/// The terminals under `node` of the Tab `tab` in `context` that `left` names, each Panel's main
+/// terminal before its children.
 fn left_in(
     node: &PanelNode,
     left: &[TerminalId],
     context: &WorkbenchTerminalContextId,
     tab: &WorkbenchTabId,
-    levels: &mut Vec<Level>,
+    entries: &mut Vec<LeftEntry>,
 ) {
     match node {
         PanelNode::Panel {
@@ -245,38 +286,30 @@ fn left_in(
             let members = std::iter::once((primary_presentation, true))
                 .chain(child_presentations.iter().map(|child| (child, false)));
             for (member, main) in members {
-                if member
+                let Some(binding) = member
                     .binding
                     .as_ref()
-                    .is_some_and(|binding| left.contains(&binding.terminal_id))
-                {
-                    levels.push(Level::Terminal {
+                    .filter(|binding| left.contains(&binding.terminal_id))
+                else {
+                    continue;
+                };
+                entries.push(LeftEntry {
+                    terminal: binding.terminal_id.clone(),
+                    binding: binding.clone(),
+                    level: Level::Terminal {
                         context: context.clone(),
                         tab: tab.clone(),
                         panel: panel_id.clone(),
                         member: member.presentation_id.clone(),
                         main,
-                    });
-                }
+                    },
+                });
             }
         }
         PanelNode::Split { children, .. } => {
             for child in children.iter() {
-                left_in(&child.node, left, context, tab, levels);
+                left_in(&child.node, left, context, tab, entries);
             }
-        }
-    }
-}
-
-/// How many terminals the Panels under `node` hold, main terminals and children alike.
-fn terminals_in(node: &PanelNode) -> usize {
-    match node {
-        PanelNode::Panel {
-            child_presentations,
-            ..
-        } => 1 + child_presentations.len(),
-        PanelNode::Split { children, .. } => {
-            children.iter().map(|child| terminals_in(&child.node)).sum()
         }
     }
 }
@@ -332,6 +365,22 @@ impl WorkbenchClientUi {
         revision: Option<WorkbenchRevision>,
         resends: u8,
     ) -> bool {
+        let sent = self.send_machine_change(choice, action, revision, resends);
+        if !sent {
+            let now = self.clock.now();
+            self.note_machine_change(WorkbenchClientNotice::MachineChangeFailed, now);
+        }
+        sent
+    }
+
+    /// Sends one change; false when it could not go out.
+    fn send_machine_change(
+        &mut self,
+        choice: Choice,
+        action: WorkbenchAction,
+        revision: Option<WorkbenchRevision>,
+        resends: u8,
+    ) -> bool {
         let now = self.clock.now();
         let (Some(state), Some(origin), Some(Ok(request_id))) = (
             self.state.as_ref(),
@@ -340,7 +389,6 @@ impl WorkbenchClientUi {
                 .as_ref()
                 .map(|mailbox| mailbox.allocate_workbench_request_id()),
         ) else {
-            self.note_machine_change(WorkbenchClientNotice::MachineChangeFailed, now);
             return false;
         };
         let command = WorkbenchCommand {
@@ -364,15 +412,19 @@ impl WorkbenchClientUi {
                 });
                 true
             }
-            Err(_) => {
-                self.note_machine_change(WorkbenchClientNotice::MachineChangeFailed, now);
-                false
-            }
+            Err(_) => false,
         }
     }
 
-    /// Settles the change's reply; true when what shows changed.
+    /// Settles the change's reply, and keeps the notice about the terminals left in step with
+    /// them; true when what shows changed.
     pub(super) fn drive_machine_placement(&mut self) -> bool {
+        let refreshed = self.refresh_left_notice();
+        self.settle_machine_change() || refreshed
+    }
+
+    /// Settles the change's reply; true when what shows changed.
+    fn settle_machine_change(&mut self) -> bool {
         let Some(Change {
             stage: Stage::Flight { request, .. },
             ..
@@ -393,8 +445,13 @@ impl WorkbenchClientUi {
         };
         let now = self.clock.now();
         let settled = settle(&command, reply);
-        if self.machine_placement.restarts.is_some() {
-            self.settle_left_restart(choice, *command, resends, settled);
+        if let Some(terminal) = self
+            .machine_placement
+            .left
+            .as_mut()
+            .and_then(|left| left.sending.take())
+        {
+            self.settle_left_restart(terminal, choice, *command, resends, settled);
             return true;
         }
         match settled {
@@ -435,6 +492,8 @@ impl WorkbenchClientUi {
             }
             Settled::Notice(notice) => self.note_machine_change(notice, now),
         }
+        // Restarts of terminals left on older Hosts wait for the change before them.
+        self.restart_next_left(false);
         true
     }
 
@@ -450,23 +509,8 @@ impl WorkbenchClientUi {
             .and_then(super::WorkbenchClientState::take_machine_refusal)
     }
 
-    /// The person's answer to the question last taken: whether to restart the terminal, or the
-    /// terminals Restart terminals… named. Declined, Restart terminals… stays offered.
+    /// The person's answer to the question last taken: whether to restart the terminal.
     pub fn answer_machine_question(&mut self, confirm: bool) {
-        if let Some(restarts) = self
-            .machine_placement
-            .restarts
-            .as_mut()
-            .filter(|restarts| restarts.asking)
-        {
-            if confirm {
-                restarts.asking = false;
-                self.restart_next_left();
-            } else {
-                self.machine_placement.restarts = None;
-            }
-            return;
-        }
         let Some(Change {
             choice,
             stage: Stage::Asking,
@@ -484,51 +528,104 @@ impl WorkbenchClientUi {
             );
             self.submit_machine_change(choice, action, None, 0);
         }
+        self.restart_next_left(false);
     }
 
     fn note_machine_change(&mut self, notice: WorkbenchClientNotice, now: Instant) {
         self.command_notice.set(Some((notice, now + NOTICE)));
     }
 
-    /// Takes the terminals the Session's moves left on older Terminal Hosts, and says how many of
-    /// them the Workbench shows and the oldest Host's version; true when that notice shows.
-    pub fn report_left_terminals(&mut self, left: LeftTerminals) -> bool {
-        let version = left.version.clone();
-        self.machine_placement.left = Some(left);
-        let Some(count) = u32::try_from(self.left_levels().len())
-            .ok()
-            .filter(|count| *count > 0)
-        else {
-            return false;
+    /// Takes the terminals the Session's moves left on older Terminal Hosts, and names them in the
+    /// status line's notice; true when it shows. A restart asked for, or one that failed, stays with
+    /// its terminal.
+    pub fn report_left_terminals(&mut self, reported: LeftTerminals) -> bool {
+        let left = self
+            .machine_placement
+            .left
+            .get_or_insert_with(Left::default);
+        let terminals = reported.terminals;
+        left.queue.retain(|terminal| terminals.contains(terminal));
+        left.failed.retain(|terminal| terminals.contains(terminal));
+        left.restarted
+            .retain(|terminal| terminals.contains(terminal));
+        left.terminals = terminals;
+        self.show_left_notice()
+    }
+
+    /// Whether the action menu offers the list of the terminals left: some still run in the
+    /// Workbench, and no Update is offered, which would move them again.
+    pub(super) fn left_list_offered(&self) -> bool {
+        self.update_version.is_none() && !self.left_entries().is_empty()
+    }
+
+    /// Shows the list of the terminals left, from its menu row; the notice it repeats goes.
+    pub(super) fn show_left_terminals(&mut self) {
+        let Some(left) = self.machine_placement.left.as_mut() else {
+            return;
         };
-        self.command_notice
-            .set_context(NoticeContext::HostVersion(version));
-        let notice = WorkbenchClientNotice::TerminalsLeft(count);
-        match self.state.as_mut() {
-            // It lasts until the person acts, like the notices of a finished start.
-            Some(state) => state.set_notice(notice),
-            None => self.note_machine_change(notice, self.clock.now()),
+        left.shown = true;
+        self.clear_left_notice();
+    }
+
+    /// The list of the terminals left while it shows, for the machine picker: `None` once it
+    /// closed, and once none is left, which closes it and the notice.
+    pub fn left_terminals_list(&mut self) -> Option<LeftList> {
+        if !self
+            .machine_placement
+            .left
+            .as_ref()
+            .is_some_and(|left| left.shown)
+        {
+            return None;
         }
-        true
+        let rows = self.left_rows();
+        if rows.is_empty() {
+            if let Some(left) = self.machine_placement.left.as_mut() {
+                left.shown = false;
+            }
+            self.clear_left_notice();
+            return None;
+        }
+        Some(LeftList { rows })
     }
 
-    /// Whether the action menu offers Restart terminals…: terminals the moves left on older
-    /// Hosts still run in the Workbench, no Update is offered, which would move them again, and
-    /// no change runs.
-    pub(super) fn left_restart_offered(&self) -> bool {
-        self.update_version.is_none()
-            && !self.machine_placement.busy()
-            && !self.left_levels().is_empty()
+    /// What the person chose in the list of the terminals left.
+    pub fn answer_left_terminals(&mut self, intent: LeftIntent) {
+        match intent {
+            LeftIntent::GoTo(terminal) => {
+                if let Some(left) = self.machine_placement.left.as_mut() {
+                    left.shown = false;
+                }
+                self.go_to_left(&terminal);
+                self.show_left_notice();
+            }
+            LeftIntent::Restart(terminal) => self.restart_left(vec![terminal]),
+            LeftIntent::RestartAll => {
+                let all = self
+                    .left_ordered()
+                    .into_iter()
+                    .map(|entry| entry.terminal)
+                    .collect();
+                self.restart_left(all);
+            }
+            LeftIntent::Close => {
+                if let Some(left) = self.machine_placement.left.as_mut() {
+                    left.shown = false;
+                }
+                self.show_left_notice();
+            }
+        }
     }
 
-    /// The terminals of the Workbench the moves left on older Hosts, in its order, as the levels
-    /// their restart changes. A terminal that ended or restarted since has another binding.
-    fn left_levels(&self) -> Vec<Level> {
+    /// The terminals of the Workbench the moves left on older Hosts, each Workspace in its order
+    /// and each Panel's main terminal before its children. One a restart placed here is left no
+    /// more.
+    fn left_entries(&self) -> Vec<LeftEntry> {
         let (Some(left), Some(state)) = (self.machine_placement.left.as_ref(), self.state.as_ref())
         else {
             return Vec::new();
         };
-        let mut levels = Vec::new();
+        let mut entries = Vec::new();
         for context in &state.cache().canonical_snapshot().terminal_contexts {
             for tab in &context.tabs {
                 left_in(
@@ -536,160 +633,271 @@ impl WorkbenchClientUi {
                     &left.terminals,
                     &context.terminal_context_id,
                     &tab.tab_id,
-                    &mut levels,
+                    &mut entries,
                 );
             }
         }
-        levels
+        entries.retain(|entry| !left.restarted.contains(&entry.terminal));
+        entries
     }
 
-    /// Restart terminals…: asks once, naming every terminal it restarts as the Workbench shows
-    /// it and the Session's version, on whose Host they start again; nothing restarts until the
-    /// person confirms.
-    pub(super) fn ask_left_restart(&mut self) {
-        if self.machine_placement.busy() {
-            return;
+    /// Those terminals in the sidebar's order: its Workspaces' order, then the Workbench's own
+    /// inside each Workspace. A Workspace the sidebar does not list follows those it does.
+    fn left_ordered(&self) -> Vec<LeftEntry> {
+        let workspaces = &self.search.places().workspaces;
+        let rank = |entry: &LeftEntry| {
+            let Level::Terminal { context, .. } = &entry.level else {
+                return workspaces.len();
+            };
+            workspaces
+                .iter()
+                .position(|workspace| {
+                    workspace.target.location.terminal_context_id() == Some(context)
+                })
+                .unwrap_or(workspaces.len())
+        };
+        let mut entries = self.left_entries();
+        entries.sort_by_key(|entry| rank(entry));
+        entries
+    }
+
+    /// Each terminal left, as the machine picker lists it: by the name the sidebar shows, with its
+    /// Workspace, its Agent and its restart.
+    fn left_rows(&self) -> Vec<LeftRow> {
+        let Some(left) = self.machine_placement.left.as_ref() else {
+            return Vec::new();
+        };
+        let mut projections = Vec::new();
+        self.left_ordered()
+            .into_iter()
+            .map(|entry| {
+                let (name, workspace, agent) = self.left_names(&entry, &mut projections);
+                LeftRow {
+                    restart: left.restart(&entry.terminal),
+                    terminal: entry.terminal,
+                    name,
+                    workspace,
+                    agent,
+                }
+            })
+            .collect()
+    }
+
+    /// How a terminal left is named, as the sidebar names it: an Agent by its title, else its
+    /// Agent, with that Agent's state; another terminal by the name its Panel shows for it. Then
+    /// its Workspace's name. `projections` keeps each other Workspace's Tabs, once projected.
+    fn left_names(
+        &self,
+        entry: &LeftEntry,
+        projections: &mut Vec<(
+            WorkbenchTerminalContextId,
+            Option<crate::workbench_projection::ClientContextTabs>,
+        )>,
+    ) -> (String, String, Option<LeftAgent>) {
+        let locale = self.authored_locale();
+        let places = self.search.places();
+        let workspace_name = |name: &str| locale.workspace_display_label(name).to_owned();
+        if let Some(place) = places
+            .agents
+            .iter()
+            .find(|place| place.target.terminal.terminal_id == entry.terminal)
+        {
+            let agent = LeftAgent {
+                name: place.provider.clone(),
+                state: place.state,
+                state_label: place
+                    .state_label
+                    .clone()
+                    .unwrap_or_else(|| locale.machine_picker_text(place.state_key).to_owned()),
+            };
+            let name = place
+                .title
+                .clone()
+                .unwrap_or_else(|| place.provider.clone());
+            return (name, workspace_name(&place.workspace), Some(agent));
         }
-        let Some(version) = self
-            .machine_placement
-            .left
-            .as_ref()
-            .map(|left| left.session_version.clone())
+        let Level::Terminal {
+            context,
+            tab,
+            panel,
+            member,
+            ..
+        } = &entry.level
+        else {
+            return (String::new(), String::new(), None);
+        };
+        let workspace = places
+            .workspaces
+            .iter()
+            .find(|workspace| workspace.target.location.terminal_context_id() == Some(context))
+            .map(|workspace| workspace.name.clone())
+            .or_else(|| {
+                self.state.as_ref().and_then(|state| {
+                    state
+                        .cache()
+                        .canonical_snapshot()
+                        .navigation
+                        .workspaces
+                        .iter()
+                        .find(|workspace| workspace.terminal_context_id == *context)
+                        .map(|workspace| workspace.label.clone())
+                })
+            })
+            .unwrap_or_default();
+        let name = self
+            .left_terminal_name(context, tab, panel, member, projections)
+            .unwrap_or_else(|| locale.panel_terminal_label(0).into_owned());
+        (
+            crate::machine_overview::display_label(&name),
+            workspace_name(&crate::machine_overview::display_label(&workspace)),
+            None,
+        )
+    }
+
+    /// The name the Panel `panel` of the Tab `tab` in `context` shows for its terminal `member`: its
+    /// custom label, the title its program set, or the program it launched.
+    fn left_terminal_name(
+        &self,
+        context: &WorkbenchTerminalContextId,
+        tab: &WorkbenchTabId,
+        panel: &WorkbenchPanelId,
+        member: &TerminalPresentationId,
+        projections: &mut Vec<(
+            WorkbenchTerminalContextId,
+            Option<crate::workbench_projection::ClientContextTabs>,
+        )>,
+    ) -> Option<String> {
+        let state = self.state.as_ref()?;
+        let current = state.cache().terminal_context_id() == Some(context);
+        if !current && !projections.iter().any(|(id, _)| id == context) {
+            // Another Workspace's Tabs, as the Workbench would show them there.
+            let tabs = state
+                .cache()
+                .navigation()
+                .iter()
+                .find(|other| other.location.terminal_context_id() == Some(context))
+                .and_then(|other| {
+                    crate::workbench_projection::project_native_context_tabs(
+                        state.cache().canonical_snapshot(),
+                        &other.location,
+                    )
+                    .ok()
+                });
+            projections.push((context.clone(), tabs));
+        }
+        let tabs = if current {
+            state.cache()
+        } else {
+            projections
+                .iter()
+                .find(|(id, _)| id == context)
+                .and_then(|(_, tabs)| tabs.as_ref())?
+        };
+        let tab = tabs.tabs().get(tabs.tab_index(tab)?)?;
+        let panel = tab.panel(tab.panel_index(panel)?)?;
+        let member = panel.presentation(panel.presentation_index(member)?)?;
+        Some(
+            self.view()
+                .presentation_label(panel, member, self.authored_locale())
+                .into_owned(),
+        )
+    }
+
+    /// Shows the terminal left, as its sidebar row does: its Workspace, Tab and Panel, focused.
+    fn go_to_left(&mut self, terminal: &TerminalId) {
+        let Some(entry) = self
+            .left_entries()
+            .into_iter()
+            .find(|entry| entry.terminal == *terminal)
         else {
             return;
         };
-        let (queue, names): (VecDeque<Level>, Vec<LeftName>) =
-            self.left_names(self.left_levels()).into_iter().unzip();
-        if queue.is_empty() {
+        if let Some(target) = self
+            .search
+            .places()
+            .agents
+            .iter()
+            .find(|place| place.target.terminal.terminal_id == *terminal)
+            .map(|place| place.target.clone())
+        {
+            let _admission = self.navigate_agent(&target);
             return;
         }
-        self.machine_placement.question = Some(Question {
-            to: String::new(),
-            stops: Stops::Left { names, version },
-        });
-        self.machine_placement.restarts = Some(Restarts {
-            queue,
-            asking: true,
-            failed: 0,
-        });
+        let Level::Terminal {
+            context,
+            tab,
+            panel,
+            member,
+            ..
+        } = entry.level
+        else {
+            return;
+        };
+        let Some(destination) = self.state.as_ref().and_then(|state| {
+            let location = state
+                .cache()
+                .navigation()
+                .iter()
+                .find(|other| other.location.terminal_context_id() == Some(&context))?
+                .location
+                .clone();
+            Some(crate::client_context::ClientContextTarget {
+                session_id: state.cache().session_id().clone(),
+                location,
+            })
+        }) else {
+            return;
+        };
+        let member = crate::workbench_projection::ClientMemberTarget {
+            tab,
+            panel,
+            presentation: member,
+        };
+        let _admission = self.navigate_terminal(&destination, member, &entry.binding);
     }
 
-    /// Each terminal of `levels` with the name the Workbench shows for it, as its Panel names it,
-    /// else by its Tab's label and the plain word for a terminal. A terminal no Tab of the
-    /// Workbench holds is dropped, so it is neither named nor restarted.
-    fn left_names(&self, levels: Vec<Level>) -> Vec<(Level, LeftName)> {
-        let Some(state) = self.state.as_ref() else {
-            return Vec::new();
+    /// Asks to restart each of `terminals` still left and not restarting yet, after the restarts
+    /// asked for before, without asking again: the person chose it in the list.
+    fn restart_left(&mut self, terminals: Vec<TerminalId>) {
+        let Some(left) = self.machine_placement.left.as_mut() else {
+            return;
         };
-        let locale = self.authored_locale();
-        let view = self.view();
-        let mut contexts: Vec<(
-            WorkbenchTerminalContextId,
-            Option<crate::workbench_projection::ClientContextTabs>,
-        )> = Vec::new();
-        let mut named = Vec::new();
-        for level in levels {
-            let Level::Terminal {
-                context,
-                tab,
-                panel,
-                member,
-                ..
-            } = &level
-            else {
-                continue;
-            };
-            if state.cache().terminal_context_id() != Some(context)
-                && !contexts.iter().any(|(id, _)| id == context)
+        for terminal in terminals {
+            if left.terminals.contains(&terminal)
+                && !left.restarted.contains(&terminal)
+                && !left.restarting(&terminal)
             {
-                // Another Workspace's Tabs, as the Workbench would show them there.
-                let tabs = state
-                    .cache()
-                    .navigation()
-                    .iter()
-                    .find(|other| other.location.terminal_context_id() == Some(context))
-                    .and_then(|other| {
-                        crate::workbench_projection::project_native_context_tabs(
-                            state.cache().canonical_snapshot(),
-                            &other.location,
-                        )
-                        .ok()
-                    });
-                contexts.push((context.clone(), tabs));
-            }
-            let tabs = if state.cache().terminal_context_id() == Some(context) {
-                Some(state.cache())
-            } else {
-                contexts
-                    .iter()
-                    .find(|(id, _)| id == context)
-                    .and_then(|(_, tabs)| tabs.as_ref())
-            };
-            let shown = tabs.and_then(|tabs| {
-                let index = tabs.tab_index(tab)?;
-                let tab = tabs.tabs().get(index)?;
-                let position = tab.panel_index(panel)?;
-                let panel = tab.panel(position)?;
-                let member = panel.presentation(panel.presentation_index(member)?)?;
-                // A Tab of one terminal goes by its label alone, as the Workbench shows it; a
-                // Panel's main terminal goes by its pane title, and a child by its own name.
-                let terminal = if member.presentation_id() == panel.presentation_id() {
-                    (tab.panel_count() > 1 || panel.presentation_count() > 1).then(|| {
-                        super::panel_label(view.panel_name(panel), position + 1, locale)
-                            .into_owned()
-                    })
-                } else {
-                    Some(view.presentation_label(panel, member, locale).into_owned())
-                };
-                Some(LeftName {
-                    tab: tab.display_label(index).into_owned(),
-                    terminal,
-                })
-            });
-            let name = shown.or_else(|| {
-                let tabs = &state
-                    .cache()
-                    .canonical_snapshot()
-                    .terminal_contexts
-                    .iter()
-                    .find(|candidate| candidate.terminal_context_id == *context)?
-                    .tabs;
-                let index = tabs.iter().position(|candidate| candidate.tab_id == *tab)?;
-                let found = tabs.get(index)?;
-                Some(LeftName {
-                    tab: orchbee_workbench_protocol::tab_display_label(
-                        &found.label,
-                        found.automatic_label,
-                        index,
-                    )
-                    .into_owned(),
-                    terminal: (terminals_in(&found.root) > 1)
-                        .then(|| locale.shell().panel_title.to_owned()),
-                })
-            });
-            if let Some(name) = name {
-                named.push((level, name));
+                left.failed.retain(|failed| *failed != terminal);
+                left.queue.push_back(terminal);
             }
         }
-        named
+        self.restart_next_left(false);
     }
 
-    /// Sends the next confirmed restart of a terminal left on an older Host, as a change of its
-    /// machine to this computer that does not ask, since the person confirmed; after the last, says
-    /// how many did not restart.
-    fn restart_next_left(&mut self) {
-        loop {
-            let Some(restarts) = self.machine_placement.restarts.as_mut() else {
-                return;
+    /// Sends the next restart asked for once no change runs, as a change of the terminal's machine
+    /// to this computer that does not ask. Once the last one settles, `ended` among them, the
+    /// notice names the terminals still left while their list is closed.
+    fn restart_next_left(&mut self, mut ended: bool) {
+        while self.machine_placement.change.is_none() {
+            let Some(terminal) = self
+                .machine_placement
+                .left
+                .as_mut()
+                .and_then(|left| left.queue.pop_front())
+            else {
+                break;
             };
-            let Some(level) = restarts.queue.pop_front() else {
-                let failed = restarts.failed;
-                self.machine_placement.restarts = None;
-                self.report_not_restarted(failed);
-                return;
+            // One that ended or restarted since is left no more.
+            let Some(entry) = self
+                .left_entries()
+                .into_iter()
+                .find(|entry| entry.terminal == terminal)
+            else {
+                ended = true;
+                continue;
             };
             let choice = Choice {
-                level,
+                level: entry.level,
                 machine: WorkbenchPlacement::Local,
                 label: String::new(),
                 name: None,
@@ -700,60 +908,131 @@ impl WorkbenchClientUi {
                 self.window_geometry(),
                 false,
             );
-            if self.submit_machine_change(choice, action, None, 0) {
+            if self.send_machine_change(choice, action, None, 0) {
+                if let Some(left) = self.machine_placement.left.as_mut() {
+                    left.sending = Some(terminal);
+                }
                 return;
             }
-            self.count_failed_restart();
+            if let Some(left) = self.machine_placement.left.as_mut() {
+                left.failed.push(terminal);
+            }
+            ended = true;
+        }
+        let idle = self
+            .machine_placement
+            .left
+            .as_ref()
+            .is_some_and(|left| left.sending.is_none() && left.queue.is_empty() && !left.shown);
+        if ended && idle {
+            self.show_left_notice();
         }
     }
 
-    /// What a restart's reply leaves: a race goes again at the Server's revision, a terminal
-    /// restarted or already current counts as done, and anything else did not restart it.
+    /// What the reply to the restart of `terminal` leaves: a race goes again at the Server's
+    /// revision, a terminal restarted or already current is left no more, and anything else did
+    /// not restart it, which its row says.
     fn settle_left_restart(
         &mut self,
+        terminal: TerminalId,
         choice: Choice,
         command: WorkbenchCommand,
         resends: u8,
         settled: Settled,
     ) {
-        match settled {
-            Settled::Done => {}
+        let restarted = match settled {
+            Settled::Done => true,
             Settled::Resend(revision) if resends < MAXIMUM_RESENDS => {
-                if self.submit_machine_change(choice, command.action, Some(revision), resends + 1) {
+                if self.send_machine_change(choice, command.action, Some(revision), resends + 1) {
+                    if let Some(left) = self.machine_placement.left.as_mut() {
+                        left.sending = Some(terminal);
+                    }
                     return;
                 }
-                self.count_failed_restart();
+                false
             }
-            Settled::Ask | Settled::Resend(_) | Settled::Disconnected | Settled::Notice(_) => {
-                self.count_failed_restart();
+            Settled::Ask | Settled::Resend(_) | Settled::Disconnected | Settled::Notice(_) => false,
+        };
+        if let Some(left) = self.machine_placement.left.as_mut() {
+            if restarted {
+                left.restarted.push(terminal);
+            } else {
+                left.failed.push(terminal);
             }
         }
-        self.restart_next_left();
+        self.restart_next_left(true);
     }
 
-    fn count_failed_restart(&mut self) {
-        if let Some(restarts) = self.machine_placement.restarts.as_mut() {
-            restarts.failed = restarts.failed.saturating_add(1);
-        }
+    /// How many terminals left are not restarting, and the first of them in the sidebar's order by
+    /// the names the sidebar shows; `None` when there is none.
+    fn left_notice_facts(&self) -> Option<(u32, String, String)> {
+        let left = self.machine_placement.left.as_ref()?;
+        let waiting: Vec<LeftEntry> = self
+            .left_ordered()
+            .into_iter()
+            .filter(|entry| !left.restarting(&entry.terminal))
+            .collect();
+        let first = waiting.first()?;
+        let (name, workspace, _) = self.left_names(first, &mut Vec::new());
+        Some((
+            u32::try_from(waiting.len()).unwrap_or(u32::MAX),
+            name,
+            workspace,
+        ))
     }
 
-    /// Says that `failed` of the terminals left on older Hosts did not restart and keep running
-    /// there; nothing when all did.
-    fn report_not_restarted(&mut self, failed: u32) {
-        let Some(version) = self
-            .machine_placement
-            .left
-            .as_ref()
-            .map(|left| left.version.clone())
-            .filter(|_| failed > 0)
-        else {
-            return;
+    /// Names the first terminal left that is not restarting, and counts them, in the status line's
+    /// notice until the person acts; none once all restart or none is left. True when it shows.
+    fn show_left_notice(&mut self) -> bool {
+        let Some((count, name, workspace)) = self.left_notice_facts() else {
+            self.clear_left_notice();
+            return false;
         };
         self.command_notice
-            .set_context(NoticeContext::HostVersion(version));
-        self.note_machine_change(
-            WorkbenchClientNotice::TerminalsNotRestarted(failed),
-            self.clock.now(),
+            .set_context(NoticeContext::LeftTerminal { name, workspace });
+        let notice = WorkbenchClientNotice::TerminalsLeft(count);
+        match self.state.as_mut() {
+            // It lasts until the person acts, like the notices of a finished start.
+            Some(state) => state.set_notice(notice),
+            None => self.note_machine_change(notice, self.clock.now()),
+        }
+        true
+    }
+
+    /// Keeps the notice about the terminals left in step with them while it shows: it names the
+    /// first one not restarting and counts them, and goes once there is none. True when it changed.
+    fn refresh_left_notice(&mut self) -> bool {
+        let Some(WorkbenchClientNotice::TerminalsLeft(shown)) = self
+            .state
+            .as_ref()
+            .and_then(super::WorkbenchClientState::notice)
+        else {
+            return false;
+        };
+        let Some((count, name, workspace)) = self.left_notice_facts() else {
+            self.clear_left_notice();
+            return true;
+        };
+        let named = matches!(
+            self.command_notice.context(),
+            Some(NoticeContext::LeftTerminal { name: shown_name, workspace: shown_workspace })
+                if *shown_name == name && *shown_workspace == workspace
         );
+        if shown == count && named {
+            return false;
+        }
+        self.show_left_notice()
+    }
+
+    fn clear_left_notice(&mut self) {
+        let left = |notice: &WorkbenchClientNotice| {
+            matches!(notice, WorkbenchClientNotice::TerminalsLeft(_))
+        };
+        if let Some(state) = self.state.as_mut()
+            && state.notice().is_some_and(|notice| left(&notice))
+        {
+            state.clear_notice();
+        }
+        self.command_notice.clear_if(left);
     }
 }

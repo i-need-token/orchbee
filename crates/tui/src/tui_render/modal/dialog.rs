@@ -81,8 +81,9 @@ pub(in crate::tui_render) enum DialogRow<'a> {
     Error(Cow<'a, str>),
     /// The pending, failure or recovery state of the whole task.
     Status(Cow<'a, str>, Role),
-    /// A picker list of `len` rows; it scrolls below its natural height.
-    List { len: usize },
+    /// A picker list of `len` rows; it scrolls below its natural height. `width` is its widest row,
+    /// which widens the dialog up to its class maximum; zero leaves the width to the other rows.
+    List { len: usize, width: u16 },
 }
 
 /// The last content row: an action row, or a picker's hint row.
@@ -153,7 +154,7 @@ impl DialogRow<'_> {
             Self::Target(text) | Self::Label(text, _) => {
                 display_width(&sanitize_terminal_text(text))
             }
-            Self::Field { minimum } => usize::from(*minimum),
+            Self::Field { minimum } | Self::List { width: minimum, .. } => usize::from(*minimum),
             _ => 0,
         }
     }
@@ -409,7 +410,7 @@ pub(in crate::tui_render) fn dialog_layout(
         .rows
         .iter()
         .find_map(|row| match row {
-            DialogRow::List { len } => Some(*len),
+            DialogRow::List { len, .. } => Some(*len),
             _ => None,
         })
         .unwrap_or(0);

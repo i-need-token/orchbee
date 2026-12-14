@@ -132,14 +132,17 @@ export const zhCNWorkbenchMessages = {
 	'workbench.update.session.other':
 		'会话仍在运行 Orchbee {sessionVersion}，因为它的更新没有完成。点击“更新”再试一次。',
 	'workbench.update.terminalsLeft.notice':
-		'有 {count} 个终端仍在 Orchbee {version} 上运行。它们会继续运行；重启后即可使用当前版本。',
-	'workbench.update.terminalsLeft.action': '重启这些终端…',
-	'workbench.update.terminalsLeft.title': '重启这 {count} 个终端？',
+		'{count, plural, =1 {“{title}”（{workspace}）没能迁到新版本，会继续在旧版本上运行。} other {“{title}”（{workspace}）等 # 个终端没能迁到新版本，会继续在旧版本上运行。}}',
+	'workbench.update.terminalsLeft.action': '{count, plural, other {查看终端}}',
+	'workbench.update.terminalsLeft.title': '仍在旧版本上的终端',
 	'workbench.update.terminalsLeft.description':
-		'每个终端会在原来的文件夹中以 Orchbee {activeVersion} 重新启动，其中正在运行的程序会结束。',
-	'workbench.update.terminalsLeft.confirm': '重启',
-	'workbench.update.terminalsLeft.failed':
-		'有 {count} 个终端未能重启，它们仍在 Orchbee {version} 上运行。',
+		'它们会照常运行。重启会结束其中正在运行的程序，并在原文件夹中用新版本重新启动。',
+	'workbench.update.terminalsLeft.goTo': '前往',
+	'workbench.update.terminalsLeft.restart': '重启',
+	'workbench.update.terminalsLeft.restarting': '正在重启…',
+	'workbench.update.terminalsLeft.restartFailed': '未能重启，仍在旧版本上运行。',
+	'workbench.update.terminalsLeft.restartAll': '全部重启',
+	'workbench.update.terminalsLeft.close': '关闭',
 	'workbench.update.hostReplacement.title': '重启终端以完成更新？',
 	'workbench.update.hostReplacement.description':
 		'此更新无法让终端继续运行。每个终端会在原来的文件夹中重新启动，其中运行的程序会结束。',

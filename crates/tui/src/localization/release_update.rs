@@ -133,91 +133,126 @@ impl Locale {
         }
     }
 
-    /// The notice once the Session's moves left `count` terminals on Hosts as old as `version`
-    /// while the Session runs the store's active version.
-    pub(crate) fn terminals_left(self, count: u32, version: &str) -> String {
-        match (self, count) {
+    /// The notice while the Session's moves left terminals on older Hosts: the first of them, by
+    /// the name the sidebar shows and its Workspace's, and how many `others` there are besides.
+    pub(crate) fn terminals_left(self, name: &str, workspace: &str, others: u32) -> String {
+        match (self, others) {
+            (Self::EnUs, 0) => format!(
+                "“{name}” ({workspace}) couldn't move to the new version. It keeps running on the old one."
+            ),
             (Self::EnUs, 1) => format!(
-                "1 terminal still runs on Orchbee {version}. It keeps running; restart it to use this version."
+                "“{name}” ({workspace}) and 1 other terminal couldn't move to the new version. They keep running on the old one."
             ),
             (Self::EnUs, _) => format!(
-                "{count} terminals still run on Orchbee {version}. They keep running; restart them to use this version."
+                "“{name}” ({workspace}) and {others} other terminals couldn't move to the new version. They keep running on the old one."
             ),
+            (Self::ZhCn, 0) => {
+                format!("“{name}”（{workspace}）没能迁到新版本，会继续在旧版本上运行。")
+            }
             (Self::ZhCn, _) => format!(
-                "有 {count} 个终端仍在 Orchbee {version} 上运行。它们会继续运行；重启后即可使用当前版本。"
+                "“{name}”（{workspace}）等 {} 个终端没能迁到新版本，会继续在旧版本上运行。",
+                others.saturating_add(1)
             ),
         }
     }
 
-    /// The notice's shorter form, which keeps the outcome; without the Hosts' version it names an
-    /// older Orchbee.
-    pub(crate) fn terminals_left_shorter(self, count: u32, version: Option<&str>) -> String {
-        let hosts = match (self, version) {
-            (_, Some(version)) => format!("Orchbee {version}"),
-            (Self::EnUs, None) => "an older Orchbee".to_owned(),
-            (Self::ZhCn, None) => "旧版 Orchbee".to_owned(),
-        };
-        match (self, count) {
-            (Self::EnUs, 1) => format!("1 terminal still runs on {hosts}."),
-            (Self::EnUs, _) => format!("{count} terminals still run on {hosts}."),
-            (Self::ZhCn, _) => format!("有 {count} 个终端仍在 {hosts} 上运行。"),
-        }
-    }
-
-    /// The title of the question Restart terminals… asks before `count` terminals left on older
-    /// Hosts restart.
-    pub(crate) fn left_restart_title(self, count: usize) -> String {
-        match (self, count) {
-            (Self::EnUs, 1) => "Restart this terminal?".to_owned(),
-            (Self::EnUs, _) => format!("Restart these {count} terminals?"),
-            (Self::ZhCn, _) => format!("重启这 {count} 个终端？"),
-        }
-    }
-
-    /// What that restart does, a sentence a line: each terminal starts again on `version`, the
-    /// Session's.
-    pub(crate) fn left_restart_sentences(self, version: &str) -> Vec<String> {
-        match self {
-            Self::EnUs => vec![
-                format!("Each one starts again in its folder on Orchbee {version}."),
-                "The program running in it ends.".to_owned(),
-            ],
-            Self::ZhCn => vec![format!(
-                "每个终端会在原来的文件夹中以 Orchbee {version} 重新启动，其中正在运行的程序会结束。"
-            )],
-        }
-    }
-
-    /// The row after the names that question lists, counting the `count` it does not.
-    pub(crate) fn left_restart_more(self, count: usize) -> String {
-        match self {
-            Self::EnUs => format!("and {count} more"),
-            Self::ZhCn => format!("还有 {count} 个"),
-        }
-    }
-
-    /// The notice once `count` of those restarts failed, so those terminals keep running on
-    /// Orchbee `version`.
-    pub(crate) fn terminals_not_restarted(self, count: u32, version: &str) -> String {
-        match (self, count) {
-            (Self::EnUs, 1) => {
-                format!("1 terminal couldn't restart. It keeps running on Orchbee {version}.")
+    /// The notice's shorter form, which keeps who couldn't move and drops what happens to them.
+    pub(crate) fn terminals_left_shorter(self, name: &str, workspace: &str, others: u32) -> String {
+        match (self, others) {
+            (Self::EnUs, 0) => {
+                format!("“{name}” ({workspace}) couldn't move to the new version.")
             }
+            (Self::EnUs, 1) => format!(
+                "“{name}” ({workspace}) and 1 other terminal couldn't move to the new version."
+            ),
             (Self::EnUs, _) => format!(
-                "{count} terminals couldn't restart. They keep running on Orchbee {version}."
+                "“{name}” ({workspace}) and {others} other terminals couldn't move to the new version."
             ),
-            (Self::ZhCn, _) => {
-                format!("有 {count} 个终端未能重启，它们仍在 Orchbee {version} 上运行。")
+            (Self::ZhCn, 0) => {
+                format!("“{name}”（{workspace}）没能迁到新版本。")
+            }
+            (Self::ZhCn, _) => format!(
+                "“{name}”（{workspace}）等 {} 个终端没能迁到新版本。",
+                others.saturating_add(1)
+            ),
+        }
+    }
+
+    /// The notice's shortest form, which only counts the `count` terminals.
+    pub(crate) fn terminals_left_counted(self, count: u32) -> String {
+        match (self, count) {
+            (Self::EnUs, 1) => "1 terminal couldn't move to the new version.".to_owned(),
+            (Self::EnUs, _) => format!("{count} terminals couldn't move to the new version."),
+            (Self::ZhCn, _) => format!("有 {count} 个终端没能迁到新版本。"),
+        }
+    }
+
+    /// The title of the list of the terminals left on older Hosts.
+    pub(crate) const fn left_list_title(self) -> &'static str {
+        match self {
+            Self::EnUs => "Terminals on the Old Version",
+            Self::ZhCn => "仍在旧版本上的终端",
+        }
+    }
+
+    /// What the list says before its rows: what happens to a terminal left, and what a restart
+    /// does, a sentence each.
+    pub(crate) const fn left_list_description(self) -> &'static str {
+        match self {
+            Self::EnUs => {
+                "They keep running as they are. Restarting one ends the program in it and starts it again in its folder on the new version."
+            }
+            Self::ZhCn => {
+                "它们会照常运行。重启会结束其中正在运行的程序，并在原文件夹中用新版本重新启动。"
             }
         }
     }
 
-    /// That notice's shorter form, which keeps the outcome.
-    pub(crate) fn terminals_not_restarted_shorter(self, count: u32) -> String {
-        match (self, count) {
-            (Self::EnUs, 1) => "1 terminal couldn't restart.".to_owned(),
-            (Self::EnUs, _) => format!("{count} terminals couldn't restart."),
-            (Self::ZhCn, _) => format!("有 {count} 个终端未能重启。"),
+    /// A row's control that closes the list and shows its terminal.
+    pub(crate) const fn left_list_go_to(self) -> &'static str {
+        match self {
+            Self::EnUs => "Go to",
+            Self::ZhCn => "前往",
+        }
+    }
+
+    /// A row's control that restarts its terminal at once.
+    pub(crate) const fn left_list_restart(self) -> &'static str {
+        match self {
+            Self::EnUs => "Restart",
+            Self::ZhCn => "重启",
+        }
+    }
+
+    /// What a row says while its terminal restarts or waits its turn.
+    pub(crate) const fn left_list_restarting(self) -> &'static str {
+        match self {
+            Self::EnUs => "Restarting…",
+            Self::ZhCn => "正在重启…",
+        }
+    }
+
+    /// What a row says once its terminal's restart failed.
+    pub(crate) const fn left_list_restart_failed(self) -> &'static str {
+        match self {
+            Self::EnUs => "Couldn't restart. It keeps running on the old version.",
+            Self::ZhCn => "未能重启，仍在旧版本上运行。",
+        }
+    }
+
+    /// The list's control that restarts every terminal it shows, one at a time.
+    pub(crate) const fn left_list_restart_all(self) -> &'static str {
+        match self {
+            Self::EnUs => "Restart All",
+            Self::ZhCn => "全部重启",
+        }
+    }
+
+    /// The list's control that closes it.
+    pub(crate) const fn left_list_close(self) -> &'static str {
+        match self {
+            Self::EnUs => "Close",
+            Self::ZhCn => "关闭",
         }
     }
 

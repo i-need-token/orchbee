@@ -594,8 +594,8 @@ fn moves_left(executable: &Path, session: &str) -> Option<crate::update_status::
     }
 }
 
-/// The terminals a `status server` document's moves list as `left`, with the oldest version of
-/// their Hosts and the Server's own; `None` when it lists none this Client can name.
+/// The terminals a `status server` document's moves list as `left`; `None` when it lists none
+/// this Client can name.
 fn left(document: &serde_json::Value) -> Option<crate::update_status::LeftTerminals> {
     let entries = document["result"]["server"]["moves"]["left"].as_array()?;
     let terminals: Vec<_> = entries
@@ -604,17 +604,7 @@ fn left(document: &serde_json::Value) -> Option<crate::update_status::LeftTermin
             orchbee_workbench_protocol::TerminalId::parse(entry["terminalId"].as_str()?).ok()
         })
         .collect();
-    let version = entries
-        .iter()
-        .filter_map(|entry| entry["version"].as_str())
-        .min_by(|left, right| orchbee_local_runtime::compare_product_versions(left, right))?
-        .to_owned();
-    let session_version = server_version(document)?.to_owned();
-    (!terminals.is_empty()).then_some(crate::update_status::LeftTerminals {
-        terminals,
-        version,
-        session_version,
-    })
+    (!terminals.is_empty()).then_some(crate::update_status::LeftTerminals { terminals })
 }
 
 /// Stops the Session whose runtime folder is `runtime` as a TUI's stop does, under a fresh
