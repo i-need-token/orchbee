@@ -168,7 +168,7 @@ export function demoPortCrate(module: DemoPortModule): string {
 }
 
 /** The Rust file of a module's type, named after its Zig file, which forwards to Zig until the port. */
-export function demoPortRustPath(module: DemoPortModule): string {
+function demoPortRustPath(module: DemoPortModule): string {
 	return `crates/${module.name}/src/${module.file}.rs`;
 }
 
