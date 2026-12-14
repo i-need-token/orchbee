@@ -730,7 +730,8 @@ it fails only its terminal, never the Host.
 ### Handover export and import
 
 A Host moves one terminal's state as a [handover record](handover-record.md), which owns the format
-(`TH-030`). The export only reads the runtime. Under the terminal mutex and then the input mutex it
+(`TH-030`). The export changes no terminal state; it only corrects the page style and hyperlink
+counts that the pinned Ghostty can overstate. Under the terminal mutex and then the input mutex it
 refuses a fenced terminal, a resize effect in flight, a parser or scanner inside a sequence, a
 reader that has not parked, Kitty image state the record's [`images`](handover-record.md#images)
 section cannot carry, accepted input not yet written, or an attachment's key or repair change in
