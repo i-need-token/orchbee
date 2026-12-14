@@ -10,7 +10,7 @@ use orchbee_terminal_protocol::{SCREEN_GATE_QUIET_MILLISECONDS, TerminalFrameRou
 
 use crate::session_coordinator::HostAgentRun;
 
-use super::codex::RetryTime;
+use super::codex::{Input, RetryTime};
 
 const RETRY_WINDOW_MILLISECONDS: u64 = 5 * 60_000;
 const RETRY_INTERVAL: Duration = Duration::from_millis(SCREEN_GATE_QUIET_MILLISECONDS);
@@ -19,7 +19,7 @@ const RETRY_INTERVAL: Duration = Duration::from_millis(SCREEN_GATE_QUIET_MILLISE
 pub(super) enum Screen {
     Clear,
     Working,
-    Quota(RetryTime),
+    Quota { retry: RetryTime, input: Input },
 }
 
 /// What one observation decided, for the sampler to carry out and record.
@@ -29,8 +29,8 @@ pub(super) enum Step {
     Quiet,
     /// The first sight of a notice.
     Notice(Arming),
-    /// Type the prompt under this gate.
-    Send(SendScreenGate),
+    /// Type the prompt under this gate, or submit a draft as it stands.
+    Send(SendScreenGate, Input),
     /// The delivery window closed before an attempt had a final outcome.
     Expired(Expiry),
 }
@@ -176,7 +176,7 @@ impl Run {
                 self.phase = Phase::BeforeNotice(Some(Origin::Working { at: now, revision }));
                 Step::Quiet
             }
-            Screen::Quota(retry) => {
+            Screen::Quota { retry, input } => {
                 let (wait, arming) = match self.phase {
                     Phase::BeforeNotice(Some(origin)) => match origin.arm(retry, now, revision) {
                         Some(wait) => {
@@ -187,7 +187,7 @@ impl Run {
                     },
                     Phase::BeforeNotice(None) => (None, Arming::NoOrigin),
                     Phase::Notice(ref notice) if notice.retry == retry => {
-                        return self.try_send(frame, now, tick, enabled);
+                        return self.try_send(frame, now, tick, enabled, input);
                     }
                     Phase::Notice(_) => (None, Arming::NoOrigin),
                 };
@@ -207,6 +207,7 @@ impl Run {
         now: u64,
         tick: Instant,
         enabled: impl FnOnce() -> bool,
+        input: Input,
     ) -> Step {
         let Phase::Notice(notice) = &mut self.phase else {
             return Step::Quiet;
@@ -239,13 +240,22 @@ impl Run {
         };
         wait.retry_after = Some(tick + RETRY_INTERVAL);
         wait.attempts += 1;
-        Step::Send(SendScreenGate {
-            pid,
-            creation_time: self.agent.created(),
-            generation: frame.generation,
-            revision: frame.revision,
-            first_revision: wait.first_revision,
-        })
+        // A draft is submitted as the frame shows it, so the input that wrote it is part of what
+        // is sent. Input after this frame still refuses the key.
+        let first_revision = match input {
+            Input::Empty => wait.first_revision,
+            Input::Draft => frame.revision,
+        };
+        Step::Send(
+            SendScreenGate {
+                pid,
+                creation_time: self.agent.created(),
+                generation: frame.generation,
+                revision: frame.revision,
+                first_revision,
+            },
+            input,
+        )
     }
 
     /// Records a transient refusal; the next due sample may try again.

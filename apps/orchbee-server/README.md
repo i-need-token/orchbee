@@ -80,9 +80,10 @@ reads a Codex usage-limit notice and when that notice's delivery ends. A notice 
 `armed`, with `waitSeconds` until its deadline, or `unarmed`, with `reason` `no-origin` when no
 observed turn, clear composer or launch came before it, as for a notice already shown when the
 Session started, or `no-deadline` when its time names no instant ahead within reach. An end records
-`attempts` and `outcome`: `queued` when the Host took the prompt; `refused`, with `reason`
-`screen-person-input` for a person's input since the turn's last working screen or the notice,
-`screen-already-typed`, `unsupported` or `rejected`; `unknown` when the prompt may have been typed;
+`attempts` and `outcome`: `queued` when the Host took the prompt or the draft; `refused`, with
+`reason` `screen-person-input` for a person's input since the turn's last working screen, the
+notice, or the frame that showed a draft, `screen-already-typed`, `unsupported` or `rejected`;
+`unknown` when the prompt or draft may have been typed;
 or `expired` when the retry window closed, with the last retryable `reason`: `screen-person-recent`,
 `screen-changed`, `screen-input-pending`, `screen-agent-gone`, `unavailable` or `off`. `armed`,
 `unarmed` and `queued` are `info`, the rest `warning`. A record names no terminal or Agent.

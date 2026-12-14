@@ -27,7 +27,7 @@ use crate::{
 
 mod codex;
 mod state;
-use codex::Composer;
+use codex::{Composer, Input};
 use state::{Arming, Run, Screen, Step, unix_now};
 
 const RECORD: &str = "agent-quota-resume";
@@ -97,7 +97,9 @@ impl QuotaResumes {
         match step {
             Step::Quiet => {}
             Step::Notice(arming) => record_notice(arming),
-            Step::Send(gate) => match service.resume_quota_prompt(handle, target, agent, gate) {
+            Step::Send(gate, input) => match service
+                .resume_quota_prompt(handle, target, agent, gate, input)
+            {
                 Delivery::Retry(reason) => run.refused(reason),
                 Delivery::Queued => record_end(LogLevel::Info, "queued", None, run.finish()),
                 Delivery::Refused(reason) => {
@@ -158,7 +160,7 @@ fn screen_evidence(frame: &TerminalTextFrame, detection: Option<Detection>) -> O
     match detection.state {
         PanelAgentState::Working
             if detection.visible_working
-                && !matches!(composer, Some(Composer::Quota(_)))
+                && !matches!(composer, Some(Composer::Quota { .. }))
                 && codex::active_turn(frame) =>
         {
             Some(Screen::Working)
@@ -168,7 +170,7 @@ fn screen_evidence(frame: &TerminalTextFrame, detection: Option<Detection>) -> O
         {
             match composer? {
                 Composer::Clear => Some(Screen::Clear),
-                Composer::Quota(retry) => Some(Screen::Quota(retry)),
+                Composer::Quota { retry, input } => Some(Screen::Quota { retry, input }),
             }
         }
         _ => None,
@@ -264,11 +266,16 @@ impl LocalTerminalService {
         target: BindingViewerTarget,
         agent: HostAgentRun,
         gate: SendScreenGate,
+        input: Input,
     ) -> Delivery {
         let Some(prompt) = self.quota_resume_prompt() else {
             return Delivery::Retry(OFF);
         };
-        let Some(records) = prompt_records(&prompt) else {
+        let records = match input {
+            Input::Empty => prompt_records(&prompt),
+            Input::Draft => draft_records(),
+        };
+        let Some(records) = records else {
             return Delivery::Refused(REJECTED);
         };
         self.send_at_agent_screen(
@@ -311,8 +318,17 @@ fn prompt_records(prompt: &str) -> Option<SendRecords> {
             SendKeyStroke::new(SendStrokeKey::Named(SendKey::Right), 0).ok()?,
         ));
     }
-    records.push(SendRecord::Stroke(
-        SendKeyStroke::new(SendStrokeKey::Named(SendKey::Enter), 0).ok()?,
-    ));
+    records.push(enter_record()?);
     SendRecords::new(records).ok()
+}
+
+/// A draft is submitted as it stands: a lone Enter, with no prompt typed before it.
+fn draft_records() -> Option<SendRecords> {
+    SendRecords::new(vec![enter_record()?]).ok()
+}
+
+fn enter_record() -> Option<SendRecord> {
+    Some(SendRecord::Stroke(
+        SendKeyStroke::new(SendStrokeKey::Named(SendKey::Enter), 0).ok()?,
+    ))
 }

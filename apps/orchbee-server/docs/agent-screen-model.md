@@ -147,7 +147,9 @@ notice after a Session restart stays unarmed. A local time with no unique instan
 owns that format.
 
 The same process brackets every frame. A due prompt requires a current idle or completed
-screen status, the latest red usage-limit entry, an empty live composer, and a recognized footer.
+screen status, the latest red usage-limit entry, a live composer, and a recognized footer. An empty
+composer takes the prompt. A composer holding a draft that a person left unsent submits the draft
+as it stands, and the prompt is not typed.
 Every turn starts with a marked message entry, so an unmarked cell that Codex prints after the
 notice, such as a generated image, leaves the notice the latest entry. An incomplete or hidden notice preserves the original deadline and suspends delivery. A resize or
 Worker reconnect on the same Host terminal preserves the original input floor. A newly observed
@@ -156,7 +158,9 @@ because it owns a different input record.
 
 The [Host screen gate](../../terminal-host/docs/runtime-model.md#screen-gated-input) checks human
 input since the last visible working frame before the notice, or since the first trusted notice
-when a clear composer came before it. Codex takes text typed during a turn as a follow-up, so input
+when a clear composer came before it. A draft is gated at the frame that shows it instead, so the
+input that wrote it is part of what is sent, and input after that frame still refuses the key.
+Codex takes text typed during a turn as a follow-up, so input
 that a later working frame followed belongs to the turn and does not take over its notice. For an
 initial prompt launched with Codex, the gate uses revision zero and requires a terminal with no
 human input.

@@ -24,7 +24,7 @@ fn row(text: &str, foreground: u32, flags: u16) -> TerminalTextRow {
 }
 
 #[test]
-fn timed_error_has_to_end_the_transcript_at_a_live_empty_composer() {
+fn timed_error_has_to_end_the_transcript_at_a_live_composer() {
     let red = COLOR_PALETTE | 1;
     let mut history = vec![
         row("• Earlier progress", COLOR_DEFAULT, 0),
@@ -50,20 +50,20 @@ fn timed_error_has_to_end_the_transcript_at_a_live_empty_composer() {
         row("  ← for agents · ? for shortcuts", COLOR_DEFAULT, 0),
     ];
     assert!(matches!(
-        composer_rows(&history, &input, &footer, 2),
-        Some(Composer::Quota(RetryTime {
-            date: Some((2026, 11, 22)),
-            hour: 2,
-            minute: 23
-        }))
+        composer_rows(&history, &input, &footer),
+        Some(Composer::Quota {
+            retry: RetryTime {
+                date: Some((2026, 11, 22)),
+                hour: 2,
+                minute: 23
+            },
+            input: Input::Empty,
+        })
     ));
-    let draft = row("› Ask Codex to do anything", COLOR_DEFAULT, 0);
-    assert!(composer_rows(&history, &draft, &footer, 2).is_none());
-    assert!(composer_rows(&history, &input, &footer, 12).is_none());
     let collapsed = [row("  ? for shortcuts", COLOR_DEFAULT, 0)];
     assert!(matches!(
-        composer_rows(&history, &input, &collapsed, 2),
-        Some(Composer::Quota(_))
+        composer_rows(&history, &input, &collapsed),
+        Some(Composer::Quota { .. })
     ));
     let with_warnings = [
         row(
@@ -78,15 +78,15 @@ fn timed_error_has_to_end_the_transcript_at_a_live_empty_composer() {
         ),
     ];
     assert!(matches!(
-        composer_rows(&history, &input, &with_warnings, 2),
-        Some(Composer::Quota(_))
+        composer_rows(&history, &input, &with_warnings),
+        Some(Composer::Quota { .. })
     ));
     for overlay in [
         "  Enter to confirm",
         "  Enter to confirm · Esc to cancel",
         "  ? for shortcuts                Enter to confirm",
     ] {
-        assert!(composer_rows(&history, &input, &[row(overlay, COLOR_DEFAULT, 0)], 2).is_none());
+        assert!(composer_rows(&history, &input, &[row(overlay, COLOR_DEFAULT, 0)]).is_none());
     }
     let separate_overlay = [
         row(
@@ -96,7 +96,7 @@ fn timed_error_has_to_end_the_transcript_at_a_live_empty_composer() {
         ),
         row("  Enter to confirm · Esc", COLOR_DEFAULT, 0),
     ];
-    assert!(composer_rows(&history, &input, &separate_overlay, 2).is_none());
+    assert!(composer_rows(&history, &input, &separate_overlay).is_none());
     // Codex can flush a generated image after the error that ends its turn.
     let mut flushed = history.clone();
     flushed.extend([
@@ -104,8 +104,8 @@ fn timed_error_has_to_end_the_transcript_at_a_live_empty_composer() {
         row("", COLOR_DEFAULT, 0),
     ]);
     assert!(matches!(
-        composer_rows(&flushed, &input, &footer, 2),
-        Some(Composer::Quota(_))
+        composer_rows(&flushed, &input, &footer),
+        Some(Composer::Quota { .. })
     ));
     flushed.extend([
         row("› Next prompt", COLOR_DEFAULT, 0),
@@ -113,20 +113,47 @@ fn timed_error_has_to_end_the_transcript_at_a_live_empty_composer() {
         row("  Generated image", COLOR_DEFAULT, 0),
     ]);
     assert!(matches!(
-        composer_rows(&flushed, &input, &footer, 2),
+        composer_rows(&flushed, &input, &footer),
         Some(Composer::Clear)
     ));
     history[2].cells[0].style.foreground = COLOR_DEFAULT;
-    assert!(composer_rows(&history, &input, &footer, 2).is_none());
+    assert!(composer_rows(&history, &input, &footer).is_none());
     history[2].cells[0].style.foreground = red;
-    assert!(composer_rows(&history[3..], &input, &footer, 2).is_none());
+    assert!(composer_rows(&history[3..], &input, &footer).is_none());
     history[4] = row("at 5:00 P", red, 0);
-    assert!(composer_rows(&history, &input, &footer, 2).is_none());
+    assert!(composer_rows(&history, &input, &footer).is_none());
     history.push(row("• Started a new turn", COLOR_DEFAULT, 0));
     assert!(matches!(
-        composer_rows(&history, &input, &footer, 2),
+        composer_rows(&history, &input, &footer),
         Some(Composer::Clear)
     ));
+}
+
+#[test]
+fn footer_labels_follow_the_catalog_not_a_fixed_list() {
+    let red = COLOR_PALETTE | 1;
+    let history = [row(
+        "■ You’ve hit your usage limit. Try again at 8:39 PM.",
+        red,
+        0,
+    )];
+    let input = row("› Ask Codex to do anything", COLOR_DEFAULT, FAINT);
+    for footer in [
+        // An effort the catalog can give a model, here persistent.
+        "  GPT-6.3-Astra persistent · Context 92% used · 5h 100% left · weekly 84%",
+        // A catalog display name can hold more than one word.
+        "  GPT-6.1 Terra low · Context 54% used · 5h 0% left",
+        // A label this client does not know yet.
+        "  GPT-6.2-Sol turbo fast · Context 54% used",
+    ] {
+        assert!(
+            matches!(
+                composer_rows(&history, &input, &[row(footer, COLOR_DEFAULT, 0)]),
+                Some(Composer::Quota { .. })
+            ),
+            "{footer}"
+        );
+    }
 }
 
 #[test]
@@ -157,6 +184,55 @@ fn reset_time_uses_the_host_date_and_waits_through_the_displayed_minute() {
     ] {
         assert!(retry_time(message).is_none(), "{message}");
     }
+}
+
+#[test]
+fn a_draft_in_the_composer_is_recognized_on_one_line_or_several() {
+    let red = COLOR_PALETTE | 1;
+    let history = [row(
+        "■ You’ve hit your usage limit. Try again at 8:39 PM.",
+        red,
+        0,
+    )];
+    let footer = [
+        row(
+            "  GPT-6.3-Astra persistent · Context 92% used · 5h 100% left · weekly 84%",
+            COLOR_DEFAULT,
+            0,
+        ),
+        row("  ← for agents · ? for shortcuts", COLOR_DEFAULT, 0),
+    ];
+    let placeholder = row("› Ask Codex to do anything", COLOR_DEFAULT, FAINT);
+    assert!(matches!(
+        composer_rows(&history, &placeholder, &footer),
+        Some(Composer::Quota {
+            input: Input::Empty,
+            ..
+        })
+    ));
+    let line = row("› [Image #1] fix the failing build", COLOR_DEFAULT, 0);
+    assert!(matches!(
+        composer_rows(&history, &line, &footer),
+        Some(Composer::Quota {
+            input: Input::Draft,
+            ..
+        })
+    ));
+    // A draft of several lines has the cursor on its last line, and a blank line may sit inside it.
+    let mut above = history.to_vec();
+    above.extend([
+        row("", COLOR_DEFAULT, 0),
+        row("› fix the failing build", COLOR_DEFAULT, 0),
+        row("", COLOR_DEFAULT, 0),
+    ]);
+    let last = row("  then run the tests", COLOR_DEFAULT, 0);
+    assert!(matches!(
+        composer_rows(&above, &last, &footer),
+        Some(Composer::Quota {
+            input: Input::Draft,
+            ..
+        })
+    ));
 }
 
 use super::super::state::{Run, Screen, Step};
@@ -237,7 +313,7 @@ impl Timeline {
             self.tick + Duration::from_millis(now.saturating_sub(local_at(22, 0, 0))),
             || enabled,
         ) {
-            Step::Send(gate) => Some(gate),
+            Step::Send(gate, _) => Some(gate),
             Step::Quiet | Step::Notice(_) | Step::Expired(_) => None,
         }
     }
@@ -255,7 +331,10 @@ fn local_at(day: u16, hour: u16, minute: u16) -> u64 {
 }
 
 fn same_time_quota() -> Screen {
-    Screen::Quota(retry_time("■ You've hit your usage limit. Try again at 5:00 PM.").unwrap())
+    Screen::Quota {
+        retry: retry_time("■ You've hit your usage limit. Try again at 5:00 PM.").unwrap(),
+        input: Input::Empty,
+    }
 }
 
 #[test]
@@ -267,9 +346,11 @@ fn a_restart_does_not_arm_an_existing_notice() {
     assert!(timeline.see(1, 12, quota, due, true).is_none());
     assert!(timeline.see(2, 13, quota, due + 1, true).is_none());
 
-    let explicit = Screen::Quota(
-        retry_time("■ You've hit your usage limit. Try again at Nov 23rd, 2026 5:00 PM.").unwrap(),
-    );
+    let explicit = Screen::Quota {
+        retry: retry_time("■ You've hit your usage limit. Try again at Nov 23rd, 2026 5:00 PM.")
+            .unwrap(),
+        input: Input::Empty,
+    };
     let mut timeline = Timeline::new(None);
     assert!(
         timeline
@@ -497,4 +578,31 @@ fn a_delivery_failure_is_retryable_only_below_the_input_frontier() {
         })),
         Delivery::Refused(_),
     ));
+}
+
+#[test]
+fn a_draft_present_at_the_reset_is_sent_under_the_frame_that_shows_it() {
+    let due = local_at(23, 17, 1);
+    let retry = retry_time("■ You've hit your usage limit. Try again at 5:00 PM.").unwrap();
+    let empty = Screen::Quota {
+        retry,
+        input: Input::Empty,
+    };
+    let draft = Screen::Quota {
+        retry,
+        input: Input::Draft,
+    };
+    let mut timeline = Timeline::new(None);
+    assert!(
+        timeline
+            .see(1, 10, Screen::Clear, due - 2 * MINUTE_MS, true)
+            .is_none()
+    );
+    assert!(timeline.see(1, 11, empty, due - MINUTE_MS, true).is_none());
+    // A person types a draft after the notice has appeared.
+    assert!(timeline.see(1, 13, draft, due - 1000, true).is_none());
+    let gate = timeline
+        .see(1, 13, draft, due, true)
+        .expect("the draft is due");
+    assert_eq!((gate.revision, gate.first_revision), (13, 13));
 }

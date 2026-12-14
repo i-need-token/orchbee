@@ -1,5 +1,5 @@
 //! Codex renders a timed usage error as a red history entry and puts the cursor
-//! back at the empty composer. Only the latest visible entry can arm a resume;
+//! back in the composer, empty or holding a draft. Only the latest visible entry can arm a resume;
 //! an unmarked cell after it cannot start a turn and does not replace it.
 use orchbee_local_runtime::{LocalClock, local_clock, unix_milliseconds_at_local};
 use orchbee_terminal_protocol::{
@@ -20,9 +20,18 @@ pub(super) struct RetryTime {
     minute: u16,
 }
 
+/// What the composer held when the reset came due.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Input {
+    /// Only the placeholder, so the prompt is typed into the composer.
+    Empty,
+    /// Text a person typed and has not sent. It is submitted as it stands.
+    Draft,
+}
+
 pub(super) enum Composer {
     Clear,
-    Quota(RetryTime),
+    Quota { retry: RetryTime, input: Input },
 }
 
 impl RetryTime {
@@ -60,10 +69,10 @@ pub(super) fn composer(frame: &TerminalTextFrame) -> Option<Composer> {
     {
         return None;
     }
-    let composer = usize::from(frame.cursor.row);
-    let (above, rest) = frame.rows.split_at_checked(composer)?;
-    let (input, below) = rest.split_first()?;
-    composer_rows(above, input, below, usize::from(frame.cursor.column))
+    let cursor = usize::from(frame.cursor.row);
+    let (above, rest) = frame.rows.split_at_checked(cursor)?;
+    let (cursor_row, below) = rest.split_first()?;
+    composer_rows(above, cursor_row, below)
 }
 
 /// The current turn's visible interrupt hint. A working title can lag behind the
@@ -100,14 +109,18 @@ pub(super) fn active_turn(frame: &TerminalTextFrame) -> bool {
 
 fn composer_rows(
     above: &[TerminalTextRow],
-    input: &TerminalTextRow,
+    cursor_row: &TerminalTextRow,
     below: &[TerminalTextRow],
-    cursor: usize,
 ) -> Option<Composer> {
-    if !empty_composer(input, cursor) || !normal_footer(below) {
+    let start = prompt_start(above, cursor_row)?;
+    let (history, draft) = above.split_at(start);
+    let lines: Vec<&TerminalTextRow> = draft.iter().chain([cursor_row]).collect();
+    let input = input_state(&lines)?;
+    let footer = footer_start(below)?;
+    if !normal_footer(&below[footer..]) {
         return None;
     }
-    let mut above = above;
+    let mut above = history;
     let mut unmarked_rows = 0;
     loop {
         let (earlier, entry) = latest_entry(above)?;
@@ -127,7 +140,7 @@ fn composer_rows(
                 .map(|row| row.trim().to_owned())
                 .collect::<Vec<_>>()
                 .join(" ");
-            return retry_time(&message).map(Composer::Quota);
+            return retry_time(&message).map(|retry| Composer::Quota { retry, input });
         }
         // A new baseline needs a visible Codex message marker or welcome card.
         if matches!(lead.text.as_ref(), "›" | "»" | "•" | "◦")
@@ -136,7 +149,8 @@ fn composer_rows(
                 .take(MAX_NOTICE_ROWS)
                 .any(|row| row_text(row).contains(">_ OpenAI Codex (v"))
         {
-            return Some(Composer::Clear);
+            // Only an empty composer ends an observed turn. A draft at a later entry is not recognized.
+            return (input == Input::Empty).then_some(Composer::Clear);
         }
         // Every turn starts with a marked entry, so an unmarked one, such as a
         // generated image that Codex flushes after the turn's error, leaves the
@@ -188,23 +202,73 @@ fn cells_text(cells: &[TerminalTextCell]) -> String {
     text
 }
 
-fn empty_composer(row: &TerminalTextRow, cursor: usize) -> bool {
-    let Some(marker) = cursor.checked_sub(2).filter(|marker| *marker <= 1) else {
-        return false;
-    };
-    let Some((gutter, cells)) = row.cells.split_at_checked(marker) else {
-        return false;
-    };
-    let [prompt, space, body @ ..] = cells else {
-        return false;
-    };
-    gutter.iter().all(blank_cell)
-        && matches!(prompt.text.as_ref(), "›" | "»")
-        && blank_cell(space)
-        && cells_text(body).trim_end() == EMPTY_COMPOSER
-        && body
+/// The column of a composer prompt: its glyph at the left edge, then a blank cell.
+fn prompt_marker(row: &TerminalTextRow) -> Option<usize> {
+    let marker = row.cells.iter().position(|cell| !blank_cell(cell))?;
+    (marker <= 1
+        && matches!(row.cells[marker].text.as_ref(), "›" | "»")
+        && row.cells.get(marker + 1).is_some_and(blank_cell))
+    .then_some(marker)
+}
+
+/// A line that continues a draft: its text starts under the prompt's text.
+fn indented(row: &TerminalTextRow) -> bool {
+    row.cells
+        .iter()
+        .position(|cell| !blank_cell(cell))
+        .is_some_and(|column| column >= 2)
+}
+
+/// Where the composer's prompt row begins among the rows above the cursor's row. The draft
+/// lines after the prompt are indented under it, and blank lines may sit between them.
+fn prompt_start(above: &[TerminalTextRow], cursor_row: &TerminalTextRow) -> Option<usize> {
+    if prompt_marker(cursor_row).is_some() {
+        return Some(above.len());
+    }
+    for (index, row) in above.iter().enumerate().rev() {
+        if prompt_marker(row).is_some() {
+            return Some(index);
+        }
+        if !blank_row(row) && !indented(row) {
+            return None;
+        }
+    }
+    None
+}
+
+/// The composer's input from its prompt line and the draft lines after it: the placeholder
+/// alone, or text a person typed.
+fn input_state(lines: &[&TerminalTextRow]) -> Option<Input> {
+    let (first, rest) = lines.split_first()?;
+    let marker = prompt_marker(first)?;
+    let first_body = &first.cells[marker + 2..];
+    if rest.is_empty()
+        && cells_text(first_body).trim_end() == EMPTY_COMPOSER
+        && first_body
             .iter()
             .all(|cell| blank_cell(cell) || cell.style.flags & FAINT != 0)
+    {
+        return Some(Input::Empty);
+    }
+    std::iter::once(first_body)
+        .chain(rest.iter().map(|row| row.cells.as_slice()))
+        .flatten()
+        .any(|cell| !blank_cell(cell) && cell.style.flags & FAINT == 0)
+        .then_some(Input::Draft)
+}
+
+/// Where the footer starts below the composer. Only blank and draft lines may come before it.
+fn footer_start(below: &[TerminalTextRow]) -> Option<usize> {
+    for (index, row) in below.iter().enumerate() {
+        let line = row_text(row);
+        if shortcut_row(&line) || model_status(&line) {
+            return Some(index);
+        }
+        if !blank_row(row) && !indented(row) {
+            return None;
+        }
+    }
+    below.iter().all(blank_row).then_some(below.len())
 }
 
 fn normal_footer(rows: &[TerminalTextRow]) -> bool {
@@ -280,25 +344,20 @@ fn model_status(line: &str) -> bool {
     else {
         return false;
     };
+    // Codex takes the model's display name from its catalog, where a name can hold
+    // several words. It prints the effort and service tier as lowercase words, and
+    // the catalog decides which words those are, so they are not listed here.
     version.starts_with(|ch: char| ch.is_ascii_digit())
         && version
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
-        && fields.all(|field| {
-            matches!(
-                field,
-                "default"
-                    | "none"
-                    | "minimal"
-                    | "low"
-                    | "medium"
-                    | "high"
-                    | "xhigh"
-                    | "max"
-                    | "ultra"
-                    | "fast"
-            )
-        })
+        && fields
+            .skip_while(|field| field.starts_with(|ch: char| ch.is_ascii_uppercase()))
+            .all(|field| {
+                field
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte == b'-')
+            })
 }
 
 /// A wrapped status uses the continuation only if its first word could not fit
