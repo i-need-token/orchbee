@@ -157,8 +157,12 @@ Application-owned presses capture their pointer, derive drag state only from the
 button ledger, and release outside the canvas normally. A buttonless move, pointer cancellation, or
 lost capture queues one semantic release for every admitted or Host-published application button
 before clearing capture, so later lifecycle repair cannot duplicate the release. While any mouse
-tracking mode is projected, local link lookup and activation require Shift; activation rechecks that
-gate at click time, and a completed application-owned primary press cannot activate a stale link.
+tracking mode is projected, links are still looked up under the pointer while its motion reaches the
+application, but plain presses stay the application's. A primary press on a shown link with the link
+modifier, Command on Apple platforms and Control elsewhere, stays with the product: the application
+receives neither its press nor its release, and its click opens the link. Shift returns every press
+to the product as before. Activation rechecks that gate at click time, and a completed
+application-owned primary press cannot activate a stale link.
 Buttonless hover in a non-pixel mouse format is published at most once for the same clamped terminal
 cell, applying Ghostty's terminal-cell coalescing rule before the Host queues input. SGR pixel hover preserves
 every finite position; drag, press, release, and wheel input remain ordered and uncoalesced.
@@ -174,7 +178,8 @@ The canvas pointer uses the same ownership policy rather than independent link-o
 fixed application-owned gesture and unmodified projected mouse tracking use the default pointer;
 terminal selection uses the text pointer; rectangular selection uses a crosshair with Option on
 Apple browser platforms or Alt plus Control/Meta elsewhere; and an enabled, permitted link uses the
-pointer cursor only while terminal interaction owns the pointer. Projected mode commits, modifier
+pointer cursor while terminal interaction owns the pointer, or under projected mouse tracking while
+the link modifier is held outside an application-owned gesture. Projected mode commits, modifier
 changes, gesture transitions, and link presentation all re-evaluate this policy, so clearing a link
 restores the derived base pointer instead of an empty CSS override.
 
@@ -673,7 +678,12 @@ keeps the hover cache, a press, and an open action while the rows their link was
 still painted unchanged; otherwise it drops them and looks up again at the pointer's last position
 without waiting for a move. A new generation, user scrolling, surface resize, device-pixel-ratio
 changes, presentation geometry changes, application-mouse ownership, and gesture transitions retire
-the hover cache. In the window, permitted links show a pointer and blue underlined text on hover. A
+the hover cache. In the window, permitted links show a pointer and blue underlined text on hover;
+under projected mouse tracking they show so only while the link modifier is held. While a program
+that tracks the mouse takes plain presses, `showLinkHint` presents how to open the link the pointer
+rests on after 700 ms, the window's tooltip delay. Holding the link modifier, leaving the link, or
+the application's gesture takes the hint away, and a press, wheel, or key keeps it away until the
+pointer leaves that link. A
 plain primary click offers an action through `showLinkAction` when the press and release land on
 the same link and the pointer moved at most 4 CSS pixels between them; a longer move stays a
 selection drag, and the same tolerance applies to modifier-assisted clicks. The action pins the
@@ -692,12 +702,19 @@ opener.
 Local filesystem interaction is a per-attachment, default-off projection over the existing typed
 link cache. URLs retain the `http`/`https`/`mailto` policy. The file action opens the Workbench's
 file overlay, which chooses its normal viewer, including the image preview. Command-click on
-Apple platforms and Control-click elsewhere open the target directly. An ordinary
-primary drag remains terminal selection, and application mouse tracking retains ownership unless
-Shift returns the gesture to the product. Relative paths are resolved from the generation-pinned
-current directory before the target is exposed. Quoted and escaped path syntax affects detection
-only; the effect boundary receives the normalized path and separately validates it as untrusted
-input.
+Apple platforms and Control-click elsewhere open the target directly, also while application mouse
+tracking takes plain presses. An ordinary primary drag remains terminal selection, and application
+mouse tracking retains every other press unless Shift returns the gesture to the product. Relative
+paths are resolved from the generation-pinned current directory before the target is exposed. Quoted
+and escaped path syntax affects detection only; the effect boundary receives the normalized path and
+separately validates it as untrusted input.
+
+A caller may pass `probeFileLink` to ask whether following a file link would open a file. The
+terminal asks once when the pointer reaches a permitted file link, replacing the question about the
+file link it reached before, and asks nothing about URLs. The link stays hidden while the answer is
+pending; an answer of false keeps it from showing, opening, or reaching product context, so a folder
+or a missing path is no link, while true or null shows it. An answer holds until the pointer leaves
+that link, and a link reached again is asked about again.
 
 An unquoted path ends at a space unless a backslash escapes it, as in `My\ Docs/a.md`. A path that
 starts at a root, a drive, `~/`, `./`, `../`, or `file://` may also contain single spaces when it
@@ -910,7 +927,8 @@ behavior. It never rewrites Host metadata or introduces a second cursor coordina
 
 `ProjectedTerminal.captureActionContext(...)` is the source-neutral boundary for a containing
 product menu. It returns `terminal-owned` while application mouse tracking owns the surface unless
-Shift is held. Otherwise it exposes only a permitted URL target at the requested cell together with
+Shift is held. Otherwise it exposes only a permitted URL target, or a file target `probeFileLink`
+has not answered false, at the requested cell together with
 the exact history generation, history revision, link epoch, absolute row, and column captured at
 that moment. `linkOpenRequestIsCurrent(...)` reparses those canonical values, requires the complete
 revision tuple to remain current, resolves the same cached cell again, and compares the exact URL
