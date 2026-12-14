@@ -75,6 +75,8 @@ pub struct Options {
     /// other Session, so the switcher's every change fails. Without it, the interface offers no
     /// switcher, as a native one whose Session is unknown.
     pub session_name: Option<SessionName>,
+    /// The page's read-only machine catalog, which names and colors remote terminals.
+    pub machines: Vec<crate::machines::Profile>,
     /// The epoch of the host that serves the page's terminals, as a terminal host's: the frames of
     /// every viewer the page attaches carry it, and so do the bindings of the Agents it reports.
     pub host_epoch: HostEpoch,
@@ -111,6 +113,7 @@ fn start(
         // The interface's view takes the Session's name and the home folder, and the shell the
         // keyboard.
         session_name: _,
+        machines,
         home_folder: _,
         mac_keyboard: _,
     } = options;
@@ -128,7 +131,7 @@ fn start(
         worker::run_over(carrier, host, geometry, Arc::clone(&mailbox), None),
     );
     let page_lanes = PageLanes::new(Rc::clone(&page), clock.clone(), session);
-    let machines = Machines::new(page, page_lanes.minted(), clock.clone(), view);
+    let machines = Machines::new(page, page_lanes.minted(), clock.clone(), view, &machines);
     let lanes: Rc<dyn LaneOrigin> = Rc::new(page_lanes);
     let mut ui = WorkbenchClientUi::with_capabilities(mailbox, clock.clone(), effects);
     ui.set_host_facts(facts);

@@ -1,6 +1,7 @@
 import { websiteDemoMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { BUILD_BOX, MAC_MINI, type DemoMachine } from '../demo-machines';
 import { demoAgentLook, type DemoAgent } from '../programs';
 import { demoTextWidth } from '../screen';
 import {
@@ -51,7 +52,7 @@ interface DemoStep {
 	readonly whole?: boolean;
 }
 
-/** The Session's story, told in steps over one simulated machine. */
+/** The story of one simulated Session across local and remote terminals. */
 export interface DemoStory {
 	/** The chapters' names; the steps fall into them in order. */
 	readonly chapters: readonly MessageDescriptor[];
@@ -134,6 +135,8 @@ const PORT_WORKTREE = '../tolva-worktrees/port-rust';
 /** The identity `orchbee worktree create` gives its operation: 16 random bytes in hexadecimal. */
 const WORKTREE_OPERATION = '6f1c9e2a4b7d4c08a3e5f17b92d0c4e6';
 const REPOSITORY = 'acme/tolva';
+/** The two SSH hosts mount the same sources, with build directories local to each host. */
+const CHECKOUT = '/work/tolva';
 const COMMIT = { hash: '3e8b1c4', subject: 'Port the runtime from Zig to Rust' } as const;
 const PULL_REQUEST = '1874';
 /**
@@ -225,7 +228,7 @@ export function buildDemoStory(
 	const intl = (): IntlShape => session.context().intl;
 	storyClock.scale = TIME_SCALE;
 	storyClock.startOfDay = START_OF_DAY;
-	const build = new TolvaBuild({ path: worktreePath });
+	const build = new TolvaBuild([worktreePath, CHECKOUT]);
 	for (const [name, command] of build.commands()) session.commands.set(name, command);
 	const main = session.addWorkspace({
 		label: 'tolva',
@@ -356,10 +359,15 @@ export function buildDemoStory(
 	const createTab = (
 		workspace: DemoWorldWorkspace,
 		label: string,
+		machine?: DemoMachine,
 	): { readonly panel: DemoWorldPanel; readonly receipt: string; readonly tab: DemoWorldTab } => {
-		const shell = session.newShell(workspace, workspace.path);
+		const shell = session.newShell(
+			workspace,
+			machine === undefined ? workspace.path : CHECKOUT,
+			machine,
+		);
 		const panel = session.panel(shell);
-		const tab = session.addTab(workspace, panel, { label });
+		const tab = session.addTab(workspace, panel, { label, machine });
 		session.publish();
 		return {
 			panel,
@@ -382,13 +390,13 @@ export function buildDemoStory(
 		workspace: DemoWorldWorkspace,
 		tab: DemoWorldTab,
 		panel: DemoWorldPanel,
-		direction: 'down' | 'right',
+		direction: 'up' | 'right',
 	): { readonly created: DemoWorldPanel; readonly receipt: string } => {
-		const shell = session.newShell(workspace, workspace.path);
+		const shell = session.newShell(workspace, CHECKOUT, MAC_MINI);
 		const created = session.splitPanel(
 			tab,
 			panel,
-			direction === 'right' ? 'right' : 'below',
+			direction === 'right' ? 'right' : 'above',
 			shell,
 		);
 		session.publish();
@@ -792,14 +800,14 @@ export function buildDemoStory(
 		});
 		// What each command made, once it ran.
 		const placed: {
-			baseline: DemoWorldPanel | null;
+			suite: DemoWorldPanel | null;
 			opened: { readonly panel: DemoWorldPanel; readonly tab: DemoWorldTab } | null;
 			release: DemoWorldPanel | null;
-		} = { baseline: null, opened: null, release: null };
+		} = { suite: null, opened: null, release: null };
 		await worker.run(
-			`orchbee tab create --workspace ${resourceHandle('workspace', workspace.workspaceId)} --label ${shellWord(label)}`,
+			`orchbee --machine ${BUILD_BOX.label} tab create --workspace ${resourceHandle('workspace', workspace.workspaceId)} --label ${shellWord(label)} --cwd ${CHECKOUT}`,
 			() => {
-				const created = createTab(workspace, label);
+				const created = createTab(workspace, label, BUILD_BOX);
 				placed.opened = created;
 				return created.receipt;
 			},
@@ -807,32 +815,37 @@ export function buildDemoStory(
 		);
 		if (placed.opened === null) return;
 		const { tab } = placed.opened;
-		const suite = placed.opened.panel;
+		const baseline = placed.opened.panel;
+		// Keep the Linux terminal, but leave the Tab local so only the explicitly placed checks
+		// run remotely. Each Panel then names its own host, even on a mixed-machine Tab.
 		await worker.run(
-			`orchbee panel split ${session.panelHandle(suite)} --direction right`,
+			`orchbee tab set-machine ${resourceHandle('tab', tab.tabId)} --to local > /dev/null && orchbee --machine ${MAC_MINI.label} panel split ${session.panelHandle(baseline)} --direction right --cwd ${CHECKOUT}`,
 			() => {
-				const split = splitCheck(workspace, tab, suite, 'right');
+				tab.machine = undefined;
+				const split = splitCheck(workspace, tab, baseline, 'right');
 				placed.release = split.created;
 				return split.receipt;
 			},
 			{ beats: 1 },
 		);
 		await worker.run(
-			`orchbee panel split ${session.panelHandle(suite)} --direction down`,
+			`orchbee --machine ${MAC_MINI.label} panel split ${session.panelHandle(baseline)} --direction up --cwd ${CHECKOUT}`,
 			() => {
-				const split = splitCheck(workspace, tab, suite, 'down');
-				placed.baseline = split.created;
+				const split = splitCheck(workspace, tab, baseline, 'up');
+				placed.suite = split.created;
 				return split.receipt;
 			},
 			{ beats: 1 },
 		);
-		const { baseline, release } = placed;
-		if (baseline === null || release === null) return;
+		const { suite, release } = placed;
+		if (suite === null || release === null) return;
 		const ready: DemoChecks = { baseline, release, suite, tab };
-		const runs = (['release', 'suite', 'baseline'] as const).map((role) => ({
-			command: CHECK_COMMANDS[role],
-			panel: ready[role],
-		}));
+		const runs = [
+			{ panel: release, command: CHECK_COMMANDS.release },
+			{ panel: suite, command: CHECK_COMMANDS.suite },
+			{ panel: baseline, command: 'uname -sm' },
+			{ panel: baseline, command: CHECK_COMMANDS.baseline },
+		];
 		await worker.run(
 			runs
 				.map(
@@ -1093,6 +1106,8 @@ export function buildDemoStory(
 				await cues.until(() => checks !== null);
 				const opened: DemoChecks | null = checks;
 				if (opened === null) return;
+				// Give the Session's two SSH hosts the full window while comparing their output.
+				if (paired) await cues.show({ kind: 'desk', place: 'wide' });
 				await cues.click(
 					{ kind: 'tab', tabId: opened.tab.tabId },
 					{ kind: 'tab', tabId: opened.tab.tabId },
@@ -1103,15 +1118,20 @@ export function buildDemoStory(
 						workspaceId: port.workspace.workspaceId,
 					});
 				}
-				await cues.note(websiteDemoMessages.noteBuild, { kind: 'panels' }, paired ? 1_050 : 3_500);
 				if (paired) {
+					const linux = {
+						kind: 'panel',
+						presentationId: opened.baseline.primary.presentationId,
+					} as const;
+					await cues.point(linux);
+					await cues.note(websiteDemoMessages.noteBuild, linux, 1_150);
 					// The suite still describes the last successful binary. Follow the release job to
 					// the compiler diagnostic that explains the child's request in the next step.
 					const presentationId = opened.release.primary.presentationId;
 					await cues.lapse(needsApproval, 3);
 					await cues.note(websiteDemoMessages.noteBuild, { kind: 'panel', presentationId }, 1_050);
 					await cues.lapse(() => allocatorChanged || build.failed(), 3);
-				}
+				} else await cues.note(websiteDemoMessages.noteBuild, { kind: 'panels' }, 3_500);
 			},
 		},
 		{
@@ -1121,6 +1141,7 @@ export function buildDemoStory(
 				const partA = partTabs.get('a');
 
 				if (partA === undefined) return;
+				if (paired) await cues.show({ kind: 'desk', place: 'focus' });
 				await cues.until(needsApproval);
 				const waiting = ffi();
 				if (waiting === null) return;
@@ -1271,6 +1292,14 @@ export function buildDemoStory(
 				await cues.type(cli.presentationId, 'orchbee agent list --limit 100');
 				await cues.wait(800);
 				await cues.note(websiteDemoMessages.noteCli, shownWindow, paired ? 1_650 : 3_000);
+				// Read back the benchmark from the same Linux shell the Desktop and TUI showed.
+				if (paired && checks !== null) {
+					await cues.type(
+						cli.presentationId,
+						`orchbee terminal read --panel ${session.panelHandle(checks.baseline)} --lines 18`,
+					);
+					await cues.wait(1_750);
+				}
 				await cues.type(
 					cli.presentationId,
 					`orchbee agent read --panel ${session.panelHandle(claudePanel)} --lines 18`,

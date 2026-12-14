@@ -16,7 +16,8 @@ function presentation(world: DemoWorld, shown: DemoWorldPresentation): Record<st
 		binding: { terminalId: shown.terminalId, workerId: world.workerId },
 		customLabel: shown.customLabel,
 		label: shown.label,
-		launchProgram: LAUNCH_PROGRAM,
+		launchProgram: shown.machine?.shell ?? LAUNCH_PROGRAM,
+		...(shown.machine === undefined ? {} : { machine: shown.machine.machine }),
 		presentationId: shown.presentationId,
 	};
 }
@@ -47,6 +48,7 @@ function tab(world: DemoWorld, shown: DemoWorldTab, position: number): Record<st
 		...(shown.label === null ? { automaticLabel: true } : {}),
 		groupId: null,
 		label: shown.label ?? `${position + 1}`,
+		...(shown.machine === undefined ? {} : { machine: shown.machine.machine }),
 		pinned: false,
 		root: node(world, shown.root),
 		tabId: shown.tabId,

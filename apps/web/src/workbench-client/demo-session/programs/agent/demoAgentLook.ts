@@ -656,9 +656,12 @@ const claudeLook: DemoAgentLook = {
 			[span('Opus 5.5 · Claude Max', DIM)],
 			[span(directory, DIM)],
 		];
-		return mascot.map((row, index) =>
-			truncateDemoLine([...padDemoLine(row, 11), ...(text[index] ?? [])], width),
-		);
+		return [
+			[],
+			...mascot.map((row, index) =>
+				truncateDemoLine([...padDemoLine(row, 11), ...(text[index] ?? [])], width),
+			),
+		];
 	},
 	// One prefix is offered as a rule of its own; several, as rules for the folder it runs in.
 	commandApproval: (command, { directory, prefixes }) => {

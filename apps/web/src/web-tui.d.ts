@@ -59,6 +59,7 @@ export interface TuiOptions {
 	identitySeed: Uint8Array;
 	session: readonly string[];
 	sessionName?: string;
+	machineCatalog?: string;
 	hostEpoch?: string;
 	effects: readonly TuiHostEffect[];
 }

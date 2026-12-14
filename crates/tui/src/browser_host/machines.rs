@@ -74,15 +74,16 @@ enum Destination {
 
 impl Machines {
     /// The feed over the Session `page` plays, whose requests the lanes' count `minted` numbers.
-    /// The page's interface has the machine sidebar, with no saved machine.
+    /// The page supplies its saved machines for display. Its Session handles all requests.
     pub(super) fn new(
         page: Rc<dyn Page>,
         minted: Rc<Cell<u128>>,
         clock: Clock,
         view: &mut ClientView,
+        profiles: &[crate::machines::Profile],
     ) -> Self {
         view.machines.available = true;
-        view.machines.replace(&[]);
+        view.machines.replace(profiles);
         let now = clock.now();
         Self {
             page,

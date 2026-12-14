@@ -2,6 +2,7 @@ import { KeyAction, MessageKind, encodeInputRequest } from '@orchbee/terminal-pr
 import type { Tui } from '@orchbee/web-tui';
 import type { ProjectedTerminalCommand } from '@orchbee/workbench-client-protocol';
 
+import { DEMO_MACHINE_CATALOG } from '../../demo-machines';
 import {
 	span,
 	type DemoInteraction,
@@ -276,6 +277,7 @@ export class DemoTuiProgram implements DemoProgram {
 				identitySeed: crypto.getRandomValues(new Uint8Array(16)),
 				locale,
 				macKeyboard: this.#session.macKeyboard,
+				machineCatalog: DEMO_MACHINE_CATALOG,
 				now: this.#now(),
 				pixelHeight: size.rows * cell.height,
 				pixelWidth: size.columns * cell.width,

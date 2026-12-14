@@ -45,8 +45,9 @@ const NEVER = { getSnapshot: () => false, subscribe: () => () => undefined };
  * The terminal window is a current terminal app's, which takes the Session's theme as one that
  * follows its system does, and runs the real terminal interface, or for the command line a shell.
  * The Desktop window can close while the Agents work on, leaving the terminal window's panel the
- * whole stage, and open again; for the review its own panel takes the whole stage, and it hides its
- * Sidebar, so its File Bar shows. The cursor keeps to the visible part of each window.
+ * whole stage, and open again. The Desktop takes the whole stage for the remote checks and the
+ * review. During review it also hides its Sidebar to make room for the File Bar. The cursor stays
+ * within the visible part of each window.
  */
 export function DemoPair({
 	applicationLocaleSource,

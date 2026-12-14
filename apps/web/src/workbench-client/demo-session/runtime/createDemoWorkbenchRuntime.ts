@@ -98,6 +98,8 @@ export async function createDemoWorkbenchRuntime(
 		homeDirectory: options.homeDirectory,
 		keepUnshownScreens: options.keepUnshownScreens,
 		locale: options.applicationLocaleSource,
+		// The guided tour already chose manual approvals. Only the Agent's own question is pending.
+		offerRoutineConfirmations: !options.paired,
 		terminalBackground: {
 			current: () => options.terminalColorsSource.current().display.background,
 			subscribe: (listener) => options.terminalColorsSource.subscribe(listener),

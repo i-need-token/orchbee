@@ -1,5 +1,6 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import type { DemoMachine } from '../demo-machines';
 import type { DemoTerminal } from '../terminal';
 
 /** A terminal of the simulated Session, as a Panel shows it. */
@@ -13,6 +14,7 @@ export interface DemoWorldPresentation {
 	 * number for a child.
 	 */
 	label: string;
+	readonly machine?: DemoMachine | undefined;
 	readonly presentationId: TerminalPresentationId;
 	readonly terminal: DemoTerminal;
 	readonly terminalId: string;
@@ -46,6 +48,8 @@ export type DemoWorldNode = DemoWorldPanel | DemoWorldSplit;
 export interface DemoWorldTab {
 	/** A name a person gave it; null follows its focused terminal. */
 	label: string | null;
+	/** The default for new terminals. Running terminals retain their own placement. */
+	machine?: DemoMachine | undefined;
 	root: DemoWorldNode;
 	readonly tabId: string;
 }

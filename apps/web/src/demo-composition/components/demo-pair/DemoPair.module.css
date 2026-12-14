@@ -117,8 +117,8 @@
 /* Wide enough for thirds: the Desktop window's panel takes two while the step is about it, and one
    once the story turns to the terminal window, whose panel then takes two. While one window is
    away, the other's panel takes the whole stage, where its window shows whole across it: the
-   terminal window's while the Desktop window is closed, and the Desktop window's while its File Bar
-   is open. */
+   terminal window's while the Desktop window is closed, and the Desktop window's during remote
+   checks and file review. */
 @media (width > 48rem) {
 	.desk,
 	.pair[data-desk='aside'] .terminal,

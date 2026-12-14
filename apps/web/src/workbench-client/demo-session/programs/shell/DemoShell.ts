@@ -41,6 +41,13 @@ interface RunningJob {
 }
 
 function promptLine(place: DemoShellPlace, failed: boolean): DemoLine {
+	if (place.machine !== undefined) {
+		const { label, shell } = place.machine;
+		return [
+			span(`dev@${label}`, { bold: true, foreground: 'cyan' }),
+			span(shell === 'bash' ? `:${place.display}$ ` : ` ${place.display} % `),
+		];
+	}
 	return [
 		span(place.display, { bold: true, foreground: 'cyan' }),
 		...(place.repository === null

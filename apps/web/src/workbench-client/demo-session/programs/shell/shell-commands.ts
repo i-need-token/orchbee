@@ -1,3 +1,4 @@
+import { span } from '../../screen';
 import type { DemoAgentLabel } from '../../terminal';
 import { runOrchbeeCommand } from './runOrchbeeCommand';
 import type { DemoShellCommand } from './shell-io';
@@ -22,4 +23,12 @@ export const DEMO_SHELL_COMMANDS: ReadonlyMap<string, DemoShellCommand> = new Ma
 	['codex', launch('codex')],
 	['opencode', launch('opencode')],
 	['orchbee', runOrchbeeCommand],
+	[
+		'uname',
+		(io) => {
+			const platform = io.place.machine?.platform ?? 'Darwin arm64';
+			io.print([span(io.args.includes('-sm') ? platform : (platform.split(' ')[0] ?? platform))]);
+			return 0;
+		},
+	],
 ]);

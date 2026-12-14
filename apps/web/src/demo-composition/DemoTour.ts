@@ -104,7 +104,8 @@ const CURSOR_EDGE = 4;
  * down what shows of the window. Keep the left edge clear for the approval and its result.
  */
 const REST_INTERFACE = { x: 0.86, y: 0.84 } as const;
-const REST_SHELL = { x: 0.78, y: 0.82 } as const;
+// Rest on the title bar so scrolling output, including the last benchmark column, stays readable.
+const REST_SHELL = { x: 0.86, y: 0.014 } as const;
 /** The cursor's press, and the ripple it leaves. */
 const PRESS_MILLISECONDS = 280;
 const RIPPLE_MILLISECONDS = 520;

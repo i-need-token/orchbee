@@ -9,6 +9,7 @@ use orchbee_tui::browser_host::Options;
 use orchbee_tui::host_capabilities::{Capabilities, Capability};
 use orchbee_tui::host_graphics::WindowDimensions;
 use orchbee_tui::localization::Locale;
+use orchbee_tui::machines::Catalog;
 use orchbee_tui::workbench_client::host_facts::HostFacts;
 use orchbee_user_settings::session_name::SessionName;
 use std::rc::Rc;
@@ -54,6 +55,8 @@ export interface TuiOptions {
 	 * switcher asks for fails. Without it, the interface offers no switcher.
 	 */
 	sessionName?: string;
+	/** Read-only saved-machine catalog (JSON) for machine names and colors in this Session. */
+	machineCatalog?: string;
 	/**
 	 * The epoch of the host that serves the page's terminals, in 32 lowercase hexadecimal digits:
 	 * the frames of every viewer the page attaches carry it, and so do the bindings of the Agents
@@ -125,6 +128,9 @@ extern "C" {
     #[wasm_bindgen(method, getter = sessionName)]
     fn session_name(this: &TuiOptions) -> Option<String>;
 
+    #[wasm_bindgen(method, getter = machineCatalog)]
+    fn machine_catalog(this: &TuiOptions) -> Option<String>;
+
     #[wasm_bindgen(method, getter = hostEpoch)]
     fn host_epoch(this: &TuiOptions) -> Option<String>;
 
@@ -195,12 +201,21 @@ pub(crate) fn read(options: &TuiOptions) -> Result<Start, JsError> {
             .ok_or_else(|| JsError::new(&format!("{name:?} is no host effect")))?;
         effects = effects.admitting(effect);
     }
+    let machines = match options.machine_catalog() {
+        Some(json) => {
+            Catalog::parse(json.as_bytes())
+                .ok_or_else(|| JsError::new("Invalid machine catalog"))?
+                .profiles
+        }
+        None => Vec::new(),
+    };
     Ok(Start {
         dimensions,
         options: Options {
             clock: clock.clock(),
             session,
             session_name,
+            machines,
             host_epoch,
             effects,
             facts: HostFacts {

@@ -159,6 +159,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 				keyboardShortcutSettingsController,
 				layoutStorage: visitStorage(),
 				openExternal,
+				otherMachines: runtime.session.otherMachines,
 				projectWorkspaceRuntime: runtime.projectWorkspaceRuntime,
 				sessions,
 				shortcutPlatform: SYSTEM.shortcuts,

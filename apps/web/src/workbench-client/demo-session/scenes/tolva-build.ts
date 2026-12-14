@@ -87,7 +87,8 @@ const BENCHMARKS: readonly TolvaBenchmark[] = [
 	{ bridged: 1.28, name: 'json.js', ported: 1.01, zigMilliseconds: 518 },
 	{ bridged: 1.39, name: 'bundle.js', ported: 0.96, zigMilliseconds: 1_920 },
 ];
-const BENCH_COLUMNS = [14, 11, 11] as const;
+// Leave room for the ratio on a narrow terminal, including the shell reading this output back.
+const BENCH_COLUMNS = [12, 8, 8] as const;
 
 const BOLD: DemoStyle = { bold: true };
 const GREEN: DemoStyle = { foreground: 'green' };
@@ -198,7 +199,7 @@ export class TolvaBuild {
 	readonly #crates = new Map<string, TolvaCrateState>();
 	/** Crates changed since the release build last started. */
 	readonly #pending = new Set<string>();
-	readonly #path: string;
+	readonly #roots: readonly string[];
 	#binary: TolvaBinary | null = null;
 	#building = false;
 	#failed = false;
@@ -206,8 +207,8 @@ export class TolvaBuild {
 	#changes = 0;
 	#tested = 0;
 
-	public constructor(options: { readonly path: string }) {
-		this.#path = options.path;
+	public constructor(roots: readonly string[]) {
+		this.#roots = roots;
 	}
 
 	/** Records that a sub-Agent changed its module's crate, which stays as `state` until its next change. */
@@ -251,8 +252,10 @@ export class TolvaBuild {
 		]);
 	}
 
-	#inPort(io: TolvaRun): boolean {
-		return io.place.path === this.#path || io.place.path.startsWith(`${this.#path}/`);
+	#portRoot(io: TolvaRun): string | undefined {
+		return this.#roots.find(
+			(root) => io.place.path === root || io.place.path.startsWith(`${root}/`),
+		);
 	}
 
 	#cargo(io: DemoShellIo): number | Promise<number> {
@@ -304,7 +307,7 @@ export class TolvaBuild {
 		screen: BaconScreen,
 		job: { readonly command: string; readonly watch: 'binary' | 'sources' },
 	): Promise<void> {
-		const port = this.#inPort(run);
+		const port = this.#portRoot(run) !== undefined;
 		let seenBinary = this.#binary?.id ?? 0;
 		let seenChanges = this.#changes;
 		for (let first = true; ; first = false) {
@@ -339,8 +342,9 @@ export class TolvaBuild {
 	/** Compiles what changed since the last build: every crate the first time, and after a shared one. */
 	async #build(io: TolvaRun, release: boolean): Promise<number> {
 		const started = io.now();
-		const port = this.#inPort(io);
-		const root = port ? this.#path : io.place.path;
+		const checkout = this.#portRoot(io);
+		const port = checkout !== undefined;
+		const root = checkout ?? io.place.path;
 		const changed = port ? [...this.#pending] : [];
 		if (port) this.#pending.clear();
 		const modules = new Map(this.#crates);
@@ -416,7 +420,7 @@ export class TolvaBuild {
 
 	/** The runtime's whole test suite on the release binary, which fails where a ported module still does. */
 	async #suite(io: TolvaRun): Promise<number> {
-		const binary = this.#inPort(io) ? this.#binary : null;
+		const binary = this.#portRoot(io) === undefined ? null : this.#binary;
 		if (binary === null) {
 			io.print([span(`sh: ${SUITE_COMMAND.split(' ')[0] ?? ''}: No such file or directory`)]);
 			return 127;
@@ -424,6 +428,8 @@ export class TolvaBuild {
 		// One dot per module in the same order as its lead's manifest. The three rows
 		// and the final total describe the same build, even if a new one finishes during a run.
 		const ported = binary.modules.size;
+		if (io.place.machine !== undefined)
+			io.print([span(`${io.place.machine.label}  ${io.place.machine.platform}`, BOLD)]);
 		io.print([span(`Zig ${DEMO_PORT_MODULES.length - ported}`), span(`    Rust ${ported}`, BOLD)]);
 		let failing = 0;
 		for (const part of DEMO_PORT_PARTS) {
@@ -451,12 +457,16 @@ export class TolvaBuild {
 
 	/** Each benchmark on the Zig build and the release binary: the more it runs in Rust, the less the bridge costs. */
 	async #bench(io: TolvaRun): Promise<number> {
-		const binary = this.#inPort(io) ? this.#binary : null;
+		const binary = this.#portRoot(io) === undefined ? null : this.#binary;
 		if (binary === null) {
 			io.print([
 				span(`${DEMO_BENCH_COMMAND}: line 4: ./${RELEASE_BINARY}: No such file or directory`),
 			]);
 			return 127;
+		}
+		// The benchmark script rebuilds the tested revision for this host's architecture.
+		if (io.place.machine !== undefined) {
+			io.print([span('Building', GREEN_BOLD), span(` for ${io.place.machine.platform}`)]);
 		}
 		await io.wait(BENCH_MILLISECONDS);
 		const share = binary.modules.size / DEMO_PORT_MODULES.length;

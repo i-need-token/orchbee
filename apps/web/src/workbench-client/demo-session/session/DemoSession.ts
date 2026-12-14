@@ -12,6 +12,8 @@ import {
 	type WorkbenchAgentNavigationInput,
 	type WorkbenchAgentNavigationSubscription,
 	type WorkbenchClientView,
+	type WorkbenchOtherMachines,
+	type WorkbenchOtherMachinesSnapshot,
 	type WorkbenchPublication,
 	type WorkbenchWorkspaceLocation,
 	type WorkbenchWorkspaceLocationSource,
@@ -20,7 +22,9 @@ import {
 	nameServerTerminalTitle,
 	projectServerSnapshot,
 	readServerTerminalTask,
+	serverMachineMarks,
 } from '../../server-workbench';
+import { DEMO_MACHINES, type DemoMachine } from '../demo-machines';
 import type { DemoClock } from '../DemoClock';
 import { DemoIdentifiers } from '../DemoIdentifiers';
 import { DemoStoryClock, DemoTicker, DemoTimeline } from '../demo-timeline';
@@ -92,6 +96,8 @@ export interface DemoSessionOptions {
 	/** Whether terminals nobody shows keep their screens laid out as their programs change them. */
 	readonly keepUnshownScreens: boolean;
 	readonly locale: ApplicationLocaleSource;
+	/** Whether the simulated user is still offered automatic replies to routine prompts. */
+	readonly offerRoutineConfirmations: boolean;
 	/** The `0xRRGGBB` background the windows paint the Session's terminals, as the theme sets it. */
 	readonly terminalBackground: DemoTerminalBackgroundSource;
 	/** The real terminal interface, which a bare `orchbee` runs outside the Session's Panels. */
@@ -256,6 +262,19 @@ export class DemoSession {
 	#stopLocale: (() => void) | null = null;
 	readonly #stopSettings: () => void;
 
+	#machines: WorkbenchOtherMachinesSnapshot = {
+		marks: null,
+		placement: null,
+		workspacesOnDeletedMachines: [],
+	};
+
+	public readonly otherMachines: WorkbenchOtherMachines = {
+		getSnapshot: () => this.#machines,
+		subscribe: (listener) => this.subscribePublications(listener),
+		// Only machine marks are shown. The tour never opens a capacity picker.
+		watchCapacity: () => undefined,
+	};
+
 	public readonly locations: WorkbenchWorkspaceLocationSource = {
 		getSnapshot: () => this.#locations,
 		subscribe: (listener) => {
@@ -360,7 +379,7 @@ export class DemoSession {
 		this.storyClock = new DemoStoryClock(this.timeline);
 		this.agentConfirmations = new DemoAgentConfirmations(
 			this.agentReports.observations,
-			this.timeline,
+			options.offerRoutineConfirmations ? this.timeline : null,
 		);
 		this.ticker = new DemoTicker(this.timeline);
 		this.world = {
@@ -567,10 +586,15 @@ export class DemoSession {
 	public addTab(
 		workspace: DemoWorldWorkspace,
 		root: DemoWorldNode,
-		options: { readonly after?: DemoWorldTab | undefined; readonly label?: string | null } = {},
+		options: {
+			readonly after?: DemoWorldTab | undefined;
+			readonly label?: string | null;
+			readonly machine?: DemoMachine | undefined;
+		} = {},
 	): DemoWorldTab {
 		const tab: DemoWorldTab = {
 			label: options.label ?? null,
+			machine: options.machine,
 			root,
 			tabId: this.identifiers.next(),
 		};
@@ -774,7 +798,8 @@ export class DemoSession {
 	/** The last `count` rows a terminal shows now, as plain text, as `orchbee terminal read` prints them. */
 	public readTerminal(presentationId: string, count: number): string[] | null {
 		const lines = this.#screenText(presentationId);
-		return lines === null ? null : withoutTrailingBlanks(lines).slice(-count);
+		if (lines === null) return null;
+		return count === 0 ? [] : withoutTrailingBlanks(lines).slice(-count);
 	}
 
 	/** Every row a terminal shows now, as plain text. */
@@ -791,8 +816,12 @@ export class DemoSession {
 	}
 
 	/** A new terminal running the shell, as a new Tab, split or child terminal gets. */
-	public newShell(workspace: DemoWorldWorkspace, directory: string): DemoWorldPresentation {
-		return this.#createTerminal(workspace, directory);
+	public newShell(
+		workspace: DemoWorldWorkspace,
+		directory: string,
+		machine?: DemoMachine,
+	): DemoWorldPresentation {
+		return this.#createTerminal(workspace, directory, machine);
 	}
 
 	/**
@@ -834,7 +863,7 @@ export class DemoSession {
 	}
 
 	/** A folder as a shell shows and uses it, with its repository as it is whenever it is read. */
-	public place(path: string): DemoShellPlace {
+	public place(path: string, machine?: DemoMachine): DemoShellPlace {
 		const home = this.#options.homeDirectory;
 		let display = path;
 		if (path === home) display = '~';
@@ -847,6 +876,7 @@ export class DemoSession {
 		}
 		return {
 			display,
+			machine,
 			path,
 			get repository(): DemoRepository | null {
 				return owner?.repository ?? null;
@@ -884,7 +914,11 @@ export class DemoSession {
 		};
 	}
 
-	#createTerminal(workspace: DemoWorldWorkspace | null, directory: string): DemoWorldPresentation {
+	#createTerminal(
+		workspace: DemoWorldWorkspace | null,
+		directory: string,
+		machine?: DemoMachine,
+	): DemoWorldPresentation {
 		const presentationId = TerminalPresentationIdSchema.parse(this.identifiers.next());
 		const terminalId = this.identifiers.next();
 		const timeline = this.timeline.scope();
@@ -901,7 +935,7 @@ export class DemoSession {
 					commands: this.commands,
 					environment: this.#environment(presentationId, workspace, timeline),
 					host,
-					place: this.place(directory),
+					place: this.place(directory, machine),
 					timeline,
 				});
 				shellHolder.shell = shell;
@@ -915,6 +949,7 @@ export class DemoSession {
 			customLabel: null,
 			directory,
 			label: '1',
+			machine,
 			presentationId,
 			terminal,
 			terminalId,
@@ -936,6 +971,12 @@ export class DemoSession {
 					this.#createAgent(presentationId, label, preamble, place, host, timeline),
 			listAgents: () => this.#listAgents(),
 			readAgent: (handle, lines) => this.readAgent(handle, lines),
+			readPanel: (handle, lines) => {
+				const found = this.#presentationByHandle(handle);
+				if (found === null || found.located.panel.primary.presentationId !== found.presentationId)
+					return null;
+				return this.readTerminal(found.presentationId, lines);
+			},
 			terminalInterface: () =>
 				workspace === null ? this.#terminalInterface(presentationId) : null,
 		};
@@ -1042,6 +1083,10 @@ export class DemoSession {
 	#nextPublication(): WorkbenchPublication {
 		this.#revision += 1;
 		this.#snapshot = buildDemoSnapshot(this.world, this.#revision);
+		this.#machines = {
+			...this.#machines,
+			marks: serverMachineMarks(this.#snapshot, DEMO_MACHINES, 'local', true),
+		};
 		return projectServerSnapshot(this.#snapshot, this.#intl);
 	}
 

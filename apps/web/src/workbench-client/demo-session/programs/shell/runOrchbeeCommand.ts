@@ -11,7 +11,7 @@ import { orchbeeTableCell, orchbeeTableLabel, orchbeeTableRow } from './orchbee-
 import type { DemoAgentListing, DemoAgentRead, DemoShellOutput } from './shell-environment';
 import type { DemoShellIo } from './shell-io';
 
-/** How many rows `agent read` shows when `--lines` names none, and the most it shows. */
+/** How many rows a read shows when `--lines` names none, and the most it shows. */
 const DEFAULT_READ_LINES = 80;
 const MAXIMUM_READ_LINES = 1_000;
 /** The page `agent list` prints when `--limit` names none, and the largest it takes. */
@@ -67,6 +67,18 @@ export function runOrchbeeCommand(io: DemoShellIo): number {
 		if (program === null) return 1;
 		io.launch(program);
 		return 0;
+	}
+	if (first === 'terminal' && second === 'read') {
+		const panel = optionValue(rest, '--panel');
+		if (panel !== undefined) {
+			const lines = io.environment.readPanel(panel, readLineCount(rest));
+			return printRead(
+				io,
+				lines === null ? { kind: 'no-target' } : { kind: 'read', lines },
+				'panel',
+				panel,
+			);
+		}
 	}
 	if (first === 'agent') {
 		switch (second) {
@@ -196,12 +208,15 @@ function agentTable(agents: readonly DemoAgentListing[], first: number, intl: In
 	return [headers, ...rows].map((row) => orchbeeTableRow(row, widths));
 }
 
-function readAgent(io: DemoShellIo, words: readonly string[]): number {
+function readLineCount(words: readonly string[]): number {
 	const requested = optionValue(words, '--lines');
-	const lines =
-		requested !== undefined && /^\d+$/u.test(requested)
-			? Math.min(MAXIMUM_READ_LINES, Number(requested))
-			: DEFAULT_READ_LINES;
+	return requested !== undefined && /^\d+$/u.test(requested)
+		? Math.min(MAXIMUM_READ_LINES, Number(requested))
+		: DEFAULT_READ_LINES;
+}
+
+function readAgent(io: DemoShellIo, words: readonly string[]): number {
+	const lines = readLineCount(words);
 	const panel = optionValue(words, '--panel');
 	const terminal = optionValue(words, '--terminal');
 	const word = positionalWord(words);

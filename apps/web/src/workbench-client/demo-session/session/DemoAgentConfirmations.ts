@@ -32,7 +32,7 @@ interface DemoConfirmationRun {
 
 /**
  * The simulated Server's runs that answer Agents' routine confirmations, one for each terminal
- * whose Agent it can answer for. No one turned answering on, so every run is off, and once the
+ * whose Agent it can answer for. Every run starts off. Unless the person has opted out, once the
  * prompt its Agent waits on has stayed the same for a second, the run offers to answer such
  * prompts: at most twice a run, and the offer goes with its prompt. Every prompt in the story is a
  * routine one, an edit or a command in the Workspace. No answer to an offer reaches the Session:
@@ -42,11 +42,12 @@ export class DemoAgentConfirmations implements WorkbenchAgentConfirmations {
 	readonly #listeners = new Set<() => void>();
 	readonly #runs = new Map<string, DemoConfirmationRun>();
 	readonly #stopObserving: () => void;
-	readonly #timeline: DemoTimeline;
+	/** No offer timer for a Session that has already declined automatic replies. */
+	readonly #timeline: DemoTimeline | null;
 	#snapshot: ReadonlyMap<TerminalPresentationId, WorkbenchAgentConfirmation> = new Map();
 
-	public constructor(observations: WorkbenchAgentSource, timeline: DemoTimeline) {
-		this.#timeline = timeline.scope();
+	public constructor(observations: WorkbenchAgentSource, timeline: DemoTimeline | null) {
+		this.#timeline = timeline?.scope() ?? null;
 		const observe = (): void => {
 			this.#observe(observations.getSnapshot().presentations);
 		};
@@ -76,7 +77,7 @@ export class DemoAgentConfirmations implements WorkbenchAgentConfirmations {
 
 	public dispose(): void {
 		this.#stopObserving();
-		this.#timeline.dispose();
+		this.#timeline?.dispose();
 		this.#runs.clear();
 		this.#listeners.clear();
 	}
@@ -114,6 +115,7 @@ export class DemoAgentConfirmations implements WorkbenchAgentConfirmations {
 				this.#runs.set(presentationId, run);
 				changed = true;
 			}
+			if (this.#timeline === null) continue;
 			const prompt = observation.state === 'blocked' ? observation.sequence : null;
 			if (prompt === run.prompt) continue;
 			// Another prompt starts its own wait, and an offer goes with the prompt it was about.

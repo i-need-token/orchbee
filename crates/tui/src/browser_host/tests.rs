@@ -498,6 +498,7 @@ fn page_tui(
             clock: Clock::new(Instant::now, || None),
             session: CapabilitySet::new([])?,
             session_name: None,
+            machines: Vec::new(),
             host_epoch: orchbee_client_server_protocol::HostEpoch::parse(HOST_EPOCH)?,
             effects: Capabilities::none(),
             facts: HostFacts::default(),

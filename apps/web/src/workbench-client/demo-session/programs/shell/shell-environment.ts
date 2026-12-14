@@ -1,5 +1,6 @@
 import type { IntlShape } from '@orchbee/i18n';
 
+import type { DemoMachine } from '../../demo-machines';
 import type { DemoLine } from '../../screen';
 import type { DemoAgentLabel, DemoProgramFactory } from '../../terminal';
 
@@ -10,6 +11,7 @@ export type DemoShellOutput = DemoLine | ((intl: IntlShape) => DemoLine);
 export interface DemoShellPlace {
 	/** As the prompt shows it, with the home folder as `~`. */
 	readonly display: string;
+	readonly machine?: DemoMachine | undefined;
 	readonly path: string;
 	readonly repository: DemoRepository | null;
 }
@@ -97,6 +99,8 @@ export interface DemoShellEnvironment {
 	 * where Orchbee finds one.
 	 */
 	readAgent(handle: string, lines: number): DemoAgentRead;
+	/** The visible output of a Panel, including ordinary shells without an Agent. */
+	readPanel(handle: string, lines: number): readonly string[] | null;
 	/** The terminal interface that a bare `orchbee` opens here; null inside the Session's own Panels. */
 	terminalInterface(): DemoProgramFactory | null;
 }
