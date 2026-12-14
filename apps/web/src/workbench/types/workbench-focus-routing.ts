@@ -13,6 +13,14 @@ export type WorkbenchSuppliedFocusRegion = Extract<
 	'file-bar' | 'file-overlay'
 >;
 
+/** What can show in front of the layout, as the file overlay shows over the terminal. */
+export interface WorkbenchFront {
+	/** Whether it now lies over an element, which cannot take the keys back then. */
+	readonly covers: (element: HTMLElement) => boolean;
+	/** Gives it the keys in place of an element it covers. */
+	readonly focus: () => void;
+}
+
 /** A pending request's claim on the keyboard. Any later press by the person ends it for good. */
 export interface WorkbenchTerminalHandover {
 	/**

@@ -264,6 +264,15 @@ export function Workbench({
 		(workspaceIds: readonly string[]): Promise<boolean> =>
 			fileBarView?.leaveWorkspaces(workspaceIds) ?? Promise.resolve(true),
 	);
+	// The File Bar's overlay is what shows in front of the layout, over the terminal.
+	const coveredByOverlay = useMemoizedFn(
+		(element: HTMLElement): boolean => fileBarView?.fileOverlay.covers(element) ?? false,
+	);
+	const focusOverlay = useMemoizedFn((): void => fileBarView?.fileOverlay.focusFront());
+	const front = React.useMemo(
+		() => ({ covers: coveredByOverlay, focus: focusOverlay }),
+		[coveredByOverlay, focusOverlay],
+	);
 	const view = useWorkbench({
 		actionRuntime,
 		agentObservationSource,
@@ -271,6 +280,7 @@ export function Workbench({
 		clientUpdate,
 		configuredCommandCatalog: configuredCommandKeys.catalog,
 		configuredCommandKeys: configuredCommandKeys.keys,
+		front,
 		hostActionScope,
 		isShortcutScopeActive,
 		leaveWorkspaces,

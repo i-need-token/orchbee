@@ -192,7 +192,8 @@ searching, and searches as soon as the machine connects.
 The dialog keeps DOM focus in its combobox, which names the highlighted row through
 `aria-activedescendant`. Closing occurs before a selected Action begins; it does not cancel or
 assume ownership of that Action's asynchronous lifecycle. The keys go back to where they were before
-Search opened unless what it ran took them, as an opened file, a terminal's find, or a dialog does.
+Search opened unless what it ran took them, as an opened file, a terminal's find, or a dialog does,
+or now shows over that place, as a file opened over the terminal does, which then takes them.
 
 ## Transitions
 

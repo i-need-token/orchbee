@@ -109,7 +109,7 @@ import type {
 } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus-target';
 import { hasWorkbenchExclusiveFocusSurface } from '../utils/workbench-focus-dom';
-import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
+import type { WorkbenchFocusRouting, WorkbenchFront } from '../types/workbench-focus-routing';
 import type {
 	WorkbenchAgentStartElsewhere,
 	WorkbenchAgentStartInput,
@@ -488,6 +488,12 @@ interface UseWorkbenchOptions {
 	readonly configuredCommandCatalog: readonly WorkbenchConfiguredCommand[];
 	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
 	/**
+	 * What shows in front of the layout, as the file overlay does over the terminal, which takes the
+	 * keys Search gives back to a place it covers; absent where nothing can. Keep it stable across
+	 * renders.
+	 */
+	readonly front?: WorkbenchFront | undefined;
+	/**
 	 * The host's scope: the Workbench's Actions resolve under it, and Update registers in it, so the
 	 * host's own surfaces run the footer's Action.
 	 */
@@ -522,6 +528,7 @@ export function useWorkbench({
 	clientUpdate,
 	configuredCommandCatalog,
 	configuredCommandKeys,
+	front,
 	hostActionScope,
 	isShortcutScopeActive,
 	leaveWorkspaces,
@@ -713,12 +720,14 @@ export function useWorkbench({
 		searchReturnFocus.current = null;
 		// What Search ran can take the keys in the same commit that closes it, as a file, a terminal's
 		// find or the Search view does, or open a dialog that takes them after. Only keys that went
-		// with Search's field go back.
+		// with Search's field go back, and never behind what now shows over their place: a file opened
+		// over the terminal takes them there, also before it first shows, rather than shrinking to
+		// picture-in-picture as the terminal takes them.
 		const focusTaken = document.activeElement !== null && document.activeElement !== document.body;
-		if (!focusTaken && !hasWorkbenchExclusiveFocusSurface(document)) {
-			returnFocus?.focus({ preventScroll: true });
-		}
-	}, [searchState.kind]);
+		if (focusTaken || returnFocus === null || hasWorkbenchExclusiveFocusSurface(document)) return;
+		if (front?.covers(returnFocus) === true) front.focus();
+		else returnFocus.focus({ preventScroll: true });
+	}, [front, searchState.kind]);
 	const openNameEditor = useMemoizedFn(
 		(request: WorkbenchTabTitleEditorRequest | WorkbenchPanelNameEditorRequest) => {
 			nameReturnFocus.current = findActiveTerminalFocusTarget(projectWorkspaceRuntime);
