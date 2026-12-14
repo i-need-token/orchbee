@@ -57,7 +57,11 @@ fn a_restart_in_place_carries_the_agent_reference_into_the_started_terminal() {
     };
 
     let probe = coordinator
-        .panel_machine_probe(&command, &[worker(1)], &[binding.terminal_id.clone()])
+        .panel_machine_probe(
+            &command,
+            &[worker(1)],
+            std::slice::from_ref(&binding.terminal_id),
+        )
         .unwrap();
     assert!(probe.change.in_place());
     let carried = coordinator.replaced_agent_session(&binding, &replaced, &[]);
