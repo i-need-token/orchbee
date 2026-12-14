@@ -1031,7 +1031,10 @@ is newer, or `held-by-session` while the machine hub this computer runs is older
 kept by the remote nodes of another local Session of an older version, whose update replaces it.
 Only a `held-by-session` machine carries a `holder`: the `version` that Session's Server runs, or
 the hub's own where it named no Session, 1–64 printable ASCII characters, and the `session` name
-where the hub check named one. Any other Client reads each of them as `reconnecting`, without a
+where the hub check named one. To a Client whose answer lists `terminal-runtime-hub-elevated` as
+well, a machine may also be `hub-elevated` while an Orchbee running as administrator on this
+computer started the machine hub, which refuses the Server's standard process until that Orchbee
+ends and the hub closes after it. Any other Client reads each of them as `reconnecting`, without a
 holder. A change of `machines` alone keeps the revision, which moves only with the state, so
 a State stream frame with a revision already read can carry new machines. To a Client whose answer
 lists `terminal-runtime-stops`, a runtime also carries `stops`: each Presentation whose terminal a
@@ -1045,7 +1048,9 @@ only to a Server whose `client-server` answer lists the
 [shared corpus](v1/workbench-terminal-runtime-conformance-v1.json) checks closed shapes, the
 vocabulary and the revision bounds in Rust, TypeScript and JSON Schema, and the
 [machine-updates corpus](v1/workbench-terminal-runtime-machine-updates-conformance-v1.json) the
-three update states and the held one with its holder; the request keeps the 16 KiB intent cap, and
+three update states and the held one with its holder, and the
+[hub-elevated corpus](v1/workbench-terminal-runtime-hub-elevated-conformance-v1.json) the elevated
+one; the request keeps the 16 KiB intent cap, and
 the result is bounded by its exact longest encoding, 142,487 bytes with 64 machines
 `held-by-session`, each holder's version and Session name at their longest encoding, and 1,024
 stops. Without

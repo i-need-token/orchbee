@@ -67,6 +67,11 @@ export interface WorkbenchProjectNavigationMessages {
 	readonly workspaceMenuClose: string;
 	readonly workspaceMenuNewProject: string;
 	readonly workspaceMenuRename: string;
+	/**
+	 * The second line's word, in place of the changes, while an Orchbee running as administrator
+	 * keeps the connections to a Workspace's other machine.
+	 */
+	readonly workspaceMachineBlocked: string;
 	/** The second line's word, in place of the changes, while a Workspace's other machine is disconnected. */
 	readonly workspaceMachineDisconnected: string;
 	readonly workspaceOptions: string;

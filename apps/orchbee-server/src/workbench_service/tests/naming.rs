@@ -25,6 +25,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         machine_disconnected: true,
         runtime_machines: true,
         runtime_machine_updates: true,
+        runtime_hub_elevated: true,
         runtime_stops: true,
         unbounded_children: true,
         terminal_focus: true,
@@ -139,9 +140,11 @@ fn a_runtime_names_machines_and_stops_only_to_a_client_that_negotiated_them() {
 }
 
 /// A Client whose handshake answer lacks `terminal-runtime-machine-updates`, such as a
-/// 0.1.0-beta.30 one, refuses a machine `updating`, `needs-update`, `local-needs-update` or
-/// `held-by-session`, and the Session that holds the last, so it reads each `reconnecting` as its
-/// own release named that node; every other state, and a Client that lists it, reads as named.
+/// 0.1.0-beta.30 one, refuses a machine `updating`, `needs-update`, `local-needs-update`,
+/// `held-by-session` or `hub-elevated`, and the Session that holds the fourth, so it reads each
+/// `reconnecting` as its own release named that node; one that lists it but not
+/// `terminal-runtime-hub-elevated`, such as a 0.1.0-beta.32 one, reads only `hub-elevated` so.
+/// Every other state, and a Client that lists both, reads as named.
 #[test]
 fn a_runtime_names_machine_updates_only_to_a_client_that_negotiated_them() {
     use TerminalRuntimeMachineState as State;
@@ -179,6 +182,17 @@ fn a_runtime_names_machine_updates_only_to_a_client_that_negotiated_them() {
         State::NeedsUpdate,
         State::LocalNeedsUpdate,
         State::HeldBySession,
+        State::HubElevated,
+    ];
+    let updates = [
+        State::Reconnecting,
+        State::Disconnected,
+        State::GivenUp,
+        State::Updating,
+        State::NeedsUpdate,
+        State::LocalNeedsUpdate,
+        State::HeldBySession,
+        State::Reconnecting,
     ];
     let older = [
         State::Reconnecting,
@@ -188,20 +202,29 @@ fn a_runtime_names_machine_updates_only_to_a_client_that_negotiated_them() {
         State::Reconnecting,
         State::Reconnecting,
         State::Reconnecting,
+        State::Reconnecting,
     ];
     let machines = Naming {
         runtime_machines: true,
         ..Naming::default()
     };
+    let with_updates = Naming {
+        runtime_machine_updates: true,
+        ..machines
+    };
     assert_eq!(
         named_for_client(
             runtime(&named),
             Naming {
-                runtime_machine_updates: true,
-                ..machines
+                runtime_hub_elevated: true,
+                ..with_updates
             }
         ),
         runtime(&named)
+    );
+    assert_eq!(
+        named_for_client(runtime(&named), with_updates),
+        runtime(&updates)
     );
     assert_eq!(named_for_client(runtime(&named), machines), runtime(&older));
 }

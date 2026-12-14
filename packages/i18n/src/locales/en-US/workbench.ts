@@ -242,6 +242,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.workspaces.git.added': '{count, plural, one {# line added} other {# lines added}}',
 	'workbench.workspaces.git.removed':
 		'{count, plural, one {# line removed} other {# lines removed}}',
+	'workbench.workspaces.machineBlocked': 'Blocked',
 	'workbench.workspaces.machineDisconnected': 'Disconnected',
 	'workbench.workspaces.names.default': 'Workspace',
 	'workbench.workspaces.setup.directoryRefused.inaccessible': 'This folder cannot be accessed.',

@@ -1517,7 +1517,8 @@ impl Drop for WorkbenchClientConnection<'_> {
 }
 
 /// What a Client can decode only when its handshake answer lists the capability of the same name:
-/// two `unavailable` reasons, a terminal runtime's machines, their update states and stops, a
+/// two `unavailable` reasons, a terminal runtime's machines, their update and elevated-hub states
+/// and stops, a
 /// Panel's child terminals past the first 16, a control that focuses one exact terminal, a launch
 /// failure's cause, a restore's hold of a terminal that had ended before the restart, each Agent
 /// provider that joined the startable catalog after a release sealed it, and the configuration
@@ -1535,6 +1536,9 @@ pub(crate) struct Naming {
     /// `terminal-runtime-machine-updates`: a machine whose node is lost while Orchbee is
     /// installed there, or while it or this computer needs an update.
     pub(crate) runtime_machine_updates: bool,
+    /// `terminal-runtime-hub-elevated`: a machine whose node is lost while an Orchbee running as
+    /// administrator keeps the machine hub, which refuses this Server.
+    pub(crate) runtime_hub_elevated: bool,
     /// `terminal-runtime-stops`: the Presentations whose terminal a machine stopped.
     pub(crate) runtime_stops: bool,
     /// `unbounded-child-terminals`: every child terminal of a Panel, however many it holds.
@@ -1717,6 +1721,13 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                     *machines = std::mem::take(machines)
                         .into_iter()
                         .map(orchbee_workbench_protocol::TerminalRuntimeMachine::without_updates)
+                        .collect();
+                } else if !named.runtime_hub_elevated
+                    && let Some(machines) = &mut runtime.machines
+                {
+                    *machines = std::mem::take(machines)
+                        .into_iter()
+                        .map(|machine| machine.without_hub_elevated())
                         .collect();
                 }
                 if !named.runtime_stops {

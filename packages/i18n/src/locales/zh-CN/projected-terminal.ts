@@ -43,6 +43,9 @@ export const zhCNProjectedTerminalMessages = {
 		'会话「{session}」仍在运行 Orchbee {version}，并占用着机器连接。程序会在那里继续运行；输入的内容不会发送。该会话更新后，机器会自动连接到这里。切换到它即可更新它。',
 	'terminal.projected.machine.heldBySessionUnnamedDescription':
 		'另一个会话仍在运行 Orchbee {version}，并占用着机器连接。程序会在那里继续运行；输入的内容不会发送。该会话更新后，机器会自动连接到这里。切换到较旧的会话即可更新它。',
+	'terminal.projected.machine.hubElevated': '被管理员身份的 Orchbee 阻止',
+	'terminal.projected.machine.hubElevatedDescription':
+		'本机上一个以管理员身份运行的 Orchbee（例如通过 SSH 或在管理员终端中打开的）占用着机器连接，此终端所在的机器因此无法重新连接。关闭那个 Orchbee 后，机器会自动重新连接。程序会在那里继续运行；输入的内容不会发送。',
 	'terminal.projected.machine.localNeedsUpdate': '本机需要更新',
 	'terminal.projected.machine.localNeedsUpdateDescription':
 		'此终端所在机器上的 Orchbee 比本机的新。程序会在那里继续运行；输入的内容不会发送。要更新本机，请打开 设置 › 关于 › 更新。',

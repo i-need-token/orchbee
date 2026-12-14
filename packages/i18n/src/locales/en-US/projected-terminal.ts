@@ -42,6 +42,9 @@ export const enUSProjectedTerminalMessages = {
 		"The Session “{session}” still runs Orchbee {version} and keeps the machine connections. Programs keep running there; anything you type isn't sent. Once that Session updates, machines connect here by themselves. Switching to it updates it.",
 	'terminal.projected.machine.heldBySessionUnnamedDescription':
 		"Another Session still runs Orchbee {version} and keeps the machine connections. Programs keep running there; anything you type isn't sent. Once that Session updates, machines connect here by themselves. Switching to an older Session updates it.",
+	'terminal.projected.machine.hubElevated': 'Blocked by admin Orchbee',
+	'terminal.projected.machine.hubElevatedDescription':
+		"An Orchbee running as administrator on this computer, such as one opened over SSH or in an administrator terminal, keeps the machine connections, so this terminal's machine can't reconnect. Close that Orchbee, and the machine reconnects by itself. Programs keep running there; anything you type isn't sent.",
 	'terminal.projected.machine.localNeedsUpdate': 'This computer needs update',
 	'terminal.projected.machine.localNeedsUpdateDescription':
 		"Orchbee on this terminal's machine is newer than this computer's. Programs keep running there; anything you type isn't sent. To update this computer, open Settings › About › Updates.",

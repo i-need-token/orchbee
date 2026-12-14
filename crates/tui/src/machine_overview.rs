@@ -154,6 +154,7 @@ impl Observation {
             Self::Login(state) => Self::State(state.name()).key(),
             Self::Hub(HubStatus::Unknown) => "unknown",
             Self::Hub(HubStatus::Stopped) => "hub-stopped",
+            Self::Hub(HubStatus::Blocked(Blocked::Elevated)) => "hub-elevated",
             Self::Hub(HubStatus::Unavailable | HubStatus::Blocked(_)) => "hub-unavailable",
             Self::State(name) => match name {
                 MachineStateName::Online => "online",

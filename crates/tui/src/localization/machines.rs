@@ -145,6 +145,10 @@ impl Locale {
             (Self::ZhCn, "unknown") => "未知",
             (Self::EnUs, "hub-unavailable") => "Unavailable",
             (Self::ZhCn, "hub-unavailable") => "不可用",
+            // An Orchbee running as administrator keeps the machine connections: nothing changes
+            // until it closes.
+            (Self::EnUs, "hub-elevated") => "Blocked",
+            (Self::ZhCn, "hub-elevated") => "被阻止",
             (Self::EnUs, "hub-stopped") => "Stopped",
             (Self::ZhCn, "hub-stopped") => "已停止",
             // A Workspace row whose machine is disconnected, in place of its changes.
@@ -214,6 +218,12 @@ impl Locale {
             }
             (Self::ZhCn, "hub-message-carrying") => {
                 "另一个会话仍在运行较旧的 Orchbee，并占用着机器连接。\n它更新后，机器会自动连接到这里。"
+            }
+            (Self::EnUs, "hub-message-elevated") => {
+                "An Orchbee running as administrator on this computer keeps the\nmachine connections. Close it, and machines reconnect by themselves."
+            }
+            (Self::ZhCn, "hub-message-elevated") => {
+                "本机上一个以管理员身份运行的 Orchbee 占用着机器连接。\n关闭它后，机器会自动重新连接。"
             }
             (Self::EnUs, "failed") => {
                 "Connection failed. Check SSH readiness, then choose to retry."
@@ -344,11 +354,11 @@ impl Locale {
                 "另一个用户的 Orchbee 占用着这里的机器连接。\n它关闭之前，这里无法连接机器。".into()
             }
             (Self::EnUs, HubStatus::Blocked(Blocked::Elevated)) => {
-                "An Orchbee running as administrator holds machine connections.\nClose it, or run this Orchbee as administrator, to connect machines."
+                "An Orchbee running as administrator on this computer, such as one\nopened over SSH or in an administrator terminal, keeps the machine\nconnections. Close it, and machines reconnect by themselves."
                     .into()
             }
             (Self::ZhCn, HubStatus::Blocked(Blocked::Elevated)) => {
-                "以管理员身份运行的 Orchbee 占用着机器连接。\n关闭它，或以管理员身份运行此 Orchbee，才能在这里连接机器。"
+                "本机上一个以管理员身份运行的 Orchbee\n（例如通过 SSH 或在管理员终端中打开的）占用着机器连接。\n关闭它后，机器会自动重新连接。"
                     .into()
             }
             (Self::EnUs, HubStatus::Blocked(Blocked::Protocol)) => {

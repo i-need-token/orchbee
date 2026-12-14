@@ -152,9 +152,10 @@ interface WorkspaceNavigationRowProps {
  * The name follows, and another machine's name ends the line; under the pointer or focus the row
  * tools take its place, in room kept for the wider of the two, so the name keeps its width. Line 2
  * names the branch, else the folder, and ends with the uncommitted line counts. On a disconnected
- * machine the counts give way to a warning and the row dims. For folded Agents, line 3 shows the
- * main Agent's glyph and title or the main Agents' status lines. The fold chevron and tools act on
- * their own. A press elsewhere selects the Workspace, and a right-click anywhere opens its menu.
+ * machine the counts give way to a warning, Blocked while an Orchbee running as administrator keeps
+ * the machine connections, and the row dims. For folded Agents, line 3 shows the main Agent's glyph
+ * and title or the main Agents' status lines. The fold chevron and tools act on their own. A press
+ * elsewhere selects the Workspace, and a right-click anywhere opens its menu.
  */
 export function WorkspaceNavigationRow(
 	props: WorkspaceNavigationRowProps | { readonly pendingName: string; readonly progress: string },
@@ -237,6 +238,10 @@ export function WorkspaceNavigationRow(
 	const agentsUnavailable = agentMenu?.unavailable(workspace.id);
 	const line = location?.line?.text ?? null;
 	const disconnected = machineMark?.disconnected === true;
+	const disconnectedWord =
+		machineMark?.blocked === true
+			? messages.workspaceMachineBlocked
+			: messages.workspaceMachineDisconnected;
 	let lead: WorkspaceLead = 'folder';
 	if (machineMark !== null) lead = disconnected ? 'disconnected' : 'machine';
 	// A Workspace Git lists as a linked worktree stays with its repository.
@@ -328,7 +333,7 @@ export function WorkspaceNavigationRow(
 								name,
 								machineMark === null ? null : `@${machineMark.name}`,
 								line,
-								disconnected ? messages.workspaceMachineDisconnected : location?.changesLabel,
+								disconnected ? disconnectedWord : location?.changesLabel,
 								agentOverview === undefined
 									? null
 									: workspaceAgentSummary(agentOverview, mainLineRow),
@@ -484,9 +489,7 @@ export function WorkspaceNavigationRow(
 								</span>
 							)}
 							{disconnected ? (
-								<span className={styles['disconnected']}>
-									{messages.workspaceMachineDisconnected}
-								</span>
+								<span className={styles['disconnected']}>{disconnectedWord}</span>
 							) : (
 								<WorkspaceChanges location={location} />
 							)}

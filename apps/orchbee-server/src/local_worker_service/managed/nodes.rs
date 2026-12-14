@@ -11,12 +11,13 @@
 //! names its machine: reconnecting, disconnected while a person disconnected it, updating while
 //! Orchbee is installed there, needs-update or local-needs-update while the hub reads the
 //! machine's Orchbee or this computer's too old, local-needs-update too once the machine's helper
-//! refused this Session's older release, until the hub is attached again, or given up once nothing
-//! reaches the node again until a terminal is created there. Before it serves, a returning node's
-//! Worker carries out the stops that Closes recorded while the machine was unreachable and those a
-//! Session stop left there; no terminal of a gone Host is restored. Once it serves, the Session
-//! starts there again each terminal its stop ended, unless the Host it adopted keeps a terminal no
-//! binding names, which may be one of them. A Server that starts after its predecessor ended, by
+//! refused this Session's older release, until the hub is attached again, held-by-session or
+//! hub-elevated while an older Session or an Orchbee running as administrator keeps the hub from
+//! this Server, or given up once nothing reaches the node again until a terminal is created there.
+//! Before it serves, a returning node's Worker carries out the stops that Closes recorded while the
+//! machine was unreachable and those a Session stop left there; no terminal of a gone Host is
+//! restored. Once it serves, the Session starts there again each terminal its stop ended, unless
+//! the Host it adopted keeps a terminal no binding names, which may be one of them. A Server that starts after its predecessor ended, by
 //! the Session's stop or not, reaches each node whose terminals or recorded stops it restored from
 //! the binding record, or whose terminals it starts there again, as after a loss, since that
 //! predecessor's channel ended with it. While a node serves, the commands its terminals run reach
@@ -146,7 +147,7 @@ pub(super) struct Nodes {
     /// The path rules of each machine's platform, as its link last reported it to the hub.
     platforms: Mutex<BTreeMap<MachineId, TerminalPathRules>>,
     /// What the hub's notices and the starts it refused last said of each machine they named, and
-    /// whether the last attach found an older Session keeping the hub. Every change of what the
+    /// what the last attach found keeping the hub from this Server. Every change of what the
     /// terminal runtime says of a machine is made under this lock, so a late notice or loss never
     /// names a node that serves again; the locks of `served` and of the runtime are taken under
     /// it, and it is taken under the lock of `hub`.
@@ -179,9 +180,9 @@ struct Readings {
     /// Whether a person disconnected each machine the hub named, and whether it waits on an
     /// update.
     machines: BTreeMap<MachineId, Reading>,
-    /// The Session that keeps the hub, an older one, while the last attach found one: a lost node
-    /// waits for its update.
-    held: Option<TerminalRuntimeHolder>,
+    /// What keeps the hub from this Server, an older Session or an Orchbee running as
+    /// administrator, while the last attach found it so: a lost node waits for it.
+    kept: Option<naming::Kept>,
     /// The machines whose helper refused this Session's release since the hub was last attached:
     /// a lost node there reads local-needs-update and is not reached again before the next
     /// attach, which may find a hub of another release.
@@ -517,8 +518,9 @@ impl Nodes {
         let opened = HubClient::open(target, attachment, deadline);
         self.hold(match &opened {
             Err(AttachFailure::Incompatible(Incompatible::Carrying { version, session })) => {
-                TerminalRuntimeHolder::new(version, session.as_deref())
+                TerminalRuntimeHolder::new(version, session.as_deref()).map(naming::Kept::Session)
             }
+            Err(AttachFailure::Elevated) => Some(naming::Kept::Elevated),
             _ => None,
         });
         let (client, _attached) = opened.map_err(|failure| hub_failure(&failure))?;
@@ -1389,29 +1391,30 @@ impl Nodes {
                 None
             }
         };
-        runtime.set_machine(&id, naming::held(state, readings.held.as_ref()));
+        runtime.set_machine(&id, naming::held(state, readings.kept.as_ref()));
     }
 
-    /// Records the older Session that keeps the hub, as an attach found it, or, with `None`, that
-    /// none does, and renames each node named as lost by it, under [`Self::readings`]: once the hub
-    /// is attached again, a held node reads as it did before.
-    fn hold(&self, holder: Option<TerminalRuntimeHolder>) {
+    /// Records what keeps the hub from this Server, an older Session or an Orchbee running as
+    /// administrator, as an attach found it, or, with `None`, that nothing does, and renames each
+    /// node named as lost by it, under [`Self::readings`]: once an attach succeeds or fails another
+    /// way, a held node reads as it did before.
+    fn hold(&self, kept: Option<naming::Kept>) {
         let Some(terminals) = self.terminals.upgrade() else {
             return;
         };
         let Ok(mut readings) = self.readings.lock() else {
             return;
         };
-        if readings.held == holder {
+        if readings.kept == kept {
             return;
         }
-        readings.held = holder;
+        readings.kept = kept;
         let runtime = terminals.terminal_runtime();
         for (id, named) in runtime.current().machines {
             let reading = MachineId::new(id.as_str())
                 .map(|machine| readings.of(&machine))
                 .unwrap_or_default();
-            let state = naming::held(reading.follows(Some(named)), readings.held.as_ref());
+            let state = naming::held(reading.follows(Some(named)), readings.kept.as_ref());
             runtime.set_machine(&id, state);
         }
     }

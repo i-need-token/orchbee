@@ -39,8 +39,8 @@ document `result.terminalRuntime`. When that state names machines whose remote n
 the Session's terminals, text adds a Machine line
 for each, with the label the Session's saved machines give it, or its ID, and its state
 (Reconnecting…, Disconnected, Can't reconnect, Updating machine…, Machine needs update, This
-computer needs update or Waiting for another Session), and `result.terminalMachines` lists them,
-empty while none is named.
+computer needs update, Waiting for another Session or Blocked by admin Orchbee), and
+`result.terminalMachines` lists them, empty while none is named.
 
 ## `doctor`
 

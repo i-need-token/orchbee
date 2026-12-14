@@ -50,6 +50,8 @@ pub(crate) struct CliLabels {
     pub(crate) status_machine_local_needs_update: &'static str,
     /// An older Session keeps the machine connections until it updates.
     pub(crate) status_machine_held: &'static str,
+    /// An Orchbee running as administrator keeps the machine connections until it closes.
+    pub(crate) status_machine_hub_elevated: &'static str,
     pub(crate) tab: &'static str,
     pub(crate) tab_id: &'static str,
     pub(crate) tabs: &'static str,
@@ -119,6 +121,7 @@ const EN_US_LABELS: CliLabels = CliLabels {
     status_machine_needs_update: "Machine needs update",
     status_machine_local_needs_update: "This computer needs update",
     status_machine_held: "Waiting for another Session",
+    status_machine_hub_elevated: "Blocked by admin Orchbee",
     tab: "Tab",
     tab_id: "Tab ID",
     tabs: "Tabs",
@@ -196,6 +199,7 @@ const ZH_CN_LABELS: CliLabels = CliLabels {
     status_machine_needs_update: "机器需要更新",
     status_machine_local_needs_update: "本机需要更新",
     status_machine_held: "正在等待另一个会话",
+    status_machine_hub_elevated: "被管理员身份的 Orchbee 阻止",
     tab: "Tab",
     tab_id: "Tab ID",
     tabs: "Tab",

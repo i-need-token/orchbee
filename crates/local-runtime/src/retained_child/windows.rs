@@ -141,33 +141,35 @@ impl RetainedChild {
             )),
         }
     }
+    /// [`Self::spawn`] with `token`, a standard token derived from this process's own, in place of
+    /// this process's token.
+    pub(crate) fn spawn_with_token(
+        executable: &Path,
+        arguments: &[&OsStr],
+        token: &crate::standard_rights_native::StandardToken,
+    ) -> io::Result<Self> {
+        let launch = Launch::new(executable, arguments)?;
+        crate::standard_rights_native::spawn_retained(
+            token,
+            launch.program,
+            &launch.command,
+            &launch.directory,
+        )
+        .map(Self)
+    }
     fn create(executable: &Path, arguments: &[&OsStr], flags: co::CREATE) -> io::Result<Self> {
-        if !executable.is_absolute() {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
-        let program = text(executable.as_os_str())?;
-        let mut command = quote(program);
-        for argument in arguments {
-            command.push(' ');
-            command.push_str(&quote(text(argument)?));
-        }
-        if command.encode_utf16().count() >= 32_767 {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
-        // A process keeps its working directory in use, so a child that outlives the activating
-        // Client must not inherit a directory the person may later remove, such as a Worktree.
-        let directory = winsafe::GetSystemDirectory().map_err(system)?;
+        let launch = Launch::new(executable, arguments)?;
         // bInheritHandles=false is essential: even when stdio is redirected to
         // NUL, a generic inheriting spawn can retain a caller's capture pipe.
         winsafe::CreateProcess(
-            Some(program),
-            Some(&command),
+            Some(launch.program),
+            Some(&launch.command),
             None,
             None,
             false,
             co::CREATE::DETACHED_PROCESS | co::CREATE::NEW_PROCESS_GROUP | flags,
             &[],
-            Some(&directory),
+            Some(&launch.directory),
             &mut winsafe::STARTUPINFO::default(),
         )
         .map(Self)
@@ -205,6 +207,39 @@ impl RetainedChild {
         }
     }
 }
+/// What every retained start passes the system: the absolute executable, its command line and the
+/// working directory.
+struct Launch<'a> {
+    program: &'a str,
+    command: String,
+    directory: String,
+}
+
+impl<'a> Launch<'a> {
+    fn new(executable: &'a Path, arguments: &[&OsStr]) -> io::Result<Self> {
+        if !executable.is_absolute() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let program = text(executable.as_os_str())?;
+        let mut command = quote(program);
+        for argument in arguments {
+            command.push(' ');
+            command.push_str(&quote(text(argument)?));
+        }
+        if command.encode_utf16().count() >= 32_767 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        // A process keeps its working directory in use, so a child that outlives the activating
+        // Client must not inherit a directory the person may later remove, such as a Worktree.
+        let directory = winsafe::GetSystemDirectory().map_err(system)?;
+        Ok(Self {
+            program,
+            command,
+            directory,
+        })
+    }
+}
+
 /// A failed system call as the I/O error of its code, so callers and diagnostics read its kind and
 /// operating-system error code instead of an uncoded wrapper.
 fn system(error: co::ERROR) -> io::Error {

@@ -44,7 +44,10 @@ const TerminalRuntimeMachineSchema = z
 		 * `updating` while Orchbee is installed there, `needs-update` while the machine's Orchbee is
 		 * older and nothing installs it by itself, `local-needs-update` while it is newer than this
 		 * computer's, and `held-by-session` while another local Session of an older version keeps
-		 * this computer's machine connections until it updates or ends.
+		 * this computer's machine connections until it updates or ends. To one that also lists
+		 * `terminal-runtime-hub-elevated`, also `hub-elevated` while an Orchbee running as
+		 * administrator on this computer keeps the machine hub, which refuses the Server until that
+		 * Orchbee ends.
 		 */
 		state: z.enum([
 			'reconnecting',
@@ -54,6 +57,7 @@ const TerminalRuntimeMachineSchema = z
 			'needs-update',
 			'local-needs-update',
 			'held-by-session',
+			'hub-elevated',
 		]),
 		/** The Session that keeps the machine connections, exactly while `held-by-session`. */
 		holder: TerminalRuntimeHolderSchema.optional(),

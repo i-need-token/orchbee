@@ -215,6 +215,9 @@ pub(super) fn render(
             PersistentStatus::MachineHeld => {
                 (copy.waiting_for_session.to_owned(), Role::StatusWarning)
             }
+            PersistentStatus::MachineHubElevated => {
+                (copy.hub_elevated.to_owned(), Role::StatusWarning)
+            }
             PersistentStatus::TerminalEnded(TerminalEnd::Exited(_)) => {
                 (copy.terminal_exited.to_owned(), Role::StatusWarning)
             }

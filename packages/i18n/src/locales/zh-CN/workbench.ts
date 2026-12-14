@@ -224,6 +224,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.workspaces.empty.startAgent': '启动智能体',
 	'workbench.workspaces.git.added': '新增 {count} 行',
 	'workbench.workspaces.git.removed': '删除 {count} 行',
+	'workbench.workspaces.machineBlocked': '被阻止',
 	'workbench.workspaces.machineDisconnected': '已断开',
 	'workbench.workspaces.names.default': '工作区',
 	'workbench.workspaces.setup.directoryRefused.inaccessible': '无法访问此文件夹。',

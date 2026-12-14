@@ -17,6 +17,11 @@ export interface WorkbenchWorkspaceMachineMark extends WorkbenchMachineMark {
 	 * connection, or no longer saved. False while that is unknown.
 	 */
 	readonly disconnected: boolean;
+	/**
+	 * Whether it is disconnected because an Orchbee running as administrator on this computer keeps
+	 * the machine connections, which nothing but closing that Orchbee changes.
+	 */
+	readonly blocked: boolean;
 }
 
 /**

@@ -333,6 +333,26 @@ impl Picker {
             })
     }
 
+    /// Whether an Orchbee running as administrator on this computer keeps the machine connections
+    /// from this interface while the saved machine a Workspace runs on is switched on but unreached,
+    /// which its row then says in place of Disconnected. One a person switched off stays
+    /// Disconnected, since closing that Orchbee does not reach it.
+    pub(crate) fn machine_hub_elevated(
+        &self,
+        machine: &orchbee_workbench_protocol::WorkbenchMachineId,
+    ) -> bool {
+        let Some(choice) = crate::machines::ProfileId::parse(machine.as_str()).map(Choice::Remote)
+        else {
+            return false;
+        };
+        self.rows
+            .iter()
+            .find(|row| row.choice == choice)
+            .is_some_and(|row| {
+                row.enabled && self.unconnected_state(&choice) == Some("hub-elevated")
+            })
+    }
+
     /// What a row keeps presenting while the Git facts of its new directory are unknown. No answer
     /// is coming for a source whose whole read keeps failing or a view that shows nothing from Git,
     /// and a row past its bound shows what it knows.

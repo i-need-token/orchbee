@@ -845,7 +845,7 @@ const workspaceLocationsStory = (() => {
 					.getSnapshot()
 					.workspaces.flatMap(({ id, name }) =>
 						name === 'Project Workspace'
-							? [[id, { color: 'blue', disconnected: false, name: 'mac' }] as const]
+							? [[id, { blocked: false, color: 'blue', disconnected: false, name: 'mac' }] as const]
 							: [],
 					),
 			),

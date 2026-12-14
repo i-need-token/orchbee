@@ -1896,6 +1896,7 @@ function projectWorkbenchNavigationMessages(
 		workspaceMenuClose: intl.formatMessage(workbenchMessages.workspaceMenuClose),
 		workspaceMenuNewProject: intl.formatMessage(workbenchMessages.workspaceMenuNewProject),
 		workspaceMenuRename: intl.formatMessage(workbenchMessages.workspaceMenuRename),
+		workspaceMachineBlocked: intl.formatMessage(workbenchMessages.workspaceMachineBlocked),
 		workspaceMachineDisconnected: intl.formatMessage(
 			workbenchMessages.workspaceMachineDisconnected,
 		),

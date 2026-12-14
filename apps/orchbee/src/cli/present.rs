@@ -1011,6 +1011,7 @@ fn status(
             TerminalRuntimeMachineState::NeedsUpdate => text.status_machine_needs_update,
             TerminalRuntimeMachineState::LocalNeedsUpdate => text.status_machine_local_needs_update,
             TerminalRuntimeMachineState::HeldBySession => text.status_machine_held,
+            TerminalRuntimeMachineState::HubElevated => text.status_machine_hub_elevated,
         };
         let name = machine
             .label

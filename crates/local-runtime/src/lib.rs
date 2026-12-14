@@ -181,8 +181,8 @@ mod standard_rights;
 mod standard_rights_native;
 #[cfg(windows)]
 pub use standard_rights::{
-    Administrators, IntegrityLevel, RelaunchFailure, TokenRights, relaunch_with_standard_rights,
-    token_rights,
+    Administrators, IntegrityLevel, RelaunchFailure, StandardStartFailure, TokenRights,
+    relaunch_with_standard_rights, spawn_retained_with_standard_rights, token_rights,
 };
 mod process_observation;
 pub use process_observation::HostPresence;

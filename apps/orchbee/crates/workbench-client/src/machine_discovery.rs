@@ -420,7 +420,8 @@ impl Discovery {
         self.credentials.forget_quietly(machine.as_str());
     }
     /// The picker's message while machine connections are out of reach for longer than an
-    /// attachment: stopped, unavailable, kept by an older Session, or otherwise blocked.
+    /// attachment: stopped, unavailable, kept by an older Session or by an Orchbee running as
+    /// administrator, or otherwise blocked.
     pub fn hub_message(&self) -> Option<&'static str> {
         if self.profiles.is_empty() {
             return None;
@@ -430,6 +431,7 @@ impl Discovery {
             HubStatus::Stopped => Some("hub-message-stopped"),
             HubStatus::Unavailable => Some("hub"),
             HubStatus::Blocked(Blocked::Carrying { .. }) => Some("hub-message-carrying"),
+            HubStatus::Blocked(Blocked::Elevated) => Some("hub-message-elevated"),
             HubStatus::Blocked(_) => Some("hub-message-blocked"),
         }
     }

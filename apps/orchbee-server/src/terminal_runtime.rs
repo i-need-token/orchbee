@@ -55,6 +55,10 @@ pub(crate) enum MachineRuntimeState {
     /// and kept by the remote nodes of the Session `holder` names, whose update replaces it; the
     /// Server reaches the node again.
     HeldBySession(TerminalRuntimeHolder),
+    /// The node's channel ended, and the machine hub this computer runs was started by an Orchbee
+    /// running as administrator, whose label refuses this standard Server until that Orchbee ends
+    /// and the hub closes after it; the Server reaches the node again.
+    HubElevated,
 }
 
 /// The state, the revision that names it, and the machines whose node serves no terminal.

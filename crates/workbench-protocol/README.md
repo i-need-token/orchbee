@@ -460,9 +460,12 @@ OBWP kinds 77/78. The request names only the Session; an outcome is `current` wi
 `unavailable`. A `TerminalRuntimeMachineState` is `reconnecting`, `disconnected` or `given-up`,
 and, for a Client that negotiated `terminal-runtime-machine-updates`, `updating`, `needs-update`,
 `local-needs-update` or `held-by-session`, the last with a `TerminalRuntimeHolder`, the version
-and, where the hub named it, the Session that keeps the machine hub;
+and, where the hub named it, the Session that keeps the machine hub, and, for one that negotiated
+`terminal-runtime-hub-elevated` too, `hub-elevated`;
 `TerminalRuntimeMachine::without_updates` gives the `reconnecting` without a holder that any other
-Client reads for those four. `TerminalRuntimeResult::validate` refuses revision zero, more than
+Client reads for those five, and `TerminalRuntimeMachine::without_hub_elevated` the one a Client
+without `terminal-runtime-hub-elevated` reads for `hub-elevated`.
+`TerminalRuntimeResult::validate` refuses revision zero, more than
 `TERMINAL_RUNTIME_MACHINES_MAX` machines, a machine named twice, a holder on any machine but a
 `held-by-session` one or one missing there, more than
 `TERMINAL_RUNTIME_STOPS_MAX` stops and a Presentation stopped twice. The request keeps the 16 KiB

@@ -765,7 +765,10 @@ writes `link-rights` with the rights its token runs with or why it refused, its
 `node-job`, and the machine hub (`--machine-hub`) writes `panicked`
 with its thread role token, `file` stem and `line` before aborting; other commands write none.
 The TUI also writes `machine-hub-loss` (when a protocol violation ends a hub connection, with `loss`,
-`stage` and `class`), `machine-hub-ended` (when attachment ends permanently, with `failure`), and
+`stage` and `class`), `machine-hub-ended` (when attachment ends permanently, with `failure`),
+`machine-hub-rights` (on Windows, when it runs as administrator and starts the machine hub with its
+own token because the [standard start](docs/machines.md#administrator-and-standard-processes)
+failed, with `reason` and, for `start`, `error`), and
 `client-retired` when its connection retires on a failure: the failure's
 token, the kind of command the connection worker held then, such as `poll` or `panel`, and the
 source directory, file stem and line of the mailbox check or Client step that closed it, never the

@@ -24,7 +24,7 @@ use orchbee_connection_handshake::{
     ConnectionKind, Decision, DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES,
     FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE,
     MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind, RequestName,
-    STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
+    STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED,
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
     UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKSPACE_GIT_CHANGES, WORKTREES_PATH,
     encode_acceptor_frame, read_initiator_message,
@@ -421,6 +421,7 @@ fn handle_candidate_control(
                 runtime_machine_updates: answer
                     .capabilities
                     .contains(TERMINAL_RUNTIME_MACHINE_UPDATES),
+                runtime_hub_elevated: answer.capabilities.contains(TERMINAL_RUNTIME_HUB_ELEVATED),
                 runtime_stops: answer.capabilities.contains(TERMINAL_RUNTIME_STOPS),
                 unbounded_children: answer.capabilities.contains(UNBOUNDED_CHILD_TERMINALS),
                 terminal_focus: answer.capabilities.contains(TERMINAL_FOCUS),

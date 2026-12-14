@@ -76,13 +76,15 @@ export type ProjectedTerminalRuntimeState = 'given-up' | 'reconnecting' | 'servi
  * Why the remote node of the machine a terminal runs on serves none of the Session's terminals: the
  * Server is `reconnecting` to it, a person `disconnected` the machine, the Server `given-up`,
  * Orchbee is `updating` there, the machine `needs-update` that nothing installs there by itself, its
- * Orchbee is newer, so this computer `local-needs-update`, or another local Session of an older
- * version keeps this computer's machine connections, `held-by-session`.
+ * Orchbee is newer, so this computer `local-needs-update`, another local Session of an older
+ * version keeps this computer's machine connections, `held-by-session`, or an Orchbee running as
+ * administrator on this computer keeps them, `hub-elevated`.
  */
 export type ProjectedTerminalMachineState =
 	| 'disconnected'
 	| 'given-up'
 	| 'held-by-session'
+	| 'hub-elevated'
 	| 'local-needs-update'
 	| 'needs-update'
 	| 'reconnecting'

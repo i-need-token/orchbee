@@ -55,10 +55,11 @@ interface ProjectedTerminalConnectionStatusProps {
  * an update, Update this computer while the machine's Orchbee is newer, and Switch to the Session
  * that keeps the machine connections, which moves it onto this window's version. A Server or machine
  * state also says what happens to the programs and to what the person types, a disconnected machine
- * how to connect it, one that needs an update, or whose Orchbee is newer, how to update, and one an
- * older Session holds which Session that is and that machines connect by themselves once it updates.
- * A terminal its machine stopped names that machine and says that its program ended, and one whose
- * machine was removed says so.
+ * how to connect it, one that needs an update, or whose Orchbee is newer, how to update, one an
+ * older Session holds which Session that is and that machines connect by themselves once it
+ * updates, and one an Orchbee running as administrator blocks that closing it reconnects the
+ * machine. A terminal its machine stopped names that machine and says that its program ended, and
+ * one whose machine was removed says so.
  */
 export function ProjectedTerminalConnectionStatus({
 	state,
@@ -141,6 +142,10 @@ export function ProjectedTerminalConnectionStatus({
 						);
 					break;
 				}
+				case 'hub-elevated':
+					label = intl.formatMessage(projectedTerminalMessages.machineHubElevated);
+					description = intl.formatMessage(projectedTerminalMessages.machineHubElevatedDescription);
+					break;
 				case 'reconnecting':
 					description = intl.formatMessage(
 						projectedTerminalMessages.machineReconnectingDescription,

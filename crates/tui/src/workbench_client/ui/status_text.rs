@@ -202,6 +202,7 @@ impl WorkbenchClientView<'_> {
                 TerminalRuntimeMachineState::NeedsUpdate => PersistentStatus::MachineNeedsUpdate,
                 TerminalRuntimeMachineState::LocalNeedsUpdate => PersistentStatus::LocalNeedsUpdate,
                 TerminalRuntimeMachineState::HeldBySession => PersistentStatus::MachineHeld,
+                TerminalRuntimeMachineState::HubElevated => PersistentStatus::MachineHubElevated,
             })
         } else {
             None
@@ -332,6 +333,9 @@ impl WorkbenchClientView<'_> {
                 }),
             TerminalRuntimeMachineState::HeldBySession => {
                 locale.terminal_machine_held(label.as_deref())
+            }
+            TerminalRuntimeMachineState::HubElevated => {
+                locale.terminal_machine_hub_elevated(label.as_deref())
             }
         }
     }

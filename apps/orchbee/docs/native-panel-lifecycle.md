@@ -328,6 +328,16 @@ four more states, which any other Client reads as `reconnecting`:
   TUI's status line adds `“{Session}” needs update · {key} Sessions`, naming the key that opens the
   switcher, and the window's row offers Switch to {Session}, which switches as the switcher does.
 
+To a Client whose answer lists `terminal-runtime-hub-elevated` as well, the read names one more
+state, which any other Client reads as `reconnecting`:
+
+- `hub-elevated`: `{label} · Blocked by admin Orchbee`, while an Orchbee running as administrator
+  on this computer started the machine hub, which refuses the standard Server
+  ([administrator and standard processes](machines.md#administrator-and-standard-processes)). The
+  description says that this Orchbee, such as one opened over SSH or in an administrator terminal,
+  keeps the machine connections, so the machine cannot reconnect, that closing it reconnects the
+  machine by itself, and that the programs keep running there. Neither client offers an action.
+
 The window's row shows the state without the Tab's label, as its other rows do.
 
 As while the Server replaces a Worker, keys typed there are dropped without a notice and never

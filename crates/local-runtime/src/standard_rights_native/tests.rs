@@ -1,17 +1,28 @@
-use std::{ffi::OsStr, io::Read};
+use std::{
+    ffi::OsStr,
+    io::Read,
+    thread,
+    time::{Duration, Instant},
+};
 
 use windows_permissions::{
     LocalBox, Sid,
     constants::{AceType, SeObjectType, SecurityInformation},
     wrappers,
 };
-use winsafe::{TokenInfo, co};
+use winsafe::{HPROCESS, TokenInfo, co};
 
 use super::{Derived, Stdio, derive_standard_token, spawn};
 
 const MARKER: &str = "standard-rights-child-ran";
 const MEDIUM_RID: u32 = 0x2000;
 const GROUP_ENABLED: u32 = 0x4;
+/// An argument the retained launch passes unchanged: a space, quotes, characters outside ASCII and
+/// a trailing backslash.
+const RETAINED_ARGUMENT: &str = "space \"quoted\" 中文\\";
+/// The status the retained fixture ends with when every check held, with one bit added for each
+/// that failed: 1 the argument, 2 the working directory, 4 the default DACL.
+const RETAINED_HELD: i32 = 64;
 
 /// The groups UAC filters from an elevated token, as the decision lists them.
 fn is_listed_administrator_group(sid: &str) -> bool {
@@ -137,4 +148,60 @@ fn a_standard_child_runs_with_reduced_rights_and_relays_its_status() {
         .expect("read the child's output");
     assert!(output.contains(MARKER), "child output {output:?}");
     assert_eq!(status, 7);
+}
+
+/// A retained start with the derived token keeps the retained launch: the child receives its
+/// arguments unchanged, runs in the system directory with the derived token's default DACL of the
+/// user and SYSTEM, and the retained owner observes its exit status.
+#[test]
+fn a_retained_standard_child_keeps_the_retained_launch() {
+    let executable = std::env::current_exe().expect("locate the test executable");
+    let arguments = [
+        "--exact",
+        "standard_rights_native::tests::retained_fixture",
+        "--ignored",
+        "--skip",
+        RETAINED_ARGUMENT,
+    ]
+    .map(OsStr::new);
+    let mut child = crate::spawn_retained_with_standard_rights(&executable, &arguments)
+        .expect("start the retained child");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("observe the retained child") {
+            break status;
+        }
+        assert!(Instant::now() < deadline, "the retained child did not end");
+        thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(
+        status.code(),
+        Some(RETAINED_HELD),
+        "failed checks: 1 argument, 2 working directory, 4 default DACL"
+    );
+}
+
+#[test]
+#[ignore = "subprocess fixture the retained standard start runs"]
+fn retained_fixture() {
+    let arguments: Vec<String> = std::env::args().collect();
+    let argument = arguments
+        .windows(2)
+        .any(|pair| pair == ["--skip", RETAINED_ARGUMENT]);
+    let directory = std::env::current_dir()
+        .ok()
+        .zip(winsafe::GetSystemDirectory().ok())
+        .is_some_and(|(current, system)| current.as_os_str().eq_ignore_ascii_case(system));
+    let dacl = HPROCESS::GetCurrentProcess()
+        .OpenProcessToken(co::TOKEN::QUERY)
+        .ok()
+        .and_then(|token| {
+            match token.GetTokenInformation(co::TOKEN_INFORMATION_CLASS::DefaultDacl) {
+                Ok(TokenInfo::DefaultDacl(dacl)) => dacl.DefaultDacl().map(|acl| acl.AceCount),
+                _ => None,
+            }
+        })
+        == Some(2);
+    let failed = i32::from(!argument) | i32::from(!directory) << 1 | i32::from(!dacl) << 2;
+    std::process::exit(RETAINED_HELD | failed);
 }

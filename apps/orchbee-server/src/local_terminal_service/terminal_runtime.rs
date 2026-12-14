@@ -7,7 +7,8 @@
 //! connection leaves each out for a Client whose handshake answer does not list
 //! `terminal-runtime-machines` or `terminal-runtime-stops`, and names a machine's update state, or
 //! the older Session that keeps the hub, `reconnecting` for one that does not list
-//! `terminal-runtime-machine-updates`.
+//! `terminal-runtime-machine-updates`, and an Orchbee running as administrator that keeps it
+//! `reconnecting` for one that does not list `terminal-runtime-hub-elevated`.
 use super::LocalTerminalService;
 use crate::terminal_runtime::{MachineRuntimeState, TerminalRuntimeState as State};
 use orchbee_server::SessionChangeSignal;
@@ -77,6 +78,9 @@ impl LocalTerminalService {
                                         }
                                         MachineRuntimeState::HeldBySession(_) => {
                                             TerminalRuntimeMachineState::HeldBySession
+                                        }
+                                        MachineRuntimeState::HubElevated => {
+                                            TerminalRuntimeMachineState::HubElevated
                                         }
                                     },
                                 })

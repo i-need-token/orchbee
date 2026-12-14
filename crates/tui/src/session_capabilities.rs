@@ -10,9 +10,10 @@ use orchbee_connection_handshake::{
     FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE,
     MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE, PROJECT_IDENTITY, PROMPT_GATED_INPUT,
     RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS,
-    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINE_UPDATES,
-    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK,
-    UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE, WORKTREES_PATH,
+    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_HUB_ELEVATED,
+    TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
+    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
+    WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -107,6 +108,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     (TERMINAL_LIMIT_REACHED, &[]),
     // The terminal-runtime follower reads it itself: without it, the TUI keeps its own recovery.
     (TERMINAL_RUNTIME, &[]),
+    // The Server reads it itself: without it, a machine whose hub an Orchbee running as
+    // administrator keeps reads reconnecting, and the status line names no such Orchbee.
+    (TERMINAL_RUNTIME_HUB_ELEVATED, &[]),
     // The Server reads it itself: without it, a machine being updated or needing an update reads
     // reconnecting, and the status line names no update.
     (TERMINAL_RUNTIME_MACHINE_UPDATES, &[]),

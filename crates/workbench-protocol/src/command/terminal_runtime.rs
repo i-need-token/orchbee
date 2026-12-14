@@ -116,6 +116,16 @@ impl TerminalRuntimeMachine {
         }
     }
 
+    /// This machine as a Client without `terminal-runtime-hub-elevated` reads it: its state
+    /// [without `hub-elevated`](TerminalRuntimeMachineState::without_hub_elevated).
+    #[must_use]
+    pub fn without_hub_elevated(self) -> Self {
+        Self {
+            state: self.state.without_hub_elevated(),
+            ..self
+        }
+    }
+
     /// Whether it names a valid holder exactly while it is `held-by-session`.
     fn valid(&self) -> bool {
         match (&self.holder, self.state) {
@@ -171,9 +181,10 @@ fn valid_session(session: &str) -> bool {
 }
 
 /// Why a machine's remote node serves none of its terminals. Its programs keep running there in
-/// each, and input to them is refused. `updating`, `needs-update`, `local-needs-update` and
-/// `held-by-session` are sent only to a Client whose handshake answer lists
-/// `terminal-runtime-machine-updates`; any other reads `reconnecting` for them.
+/// each, and input to them is refused. `updating`, `needs-update`, `local-needs-update`,
+/// `held-by-session` and `hub-elevated` are sent only to a Client whose handshake answer lists
+/// `terminal-runtime-machine-updates`, and `hub-elevated` only where it also lists
+/// `terminal-runtime-hub-elevated`; any other reads `reconnecting` for them.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TerminalRuntimeMachineState {
@@ -194,18 +205,34 @@ pub enum TerminalRuntimeMachineState {
     /// of its version, which this Server cannot use: the Server reaches the node again, and it
     /// serves once that Session updates or ends. The machine names that Session as its holder.
     HeldBySession,
+    /// An Orchbee running as administrator on this computer started the machine hub, which refuses
+    /// this Server's standard process: the Server reaches the node again, and it serves once that
+    /// Orchbee ends and the hub closes after it.
+    HubElevated,
 }
 
 impl TerminalRuntimeMachineState {
     /// The state a Client without `terminal-runtime-machine-updates` reads: `reconnecting` for
-    /// `updating`, `needs-update`, `local-needs-update` and `held-by-session`, every other state as
-    /// it is.
+    /// `updating`, `needs-update`, `local-needs-update`, `held-by-session` and `hub-elevated`,
+    /// every other state as it is.
     #[must_use]
     pub const fn without_updates(self) -> Self {
         match self {
-            Self::Updating | Self::NeedsUpdate | Self::LocalNeedsUpdate | Self::HeldBySession => {
-                Self::Reconnecting
-            }
+            Self::Updating
+            | Self::NeedsUpdate
+            | Self::LocalNeedsUpdate
+            | Self::HeldBySession
+            | Self::HubElevated => Self::Reconnecting,
+            state => state,
+        }
+    }
+
+    /// The state a Client without `terminal-runtime-hub-elevated` reads: `reconnecting` for
+    /// `hub-elevated`, every other state as it is.
+    #[must_use]
+    pub const fn without_hub_elevated(self) -> Self {
+        match self {
+            Self::HubElevated => Self::Reconnecting,
             state => state,
         }
     }

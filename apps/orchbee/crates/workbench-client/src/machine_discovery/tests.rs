@@ -13,6 +13,7 @@ fn every_hub_state_reads_as_one_distinct_localized_word_and_only_online_reads_as
         .chain([
             Observation::Hub(HubStatus::Stopped),
             Observation::Hub(HubStatus::Unavailable),
+            Observation::Hub(HubStatus::Blocked(Blocked::Elevated)),
         ])
         .collect();
     for locale in [Locale::EnUs, Locale::ZhCn] {

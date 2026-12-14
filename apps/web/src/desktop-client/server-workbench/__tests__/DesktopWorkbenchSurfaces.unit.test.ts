@@ -101,7 +101,14 @@ describe('DesktopWorkbenchSurfaces', () => {
 	});
 
 	it('marks only Workspaces on other machines, each disconnected unless online or making its first connection', () => {
-		const states = ['online', 'connecting', 'reconnecting', 'offline', 'needs-login'];
+		const states = [
+			'online',
+			'connecting',
+			'reconnecting',
+			'offline',
+			'needs-login',
+			'hub-elevated',
+		];
 		const { surfaces } = createSurfaces({
 			machines: {
 				getSnapshot: () => ({
@@ -138,10 +145,17 @@ describe('DesktopWorkbenchSurfaces', () => {
 			Object.fromEntries(Object.entries(workspaces).map(([id, mark]) => [id, mark.disconnected])),
 		).toEqual({
 			connecting: false,
+			'hub-elevated': true,
 			'needs-login': true,
 			offline: true,
 			online: false,
 			reconnecting: true,
 		});
+		// Only an Orchbee running as administrator keeping the machine connections reads as blocked.
+		expect(
+			Object.entries(workspaces)
+				.filter(([, mark]) => mark.blocked)
+				.map(([id]) => id),
+		).toEqual(['hub-elevated']);
 	});
 });

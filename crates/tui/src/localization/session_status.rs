@@ -570,6 +570,13 @@ impl Locale {
         label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
     }
 
+    /// The state a terminal shows while an Orchbee running as administrator keeps the machine
+    /// connections, after its Tab's label when it has one.
+    pub(crate) fn terminal_machine_hub_elevated(self, label: Option<&str>) -> String {
+        let state = self.status().hub_elevated;
+        label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
+    }
+
     /// What it means while an older Session keeps the machine connections: that Session, shown as
     /// `session` where the Server names it, still runs Orchbee `version`; the programs keep
     /// running, the machines connect by themselves once it updates, and switching to it, which
@@ -712,7 +719,8 @@ impl Locale {
     /// terminal's machine serves none of the Session's terminals: the Server reaches it again, a
     /// person disconnected the machine, which the words say how to connect, the Server gave up, or
     /// the machine is being updated or it or this computer needs an update, which the words say
-    /// how to do. An older Session that keeps the machine connections reads as
+    /// how to do, or an Orchbee running as administrator keeps the machine connections, which the
+    /// words say how to end. An older Session that keeps the machine connections reads as
     /// [`Self::terminal_machine_held_description`] names it; these words stand for one the Server
     /// does not name.
     pub(crate) const fn terminal_machine_description(
@@ -762,6 +770,12 @@ impl Locale {
             }
             (Self::ZhCn, State::HeldBySession) => {
                 "另一个会话仍在运行较旧的 Orchbee，并占用着机器连接。程序会在那里继续运行；输入的内容不会发送。该会话更新后，机器会自动连接到这里。"
+            }
+            (Self::EnUs, State::HubElevated) => {
+                "An Orchbee running as administrator on this computer, such as one opened over SSH or in an administrator terminal, keeps the machine connections, so this terminal's machine can't reconnect. Close that Orchbee, and the machine reconnects by itself. Programs keep running there; anything you type isn't sent."
+            }
+            (Self::ZhCn, State::HubElevated) => {
+                "本机上一个以管理员身份运行的 Orchbee（例如通过 SSH 或在管理员终端中打开的）占用着机器连接，此终端所在的机器因此无法重新连接。关闭那个 Orchbee 后，机器会自动重新连接。程序会在那里继续运行；输入的内容不会发送。"
             }
         }
     }
@@ -821,9 +835,11 @@ impl MachineUpdate {
             State::Updating => Some(Self::Updating),
             State::NeedsUpdate => Some(Self::Remote),
             State::LocalNeedsUpdate => Some(Self::Local),
-            State::Reconnecting | State::Disconnected | State::GivenUp | State::HeldBySession => {
-                None
-            }
+            State::Reconnecting
+            | State::Disconnected
+            | State::GivenUp
+            | State::HeldBySession
+            | State::HubElevated => None,
         }
     }
 }

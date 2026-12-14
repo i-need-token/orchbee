@@ -120,6 +120,9 @@ struct LineShape {
 struct OtherMachine {
     mark: super::machine_marks::Mark,
     disconnected: bool,
+    /// An Orchbee running as administrator keeps the machine connections, which the row says in
+    /// place of Disconnected.
+    blocked: bool,
 }
 
 impl OtherMachine {
@@ -135,6 +138,7 @@ impl OtherMachine {
         Some(Self {
             mark: view.machines.remote_mark(machine),
             disconnected: view.machines.machine_disconnected(machine),
+            blocked: view.machines.machine_hub_elevated(machine),
         })
     }
 }
@@ -155,7 +159,8 @@ struct Context<'a> {
     folder: Option<String>,
     /// The machine the Workspace runs on, where that is not this computer.
     other: Option<OtherMachine>,
-    /// The word that stands in for the changes while that machine is disconnected.
+    /// The word that stands in for the changes while that machine is disconnected, or blocked by an
+    /// Orchbee running as administrator.
     disconnected: &'static str,
 }
 impl<'a> Context<'a> {
@@ -166,6 +171,13 @@ impl<'a> Context<'a> {
         let home = (row.choice == crate::machine_picker::Choice::Local)
             .then(|| view.home_folder())
             .flatten();
+        let other = OtherMachine::of(view, row);
+        let disconnected =
+            locale.machine_picker_text(if other.as_ref().is_some_and(|other| other.blocked) {
+                "hub-elevated"
+            } else {
+                "disconnected"
+            });
         Self {
             observed: view.machines.space_checkpoint_row(row),
             state: glyph_state.map(|_| locale.machine_picker_text(key)),
@@ -178,8 +190,8 @@ impl<'a> Context<'a> {
                 .machines
                 .workspace_directory(row)
                 .map(|path| folder_name(path, home)),
-            other: OtherMachine::of(view, row),
-            disconnected: locale.machine_picker_text("disconnected"),
+            other,
+            disconnected,
         }
     }
     const fn git(&self) -> Option<&'a crate::machine_spaces::Git> {

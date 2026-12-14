@@ -1,12 +1,16 @@
-//! The standard-rights gate and relaunch of a process that Win32-OpenSSH may start with an elevated
-//! administrator token. The gate reads this process's own token; a process that fails it relaunches
-//! itself with a derived standard token through the private native adapter and relays the child's
-//! exit status, or refuses. The README's standard-rights section owns the contract.
-use std::{ffi::OsStr, io};
+//! The standard-rights gate, relaunch and retained start of a process that Win32-OpenSSH may start
+//! with an elevated administrator token. The gate reads this process's own token; a process that
+//! fails it relaunches itself with a derived standard token through the private native adapter and
+//! relays the child's exit status, or refuses, and may start a retained child with such a token.
+//! The README's standard-rights section owns the contract.
+use std::{ffi::OsStr, io, path::Path};
 
 use winsafe::{HACCESSTOKEN, HPROCESS, TokenInfo, co, prelude::Handle};
 
-use crate::standard_rights_native::{self as native, Derived};
+use crate::{
+    RetainedChild,
+    standard_rights_native::{self as native, Derived},
+};
 
 /// The integrity RID of Medium, `S-1-16-8192`.
 const MEDIUM_RID: u32 = 0x2000;
@@ -137,6 +141,34 @@ pub fn relaunch_with_standard_rights(argument: &OsStr) -> Result<u32, RelaunchFa
         .map_err(start)?
         .wait()
         .map_err(start)
+}
+
+/// Why a retained start with standard rights started nothing.
+#[derive(Debug)]
+pub enum StandardStartFailure {
+    /// A call deriving the standard token failed.
+    Derive,
+    /// The derived token kept an integrity above Medium or an enabled administrator group.
+    StillElevated,
+    /// The child could not be started with the derived token.
+    Start(io::Error),
+}
+
+/// Starts `executable` with `arguments` as [`crate::spawn_retained`] does, with a standard token
+/// derived from this process's own in place of this process's token, for a process that fails the
+/// gate and starts a child that this user's standard processes must reach. A failure starts
+/// nothing.
+pub fn spawn_retained_with_standard_rights(
+    executable: &Path,
+    arguments: &[&OsStr],
+) -> Result<RetainedChild, StandardStartFailure> {
+    let token = match native::derive_standard_token() {
+        Ok(Derived::Standard(token)) => token,
+        Ok(Derived::StillElevated) => return Err(StandardStartFailure::StillElevated),
+        Err(_) => return Err(StandardStartFailure::Derive),
+    };
+    RetainedChild::spawn_with_token(executable, arguments, &token)
+        .map_err(StandardStartFailure::Start)
 }
 
 fn system(error: co::ERROR) -> io::Error {

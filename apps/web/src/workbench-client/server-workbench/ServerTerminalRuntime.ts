@@ -23,9 +23,10 @@ export type ServerTerminalRuntimeState = CurrentRuntime['state'];
  * Why a machine's remote node serves none of the Session's terminals: `reconnecting` while the
  * Server reaches it again, `disconnected` while a person disconnected the machine, `given-up`,
  * `updating` while Orchbee is installed there, `needs-update` while its Orchbee is older and nothing
- * installs it by itself, `local-needs-update` while it is newer than this computer's, or
+ * installs it by itself, `local-needs-update` while it is newer than this computer's,
  * `held-by-session` while another local Session of an older version keeps this computer's machine
- * connections.
+ * connections, or `hub-elevated` while an Orchbee running as administrator on this computer keeps
+ * them.
  */
 export type ServerTerminalMachineState = NonNullable<CurrentRuntime['machines']>[number]['state'];
 /**

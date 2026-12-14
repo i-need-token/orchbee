@@ -53,7 +53,7 @@
 			"properties": {
 				"machine": { "$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId" },
 				"state": {
-					"$comment": "reconnecting: the node's link ended and the Server is reaching it again. disconnected: a person disconnected the machine. given-up: the Server stopped reaching the node until a terminal is next created there. Sent only to a Client whose handshake answer lists terminal-runtime-machine-updates, which any other reads as reconnecting: updating: Orchbee is being installed on the machine. needs-update: the machine's Orchbee is older than this computer's and nothing installs it there by itself. local-needs-update: the machine's Orchbee is newer than this computer's. held-by-session: another local Session of an older version keeps this computer's machine connections in a hub of its version, which the Server cannot use until that Session updates or ends.",
+					"$comment": "reconnecting: the node's link ended and the Server is reaching it again. disconnected: a person disconnected the machine. given-up: the Server stopped reaching the node until a terminal is next created there. Sent only to a Client whose handshake answer lists terminal-runtime-machine-updates, which any other reads as reconnecting: updating: Orchbee is being installed on the machine. needs-update: the machine's Orchbee is older than this computer's and nothing installs it there by itself. local-needs-update: the machine's Orchbee is newer than this computer's. held-by-session: another local Session of an older version keeps this computer's machine connections in a hub of its version, which the Server cannot use until that Session updates or ends. Sent only to a Client that also lists terminal-runtime-hub-elevated, which any other reads as reconnecting: hub-elevated: an Orchbee running as administrator on this computer started the machine hub, which refuses the Server's standard process until that Orchbee ends and the hub closes after it.",
 					"enum": [
 						"reconnecting",
 						"disconnected",
@@ -61,7 +61,8 @@
 						"updating",
 						"needs-update",
 						"local-needs-update",
-						"held-by-session"
+						"held-by-session",
+						"hub-elevated"
 					]
 				},
 				"holder": {

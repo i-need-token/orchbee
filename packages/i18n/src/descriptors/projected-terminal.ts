@@ -112,6 +112,8 @@ export const projectedTerminalMessages = defineMessages({
 	machineHeldBySessionUnnamedDescription: message(
 		'terminal.projected.machine.heldBySessionUnnamedDescription',
 	),
+	machineHubElevated: message('terminal.projected.machine.hubElevated'),
+	machineHubElevatedDescription: message('terminal.projected.machine.hubElevatedDescription'),
 	machineLocalNeedsUpdate: message('terminal.projected.machine.localNeedsUpdate'),
 	machineLocalNeedsUpdateDescription: message(
 		'terminal.projected.machine.localNeedsUpdateDescription',

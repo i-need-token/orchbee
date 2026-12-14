@@ -76,6 +76,11 @@ pub const TERMINAL_RUNTIME_STOPS: &str = "terminal-runtime-stops";
 /// of an older version keeps this computer's machine hub. A Client without it reads
 /// `reconnecting` for each, without a holder.
 pub const TERMINAL_RUNTIME_MACHINE_UPDATES: &str = "terminal-runtime-machine-updates";
+/// The `client-server` capability before a Server's `workbench.terminal-runtime` answers name a
+/// machine `hub-elevated` while an Orchbee running as administrator on this computer keeps the
+/// machine hub, which refuses the Server's standard process. A Client with
+/// [`TERMINAL_RUNTIME_MACHINE_UPDATES`] but without it reads `reconnecting` for that machine.
+pub const TERMINAL_RUNTIME_HUB_ELEVATED: &str = "terminal-runtime-hub-elevated";
 /// The `client-server` capability before a Client may send `workbench.update-check`, which asks the
 /// Session Server to run its automatic-update job now. A Client shows Check for updates as
 /// unavailable on a Session without it.
@@ -396,6 +401,7 @@ impl ConnectionKind {
                 TERMINAL_FOCUS,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
+                TERMINAL_RUNTIME_HUB_ELEVATED,
                 TERMINAL_RUNTIME_MACHINE_UPDATES,
                 TERMINAL_RUNTIME_MACHINES,
                 TERMINAL_RUNTIME_STOPS,
@@ -461,6 +467,7 @@ impl ConnectionKind {
                 TERMINAL_FOCUS,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
+                TERMINAL_RUNTIME_HUB_ELEVATED,
                 TERMINAL_RUNTIME_MACHINE_UPDATES,
                 TERMINAL_RUNTIME_MACHINES,
                 TERMINAL_RUNTIME_STOPS,

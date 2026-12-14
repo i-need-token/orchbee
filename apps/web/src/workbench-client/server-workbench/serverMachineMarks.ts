@@ -20,16 +20,22 @@ const LOCAL = 'local';
 
 /** The states in which a saved machine counts as connected: online, or making its first connection. */
 const CONNECTED_STATES: ReadonlySet<string> = new Set(['online', 'connecting']);
+/**
+ * The state of every saved machine while an Orchbee running as administrator keeps the machine
+ * connections.
+ */
+const HUB_ELEVATED = 'hub-elevated';
 
 /**
  * The `@machine` mark each level of `snapshot` writes where remote nodes run, as the TUI reads the
  * same Snapshot: a Workspace on another machine than this computer names its primary Directory's
- * machine and says whether that machine is disconnected, while this computer's Workspaces name
- * none; a Tab names its machine where it differs from its Workspace's, this computer as `here`; a
- * main terminal where its machine differs from its Tab's, and a child terminal where its machine
- * differs from its main terminal's; an Agent row measures a main terminal against its Workspace
- * instead. A machine `machines` no longer holds is named by the start of its identity, and counts
- * as disconnected only once `catalogRead` says the saved machines were read.
+ * machine and says whether that machine is disconnected, and whether an Orchbee running as
+ * administrator keeps it so, while this computer's Workspaces name none; a Tab names its machine
+ * where it differs from its Workspace's, this computer as `here`; a main terminal where its machine
+ * differs from its Tab's, and a child terminal where its machine differs from its main terminal's;
+ * an Agent row measures a main terminal against its Workspace instead. A machine `machines` no
+ * longer holds is named by the start of its identity, and counts as disconnected only once
+ * `catalogRead` says the saved machines were read.
  */
 export function serverMachineMarks(
 	snapshot: WorkbenchSnapshot,
@@ -68,6 +74,7 @@ export function serverMachineMarks(
 			const state = saved.get(machine)?.state;
 			workspaces[workspace.workspaceId] = {
 				...markOf(machine),
+				blocked: state === HUB_ELEVATED,
 				disconnected: state === undefined ? catalogRead : !CONNECTED_STATES.has(state),
 			};
 		}

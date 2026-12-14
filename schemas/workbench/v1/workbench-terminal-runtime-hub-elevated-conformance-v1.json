@@ -1,0 +1,79 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "hub-elevated",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "hub-elevated"
+							},
+							{
+								"machine": "0000000000000000000000000000000b",
+								"state": "disconnected"
+							}
+						]
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "hub-elevated-with-holder",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"machines": [
+							{
+								"machine": "0000000000000000000000000000000a",
+								"state": "hub-elevated",
+								"holder": {
+									"version": "0.1.0-beta.32"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "session-hub-elevated-state",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "hub-elevated"
+					}
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}

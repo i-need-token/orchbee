@@ -243,7 +243,9 @@ describe('Workbench search places', () => {
 				shown: {},
 				tabs: {},
 				terminals: {},
-				workspaces: { scratch: { color: null, disconnected: true, name: 'build-box' } },
+				workspaces: {
+					scratch: { blocked: false, color: null, disconnected: true, name: 'build-box' },
+				},
 			},
 			placement: {
 				labels: {

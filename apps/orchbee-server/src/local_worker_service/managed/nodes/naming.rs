@@ -4,12 +4,33 @@
 //! than this computer's and nothing installs it there by itself, local-needs-update while it is
 //! newer or the helper there refused this Session's older release, and reconnecting otherwise.
 //! While an older Session keeps the hub, a lost node that is not disconnected is held by that
-//! Session instead. A node given up on stays so until a terminal created there reaches it, and a
-//! node that serves is not named.
+//! Session instead, and while an Orchbee running as administrator keeps it, such a node says so. A
+//! node given up on stays so until a terminal created there reaches it, and a node that serves is
+//! not named.
 
 use crate::terminal_runtime::MachineRuntimeState;
 use orchbee_machine_protocol::hub::{FollowPhase, MachineEvent, MachineState, NeedsUpdateCause};
 use orchbee_workbench_protocol::TerminalRuntimeHolder;
+
+/// What keeps the hub from this Server while the last attach found it so.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) enum Kept {
+    /// The Session the holder names, an older one, carries remote nodes through the hub of its
+    /// version.
+    Session(TerminalRuntimeHolder),
+    /// An Orchbee running as administrator started the hub, whose label refuses this Server.
+    Elevated,
+}
+
+impl Kept {
+    /// The name of a lost node the Server reaches again by itself while this keeps the hub.
+    fn state(&self) -> MachineRuntimeState {
+        match self {
+            Self::Session(holder) => MachineRuntimeState::HeldBySession(holder.clone()),
+            Self::Elevated => MachineRuntimeState::HubElevated,
+        }
+    }
+}
 
 /// What the hub last said of one machine.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -95,30 +116,33 @@ impl Reading {
                 | MachineRuntimeState::Updating
                 | MachineRuntimeState::NeedsUpdate
                 | MachineRuntimeState::LocalNeedsUpdate
-                | MachineRuntimeState::HeldBySession(_),
+                | MachineRuntimeState::HeldBySession(_)
+                | MachineRuntimeState::HubElevated,
             ) => Some(self.lost()),
         }
     }
 }
 
-/// How a node named `named` is named while the Session `holder` names keeps the hub: a lost node
-/// the Server reaches again by itself waits for that Session, while one a person disconnected, one
-/// given up on and one that serves keep their names, since its update alone reaches none of them.
+/// How a node named `named` is named while `kept` keeps the hub: a lost node the Server reaches
+/// again by itself waits for that Session, or for the Orchbee running as administrator to end,
+/// while one a person disconnected, one given up on and one that serves keep their names, since
+/// that alone reaches none of them.
 pub(super) fn held(
     named: Option<MachineRuntimeState>,
-    holder: Option<&TerminalRuntimeHolder>,
+    kept: Option<&Kept>,
 ) -> Option<MachineRuntimeState> {
-    match (named, holder) {
+    match (named, kept) {
         (
             Some(
                 MachineRuntimeState::Reconnecting
                 | MachineRuntimeState::Updating
                 | MachineRuntimeState::NeedsUpdate
                 | MachineRuntimeState::LocalNeedsUpdate
-                | MachineRuntimeState::HeldBySession(_),
+                | MachineRuntimeState::HeldBySession(_)
+                | MachineRuntimeState::HubElevated,
             ),
-            Some(holder),
-        ) => Some(MachineRuntimeState::HeldBySession(holder.clone())),
+            Some(kept),
+        ) => Some(kept.state()),
         (named, _) => named,
     }
 }

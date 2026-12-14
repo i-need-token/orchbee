@@ -201,7 +201,13 @@ process's own, starts the same executable with one argument and that token, wait
 child's exit status. It never starts anything with the elevated token; a failure is `Derive` (a
 derivation call failed), `StillElevated` (the re-read token kept integrity above Medium or an
 enabled filtered group) or `Start` (the executable path, the standard handles, the start or the
-wait failed).
+wait failed). `spawn_retained_with_standard_rights` serves such a process when the child must
+outlive it, as the machine hub does: it derives the same token and starts the child as
+`RetainedChild` starts one, with the same absolute executable, quoted arguments, inherited
+environment, system working directory, no inherited handles and no breakaway, so the child stays in
+the caller's Job, and returns the retained child. It fails `Derive`, `StillElevated` or `Start`
+with the start's error, having started nothing, and the caller decides whether to start the child
+with its own token.
 
 The derived token keeps the user and the logon session. Every group UAC filters from an elevated
 token (BUILTIN `S-1-5-32-544`, `-547` to `-551`, `-553`, `-554`, `-556`, `-569`, the local
@@ -216,8 +222,10 @@ The private `src/standard_rights_native.rs` adapter is one of this crate's two a
 boundaries, admitted by the [Rust policy](../../docs/RUST.md#lint-policy-and-enforcement):
 
 - **Handles.** Each handle a call returns moves at once into one owner, an `OwnedHandle` or, for the
-  derived token that safe code reads through winsafe, a `CloseHandleGuard`, and is closed exactly
-  once. A failed call returns nothing to close; the current-process pseudo handle is never wrapped.
+  derived token that safe code reads through winsafe, a `CloseHandleGuard`, or, for a retained
+  start's process and thread, the `CloseHandlePiGuard` the returned child holds, and is closed
+  exactly once. A failed call returns nothing to close; the current-process pseudo handle is never
+  wrapped.
 - **Token information.** `GetTokenInformation` runs twice: a null probe for the size, then a read
   into `u64` storage of at least that size, so the structure at its start and the SIDs the system
   places after it are 8-aligned. The reported length must fit the storage; an entry count is checked
@@ -240,8 +248,11 @@ boundaries, admitted by the [Rust policy](../../docs/RUST.md#lint-policy-and-enf
 - **Start.** `CreateProcessAsUserW` receives the executable path as the application name, a
   writable NUL-terminated command line `"<executable>" <argument>`, a pointer that reaches the whole
   `STARTUPINFOEXW`, `CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT` without breakaway, and a NULL
-  environment, directory and desktop, which inherit the parent's. A restricted copy of the caller's own token needs no
-  SeAssignPrimaryToken.
+  environment, directory and desktop, which inherit the parent's. A retained start passes the
+  retained launch's writable NUL-terminated command line, a plain `STARTUPINFOW`, no inherited
+  handles, `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT` without
+  breakaway, a NULL environment and desktop, and the system directory. A restricted copy of the
+  caller's own token needs no SeAssignPrimaryToken.
 - **Closing and relay.** Right after the start the parent closes the thread handle, the attribute
   list and its copies of the standard handles, so the child is their only holder and its exit ends
   the parent's channel; the parent then waits on the process handle and returns
@@ -251,8 +262,12 @@ The adjacent safe test derives a token from the test process's own, reads it bac
 (integrity at most Medium, no enabled filtered group, privileges within the kept set, the user as
 owner), starts `cmd.exe` with a test pipe as its only standard handle, reads the child process's
 owner and DACL (the user; allow entries for the user and SYSTEM only), and receives its output and
-exit status 7. It runs non-elevated, so it does not prove the High-to-Medium step, sshd's window
-station or sshd's Job.
+exit status 7. A second test starts the test executable through
+`spawn_retained_with_standard_rights` with one argument holding a space, quotes, CJK text and a
+trailing backslash; the child checks that argument, that its working directory is the system
+directory and that its own token's default DACL holds two entries, and its exit status names each
+check that failed. They run non-elevated, so they do not prove the High-to-Medium step, sshd's
+window station or sshd's Job.
 
 ## macOS retained spawn
 

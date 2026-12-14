@@ -23,13 +23,18 @@ use orchbee_local_runtime::{
     DataRoot, PRODUCT_VERSION, RetainedChild, SessionName, compare_product_versions,
     create_private_directory, machine_hub_endpoint, spawn_retained,
 };
+#[cfg(windows)]
+use orchbee_local_runtime::{
+    LogLevel, LogValue, StandardStartFailure, TokenRights, log_event,
+    spawn_retained_with_standard_rights, token_rights,
+};
 use orchbee_machine_protocol::{
     Connection, Delivery, FrameDecoder, Gates, Message,
     hub::{self, AttachOutcome, Reply, Request},
 };
 use std::{
     ffi::OsStr,
-    io::{Read, Write},
+    io::{self, Read, Write},
     net::Shutdown,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, PoisonError},
@@ -275,9 +280,7 @@ pub(super) fn attach(
                     if starts == STARTS {
                         return Err(AttachFailure::Unavailable);
                     }
-                    let Some(spawned) =
-                        cancel.start(|| spawn_retained(executable, &[OsStr::new(HUB_ENTRY)]))
-                    else {
+                    let Some(spawned) = cancel.start(|| start_hub(executable)) else {
                         return Err(AttachFailure::Timeout);
                     };
                     starts += 1;
@@ -300,6 +303,32 @@ pub(super) fn attach(
         };
         thread::sleep(pause.min(deadline.saturating_duration_since(Instant::now())));
     }
+}
+
+/// Starts a hub. On Windows a process that fails the standard-rights gate, as Win32-OpenSSH starts
+/// an administrator's shell, starts it with a standard token derived from its own, so the hub
+/// admits this user's standard processes beside its administrator ones; when that start fails it
+/// starts the hub with its own token, as before, and records `machine-hub-rights` with `reason`
+/// `derive`, `still-elevated` or `start`, the last with the start's `error`.
+fn start_hub(executable: &Path) -> io::Result<RetainedChild> {
+    let entry = [OsStr::new(HUB_ENTRY)];
+    #[cfg(windows)]
+    if !token_rights().is_ok_and(TokenRights::is_standard) {
+        match spawn_retained_with_standard_rights(executable, &entry) {
+            Ok(child) => return Ok(child),
+            Err(failure) => {
+                let (reason, error) = match failure {
+                    StandardStartFailure::Derive => ("derive", None),
+                    StandardStartFailure::StillElevated => ("still-elevated", None),
+                    StandardStartFailure::Start(error) => ("start", Some(error.kind())),
+                };
+                let mut fields = vec![("reason", LogValue::Token(reason))];
+                fields.extend(error.map(|kind| ("error", LogValue::from(kind))));
+                log_event(LogLevel::Warning, "machine-hub-rights", &fields);
+            }
+        }
+    }
+    spawn_retained(executable, &entry)
 }
 
 /// The failure that names a hub of another version, `version`, that this call leaves running.

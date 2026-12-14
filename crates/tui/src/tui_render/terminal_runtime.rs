@@ -5,9 +5,10 @@
 //! same rows cover each running terminal whose own machine's remote node serves none of the
 //! Session's terminals, and say what it means there: while the Server reaches the node again, while
 //! a person disconnected the machine, with how to connect it, once the Server gave up, while the
-//! machine is being updated or it or this computer needs an update, with how to update it, and
-//! while an older Session keeps the machine connections, naming that Session as the switcher does
-//! and saying that switching to it updates it. A
+//! machine is being updated or it or this computer needs an update, with how to update it, while
+//! an older Session keeps the machine connections, naming that Session as the switcher does and
+//! saying that switching to it updates it, and while an Orchbee running as administrator keeps
+//! them, saying that closing it reconnects the machine. A
 //! terminal its machine stopped for good never draws again: rows that name that machine and say
 //! that its program ended there, whatever the machine does now, or a row that says its machine was
 //! removed from the Session, stand alone in its Panel, with nothing of its last frame or its cursor
@@ -94,7 +95,8 @@ pub(super) fn render<'a>(
                 | TerminalRuntimeMachineState::Updating
                 | TerminalRuntimeMachineState::NeedsUpdate
                 | TerminalRuntimeMachineState::LocalNeedsUpdate
-                | TerminalRuntimeMachineState::HeldBySession => Role::StatusWarning,
+                | TerminalRuntimeMachineState::HeldBySession
+                | TerminalRuntimeMachineState::HubElevated => Role::StatusWarning,
                 TerminalRuntimeMachineState::GivenUp => Role::StatusError,
             },
             Some(match &machine.holder {

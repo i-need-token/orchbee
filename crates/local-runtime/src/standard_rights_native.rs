@@ -1,7 +1,8 @@
 //! The reviewed Win32 adapter that derives a standard-rights primary token from this process's own
-//! token and starts one child with it, handing the child only this process's standard handles.
-//! [`crate::standard_rights`] is its only caller; the crate README's safety contract lists every
-//! invariant the unsafe blocks below rely on.
+//! token and starts a child with it: one handed only this process's standard handles, or a
+//! retained child started as [`crate::RetainedChild`] starts one. [`crate::standard_rights`] and
+//! the retained child's Windows launch are its only callers; the crate README's safety contract
+//! lists every invariant the unsafe blocks below rely on.
 use std::{
     ffi::{OsStr, OsString},
     io,
@@ -34,18 +35,21 @@ use windows::{
                 GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetStdHandle,
             },
             Threading::{
-                CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, CreateProcessAsUserW,
-                DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess,
-                GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
-                LPPROC_THREAD_ATTRIBUTE_LIST, OpenProcessToken, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOEXW, STARTUPINFOW,
-                UpdateProcThreadAttribute, WaitForSingleObject,
+                CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT,
+                CreateProcessAsUserW, DETACHED_PROCESS, DeleteProcThreadAttributeList,
+                EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetExitCodeProcess, INFINITE,
+                InitializeProcThreadAttributeList, LPPROC_THREAD_ATTRIBUTE_LIST, OpenProcessToken,
+                PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_INFORMATION, STARTF_USESTDHANDLES,
+                STARTUPINFOEXW, STARTUPINFOW, UpdateProcThreadAttribute, WaitForSingleObject,
             },
         },
     },
     core::{PCWSTR, PWSTR, w},
 };
-use winsafe::{HACCESSTOKEN, guard::CloseHandleGuard};
+use winsafe::{
+    HACCESSTOKEN, HPROCESS, HTHREAD,
+    guard::{CloseHandleGuard, CloseHandlePiGuard},
+};
 
 /// The integrity RID of Medium, `S-1-16-8192`.
 const MEDIUM_RID: u32 = 0x2000;
@@ -599,6 +603,57 @@ impl StandardChild {
         unsafe { GetExitCodeProcess(process, &mut status) }.map_err(os_error)?;
         Ok(status)
     }
+}
+
+/// Starts `command`, the quoted command line of `application` and its arguments, with `token`, the
+/// way [`crate::RetainedChild`] starts a child with this process's own token: detached from any
+/// console, in a new process group, with the inherited environment and desktop, `directory` as its
+/// working directory, no inherited handle, and in this process's Job. The guard owns the new
+/// process and thread handles.
+pub(crate) fn spawn_retained(
+    token: &StandardToken,
+    application: &str,
+    command: &str,
+    directory: &str,
+) -> io::Result<CloseHandlePiGuard> {
+    let application = wide(OsStr::new(application));
+    let mut command = wide(OsStr::new(command));
+    let directory = wide(OsStr::new(directory));
+    let startup = STARTUPINFOW {
+        cb: size_of::<STARTUPINFOW>() as u32,
+        ..Default::default()
+    };
+    let mut information = PROCESS_INFORMATION::default();
+    // SAFETY: the token is a live primary token; the three strings are live NUL-terminated buffers
+    // and the command line is writable, as the call requires; `startup` is a live STARTUPINFOW of
+    // the size it states that names no handle; the system writes the new handles to the live
+    // `information`.
+    unsafe {
+        CreateProcessAsUserW(
+            Some(token.handle()),
+            PCWSTR(application.as_ptr()),
+            Some(PWSTR(command.as_mut_ptr())),
+            None,
+            None,
+            false,
+            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT,
+            None,
+            PCWSTR(directory.as_ptr()),
+            &startup,
+            &mut information,
+        )
+    }
+    .map_err(os_error)?;
+    // SAFETY: the successful call returned new process and thread handles that nothing else in
+    // this process owns, so the guard becomes their only owner and closes each once.
+    Ok(unsafe {
+        CloseHandlePiGuard::new(winsafe::PROCESS_INFORMATION {
+            hProcess: HPROCESS::from_ptr(information.hProcess.0),
+            hThread: HTHREAD::from_ptr(information.hThread.0),
+            dwProcessId: information.dwProcessId,
+            dwThreadId: information.dwThreadId,
+        })
+    })
 }
 
 /// An initialized one-attribute list naming the handles a child may inherit. `handles` stays

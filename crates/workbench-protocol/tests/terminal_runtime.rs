@@ -9,7 +9,11 @@ fn terminal_runtime_shared_corpus_and_carrier_kinds() {
         "../../../schemas/workbench/v1/workbench-terminal-runtime-machine-updates-conformance-v1.json"
     ))
     .unwrap();
-    for corpus in [&corpus, &updates] {
+    let elevated: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-terminal-runtime-hub-elevated-conformance-v1.json"
+    ))
+    .unwrap();
+    for corpus in [&corpus, &updates, &elevated] {
         for (key, expected) in [("valid", true), ("invalid", false)] {
             for case in corpus[key].as_array().unwrap() {
                 let bytes = serde_json::to_vec(&case["document"]).unwrap();

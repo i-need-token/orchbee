@@ -26,6 +26,9 @@ pub(crate) struct StatusText {
     pub(crate) local_needs_update: &'static str,
     /// An older Session keeps the machine connections of the focused terminal's machine.
     pub(crate) waiting_for_session: &'static str,
+    /// An Orchbee running as administrator keeps the machine connections of the focused
+    /// terminal's machine.
+    pub(crate) hub_elevated: &'static str,
     pub(crate) terminal_exited: &'static str,
     pub(crate) resize_pending: &'static str,
     pub(crate) divider: &'static str,
@@ -64,6 +67,7 @@ const EN_US: StatusText = StatusText {
     machine_needs_update: "Machine needs update",
     local_needs_update: "This computer needs update",
     waiting_for_session: "Waiting for another Session",
+    hub_elevated: "Blocked by admin Orchbee",
     terminal_exited: "Terminal exited",
     resize_pending: "Resizing",
     divider: "Divider",
@@ -101,6 +105,7 @@ const ZH_CN: StatusText = StatusText {
     machine_needs_update: "机器需要更新",
     local_needs_update: "本机需要更新",
     waiting_for_session: "正在等待另一个会话",
+    hub_elevated: "被管理员身份的 Orchbee 阻止",
     terminal_exited: "终端已退出",
     resize_pending: "正在调整",
     divider: "分隔线",
@@ -188,6 +193,9 @@ pub(crate) enum PersistentStatus {
     /// An older Session keeps the machine connections, so the focused terminal's machine waits for
     /// that Session's update.
     MachineHeld,
+    /// An Orchbee running as administrator keeps the machine connections, so the focused
+    /// terminal's machine waits until it closes.
+    MachineHubElevated,
     TerminalEnded(super::TerminalEnd),
     /// The focused Panel is held by a restore because its terminal had ended before the restart;
     /// its placeholder offers the actions.

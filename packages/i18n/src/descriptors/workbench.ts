@@ -976,6 +976,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Accessible words for the minus count on a sidebar Workspace row: lines its uncommitted changes remove.',
 	},
+	workspaceMachineBlocked: {
+		id: 'workbench.workspaces.machineBlocked',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.machineBlocked'],
+		description:
+			"The word at the end of a sidebar Workspace row's second line, in place of its changes, while an Orchbee running as administrator on this computer keeps the machine connections, so the other machine the Workspace runs on stays unreached until that Orchbee closes; Settings › Machines and the TUI say the same word. Short: it shares the line with the branch.",
+	},
 	workspaceMachineDisconnected: {
 		id: 'workbench.workspaces.machineDisconnected',
 		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.machineDisconnected'],

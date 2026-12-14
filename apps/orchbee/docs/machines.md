@@ -1625,20 +1625,40 @@ will work. The owner's re-attachment, which no person waits on, covers the whole
 
 #### Administrator and standard processes
 
-On Windows a data root keeps one hub, which runs at the integrity level of the process that
-started it, standard or administrator. Every machine endpoint, the hub's, its askpass endpoint,
+On Windows a data root keeps one hub, which runs at the integrity level of the token it was
+started with, standard or administrator. Every machine endpoint, the hub's, its askpass endpoint,
 each helper's answer endpoint and each carrier's, proves a client by the token the client opened it
 with rather than by its process
-([local IPC](../../../crates/local-ipc/README.md#windows-transport-refinement)), so a hub a
-standard process started admits the same user's processes started as administrator. A hub started
-as administrator carries the High label, which refuses every standard process at the open: such a
-client fails `elevated` at once, without retrying or starting a hub. The TUI's Machines rows read
-`hub-unavailable` and the selected row's detail says that an Orchbee running as administrator holds
-machine connections; `machine` commands and the state printer report
-`hub-unavailable`, exit 4, or the printer's exit 3, with a message that names the elevated hub.
-Each tells the person to close the Orchbee running as administrator or to run this one as
+([local IPC](../../../crates/local-ipc/README.md#windows-transport-refinement)), so a hub that runs
+with standard rights admits the same user's processes started as administrator. Every start of a
+hub by a process whose token is above Medium integrity or has BUILTIN Administrators enabled, such
+as a TUI opened over Win32-OpenSSH or in an administrator terminal, therefore starts it with a
+[standard token](../../../crates/local-runtime/README.md#windows-standard-rights) derived from the
+process's own, as the [link helper](#link-helper) derives its own, and otherwise as every hub start:
+the same executable, arguments, environment and working directory, no inherited handles, and the
+same Job placement and exit observation. When the derivation or that start fails, or the derived
+token is still elevated, the process starts the hub with its own token, as before, and writes
+`machine-hub-rights` to its [daily log](../../../crates/local-runtime/README.md#diagnostic-log),
+where it keeps one, with `reason` `derive`, `still-elevated` or `start` and, for `start`, the
+start's `error` kind.
+
+A hub started as administrator, by that fallback or by an earlier release, carries the High label,
+which refuses every standard process at the open: such a client fails `elevated` at once, without
+retrying or starting a hub. The TUI's Machines rows, Settings › Machines and the sidebar's
+Workspace rows on another machine read Blocked (`hub-elevated`) for each machine no person
+disconnected, which stays Disconnected, and the selected row's detail says
+that an Orchbee running as administrator on this computer, such as one opened over SSH or in an
+administrator terminal, keeps the machine connections and that closing it reconnects the machines
+by themselves. A Session's Server refused so names each node it reaches again `hub-elevated` in the
+[terminal runtime](../../orchbee-server/README.md#remote-node-loss) from the first refused attach
+until an attach succeeds or fails another way, and keeps reaching them, so their terminals say the
+same in place of Reconnecting and offer no action. `machine` commands and the state printer report
+`hub-unavailable`, exit 4, or the printer's exit 3, with a message that names the elevated hub and
+tells the person to close the Orchbee running as administrator or to run the command as
 administrator. The TUI then watches that hub and attaches once it goes, which, as for any hub,
-happens only when nothing holds it. Another user's processes stay refused at every level.
+happens only when nothing holds it: once the Orchbee running as administrator quits, the hub closes
+about 10 seconds after its last holder, the next start runs with standard rights, and the machines
+reconnect by themselves. Another user's processes stay refused at every level.
 
 #### Re-attachment
 

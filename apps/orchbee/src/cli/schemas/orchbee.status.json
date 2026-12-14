@@ -104,7 +104,8 @@
 									"updating",
 									"needs-update",
 									"local-needs-update",
-									"held-by-session"
+									"held-by-session",
+									"hub-elevated"
 								]
 							}
 						}

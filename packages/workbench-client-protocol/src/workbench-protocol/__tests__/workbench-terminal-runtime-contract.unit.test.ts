@@ -35,6 +35,7 @@ describe('Terminal runtime', () => {
 			corpusSchema.parse(
 				await json('workbench-terminal-runtime-machine-updates-conformance-v1.json'),
 			),
+			corpusSchema.parse(await json('workbench-terminal-runtime-hub-elevated-conformance-v1.json')),
 		];
 		const ajv = new Ajv2020({ allErrors: true, strict: false });
 		ajv.addFormat(
