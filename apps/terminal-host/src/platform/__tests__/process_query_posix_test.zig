@@ -5,6 +5,7 @@ const monotonic = platform.monotonic;
 const subject = platform.process;
 const query = subject.testing.posix_process_query;
 const allocator = std.testing.allocator;
+const test_options = @import("platform_test_options");
 
 const unix_epoch_filetime: u64 = 116_444_736_000_000_000;
 
@@ -319,4 +320,44 @@ test "POSIX process samples list the live session, exclude other sessions, and e
     defer released.deinit();
     try std.testing.expectEqual(root_pid, released.root_pid);
     try std.testing.expectEqual(@as(usize, 0), released.processes.len);
+}
+
+test "POSIX samples keep the image and arguments of a member whose program file was removed" {
+    if (test_options.waiting_program_fixture.len == 0) return error.SkipZigTest;
+    // An Agent's updater can remove the program file its running process started from.
+    var temporary = std.testing.tmpDir(.{});
+    defer temporary.cleanup();
+    try std.Io.Dir.cwd().copyFile(test_options.waiting_program_fixture, temporary.dir, "removed-program", std.testing.io, .{});
+    const program = try temporary.dir.realPathFileAlloc(std.testing.io, "removed-program", allocator);
+    defer allocator.free(program);
+    const script = try std.fmt.allocPrint(allocator, "'{s}' agent-argument & wait", .{program});
+    defer allocator.free(script);
+    var shell: Shell = undefined;
+    try shell.start(script);
+    defer shell.stop();
+
+    // A forked shell child keeps the shell's image until it executes the program.
+    const found = poll: for (0..400) |_| {
+        var sample = try subject.sampleProcesses(&shell.process, allocator);
+        for (sample.processes) |member| {
+            const image = member.image orelse continue;
+            if (std.mem.endsWith(u8, image, "/removed-program") and member.command_line != null) break :poll .{ sample, member };
+        }
+        sample.deinit();
+        monotonic.sleep(5 * std.time.ns_per_ms);
+    } else return error.TestUnexpectedResult;
+    var running = found[0];
+    defer running.deinit();
+    const started = found[1];
+
+    try temporary.dir.deleteFile(std.testing.io, "removed-program");
+    var removed = try subject.sampleProcesses(&shell.process, allocator);
+    defer removed.deinit();
+    for (removed.processes) |member| {
+        if (member.pid != started.pid) continue;
+        try std.testing.expectEqualStrings(program, member.image orelse return error.TestUnexpectedResult);
+        try std.testing.expectEqualStrings(started.command_line.?, member.command_line orelse return error.TestUnexpectedResult);
+        return;
+    }
+    return error.TestUnexpectedResult;
 }

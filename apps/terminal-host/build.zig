@@ -529,6 +529,24 @@ pub fn build(builder: *std.Build) void {
     } else {
         platform_test_options.addOption([]const u8, "retained_descendant_fixture", "");
     }
+    if (target.result.os.tag == .linux or target.result.os.tag == .macos) {
+        const waiting_module = builder.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        waiting_module.addCSourceFile(.{
+            .file = builder.path("src/platform/__tests__/waiting_program_posix.c"),
+            .flags = authored_c_flags,
+        });
+        const waiting = builder.addExecutable(.{
+            .name = "terminal-host-waiting-program-fixture",
+            .root_module = waiting_module,
+        });
+        platform_test_options.addOptionPath("waiting_program_fixture", waiting.getEmittedBin());
+    } else {
+        platform_test_options.addOption([]const u8, "waiting_program_fixture", "");
+    }
     const fatal_record_fixture_module = builder.createModule(.{
         .root_source_file = builder.path("src/platform/__tests__/fatal_record_fixture.zig"),
         .target = target,

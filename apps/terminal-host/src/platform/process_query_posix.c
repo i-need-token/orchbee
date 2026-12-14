@@ -323,22 +323,47 @@ static int darwin_kinfo(pid_t pid, struct kinfo_proc *info) {
     return info->kp_proc.p_stat == SZOMB ? 0 : 1;
 }
 
-static uint32_t darwin_image(pid_t pid, char *out) {
-    char path[PROC_PIDPATHINFO_MAXSIZE];
-    const int length = proc_pidpath(pid, path, sizeof(path));
-    if (length <= 0 || length >= OB_PATH_BYTES) return OB_ABSENT;
-    memcpy(out, path, (size_t)length);
-    return (uint32_t)length;
-}
-
 /* KERN_PROCARGS2 holds argc, the exec path, NUL padding, then argv. It needs the
- * member's own user (or root); otherwise the arguments are unavailable. A
- * malformed or oversize area is unavailable too. */
-static uint32_t darwin_arguments(pid_t pid, char *scratch, size_t scratch_bytes, char *out) {
-    if (scratch == NULL || scratch_bytes <= sizeof(int)) return OB_ABSENT;
+ * member's own user (or root). Return the size of the area read into `scratch`, or
+ * 0 when it is unavailable, malformed, or oversize. */
+static size_t darwin_argument_area(pid_t pid, char *scratch, size_t scratch_bytes) {
+    if (scratch == NULL || scratch_bytes <= sizeof(int)) return 0;
     int name[3] = {CTL_KERN, KERN_PROCARGS2, pid};
     size_t size = scratch_bytes;
-    if (sysctl(name, 3, scratch, &size, NULL, 0) != 0 || size <= sizeof(int) || size > scratch_bytes) return OB_ABSENT;
+    if (sysctl(name, 3, scratch, &size, NULL, 0) != 0 || size <= sizeof(int) || size > scratch_bytes) return 0;
+    return size;
+}
+
+/* proc_pidpath names the file the process runs from, for any user's process, and
+ * fails with ENOENT once that file is removed, as when an Agent's updater replaces
+ * its own binary. The absolute exec path the kernel kept from the program's start
+ * then names the image, as Linux keeps the path of a deleted executable; reading it
+ * needs the member's own user. */
+static uint32_t darwin_image(pid_t pid, char *scratch, size_t scratch_bytes, char *out) {
+    char path[PROC_PIDPATHINFO_MAXSIZE];
+    errno = 0;
+    const int length = proc_pidpath(pid, path, sizeof(path));
+    if (length > 0) {
+        if (length >= OB_PATH_BYTES) return OB_ABSENT;
+        memcpy(out, path, (size_t)length);
+        return (uint32_t)length;
+    }
+    if (errno != ENOENT) return OB_ABSENT;
+    const size_t size = darwin_argument_area(pid, scratch, scratch_bytes);
+    if (size == 0) return OB_ABSENT;
+    const char *exec_path = scratch + sizeof(int);
+    const char *terminator = memchr(exec_path, '\0', size - sizeof(int));
+    if (terminator == NULL || exec_path[0] != '/') return OB_ABSENT;
+    const size_t exec_length = (size_t)(terminator - exec_path);
+    if (exec_length >= OB_PATH_BYTES) return OB_ABSENT;
+    memcpy(out, exec_path, exec_length);
+    return (uint32_t)exec_length;
+}
+
+/* The argument vector from KERN_PROCARGS2, unavailable without the member's own user. */
+static uint32_t darwin_arguments(pid_t pid, char *scratch, size_t scratch_bytes, char *out) {
+    const size_t size = darwin_argument_area(pid, scratch, scratch_bytes);
+    if (size == 0) return OB_ABSENT;
     int argc = 0;
     memcpy(&argc, scratch, sizeof(argc));
     if (argc < 0) return OB_ABSENT;
@@ -375,9 +400,9 @@ static uint32_t darwin_directory(pid_t pid, char *out) {
 /* Return 1 with the facts of a live member, 0 when the PID is gone, reused, or
  * no longer a member, or 2 on an observation failure. The start time read before
  * and after every other fact binds them to one process: a reused PID has a later
- * start. The image comes from proc_pidpath, which any user may read; arguments
- * and directory need the member's own user. A member whose image cannot be read
- * is an opaque row. */
+ * start. The image comes from proc_pidpath, which any user may read, or from the
+ * exec path once the program file is removed; arguments and directory need the
+ * member's own user. A member whose image cannot be read is an opaque row. */
 int ob_posix_process_facts(int session, int pid, struct ob_posix_process_facts *facts, char *scratch, size_t scratch_bytes) {
     reset_facts(facts);
     struct kinfo_proc first;
@@ -393,12 +418,12 @@ int ob_posix_process_facts(int session, int pid, struct ob_posix_process_facts *
     facts->parent_pid = first.kp_eproc.e_ppid > 0 ? (uint32_t)first.kp_eproc.e_ppid : 0;
     facts->terminal_present = first.kp_eproc.e_tdev != NODEV;
     facts->terminal = (uint64_t)(uint32_t)first.kp_eproc.e_tdev;
-    facts->image_length = darwin_image((pid_t)pid, facts->image);
+    facts->image_length = darwin_image((pid_t)pid, scratch, scratch_bytes, facts->image);
     if (facts->image_length != OB_ABSENT) {
         facts->arguments_length = darwin_arguments((pid_t)pid, scratch, scratch_bytes, facts->arguments);
         facts->directory_length = darwin_directory((pid_t)pid, facts->directory);
         char later[OB_PATH_BYTES];
-        settle_image(facts, later, darwin_image((pid_t)pid, later));
+        settle_image(facts, later, darwin_image((pid_t)pid, scratch, scratch_bytes, later));
     }
     struct kinfo_proc last;
     status = darwin_kinfo((pid_t)pid, &last);
