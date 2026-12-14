@@ -178,10 +178,9 @@ The canvas pointer uses the same ownership policy rather than independent link-o
 fixed application-owned gesture and unmodified projected mouse tracking use the default pointer;
 terminal selection uses the text pointer; rectangular selection uses a crosshair with Option on
 Apple browser platforms or Alt plus Control/Meta elsewhere; and an enabled, permitted link uses the
-pointer cursor while terminal interaction owns the pointer, or under projected mouse tracking while
-the link modifier is held outside an application-owned gesture. Projected mode commits, modifier
-changes, gesture transitions, and link presentation all re-evaluate this policy, so clearing a link
-restores the derived base pointer instead of an empty CSS override.
+pointer cursor outside an application-owned gesture, under projected mouse tracking too. Projected
+mode commits, modifier changes, gesture transitions, and link presentation all re-evaluate this
+policy, so clearing a link restores the derived base pointer instead of an empty CSS override.
 
 Browser key normalization maps legacy `OSLeft`/`OSRight` codes to Ghostty's
 `MetaLeft`/`MetaRight`, recognizes complete W3C key strings instead of measuring UTF-16 code units,
@@ -678,15 +677,13 @@ keeps the hover cache, a press, and an open action while the rows their link was
 still painted unchanged; otherwise it drops them and looks up again at the pointer's last position
 without waiting for a move. A new generation, user scrolling, surface resize, device-pixel-ratio
 changes, presentation geometry changes, application-mouse ownership, and gesture transitions retire
-the hover cache. In the window, permitted links show a pointer and blue underlined text on hover;
-under projected mouse tracking they show so only while the link modifier is held. While a program
-that tracks the mouse takes plain presses, `showLinkHint` presents how to open the link the pointer
-rests on after 700 ms, the window's tooltip delay. Holding the link modifier, leaving the link, or
-the application's gesture takes the hint away, and a press, wheel, or key keeps it away until the
-pointer leaves that link. A
-plain primary click offers an action through `showLinkAction` when the press and release land on
-the same link and the pointer moved at most 4 CSS pixels between them; a longer move stays a
-selection drag, and the same tolerance applies to modifier-assisted clicks. The action pins the
+the hover cache. In the window, permitted links show a pointer and blue underlined text on hover,
+under projected mouse tracking too, where the program still receives the motion. A plain primary
+click offers an action through `showLinkAction` when the press and release land on the same link
+and the pointer moved at most 4 CSS pixels between them; a longer move stays a selection drag, and
+the same tolerance applies to modifier-assisted clicks. Under projected mouse tracking the program
+hears no press on a shown link that stays a click; a longer move gives it the press where it
+landed, then the drag, and presses elsewhere stay the program's. The action pins the
 bounded row cache and its screen position until dismissal, a change to those rows, or
 invalidation. It never takes keyboard focus: Escape closes it without reaching the terminal, and
 any other key closes it and reaches the terminal. The native TUI keeps Ctrl+click for its host's
@@ -702,12 +699,12 @@ opener.
 Local filesystem interaction is a per-attachment, default-off projection over the existing typed
 link cache. URLs retain the `http`/`https`/`mailto` policy. The file action opens the Workbench's
 file overlay, which chooses its normal viewer, including the image preview. Command-click on
-Apple platforms and Control-click elsewhere open the target directly, also while application mouse
-tracking takes plain presses. An ordinary primary drag remains terminal selection, and application
-mouse tracking retains every other press unless Shift returns the gesture to the product. Relative
-paths are resolved from the generation-pinned current directory before the target is exposed. Quoted
-and escaped path syntax affects detection only; the effect boundary receives the normalized path and
-separately validates it as untrusted input.
+Apple platforms and Control-click elsewhere open the target directly, under application mouse
+tracking too. An ordinary primary drag remains terminal selection, and application mouse tracking
+retains every press off a shown link, and a drag from one, unless Shift returns the gesture to the
+product. Relative paths are resolved from the generation-pinned current directory before the target
+is exposed. Quoted and escaped path syntax affects detection only; the effect boundary receives the
+normalized path and separately validates it as untrusted input.
 
 A caller may pass `probeFileLink` to ask whether following a file link would open a file. The
 terminal asks once when the pointer reaches a permitted file link, replacing the question about the

@@ -197,8 +197,6 @@ const HISTORY_OVERSCAN_ROWS = 16;
 const LINK_LOOKUP_INITIAL_PAGE_ROWS = 16;
 /** How far, in CSS pixels, a press on a link may move and still count as a click. */
 const LINK_CLICK_SLOP_PX = 4;
-/** How long the pointer rests on a link before its hint shows: the window's tooltip delay. */
-const LINK_HINT_DELAY_MS = 700;
 const MODIFIER_ONLY_KEYS = new Set(['Alt', 'AltGraph', 'CapsLock', 'Control', 'Meta', 'Shift']);
 const SELECTION_AUTOSCROLL_INTERVAL_MS = 16;
 const SELECTION_CLICK_REPEAT_INTERVAL_MS = 500;
@@ -526,11 +524,6 @@ export interface ProjectedTerminalOptions {
 	/** Present the primary-click action while this exact target is still available. */
 	readonly showLinkAction?: (action: ProjectedTerminalLinkAction) => void;
 	/**
-	 * Present how to open the link the pointer rests on while a program that tracks the mouse takes
-	 * plain clicks itself.
-	 */
-	readonly showLinkHint?: (hint: ProjectedTerminalLinkHint) => void;
-	/**
 	 * Asks whether following a file link would open a file, so that the link shows only once the
 	 * answer is not false. Without it every permitted file link shows.
 	 */
@@ -623,18 +616,6 @@ export type ProjectedTerminalFileLinkProbe = (
 	target: ProjectedTerminalFileLinkTarget,
 	signal: AbortSignal,
 ) => Promise<boolean | null>;
-
-/**
- * How to open the link the pointer rests on, shown while a program that tracks the mouse takes
- * plain clicks itself, until the signal aborts.
- */
-export interface ProjectedTerminalLinkHint {
-	readonly anchor: { readonly left: number; readonly top: number; readonly bottom: number };
-	readonly macOS: boolean;
-	readonly root: HTMLElement;
-	readonly signal: AbortSignal;
-	readonly target: ProjectedTerminalLinkOpenRequest['target'];
-}
 
 export interface ProjectedTerminalActionContextRequest {
 	readonly clientX: number;
@@ -927,18 +908,16 @@ interface ProjectedFileLinkProbeState {
 	answer: boolean | null | 'pending';
 }
 
-/** The hint of the link the pointer rests on: waiting for the delay, or on screen. */
-interface ProjectedLinkHintState {
-	readonly controller: AbortController;
-	readonly key: string;
-	timer: ReturnType<typeof setTimeout> | undefined;
-}
-
-/** A primary press on a link, which stays a click until the pointer moves past the threshold. */
+/**
+ * A primary press on a link, which stays a click until the pointer moves past the threshold. A press
+ * kept from a program that tracks the mouse keeps its event, so a drag from the link still gives
+ * the program the press where it landed.
+ */
 interface ProjectedLinkPress {
 	readonly clientX: number;
 	readonly clientY: number;
 	readonly pointerId: number;
+	readonly programPress?: PointerEvent;
 }
 
 interface ProjectedLinkLogicalLine {
@@ -1192,9 +1171,6 @@ export class ProjectedTerminal {
 	#linkCache: ProjectedLinkCache | undefined;
 	#linkAction: ProjectedLinkActionState | undefined;
 	#fileLinkProbe: ProjectedFileLinkProbeState | undefined;
-	#linkHint: ProjectedLinkHintState | undefined;
-	/** The link whose hint a press, scroll, or key closed, which shows none until the pointer leaves it. */
-	#linkHintClosedFor: string | undefined;
 	#linkEpoch = 0n;
 	#linkLookupActive = false;
 	#pendingLinkPoint: PendingLinkPoint | undefined;
@@ -4956,8 +4932,8 @@ export class ProjectedTerminal {
 		return this.#surfaceMouseModifiers.shift || !this.#applicationMouseTrackingOwnsSurface();
 	}
 
-	/** Whether a primary press lands on the link that shows under the pointer, with its modifier. */
-	#modifiedLinkPress(event: PointerEvent): boolean {
+	/** Whether a primary press lands on the link that shows under the pointer. */
+	#shownLinkPress(event: PointerEvent): boolean {
 		const link = this.#hoveredLink;
 		if (event.button !== 0 || link === undefined || !this.#hoveredLinkIsActive()) return false;
 		const point = this.#selectionPoint(event);
@@ -4974,24 +4950,50 @@ export class ProjectedTerminal {
 		return false;
 	}
 
+	/**
+	 * Gives a program that tracks the mouse the press a drag from a link began with, where it landed,
+	 * and then the move that made it a drag, so the program's own drag works from a link too.
+	 */
+	#handLinkPressToProgram(press: PointerEvent, move: PointerEvent): void {
+		const button = domMouseButton(press.button);
+		if (
+			button === null ||
+			!this.#applicationMousePressOwned(press.shiftKey) ||
+			!this.#canAdmitInput() ||
+			!this.#startApplicationMouseGesture(move)
+		) {
+			return;
+		}
+		this.#sendMouse(press, MouseAction.press, button, ProjectedInputPublicationIntent.held, () => {
+			if (this.#pressedMouseButtons.size === 0 && this.#publishedMouseButtons.size === 0) {
+				this.#finishApplicationMouseGesture(true);
+			}
+		});
+		if (this.#pressedMouseButtons.size !== 0) {
+			this.#sendMouse(move, MouseAction.motion, null, ProjectedInputPublicationIntent.held);
+		}
+		move.preventDefault();
+	}
+
 	#plainLinkGesture(): boolean {
 		const { alt, control, meta, shift } = this.#surfaceMouseModifiers;
 		return !alt && !control && !meta && !shift;
 	}
 
+	/**
+	 * Whether the link under the pointer shows as one and takes a primary press: with the link
+	 * modifier, or without one for a link that opens on a plain click, whether or not a program
+	 * tracks the mouse. A gesture the program already holds keeps the pointer until it ends.
+	 */
 	#hoveredLinkIsActive(): boolean {
 		const link = this.#hoveredLink;
 		const point = this.#hoveredLinkPoint;
 		if (link === undefined || point === undefined || !this.#linkPointIsCurrent(point)) return false;
-		const modifier = surfaceLinkModifierIsActive(
-			this.#surfaceMousePlatform,
-			this.#surfaceMouseModifiers,
+		if (this.#applicationMouseGesture !== undefined && !this.#surfaceSelectionOwned()) return false;
+		return (
+			surfaceLinkModifierIsActive(this.#surfaceMousePlatform, this.#surfaceMouseModifiers) ||
+			(link.activation === 'direct' && this.#plainLinkGesture())
 		);
-		if (this.#surfaceSelectionOwned()) {
-			return modifier || (link.activation === 'direct' && this.#plainLinkGesture());
-		}
-		// A program that tracks the mouse takes a plain press; the link modifier keeps a link's.
-		return modifier && this.#applicationMouseGesture === undefined;
 	}
 
 	#setSurfaceMouseModifiers(
@@ -5041,12 +5043,6 @@ export class ProjectedTerminal {
 	}
 
 	#presentHoveredLink(candidate: ILink | undefined, point: PendingLinkPoint): void {
-		if (
-			this.#linkHintClosedFor !== undefined &&
-			(candidate === undefined || projectedTerminalLinkKey(candidate) !== this.#linkHintClosedFor)
-		) {
-			this.#linkHintClosedFor = undefined;
-		}
 		const link = this.#confirmedLink(
 			candidate !== undefined &&
 				isPermittedProjectedTerminalLink(candidate, this.#options.localFileEffects === true)
@@ -5072,7 +5068,6 @@ export class ProjectedTerminal {
 			);
 		}
 		this.#updateSurfaceMouseCursor();
-		this.#updateLinkHint();
 	}
 
 	/**
@@ -5129,82 +5124,6 @@ export class ProjectedTerminal {
 		return current?.answer === false && current.key === projectedTerminalLinkKey(link);
 	}
 
-	/**
-	 * Keeps the hint of the link the pointer rests on while a program that tracks the mouse takes
-	 * plain clicks: it shows after the tooltip delay, and it goes while the link modifier is held,
-	 * when the pointer leaves the link, or when the program's gesture starts.
-	 */
-	#updateLinkHint(): void {
-		const link = this.#hoveredLink;
-		const key =
-			this.#options.showLinkHint !== undefined &&
-			link !== undefined &&
-			this.#applicationMouseGesture === undefined &&
-			!this.#surfaceSelectionOwned() &&
-			!surfaceLinkModifierIsActive(this.#surfaceMousePlatform, this.#surfaceMouseModifiers)
-				? projectedTerminalLinkKey(link)
-				: undefined;
-		if (this.#linkHint !== undefined && this.#linkHint.key !== key) this.#dismissLinkHint();
-		if (key === undefined || this.#linkHint !== undefined || this.#linkHintClosedFor === key) {
-			return;
-		}
-		const hint: ProjectedLinkHintState = {
-			controller: new AbortController(),
-			key,
-			timer: undefined,
-		};
-		hint.timer = globalThis.setTimeout(() => {
-			hint.timer = undefined;
-			// A hint whose link new content retired while it waited starts over once the link returns.
-			if (this.#linkHint === hint && !this.#showLinkHint(hint)) this.#dismissLinkHint();
-		}, LINK_HINT_DELAY_MS);
-		this.#linkHint = hint;
-	}
-
-	#showLinkHint(hint: ProjectedLinkHintState): boolean {
-		const show = this.#options.showLinkHint;
-		const root = this.#root;
-		const link = this.#hoveredLink;
-		const pointer = this.#linkPointer;
-		const point = this.#hoveredLinkPoint;
-		const anchor =
-			pointer === undefined || point === undefined
-				? null
-				: this.#linkAnchor(Number(point.row), pointer.clientY);
-		if (
-			show === undefined ||
-			root === undefined ||
-			link === undefined ||
-			anchor === null ||
-			projectedTerminalLinkKey(link) !== hint.key ||
-			(link.target?.kind !== 'file' && link.target?.kind !== 'url')
-		) {
-			return false;
-		}
-		show({
-			anchor,
-			macOS: this.#surfaceMousePlatform === 'macos',
-			root,
-			signal: hint.controller.signal,
-			target: link.target,
-		});
-		return true;
-	}
-
-	/**
-	 * Closes the hint. The person's press, scroll, or key closes the hovered link's hint until the
-	 * pointer leaves that link.
-	 */
-	#dismissLinkHint(byPerson = false): void {
-		const link = this.#hoveredLink;
-		if (byPerson && link !== undefined) this.#linkHintClosedFor = projectedTerminalLinkKey(link);
-		const hint = this.#linkHint;
-		if (hint === undefined) return;
-		this.#linkHint = undefined;
-		globalThis.clearTimeout(hint.timer);
-		hint.controller.abort();
-	}
-
 	#clearHoveredLink(): void {
 		this.#plainLinkPress = undefined;
 		this.#linkPress = undefined;
@@ -5216,7 +5135,6 @@ export class ProjectedTerminal {
 		this.#hoveredLinkPoint = undefined;
 		this.#renderer?.setHoveredLinkRange(null);
 		this.#updateSurfaceMouseCursor();
-		this.#updateLinkHint();
 	}
 
 	#invalidateLinkCache(): void {
@@ -5917,7 +5835,6 @@ export class ProjectedTerminal {
 
 	readonly #handleKeyDown = (event: KeyboardEvent): void => {
 		if (this.#hintSession?.handleKeyDown(event) === true) return;
-		if (!MODIFIER_ONLY_KEYS.has(event.key)) this.#dismissLinkHint(true);
 		if (this.#dismissLinkActionForKey(event)) return;
 		if (!this.#inputAdmissionIsOpen()) return;
 		const trackedCode = normalizedKeyboardCode(event.code);
@@ -7016,7 +6933,6 @@ export class ProjectedTerminal {
 
 	readonly #handleWindowBlur = (): void => {
 		this.#dismissLinkAction();
-		this.#dismissLinkHint();
 		this.#cancelHintSession('cancelled');
 		this.#relinquishAccessibilitySelectionOwnership();
 		this.#renderer?.setFocused(this.#presentedFocus ?? false);
@@ -7568,7 +7484,6 @@ export class ProjectedTerminal {
 		if (!this.#inputAdmissionIsOpen()) return;
 		this.#plainLinkPress = undefined;
 		this.#linkPress = undefined;
-		this.#dismissLinkHint(true);
 		this.#setSurfaceMouseModifiers(event);
 		const inputOperationEpoch = this.#inputRepairEpoch;
 		this.#clearApplicationMouseClickSuppression();
@@ -7598,9 +7513,17 @@ export class ProjectedTerminal {
 			event.preventDefault();
 			return;
 		}
-		if (this.#applicationMousePressOwned(event.shiftKey) && this.#modifiedLinkPress(event)) {
+		// A press on a shown link stays with the link while it is a click, as without the program;
+		// a drag from it gives the program its press after all.
+		if (this.#applicationMousePressOwned(event.shiftKey) && this.#shownLinkPress(event)) {
 			this.#selectionClickSequence = undefined;
-			this.#linkPress = linkPressFromEvent(event);
+			this.#linkPress = { ...linkPressFromEvent(event), programPress: event };
+			if (this.#plainLinkGesture()) {
+				const request = this.#linkOpenRequestAtPoint(event.clientX, event.clientY);
+				if (request !== null && request.target === this.#hoveredLink?.target) {
+					this.#plainLinkPress = request;
+				}
+			}
 			event.preventDefault();
 			return;
 		}
@@ -7860,14 +7783,18 @@ export class ProjectedTerminal {
 			event.preventDefault();
 			return;
 		}
-		// A program that tracks the mouse still gets its motion, and the links under the pointer still
-		// show to the link modifier, which keeps a link's press from the program.
+		// A program that tracks the mouse still gets its motion while the link under the pointer shows.
 		if (event.buttons === 0 && this.#applicationMouseHoverOwned(event.shiftKey)) {
 			this.#sendMouse(event, MouseAction.motion, null, ProjectedInputPublicationIntent.held);
 			event.preventDefault();
 		}
 		if (event.buttons !== 0) {
-			if (!this.#linkPressHolds(event)) this.#clearHoveredLink();
+			const press = this.#linkPress;
+			if (this.#linkPressHolds(event)) return;
+			this.#clearHoveredLink();
+			if (press?.programPress !== undefined && press.pointerId === event.pointerId) {
+				this.#handLinkPressToProgram(press.programPress, event);
+			}
 			return;
 		}
 		const point = this.#selectionPoint(event);
@@ -7893,7 +7820,6 @@ export class ProjectedTerminal {
 	readonly #handlePointerLeave = (event: PointerEvent): void => {
 		this.#setSurfaceMouseModifiers(event);
 		if (!this.#linkAction || !this.#focusTargetIsWithinSurface(event.relatedTarget)) {
-			this.#linkHintClosedFor = undefined;
 			if (this.#fileLinkProbe?.answer !== 'pending') this.#fileLinkProbe = undefined;
 			this.#clearHoveredLink();
 		}
@@ -8125,7 +8051,6 @@ export class ProjectedTerminal {
 		if (!show || !root || !clickedRow || !anchor) return;
 		if (visibleStart === undefined) return;
 		this.#dismissLinkAction();
-		this.#dismissLinkHint();
 		const controller = new AbortController();
 		const action: ProjectedLinkActionState = { cache: clickedRow, controller, visibleStart };
 		this.#linkAction = action;
@@ -8192,7 +8117,6 @@ export class ProjectedTerminal {
 
 	readonly #handleWheel = (event: WheelEvent): void => {
 		this.#dismissLinkAction();
-		this.#dismissLinkHint(true);
 		if (!this.#inputAdmissionIsOpen()) return;
 		this.#setSurfaceMouseModifiers(event);
 		if (this.#historyScrollbarGesture !== undefined) {

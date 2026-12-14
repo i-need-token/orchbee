@@ -67,7 +67,6 @@ import type { ProjectedTerminalPasteRoute } from './agentImagePasteKey';
 import { offerTransferredImage, transferredFileText } from './terminal-file-transfer';
 import { createTerminalThemePresentationParticipant } from './createTerminalThemePresentationParticipant';
 import { showProjectedTerminalLinkAction } from './showProjectedTerminalLinkAction';
-import { showProjectedTerminalLinkHint } from './showProjectedTerminalLinkHint';
 import {
 	MobileTerminalInputController,
 	type MobileTerminalInputSubscription,
@@ -865,7 +864,6 @@ export async function startProjectedTerminalRenderer(
 					}),
 			labels: terminalLabels,
 			showLinkAction: (action) => showProjectedTerminalLinkAction(action, intl),
-			showLinkHint: (hint) => showProjectedTerminalLinkHint(hint, intl),
 			...(workbenchHost?.probeFile === undefined ? {} : { probeFileLink: workbenchHost.probeFile }),
 			localFileEffects:
 				bootstrap.localFileEffects === true || workbenchHost?.openFile !== undefined,

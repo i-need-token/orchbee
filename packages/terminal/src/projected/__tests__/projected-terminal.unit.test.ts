@@ -41,7 +41,6 @@ import {
 	type ProjectedTerminalFileLinkProbe,
 	type ProjectedTerminalFrameTelemetry,
 	type ProjectedTerminalLinkAction,
-	type ProjectedTerminalLinkHint,
 } from '../projected-terminal';
 
 const emptyGraphics = {
@@ -14026,12 +14025,13 @@ describe('ProjectedTerminal', () => {
 		terminal.dispose();
 	});
 
-	it('opens a link on a modifier press during mouse tracking and leaves plain presses to the program', async () => {
+	it('keeps a click on a link from a program that tracks the mouse and gives it a drag from one', async () => {
 		const browser = createFakeBrowser();
 		vi.stubGlobal('document', browser.document);
 		vi.stubGlobal('window', browser.document.defaultView);
 		vi.stubGlobal('navigator', {});
 		const commands: ProjectedTerminalCommand[] = [];
+		const actions: ProjectedTerminalLinkAction[] = [];
 		const terminal = new ProjectedTerminal({
 			attachmentId,
 			creationId,
@@ -14042,6 +14042,7 @@ describe('ProjectedTerminal', () => {
 					commands.push(command);
 				},
 			},
+			showLinkAction: (action) => actions.push(action),
 			terminalId,
 		});
 		const linkRequests = vi.fn<Parameters<ProjectedTerminal['onLinkOpenRequest']>[0]>();
@@ -14185,12 +14186,12 @@ describe('ProjectedTerminal', () => {
 		expect(modifiedPreventDefault).toHaveBeenCalledOnce();
 		expect(programInputs()).toBe(heardBefore);
 
-		// A plain press on the link is the program's, and so is the click that follows it.
+		// A plain click on the link offers its action, as without the program, which hears none of it.
 		canvas.dispatch('pointerdown', {
 			...pointerEvent('pointerdown', 0, 1, 2, 2),
 			pointerId: 5,
 		} as PointerEvent);
-		expect(canvas.style['cursor']).toBe('default');
+		expect(canvas.style['cursor']).toBe('pointer');
 		canvas.dispatch('pointerup', {
 			...pointerEvent('pointerup', 0, 0, 2, 2),
 			pointerId: 5,
@@ -14206,88 +14207,53 @@ describe('ProjectedTerminal', () => {
 			shiftKey: false,
 			type: 'click',
 		} as unknown as MouseEvent);
-		expect(linkRequests).toHaveBeenCalledTimes(2);
-		expect(plainPreventDefault).not.toHaveBeenCalled();
-		expect(programInputs()).toBe(heardBefore + 2);
-		terminal.dispose();
-	});
-
-	it('hints how to open a link while a program that tracks the mouse takes plain clicks', async () => {
-		const browser = createFakeBrowser();
-		vi.stubGlobal('document', browser.document);
-		vi.stubGlobal('window', browser.document.defaultView);
-		vi.stubGlobal('navigator', {});
-		const commands: ProjectedTerminalCommand[] = [];
-		const hints: ProjectedTerminalLinkHint[] = [];
-		const terminal = new ProjectedTerminal({
-			attachmentId,
-			creationId,
-			hostEpoch,
-			labels: { input: 'input', screen: 'screen' },
-			port: {
-				send: (command) => {
-					commands.push(command);
-				},
-			},
-			showLinkHint: (hint) => hints.push(hint),
-			terminalId,
-		});
-		await terminal.open(browser.root);
-		const rows = ['https://e.co', ''];
-		terminal.applyFrame(
-			terminalFrame('snapshot', 1n, 1n, rows, null, [0, 1], 0n, { ...interaction, mouseAny: true }),
-		);
-		const canvas = terminal.canvas as unknown as FakeElement;
-		const move = (overrides: Partial<PointerEvent> = {}): void =>
-			canvas.dispatch('pointermove', pointerEvent('pointermove', 0, 0, 2, 2, overrides));
-
-		// The modifier shows the link at once, and no hint comes while it is held.
-		move({ ctrlKey: true });
-		await vi.waitFor(() =>
-			expect(commands.some((command) => command.kind === 'read-rows')).toBe(true),
-		);
-		const read = commands.filter((command) => command.kind === 'read-rows').at(-1);
-		if (read?.kind !== 'read-rows') throw new Error('link lookup did not request rows');
-		terminal.applyRows(renderRowWindow(BigInt(read.payload.requestSequence), 1n, 0n, 2n, rows));
-		await vi.waitFor(() => expect(canvas.style['cursor']).toBe('pointer'));
-		vi.useFakeTimers();
-		await vi.advanceTimersByTimeAsync(1000);
-		expect(hints).toHaveLength(0);
-
-		// Without it, the hint comes after the tooltip delay, and the modifier puts it away.
-		move();
-		await vi.advanceTimersByTimeAsync(699);
-		expect(hints).toHaveLength(0);
-		await vi.advanceTimersByTimeAsync(1);
-		expect(hints.map((hint) => [hint.target, hint.signal.aborted])).toEqual([
-			[{ kind: 'url', url: 'https://e.co' }, false],
+		expect(actions.map((action) => action.target)).toEqual([
+			{ kind: 'url', url: 'https://example.com/from-osc-8' },
 		]);
-		move({ ctrlKey: true });
-		expect(hints[0]?.signal.aborted).toBe(true);
+		expect(linkRequests).toHaveBeenCalledTimes(2);
+		expect(plainPreventDefault).toHaveBeenCalledOnce();
+		expect(programInputs()).toBe(heardBefore);
+		// The action closes on the next press, with the pointer still over the terminal.
+		Object.assign(canvas, { matches: () => true });
+		actions[0]?.dismiss();
 
-		// A press, which the program takes, closes the hint until the pointer leaves the link.
-		move();
-		await vi.advanceTimersByTimeAsync(700);
-		expect(hints).toHaveLength(2);
-		canvas.dispatch('pointerdown', pointerEvent('pointerdown', 0, 1, 2, 2));
-		expect(hints[1]?.signal.aborted).toBe(true);
-		canvas.dispatch('pointerup', pointerEvent('pointerup', 0, 0, 2, 2));
-		move();
-		await vi.advanceTimersByTimeAsync(1000);
-		expect(hints).toHaveLength(2);
-		canvas.dispatch('pointerleave', {
-			altKey: false,
+		// A drag from the link is the program's: it hears the press where it landed, then the drag.
+		canvas.dispatch('pointerdown', {
+			...pointerEvent('pointerdown', 0, 1, 2, 2),
+			pointerId: 6,
+		} as PointerEvent);
+		expect(programInputs()).toBe(heardBefore);
+		canvas.dispatch('pointermove', {
+			...pointerEvent('pointermove', 0, 1, 12, 2),
+			pointerId: 6,
+		} as PointerEvent);
+		canvas.dispatch('pointerup', {
+			...pointerEvent('pointerup', 0, 0, 12, 2),
+			pointerId: 6,
+		} as PointerEvent);
+		canvas.dispatch('click', {
+			button: 0,
+			clientX: 12,
+			clientY: 2,
 			ctrlKey: false,
 			metaKey: false,
-			relatedTarget: null,
+			preventDefault: () => undefined,
 			shiftKey: false,
-			type: 'pointerleave',
-		} as unknown as PointerEvent);
-		move();
-		await vi.advanceTimersByTimeAsync(700);
-		expect(hints).toHaveLength(3);
+			type: 'click',
+		} as unknown as MouseEvent);
+		const heard = commands
+			.filter((command) => command.kind === 'mouse-input')
+			.slice(heardBefore)
+			.map((command) => command.payload);
+		expect(heard.map((input) => input.action)).toEqual([
+			MouseAction.press,
+			MouseAction.motion,
+			MouseAction.release,
+		]);
+		expect(heard[0]?.x).toBeLessThan(heard[1]?.x ?? 0);
+		expect(actions).toHaveLength(1);
+		expect(linkRequests).toHaveBeenCalledTimes(2);
 		terminal.dispose();
-		expect(hints[2]?.signal.aborted).toBe(true);
 	});
 
 	it('shows a file link only once the application does not say it opens no file', async () => {
