@@ -25,6 +25,8 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
         WorkbenchRequest::TerminalRuntime(_) => true,
         // It reads evidence and changes nothing.
         WorkbenchRequest::WorkspaceIdle(_) => true,
+        // It reads Git and changes nothing.
+        WorkbenchRequest::WorktreeRemovalFacts(_) => true,
         WorkbenchRequest::Configuration(request) => {
             matches!(request.action, ConfigurationAction::Current)
         }

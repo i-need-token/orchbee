@@ -91,6 +91,7 @@ mod workspace_metadata;
 mod worktree_list;
 mod worktree_operation;
 mod worktree_query;
+mod worktree_removal_facts;
 
 // One queued plus one in-flight exchange, each with a two-second write and twenty-second read.
 const LEASE_LIFETIME_MILLISECONDS: u64 = 46_000;

@@ -240,6 +240,10 @@ impl WorkbenchClientUi {
                 self.dismiss_worktree(token);
                 None
             }
+            SurfaceAction::Worktree(WorktreeAction::Activate(token)) => {
+                self.activate_worktree(token);
+                None
+            }
             SurfaceAction::Worktree(WorktreeAction::Choose { token, index }) => {
                 self.choose_worktree(token, index);
                 None

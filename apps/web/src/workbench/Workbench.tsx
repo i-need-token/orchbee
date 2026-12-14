@@ -48,6 +48,7 @@ import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchM
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
 import { NameDialog } from './components/name-dialog/NameDialog';
 import { WorkbenchWorktreeFormDialog } from './components/workbench-worktree-form-dialog/WorkbenchWorktreeFormDialog';
+import { WorkbenchWorktreeRemovalDialog } from './components/workbench-worktree-removal-dialog/WorkbenchWorktreeRemovalDialog';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchAgentConfirmationChooseInput,
@@ -1274,6 +1275,12 @@ export function Workbench({
 					repositoryRoot={view.worktreeForm.repositoryRoot}
 					visible={isShortcutScopeActive}
 					settings={userSettings}
+				/>
+			)}
+			{view.worktreeRemoval === undefined ? null : (
+				<WorkbenchWorktreeRemovalDialog
+					key={view.worktreeRemoval.key}
+					removal={view.worktreeRemoval}
 				/>
 			)}
 			{projectWorkspaceConfirmationSurface}

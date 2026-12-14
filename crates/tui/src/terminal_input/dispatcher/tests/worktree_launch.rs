@@ -104,7 +104,10 @@ impl TerminalInputPort for Port {
     ) -> Option<crate::client_view::ClientActionDisposition> {
         use crate::terminal_input::{SurfaceAction, WorktreeAction};
         match action {
-            SurfaceAction::Worktree(WorktreeAction::Submit(token)) => {
+            // This port's decisions hold their keys on their primary.
+            SurfaceAction::Worktree(
+                WorktreeAction::Submit(token) | WorktreeAction::Activate(token),
+            ) => {
                 self.submit_worktree(token);
                 None
             }
@@ -251,18 +254,23 @@ fn unicode_paste_uses_byte_budget_and_confirm_tail_stays_captured() {
 
 #[test]
 fn removal_confirmations_ignore_text_paste_and_modified_enter_and_capture_confirm_tail() {
-    for stage in [WorktreeStage::Remove, WorktreeStage::ResumeRemove] {
+    // Space and Tab are the removal decision's own keys for its box.
+    for (stage, ignored) in [
+        (
+            WorktreeStage::Remove,
+            &b"y\x1b[A\x1b[13;2u\x1b[200~\rforce\x1b[201~"[..],
+        ),
+        (
+            WorktreeStage::ResumeRemove,
+            &b"y \t\x1b[A\x1b[13;2u\x1b[200~\rforce\x1b[201~"[..],
+        ),
+    ] {
         let mut port = Port::new();
         port.stage = stage;
         port.paint();
         let mut dispatcher = InputDispatcher::default();
         let mut view = ClientView::new(100);
-        dispatch_all(
-            &mut dispatcher,
-            &mut view,
-            &mut port,
-            b"y \t\x1b[A\x1b[13;2u\x1b[200~\rforce\x1b[201~",
-        );
+        dispatch_all(&mut dispatcher, &mut view, &mut port, ignored);
         assert_eq!(port.submits, 0);
         assert!(port.text.is_empty());
         assert_eq!(port.stage, stage);

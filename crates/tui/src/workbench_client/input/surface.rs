@@ -247,6 +247,8 @@ pub enum SetupAction {
 pub enum WorktreeAction {
     Submit(WorktreeToken),
     Dismiss(WorktreeToken),
+    /// The removal decision's Enter, which takes the action of the control holding its keys.
+    Activate(WorktreeToken),
     /// Submits an exact checkout from the current successfully painted picker.
     Choose {
         token: WorktreeToken,

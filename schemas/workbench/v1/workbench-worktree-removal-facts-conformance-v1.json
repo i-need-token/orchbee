@@ -1,0 +1,746 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree-removal-facts",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003"
+			}
+		},
+		{
+			"name": "merged-clean",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "main",
+						"merged": true,
+						"uniqueCommits": 0,
+						"deletable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "unmerged-dirty",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 3,
+						"untracked": 1
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "origin/main",
+						"merged": false,
+						"uniqueCommits": 3,
+						"deletable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "squash-merged",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "main",
+						"merged": true,
+						"uniqueCommits": 2,
+						"deletable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "many-untargeted",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "many"
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+						"target": null,
+						"merged": false,
+						"uniqueCommits": null,
+						"deletable": false
+					}
+				}
+			}
+		},
+		{
+			"name": "unknown-detached",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "unknown"
+					}
+				}
+			}
+		},
+		{
+			"name": "counts-bound",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 4294967295,
+						"untracked": 4294967295
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "main",
+						"merged": false,
+						"uniqueCommits": 4294967295,
+						"deletable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "failed-denied",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "failed",
+					"reason": "denied"
+				}
+			}
+		},
+		{
+			"name": "failed-unavailable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "failed",
+					"reason": "unavailable"
+				}
+			}
+		},
+		{
+			"name": "failed-not-found",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "failed",
+					"reason": "not-found"
+				}
+			}
+		},
+		{
+			"name": "failed-source-changed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "failed",
+					"reason": "source-changed"
+				}
+			}
+		},
+		{
+			"name": "failed-timeout",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "failed",
+					"reason": "timeout"
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "request-extra-member",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree-removal-facts",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"path": "C:/w"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "request-missing-workspace",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree-removal-facts",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "branch-null",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": null
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "merged-without-target",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": null,
+						"merged": true,
+						"uniqueCommits": 0,
+						"deletable": true
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "tip-uppercase",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789ABCDEF0123456789ABCDEF01234567",
+						"target": "main",
+						"merged": true,
+						"uniqueCommits": 0,
+						"deletable": true
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "tip-short",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef0123456",
+						"target": "main",
+						"merged": true,
+						"uniqueCommits": 0,
+						"deletable": true
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "tip-41",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef012345670",
+						"target": "main",
+						"merged": true,
+						"uniqueCommits": 0,
+						"deletable": true
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "name-leading-dash",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "-x",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "main",
+						"merged": true,
+						"uniqueCommits": 0,
+						"deletable": true
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "target-missing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"merged": true,
+						"uniqueCommits": 0,
+						"deletable": true
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "unique-missing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "main",
+						"merged": true,
+						"deletable": true
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "deletable-missing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "main",
+						"merged": true,
+						"uniqueCommits": 0
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "branch-extra-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "main",
+						"merged": true,
+						"uniqueCommits": 0,
+						"deletable": true,
+						"remote": "origin"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "unique-negative",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "main",
+						"merged": false,
+						"uniqueCommits": -1,
+						"deletable": true
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "unique-fraction",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"branch": {
+						"name": "feature/login",
+						"tip": "0123456789abcdef0123456789abcdef01234567",
+						"target": "main",
+						"merged": false,
+						"uniqueCommits": 1.5,
+						"deletable": true
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "changed-bound",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 4294967296,
+						"untracked": 0
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "counted-partial",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 1
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "many-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "many",
+						"changed": 1
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "uncommitted-unknown-kind",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "clean"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "uncommitted-missing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "failed-unknown-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "failed",
+					"reason": "malformed"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "observed-extra-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree-removal-facts.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "1",
+					"uncommitted": {
+						"kind": "counted",
+						"changed": 0,
+						"untracked": 0
+					},
+					"path": "C:/w"
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}

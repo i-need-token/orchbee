@@ -78,6 +78,11 @@ impl super::CliText {
                 status["progress"]["gitEffect"].as_str(),
             ),
             (
+                "Branch deletion",
+                "分支删除",
+                status["branch"]["kind"].as_str(),
+            ),
+            (
                 "Terminal",
                 "终端",
                 status["terminalOutcome"]["kind"].as_str(),
@@ -127,7 +132,13 @@ impl super::CliText {
                 ));
             }
         }
-        if let Some(bytes) = status["reason"]["diagnostics"].as_array() {
+        for bytes in [
+            &status["reason"]["diagnostics"],
+            &status["branch"]["diagnostics"],
+        ]
+        .into_iter()
+        .filter_map(Value::as_array)
+        {
             let bytes: Vec<u8> = bytes
                 .iter()
                 .filter_map(|n| n.as_u64().and_then(|n| u8::try_from(n).ok()))
@@ -239,12 +250,12 @@ impl super::CliText {
                 "检查已有检出目录，复用或创建其工作区；不会新建 Git 检出目录。会话未运行时会先启动会话。支持主检出及关联检出；分支选择有歧义时须使用 --path。来源、项目默认值、绝对／相对／~ 路径、终端尺寸和等待方式与 worktree create 一致。\n--focus 在打开后切换已有客户端；默认 --no-focus，聚焦不可与 --detach 混用。\n--label 同样会重命名复用的工作区；请检查结果中的终端启动状态。",
             ),
             (Locale::EnUs, _) => crate::cli_text::HelpDetails::new(
-                "orchbee worktree remove --workspace <target> --confirm [--force] [--trust-repository] [--request-id <id>] [--detach] [--timeout <ms>] [--format text|json]",
-                "Inspect the linked checkout, dispose its terminals, remove it through Git, then close the Workspace.\nDirty worktrees are refused before closing unless --force explicitly permits discarding changes.\nMain/bare checkouts and checkouts used by another Workspace are refused. Branches are preserved.\nKnown Git failure verifies the checkout and restores default shells in the original panels. Unknown deletion starts no shells. JSON v1 retains separate restoration counts and failures; unknown launches cannot be replayed.\nTimeout defaults to 120000 ms. Ctrl+C stops waiting; it does not undo accepted work.",
+                "orchbee worktree remove --workspace <target> --confirm [--delete-branch] [--force] [--trust-repository] [--request-id <id>] [--detach] [--timeout <ms>] [--format text|json]",
+                "Inspect the linked checkout, dispose its terminals, remove it through Git, then close the Workspace.\nDirty worktrees are refused before closing unless --force explicitly permits discarding changes.\nMain/bare checkouts and checkouts used by another Workspace are refused.\nThe branch is kept unless --delete-branch asks to delete it. Orchbee reads the branch first and refuses before any effect when the checkout has none, when it is the base or default branch or another checkout has it, or when it has unmerged commits and --force is absent. Only the local branch is deleted, and only while it still names the commit that was read; the result reports what became of it.\nKnown Git failure verifies the checkout and restores default shells in the original panels. Unknown deletion starts no shells. JSON v1 retains separate restoration counts and failures; unknown launches cannot be replayed.\nTimeout defaults to 120000 ms. Ctrl+C stops waiting; it does not undo accepted work.",
             ),
             (Locale::ZhCn, _) => crate::cli_text::HelpDetails::new(
-                "orchbee worktree remove --workspace <target> --confirm [--force] [--trust-repository] [--request-id <id>] [--detach] [--timeout <毫秒>] [--format text|json]",
-                "检查关联检出目录，释放终端，通过 Git 移除目录，最后关闭工作区。脏目录会在关闭前拒绝；--force 明确允许丢弃改动。拒绝主检出、裸仓库及其他工作区占用的目录；保留分支。已知 Git 失败会验证 checkout，并在原面板恢复默认 shell。删除结果未知时不启动 shell。JSON v1 独立保留恢复计数和失败，未知启动不可重放。默认超时 120000 毫秒。Ctrl+C 停止等待，不撤销已接受的操作。",
+                "orchbee worktree remove --workspace <target> --confirm [--delete-branch] [--force] [--trust-repository] [--request-id <id>] [--detach] [--timeout <毫秒>] [--format text|json]",
+                "检查关联检出目录，释放终端，通过 Git 移除目录，最后关闭工作区。脏目录会在关闭前拒绝；--force 明确允许丢弃改动。拒绝主检出、裸仓库及其他工作区占用的目录。默认保留分支；加 --delete-branch 时先读取分支，若检出目录没有分支、分支是基准或默认分支、另一个检出目录正在使用它，或有未合入的提交且未加 --force，则在任何操作之前拒绝。只删除本地分支，且仅当它仍指向读取时的提交；结果会说明分支删除的结果。已知 Git 失败会验证 checkout，并在原面板恢复默认 shell。删除结果未知时不启动 shell。JSON v1 独立保留恢复计数和失败，未知启动不可重放。默认超时 120000 毫秒。Ctrl+C 停止等待，不撤销已接受的操作。",
             ),
         }
     }

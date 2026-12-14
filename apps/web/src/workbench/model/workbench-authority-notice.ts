@@ -599,10 +599,17 @@ export function workbenchWorktreeProgressNotice(
 	return { descriptor: descriptors[command.kind], lifetime: 'until-replaced' };
 }
 
+const BRANCH_OUTCOMES = {
+	failed: workbenchMessages.worktreeBranchFailed,
+	moved: workbenchMessages.worktreeBranchMoved,
+	unknown: workbenchMessages.worktreeBranchUnknown,
+} as const;
+
 /**
  * What a settled Worktree command says. An opened Worktree shows as its Workspace and a removal as
- * the Workspace leaving, so success says nothing. A failure stays until a press, so a stopped
- * removal keeps its cause in view.
+ * the Workspace leaving, so success says nothing, unless a branch it was asked to delete stayed or
+ * may have. A failure stays until a press, so a stopped removal keeps its cause in view; a removal
+ * Git refused for changes the person was not shown says nothing, as its Action asks again.
  */
 export function workbenchWorktreeOutcomeNotice(
 	command: WorkbenchWorktreeCommand,
@@ -610,11 +617,24 @@ export function workbenchWorktreeOutcomeNotice(
 ): WorkbenchAuthorityNotice | null {
 	switch (outcome.kind) {
 		case 'opened':
-		case 'removed':
 			return null;
+		case 'removed':
+			return command.kind !== 'remove' ||
+				command.deleteBranch === undefined ||
+				outcome.branch === undefined ||
+				outcome.branch === 'deleted'
+				? null
+				: {
+						descriptor: BRANCH_OUTCOMES[outcome.branch],
+						lifetime: 'until-press',
+						values: { branch: command.deleteBranch.branch },
+					};
 		case 'unknown':
 			return { descriptor: workbenchMessages.worktreeOutcomeUnknown, lifetime: 'until-press' };
 		case 'failed':
+			if (command.kind === 'remove' && command.force !== true && outcome.cause === 'dirty') {
+				return null;
+			}
 			return {
 				descriptor: workbenchWorktreeFailureDescriptor(command.kind, outcome.cause),
 				lifetime: 'until-press',

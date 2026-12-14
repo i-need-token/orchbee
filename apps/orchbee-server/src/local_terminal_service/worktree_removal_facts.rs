@@ -1,0 +1,257 @@
+//! What removing a Workspace's linked checkout would discard, read through one settled Worker
+//! discovery job on the Worker that would remove it. It changes nothing and fetches nothing.
+use super::{
+    LocalTerminalService,
+    workspace_git::{Driver, Reply},
+    worktree_list::{WORKTREE_JOB_MAXIMUM_REQUESTS, worktree_job_poll_pause},
+};
+use orchbee_capability_node_protocol as node;
+use orchbee_workbench_protocol::{
+    ProtocolVersion, WorkbenchResponse, WorkbenchWorktreeListOutcome, WorkerId,
+    WorkspaceGitFailure, WorktreeCommit, WorktreeQueryFailure, WorktreeReference,
+    WorktreeRemovalBranch, WorktreeRemovalFactsFailure as Failure,
+    WorktreeRemovalFactsOutcome as Outcome, WorktreeRemovalFactsRequest,
+    WorktreeRemovalFactsResult, WorktreeSource, WorktreeUncommittedFiles, same_directory_spelling,
+    serialize_workbench_response,
+};
+use std::time::{Duration, Instant};
+
+/// Status, the branch listing and the commit counts each take a bounded share of it.
+const BUDGET: Duration = Duration::from_secs(6);
+
+impl LocalTerminalService {
+    pub(crate) fn execute_worktree_removal_facts(
+        &self,
+        request: WorktreeRemovalFactsRequest,
+    ) -> WorktreeRemovalFactsResult {
+        let result = WorktreeRemovalFactsResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id.clone(),
+            session_id: request.session_id.clone(),
+            workspace_id: request.workspace_id.clone(),
+            outcome: self
+                .removal_facts(&request, Instant::now() + BUDGET)
+                .unwrap_or_else(|reason| Outcome::Failed { reason }),
+        };
+        if result.validate().is_err()
+            || serialize_workbench_response(&WorkbenchResponse::WorktreeRemovalFacts(
+                result.clone(),
+            ))
+            .is_err()
+        {
+            WorktreeRemovalFactsResult {
+                outcome: Outcome::Failed {
+                    reason: Failure::Unavailable,
+                },
+                ..result
+            }
+        } else {
+            result
+        }
+    }
+
+    fn removal_facts(
+        &self,
+        request: &WorktreeRemovalFactsRequest,
+        deadline: Instant,
+    ) -> Result<Outcome, Failure> {
+        let source = WorktreeSource::Workspace {
+            workspace_id: request.workspace_id.clone(),
+        };
+        let (target, owner, handle, base, configured) = {
+            let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
+            let mut coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
+            // The local Worker removes a checkout, so it reads what that removal would discard.
+            let handle = workers
+                .request_handle()
+                .filter(|handle| handle.is_active())
+                .ok_or(Failure::Unavailable)?;
+            let owner = worker_id(&handle)?;
+            let authority = coordinator
+                .worktree_authority()
+                .ok_or(Failure::Unavailable)?;
+            if authority.session_id() != &request.session_id {
+                return Err(Failure::Denied);
+            }
+            let target = match authority.worktree_query_target(&source, &owner) {
+                Ok(target) => target,
+                Err(WorktreeQueryFailure::NotFound {}) => return Err(Failure::NotFound),
+                Err(_) => return Err(Failure::Unavailable),
+            };
+            // The base a repository's settings name, found by the main checkout a retained
+            // association records; without one the Worker compares with the remote's default.
+            let root = authority
+                .worktree_checkout(&request.workspace_id)
+                .map(|checkout| checkout.repository_root);
+            let configured = root.and_then(|root| {
+                self.configuration
+                    .with_settings(|settings| {
+                        settings
+                            .worktree_repositories
+                            .iter()
+                            .find(|entry| same_directory_spelling(&entry.root, root.as_str()))
+                            .and_then(|entry| entry.base.clone())
+                    })
+                    .flatten()
+            });
+            let base = coordinator
+                .allocate_identity_block(128)
+                .ok_or(Failure::Unavailable)?;
+            (target, owner, handle, base, configured)
+        };
+        let _permit =
+            self.worktree_discovery
+                .foreground(deadline)
+                .map_err(|outcome| match outcome {
+                    WorkbenchWorktreeListOutcome::Timeout {} => Failure::Timeout,
+                    _ => Failure::Unavailable,
+                })?;
+        let worker = handle.worker_id();
+        let generation = handle.generation();
+        let mut driver = Driver {
+            worker: node::WorkerId::from_bytes(worker.as_bytes())
+                .map_err(|_| Failure::Unavailable)?,
+            generation: node::WorkerGeneration::new(generation),
+            handle,
+            base,
+            job: None,
+        };
+        let base = configured.and_then(|base| node::GitReference::new(base.as_str()).ok());
+        let facts = read(&mut driver, target.path.as_str(), base, deadline)?;
+        let (uncommitted, branch) = observed(facts)?;
+        let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
+        let mut coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
+        let handle = workers
+            .request_handle()
+            .filter(|handle| handle.is_active())
+            .ok_or(Failure::Unavailable)?;
+        if handle.worker_id() != worker || handle.generation() != generation {
+            return Err(Failure::SourceChanged);
+        }
+        let authority = coordinator
+            .worktree_authority()
+            .ok_or(Failure::Unavailable)?;
+        // Only the Workspace's own directory fences the facts: another Workspace's change leaves
+        // them true.
+        if authority.session_id() != &request.session_id
+            || authority.worktree_query_target(&source, &owner).ok() != Some(target)
+        {
+            return Err(Failure::SourceChanged);
+        }
+        Ok(Outcome::Observed {
+            workbench_revision: authority.snapshot().revision,
+            uncommitted,
+            branch,
+        })
+    }
+}
+
+fn worker_id(
+    handle: &crate::worker_obcn_carrier::WorkerRequestHandle,
+) -> Result<WorkerId, Failure> {
+    WorkerId::parse(&format!(
+        "{:032x}",
+        u128::from_be_bytes(handle.worker_id().as_bytes())
+    ))
+    .map_err(|_| Failure::Unavailable)
+}
+
+/// The job's driver maps its own failures, of which only a timeout is not unavailability.
+fn failure(failure: WorkspaceGitFailure) -> Failure {
+    match failure {
+        WorkspaceGitFailure::Timeout => Failure::Timeout,
+        _ => Failure::Unavailable,
+    }
+}
+
+fn read(
+    driver: &mut Driver,
+    directory: &str,
+    base: Option<node::GitReference>,
+    deadline: Instant,
+) -> Result<node::WorktreeRemovalFacts, Failure> {
+    let action = node::WorktreeJobAction::start_removal_facts(directory.as_bytes().to_vec(), base)
+        .map_err(|_| Failure::Unavailable)?;
+    let job = match driver.call(action, deadline).map_err(failure)? {
+        Reply::Result(result)
+            if result.outcome
+                == node::WorktreeJobOutcome::Start(node::WorktreeJobStartOutcome::Accepted) =>
+        {
+            driver.job = Some(result.job_id);
+            result.job_id
+        }
+        // A Worker older than the read cannot decode it and did nothing for it.
+        Reply::Result(_) | Reply::Declined => {
+            driver.job = None;
+            return Err(Failure::Unavailable);
+        }
+    };
+    let started = Instant::now();
+    for _ in 1..WORKTREE_JOB_MAXIMUM_REQUESTS {
+        if Instant::now() >= deadline {
+            return Err(Failure::Timeout);
+        }
+        let reply = driver
+            .call(node::WorktreeJobAction::Poll { job_id: job }, deadline)
+            .map_err(failure)?;
+        let Reply::Result(result) = reply else {
+            return Err(Failure::Unavailable);
+        };
+        match result.outcome {
+            node::WorktreeJobOutcome::Poll(node::WorktreeJobPollOutcome::Pending) => {
+                std::thread::sleep(worktree_job_poll_pause(started, deadline));
+            }
+            node::WorktreeJobOutcome::Poll(
+                node::WorktreeJobPollOutcome::RemovalFactsCompleted(facts),
+            ) => {
+                driver.job = None;
+                return Ok(facts);
+            }
+            node::WorktreeJobOutcome::Poll(node::WorktreeJobPollOutcome::Timeout) => {
+                driver.job = None;
+                return Err(Failure::Timeout);
+            }
+            // Outside a repository, or a Git that could not read it, there is nothing to tell.
+            node::WorktreeJobOutcome::Poll(node::WorktreeJobPollOutcome::GitFailed { .. }) => {
+                driver.job = None;
+                return Err(Failure::Unavailable);
+            }
+            // This read consumes its own job's receipt; any other answer proves nothing about it.
+            _ => return Err(Failure::Unavailable),
+        }
+    }
+    Err(Failure::Timeout)
+}
+
+fn observed(
+    facts: node::WorktreeRemovalFacts,
+) -> Result<(WorktreeUncommittedFiles, Option<WorktreeRemovalBranch>), Failure> {
+    let uncommitted = match facts.uncommitted {
+        node::WorktreeUncommittedFiles::Counted { changed, untracked } => {
+            WorktreeUncommittedFiles::Counted { changed, untracked }
+        }
+        node::WorktreeUncommittedFiles::Many => WorktreeUncommittedFiles::Many {},
+        node::WorktreeUncommittedFiles::Unknown => WorktreeUncommittedFiles::Unknown {},
+    };
+    let reference = |value: &str| WorktreeReference::parse(value).map_err(|_| Failure::Unavailable);
+    let branch = facts
+        .branch
+        .map(|branch| {
+            let target = branch
+                .target
+                .as_ref()
+                .map(|target| reference(target.as_str()))
+                .transpose()?;
+            Ok::<_, Failure>(WorktreeRemovalBranch {
+                name: reference(branch.name.as_str())?,
+                tip: WorktreeCommit::parse(branch.tip.as_str())
+                    .map_err(|_| Failure::Unavailable)?,
+                merged: branch.merged && target.is_some(),
+                target,
+                unique_commits: branch.unique_commits,
+                deletable: branch.deletable,
+            })
+        })
+        .transpose()?;
+    Ok((uncommitted, branch))
+}

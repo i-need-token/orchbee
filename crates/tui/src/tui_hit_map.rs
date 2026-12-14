@@ -377,6 +377,8 @@ pub enum ModalControl {
     NextField,
     /// A retained Worktree removal's Stop Tracking button.
     Abandon,
+    /// The Worktree removal decision's box that also deletes the branch.
+    Toggle,
     Submit,
     Cancel,
     /// The frame's close control, which ends a whole dialog even from a follow-up step.

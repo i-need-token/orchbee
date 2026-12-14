@@ -1,6 +1,8 @@
 use orchbee_capability_node_protocol::{
-    AbsoluteCwd, CapabilityNodeMessage, GitReference, OperationId, WorkerGeneration, WorkerId,
-    WorktreeCheckout, WorktreeCheckoutSelector, WorktreeMutation, WorktreeMutationCancelOutcome,
+    AbsoluteCwd, CapabilityNodeMessage, GitObjectId, GitReference,
+    MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES, OperationId, WorkerGeneration, WorkerId,
+    WorktreeBranchDeletion, WorktreeBranchDeletionOutcome, WorktreeCheckout,
+    WorktreeCheckoutSelector, WorktreeMutation, WorktreeMutationCancelOutcome,
     WorktreeMutationCompletion, WorktreeMutationEffect, WorktreeMutationError,
     WorktreeMutationFailure, WorktreeMutationIntent, WorktreeMutationJobAction,
     WorktreeMutationOutcome, WorktreeMutationPollOutcome, WorktreeMutationRequest,
@@ -116,11 +118,22 @@ fn every_intent_and_job_action_round_trips_with_strict_prefixes() {
                 path: path("C:/w"),
                 expected_common_directory: path("C:/r/.git"),
                 force: false,
+                delete_branch: None,
             },
             WorktreeMutation::Remove {
                 path: path("C:/w"),
                 expected_common_directory: path("C:/r/.git"),
                 force: true,
+                delete_branch: None,
+            },
+            WorktreeMutation::Remove {
+                path: path("C:/w"),
+                expected_common_directory: path("C:/r/.git"),
+                force: true,
+                delete_branch: Some(WorktreeBranchDeletion {
+                    branch: reference("topic/一"),
+                    tip: GitObjectId::new(&"a".repeat(64)).unwrap(),
+                }),
             },
         ] {
             conformance(request(WorktreeMutationJobAction::Start(
@@ -184,7 +197,77 @@ fn every_job_outcome_round_trips_with_strict_prefixes() {
     }
     conformance(completed(WorktreeMutationCompletion::Removed {
         path: path("C:/w"),
+        branch: None,
     }));
+    for outcome in [
+        WorktreeBranchDeletionOutcome::Deleted,
+        WorktreeBranchDeletionOutcome::Moved,
+        WorktreeBranchDeletionOutcome::failed(b"error: \xff".to_vec()).unwrap(),
+        WorktreeBranchDeletionOutcome::Unknown,
+    ] {
+        conformance(completed(WorktreeMutationCompletion::Removed {
+            path: path("C:/w"),
+            branch: Some(outcome),
+        }));
+    }
+}
+
+#[test]
+fn a_removal_without_its_branch_keeps_its_bytes_and_one_with_it_has_its_own_tags() {
+    let removal = |delete_branch| {
+        conformance(request(WorktreeMutationJobAction::Start(
+            WorktreeMutationIntent::new(
+                path("C:/r"),
+                false,
+                WorktreeMutation::Remove {
+                    path: path("C:/w"),
+                    expected_common_directory: path("C:/r/.git"),
+                    force: true,
+                    delete_branch,
+                },
+            )
+            .unwrap(),
+        )))
+    };
+    let kept = removal(None);
+    assert_eq!(&kept[49..52], &[1, 0, 4]);
+    assert_eq!(kept.last(), Some(&1));
+    let tip = "0123456789abcdef0123456789abcdef01234567";
+    let deleted = removal(Some(WorktreeBranchDeletion {
+        branch: reference("topic"),
+        tip: GitObjectId::new(tip).unwrap(),
+    }));
+    assert_eq!(&deleted[49..52], &[1, 0, 6]);
+    assert_eq!(&deleted[..kept.len()][52..], &kept[52..]);
+    let mut tail = vec![0, 5];
+    tail.extend(b"topic");
+    tail.extend([0, 40]);
+    tail.extend(tip.as_bytes());
+    assert_eq!(&deleted[kept.len()..], tail.as_slice());
+
+    let removed = conformance(completed(WorktreeMutationCompletion::Removed {
+        path: path("C:/w"),
+        branch: None,
+    }));
+    assert_eq!(&removed[42..], &[2, 2, 0, 4, b'C', b':', b'/', b'w']);
+    let failed = conformance(completed(WorktreeMutationCompletion::Removed {
+        path: path("C:/w"),
+        branch: Some(WorktreeBranchDeletionOutcome::failed(b"no".to_vec()).unwrap()),
+    }));
+    assert_eq!(
+        &failed[42..],
+        &[2, 4, 0, 4, b'C', b':', b'/', b'w', 3, 0, 2, b'n', b'o']
+    );
+    let mut unknown_outcome = failed;
+    unknown_outcome[50] = 5;
+    unknown_outcome.truncate(51);
+    let length = u16::try_from(unknown_outcome.len() - 8).unwrap();
+    unknown_outcome[6..8].copy_from_slice(&length.to_be_bytes());
+    assert!(decode_message(&unknown_outcome).is_err());
+    assert!(
+        WorktreeBranchDeletionOutcome::failed(vec![0; MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES + 1])
+            .is_err()
+    );
 }
 
 #[test]

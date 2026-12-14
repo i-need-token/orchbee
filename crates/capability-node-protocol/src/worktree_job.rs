@@ -2,7 +2,7 @@
 //! retained worktree read jobs. It represents job progress without running Git, retaining a
 //! process, or settling cancellation.
 
-use crate::{OperationId, ProtocolError, WorkerGeneration, WorkerId};
+use crate::{GitObjectId, GitReference, OperationId, ProtocolError, WorkerGeneration, WorkerId};
 
 /// Byte bound on the Start action's directory operand: one absolute local-platform
 /// path, nonempty and NUL-free.
@@ -52,6 +52,14 @@ pub enum WorktreeJobAction {
     StartStatusWithChanges {
         directory: Vec<u8>,
     },
+    /// Reads what removing the checkout at `directory` would discard: its uncommitted files, and
+    /// whether its branch's commits are already in the branch they merge into, the repository's
+    /// configured `base` considered first. A Worker that predates it answers the frame as
+    /// unreadable and does nothing.
+    StartRemovalFacts {
+        directory: Vec<u8>,
+        base: Option<GitReference>,
+    },
     Poll {
         job_id: OperationId,
     },
@@ -65,9 +73,10 @@ impl WorktreeJobAction {
     #[must_use]
     pub fn admits(&self, outcome: &WorktreeJobOutcome) -> bool {
         match self {
-            Self::Start { .. } | Self::StartStatus { .. } | Self::StartStatusWithChanges { .. } => {
-                matches!(outcome, WorktreeJobOutcome::Start(_))
-            }
+            Self::Start { .. }
+            | Self::StartStatus { .. }
+            | Self::StartStatusWithChanges { .. }
+            | Self::StartRemovalFacts { .. } => matches!(outcome, WorktreeJobOutcome::Start(_)),
             Self::Poll { .. } => matches!(outcome, WorktreeJobOutcome::Poll(_)),
             Self::Cancel { .. } => matches!(outcome, WorktreeJobOutcome::Cancel(_)),
         }
@@ -81,6 +90,14 @@ impl WorktreeJobAction {
     pub fn start_status_with_changes(directory: Vec<u8>) -> Result<Self, ProtocolError> {
         Self::start(directory.clone(), None)?;
         Ok(Self::StartStatusWithChanges { directory })
+    }
+
+    pub fn start_removal_facts(
+        directory: Vec<u8>,
+        base: Option<GitReference>,
+    ) -> Result<Self, ProtocolError> {
+        Self::start(directory.clone(), None)?;
+        Ok(Self::StartRemovalFacts { directory, base })
     }
 
     /// The directory must be an absolute, nonempty, NUL-free byte path before
@@ -140,6 +157,50 @@ pub struct WorktreeLineChanges {
     pub removed: u32,
 }
 
+/// A checkout's uncommitted files, as `git status` lists them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WorktreeUncommittedFiles {
+    /// Both zero for a checkout that matches its last commit.
+    Counted {
+        /// Tracked files with staged or unstaged changes, conflicted files included.
+        changed: u32,
+        /// Files Git neither tracks nor ignores.
+        untracked: u32,
+    },
+    /// More files than one read holds: the checkout has uncommitted files.
+    Many,
+    /// Git did not list them in time.
+    Unknown,
+}
+
+/// The branch a checkout has checked out, and what deleting it would discard.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorktreeRemovalBranch {
+    pub name: GitReference,
+    /// The commit the branch names.
+    pub tip: GitObjectId,
+    /// The branch its commits are compared with, as Git abbreviates it (`main`, `origin/main`);
+    /// `None` when the repository has none of the candidates.
+    pub target: Option<GitReference>,
+    /// The target or its upstream already holds the branch's work: the tip is their ancestor, or
+    /// merging it would change nothing, as after a squash or rebase merge.
+    pub merged: bool,
+    /// Commits no other branch, remote-tracking branch or tag reaches, which deleting the branch
+    /// leaves unreachable; `None` when Git could not count them.
+    pub unique_commits: Option<u32>,
+    /// Whether the branch may be deleted with its checkout: it is neither the target's branch nor
+    /// the remote's default branch, and no other checkout has it checked out.
+    pub deletable: bool,
+}
+
+/// What removing a checkout would discard.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorktreeRemovalFacts {
+    pub uncommitted: WorktreeUncommittedFiles,
+    /// `None` for a detached checkout or a branch without a commit.
+    pub branch: Option<WorktreeRemovalBranch>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WorktreeJobPollOutcome {
     Pending,
@@ -154,6 +215,8 @@ pub enum WorktreeJobPollOutcome {
         stderr: Vec<u8>,
         changes: Option<WorktreeLineChanges>,
     },
+    /// The facts of a `StartRemovalFacts` job.
+    RemovalFactsCompleted(WorktreeRemovalFacts),
     SourceCompleted {
         common_dir: Vec<u8>,
         source_checkout: Vec<u8>,

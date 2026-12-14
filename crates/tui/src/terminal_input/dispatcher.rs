@@ -3196,10 +3196,33 @@ impl InputDispatcher {
             }
             return;
         }
-        if matches!(
-            context.stage,
-            S::Remove | S::ResumeRemove | S::AbandonRemove
-        ) {
+        // The removal decision's keys move among its box and buttons, Space turns the box over,
+        // and Enter takes the action of the control holding them.
+        if context.stage == S::Remove {
+            let edit = match event {
+                ModalInputEvent::Submit => {
+                    port.surface_action(SurfaceAction::Worktree(WorktreeAction::Activate(token)));
+                    return;
+                }
+                ModalInputEvent::Cancel => {
+                    port.surface_action(SurfaceAction::Worktree(WorktreeAction::Dismiss(token)));
+                    return;
+                }
+                ModalInputEvent::NextField => E::NextField,
+                ModalInputEvent::Left => E::Left,
+                ModalInputEvent::Right => E::Right,
+                ModalInputEvent::Append(ref text) if text == " " => E::Append(" "),
+                _ => return,
+            };
+            if port.surface_input(SurfaceInput::Worktree { token, edit })
+                && let Some(CaptureContext::Worktree(context)) =
+                    port.native_capture_context(WorkbenchCaptureOwner::Worktree)
+            {
+                self.epoch = Some(ModalEpoch::Worktree(context.token));
+            }
+            return;
+        }
+        if matches!(context.stage, S::ResumeRemove | S::AbandonRemove) {
             match event {
                 ModalInputEvent::Submit => {
                     port.surface_action(SurfaceAction::Worktree(WorktreeAction::Submit(token)));

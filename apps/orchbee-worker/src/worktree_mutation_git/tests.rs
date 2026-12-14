@@ -32,6 +32,58 @@ fn git_diagnostics_keep_the_error_after_excessive_progress() {
     assert!(output.stderr.ends_with(b"fatal: fixture checkout failed\n"));
 }
 
+#[test]
+fn a_branch_is_deleted_with_its_checkout_only_while_it_names_the_commit_the_person_saw() {
+    let fixture = Fixture::new();
+    let tip = |branch: &str| {
+        let reference = format!("refs/heads/{branch}");
+        let named = fixture.git(&["rev-parse", "--verify", &reference]);
+        orchbee_capability_node_protocol::GitObjectId::new(
+            std::str::from_utf8(&named).unwrap().trim_end(),
+        )
+        .unwrap()
+    };
+    let remove = |checkout: &WorktreeCheckout, branch: &str, tip| WorktreeMutation::Remove {
+        path: checkout.path().clone(),
+        expected_common_directory: checkout.common_directory().clone(),
+        force: false,
+        delete_branch: Some(WorktreeBranchDeletion {
+            branch: GitReference::new(branch).unwrap(),
+            tip,
+        }),
+    };
+    let done = fixture.create("done", "topic/done", "HEAD");
+    let seen = tip("topic/done");
+    assert_eq!(
+        fixture.execute(remove(&done, "topic/done", seen)),
+        Completion::Removed {
+            path: done.path().clone(),
+            branch: Some(Branch::Deleted),
+        }
+    );
+    assert!(
+        fixture
+            .git(&["for-each-ref", "refs/heads/topic/done"])
+            .is_empty()
+    );
+
+    let moved = fixture.create("moved", "topic/moved", "HEAD");
+    let seen = tip("topic/moved");
+    fs::write(fixture.root.join("moved/later.txt"), b"later\n").unwrap();
+    let at = moved.path().as_str();
+    fixture.git(&["-C", at, "add", "later.txt"]);
+    fixture.git(&["-C", at, "commit", "-m", "later"]);
+    let later = tip("topic/moved");
+    assert_eq!(
+        fixture.execute(remove(&moved, "topic/moved", seen)),
+        Completion::Removed {
+            path: moved.path().clone(),
+            branch: Some(Branch::Moved),
+        }
+    );
+    assert_eq!(tip("topic/moved"), later);
+}
+
 struct Fixture {
     root: PathBuf,
     source: AbsoluteCwd,
@@ -181,6 +233,7 @@ fn native_create_open_dirty_refusal_force_remove_and_branch_preservation() {
         path: checkout.path().clone(),
         expected_common_directory: checkout.common_directory().clone(),
         force,
+        delete_branch: None,
     };
     let refused = fixture.execute(remove(false));
     assert!(
@@ -193,7 +246,8 @@ fn native_create_open_dirty_refusal_force_remove_and_branch_preservation() {
     assert_eq!(
         fixture.execute(remove(true)),
         Completion::Removed {
-            path: checkout.path().clone()
+            path: checkout.path().clone(),
+            branch: None,
         }
     );
     assert!(!fixture.root.join("checkout one").exists());
@@ -206,7 +260,8 @@ fn native_create_open_dirty_refusal_force_remove_and_branch_preservation() {
     assert_eq!(
         fixture.execute(remove(true)),
         Completion::Removed {
-            path: checkout.path().clone()
+            path: checkout.path().clone(),
+            branch: None,
         }
     );
 }
@@ -225,6 +280,7 @@ fn locked_removal_residue_is_retired_after_the_lock_ends() {
         path: checkout.path().clone(),
         expected_common_directory: checkout.common_directory().clone(),
         force: false,
+        delete_branch: None,
     };
     // Holds the directory the way another process's working directory does: no delete sharing.
     let lock = fs::OpenOptions::new()
@@ -255,7 +311,8 @@ fn locked_removal_residue_is_retired_after_the_lock_ends() {
     assert_eq!(
         fixture.execute(remove()),
         Completion::Removed {
-            path: checkout.path().clone()
+            path: checkout.path().clone(),
+            branch: None,
         }
     );
     assert!(!directory.exists());
@@ -273,6 +330,7 @@ fn unregistered_content_and_registered_missing_checkouts_are_never_settled() {
         path: checkout.path().clone(),
         expected_common_directory: checkout.common_directory().clone(),
         force: true,
+        delete_branch: None,
     };
     let orphan = fixture.create("orphan", "orphan", "HEAD");
     // Only Git's registration disappears; the checkout's files remain.
@@ -302,11 +360,11 @@ fn existing_branch_ignores_base_and_wrong_repository_or_main_is_never_removed() 
     let checkout = fixture.create("existing", "existing", "missing-base");
     assert_eq!(checkout.branch().unwrap().as_str(), "existing");
     assert!(
-        matches!(fixture.execute(WorktreeMutation::Remove { path: checkout.path().clone(), expected_common_directory: fixture.source.clone(), force: true }),
+        matches!(fixture.execute(WorktreeMutation::Remove { path: checkout.path().clone(), expected_common_directory: fixture.source.clone(), force: true, delete_branch: None }),
         Completion::Failed(failure) if failure.error == Error::RepositoryChanged && failure.effect == WorktreeMutationEffect::None)
     );
     assert!(
-        matches!(fixture.execute(WorktreeMutation::Remove { path: fixture.source.clone(), expected_common_directory: checkout.common_directory().clone(), force: true }),
+        matches!(fixture.execute(WorktreeMutation::Remove { path: fixture.source.clone(), expected_common_directory: checkout.common_directory().clone(), force: true, delete_branch: None }),
         Completion::Failed(failure) if failure.error == Error::MainCheckout)
     );
     assert!(fixture.root.join("repo/seed.txt").exists());

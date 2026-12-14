@@ -51,7 +51,13 @@ impl ParsedWorktreeCommand {
                             }
                         },
                     },
-                    WorktreeStartKind::Remove { force } => WorktreeStartKind::Remove { force },
+                    WorktreeStartKind::Remove {
+                        force,
+                        delete_branch,
+                    } => WorktreeStartKind::Remove {
+                        force,
+                        delete_branch,
+                    },
                 };
                 WorktreeCommand::Start(Box::new(WorktreeStartCommand {
                     project: command.project,

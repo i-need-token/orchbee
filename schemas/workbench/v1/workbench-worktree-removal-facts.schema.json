@@ -1,0 +1,183 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Worktree removal facts",
+	"$defs": {
+		"identity": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"count": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 4294967295
+		},
+		"reference": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 1024,
+			"pattern": "^(?!-)[^\\u0000-\\u001f\\u007f]+$",
+			"$comment": "Independent bindings additionally enforce the 1024-byte UTF-8 bound."
+		},
+		"uncommitted": {
+			"$comment": "counted: tracked files with staged or unstaged changes, conflicted files included, and files Git neither tracks nor ignores. many: more files than one read holds. unknown: Git did not list them in time.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "changed", "untracked"],
+					"properties": {
+						"kind": {
+							"const": "counted"
+						},
+						"changed": {
+							"$ref": "#/$defs/count"
+						},
+						"untracked": {
+							"$ref": "#/$defs/count"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"enum": ["many", "unknown"]
+						}
+					}
+				}
+			]
+		},
+		"branch": {
+			"$comment": "Independent bindings additionally refuse a merged branch without a target.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["name", "tip", "target", "merged", "uniqueCommits", "deletable"],
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/reference"
+				},
+				"tip": {
+					"$comment": "The commit the branch names: 40 lowercase hexadecimal digits for SHA-1, 64 for SHA-256.",
+					"type": "string",
+					"pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+				},
+				"target": {
+					"$comment": "The branch its commits are compared with, as Git abbreviates it.",
+					"oneOf": [
+						{
+							"$ref": "#/$defs/reference"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"merged": {
+					"$comment": "The target or its upstream already holds the branch's work, squash and rebase merges included.",
+					"type": "boolean"
+				},
+				"uniqueCommits": {
+					"$comment": "Commits no other branch, remote-tracking branch or tag reaches.",
+					"oneOf": [
+						{
+							"$ref": "#/$defs/count"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"deletable": {
+					"$comment": "Neither the target's branch nor the remote's default branch, and checked out nowhere else.",
+					"type": "boolean"
+				}
+			}
+		}
+	},
+	"oneOf": [
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "workspaceId"],
+			"properties": {
+				"kind": {
+					"const": "workbench.worktree-removal-facts"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/identity"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/identity"
+				}
+			}
+		},
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "workspaceId", "outcome"],
+			"properties": {
+				"kind": {
+					"const": "workbench.worktree-removal-facts.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/identity"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/identity"
+				},
+				"outcome": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "workbenchRevision", "uncommitted"],
+							"properties": {
+								"kind": {
+									"const": "observed"
+								},
+								"workbenchRevision": {
+									"type": "string",
+									"pattern": "^(0|[1-9][0-9]{0,19})$"
+								},
+								"uncommitted": {
+									"$ref": "#/$defs/uncommitted"
+								},
+								"branch": {
+									"$comment": "Absent for a detached checkout or a branch without a commit.",
+									"$ref": "#/$defs/branch"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "reason"],
+							"properties": {
+								"kind": {
+									"const": "failed"
+								},
+								"reason": {
+									"enum": ["denied", "unavailable", "not-found", "source-changed", "timeout"]
+								}
+							}
+						}
+					]
+				}
+			}
+		}
+	]
+}

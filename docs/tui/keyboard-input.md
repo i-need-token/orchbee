@@ -238,9 +238,11 @@ does not silently rebind a convention it claims to support.
   selection when those states remain valid.
 - Composition through an input method must work: the editor never consumes a binding during
   composition and never redraws in a way that hides the composition candidate row.
-- A destructive confirmation accepts only its exact confirm action and its local return action. It
-  captures the whole input packet containing the decision so trailing bytes never reach a terminal;
-  its default outcome is cancellation without the destructive effect.
+- A destructive confirmation accepts only its exact confirm action and its local return action,
+  and a Worktree removal confirmation also the keys that move among its box and buttons and turn
+  the box over, none of which confirms. It captures the whole input packet containing the decision
+  so trailing bytes never reach a terminal; its default outcome is cancellation without the
+  destructive effect.
 
 ## Local return and cancellation
 

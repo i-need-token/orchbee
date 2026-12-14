@@ -1,8 +1,9 @@
 use orchbee_capability_node_protocol::{
-    CapabilityNodeMessage, MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES, OperationId, WorkerGeneration,
-    WorkerId, WorktreeJobAction, WorktreeJobOutcome, WorktreeJobPollOutcome, WorktreeJobRequest,
-    WorktreeJobResult, WorktreeJobStartOutcome, WorktreeLineChanges, decode_message,
-    encode_message,
+    CapabilityNodeMessage, GitObjectId, GitReference, MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES,
+    OperationId, WorkerGeneration, WorkerId, WorktreeJobAction, WorktreeJobOutcome,
+    WorktreeJobPollOutcome, WorktreeJobRequest, WorktreeJobResult, WorktreeJobStartOutcome,
+    WorktreeLineChanges, WorktreeRemovalBranch, WorktreeRemovalFacts, WorktreeUncommittedFiles,
+    decode_message, encode_message,
 };
 use std::num::NonZeroU64;
 
@@ -143,4 +144,78 @@ fn counted_status_has_its_own_tags_and_an_optional_closed_count() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn removal_facts_have_their_own_tags_and_closed_optional_parts() {
+    let start = conformance(request(
+        WorktreeJobAction::start_removal_facts(b"C:/r".to_vec(), None).unwrap(),
+    ));
+    assert_eq!(&start[49..], b"\x07\x00\x04C:/r\x00");
+    let based = conformance(request(
+        WorktreeJobAction::start_removal_facts(
+            b"C:/r".to_vec(),
+            Some(GitReference::new("origin/main").unwrap()),
+        )
+        .unwrap(),
+    ));
+    assert_eq!(&based[49..], b"\x07\x00\x04C:/r\x01\x00\x0borigin/main");
+    assert!(WorktreeJobAction::start_removal_facts(b"relative".to_vec(), None).is_err());
+    let tip = "0123456789abcdef0123456789abcdef01234567";
+    let branch = WorktreeRemovalBranch {
+        name: GitReference::new("topic/一").unwrap(),
+        tip: GitObjectId::new(tip).unwrap(),
+        target: Some(GitReference::new("main").unwrap()),
+        merged: false,
+        unique_commits: Some(0x0102_0304),
+        deletable: true,
+    };
+    for uncommitted in [
+        WorktreeUncommittedFiles::Counted {
+            changed: 3,
+            untracked: u32::MAX,
+        },
+        WorktreeUncommittedFiles::Many,
+        WorktreeUncommittedFiles::Unknown,
+    ] {
+        for branch in [
+            None,
+            Some(branch.clone()),
+            Some(WorktreeRemovalBranch {
+                target: None,
+                merged: true,
+                unique_commits: None,
+                deletable: false,
+                ..branch.clone()
+            }),
+        ] {
+            let frame = conformance(result(WorktreeJobOutcome::Poll(
+                WorktreeJobPollOutcome::RemovalFactsCompleted(WorktreeRemovalFacts {
+                    uncommitted,
+                    branch,
+                }),
+            )));
+            assert_eq!(frame[42], 16);
+        }
+    }
+    let frame = conformance(result(WorktreeJobOutcome::Poll(
+        WorktreeJobPollOutcome::RemovalFactsCompleted(WorktreeRemovalFacts {
+            uncommitted: WorktreeUncommittedFiles::Counted {
+                changed: 1,
+                untracked: 2,
+            },
+            branch: Some(branch),
+        }),
+    )));
+    assert_eq!(&frame[43..53], &[1, 0, 0, 0, 1, 0, 0, 0, 2, 1]);
+    assert_eq!(&frame[frame.len() - 7..], &[0, 1, 1, 2, 3, 4, 1]);
+    for (offset, value) in [(43, 4), (52, 2)] {
+        let mut malformed = frame.clone();
+        malformed[offset] = value;
+        assert!(decode_message(&malformed).is_err());
+    }
+    for tip in ["0123", &"A".repeat(40), &"0".repeat(41)] {
+        assert!(GitObjectId::new(tip).is_err());
+    }
+    assert!(GitObjectId::new(&"f".repeat(64)).is_ok());
 }

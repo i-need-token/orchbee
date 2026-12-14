@@ -285,6 +285,40 @@
 			"maxLength": 1024,
 			"pattern": "^(?!-)[^\\u0000-\\u001f\\u007f]+$"
 		},
+		"branchOutcome": {
+			"$comment": "What became of the branch the removal was asked to delete: deleted; moved, kept because it named another commit than the one the command read; failed, kept, with Git's bounded raw error output; unknown, not proven either way.",
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"enum": ["deleted", "moved", "unknown"]
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "failed"
+						},
+						"diagnostics": {
+							"type": "array",
+							"maxItems": 2048,
+							"items": {
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 255
+							}
+						}
+					},
+					"required": ["kind", "diagnostics"],
+					"additionalProperties": false
+				}
+			]
+		},
 		"attempt": {
 			"type": "integer",
 			"minimum": 1,
@@ -703,6 +737,9 @@
 						},
 						"workspaceId": {
 							"$ref": "#/$defs/identity"
+						},
+						"branch": {
+							"$ref": "#/$defs/branchOutcome"
 						}
 					},
 					"required": ["kind", "path", "workspaceId"],

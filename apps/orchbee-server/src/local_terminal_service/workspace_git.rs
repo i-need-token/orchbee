@@ -83,18 +83,20 @@ pub(super) fn parse_status(
 type Observed = (Option<String>, Option<GitDivergence>, Option<GitChanges>);
 
 /// How the Worker answered one request.
-enum Reply {
+pub(super) enum Reply {
     Result(node::WorktreeJobResult),
     /// The Worker did nothing for the request, as a Worker that predates it does.
     Declined,
 }
 
-struct Driver {
-    handle: WorkerRequestHandle,
-    worker: node::WorkerId,
-    generation: node::WorkerGeneration,
-    base: u128,
-    job: Option<node::OperationId>,
+/// One Worker discovery job's requests, whose job a drop cancels.
+pub(super) struct Driver {
+    pub(super) handle: WorkerRequestHandle,
+    pub(super) worker: node::WorkerId,
+    pub(super) generation: node::WorkerGeneration,
+    pub(super) base: u128,
+    /// The started job until its terminal poll.
+    pub(super) job: Option<node::OperationId>,
 }
 impl Driver {
     fn request(
@@ -111,7 +113,7 @@ impl Driver {
             action,
         })
     }
-    fn call(
+    pub(super) fn call(
         &mut self,
         action: node::WorktreeJobAction,
         deadline: Instant,
@@ -124,6 +126,7 @@ impl Driver {
             request.action,
             node::WorktreeJobAction::StartStatus { .. }
                 | node::WorktreeJobAction::StartStatusWithChanges { .. }
+                | node::WorktreeJobAction::StartRemovalFacts { .. }
         )
         .then_some(request.operation_id);
         let exchange = self

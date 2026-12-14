@@ -1034,6 +1034,7 @@ struct Options {
     branch: Option<String>,
     base: Option<String>,
     force: bool,
+    delete_branch: bool,
     takeover: bool,
     trust_repository: bool,
     request_id: Option<String>,

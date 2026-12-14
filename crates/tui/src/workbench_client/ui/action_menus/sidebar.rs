@@ -599,6 +599,7 @@ impl WorkbenchClientUi {
         else {
             return false;
         };
-        self.worktrees.remove_sidebar(origin, discovery)
+        self.worktrees
+            .remove_sidebar(origin, discovery, self.clock.now())
     }
 }

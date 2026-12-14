@@ -523,6 +523,17 @@ export const zhCNWorkbenchMessages = {
 	'workbench.worktrees.removeDescription':
 		'Orchbee 会关闭“{workspace}”{terminals, plural, =0 {} other {及其 # 个终端}}，然后删除位于 {path} 的检出目录。{kept, select, true {分支 {branch} 会保留。} other {}}',
 	'workbench.worktrees.removeConfirm': '移除',
+	'workbench.worktrees.removeAnyway': '仍然移除',
+	'workbench.worktrees.removeReading': '正在检查检出目录和分支…',
+	'workbench.worktrees.removeUncommitted':
+		'{kind, select, changed {检出目录有 {changed} 个已修改文件，移除后无法恢复。} untracked {检出目录有 {untracked} 个未跟踪文件，移除后无法恢复。} both {检出目录有 {changed} 个已修改文件、{untracked} 个未跟踪文件，移除后无法恢复。} many {检出目录有大量未提交的文件，移除后无法恢复。} other {检出目录有未提交的改动，移除后无法恢复。}}',
+	'workbench.worktrees.removeDeleteBranch': '同时删除分支 {branch}',
+	'workbench.worktrees.removeBranchState':
+		'{state, select, merged {已合入 {target}。} unique {有 {count} 个提交未合入 {target}，删除分支后无法恢复。} unique-untargeted {有 {count} 个提交只在这个分支上，删除分支后无法恢复。} held {未合入 {target}，但其他分支或标签上也有它的提交。} held-untargeted {其他分支或标签上也有它的提交。} unknown {未合入 {target}，删除分支后其中的提交可能无法恢复。} other {删除分支后其中的提交可能无法恢复。}}',
+	'workbench.worktrees.branchMoved': '工作树已移除。分支 {branch} 在你确认后有了变化，因此已保留。',
+	'workbench.worktrees.branchFailed': '工作树已移除，但 Git 没能删除分支 {branch}。',
+	'workbench.worktrees.branchUnknown':
+		'工作树已移除，但不确定分支 {branch} 是否已删除，请检查一下。',
 	'workbench.workspaces.creating': '正在创建工作区…',
 	'workbench.workspaces.closing': '正在关闭工作区…',
 	'workbench.workspaces.updating': '正在更新工作区…',

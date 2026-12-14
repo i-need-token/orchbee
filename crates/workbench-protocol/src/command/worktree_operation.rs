@@ -35,6 +35,63 @@ impl<'de> Deserialize<'de> for WorktreeReference {
     }
 }
 
+/// A commit's full object name: 40 lowercase hexadecimal digits for SHA-1, 64 for SHA-256.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct WorktreeCommit(String);
+impl WorktreeCommit {
+    pub fn parse(value: &str) -> Result<Self, ContractError> {
+        if !matches!(value.len(), 40 | 64)
+            || !value
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return Err(ContractError::InvalidDocument);
+        }
+        Ok(Self(value.to_owned()))
+    }
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+impl<'de> Deserialize<'de> for WorktreeCommit {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::parse(&String::deserialize(deserializer)?).map_err(de::Error::custom)
+    }
+}
+
+/// The branch a removal also deletes once its checkout is gone, while the branch still names
+/// `tip`, the commit the person saw when they chose to delete it. Only the local branch.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorktreeBranchDeletion {
+    pub branch: WorktreeReference,
+    pub tip: WorktreeCommit,
+}
+
+/// What became of the branch a removal was asked to delete; the checkout is removed in every case.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum WorktreeBranchOutcome {
+    Deleted {},
+    /// The branch named another commit than the requested tip, so it was kept.
+    Moved {},
+    /// Git did not delete the branch, which is kept; `diagnostics` holds Git's bounded raw error
+    /// output, empty when Git was not asked.
+    Failed {
+        #[serde(deserialize_with = "deserialize_diagnostics")]
+        diagnostics: Vec<u8>,
+    },
+    /// Whether the branch was deleted could not be proven.
+    Unknown {},
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -124,6 +181,14 @@ pub enum WorktreeIntent {
         workspace_id: WorkbenchWorkspaceId,
         force: bool,
         trust_repository: bool,
+        /// The branch to delete once the checkout is gone. A Client sends it only to a Server
+        /// whose handshake answer lists `worktree-branch-removal`.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        delete_branch: Option<WorktreeBranchDeletion>,
     },
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -401,6 +466,13 @@ pub enum WorktreeOperationStatus {
     Removed {
         path: WorkbenchDirectoryPath,
         workspace_id: WorkbenchWorkspaceId,
+        /// What became of the branch, present only when the removal was asked to delete it.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        branch: Option<WorktreeBranchOutcome>,
     },
     Failed {
         reason: WorktreeOperationFailure,
@@ -491,7 +563,13 @@ impl WorkbenchWorktreeResult {
                         return Err(ContractError::InvalidDocument);
                     }
                 }
-                WorktreeOperationStatus::Removed { .. } => {}
+                WorktreeOperationStatus::Removed { branch, .. } => {
+                    if let Some(WorktreeBranchOutcome::Failed { diagnostics }) = branch
+                        && diagnostics.len() > 2048
+                    {
+                        return Err(ContractError::InvalidDocument);
+                    }
+                }
             }
         }
         Ok(())

@@ -373,6 +373,11 @@ impl super::CliText {
                     "Confirm closing or removing the selected resources. Release builds refuse it on server stop, session stop, session delete and uninstall, which ask a person to type the Session name, or orchbee, instead.",
                     "确认关闭或移除所选资源。正式版的 server stop、session stop、session delete 和 uninstall 不接受此选项，改为由人输入会话名称或 orchbee。",
                 ),
+                "--delete-branch" => (
+                    "",
+                    "Also delete the checkout's local branch; one with unmerged commits needs --force.",
+                    "同时删除检出目录的本地分支；分支有未合入的提交时需要 --force。",
+                ),
                 "--delete-data" => (
                     "",
                     "Also delete the whole data folder: settings, Sessions and everything else.",
@@ -483,8 +488,8 @@ impl super::CliText {
                 ),
                 "--force" => (
                     "",
-                    "Allow the documented forced removal behavior.",
-                    "允许说明中列明的强制移除行为。",
+                    "Remove even if the checkout's uncommitted changes, or with --delete-branch its branch's unmerged commits, will be lost.",
+                    "即使检出目录中未提交的改动，或配合 --delete-branch 时分支上未合入的提交会丢失，也照样移除。",
                 ),
                 "--forever" => (
                     "",

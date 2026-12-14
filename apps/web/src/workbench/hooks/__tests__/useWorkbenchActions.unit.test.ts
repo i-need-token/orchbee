@@ -117,6 +117,7 @@ function WorkbenchActionsHarness({
 		projectWorkspaceState,
 		reportActionOutcome: (_source, start) => start(),
 		requestWorktreeForm: () => Promise.resolve(null),
+		requestWorktreeRemoval: () => Promise.resolve(null),
 		runtime,
 		searchFilters: WORKBENCH_SEARCH_FILTERS,
 		tabStripOrientation: 'horizontal',

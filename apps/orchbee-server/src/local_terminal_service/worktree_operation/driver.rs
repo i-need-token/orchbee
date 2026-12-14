@@ -5,14 +5,15 @@
 use super::LocalTerminalService;
 use crate::worker_obcn_carrier::WorkerRequestHandle;
 use orchbee_capability_node_protocol::{
-    AbsoluteCwd, GitReference, WorktreeCheckoutSelector, WorktreeMutation,
+    AbsoluteCwd, GitObjectId, GitReference, WorktreeBranchDeletion,
+    WorktreeBranchDeletionOutcome as Branch, WorktreeCheckoutSelector, WorktreeMutation,
 };
 use orchbee_server::WorktreeOperationPlan;
 use orchbee_workbench_protocol::{
-    WorkbenchDirectoryPath, WorkbenchRequestId, WorktreeCheckoutFacts, WorktreeGitEffect,
-    WorktreeIntent, WorktreeOperationFailure as Failure, WorktreeOperationPhase as Phase,
-    WorktreeOperationStatus as Status, WorktreePathPattern, WorktreeReference, WorktreeSelector,
-    WorktreeWorkspaceDisposition,
+    WorkbenchDirectoryPath, WorkbenchRequestId, WorktreeBranchOutcome, WorktreeCheckoutFacts,
+    WorktreeGitEffect, WorktreeIntent, WorktreeOperationFailure as Failure,
+    WorktreeOperationPhase as Phase, WorktreeOperationStatus as Status, WorktreePathPattern,
+    WorktreeReference, WorktreeSelector, WorktreeWorkspaceDisposition,
 };
 use std::{
     sync::atomic::{AtomicBool, Ordering},
@@ -234,6 +235,7 @@ impl Driver<'_> {
                                 .clone()
                                 .ok_or(Failure::Internal {})?,
                             workspace_id: workspace_id.clone(),
+                            branch: self.plan.removed_branch.clone(),
                         });
                     }
                     self.require_exclusive_checkout()?;
@@ -246,16 +248,29 @@ impl Driver<'_> {
                     let WorktreeIntent::Remove {
                         force,
                         workspace_id,
+                        delete_branch,
                         ..
                     } = &self.plan.intent
                     else {
                         return Err(Failure::Internal {});
                     };
                     let workspace_id = workspace_id.clone();
+                    let delete_branch = delete_branch
+                        .as_ref()
+                        .map(|deletion| {
+                            Ok::<_, Failure>(WorktreeBranchDeletion {
+                                branch: reference(deletion.branch.as_str())?,
+                                tip: GitObjectId::new(deletion.tip.as_str())
+                                    .map_err(|_| Failure::Internal {})?,
+                            })
+                        })
+                        .transpose()?;
+                    let requested = delete_branch.is_some();
                     let mutation = WorktreeMutation::Remove {
                         path: absolute(&checkout.path)?,
                         expected_common_directory: absolute(&checkout.common_directory)?,
                         force: *force,
+                        delete_branch,
                     };
                     let removed = match self.job(mutation) {
                         Ok(completion) => completion,
@@ -269,6 +284,7 @@ impl Driver<'_> {
                     match removed {
                         orchbee_capability_node_protocol::WorktreeMutationCompletion::Removed {
                             path,
+                            branch,
                         } => {
                             let path = WorkbenchDirectoryPath::parse(path.as_str())
                                 .map_err(|_| Failure::Internal {})?;
@@ -277,6 +293,16 @@ impl Driver<'_> {
                                 return Err(Failure::PhysicalUnknown {});
                             }
                             self.plan.progress.git_effect = WorktreeGitEffect::Changed;
+                            // The checkout is gone either way; a Worker that left out the
+                            // requested branch's outcome proved nothing about it.
+                            let branch = requested.then_some(match branch {
+                                Some(Branch::Deleted) => WorktreeBranchOutcome::Deleted {},
+                                Some(Branch::Moved) => WorktreeBranchOutcome::Moved {},
+                                Some(Branch::Failed { diagnostics }) => {
+                                    WorktreeBranchOutcome::Failed { diagnostics }
+                                }
+                                Some(Branch::Unknown) | None => WorktreeBranchOutcome::Unknown {},
+                            });
                             if !self
                                 .service
                                 .coordinator
@@ -284,13 +310,21 @@ impl Driver<'_> {
                                 .map_err(|_| Failure::Internal {})?
                                 .worktree_authority()
                                 .ok_or(Failure::Internal {})?
-                                .complete_worktree_removal(self.plan, Instant::now())
+                                .complete_worktree_removal(
+                                    self.plan,
+                                    branch.clone(),
+                                    Instant::now(),
+                                )
                             {
                                 return Err(Failure::Internal {});
                             }
                             self.service.close_maintenance.notify();
                             self.wait_close(false)?;
-                            return Ok(Status::Removed { path, workspace_id });
+                            return Ok(Status::Removed {
+                                path,
+                                workspace_id,
+                                branch,
+                            });
                         }
                         orchbee_capability_node_protocol::WorktreeMutationCompletion::Checkout(
                             ..,

@@ -30,6 +30,62 @@ impl GitReference {
     }
 }
 
+/// A commit's full object name: 40 lowercase hexadecimal digits for SHA-1, 64 for SHA-256.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GitObjectId(String);
+
+impl GitObjectId {
+    pub fn new(value: &str) -> Result<Self, ProtocolError> {
+        if !matches!(value.len(), 40 | 64)
+            || !value
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return Err(ProtocolError::InvalidPayload);
+        }
+        Ok(Self(value.to_owned()))
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The branch a removal also deletes once its checkout is gone, while the branch still names
+/// `tip`, the commit the person saw when they chose it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorktreeBranchDeletion {
+    pub branch: GitReference,
+    pub tip: GitObjectId,
+}
+
+/// What became of the branch a removal was asked to delete. The checkout is removed in every case.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum WorktreeBranchDeletionOutcome {
+    Deleted,
+    /// The branch named another commit than the requested tip, so it was kept.
+    Moved,
+    /// Git refused to delete it, and the branch is kept; `diagnostics` is Git's bounded stderr.
+    Failed {
+        diagnostics: Vec<u8>,
+    },
+    /// Whether the branch was deleted could not be proven.
+    Unknown,
+}
+
+impl WorktreeBranchDeletionOutcome {
+    pub fn failed(diagnostics: Vec<u8>) -> Result<Self, ProtocolError> {
+        if diagnostics.len() > MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES {
+            return Err(ProtocolError::PayloadTooLarge {
+                actual: diagnostics.len(),
+                maximum: MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES,
+            });
+        }
+        Ok(Self::Failed { diagnostics })
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WorktreeCheckoutSelector {
     Path(AbsoluteCwd),
@@ -53,6 +109,8 @@ pub enum WorktreeMutation {
         path: AbsoluteCwd,
         expected_common_directory: AbsoluteCwd,
         force: bool,
+        /// The branch to delete after the checkout, if any.
+        delete_branch: Option<WorktreeBranchDeletion>,
     },
 }
 
@@ -83,8 +141,15 @@ impl WorktreeMutationIntent {
                 WorktreeMutation::Remove {
                     path,
                     expected_common_directory,
+                    delete_branch,
                     ..
-                } => path.as_str().len() + expected_common_directory.as_str().len(),
+                } => {
+                    path.as_str().len()
+                        + expected_common_directory.as_str().len()
+                        + delete_branch.as_ref().map_or(0, |deletion| {
+                            deletion.branch.as_str().len() + deletion.tip.as_str().len()
+                        })
+                }
             };
         check_fields(fields)?;
         Ok(Self {
@@ -250,7 +315,11 @@ impl WorktreeMutationFailure {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WorktreeMutationCompletion {
     Checkout(WorktreeCheckout),
-    Removed { path: AbsoluteCwd },
+    /// The removed checkout, and what became of its branch when the removal was asked to delete it.
+    Removed {
+        path: AbsoluteCwd,
+        branch: Option<WorktreeBranchDeletionOutcome>,
+    },
     Failed(WorktreeMutationFailure),
 }
 

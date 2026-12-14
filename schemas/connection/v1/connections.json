@@ -41,6 +41,7 @@
 				{ "name": "update-phases", "addedIn": "0.1.0-beta.26" },
 				{ "name": "workspace-git-changes", "addedIn": "0.1.0-beta.30" },
 				{ "name": "workspace-idle", "addedIn": "0.1.0-beta.23" },
+				{ "name": "worktree-branch-removal", "addedIn": "0.1.0-beta.33" },
 				{ "name": "worktrees-path", "addedIn": "0.1.0-beta.32" }
 			],
 			"fingerprintInputs": [
@@ -531,12 +532,18 @@
 			"sha256": "9adbb8d9d671d8ea477060c1099e0e2e7e6b51a9aaac6efb767ebe1625956e6c"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-worktree-branch-removal-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-worktree-conformance-v1.json",
 			"sha256": "005986d34820dc6c7bf796416e846b2230ff84cf96b4df572b50051400442a88"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-worktree-query-conformance-v1.json",
 			"sha256": "43618229a7ca31136d1deccd801cc1c9e00405db41b0602cf4a9ae6affa472c0"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-worktree-removal-facts-conformance-v1.json"
 		}
 	]
 }

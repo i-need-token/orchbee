@@ -90,6 +90,12 @@ impl WorkbenchClientView<'_> {
                     locale.native_notice_forms(WorkbenchClientNotice::LaunchRequestTooLarge, None),
                 );
             }
+            if notice == crate::localization::WorktreeNotice::Removed
+                && let Some((branch, outcome)) = view.worktree_removed_branch()
+            {
+                let branch = crate::terminal_text::sanitize_terminal_text(branch);
+                return NativeStatus::fact(locale.worktree_removed(Some((&branch, outcome))));
+            }
             return NativeStatus::fact(
                 locale.worktree_status_line(notice, view.worktree().map(|v| v.stage())),
             );

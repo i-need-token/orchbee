@@ -1,11 +1,15 @@
 //! Exact linked-checkout confirmation and explicit generation-fenced recovery; the Server owns deletion.
 use super::addressed::{SidebarDiscovery, SidebarWorktreeTarget};
-use super::{Launcher, Operation, Phase, Plan, WorktreeNotice, WorktreeToken, WorktreeView};
+use super::{
+    Launcher, Operation, Phase, Plan, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
+};
+use crate::localization::WorktreeDiscarded;
 use orchbee_workbench_protocol::{
-    MAXIMUM_WORKTREE_OPERATION_ATTEMPTS, WorkbenchDirectoryPath, WorkbenchRequestId,
-    WorkbenchWorkspaceId, WorkbenchWorktreeOutcome, WorktreeEntryText, WorktreeOperationFailure,
-    WorktreeOperationStatus, WorktreeProgress, WorktreeWorkspaceDisposition,
-    same_directory_spelling,
+    MAXIMUM_WORKTREE_OPERATION_ATTEMPTS, SessionId, WorkbenchDirectoryPath, WorkbenchRequestId,
+    WorkbenchWorkspaceId, WorkbenchWorktreeOutcome, WorktreeBranchDeletion, WorktreeBranchOutcome,
+    WorktreeEntryText, WorktreeGitError, WorktreeIntent, WorktreeOperationFailure,
+    WorktreeOperationStatus, WorktreeProgress, WorktreeRemovalBranch, WorktreeUncommittedFiles,
+    WorktreeWorkspaceDisposition, same_directory_spelling,
 };
 
 /// The Workspace directory and complete terminal scope shown before destructive submission.
@@ -68,6 +72,176 @@ impl Removal {
     }
 }
 
+/// What the Session said removing the checkout would discard.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) enum RemovalFacts {
+    /// Not asked yet.
+    #[default]
+    Unasked,
+    Reading,
+    /// The Session cannot say: it lacks `worktree-branch-removal`, or its read failed. The
+    /// decision asks as one without it always did, and keeps the branch.
+    Unavailable,
+    Known {
+        uncommitted: WorktreeUncommittedFiles,
+        branch: Option<WorktreeRemovalBranch>,
+    },
+}
+
+/// A control of the removal decision that its keys act on, in reading order.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum RemoveControl {
+    /// The box that also deletes the branch.
+    Branch,
+    Cancel,
+    #[default]
+    Remove,
+}
+
+/// What the removal decision reads from the draft's edits.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum DecisionKey {
+    /// `Tab`: the next of the box and the buttons, wrapping.
+    Next,
+    Left,
+    Right,
+    /// `Space`, which turns the box over only while it holds the focus.
+    Space,
+    /// A press on the box, which turns it over wherever the keys are.
+    Press,
+}
+
+/// The removal decision beside its target: what Git says it would discard, the branch it offers
+/// to delete, and where its keys act.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Decision {
+    pub(super) facts: RemovalFacts,
+    focus: RemoveControl,
+    /// The person moved the focus, or the facts placed it; it no longer follows them.
+    focus_settled: bool,
+    /// The person's own answer to the box; until they give one it follows whether the branch is
+    /// merged.
+    delete_branch: Option<bool>,
+    /// Git refused the last removal for uncommitted changes, so this one overrides it.
+    refused: bool,
+}
+
+impl Decision {
+    /// A decision asked again after Git refused the checkout's changes: its keys start and stay on
+    /// Cancel, and the box keeps the answer the refused removal carried.
+    pub(super) fn asked_again(deleted_branch: bool) -> Self {
+        Self {
+            facts: RemovalFacts::Unasked,
+            focus: RemoveControl::Cancel,
+            focus_settled: true,
+            delete_branch: Some(deleted_branch),
+            refused: true,
+        }
+    }
+
+    fn discarded(&self) -> Option<WorktreeDiscarded> {
+        match &self.facts {
+            RemovalFacts::Known {
+                uncommitted: WorktreeUncommittedFiles::Counted { changed, untracked },
+                ..
+            } if *changed > 0 || *untracked > 0 => Some(WorktreeDiscarded::Counted {
+                changed: *changed,
+                untracked: *untracked,
+            }),
+            RemovalFacts::Known {
+                uncommitted: WorktreeUncommittedFiles::Many {},
+                ..
+            } => Some(WorktreeDiscarded::Many),
+            _ => self.refused.then_some(WorktreeDiscarded::Uncounted),
+        }
+    }
+
+    /// The branch Git lets the removal delete.
+    fn offered(&self) -> Option<&WorktreeRemovalBranch> {
+        match &self.facts {
+            RemovalFacts::Known {
+                branch: Some(branch),
+                ..
+            } if branch.deletable => Some(branch),
+            _ => None,
+        }
+    }
+
+    fn deletes_branch(&self) -> bool {
+        self.offered()
+            .is_some_and(|branch| self.delete_branch.unwrap_or(branch.merged))
+    }
+
+    /// Whether the removal overrides Git's refusal of uncommitted changes: only one whose decision
+    /// named them does.
+    pub(super) fn force(&self) -> bool {
+        self.discarded().is_some()
+    }
+
+    /// The branch the removal deletes once the checkout is gone, at the commit Git named.
+    pub(super) fn branch_deletion(&self) -> Option<WorktreeBranchDeletion> {
+        let branch = self.offered().filter(|_| self.deletes_branch())?;
+        Some(WorktreeBranchDeletion {
+            branch: branch.name.clone(),
+            tip: branch.tip.clone(),
+        })
+    }
+
+    /// Tab moves through the box and the buttons, `←` and `→` between the buttons, and Space or a
+    /// press turns the box over.
+    pub(super) fn edit(&mut self, key: DecisionKey) -> bool {
+        let stops: &[RemoveControl] = if self.offered().is_some() {
+            &[
+                RemoveControl::Branch,
+                RemoveControl::Cancel,
+                RemoveControl::Remove,
+            ]
+        } else {
+            &[RemoveControl::Cancel, RemoveControl::Remove]
+        };
+        let focus = match key {
+            DecisionKey::Next => stops
+                .iter()
+                .position(|stop| *stop == self.focus)
+                .and_then(|index| stops.get(index + 1))
+                .or(stops.first())
+                .copied()
+                .unwrap_or_default(),
+            DecisionKey::Left if self.focus == RemoveControl::Remove => RemoveControl::Cancel,
+            DecisionKey::Right if self.focus == RemoveControl::Cancel => RemoveControl::Remove,
+            DecisionKey::Press | DecisionKey::Space
+                if key == DecisionKey::Press || self.focus == RemoveControl::Branch =>
+            {
+                let Some(branch) = self.offered() else {
+                    return false;
+                };
+                self.delete_branch = Some(!self.delete_branch.unwrap_or(branch.merged));
+                return true;
+            }
+            _ => return false,
+        };
+        self.focus_settled = true;
+        let changed = focus != self.focus;
+        self.focus = focus;
+        changed
+    }
+}
+
+/// The removal decision as its dialog shows it.
+pub(crate) struct RemovalDecision<'a> {
+    /// Git is still being asked what the removal would discard.
+    pub(crate) reading: bool,
+    pub(crate) discarded: Option<WorktreeDiscarded>,
+    /// The branch the box offers to delete, and whether it is ticked.
+    pub(crate) offered: Option<(&'a WorktreeRemovalBranch, bool)>,
+    /// The branch the removal keeps, said as before: the listing's branch while Git said nothing
+    /// more, the branch Git read where it cannot be deleted. None while reading or where the box
+    /// asks.
+    pub(crate) kept: Option<Option<&'a str>>,
+    pub(crate) focus: RemoveControl,
+    pub(crate) refused: bool,
+}
+
 fn resumable(op: &Operation) -> bool {
     op.plan.removal.is_some()
         && op.attempt < MAXIMUM_WORKTREE_OPERATION_ATTEMPTS
@@ -91,6 +265,146 @@ pub(super) enum Recovery {
 }
 
 impl Launcher {
+    /// The removal draft still waiting to be asked what it would discard: its Session and
+    /// Workspace.
+    pub(crate) fn removal_facts_wanted(&self) -> Option<(SessionId, WorkbenchWorkspaceId)> {
+        match &self.phase {
+            Phase::Draft(draft)
+                if draft.stage() == WorktreeStage::Remove
+                    && draft.decision.facts == RemovalFacts::Unasked =>
+            {
+                Some((
+                    draft.origin.cache.session_id().clone(),
+                    draft.removal.as_ref()?.workspace_id.clone(),
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// The removal draft's read went out. Until it answers, the keys start on Cancel.
+    pub(crate) fn reading_removal_facts(&mut self) -> bool {
+        let Phase::Draft(draft) = &mut self.phase else {
+            return false;
+        };
+        if draft.decision.facts != RemovalFacts::Unasked {
+            return false;
+        }
+        draft.decision.facts = RemovalFacts::Reading;
+        if !draft.decision.focus_settled {
+            draft.decision.focus = RemoveControl::Cancel;
+        }
+        self.revise_draft();
+        true
+    }
+
+    /// What Git said removing `workspace`'s checkout would discard, or `None` when it said
+    /// nothing. Facts that came `promptly`, before the person could act on the reading dialog,
+    /// still place the keys: on Remove only when nothing uncommitted would be lost. Later facts
+    /// never move them.
+    pub(crate) fn settle_removal_facts(
+        &mut self,
+        workspace: &WorkbenchWorkspaceId,
+        facts: Option<(WorktreeUncommittedFiles, Option<WorktreeRemovalBranch>)>,
+        promptly: bool,
+    ) -> bool {
+        let Phase::Draft(draft) = &mut self.phase else {
+            return false;
+        };
+        if draft.stage() != WorktreeStage::Remove
+            || !matches!(
+                draft.decision.facts,
+                RemovalFacts::Unasked | RemovalFacts::Reading
+            )
+            || draft
+                .removal
+                .as_ref()
+                .is_none_or(|target| &target.workspace_id != workspace)
+        {
+            return false;
+        }
+        let decision = &mut draft.decision;
+        decision.facts = match facts {
+            Some((uncommitted, branch)) => RemovalFacts::Known {
+                uncommitted,
+                branch,
+            },
+            None => RemovalFacts::Unavailable,
+        };
+        if !decision.focus_settled {
+            if promptly {
+                decision.focus = if decision.force() {
+                    RemoveControl::Cancel
+                } else {
+                    RemoveControl::Remove
+                };
+            }
+            decision.focus_settled = true;
+        }
+        self.revise_draft();
+        true
+    }
+
+    /// The draft changed under its drawn frame, so the next key waits for the frame that shows it.
+    fn revise_draft(&mut self) {
+        let next = self.advance_token();
+        if let (Some(next), Phase::Draft(draft)) = (next, &mut self.phase) {
+            draft.token = next;
+        }
+    }
+
+    /// Git refused a removal for the checkout's uncommitted changes before closing anything: the
+    /// open dialog asks again, naming what would be lost, and its Remove Anyway forces a new
+    /// removal. A refusal that settled with the dialog closed keeps its receipt and Resume.
+    pub(crate) fn ask_again_for_changes(&mut self) -> bool {
+        let Phase::Result(op) = &self.phase else {
+            return false;
+        };
+        let WorktreeIntent::Remove {
+            force: false,
+            delete_branch,
+            ..
+        } = &op.plan.intent
+        else {
+            return false;
+        };
+        let refused = matches!(&op.outcome, Some(WorkbenchWorktreeOutcome::Available {
+            attempt, status, ..
+        }) if *attempt == op.attempt && matches!(status.as_ref(), WorktreeOperationStatus::Failed {
+            reason: WorktreeOperationFailure::Git { error: WorktreeGitError::Dirty, .. },
+            progress,
+            ..
+        } if matches!(progress.workspace, WorktreeWorkspaceDisposition::Open { .. })));
+        if !self.visible || !refused || op.plan.sidebar.is_none() {
+            return false;
+        }
+        let decision = Decision::asked_again(delete_branch.is_some());
+        let plan = op.plan.clone();
+        self.redraft_removal(&plan, decision)
+    }
+
+    /// What became of the branch a finished removal was asked to delete, with its name.
+    pub(crate) fn removed_branch(&self) -> Option<(&str, &WorktreeBranchOutcome)> {
+        let op = self.operation()?;
+        let WorktreeIntent::Remove {
+            delete_branch: Some(deletion),
+            ..
+        } = &op.plan.intent
+        else {
+            return None;
+        };
+        let Some(WorkbenchWorktreeOutcome::Available { status, .. }) = op.outcome.as_ref() else {
+            return None;
+        };
+        match status.as_ref() {
+            WorktreeOperationStatus::Removed {
+                branch: Some(outcome),
+                ..
+            } => Some((deletion.branch.as_str(), outcome)),
+            _ => None,
+        }
+    }
+
     /// Close keeps these settled receipts so W, O or the sidebar can reopen their recovery.
     pub(crate) fn retains_removal(&self) -> bool {
         matches!(&self.phase, Phase::Result(op) if op.plan.removal.is_some()
@@ -233,6 +547,40 @@ impl Launcher {
 }
 
 impl<'a> WorktreeView<'a> {
+    /// The removal decision while it asks.
+    pub(crate) fn removal_decision(&self) -> Option<RemovalDecision<'a>> {
+        let Phase::Draft(draft) = &self.launcher.phase else {
+            return None;
+        };
+        if draft.stage() != WorktreeStage::Remove {
+            return None;
+        }
+        let decision = &draft.decision;
+        let offered = decision.offered();
+        Some(RemovalDecision {
+            reading: decision.facts == RemovalFacts::Reading,
+            discarded: decision.discarded(),
+            offered: offered.map(|branch| (branch, decision.deletes_branch())),
+            kept: match &decision.facts {
+                RemovalFacts::Unasked | RemovalFacts::Unavailable => Some(
+                    draft
+                        .removal
+                        .as_ref()
+                        .and_then(|target| target.branch.as_deref()),
+                ),
+                RemovalFacts::Reading => None,
+                RemovalFacts::Known { branch, .. } => offered
+                    .is_none()
+                    .then(|| branch.as_ref().map(|branch| branch.name.as_str())),
+            },
+            focus: decision.focus,
+            refused: decision.refused,
+        })
+    }
+    /// What became of the branch a finished removal was asked to delete, with its name.
+    pub(crate) fn removed_branch(&self) -> Option<(&'a str, &'a WorktreeBranchOutcome)> {
+        self.launcher.removed_branch()
+    }
     fn removal(&self) -> Option<&'a Removal> {
         match &self.launcher.phase {
             Phase::Draft(draft) => draft.removal.as_ref(),

@@ -132,6 +132,7 @@ impl ApplicationRequest {
                     | WorkbenchRequest::CurrentDirectory(_)
                     | WorkbenchRequest::WorktreeQuery(_)
                     | WorkbenchRequest::WorktreeListRead(_)
+                    | WorkbenchRequest::WorktreeRemovalFacts(_)
             )
         )
     }
@@ -221,6 +222,8 @@ impl ApplicationRequest {
             }
             // Each evaluation would read every terminal of the Workspace again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::WorkspaceIdle(_)) => false,
+            // Each evaluation would run Git in the checkout again; it stays one-shot.
+            ApplicationRequestKind::Workbench(WorkbenchRequest::WorktreeRemovalFacts(_)) => false,
             // Each evaluation of a refresh would ask for another lookup; a stream reads `current`.
             ApplicationRequestKind::Workbench(WorkbenchRequest::AgentCatalog(request))
                 if matches!(

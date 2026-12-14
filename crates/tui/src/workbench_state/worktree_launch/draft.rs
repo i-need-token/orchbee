@@ -1,4 +1,5 @@
 //! Bounded Unicode fields and stable-ID Project/checkout choices for one Worktree confirmation.
+use super::removal::{Decision, DecisionKey};
 use super::{
     Discovery, Origin, Phase, Plan, WorktreeMode, WorktreeNotice, WorktreeToken, WorktreeView,
 };
@@ -14,6 +15,8 @@ use orchbee_workbench_protocol::{
 pub enum WorktreeEdit<'a> {
     /// The retained removal's Stop Tracking button, the same as its `x` key.
     Abandon,
+    /// A press on the removal decision's box, which turns it over wherever the keys are.
+    Toggle,
     NextField,
     Append(&'a str),
     Paste(&'a str),
@@ -50,8 +53,13 @@ pub(super) struct Draft {
     fault: bool,
     /// The Agent the new Workspace's first shell runs, for a create the Start Agent picker opened.
     agent: Option<&'static str>,
+    /// A removal's own answers: what it would discard, the branch it deletes, its keys.
+    pub(super) decision: Decision,
 }
 impl Draft {
+    pub(super) fn stage(&self) -> WorktreeStage {
+        self.stage
+    }
     pub(super) fn choose_checkout(&mut self, index: usize) -> bool {
         if self.stage != WorktreeStage::Checkout || !self.complete || self.fault {
             return false;
@@ -95,6 +103,7 @@ impl Draft {
             complete: true,
             fault: false,
             agent: None,
+            decision: Decision::default(),
         }
     }
     /// A create the Start Agent picker opened: the branch starts as `agent/<provider>`, which the
@@ -128,7 +137,15 @@ impl Draft {
     }
     pub(crate) fn edit(&mut self, edit: WorktreeEdit<'_>) -> Result<bool, WorktreeNotice> {
         if self.stage == WorktreeStage::Remove {
-            return Ok(false);
+            let key = match edit {
+                WorktreeEdit::NextField => DecisionKey::Next,
+                WorktreeEdit::Left => DecisionKey::Left,
+                WorktreeEdit::Right => DecisionKey::Right,
+                WorktreeEdit::Append(" ") => DecisionKey::Space,
+                WorktreeEdit::Toggle => DecisionKey::Press,
+                _ => return Ok(false),
+            };
+            return Ok(self.decision.edit(key));
         }
         match edit {
             WorktreeEdit::Completeness(complete) => {
@@ -278,8 +295,9 @@ impl Draft {
             }
             WorktreeMode::Remove => WorktreeIntent::Remove {
                 workspace_id: self.removal.as_ref()?.workspace_id.clone(),
-                force: false,
+                force: self.decision.force(),
                 trust_repository: false,
+                delete_branch: self.decision.branch_deletion(),
             },
         };
         Some(Plan {

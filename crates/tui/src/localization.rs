@@ -105,7 +105,9 @@ pub(crate) use shell::{
     CONFIRMATIONS_KEY_SLOT, MACHINES_KEY_SLOT, SESSIONS_KEY_SLOT, ShellBindings, ShellText,
 };
 pub use worktree_launch::WorktreeNotice;
-pub(crate) use worktree_launch::{WorktreeFieldError, WorktreeMode, WorktreeStage};
+pub(crate) use worktree_launch::{
+    WorktreeDiscarded, WorktreeFieldError, WorktreeMode, WorktreeStage,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Locale {

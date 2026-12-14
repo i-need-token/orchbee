@@ -6,11 +6,12 @@ use std::num::NonZeroU64;
 
 use super::PayloadReader;
 use crate::{
-    OperationId, ProtocolError, WorkerGeneration, WorkerId,
+    GitObjectId, GitReference, OperationId, ProtocolError, WorkerGeneration, WorkerId,
     worktree_job::{
         WorktreeJobAction, WorktreeJobActionKind, WorktreeJobCancelOutcome, WorktreeJobOutcome,
         WorktreeJobPollOutcome, WorktreeJobRequest, WorktreeJobResult, WorktreeJobStage,
-        WorktreeJobStartOutcome, WorktreeLineChanges,
+        WorktreeJobStartOutcome, WorktreeLineChanges, WorktreeRemovalBranch, WorktreeRemovalFacts,
+        WorktreeUncommittedFiles,
     },
 };
 
@@ -21,6 +22,7 @@ const ACTION_POLL: u8 = 2;
 const ACTION_CANCEL: u8 = 3;
 const ACTION_START_STATUS: u8 = 5;
 const ACTION_START_STATUS_WITH_CHANGES: u8 = 6;
+const ACTION_START_REMOVAL_FACTS: u8 = 7;
 
 const START_ACCEPTED: u8 = 1;
 const START_BUSY: u8 = 2;
@@ -43,6 +45,11 @@ const POLL_PHYSICAL_UNKNOWN: u8 = 11;
 const POLL_SOURCE_COMPLETED: u8 = 13;
 const POLL_STATUS_COMPLETED: u8 = 14;
 const POLL_STATUS_WITH_CHANGES_COMPLETED: u8 = 15;
+const POLL_REMOVAL_FACTS_COMPLETED: u8 = 16;
+
+const UNCOMMITTED_COUNTED: u8 = 1;
+const UNCOMMITTED_MANY: u8 = 2;
+const UNCOMMITTED_UNKNOWN: u8 = 3;
 
 const CANCEL_REGISTERED: u8 = 1;
 const CANCEL_ALREADY_TERMINAL: u8 = 2;
@@ -79,6 +86,15 @@ pub(super) fn encode_request(request: &WorktreeJobRequest) -> Vec<u8> {
             bytes.extend_from_slice(&(directory.len() as u16).to_be_bytes());
             bytes.extend_from_slice(directory);
         }
+        WorktreeJobAction::StartRemovalFacts { directory, base } => {
+            bytes.push(ACTION_START_REMOVAL_FACTS);
+            bytes.extend_from_slice(&(directory.len() as u16).to_be_bytes());
+            bytes.extend_from_slice(directory);
+            bytes.push(u8::from(base.is_some()));
+            if let Some(base) = base {
+                write_field(&mut bytes, base.as_str().as_bytes());
+            }
+        }
         WorktreeJobAction::Poll { job_id } => {
             bytes.push(ACTION_POLL);
             bytes.extend_from_slice(&job_id.as_bytes());
@@ -106,6 +122,16 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<WorktreeJobRequest, Protoco
         ACTION_START_STATUS_WITH_CHANGES => {
             let length = usize::from(reader.read_u16()?);
             WorktreeJobAction::start_status_with_changes(reader.read_slice(length)?.to_vec())?
+        }
+        ACTION_START_REMOVAL_FACTS => {
+            let length = usize::from(reader.read_u16()?);
+            let directory = reader.read_slice(length)?.to_vec();
+            let base = match reader.read_u8()? {
+                0 => None,
+                1 => Some(read_reference(&mut reader)?),
+                _ => return Err(ProtocolError::InvalidPayload),
+            };
+            WorktreeJobAction::start_removal_facts(directory, base)?
         }
         ACTION_START => {
             let trust = match reader.read_u8()? {
@@ -204,6 +230,10 @@ fn encode_poll_outcome(bytes: &mut Vec<u8>, outcome: &WorktreeJobPollOutcome) {
                 bytes.extend_from_slice(&changes.removed.to_be_bytes());
             }
         }
+        WorktreeJobPollOutcome::RemovalFactsCompleted(facts) => {
+            bytes.push(POLL_REMOVAL_FACTS_COMPLETED);
+            encode_removal_facts(bytes, facts);
+        }
         WorktreeJobPollOutcome::Completed {
             common_dir,
             listing,
@@ -251,6 +281,76 @@ fn encode_poll_outcome(bytes: &mut Vec<u8>, outcome: &WorktreeJobPollOutcome) {
         WorktreeJobPollOutcome::PhysicalUnknown => bytes.push(POLL_PHYSICAL_UNKNOWN),
         WorktreeJobPollOutcome::RejectedFencing => bytes.push(REJECTED_FENCING),
     }
+}
+
+fn encode_removal_facts(bytes: &mut Vec<u8>, facts: &WorktreeRemovalFacts) {
+    match facts.uncommitted {
+        WorktreeUncommittedFiles::Counted { changed, untracked } => {
+            bytes.push(UNCOMMITTED_COUNTED);
+            bytes.extend_from_slice(&changed.to_be_bytes());
+            bytes.extend_from_slice(&untracked.to_be_bytes());
+        }
+        WorktreeUncommittedFiles::Many => bytes.push(UNCOMMITTED_MANY),
+        WorktreeUncommittedFiles::Unknown => bytes.push(UNCOMMITTED_UNKNOWN),
+    }
+    bytes.push(u8::from(facts.branch.is_some()));
+    if let Some(branch) = &facts.branch {
+        write_field(bytes, branch.name.as_str().as_bytes());
+        write_field(bytes, branch.tip.as_str().as_bytes());
+        bytes.push(u8::from(branch.target.is_some()));
+        if let Some(target) = &branch.target {
+            write_field(bytes, target.as_str().as_bytes());
+        }
+        bytes.push(u8::from(branch.merged));
+        bytes.push(u8::from(branch.unique_commits.is_some()));
+        if let Some(count) = branch.unique_commits {
+            bytes.extend_from_slice(&count.to_be_bytes());
+        }
+        bytes.push(u8::from(branch.deletable));
+    }
+}
+
+fn decode_removal_facts(
+    reader: &mut PayloadReader<'_>,
+) -> Result<WorktreeRemovalFacts, ProtocolError> {
+    let uncommitted = match reader.read_u8()? {
+        UNCOMMITTED_COUNTED => WorktreeUncommittedFiles::Counted {
+            changed: reader.read_u32()?,
+            untracked: reader.read_u32()?,
+        },
+        UNCOMMITTED_MANY => WorktreeUncommittedFiles::Many,
+        UNCOMMITTED_UNKNOWN => WorktreeUncommittedFiles::Unknown,
+        _ => return Err(ProtocolError::InvalidPayload),
+    };
+    let branch = if read_bool(reader)? {
+        let name = read_reference(reader)?;
+        let tip = GitObjectId::new(read_text(reader)?)?;
+        let target = if read_bool(reader)? {
+            Some(read_reference(reader)?)
+        } else {
+            None
+        };
+        let merged = read_bool(reader)?;
+        let unique_commits = if read_bool(reader)? {
+            Some(reader.read_u32()?)
+        } else {
+            None
+        };
+        Some(WorktreeRemovalBranch {
+            name,
+            tip,
+            target,
+            merged,
+            unique_commits,
+            deletable: read_bool(reader)?,
+        })
+    } else {
+        None
+    };
+    Ok(WorktreeRemovalFacts {
+        uncommitted,
+        branch,
+    })
 }
 
 pub(super) fn decode_result(bytes: &[u8]) -> Result<WorktreeJobResult, ProtocolError> {
@@ -318,6 +418,9 @@ fn decode_poll_outcome(
             };
             WorktreeJobPollOutcome::status_with_changes_completed(status, stderr, changes)?
         }
+        POLL_REMOVAL_FACTS_COMPLETED => {
+            WorktreeJobPollOutcome::RemovalFactsCompleted(decode_removal_facts(reader)?)
+        }
         POLL_COMPLETED => {
             let common_dir = read_field(reader)?.to_vec();
             let listing = read_field(reader)?.to_vec();
@@ -368,4 +471,29 @@ fn decode_optional_stage(
 fn read_field<'a>(reader: &mut PayloadReader<'a>) -> Result<&'a [u8], ProtocolError> {
     let length = usize::from(reader.read_u16()?);
     reader.read_slice(length)
+}
+
+fn write_field(bytes: &mut Vec<u8>, value: &[u8]) {
+    bytes.extend_from_slice(
+        &u16::try_from(value.len())
+            .expect("checked field bound")
+            .to_be_bytes(),
+    );
+    bytes.extend_from_slice(value);
+}
+
+fn read_text<'a>(reader: &mut PayloadReader<'a>) -> Result<&'a str, ProtocolError> {
+    std::str::from_utf8(read_field(reader)?).map_err(|_| ProtocolError::InvalidPayload)
+}
+
+fn read_reference(reader: &mut PayloadReader<'_>) -> Result<GitReference, ProtocolError> {
+    GitReference::new(read_text(reader)?)
+}
+
+fn read_bool(reader: &mut PayloadReader<'_>) -> Result<bool, ProtocolError> {
+    match reader.read_u8()? {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(ProtocolError::InvalidPayload),
+    }
 }

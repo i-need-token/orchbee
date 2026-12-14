@@ -5,14 +5,18 @@ use super::{
 };
 use crate::workbench_client::lane_origin::LaneOrigin;
 use crate::workbench_client::worktree_port::{Action, Exchange, Job, Reply, WorktreeLane};
-use crate::workbench_port::ChangeWatch;
+use crate::workbench_port::{ChangeWatch, PendingReply};
 use crate::workbench_state::worktree_launch::addressed::SidebarDiscovery;
-use crate::workbench_state::worktree_launch::{Launcher, Origin, Plan, Preparation};
+use crate::workbench_state::worktree_launch::{Launcher, Origin, Plan, Preparation, RemoveControl};
 pub(crate) use crate::workbench_state::worktree_launch::{
     WorktreeEdit, WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
 };
 use orchbee_client_exchange::time::Instant;
-use orchbee_workbench_protocol::WorkbenchRequestId;
+use orchbee_connection_handshake::WORKTREE_BRANCH_REMOVAL;
+use orchbee_workbench_protocol::{
+    ProtocolVersion, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    WorktreeRemovalFactsOutcome, WorktreeRemovalFactsRequest,
+};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -26,6 +30,22 @@ const OBSERVATION_WINDOW: Duration = Duration::from_secs(120);
 /// re-read with this bounded backoff until it settles or its observation window ends.
 const FIRST_READ_DELAY: Duration = Duration::from_millis(250);
 const MAXIMUM_READ_DELAY: Duration = Duration::from_secs(2);
+/// How long a removal's facts read waits for its reply; the Server reads for up to six seconds.
+const FACTS_REPLY: Duration = Duration::from_secs(8);
+/// Facts that answer this soon after the removal dialog opened still place its keys, as the GUI
+/// holds its dialog this long for them; later facts never move the keys.
+const FACTS_PROMPT: Duration = Duration::from_millis(400);
+/// While a facts read waits, the UI checks for its reply at this pace.
+const FACTS_POLL: Duration = Duration::from_millis(16);
+
+/// The removal draft's read of what it would discard, while it waits for its reply. It goes over
+/// the Workbench port, so a removal confirmed meanwhile never waits for it.
+struct FactsRead {
+    sent: WorktreeRemovalFactsRequest,
+    reply: Box<dyn PendingReply>,
+    at: Instant,
+    deadline: Instant,
+}
 
 /// Current token, field owner and exact remaining UTF-8 budget.
 #[derive(Clone, Copy)]
@@ -47,6 +67,7 @@ pub(super) struct Coordinator {
     /// The last automatic read delay; zero restarts the backoff.
     read_delay: Duration,
     entry: Option<Entry>,
+    facts: Option<FactsRead>,
 }
 impl Coordinator {
     /// A hidden Opened result whose terminal entry has finished.
@@ -54,7 +75,12 @@ impl Coordinator {
         self.entry.is_none() && self.launcher.hidden_opened_result()
     }
 
-    pub(super) fn remove_sidebar(&mut self, origin: Origin, discovery: SidebarDiscovery) -> bool {
+    pub(super) fn remove_sidebar(
+        &mut self,
+        origin: Origin,
+        discovery: SidebarDiscovery,
+        now: Instant,
+    ) -> bool {
         if self.entry.is_some() {
             return false;
         }
@@ -63,8 +89,104 @@ impl Coordinator {
         if !self.launcher.hidden_opened_result() && self.launcher.reopen() {
             return true;
         }
-        self.launcher
-            .open_sidebar(origin, discovery, WorktreeMode::Remove, None)
+        let opened = self
+            .launcher
+            .open_sidebar(origin, discovery, WorktreeMode::Remove, None);
+        // The first frame already shows whether Git is being asked.
+        self.ask_removal_facts(now);
+        opened
+    }
+
+    /// Asks the Session what the removal draft would discard. A Session without
+    /// `worktree-branch-removal` is not asked, and its decision stays as it always was.
+    fn ask_removal_facts(&mut self, now: Instant) {
+        let Some((session_id, workspace_id)) = self.launcher.removal_facts_wanted() else {
+            return;
+        };
+        let read = self
+            .origin
+            .as_ref()
+            .filter(|origin| {
+                origin
+                    .session_capabilities()
+                    .is_some_and(|answer| answer.contains(WORKTREE_BRANCH_REMOVAL))
+            })
+            .and_then(|origin| {
+                let sent = WorktreeRemovalFactsRequest {
+                    protocol_version: ProtocolVersion,
+                    request_id: origin.request_id().ok()?,
+                    session_id,
+                    workspace_id: workspace_id.clone(),
+                };
+                let deadline = now + FACTS_REPLY;
+                let reply = origin
+                    .request(
+                        &WorkbenchRequest::WorktreeRemovalFacts(sent.clone()),
+                        deadline,
+                    )
+                    .ok()?;
+                Some(FactsRead {
+                    sent,
+                    reply,
+                    at: now,
+                    deadline,
+                })
+            });
+        if let Some(read) = read {
+            self.facts = Some(read);
+            self.launcher.reading_removal_facts();
+        } else {
+            self.launcher
+                .settle_removal_facts(&workspace_id, None, true);
+        }
+    }
+
+    /// When the UI next checks the facts read for its reply.
+    pub(super) fn facts_wake(&self, now: Instant) -> Option<Instant> {
+        let read = self.facts.as_ref()?;
+        Some(
+            now.checked_add(FACTS_POLL)
+                .map_or(read.deadline, |at| at.min(read.deadline)),
+        )
+    }
+
+    /// Settles the facts read once it answered or ran out of time, then asks for a removal draft
+    /// still waiting, such as one asked again after Git refused.
+    fn drive_removal_facts(&mut self, now: Instant) -> bool {
+        let answered = self
+            .facts
+            .as_ref()
+            .and_then(|read| match read.reply.poll() {
+                Some(Ok(WorkbenchResponse::WorktreeRemovalFacts(result)))
+                    if result.answers(&read.sent) =>
+                {
+                    Some(match result.outcome {
+                        WorktreeRemovalFactsOutcome::Observed {
+                            uncommitted,
+                            branch,
+                            ..
+                        } => Some((uncommitted, branch)),
+                        WorktreeRemovalFactsOutcome::Failed { .. } => None,
+                    })
+                }
+                Some(_) => Some(None),
+                None => (now >= read.deadline).then_some(None),
+            });
+        let mut changed = false;
+        if let Some(facts) = answered
+            && let Some(read) = self.facts.take()
+        {
+            changed |= self.launcher.settle_removal_facts(
+                &read.sent.workspace_id,
+                facts,
+                now.saturating_duration_since(read.at) <= FACTS_PROMPT,
+            );
+        }
+        if self.launcher.removal_facts_wanted().is_some() {
+            self.ask_removal_facts(now);
+            changed = true;
+        }
+        changed
     }
 
     pub(super) fn open_sidebar(
@@ -156,12 +278,32 @@ impl<'a> WorkbenchClientView<'a> {
             .then_some(launcher.notice())
     }
     /// The worktree notice worth stating; a drawn draft has nothing to report, and a worktree
-    /// that opened or was removed shows itself.
+    /// that opened or was removed shows itself, unless the removal kept a branch it was asked to
+    /// delete or cannot say.
     pub(crate) fn worktree_stated_notice(&self) -> Option<WorktreeNotice> {
         let launcher = self.worktree?;
+        let branch_kept = launcher.removed_branch().is_some_and(|(_, outcome)| {
+            !matches!(
+                outcome,
+                orchbee_workbench_protocol::WorktreeBranchOutcome::Deleted {}
+            )
+        });
         self.worktree_notice()
             .and(launcher.stated_notice())
-            .filter(|notice| !matches!(notice, WorktreeNotice::Opened | WorktreeNotice::Removed))
+            .filter(|notice| match notice {
+                WorktreeNotice::Opened => false,
+                WorktreeNotice::Removed => branch_kept,
+                _ => true,
+            })
+    }
+    /// What became of the branch a finished removal was asked to delete, with its name.
+    pub(crate) fn worktree_removed_branch(
+        &self,
+    ) -> Option<(
+        &'a str,
+        &'a orchbee_workbench_protocol::WorktreeBranchOutcome,
+    )> {
+        self.worktree?.removed_branch()
     }
     pub(crate) fn worktree_failure(
         &self,
@@ -377,6 +519,25 @@ impl WorkbenchClientUi {
             return true;
         }
         self.worktrees.launcher.edit(token, edit)
+    }
+    /// The removal decision's Enter: the action of the control that holds its keys.
+    pub(in crate::workbench_client) fn activate_worktree(&mut self, token: WorktreeToken) {
+        if !self.worktrees.launcher.accepts_input(token) {
+            return;
+        }
+        let focus = self
+            .worktrees
+            .launcher
+            .view()
+            .and_then(|view| view.removal_decision())
+            .map(|decision| decision.focus);
+        match focus {
+            Some(RemoveControl::Cancel) => self.dismiss_worktree(token),
+            Some(RemoveControl::Branch) => {
+                self.worktrees.launcher.edit(token, WorktreeEdit::Toggle);
+            }
+            Some(RemoveControl::Remove) | None => self.submit_worktree(token),
+        }
     }
     pub(in crate::workbench_client) fn dismiss_worktree(&mut self, token: WorktreeToken) {
         if self.worktrees.launcher.token() != Some(token) {
@@ -598,6 +759,8 @@ impl WorkbenchClientUi {
                         Exchange::Read => self.worktrees.launcher.observed(&operation, result),
                     };
                     if applied {
+                        // A refusal for the checkout's changes asks again in the open dialog.
+                        self.worktrees.launcher.ask_again_for_changes();
                         if self.worktrees.launcher.terminal_result()
                             && self
                                 .worktrees
@@ -684,6 +847,7 @@ impl WorkbenchClientUi {
                 self.worktrees.read_at = None;
             }
         }
+        changed |= self.worktrees.drive_removal_facts(self.clock.now());
         changed | self.drive_worktree_entry()
     }
 }

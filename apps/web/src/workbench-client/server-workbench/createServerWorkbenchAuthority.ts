@@ -77,6 +77,11 @@ interface ServerWorkbenchAuthorityOptions {
 	 * answer lists `worktrees-path`.
 	 */
 	readonly worktreesPath?: boolean;
+	/**
+	 * The Session reads what removing a worktree would discard and deletes its branch on request, as
+	 * its handshake answer lists `worktree-branch-removal`.
+	 */
+	readonly worktreeRemovalFacts?: boolean;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** The Session's Agent catalog, which Start Agent reads over this window's connection. */
@@ -380,6 +385,7 @@ export function createServerWorkbenchAuthority({
 	machinePlacement = false,
 	session,
 	terminalStopped,
+	worktreeRemovalFacts = false,
 	worktreesPath = false,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
 	return {
@@ -572,6 +578,9 @@ export function createServerWorkbenchAuthority({
 			listServerPresentations(session.snapshot).find(
 				(presentation) => presentation.binding?.terminalId === terminalId,
 			)?.presentationId ?? null,
-		worktrees: createServerWorktrees(session, worktreesPath),
+		worktrees: createServerWorktrees(session, {
+			placesByRule: worktreesPath,
+			readsRemovalFacts: worktreeRemovalFacts,
+		}),
 	};
 }

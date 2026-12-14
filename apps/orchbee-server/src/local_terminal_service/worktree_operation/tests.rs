@@ -423,6 +423,7 @@ fn dirty_remove_is_rejected_before_workspace_close() {
         workspace_id: fixture.workspace.clone(),
         force: false,
         trust_repository: false,
+        delete_branch: None,
     });
     let start = fixture.finish_job(checkout(true));
     assert!(
@@ -442,6 +443,7 @@ fn failed_git_remove_keeps_workspace_structure_and_resume_uses_repository_root()
         workspace_id: fixture.workspace.clone(),
         force: true,
         trust_repository: false,
+        delete_branch: None,
     });
     fixture.finish_job(checkout(true));
     let failed = Completion::Failed(
@@ -475,12 +477,71 @@ fn failed_git_remove_keeps_workspace_structure_and_resume_uses_repository_root()
     );
     fixture.finish_job(Completion::Removed {
         path: AbsoluteCwd::new("C:/w").unwrap(),
+        branch: None,
     });
     let settled = fixture.settled();
     assert!(
         matches!(&settled, Status::Removed { workspace_id, .. } if *workspace_id == fixture.workspace),
         "{settled:?}"
     );
+}
+
+/// The branch's tip travels to the Worker and the outcome back to the operation, whose resume
+/// reports it again; the event, which a Client without `worktree-branch-removal` also reads,
+/// never names it.
+#[test]
+fn a_removal_hands_its_branch_tip_to_the_worker_and_keeps_the_outcome_out_of_events() {
+    use orchbee_capability_node_protocol::WorktreeBranchDeletionOutcome;
+    use orchbee_workbench_protocol::{
+        SemanticEventData, SemanticEventFilter, SemanticEventKind, SemanticEventMatch,
+        SemanticEventScope, WorktreeBranchDeletion, WorktreeBranchOutcome, WorktreeCommit,
+        WorktreeReference,
+    };
+    let mut fixture = Fixture::new();
+    let journal = fixture.service.event_journal().unwrap();
+    let before = journal.head().unwrap();
+    let tip = "a".repeat(40);
+    fixture.start(WorktreeIntent::Remove {
+        workspace_id: fixture.workspace.clone(),
+        force: false,
+        trust_repository: false,
+        delete_branch: Some(WorktreeBranchDeletion {
+            branch: WorktreeReference::parse("topic").unwrap(),
+            tip: WorktreeCommit::parse(&tip).unwrap(),
+        }),
+    });
+    fixture.finish_job(checkout(false));
+    let remove = fixture.finish_job(Completion::Removed {
+        path: AbsoluteCwd::new("C:/w").unwrap(),
+        branch: Some(WorktreeBranchDeletionOutcome::Moved),
+    });
+    assert!(
+        matches!(&remove.action, WorktreeMutationJobAction::Start(intent)
+        if matches!(intent.mutation(), WorktreeMutation::Remove { delete_branch: Some(deletion), .. }
+            if deletion.branch.as_str() == "topic" && deletion.tip.as_str() == tip))
+    );
+    assert!(matches!(
+        fixture.settled(),
+        Status::Removed {
+            branch: Some(WorktreeBranchOutcome::Moved {}),
+            ..
+        }
+    ));
+    let page = journal
+        .read(
+            &before,
+            &[SemanticEventFilter::Event {
+                event: SemanticEventKind::WorktreeRemoved,
+                scope: SemanticEventScope::All {},
+                condition: SemanticEventMatch::Any {},
+            }],
+            8,
+        )
+        .unwrap();
+    assert!(matches!(page.events.as_slice(), [event]
+        if matches!(&event.data, SemanticEventData::Worktree { result }
+            if matches!(&result.outcome, Outcome::Available { status, .. }
+                if matches!(status.as_ref(), Status::Removed { branch: None, .. })))));
 }
 
 #[test]
@@ -491,6 +552,7 @@ fn failed_remove_can_close_explicitly_without_repeating_git_and_pending_close_is
         workspace_id: fixture.workspace.clone(),
         force: true,
         trust_repository: false,
+        delete_branch: None,
     });
     fixture.finish_job(checkout(false));
     let remove = fixture.receive();
@@ -582,10 +644,12 @@ fn mismatched_removed_path_is_unknown_and_keeps_the_workspace() {
         workspace_id: fixture.workspace.clone(),
         force: true,
         trust_repository: false,
+        delete_branch: None,
     });
     fixture.finish_job(checkout(false));
     fixture.finish_job(Completion::Removed {
         path: AbsoluteCwd::new("C:/other").unwrap(),
+        branch: None,
     });
     assert!(matches!(
         fixture.settled(),

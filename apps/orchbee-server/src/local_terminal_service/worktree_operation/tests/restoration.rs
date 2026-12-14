@@ -159,6 +159,7 @@ fn failed_remove_restores_original_slots_with_fresh_default_shells_and_keeps_par
             workspace_id: fixture.workspace.clone(),
             force: true,
             trust_repository: false,
+            delete_branch: None,
         });
         fixture.finish_job(checkout(false));
         let remove = disposed_before_remove(&mut fixture, 2);
@@ -286,6 +287,7 @@ fn failed_remove_restores_original_slots_with_fresh_default_shells_and_keeps_par
                 &remove,
                 Completion::Removed {
                     path: AbsoluteCwd::new("C:/w").unwrap(),
+                    branch: None,
                 },
             );
             assert!(matches!(fixture.settled(), Status::Removed { .. }));
@@ -310,6 +312,7 @@ fn failed_checkout_verification_preserves_original_git_failure_and_starts_no_she
         workspace_id: fixture.workspace.clone(),
         force: true,
         trust_repository: false,
+        delete_branch: None,
     });
     fixture.finish_job(checkout(false));
     let remove = disposed_before_remove(&mut fixture, 1);
@@ -375,6 +378,7 @@ fn half_removed(fixture: &mut Fixture) {
         workspace_id: fixture.workspace.clone(),
         force: false,
         trust_repository: false,
+        delete_branch: None,
     });
     fixture.finish_job(checkout(false));
     let remove = disposed_before_remove(fixture, 1);
@@ -434,7 +438,7 @@ fn resume_to_remove(fixture: &mut Fixture, expected_attempt: u32) -> WorktreeMut
     assert!(
         matches!(&remove.action, WorktreeMutationJobAction::Start(intent)
             if intent.source().as_str() == "C:/repo"
-                && matches!(intent.mutation(), WorktreeMutation::Remove { path, expected_common_directory, force: false }
+                && matches!(intent.mutation(), WorktreeMutation::Remove { path, expected_common_directory, force: false, delete_branch: None }
                     if path.as_str() == "C:/w" && expected_common_directory.as_str() == "C:/repo/.git"))
     );
     remove
@@ -478,6 +482,7 @@ fn resumed_half_removal_settles_the_unregistered_residue_and_finishes_the_close(
         &remove,
         Completion::Removed {
             path: AbsoluteCwd::new("C:/w").unwrap(),
+            branch: None,
         },
     );
     let status = fixture.settled();

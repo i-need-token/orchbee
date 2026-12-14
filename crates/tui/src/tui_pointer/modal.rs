@@ -669,7 +669,7 @@ impl PointerState {
                 ModalControl::Close => {
                     port.surface_action(SurfaceAction::Setup(SetupAction::Close(token)));
                 }
-                ModalControl::Surface | ModalControl::Abandon => {}
+                ModalControl::Surface | ModalControl::Abandon | ModalControl::Toggle => {}
             },
             Some(ControlTarget::Worktree(token, control)) => match control {
                 ModalControl::NextField => {
@@ -682,6 +682,12 @@ impl PointerState {
                     port.surface_input(SurfaceInput::Worktree {
                         token,
                         edit: crate::workbench_state::worktree_launch::WorktreeEdit::Abandon,
+                    });
+                }
+                ModalControl::Toggle => {
+                    port.surface_input(SurfaceInput::Worktree {
+                        token,
+                        edit: crate::workbench_state::worktree_launch::WorktreeEdit::Toggle,
                     });
                 }
                 ModalControl::Choice(index) => {

@@ -10,6 +10,7 @@ type ServerSessionAction =
 	| 'acknowledge-agent-completion'
 	| 'change-machine'
 	| 'check-for-updates'
+	| 'check-worktree-removals'
 	| 'manage-child-terminals'
 	| 'name-machine-home'
 	| 'place-worktrees-by-rule'
@@ -61,6 +62,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// it is listed; elsewhere this window places it under the folder the Session's configuration
 	// names, if any, and the location line and its setting stay hidden.
 	['worktrees-path', ['place-worktrees-by-rule']],
+	// Close and Remove Worktree… names the uncommitted files the removal would discard and offers to
+	// delete the branch only where it is listed; elsewhere it asks as before and keeps the branch.
+	['worktree-branch-removal', ['check-worktree-removals']],
 ];
 
 /**

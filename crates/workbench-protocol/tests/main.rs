@@ -38,3 +38,4 @@ mod workspace_metadata;
 mod worktree_operation;
 mod worktree_path;
 mod worktree_query;
+mod worktree_removal_facts;

@@ -56,6 +56,7 @@ const REQUEST_FRAME_KINDS: Readonly<
 	'workbench.worktree-list.read': 11,
 	'workbench.worktree.operation': 19,
 	'workbench.worktree.query': 21,
+	'workbench.worktree-removal-facts': 85,
 };
 
 const RESPONSE_FRAME_KINDS: Readonly<
@@ -96,6 +97,7 @@ const RESPONSE_FRAME_KINDS: Readonly<
 	'workbench.worktree-list.result': 12,
 	'workbench.worktree.operation.result': 20,
 	'workbench.worktree.query.result': 22,
+	'workbench.worktree-removal-facts.result': 86,
 };
 
 /** A Client View's frame kind follows what it carries: attention, a layout read, or neither. */

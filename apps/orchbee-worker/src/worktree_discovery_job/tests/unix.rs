@@ -36,6 +36,7 @@ fn commands(probe: &str, list: &str) -> super::super::JobCommands {
         list: Some(sh(list)),
         status: false,
         count: None,
+        removal: None,
         test_hooks: None,
     }
 }
@@ -319,6 +320,7 @@ fn spawn_unavailable_is_distinct_from_other_failures() -> TestResult {
         list: Some(sh("true")),
         status: false,
         count: None,
+        removal: None,
         test_hooks: None,
     };
     assert_eq!(

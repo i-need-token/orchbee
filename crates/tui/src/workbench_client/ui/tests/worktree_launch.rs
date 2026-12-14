@@ -1094,10 +1094,19 @@ fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() 
             status: Box::new(WorktreeOperationStatus::Pending { phase, progress }),
         }
     };
+    // Git's own removal fails once the Workspace is closing, so its close stays held for Resume.
     let replies = vec![
         pending(WorktreeOperationPhase::Closing),
         pending(WorktreeOperationPhase::Removing),
-        removal::failure(1, true),
+        removal_failure(
+            orchbee_workbench_protocol::WorktreeOperationFailure::Git {
+                stage: orchbee_workbench_protocol::WorktreeGitStage::Mutate,
+                error: orchbee_workbench_protocol::WorktreeGitError::GitFailed,
+                status: None,
+                diagnostics: Vec::new(),
+            },
+            true,
+        ),
     ];
     let expected = replies.clone();
     let (launcher, origin, plan) =

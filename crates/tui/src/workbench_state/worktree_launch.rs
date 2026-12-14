@@ -16,6 +16,7 @@ use orchbee_workbench_protocol::{
 pub(crate) use origin::{Origin, Preparation};
 use removal::Recovery;
 pub use removal::Removal;
+pub(crate) use removal::RemoveControl;
 
 pub(crate) use crate::localization::WorktreeMode;
 pub use crate::localization::WorktreeNotice;
@@ -191,6 +192,25 @@ impl Launcher {
         self.notice = WorktreeNotice::Preparing;
         self.presentation = PresentationPhase::Pending;
         self.presentation_notice = None;
+        true
+    }
+    /// Opens the Remove draft again over the plan Git refused, holding the decision it asks.
+    fn redraft_removal(&mut self, plan: &Plan, decision: removal::Decision) -> bool {
+        let mut draft = Draft::new(
+            plan.origin.clone(),
+            plan.source.clone(),
+            plan.discovery.clone(),
+            WorktreeMode::Remove,
+        );
+        draft.removal.clone_from(&plan.removal);
+        draft.sidebar.clone_from(&plan.sidebar);
+        draft.decision = decision;
+        let Some(token) = self.advance_token() else {
+            return false;
+        };
+        draft.token = token;
+        self.phase = Phase::Draft(Box::new(draft));
+        self.notice = WorktreeNotice::Preparing;
         true
     }
     /// The painted token and exact row authorize one Open, without arming a
@@ -384,6 +404,9 @@ impl Launcher {
             return false;
         }
         let choice_stage = matches!(&self.phase, Phase::Draft(draft) if draft.is_checkout());
+        let remove_stage =
+            matches!(&self.phase, Phase::Draft(draft) if draft.stage() == WorktreeStage::Remove);
+        // Moving the keys must be drawn before Enter acts on where they went.
         let revokes_input_frame = matches!(
             &edit,
             WorktreeEdit::NextField
@@ -394,7 +417,8 @@ impl Launcher {
             && matches!(
                 &edit,
                 WorktreeEdit::Left | WorktreeEdit::Right | WorktreeEdit::Home | WorktreeEdit::End
-            );
+            )
+            || remove_stage && matches!(&edit, WorktreeEdit::Left | WorktreeEdit::Right);
         if matches!(edit, WorktreeEdit::Completeness(false)) {
             self.shown = None;
         }
@@ -675,7 +699,9 @@ impl Launcher {
                                 WorktreeNotice::SourceChanged
                             };
                         }
-                        WorktreeOperationStatus::Removed { path, workspace_id } => {
+                        WorktreeOperationStatus::Removed {
+                            path, workspace_id, ..
+                        } => {
                             terminal = true;
                             op.focus_allowed = false;
                             // Git reports the checkout in its own spelling, which can differ from

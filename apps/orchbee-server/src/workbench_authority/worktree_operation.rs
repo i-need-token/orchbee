@@ -33,6 +33,9 @@ pub struct WorktreeOperationPlan {
     pub progress: WorktreeProgress,
     /// Known Git deletion survives a later canonical publication failure.
     pub removal_complete: bool,
+    /// What became of the branch the completed removal was asked to delete, which a resume
+    /// reports again.
+    pub removed_branch: Option<orchbee_workbench_protocol::WorktreeBranchOutcome>,
 }
 struct Record {
     plan: WorktreeOperationPlan,
@@ -176,6 +179,7 @@ impl WorkbenchAuthority {
                     phase,
                     progress: progress.clone(),
                     removal_complete: false,
+                    removed_branch: None,
                 };
                 let record = Record {
                     plan,
@@ -418,6 +422,14 @@ impl WorkbenchAuthority {
             _ => None,
         };
         if let Some((kind, workspace)) = event {
+            // An event never names the branch outcome, which a Client without
+            // `worktree-branch-removal` would refuse; the operation's own result carries it.
+            let mut result = result;
+            if let WorkbenchWorktreeOutcome::Available { status, .. } = &mut result.outcome
+                && let WorktreeOperationStatus::Removed { branch, .. } = status.as_mut()
+            {
+                *branch = None;
+            }
             self.event_journal().publish(
                 self.snapshot().revision,
                 workspace,
@@ -509,6 +521,7 @@ impl WorkbenchAuthority {
     pub fn complete_worktree_removal(
         &mut self,
         plan: &mut WorktreeOperationPlan,
+        branch: Option<orchbee_workbench_protocol::WorktreeBranchOutcome>,
         now: Instant,
     ) -> bool {
         let Some(record) = self.worktrees.records.get_mut(&plan.operation_id) else {
@@ -527,8 +540,10 @@ impl WorkbenchAuthority {
             return false;
         }
         record.plan.removal_complete = true;
+        record.plan.removed_branch.clone_from(&branch);
         let released = record.close_hold.take();
         plan.removal_complete = true;
+        plan.removed_branch = branch;
         if let Some(close) = released {
             self.release_worktree_close(&close, now);
         }

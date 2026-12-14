@@ -152,6 +152,10 @@ import {
 	type WorkbenchWorktreeFormModel,
 } from './useWorkbenchWorktreeForm';
 import {
+	useWorkbenchWorktreeRemoval,
+	type WorkbenchWorktreeRemovalModel,
+} from './useWorkbenchWorktreeRemoval';
+import {
 	useWorkbenchAuthorityNotice,
 	type WorkbenchAuthorityNoticeView,
 } from './useWorkbenchAuthorityNotice';
@@ -249,6 +253,8 @@ export interface WorkbenchView {
 	readonly startAgent: (input: WorkbenchAgentStartInput) => void;
 	/** Present while the New Worktree form is open. */
 	readonly worktreeForm: WorkbenchWorktreeFormModel | undefined;
+	/** Present while the question before a Worktree removal is open. */
+	readonly worktreeRemoval: WorkbenchWorktreeRemovalModel | undefined;
 	/** Opens Settings at the Worktree location, from the New Worktree form. */
 	readonly openWorktreeLocationSetting: (() => void) | undefined;
 	readonly authority: WorkbenchAuthorityNoticeView['authority'];
@@ -775,6 +781,7 @@ export function useWorkbench({
 		if (tabListOpen) focusRegion({ kind: 'direct', region: 'tab-strip' });
 	}, [focusRegion, tabListOpen]);
 	const worktreeForm = useWorkbenchWorktreeForm({ projectWorkspaceRuntime });
+	const worktreeRemoval = useWorkbenchWorktreeRemoval({ projectWorkspaceRuntime });
 	const worktreeLabel = useMemoizedFn((ordinal: number) =>
 		intl.formatMessage(workbenchMessages.worktreeDefaultLabel, { ordinal }),
 	);
@@ -953,6 +960,7 @@ export function useWorkbench({
 		projectWorkspaceState,
 		reportActionOutcome: authorityNotice.reportActionOutcome,
 		requestWorktreeForm: worktreeForm.request,
+		requestWorktreeRemoval: worktreeRemoval.request,
 		runtime: actionRuntime,
 		searchFilters,
 		tabStripOrientation,
@@ -1553,6 +1561,7 @@ export function useWorkbench({
 		reportSessionSwitcherFailure: authorityNotice.reportSessionSwitcherFailure,
 		startAgent,
 		worktreeForm: worktreeForm.form,
+		worktreeRemoval: worktreeRemoval.removal,
 		openWorktreeLocationSetting:
 			onSettingOpen === undefined ? undefined : openWorktreeLocationSetting,
 		authority: authorityNotice.authority,

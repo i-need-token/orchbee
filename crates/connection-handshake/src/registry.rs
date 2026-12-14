@@ -102,6 +102,13 @@ pub const WORKSPACE_IDLE: &str = "workspace-idle";
 /// sends the sealed `worktreesDirectory` instead, where a Client joins a configured folder itself.
 pub const WORKTREES_PATH: &str = "worktrees-path";
 
+/// The `client-server` capability before a Client may send `workbench.worktree-removal-facts`,
+/// which reads what removing a Workspace's checkout would discard, and a removal's
+/// `deleteBranch`, which also deletes its branch; the Server then answers a removal that deleted
+/// its branch with the branch outcome. A Client whose Server lacks it removes the checkout alone
+/// and keeps the branch.
+pub const WORKTREE_BRANCH_REMOVAL: &str = "worktree-branch-removal";
+
 /// The `client-server` capability before a Server's `workbench.workspace-git` answer adds
 /// `changes`, the lines a Workspace's uncommitted changes add and remove. A Client without it
 /// reads the answer without them, as its own release did.
@@ -410,6 +417,7 @@ impl ConnectionKind {
                 UPDATE_PHASES,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
+                WORKTREE_BRANCH_REMOVAL,
                 WORKTREES_PATH,
             ],
             Self::WorkerHost => &[
@@ -476,6 +484,7 @@ impl ConnectionKind {
                 UPDATE_PHASES,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
+                WORKTREE_BRANCH_REMOVAL,
                 WORKTREES_PATH,
             ]),
             Self::WorkerHost => capability_set(&[

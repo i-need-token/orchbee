@@ -551,6 +551,18 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.removeDescription':
 		'Orchbee closes “{workspace}”{terminals, plural, =0 {} one { and its terminal} other { and its # terminals}}, then deletes the checkout at {path}.{kept, select, true { The branch {branch} is kept.} other {}}',
 	'workbench.worktrees.removeConfirm': 'Remove',
+	'workbench.worktrees.removeAnyway': 'Remove Anyway',
+	'workbench.worktrees.removeReading': 'Checking the checkout and its branch…',
+	'workbench.worktrees.removeUncommitted':
+		'{kind, select, changed {The checkout has {changed, plural, one {# changed file} other {# changed files}}, which will be lost.} untracked {The checkout has {untracked, plural, one {# untracked file} other {# untracked files}}, which will be lost.} both {The checkout has {changed, plural, one {# changed file} other {# changed files}} and {untracked, plural, one {# untracked file} other {# untracked files}}, which will be lost.} many {The checkout has many uncommitted files, which will be lost.} other {The checkout has uncommitted changes, which will be lost.}}',
+	'workbench.worktrees.removeDeleteBranch': 'Also delete branch {branch}',
+	'workbench.worktrees.removeBranchState':
+		"{state, select, merged {Merged into {target}.} unique {{count, plural, one {# commit isn't} other {# commits aren't}} in {target} and will be lost if the branch is deleted.} unique-untargeted {{count, plural, one {# commit is} other {# commits are}} only on this branch and will be lost if it is deleted.} held {Not merged into {target}, but its commits are also on other branches or tags.} held-untargeted {Its commits are also on other branches or tags.} unknown {Not merged into {target}. Its commits may be lost if it is deleted.} other {Its commits may be lost if it is deleted.}}",
+	'workbench.worktrees.branchMoved':
+		'Worktree removed. Branch {branch} changed after you confirmed, so it was kept.',
+	'workbench.worktrees.branchFailed': "Worktree removed, but Git couldn't delete branch {branch}.",
+	'workbench.worktrees.branchUnknown':
+		'Worktree removed. Not sure branch {branch} was deleted; check it.',
 	'workbench.workspaces.creating': 'Creating workspace…',
 	'workbench.workspaces.closing': 'Closing workspace…',
 	'workbench.workspaces.updating': 'Updating workspace…',

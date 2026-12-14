@@ -27,6 +27,7 @@ mod window_title;
 mod workspace_git;
 mod workspace_idle;
 mod workspace_metadata;
+mod worktree_removal_facts;
 use crate::time::Instant;
 use std::{fmt, io};
 
@@ -87,6 +88,7 @@ pub use workspace_git::WorkspaceGitError;
 pub use workspace_group_close::GroupCloseExchangeError;
 pub use workspace_idle::WorkspaceIdleReadError;
 pub use worktree_operation::WorktreeExchangeError;
+pub use worktree_removal_facts::WorktreeRemovalFactsReadError;
 
 impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_snapshot_read_before(

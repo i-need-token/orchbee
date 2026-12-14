@@ -496,6 +496,10 @@ async function run(
 		machineHome: serverSessionServes(bootstrap.negotiatedCapabilities, 'name-machine-home'),
 		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),
+		worktreeRemovalFacts: serverSessionServes(
+			bootstrap.negotiatedCapabilities,
+			'check-worktree-removals',
+		),
 		applicationLocaleSource: applicationLocaleController,
 		connection,
 		defaultDirectory: bootstrap.defaultDirectory,

@@ -156,6 +156,7 @@ function reportingWorktrees(
 	return {
 		discover: (workspaceId, panel, directory) => worktrees.discover(workspaceId, panel, directory),
 		locate: (workspaceId, panel, directory) => worktrees.locate(workspaceId, panel, directory),
+		removalFacts: (workspaceId) => worktrees.removalFacts(workspaceId),
 		run: async (command) => {
 			const progress = workbenchWorktreeProgressNotice(command);
 			setNotice(progress);

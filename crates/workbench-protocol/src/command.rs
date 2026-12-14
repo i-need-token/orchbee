@@ -226,10 +226,17 @@ pub use workspace_metadata::{
 pub use worktree_operation::{
     MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES, MAXIMUM_WORKTREE_OPERATION_ATTEMPTS,
     WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeRequest,
-    WorkbenchWorktreeResult, WorktreeAdmissionFailure, WorktreeCheckoutFacts, WorktreeGitEffect,
+    WorkbenchWorktreeResult, WorktreeAdmissionFailure, WorktreeBranchDeletion,
+    WorktreeBranchOutcome, WorktreeCheckoutFacts, WorktreeCommit, WorktreeGitEffect,
     WorktreeGitError, WorktreeGitStage, WorktreeIntent, WorktreeOperationFailure,
     WorktreeOperationPhase, WorktreeOperationStatus, WorktreeProgress, WorktreeReference,
     WorktreeSelector, WorktreeShellRestoration, WorktreeSource, WorktreeWorkspaceDisposition,
+};
+mod worktree_removal_facts;
+pub use worktree_removal_facts::{
+    MAXIMUM_ENCODED_WORKTREE_REMOVAL_FACTS_RESULT_BYTES, WorktreeRemovalBranch,
+    WorktreeRemovalFactsFailure, WorktreeRemovalFactsOutcome, WorktreeRemovalFactsRequest,
+    WorktreeRemovalFactsResult, WorktreeUncommittedFiles,
 };
 
 mod publication;
@@ -1224,6 +1231,8 @@ pub enum WorkbenchRequest {
     WorkspaceMetadata(WorkspaceMetadataRequest),
     #[serde(rename = "workbench.workspace-git")]
     WorkspaceGit(WorkspaceGitRequest),
+    #[serde(rename = "workbench.worktree-removal-facts")]
+    WorktreeRemovalFacts(WorktreeRemovalFactsRequest),
     #[serde(rename = "workbench.current-directory")]
     CurrentDirectory(CurrentDirectoryRequest),
     #[serde(rename = "workbench.agent-catalog")]
@@ -1681,6 +1690,8 @@ pub enum WorkbenchResponse {
     WorkspaceMetadata(WorkspaceMetadataResult),
     #[serde(rename = "workbench.workspace-git.result")]
     WorkspaceGit(WorkspaceGitResult),
+    #[serde(rename = "workbench.worktree-removal-facts.result")]
+    WorktreeRemovalFacts(WorktreeRemovalFactsResult),
     #[serde(rename = "workbench.current-directory.result")]
     CurrentDirectory(CurrentDirectoryResult),
     #[serde(rename = "workbench.agent-catalog.result")]
@@ -2062,6 +2073,10 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
         }
         WorkbenchResponse::WorkspaceGit(result) => {
             enforce_encoded_limit(encoded, MAXIMUM_WORKSPACE_GIT_BYTES)?;
+            result.validate()
+        }
+        WorkbenchResponse::WorktreeRemovalFacts(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_WORKTREE_REMOVAL_FACTS_RESULT_BYTES)?;
             result.validate()
         }
         WorkbenchResponse::CurrentDirectory(_) => {

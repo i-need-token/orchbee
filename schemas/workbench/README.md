@@ -1087,6 +1087,26 @@ and changed nothing; or `denied`. The [shared corpus](v1/workbench-machine-relea
 covers Rust, TypeScript and structural schema validation. The
 [Server](../../apps/orchbee-server/README.md#remote-node-loss) owns the release.
 
+## Worktree removal facts
+
+[`workbench-worktree-removal-facts.schema.json`](v1/workbench-worktree-removal-facts.schema.json)
+owns `workbench.worktree-removal-facts` and its `.result`, OBWP kinds 85/86: what removing one
+Workspace's linked checkout would discard, without changing or fetching anything. The request names
+the Session and the Workspace. An outcome is `observed`, with the Workbench revision, the
+checkout's `uncommitted` files (`counted` changed and untracked, `many`, or `unknown`) and, unless
+the checkout is detached, its `branch`: name, tip, nullable `target`, `merged`, nullable
+`uniqueCommits` and `deletable`; or `failed` with `denied`, `unavailable`, `not-found`,
+`source-changed` or `timeout`. A Client sends the read, and a Remove intent's `deleteBranch`, only
+to a Server whose `client-server` answer lists the
+[`worktree-branch-removal` capability](../connection/README.md#generation-registry);
+[`workbench-worktree.schema.json`](v1/workbench-worktree.schema.json) owns `deleteBranch` and the
+`removed` status's `branch` outcome. The
+[shared corpus](v1/workbench-worktree-removal-facts-conformance-v1.json) and the
+[branch removal corpus](v1/workbench-worktree-branch-removal-conformance-v1.json) cover Rust,
+TypeScript and structural schema validation; the request keeps the 16 KiB intent cap and the result
+an 8 KiB bound. The [Server](../../apps/orchbee-server/README.md#retained-worktree-continuation)
+owns the read and the deletion.
+
 ## Agent integration jobs
 
 [`workbench-agent-integration.schema.json`](v1/workbench-agent-integration.schema.json) owns

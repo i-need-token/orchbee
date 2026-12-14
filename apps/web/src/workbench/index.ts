@@ -78,6 +78,7 @@ export type {
 	WorkbenchWorktreeFailureCause,
 	WorkbenchWorktreeOutcome,
 	WorkbenchWorktreeRemoval,
+	WorkbenchWorktreeRemovalFacts,
 	WorkbenchWorktreeStoppedRemoval,
 	WorkbenchWorktrees,
 } from './types/workbench-worktrees';

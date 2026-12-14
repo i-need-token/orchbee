@@ -46,7 +46,7 @@ pub mod workbench {
         WorkbenchWorkspaceCloseReadError, WorkbenchWorkspaceCloseRequest,
         WorkbenchWorkspaceCloseResumeSubmission, WorkbenchWorkspaceCloseSubmission,
         WorkspaceGitError, WorkspaceIdleReadError, WorktreeExchangeError, WorktreeListReadError,
-        WorktreeListReadFailure,
+        WorktreeListReadFailure, WorktreeRemovalFactsReadError,
     };
 
     pub mod agent_integration {

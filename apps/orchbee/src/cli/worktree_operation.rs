@@ -10,10 +10,11 @@ use crate::{
 };
 use orchbee_workbench_protocol::{
     SessionId, WorkbenchRequestId, WorkbenchTerminalOutcome, WorkbenchWorktreeOutcome,
-    WorkbenchWorktreeResult, WorktreeOperationStatus,
+    WorkbenchWorktreeResult, WorktreeBranchOutcome, WorktreeOperationStatus,
 };
 use serde_json::json;
 
+mod branch_removal;
 mod configured_path;
 mod focus;
 mod post_open;
@@ -111,8 +112,17 @@ impl Answer {
                         Some(WorkbenchTerminalOutcome::Unavailable { .. }) => 4,
                         Some(WorkbenchTerminalOutcome::Failed { .. }) => 3,
                     },
-                    WorktreeOperationStatus::Pending { .. }
-                    | WorktreeOperationStatus::Removed { .. } => 0,
+                    WorktreeOperationStatus::Pending { .. } => 0,
+                    // A branch the removal could not delete as asked is classified like an
+                    // opened Workspace's terminal: Git or the moved branch declined, or no one
+                    // can say.
+                    WorktreeOperationStatus::Removed { branch, .. } => match branch {
+                        None | Some(WorktreeBranchOutcome::Deleted {}) => 0,
+                        Some(
+                            WorktreeBranchOutcome::Moved {} | WorktreeBranchOutcome::Failed { .. },
+                        ) => 3,
+                        Some(WorktreeBranchOutcome::Unknown {}) => 8,
+                    },
                     WorktreeOperationStatus::Failed {
                         reason, progress, ..
                     } => {

@@ -9,6 +9,7 @@ fn removed(attempt: u32, target: &str) -> WorkbenchWorktreeOutcome {
         status: Box::new(WorktreeOperationStatus::Removed {
             path: path(target),
             workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap(),
+            branch: None,
         }),
     }
 }
@@ -99,7 +100,7 @@ fn removal_waits_for_exact_confirmation_draw_and_never_uses_create_or_open_auto_
         .confirm(token, request(90), &origin, Locale::EnUs)
         .unwrap();
     assert!(
-        matches!(&plan.intent, WorktreeIntent::Remove { workspace_id, force: false, trust_repository: false }
+        matches!(&plan.intent, WorktreeIntent::Remove { workspace_id, force: false, trust_repository: false, delete_branch: None }
         if workspace_id.as_str() == format!("{:032x}", 80))
     );
     assert!(plan.project.is_none());
@@ -341,4 +342,97 @@ fn abandon_and_stale_discard_release_only_settled_retained_receipts() {
     assert!(launcher.forget_stale_removal(&absent));
     assert!(launcher.operation().is_none());
     assert!(!launcher.reopen());
+}
+
+#[test]
+fn a_removal_forces_or_deletes_its_branch_only_as_far_as_its_decision_showed() {
+    use orchbee_workbench_protocol::{
+        WorktreeCommit, WorktreeReference, WorktreeRemovalBranch, WorktreeUncommittedFiles,
+    };
+    let workspace = WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap();
+    let tip = WorktreeCommit::parse(&"a".repeat(40)).unwrap();
+    let branch = |merged: bool| WorktreeRemovalBranch {
+        name: WorktreeReference::parse("feature").unwrap(),
+        tip: tip.clone(),
+        target: Some(WorktreeReference::parse("main").unwrap()),
+        merged,
+        unique_commits: Some(if merged { 0 } else { 3 }),
+        deletable: true,
+    };
+    let clean = WorktreeUncommittedFiles::Counted {
+        changed: 0,
+        untracked: 0,
+    };
+    let confirmed = |launcher: &mut Launcher, origin: &Origin, n| {
+        let token = launcher.token().unwrap();
+        launcher.draw(Some(token));
+        let plan = launcher
+            .confirm(token, request(n), origin, Locale::EnUs)
+            .unwrap();
+        let WorktreeIntent::Remove {
+            force,
+            delete_branch,
+            ..
+        } = &plan.intent
+        else {
+            panic!("a removal decision plans a removal")
+        };
+        let deleted = delete_branch.as_ref().map(|deletion| deletion.tip.clone());
+        (*force, deleted, plan)
+    };
+
+    // A Session that says nothing keeps the old decision: no override and the branch stays.
+    let (mut launcher, origin, _) = fixture();
+    assert!(launcher.settle_removal_facts(&workspace, None, true));
+    assert!(launcher.removal_facts_wanted().is_none());
+    assert!(!confirmed(&mut launcher, &origin, 90).0);
+
+    // Named changes override Git's refusal; a merged branch is ticked at the tip Git named; and
+    // the keys start on Cancel.
+    let (mut launcher, origin, _) = fixture();
+    assert!(launcher.reading_removal_facts());
+    let changed = WorktreeUncommittedFiles::Counted {
+        changed: 2,
+        untracked: 1,
+    };
+    assert!(launcher.settle_removal_facts(&workspace, Some((changed, Some(branch(true)))), true));
+    let view = launcher.view().unwrap();
+    assert_eq!(
+        view.removal_decision().unwrap().focus,
+        RemoveControl::Cancel
+    );
+    let (force, deleted, _) = confirmed(&mut launcher, &origin, 91);
+    assert!(force);
+    assert_eq!(deleted, Some(tip.clone()));
+
+    // An unmerged branch stays until its box is ticked; a branch Git won't delete is not offered.
+    let (mut launcher, origin, _) = fixture();
+    assert!(launcher.settle_removal_facts(&workspace, Some((clean, Some(branch(false)))), true));
+    assert_eq!(confirmed(&mut launcher, &origin, 92).1, None);
+    let (mut launcher, origin, _) = fixture();
+    assert!(launcher.settle_removal_facts(&workspace, Some((clean, Some(branch(false)))), true));
+    let token = launcher.token().unwrap();
+    launcher.draw(Some(token));
+    assert!(launcher.edit(token, WorktreeEdit::Toggle));
+    assert_eq!(confirmed(&mut launcher, &origin, 93).1, Some(tip.clone()));
+    let (mut launcher, origin, _) = fixture();
+    let held = WorktreeRemovalBranch {
+        deletable: false,
+        ..branch(true)
+    };
+    assert!(launcher.settle_removal_facts(&workspace, Some((clean, Some(held))), true));
+    let (force, deleted, plan) = confirmed(&mut launcher, &origin, 94);
+    assert_eq!((force, deleted), (false, None));
+
+    // Git refused the checkout's changes before closing anything: the open dialog asks again and
+    // its Remove Anyway overrides the refusal, with the keys on Cancel.
+    assert!(launcher.start_settled(&plan.operation_id, Ok(failure(1, true))));
+    assert!(launcher.ask_again_for_changes());
+    assert!(launcher.removal_facts_wanted().is_some());
+    assert!(launcher.settle_removal_facts(&workspace, Some((clean, None)), true));
+    let decision = launcher.view().unwrap().removal_decision().unwrap();
+    assert!(decision.refused);
+    assert_eq!(decision.focus, RemoveControl::Cancel);
+    let (force, deleted, _) = confirmed(&mut launcher, &origin, 95);
+    assert_eq!((force, deleted), (true, None));
 }

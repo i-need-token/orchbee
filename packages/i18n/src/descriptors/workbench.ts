@@ -2072,6 +2072,51 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeConfirm'],
 		description: 'Destructive confirmation button that removes the Worktree.',
 	},
+	worktreeRemoveAnyway: {
+		id: 'workbench.worktrees.removeAnyway',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeAnyway'],
+		description:
+			'Destructive confirmation button that removes the Worktree with its uncommitted changes after Git refused to.',
+	},
+	worktreeRemoveReading: {
+		id: 'workbench.worktrees.removeReading',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeReading'],
+		description:
+			'Pending line in the removal confirmation while Git reads the uncommitted files and the branch.',
+	},
+	worktreeRemoveUncommitted: {
+		id: 'workbench.worktrees.removeUncommitted',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeUncommitted'],
+		description:
+			'Warning in the removal confirmation naming the uncommitted files the removal deletes: changed and untracked counts, many past what Git counts, or some when Git did not count them.',
+	},
+	worktreeRemoveDeleteBranch: {
+		id: 'workbench.worktrees.removeDeleteBranch',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeDeleteBranch'],
+		description: 'Checkbox label in the removal confirmation that also deletes the local branch.',
+	},
+	worktreeRemoveBranchState: {
+		id: 'workbench.worktrees.removeBranchState',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeBranchState'],
+		description:
+			'Hint under the delete-branch checkbox: merged into the target branch, or how many commits only this branch has and that deleting it loses.',
+	},
+	worktreeBranchMoved: {
+		id: 'workbench.worktrees.branchMoved',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.branchMoved'],
+		description:
+			'Status line after a removal kept the branch it was asked to delete because the branch moved.',
+	},
+	worktreeBranchFailed: {
+		id: 'workbench.worktrees.branchFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.branchFailed'],
+		description: 'Status line after a removal whose branch Git did not delete.',
+	},
+	worktreeBranchUnknown: {
+		id: 'workbench.worktrees.branchUnknown',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.branchUnknown'],
+		description: 'Status line after a removal when whether its branch was deleted is unknown.',
+	},
 	workspaceCreating: {
 		id: 'workbench.workspaces.creating',
 		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.creating'],

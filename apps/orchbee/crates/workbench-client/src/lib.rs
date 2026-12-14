@@ -220,7 +220,7 @@ pub mod application {
             WorkbenchWorkspaceCloseNotSubmitted, WorkbenchWorkspaceClosePrecommit,
             WorkbenchWorkspaceCloseReadError, WorkbenchWorkspaceCloseRequest,
             WorkbenchWorkspaceCloseResumeSubmission, WorkbenchWorkspaceCloseSubmission,
-            WorktreeListReadError, WorktreeListReadFailure,
+            WorktreeListReadError, WorktreeListReadFailure, WorktreeRemovalFactsReadError,
         };
         pub use crate::local_client::{
             LocalClient, LocalClientConnectError, LocalClientOrigin, LocalOperationClock,

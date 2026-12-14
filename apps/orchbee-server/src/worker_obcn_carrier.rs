@@ -2778,7 +2778,8 @@ fn validate_response(
                 // request's own operation identity.
                 WorktreeJobAction::Start { .. }
                 | WorktreeJobAction::StartStatus { .. }
-                | WorktreeJobAction::StartStatusWithChanges { .. } => expected.operation_id,
+                | WorktreeJobAction::StartStatusWithChanges { .. }
+                | WorktreeJobAction::StartRemovalFacts { .. } => expected.operation_id,
                 WorktreeJobAction::Poll { job_id } | WorktreeJobAction::Cancel { job_id } => {
                     *job_id
                 }

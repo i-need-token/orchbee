@@ -152,7 +152,7 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationDecline { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. } => self.policy.manage_navigation,
             },
-            WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) => self.policy.read,
+            WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) | WorkbenchRequest::WorktreeRemovalFacts(_) => self.policy.read,
             WorkbenchRequest::WorkspaceMetadata(request) => match request.action {
                 orchbee_workbench_protocol::WorkspaceMetadataAction::Read { .. } => self.policy.read,
                 orchbee_workbench_protocol::WorkspaceMetadataAction::Report { .. } => self.policy.manage_navigation,
@@ -319,6 +319,11 @@ impl WorkbenchService {
             WorkbenchRequest::WorkspaceIdle(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::WorkspaceIdle(
                     self.terminals.read_workspace_idle(request.clone()),
+                ));
+            }
+            WorkbenchRequest::WorktreeRemovalFacts(request) => {
+                return WorkbenchExecution::Response(WorkbenchResponse::WorktreeRemovalFacts(
+                    self.terminals.execute_worktree_removal_facts(request.clone()),
                 ));
             }
             WorkbenchRequest::WorkspaceMetadata(request) => {
@@ -772,6 +777,21 @@ fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> WorkbenchRe
                 },
             })
         }
+        WorkbenchRequest::WorktreeRemovalFacts(request) => WorkbenchResponse::WorktreeRemovalFacts(
+            orchbee_workbench_protocol::WorktreeRemovalFactsResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.request_id,
+                session_id: request.session_id,
+                workspace_id: request.workspace_id,
+                outcome: orchbee_workbench_protocol::WorktreeRemovalFactsOutcome::Failed {
+                    reason: if denied {
+                        orchbee_workbench_protocol::WorktreeRemovalFactsFailure::Denied
+                    } else {
+                        orchbee_workbench_protocol::WorktreeRemovalFactsFailure::Unavailable
+                    },
+                },
+            },
+        ),
         WorkbenchRequest::CurrentDirectory(request) => WorkbenchResponse::CurrentDirectory(
             orchbee_workbench_protocol::CurrentDirectoryResult {
                 protocol_version: ProtocolVersion,
@@ -1559,6 +1579,8 @@ pub(crate) struct Naming {
     pub(crate) agent_provider_doubao: bool,
     /// `worktrees-path`: the configuration snapshot's Worktree location rule.
     pub(crate) worktrees_path: bool,
+    /// `worktree-branch-removal`: what became of the branch a Worktree removal deleted.
+    pub(crate) worktree_branch_removal: bool,
 }
 
 /// Whether a Client decodes the Agent provider whose canonical id is `id`: one of
@@ -1698,6 +1720,20 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
         {
             crate::client_view_registry::without_client_kinds(&mut result.outcome);
             WorkbenchExecution::Response(WorkbenchResponse::ClientView(result))
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(mut result))
+            if !named.worktree_branch_removal =>
+        {
+            if let orchbee_workbench_protocol::WorkbenchWorktreeOutcome::Available {
+                status, ..
+            } = &mut result.outcome
+                && let orchbee_workbench_protocol::WorktreeOperationStatus::Removed {
+                    branch, ..
+                } = status.as_mut()
+            {
+                *branch = None;
+            }
+            WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(mut result))
             if !named.workspace_git_changes =>

@@ -71,6 +71,18 @@ pub(crate) fn execute(
             };
             (job_id, WorktreeJobOutcome::Start(outcome))
         }
+        WorktreeJobAction::StartRemovalFacts { directory, base } => {
+            let job_id = JobId(request.operation_id.as_bytes());
+            let outcome = if fenced {
+                WorktreeJobStartOutcome::RejectedFencing
+            } else {
+                match directory_path(&directory) {
+                    Some(path) => map_start(slot.start_removal_facts(job_id, path, base)),
+                    None => WorktreeJobStartOutcome::InvalidDirectory,
+                }
+            };
+            (job_id, WorktreeJobOutcome::Start(outcome))
+        }
         WorktreeJobAction::Poll { job_id } => {
             let job_id = JobId(job_id.as_bytes());
             let outcome = if fenced {
@@ -153,6 +165,9 @@ fn map_job(outcome: JobOutcome) -> WorktreeJobPollOutcome {
             }),
         )
         .unwrap_or(WorktreeJobPollOutcome::TooLarge { stage: None }),
+        JobOutcome::RemovalFactsCompleted(facts) => {
+            WorktreeJobPollOutcome::RemovalFactsCompleted(facts)
+        }
         JobOutcome::SourceCompleted {
             common_dir,
             source_checkout,

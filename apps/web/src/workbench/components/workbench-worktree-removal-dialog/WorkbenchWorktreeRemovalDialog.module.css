@@ -1,0 +1,72 @@
+.content {
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.header {
+	padding-inline-end: var(--ob-ref-space-6);
+}
+
+.title {
+	font: var(--ob-sys-typography-heading-xs);
+}
+
+.description {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.line {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+.line[data-tone='warning'] {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.branch {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+}
+
+.checkbox {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-control-sm);
+	overflow-wrap: anywhere;
+}
+
+/* The hint lines up with the label, past the box and its gap. */
+.hint {
+	padding-inline-start: calc(var(--ob-ref-space-4) + var(--ob-ref-space-2));
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+}
+
+.hint[data-tone='warning'] {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.reading {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.footer :global([data-slot='alert-dialog-action']),
+.footer :global([data-slot='alert-dialog-cancel']) {
+	font: var(--ob-sys-typography-control-sm);
+}
+
+.shortcut {
+	color: currentColor;
+	background: transparent;
+	font: var(--ob-sys-typography-label-xs);
+	opacity: var(--ob-sys-opacity-muted);
+}

@@ -11,6 +11,39 @@ use orchbee_workbench_protocol::{
 };
 
 #[test]
+fn branch_removal_corpus_keeps_rust_and_typescript_semantics_aligned() {
+    let corpus: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-worktree-branch-removal-conformance-v1.json"
+    ))
+    .unwrap();
+    for (group, expected) in [("valid", true), ("invalid", false)] {
+        for case in corpus[group].as_array().unwrap() {
+            let bytes = serde_json::to_vec(&case["document"]).unwrap();
+            let accepted = match case["direction"].as_str().unwrap() {
+                "request" => parse_workbench_request(&bytes).is_ok(),
+                "response" => parse_workbench_response(&bytes).is_ok(),
+                _ => panic!("corpus direction"),
+            };
+            assert_eq!(accepted, expected, "{}", case["name"]);
+        }
+    }
+    // Git's retained diagnostics are bounded at 2048 bytes.
+    let removed = |length: usize| {
+        let mut case = corpus["valid"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|case| case["name"] == "removed-branch-failed")
+            .unwrap()["document"]
+            .clone();
+        case["outcome"]["status"]["branch"]["diagnostics"] = vec![0; length].into();
+        parse_workbench_response(&serde_json::to_vec(&case).unwrap()).is_ok()
+    };
+    assert!(removed(2048));
+    assert!(!removed(2049));
+}
+
+#[test]
 fn shared_worktree_corpus_keeps_rust_and_typescript_semantics_aligned() {
     let corpus: serde_json::Value = serde_json::from_str(include_str!(
         "../../../schemas/workbench/v1/workbench-worktree-conformance-v1.json"
@@ -164,6 +197,7 @@ fn request_variants_preserve_identity_intent_and_strict_frame_direction() {
             workspace_id,
             force: true,
             trust_repository: false,
+            delete_branch: None,
         },
     ] {
         actions.push(Action::Start {

@@ -42,7 +42,8 @@ fn held_publication_preserves_zero_and_multi_terminal_layout_and_fences_stale_at
                         intent: WorktreeIntent::Remove {
                             workspace_id: workspace.clone(),
                             force: true,
-                            trust_repository: false
+                            trust_repository: false,
+                            delete_branch: None
                         }
                     }
                 ),
@@ -134,9 +135,9 @@ fn held_publication_preserves_zero_and_multi_terminal_layout_and_fences_stale_at
             // Release happens after the original budget expired; publication then
             // runs under a budget restarted by the release itself.
             let released = now + Duration::from_secs(40);
-            assert!(!authority.complete_worktree_removal(&mut stale, released));
+            assert!(!authority.complete_worktree_removal(&mut stale, None, released));
             if !explicit_close {
-                assert!(authority.complete_worktree_removal(&mut plan, released));
+                assert!(authority.complete_worktree_removal(&mut plan, None, released));
             }
             assert!(authority.publish_worktree_operation(
                 &plan,
@@ -184,7 +185,7 @@ fn held_publication_preserves_zero_and_multi_terminal_layout_and_fences_stale_at
                 assert!(resumed.removal_complete);
                 assert_eq!(resumed.phase, Phase::Removing);
                 assert!(!authority.hold_worktree_close(&resumed, &close.request_id));
-                assert!(!authority.complete_worktree_removal(&mut plan, released));
+                assert!(!authority.complete_worktree_removal(&mut plan, None, released));
             }
             let publishing = released + Duration::from_secs(1);
             assert_eq!(
@@ -230,7 +231,8 @@ fn recovery_rebind_preserves_slots_and_cancels_only_the_owned_quiescent_close() 
                     intent: WorktreeIntent::Remove {
                         workspace_id: workspace.workspace_id.clone(),
                         force: true,
-                        trust_repository: false
+                        trust_repository: false,
+                        delete_branch: None
                     }
                 }
             ),

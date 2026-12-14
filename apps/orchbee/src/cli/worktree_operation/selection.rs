@@ -53,7 +53,8 @@ pub(super) fn intent_from_source(
             geometry: command.geometry,
             trust_repository: command.trust_repository,
         },
-        WorktreeStartKind::Remove { force } => WorktreeIntent::Remove {
+        // The workflow names the branch to delete once it has read which one the checkout has.
+        WorktreeStartKind::Remove { force, .. } => WorktreeIntent::Remove {
             workspace_id: match source {
                 WorktreeSource::Workspace { workspace_id } => workspace_id,
                 WorktreeSource::WorkspaceDirectory { .. } | WorktreeSource::Directory { .. } => {
@@ -62,6 +63,7 @@ pub(super) fn intent_from_source(
             },
             force: *force,
             trust_repository: command.trust_repository,
+            delete_branch: None,
         },
     };
     Ok((project, intent))

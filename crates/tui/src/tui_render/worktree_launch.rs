@@ -1,5 +1,9 @@
 //! Draw the complete Worktree decision before arming its input token.
-use super::controls::{self, ActionKind, KeyHint};
+use super::controls::{
+    self, ActionKind, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
+    InteractionState, KeyHint, NavigationState, OperationState, PointerPresentation,
+    RowContentBand, RowFocusCue, RowTracks, paint_row_interaction,
+};
 use super::modal::{
     Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, FieldTone, ModalAction,
     NAME_FIELD_WIDTH, dialog_layout, field_value_area, modal_key_label, paint_dialog, paint_field,
@@ -10,12 +14,13 @@ use crate::action_projection::ActionTone;
 use crate::client_view::{Binding, KeyCode, Modifiers};
 use crate::terminal_text::{sanitize_terminal_text, truncate_display_middle};
 use crate::tui_hit_map::{
-    HitLayer, HitMapBuilder, HitTarget, InteractionAvailability, ModalControl,
+    HitLayer, HitMapBuilder, HitTarget, InteractionAvailability, ModalControl, ProjectedPointer,
 };
 use crate::tui_theme::Role;
 use crate::workbench_state::worktree_launch::{
-    WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
+    RemoveControl, WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
 };
+use orchbee_workbench_protocol::WorktreeBranchOutcome;
 use std::borrow::Cow;
 
 pub(super) fn render(
@@ -259,6 +264,9 @@ fn render_task(
 ) -> (Rect, ModalPresentation<WorktreeToken>) {
     let stage = view.stage();
     let removal = view.removal_target();
+    let asking = view.removal_decision();
+    // The row of the box that also deletes the branch, painted over once the dialog is laid out.
+    let mut branch_box = None;
     let decision = matches!(
         stage,
         WorktreeStage::Remove | WorktreeStage::ResumeRemove | WorktreeStage::AbandonRemove
@@ -281,11 +289,63 @@ fn render_task(
             rows.push(DialogRow::Prose(
                 locale.worktree_remove_scope(terminals).into(),
             ));
-            rows.push(DialogRow::Prose(
-                locale
-                    .worktree_remove_branch(branch.map(sanitize_terminal_text).as_deref())
-                    .into(),
-            ));
+            // The decision says the branch stays unless its box asks about deleting it.
+            if let Some(kept) = asking.as_ref().map_or(Some(branch), |asking| asking.kept) {
+                rows.push(DialogRow::Prose(
+                    locale
+                        .worktree_remove_branch(kept.map(sanitize_terminal_text).as_deref())
+                        .into(),
+                ));
+            }
+            if let Some(asking) = &asking {
+                if let Some(discarded) = asking.discarded {
+                    rows.push(DialogRow::Whole {
+                        text: locale.worktree_remove_uncommitted(discarded).into(),
+                        role: Role::StatusWarning,
+                        widen: false,
+                    });
+                }
+                if let Some((branch, _)) = asking.offered {
+                    rows.push(DialogRow::Blank);
+                    branch_box = Some(rows.len());
+                    rows.push(DialogRow::Item(
+                        format!(
+                            "[ ] {}",
+                            locale.worktree_remove_delete_branch(&sanitize_terminal_text(
+                                branch.name.as_str()
+                            ))
+                        )
+                        .into(),
+                        Role::TextPrimary,
+                    ));
+                    rows.push(DialogRow::Whole {
+                        text: locale
+                            .worktree_remove_branch_state(
+                                branch.merged,
+                                branch
+                                    .target
+                                    .as_ref()
+                                    .map(|target| sanitize_terminal_text(target.as_str()))
+                                    .as_deref(),
+                                branch.unique_commits,
+                            )
+                            .into(),
+                        // A branch whose work is elsewhere loses nothing.
+                        role: if branch.merged {
+                            Role::TextSecondary
+                        } else {
+                            Role::StatusWarning
+                        },
+                        widen: false,
+                    });
+                }
+                if asking.reading {
+                    rows.push(DialogRow::Status(
+                        locale.worktree_remove_reading().into(),
+                        Role::StatusPending,
+                    ));
+                }
+            }
         }
         (WorktreeStage::AbandonRemove, _) => {
             rows.push(DialogRow::Prose(
@@ -295,16 +355,35 @@ fn render_task(
         _ => {}
     }
     if let Some(notice) = view.stated_notice().filter(|_| !decision) {
-        let text = match view.removal_failure() {
+        let removed_branch = view
+            .removed_branch()
+            .filter(|_| notice == WorktreeNotice::Removed);
+        let text: Cow<'_, str> = match view.removal_failure() {
             Some(
                 orchbee_workbench_protocol::WorktreeOperationFailure::LaunchRequestTooLarge {},
-            ) if notice == WorktreeNotice::Failed => locale.launch_request_too_large(),
+            ) if notice == WorktreeNotice::Failed => locale.launch_request_too_large().into(),
             Some(reason) if removal.is_some() && notice == WorktreeNotice::Failed => {
-                locale.worktree_remove_failure(reason)
+                locale.worktree_remove_failure(reason).into()
             }
-            _ => locale.worktree_stage_notice(notice, stage),
+            _ if removed_branch.is_some() => locale
+                .worktree_removed(
+                    removed_branch
+                        .map(|(branch, outcome)| (sanitize_terminal_text(branch), outcome))
+                        .as_ref()
+                        .map(|(branch, outcome)| (branch.as_ref(), *outcome)),
+                )
+                .into(),
+            _ => locale.worktree_stage_notice(notice, stage).into(),
         };
-        rows.push(DialogRow::Status(text.into(), notice_role(notice)));
+        // A branch the removal could not delete as asked is the part that did not go as planned.
+        let role = if removed_branch
+            .is_some_and(|(_, outcome)| !matches!(outcome, WorktreeBranchOutcome::Deleted {}))
+        {
+            Role::StatusWarning
+        } else {
+            notice_role(notice)
+        };
+        rows.push(DialogRow::Status(text, role));
     }
     if let Some(progress) = view.removal_progress().filter(|_| !decision) {
         if view.held_close().is_some() {
@@ -327,26 +406,38 @@ fn render_task(
     let escape = modal_key_label(theme, &Binding::new(KeyCode::Esc, Modifiers::NONE));
     let enter = modal_key_label(theme, &Binding::new(KeyCode::Enter, Modifiers::NONE));
     let abandon_key = modal_key_label(theme, &Binding::new(KeyCode::Char('x'), Modifiers::NONE));
+    // The removal decision's keys rest where it placed them; Remove carries Enter only while it
+    // holds them.
+    let focus = asking
+        .as_ref()
+        .map_or(RemoveControl::Remove, |asking| asking.focus);
     let cancel = ModalAction::new(
         locale.worktree_cancel_label(stage),
         ActionKind::Secondary,
         true,
     )
-    .with_shortcut(&escape);
+    .with_shortcut(&escape)
+    .focused(asking.is_some() && focus == RemoveControl::Cancel);
     let mut actions = vec![cancel];
     let mut controls = vec![ModalControl::Cancel];
     match stage {
         WorktreeStage::Remove | WorktreeStage::ResumeRemove => {
-            actions.push(
-                ModalAction::new(
-                    locale.worktree_remove_submit(stage),
-                    ActionKind::Primary,
-                    true,
-                )
-                .with_shortcut(&enter)
-                .with_tone(ActionTone::Destructive)
-                .focused(true),
-            );
+            let remove = ModalAction::new(
+                if asking.as_ref().is_some_and(|asking| asking.refused) {
+                    locale.worktree_remove_anyway()
+                } else {
+                    locale.worktree_remove_submit(stage)
+                },
+                ActionKind::Primary,
+                true,
+            )
+            .with_tone(ActionTone::Destructive)
+            .focused(focus == RemoveControl::Remove);
+            actions.push(if focus == RemoveControl::Remove {
+                remove.with_shortcut(&enter)
+            } else {
+                remove
+            });
             controls.push(ModalControl::Submit);
         }
         // Stop Tracking forgets only this Client's receipt, so it is not destructive.
@@ -439,7 +530,103 @@ fn render_task(
         theme,
         hits,
     );
+    if let (Some(index), Some(asking)) = (branch_box, &asking)
+        && let Some((branch, ticked)) = asking.offered
+        && let Some(area) = layout.row(index)
+        && let Some(cursor) = paint_branch_box(
+            frame,
+            view,
+            area,
+            &locale.worktree_remove_delete_branch(&sanitize_terminal_text(branch.name.as_str())),
+            ticked,
+            focus == RemoveControl::Branch,
+            theme,
+            hits,
+        )
+    {
+        frame.set_cursor_position(cursor);
+    }
     (layout.area, ModalPresentation::Presented(view.token()))
+}
+
+/// Paints the removal decision's box over its row `area` as a boolean control whose target is its
+/// marker and whole label; the marker's cell while it holds the keys, where the cursor goes.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one paint step of the dialog's own row, beside its layout"
+)]
+fn paint_branch_box(
+    frame: &mut Frame<'_>,
+    view: &WorktreeView<'_>,
+    area: Rect,
+    label: &str,
+    ticked: bool,
+    focused: bool,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) -> Option<(u16, u16)> {
+    let room = usize::from(area.width.checked_sub(4)?);
+    if area.height == 0 || room == 0 {
+        return None;
+    }
+    let label = truncate_display(label, room, theme.glyphs.ellipsis);
+    let width = u16::try_from(display_width(&label).checked_add(4)?).ok()?;
+    let rect = Rect::new(area.x, area.y, width.min(area.width), 1);
+    let target = worktree_target(view, ModalControl::Toggle);
+    let availability = InteractionAvailability::Enabled;
+    let pointer = match hits.projected_modal_pointer(HitLayer::Overlay, rect, &target, availability)
+    {
+        ProjectedPointer::Rest => PointerPresentation::Rest,
+        ProjectedPointer::Hovered => PointerPresentation::Hovered,
+        ProjectedPointer::Pressed => PointerPresentation::Pressed,
+    };
+    frame.buffer_mut().set_string(
+        rect.x,
+        rect.y,
+        format!("[ ] {label}"),
+        theme.style(Role::TextPrimary),
+    );
+    let tracks = RowTracks::new(
+        RowFocusCue::EnclosingFrame,
+        Rect::new(rect.x + 4, rect.y, rect.width.saturating_sub(4), 1),
+    )
+    .with_primary_role(Role::TextPrimary)
+    .with_checked(Rect::new(rect.x + 1, rect.y, 1, 1), "x");
+    let bands = [
+        RowContentBand::semantic(Rect::new(rect.x, rect.y, 1, 1), Role::TextSecondary),
+        RowContentBand::semantic(Rect::new(rect.x + 2, rect.y, 2, 1), Role::TextSecondary),
+    ];
+    let state = InteractionState::new(
+        if focused {
+            FocusState::Focused
+        } else {
+            FocusState::Unfocused
+        },
+        pointer,
+        NavigationState::None,
+        CurrentState::NotCurrent,
+        if ticked {
+            CheckedState::Checked
+        } else {
+            CheckedState::Unchecked
+        },
+        Availability::Enabled,
+        OperationState::Idle,
+    );
+    let painted = paint_row_interaction(
+        frame,
+        rect,
+        tracks,
+        &bands,
+        ControlSurface::Overlay,
+        state,
+        theme,
+    )?;
+    if painted != rect {
+        return None;
+    }
+    hits.record_modal_control(HitLayer::Overlay, rect, target, availability);
+    focused.then_some((rect.x + 1, rect.y))
 }
 
 struct CheckoutPicker<'a> {

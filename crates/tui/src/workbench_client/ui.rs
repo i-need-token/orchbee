@@ -1929,6 +1929,7 @@ impl WorkbenchClientUi {
             .chain(self.machine_release.wake())
             .chain(self.held_intent_wake())
             .chain(self.find_wake())
+            .chain(self.worktrees.facts_wake(self.clock.now()))
             .chain(self.image_pastes.wake(self.clock.now()))
             .min()
             .map(|at| at.saturating_duration_since(self.clock.now()))

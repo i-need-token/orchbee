@@ -506,6 +506,20 @@ the [shared corpus](../../schemas/workbench/v1/workbench-workspace-idle-conforma
 [schema](../../schemas/workbench/v1/workbench-workspace-idle.schema.json) with the independent Rust
 binding. The [Server](../../apps/orchbee-server/docs/terminal-tab-close.md#workspace-idle-check) owns the evidence.
 
+## Worktree removal facts
+
+`workbench-worktree-removal-facts-contract.ts` joins the main request/response unions with
+`workbench.worktree-removal-facts`, which names the Session and the Workspace, and its `observed`
+and `failed` outcomes. `observed` carries the checkout's uncommitted files (`counted`, `many` or
+`unknown`) and, unless the checkout is detached, its branch with tip, nullable target, `merged`,
+nullable `uniqueCommits` and `deletable`; a branch is never `merged` without a target. The
+Worktree binding's Remove intent takes the optional `deleteBranch` it leads to, and `removed` the
+optional `branch` outcome. It consumes the
+[shared corpus](../../schemas/workbench/v1/workbench-worktree-removal-facts-conformance-v1.json) and
+[schema](../../schemas/workbench/v1/workbench-worktree-removal-facts.schema.json) with the
+independent Rust binding. The [Server](../../apps/orchbee-server/README.md#retained-worktree-continuation)
+owns the read.
+
 ## Agent integration jobs
 
 `workbench-agent-integration-contract.ts` joins the main request/response unions with the job

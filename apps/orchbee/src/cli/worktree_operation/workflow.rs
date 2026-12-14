@@ -17,6 +17,7 @@ use crate::{
 };
 use orchbee_workbench_protocol::{
     SessionId, WorkbenchRequestId, WorkbenchWorktreeAction, WorkbenchWorktreeRequest,
+    WorktreeIntent,
 };
 use std::{
     thread,
@@ -135,8 +136,29 @@ fn observe(
     let mut selected = None;
     let action = match command {
         WorktreeCommand::Start(start) => {
-            let (project_id, intent) = if matches!(start.kind, WorktreeStartKind::Remove { .. }) {
-                super::selection::intent(start, &snapshot, std::env::current_dir)?
+            let (project_id, intent) = if let WorktreeStartKind::Remove {
+                force,
+                delete_branch,
+            } = start.kind
+            {
+                let (project_id, mut intent) =
+                    super::selection::intent(start, &snapshot, std::env::current_dir)?;
+                if delete_branch
+                    && let WorktreeIntent::Remove {
+                        workspace_id,
+                        delete_branch,
+                        ..
+                    } = &mut intent
+                {
+                    *delete_branch = Some(super::branch_removal::deletion(
+                        &mut client,
+                        &snapshot,
+                        workspace_id,
+                        force,
+                        (deadline, signals),
+                    )?);
+                }
+                (project_id, intent)
             } else {
                 let prepared = crate::cli::worktree_source::workflow::prepare(
                     crate::cli::worktree_source::workflow::Request {

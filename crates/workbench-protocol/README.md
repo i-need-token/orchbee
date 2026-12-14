@@ -500,6 +500,28 @@ result with its request. The [schema and shared corpus](../../schemas/workbench/
 cover both Rust and TypeScript; the [Server](../../apps/orchbee-server/README.md#remote-node-loss)
 owns the release.
 
+## Worktree removal facts
+
+`WorktreeRemovalFactsRequest`/`WorktreeRemovalFactsResult` add `workbench.worktree-removal-facts`
+and its `.result`, OBWP kinds 85/86. The request names the Session and the Workspace whose linked
+checkout a removal would delete. A `WorktreeRemovalFactsOutcome` is `Observed`, with the Workbench
+revision, the checkout's `WorktreeUncommittedFiles` (`Counted` changed and untracked files, `Many`
+past one read, or `Unknown`) and, unless the checkout is detached, its `WorktreeRemovalBranch`:
+name, tip, the nullable `target` it is compared with, `merged`, the nullable `uniqueCommits` and
+`deletable`; or `Failed` with a `WorktreeRemovalFactsFailure` of `denied`, `unavailable`,
+`not-found`, `source-changed` or `timeout`. `WorktreeRemovalFactsResult::validate` refuses a branch
+reported merged without a target, `answers` correlates the result with its request, and
+`MAXIMUM_ENCODED_WORKTREE_REMOVAL_FACTS_RESULT_BYTES` bounds it. The read changes no Workbench state.
+
+A Remove intent may carry `deleteBranch`, a `WorktreeBranchDeletion` naming the local branch and the
+tip the read named; a Client sends it only to a Session whose answer lists
+`worktree-branch-removal`. A `Removed` status then carries `branch`, a `WorktreeBranchOutcome` of
+`Deleted`, `Moved` (kept because it named another commit), `Failed` with Git's bounded diagnostics,
+or `Unknown`; without `deleteBranch` both fields are absent and the bytes are unchanged. The
+[schema and shared corpus](../../schemas/workbench/README.md#worktree-removal-facts) cover both Rust
+and TypeScript; the [Server](../../apps/orchbee-server/README.md#retained-worktree-continuation)
+owns the read and the deletion.
+
 ## Plugin overlay observation and Client return identity
 
 Read-only `PanelObserve` carries exact `PluginPaneInfo`; `PanelObserved` echoes it with a nonzero canonical revision and a boolean settlement fact. Correlation includes selector, context/Tab/Panel/Presentation and binding. It grants no lifecycle mutation. Private Client `Overlay` control carries the created bound member, exact nullable return member and previous zoom. Validation rejects self-return identities; Applied requires the requested focused member, zoom and multiple leaves. Required nullability and semantic failures share the Rust/TypeScript corpus. [Windows plugins](../../apps/orchbee/docs/windows-plugins.md#overlay-lifecycle-model) owns runtime records, observation cleanup and canonical Close. These extensions require the matched native cohort and add no Desktop command.

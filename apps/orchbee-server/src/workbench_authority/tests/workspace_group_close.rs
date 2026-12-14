@@ -101,6 +101,7 @@ impl Fixture {
         let plan = WorktreeOperationPlan {
             operation_id: id(40),
             removal_complete: false,
+            removed_branch: None,
             project_id: None,
             intent: WorktreeIntent::Create {
                 source: WorktreeSource::Workspace {

@@ -6,6 +6,7 @@ import type {
 	WorkbenchWorktreeFailureCause,
 	WorkbenchWorktreeOutcome,
 	WorkbenchWorktreeRemoval,
+	WorkbenchWorktreeRemovalFacts,
 	WorkbenchWorktrees,
 	WorkbenchWorktreeStoppedRemoval,
 } from '../../workbench';
@@ -82,6 +83,8 @@ interface StoppedOperation {
 
 /** The native Clients' discovery deadline, which covers the directory sample and Git's listing. */
 const DISCOVERY_MILLISECONDS = 10_000;
+/** Longer than the Server's own budget for the read, so its answer names why it gave up. */
+const REMOVAL_FACTS_MILLISECONDS = 8_000;
 const CONFIGURATION_MILLISECONDS = 5_000;
 /** The carrier's response budget for a request that starts or resumes an operation. */
 const START_MILLISECONDS = 20_000;
@@ -242,16 +245,27 @@ function failed(cause: WorkbenchWorktreeFailureCause): WorkbenchWorktreeOutcome 
 	return { kind: 'failed', cause, resumable: null };
 }
 
+interface ServerWorktreesOptions {
+	/**
+	 * The Session's handshake answer lists `worktrees-path`, so the Server places a create without a
+	 * path by its `worktrees.path` rule; any other Session's configuration may name a folder this
+	 * window places the create under itself, as that release's Clients did.
+	 */
+	readonly placesByRule?: boolean;
+	/**
+	 * The answer lists `worktree-branch-removal`, so a removal can read what it would discard and
+	 * delete the branch; elsewhere it reads nothing and keeps the branch.
+	 */
+	readonly readsRemovalFacts?: boolean;
+}
+
 /**
  * The Git Worktree port of one Server Session. Discovery and operations use the native Clients'
- * requests and rules, so every Client offers, starts and follows the same operations. With
- * `placesByRule`, as the Session's handshake answer lists `worktrees-path`, the Server places a
- * create without a path by its `worktrees.path` rule; any other Session's configuration may name a
- * folder this window places the create under itself, as that release's Clients did.
+ * requests and rules, so every Client offers, starts and follows the same operations.
  */
 export function createServerWorktrees(
 	session: WorktreeSession,
-	placesByRule = false,
+	{ placesByRule = false, readsRemovalFacts = false }: ServerWorktreesOptions = {},
 ): WorkbenchWorktrees {
 	/** The latest discovery of each source, which its commands act on. */
 	const discoveries = new Map<string, DiscoveryFacts>();
@@ -319,7 +333,10 @@ export function createServerWorktrees(
 				return expectation.kind === 'removed' &&
 					sameDirectorySpelling(expectation.path, status.path) &&
 					expectation.workspaceId === status.workspaceId
-					? { kind: 'removed' }
+					? {
+							kind: 'removed',
+							...(status.branch === undefined ? {} : { branch: status.branch.kind }),
+						}
 					: failed('source-changed');
 			case 'failed': {
 				if (
@@ -337,7 +354,9 @@ export function createServerWorktrees(
 					expectation.kind !== 'removed' ||
 					!status.resumable ||
 					outcome.attempt >= MAXIMUM_OPERATION_ATTEMPTS ||
-					(status.progress.restoration?.unknown ?? 0) !== 0
+					(status.progress.restoration?.unknown ?? 0) !== 0 ||
+					// Refused for changes before anything closed: a new removal asks with them in view.
+					(cause === 'dirty' && status.progress.workspace.kind === 'open')
 				) {
 					return failed(cause);
 				}
@@ -545,12 +564,20 @@ export function createServerWorktrees(
 				) {
 					return failed('source-changed');
 				}
+				// Only a Session that reads removal facts knows the branch field.
+				if (command.deleteBranch !== undefined && !readsRemovalFacts) return failed('unsupported');
 				return start(
 					{
 						kind: 'start',
 						operationId,
 						projectId: null,
-						intent: { kind: 'remove', workspaceId, force: false, trustRepository: false },
+						intent: {
+							kind: 'remove',
+							workspaceId,
+							force: command.force === true,
+							trustRepository: false,
+							...(command.deleteBranch === undefined ? {} : { deleteBranch: command.deleteBranch }),
+						},
 					},
 					{
 						attempt: 1,
@@ -644,6 +671,43 @@ export function createServerWorktrees(
 		return result;
 	}
 
+	async function removalFacts(workspaceId: string): Promise<WorkbenchWorktreeRemovalFacts | null> {
+		if (!readsRemovalFacts) return null;
+		const requestId = createWorkbenchRequestId();
+		const request = readRequest({
+			kind: 'workbench.worktree-removal-facts',
+			protocolVersion: WORKBENCH_PROTOCOL_VERSION,
+			requestId,
+			sessionId: session.snapshot.sessionId,
+			workspaceId,
+		});
+		if (request === null) return null;
+		const answer = await session.ask(request, REMOVAL_FACTS_MILLISECONDS);
+		if (
+			answer.kind !== 'answered' ||
+			answer.response.kind !== 'workbench.worktree-removal-facts.result' ||
+			answer.response.requestId !== requestId ||
+			answer.response.outcome.kind !== 'observed'
+		) {
+			return null;
+		}
+		const { branch, uncommitted } = answer.response.outcome;
+		return {
+			branch:
+				branch === undefined
+					? null
+					: {
+							deletable: branch.deletable,
+							merged: branch.merged,
+							name: branch.name,
+							target: branch.target,
+							tip: branch.tip,
+							uniqueCommits: branch.uniqueCommits,
+						},
+			uncommitted,
+		};
+	}
+
 	return {
 		async discover(
 			workspaceId: string,
@@ -670,6 +734,7 @@ export function createServerWorktrees(
 			const reading = await listCheckouts(workspaceId, panel, directory);
 			return reading.kind === 'discovered' ? reading.facts.repositoryRoot : null;
 		},
+		removalFacts,
 		run,
 	};
 }

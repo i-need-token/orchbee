@@ -13,12 +13,52 @@ interface WorkbenchWorktreeCheckout {
 
 /** The Workspace's own directory, when it is a linked checkout this Workspace may remove. */
 export interface WorkbenchWorktreeRemoval {
-	/** The branch Git keeps, without `refs/heads/`, or null when HEAD is detached. */
+	/** The checked-out branch without `refs/heads/`, or null when HEAD is detached. */
 	readonly branch: string | null;
 	readonly path: string;
 	/** Terminals that close with the Workspace. */
 	readonly terminalCount: number;
 }
+
+/** Files with uncommitted changes in a checkout, as Git counted them within its bounds. */
+type WorkbenchWorktreeUncommitted =
+	| { readonly kind: 'counted'; readonly changed: number; readonly untracked: number }
+	/** More files than Git counts. */
+	| { readonly kind: 'many' }
+	/** Git could not list them in time. */
+	| { readonly kind: 'unknown' };
+
+/** The branch checked out where a removal would delete the checkout. */
+export interface WorkbenchWorktreeRemovalBranch {
+	/** Without `refs/heads/`. */
+	readonly name: string;
+	/** The commit it named when Git read it; a deletion goes ahead only while it still names it. */
+	readonly tip: string;
+	/** What it was compared with, such as `main` or `origin/main`; null when Git found none. */
+	readonly target: string | null;
+	/** Whether the target, or the target's upstream, already holds its work. */
+	readonly merged: boolean;
+	/** Its commits that no other branch or remote branch holds; null when Git could not count. */
+	readonly uniqueCommits: number | null;
+	/**
+	 * Whether it may be deleted with the checkout: no other checkout has it, and it is not what
+	 * other branches merge into.
+	 */
+	readonly deletable: boolean;
+}
+
+/** What removing a Workspace's own checkout would discard, read when the person asks to remove it. */
+export interface WorkbenchWorktreeRemovalFacts {
+	/** Null when HEAD is detached. */
+	readonly branch: WorkbenchWorktreeRemovalBranch | null;
+	readonly uncommitted: WorkbenchWorktreeUncommitted;
+}
+
+/**
+ * What became of the branch a removal was asked to delete. `moved`: it named another commit by then,
+ * so it stayed; `unknown`: whether Git deleted it cannot be told.
+ */
+type WorkbenchWorktreeBranchOutcome = 'deleted' | 'failed' | 'moved' | 'unknown';
 
 /**
  * What Git reported for the repository a Workspace stands in. The authority keeps the latest one for
@@ -115,9 +155,15 @@ export type WorkbenchWorktreeCommand =
 			readonly path: string;
 			readonly workspaceId: string;
 	  }
-	/** Closes the Workspace, then deletes its checkout. The branch stays. */
+	/**
+	 * Closes the Workspace, then deletes its checkout. Git refuses a checkout with uncommitted changes
+	 * unless `force` says the person was shown them, and the branch stays unless `deleteBranch` names
+	 * it with the commit the person was shown.
+	 */
 	| {
+			readonly deleteBranch?: { readonly branch: string; readonly tip: string } | undefined;
 			readonly directory?: string | undefined;
+			readonly force?: boolean | undefined;
 			readonly kind: 'remove';
 			readonly path: string;
 			readonly workspaceId: string;
@@ -130,7 +176,8 @@ export type WorkbenchWorktreeCommand =
 
 export type WorkbenchWorktreeOutcome =
 	| { readonly kind: 'opened'; readonly workspaceId: string }
-	| { readonly kind: 'removed' }
+	/** `branch` is there when the removal was asked to delete the branch. */
+	| { readonly kind: 'removed'; readonly branch?: WorkbenchWorktreeBranchOutcome }
 	| {
 			readonly kind: 'failed';
 			readonly cause: WorkbenchWorktreeFailureCause;
@@ -159,6 +206,11 @@ export interface WorkbenchWorktrees {
 		panel?: WorkbenchPanelTerminal,
 		directory?: string,
 	): Promise<string | null>;
+	/**
+	 * What removing the Workspace's own checkout would discard; null where the Session cannot say,
+	 * where a removal asks without it and keeps the branch.
+	 */
+	removalFacts(workspaceId: string): Promise<WorkbenchWorktreeRemovalFacts | null>;
 	/** Reports the repository Git identifies for a creation or opening, then settles with the operation. */
 	run(
 		command: WorkbenchWorktreeCommand,

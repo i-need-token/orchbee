@@ -165,6 +165,59 @@
 			"pattern": "^(?!-)[^\\u0000-\\u001f\\u007f]+$",
 			"$comment": "Independent bindings additionally enforce the 1024-byte UTF-8 bound."
 		},
+		"commit": {
+			"$comment": "A commit's full object name: 40 lowercase hexadecimal digits for SHA-1, 64 for SHA-256.",
+			"type": "string",
+			"pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+		},
+		"branchDeletion": {
+			"$comment": "The local branch a removal also deletes once its checkout is gone, while it still names tip, the commit the person saw. Sent only to a Server that lists worktree-branch-removal.",
+			"type": "object",
+			"properties": {
+				"branch": {
+					"$ref": "#/$defs/reference"
+				},
+				"tip": {
+					"$ref": "#/$defs/commit"
+				}
+			},
+			"required": ["branch", "tip"],
+			"additionalProperties": false
+		},
+		"branchOutcome": {
+			"$comment": "What became of the branch a removal was asked to delete: deleted; moved, kept because it named another commit than the tip; failed, kept, with Git's bounded raw error output, empty when Git was not asked; unknown, not proven either way.",
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"enum": ["deleted", "moved", "unknown"]
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "failed"
+						},
+						"diagnostics": {
+							"type": "array",
+							"maxItems": 2048,
+							"items": {
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 255
+							}
+						}
+					},
+					"required": ["kind", "diagnostics"],
+					"additionalProperties": false
+				}
+			]
+		},
 		"attempt": {
 			"type": "integer",
 			"minimum": 1,
@@ -364,6 +417,9 @@
 						},
 						"trustRepository": {
 							"type": "boolean"
+						},
+						"deleteBranch": {
+							"$ref": "#/$defs/branchDeletion"
 						}
 					},
 					"required": ["kind", "workspaceId", "force", "trustRepository"],
@@ -898,6 +954,9 @@
 						},
 						"workspaceId": {
 							"$ref": "#/$defs/identity"
+						},
+						"branch": {
+							"$ref": "#/$defs/branchOutcome"
 						}
 					},
 					"required": ["kind", "path", "workspaceId"],

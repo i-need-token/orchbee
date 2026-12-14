@@ -34,6 +34,40 @@ export const WorktreeReferenceSchema = z
 		'Git reference must be bounded UTF-8 without control characters or a leading dash',
 	)
 	.brand<'WorktreeReference'>();
+/** A commit's full object name: 40 lowercase hexadecimal digits for SHA-1, 64 for SHA-256. */
+export const WorktreeCommitSchema = z
+	.string()
+	.regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u)
+	.brand<'WorktreeCommit'>();
+/**
+ * The local branch a removal also deletes once its checkout is gone, while the branch still names
+ * `tip`, the commit the person saw. Sent only to a Server that lists `worktree-branch-removal`.
+ */
+const WorktreeBranchDeletionSchema = z
+	.strictObject({ branch: WorktreeReferenceSchema, tip: WorktreeCommitSchema })
+	.readonly();
+/** Git's bounded raw error output. */
+const diagnosticsSchema = z
+	.array(
+		z
+			.number()
+			.int()
+			.min(0)
+			.max(255)
+			.transform((value) => (value === 0 ? 0 : value)),
+	)
+	.max(2048)
+	.readonly();
+/** What became of the branch a removal was asked to delete; the checkout is removed in every case. */
+const WorktreeBranchOutcomeSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('deleted') }).readonly(),
+	/** The branch named another commit than the requested tip, so it was kept. */
+	z.strictObject({ kind: z.literal('moved') }).readonly(),
+	/** Git did not delete the branch; `diagnostics` is empty when Git was not asked. */
+	z.strictObject({ kind: z.literal('failed'), diagnostics: diagnosticsSchema }).readonly(),
+	/** Whether the branch was deleted could not be proven. */
+	z.strictObject({ kind: z.literal('unknown') }).readonly(),
+]);
 const attemptSchema = z.number().int().min(1).max(WORKBENCH_MAXIMUM_WORKTREE_OPERATION_ATTEMPTS);
 export const WorktreeSourceSchema = z.discriminatedUnion('kind', [
 	z
@@ -79,6 +113,7 @@ const WorktreeIntentSchema = z.discriminatedUnion('kind', [
 			workspaceId: WorkbenchWorkspaceIdSchema,
 			force: z.boolean(),
 			trustRepository: z.boolean(),
+			deleteBranch: WorktreeBranchDeletionSchema.optional(),
 		})
 		.readonly(),
 ]);
@@ -163,17 +198,7 @@ const WorktreeOperationFailureSchema = z.discriminatedUnion('kind', [
 				.max(2_147_483_647)
 				.transform((value) => (value === 0 ? 0 : value))
 				.nullable(),
-			diagnostics: z
-				.array(
-					z
-						.number()
-						.int()
-						.min(0)
-						.max(255)
-						.transform((value) => (value === 0 ? 0 : value)),
-				)
-				.max(2048)
-				.readonly(),
+			diagnostics: diagnosticsSchema,
 		})
 		.refine(
 			(failure) => failure.error === 'git-failed' || failure.status === null,
@@ -271,6 +296,8 @@ const WorktreeOperationStatusSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('removed'),
 			path: WorkbenchDirectoryPathSchema,
 			workspaceId: WorkbenchWorkspaceIdSchema,
+			/** Present only when the removal was asked to delete the branch. */
+			branch: WorktreeBranchOutcomeSchema.optional(),
 		})
 		.readonly(),
 	z

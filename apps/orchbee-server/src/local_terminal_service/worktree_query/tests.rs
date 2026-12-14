@@ -174,7 +174,8 @@ impl Fixture {
         let job_id = match request.action {
             WorktreeJobAction::Start { .. }
             | WorktreeJobAction::StartStatus { .. }
-            | WorktreeJobAction::StartStatusWithChanges { .. } => request.operation_id,
+            | WorktreeJobAction::StartStatusWithChanges { .. }
+            | WorktreeJobAction::StartRemovalFacts { .. } => request.operation_id,
             WorktreeJobAction::Poll { job_id } | WorktreeJobAction::Cancel { job_id } => job_id,
         };
         write_message(

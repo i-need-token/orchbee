@@ -129,8 +129,11 @@ reverse effect. An Alert Dialog contains no ordinary form, progress workflow, or
 acknowledgement. A close confirmation, which asks before closing a Panel, Tab, Tab set, Workspace,
 or Project, and a Worktree removal confirmation, which asks before removing a checkout or resuming
 a stopped removal, give initial focus to their primary action so Enter performs it, as in the TUI.
-Any other Alert Dialog gives initial focus to its least destructive action when accidental
-confirmation would be costly.
+A removal confirmation that would discard uncommitted changes, or opens before it knows whether it
+would, gives it to Cancel instead, and its focus never moves once it is open. A Worktree removal
+confirmation may hold one checkbox that also deletes the checkout's branch, with a line saying what
+that loses; it is the one option an Alert Dialog admits. Any other Alert Dialog gives initial focus
+to its least destructive action when accidental confirmation would be costly.
 
 ## Compact Desktop Dialog shell
 
@@ -284,8 +287,9 @@ close the modal and report progress through the owning nonintrusive activity sur
   can still reach the parent.
 - Place initial focus deliberately: the first unresolved required control for a short form, a static
   heading or introduction when structured content must be read first, the primary action of a close
-  or Worktree removal confirmation, or the least destructive action for any other costly
-  irreversible decision.
+  or Worktree removal confirmation, Cancel in a removal confirmation that would discard uncommitted
+  changes or does not yet know, or the least destructive action for any other costly irreversible
+  decision.
 - Tab and Shift+Tab remain inside a modal. Escape cancels the innermost cancellable task, either
   returning to its preceding stable step or closing the complete surface according to the declared
   task boundary. Full closure restores focus to the invoker or to the logical result created by the

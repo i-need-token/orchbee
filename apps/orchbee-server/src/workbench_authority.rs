@@ -203,6 +203,7 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
             | WorkbenchRequest::WorkspaceMetadata(_)
             | WorkbenchRequest::ClientView(_)
             | WorkbenchRequest::WorkspaceGit(_)
+            | WorkbenchRequest::WorktreeRemovalFacts(_)
             | WorkbenchRequest::CurrentDirectory(_)
             | WorkbenchRequest::AgentCatalog(_)
             | WorkbenchRequest::TerminalRuntime(_)

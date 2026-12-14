@@ -1,0 +1,421 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "remove-and-delete-branch",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": false,
+						"trustRepository": false,
+						"deleteBranch": {
+							"branch": "feature/login",
+							"tip": "0123456789abcdef0123456789abcdef01234567"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "force-remove-and-delete-sha256-branch",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": true,
+						"trustRepository": false,
+						"deleteBranch": {
+							"branch": "topic/一",
+							"tip": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "removed-branch-deleted",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": {
+							"kind": "deleted"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "removed-branch-moved",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": {
+							"kind": "moved"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "removed-branch-failed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": {
+							"kind": "failed",
+							"diagnostics": [101, 114, 114, 255]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "removed-branch-failed-unasked",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": {
+							"kind": "failed",
+							"diagnostics": []
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "removed-branch-unknown",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": {
+							"kind": "unknown"
+						}
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "delete-branch-null",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": false,
+						"trustRepository": false,
+						"deleteBranch": null
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "delete-branch-tip-uppercase",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": false,
+						"trustRepository": false,
+						"deleteBranch": {
+							"branch": "x",
+							"tip": "0123456789ABCDEF0123456789ABCDEF01234567"
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "delete-branch-tip-missing",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": false,
+						"trustRepository": false,
+						"deleteBranch": {
+							"branch": "x"
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "delete-branch-leading-dash",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": false,
+						"trustRepository": false,
+						"deleteBranch": {
+							"branch": "-x",
+							"tip": "0123456789abcdef0123456789abcdef01234567"
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "delete-branch-extra-member",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000005",
+						"force": false,
+						"trustRepository": false,
+						"deleteBranch": {
+							"branch": "feature/login",
+							"tip": "0123456789abcdef0123456789abcdef01234567",
+							"remote": true
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "removed-branch-null",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": null
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "removed-branch-unknown-kind",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": {
+							"kind": "kept"
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "removed-branch-deleted-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": {
+							"kind": "deleted",
+							"diagnostics": []
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "removed-diagnostics-byte",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": {
+							"kind": "failed",
+							"diagnostics": [256]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "removed-diagnostics-missing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:/trees/work",
+						"workspaceId": "00000000000000000000000000000005",
+						"branch": {
+							"kind": "failed"
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}

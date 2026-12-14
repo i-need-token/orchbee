@@ -43,6 +43,19 @@ pub(crate) enum WorktreeFieldError {
     TooLong,
 }
 
+/// The uncommitted files a removal would discard, as its warning names them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum WorktreeDiscarded {
+    Counted {
+        changed: u32,
+        untracked: u32,
+    },
+    /// More files than one read of the checkout holds.
+    Many,
+    /// Git refused the last removal for changes this decision could not count.
+    Uncounted,
+}
+
 /// The current keyboard owner inside the Worktree surface.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum WorktreeStage {

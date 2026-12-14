@@ -23,6 +23,7 @@ use orchbee_client_exchange::{
         WorkbenchWorkspaceCloseReadError, WorkbenchWorkspaceCloseRequest,
         WorkbenchWorkspaceCloseResumeSubmission, WorkbenchWorkspaceCloseSubmission,
         WorkspaceGitError, WorkspaceIdleReadError, WorktreeExchangeError, WorktreeListReadError,
+        WorktreeRemovalFactsReadError,
         client_view::ClientViewExchangeError,
         creation::{CreationRequest, CreationSubmission},
         label_rename::WorkbenchLabelRenameSubmission,
@@ -66,6 +67,7 @@ use orchbee_workbench_protocol::{
     WorkbenchWorktreeQuery, WorkbenchWorktreeQueryResult, WorkbenchWorktreeRequest,
     WorkbenchWorktreeResult, WorkspaceGitRequest, WorkspaceGitResult, WorkspaceIdleRequest,
     WorkspaceIdleResult, WorkspaceMetadataRequest, WorkspaceMetadataResult,
+    WorktreeRemovalFactsRequest, WorktreeRemovalFactsResult,
     exchange::{
         SplitRatioFailure, WorkbenchLabelRenameRequest, WorkbenchSetupRequest,
         WorkbenchTabCreateRequest,
@@ -763,6 +765,18 @@ impl LocalClient {
     ) -> Result<WorkbenchWorktreeResult, WorktreeExchangeError> {
         self.exchanges(wake)
             .submit_worktree_operation(request, deadline)
+    }
+
+    /// Runs `Exchanges::worktree_removal_facts_before` over this client, with `wake` joined to
+    /// every wait.
+    pub fn worktree_removal_facts_before(
+        &mut self,
+        request: WorktreeRemovalFactsRequest,
+        deadline: Instant,
+        wake: Option<LocalIo<'_>>,
+    ) -> Result<WorktreeRemovalFactsResult, WorktreeRemovalFactsReadError> {
+        self.exchanges(wake)
+            .worktree_removal_facts_before(request, deadline)
     }
 
     /// Runs `Exchanges::query_worktrees` over this client, with `wake` joined to every wait.

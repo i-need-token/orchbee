@@ -384,6 +384,9 @@ impl super::CliText {
                     (Locale::ZhCn, Some("worktree")) => {
                         "工作树跟着它的仓库，不能换机器。未应用任何修改。\n".to_owned()
                     }
+                    (_, Some(reason)) if Self::is_branch_removal(failure) => {
+                        self.cli_branch_removal_refusal(reason)
+                    }
                     (Locale::EnUs, Some("main-terminal")) => {
                         "This is its Panel's main terminal, which closes only with its Panel: use orchbee panel close. Nothing was closed.\n"
                             .to_owned()
@@ -814,6 +817,42 @@ impl super::CliText {
     /// A handshake refusal shares the startup copy, which names the older side; a cohort check
     /// that found this installation's files changed says so, since no Session is involved; any
     /// other mismatch concerns this installation.
+    fn is_branch_removal(failure: &Failure) -> bool {
+        failure
+            .details
+            .as_ref()
+            .and_then(|details| details.get("stage"))
+            .and_then(|value| value.as_str())
+            == Some("branch-removal")
+    }
+
+    /// Why `worktree remove --delete-branch` removed nothing.
+    fn cli_branch_removal_refusal(self, reason: &str) -> String {
+        match (self.locale, reason) {
+            (Locale::EnUs, "detached") => {
+                "The checkout has no branch checked out, so there is no branch to delete. Nothing was removed.\n"
+            }
+            (Locale::ZhCn, "detached") => "检出目录没有检出任何分支，没有可删除的分支。未移除任何内容。\n",
+            (Locale::EnUs, "protected") => {
+                "Orchbee keeps this branch: it is the base or default branch, or another checkout has it. Nothing was removed; run the command without --delete-branch.\n"
+            }
+            (Locale::ZhCn, "protected") => {
+                "Orchbee 会保留这个分支：它是基准分支或默认分支，或者另一个检出目录正在使用它。未移除任何内容；请去掉 --delete-branch 再运行。\n"
+            }
+            (Locale::EnUs, "unmerged") => {
+                "The branch has commits that aren't merged and would be lost. Nothing was removed; add --force to delete it anyway.\n"
+            }
+            (Locale::ZhCn, "unmerged") => {
+                "这个分支有尚未合入的提交，删除后无法恢复。未移除任何内容；确定要删除请加上 --force。\n"
+            }
+            (Locale::EnUs, _) => {
+                "The Workspace changed while its branch was read. Nothing was removed; run the command again.\n"
+            }
+            (Locale::ZhCn, _) => "读取分支时工作区发生了变化。未移除任何内容；请重新运行命令。\n",
+        }
+        .to_owned()
+    }
+
     fn cli_incompatible(self, failure: &Failure) -> String {
         use crate::local_activation::{RefusedVersions, StartupFailure};
         let detail = |name: &str| {
@@ -888,6 +927,15 @@ impl super::CliText {
                         "The running Session was started by an earlier Orchbee and cannot choose the machine a Tab or terminal runs on.\n"
                     }
                     Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法选择标签页或终端运行在哪台机器上。\n",
+                }
+                .to_owned();
+            }
+            Some("worktree-branch-removal") => {
+                return match self.locale {
+                    Locale::EnUs => {
+                        "The running Session was started by an earlier Orchbee and cannot delete a worktree's branch. Nothing was removed; run the command without --delete-branch to keep the branch.\n"
+                    }
+                    Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法删除工作树的分支。未移除任何内容；去掉 --delete-branch 再运行即可保留分支。\n",
                 }
                 .to_owned();
             }

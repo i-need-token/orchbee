@@ -985,6 +985,22 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         },
     },
     OptionSpec {
+        spelling: "--delete-branch",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::WorktreeRemove],
+        role: OptionRole::Business,
+        value: None,
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, _, _| {
+            options.delete_branch = true;
+            Ok(())
+        },
+    },
+    OptionSpec {
         spelling: "--takeover",
         values: &[],
         closed_values: false,

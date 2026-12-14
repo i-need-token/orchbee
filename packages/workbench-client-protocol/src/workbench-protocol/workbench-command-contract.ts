@@ -125,6 +125,10 @@ import {
 	WorkbenchWorktreeQueryResultSchema,
 	WORKBENCH_MAXIMUM_ENCODED_WORKTREE_QUERY_RESULT_BYTES,
 } from './workbench-worktree-query-contract';
+import {
+	WorktreeRemovalFactsRequestSchema,
+	WorktreeRemovalFactsResultSchema,
+} from './workbench-worktree-removal-facts-contract';
 import { z } from 'zod';
 import {
 	WorkbenchWorktreeListReadSchema,
@@ -748,6 +752,7 @@ export const WorkbenchRequestSchema = z
 		WorkbenchWorktreeQuerySchema,
 		WorkspaceMetadataRequestSchema,
 		WorkspaceGitRequestSchema,
+		WorktreeRemovalFactsRequestSchema,
 		CurrentDirectoryRequestSchema,
 		AgentCatalogRequestSchema,
 		TerminalRuntimeRequestSchema,
@@ -890,6 +895,7 @@ export const WorkbenchResponseSchema = z
 		WorkbenchWorktreeQueryResultSchema,
 		WorkspaceMetadataResultSchema,
 		WorkspaceGitResultSchema,
+		WorktreeRemovalFactsResultSchema,
 		CurrentDirectoryResultSchema,
 		AgentCatalogResultSchema,
 		TerminalRuntimeResultSchema,

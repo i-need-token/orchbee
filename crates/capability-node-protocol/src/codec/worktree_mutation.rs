@@ -4,8 +4,9 @@
 
 use super::PayloadReader;
 use crate::{
-    AbsoluteCwd, GitReference, OperationId, ProtocolError, WorkerGeneration, WorkerId,
-    WorktreeCheckout, WorktreeCheckoutSelector, WorktreeMutation, WorktreeMutationCancelOutcome,
+    AbsoluteCwd, GitObjectId, GitReference, OperationId, ProtocolError, WorkerGeneration, WorkerId,
+    WorktreeBranchDeletion, WorktreeBranchDeletionOutcome, WorktreeCheckout,
+    WorktreeCheckoutSelector, WorktreeMutation, WorktreeMutationCancelOutcome,
     WorktreeMutationCompletion, WorktreeMutationEffect, WorktreeMutationError,
     WorktreeMutationFailure, WorktreeMutationIntent, WorktreeMutationJobAction,
     WorktreeMutationOutcome, WorktreeMutationPollOutcome, WorktreeMutationRequest,
@@ -47,6 +48,10 @@ fn read_reference(reader: &mut PayloadReader<'_>) -> Result<GitReference, Protoc
     GitReference::new(read_text(reader)?)
 }
 
+fn read_object(reader: &mut PayloadReader<'_>) -> Result<GitObjectId, ProtocolError> {
+    GitObjectId::new(read_text(reader)?)
+}
+
 fn read_bool(reader: &mut PayloadReader<'_>) -> Result<bool, ProtocolError> {
     match reader.read_u8()? {
         0 => Ok(false),
@@ -68,8 +73,16 @@ pub(super) fn encode_request(request: &WorktreeMutationRequest) -> Vec<u8> {
                 WorktreeMutation::Create { .. } => 1,
                 WorktreeMutation::Open(_) => 2,
                 WorktreeMutation::InspectRemove { .. } => 3,
-                WorktreeMutation::Remove { .. } => 4,
+                WorktreeMutation::Remove {
+                    delete_branch: None,
+                    ..
+                } => 4,
                 WorktreeMutation::InspectSource => 5,
+                // A removal that also deletes its branch has its own tag, so tag 4 keeps its bytes.
+                WorktreeMutation::Remove {
+                    delete_branch: Some(_),
+                    ..
+                } => 6,
             });
             path(&mut bytes, intent.source());
             match intent.mutation() {
@@ -96,10 +109,15 @@ pub(super) fn encode_request(request: &WorktreeMutationRequest) -> Vec<u8> {
                     path: target,
                     expected_common_directory,
                     force,
+                    delete_branch,
                 } => {
                     path(&mut bytes, target);
                     path(&mut bytes, expected_common_directory);
                     bytes.push(u8::from(*force));
+                    if let Some(deletion) = delete_branch {
+                        reference(&mut bytes, &deletion.branch);
+                        field(&mut bytes, deletion.tip.as_str().as_bytes());
+                    }
                 }
             }
         }
@@ -163,8 +181,18 @@ fn read_intent(reader: &mut PayloadReader<'_>) -> Result<WorktreeMutationIntent,
             path: read_path(reader)?,
             expected_common_directory: read_path(reader)?,
             force: read_bool(reader)?,
+            delete_branch: None,
         },
         5 => WorktreeMutation::InspectSource,
+        6 => WorktreeMutation::Remove {
+            path: read_path(reader)?,
+            expected_common_directory: read_path(reader)?,
+            force: read_bool(reader)?,
+            delete_branch: Some(WorktreeBranchDeletion {
+                branch: read_reference(reader)?,
+                tip: read_object(reader)?,
+            }),
+        },
         _ => return Err(ProtocolError::InvalidPayload),
     };
     WorktreeMutationIntent::new(source, trust, mutation)
@@ -231,9 +259,28 @@ fn encode_completion(bytes: &mut Vec<u8>, completion: &WorktreeMutationCompletio
             }
             bytes.push(u8::from(checkout.dirty()));
         }
-        WorktreeMutationCompletion::Removed { path: target } => {
+        WorktreeMutationCompletion::Removed {
+            path: target,
+            branch: None,
+        } => {
             bytes.push(2);
             path(bytes, target);
+        }
+        WorktreeMutationCompletion::Removed {
+            path: target,
+            branch: Some(outcome),
+        } => {
+            bytes.push(4);
+            path(bytes, target);
+            match outcome {
+                WorktreeBranchDeletionOutcome::Deleted => bytes.push(1),
+                WorktreeBranchDeletionOutcome::Moved => bytes.push(2),
+                WorktreeBranchDeletionOutcome::Failed { diagnostics } => {
+                    bytes.push(3);
+                    field(bytes, diagnostics);
+                }
+                WorktreeBranchDeletionOutcome::Unknown => bytes.push(4),
+            }
         }
         WorktreeMutationCompletion::Failed(failure) => {
             bytes.push(3);
@@ -344,8 +391,19 @@ fn read_completion(
         }
         2 => WorktreeMutationCompletion::Removed {
             path: read_path(reader)?,
+            branch: None,
         },
         3 => WorktreeMutationCompletion::Failed(read_failure(reader)?),
+        4 => WorktreeMutationCompletion::Removed {
+            path: read_path(reader)?,
+            branch: Some(match reader.read_u8()? {
+                1 => WorktreeBranchDeletionOutcome::Deleted,
+                2 => WorktreeBranchDeletionOutcome::Moved,
+                3 => WorktreeBranchDeletionOutcome::failed(read_field(reader)?.to_vec())?,
+                4 => WorktreeBranchDeletionOutcome::Unknown,
+                _ => return Err(ProtocolError::InvalidPayload),
+            }),
+        },
         _ => return Err(ProtocolError::InvalidPayload),
     })
 }

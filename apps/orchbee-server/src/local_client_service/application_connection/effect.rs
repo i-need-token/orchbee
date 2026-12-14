@@ -93,6 +93,8 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
         | WorkbenchRequest::TerminalRuntime(_)
         // It reads each terminal's evidence and closes, reserves and retains nothing.
         | WorkbenchRequest::WorkspaceIdle(_)
+        // It reads Git in the checkout and changes nothing.
+        | WorkbenchRequest::WorktreeRemovalFacts(_)
         | WorkbenchRequest::WorktreeQuery(_)
         | WorkbenchRequest::SnapshotRead(_)
         | WorkbenchRequest::TabCloseRead(_)

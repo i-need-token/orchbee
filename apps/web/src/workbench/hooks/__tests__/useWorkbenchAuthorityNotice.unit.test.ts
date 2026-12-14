@@ -152,6 +152,7 @@ describe('useWorkbenchAuthorityNotice', () => {
 			worktrees: {
 				discover: vi.fn<WorkbenchWorktrees['discover']>(),
 				locate: vi.fn<WorkbenchWorktrees['locate']>(),
+				removalFacts: vi.fn<WorkbenchWorktrees['removalFacts']>(),
 				run: (command) => {
 					if (command.kind !== 'create') throw new Error('Expected Worktree creation.');
 					return new Promise((resolve) => {

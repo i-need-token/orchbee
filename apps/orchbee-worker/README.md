@@ -1681,8 +1681,8 @@ effects instead of claiming rollback.
 Native tests own disposable Git fixtures until the final child, pipe and repository
 consumer has ended. Transition tests cover duplicate/conflicting Start, capacity,
 cancellation, failed settlement and generation fencing. Real Git tests cover branch
-creation/reuse, open selectors, dirty refusal, force removal and branch preservation on every
-platform; lock residue retirement depends on Windows share modes and is tested there only.
+creation/reuse, open selectors, dirty refusal, force removal, branch preservation and deletion
+only at the requested tip on every platform; lock residue retirement depends on Windows share modes and is tested there only.
 These do not prove external-writer exclusion or abrupt Worker-death recovery. No CLI parity is
 inferred from this Worker boundary alone.
 

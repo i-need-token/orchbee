@@ -296,14 +296,17 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
 - Each button carries its key inside its block, or inside its brackets in monochrome and NO_COLOR:
   `Esc` on the cancel or close action, `Enter` on
   the primary, and a lowercase letter on any other button. These keys never appear again in a hint
-  row.
+  row. A primary shows `Enter` only while it holds the focus in a confirmation that can open
+  elsewhere.
 - A confirmation that ends programs, deletes files or a checkout, or discards a draft gives its
   primary button the destructive tone. The title, frame, and prose keep their ordinary roles.
 - A picker's hint row lists the exit key, the choice key, and then navigation, as in
   `Esc close  │  Enter choose  │  ↑↓ select`.
 - Unmodified `Enter` takes the focused button's action and `Esc` cancels. A confirmation interprets
   no other key, and its decision packet is captured as described in
-  [`keyboard-input.md`](keyboard-input.md#editing-and-drafts).
+  [`keyboard-input.md`](keyboard-input.md#editing-and-drafts). A Worktree removal confirmation also
+  holds one box that deletes the checkout's branch: `Tab` moves through the box and the buttons,
+  `←` and `→` between the buttons, and `Space` on the box or a click on it turns it over.
 - A confirmed decision that must wait for work holding its resource keeps the confirmation open
   and armed, with no notice of its own, until the decision goes out. `Esc` withdraws it, a drifted
   target closes the confirmation with the changed-target notice, and a wait past its bound ends
@@ -329,7 +332,10 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
 ### Focus and pointer
 
 - A form opens with the caret at the end of the first field's value. A confirmation or notice opens
-  with focus on its primary button. A picker opens with its query empty and the current item, or
+  with focus on its primary button. A Worktree removal confirmation that would discard uncommitted
+  changes, or does not yet know whether it would, holds the focus on Cancel; an answer within
+  400 ms of opening still places it on the primary when nothing would be lost, and a later answer
+  never moves it. A picker opens with its query empty and the current item, or
   else the first item, selected.
 - `Tab` and `Shift+Tab` move through the fields and then the enabled buttons in reading order,
   wrapping inside the dialog. `[x]` is not a stop because `Esc` is its key. When the focused button

@@ -577,8 +577,23 @@
 						"machine-placement",
 						"project-identity",
 						"session-too-old",
-						"terminal-focus"
+						"terminal-focus",
+						"worktree-branch-removal"
 					]
+				}
+			}
+		},
+		"branchRemovalDetails": {
+			"$comment": "worktree remove --delete-branch refused before any effect: the checkout has no branch, the branch is the base or default branch or another checkout has it, the branch has commits not merged and --force was not given, or the Workspace changed while its branch was read.",
+			"type": "object",
+			"required": ["stage", "reason"],
+			"additionalProperties": false,
+			"properties": {
+				"stage": {
+					"const": "branch-removal"
+				},
+				"reason": {
+					"enum": ["detached", "protected", "unmerged", "source-changed"]
 				}
 			}
 		},
@@ -1403,6 +1418,9 @@
 										"oneOf": [
 											{
 												"$ref": "#/$defs/rejectedDetails"
+											},
+											{
+												"$ref": "#/$defs/branchRemovalDetails"
 											},
 											{
 												"$ref": "#/$defs/historyReadRejectedDetails"

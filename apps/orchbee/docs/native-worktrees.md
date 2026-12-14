@@ -106,10 +106,20 @@ only separators, trailing separators and ASCII case (including the drive letter)
 path never matches, so an uncertain spelling hides the action rather than addressing another
 directory.
 The destructive action has no default shortcut and never falls back to the selected Client's cwd.
-The confirmation names the Workspace, full checkout path, affected terminal count and retained
-branch. It reuses the existing Worktree modal, action controls, draw authority and capture owner.
-It opens with focus on Remove. Unmodified Enter or the Remove button submits once; Esc, `[x]` or
-Cancel before submission changes nothing. If the complete confirmation cannot fit, no removal is submitted.
+The confirmation names the Workspace, full checkout path and affected terminal count. It reuses the
+existing Worktree modal, action controls, draw authority and capture owner. A Session whose answer
+lists `worktree-branch-removal` is asked at once, over the Workbench port rather than the Worktree
+lane, what the removal would discard; while it reads, a pending row says so and the keys rest on
+Cancel. The answer adds a warning naming the uncommitted files the removal deletes, and, for a
+branch Git lets it delete, an **Also delete branch** box with a line saying whether the branch is
+merged into its target or how many commits only it holds. The box starts ticked only for a merged
+branch. A branch the box does not offer, and every branch while the Session cannot say, is named as
+kept, as before. An answer within 400 ms of opening places the keys on Remove when nothing would be
+lost and on Cancel otherwise; a later answer never moves them. Tab moves through the box, Cancel and
+Remove, `←` and `→` between the buttons, and Space on the box or a click on it turns it over. Unmodified Enter
+acts on the control holding the keys, and only Remove holding them shows its `Enter` key; the
+Remove button submits once; Esc, `[x]` or Cancel before submission changes nothing. If the complete
+confirmation cannot fit, no removal is submitted.
 
 Windows keeps a process's working directory in use, and Git deletes the checkout only after the
 Server has closed its Workspace. On Windows, confirming therefore first checks whether the TUI
@@ -120,11 +130,18 @@ neutral directory rather than the activating Client's, so Orchbee's background p
 a checkout. A POSIX directory can be removed while a process stands in it, so the check is
 Windows-only.
 
-Remove submits `projectId: null`, `force: false` and `trustRepository: false` through the existing
-Server operation. Addressed Workspace, directory, terminal scope, Worker and checkout facts are
+Remove submits `projectId: null` and `trustRepository: false` through the existing Server operation,
+with `force` only when the confirmation named the uncommitted files it discards and `deleteBranch`
+only for a ticked box, carrying the tip the answer named. Addressed Workspace, directory, terminal scope, Worker and checkout facts are
 revalidated before Start. The Server retains dirty/untracked-file, main/bare-checkout and other
 Workspace-association guards, terminal disposal, publication hold, Git deletion and shell recovery.
-Successful removal closes the Workspace and preserves the branch. Ordinary Workspace Close keeps
+Successful removal closes the Workspace and keeps the branch unless the box asked to delete it; the
+result then says whether the branch was deleted, kept because it moved, kept because Git refused,
+or is in an unknown state, and the status line repeats any of the last three. If Git refuses a
+removal for uncommitted changes before anything closed while the confirmation is still shown, it
+asks again with the files named and keys on Cancel, and its **Remove Anyway** starts a new forced
+removal; a refusal that arrives after the confirmation was closed keeps its receipt and Resume.
+Ordinary Workspace Close keeps
 its existing independent meaning and never deletes a checkout. This native TUI addition
 uses the same domain operation as the CLI, and so does the Web and Desktop window's Remove
 Worktree…, under the same offer proof but without the Windows check for a Client standing in the

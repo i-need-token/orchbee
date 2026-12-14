@@ -75,6 +75,11 @@ pub use command::{
     WorkspaceIdleOutcome, WorkspaceIdleReason, WorkspaceIdleRequest, WorkspaceIdleResult,
 };
 pub use command::{
+    MAXIMUM_ENCODED_WORKTREE_REMOVAL_FACTS_RESULT_BYTES, WorktreeRemovalBranch,
+    WorktreeRemovalFactsFailure, WorktreeRemovalFactsOutcome, WorktreeRemovalFactsRequest,
+    WorktreeRemovalFactsResult, WorktreeUncommittedFiles,
+};
+pub use command::{
     MAXIMUM_EVENT_FILTERS, MAXIMUM_EVENT_PAGE, MAXIMUM_EVENTS_BYTES, SemanticEvent,
     SemanticEventCursor, SemanticEventData, SemanticEventFilter, SemanticEventGap,
     SemanticEventKind, SemanticEventMatch, SemanticEventPosition, SemanticEventScope,
@@ -196,14 +201,15 @@ pub use command::{
     WorkspaceGroupCloseOutcome, WorkspaceGroupCloseStatus, WorkspaceGroupCloseUnavailable,
     WorkspaceMetadataAction, WorkspaceMetadataFailure, WorkspaceMetadataOutcome,
     WorkspaceMetadataRequest, WorkspaceMetadataResult, WorkspaceMetadataRow,
-    WorktreeAdmissionFailure, WorktreeCheckoutFacts, WorktreeEntry, WorktreeEntryText,
-    WorktreeGitEffect, WorktreeGitError, WorktreeGitStage, WorktreeIntent, WorktreeListStage,
-    WorktreeListTooLargeOrigin, WorktreeListUnavailableReason, WorktreeOperationFailure,
-    WorktreeOperationPhase, WorktreeOperationStatus, WorktreeProgress, WorktreeQueryEntry,
-    WorktreeQueryFailure, WorktreeQuerySource, WorktreeReference, WorktreeSelector,
-    WorktreeShellRestoration, WorktreeSource, WorktreeWorkspaceAssociation,
-    WorktreeWorkspaceDisposition, parse_workbench_request, parse_workbench_response,
-    serialize_workbench_request, serialize_workbench_response,
+    WorktreeAdmissionFailure, WorktreeBranchDeletion, WorktreeBranchOutcome, WorktreeCheckoutFacts,
+    WorktreeCommit, WorktreeEntry, WorktreeEntryText, WorktreeGitEffect, WorktreeGitError,
+    WorktreeGitStage, WorktreeIntent, WorktreeListStage, WorktreeListTooLargeOrigin,
+    WorktreeListUnavailableReason, WorktreeOperationFailure, WorktreeOperationPhase,
+    WorktreeOperationStatus, WorktreeProgress, WorktreeQueryEntry, WorktreeQueryFailure,
+    WorktreeQuerySource, WorktreeReference, WorktreeSelector, WorktreeShellRestoration,
+    WorktreeSource, WorktreeWorkspaceAssociation, WorktreeWorkspaceDisposition,
+    parse_workbench_request, parse_workbench_response, serialize_workbench_request,
+    serialize_workbench_response,
 };
 
 pub use directory::{

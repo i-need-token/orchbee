@@ -1,7 +1,7 @@
 //! Localized Remove consequences, canonical failures and retained recovery facts.
-use super::{Locale, WorktreeStage};
+use super::{Locale, WorktreeDiscarded, WorktreeNotice, WorktreeStage};
 use orchbee_workbench_protocol::{
-    WorktreeGitError, WorktreeOperationFailure, WorktreeShellRestoration,
+    WorktreeBranchOutcome, WorktreeGitError, WorktreeOperationFailure, WorktreeShellRestoration,
     WorktreeWorkspaceDisposition,
 };
 
@@ -36,6 +36,191 @@ impl Locale {
             (Self::ZhCn, Some(branch)) => format!("保留分支 {branch}。"),
             (Self::EnUs, None) => "Keeps existing branches.".to_owned(),
             (Self::ZhCn, None) => "保留已有分支。".to_owned(),
+        }
+    }
+    /// The status row while Git is asked what the removal would discard.
+    pub(crate) fn worktree_remove_reading(self) -> &'static str {
+        match self {
+            Self::EnUs => "Checking the checkout and its branch…",
+            Self::ZhCn => "正在检查检出目录和分支…",
+        }
+    }
+    /// The warning that names the uncommitted files the removal deletes for good.
+    pub(crate) fn worktree_remove_uncommitted(self, discarded: WorktreeDiscarded) -> String {
+        use WorktreeDiscarded as D;
+        let files = |count: u32, one: &str, other: &str| {
+            if count == 1 {
+                format!("1 {one}")
+            } else {
+                format!("{count} {other}")
+            }
+        };
+        let changed = |count| files(count, "changed file", "changed files");
+        let untracked = |count| files(count, "untracked file", "untracked files");
+        match (self, discarded) {
+            (
+                Self::EnUs,
+                D::Counted {
+                    changed: count,
+                    untracked: 0,
+                },
+            ) => {
+                format!("The checkout has {}, which will be lost.", changed(count))
+            }
+            (
+                Self::EnUs,
+                D::Counted {
+                    changed: 0,
+                    untracked: count,
+                },
+            ) => {
+                format!("The checkout has {}, which will be lost.", untracked(count))
+            }
+            (
+                Self::EnUs,
+                D::Counted {
+                    changed: one,
+                    untracked: other,
+                },
+            ) => format!(
+                "The checkout has {} and {}, which will be lost.",
+                changed(one),
+                untracked(other)
+            ),
+            (
+                Self::ZhCn,
+                D::Counted {
+                    changed,
+                    untracked: 0,
+                },
+            ) => {
+                format!("检出目录有 {changed} 个已修改文件，移除后无法恢复。")
+            }
+            (
+                Self::ZhCn,
+                D::Counted {
+                    changed: 0,
+                    untracked,
+                },
+            ) => {
+                format!("检出目录有 {untracked} 个未跟踪文件，移除后无法恢复。")
+            }
+            (Self::ZhCn, D::Counted { changed, untracked }) => {
+                format!(
+                    "检出目录有 {changed} 个已修改文件、{untracked} 个未跟踪文件，移除后无法恢复。"
+                )
+            }
+            (_, D::Many) => self.say(
+                "The checkout has many uncommitted files, which will be lost.",
+                "检出目录有大量未提交的文件，移除后无法恢复。",
+            ),
+            (_, D::Uncounted) => self.say(
+                "The checkout has uncommitted changes, which will be lost.",
+                "检出目录有未提交的改动，移除后无法恢复。",
+            ),
+        }
+    }
+    /// The box that also deletes the checkout's branch.
+    pub(crate) fn worktree_remove_delete_branch(self, branch: &str) -> String {
+        match self {
+            Self::EnUs => format!("Also delete branch {branch}"),
+            Self::ZhCn => format!("同时删除分支 {branch}"),
+        }
+    }
+    /// What deleting the branch would lose, under its box: whether `target` holds its work, and
+    /// how many of its commits nothing else reaches, when Git could count them.
+    pub(crate) fn worktree_remove_branch_state(
+        self,
+        merged: bool,
+        target: Option<&str>,
+        unique: Option<u32>,
+    ) -> String {
+        match (self, merged, target, unique) {
+            (Self::EnUs, true, Some(target), _) => format!("Merged into {target}."),
+            (Self::ZhCn, true, Some(target), _) => format!("已合入 {target}。"),
+            (_, true, None, _) => self.say("Merged.", "已合入。"),
+            (Self::EnUs, false, Some(target), Some(1)) => {
+                format!("1 commit isn't in {target} and will be lost if the branch is deleted.")
+            }
+            (Self::EnUs, false, None, Some(1)) => {
+                "1 commit is only on this branch and will be lost if it is deleted.".to_owned()
+            }
+            (Self::EnUs, false, Some(target), Some(0)) => format!(
+                "Not merged into {target}, but its commits are also on other branches or tags."
+            ),
+            (Self::EnUs, false, Some(target), Some(count)) => format!(
+                "{count} commits aren't in {target} and will be lost if the branch is deleted."
+            ),
+            (Self::ZhCn, false, Some(target), Some(0)) => {
+                format!("未合入 {target}，但其他分支或标签上也有它的提交。")
+            }
+            (Self::ZhCn, false, Some(target), Some(count)) => {
+                format!("有 {count} 个提交未合入 {target}，删除分支后无法恢复。")
+            }
+            (_, false, None, Some(0)) => self.say(
+                "Its commits are also on other branches or tags.",
+                "其他分支或标签上也有它的提交。",
+            ),
+            (Self::EnUs, false, None, Some(count)) => {
+                format!(
+                    "{count} commits are only on this branch and will be lost if it is deleted."
+                )
+            }
+            (Self::ZhCn, false, None, Some(count)) => {
+                format!("有 {count} 个提交只在这个分支上，删除分支后无法恢复。")
+            }
+            (Self::EnUs, false, Some(target), None) => {
+                format!("Not merged into {target}. Its commits may be lost if it is deleted.")
+            }
+            (Self::ZhCn, false, Some(target), None) => {
+                format!("未合入 {target}，删除分支后其中的提交可能无法恢复。")
+            }
+            (_, false, None, None) => self.say(
+                "Its commits may be lost if it is deleted.",
+                "删除分支后其中的提交可能无法恢复。",
+            ),
+        }
+    }
+    /// The primary of a decision asked again after Git refused the checkout's changes.
+    pub(crate) fn worktree_remove_anyway(self) -> &'static str {
+        match self {
+            Self::EnUs => "Remove Anyway",
+            Self::ZhCn => "仍然移除",
+        }
+    }
+    /// A finished removal, with what became of the branch it was asked to delete.
+    pub(crate) fn worktree_removed(self, branch: Option<(&str, &WorktreeBranchOutcome)>) -> String {
+        use WorktreeBranchOutcome as B;
+        match (self, branch) {
+            (_, None) => self.worktree_notice(WorktreeNotice::Removed).to_owned(),
+            (Self::EnUs, Some((branch, B::Deleted {}))) => {
+                format!("Worktree removed, Workspace closed and branch {branch} deleted.")
+            }
+            (Self::ZhCn, Some((branch, B::Deleted {}))) => {
+                format!("工作树已移除，工作区已关闭，分支 {branch} 已删除。")
+            }
+            (Self::EnUs, Some((branch, B::Moved {}))) => format!(
+                "Worktree removed and Workspace closed. Branch {branch} changed after you confirmed, so it was kept."
+            ),
+            (Self::ZhCn, Some((branch, B::Moved {}))) => {
+                format!(
+                    "工作树已移除，工作区已关闭。分支 {branch} 在你确认后有了变化，因此已保留。"
+                )
+            }
+            (Self::EnUs, Some((branch, B::Failed { .. }))) => format!(
+                "Worktree removed and Workspace closed, but Git couldn't delete branch {branch}."
+            ),
+            (Self::ZhCn, Some((branch, B::Failed { .. }))) => {
+                format!("工作树已移除，工作区已关闭，但 Git 没能删除分支 {branch}。")
+            }
+            (Self::EnUs, Some((branch, B::Unknown {}))) => format!(
+                "Worktree removed and Workspace closed. Not sure branch {branch} was deleted; check it."
+            ),
+            (Self::ZhCn, Some((branch, B::Unknown {}))) => {
+                format!(
+                    "工作树已移除，工作区已关闭，但不确定分支 {branch} 是否已删除，请检查一下。"
+                )
+            }
         }
     }
     /// The primary of a removal decision; a retained failure first offers its resume step.

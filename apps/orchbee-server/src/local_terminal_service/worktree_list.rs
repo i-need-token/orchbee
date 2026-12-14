@@ -599,9 +599,10 @@ fn poll_step(outcome: WorktreeJobPollOutcome) -> PollStep {
     match outcome {
         WorktreeJobPollOutcome::Pending => PollStep::Pending,
         WorktreeJobPollOutcome::StatusCompleted { .. }
-        | WorktreeJobPollOutcome::StatusWithChangesCompleted { .. } => PollStep::Done(
-            JobTerminal::Failed(WorkbenchWorktreeListOutcome::MalformedListing {}),
-        ),
+        | WorktreeJobPollOutcome::StatusWithChangesCompleted { .. }
+        | WorktreeJobPollOutcome::RemovalFactsCompleted(_) => PollStep::Done(JobTerminal::Failed(
+            WorkbenchWorktreeListOutcome::MalformedListing {},
+        )),
         WorktreeJobPollOutcome::SourceCompleted {
             common_dir,
             source_checkout,

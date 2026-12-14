@@ -1,7 +1,8 @@
 //! Git worktree effects; the job slot owns this function's whole lifetime.
 use crate::git_repository::canonical_path;
 use orchbee_capability_node_protocol::{
-    AbsoluteCwd, GitReference, WorktreeCheckout, WorktreeCheckoutSelector, WorktreeMutation,
+    AbsoluteCwd, GitReference, WorktreeBranchDeletion, WorktreeBranchDeletionOutcome as Branch,
+    WorktreeCheckout, WorktreeCheckoutSelector, WorktreeMutation,
     WorktreeMutationCompletion as Completion, WorktreeMutationEffect,
     WorktreeMutationError as Error, WorktreeMutationFailure, WorktreeMutationIntent,
     WorktreeMutationStage as Stage,
@@ -154,6 +155,7 @@ fn execute(
             path,
             expected_common_directory,
             force,
+            delete_branch,
         } => {
             let expected = canonical_path(Path::new(expected_common_directory.as_str()))
                 .map_err(|_| context.failure(Error::RepositoryChanged, vec![]))?;
@@ -167,9 +169,11 @@ fn execute(
             ) {
                 Ok(entry) => entry,
                 Err(Abort::Known(failure)) if failure.error == Error::CheckoutNotFound => {
-                    return context
+                    let removed = context
                         .retire_unregistered(&repository, path)
-                        .unwrap_or(Err(Abort::Known(failure)));
+                        .unwrap_or(Err(Abort::Known(failure)))?;
+                    // A removal resumed after its checkout went still owes the branch.
+                    return context.with_branch(source.as_str(), removed, delete_branch.as_ref());
                 }
                 Err(abort) => return Err(abort),
             };
@@ -196,9 +200,11 @@ fn execute(
             {
                 return Err(context.failure(Error::Io, vec![]));
             }
-            Ok(Completion::Removed {
+            let removed = Completion::Removed {
                 path: checkout.path().clone(),
-            })
+                branch: None,
+            };
+            context.with_branch(source.as_str(), removed, delete_branch.as_ref())
         }
     }
 }
@@ -328,6 +334,65 @@ impl Context<'_> {
         .map_err(|_| self.failure(Error::TooLarge, vec![]))
     }
 
+    /// Deletes the branch a removal was asked to delete once its checkout is gone, only while the
+    /// branch still names the commit the person saw. No branch outcome fails the removal.
+    fn with_branch(
+        &mut self,
+        source: &str,
+        removed: Completion,
+        deletion: Option<&WorktreeBranchDeletion>,
+    ) -> Result<Completion, Abort> {
+        let (Completion::Removed { path, .. }, Some(deletion)) = (&removed, deletion) else {
+            return Ok(removed);
+        };
+        let reference = format!("refs/heads/{}", deletion.branch.as_str());
+        let named = match self.git(
+            source,
+            &["rev-parse", "--verify", "--quiet", &reference],
+            Stage::Verify,
+            false,
+        ) {
+            Ok(output) => output,
+            Err(Abort::PhysicalUnknown) => return Err(Abort::PhysicalUnknown),
+            // Nothing was deleted.
+            Err(Abort::Known(_)) => {
+                return Ok(Completion::Removed {
+                    path: path.clone(),
+                    branch: Some(Branch::Failed {
+                        diagnostics: vec![],
+                    }),
+                });
+            }
+        };
+        let outcome = match named.status.code() {
+            Some(0)
+                if named.stdout.strip_suffix(b"\n") == Some(deletion.tip.as_str().as_bytes()) =>
+            {
+                match self.git(
+                    source,
+                    &["branch", "-D", "--", deletion.branch.as_str()],
+                    Stage::Mutate,
+                    true,
+                ) {
+                    Ok(output) if output.status.success() => Branch::Deleted,
+                    Ok(output) => Branch::failed(output.stderr).unwrap_or(Branch::Unknown),
+                    Err(Abort::PhysicalUnknown) => return Err(Abort::PhysicalUnknown),
+                    Err(Abort::Known(_)) => Branch::Unknown,
+                }
+            }
+            Some(0) => Branch::Moved,
+            // `--verify --quiet` exits 1 for a branch that no longer exists.
+            Some(1) if named.stdout.is_empty() => Branch::Deleted,
+            _ => Branch::Failed {
+                diagnostics: vec![],
+            },
+        };
+        Ok(Completion::Removed {
+            path: path.clone(),
+            branch: Some(outcome),
+        })
+    }
+
     /// Settles a checkout Git no longer lists. Git deletes the registration and contents even
     /// when the directory itself cannot be deleted, so only an absent path or an empty ordinary
     /// directory is accepted as that residue; `None` keeps the original failure.
@@ -371,7 +436,10 @@ impl Context<'_> {
             if std::fs::symlink_metadata(target)
                 .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
             {
-                Ok(Completion::Removed { path: path.clone() })
+                Ok(Completion::Removed {
+                    path: path.clone(),
+                    branch: None,
+                })
             } else {
                 Err(self.failure(Error::Io, vec![]))
             },

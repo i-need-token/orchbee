@@ -13,7 +13,7 @@ use orchbee_connection_handshake::{
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_HUB_ELEVATED,
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
     UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
-    WORKTREES_PATH,
+    WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -133,6 +133,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The command line reads it for a Workspace's close or move: without it, the move says it
     // could not check what runs in the Workspace and asks.
     (WORKSPACE_IDLE, &[]),
+    // The Worktree removal decision reads it itself: without it, the decision names no
+    // uncommitted files, offers no branch to delete and keeps the branch, as it always did.
+    (WORKTREE_BRANCH_REMOVAL, &[]),
     // The Server reads it itself: without it, its configuration names the sealed folder, if any,
     // under which the New Worktree form places a checkout itself; the form shows no location and
     // Settings no Worktree location row.

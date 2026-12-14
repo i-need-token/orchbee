@@ -40,6 +40,7 @@ import { registerWorkbenchTabSelectionActions } from '../actions/registerWorkben
 import { registerWorkbenchFocusActions } from '../actions/registerWorkbenchFocusActions';
 import { registerWorkbenchLastPanelAction } from '../actions/registerWorkbenchLastPanelAction';
 import type { WorkbenchWorktreeFormRequest } from '../types/workbench-worktree-form';
+import type { WorkbenchWorktreeRemovalRequest } from '../types/workbench-worktree-removal';
 import { registerWorkbenchMachineActions } from '../actions/registerWorkbenchMachineActions';
 import { registerWorkbenchWorktreeActions } from '../actions/registerWorkbenchWorktreeActions';
 import {
@@ -128,6 +129,8 @@ interface UseWorkbenchActionsOptions {
 	readonly toggleSidebar: () => void;
 	/** Opens the New Worktree form; keep it stable across renders. */
 	readonly requestWorktreeForm: WorkbenchWorktreeFormRequest;
+	/** Asks before a Worktree is removed; keep it stable across renders. */
+	readonly requestWorktreeRemoval: WorkbenchWorktreeRemovalRequest;
 	/** The localized default Worktree Workspace label with this ordinal; keep it stable across renders. */
 	readonly worktreeLabel: (ordinal: number) => string;
 }
@@ -177,6 +180,7 @@ export function useWorkbenchActions({
 	projectWorkspaceState,
 	reportActionOutcome,
 	requestWorktreeForm,
+	requestWorktreeRemoval,
 	runtime,
 	searchFilters,
 	tabStripOrientation,
@@ -364,6 +368,7 @@ export function useWorkbenchActions({
 						leaveWorkspaces,
 						projectWorkspaceRuntime,
 						requestWorktreeForm,
+						requestWorktreeRemoval,
 						scope,
 						typedRuntime,
 						worktreeLabel,
@@ -603,6 +608,7 @@ export function useWorkbenchActions({
 		projectWorkspaceState,
 		reportActionOutcome,
 		requestWorktreeForm,
+		requestWorktreeRemoval,
 		runtime,
 		searchFilters,
 		scope,

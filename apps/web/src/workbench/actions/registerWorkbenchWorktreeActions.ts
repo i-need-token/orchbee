@@ -16,6 +16,10 @@ import type {
 	WorkbenchWorktreeFormRequest,
 } from '../types/workbench-worktree-form';
 import type {
+	WorkbenchWorktreeRemovalAnswer,
+	WorkbenchWorktreeRemovalRequest,
+} from '../types/workbench-worktree-removal';
+import type {
 	WorkbenchWorktreeCommand,
 	WorkbenchWorktreeOutcome,
 	WorkbenchWorktrees,
@@ -39,6 +43,8 @@ interface RegisterWorkbenchWorktreeActionsOptions {
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	/** Asks for the new Worktree's branch and base before anything is created. */
 	readonly requestWorktreeForm: WorkbenchWorktreeFormRequest;
+	/** Asks before a Worktree is removed, with what the removal would discard. */
+	readonly requestWorktreeRemoval: WorkbenchWorktreeRemovalRequest;
 	readonly scope: ActionScope;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 	/** The localized default Workspace label with this ordinal. */
@@ -71,14 +77,16 @@ function openingResult(outcome: WorkbenchWorktreeOutcome): ActionResult<Workbenc
  * The Workspace menu's Worktree commands, and the TUI's `Ctrl+B W` and `Ctrl+B O` as Search's
  * commands from the focused Panel. The authority owns Git and the operation, and its notices report
  * progress and outcomes; these Actions own the person's decisions. New Worktree creates nothing
- * until the person submits the form with any overrides. Removal asks first; a
- * removal that stops reports its cause, and Close and Remove Worktree… then asks again and
- * continues it.
+ * until the person submits the form with any overrides. Removal asks first, with the uncommitted
+ * files it would delete and whether to delete the branch too; when Git refuses for changes the
+ * question did not show, it asks again whether to remove anyway. A removal that stops reports its
+ * cause, and Close and Remove Worktree… then asks again and continues it.
  */
 export function registerWorkbenchWorktreeActions({
 	leaveWorkspaces,
 	projectWorkspaceRuntime,
 	requestWorktreeForm,
+	requestWorktreeRemoval,
 	scope,
 	typedRuntime,
 	worktreeLabel,
@@ -249,36 +257,46 @@ export function registerWorkbenchWorktreeActions({
 			scope,
 			defineAction({
 				category,
-				confirmation: (input) => ({
-					cancelLabel: workbenchMessages.panelCancel,
-					confirmLabel: workbenchMessages.worktreeRemoveConfirm,
-					// Remove holds the focus, so Enter removes, as the TUI's confirmation does.
-					defaultAnswer: 'confirm',
-					description: {
-						...workbenchMessages.worktreeRemoveDescription,
-						values: {
-							branch: input.branch ?? '',
-							kept: input.branch !== null,
-							path: input.path,
-							terminals: input.terminalCount,
-							workspace: workspaceName(input.workspaceId) ?? '',
-						},
-					},
-					risk: 'destructive',
-					title: workbenchMessages.worktreeRemoveTitle,
-				}),
 				execution: workspaceExecution,
 				getAvailability: (_context, input) => workspaceAvailability(input),
 				handler: {
 					execute: async (context, input) => {
-						// The removal closes its Workspace.
-						const left =
-							leaveWorkspaces === undefined || (await leaveWorkspaces([input.workspaceId]));
-						if (!left) return { kind: 'cancelled' };
 						const { directory, path, workspaceId } = input;
-						return removalResult(
-							await send(context, { directory, kind: 'remove', path, workspaceId }),
-						);
+						let previous: WorkbenchWorktreeRemovalAnswer | null = null;
+						for (;;) {
+							const answer = await requestWorktreeRemoval(
+								{
+									branch: input.branch,
+									...(previous === null ? {} : { deleteBranch: previous.deleteBranch !== null }),
+									facts: worktrees.removalFacts(workspaceId),
+									path,
+									refusedForChanges: previous !== null,
+									terminalCount: input.terminalCount,
+									workspace: workspaceName(workspaceId) ?? '',
+								},
+								context.signal,
+							);
+							if (answer === null) return { kind: 'cancelled' };
+							// The removal closes its Workspace; asking again only names the changes.
+							if (previous === null) {
+								const left =
+									leaveWorkspaces === undefined || (await leaveWorkspaces([workspaceId]));
+								if (!left) return { kind: 'cancelled' };
+							}
+							const outcome = await send(context, {
+								...(answer.deleteBranch === null ? {} : { deleteBranch: answer.deleteBranch }),
+								directory,
+								force: answer.force,
+								kind: 'remove',
+								path,
+								workspaceId,
+							});
+							// Git checks for changes before anything closes, so the person can still keep them.
+							if (outcome.kind !== 'failed' || outcome.cause !== 'dirty' || answer.force) {
+								return removalResult(outcome);
+							}
+							previous = answer;
+						}
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.removeWorktree,

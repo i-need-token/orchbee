@@ -33,6 +33,7 @@ type ChildStdout = ChildOutputReader;
 type ChildStderr = ChildOutputReader;
 
 mod changes;
+mod removal;
 
 pub(crate) use changes::LineChanges;
 
@@ -66,6 +67,8 @@ pub(crate) enum JobOutcome {
         stderr: Vec<u8>,
         changes: Option<LineChanges>,
     },
+    /// What removing the checkout would discard.
+    RemovalFactsCompleted(orchbee_capability_node_protocol::WorktreeRemovalFacts),
     SourceCompleted {
         common_dir: Vec<u8>,
         source_checkout: Vec<u8>,
@@ -213,6 +216,8 @@ struct JobCommands {
     status: bool,
     /// After the status, count what the checkout's uncommitted changes add and remove.
     count: Option<changes::Count>,
+    /// After the status headers, read what removing the checkout would discard.
+    removal: Option<removal::Removal>,
     test_hooks: Option<TestHooks>,
 }
 
@@ -278,6 +283,7 @@ fn git_commands(directory: &Path) -> JobCommands {
         }),
         status: false,
         count: None,
+        removal: None,
         test_hooks: None,
     }
 }
@@ -300,6 +306,7 @@ fn source_commands(directory: &Path, trust: bool) -> JobCommands {
         list: Some(git(&["worktree", "list", "--porcelain", "-z"])),
         status: false,
         count: None,
+        removal: None,
         test_hooks: None,
     }
 }
@@ -331,6 +338,7 @@ fn status_commands(directory: &Path) -> JobCommands {
         list: None,
         status: true,
         count: None,
+        removal: None,
         test_hooks: None,
     }
 }
@@ -339,6 +347,17 @@ fn status_commands(directory: &Path) -> JobCommands {
 fn counted_status_commands(directory: &Path, memo: &Arc<Mutex<changes::Memo>>) -> JobCommands {
     JobCommands {
         count: Some(changes::Count::new(directory, Arc::clone(memo))),
+        ..status_commands(directory)
+    }
+}
+
+/// The job that reads what removing a checkout would discard, after the status headers.
+fn removal_commands(
+    directory: &Path,
+    base: Option<orchbee_capability_node_protocol::GitReference>,
+) -> JobCommands {
+    JobCommands {
+        removal: Some(removal::Removal::new(directory, base)),
         ..status_commands(directory)
     }
 }
@@ -432,6 +451,19 @@ impl WorktreeDiscoverySlot {
             return StartOutcome::InvalidDirectory;
         }
         let commands = counted_status_commands(directory, &self.memo);
+        self.start_with(job_id, directory, JOB_TTL, commands)
+    }
+
+    pub(crate) fn start_removal_facts(
+        &self,
+        job_id: JobId,
+        directory: &Path,
+        base: Option<orchbee_capability_node_protocol::GitReference>,
+    ) -> StartOutcome {
+        if !orchbee_git_process::is_admissible_path(directory) {
+            return StartOutcome::InvalidDirectory;
+        }
+        let commands = removal_commands(directory, base);
         self.start_with(job_id, directory, JOB_TTL, commands)
     }
 
@@ -686,6 +718,10 @@ fn run_owner(commands: JobCommands, cancel: Arc<AtomicBool>, deadline: Instant) 
             }
             StageRun::Ended(report) => return report,
         }
+    }
+    if let Some(removal) = &commands.removal {
+        let headers = probe_stdout.unwrap_or_default();
+        return removal::run(removal, &headers, &cancel, deadline, hooks);
     }
     if commands.status {
         let status = probe_stdout.unwrap_or_default();

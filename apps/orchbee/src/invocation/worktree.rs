@@ -33,6 +33,8 @@ pub(crate) enum WorktreeStartKind<P = WorkbenchDirectoryPath> {
     },
     Remove {
         force: bool,
+        /// Also delete the checkout's local branch once the checkout is gone.
+        delete_branch: bool,
     },
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -175,6 +177,7 @@ pub(super) fn start(
         }
         _ => WorktreeStartKind::Remove {
             force: options.force,
+            delete_branch: options.delete_branch,
         },
     };
     let command = WorktreeStartCommand {
