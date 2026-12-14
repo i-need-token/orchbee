@@ -1050,7 +1050,7 @@ export function Workbench({
 												machineMarks={machineMarks}
 												machineMenu={machineMenu}
 												terminalNotifications={fileBarView?.notifications}
-												openTerminalFile={fileBarView?.openTerminalFile}
+												terminalFileLinks={fileBarView?.terminalFileLinks}
 												panelWorkspaceStore={terminalContext.panelWorkspaceStore}
 												parentActionScope={view.actionScope}
 												presentationAgentStatuses={agentPresentation.presentationAgentStatuses}

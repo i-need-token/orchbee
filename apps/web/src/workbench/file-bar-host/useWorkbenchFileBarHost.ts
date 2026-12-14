@@ -359,7 +359,7 @@ export function useWorkbenchFileBarHost({
 		session: fileBar.toggle.shown || editorsShown ? gitSession : null,
 		storage: recordStorage,
 	});
-	const openTerminalFile = useWorkbenchTerminalFileLinks({
+	const terminalFileLinks = useWorkbenchTerminalFileLinks({
 		actionScope: view.actionScope,
 		machineOf,
 		openFile: fileOverlay.openFile,
@@ -658,7 +658,7 @@ export function useWorkbenchFileBarHost({
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
 		openEditors,
-		openTerminalFile,
+		terminalFileLinks,
 		QuestionDialog: WorkbenchQuestionDialog,
 		questions,
 		quickInput,

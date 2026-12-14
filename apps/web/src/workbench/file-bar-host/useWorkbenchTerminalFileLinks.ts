@@ -1,15 +1,17 @@
 import type { ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import * as React from 'react';
 
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import type { FileSessionRegistry } from '../../file-session';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelTerminal } from '../types/workbench-focused-panel';
 import type {
-	WorkbenchPanelTerminalFileOpener,
+	WorkbenchPanelTerminalFileLinks,
 	WorkbenchTerminalFileOpenResult,
 	WorkbenchTerminalFileTarget,
 } from '../types/workbench-terminal-surface';
+import { TerminalFileLinkProbe, type TerminalFileLinkPlace } from './TerminalFileLinkProbe';
 
 interface UseWorkbenchTerminalFileLinksOptions {
 	/** The Workbench's own scope, where the file overlay's open Action resolves. */
@@ -36,7 +38,8 @@ function failed(code: string): WorkbenchTerminalFileOpenResult {
  * Terminal file links in a window that offers the File Bar: a followed link's file opens in the file
  * overlay, as `openTerminalFileLink` does it, from the files of the machine that runs the terminal.
  * That code loads as its own chunk the first time a link is followed, and a chunk that fails to load
- * fails the link as a file that cannot open does.
+ * fails the link as a file that cannot open does. While the pointer rests on a link,
+ * `TerminalFileLinkProbe` asks whether following it would open a file.
  */
 export function useWorkbenchTerminalFileLinks({
 	actionScope,
@@ -45,7 +48,23 @@ export function useWorkbenchTerminalFileLinks({
 	sessions,
 	terminalDirectory,
 	workspaceId,
-}: UseWorkbenchTerminalFileLinksOptions): WorkbenchPanelTerminalFileOpener | undefined {
+}: UseWorkbenchTerminalFileLinksOptions): WorkbenchPanelTerminalFileLinks | undefined {
+	const [probes] = React.useState(() => new TerminalFileLinkProbe());
+	React.useEffect(() => () => probes.clear(), [probes, sessions]);
+	/** Where a link in the terminal names its files, which a Workspace in view holds. */
+	const placeOf = (terminal: WorkbenchPanelTerminal, shown: string): TerminalFileLinkPlace => {
+		// A terminal that runs on another machine than its Workspace's names that machine's files,
+		// which a session of its own reads, where the Session can name terminals.
+		const elsewhere =
+			sessions?.capabilities.has('files-terminal') === true &&
+			machineOf(terminal.presentationId) !== machineOf(shown);
+		return {
+			presentationId: terminal.presentationId,
+			terminal: elsewhere ? terminal.presentationId : null,
+			terminalDirectory: async () => (await terminalDirectory?.(shown, terminal)) ?? null,
+			workspaceId: shown,
+		};
+	};
 	const open = useMemoizedFn(
 		async (
 			terminal: WorkbenchPanelTerminal,
@@ -54,19 +73,7 @@ export function useWorkbenchTerminalFileLinks({
 		): Promise<WorkbenchTerminalFileOpenResult> => {
 			// A link is followed in a shown terminal, which the active Workspace holds.
 			if (sessions === null || workspaceId === null) return failed('no-workspace');
-			// A terminal that runs on another machine than its Workspace's names that machine's files,
-			// which a session of its own reads, where the Session can name terminals.
-			const elsewhere =
-				sessions.capabilities.has('files-terminal') &&
-				machineOf(terminal.presentationId) !== machineOf(workspaceId);
-			const link = {
-				actionScope,
-				openFile,
-				sessions,
-				terminal: elsewhere ? terminal.presentationId : null,
-				terminalDirectory: async () => (await terminalDirectory?.(workspaceId, terminal)) ?? null,
-				workspaceId,
-			};
+			const link = { ...placeOf(terminal, workspaceId), actionScope, openFile, sessions };
 			return import('./openTerminalFileLink').then(
 				(loaded) =>
 					signal.aborted ? CANCELLED : loaded.openTerminalFileLink(link, target, signal),
@@ -74,5 +81,16 @@ export function useWorkbenchTerminalFileLinks({
 			);
 		},
 	);
-	return sessions === null ? undefined : open;
+	const probe = useMemoizedFn(
+		async (
+			terminal: WorkbenchPanelTerminal,
+			target: WorkbenchTerminalFileTarget,
+			signal: AbortSignal,
+		): Promise<boolean | null> => {
+			if (sessions === null || workspaceId === null) return null;
+			return probes.probe(sessions, placeOf(terminal, workspaceId), target, signal);
+		},
+	);
+	const links = React.useMemo(() => ({ open, probe }), [open, probe]);
+	return sessions === null ? undefined : links;
 }

@@ -70,12 +70,31 @@ type WorkbenchTerminalFileOpener = (
 	signal: AbortSignal,
 ) => Promise<WorkbenchTerminalFileOpenResult>;
 
-/** Opens the file a link followed in the terminal a Panel shows names, from where it stands. */
-export type WorkbenchPanelTerminalFileOpener = (
-	terminal: WorkbenchPanelTerminal,
+/**
+ * Whether following a terminal link would open a file, asked while the pointer rests on the link:
+ * true for a file, false for a folder or no file, and null where it cannot be told or once the
+ * signal aborts.
+ */
+type WorkbenchTerminalFileProbe = (
 	target: WorkbenchTerminalFileTarget,
 	signal: AbortSignal,
-) => Promise<WorkbenchTerminalFileOpenResult>;
+) => Promise<boolean | null>;
+
+/** The file links of the terminals Panels show, each from where its terminal stands. */
+export interface WorkbenchPanelTerminalFileLinks {
+	/** Opens the file a followed link names. */
+	readonly open: (
+		terminal: WorkbenchPanelTerminal,
+		target: WorkbenchTerminalFileTarget,
+		signal: AbortSignal,
+	) => Promise<WorkbenchTerminalFileOpenResult>;
+	/** Whether following a link the pointer rests on would open a file. */
+	readonly probe: (
+		terminal: WorkbenchPanelTerminal,
+		target: WorkbenchTerminalFileTarget,
+		signal: AbortSignal,
+	) => Promise<boolean | null>;
+}
 
 /** Link feedback shares the window's existing, non-blocking notification cards. */
 export interface WorkbenchTerminalNotifications {
@@ -119,6 +138,11 @@ export interface WorkbenchTerminalSurfaceProps {
 	 * offer the File Bar, where file links keep the terminal's own behavior.
 	 */
 	readonly openFile?: WorkbenchTerminalFileOpener | undefined;
+	/**
+	 * Whether following a file link the pointer rests on would open a file, so the terminal shows
+	 * only links that do. Absent where nothing can tell, where every file link shows.
+	 */
+	readonly probeFile?: WorkbenchTerminalFileProbe | undefined;
 	/**
 	 * Starts this surface's terminal after a restore held it for an unavailable directory: in the
 	 * saved directory again, or in the home folder. Absent where nothing can hold a restore.

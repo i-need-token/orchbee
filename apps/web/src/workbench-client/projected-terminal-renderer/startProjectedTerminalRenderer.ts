@@ -10,6 +10,7 @@ import {
 	ProjectedTerminal,
 	type ProjectedTerminalCommand,
 	type ProjectedTerminalActionContextRequest,
+	type ProjectedTerminalFileLinkProbe,
 	type ProjectedTerminalThemePreparationResult,
 	type ProjectedTerminalThemeReadinessResult,
 	type ProjectedPasteReview,
@@ -66,6 +67,7 @@ import type { ProjectedTerminalPasteRoute } from './agentImagePasteKey';
 import { offerTransferredImage, transferredFileText } from './terminal-file-transfer';
 import { createTerminalThemePresentationParticipant } from './createTerminalThemePresentationParticipant';
 import { showProjectedTerminalLinkAction } from './showProjectedTerminalLinkAction';
+import { showProjectedTerminalLinkHint } from './showProjectedTerminalLinkHint';
 import {
 	MobileTerminalInputController,
 	type MobileTerminalInputSubscription,
@@ -175,6 +177,11 @@ export interface ProjectedTerminalWorkbenchHost {
 	 * live, which otherwise only the attachment's own local file effects do.
 	 */
 	readonly openFile?: ProjectedTerminalFileOpener | undefined;
+	/**
+	 * Tells whether following a file link would open a file. Its presence as the terminal starts
+	 * makes file links wait for the answer before they show.
+	 */
+	readonly probeFile?: ProjectedTerminalFileLinkProbe | undefined;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 	readonly viewport?: HTMLElement | null | undefined;
@@ -858,6 +865,8 @@ export async function startProjectedTerminalRenderer(
 					}),
 			labels: terminalLabels,
 			showLinkAction: (action) => showProjectedTerminalLinkAction(action, intl),
+			showLinkHint: (hint) => showProjectedTerminalLinkHint(hint, intl),
+			...(workbenchHost?.probeFile === undefined ? {} : { probeFileLink: workbenchHost.probeFile }),
 			localFileEffects:
 				bootstrap.localFileEffects === true || workbenchHost?.openFile !== undefined,
 			port: {

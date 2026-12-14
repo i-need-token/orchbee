@@ -92,11 +92,13 @@ type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 			| 'onTerminalEdit'
 			| 'notifications'
 			| 'openFile'
+			| 'probeFile'
 			| 'viewportRef'
 		>
 	>;
 
 type WorkbenchTerminalFileOpener = NonNullable<WorkbenchTerminalSurfaceProps['openFile']>;
+type WorkbenchTerminalFileProbe = NonNullable<WorkbenchTerminalSurfaceProps['probeFile']>;
 
 /** What a link answers once the host stops opening files, until the terminal starts again without. */
 const NO_FILE_OPENER = { code: 'unsupported', kind: 'failed', retryable: false } as const;
@@ -122,6 +124,9 @@ export function useProjectedTerminalSurface(
 	const openFile = workbenchHost?.openFile;
 	// Whether the host opens files decides, as the terminal starts, whether its file links are live.
 	const opensFiles = openFile !== undefined;
+	const probeFile = workbenchHost?.probeFile;
+	// Whether the host can tell, as the terminal starts, decides whether file links wait for it.
+	const probesFiles = probeFile !== undefined;
 	const presentationMode = workbenchHost?.presentationMode ?? 'active';
 	const viewportRef = workbenchHost?.viewportRef;
 	const capability = React.useContext(ProjectedTerminalSurfaceCapabilityContext);
@@ -211,6 +216,10 @@ export function useProjectedTerminalSurface(
 	const openLinkedFile = useMemoizedFn(
 		(target: Parameters<WorkbenchTerminalFileOpener>[0], signal: AbortSignal) =>
 			openFile === undefined ? Promise.resolve(NO_FILE_OPENER) : openFile(target, signal),
+	);
+	const probeLinkedFile = useMemoizedFn(
+		(target: Parameters<WorkbenchTerminalFileProbe>[0], signal: AbortSignal) =>
+			probeFile === undefined ? Promise.resolve(null) : probeFile(target, signal),
 	);
 
 	const settlePasteReview = useMemoizedFn((approved: boolean): void => {
@@ -345,6 +354,7 @@ export function useProjectedTerminalSurface(
 								notifications,
 								bindContextProvider: bindActionContextProvider,
 								openFile: opensFiles ? openLinkedFile : undefined,
+								probeFile: probesFiles ? probeLinkedFile : undefined,
 								runtime: actionRuntime,
 								scope: actionScope,
 								viewport: viewportRef?.current,
@@ -414,6 +424,8 @@ export function useProjectedTerminalSurface(
 		notifications,
 		openLinkedFile,
 		opensFiles,
+		probeLinkedFile,
+		probesFiles,
 		presentation.presentationId,
 		projectable,
 		reviewPaste,

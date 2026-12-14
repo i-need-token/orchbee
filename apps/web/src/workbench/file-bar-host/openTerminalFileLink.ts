@@ -2,11 +2,8 @@ import type { ActionResult, ActionScope } from '@orchbee/actions';
 
 import type { FileOverlayOpenFile } from '../../file-overlay';
 import {
-	filePathChild,
 	filePathKey,
-	filePathParent,
 	readFileSnapshot,
-	type FilePathRules,
 	type FileSessionRegistry,
 	type FileWorkspaceSession,
 } from '../../file-session';
@@ -14,6 +11,7 @@ import type {
 	WorkbenchTerminalFileOpenResult,
 	WorkbenchTerminalFileTarget,
 } from '../types/workbench-terminal-surface';
+import { isRelativeLinkPath, machineHome, terminalLinkPaths } from './terminal-link-paths';
 
 /** Where a followed terminal link opens its file. */
 export interface TerminalFileLinkContext {
@@ -56,73 +54,6 @@ function openOutcome(result: ActionResult<void>): WorkbenchTerminalFileOpenResul
 		case 'unsupported':
 			return failed('unsupported');
 	}
-}
-
-/** Whether the terminal wrote the path from where it stands: no root, drive or home starts it. */
-function isRelativeLinkPath(path: string): boolean {
-	return !path.startsWith('/') && !path.startsWith('~') && !/^[A-Za-z]:\//u.test(path);
-}
-
-/**
- * A link's path as the machine of its files writes it. The terminal writes every link's path with
- * `/`, which a Windows machine's file session refuses, so there each one turns back into `\`.
- */
-function machinePath(path: string, rules: FilePathRules): string {
-	return rules.separator === '/' ? path : path.replaceAll('/', rules.separator);
-}
-
-/** Where `names` lead from `folder`, each `..` to the folder above it, in the machine's spelling. */
-function descend(folder: string, names: readonly string[], rules: FilePathRules): string {
-	let path = folder;
-	for (const name of names) {
-		if (name === '..') path = filePathParent(path, rules) ?? path;
-		else if (name !== '' && name !== '.') path = filePathChild(path, name, rules);
-	}
-	return path;
-}
-
-/**
- * The files a relative link may name, in the order VS Code's terminal tries them: from the terminal's
- * directory; from there without the `../` the link starts with; and that from the root of the files
- * the link names, VS Code's workspace folder.
- */
-function relativeLinkPaths(
-	path: string,
-	terminal: string | null,
-	root: string | null,
-	rules: FilePathRules,
-): readonly string[] {
-	const names = path.split('/');
-	const climbed = names.findIndex((name) => name !== '..');
-	const below = climbed < 0 ? [] : names.slice(climbed);
-	const paths: string[] = [];
-	if (terminal !== null) {
-		paths.push(descend(terminal, names, rules));
-		if (climbed > 0) paths.push(descend(terminal, below, rules));
-	}
-	if (root !== null) paths.push(descend(root, below, rules));
-	const seen = new Set<string>();
-	return paths.filter((candidate) => {
-		const key = filePathKey(candidate, rules);
-		if (seen.has(key)) return false;
-		seen.add(key);
-		return true;
-	});
-}
-
-/**
- * The home folder of the machine whose files the session reads, as Quick Open asks for it; null
- * where the session cannot tell.
- */
-async function machineHome(
-	session: FileWorkspaceSession,
-	signal: AbortSignal,
-): Promise<string | null> {
-	if (!session.capabilities.has('files-edit')) return null;
-	const opened = await session.pickers.open(signal);
-	if (opened.kind === 'error') return null;
-	opened.value.close();
-	return opened.value.home;
 }
 
 /**
@@ -212,23 +143,14 @@ export async function openTerminalFileLink(
 		if (signal.aborted) return CANCELLED;
 		if (snapshot === null) return failed('timeout');
 		const { root, rules } = snapshot;
-		let paths: readonly string[];
-		if (relative) {
-			paths = relativeLinkPaths(
-				target.path,
-				await standing,
-				root.state === 'present' ? root.path : null,
-				rules,
-			);
-		} else if (target.path === '~' || target.path.startsWith('~/')) {
-			const home = await machineHome(hold.session, signal);
-			if (signal.aborted) return CANCELLED;
-			if (home === null) return failed('unsupported');
-			paths = [descend(home, target.path.slice(2).split('/'), rules)];
-		} else {
-			paths = [machinePath(target.path, rules)];
-		}
+		const paths = await terminalLinkPaths(target.path, {
+			home: () => machineHome(hold.session, signal),
+			root: root.state === 'present' ? root.path : null,
+			rules,
+			standing,
+		});
 		if (signal.aborted) return CANCELLED;
+		if (paths === null) return failed('unsupported');
 		if (paths.length === 0) return failed('not-found');
 		const found = await findLinkFile(hold.session, paths, signal);
 		if (found.kind === 'missed') return signal.aborted ? CANCELLED : failed(found.code);

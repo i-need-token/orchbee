@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+
+import { FileSessionRegistry, MemoryFileSessionPort } from '../../../file-session';
+import { TerminalFileLinkProbe } from '../TerminalFileLinkProbe';
+
+const WORKSPACE = 'workspace-1';
+
+describe('TerminalFileLinkProbe', () => {
+	// A link shows only where following it opens a file, so the probe decides as following does.
+	it('answers whether following a link opens a file, and grants nothing', async () => {
+		const port = new MemoryFileSessionPort({
+			capabilities: ['files', 'files-edit'],
+			rules: { caseSensitive: true, os: 'linux', separator: '/' },
+		});
+		port.writeFile('/w/app/README.md', 'app');
+		port.writeFile('/w/docs/guide.md', 'guide');
+		port.writeFile('/w/app/logs/today.txt', 'today');
+		port.writeFile('/w/logs', 'a different file at the root');
+		// The memory machine's home is its root.
+		port.writeFile('/notes/today.md', 'today');
+		port.setRoot(WORKSPACE, '/w');
+		const sessions = new FileSessionRegistry(port);
+		const probes = new TerminalFileLinkProbe();
+		const place = {
+			presentationId: 'presentation-1',
+			terminal: null,
+			terminalDirectory: () => Promise.resolve('/w/app'),
+			workspaceId: WORKSPACE,
+		};
+		const probe = (path: string) =>
+			probes.probe(sessions, place, { path }, new AbortController().signal);
+
+		await expect(probe('README.md')).resolves.toBe(true);
+		// From `/w/app` it climbs out of the Workspace, so it is tried without the climb.
+		await expect(probe('../../docs/guide.md')).resolves.toBe(true);
+		await expect(probe('/notes/today.md')).resolves.toBe(true);
+		await expect(probe('~/notes/today.md')).resolves.toBe(true);
+		// An existing folder wins over an unrelated file at a fallback location.
+		await expect(probe('logs')).resolves.toBe(false);
+		await expect(probe('/notes')).resolves.toBe(false);
+		await expect(probe('gone.md')).resolves.toBe(false);
+
+		expect(port.grants()).toEqual([]);
+		probes.clear();
+	});
+});

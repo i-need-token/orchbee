@@ -44,7 +44,7 @@ import type { WorkbenchMachineMenu } from '../types/workbench-machine-menu';
 import type { WorkbenchSearchGoToLine } from '../types/workbench-search';
 import type { WorkbenchSearchProvider } from '../types/workbench-search-provider';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
-import type { WorkbenchPanelTerminalFileOpener } from '../types/workbench-terminal-surface';
+import type { WorkbenchPanelTerminalFileLinks } from '../types/workbench-terminal-surface';
 import type {
 	WorkbenchScopedShortcutBinding,
 	WorkbenchShortcutBindings,
@@ -141,8 +141,8 @@ export interface WorkbenchFileBarHostView {
 	readonly notifications: WorkbenchNotificationQueue;
 	/** The shown Workspace's file tabs, which the Explorer's Open Editors lists; null outside one. */
 	readonly openEditors: OpenEditorsHost | null;
-	/** Opens a followed terminal file link in the overlay; absent without file sessions. */
-	readonly openTerminalFile: WorkbenchPanelTerminalFileOpener | undefined;
+	/** Terminal file links, which open in the overlay; absent without file sessions. */
+	readonly terminalFileLinks: WorkbenchPanelTerminalFileLinks | undefined;
 	/** The modal dialog of the window's questions, such as Search's before Replace All and Undo. */
 	readonly QuestionDialog: typeof WorkbenchQuestionDialog;
 	readonly questions: WorkbenchQuestions;

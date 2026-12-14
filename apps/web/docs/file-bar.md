@@ -203,10 +203,15 @@ is 4 ms.
   `~` stands for that machine's home folder, which a session that cannot edit files does not
   report, so there the link fails. A folder ends the lookup without opening a tab. A folder notice
   or a link failure appears in the Workbench's notification cards, leaving the terminal available.
+- While the pointer rests on a terminal file link, the Client states the places following it would
+  try, in one request on that machine. A folder or a missing path then shows as no link; an answer
+  the Server cannot give shows the link as before. Answers last a few seconds, so moving back and
+  forth over a terminal's output asks again only for links not yet asked about, and a session
+  opened only to ask closes half a minute after its last question.
 - The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path,
   or following a terminal link, which grants the one file it opens wherever it lies
-  ([why](../../orchbee-files/README.md#scope-and-grants)). Grants are those of one session, so a tab
-  asks in its own.
+  ([why](../../orchbee-files/README.md#scope-and-grants)). Resting the pointer on a terminal link
+  states its places and grants none. Grants are those of one session, so a tab asks in its own.
 - Git's prompts show only in a window viewing the Workspace. A secret lives in the quick input's
   memory alone and is cleared as the prompt settles; leaving the Workspace closes the question
   unanswered.
@@ -349,8 +354,9 @@ Beyond those:
   the link's line, or else where the terminal started. Without a shell's report the Workspace's root
   comes next, and a file found nowhere says it does not exist, where VS Code searches the workspace
   for the one file the path could name and otherwise opens Quick Open with it.
-- A terminal link to a folder opens nothing: VS Code reveals a folder of its workspace in the Explorer
-  and opens any other in a new window, which in Orchbee would be another Workspace.
+- A terminal path to a folder is no link, and following one the Server could not check opens nothing:
+  VS Code reveals a folder of its workspace in the Explorer and opens any other in a new window,
+  which in Orchbee would be another Workspace.
 - Reveal in the file manager shows only for files on this computer, Download only for files on another.
 - Worktree commands run Orchbee's worktree flows, and a worktree opens in a new Workspace where VS Code
   opens a window.

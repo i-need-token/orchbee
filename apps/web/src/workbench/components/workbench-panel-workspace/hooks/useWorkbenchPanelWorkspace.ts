@@ -15,7 +15,7 @@ import {
 import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
 import type {
-	WorkbenchPanelTerminalFileOpener,
+	WorkbenchPanelTerminalFileLinks,
 	WorkbenchTerminalNotifications,
 } from '../../../types/workbench-terminal-surface';
 import type { WorkbenchMachineMenu } from '../../../types/workbench-machine-menu';
@@ -81,8 +81,8 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
 	/** Change machine at every level, where the Session offers it. */
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
-	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
-	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
+	/** Terminal file links, which open in the file overlay; absent where it is not offered. */
+	readonly terminalFileLinks?: WorkbenchPanelTerminalFileLinks | undefined;
 	readonly terminalNotifications?: WorkbenchTerminalNotifications | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
@@ -152,7 +152,7 @@ export function useWorkbenchPanelWorkspace({
 	createPanelTerminal,
 	machineMarks,
 	machineMenu,
-	openTerminalFile,
+	terminalFileLinks,
 	terminalNotifications,
 	panelWorkspaceStore,
 	parentActionScope,
@@ -840,7 +840,7 @@ export function useWorkbenchPanelWorkspace({
 		},
 		activeTab,
 		onTerminalEdit,
-		openTerminalFile,
+		terminalFileLinks,
 		terminalNotifications,
 		childTerminalCreation,
 		childTerminalDrawerStart,

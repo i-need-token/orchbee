@@ -8,7 +8,7 @@ import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentS
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import type {
-	WorkbenchPanelTerminalFileOpener,
+	WorkbenchPanelTerminalFileLinks,
 	WorkbenchTerminalNotifications,
 	WorkbenchTerminalSurface,
 } from '../../types/workbench-terminal-surface';
@@ -43,8 +43,8 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
 	/** Change machine at every level, where the Session offers it. */
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
-	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
-	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
+	/** Terminal file links, which open in the file overlay; absent where it is not offered. */
+	readonly terminalFileLinks?: WorkbenchPanelTerminalFileLinks | undefined;
 	readonly terminalNotifications?: WorkbenchTerminalNotifications | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
@@ -76,7 +76,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	createPanelTerminal,
 	machineMarks,
 	machineMenu,
-	openTerminalFile,
+	terminalFileLinks,
 	terminalNotifications,
 	panelWorkspaceStore,
 	parentActionScope,
@@ -103,7 +103,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		createPanelTerminal,
 		machineMarks,
 		machineMenu,
-		openTerminalFile,
+		terminalFileLinks,
 		terminalNotifications,
 		panelWorkspaceStore,
 		parentActionScope,
