@@ -13,7 +13,7 @@ Main starts once with pipes and keeps for Desktop's life. Like the
 [machines process](machines.md#desktop-machines-process), it is an internal pairing of one build,
 so its name carries no version and a release may change it. Main starts it with `ORCHBEE_SESSION`
 naming the window's Session where Desktop names one, and the process reports the Session its
-environment names, which the window shows until the person switches. Every line is one UTF-8 JSON
+environment names, which the window shows while Desktop names none. Every line is one UTF-8 JSON
 object ended by LF with `"version": 1`. Main's lines are at most 16 KiB, and a longer one is
 discarded up to its LF; a line of another shape is dropped with a diagnostic on standard error, and
 answered `refused` with `malformed` when it carried a request number. Its standard input ending

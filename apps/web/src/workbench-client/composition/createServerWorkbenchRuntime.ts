@@ -90,7 +90,7 @@ import {
 	createFocusRecoveredWorkbenchClientView,
 	readWorkbenchFocusRecovery,
 	writeWorkbenchFocusRecovery,
-	type WorkbenchFocusRecoveryStorage,
+	type WorkbenchFocusRecovery,
 } from './workbench-focus-recovery-storage';
 
 type ServerTerminalMetadata = Parameters<
@@ -143,7 +143,8 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	readonly fileSessions?: ServerWorkbenchFileSessions | undefined;
 	readonly documentElement: Pick<HTMLElement, 'dir' | 'lang'> &
 		Partial<Pick<HTMLElement, 'ownerDocument'>>;
-	readonly focusRecoveryStorage?: WorkbenchFocusRecoveryStorage | undefined;
+	/** Where the window keeps the terminal it last focused, which a later window opens at. */
+	readonly focusRecovery?: WorkbenchFocusRecovery | undefined;
 	/**
 	 * The person's home folder where the Server runs, which a Workspace folder under it shows as `~`;
 	 * absent where this Client cannot know it.
@@ -269,7 +270,7 @@ export function createServerWorkbenchRuntime({
 	defaultDirectory,
 	documentElement,
 	fileSessions,
-	focusRecoveryStorage,
+	focusRecovery,
 	homeDirectory,
 	launchProfiles,
 	machineLabel,
@@ -315,11 +316,11 @@ export function createServerWorkbenchRuntime({
 		if (relaunchPlace !== undefined && relaunchPlace !== null) {
 			return createRelaunchPlaceWorkbenchClientView(initialPublication, relaunchPlace);
 		}
-		return focusRecoveryStorage === undefined
+		return focusRecovery === undefined
 			? undefined
 			: createFocusRecoveredWorkbenchClientView(
 					initialPublication,
-					readWorkbenchFocusRecovery(focusRecoveryStorage),
+					readWorkbenchFocusRecovery(focusRecovery.storage, focusRecovery.session),
 				);
 	};
 	const projectWorkspaceRuntime = new WorkbenchProjectWorkspaceRuntime({
@@ -469,19 +470,19 @@ export function createServerWorkbenchRuntime({
 	// are watched; only a different terminal is written.
 	let persistedPresentationId: TerminalPresentationId | null | undefined;
 	const persistFocusRecovery = (): void => {
-		if (focusRecoveryStorage === undefined) return;
+		if (focusRecovery === undefined) return;
 		const presentationId = resolveActiveTerminalPresentationId(projectWorkspaceRuntime);
 		if (presentationId === persistedPresentationId) return;
-		if (writeWorkbenchFocusRecovery(focusRecoveryStorage, presentationId)) {
+		if (writeWorkbenchFocusRecovery(focusRecovery.storage, focusRecovery.session, presentationId)) {
 			persistedPresentationId = presentationId;
 		}
 	};
 	const stopFocusRecoveryTopologyObservation =
-		focusRecoveryStorage === undefined
+		focusRecovery === undefined
 			? undefined
 			: projectWorkspaceRuntime.subscribeTerminalTopology(persistFocusRecovery);
 	const stopFocusRecoveryViewObservation =
-		focusRecoveryStorage === undefined
+		focusRecovery === undefined
 			? undefined
 			: projectWorkspaceRuntime.subscribeClientView(persistFocusRecovery);
 

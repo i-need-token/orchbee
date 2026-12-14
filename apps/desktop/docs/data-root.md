@@ -25,17 +25,18 @@ either side. A missing value, or one the Client refuses, such as a relative path
 `\foo` without a drive, fails startup with a dialog that names the variable instead of falling back.
 Desktop keeps its own files under `internal/`:
 
-| Path                                 | Contents                                                        |
-| ------------------------------------ | --------------------------------------------------------------- |
-| `internal/desktop/`                  | Electron `userData`: browser storage, Chromium caches, and lock |
-| `internal/state/desktop-window.json` | Window bounds and state, created by the first save              |
-| `internal/state/desktop-tray.json`   | Whether the one-time notification-area notice has been shown    |
-| `internal/notified/`                 | The window's claims on Agent notifications, shared with the TUI |
-| `internal/development-checkout.json` | Development scope marker                                        |
-| `internal/version.json`              | Layout record and the newest version that opened the root       |
+| Path                                  | Contents                                                        |
+| ------------------------------------- | --------------------------------------------------------------- |
+| `internal/desktop/`                   | Electron `userData`: browser storage, Chromium caches, and lock |
+| `internal/state/desktop-window.json`  | Window bounds and state, created by the first save              |
+| `internal/state/desktop-tray.json`    | Whether the one-time notification-area notice has been shown    |
+| `internal/state/desktop-session.json` | The Session the window last showed, created by the first switch |
+| `internal/notified/`                  | The window's claims on Agent notifications, shared with the TUI |
+| `internal/development-checkout.json`  | Development scope marker                                        |
+| `internal/version.json`               | Layout record and the newest version that opened the root       |
 
-Browser storage under `internal/desktop/` holds view state, such as terminal focus recovery, and
-the keyboard shortcut overrides. None of it is a stable contract: a release may reset or reshape it
+Browser storage under `internal/desktop/` holds view state, such as the terminal the window last
+focused in each Session, and the keyboard shortcut overrides. None of it is a stable contract: a release may reset or reshape it
 without migration.
 
 Main appends `started`, `startup-failed`, `renderer-gone` with Electron's reason
@@ -136,8 +137,19 @@ is shown, through the same flushed atomic replacement as the window state record
 unreadable, or malformed record shows the notice again; a newer `version` means a newer Orchbee
 showed it, so the notice stays hidden and the record is never rewritten.
 
+## Window Session record
+
+`internal/state/desktop-session.json` holds `version` 1, `session`, the name of the Session the
+window last showed, and an optional `extensions` object kept unread and written back unchanged.
+Main writes it at every Session switch, through the same flushed atomic replacement as the window
+state record, and the next start reads it, as
+[Session switching](../README.md#session-switching) describes; a window started hidden for
+automation does neither. A missing, unreadable, or malformed record names no Session, and a newer
+`version` names none to this version and is never rewritten.
+
 Each record keeps a stored sample of its current format beside its reader's tests, named
-`desktop-window-v1.json` or `desktop-tray-v1.json` in a `record-samples/` folder. The sample must
+`desktop-window-v1.json`, `desktop-tray-v1.json`, or `desktop-session-v1.json` in a
+`record-samples/` folder. The sample must
 keep opening through the current reader, and a format change adds a migration step instead of
 editing the sample.
 

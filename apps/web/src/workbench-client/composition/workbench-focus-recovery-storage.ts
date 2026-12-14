@@ -11,13 +11,34 @@ import {
 	type TerminalPresentationId,
 } from '@orchbee/workbench-client-protocol';
 
-const WORKBENCH_FOCUS_RECOVERY_STORAGE_KEY = 'orchbee:web:terminal-focus-recovery:v1';
+const WORKBENCH_FOCUS_RECOVERY_STORAGE_KEY = 'orchbee:web:session-terminal-focus:v1';
+/** How many Sessions keep the terminal the window last focused in them, most recent first. */
+const MAXIMUM_REMEMBERED_SESSIONS = 32;
 
 const workbenchFocusRecoveryRecordSchema = z.strictObject({
-	presentationId: TerminalPresentationIdSchema,
+	sessions: z
+		.array(
+			z.strictObject({
+				/** The Session's name as the window's Client reported it. */
+				name: z.string().min(1).max(64),
+				presentationId: TerminalPresentationIdSchema,
+			}),
+		)
+		.max(MAXIMUM_REMEMBERED_SESSIONS),
 });
 
-export type WorkbenchFocusRecoveryStorage = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>;
+type WorkbenchFocusRecoveryEntry = z.infer<
+	typeof workbenchFocusRecoveryRecordSchema
+>['sessions'][number];
+
+export type WorkbenchFocusRecoveryStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** Where the window keeps the terminal it last focused in the Session it shows. */
+export interface WorkbenchFocusRecovery {
+	/** The Session the window shows, as its Client named it. */
+	readonly session: string;
+	readonly storage: WorkbenchFocusRecoveryStorage;
+}
 
 interface WorkbenchPresentationLocation {
 	readonly activeChildPresentationId: TerminalPresentationId | null;
@@ -26,29 +47,49 @@ interface WorkbenchPresentationLocation {
 	readonly terminalContextId: string;
 }
 
-export function readWorkbenchFocusRecovery(
+/** Letter case does not tell Sessions apart. */
+function sameSession(entry: WorkbenchFocusRecoveryEntry, session: string): boolean {
+	return entry.name.toLowerCase() === session.toLowerCase();
+}
+
+/** Every Session's entry the record holds; none when it is missing, malformed or unreadable. */
+function readEntries(
 	storage: WorkbenchFocusRecoveryStorage,
-): TerminalPresentationId | null {
+): readonly WorkbenchFocusRecoveryEntry[] {
 	try {
 		const value = storage.getItem(WORKBENCH_FOCUS_RECOVERY_STORAGE_KEY);
-		if (value === null) return null;
+		if (value === null) return [];
 		const result = workbenchFocusRecoveryRecordSchema.safeParse(JSON.parse(value));
-		return result.success ? result.data.presentationId : null;
+		return result.success ? result.data.sessions : [];
 	} catch {
-		return null;
+		return [];
 	}
 }
 
+/** The terminal the window last focused in `session`, which a later window opens at. */
+export function readWorkbenchFocusRecovery(
+	storage: WorkbenchFocusRecoveryStorage,
+	session: string,
+): TerminalPresentationId | null {
+	return readEntries(storage).find((entry) => sameSession(entry, session))?.presentationId ?? null;
+}
+
+/**
+ * Records `presentationId` as the terminal the window focuses in `session`, or that it focuses none;
+ * false when storage refused, which leaves the window as it is.
+ */
 export function writeWorkbenchFocusRecovery(
 	storage: WorkbenchFocusRecoveryStorage,
+	session: string,
 	presentationId: TerminalPresentationId | null,
 ): boolean {
+	const others = readEntries(storage).filter((entry) => !sameSession(entry, session));
+	const sessions =
+		presentationId === null
+			? others
+			: [{ name: session, presentationId }, ...others].slice(0, MAXIMUM_REMEMBERED_SESSIONS);
 	try {
-		if (presentationId === null) {
-			storage.removeItem(WORKBENCH_FOCUS_RECOVERY_STORAGE_KEY);
-		} else {
-			storage.setItem(WORKBENCH_FOCUS_RECOVERY_STORAGE_KEY, JSON.stringify({ presentationId }));
-		}
+		storage.setItem(WORKBENCH_FOCUS_RECOVERY_STORAGE_KEY, JSON.stringify({ sessions }));
 		return true;
 	} catch {
 		return false;

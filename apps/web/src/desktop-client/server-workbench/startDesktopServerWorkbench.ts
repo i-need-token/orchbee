@@ -95,7 +95,7 @@ import { MessagePortServerCarrier } from './MessagePortServerCarrier';
 type DocumentElement = Pick<HTMLElement, 'dataset' | 'dir' | 'lang'>;
 
 interface DesktopServerWorkbenchStorage {
-	readonly focusRecovery?: Pick<Storage, 'getItem' | 'removeItem' | 'setItem'> | undefined;
+	readonly focusRecovery?: Pick<Storage, 'getItem' | 'setItem'> | undefined;
 	readonly preferences: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
@@ -509,7 +509,11 @@ async function run(
 					session: bootstrap.sessionName,
 				}
 			: undefined,
-		focusRecoveryStorage: storage.focusRecovery,
+		// The Session's name keys the place, so without it the window keeps none.
+		focusRecovery:
+			storage.focusRecovery === undefined || bootstrap.sessionName === null
+				? undefined
+				: { session: bootstrap.sessionName, storage: storage.focusRecovery },
 		// Main names the person's home folder, and the Server it started runs beside it.
 		homeDirectory: bootstrap.defaultDirectory,
 		launchProfiles: terminalLaunchProfileClient,

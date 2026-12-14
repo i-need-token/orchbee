@@ -134,6 +134,17 @@ that Update relaunched opens at its place; nothing stores it. Moving the documen
 place was rejected: every port a document holds was made for the Session it connected to, and a
 reload makes them all again.
 
+Main keeps the Session each switch chooses in the
+[window Session record](docs/data-root.md#window-session-record), so a later start, an Update
+relaunch included, opens the Session the window last showed. Before it starts anything for the
+window, Main waits at most two seconds for the Sessions' list and reopens that Session only when
+the list names it, because naming a Session that does not exist creates it; a Session deleted
+since, or a list that comes late, leaves the window on its distribution's own. A Session that
+`ORCHBEE_DESKTOP_SESSION` names outside a release, or that a release's own environment names with
+`ORCHBEE_SESSION` or an Orchbee terminal's `ORCHBEE_RUNTIME_SCOPE`, wins over the kept one. In each
+Session the window opens at the terminal it last focused there, as
+[focus recovery](../web/docs/navigation-routing.md#terminal-focus-recovery) keeps it.
+
 The window stays when its Session stops, by the switcher's Stop Session… or anywhere else but Quit
 All, as the TUI stays. Once its connection has ended and the Sessions' list reads that Session stopped, the page
 says the Session is stopped and offers Start, which loads the window again and so starts it. The
@@ -252,7 +263,8 @@ handing an `http`, `https`, or `mailto` address to the person's browser instead;
 navigation stays within the renderer's origin.
 
 A release joins the default Session, Test joins `desktop-test`, and Dev joins
-`desktop-dev-<scope-digest>`, so each distribution profile keeps its own terminals;
+`desktop-dev-<scope-digest>` until a switch chooses another, which later starts reopen
+([Session switching](#session-switching)), so each distribution profile keeps its own terminals;
 `ORCHBEE_DESKTOP_SESSION` names another in a development or test build; a packaged release ignores
 it, and `ORCHBEE_SESSION` chooses its Session as it does for the CLI. Outside a release, both `orchbee` commands run under the
 data root's configuration file, as [Desktop data root](docs/data-root.md) describes, so a Session

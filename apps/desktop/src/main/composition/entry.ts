@@ -80,7 +80,7 @@ import {
 	windowVersionResources,
 } from '../window-update';
 import { DesktopMachinesProcess, machineEnvironment } from '../remote-machines';
-import { DesktopSessionsProcess } from '../session-switcher';
+import { DesktopSessionsProcess, FileDesktopSessionRecord } from '../session-switcher';
 import { createDesktopFolder } from './createDesktopFolder';
 import {
 	DesktopDataRootNotPrepared,
@@ -99,6 +99,15 @@ const DEBUG_PORT_ENVIRONMENT_KEY = 'ORCHBEE_DESKTOP_DEBUG_PORT';
 const RENDERER_ROOT_ENVIRONMENT_KEY = 'ORCHBEE_DESKTOP_RENDERER_ROOT';
 const RENDERER_URL_ENVIRONMENT_KEY = 'ORCHBEE_DESKTOP_RENDERER_URL';
 const SESSION_ENVIRONMENT_KEY = 'ORCHBEE_DESKTOP_SESSION';
+/** What a release's Client reads for its Session, as the CLI does: a terminal's own, or the named one. */
+const CLIENT_SESSION_ENVIRONMENT_KEYS = ['ORCHBEE_RUNTIME_SCOPE', 'ORCHBEE_SESSION'] as const;
+/** The Session every computer has, which a release window joins unless something names another. */
+const DEFAULT_SESSION = 'default';
+/**
+ * How long a launch waits for the Sessions' list to confirm the Session the window last showed; the
+ * first list usually comes within tens of milliseconds.
+ */
+const REMEMBERED_SESSION_WAIT_MILLISECONDS = 2_000;
 const WINDOW_HIDDEN_ENVIRONMENT_KEY = 'ORCHBEE_DESKTOP_WINDOW_HIDDEN';
 /** What the Windows taskbar's Save Diagnostic Bundle task starts Orchbee with. */
 const SAVE_DIAGNOSTIC_BUNDLE_SWITCH = '--save-diagnostic-bundle';
@@ -774,6 +783,8 @@ let sessions: DesktopSessionsProcess | undefined;
  * none, when the Client's own environment chooses.
  */
 let windowSession: string | undefined;
+/** The Session the window last showed, which a later launch opens again. */
+const sessionRecord = new FileDesktopSessionRecord(dataRoot.sessionStateFile);
 let saveDiagnosticBundle: (() => boolean) | undefined;
 let windowStoreTendTimer: ReturnType<typeof setTimeout> | undefined;
 /** A Save Diagnostic Bundle task that started Orchbee waits for the Action to be installed. */
@@ -880,10 +891,38 @@ function switchSession(name: string, place: DesktopRelaunchPlace | null): void {
 	// Letter case does not tell Sessions apart.
 	if (sessions?.current?.toLowerCase() === name.toLowerCase()) return;
 	windowSession = name;
+	if (!windowHidden) void sessionRecord.write(name);
 	machines?.restart(helperEnvironment());
 	sessions?.currentChanged();
 	application?.reloadWindow(place);
 	recordEvent('info', 'session-switched');
+}
+
+/**
+ * Whether the environment names the window's Session, which then wins over the one it last showed.
+ * Outside a release Desktop names the Session itself, so only `ORCHBEE_DESKTOP_SESSION` can; a
+ * release's Client reads its own environment.
+ */
+function sessionNamedByEnvironment(): boolean {
+	if (automationEnvironment[SESSION_ENVIRONMENT_KEY] !== undefined) return true;
+	if (resolveDesktopSessionName(distribution) !== undefined) return false;
+	const environment = resolveClientEnvironment();
+	return CLIENT_SESSION_ENVIRONMENT_KEYS.some((key) => (environment[key] ?? '') !== '');
+}
+
+/**
+ * Opens the window on `remembered`, the Session it last showed, as a restart or an Update relaunch
+ * finds it, once the Sessions' list names that Session: naming one the list does not would create
+ * it, so a Session deleted since, or a list that does not come in time, leaves the distribution's.
+ */
+async function reopenRememberedSession(remembered: string | undefined): Promise<void> {
+	const own = (windowSession ?? DEFAULT_SESSION).toLowerCase();
+	if (remembered === undefined || remembered.toLowerCase() === own) return;
+	const listed = await sessions?.listed(remembered, REMEMBERED_SESSION_WAIT_MILLISECONDS);
+	if (listed === undefined) return;
+	windowSession = listed;
+	sessions?.currentChanged();
+	recordEvent('info', 'session-reopened');
 }
 
 async function start(): Promise<void> {
@@ -893,6 +932,9 @@ async function start(): Promise<void> {
 	}
 	windowSession =
 		automationEnvironment[SESSION_ENVIRONMENT_KEY] ?? resolveDesktopSessionName(distribution);
+	// A window started hidden for automation neither reopens nor records its Session, as it keeps no
+	// placement.
+	const remembered = windowHidden || sessionNamedByEnvironment() ? undefined : sessionRecord.read();
 	background = await createBackground();
 	if (!windowHidden) {
 		const veto = new DesktopQuitVeto({
@@ -913,13 +955,6 @@ async function start(): Promise<void> {
 	}
 	windowUpdate = createWindowUpdate();
 	windowUpdate.start();
-	// The process answers whether this host reaches saved machines, as the TUI's capability does.
-	machines = new DesktopMachinesProcess({
-		clientEnvironment: helperEnvironment(),
-		clientExecutable: resolveClientExecutable(),
-		recordEvent,
-	});
-	machines.start();
 	// The process answers whether this build offers the Session switcher, and names the Session the
 	// window shows while Desktop names none.
 	sessions = new DesktopSessionsProcess({
@@ -931,6 +966,15 @@ async function start(): Promise<void> {
 		switchTo: switchSession,
 	});
 	sessions.start();
+	// Before anything starts for the window's Session, so all of it names the same one.
+	await reopenRememberedSession(await remembered);
+	// The process answers whether this host reaches saved machines, as the TUI's capability does.
+	machines = new DesktopMachinesProcess({
+		clientEnvironment: helperEnvironment(),
+		clientExecutable: resolveClientExecutable(),
+		recordEvent,
+	});
+	machines.start();
 	const started = new DesktopServerClientApplication({
 		applicationVersion: ownVersion,
 		background,

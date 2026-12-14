@@ -25,7 +25,7 @@ import {
 	type WorkbenchFocusRecoveryStorage,
 } from '../workbench-focus-recovery-storage';
 
-const EXPECTED_STORAGE_KEY = 'orchbee:web:terminal-focus-recovery:v1';
+const SESSION = 'work';
 const splitPresentationId = terminalPresentationId(fixturePresentationId(2));
 const otherTabPresentationId = terminalPresentationId(fixturePresentationId(3));
 const childPresentationId = terminalPresentationId(fixturePresentationId(4));
@@ -46,39 +46,51 @@ const snapshot = oneWorkspaceSnapshot(1, [
 const publication = snapshotPublication(snapshot);
 
 describe('Workbench focus recovery storage', () => {
-	it('strictly reads only one bounded presentation identity', () => {
-		const storage = createMemoryStorage();
-		storage.setItem(EXPECTED_STORAGE_KEY, JSON.stringify({ presentationId: splitPresentationId }));
-		expect(readWorkbenchFocusRecovery(storage)).toBe(splitPresentationId);
+	it('keeps one terminal for each Session, whatever its letter case', () => {
+		const { storage } = createMemoryStorage();
+		expect(readWorkbenchFocusRecovery(storage, SESSION)).toBeNull();
+		expect(writeWorkbenchFocusRecovery(storage, SESSION, splitPresentationId)).toBe(true);
+		expect(writeWorkbenchFocusRecovery(storage, 'default', otherTabPresentationId)).toBe(true);
+		expect(readWorkbenchFocusRecovery(storage, 'WORK')).toBe(splitPresentationId);
+		expect(readWorkbenchFocusRecovery(storage, 'default')).toBe(otherTabPresentationId);
 
-		for (const value of [
-			'{',
-			JSON.stringify({ presentationId: '' }),
-			JSON.stringify({ presentationId: splitPresentationId, terminalId: 'forbidden' }),
-		]) {
-			storage.setItem(EXPECTED_STORAGE_KEY, value);
-			expect(readWorkbenchFocusRecovery(storage)).toBeNull();
-		}
-		storage.removeItem(EXPECTED_STORAGE_KEY);
-		expect(readWorkbenchFocusRecovery(storage)).toBeNull();
-		expect(
-			readWorkbenchFocusRecovery({
-				...storage,
-				getItem: () => {
-					throw new Error('blocked');
-				},
-			}),
-		).toBeNull();
+		expect(writeWorkbenchFocusRecovery(storage, 'Work', null)).toBe(true);
+		expect(readWorkbenchFocusRecovery(storage, SESSION)).toBeNull();
+		expect(readWorkbenchFocusRecovery(storage, 'default')).toBe(otherTabPresentationId);
 	});
 
-	it('writes, removes, and isolates storage failures from the current view', () => {
-		const storage = createMemoryStorage();
-		expect(writeWorkbenchFocusRecovery(storage, splitPresentationId)).toBe(true);
-		expect(storage.getItem(EXPECTED_STORAGE_KEY)).toBe(
-			JSON.stringify({ presentationId: splitPresentationId }),
-		);
-		expect(writeWorkbenchFocusRecovery(storage, null)).toBe(true);
-		expect(storage.getItem(EXPECTED_STORAGE_KEY)).toBeNull();
+	it('keeps the most recently written Sessions within the bound its reader accepts', () => {
+		const { storage } = createMemoryStorage();
+		for (let index = 0; index < 100; index += 1) {
+			writeWorkbenchFocusRecovery(storage, `session-${index}`, splitPresentationId);
+		}
+		expect(readWorkbenchFocusRecovery(storage, 'session-99')).toBe(splitPresentationId);
+		expect(readWorkbenchFocusRecovery(storage, 'session-0')).toBeNull();
+	});
+
+	it('reads none from malformed or unavailable storage and isolates a refused write', () => {
+		const { storage, values } = createMemoryStorage();
+		writeWorkbenchFocusRecovery(storage, SESSION, splitPresentationId);
+		for (const value of [
+			'{',
+			JSON.stringify({
+				sessions: [{ name: SESSION, presentationId: splitPresentationId, terminalId: 'forbidden' }],
+			}),
+		]) {
+			for (const key of values.keys()) values.set(key, value);
+			expect(readWorkbenchFocusRecovery(storage, SESSION)).toBeNull();
+		}
+		expect(
+			readWorkbenchFocusRecovery(
+				{
+					...storage,
+					getItem: () => {
+						throw new Error('blocked');
+					},
+				},
+				SESSION,
+			),
+		).toBeNull();
 		expect(
 			writeWorkbenchFocusRecovery(
 				{
@@ -87,18 +99,8 @@ describe('Workbench focus recovery storage', () => {
 						throw new Error('quota');
 					},
 				},
-				splitPresentationId,
-			),
-		).toBe(false);
-		expect(
-			writeWorkbenchFocusRecovery(
-				{
-					...storage,
-					removeItem: () => {
-						throw new Error('blocked');
-					},
-				},
-				null,
+				SESSION,
+				otherTabPresentationId,
 			),
 		).toBe(false);
 	});
@@ -162,11 +164,16 @@ describe('Workbench focus recovery storage', () => {
 	});
 });
 
-function createMemoryStorage(): WorkbenchFocusRecoveryStorage {
+function createMemoryStorage(): {
+	readonly storage: WorkbenchFocusRecoveryStorage;
+	readonly values: Map<string, string>;
+} {
 	const values = new Map<string, string>();
 	return {
-		getItem: (key) => values.get(key) ?? null,
-		removeItem: (key) => values.delete(key),
-		setItem: (key, value) => values.set(key, value),
+		storage: {
+			getItem: (key) => values.get(key) ?? null,
+			setItem: (key, value) => values.set(key, value),
+		},
+		values,
 	};
 }

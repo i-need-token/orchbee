@@ -116,6 +116,8 @@ export class DesktopSessionsProcess {
 	/** The Session the process's environment names, once it said. */
 	#reported: string | null = null;
 	#sessions: readonly DesktopSessionRow[] | undefined;
+	/** What waits for the first list, called once it comes or the process ends. */
+	#listWaiters: (() => void)[] = [];
 
 	constructor(options: DesktopSessionsProcessOptions) {
 		this.#options = options;
@@ -142,6 +144,28 @@ export class DesktopSessionsProcess {
 			),
 			running: (this.#sessions ?? []).filter(({ state }) => state !== 'stopped').length,
 		};
+	}
+
+	/**
+	 * The Session `name` as the process's list spells it once a list names it; undefined when the
+	 * first list does not, the process ends first, or `timeout` milliseconds pass. Letter case does not
+	 * tell Sessions apart, and the list leaves out a Session being deleted.
+	 */
+	listed(name: string, timeout: number): Promise<string | undefined> {
+		if (this.#sessions !== undefined || this.#child === undefined) {
+			return Promise.resolve(this.#row(name)?.name);
+		}
+		return new Promise((settle) => {
+			const waiter = (): void => {
+				clearTimeout(timer);
+				settle(this.#row(name)?.name);
+			};
+			const timer = setTimeout(() => {
+				this.#listWaiters = this.#listWaiters.filter((waiting) => waiting !== waiter);
+				settle(undefined);
+			}, timeout);
+			this.#listWaiters.push(waiter);
+		});
 	}
 
 	/**
@@ -205,6 +229,7 @@ export class DesktopSessionsProcess {
 			this.#pending.clear();
 			this.#attached?.port.close();
 			this.#attached = undefined;
+			this.#settleListWaiters();
 			options.changed();
 		};
 		child.on('error', () => {
@@ -331,6 +356,7 @@ export class DesktopSessionsProcess {
 				return;
 			case 'sessions':
 				this.#sessions = line.data.sessions;
+				this.#settleListWaiters();
 				this.#post();
 				this.#options.changed();
 				return;
@@ -347,6 +373,12 @@ export class DesktopSessionsProcess {
 				this.#send({ outcome, reason, request: pending.request, type: 'desktop-sessions-answer' });
 			}
 		}
+	}
+
+	#settleListWaiters(): void {
+		const waiters = this.#listWaiters;
+		this.#listWaiters = [];
+		for (const waiter of waiters) waiter();
 	}
 
 	#send(message: DesktopSessionsMainMessage): void {

@@ -16,9 +16,10 @@ export function startWebRenderer(targetWindow: Window): void {
 	});
 	if (runtimeMode !== 'desktop') return;
 	registerTerminalProductFonts(document);
-	let focusRecoveryStorage: Pick<Storage, 'getItem' | 'removeItem' | 'setItem'> | undefined;
+	// Durable, so a window that starts again opens at the terminal it last focused in its Session.
+	let focusRecoveryStorage: Pick<Storage, 'getItem' | 'setItem'> | undefined;
 	try {
-		focusRecoveryStorage = targetWindow.sessionStorage;
+		focusRecoveryStorage = targetWindow.localStorage;
 	} catch {
 		focusRecoveryStorage = undefined;
 	}

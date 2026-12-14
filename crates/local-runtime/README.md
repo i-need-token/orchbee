@@ -1505,6 +1505,7 @@ file on it.
 | Update channel and automatic updates, `update.*` | Computer   | `config.toml`                                                                                                               |
 | Window placement                                 | Computer   | `internal/state/desktop-window.json` ([Desktop data root](../../apps/desktop/docs/data-root.md))                            |
 | Notification-area notice                         | Computer   | `internal/state/desktop-tray.json`                                                                                          |
+| The Session the window last showed               | Computer   | `internal/state/desktop-session.json`                                                                                       |
 | Remembered SSH answers                           | Computer   | The operating system's credential store, by machine ID ([machines](../../apps/orchbee/docs/machines.md#remembered-answers)) |
 | OpenSSH configuration                            | Computer   | OpenSSH's own files, which Orchbee never writes                                                                             |
 | Installed plugins                                | Computer   | `internal/plugins/registry.json`                                                                                            |
