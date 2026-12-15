@@ -413,8 +413,11 @@ export function useWorkbenchFileOverlay({
 	const [registry] = React.useState(
 		() => new FileOverlayRegistry(leftExpandOffered, recordStorage, areas),
 	);
+	// Declared below; a file content another Client shows here takes the keys through it.
+	const focusFiles = useMemoizedFn(() => focusOverlay(true));
 	const fileContents = useWorkbenchFileContents({
 		areas,
+		focusFiles,
 		machineOf,
 		notifications,
 		openFileContent,

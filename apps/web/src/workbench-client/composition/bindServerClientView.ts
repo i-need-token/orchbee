@@ -1,5 +1,6 @@
 import {
 	readWorkbenchClientSelection,
+	readWorkbenchShownContentId,
 	readWorkbenchShownPresentationId,
 	resolveActiveTerminalPresentationId,
 	showWorkbenchClientTarget,
@@ -160,14 +161,19 @@ export function bindServerClientView({
 			return true;
 		};
 		let target = navigationTarget(intent);
-		if (target === null) return failed('unsupported');
+		// A floating Area's Panel is not yet what this window reports as shown, so it cannot claim one.
+		if (target === null || floating(runtime, target.terminalContextId))
+			return failed('unsupported');
 		const focusInput =
 			intent.kind === 'context' ||
 			intent.kind === 'tab' ||
 			intent.kind === 'panel' ||
-			intent.kind === 'terminal-focus'
+			intent.kind === 'terminal-focus' ||
+			intent.kind === 'content-focus'
 				? runtime.claimTerminalInputFocus()
 				: undefined;
+		const focusFile =
+			intent.kind === 'content-focus' ? runtime.claimFileContentInputFocus() : undefined;
 		const minimum = BigInt(minimumWorkbenchRevision);
 		if (!(await reached(minimumWorkbenchRevision))) {
 			return failed(disposed ? 'interrupted' : 'projection-unavailable');
@@ -194,11 +200,16 @@ export function bindServerClientView({
 			view !== null &&
 			observed(target, minimum, view, outcome) &&
 			(target.kind !== 'panel' ||
-				target.presentationId === undefined ||
-				readWorkbenchShownPresentationId(runtime, target) === target.presentationId)
+				((target.presentationId === undefined ||
+					readWorkbenchShownPresentationId(runtime, target) === target.presentationId) &&
+					(target.contentId === undefined ||
+						readWorkbenchShownContentId(runtime, target) === target.contentId)))
 		) {
 			const presentationId = resolveActiveTerminalPresentationId(runtime);
 			if (presentationId !== null) focusInput?.(presentationId);
+			else if (target.kind === 'panel' && target.contentId !== undefined) {
+				focusFile?.(target.contentId);
+			}
 			return { outcome, view };
 		}
 		// Something else moved the window before the change was drawn.
@@ -262,9 +273,26 @@ function navigationTarget(intent: ServerClientViewControl['intent']): WorkbenchC
 				tabId: intent.tabId,
 				terminalContextId: intent.terminalContextId,
 			};
+		case 'content-focus':
+			return {
+				contentId: intent.contentId,
+				kind: 'panel',
+				panelId: intent.panelId,
+				tabId: intent.tabId,
+				terminalContextId: intent.terminalContextId,
+			};
 		default:
 			return null;
 	}
+}
+
+/** Whether a terminal context is one of a Workspace's floating Areas of Tabs. */
+function floating(runtime: WorkbenchProjectWorkspaceRuntime, terminalContextId: string): boolean {
+	return runtime
+		.getSnapshot()
+		.workspaces.some((workspace) =>
+			workspace.floatingTerminalContextIds?.includes(terminalContextId),
+		);
 }
 
 /** Whether the drawn view shows the target as the outcome claims, which the Server checks too. */

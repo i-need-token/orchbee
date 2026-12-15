@@ -46,6 +46,9 @@ import {
 type Listener = () => void;
 type TerminalInputFocus = (presentationId: TerminalPresentationId) => void;
 type ClaimTerminalInputFocus = () => TerminalInputFocus | undefined;
+/** Gives a file content the keyboard once its Panel shows it, as a terminal's claim does. */
+type FileContentInputFocus = (contentId: string) => void;
+type ClaimFileContentInputFocus = () => FileContentInputFocus | undefined;
 
 export interface WorkbenchTerminalContext {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -93,6 +96,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private terminalTopologyFingerprint: string | undefined;
 	private readonly terminalTopologyListeners = new Set<Listener>();
 	private claimInputFocus: ClaimTerminalInputFocus | undefined;
+	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
 	private state = createProjectWorkspaceState();
 	private withheldTabViews: WithheldTabViews = new Map();
 
@@ -111,6 +115,23 @@ export class WorkbenchProjectWorkspaceRuntime {
 		this.claimInputFocus = claim;
 		return () => {
 			if (this.claimInputFocus === claim) this.claimInputFocus = undefined;
+		};
+	}
+
+	/** The mounted file views decide when this window can give a file content the keyboard. */
+	public bindFileContentInputFocus(claim: ClaimFileContentInputFocus): () => void {
+		this.claimFileInputFocus = claim;
+		return () => {
+			if (this.claimFileInputFocus === claim) this.claimFileInputFocus = undefined;
+		};
+	}
+
+	public claimFileContentInputFocus(): FileContentInputFocus | undefined {
+		const claim = this.claimFileInputFocus;
+		const focus = claim?.();
+		if (focus === undefined) return undefined;
+		return (contentId) => {
+			if (this.claimFileInputFocus === claim) focus(contentId);
 		};
 	}
 

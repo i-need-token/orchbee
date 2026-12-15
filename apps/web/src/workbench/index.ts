@@ -9,6 +9,7 @@ export { findActiveTerminalFocusTarget } from './utils/workbench-terminal-focus-
 export { resolveActiveTerminalPresentationId } from './utils/resolveActiveTerminalPresentationId';
 export {
 	readWorkbenchClientSelection,
+	readWorkbenchShownContentId,
 	readWorkbenchShownPresentationId,
 	showWorkbenchClientTarget,
 } from './model/workbench-client-selection';
