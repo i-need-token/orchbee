@@ -75,6 +75,7 @@ fn sample(
         heartbeat: ClientViewSequence::new(1).unwrap(),
         view_revision: ClientViewSequence::new(1).unwrap(),
         client_kind: None,
+        unsaved_contents: None,
         view: Box::new(ClientViewObservation {
             workbench_revision: snapshot.revision,
             split_revision: None,

@@ -365,7 +365,8 @@ fn compatible_rejection(action: &WorkbenchAction, reason: WorkbenchRejectionReas
         | WorkbenchRejectionReason::PanelUnavailable
         | WorkbenchRejectionReason::SameTab
         | WorkbenchRejectionReason::ContentUnavailable
-        | WorkbenchRejectionReason::AreaUnavailable => false,
+        | WorkbenchRejectionReason::AreaUnavailable
+        | WorkbenchRejectionReason::ContentUnsaved => false,
         WorkbenchRejectionReason::TerminalContextUnavailable
         | WorkbenchRejectionReason::TabUnavailable
         | WorkbenchRejectionReason::TabGroupUnavailable => {

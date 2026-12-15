@@ -171,9 +171,10 @@ fn execute(
 ) -> ClientViewOutcome {
     let outcome = registry.execute(
         owner(session),
-        ControlDecoding {
+        ViewCapabilities {
             terminal_focus: true,
             content_focus: true,
+            unsaved_contents: true,
         },
         action,
         now,
@@ -247,7 +248,10 @@ fn semantic_events_publish_admitted_focus_and_client_ratio_changes_without_heart
             .unwrap();
     let journal = authority.event_journal();
     let cursor = journal.head().unwrap();
-    let mut registry = ClientViewRegistry::with_events(Some(journal.clone()));
+    let mut registry = ClientViewRegistry::with_events(
+        Some(journal.clone()),
+        orchbee_server::UnsavedEdits::default(),
+    );
     let mut action = sample();
     let ClientViewAction::Synchronize { view, .. } = &mut action else {
         panic!();
@@ -392,7 +396,7 @@ fn a_negotiated_focus_reaches_only_a_client_that_decodes_it(content: bool) {
     let now = Instant::now();
     let mut registry = ClientViewRegistry::default();
     execute(&mut registry, 1, sample(), now);
-    registry.execute(owner(2), ControlDecoding::default(), sample(), now);
+    registry.execute(owner(2), ViewCapabilities::default(), sample(), now);
     let focus = |id, target| {
         let mut focus = command(id, target);
         let ClientViewIntent::Panel {
@@ -441,7 +445,7 @@ fn a_negotiated_focus_reaches_only_a_client_that_decodes_it(content: bool) {
         }
     );
     let ClientViewOutcome::Synchronized { control, .. } =
-        registry.execute(owner(2), ControlDecoding::default(), sample(), now)
+        registry.execute(owner(2), ViewCapabilities::default(), sample(), now)
     else {
         panic!()
     };
@@ -1587,4 +1591,57 @@ fn popup_open_reaches_a_busy_client_so_the_client_names_the_cause() {
         };
         assert_eq!(control, Some(Box::new(popup)));
     }
+}
+
+/// A view's unsaved file contents reach the authority's holder only from a Client whose handshake
+/// lists them, a repeated heartbeat cannot change them, and they go when a later view leaves them
+/// out or the view goes.
+#[test]
+fn unsaved_contents_are_kept_only_under_their_capability_and_go_with_the_view() {
+    use orchbee_workbench_protocol::{UnsavedContents, WorkbenchContentId};
+    let now = Instant::now();
+    let unsaved = orchbee_server::UnsavedEdits::default();
+    let mut registry = ClientViewRegistry::with_events(None, unsaved.clone());
+    let content = WorkbenchContentId::parse(&format!("{:032x}", 9)).unwrap();
+    let view = |heartbeat: u64, listed: bool| {
+        let mut action = sample();
+        let ClientViewAction::Synchronize {
+            heartbeat: sequence,
+            unsaved_contents,
+            ..
+        } = &mut action
+        else {
+            panic!("a synchronize")
+        };
+        *sequence = ClientViewSequence::new(heartbeat).unwrap();
+        *unsaved_contents = listed.then(|| UnsavedContents::new(vec![content.clone()]).unwrap());
+        action
+    };
+    let named = |unsaved_contents| ViewCapabilities {
+        unsaved_contents,
+        ..ViewCapabilities::default()
+    };
+    let held = || unsaved.holds_any([&content]);
+
+    let outcome = registry.execute(owner(2), named(false), view(1, true), now);
+    assert!(
+        matches!(outcome, ClientViewOutcome::Synchronized { client, .. } if client.unsaved_contents.is_none())
+    );
+    assert!(!held());
+    let outcome = registry.execute(owner(3), named(true), view(1, true), now);
+    assert!(
+        matches!(outcome, ClientViewOutcome::Synchronized { client, .. } if client.unsaved_contents.is_some())
+    );
+    assert!(held());
+    assert_eq!(
+        registry.execute(owner(3), named(true), view(1, false), now),
+        ClientViewOutcome::Conflict {}
+    );
+    assert!(held());
+    registry.execute(owner(3), named(true), view(2, false), now);
+    assert!(!held());
+    registry.execute(owner(3), named(true), view(3, true), now);
+    assert!(held());
+    registry.disconnect(owner(3), now);
+    assert!(!held());
 }

@@ -247,6 +247,13 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                 (members, scope)
             }
         };
+        // A Tab or Panel scope removes every content it holds; a terminal content or child leaves
+        // the Panel's file contents in place.
+        let unsaved = match scope {
+            CloseScope::Tab => self.authority.panels_hold_unsaved(tab.root.panels()),
+            CloseScope::Panel => self.authority.panels_hold_unsaved(panel.flatten()),
+            _ => false,
+        };
         let covering = self
             .authority
             .ledger
@@ -318,6 +325,12 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                 unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
             ));
         }
+        if unsaved {
+            return WorkbenchTabCloseResolution::Ready(
+                self.authority
+                    .retain_rejection(self.command, WorkbenchRejectionReason::ContentUnsaved),
+            );
+        }
         WorkbenchTabCloseResolution::Primary(Box::new(WorkbenchTabClosePrimaryAdmission {
             authority: self.authority,
             command: self.command,
@@ -329,7 +342,7 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
 
     /// Closes the named file content at once, in one commit; an emptied Panel closes, then its
     /// emptied Tab. An open Close over its Panel, or a terminal still settling there, answers
-    /// `terminal-busy`.
+    /// `terminal-busy`; a Client holding unsaved changes to the content, `content-unsaved`.
     fn close_file(self) -> WorkbenchTabCloseResolution<'a> {
         let Self {
             authority,
@@ -352,6 +365,11 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                 &command,
                 unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
             ));
+        }
+        if authority.holds_unsaved(&content_id) {
+            return WorkbenchTabCloseResolution::Ready(
+                authority.retain_rejection(command, WorkbenchRejectionReason::ContentUnsaved),
+            );
         }
         let plan = (|| {
             let mut candidate = authority.projection.snapshot().clone();
@@ -555,6 +573,15 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
                 &self.command,
                 unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
             ));
+        }
+        if contexts
+            .iter()
+            .any(|context| self.authority.tabs_hold_unsaved(context, |_| true))
+        {
+            return WorkbenchTabCloseResolution::Ready(
+                self.authority
+                    .retain_rejection(self.command, WorkbenchRejectionReason::ContentUnsaved),
+            );
         }
         WorkbenchTabCloseResolution::Primary(Box::new(WorkbenchTabClosePrimaryAdmission {
             authority: self.authority,

@@ -103,7 +103,8 @@ impl WorkbenchCommand {
                     | Rejection::SplitUnavailable
                     | Rejection::ConfirmationRequired
                     | Rejection::SameTab
-                    | Rejection::AreaUnavailable => false,
+                    | Rejection::AreaUnavailable
+                    | Rejection::ContentUnsaved => false,
                 };
             }
             Outcome::Unavailable { reason } => {

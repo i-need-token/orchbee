@@ -28,21 +28,24 @@ pub(crate) struct GraphicsInfo {
 struct PublishedView {
     record: ClientViewRecord,
     graphics: Option<orchbee_workbench_protocol::PaneGraphicsClientObservation>,
-    /// The controls the Client decodes. The registry refuses any other as unsupported instead of
-    /// delivering it.
-    decoding: ControlDecoding,
+    /// What the Client's handshake lists. The registry refuses any control the Client does not
+    /// decode as unsupported instead of delivering it.
+    capabilities: ViewCapabilities,
 }
 
-/// The Client view controls that only a Client whose handshake answer lists their capability
-/// decodes.
+/// What a Client view depends on that only a Client whose handshake answer lists its capability
+/// has: the controls it decodes, and the record members the registry keeps for it.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) struct ControlDecoding {
+pub(crate) struct ViewCapabilities {
     /// `terminal-focus`, which one such as 0.1.0-beta.27 cannot decode.
     pub(crate) terminal_focus: bool,
     /// `content-focus`, under `workbench-areas`.
     pub(crate) content_focus: bool,
+    /// The unsaved file contents a view names, kept under `workbench-areas` and ignored otherwise,
+    /// so that only such a Client keeps a removal from going ahead.
+    pub(crate) unsaved_contents: bool,
 }
-impl ControlDecoding {
+impl ViewCapabilities {
     fn decodes(self, intent: &ClientViewIntent) -> bool {
         match intent {
             ClientViewIntent::TerminalFocus { .. } => self.terminal_focus,
@@ -105,6 +108,8 @@ impl Receipt {
 #[derive(Default)]
 pub(crate) struct ClientViewRegistry {
     events: Option<orchbee_server::SessionEventJournal>,
+    /// Each Client's unsaved file contents, mirrored for the Workbench authority.
+    unsaved: orchbee_server::UnsavedEdits,
     clients: BTreeMap<WorkbenchClientId, PublishedView>,
     receipts: BTreeMap<WorkbenchRequestId, Receipt>,
 }
@@ -182,9 +187,15 @@ impl ClientViewRegistry {
         }
         Ok(Some(info))
     }
-    pub(crate) fn with_events(events: Option<orchbee_server::SessionEventJournal>) -> Self {
+    /// A registry that publishes view changes to `events` and mirrors each Client's unsaved file
+    /// contents into `unsaved`.
+    pub(crate) fn with_events(
+        events: Option<orchbee_server::SessionEventJournal>,
+        unsaved: orchbee_server::UnsavedEdits,
+    ) -> Self {
         Self {
             events,
+            unsaved,
             ..Self::default()
         }
     }
@@ -260,12 +271,12 @@ impl ClientViewRegistry {
             emit(Kind::LayoutUpdated);
         }
     }
-    /// Runs `action` for connection `generation`, whose Client decodes the controls `decoding`
-    /// names; only a view it synchronizes reads that.
+    /// Runs `action` for connection `generation`, whose Client has `capabilities`; only a view it
+    /// synchronizes reads that.
     pub(crate) fn execute(
         &mut self,
         generation: NonZeroU64,
-        decoding: ControlDecoding,
+        capabilities: ViewCapabilities,
         action: ClientViewAction,
         now: Instant,
     ) -> ClientViewOutcome {
@@ -277,6 +288,7 @@ impl ClientViewRegistry {
                 view,
                 completion,
                 client_kind,
+                unsaved_contents,
             } => {
                 let Ok(client_id) = WorkbenchClientId::parse(&format!("{:032x}", generation.get()))
                 else {
@@ -286,8 +298,9 @@ impl ClientViewRegistry {
                     heartbeat,
                     view_revision,
                     view: *view,
-                    decoding,
+                    capabilities,
                     client_kind,
+                    unsaved_contents: unsaved_contents.filter(|_| capabilities.unsaved_contents),
                 };
                 self.synchronize(client_id, view, completion, now)
             }
@@ -323,6 +336,7 @@ impl ClientViewRegistry {
             return;
         };
         self.clients.remove(&client_id);
+        self.unsaved.keep(&client_id, None);
         for receipt in self
             .receipts
             .values_mut()
@@ -385,10 +399,10 @@ impl ClientViewRegistry {
                 ClientViewOutcome::Conflict {}
             };
         }
-        let Some((client, decoding)) = self
+        let Some((client, capabilities)) = self
             .clients
             .get(&command.client_id)
-            .map(|client| (client.observe(now), client.decoding))
+            .map(|client| (client.observe(now), client.capabilities))
         else {
             return unavailable(ClientViewUnavailable::ClientUnavailable);
         };
@@ -416,7 +430,7 @@ impl ClientViewRegistry {
         {
             return unavailable(ClientViewUnavailable::ReceiptCapacity);
         }
-        let reason = if !decoding.decodes(&command.intent) {
+        let reason = if !capabilities.decodes(&command.intent) {
             Some(ClientViewControlReason::Unsupported)
         } else if client.availability != ClientViewAvailability::Current
             || client.view_revision != command.expected_view_revision
@@ -464,8 +478,9 @@ impl ClientViewRegistry {
             heartbeat,
             view_revision,
             view,
-            decoding,
+            capabilities,
             client_kind,
+            unsaved_contents,
         } = synchronized;
         if view.validate().is_err() {
             return ClientViewOutcome::Conflict {};
@@ -475,7 +490,8 @@ impl ClientViewRegistry {
                 || view_revision < previous.record.view_revision
                 || (view_revision == previous.record.view_revision && view != previous.record.view)
                 || (heartbeat == previous.record.heartbeat
-                    && view_revision != previous.record.view_revision)
+                    && (view_revision != previous.record.view_revision
+                        || unsaved_contents != previous.record.unsaved_contents))
             {
                 return ClientViewOutcome::Conflict {};
             }
@@ -607,19 +623,22 @@ impl ClientViewRegistry {
                 view,
                 availability: ClientViewAvailability::Current,
                 client_kind,
+                unsaved_contents,
             },
             graphics: self
                 .clients
                 .get(&client_id)
                 .filter(|previous| previous.record.heartbeat == heartbeat)
                 .and_then(|previous| previous.graphics.clone()),
-            decoding,
+            capabilities,
         };
         let client = published.observe(now);
         let previous = self
             .clients
             .get(&client_id)
             .map(|previous| previous.record.view.clone());
+        self.unsaved
+            .keep(&client_id, published.record.unsaved_contents.clone());
         self.clients.insert(client_id.clone(), published);
         self.publish_view(previous.as_ref(), &client, completion_status.as_ref());
         if let (Some(completion), Some(status)) = (completion, completion_status)
@@ -660,25 +679,35 @@ impl ClientViewRegistry {
     }
 }
 
-/// One view a Client synchronizes, with what its connection decodes.
+/// One view a Client synchronizes, with what its connection has.
 struct Synchronized {
     heartbeat: ClientViewSequence,
     view_revision: ClientViewSequence,
     view: ClientViewObservation,
-    decoding: ControlDecoding,
+    capabilities: ViewCapabilities,
     client_kind: Option<orchbee_workbench_protocol::ClientKind>,
+    unsaved_contents: Option<orchbee_workbench_protocol::UnsavedContents>,
 }
 
-/// Takes the kind out of every Client record `outcome` carries, for a peer whose handshake answer
-/// does not list `client-kind`: one such as 0.1.0-beta.27 refuses a record that names it.
-pub(crate) fn without_client_kinds(outcome: &mut ClientViewOutcome) {
+/// Takes out of every Client record `outcome` carries what a peer cannot read: the kind unless its
+/// handshake answer lists `client-kind`, since one such as 0.1.0-beta.27 refuses a record that names
+/// it, and the unsaved file contents unless it lists `workbench-areas`.
+pub(crate) fn for_peer(outcome: &mut ClientViewOutcome, client_kind: bool, workbench_areas: bool) {
+    let clear = |client: &mut ClientViewRecord| {
+        if !client_kind {
+            client.client_kind = None;
+        }
+        if !workbench_areas {
+            client.unsaved_contents = None;
+        }
+    };
     match outcome {
         ClientViewOutcome::Synchronized { client, .. } | ClientViewOutcome::Found { client } => {
-            client.client_kind = None;
+            clear(client);
         }
         ClientViewOutcome::Listed { clients } => {
             for client in clients {
-                client.client_kind = None;
+                clear(client);
             }
         }
         ClientViewOutcome::Operation { .. }

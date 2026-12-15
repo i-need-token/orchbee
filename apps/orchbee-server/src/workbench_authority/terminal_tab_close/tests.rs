@@ -32,6 +32,7 @@ mod credit;
 mod panel;
 mod publication;
 mod resume;
+mod unsaved;
 mod workspace;
 
 #[test]

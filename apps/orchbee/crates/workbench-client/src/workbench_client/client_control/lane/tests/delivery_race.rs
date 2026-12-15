@@ -48,6 +48,7 @@ fn reply(
                     view: *view,
                     availability: ClientViewAvailability::Current,
                     client_kind: None,
+                    unsaved_contents: None,
                 }),
             },
         }),

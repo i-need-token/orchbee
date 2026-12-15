@@ -562,6 +562,20 @@
 					"reason": "area-unavailable"
 				}
 			}
+		},
+		{
+			"name": "rejected-content-unsaved",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "rejected",
+					"revision": "7",
+					"reason": "content-unsaved"
+				}
+			}
 		}
 	],
 	"invalid": [

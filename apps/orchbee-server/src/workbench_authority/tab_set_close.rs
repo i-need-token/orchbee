@@ -256,10 +256,12 @@ impl WorkbenchAuthority {
         if positions.windows(2).any(|pair| pair[0] >= pair[1]) {
             return Err(rejected(Rejection::TabOrderMismatch));
         }
+        // A member holding a file content some Client has unsaved changes for waits too.
         if self.workspace_group_close_contains(&workspace.workspace_id)
             || tab_ids
                 .iter()
                 .any(|tab_id| self.tab_set_member_busy(&terminal_context_id, tab_id))
+            || self.tabs_hold_unsaved(&terminal_context_id, |tab| tab_ids.contains(&tab.tab_id))
         {
             return Err(unavailable(Unavailable::Busy));
         }

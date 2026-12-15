@@ -2931,6 +2931,7 @@ mod workflow {
             WorkbenchRejectionReason::LaunchRequestTooLarge => "launch-request-too-large",
             WorkbenchRejectionReason::ContentUnavailable => "content-unavailable",
             WorkbenchRejectionReason::AreaUnavailable => "area-unavailable",
+            WorkbenchRejectionReason::ContentUnsaved => "content-unsaved",
         }
     }
 

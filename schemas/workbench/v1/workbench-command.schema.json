@@ -1807,7 +1807,8 @@
 				"invalid-navigation-configuration",
 				"launch-request-too-large",
 				"content-unavailable",
-				"area-unavailable"
+				"area-unavailable",
+				"content-unsaved"
 			]
 		},
 		"commandUnavailableReason": {

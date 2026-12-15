@@ -29,7 +29,17 @@ fn shared_client_view_corpus_has_matching_typed_json_and_frame_results() {
         "../../../schemas/workbench/v1/workbench-client-view-content-focus-conformance-v1.json"
     ))
     .unwrap();
-    for corpus in [corpus(), terminal_focus, client_kind, content_focus] {
+    let unsaved_contents: Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-client-view-unsaved-contents-conformance-v1.json"
+    ))
+    .unwrap();
+    for corpus in [
+        corpus(),
+        terminal_focus,
+        client_kind,
+        content_focus,
+        unsaved_contents,
+    ] {
         client_view_corpus_holds(&corpus);
     }
 }

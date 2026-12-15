@@ -79,6 +79,17 @@ export const ClientViewObservationSchema = z
  * handshake lists `client-kind`.
  */
 const ClientKindSchema = z.enum(['desktop', 'tui']);
+/**
+ * The 1–256 file contents whose text a Client holds unsaved changes for, which no request removes
+ * meanwhile. A Client names them, and a Server shows them, only where the handshake lists
+ * `workbench-areas`.
+ */
+const UnsavedContentsSchema = z
+	.array(WorkbenchContentIdSchema)
+	.min(1)
+	.max(256)
+	.refine((ids) => new Set(ids).size === ids.length)
+	.readonly();
 const ClientViewRecordSchema = z
 	.strictObject({
 		clientId: WorkbenchClientIdSchema,
@@ -87,6 +98,7 @@ const ClientViewRecordSchema = z
 		view: ClientViewObservationSchema,
 		availability: z.enum(['current', 'stale']),
 		clientKind: ClientKindSchema.optional(),
+		unsavedContents: UnsavedContentsSchema.optional(),
 	})
 	.readonly();
 const splitIdentity = z
@@ -790,6 +802,7 @@ const ClientViewActionSchema = z.discriminatedUnion('kind', [
 			view: ClientViewObservationSchema,
 			completion: ClientViewCompletionSchema.nullable(),
 			clientKind: ClientKindSchema.optional(),
+			unsavedContents: UnsavedContentsSchema.optional(),
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('list') }).readonly(),

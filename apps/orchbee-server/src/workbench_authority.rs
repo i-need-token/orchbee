@@ -10,6 +10,7 @@ mod file_content;
 mod floating_area;
 mod layout_create;
 mod panel_contents;
+mod unsaved_contents;
 use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
@@ -390,6 +391,9 @@ pub struct WorkbenchAuthority {
     machine_stops: machine_stops::MachineStops,
     // The folder each open Workspace last used on each machine it left.
     workspace_folders: workspace_folders::WorkspaceFolders,
+    // The file contents whose text some Client holds unsaved changes for, which the Client view
+    // registry fills; no request removes one.
+    unsaved: crate::UnsavedEdits,
 }
 
 impl WorkbenchAuthority {
@@ -432,6 +436,7 @@ impl WorkbenchAuthority {
             layout_lineage: checkpoint::LayoutLineage::default(),
             machine_stops: machine_stops::MachineStops::default(),
             workspace_folders: workspace_folders::WorkspaceFolders::default(),
+            unsaved: crate::UnsavedEdits::default(),
         })
     }
 
