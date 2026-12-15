@@ -114,6 +114,12 @@ export interface FileOverlayHandle {
 	 */
 	focus(): void;
 	/**
+	 * Gives the overlay's own row the keys as `focus` does, whichever tab is active, where a Panel's
+	 * view would take them for its tab: open, the row's tab, which then acts; shrunk,
+	 * picture-in-picture.
+	 */
+	focusRow(): void;
+	/**
 	 * The same seed while that editor has the keys, or had them before Action search or a menu took
 	 * them, as a new search editor reads it; null otherwise.
 	 */

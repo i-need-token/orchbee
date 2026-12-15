@@ -238,22 +238,38 @@ function createFileTabContentFocus(): FileTabContentFocus {
 
 const FileOverlayHostContext = createContext<FileOverlayHostValue | null>(null);
 
+interface FileOverlayHostViewPart {
+	readonly active: boolean;
+	/** Whether the content below is the overlay's own row's rather than a Panel's view. */
+	readonly row: boolean;
+}
+
 /**
  * Whether the content below acts for the active tab: the overlay's own does, and of the views that
  * Panels show, the one of the active tab. Only that one takes the keys the Workbench asks for and
- * publishes its editor, which the overlay's commands then act on.
+ * publishes its editor, which the overlay's commands then act on; an ask for the overlay's own row
+ * goes to the row's content whichever acts.
  */
-const FileOverlayHostViewContext = createContext(true);
+const FileOverlayHostViewContext = createContext<FileOverlayHostViewPart>({
+	active: true,
+	row: true,
+});
 
-/** A view that a Panel shows of one of the tabs, acting for the active tab while it shows that one. */
+/**
+ * A view of the tabs: one that a Panel shows, acting for the active tab while it shows that one, or
+ * for `row` the overlay's own row's, acting while no Panel's tab is the active one.
+ */
 export function FileOverlayHostView({
 	active,
 	children,
+	row = false,
 }: {
 	readonly active: boolean;
 	readonly children: ReactNode;
+	readonly row?: boolean;
 }): ReactNode {
-	return createElement(FileOverlayHostViewContext.Provider, { value: active }, children);
+	const value = useMemo(() => ({ active, row }), [active, row]);
+	return createElement(FileOverlayHostViewContext.Provider, { value }, children);
 }
 
 /**
@@ -368,7 +384,9 @@ export function useFileOverlayHostRowView(): FileOverlayHostRowView | null {
 /** An ask nobody makes, for a view that does not act for the active tab. */
 const NO_FOCUS_REQUEST: FileOverlayFocusRequest = {
 	ask: () => undefined,
+	askRow: () => undefined,
 	count: 0,
+	row: false,
 	take: () => false,
 };
 
@@ -558,10 +576,19 @@ export function useFileOverlayHostCommands(): FileOverlayCommands {
 	return useFileOverlayHostValue().commands;
 }
 
-/** The Workbench's asks to give the active tab the keys. */
+/** The Workbench's asks to give the active tab the keys, or the overlay's own row those for it. */
 export function useFileOverlayHostFocusRequest(): FileOverlayFocusRequest {
 	const { focusRequest } = useFileOverlayHostValue();
-	return useContext(FileOverlayHostViewContext) ? focusRequest : NO_FOCUS_REQUEST;
+	const view = useContext(FileOverlayHostViewContext);
+	return (focusRequest.row ? view.row : view.active) ? focusRequest : NO_FOCUS_REQUEST;
+}
+
+/**
+ * Asks for the overlay's own row from inside it, whichever tab is active, as restoring
+ * picture-in-picture gives the row's tab the keys where a Panel's tab was the active one.
+ */
+export function useFileOverlayHostAskRow(): () => void {
+	return useFileOverlayHostValue().focusRequest.askRow;
 }
 
 /** Hands the keys an ask gave the active tab on to its content once that can take them. */
@@ -619,7 +646,7 @@ export function useFileOverlayHostPublishTextEditor({
 	whole,
 }: PublishedTextEditor): void {
 	const { textEditor } = useFileOverlayHostValue();
-	const active = useContext(FileOverlayHostViewContext);
+	const { active } = useContext(FileOverlayHostViewContext);
 	const own = useContext(FileOverlayHostViewTabContext)?.textEditor ?? null;
 	useEffect(
 		() => (active ? textEditor.publish({ main, side, whole }) : undefined),
@@ -637,7 +664,7 @@ export function useFileOverlayHostPublishTextEditor({
  */
 export function useFileOverlayHostPublishEditorKeys(holdsKeys: () => boolean): void {
 	const { textEditor } = useFileOverlayHostValue();
-	const active = useContext(FileOverlayHostViewContext);
+	const { active } = useContext(FileOverlayHostViewContext);
 	useEffect(
 		() => (active ? textEditor.publishKeys(holdsKeys) : undefined),
 		[active, holdsKeys, textEditor],
@@ -650,7 +677,7 @@ export function useFileOverlayHostPublishEditorKeys(holdsKeys: () => boolean): v
  */
 export function useFileOverlayHostPublishImage(handle: ImagePreviewHandle | null): void {
 	const { image } = useFileOverlayHostValue();
-	const active = useContext(FileOverlayHostViewContext);
+	const { active } = useContext(FileOverlayHostViewContext);
 	const own = useContext(FileOverlayHostViewTabContext)?.image ?? null;
 	useEffect(
 		() => (handle === null || !active ? undefined : image.publish(handle)),

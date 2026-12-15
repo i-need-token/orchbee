@@ -898,12 +898,14 @@ export function useWorkbenchFileOverlay({
 	React.useEffect(() => {
 		registry.retain(new Set(workspaces.map((workspace) => workspace.id)));
 	}, [registry, workspaces]);
-	// The shown overlay takes its place in the region cycle after the File Bar: open, its active tab
-	// takes the keys; shrunk, picture-in-picture does.
+	// The shown overlay takes its place in the region cycle after the File Bar, or just before the
+	// docked Area it covers where the cycle visits Areas: open, its active tab takes the keys;
+	// shrunk, picture-in-picture does. Its own row takes them on its turn, rather than the view of
+	// a Panel's file whose tab is the active one, which that Panel's Area takes on its own turn.
 	React.useEffect(() => {
 		if (!shown) return undefined;
-		return supplyFocusRegion('file-overlay', () => focusOverlay(true));
-	}, [focusOverlay, shown, supplyFocusRegion]);
+		return supplyFocusRegion('file-overlay', () => overlayReference.current?.focusRow());
+	}, [shown, supplyFocusRegion]);
 	// The open overlay covers the terminal, which then takes no keys by itself, as when focus leaves
 	// for nowhere, and the keyboard given back comes to the overlay rather than going behind it.
 	React.useEffect(() => {
