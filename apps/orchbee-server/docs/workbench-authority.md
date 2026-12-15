@@ -114,6 +114,20 @@ required for complete user acceptance. Generic semantic events remain a separate
 
 `area.merge` moves every Tab of a floating Area of Tabs, in order and with its Tab groups, to the end of another Area of Tabs of the same Workspace in one commit. Its pinned Tabs join the end of the target's pinned ones, and the emptied floating Area goes as the candidate settles. An unknown context is refused `terminal-context-unavailable`; a source that does not float, or a target that is the source or belongs to another Workspace, `area-unavailable`; a target that would exceed its Tab, group or node bound, `resource-limit`. After those refusals, an open Close in the floating Area, a terminal still settling there, or an open Workspace Close over the target answers `terminal-busy`. Terminals keep their bindings and keep running.
 
+## Content move
+
+`content.move` moves one content of a Panel, named by its full path, in one commit. Its terminals keep their bindings and keep running where they run, naming their machine wherever that differs from a new Workspace's; a file content keeps its machine. The source and destination resolve before anything else: an unknown context is refused `terminal-context-unavailable`, Tab `tab-unavailable`, Panel `panel-unavailable`, and a content the source Panel lacks, or an `index` past the end of the target Panel's contents, `content-unavailable`. A content joining a full Panel, or a candidate past a Tab, depth, node or Area bound, is `resource-limit`.
+
+| Destination   | Result                                                                                                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Its own Panel | Reorder: the boundary counts the content's current position, so its own position and the next boundary are `unchanged`.                                                            |
+| Another Panel | Insert at `index`, else at the end.                                                                                                                                                |
+| `split`       | A new Panel with a fresh Split and two slots, beside `targetPanelId` or the whole Tab; a Panel's only content beside that Panel, or beside the whole Tab it fills, is `unchanged`. |
+| `new-tab`     | A new Tab at the end of the context, under `label` or an automatic one.                                                                                                            |
+| `float`       | A new floating Area of Tabs of the source's Workspace, as a floated Panel's, holding one Tab with one Panel.                                                                       |
+
+Identities are allocated as zero for a Panel, four for a split, two for a new Tab, and a floating Area's identities plus one for its Panel. A Panel the move leaves empty closes, collapsing its parent split, then an emptied Tab, then an emptied floating Area as the candidate settles; a move to another Workspace that leaves no Tab in any Area of Tabs of the source's removes that Workspace as a relocation does. After the refusals, an open Close or a terminal still settling over the source Panel, an aggregate Close of its Tab, or an open Close or settling terminal over the destination Panel, an aggregate Close or settling terminal in the destination Tab, or a Workspace Close over the destination context, answers `terminal-busy`. `content-moved` names the Panel the content now sits in.
+
 ## Accepted Workspace ordering model
 
 Users reorder a Session-wide Workspace list without moving Projects, directories, terminal contexts,
@@ -622,9 +636,15 @@ selection and unknown outcomes. Matched cohort deployment introduces no durable 
 
 ## Terminal creation inside an existing Panel
 
-`panel.create-terminal` appends a child or binds one exact unbound primary/child. The shared
+`panel.create-terminal` appends a child, stacks a new terminal content, or binds one exact unbound
+primary/child. A child joins the terminal content `primaryPresentationId` names, refused
+`content-unavailable` when the Panel holds no such terminal content; without it, the Panel's only
+terminal content, refused `panel-unavailable` when the Panel holds none or several. A `content`
+target inserts a new terminal content at its `index` boundary, else at the end; an `index` past the
+end is `content-unavailable` and a full Panel `resource-limit`. The shared
 `terminal_panel_create` authority owns split and member placement; the placement sum stores split
-identities only for a real split. Allocation is five/one/zero identities for split/child/bind.
+identities only for a real split. Allocation is five/one/one/zero identities for
+split/child/content/bind.
 The canonical Panel, existing member order, labels and overrides survive. The 16-child bound,
 exact member eligibility, current revision, both navigation/create grants, Workspace Worker/directory,
 Close scope and profile resolution are preconditions. An open leaf Close blocks creation inside

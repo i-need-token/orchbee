@@ -4,8 +4,10 @@
 //! focus.
 
 mod area_merge;
+mod content_move;
 mod floating_area;
 mod layout_create;
+mod panel_contents;
 use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
@@ -1224,6 +1226,37 @@ impl WorkbenchAuthority {
                         target_terminal_context_id,
                     }
                 }
+                PureWorkbenchAction::ContentMove {
+                    source,
+                    destination,
+                } => match self.plan_content_move(
+                    &mut candidate,
+                    &mut last_identity,
+                    &source,
+                    &destination,
+                )? {
+                    content_move::ContentMovePlan::Busy => {
+                        return Ok(self.settled(unavailable(
+                            WorkbenchCommandUnavailableReason::TerminalBusy,
+                        )));
+                    }
+                    content_move::ContentMovePlan::Unchanged => return Ok(self.unchanged()),
+                    content_move::ContentMovePlan::Moved {
+                        terminal_context_id,
+                        tab_id,
+                        panel_id,
+                    } => {
+                        let revision = self.next_revision()?;
+                        candidate.revision = revision;
+                        WorkbenchCommandOutcome::ContentMoved {
+                            revision,
+                            content_id: source.content_id,
+                            terminal_context_id,
+                            tab_id,
+                            panel_id,
+                        }
+                    }
+                },
                 PureWorkbenchAction::SplitRatioSet {
                     terminal_context_id,
                     tab_id,
@@ -1505,6 +1538,10 @@ enum PureWorkbenchAction {
         terminal_context_id: WorkbenchTerminalContextId,
         target_terminal_context_id: WorkbenchTerminalContextId,
     },
+    ContentMove {
+        source: content_move::ContentSource,
+        destination: orchbee_workbench_protocol::WorkbenchContentMoveDestination,
+    },
 }
 
 impl PureWorkbenchAction {
@@ -1628,6 +1665,21 @@ impl PureWorkbenchAction {
                 terminal_context_id: terminal_context_id.clone(),
                 target_terminal_context_id: target_terminal_context_id.clone(),
             },
+            WorkbenchAction::ContentMove {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                content_id,
+                destination,
+            } => Self::ContentMove {
+                source: content_move::ContentSource {
+                    terminal_context_id: terminal_context_id.clone(),
+                    tab_id: tab_id.clone(),
+                    panel_id: panel_id.clone(),
+                    content_id: content_id.clone(),
+                },
+                destination: destination.clone(),
+            },
             WorkbenchAction::WorkspaceLaunch { .. }
             | WorkbenchAction::TabCreate { .. }
             | WorkbenchAction::PanelSplit { .. }
@@ -1646,7 +1698,6 @@ impl PureWorkbenchAction {
             | WorkbenchAction::PanelMove { .. }
             | WorkbenchAction::PanelSwap { .. }
             | WorkbenchAction::PanelRelocate { .. }
-            | WorkbenchAction::ContentMove { .. }
             | WorkbenchAction::ContentClose { .. }
             | WorkbenchAction::ContentCloseIfIdle { .. }
             | WorkbenchAction::FileContentOpen { .. }

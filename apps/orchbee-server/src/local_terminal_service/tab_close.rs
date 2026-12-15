@@ -54,6 +54,7 @@ impl LocalTerminalService {
             command.action,
             orchbee_workbench_protocol::WorkbenchAction::TabCloseIfIdle { .. }
                 | orchbee_workbench_protocol::WorkbenchAction::PanelCloseIfIdle { .. }
+                | orchbee_workbench_protocol::WorkbenchAction::ContentCloseIfIdle { .. }
         ) {
             return self.execute_close_if_idle(command);
         }

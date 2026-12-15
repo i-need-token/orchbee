@@ -5,19 +5,18 @@
 use std::time::Instant;
 
 use orchbee_workbench_protocol::{
-    Panel, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabClosePublicationReason,
+    PanelContent, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabClosePublicationReason,
     WorkbenchTabCloseStatus,
 };
 
+use super::super::panel_contents;
 use super::super::terminal_membership::{WorkbenchTerminalInvariantError, workspace_membership};
 use super::super::{
     RetainedRequest, WorkbenchAuthority, WorkbenchTerminalMembership, WorkbenchTerminalTab,
 };
 use super::{CloseRecord, CloseScope};
 use crate::workbench_projection::{PreparedProjectionAdvance, WorkbenchProjectionStore};
-use orchbee_workbench_protocol::{
-    PanelNode, Presentation, TerminalPresentationId, WorkbenchPanelId,
-};
+use orchbee_workbench_protocol::{PanelNode, TerminalPresentationId, WorkbenchPanelId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkbenchTabClosePublicationError {
@@ -114,6 +113,7 @@ impl WorkbenchAuthority {
         let tab_id = record.tab_id().cloned();
         let panel_id = record.panel_id().cloned();
         let presentation_id = record.presentation_id().cloned();
+        let content_id = record.content_id().cloned();
         if self.ledger_bytes < record.reserved_bytes {
             return self.fail_close_publication(
                 now,
@@ -123,10 +123,14 @@ impl WorkbenchAuthority {
         }
         if (matches!(
             scope,
-            CloseScope::Tab | CloseScope::Panel | CloseScope::Child
+            CloseScope::Tab | CloseScope::Panel | CloseScope::Child | CloseScope::Content
         ) && tab_id.is_none())
-            || (matches!(scope, CloseScope::Panel | CloseScope::Child) && panel_id.is_none())
+            || (matches!(
+                scope,
+                CloseScope::Panel | CloseScope::Child | CloseScope::Content
+            ) && panel_id.is_none())
             || (matches!(scope, CloseScope::Child) && presentation_id.is_none())
+            || (matches!(scope, CloseScope::Content) && content_id.is_none())
         {
             return self.fail_close_publication(
                 now,
@@ -144,7 +148,7 @@ impl WorkbenchAuthority {
                     .ok_or(WorkbenchTerminalInvariantError)
                     .and_then(|workspace| workspace_membership(snapshot, workspace))
             }
-            CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
+            CloseScope::Tab | CloseScope::Panel | CloseScope::Child | CloseScope::Content => {
                 self.presentation_membership(&context_id)
             }
         };
@@ -157,6 +161,36 @@ impl WorkbenchAuthority {
                     WorkbenchTabClosePublicationError::CompositionMismatch,
                 );
             }
+        };
+        // A terminal content's Presentations as they stand now: its main terminal names it.
+        let content_presentations: Vec<TerminalPresentationId> = match (&scope, &content_id) {
+            (CloseScope::Content, Some(content_id)) => self
+                .projection
+                .snapshot()
+                .terminal_contexts
+                .iter()
+                .find(|context| context.terminal_context_id == context_id)
+                .and_then(|context| {
+                    context
+                        .tabs
+                        .iter()
+                        .find(|tab| Some(&tab.tab_id) == tab_id.as_ref())
+                })
+                .and_then(|tab| tab.root.panel(panel_id.as_ref()?))
+                .and_then(|panel| {
+                    panel.terminals().find(|terminal| {
+                        terminal.primary_presentation.presentation_id.as_str()
+                            == content_id.as_str()
+                    })
+                })
+                .map(|terminal| {
+                    terminal
+                        .presentations()
+                        .map(|presentation| presentation.presentation_id.clone())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            _ => Vec::new(),
         };
         // Compare every captured Presentation, not only the Panel's primary.
         // Exact order also detects child reordering while disposal was in flight.
@@ -171,6 +205,11 @@ impl WorkbenchAuthority {
                 Some(member.tab_id()) == tab_id.as_ref()
                     && Some(member.panel_id()) == panel_id.as_ref()
                     && Some(member.presentation_id()) == presentation_id.as_ref()
+            }
+            CloseScope::Content => {
+                Some(member.tab_id()) == tab_id.as_ref()
+                    && Some(member.panel_id()) == panel_id.as_ref()
+                    && content_presentations.contains(member.presentation_id())
             }
         });
         if before.terminal_context_id() != &context_id
@@ -220,16 +259,9 @@ impl WorkbenchAuthority {
                         WorkbenchTabClosePublicationError::CompositionMismatch,
                     );
                 };
-                let removed = context.tabs.remove(index);
                 // Only the vacated source group belongs to this Close. Unrelated groups,
                 // including empty groups created by another Client, remain authoritative.
-                context.groups.retain(|group| {
-                    removed.group_id.as_ref() != Some(&group.group_id)
-                        || context
-                            .tabs
-                            .iter()
-                            .any(|tab| tab.group_id.as_ref() == Some(&group.group_id))
-                });
+                panel_contents::remove_tab(context, index);
             }
             CloseScope::Panel => {
                 let panel_id = panel_id
@@ -257,29 +289,39 @@ impl WorkbenchAuthority {
                         WorkbenchTabClosePublicationError::CompositionMismatch,
                     );
                 };
-                let Some(_) = context
-                    .tabs
-                    .get(tab_index)
-                    .and_then(|tab| leaf_presentation(&tab.root, panel_id))
-                else {
+                // Every content of the Panel closes with it, files included. Sibling Closes may
+                // already have collapsed the tree, so the leaf can be the whole Tab.
+                if !panel_contents::close_panel(context, tab_index, panel_id) {
                     return self.fail_close_publication(
                         now,
                         close_request_id,
                         WorkbenchTabClosePublicationError::CompositionMismatch,
                     );
+                }
+            }
+            CloseScope::Content => {
+                // The content leaves; an emptied Panel closes, then an emptied Tab.
+                let taken = match (panel_id.as_ref(), content_id.as_ref(), tab_id.as_ref()) {
+                    (Some(panel_id), Some(content_id), Some(tab_id)) => candidate
+                        .terminal_contexts
+                        .iter_mut()
+                        .find(|context| context.terminal_context_id == context_id)
+                        .and_then(|context| {
+                            panel_contents::take_content(
+                                context,
+                                tab_id,
+                                panel_id,
+                                content_id.as_str(),
+                            )
+                        }),
+                    _ => None,
                 };
-                if matches!(&context.tabs[tab_index].root, PanelNode::Panel(_)) {
-                    // Sibling Closes already collapsed the tree; this leaf is the whole Tab.
-                    context.tabs.remove(tab_index);
-                } else {
-                    let tab = &mut context.tabs[tab_index];
-                    if !remove_leaf_panel(&mut tab.root, panel_id) {
-                        return self.fail_close_publication(
-                            now,
-                            close_request_id,
-                            WorkbenchTabClosePublicationError::CompositionMismatch,
-                        );
-                    }
+                if !matches!(taken, Some(PanelContent::Terminal(_))) {
+                    return self.fail_close_publication(
+                        now,
+                        close_request_id,
+                        WorkbenchTabClosePublicationError::CompositionMismatch,
+                    );
                 }
             }
             CloseScope::Child => {
@@ -419,39 +461,6 @@ impl WorkbenchAuthority {
     }
 }
 
-/// Resolves the primary Presentation of the leaf Panel `panel_id`, or `None` when the identity
-/// addresses no leaf (a Split identity or a vanished node).
-pub(super) fn leaf_presentation<'a>(
-    node: &'a PanelNode,
-    panel_id: &WorkbenchPanelId,
-) -> Option<&'a Presentation> {
-    match node {
-        PanelNode::Panel(panel) if &panel.panel_id == panel_id => panel
-            .sole_terminal()
-            .map(|terminal| &terminal.primary_presentation),
-        PanelNode::Split { children, .. } => children
-            .iter()
-            .find_map(|slot| leaf_presentation(&slot.node, panel_id)),
-        PanelNode::Panel(_) => None,
-    }
-}
-
-/// The child Presentations of the leaf Panel `panel_id`, in their order.
-pub(super) fn leaf_child_presentations<'a>(
-    node: &'a PanelNode,
-    panel_id: &WorkbenchPanelId,
-) -> Option<&'a [Presentation]> {
-    match node {
-        PanelNode::Panel(panel) if &panel.panel_id == panel_id => panel
-            .sole_terminal()
-            .map(|terminal| terminal.child_presentations.as_slice()),
-        PanelNode::Split { children, .. } => children
-            .iter()
-            .find_map(|slot| leaf_child_presentations(&slot.node, panel_id)),
-        PanelNode::Panel(_) => None,
-    }
-}
-
 /// Removes the child Presentation `presentation_id` from the leaf Panel `panel_id`.
 fn remove_leaf_child(
     node: &mut PanelNode,
@@ -477,26 +486,4 @@ fn remove_leaf_child(
             .any(|slot| remove_leaf_child(&mut slot.node, panel_id, presentation_id)),
         PanelNode::Panel(_) => false,
     }
-}
-
-/// Removes the leaf Panel `panel_id` by replacing its parent Split with the sibling subtree.
-/// The caller handles the case where the leaf is the Tab root.
-fn remove_leaf_panel(node: &mut PanelNode, panel_id: &WorkbenchPanelId) -> bool {
-    let PanelNode::Split { children, .. } = node else {
-        return false;
-    };
-    for index in 0..2 {
-        let is_target = matches!(
-            &children[index].node,
-            PanelNode::Panel(Panel { panel_id: identity, .. }) if identity == panel_id
-        );
-        if is_target {
-            *node = children[1 - index].node.clone();
-            return true;
-        }
-        if remove_leaf_panel(&mut children[index].node, panel_id) {
-            return true;
-        }
-    }
-    false
 }

@@ -265,16 +265,19 @@ ConPTY.
 The existing `workbench.command` envelope and full fingerprint
 `(requestId, sessionId, expectedRevision, action)` admit
 `{kind:"tab.close", terminalContextId, tabId}`,
-`{kind:"panel.close", terminalContextId, tabId, panelId, presentationId?}` and
+`{kind:"panel.close", terminalContextId, tabId, panelId, presentationId?}`,
+`{kind:"content.close", terminalContextId, tabId, panelId, contentId}` and
 `{kind:"workspace.close", workspaceId}`. Precedence is lifecycle grant; exact
 replay/conflict; retirement for a new mutation; ledger entry capacity; Session/base/context/strict
 membership; exact target and terminal association; Busy/unavailable runtime identity; resource
 reservations; joint acceptance. Accepted Close replay remains readable after Workbench retirement.
 Replays have no effects.
 
-A Panel close resolves one exact leaf member inside the named Tab. When that leaf is the Tab's only
-member, the command admits as an ordinary Tab close over the whole membership; otherwise it admits
-as a leaf-scoped close over exactly that member. An unknown `panelId` on a surviving Tab returns
+A Panel close resolves one exact leaf Panel inside the named Tab and every terminal member of every
+one of its contents; publication removes the Panel with all its contents, file contents included.
+When that leaf is the Tab's only leaf, the command admits as an ordinary Tab close over the whole
+membership; otherwise it admits as a leaf-scoped close over exactly those members. An unknown
+`panelId` on a surviving Tab returns
 `PanelUnavailable`; a missing Tab returns `TabUnavailable`. Every scoped close still freezes its
 captured leaf membership at admission, disposes and cleans each captured leaf through the same
 continuation, and joins or refuses overlapping closes: a same-action replay over the same member
@@ -298,7 +301,23 @@ primary Presentation, its sibling children and the Tab stay. An open child Close
 for relocation, child creation and a sibling child's Close, which are `terminal-busy` until it
 publishes, and fences no Tab structure. A Client whose active child disappears shows the primary
 again. `panel.close-if-idle` takes the same optional `presentationId` and reads only that child.
-Shell exit close never names one.
+Shell exit close never names one. A child names a Presentation of any terminal content of the
+Panel.
+
+A content close names one content of the leaf Panel by `contentId`, a file content's own identity
+or a terminal content's primary Presentation identity; a content the Panel does not hold returns
+`ContentUnavailable`, before any fence. A file content closes at once: one commit removes it,
+answered `content-closed` and retained like any settled command, unless an open Close or a
+terminal still settling covers its Panel, which is `terminal-busy`. A terminal content closes
+through this lifecycle with its child terminals, answered `content-close-accepted`. When it is its
+Panel's only content the Close admits as that Panel's close would, Tab-scoped for the Tab's only
+leaf; otherwise it admits a content-scoped Close over exactly that content's members, which covers
+its Panel as a leaf Close does and fences no Tab structure. Publication re-proves those members and
+removes only that content; a Panel the publication leaves empty closes, collapsing its parent
+split, then an emptied Tab. Only a request for the same content joins an open content Close.
+`content.close-if-idle` reads that content's members as a conditional Panel Close reads its own; a
+file content has none to read and closes at once. `close-operation.read` names a content Close by its Panel's Tab, as it
+names a leaf Close.
 
 Acceptance spends no canonical revision. Its fixed outcome is
 `tab-close-accepted {closeRequestId, terminalContextId, tabId, acceptedRevision}` or
@@ -830,13 +849,15 @@ current revision only when:
   capture. It retains only the judgment, not the argv, and records it in the binding record's
   `interactive_shell` member, so a Server that adopts the terminal keeps the same answer. A default
   launch of the System shell always qualifies;
-- the binding is the primary Presentation of a Panel without child Presentations.
+- the binding is the primary Presentation of a terminal content without child Presentations.
 
-A sole leaf therefore closes its whole Tab, and the last Tab leaves its Workspace empty, exactly
-as a user Panel Close would. The close maintenance owner then runs the ordinary continuation and
+When that terminal content is its Panel's only content the Session admits a `panel.close`, so a
+sole leaf closes its whole Tab, and the last Tab leaves its Workspace empty, exactly as a user
+Panel Close would. Beside other contents it admits a `content.close` of that terminal content
+instead, and the Panel stays with the rest. The close maintenance owner then runs the ordinary continuation and
 publication; native Clients remove the member through their existing peer-Close path. Nonzero,
-signal and unknown exits, runtime failures, explicit or default commands and scripts, child
-Presentations and shared Panels keep [terminal settlement](../../orchbee/docs/native-panel-lifecycle.md#terminal-settlement).
+signal and unknown exits, runtime failures, explicit or default commands and scripts and child
+Presentations keep [terminal settlement](../../orchbee/docs/native-panel-lifecycle.md#terminal-settlement).
 A refused admission changes nothing; the settled Panel remains until a later exit observation is
 admitted or a user closes it. No command, wire field, setting or
 receipt is added. Session coordinator tests cover eligibility, including custom default programs,

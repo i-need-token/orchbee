@@ -79,7 +79,8 @@ impl WorkbenchCommand {
                             || matches!(
                                 self.action,
                                 WorkbenchAction::PanelCreateTerminal {
-                                    target: WorkbenchPanelTerminalTarget::Child { .. },
+                                    target: WorkbenchPanelTerminalTarget::Child { .. }
+                                        | WorkbenchPanelTerminalTarget::Content { .. },
                                     ..
                                 }
                             )

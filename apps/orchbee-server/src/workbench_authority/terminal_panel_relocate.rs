@@ -6,7 +6,9 @@ use super::{
     WorkbenchGrant, allocate, identity, result, unavailable,
 };
 use orchbee_workbench_protocol::{
-    Panel, PanelNode, PanelOrientation, PanelSlot, WorkbenchAction, WorkbenchCommand,
+    MAXIMUM_PANEL_NODE_DEPTH, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_TABS_PER_CONTEXT,
+    MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES, MAXIMUM_WORKSPACES_PER_PROJECT, Panel,
+    PanelNode, PanelOrientation, PanelSlot, Snapshot, WorkbenchAction, WorkbenchCommand,
     WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
     WorkbenchPanelId, WorkbenchPanelRelocateDestination, WorkbenchPanelSlotId,
     WorkbenchPanelSplitDirection, WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId,
@@ -293,15 +295,10 @@ impl WorkbenchAuthority {
                 self.retain_rejection(command, WorkbenchRejectionReason::TabUnavailable),
             );
         };
-        let source_leaf = match find_panel(&source_tab.root, &panel_id) {
-            None => Some(WorkbenchRejectionReason::PanelUnavailable),
-            Some(PanelNode::Panel(_)) => None,
-            Some(PanelNode::Split { .. }) => {
-                return WorkbenchPanelRelocateBegin::Ready(self.retire(&command));
-            }
-        };
-        if let Some(reason) = source_leaf {
-            return WorkbenchPanelRelocateBegin::Ready(self.retain_rejection(command, reason));
+        if source_tab.root.panel(&panel_id).is_none() {
+            return WorkbenchPanelRelocateBegin::Ready(
+                self.retain_rejection(command, WorkbenchRejectionReason::PanelUnavailable),
+            );
         }
         // Tree membership includes every child Presentation; group/pin ordering
         // retains its separate structural admission policy.
@@ -365,7 +362,7 @@ impl WorkbenchAuthority {
     }
 }
 
-enum Minted {
+pub(super) enum Minted {
     Split {
         split_id: WorkbenchSplitId,
         first_slot_id: WorkbenchPanelSlotId,
@@ -376,18 +373,32 @@ enum Minted {
     },
 }
 
-/// Locates the Panel node carrying `panel_id`, whether leaf or stacked.
-fn find_panel<'a>(node: &'a PanelNode, panel_id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
-    match node {
-        PanelNode::Panel(Panel {
-            panel_id: candidate,
-            ..
-        }) if candidate == panel_id => Some(node),
-        PanelNode::Panel(_) => None,
-        PanelNode::Split { children, .. } => children
-            .iter()
-            .find_map(|slot| find_panel(&slot.node, panel_id)),
-    }
+/// Whether `candidate` exceeds a bound its validation enforces for a moved Panel or content:
+/// Areas of Tabs, Workspaces, a Project's Workspaces, an Area's Tabs, a tree's depth or an Area's
+/// Panel nodes.
+pub(super) fn exceeds_shape_limits(candidate: &Snapshot) -> bool {
+    candidate.terminal_contexts.len() > MAXIMUM_TERMINAL_CONTEXTS
+        || candidate.navigation.workspaces.len() > MAXIMUM_WORKSPACES
+        || candidate.navigation.projects.iter().any(|project| {
+            candidate
+                .navigation
+                .workspaces_in_project(Some(&project.project_id))
+                .count()
+                > MAXIMUM_WORKSPACES_PER_PROJECT
+        })
+        || candidate.terminal_contexts.iter().any(|context| {
+            context.tabs.len() > MAXIMUM_TABS_PER_CONTEXT
+                || context
+                    .tabs
+                    .iter()
+                    .any(|tab| tree_depth(&tab.root) > MAXIMUM_PANEL_NODE_DEPTH)
+                || context
+                    .tabs
+                    .iter()
+                    .map(|tab| tab.root.node_count())
+                    .sum::<usize>()
+                    > MAXIMUM_PANEL_NODES_PER_CONTEXT
+        })
 }
 
 fn tree_depth(node: &PanelNode) -> usize {
@@ -447,7 +458,7 @@ fn take_leaf_panel(node: &mut PanelNode, panel_id: &WorkbenchPanelId) -> Option<
 /// Replaces the destination Tab's root with a fresh Split holding the moved
 /// leaf and the previous root in the direction-implied order and
 /// orientation.
-fn insert_at_root(
+pub(super) fn insert_at_root(
     root: &mut PanelNode,
     moved: PanelNode,
     direction: WorkbenchPanelSplitDirection,

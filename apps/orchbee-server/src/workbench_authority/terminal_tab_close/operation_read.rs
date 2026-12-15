@@ -28,7 +28,8 @@ impl WorkbenchAuthority {
                     terminal_context_id: record.terminal_context_id.clone(),
                     tab_id: tab_id.clone(),
                 }),
-                CloseScope::Panel | CloseScope::Child => {
+                // A content Close reads as the Panel Close it is part of, as a child's does.
+                CloseScope::Panel | CloseScope::Child | CloseScope::Content => {
                     record.tab_id().map(|tab_id| CloseOperationTarget::Panel {
                         terminal_context_id: record.terminal_context_id.clone(),
                         tab_id: tab_id.clone(),

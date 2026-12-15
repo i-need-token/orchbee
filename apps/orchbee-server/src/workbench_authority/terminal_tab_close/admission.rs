@@ -6,11 +6,13 @@ use std::time::Instant;
 
 use orchbee_capability_node_protocol::LifecycleTerminalPhase;
 use orchbee_workbench_protocol::{
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason, WorkbenchRejectionReason,
-    WorkbenchTabCloseAttemptGeneration, WorkbenchTabId, WorkbenchTerminalContextId,
+    PanelContent, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchContentId,
+    WorkbenchRejectionReason, WorkbenchTabCloseAttemptGeneration, WorkbenchTabId,
+    WorkbenchTerminalContextId,
 };
 
+use super::super::panel_contents;
 use super::super::terminal_membership::workspace_membership;
 use super::super::{
     CommitPlan, MAXIMUM_LEDGER_BYTES, MAXIMUM_LEDGER_ENTRIES, PlanFailure, RetainedRequest,
@@ -35,6 +37,18 @@ pub struct WorkbenchTabCloseAdmission<'a> {
     panel_id: Option<orchbee_workbench_protocol::WorkbenchPanelId>,
     /// The one child Presentation a child-scoped Panel Close names.
     presentation_id: Option<orchbee_workbench_protocol::TerminalPresentationId>,
+    /// The one content a content Close names.
+    content_id: Option<WorkbenchContentId>,
+}
+
+/// What a content Close names: a file, which closes at once, or one terminal content.
+enum NamedContent {
+    File,
+    /// The Presentations of a terminal content, and whether its Panel holds other contents.
+    Terminal(
+        Vec<orchbee_workbench_protocol::TerminalPresentationId>,
+        bool,
+    ),
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -144,22 +158,18 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                 },
             ));
         };
-        if self
-            .panel_id
-            .as_ref()
-            .is_some_and(|id| super::publication::leaf_presentation(&tab.root, id).is_none())
-            || self
-                .panel_id
-                .as_ref()
+        let panel = self.panel_id.as_ref().map(|id| tab.root.panel(id));
+        if matches!(panel, Some(None))
+            || panel
+                .flatten()
                 .zip(self.presentation_id.as_ref())
-                .is_some_and(|(panel_id, presentation_id)| {
-                    !super::publication::leaf_child_presentations(&tab.root, panel_id).is_some_and(
-                        |children| {
-                            children
-                                .iter()
-                                .any(|child| &child.presentation_id == presentation_id)
-                        },
-                    )
+                .is_some_and(|(panel, presentation_id)| {
+                    !panel.terminals().any(|terminal| {
+                        terminal
+                            .child_presentations
+                            .iter()
+                            .any(|child| &child.presentation_id == presentation_id)
+                    })
                 })
         {
             return WorkbenchTabCloseResolution::Ready(
@@ -167,7 +177,38 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                     .retain_rejection(self.command, WorkbenchRejectionReason::PanelUnavailable),
             );
         }
+        let named = match (panel.flatten(), &self.content_id) {
+            (Some(panel), Some(content_id)) => {
+                match panel
+                    .content_position(content_id.as_str())
+                    .map(|position| &panel.contents[position])
+                {
+                    None => {
+                        return WorkbenchTabCloseResolution::Ready(
+                            self.authority.retain_rejection(
+                                self.command,
+                                WorkbenchRejectionReason::ContentUnavailable,
+                            ),
+                        );
+                    }
+                    Some(PanelContent::File(_)) => Some(NamedContent::File),
+                    Some(PanelContent::Terminal(terminal)) => Some(NamedContent::Terminal(
+                        terminal
+                            .presentations()
+                            .map(|presentation| presentation.presentation_id.clone())
+                            .collect(),
+                        panel.contents.len() > 1,
+                    )),
+                }
+            }
+            _ => None,
+        };
         let single_panel = matches!(tab.root, orchbee_workbench_protocol::PanelNode::Panel(_));
+        let content = match named {
+            Some(NamedContent::File) => return self.close_file(),
+            Some(NamedContent::Terminal(presentations, shared)) => Some((presentations, shared)),
+            None => None,
+        };
         let tab_members: Vec<_> = self
             .membership
             .members_for_tab(&self.tab_id)
@@ -184,6 +225,9 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                                 .presentation_id
                                 .as_ref()
                                 .is_none_or(|presentation| member.presentation_id() == presentation)
+                            && content.as_ref().is_none_or(|(presentations, _)| {
+                                presentations.contains(member.presentation_id())
+                            })
                     })
                     .cloned()
                     .collect();
@@ -191,6 +235,10 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                 let scope = if self.presentation_id.is_some() {
                     // One child leaves its Panel, and so its Tab, in place.
                     CloseScope::Child
+                } else if content.as_ref().is_some_and(|(_, shared)| *shared) {
+                    // A terminal content beside others leaves its Panel in place; the Panel's only
+                    // content closes it as a Panel Close does.
+                    CloseScope::Content
                 } else if single_panel {
                     CloseScope::Tab
                 } else {
@@ -224,12 +272,14 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
             if same_leaf_close(&record.command.action, &self.command.action)
                 && record.panel_id() == self.panel_id.as_ref()
                 && record.presentation_id() == self.presentation_id.as_ref()
+                && record.content_id() == self.content_id.as_ref()
                 && record.matches_members(&members)
             {
                 let conditional = matches!(
                     self.command.action,
                     WorkbenchAction::TabCloseIfIdle { .. }
                         | WorkbenchAction::PanelCloseIfIdle { .. }
+                        | WorkbenchAction::ContentCloseIfIdle { .. }
                 );
                 if conditional && record.is_resumable() {
                     // Only a person's confirmed Close renews a Close the Server gave up on.
@@ -275,6 +325,66 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
             members,
             scope,
         }))
+    }
+
+    /// Closes the named file content at once, in one commit; an emptied Panel closes, then its
+    /// emptied Tab. An open Close over its Panel, or a terminal still settling there, answers
+    /// `terminal-busy`.
+    fn close_file(self) -> WorkbenchTabCloseResolution<'a> {
+        let Self {
+            authority,
+            command,
+            membership,
+            tab_id,
+            panel_id,
+            content_id,
+            ..
+        } = self;
+        let terminal_context_id = membership.terminal_context_id().clone();
+        let (Some(panel_id), Some(content_id)) = (panel_id, content_id) else {
+            return WorkbenchTabCloseResolution::Ready(authority.retire(&command));
+        };
+        if authority.aggregate_close_fences_tab(&terminal_context_id, &tab_id)
+            || authority.open_close_covers_panel(&terminal_context_id, &tab_id, &panel_id)
+            || authority.pending_terminal_covers_panel(&terminal_context_id, &panel_id)
+        {
+            return WorkbenchTabCloseResolution::Ready(result(
+                &command,
+                unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
+            ));
+        }
+        let plan = (|| {
+            let mut candidate = authority.projection.snapshot().clone();
+            let context = candidate
+                .terminal_contexts
+                .iter_mut()
+                .find(|context| context.terminal_context_id == terminal_context_id)
+                .ok_or(PlanFailure::Internal)?;
+            panel_contents::take_content(context, &tab_id, &panel_id, content_id.as_str())
+                .ok_or(PlanFailure::Internal)?;
+            let revision = authority.next_revision()?;
+            candidate.revision = revision;
+            Ok(CommitPlan {
+                projection: Some(authority.prepare_projection(candidate)?),
+                last_identity: None,
+                catalog_next: None,
+                outcome: WorkbenchCommandOutcome::ContentClosed {
+                    revision,
+                    terminal_context_id: terminal_context_id.clone(),
+                    tab_id: tab_id.clone(),
+                    panel_id: panel_id.clone(),
+                    content_id: content_id.clone(),
+                },
+            })
+        })();
+        WorkbenchTabCloseResolution::Ready(match plan {
+            Ok(plan) => match authority.prepare_command_commit(command, plan) {
+                Ok(prepared) => prepared.commit(),
+                Err(response) => *response,
+            },
+            Err(PlanFailure::Rejected(reason)) => authority.retain_rejection(command, reason),
+            Err(PlanFailure::Internal) => authority.retire(&command),
+        })
     }
 }
 
@@ -574,6 +684,7 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
             WorkbenchAction::WorkspaceCloseIfIdle { .. }
                 | WorkbenchAction::TabCloseIfIdle { .. }
                 | WorkbenchAction::PanelCloseIfIdle { .. }
+                | WorkbenchAction::ContentCloseIfIdle { .. }
         ) && runtimes.iter().any(|runtime| {
             !matches!(
                 runtime,
@@ -619,6 +730,25 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
                 terminal_context_id: self.membership.terminal_context_id().clone(),
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
+                accepted_revision: self.command.expected_revision,
+            },
+            WorkbenchAction::ContentClose {
+                tab_id,
+                panel_id,
+                content_id,
+                ..
+            }
+            | WorkbenchAction::ContentCloseIfIdle {
+                tab_id,
+                panel_id,
+                content_id,
+                ..
+            } => WorkbenchCommandOutcome::ContentCloseAccepted {
+                close_request_id: self.command.request_id.clone(),
+                terminal_context_id: self.membership.terminal_context_id().clone(),
+                tab_id: tab_id.clone(),
+                panel_id: panel_id.clone(),
+                content_id: content_id.clone(),
                 accepted_revision: self.command.expected_revision,
             },
             WorkbenchAction::WorkspaceClose { workspace_id }
@@ -787,6 +917,8 @@ impl WorkbenchAuthority {
                 | WorkbenchAction::TabCloseIfIdle { .. }
                 | WorkbenchAction::PanelClose { .. }
                 | WorkbenchAction::PanelCloseIfIdle { .. }
+                | WorkbenchAction::ContentClose { .. }
+                | WorkbenchAction::ContentCloseIfIdle { .. }
         ) && grant
             .is_some_and(|grant| grant.session_id == *self.session_id() && grant.close_terminal);
         if !authorized {
@@ -817,31 +949,55 @@ impl WorkbenchAuthority {
                 unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull),
             ));
         }
-        let (terminal_context_id, tab_id, panel_id, presentation_id) = match command.action.clone()
-        {
-            WorkbenchAction::TabClose {
-                terminal_context_id,
-                tab_id,
-            }
-            | WorkbenchAction::TabCloseIfIdle {
-                terminal_context_id,
-                tab_id,
-            } => (terminal_context_id, tab_id, None, None),
-            WorkbenchAction::PanelClose {
-                terminal_context_id,
-                tab_id,
-                panel_id,
-                presentation_id,
-            }
-            | WorkbenchAction::PanelCloseIfIdle {
-                terminal_context_id,
-                tab_id,
-                panel_id,
-                presentation_id,
-            } => (terminal_context_id, tab_id, Some(panel_id), presentation_id),
-            // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
-            _ => return WorkbenchTabCloseBegin::Ready(self.retire(&command)),
-        };
+        let (terminal_context_id, tab_id, panel_id, presentation_id, content_id) =
+            match command.action.clone() {
+                WorkbenchAction::TabClose {
+                    terminal_context_id,
+                    tab_id,
+                }
+                | WorkbenchAction::TabCloseIfIdle {
+                    terminal_context_id,
+                    tab_id,
+                } => (terminal_context_id, tab_id, None, None, None),
+                WorkbenchAction::PanelClose {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    presentation_id,
+                }
+                | WorkbenchAction::PanelCloseIfIdle {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    presentation_id,
+                } => (
+                    terminal_context_id,
+                    tab_id,
+                    Some(panel_id),
+                    presentation_id,
+                    None,
+                ),
+                WorkbenchAction::ContentClose {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    content_id,
+                }
+                | WorkbenchAction::ContentCloseIfIdle {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    content_id,
+                } => (
+                    terminal_context_id,
+                    tab_id,
+                    Some(panel_id),
+                    None,
+                    Some(content_id),
+                ),
+                // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
+                _ => return WorkbenchTabCloseBegin::Ready(self.retire(&command)),
+            };
         let snapshot = self.projection.snapshot();
         let rejection = if command.session_id != snapshot.session_id {
             Some(WorkbenchRejectionReason::SessionMismatch)
@@ -879,6 +1035,7 @@ impl WorkbenchAuthority {
             tab_id,
             panel_id,
             presentation_id,
+            content_id,
         }))
     }
 
@@ -1025,5 +1182,13 @@ fn same_leaf_close(retained: &WorkbenchAction, requested: &WorkbenchAction) -> b
             WorkbenchAction::PanelClose { .. } | WorkbenchAction::PanelCloseIfIdle { .. }
         )
     };
-    (tab(retained) && tab(requested)) || (panel(retained) && panel(requested))
+    let content = |action: &WorkbenchAction| {
+        matches!(
+            action,
+            WorkbenchAction::ContentClose { .. } | WorkbenchAction::ContentCloseIfIdle { .. }
+        )
+    };
+    (tab(retained) && tab(requested))
+        || (panel(retained) && panel(requested))
+        || (content(retained) && content(requested))
 }

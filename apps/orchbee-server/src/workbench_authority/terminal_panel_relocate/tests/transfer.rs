@@ -633,7 +633,7 @@ fn run_transfers(steps: &[(u8, bool)]) -> Result<(), String> {
                         .and_then(|context| {
                             context.tabs.iter().find(|next| next.tab_id == tab.tab_id)
                         })
-                        .is_some_and(|tab| find_panel(&tab.root, &other).is_some())
+                        .is_some_and(|tab| tab.root.panel(&other).is_some())
                     {
                         return Err(format!("step {step}: unrelated membership"));
                     }

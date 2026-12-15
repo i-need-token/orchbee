@@ -3,16 +3,15 @@
 
 use super::{
     CommitPlan, Minted, PlanFailure, RelocationPlan, WorkbenchPanelRelocateAdmission, allocate,
-    find_panel, identity, insert_at_root, take_leaf_panel, tree_depth,
+    exceeds_shape_limits, identity, insert_at_root, take_leaf_panel,
 };
-use crate::workbench_authority::floating_area;
 use crate::workbench_authority::terminal_membership::tree_terminal_membership;
+use crate::workbench_authority::{floating_area, panel_contents};
 use orchbee_workbench_protocol::{
-    MAXIMUM_PANEL_NODE_DEPTH, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_TABS_PER_CONTEXT,
-    MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES, MAXIMUM_WORKSPACES_PER_PROJECT, PanelNode,
-    Snapshot, Tab, TerminalContext, WorkbenchCommandOutcome, WorkbenchPanelRelocateDestination,
-    WorkbenchPanelSlotId, WorkbenchPanelTransfer, WorkbenchRejectionReason, WorkbenchSplitId,
-    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId, Workspace,
+    PanelNode, Snapshot, Tab, TerminalContext, WorkbenchCommandOutcome,
+    WorkbenchPanelRelocateDestination, WorkbenchPanelSlotId, WorkbenchPanelTransfer,
+    WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId,
+    WorkbenchWorkspaceId, Workspace,
 };
 
 impl WorkbenchPanelRelocateAdmission<'_> {
@@ -70,7 +69,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     return Err(PlanFailure::Rejected(WorkbenchRejectionReason::SameTab));
                 }
                 if let Some(panel) = target_panel_id
-                    && find_panel(&tab.root, panel).is_none()
+                    && tab.root.panel(panel).is_none()
                 {
                     return Err(PlanFailure::Rejected(
                         WorkbenchRejectionReason::PanelUnavailable,
@@ -128,9 +127,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                             WorkbenchRejectionReason::ResourceLimit,
                         ));
                     }
-                    let Some(PanelNode::Panel(panel)) =
-                        find_panel(&source_tab.root, &self.panel_id)
-                    else {
+                    let Some(panel) = source_tab.root.panel(&self.panel_id) else {
                         return Err(PlanFailure::Internal);
                     };
                     if panel
@@ -199,42 +196,20 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             take_leaf_panel(&mut source.tabs[source_index].root, &self.panel_id)
                 .ok_or(PlanFailure::Internal)?
         };
-        let mut closed_source_workspace_id = None;
-        if source.tabs.is_empty() {
-            // A move to another Workspace that leaves no Tab in any Area of Tabs of the source's
-            // removes it; a floating Area keeps it, and an emptied floating Area goes on commit.
-            // A floating destination is a new Area of the source's own Workspace.
-            let index = candidate
-                .navigation
-                .workspaces
-                .iter()
-                .position(|workspace| workspace.holds_terminal_context(&self.terminal_context_id))
-                .ok_or(PlanFailure::Internal)?;
-            let workspace = &candidate.navigation.workspaces[index];
-            let emptied = !matches!(
+        // A floating destination is a new Area of the source's own Workspace, which it keeps.
+        let closed_source_workspace_id = if source.tabs.is_empty()
+            && !matches!(
                 self.destination,
                 WorkbenchPanelRelocateDestination::Float {}
-            ) && !workspace.holds_terminal_context(&target_context_id)
-                && workspace.terminal_contexts().into_iter().all(|identity| {
-                    candidate
-                        .terminal_contexts
-                        .iter()
-                        .find(|context| &context.terminal_context_id == identity)
-                        .is_none_or(|context| context.tabs.is_empty())
-                });
-            if emptied {
-                let removed = candidate.navigation.workspaces.remove(index);
-                candidate
-                    .navigation
-                    .workspace_order
-                    .retain(|id| id != &removed.workspace_id);
-                let contexts = removed.terminal_contexts();
-                candidate
-                    .terminal_contexts
-                    .retain(|context| !contexts.contains(&&context.terminal_context_id));
-                closed_source_workspace_id = Some(removed.workspace_id);
-            }
-        }
+            ) {
+            panel_contents::close_emptied_workspace(
+                &mut candidate,
+                &self.terminal_context_id,
+                &target_context_id,
+            )?
+        } else {
+            None
+        };
         let mut created_workspace_id = None;
         let mut created_directory_id = None;
         if let WorkbenchPanelRelocateDestination::NewWorkspace {
@@ -392,29 +367,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             _ => return Err(PlanFailure::Internal),
         };
         // Check the resulting shape, allowing a final-leaf exchange at capacity.
-        if candidate.terminal_contexts.len() > MAXIMUM_TERMINAL_CONTEXTS
-            || candidate.navigation.workspaces.len() > MAXIMUM_WORKSPACES
-            || candidate.navigation.projects.iter().any(|project| {
-                candidate
-                    .navigation
-                    .workspaces_in_project(Some(&project.project_id))
-                    .count()
-                    > MAXIMUM_WORKSPACES_PER_PROJECT
-            })
-            || candidate.terminal_contexts.iter().any(|context| {
-                context.tabs.len() > MAXIMUM_TABS_PER_CONTEXT
-                    || context
-                        .tabs
-                        .iter()
-                        .any(|tab| tree_depth(&tab.root) > MAXIMUM_PANEL_NODE_DEPTH)
-                    || context
-                        .tabs
-                        .iter()
-                        .map(|tab| tab.root.node_count())
-                        .sum::<usize>()
-                        > MAXIMUM_PANEL_NODES_PER_CONTEXT
-            })
-        {
+        if exceeds_shape_limits(&candidate) {
             return Err(PlanFailure::Rejected(
                 WorkbenchRejectionReason::ResourceLimit,
             ));
