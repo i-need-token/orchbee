@@ -2473,7 +2473,9 @@
 				"workspace-move-target-in-block",
 				"tab-group-unavailable",
 				"invalid-navigation-configuration",
-				"launch-request-too-large"
+				"launch-request-too-large",
+				"content-unavailable",
+				"area-unavailable"
 			]
 		},
 		"wc_commandUnavailableReason": {
