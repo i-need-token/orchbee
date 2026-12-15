@@ -466,7 +466,9 @@ export function Workbench({
 		setOverlayPip((current) =>
 			current?.corner === place?.corner &&
 			current?.box.top === place?.box.top &&
-			current?.box.height === place?.box.height
+			current?.box.height === place?.box.height &&
+			current?.box.left === place?.box.left &&
+			current?.box.width === place?.box.width
 				? current
 				: place,
 		);

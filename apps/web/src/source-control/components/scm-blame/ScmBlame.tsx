@@ -41,26 +41,28 @@ export function ScmBlame({ editor, ...options }: ScmBlameProps): ReactNode {
 	if (line === null) return null;
 	if (line.kind === 'uncommitted') {
 		return (
-			<Tooltip>
-				<TooltipTrigger render={<span className={styles['value']} />}>
-					<ProductIcon name='git-commit' />
-					<span className={styles['text']}>
-						{intl.formatMessage(
-							line.staged
-								? sourceControlMessages.blameNotCommittedStaged
-								: sourceControlMessages.blameNotCommitted,
-						)}
-					</span>
-				</TooltipTrigger>
-				<TooltipContent side='top'>
-					{intl.formatMessage(sourceControlMessages.blameTitle)}
-				</TooltipContent>
-			</Tooltip>
+			<span className={styles['slot']}>
+				<Tooltip>
+					<TooltipTrigger render={<span className={styles['value']} />}>
+						<ProductIcon name='git-commit' />
+						<span className={styles['text']}>
+							{intl.formatMessage(
+								line.staged
+									? sourceControlMessages.blameNotCommittedStaged
+									: sourceControlMessages.blameNotCommitted,
+							)}
+						</span>
+					</TooltipTrigger>
+					<TooltipContent side='top'>
+						{intl.formatMessage(sourceControlMessages.blameTitle)}
+					</TooltipContent>
+				</Tooltip>
+			</span>
 		);
 	}
 	const { authorName, authorTimeMs } = line.commit;
 	return (
-		<>
+		<span className={styles['slot']}>
 			<HoverCardTrigger
 				delay={HOVER_DELAY_MS}
 				handle={hover}
@@ -93,6 +95,6 @@ export function ScmBlame({ editor, ...options }: ScmBlameProps): ReactNode {
 					/>
 				)}
 			</HoverCard>
-		</>
+		</span>
 	);
 }
