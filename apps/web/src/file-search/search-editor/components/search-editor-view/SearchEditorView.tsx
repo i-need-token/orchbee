@@ -65,6 +65,7 @@ export function SearchEditorView({
 	const { showDetails } = boxes;
 	useSearchEditorActions(model, actionRuntime, actionScope);
 	const keys = useSearchEditorKeys({
+		actionScope,
 		excludesBoxReference,
 		includesBoxReference,
 		model,

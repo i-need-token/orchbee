@@ -346,11 +346,10 @@ function scopeFrames(
 				break;
 		}
 	}
-	if (
-		entries.some((entry) => entry.scope.kind === 'file-overlay') &&
-		!entries.some((entry) => entry.scope.kind === 'file-bar')
-	) {
-		frames.push({ bindings: bindingsIn('file-bar', undefined), sequences: true });
+	// Within a file view, the File Bar's bindings run the Actions of the view's content, as its own do.
+	const fileView = entries.find((entry) => entry.scope.kind === 'file-overlay');
+	if (fileView !== undefined && !entries.some((entry) => entry.scope.kind === 'file-bar')) {
+		frames.push({ bindings: bindingsIn('file-bar', fileView.scope.actionScope), sequences: true });
 	}
 	return frames;
 }

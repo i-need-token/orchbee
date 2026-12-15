@@ -330,8 +330,8 @@ describe('useWorkbenchActions', () => {
 						// Only a floating window's close names the Tabs this closes.
 						actionId !== WORKBENCH_ACTION_IDS.closeTabSet &&
 						// Only an authority that serves the Area commands closes or moves one content of a
-						// Panel, adds a terminal content, floats a Panel or moves it to a new Tab, or docks,
-						// merges, shrinks or closes a floating window.
+						// Panel, adds a terminal content, floats a Panel or moves it to a Tab or into another
+						// Panel, or docks, merges, shrinks or closes a floating window.
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTarget &&
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTargetConfirmed &&
 						actionId !== WORKBENCH_ACTION_IDS.moveContent &&
@@ -339,6 +339,8 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.createContentTerminal &&
 						actionId !== WORKBENCH_ACTION_IDS.floatPanel &&
 						actionId !== WORKBENCH_ACTION_IDS.movePanelToNewTab &&
+						actionId !== WORKBENCH_ACTION_IDS.movePanelToTab &&
+						actionId !== WORKBENCH_ACTION_IDS.movePanelIntoPanel &&
 						actionId !== WORKBENCH_ACTION_IDS.shrinkFloatingArea &&
 						actionId !== WORKBENCH_ACTION_IDS.closeFloatingArea &&
 						actionId !== WORKBENCH_ACTION_IDS.dockFloatingArea &&

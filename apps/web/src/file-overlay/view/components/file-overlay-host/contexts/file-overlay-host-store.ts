@@ -1,3 +1,4 @@
+import type { ActionScope } from '@orchbee/actions';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import {
 	createContext,
@@ -253,6 +254,25 @@ export function FileOverlayHostView({
 	readonly children: ReactNode;
 }): ReactNode {
 	return createElement(FileOverlayHostViewContext.Provider, { value: active }, children);
+}
+
+/**
+ * Below it, a content registers and runs its Actions in `scope`, as a Panel's view keeps its own apart
+ * from every other view's and from those of the overlay's frame, which the Workbench's scope holds.
+ */
+export function FileOverlayHostActionScope({
+	children,
+	scope,
+}: {
+	readonly children: ReactNode;
+	readonly scope: ActionScope;
+}): ReactNode {
+	const parent = useFileOverlayHostValue();
+	const value = useMemo(
+		() => ({ ...parent, editor: { ...parent.editor, actionScope: scope } }),
+		[parent, scope],
+	);
+	return createElement(FileOverlayHostContext.Provider, { value }, children);
 }
 
 /** Within the overlay's own row, the Workspace's whole overlay, whose active tab is the one that acts. */

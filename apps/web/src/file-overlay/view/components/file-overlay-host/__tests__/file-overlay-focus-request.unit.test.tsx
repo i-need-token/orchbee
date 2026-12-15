@@ -217,7 +217,14 @@ describe('the file overlay focus request', () => {
 		expect(store.state.getState().mode.kind).toBe('closed');
 		rerender(
 			overlay([
-				{ contentId: 'content-1', element: panel, heldElsewhere: false, label: 'a.ts', tabId },
+				{
+					actionScopeId: 'panel-file:content-1',
+					contentId: 'content-1',
+					element: panel,
+					heldElsewhere: false,
+					label: 'a.ts',
+					tabId,
+				},
 			]),
 		);
 		expect(document.activeElement).toBe(
