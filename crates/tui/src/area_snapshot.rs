@@ -5,7 +5,7 @@
 // module-layer: values
 
 use crate::read_only_view::target::ReadOnlyTarget;
-use orchbee_workbench_protocol::WorkbenchTerminalContextId;
+use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTerminalContextId};
 use ratatui::{buffer::Buffer, buffer::Cell, layout::Rect};
 
 /// How many Areas' snapshots a window keeps: the most recently drawn win.
@@ -27,6 +27,8 @@ struct Pane {
     region: usize,
     /// Its cells, from the region's top-left cell.
     rect: Rect,
+    /// The Panel it showed.
+    panel: WorkbenchPanelId,
     target: ReadOnlyTarget,
 }
 
@@ -40,17 +42,18 @@ struct Region {
 
 impl AreaSnapshot {
     /// Copies the cells the Area `terminal_context_id` drew in `rects` of `buffer`, with the
-    /// `panes` where it showed terminals; a rect beyond the buffer copies only the part inside it,
-    /// and a pane keeps only its part inside the first rect that holds its top-left cell.
+    /// `panes` where it showed terminals, each with its Panel; a rect beyond the buffer copies only
+    /// the part inside it, and a pane keeps only its part inside the first rect that holds its
+    /// top-left cell.
     pub(crate) fn capture(
         buffer: &Buffer,
         terminal_context_id: &WorkbenchTerminalContextId,
         rects: &[Rect],
-        panes: Vec<(Rect, ReadOnlyTarget)>,
+        panes: Vec<(Rect, WorkbenchPanelId, ReadOnlyTarget)>,
     ) -> Self {
         let panes = panes
             .into_iter()
-            .filter_map(|(pane, target)| {
+            .filter_map(|(pane, panel, target)| {
                 let (region, rect) = rects.iter().enumerate().find_map(|(index, rect)| {
                     let rect = rect.intersection(buffer.area);
                     rect.contains(pane.as_position()).then_some((index, rect))
@@ -59,6 +62,7 @@ impl AreaSnapshot {
                 Some(Pane {
                     region,
                     rect: Rect::new(pane.x - rect.x, pane.y - rect.y, pane.width, pane.height),
+                    panel,
                     target,
                 })
             })
@@ -141,7 +145,7 @@ impl AreaSnapshot {
 }
 
 /// The snapshots this window keeps, one per Area of Tabs, the most recently drawn last.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct AreaSnapshots {
     snapshots: Vec<AreaSnapshot>,
 }
@@ -168,7 +172,35 @@ impl AreaSnapshots {
             .find(|snapshot| &snapshot.terminal_context_id == terminal_context_id)
     }
 
-    pub(crate) fn clear(&mut self) {
-        self.snapshots.clear();
+    /// Takes on the snapshots `older`, which the Client this one replaces for the same window
+    /// kept, behind those this Client drew itself: those of the Areas `kept` keeps, each pane
+    /// following the terminal its Panel shows now as `terminal` names it, or keeping its cells
+    /// once its Panel shows none.
+    pub(crate) fn inherit_older(
+        &mut self,
+        older: Self,
+        kept: impl Fn(&WorkbenchTerminalContextId) -> bool,
+        terminal: impl Fn(&WorkbenchTerminalContextId, &WorkbenchPanelId) -> Option<ReadOnlyTarget>,
+    ) {
+        let newer = std::mem::take(&mut self.snapshots);
+        for mut snapshot in older.snapshots {
+            if !kept(&snapshot.terminal_context_id) {
+                continue;
+            }
+            let area = &snapshot.terminal_context_id;
+            snapshot
+                .panes
+                .retain_mut(|pane| match terminal(area, &pane.panel) {
+                    Some(target) => {
+                        pane.target = target;
+                        true
+                    }
+                    None => false,
+                });
+            self.remember(snapshot);
+        }
+        for snapshot in newer {
+            self.remember(snapshot);
+        }
     }
 }

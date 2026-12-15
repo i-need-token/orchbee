@@ -1,15 +1,19 @@
 //! A reconnect to the same Session after its Server started again: the window starts on the
-//! floating Area it showed.
+//! floating Area it showed, and the Areas it does not focus keep what they last drew, each pane
+//! over the terminal its Panel runs in the restarted Session.
 use super::super::*;
+use crate::area_snapshot::AreaSnapshot;
+use crate::read_only_view::target::ReadOnlyTarget;
 use crate::startup_preference::{Position, resolve};
 use crate::workbench_projection::{ClientContextLocation, project_native_context_tabs};
 use crate::workbench_state::test_support::{
-    context_id, id, ready_with_cache, session_id, snapshot, tab, terminal_id, worker_id,
+    context_id, id, panel_id, ready_with_cache, session_id, snapshot, tab, terminal_id, worker_id,
 };
 use orchbee_workbench_protocol::{
     AreaNode, FloatingArea, PanelNode, Snapshot, TerminalContext, WorkbenchWorkspaceId,
     WorkspaceLayout,
 };
+use ratatui::{buffer::Buffer, layout::Rect};
 
 /// The Workspace's first Area of Tabs, and the one Area it floats.
 const DOCKED: u128 = 2;
@@ -69,6 +73,16 @@ fn showing_floating_area(session: &Snapshot) -> WorkbenchClientUi {
     ui
 }
 
+/// The terminal the first Area's one Panel runs, as a read-only view reads it.
+fn docked_terminal(restarted: bool) -> ReadOnlyTarget {
+    let (session, seed) = if restarted { (9, 9_000) } else { (1, 1_000) };
+    ReadOnlyTarget {
+        session: session_id(session),
+        worker: worker_id(seed + 3),
+        terminal: terminal_id(seed + 4),
+    }
+}
+
 #[test]
 fn a_reconnect_starts_on_the_floating_area_this_window_showed() {
     let target = showing_floating_area(&session(false))
@@ -95,5 +109,32 @@ fn a_reconnect_starts_on_the_floating_area_this_window_showed() {
         start(&restarted),
         location(DOCKED),
         "one that stopped floating meanwhile leaves its Workspace's first Area to show"
+    );
+}
+
+#[test]
+fn a_reconnect_keeps_what_an_area_drew_over_the_terminal_its_panel_runs_now() {
+    let mut old = showing_floating_area(&session(false));
+    // The first Area beneath the floating one, as this window last drew it.
+    let rects = [Rect::new(0, 0, 80, 1), Rect::new(0, 1, 80, 23)];
+    old.area_snapshots.remember(AreaSnapshot::capture(
+        &Buffer::empty(Rect::new(0, 0, 80, 24)),
+        &context_id(DOCKED),
+        &rects,
+        vec![(rects[1], panel_id(1_001), docked_terminal(false))],
+    ));
+    old.retire(CarrierFailure::Transport);
+    let mut fresh = showing_floating_area(&session(true));
+    fresh.inherit_retained_frame_bank(old.retained_frame_bank());
+    let kept = fresh
+        .area_snapshots
+        .get(&context_id(DOCKED))
+        .expect("the first Area keeps what it drew");
+    assert!(kept.fits(&rects));
+    assert_eq!(
+        kept.panes(&rects)
+            .map(|(pane, terminal)| (pane, terminal.clone()))
+            .collect::<Vec<_>>(),
+        [(rects[1], docked_terminal(true))]
     );
 }

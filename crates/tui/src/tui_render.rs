@@ -1781,7 +1781,11 @@ fn render_native_workbench(
     pane_cursor: &mut Option<Caret>,
     copy_crop: &mut Option<crate::terminal_copy_mode::CopyCrop>,
     boxed: bool,
-    terminal_panes: &mut Vec<(Rect, ReadOnlyTarget)>,
+    terminal_panes: &mut Vec<(
+        Rect,
+        orchbee_workbench_protocol::WorkbenchPanelId,
+        ReadOnlyTarget,
+    )>,
 ) {
     if let Some(preview) = native
         .workspace_creation_preview()
@@ -2053,7 +2057,7 @@ fn render_native_workbench(
                 if !terminal_runtime::covers(Some(panel), native)
                     && let Some(target) = native.read_only_target(panel)
                 {
-                    terminal_panes.push((leaf.content, target));
+                    terminal_panes.push((leaf.content, panel.panel_id().clone(), target));
                 }
                 if native
                     .retained_pane_frame(panel.panel_id(), leaf.content.width, leaf.content.height)
@@ -2329,9 +2333,10 @@ fn render_native_workbench(
         });
         let shown = active_tab.and_then(|tab| tab.active_panel().and_then(|i| tab.panel(i)));
         if !terminal_runtime::covers(shown, native)
-            && let Some(target) = shown.and_then(|panel| native.read_only_target(panel))
+            && let Some(panel) = shown
+            && let Some(target) = native.read_only_target(panel)
         {
-            terminal_panes.push((content_area, target));
+            terminal_panes.push((content_area, panel.panel_id().clone(), target));
         }
         let shown_file = shown
             .and_then(|panel| native.shown_content(panel))
