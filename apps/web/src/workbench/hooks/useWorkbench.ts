@@ -157,6 +157,7 @@ import {
 } from '../actions/createSharedPanelTerminal';
 import { closeReturningToTerminal } from '../actions/closeReturningToTerminal';
 import { terminalActionScopeId } from '../actions/terminal-action-contracts';
+import { panelFileActionScopeId } from '../utils/panelFileActionScopeId';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import { resolveFocusedPanel } from '../utils/resolveFocusedPanel';
 import type { WorkbenchMachineChoice } from '../types/workbench-machine-menu';
@@ -218,6 +219,12 @@ const SEARCH_FILTERS_WITHOUT_FILES: readonly WorkbenchSearchFilter[] =
 
 /** How many results chosen in Search the Workbench remembers in a run, for Search to offer again. */
 const SEARCH_RECENT_LIMIT = 20;
+
+/** The scope whose copy of each Action Search prefers: that of the terminal or file the keys go to. */
+function searchFocusScope(terminal: string | null, file: string | null): string | null {
+	if (terminal !== null) return terminalActionScopeId(terminal);
+	return file === null ? null : panelFileActionScopeId(file);
+}
 
 /** Search's notes of what was used in this run, with `id` the latest. */
 function notedFirst(recent: readonly string[], id: string): readonly string[] {
@@ -671,11 +678,10 @@ export function useWorkbench({
 			(id) => projectWorkspaceRuntime.getTerminalContext(id) !== null,
 		);
 	});
-	// The region cycle reaches an Area of Tabs as a whole: in front, with the keys on what its focused
-	// Panel shows, a picture in picture restored.
-	const enterArea = useMemoizedFn((terminalContextId: string | null): boolean => {
-		projectWorkspaceRuntime.showArea(terminalContextId);
-		projectWorkspaceRuntime.focusArea(terminalContextId);
+	// The file content the focused Panel of the Area the keys act on shows, which takes the keys in a
+	// terminal's place; null while that Panel shows a terminal or there is none.
+	const resolveFileFocusTarget = useMemoizedFn((): string | null => {
+		if (!areasLaidOut) return null;
 		const context = projectWorkspaceRuntime.getFocusedTerminalContext();
 		const tabId = context?.panelWorkspaceStore.getActiveTabId() ?? null;
 		const tab = context?.panelWorkspaceStore
@@ -683,8 +689,16 @@ export function useWorkbench({
 			.tabs.find((each) => each.tabId === tabId);
 		const panel = tab === undefined ? null : findPanel(tab.root, tab.focusedPanelId);
 		const shown = panel === null ? null : panelShownContent(panel);
-		if (shown?.kind !== 'file') return true;
-		projectWorkspaceRuntime.claimFileContentInputFocus()?.(shown.contentId);
+		return shown?.kind === 'file' ? shown.contentId : null;
+	});
+	// The region cycle reaches an Area of Tabs as a whole: in front, with the keys on what its focused
+	// Panel shows, a picture in picture restored.
+	const enterArea = useMemoizedFn((terminalContextId: string | null): boolean => {
+		projectWorkspaceRuntime.showArea(terminalContextId);
+		projectWorkspaceRuntime.focusArea(terminalContextId);
+		const file = resolveFileFocusTarget();
+		if (file === null) return true;
+		projectWorkspaceRuntime.claimFileContentInputFocus()?.(file);
 		return false;
 	});
 	const focusAreas = React.useMemo(
@@ -804,8 +818,11 @@ export function useWorkbench({
 		(event: KeyboardShortcutEvent): WorkbenchSearchFilter | null =>
 			workbenchSearchEntryFilter(event, shortcutPlatform, shortcutBindings, scopedShortcutBindings),
 	);
-	const searchTerminal = searchState.kind === 'closed' ? null : resolveTerminalFocusTarget();
-	const searchFocusScopeId = searchTerminal === null ? null : terminalActionScopeId(searchTerminal);
+	// Search lists each Action once, preferring the copy of the terminal or file the keys go to.
+	const searchFocusScopeId =
+		searchState.kind === 'closed'
+			? null
+			: searchFocusScope(resolveTerminalFocusTarget(), resolveFileFocusTarget());
 	const openSearch = useMemoizedFn((input: { readonly filter: WorkbenchSearchFilter }) => {
 		searchHasOpened.current = true;
 		if (

@@ -26,6 +26,7 @@ import {
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelFile, WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
+import { panelFileActionScopeId } from '../utils/panelFileActionScopeId';
 import {
 	fileContentLabel,
 	findFileContent,
@@ -698,6 +699,7 @@ export function useWorkbenchFileContents({
 								? content
 								: { ...content, editor: update.editor, label: update.label };
 						return {
+							actionScopeId: panelFileActionScopeId(content.contentId),
 							contentId: content.contentId,
 							element,
 							heldElsewhere:

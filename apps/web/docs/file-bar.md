@@ -299,8 +299,11 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   row leaves such an ask, and publishes its editor to the overlay's commands.
 - Each Panel that shows a file gets the view of its tab, drawn through a portal by the overlay's
   chunk, which loads and draws the views whether or not the overlay shows and keeps the documents of
-  every tab a Panel shows held as the active tab's. The overlay's own shortcuts act in a view as in
-  its frame; what a content adds to the frame's row, such as Open Preview, has no row in a Panel.
+  every tab a Panel shows held as the active tab's. Each view's content registers its Actions in the
+  view's own scope under the Workbench's, apart from every other view's and the frame's, which share
+  their ids, and the overlay's own shortcuts, the File Bar's included, run them there as the frame's
+  run its own; Search prefers the copy of the file the keys go to, as it prefers a terminal's. What a
+  content adds to the frame's row, such as Open Preview, has no row in a Panel.
 - A close from this window that removes file contents, of a content, a Panel or Tabs, first closes
   their tabs with unsaved text, which asks to save or give it up as the overlay's close does; Cancel,
   or a save that fails, closes nothing. A tab whose content another Client closed keeps its unsaved

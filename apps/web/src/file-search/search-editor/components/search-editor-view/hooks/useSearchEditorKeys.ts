@@ -1,3 +1,4 @@
+import type { ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	formatKeyboardShortcutChord,
@@ -61,6 +62,8 @@ const KEYS: readonly SearchEditorKey[] = [
 ];
 
 interface SearchEditorKeysOptions {
+	/** The scope the editor's Actions register in, where the overlay's shortcuts in its boxes run them. */
+	readonly actionScope: ActionScope;
 	readonly excludesBoxReference: RefObject<HTMLInputElement | null>;
 	readonly includesBoxReference: RefObject<HTMLInputElement | null>;
 	readonly model: SearchEditorModel;
@@ -85,6 +88,7 @@ interface SearchEditorKeys {
  * Mod+Shift+J toggles the details. Escape moves to the search box from anywhere else in the editor.
  */
 export function useSearchEditorKeys({
+	actionScope,
 	excludesBoxReference,
 	includesBoxReference,
 	model,
@@ -92,6 +96,7 @@ export function useSearchEditorKeys({
 	searchBoxReference,
 }: SearchEditorKeysOptions): SearchEditorKeys {
 	useWorkbenchKeyboardScope(searchBoxReference, {
+		actionScope,
 		kind: 'file-overlay',
 		yields: SEARCH_BOX_YIELDS[platform],
 	});

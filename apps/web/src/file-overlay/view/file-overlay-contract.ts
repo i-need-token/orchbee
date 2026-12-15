@@ -506,9 +506,13 @@ export interface FileOverlayBlamedEditor {
 /** Renders what Git's blame says of an editor's current line. */
 export type FileOverlayRenderBlame = (editor: FileOverlayBlamedEditor) => ReactNode;
 
-/** What the Workbench tells the shown Workspace's overlay. */
 /** A Panel of the shown Workspace that shows a file content, into which the overlay draws its view. */
 export interface FileOverlayPanelView {
+	/**
+	 * The Action scope the view's content registers its Actions in, under the Workbench's and apart
+	 * from every other view's.
+	 */
+	readonly actionScopeId: string;
 	/** The content, which names the view across renders. */
 	readonly contentId: string;
 	readonly element: HTMLElement;
@@ -520,6 +524,7 @@ export interface FileOverlayPanelView {
 	readonly heldElsewhere: boolean;
 }
 
+/** What the Workbench tells the shown Workspace's overlay. */
 export interface FileOverlayHostProps {
 	/**
 	 * Present where the Workspace's files show as contents of its Panels, as an authority that serves
