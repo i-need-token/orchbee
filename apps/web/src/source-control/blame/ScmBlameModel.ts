@@ -53,6 +53,13 @@ function placeOf(status: CodeEditorTextStatus | null): string | null {
 	return [line, column, selections, charactersSelected].join(' ');
 }
 
+/**
+ * The editors whose cursor moved while a model followed them. A model built again for one, as a
+ * Panel's item is when its view's data or session is rebuilt, says at once what the move let the
+ * first say, rather than going quiet until the cursor moves again.
+ */
+const MOVED = new WeakSet<FileOverlayBlamedEditor['handle']>();
+
 /** Whether nothing but a cursor stands at the text's start, as in an editor just opened. */
 function standsAtStart(status: CodeEditorTextStatus | null): boolean {
 	return placeOf(status) === '1 1 1 0';
@@ -61,7 +68,8 @@ function standsAtStart(status: CodeEditorTextStatus | null): boolean {
 /**
  * VS Code's blame of the line an editor's cursor is on. It follows the cursor, how the text differs
  * from its file's versions, and the repository's last commit. Nothing is said at the start of a text
- * the cursor never moved in, and of an uncommitted line only once the cursor moves to it.
+ * the cursor never moved in, and of an uncommitted line only once the cursor moves to it, in this
+ * model or an earlier one of the same editor.
  */
 export class ScmBlameModel {
 	readonly #editor: FileOverlayBlamedEditor;
@@ -114,13 +122,14 @@ export class ScmBlameModel {
 		if (signal.aborted) return;
 		this.#rules = rules;
 		this.#head = this.#repository()?.head.commit ?? null;
-		void this.#update(false);
+		void this.#update(MOVED.has(this.#editor.handle));
 	}
 
 	#followCursor(): void {
 		const place = placeOf(this.#editor.handle.status());
 		if (place === this.#place) return;
 		this.#place = place;
+		MOVED.add(this.#editor.handle);
 		void this.#update(true);
 	}
 
