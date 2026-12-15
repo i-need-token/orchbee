@@ -577,7 +577,8 @@ export function useWorkbenchFileContents({
 	}, [areas, focusFiles, focusedFileContentId, runtime]);
 	/**
 	 * Shows a content in its Panel where this window shows that Panel's Area, a floating window as a
-	 * window; whether it did. The Panel is then where the next file opens.
+	 * window, and makes that Area the one the keys act on, so the content's view takes the keys the
+	 * opening asks for; whether it did. The Panel is then where the next file opens.
 	 */
 	const reveal = useMemoizedFn(
 		(contentId: string, place: PanelPlace, workspace: WorkbenchWorkspace): boolean => {
@@ -605,6 +606,7 @@ export function useWorkbenchFileContents({
 			if (transition.outcome === 'rejected') return false;
 			// A floating window a file opened into comes in front, as a request that names it does.
 			if (floating) runtime.showArea(place.terminalContextId);
+			runtime.focusArea(floating ? place.terminalContextId : null);
 			lastFilePanels.current.set(current.id, place);
 			return true;
 		},

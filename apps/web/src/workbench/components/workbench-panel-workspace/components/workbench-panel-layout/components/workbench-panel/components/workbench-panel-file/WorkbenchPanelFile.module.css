@@ -24,3 +24,8 @@
 	overflow-wrap: anywhere;
 	text-align: center;
 }
+
+/* The file views' own element follows the title, which then leaves the body to it. */
+.title:not(:only-child) {
+	display: none;
+}

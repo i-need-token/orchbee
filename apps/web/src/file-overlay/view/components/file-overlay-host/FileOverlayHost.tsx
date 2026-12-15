@@ -25,9 +25,11 @@ import {
 	createFileOverlayTextEditorSlot,
 	FileOverlayHostRow,
 	FileOverlayHostStoreProvider,
+	FileOverlayHostView,
 	useFileOverlayHostDispatch,
 	useFileOverlayHostFocusRequest,
 	useFileOverlayHostStore,
+	useFileOverlayRowActs,
 	useFileOverlayRowShownTab,
 } from './contexts/file-overlay-host-store';
 import { useFileOverlayDrop } from './hooks/useFileOverlayDrop';
@@ -38,7 +40,8 @@ import styles from './FileOverlayHost.module.css';
 /**
  * The shown Workspace's overlay: nothing while it is closed, the scrim and frame while it is open,
  * and the frame alone at picture-in-picture's box while it is shrunk; over all of them, the save
- * question while a close waits on it.
+ * question while a close waits on it. Where Panels show the Workspace's files, it also draws each
+ * such Panel's view, whether or not the overlay itself shows.
  */
 export function FileOverlayHost({
 	breadcrumbs,
@@ -74,6 +77,7 @@ export function FileOverlayHost({
 	const [textEditor] = useState(createFileOverlayTextEditorSlot);
 	const rowStore = useMemo(() => projectFileOverlayRow(store), [store]);
 	const rowTabId = useFileOverlayRowShownTab(rowStore);
+	const rowActs = useFileOverlayRowActs(store);
 	const layer = (
 		<FileOverlayLayer
 			fileBarPosition={fileBarPosition}
@@ -120,8 +124,11 @@ export function FileOverlayHost({
 				layer
 			) : (
 				<>
-					{/* The views this window alone holds still show in the overlay, as before Panels. */}
-					<FileOverlayHostRow store={rowStore}>{layer}</FileOverlayHostRow>
+					{/* The views this window alone holds still show in the overlay, as before Panels. While a
+					    Panel's tab is the active one, the asks for the keys wait for that Panel's view. */}
+					<FileOverlayHostRow store={rowStore}>
+						<FileOverlayHostView active={rowActs}>{layer}</FileOverlayHostView>
+					</FileOverlayHostRow>
 					<FileOverlayPanelViews rowTabId={rowTabId} views={panelViews} />
 				</>
 			)}

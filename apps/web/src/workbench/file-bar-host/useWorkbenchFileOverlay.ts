@@ -279,7 +279,10 @@ export interface WorkbenchFileOverlayView {
 	 * search or a menu took them; null otherwise.
 	 */
 	readonly heldSearchSeed: () => CodeEditorSearchSeed | null;
-	/** Present while the shown Workspace's overlay is not closed and its chunk has loaded. */
+	/**
+	 * Present while the shown Workspace's overlay is not closed, or a Panel shows a file, and its chunk
+	 * has loaded.
+	 */
 	readonly host: WorkbenchFileOverlayHost | null;
 	/**
 	 * Opens a commit's message, what Git ran and wrote, or a search editor in a Workspace's overlay,
@@ -979,9 +982,11 @@ export function useWorkbenchFileOverlay({
 			typedRuntime.execute(actionId, undefined, { scope: actionScope, source: 'pointer' }),
 		);
 	});
+	// The overlay's chunk draws the views of the Panels that show files too, closed or not.
+	const drawn = shown || (fileContents.panelViews?.length ?? 0) > 0;
 	// A failed load says so on a card, and tries again from its button or the next time an overlay
-	// shows.
-	if (!shown && load.kind === 'failed') setLoad(IDLE_LOAD);
+	// or a Panel's file shows.
+	if (!drawn && load.kind === 'failed') setLoad(IDLE_LOAD);
 	const reportLoadFailure = useMemoizedFn(() => {
 		void notifications
 			.notify({
@@ -993,12 +998,12 @@ export function useWorkbenchFileOverlay({
 				if (outcome.kind === 'chosen') setLoad(IDLE_LOAD);
 			});
 	});
-	// The components load the first time an overlay shows, or earlier once the File Bar shows: a file
-	// is likely to open from it, and the File Bar over the content closes as one opens, which would
-	// otherwise leave the terminal beneath showing, and taking presses, until they load. Unsaved edits
-	// that come back to another Workspace's tabs, or wait for another machine, load the save question
-	// too. Only a load an overlay waits for reports a failure; a failed early load leaves the next try to
-	// the overlay.
+	// The components load the first time an overlay or a Panel's file shows, or earlier once the File
+	// Bar shows: a file is likely to open from it, and the File Bar over the content closes as one
+	// opens, which would otherwise leave the terminal beneath showing, and taking presses, until they
+	// load. Unsaved edits that come back to another Workspace's tabs, or wait for another machine, load
+	// the save question too. Only a load that something shown waits for reports a failure; a failed
+	// early load leaves the next try to what shows next.
 	const [earlyLoadFailed, setEarlyLoadFailed] = React.useState(false);
 	const hasUnsavedTabs = useMemoizedFn(() => registry.unsavedTabs().length > 0);
 	const unsaved = React.useSyncExternalStore(
@@ -1008,7 +1013,7 @@ export function useWorkbenchFileOverlay({
 	);
 	const loadEarly = (fileBarShown || unsaved) && !earlyLoadFailed;
 	React.useEffect(() => {
-		if ((!shown && !loadEarly) || load.kind !== 'idle') return undefined;
+		if ((!drawn && !loadEarly) || load.kind !== 'idle') return undefined;
 		let current = true;
 		void loadFileOverlay().then(
 			(module) => {
@@ -1016,7 +1021,7 @@ export function useWorkbenchFileOverlay({
 			},
 			() => {
 				if (!current) return;
-				if (!shown) {
+				if (!drawn) {
 					setEarlyLoadFailed(true);
 					return;
 				}
@@ -1029,7 +1034,7 @@ export function useWorkbenchFileOverlay({
 		return () => {
 			current = false;
 		};
-	}, [load.kind, loadEarly, reportLoadFailure, shown]);
+	}, [drawn, load.kind, loadEarly, reportLoadFailure]);
 	const closeOverlayShortcutLabel = shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeFileOverlay);
 	const toggleFullShortcutLabel = shortcutLabelForAction(
 		WORKBENCH_ACTION_IDS.toggleFileOverlayFull,
@@ -1039,7 +1044,7 @@ export function useWorkbenchFileOverlay({
 		[closeOverlayShortcutLabel, toggleFullShortcutLabel],
 	);
 	const host =
-		store === null || workspaceId === null || !shown || load.kind !== 'ready'
+		store === null || workspaceId === null || !drawn || load.kind !== 'ready'
 			? null
 			: {
 					changeDiffView,

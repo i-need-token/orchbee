@@ -1,10 +1,12 @@
-/* A Panel's file view fills the Panel's body, as the terminal it replaces does. */
+/* A Panel's file view fills the Panel's body, as the terminal it replaces does. It holds the keys
+   only until its content takes them, so it draws no ring of its own. */
 .root {
 	display: flex;
 	height: 100%;
 	min-height: 0;
 	flex-direction: column;
 	background: var(--ob-sys-color-surface-canvas);
+	outline: none;
 }
 
 .root > :only-child {
