@@ -124,22 +124,14 @@ impl DrawnFloatingBox {
             ),
         }
     }
-
-    fn with_area(&self, area: Rect) -> Self {
-        Self {
-            area,
-            ..self.clone()
-        }
-    }
 }
 
 /// A box's move or size while the pointer holds it; the painted box stays where it was until the
-/// release.
+/// release, and an outline shows where it goes.
 #[derive(Clone, Debug)]
 pub struct FloatingBoxDrag {
+    /// The box as painted when the press took it, which every frame of the drag paints again.
     pub(crate) target: DrawnFloatingBox,
-    /// The box the last frame painted for this drag.
-    pub(crate) painted: DrawnFloatingBox,
     grip: BoxGrip,
     pressed: (u16, u16),
     pub(crate) area: Rect,
@@ -156,8 +148,7 @@ impl FloatingBoxDrag {
         target
             .grip(grip)
             .contains((column, row).into())
-            .then(|| Self {
-                painted: target.clone(),
+            .then_some(Self {
                 grip,
                 pressed: (column, row),
                 area: target.area,
@@ -215,10 +206,6 @@ impl FloatingBoxDrag {
     /// Whether the press took the title row, whose clicks count.
     pub(crate) fn grips_title(&self) -> bool {
         self.grip == BoxGrip::Title
-    }
-
-    pub(crate) fn projected_target(&self) -> DrawnFloatingBox {
-        self.target.with_area(self.area)
     }
 
     /// Where the box settles, in cells from the layout's top-left cell.

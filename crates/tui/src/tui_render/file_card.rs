@@ -1,9 +1,10 @@
 //! The card a Panel shows in place of a file, which only the GUI's editors open: the file's path,
-//! or its title when it names no single file, and the machine it reads from where that differs
+//! after its title where that says more than the file's name, as a change's does, or its title
+//! alone when it names no single file, and the machine it reads from where that differs
 //! from its Tab's, marked as every level marks its machine, then a line while another window holds
 //! unsaved changes to it. Below them sit its buttons: Open in Desktop, and Copy path while the file
 //! names one. While Open in Desktop is disabled for a known reason, the row below the buttons says
-//! it.
+//! it. A press anywhere else on the card focuses its Panel, as a press on a terminal does.
 use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
     InteractionState, NavigationState, OperationState, PointerPresentation, action_rect,
@@ -15,8 +16,8 @@ use crate::localization::ContentCardLabel;
 use crate::localization::DesktopButton;
 use crate::terminal_text::wrap_text;
 use crate::tui_hit_map::{
-    ContentCardAction, DrawnContentTarget, InteractionSpec, InteractionTarget, PrimaryContract,
-    ProjectedPointer,
+    ContentCardAction, DrawnContentTarget, HitTarget, InteractionSpec, InteractionTarget,
+    PrimaryContract, ProjectedPointer,
 };
 use crate::workbench_projection::ClientFile;
 use ratatui::{
@@ -46,14 +47,23 @@ pub(super) fn render(
 ) {
     let base = theme.style(Role::TextPrimary);
     let file = card.file;
-    let title = file
-        .path()
-        .map_or_else(|| file.label(), |path| path.as_str());
+    // A title that says more than the file's name, as a change's or a preview's does, leads its
+    // path.
+    let title = match file.path() {
+        Some(path) if file.label() == file_name(path.as_str()) => path.as_str(),
+        Some(_) | None => file.label(),
+    };
     let mut spans = vec![Span::styled(title.to_owned(), base)];
     if let Some(mark) = card.mark {
         spans.extend(mark.spans(mark.width(), base, None, theme));
     }
     let mut lines = vec![Line::from(spans)];
+    if let Some(path) = file.path().filter(|path| path.as_str() != title) {
+        lines.push(Line::styled(
+            path.as_str().to_owned(),
+            theme.style(Role::TextSecondary),
+        ));
+    }
     if card.unsaved {
         lines.push(Line::styled(
             card.locale.content_card_unsaved(),
@@ -63,6 +73,25 @@ pub(super) fn render(
     let text = wrap_text(&Text::from(lines), area.width);
     let rows = u16::try_from(text.lines.len()).unwrap_or(u16::MAX);
     frame.render_widget(Paragraph::new(text), area);
+    paint_controls(frame, area, rows, &card, theme, hits);
+    // Recorded after the buttons, which keep their cells.
+    hits.record(
+        HitLayer::Foreground,
+        area,
+        HitTarget::ContentCardBody(card.target),
+    );
+}
+
+/// The card's buttons below its `rows` of text, then why Open in Desktop is disabled.
+fn paint_controls(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    rows: u16,
+    card: &Card<'_>,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) {
+    let file = card.file;
     // One blank row parts the buttons from the text; a card too short for them keeps the text.
     let y = area.y.saturating_add(rows).saturating_add(1);
     if y >= area.bottom() {
@@ -106,6 +135,11 @@ pub(super) fn render(
             Rect::new(area.x, reason_y, area.width, rows),
         );
     }
+}
+
+/// The last component of `path`, under either separator.
+fn file_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
 fn paint_button(

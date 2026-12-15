@@ -30,6 +30,15 @@ pub enum MenuHeading {
     Kind(super::SearchKind),
     /// The line that says Search's text matched nothing under a filter, above where else to look.
     NoMatch(super::SearchFilter),
+    /// Move to…'s other Panels of the content's Tab, which it joins.
+    JoinPanel,
+    /// Move to…'s other Tabs of the content's Area, at whose right end it goes.
+    IntoTab,
+    /// Move to…'s other Areas of Tabs of the content's Workspace, each of which it becomes a new
+    /// Tab of.
+    NewTabInArea,
+    /// Move to…'s other Workspaces, a new Tab of whose layout it becomes.
+    OtherWorkspace,
 }
 
 /// Secondary text that ends a row, such as the default launch profile's mark.
@@ -38,6 +47,8 @@ pub(crate) enum MenuRowNote {
     DefaultProfile,
     /// The row holds the value in force; it shows as the row's check, not as words.
     Applied,
+    /// The Area of Tabs a Move to… row names is a floating window.
+    FloatingWindow,
 }
 
 /// Why the action owner has withheld a menu action; never inferred from translated text. Only a
@@ -85,6 +96,10 @@ pub enum MenuUnavailable {
     OtherMachine,
     /// Splitting from a Panel that holds only this content would only move the Panel.
     OnlyContent,
+    /// A new Tab for all a Tab holds would only move the Tab.
+    AloneInTab,
+    /// The row says itself that its list holds nothing.
+    NothingListed,
     /// Rename names the terminal a Panel shows; this one shows a file beside several terminals.
     ShowTerminalToRename,
     /// The Panel is all its floating window holds, so floating it changes nothing.
@@ -157,6 +172,8 @@ impl Locale {
         match (self, note) {
             (Self::EnUs, MenuRowNote::DefaultProfile) => Some("Default"),
             (Self::ZhCn, MenuRowNote::DefaultProfile) => Some("默认"),
+            (Self::EnUs, MenuRowNote::FloatingWindow) => Some("Floating window"),
+            (Self::ZhCn, MenuRowNote::FloatingWindow) => Some("浮窗"),
             (_, MenuRowNote::Applied) => None,
         }
     }
@@ -233,8 +250,10 @@ impl Locale {
                 "Agents can’t start on another machine yet"
             }
             (Self::ZhCn, MenuUnavailable::OtherMachine) => "暂时不能在别的机器上启动智能体",
-            (Self::EnUs, MenuUnavailable::OnlyContent) => "Nothing else is in this panel",
-            (Self::ZhCn, MenuUnavailable::OnlyContent) => "面板里没有别的内容",
+            (Self::EnUs, MenuUnavailable::OnlyContent) => "The Panel holds only this",
+            (Self::ZhCn, MenuUnavailable::OnlyContent) => "面板里只有它",
+            (Self::EnUs, MenuUnavailable::AloneInTab) => "Already alone in its Tab",
+            (Self::ZhCn, MenuUnavailable::AloneInTab) => "已独占一个标签页",
             (Self::EnUs, MenuUnavailable::ShowTerminalToRename) => {
                 "Show the terminal to rename first"
             }
@@ -284,6 +303,14 @@ impl Locale {
             (locale, MenuHeading::NoMatch(filter)) => {
                 return Cow::Owned(locale.search_no_match(filter, query));
             }
+            (Self::EnUs, MenuHeading::JoinPanel) => "Join Panel",
+            (Self::ZhCn, MenuHeading::JoinPanel) => "并入面板",
+            (Self::EnUs, MenuHeading::IntoTab) => "Into Tab",
+            (Self::ZhCn, MenuHeading::IntoTab) => "放进标签页",
+            (Self::EnUs, MenuHeading::NewTabInArea) => "New Tab in Area",
+            (Self::ZhCn, MenuHeading::NewTabInArea) => "成为区域的新标签页",
+            (Self::EnUs, MenuHeading::OtherWorkspace) => "Other Workspace",
+            (Self::ZhCn, MenuHeading::OtherWorkspace) => "其他工作区",
         })
     }
     /// `[v]` beside the Tab strip's `[+]`, which opens the new-Tab menu.

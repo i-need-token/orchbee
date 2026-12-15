@@ -21,6 +21,8 @@ use std::sync::Arc;
 pub(super) struct ContentMoves {
     pub(super) title: String,
     pub(super) rows: Vec<(ContentMove, String)>,
+    /// The floating windows among the Areas of Tabs it lists, whose rows say so.
+    pub(super) floating: Vec<orchbee_workbench_protocol::WorkbenchTerminalContextId>,
 }
 
 impl WorkbenchClientUi {
@@ -53,7 +55,9 @@ impl WorkbenchClientUi {
     }
 
     /// What Move to… lists for `drawn`, in the order the GUI's list has: a new Tab, a new floating
-    /// window, the splits, the other Panels of its Tab, the other Tabs, then the other Workspaces.
+    /// window, the splits, the other Panels of its Tab, the other Tabs of its Area, the other Areas
+    /// of its Workspace, the layout's first and then each floating window, and the other
+    /// Workspaces; a Tab with no other Panel and an Area with no other Tab say so on a grey row.
     /// Nothing while the content is no longer where the list names it.
     pub(super) fn content_moves(&self, drawn: &DrawnContentTarget) -> Option<ContentMoves> {
         let state = self.state.as_ref()?;
@@ -80,48 +84,74 @@ impl WorkbenchClientUi {
                 .into_owned(),
             ClientContent::File(file) => file.label().to_owned(),
         };
+        let label = |row| locale.content_move_label(row).to_owned();
         let mut rows = vec![
-            (
-                ContentMove::NewTab,
-                locale.content_move_label(ContentMoveLabel::NewTab),
-            ),
-            (
-                ContentMove::Float,
-                locale.content_move_label(ContentMoveLabel::Float),
-            ),
+            (ContentMove::NewTab, label(ContentMoveLabel::NewTab)),
+            (ContentMove::Float, label(ContentMoveLabel::Float)),
         ];
         for direction in [PanelDirection::Right, PanelDirection::Down] {
             rows.push((
                 ContentMove::Split(direction),
-                locale.content_move_label(ContentMoveLabel::Split(direction)),
+                label(ContentMoveLabel::Split(direction)),
             ));
         }
-        rows.extend(
-            (0..tab.panel_count())
-                .filter_map(|index| tab.panel(index))
-                .filter(|other| other.panel_id() != panel.panel_id())
-                .filter_map(|other| {
-                    let name = name(other, state.shown_content(other)?);
-                    Some((
-                        ContentMove::IntoPanel(other.panel_id().clone()),
-                        locale.content_move_label(ContentMoveLabel::IntoPanel(&name)),
-                    ))
-                }),
-        );
-        rows.extend(
-            tabs.iter()
-                .enumerate()
-                .filter(|(_, other)| other.tab_id() != tab.tab_id())
-                .map(|(index, other)| {
-                    (
-                        ContentMove::IntoTab(other.tab_id().clone()),
-                        locale.content_move_label(ContentMoveLabel::IntoTab(
-                            &other.display_label(index),
-                        )),
-                    )
-                }),
-        );
+        let panels: Vec<_> = (0..tab.panel_count())
+            .filter_map(|index| tab.panel(index))
+            .filter(|other| other.panel_id() != panel.panel_id())
+            .filter_map(|other| {
+                Some((
+                    ContentMove::IntoPanel(other.panel_id().clone()),
+                    name(other, state.shown_content(other)?),
+                ))
+            })
+            .collect();
+        if panels.is_empty() {
+            rows.push((
+                ContentMove::NoOtherPanel,
+                label(ContentMoveLabel::NoOtherPanel),
+            ));
+        }
+        rows.extend(panels);
+        // A Tab goes by the name its strip shows.
+        let others: Vec<_> = (0..tabs.len())
+            .filter_map(|index| view.tab(index))
+            .filter(|other| other.tab_id() != tab.tab_id())
+            .map(|other| {
+                (
+                    ContentMove::IntoTab(other.tab_id().clone()),
+                    other.display_label(locale).into_owned(),
+                )
+            })
+            .collect();
+        if others.is_empty() {
+            rows.push((ContentMove::NoOtherTab, label(ContentMoveLabel::NoOtherTab)));
+        }
+        rows.extend(others);
+        // An Area of Tabs goes by the Tab it shows, as its strip names that Tab.
         let here = state.cache().terminal_context_id();
+        let mut floating = Vec::new();
+        for (index, location) in state.cache().area_locations().into_iter().enumerate() {
+            let Some(area) = location
+                .terminal_context_id()
+                .filter(|area| Some(*area) != here)
+            else {
+                continue;
+            };
+            let name = view.area_named(area, locale).map(|summary| summary.name);
+            if index > 0 {
+                floating.push(area.clone());
+            }
+            rows.push((
+                ContentMove::Area(area.clone()),
+                name.unwrap_or_else(|| label(ContentMoveLabel::Layout)),
+            ));
+        }
+        let workspace_id = match state.cache().location() {
+            crate::workbench_projection::ClientContextLocation::Workspace {
+                workspace_id, ..
+            } => Some(workspace_id),
+            _ => None,
+        };
         rows.extend(
             state
                 .cache()
@@ -129,15 +159,19 @@ impl WorkbenchClientUi {
                 .navigation
                 .workspaces
                 .iter()
-                .filter(|workspace| Some(&workspace.terminal_context_id) != here)
+                .filter(|workspace| Some(&workspace.workspace_id) != workspace_id)
                 .map(|workspace| {
                     (
                         ContentMove::Workspace(workspace.terminal_context_id.clone()),
-                        locale.content_move_label(ContentMoveLabel::Workspace(&workspace.label)),
+                        workspace.label.clone(),
                     )
                 }),
         );
-        Some(ContentMoves { title, rows })
+        Some(ContentMoves {
+            title,
+            rows,
+            floating,
+        })
     }
 
     /// Sends the move a row of Move to… names for the content `drawn` names.
@@ -157,8 +191,13 @@ impl WorkbenchClientUi {
                 index: None,
             },
             ContentMove::IntoTab(tab) => ContentDestination::Tab(tab.clone()),
-            ContentMove::Workspace(context) => ContentDestination::Workspace(context.clone()),
+            ContentMove::Area(context) | ContentMove::Workspace(context) => {
+                ContentDestination::Area(context.clone())
+            }
             ContentMove::Float => ContentDestination::Float,
+            ContentMove::NoOtherPanel | ContentMove::NoOtherTab => {
+                return ClientActionDisposition::KeepNavigator;
+            }
         };
         self.area_operation(
             &drawn.panel,
@@ -321,9 +360,10 @@ impl WorkbenchClientUi {
     }
 }
 
-/// Why a row of the Move to… list `entry` is grey: a split from a Panel that holds nothing else
-/// would only move the Panel, and a new floating window for all a floating window holds would only
-/// move the window.
+/// Why a row of the Move to… list `entry` is grey, as the GUI's list says: a new Tab for all a Tab
+/// holds would only move the Tab, a new floating window for all a floating window holds would only
+/// move the window, and a split from a Panel that holds nothing else would only move the Panel. A
+/// row that says its list holds nothing is grey too.
 pub(super) fn unavailable(
     entry: &MenuTarget,
     state: Option<&WorkbenchClientState>,
@@ -331,19 +371,28 @@ pub(super) fn unavailable(
 ) -> Option<MenuUnavailable> {
     let (
         MenuTarget::ContentMoves(drawn) | MenuTarget::Content(drawn),
-        MenuAction::MoveContent(row @ (ContentMove::Split(_) | ContentMove::Float)),
+        MenuAction::MoveContent(row),
     ) = (entry, action)
     else {
         return None;
     };
     let state = state?;
-    if *row == ContentMove::Float {
-        return state
-            .alone_in_floating_area(&drawn.panel, true)
-            .then_some(MenuUnavailable::AloneInFloatingWindow);
-    }
     let tabs = state.cache().tabs();
     let tab = tabs.get(state.cache().tab_index(&drawn.tab)?)?;
     let panel = tab.panel(tab.panel_index(&drawn.panel)?)?;
-    (panel.contents().len() < 2).then_some(MenuUnavailable::OnlyContent)
+    let only_content = panel.contents().len() < 2;
+    match row {
+        ContentMove::NewTab => {
+            (only_content && tab.panel_count() == 1).then_some(MenuUnavailable::AloneInTab)
+        }
+        ContentMove::Float => state
+            .alone_in_floating_area(&drawn.panel, true)
+            .then_some(MenuUnavailable::AloneInFloatingWindow),
+        ContentMove::Split(_) => only_content.then_some(MenuUnavailable::OnlyContent),
+        ContentMove::NoOtherPanel | ContentMove::NoOtherTab => Some(MenuUnavailable::NothingListed),
+        ContentMove::IntoPanel(_)
+        | ContentMove::IntoTab(_)
+        | ContentMove::Area(_)
+        | ContentMove::Workspace(_) => None,
+    }
 }

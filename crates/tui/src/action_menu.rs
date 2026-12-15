@@ -3,7 +3,7 @@
 
 // module-layer: state
 
-use crate::client_actions::PrefixAction;
+use crate::client_actions::{ContentMove, PrefixAction};
 use crate::client_view::{
     Binding, ClientAction, KeyCode, KeyEvent, KeyKind, Modifiers, PanelDirection,
 };
@@ -94,6 +94,12 @@ impl MenuTarget {
             Self::Drawn { target, .. } => target.context_menu(),
             _ => true,
         }
+    }
+
+    /// Whether each grey row says why on the row itself rather than as the candidate on the
+    /// frame's edge: Move to…, as the GUI's list does.
+    pub(crate) const fn reasons_on_rows(&self) -> bool {
+        matches!(self, Self::ContentMoves(_) | Self::Content(_))
     }
 }
 
@@ -776,6 +782,11 @@ fn heading_before(
         return (agent_row(&actions[index]) && !previous.is_some_and(agent_row))
             .then_some(MenuHeading::Agents);
     }
+    // Move to… groups the places it lists as the GUI's list does.
+    if matches!(source, MenuTarget::ContentMoves(_) | MenuTarget::Content(_)) {
+        let heading = move_heading(&actions[index])?;
+        return (previous.and_then(move_heading) != Some(heading)).then_some(heading);
+    }
     // Each list says what its rows are and what choosing one does.
     match (source, &actions[index]) {
         (
@@ -791,6 +802,21 @@ fn heading_before(
             Some(MenuHeading::OpenWorktree)
         }
         _ => None,
+    }
+}
+
+/// The group of Move to… a row lists its place under; the new Tab, the new floating window and the
+/// splits lead the list under none.
+fn move_heading(action: &MenuAction) -> Option<MenuHeading> {
+    let MenuAction::MoveContent(row) = action else {
+        return None;
+    };
+    match row {
+        ContentMove::IntoPanel(_) | ContentMove::NoOtherPanel => Some(MenuHeading::JoinPanel),
+        ContentMove::IntoTab(_) | ContentMove::NoOtherTab => Some(MenuHeading::IntoTab),
+        ContentMove::Area(_) => Some(MenuHeading::NewTabInArea),
+        ContentMove::Workspace(_) => Some(MenuHeading::OtherWorkspace),
+        ContentMove::NewTab | ContentMove::Split(_) | ContentMove::Float => None,
     }
 }
 
@@ -1148,6 +1174,17 @@ impl ActionMenu {
             self.select_row(index);
         }
     }
+    /// Puts the candidate on the first row that can run.
+    pub(crate) fn select_first_available(&mut self) {
+        if let Some(index) = self.menu.as_ref().and_then(|menu| {
+            menu.result_actions
+                .iter()
+                .position(|action_index| menu.unavailable[*action_index].is_none())
+        }) {
+            self.select_row(index);
+        }
+    }
+
     pub(crate) fn key(&mut self, event: KeyEvent) -> bool {
         if event.kind == KeyKind::Release {
             return false;

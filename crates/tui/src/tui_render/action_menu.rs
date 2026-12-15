@@ -477,7 +477,7 @@ fn shown_reason(
     level: Level,
     locale: Locale,
 ) -> Option<&'static str> {
-    if level != Level::Active || menu.candidate_hidden {
+    if level != Level::Active || menu.candidate_hidden || menu.source.reasons_on_rows() {
         return None;
     }
     locale.menu_unavailable(menu.unavailable[*result_actions.get(selected)?]?)
@@ -1814,7 +1814,8 @@ fn render_close(
 
 /// A row's trailing text, in runs of one role each: its shortcut, else its note. A Change machine
 /// row ends with the machine the Workspace runs on, and a row of its list with its columns: what
-/// that machine has free and how many terminals run there, or the word for its state.
+/// that machine has free and how many terminals run there, or the word for its state. A grey row
+/// of a menu that says why on its rows ends with why.
 fn trailing<'a>(
     menu: &MenuView<'a>,
     index: usize,
@@ -1822,6 +1823,12 @@ fn trailing<'a>(
     locale: Locale,
 ) -> Vec<(Cow<'a, str>, Role)> {
     let action = &menu.actions[index];
+    if let Some(reason) = menu.unavailable[index]
+        .filter(|_| menu.source.reasons_on_rows())
+        .and_then(|reason| locale.menu_unavailable(reason))
+    {
+        return vec![(reason.into(), Role::TextSecondary)];
+    }
     if let (MenuAction::MoveToMachine(row), Some(rows)) = (action, menu.machines) {
         return rows.get(usize::from(*row)).map_or_else(Vec::new, |row| {
             machines::Columns::of(rows, locale).cells(row, locale)

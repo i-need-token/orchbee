@@ -209,8 +209,14 @@ pub enum ContentMove {
     Split(PanelDirection),
     /// The end of another Panel of its Tab.
     IntoPanel(orchbee_workbench_protocol::WorkbenchPanelId),
+    /// The grey row that stands for [`Self::IntoPanel`] while its Tab holds no other Panel.
+    NoOtherPanel,
     /// A new Panel at the right end of another Tab.
     IntoTab(orchbee_workbench_protocol::WorkbenchTabId),
+    /// The grey row that stands for [`Self::IntoTab`] while its Area holds no other Tab.
+    NoOtherTab,
+    /// A new Tab of another Area of Tabs of its Workspace: the layout's, or a floating window.
+    Area(orchbee_workbench_protocol::WorkbenchTerminalContextId),
     /// A new Tab of another Workspace, named by its first Area of Tabs.
     Workspace(orchbee_workbench_protocol::WorkbenchTerminalContextId),
     /// A new floating Area of its Workspace, holding one Tab with one Panel.

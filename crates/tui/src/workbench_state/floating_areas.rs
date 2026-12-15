@@ -1,13 +1,14 @@
 //! The current Workspace's floating Areas as this window shows them: each a window over the layout,
 //! expanded over all of it, or shrunk to picture-in-picture. How each shows, where its box stands,
 //! their stacking order and which Area holds the focus are this window's alone, kept per Workspace
-//! while this window runs, so a switch away and back finds them as they were. A floating Area
-//! another window creates starts here as picture-in-picture and a restart starts over; a Panel or
-//! content this window floats shows here once the layout it reads holds it.
+//! while this window runs, so a switch away and back, or a reconnect to the same Session, finds
+//! them as they were. A floating Area another window creates starts here as picture-in-picture and
+//! a restart starts over; a Panel or content this window floats shows here once the layout it reads
+//! holds it.
 
 use super::WorkbenchClientState;
 use crate::read_only_view::target::ReadOnlyTarget;
-use crate::workbench_projection::{ClientContextLocation, ShownContent};
+use crate::workbench_projection::{ClientContextLocation, ClientPanel, ClientTab, ShownContent};
 use orchbee_workbench_protocol::{
     Snapshot, WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
     WorkspaceLayout,
@@ -22,12 +23,24 @@ pub(crate) struct AreaSummary {
     pub(crate) tab_id: WorkbenchTabId,
     /// That Tab's name, as the strip names it.
     pub(crate) name: String,
+    /// The name of the content that Tab's Panel shows, as the content's tab names it.
+    pub(crate) shown: String,
     /// The contents of all its Tabs and Panels.
     pub(crate) contents: usize,
     /// The path of the file that Tab's Panel shows, when it shows one.
     pub(crate) file: Option<String>,
     /// The terminal that Tab's Panel shows, when it shows a running one.
     pub(crate) terminal: Option<ReadOnlyTarget>,
+}
+
+/// What showing an Area of Tabs shows: the Tab this window showed last there, else its first, at
+/// its place among the Area's Tabs from 1, and the Panel this window showed last in that Tab with
+/// the content it shows there.
+pub(crate) struct AreaShown<'a> {
+    pub(crate) tab: &'a ClientTab,
+    pub(crate) position: usize,
+    pub(crate) panel: Option<&'a ClientPanel>,
+    pub(crate) content: Option<ShownContent<'a>>,
 }
 
 /// How this window shows a floating window.
@@ -116,9 +129,17 @@ impl WorkspaceWindows {
 
 /// How this window shows the floating windows of each Workspace it showed, bounded by the
 /// Workspaces and floating Areas of the Session's layout.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct FloatingWindows {
     workspaces: Vec<WorkspaceWindows>,
+}
+
+/// How this window showed its floating windows, which the Client replacing this one for the same
+/// window takes on.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct FloatingMemory {
+    windows: FloatingWindows,
+    floated: Option<WorkbenchTerminalContextId>,
 }
 
 impl FloatingWindows {
@@ -327,6 +348,39 @@ impl WorkbenchClientState {
         self.area_summary(&self.cache.location_of(terminal_context_id)?)
     }
 
+    /// What `read` reads of what showing the current Workspace's Area of Tabs
+    /// `terminal_context_id` shows.
+    pub(crate) fn read_area_shown<R>(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+        read: impl FnOnce(AreaShown<'_>) -> R,
+    ) -> Option<R> {
+        let location = self.cache.location_of(terminal_context_id)?;
+        let tabs = self.cache.area_tabs(terminal_context_id)?;
+        self.area_shown(&location, &tabs).map(read)
+    }
+
+    /// What showing the Area of Tabs at `location`, whose Tabs are `tabs`, shows.
+    fn area_shown<'t>(
+        &'t self,
+        location: &ClientContextLocation,
+        tabs: &'t [ClientTab],
+    ) -> Option<AreaShown<'t>> {
+        let index = self
+            .navigation_memory
+            .tab(location)
+            .and_then(|remembered| tabs.iter().position(|tab| tab.tab_id() == remembered))
+            .unwrap_or(0);
+        let tab = tabs.get(index)?;
+        let panel = tab.panel(self.navigation_memory.panel_index(location, tab));
+        Some(AreaShown {
+            tab,
+            position: index + 1,
+            panel,
+            content: panel.and_then(|panel| self.navigation_memory.shown(location, panel)),
+        })
+    }
+
     /// Where `Ctrl+b F` goes from the Area of Tabs this window shows: the current Workspace's next
     /// one, from its first Area through each floating Area and back, passing what it may not show.
     /// Reaching a picture-in-picture shows it, which restores it, so one is a key away even while
@@ -354,18 +408,17 @@ impl WorkbenchClientState {
             .flatten()
     }
 
+    /// The Area of Tabs at `location` by what a Client reads in its layout alone; the window's
+    /// view names its Tab and content as their strips do.
     fn area_summary(&self, location: &ClientContextLocation) -> Option<AreaSummary> {
         let terminal_context_id = location.terminal_context_id()?;
         let tabs = self.cache.area_tabs(terminal_context_id)?;
-        let index = self
-            .navigation_memory
-            .tab(location)
-            .and_then(|remembered| tabs.iter().position(|tab| tab.tab_id() == remembered))
-            .unwrap_or(0);
-        let tab = tabs.get(index)?;
-        let shown = tab
-            .panel(self.navigation_memory.panel_index(location, tab))
-            .and_then(|panel| self.navigation_memory.shown(location, panel));
+        let AreaShown {
+            tab,
+            position,
+            content: shown,
+            ..
+        } = self.area_shown(location, &tabs)?;
         let file = match shown {
             Some(ShownContent::File(file)) => Some(
                 file.path()
@@ -387,7 +440,14 @@ impl WorkbenchClientState {
         Some(AreaSummary {
             terminal_context_id: terminal_context_id.clone(),
             tab_id: tab.tab_id().clone(),
-            name: tab.display_label(index).into_owned(),
+            name: tab.display_label(position - 1).into_owned(),
+            shown: match shown {
+                Some(ShownContent::File(file)) => file.label().to_owned(),
+                Some(ShownContent::Terminal { terminal, .. }) => {
+                    terminal.primary().display_label().to_owned()
+                }
+                None => String::new(),
+            },
             contents: tabs
                 .iter()
                 .flat_map(|tab| (0..tab.panel_count()).filter_map(|panel| tab.panel(panel)))
@@ -422,6 +482,36 @@ impl WorkbenchClientState {
             return;
         }
         self.floated = Some(terminal_context_id.clone());
+    }
+
+    /// How this window shows its floating windows, for a Client that replaces this one.
+    pub(crate) fn floating_memory(&self) -> FloatingMemory {
+        FloatingMemory {
+            windows: self.floating_windows.clone(),
+            floated: self.floated.clone(),
+        }
+    }
+
+    /// Shows the floating windows as the Client this one replaces showed them, for the Workspaces
+    /// and floating Areas this Session still holds; a window this one floated already stays.
+    pub(crate) fn inherit_floating_memory(&mut self, older: FloatingMemory) {
+        let mut windows = older.windows;
+        let newer = std::mem::take(&mut self.floating_windows);
+        // A Workspace this Client already showed in a way the older one never did keeps its own.
+        for entry in newer.workspaces {
+            if !windows
+                .workspaces
+                .iter()
+                .any(|kept| kept.workspace_id == entry.workspace_id)
+            {
+                windows.workspaces.push(entry);
+            }
+        }
+        self.floating_windows = windows;
+        if self.floated.is_none() {
+            self.floated = older.floated;
+        }
+        self.observe_floating_windows();
     }
 
     /// Follows the layout this window installed: its floating windows join and leave with the

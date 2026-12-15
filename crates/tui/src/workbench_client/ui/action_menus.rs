@@ -746,14 +746,22 @@ impl WorkbenchClientView<'_> {
         })
     }
 
-    /// Creation uses the painted context even when it contains no Tabs.
+    /// Creation uses the painted context even when it contains no Tabs. Navigation marks a
+    /// Workspace at its first Area of Tabs, while the strip paints the floating Area this window
+    /// shows in its place, so a close or page of one of its Tabs names that Area.
     pub(crate) fn tab_create_target(&self) -> Option<crate::action_menu::DrawnTabCreate> {
+        let marked = self
+            .context_at(self.active_context_position()?.checked_sub(1)?)?
+            .location();
+        let state = self.state.as_ref()?;
+        let location = if marked == state.docked_location() {
+            state.location()
+        } else {
+            marked
+        };
         Some(crate::action_menu::DrawnTabCreate {
             source: self.action_menu_source()?,
-            location: self
-                .context_at(self.active_context_position()?.checked_sub(1)?)?
-                .location()
-                .clone(),
+            location: location.clone(),
         })
     }
     pub(crate) fn action_menu(&self) -> Option<MenuView<'_>> {
@@ -1391,6 +1399,7 @@ impl WorkbenchClientUi {
             .then(|| self.floating_rows())
             .flatten();
         let mut move_labels = Vec::new();
+        let mut move_floating = Vec::new();
         // The Close row names the content it closes: the one a content menu opened on, else the
         // focused Panel's shown content.
         let mut close_label = None;
@@ -1406,6 +1415,7 @@ impl WorkbenchClientUi {
             }
             title = moves.title;
             move_labels = moves.rows;
+            move_floating = moves.floating;
         } else if matches!(entry, MenuTarget::Global) {
             if self.focused_content_closes_alone() {
                 close_label = self
@@ -1601,6 +1611,16 @@ impl WorkbenchClientUi {
             _ => None,
         });
         self.menus.menu.set_here_color(level_color);
+        if !move_floating.is_empty() {
+            self.menus.menu.set_notes(|action| match action {
+                MenuAction::MoveContent(crate::client_actions::ContentMove::Area(area))
+                    if move_floating.contains(area) =>
+                {
+                    Some(crate::action_menu::MenuRowNote::FloatingWindow)
+                }
+                _ => None,
+            });
+        }
         if let Some(choices) = intent.machines() {
             self.menus.menu.set_machines(choices.rows.clone());
             // The machine the Workspace runs on carries the check.
@@ -1694,6 +1714,10 @@ impl WorkbenchClientUi {
         });
         if !self.menus.menu.active() {
             return false;
+        }
+        // Move to… opens on the first place the content can go, as the GUI's list does.
+        if !hidden && intent.entry().reasons_on_rows() {
+            self.menus.menu.select_first_available();
         }
         self.menus.begin(intent);
         self.prepare_sidebar_worktrees();

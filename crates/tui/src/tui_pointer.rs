@@ -1579,17 +1579,11 @@ impl PointerState {
         if drawer_lost {
             self.cancel_child_drawer();
         }
-        let box_lost = if let Gesture::FloatingBox(drag) = &mut self.gesture {
-            let painted = drag.projected_target();
-            if map.exposes_floating_box(&painted) {
-                drag.painted = painted;
-                false
-            } else {
-                true
-            }
-        } else {
-            false
-        };
+        // The box stays painted where the press found it until the release.
+        let box_lost = matches!(
+            &self.gesture,
+            Gesture::FloatingBox(drag) if !map.exposes_floating_box(&drag.target)
+        );
         if box_lost {
             self.cancel_floating_box();
         }
@@ -1974,7 +1968,7 @@ impl PointerState {
                 || self
                     .map
                     .as_ref()
-                    .is_none_or(|map| !map.exposes_floating_box(&drag.painted))
+                    .is_none_or(|map| !map.exposes_floating_box(&drag.target))
         }) {
             changed |= self.cancel_floating_box();
         }
@@ -2441,6 +2435,26 @@ impl PointerState {
                     }
                     PointerOutcome::Handled
                 }
+            }
+            // A press on a content's card away from its buttons focuses its Panel, as a press on a
+            // terminal's cells does; the Client refuses a Panel its active Tab no longer holds.
+            HitResolution::Region(HitTarget::ContentCardBody(content)) => {
+                if event.action != MouseAction::Press
+                    || event.button != MouseButton::Left
+                    || event.mods != Modifiers::NONE
+                    || probe
+                        .desired
+                        .as_ref()
+                        .is_some_and(|desired| desired.panel() == &content.panel)
+                {
+                    return PointerOutcome::Ignored;
+                }
+                if let Some(disposition) = port
+                    .apply_client_action((ClientAction::FocusPanel(content.panel.clone())).into())
+                {
+                    view.commit_pointer(disposition);
+                }
+                PointerOutcome::RegionsChanged
             }
             HitResolution::Region(HitTarget::Unbound {
                 selected,

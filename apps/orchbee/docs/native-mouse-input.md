@@ -21,8 +21,10 @@ owns untracked-pane selection and its copy lifecycle.
 Native [divider resizing](native-divider-resize.md) owns reversible split previews and one release-only shared ratio submission.
 
 Double-clicking the blank trailing Tab strip or the content area with no current Tab invokes the
-same default Tab creation owner as `[+]`. A single click is inert. Two complete plain-left clicks
-must address the same cell and painted source, with at most 350 ms from the first release to the
+same default Tab creation owner as `[+]`; a floating window's strip, which offers no `[+]`, leaves
+its blank cells to [its box](tui-shell-layout.md#floating-windows). A single click is inert. Two
+complete plain-left clicks must address the same cell and painted source, with at most 350 ms from
+the first release to the
 second press. Dragging, another press, changed source/geometry/occlusion, focus loss or capture
 release cancels the pair. The first click is not a decision, so it does not fence the rest of its
 read: a console that queues both clicks before the Client reads, as a fast double-click or a

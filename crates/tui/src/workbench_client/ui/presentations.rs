@@ -1,8 +1,8 @@
 //! Presentation navigation uses the existing switch admission and cleanup transaction.
 use super::{
-    ActionBuildError, Arc, ClientActionDisposition, ClientPhaseKind, OperationDeadlines,
-    SelectionPlan, SwitchMarker, WorkbenchClientUi, WorkbenchClientView, WorkbenchPanelId,
-    finish_action,
+    ActionBuildError, AdmissionError, Arc, ClientActionDisposition, ClientPhaseKind,
+    CommandMailbox, OperationDeadlines, SelectionPlan, SwitchMarker, WorkbenchClientState,
+    WorkbenchClientUi, WorkbenchClientView, WorkbenchPanelId, finish_action,
 };
 use crate::tui_hit_map::DrawnContentTarget;
 use crate::workbench_client::input::DrawnPresentationTarget;
@@ -281,6 +281,75 @@ impl WorkbenchClientUi {
             return false;
         };
         self.select_presentation(index, &panel, &main)
+    }
+
+    /// Attaches the terminal the focused Panel shows once it shows one without a viewer: another
+    /// window or an Agent moved away the file it showed, so the terminal at its place shows here
+    /// now. It takes the same-Tab attach a reselection would; a refused admission tries again on a
+    /// later tick, and a refused attach leaves its fault on the pane, which ends the follow.
+    pub(super) fn follow_shown_terminal(&mut self, mailbox: &Arc<CommandMailbox>) -> bool {
+        if self.retirement_failure.is_some() {
+            return false;
+        }
+        let Some(panel) = self
+            .state
+            .as_ref()
+            .and_then(WorkbenchClientState::focus_shows_unattached_terminal)
+        else {
+            return false;
+        };
+        let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
+            return false;
+        };
+        let Some(state) = self.state.as_mut() else {
+            return false;
+        };
+        let result = mailbox.try_enqueue_switch_for(
+            state,
+            |state, generation| {
+                if !state.invariant_holds() {
+                    return Err(ActionBuildError::Protocol);
+                }
+                let target = state
+                    .target_for_dead_panel_reattach(&panel, generation, deadlines)
+                    .ok_or(ActionBuildError::Busy)?;
+                if !state.begin_switch(target.clone()) {
+                    return Err(ActionBuildError::Protocol);
+                }
+                Ok(SwitchMarker::new(target))
+            },
+            |state, result, facts| {
+                if result.is_ok() {
+                    state.finish_switch_membership_admission(
+                        facts.discarded(),
+                        facts.inherited(),
+                        facts.authorized_cleanup(),
+                    );
+                }
+            },
+        );
+        match result {
+            Ok(_) => {
+                self.pending_draws.clear();
+                self.ordinary_poll_serial = None;
+                true
+            }
+            Err(
+                AdmissionError::BootstrapPending
+                | AdmissionError::Busy
+                | AdmissionError::Full
+                | AdmissionError::StaleAttachment
+                | AdmissionError::Build(
+                    ActionBuildError::Busy
+                    | ActionBuildError::NoOp
+                    | ActionBuildError::OutOfRange(_),
+                ),
+            ) => false,
+            Err(error) => {
+                self.retire_for_admission(&error);
+                true
+            }
+        }
     }
 
     pub(super) fn select_presentation_with_host(

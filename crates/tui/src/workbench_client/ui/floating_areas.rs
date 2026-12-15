@@ -7,9 +7,10 @@
 use super::{WorkbenchClientUi, WorkbenchClientView};
 use crate::area_snapshot::AreaSnapshot;
 use crate::client_view::ClientActionDisposition;
+use crate::localization::Locale;
 use crate::read_only_view::ReadOnlyTarget;
 use crate::tui_hit_map::FloatingAreaControl;
-use crate::workbench_projection::ClientPanel;
+use crate::workbench_projection::{ClientPanel, ShownContent};
 use crate::workbench_state::{
     AreaRequest, AreaSummary, FloatingBox, FloatingMode, WorkbenchClientState,
 };
@@ -30,6 +31,42 @@ impl<'a> WorkbenchClientView<'a> {
             worker: binding.worker_id().clone(),
             terminal: binding.terminal_id().clone(),
         })
+    }
+
+    /// `summary` with the names this window shows for it: its Tab's as the Tab's strip names it,
+    /// and that of the content a restore shows as the content's tab names it.
+    fn named(&self, mut summary: AreaSummary, locale: Locale) -> AreaSummary {
+        let names = self.state.as_ref().and_then(|state| {
+            state.read_area_shown(&summary.terminal_context_id, |shown| {
+                let content = shown.panel.zip(shown.content);
+                let tab = shown.tab.automatic_label().then(|| {
+                    super::automatic_label(
+                        content.and_then(|(panel, content)| {
+                            self.content_automatic_name(panel, content)
+                        }),
+                        shown.position,
+                        locale,
+                    )
+                    .into_owned()
+                });
+                let content = content.map(|(panel, content)| match content {
+                    ShownContent::Terminal { terminal, .. } => self
+                        .presentation_label(panel, terminal.primary(), locale)
+                        .into_owned(),
+                    ShownContent::File(file) => file.label().to_owned(),
+                });
+                (tab, content)
+            })
+        });
+        if let Some((tab, content)) = names {
+            if let Some(tab) = tab {
+                summary.name = tab;
+            }
+            if let Some(content) = content {
+                summary.shown = content;
+            }
+        }
+        summary
     }
 }
 
@@ -65,10 +102,14 @@ impl WorkbenchClientView<'_> {
 
     /// The current Workspace's floating Areas this window shows as picture-in-picture, oldest
     /// first.
-    pub(crate) fn pictures_in_picture(&self) -> Vec<AreaSummary> {
-        self.state
-            .as_ref()
-            .map_or_else(Vec::new, |state| state.pictures_in_picture())
+    pub(crate) fn pictures_in_picture(&self, locale: Locale) -> Vec<AreaSummary> {
+        self.state.as_ref().map_or_else(Vec::new, |state| {
+            state
+                .pictures_in_picture()
+                .into_iter()
+                .map(|summary| self.named(summary, locale))
+                .collect()
+        })
     }
 
     /// Whether a picture-in-picture can read the last line of its terminal.
@@ -124,8 +165,10 @@ impl WorkbenchClientView<'_> {
     pub(crate) fn area_named(
         &self,
         terminal_context_id: &WorkbenchTerminalContextId,
+        locale: Locale,
     ) -> Option<AreaSummary> {
-        self.state.as_ref()?.area_named(terminal_context_id)
+        let summary = self.state.as_ref()?.area_named(terminal_context_id)?;
+        Some(self.named(summary, locale))
     }
 
     /// What the Area of Tabs `terminal_context_id` drew the last time this window showed it.
@@ -259,10 +302,13 @@ impl WorkbenchClientUi {
             .as_ref()
             .filter(|state| state.cache().shows_floating_area())?;
         let locale = self.authored_locale();
-        let contents = self.view().floating_contents();
+        let view = self.view();
+        let docked = state
+            .docked_area()
+            .map(|summary| view.named(summary, locale));
         Some((
-            locale.floating_merge_row(state.docked_area().as_ref().map(|area| area.name.as_str())),
-            locale.floating_close(contents),
+            locale.floating_merge_row(docked.as_ref().map(|area| area.name.as_str())),
+            locale.floating_close(view.floating_contents()),
         ))
     }
 }

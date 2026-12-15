@@ -91,6 +91,7 @@ mod file_card;
 mod find_bar;
 mod floating_areas;
 mod floating_boxes;
+pub use floating_boxes::render_floating_box_preview;
 mod held_restore;
 mod host_replacement;
 mod left_terminals;
@@ -315,7 +316,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         });
     let pictures = workbench_client
         .as_ref()
-        .map_or_else(Vec::new, |native| native.pictures_in_picture());
+        .map_or_else(Vec::new, |native| native.pictures_in_picture(locale));
     let mut placed_pictures = match workbench_client.as_ref() {
         Some(native) if floats_shown => floating_areas::place_pictures(
             areas.panel,
@@ -352,7 +353,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         for shown in &floating_boxes {
             if Some(&shown.terminal_context_id) == shown_area.as_ref() {
                 above = true;
-            } else if let Some(summary) = native.area_named(&shown.terminal_context_id) {
+            } else if let Some(summary) = native.area_named(&shown.terminal_context_id, locale) {
                 let area = crate::tui_layout::floating_box(areas.panel, shown.frame, shown.slot);
                 frozen_boxes.push((summary, area, above));
             }
@@ -535,7 +536,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                     // The layout beneath the focused box, as its Area last drew.
                     if let Some(docked) = native
                         .docked_area_id()
-                        .and_then(|docked| native.area_named(docked))
+                        .and_then(|docked| native.area_named(docked, locale))
                     {
                         let frozen = floating_boxes::Frozen {
                             summary: &docked,
@@ -3015,7 +3016,8 @@ fn render_tab_strip(
             ),
         )
     };
-    if let Some(target) = tab_source {
+    // A floating window's blank strip cells move its box, and two clicks there expand or restore it.
+    if let Some(target) = tab_source.filter(|_| !native.shows_floating_area()) {
         let start = (create_offset + create_width).min(strip.width);
         let blank = Rect::new(strip.x + start, strip.y, strip.width - start, strip.height);
         hits.record_interaction(

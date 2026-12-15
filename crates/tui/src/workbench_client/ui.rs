@@ -97,6 +97,8 @@ pub struct RetainedFrameBank {
     frames: retained_frames::RetainedFrames,
     history: history_positions::Bank,
     titles: presentation_titles::PresentationTitles,
+    /// How this window showed its floating windows.
+    floating: crate::workbench_state::FloatingMemory,
 }
 
 #[cfg(test)]
@@ -104,8 +106,7 @@ impl From<retained_frames::RetainedFrames> for RetainedFrameBank {
     fn from(frames: retained_frames::RetainedFrames) -> Self {
         Self {
             frames,
-            history: history_positions::Bank::default(),
-            titles: presentation_titles::PresentationTitles::default(),
+            ..Self::default()
         }
     }
 }
@@ -824,7 +825,16 @@ impl<'a> WorkbenchClientView<'a> {
     /// Server's launch failure. A child terminal the Panel shows never names the Tab; a file it
     /// shows names it by its own label.
     fn automatic_name(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
-        match self.shown_content(panel)? {
+        self.content_automatic_name(panel, self.shown_content(panel)?)
+    }
+
+    /// The name the content `shown`, which `panel` shows, gives a Tab that names itself by it.
+    fn content_automatic_name(
+        &self,
+        panel: &'a super::ClientPanel,
+        shown: ShownContent<'a>,
+    ) -> Option<ChromeName<'a>> {
+        match shown {
             ShownContent::Terminal { terminal, .. } => {
                 self.presentation_name(panel, terminal.primary())
             }
@@ -2270,10 +2280,18 @@ impl WorkbenchClientUi {
             frames: self.retained_frames.clone(),
             history: self.history_positions.bank.clone(),
             titles: self.presentation_titles.clone(),
+            floating: self
+                .state
+                .as_ref()
+                .map(WorkbenchClientState::floating_memory)
+                .unwrap_or_default(),
         }
     }
 
     pub fn inherit_retained_frame_bank(&mut self, older: RetainedFrameBank) {
+        if let Some(state) = &mut self.state {
+            state.inherit_floating_memory(older.floating);
+        }
         if let Some(state) = &self.state {
             self.presentation_titles.inherit_older(older.titles);
             self.presentation_titles
@@ -2649,6 +2667,7 @@ impl WorkbenchClientUi {
             // leaving a child terminal whose close it accepted.
             changed |= self.follow_leaving_selection(&mailbox);
             changed |= self.follow_leaving_child();
+            changed |= self.follow_shown_terminal(&mailbox);
             changed |= self.observe_typed_terminal();
             changed |= self.follow_moved();
             if crate::tui_composition::project_capture(client_capture, self.capture_claims())

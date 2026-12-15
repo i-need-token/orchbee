@@ -64,12 +64,17 @@ both ends, and appear only while that Panel holds several. They share the GUI Wo
 `workbench.panel.content.select-next` and `workbench.panel.content.select-previous`.
 
 **Move to… ▸** (`Ctrl+b .`, `workbench.panel.content.move`, the GUI's) lists where the focused Panel's
-shown content can go, under that content's name: **Move to new Tab**, **Move to new floating window**,
-**Split right** and **Split down** beside its own Panel, **Move into panel** each other Panel of its
-Tab, **Move into Tab** each other Tab, at its right end, and **Move to Workspace** each other
-Workspace, as a new Tab there. The two splits stay grey while the Panel holds nothing else, and the
-floating window row while the content is all a floating window holds. The secondary button on a content tab opens
-that content's menu: the same list for that content, then **Close {name}…**. A row sends
+shown content can go, under that content's name, as the GUI's list does: **Move to new Tab**, **Move
+to new floating window**, **Split right** and **Split down** beside its own Panel; under **Join
+Panel** each other Panel of its Tab; under **Into Tab** each other Tab of its Area, at its right
+end; under **New Tab in Area** each other Area of Tabs of its Workspace, the layout's first and then
+each floating window, which ends with `Floating window`; and under **Other Workspace** each other
+Workspace, as a new Tab of its layout. A grey row ends with why: the new Tab while the content is
+all its Tab holds, the new floating window while it is all a floating window holds, and the two
+splits while the Panel holds nothing else; a Tab with no other Panel and an Area with no other Tab
+list one grey row that says so. The list opens on its first row that can run. The secondary button
+on a content tab opens that content's menu: the same list for that content, then **Close
+{name}…**. A row sends
 `content.move` as the [Area commands](../../../schemas/workbench/README.md#area-commands) define it;
 this window then shows the content where it lands and gives it the keyboard, in its Panel, its new
 Tab, the other Tab or Workspace, or the new floating window, unless the person acted meanwhile, as
