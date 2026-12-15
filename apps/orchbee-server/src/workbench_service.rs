@@ -73,13 +73,8 @@ fn withheld_area_command(request: &WorkbenchRequest) -> bool {
         WorkbenchAction::ContentMove { .. }
             | WorkbenchAction::ContentClose { .. }
             | WorkbenchAction::ContentCloseIfIdle { .. }
-            | WorkbenchAction::AreaMerge { .. }
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. }
-            | WorkbenchAction::PanelRelocate {
-                destination: orchbee_workbench_protocol::WorkbenchPanelRelocateDestination::Float {},
-                ..
-            }
             | WorkbenchAction::PanelCreateTerminal {
                 target: orchbee_workbench_protocol::WorkbenchPanelTerminalTarget::Content { .. }
                     | orchbee_workbench_protocol::WorkbenchPanelTerminalTarget::Child {

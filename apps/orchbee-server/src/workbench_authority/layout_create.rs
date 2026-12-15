@@ -14,14 +14,6 @@ pub(super) fn materialize(
     automatic_label: bool,
     cursor: &mut u128,
 ) -> Result<WorkbenchTabId, PlanFailure> {
-    fn nodes(node: &PanelNode) -> usize {
-        match node {
-            PanelNode::Panel(_) => 1,
-            PanelNode::Split { children, .. } => {
-                1 + children.iter().map(|slot| nodes(&slot.node)).sum::<usize>()
-            }
-        }
-    }
     fn required(node: &WorkbenchLayoutNode) -> (usize, u128) {
         match node {
             WorkbenchLayoutNode::Panel { children, .. } => (1, 2 + children.len() as u128),
@@ -37,7 +29,7 @@ pub(super) fn materialize(
         || context
             .tabs
             .iter()
-            .map(|tab| nodes(&tab.root))
+            .map(|tab| tab.root.node_count())
             .sum::<usize>()
             + count
             > MAXIMUM_PANEL_NODES_PER_CONTEXT

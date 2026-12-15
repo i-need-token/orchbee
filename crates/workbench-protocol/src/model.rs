@@ -422,6 +422,21 @@ impl PanelNode {
         }
     }
 
+    /// How many nodes this tree holds, Panels and splits alike, as the per-context node bound
+    /// counts them.
+    #[must_use]
+    pub fn node_count(&self) -> usize {
+        match self {
+            Self::Panel(_) => 1,
+            Self::Split { children, .. } => {
+                1 + children
+                    .iter()
+                    .map(|child| child.node.node_count())
+                    .sum::<usize>()
+            }
+        }
+    }
+
     /// Every Panel of this tree, first child before second.
     #[must_use]
     pub fn panels(&self) -> Vec<&Panel> {

@@ -1126,5 +1126,6 @@ fn relocate_into_a_maximum_depth_destination_is_a_resource_limit() {
     assert!(!authority.retired);
 }
 
+mod float;
 mod presentations;
 mod transfer;
