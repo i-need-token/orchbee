@@ -2002,7 +2002,7 @@ fn render_native_workbench(
         if let (Some(file), Some(tab), Some(panel)) = (shown_file, active_tab, shown) {
             // A file holds no terminal surface: its card is all the Panel paints.
             let mark = file_mark(file, &tab, native, client_view);
-            let card = file_card_of(file, mark.as_ref(), tab.tab_id(), panel, locale);
+            let card = file_card_of(file, mark.as_ref(), tab.tab_id(), panel, native, locale);
             file_card::render(frame, content_area, card, theme, hits);
         } else if terminal_runtime::covers(shown, native) {
             // As in a split leaf, a terminal its machine stopped for good draws nothing of
@@ -2755,12 +2755,14 @@ fn file_card_of<'a>(
     mark: Option<&'a machine_marks::Mark>,
     tab: &orchbee_workbench_protocol::WorkbenchTabId,
     panel: &crate::workbench_projection::ClientPanel,
+    native: &WorkbenchClientView<'_>,
     locale: Locale,
 ) -> file_card::Card<'a> {
     let content = file.content_id().as_str().to_owned();
     file_card::Card {
         file,
         mark,
+        desktop: native.desktop_button(),
         target: crate::tui_hit_map::DrawnContentTarget {
             tab: tab.clone(),
             panel: panel.panel_id().clone(),
@@ -2810,7 +2812,7 @@ fn render_leaf(
     {
         let mark = file_mark(file, &tab, native, client_view);
         if let Some(panel) = panel {
-            let card = file_card_of(file, mark.as_ref(), tab.tab_id(), panel, locale);
+            let card = file_card_of(file, mark.as_ref(), tab.tab_id(), panel, native, locale);
             file_card::render(frame, content, card, theme, hits);
         }
         return;

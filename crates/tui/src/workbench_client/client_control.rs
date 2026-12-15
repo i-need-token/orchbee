@@ -23,6 +23,9 @@ pub struct Sample {
     pub view: ClientViewObservation,
     pub graphics: Option<orchbee_workbench_protocol::PaneGraphicsClientObservation>,
 }
+mod desktop;
+pub use desktop::{DesktopFocus, DesktopFocusOutcome, DesktopHandoff, desktop_window, submitted};
+
 pub struct Delivery {
     pub command: ClientViewControl,
     pub workbench_snapshot: Option<Snapshot>,
@@ -118,6 +121,7 @@ pub struct Handoff {
     pub sample: Option<Sample>,
     pub completion: Option<(Sample, ClientViewCompletion)>,
     pub control: Option<Delivery>,
+    pub desktop: DesktopHandoff,
     pub stopped: bool,
     pub failed: bool,
 }

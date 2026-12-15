@@ -133,6 +133,10 @@ pub(crate) enum WorkbenchClientNotice {
     SelectionEvicted,
     CopyFailed,
     CopyUnknown,
+    /// Open in Desktop found no current Desktop window when it looked.
+    NoDesktopWindow,
+    /// Open in Desktop could not reach the Desktop window, or the Server refused to ask it.
+    DesktopOpenFailed,
     BellFailed,
     BellUnknown,
     PositionChanged,

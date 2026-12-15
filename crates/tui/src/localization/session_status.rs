@@ -415,6 +415,8 @@ impl Locale {
             ),
             N::SelectionEvicted => say("Couldn't keep the selection.", "没能保留选区。"),
             N::CopyFailed => say("Couldn't copy to the clipboard.", "没能复制到剪贴板。"),
+            N::NoDesktopWindow => say("No Desktop window is open.", "没有打开的桌面端窗口。"),
+            N::DesktopOpenFailed => say("Couldn't open it in Desktop.", "没能在桌面端打开。"),
             N::CopyModeUnavailable => say("Couldn't start copy mode.", "没能进入复制模式。"),
             N::CopyModeBusy => say(
                 "Couldn't do that in copy mode yet.",

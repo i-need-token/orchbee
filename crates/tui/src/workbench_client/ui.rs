@@ -29,6 +29,7 @@ mod tab_duplication;
 mod tab_groups;
 mod terminal_clear;
 
+use crate::localization::DesktopButton;
 pub(crate) use crate::localization::NoticeContext;
 #[cfg(any(test, feature = "test-support"))]
 pub(in crate::workbench_client) use agent_attention::test_support::focused_physical_agent_fixture;
@@ -400,6 +401,8 @@ pub struct WorkbenchClientView<'a> {
     new_tab_menu: Option<NewTabMenu<'a>>,
     /// Whether the Session closes one child terminal without its Panel.
     child_closes_alone: bool,
+    /// A file card's Open in Desktop button.
+    desktop: DesktopButton,
 }
 
 pub(crate) use crate::localization::{FailedMember, LaunchFailure};
@@ -420,6 +423,11 @@ pub struct HeldRestoreView<'a> {
 pub(crate) use crate::localization::LaunchProfile;
 
 impl<'a> WorkbenchClientView<'a> {
+    /// A file card's Open in Desktop button.
+    pub(crate) const fn desktop_button(&self) -> DesktopButton {
+        self.desktop
+    }
+
     /// The version the Update control offers, while it is Ready.
     pub(crate) const fn update_version(&self) -> Option<&'a str> {
         self.update
@@ -1627,6 +1635,7 @@ impl<'a> WorkbenchClientView<'a> {
             machines: None,
             new_tab_menu: None,
             child_closes_alone: false,
+            desktop: DesktopButton::Checking,
         }
     }
 
@@ -1678,6 +1687,7 @@ impl<'a> WorkbenchClientView<'a> {
             machines: None,
             new_tab_menu: None,
             child_closes_alone: false,
+            desktop: DesktopButton::Checking,
         }
     }
 }
@@ -1868,6 +1878,7 @@ pub struct WorkbenchClientUi {
     history_positions: history_positions::Coordinator,
     effects: super::terminal_effects::Queue,
     terminal_effect: Option<super::terminal_effects::Job>,
+    desktop: desktop_show::DesktopShow,
     clipboard: Option<Box<dyn super::clipboard_port::ClipboardWriter>>,
     diagnostics: Option<Box<dyn super::diagnostics_port::Diagnostics>>,
     host: super::host_facts::HostFacts,
@@ -1902,6 +1913,7 @@ mod client_presentation;
 mod client_viewport;
 mod completion_reminders;
 pub mod control_steps;
+mod desktop_show;
 mod independent_popup;
 mod input_capture;
 mod input_routing;
@@ -2073,6 +2085,7 @@ impl WorkbenchClientUi {
             history_positions: history_positions::Coordinator::default(),
             effects: super::terminal_effects::Queue::default(),
             terminal_effect: None,
+            desktop: desktop_show::DesktopShow::default(),
             clipboard: None,
             diagnostics: None,
             host: super::host_facts::HostFacts::default(),
@@ -2179,6 +2192,7 @@ impl WorkbenchClientUi {
                 }
             }),
             child_closes_alone: self.child_terminal_actions(),
+            desktop: self.desktop_button(),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),
             settings: Some(&self.settings),

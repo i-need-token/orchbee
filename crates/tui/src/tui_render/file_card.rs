@@ -1,7 +1,8 @@
 //! The card a Panel shows in place of a file, which only the GUI's editors open: the file's path,
 //! or its title when it names no single file, and the machine it reads from where that differs
 //! from its Tab's, marked as every level marks its machine. Below them sit its buttons: Open in
-//! Desktop, and Copy path while the file names one.
+//! Desktop, and Copy path while the file names one. While Open in Desktop is disabled for a known
+//! reason, the row below the buttons says it.
 use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
     InteractionState, NavigationState, OperationState, PointerPresentation, action_rect,
@@ -10,6 +11,7 @@ use super::controls::{
 use super::machine_marks::Mark;
 use super::{HitLayer, HitMapBuilder, Locale, Role, Theme};
 use crate::localization::ContentCardLabel;
+use crate::localization::DesktopButton;
 use crate::terminal_text::wrap_text;
 use crate::tui_hit_map::{
     ContentCardAction, DrawnContentTarget, InteractionSpec, InteractionTarget, PrimaryContract,
@@ -23,10 +25,12 @@ use ratatui::{
     widgets::Paragraph,
 };
 
-/// What the card paints: the shown file, its machine mark, and the content its buttons act on.
+/// What the card paints: the shown file, its machine mark, its Open in Desktop button, and the
+/// content its buttons act on.
 pub(super) struct Card<'a> {
     pub(super) file: &'a ClientFile,
     pub(super) mark: Option<&'a Mark>,
+    pub(super) desktop: DesktopButton,
     pub(super) target: DrawnContentTarget,
     pub(super) locale: Locale,
 }
@@ -55,21 +59,21 @@ pub(super) fn render(
     if y >= area.bottom() {
         return;
     }
-    let buttons = [
-        // A Desktop window cannot yet be asked to show a content, so the button waits disabled.
-        (
-            ContentCardAction::ShowInDesktop,
-            ContentCardLabel::OpenInDesktop,
-            false,
-        ),
+    let open = (
+        ContentCardAction::ShowInDesktop,
+        ContentCardLabel::OpenInDesktop,
+        card.desktop == DesktopButton::Enabled,
+    );
+    // A file that names no single path has none to copy.
+    let copy = file.path().map(|_| {
         (
             ContentCardAction::CopyPath,
             ContentCardLabel::CopyPath,
-            file.path().is_some(),
-        ),
-    ];
+            true,
+        )
+    });
     let mut x = area.x;
-    for (action, label, enabled) in buttons {
+    for (action, label, enabled) in std::iter::once(open).chain(copy) {
         let row = Rect::new(x, y, area.right().saturating_sub(x), 1);
         let target = InteractionTarget::ContentCard(action, card.target.clone());
         let label = card.locale.content_card_label(label);
@@ -77,6 +81,21 @@ pub(super) fn render(
             break;
         };
         x = painted.right().saturating_add(2);
+    }
+    let reason_y = y.saturating_add(1);
+    if let DesktopButton::Disabled(reason) = card.desktop
+        && reason_y < area.bottom()
+    {
+        let reason = Line::styled(
+            card.locale.desktop_unavailable(reason),
+            theme.style(Role::TextSecondary),
+        );
+        let text = wrap_text(&Text::from(reason), area.width);
+        let rows = area.bottom().saturating_sub(reason_y);
+        frame.render_widget(
+            Paragraph::new(text),
+            Rect::new(area.x, reason_y, area.width, rows),
+        );
     }
 }
 

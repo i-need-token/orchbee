@@ -670,7 +670,7 @@ impl<H: ClientHost> WorkbenchClient<H> {
                         || view.prefix_active()
                         || view.machines.captures()
                         || view.copy_mode_active(),
-                );
+                ) | control.desktop_tick(native);
                 let mut local_resize_changed =
                     view.resize_pending != control.local_resize_pending();
                 view.resize_pending = control.local_resize_pending();
