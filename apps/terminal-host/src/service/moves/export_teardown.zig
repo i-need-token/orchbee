@@ -14,7 +14,7 @@ pub fn teardown(env: Env, slot: *?*Export) void {
             // The park and the encode are bounded, so the join waits at most for their deadlines.
             // No mark was sent, so the export is discarded and the reader reads on.
             switch (record_export.joinWorker(self)) {
-                .record => |bytes| env.allocator.free(bytes),
+                .record => |record| env.allocator.free(record.bytes),
                 .refused => {},
             }
             record_export.rollback(env, self);

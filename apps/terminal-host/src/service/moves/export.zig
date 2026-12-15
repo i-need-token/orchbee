@@ -50,7 +50,9 @@ pub const Phase = enum {
     settled,
 };
 
-const WorkerResult = union(enum) { record: []u8, refused: Refused };
+const WorkerResult = union(enum) { record: Record, refused: Refused };
+/// A record and what it left out of the screen, which the dispatch thread logs.
+const Record = struct { bytes: []u8, dropped: ?terminal_engine.runtime.HandoverDropped = null };
 /// A refused export, with the error behind it when the encode failed.
 const Refused = struct { details: refusal.Details, cause: ?anyerror = null };
 
@@ -189,7 +191,7 @@ fn work(self: *Export) void {
             self.runtime.exportSettledHandover(self.allocator, self.inputs, &cause)
         else
             self.runtime.exportHandover(self.allocator, self.inputs, &cause);
-        break :result if (record) |bytes| .{ .record = bytes } else |err| .{ .refused = .{
+        break :result if (record) |bytes| .{ .record = .{ .bytes = bytes, .dropped = cause.dropped } } else |err| .{ .refused = .{
             .details = refusal.exported(err),
             .cause = cause.err orelse err,
         } };
@@ -243,8 +245,13 @@ pub fn settleWorker(env: Env, slot: *?*Export, result: WorkerResult) void {
             env.answers.failure(self.quiesce, refused.details);
             finish(env, slot);
         },
-        .record => |bytes| {
-            self.record = bytes;
+        .record => |record| {
+            self.record = record.bytes;
+            if (record.dropped) |dropped| platform.diagnostic_log.moveScreenDropped(.{
+                .step = .@"export",
+                .kept = @tagName(dropped.kept),
+                .cause = @errorName(dropped.err),
+            });
             if (self.settled) {
                 env.aggregate.setHandover(self.terminal_id, .exporting, .none);
                 return answerQuiesced(env, self);

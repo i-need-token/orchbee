@@ -62,6 +62,7 @@ pub const HandoverInputs = @import("handover_export.zig").Inputs;
 pub const handover_pin = @import("handover_export.zig").pin;
 pub const HandoverExportError = @import("handover_export.zig").Error;
 pub const HandoverCause = @import("handover_export.zig").Cause;
+pub const HandoverDropped = @import("handover_export.zig").Dropped;
 pub const HandoverFacts = @import("handover_restore.zig").Facts;
 pub const HandoverImportPreparation = @import("handover_restore.zig").Prepared;
 pub const HandoverImportProgram = @import("handover_restore.zig").Program;

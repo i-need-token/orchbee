@@ -8,6 +8,7 @@ const contracts = @import("contracts.zig");
 const state = @import("state.zig");
 const handle = @import("handle.zig");
 const handover_handle = @import("handover_handle.zig");
+const handover_export = @import("handover_export.zig");
 const attachment_input_admission_ops = @import("attachment_input_admission.zig");
 const animation_ops = @import("animation.zig");
 const creation_ops = @import("creation.zig");
@@ -196,6 +197,16 @@ pub const testing = if (builtin.is_test) struct {
 
     pub const createWithOptionsUsingSpawnerFn = createWithOptionsUsingSpawner;
     pub const importHandoverUsingSpawner = handover_handle.Type(handle.TerminalRuntime).importHandoverUsingSpawner;
+
+    /// Exports a parked terminal's record with its snapshot's pages within `page_memory`.
+    pub fn exportHandoverWithin(
+        runtime: *handle.TerminalRuntime,
+        allocator: std.mem.Allocator,
+        inputs: handover_export.Inputs,
+        page_memory: usize,
+    ) handover_export.Error![]u8 {
+        return handover_export.exportRecordWithin(handle.stateFrom(runtime), allocator, inputs, null, page_memory);
+    }
 
     pub fn stateForTesting(runtime: *handle.TerminalRuntime) *state.State {
         return handle.stateFrom(runtime);

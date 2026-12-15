@@ -10,7 +10,7 @@ pub const max_record_bytes: usize = 128 * 1024 * 1024;
 pub const max_product_version_bytes = 64;
 pub const max_pin_bytes = 128;
 pub const max_sections = 32;
-const section_header_bytes = 12;
+pub const section_header_bytes = 12;
 const required_flag: u16 = 1;
 
 pub const Crc = std.hash.crc.Crc32Iscsi;

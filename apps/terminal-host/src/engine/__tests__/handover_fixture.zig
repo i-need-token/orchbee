@@ -102,7 +102,16 @@ pub fn park(runtime: *TerminalRuntime) !void {
 /// Exports a parked terminal and resumes its reader.
 pub fn exportParked(runtime: *TerminalRuntime) ![]u8 {
     try park(runtime);
-    const result = runtime.exportHandover(allocator, inputs, null);
+    return resumed(runtime, runtime.exportHandover(allocator, inputs, null));
+}
+
+/// `exportParked` with the snapshot's pages within `page_memory`.
+pub fn exportParkedWithin(runtime: *TerminalRuntime, page_memory: usize) ![]u8 {
+    try park(runtime);
+    return resumed(runtime, subject.testing.exportHandoverWithin(runtime, allocator, inputs, page_memory));
+}
+
+fn resumed(runtime: *TerminalRuntime, result: subject.HandoverExportError![]u8) ![]u8 {
     runtime.resumeReader() catch |err| {
         if (result) |record| allocator.free(record) else |_| {}
         return err;

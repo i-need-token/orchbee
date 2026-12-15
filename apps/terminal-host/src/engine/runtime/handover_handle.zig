@@ -62,7 +62,8 @@ pub fn Type(comptime Runtime: type) type {
         }
 
         /// Encodes the terminal's record while its reader is parked at ground. A refusal or failure
-        /// changes nothing; `cause` keeps the error an `Unrepresentable` stands for.
+        /// changes nothing; `cause` keeps the error behind an `InvalidRecord`, and what the record
+        /// left out of the screen.
         pub fn exportHandover(
             self: *Runtime,
             allocator: std.mem.Allocator,

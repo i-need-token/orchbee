@@ -1,7 +1,10 @@
 //! Exports one terminal's handover record. The export reads the runtime under the terminal lock and
 //! then the input lock, and changes no terminal state: it writes only the page counts the pinned
 //! Ghostty can overstate, setting them to what each page holds. Every refusal or failure therefore
-//! leaves the terminal as it was, and a resumed reader reads on.
+//! leaves the terminal as it was, and a resumed reader reads on. A move fails only when its program
+//! cannot move, so screen content the record cannot carry is left out rather than refused, as
+//! `handover_snapshot` and `handover_images` describe, and each place on a row moves with the
+//! history the record keeps.
 const std = @import("std");
 const ghostty_vt = @import("ghostty-vt");
 const model = @import("terminal-host-model");
@@ -14,8 +17,11 @@ const reader_pause = @import("reader_pause.zig");
 const handover_shell = @import("handover_shell.zig");
 const handover_input = @import("handover_input.zig");
 const handover_images = @import("handover_images.zig");
+const handover_screen = @import("handover_screen.zig");
+const handover_snapshot = @import("handover_snapshot.zig");
 
 const Page = ghostty_vt.page.Page;
+const Key = ghostty_vt.ScreenSet.Key;
 
 /// The exporting Host's Ghostty pin: the package hash its build fetched.
 pub const pin = handover_options.ghostty_package_hash;
@@ -32,43 +38,51 @@ pub const Error = error{
     Fenced,
     /// A resize's platform effect is in flight.
     ResizeInFlight,
-    /// Ghostty's parser or one of the Host's scanners is inside a sequence.
+    /// Ghostty's parser or one of the Host's scanners is inside a sequence, or a Kitty medium the
+    /// reader stopped at waits to be applied.
     MidSequence,
     /// The reader has not parked.
     NotParked,
-    /// The terminal holds image state the image section cannot carry: a transmission or medium
-    /// in progress, an animation, or a virtual or relative placement.
-    HoldsImage,
     /// Accepted input waits to be written, or an attachment's input change is in flight.
     InputPending,
-    /// The terminal holds state Ghostty's snapshot cannot carry.
-    Unrepresentable,
 } || handover.EncodeError;
 
-/// Where an export or a restore leaves the error it answered with a broader one, such as Ghostty's
-/// snapshot error behind `Unrepresentable` or `InvalidRecord`, for the Host's diagnostic log.
+/// Where an export or a restore leaves, for the Host's diagnostic log, the error it answered with a
+/// broader one, such as Ghostty's snapshot error behind `InvalidRecord`, and what an export left out
+/// of the screen.
 pub const Cause = struct {
     err: ?anyerror = null,
+    dropped: ?Dropped = null,
 
     pub fn keep(self: ?*Cause, err: anyerror) void {
         if (self) |cause| cause.err = err;
     }
 };
 
+/// What of the screen a record kept, and the error behind what it left out.
+pub const Dropped = struct {
+    kept: handover_screen.Kept,
+    err: anyerror,
+};
+
 pub fn exportRecord(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, cause: ?*Cause) Error![]u8 {
+    return exportRecordWithin(self, allocator, inputs, cause, handover.max_page_memory_bytes);
+}
+
+/// `exportRecord` with the snapshot's pages within `page_memory`, as `screen_pages` counts it.
+pub fn exportRecordWithin(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, cause: ?*Cause, page_memory: usize) Error![]u8 {
     self.terminal_mutex.lock();
     defer self.terminal_mutex.unlock();
     // The checks run here, under the lock the reader parks behind, so nothing moves between them
     // and the encode.
     if (self.failure_fenced or self.resize_fenced.load(.acquire)) return error.Fenced;
     if (self.resize_effect_in_flight) return error.ResizeInFlight;
-    if (!reader_pause.atGroundLocked(self)) return error.MidSequence;
+    if (!reader_pause.atGroundLocked(self) or handover_images.mediaPending(self)) return error.MidSequence;
     if (self.reader_pause != .parked) return error.NotParked;
-    if (handover_images.holdsUncarried(self)) return error.HoldsImage;
     self.input_mutex.lock();
     defer self.input_mutex.unlock();
     if (self.input_queue.entries.items.len != 0) return error.InputPending;
-    return encodeLocked(self, allocator, inputs, .running, cause);
+    return encodeLocked(self, allocator, inputs, .running, cause, page_memory);
 }
 
 /// Encodes a settled terminal's record. Its program ended and its output was read to the end, so
@@ -77,27 +91,18 @@ pub fn exportRecord(self: *state.State, allocator: std.mem.Allocator, inputs: In
 pub fn exportSettledRecord(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, cause: ?*Cause) Error![]u8 {
     self.terminal_mutex.lock();
     defer self.terminal_mutex.unlock();
-    if (handover_images.holdsUncarried(self)) return error.HoldsImage;
-    return encodeLocked(self, allocator, inputs, .settled, cause);
+    return encodeLocked(self, allocator, inputs, .settled, cause, handover.max_page_memory_bytes);
 }
 
 const Kind = enum { running, settled };
 
-fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, kind: Kind, cause: ?*Cause) Error![]u8 {
+fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, kind: Kind, cause: ?*Cause, page_memory: usize) Error![]u8 {
     var arena: std.heap.ArenaAllocator = .init(allocator);
     defer arena.deinit();
-    const engine = try engineState(self, arena.allocator(), kind);
     try recountPageSets(&self.terminal, allocator);
-    var screen: std.Io.Writer.Allocating = .init(allocator);
-    defer screen.deinit();
-    ghostty_vt.snapshot.encode(allocator, &screen.writer, &self.terminal, .{ .continuation = .ground }) catch |err| {
-        Cause.keep(cause, err);
-        return switch (err) {
-            error.OutOfMemory, error.WriteFailed => error.OutOfMemory,
-            else => error.Unrepresentable,
-        };
-    };
-    return handover.encode(allocator, .{
+    var images_dropped = false;
+    const uncut: handover_snapshot.Cut = .initFill(0);
+    var content: handover.Content = .{
         .product_version = handover_options.host_version,
         .pin = pin,
         .terminal = .{
@@ -119,11 +124,59 @@ fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs
             .revision = inputs.configuration_revision,
             .theme = inputs.theme,
         },
-        .screen = screen.written(),
-        .engine = engine,
+        .screen = "",
+        .engine = try engineState(self, arena.allocator(), kind),
         .console = inputs.console,
-        .images = try handover_images.exportScreens(self, arena.allocator()),
+        .images = try handover_images.exportScreens(self, arena.allocator(), uncut, &images_dropped),
+    };
+    var screen: std.Io.Writer.Allocating = .init(allocator);
+    defer screen.deinit();
+    const written = try handover_snapshot.write(allocator, &screen, &self.terminal, .{
+        .page_memory = page_memory,
+        .bytes = handover.max_record_bytes -| try handover.bytesBesideScreen(allocator, content),
     });
+    switch (written.kept) {
+        // A cut only leaves out placements and makes places on rows stale, so the record still fits.
+        .whole, .screens => if (!std.meta.eql(written.cut, uncut)) {
+            content.images = try handover_images.exportScreens(self, arena.allocator(), written.cut, &images_dropped);
+            moveRows(&content.engine, written.cut);
+        },
+        // An import restores no image or place on a row onto blank screens.
+        .modes, .nothing => content.images = &.{},
+    }
+    if (cause) |kept| {
+        if (written.dropped_by) |err| {
+            kept.dropped = .{ .kept = written.kept, .err = err };
+        } else if (images_dropped) kept.dropped = .{ .kept = .whole, .err = error.UncarriedImage };
+    }
+    content.screen = screen.written();
+    return handover.encode(allocator, content);
+}
+
+/// Counts each place on a row from the top of the history the record keeps: a place on a row the
+/// cut left out travels as stale, and an origin on a screen's oldest row, which the cut moved, as
+/// moved.
+fn moveRows(engine: *handover.EngineState, cut: handover_snapshot.Cut) void {
+    if (engine.prompt_gate.anchor) |*anchor| switch (anchor.place) {
+        .holds => |*point| {
+            const rows = cut.get(screenKey(point.screen));
+            if (rows > point.y) anchor.place = .stale else point.y -= @intCast(rows);
+        },
+        .stale => {},
+    };
+    switch (engine.command_observation.origin) {
+        .holds => |key| if (cut.get(screenKey(key)) != 0) {
+            engine.command_observation.origin = .moved;
+        },
+        .none, .moved => {},
+    }
+}
+
+fn screenKey(key: handover.engine_section.shell_state.ScreenKey) Key {
+    return switch (key) {
+        .primary => .primary,
+        .alternate => .alternate,
+    };
 }
 
 /// Sets each page's style and link counts to the live entries it holds. The pinned Ghostty's

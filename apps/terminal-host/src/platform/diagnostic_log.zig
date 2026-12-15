@@ -232,11 +232,11 @@ pub const MoveFailure = struct {
     step: MoveStep,
     /// The failure code the Worker receives, such as `move-failed` or `resource-exhausted`.
     code: []const u8,
-    /// The reason the Worker receives, such as `unrepresentable` or `invalid-record`; null when
+    /// The reason the Worker receives, such as `too-large` or `invalid-record`; null when
     /// the code carries none.
     reason: ?[]const u8,
     /// What the answer stands for: the name of the error behind it, such as the one Ghostty's
-    /// snapshot encode or decode returned, or for a Keeper request the Keeper link's result.
+    /// snapshot decode returned, or for a Keeper request the Keeper link's result.
     cause: []const u8,
 };
 
@@ -268,7 +268,8 @@ pub const ScreenDrop = struct {
     step: MoveStep,
     /// What of the screen the step kept, such as `screens`, `modes` or `nothing`.
     kept: []const u8,
-    /// The name of the error behind the drop, such as the one Ghostty's snapshot decode returned.
+    /// The name of the error behind the drop, such as the one Ghostty's snapshot encode or decode
+    /// returned.
     cause: []const u8,
 };
 
