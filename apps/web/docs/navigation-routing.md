@@ -99,14 +99,17 @@ ACK.
   presentation. Subsequent explicit route navigation retains authority. Workbench's existing
   `autoFocus` projection moves real DOM focus only after the recovered terminal renderer is ready.
   A missing target is an intentional no-op that retains the default Client View.
-- **Transitions:** Every committed Client View or terminal-topology notification resolves its one
-  displayed terminal and, when it changed, writes it as its Session's entry, first in the record;
-  while the focused Panel shows a file, the first terminal its Area's active Tab shows, else the
-  docked Area's, stands in for it, so the window reopens in that Workspace. A view with no such
-  terminal removes that entry, and an entry past the bound leaves. Renderer bootstrap reads its
-  Session's entry once and supplies the projected candidate to Workbench before route
-  reconciliation. Storage read, write, validation, or quota failure never blocks startup or
-  changes the current in-memory focus.
+- **Transitions:** The view a window starts with, and every committed Client View or
+  terminal-topology notification after it, resolves its one displayed terminal and, when it changed,
+  writes it as its Session's entry, first in the record. While the focused Panel shows no terminal,
+  another terminal of its Workspace stands in for it, so the window reopens in that Workspace: the
+  first one shown in the active Tab of that Panel's Area of Tabs, then of the docked Area, then of
+  each floating window, a picture in picture's included, else the first one any Panel of the
+  Workspace shows, and last the first one any Panel holds. Only a view whose Workspace holds no
+  terminal, or that shows no Workspace, removes that entry, and an entry past the bound leaves.
+  Renderer bootstrap reads its Session's entry once, before the window's first view writes it, and
+  supplies the projected candidate to Workbench before route reconciliation. Storage read, write,
+  validation, or quota failure never blocks startup or changes the current in-memory focus.
 - **Invariants and exclusions:** At most one bounded presentation identity is stored per Session.
   Recovery cannot create an identity, revive a removed presentation, change shared state, send
   terminal input, or restore maximization, Split weights, multi-selection, scroll, search, output,
