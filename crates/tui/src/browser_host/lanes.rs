@@ -1,13 +1,14 @@
 //! The page host's lanes: the Workbench port over the page, whose requests the page answers before
 //! they return and whose streams and watches read what the page's streams sent, and the Agent read
-//! lane over the page. The page runs no Agent start, popup, copy query, link, Worktree or client
-//! control lane and no status recovery, so opening one answers that it is unsupported, and it has no
-//! plugin overlays.
+//! lane over the page. The page runs no Agent start, popup, read-only view, copy query, link,
+//! Worktree or client control lane and no status recovery, so opening one answers that it is
+//! unsupported, and it has no plugin overlays.
 
 use super::agent_reads::PageAgentReads;
 use super::page::{Page, PageStream};
 use crate::agent_board::start::jobs::{RunRequest, StartOrigin, StartRun};
 use crate::independent_popup::{PopupLaunch, PopupOrigin, PopupRun};
+use crate::read_only_view::{ReadOnlyLaunch, ReadOnlyRun, ReadOnlyViewOrigin};
 use crate::terminal_copy_query::driver::{CopyQueryLane, CopyQueryLaneOrigin};
 use crate::terminal_link_activation::driver::{LinkLane, LinkLaneOrigin};
 use crate::time::Clock;
@@ -176,6 +177,12 @@ impl StartOrigin for PageLanes {
 
 impl PopupOrigin for PageLanes {
     fn popup_run(&self, _launch: PopupLaunch) -> io::Result<Box<dyn PopupRun>> {
+        unsupported()
+    }
+}
+
+impl ReadOnlyViewOrigin for PageLanes {
+    fn read_only_run(&self, _launch: ReadOnlyLaunch) -> io::Result<Box<dyn ReadOnlyRun>> {
         unsupported()
     }
 }

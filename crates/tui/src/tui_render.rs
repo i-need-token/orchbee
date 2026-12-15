@@ -313,11 +313,19 @@ pub fn render_terminal_shell_with_resize<'a>(
                     .workspace_creation_preview()
                     .is_none_or(|preview| !preview.replaces_content()) =>
         {
-            floating_areas::place_pictures(areas.panel, &pictures, view, locale, theme)
+            floating_areas::place_pictures(
+                areas.panel,
+                &pictures,
+                native.picture_views_available(),
+                view,
+                locale,
+                theme,
+            )
         }
         _ => Vec::new(),
     };
     let floating_marked = pictures.len() - placed_pictures.len();
+    let mut picture_views = Vec::new();
     let picture_surfaces: Vec<Rect> = placed_pictures.iter().map(|picture| picture.area).collect();
     // Host image placements would show through a box, so boxes cover them as any overlay does.
     let graphics_uncovered = position_uncovered
@@ -491,9 +499,10 @@ pub fn render_terminal_shell_with_resize<'a>(
                     &mut pane_cursor,
                     &mut copy_crop,
                 );
-                floating_areas::render_pictures(
+                picture_views = floating_areas::render_pictures(
                     frame,
                     std::mem::take(&mut placed_pictures),
+                    |target| native.picture_last_line(target),
                     locale,
                     theme,
                     hits,
@@ -1355,11 +1364,13 @@ pub fn render_terminal_shell_with_resize<'a>(
     } else {
         None
     });
-    receipt.with_graphics(if graphics_uncovered {
-        graphics_draws
-    } else {
-        Vec::new()
-    })
+    receipt
+        .with_graphics(if graphics_uncovered {
+            graphics_draws
+        } else {
+            Vec::new()
+        })
+        .with_pictures(picture_views)
 }
 
 fn render_popup(

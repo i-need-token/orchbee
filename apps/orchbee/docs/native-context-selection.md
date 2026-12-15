@@ -201,9 +201,9 @@ alone and never reaches the Server: a floating Area another window creates start
 picture-in-picture, a restart shows the first Area, and the sidebar and navigator list each Workspace
 once, at its first Area. Selecting a Workspace there, or with the Workspace keys, shows it again on
 the Area of Tabs this window showed there last, while that Area still floats; one that stopped
-floating meanwhile leaves the first Area to show. A picture-in-picture attaches nothing, so its
-terminals keep their size and take no input. While a floating Area shows, the Tabs, Panel and focus
-this window reports are its own.
+floating meanwhile leaves the first Area to show. A picture-in-picture attaches at most a read-only
+viewer, for the last line it shows, so its terminals keep their size and take no input. While a
+floating Area shows, the Tabs, Panel and focus this window reports are its own.
 
 `Ctrl+b F` (Focus next Area) walks the current Workspace's first Area, then each floating Area,
 oldest first, and back, passing one it may not show; reaching a picture-in-picture shows it, so one

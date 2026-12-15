@@ -517,6 +517,14 @@ the projected panes in rotation. That fallback also carries the Worker-loss and 
 observations an ordinary poll makes. A record on the UI's own snapshot subscription wakes it the
 same way, so a change made outside this Client shows without waiting for a poll or the outer ceiling.
 
+A picture-in-picture's last line comes from a read-only view instead: a viewer of the terminal its
+box shows, attached on a lane of its own without control, so it never resizes the terminal or
+takes its input. The view polls when it attaches and after each hint for it, takes the frames
+waiting behind a record at most ten a second, and has no fallback poll: a lost hint leaves the line
+as it was until the terminal's next change. A connection that carries no hints attaches no view.
+At most four boxes of a window hold one, and the first frame that no longer draws a box ends its
+view, so a restore, a close, a Workspace switch or a window too small for boxes detaches it.
+
 Two cases keep the earlier timer. Before this connection has delivered its first hint, and while any
 pollable pane is still owed a full frame, whose hint can arrive before the projection that would
 recognize it, empty ordinary poll replies set a monotonic 8 ms earliest-next-poll deadline, which

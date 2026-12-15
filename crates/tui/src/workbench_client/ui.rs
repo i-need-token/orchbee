@@ -386,6 +386,8 @@ pub struct WorkbenchClientView<'a> {
     command_notice: Option<WorkbenchClientNotice>,
     notice_context: Option<&'a NoticeContext>,
     popup: Option<&'a crate::independent_popup::Driver>,
+    /// The read-only views behind the pictures-in-picture' last lines.
+    pictures: Option<&'a crate::read_only_view::ReadOnlyViews>,
     /// The version the Update control offers while it is Ready.
     update: Option<&'a str>,
     /// Whether the Session's terminals are served, or the Server is replacing a lost Worker or
@@ -1638,6 +1640,7 @@ impl<'a> WorkbenchClientView<'a> {
             command_notice: None,
             notice_context: None,
             popup: None,
+            pictures: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
@@ -1691,6 +1694,7 @@ impl<'a> WorkbenchClientView<'a> {
             command_notice: None,
             notice_context: None,
             popup: None,
+            pictures: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
@@ -1871,6 +1875,9 @@ pub struct WorkbenchClientUi {
     /// The copy motion and search driver whose answers settle into `copy_mode`.
     copy_query: crate::terminal_copy_query::driver::Driver,
     popup: crate::independent_popup::Driver,
+    /// The read-only views behind the pictures-in-picture' last lines, which follow what the last
+    /// frame drew.
+    pictures: crate::read_only_view::ReadOnlyViews,
     command_notice: super::command_notice::CommandNotice,
     /// The terminal this window types into, and whether typing stopped once it moved elsewhere.
     typing: typing_hold::TypingHold,
@@ -2088,6 +2095,9 @@ impl WorkbenchClientUi {
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
             popup: crate::independent_popup::Driver::default(),
+            pictures: crate::read_only_view::ReadOnlyViews::new(
+                crate::read_only_view::MAXIMUM_PICTURE_VIEWS,
+            ),
             command_notice: super::command_notice::CommandNotice::default(),
             typing: typing_hold::TypingHold::default(),
             image_pastes: super::image_pastes::ImagePastes::default(),
@@ -2197,6 +2207,7 @@ impl WorkbenchClientUi {
             command_notice,
             notice_context: self.command_notice.context(),
             popup: Some(&self.popup),
+            pictures: Some(&self.pictures),
             update: self.update_version.as_deref(),
             terminal_runtime: self.terminal_runtime_state,
             terminal_machines: &self.terminal_machines,
@@ -2431,6 +2442,7 @@ impl WorkbenchClientUi {
         self.links.request_stop();
         self.copy_query.request_stop();
         self.popup.request_stop();
+        self.pictures.request_stop();
         if let Some(clipboard) = &mut self.clipboard {
             clipboard.request_stop();
         }
@@ -2455,6 +2467,7 @@ impl WorkbenchClientUi {
             self.links.stop_before(deadline),
             self.copy_query.stop_before(deadline),
             self.popup.stop_before(deadline),
+            self.pictures.stop_before(deadline),
             self.clipboard
                 .as_mut()
                 .map_or(Ok(()), |clipboard| clipboard.stop_before(deadline)),
@@ -2646,6 +2659,7 @@ impl WorkbenchClientUi {
                 changed |= self.drive_action_menu();
                 changed |= self.links.tick();
                 changed |= self.popup.tick();
+                changed |= self.pictures.tick();
                 changed |= self.graphics.tick(self.state.as_ref());
                 changed |= self.reports.tick(
                     self.state
@@ -5783,6 +5797,7 @@ impl WorkbenchClientUi {
         self.copy_query.close();
         self.copy_mode.close();
         self.popup.shutdown();
+        self.pictures.close();
         self.duplication.interrupt(self.clock.now());
         self.workspace_close_read = None;
         self.clear_held_close_requests();

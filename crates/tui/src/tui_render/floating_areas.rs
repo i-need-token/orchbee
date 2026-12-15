@@ -1,8 +1,9 @@
 //! Floating windows as this window shows them: the strip of the one shown in place of the layout,
 //! led by its name and ended by `[_]` and `[x]`, and a picture-in-picture box for each other at the
 //! layout's bottom right. A box names the Tab a restore shows, how many contents the window holds
-//! when more than one, and its Agent's state or its file's path; a press restores it. Where the
-//! window is too small for boxes, the status line counts them instead.
+//! when more than one, its Agent's state or its file's path, and the last line its terminal shows;
+//! a press restores it. Where the window is too small for boxes, the status line counts them
+//! instead.
 
 use ratatui::{
     Frame,
@@ -15,6 +16,7 @@ use ratatui::{
 use super::{controls, modal, sidebar_text, tabs};
 use crate::client_view::ClientView;
 use crate::localization::Locale;
+use crate::read_only_view::{MAXIMUM_PICTURE_VIEWS, ReadOnlyTarget};
 use crate::terminal_text::{display_width, sanitize_terminal_text, truncate_display};
 use crate::tui_hit_map::{
     FloatingAreaControl, HitLayer, HitMapBuilder, HitTarget, InteractionSpec, InteractionTarget,
@@ -130,19 +132,23 @@ fn icon_control(
     }
 }
 
-/// One picture-in-picture box: where it stands, what it stands for and its second row.
+/// One picture-in-picture box: where it stands, what it stands for, its second row, and the
+/// terminal whose last line ends it.
 pub(super) struct Picture<'a> {
     pub(super) area: Rect,
     summary: &'a AreaSummary,
     detail: Option<Line<'static>>,
+    last_line: Option<&'a ReadOnlyTarget>,
 }
 
 /// Places a box for each picture-in-picture, stacked up from the bottom right of `layout` while
-/// they leave the upper half of it free; the rest count on the status line. Panes learn from the
-/// result, before they draw, which of their cells a box covers.
+/// they leave the upper half of it free; the rest count on the status line. While `views` can run,
+/// the first boxes whose Tab shows a terminal end with its last line, as many as may read one.
+/// Panes learn from the result, before they draw, which of their cells a box covers.
 pub(super) fn place_pictures<'a>(
     layout: Rect,
     pictures: &'a [AreaSummary],
+    views: bool,
     view: &ClientView,
     locale: Locale,
     theme: &Theme,
@@ -155,35 +161,46 @@ pub(super) fn place_pictures<'a>(
     // The last row stays free for the status line, which floats over it.
     let mut bottom = layout.bottom().saturating_sub(1);
     let ceiling = layout.y + layout.height / 2;
+    let mut held = 0;
     for summary in pictures {
         let detail = detail(summary, view, locale, theme);
-        let height = if detail.is_some() { 4 } else { 3 };
+        let last_line = summary
+            .terminal
+            .as_ref()
+            .filter(|_| views && held < MAXIMUM_PICTURE_VIEWS);
+        let height = 3 + u16::from(detail.is_some()) + u16::from(last_line.is_some());
         let Some(top) = bottom.checked_sub(height).filter(|top| *top >= ceiling) else {
             break;
         };
+        held += usize::from(last_line.is_some());
         placed.push(Picture {
             area: Rect::new(layout.right() - width - 1, top, width, height),
             summary,
             detail,
+            last_line,
         });
         bottom = top;
     }
     placed
 }
 
-/// Paints the boxes [`place_pictures`] placed. A box covers what lies beneath it, so a press there
+/// Paints the boxes [`place_pictures`] placed and returns the terminals whose last lines they show,
+/// which keep a read-only view while they do. A box covers what lies beneath it, so a press there
 /// restores its window alone.
 pub(super) fn render_pictures(
     frame: &mut Frame<'_>,
     pictures: Vec<Picture<'_>>,
+    last_line: impl Fn(&ReadOnlyTarget) -> Option<String>,
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
-) {
+) -> Vec<ReadOnlyTarget> {
+    let mut views = Vec::new();
     for Picture {
         area,
         summary: picture,
         detail,
+        last_line: shown,
     } in pictures
     {
         let surface = modal::overlay_surface(theme, ratatui::widgets::Padding::horizontal(1));
@@ -211,6 +228,7 @@ pub(super) fn render_pictures(
             Paragraph::new(Line::from(spans)),
             Rect::new(inner.x, inner.y, inner.width, 1),
         );
+        let mut row = inner.y + 1;
         if let Some(detail) = detail {
             frame.render_widget(
                 Paragraph::new(sidebar_text::fit(
@@ -218,8 +236,26 @@ pub(super) fn render_pictures(
                     inner_width,
                     theme.glyphs.ellipsis,
                 )),
-                Rect::new(inner.x, inner.y + 1, inner.width, 1),
+                Rect::new(inner.x, row, inner.width, 1),
             );
+            row += 1;
+        }
+        if let Some(target) = shown {
+            // Blank until the view's first frame arrives.
+            if let Some(line) = last_line(target) {
+                frame.render_widget(
+                    Paragraph::new(Line::styled(
+                        truncate_display(
+                            &sanitize_terminal_text(&line),
+                            inner_width,
+                            theme.glyphs.ellipsis,
+                        ),
+                        theme.style(Role::TextSecondary),
+                    )),
+                    Rect::new(inner.x, row, inner.width, 1),
+                );
+            }
+            views.push(target.clone());
         }
         let target = InteractionTarget::FloatingArea(FloatingAreaControl::Restore(
             picture.terminal_context_id.clone(),
@@ -242,6 +278,7 @@ pub(super) fn render_pictures(
         );
         hits.record(HitLayer::ChromeSurface, area, HitTarget::OverlaySurface);
     }
+    views
 }
 
 /// A box's second row: the state of the Agent in the Tab a restore shows, else the path of the

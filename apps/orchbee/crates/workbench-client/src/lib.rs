@@ -41,6 +41,7 @@ mod machine_ssh;
 mod machine_ssh_config;
 mod machine_store;
 mod notifications;
+mod read_only_view;
 mod release_update;
 mod runtime_records;
 mod runtime_text;

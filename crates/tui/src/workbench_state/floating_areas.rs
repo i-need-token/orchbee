@@ -7,6 +7,7 @@
 
 use super::WorkbenchClientState;
 use super::panel::PendingPanelCommit;
+use crate::read_only_view::target::ReadOnlyTarget;
 use crate::workbench_projection::{ClientContextLocation, ShownContent};
 use orchbee_workbench_protocol::{
     Snapshot, WorkbenchPanelId, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
@@ -26,6 +27,8 @@ pub(crate) struct AreaSummary {
     pub(crate) contents: usize,
     /// The path of the file that Tab's Panel shows, when it shows one.
     pub(crate) file: Option<String>,
+    /// The terminal that Tab's Panel shows, when it shows a running one.
+    pub(crate) terminal: Option<ReadOnlyTarget>,
 }
 
 /// The floating Area a Panel or content this window floated stands in, from the commit's revision.
@@ -249,18 +252,27 @@ impl WorkbenchClientState {
             .and_then(|remembered| tabs.iter().position(|tab| tab.tab_id() == remembered))
             .unwrap_or(0);
         let tab = tabs.get(index)?;
-        let file = tab
+        let shown = tab
             .panel(self.navigation_memory.panel_index(location, tab))
-            .and_then(
-                |panel| match self.navigation_memory.shown(location, panel)? {
-                    ShownContent::File(file) => Some(
-                        file.path()
-                            .map_or_else(|| file.label(), |path| path.as_str())
-                            .to_owned(),
-                    ),
-                    ShownContent::Terminal { .. } => None,
-                },
-            );
+            .and_then(|panel| self.navigation_memory.shown(location, panel));
+        let file = match shown {
+            Some(ShownContent::File(file)) => Some(
+                file.path()
+                    .map_or_else(|| file.label(), |path| path.as_str())
+                    .to_owned(),
+            ),
+            Some(ShownContent::Terminal { .. }) | None => None,
+        };
+        let terminal = match shown {
+            Some(ShownContent::Terminal { member, .. }) => {
+                member.binding().map(|binding| ReadOnlyTarget {
+                    session: self.cache.session_id().clone(),
+                    worker: binding.worker_id().clone(),
+                    terminal: binding.terminal_id().clone(),
+                })
+            }
+            Some(ShownContent::File(_)) | None => None,
+        };
         Some(AreaSummary {
             terminal_context_id: terminal_context_id.clone(),
             tab_id: tab.tab_id().clone(),
@@ -271,6 +283,7 @@ impl WorkbenchClientState {
                 .map(|panel| panel.contents().len())
                 .sum(),
             file,
+            terminal,
         })
     }
 

@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     agent_board::start::jobs::StartOrigin, independent_popup::PopupOrigin,
-    terminal_copy_query::driver::CopyQueryLaneOrigin,
+    read_only_view::ReadOnlyViewOrigin, terminal_copy_query::driver::CopyQueryLaneOrigin,
     terminal_link_activation::driver::LinkLaneOrigin, workbench_port::WorkbenchPort,
 };
 use orchbee_client_exchange::time::Instant;
@@ -27,6 +27,7 @@ pub trait LaneOrigin:
     + CopyQueryLaneOrigin
     + LinkLaneOrigin
     + PopupOrigin
+    + ReadOnlyViewOrigin
     + ClientControlOrigin
 {
     /// The owner of this Session's plugin overlays; none under a host without plugins.
