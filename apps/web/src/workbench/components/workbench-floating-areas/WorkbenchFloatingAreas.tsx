@@ -229,7 +229,10 @@ export function WorkbenchFloatingAreas({
 					key={id}
 					onClose={() => onClose(id)}
 					onMove={(to) => modes.moveCorner(id, to)}
-					onRestore={() => modes.set(id, 'window')}
+					onRestore={() => {
+						modes.set(id, 'window');
+						raise(id);
+					}}
 				/>,
 			]);
 			continue;
