@@ -333,6 +333,7 @@ impl PreparedMembershipInstall<'_> {
         self.state.prune_plugin_overlays(overlay_focus.as_ref());
         self.state.prune_zoomed_tabs();
         self.state.prune_navigation_memory();
+        self.state.observe_floating_windows();
         if let Some(completion) = self.prepared.setup_completion {
             self.state.complete_setup_refresh(*completion);
         }

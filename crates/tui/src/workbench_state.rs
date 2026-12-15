@@ -29,7 +29,7 @@ mod context_selection;
 pub(crate) mod control_takeover;
 mod field_window;
 mod floating_areas;
-pub(crate) use floating_areas::AreaSummary;
+pub(crate) use floating_areas::{AreaSummary, FloatingMode};
 // The notices this state reports are declared with their words.
 use crate::localization::{AgentStartRefusal, AgentStartStatus, WorkbenchClientNotice};
 pub(crate) use crate::terminal_text::line_editor;
@@ -1322,6 +1322,8 @@ pub struct WorkbenchClientState {
     settled_panel: Option<PendingPanelCommit>,
     /// The floating Area a Panel or content this window floated stands in, until it shows it.
     floated: Option<floating_areas::Floated>,
+    /// How this window shows each Workspace's floating windows, which a switch away keeps.
+    floating_windows: floating_areas::FloatingWindows,
     settled_rename: Option<tab_rename::PendingRenameCommit>,
     rename_recovery: Option<tab_rename::PendingRenameCommit>,
     rename_uncertain: Option<tab_rename::RenameOperation>,
@@ -1481,6 +1483,7 @@ impl WorkbenchClientState {
             panel_recovery: None,
             settled_panel: None,
             floated: None,
+            floating_windows: floating_areas::FloatingWindows::default(),
             settled_rename: None,
             rename_recovery: None,
             rename_uncertain: None,
@@ -3731,6 +3734,7 @@ impl WorkbenchClientState {
         self.prune_plugin_overlays(overlay_focus.as_ref());
         self.prune_zoomed_tabs();
         self.prune_navigation_memory();
+        self.observe_floating_windows();
         true
     }
 
