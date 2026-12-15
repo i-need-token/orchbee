@@ -320,7 +320,12 @@ export function useWorkbenchFileContents({
 		}
 		if (settled) pendingChanged();
 	});
-	const sync = useMemoizedFn(() => {
+	/**
+	 * Makes the overlay's tabs follow the Workspaces' file contents, and its active tab the file the
+	 * focused Panel shows, unless the keys are in the overlay's frame, whose own row then acts; with
+	 * `toPanel`, as the keys are given to that Panel's file, the file's tab acts wherever they are.
+	 */
+	const syncTabs = useMemoizedFn((toPanel: boolean) => {
 		settlePending();
 		const keys = synced.current;
 		// The Workspaces as the Session holds them now, which a publication changes before this window
@@ -358,9 +363,8 @@ export function useWorkbenchFileContents({
 			const store = registry.peek(workspace.id);
 			if (active === null || store === null) continue;
 			// The overlay's own row acts while the keys are in its frame.
-			if ((document.activeElement?.closest('[data-slot="file-overlay-frame"]') ?? null) !== null) {
-				continue;
-			}
+			const inFrame = document.activeElement?.closest('[data-slot="file-overlay-frame"]') ?? null;
+			if (!toPanel && inFrame !== null) continue;
 			if (store.state.getState().tabs.activeId !== active.id) {
 				store.dispatch({ id: active.id, type: 'tab-activated' });
 			}
@@ -374,6 +378,7 @@ export function useWorkbenchFileContents({
 			if (!listed.has(id)) lastFilePanels.current.delete(id);
 		}
 	});
+	const sync = useMemoizedFn(() => syncTabs(false));
 	React.useEffect(() => {
 		if (!areas) return undefined;
 		sync();
@@ -577,13 +582,13 @@ export function useWorkbenchFileContents({
 			if (!document.hasFocus() || hasWorkbenchExclusiveFocusSurface(document)) return undefined;
 			return (contentId) => {
 				if (focusedFileContentId() !== contentId) return;
-				// The content's tab is the active one before the ask, which the overlay's own row,
-				// closed, would otherwise let lapse.
-				sync();
+				// The content's tab acts before the ask, which the overlay's own row would otherwise
+				// take, closed or shrinking as Escape gives the keys back from its frame.
+				syncTabs(true);
 				focusFiles();
 			};
 		});
-	}, [areas, focusFiles, focusedFileContentId, runtime, sync]);
+	}, [areas, focusFiles, focusedFileContentId, runtime, syncTabs]);
 	/**
 	 * Shows a content in its Panel where this window shows that Panel's Area, a floating window as a
 	 * window, and makes that Area the one the keys act on, so the content's view takes the keys the

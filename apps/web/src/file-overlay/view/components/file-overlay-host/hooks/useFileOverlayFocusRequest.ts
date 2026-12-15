@@ -9,10 +9,17 @@ import type { FileOverlayHandle } from '../../../file-overlay-contract';
  * while the overlay is open, picture-in-picture while it is shrunk.
  */
 export interface FileOverlayFocusRequest {
-	/** Asks from inside the overlay, as restoring picture-in-picture gives the active tab the keys. */
+	/** Asks from inside the overlay, as an editor gives the file it created the keys. */
 	readonly ask: () => void;
+	/** Asks for the overlay's own row, as the Workbench's `focusRow` does. */
+	readonly askRow: () => void;
 	/** How many asks there have been; each renders the overlay again. */
 	readonly count: number;
+	/**
+	 * Whether the last ask is for the overlay's own row, which takes it whichever tab is active,
+	 * rather than for the view of the active tab, which a Panel may show.
+	 */
+	readonly row: boolean;
 	/** Takes the ask that waits: true once for each ask, then false until the next. */
 	readonly take: () => boolean;
 }
@@ -30,6 +37,7 @@ interface FileOverlayFocusRequests {
 	readonly focus: FileOverlayFocusRequest;
 }
 
+const NO_ASK = { count: 0, row: false };
 const NO_BREADCRUMBS_ASK = { count: 0, select: false };
 
 /**
@@ -43,43 +51,48 @@ export function useFileOverlayFocusRequest(
 	searchSeed: () => CodeEditorSearchSeed | null,
 	heldSearchSeed: () => CodeEditorSearchSeed | null,
 ): FileOverlayFocusRequests {
-	const [count, setCount] = useState(0);
-	const [asked, setAsked] = useState(NO_BREADCRUMBS_ASK);
+	const [asked, setAsked] = useState(NO_ASK);
+	const [breadcrumbsAsked, setBreadcrumbsAsked] = useState(NO_BREADCRUMBS_ASK);
 	const taken = useRef(0);
 	const breadcrumbsTaken = useRef(0);
-	const ask = useMemoizedFn(() => setCount((before) => before + 1));
+	const ask = useMemoizedFn(() => setAsked((before) => ({ count: before.count + 1, row: false })));
+	const askRow = useMemoizedFn(() =>
+		setAsked((before) => ({ count: before.count + 1, row: true })),
+	);
 	const focusBreadcrumbs = useMemoizedFn((select: boolean) =>
-		setAsked((before) => ({ count: before.count + 1, select })),
+		setBreadcrumbsAsked((before) => ({ count: before.count + 1, select })),
 	);
 	useImperativeHandle(
 		reference,
-		() => ({ focus: ask, focusBreadcrumbs, heldSearchSeed, searchSeed }),
-		[ask, focusBreadcrumbs, heldSearchSeed, searchSeed],
+		() => ({ focus: ask, focusBreadcrumbs, focusRow: askRow, heldSearchSeed, searchSeed }),
+		[ask, askRow, focusBreadcrumbs, heldSearchSeed, searchSeed],
 	);
 	// Each render's own take: the row's layout effects run before this component's, so a callback
 	// that this component's layout effect brings up to date would still hold the previous count.
 	const focus = useMemo(
 		() => ({
 			ask,
-			count,
+			askRow,
+			count: asked.count,
+			row: asked.row,
 			take: (): boolean => {
-				if (taken.current === count) return false;
-				taken.current = count;
+				if (taken.current === asked.count) return false;
+				taken.current = asked.count;
 				return true;
 			},
 		}),
-		[ask, count],
+		[ask, askRow, asked],
 	);
 	const breadcrumbs = useMemo(
 		() => ({
-			count: asked.count,
+			count: breadcrumbsAsked.count,
 			take: () => {
-				if (breadcrumbsTaken.current === asked.count) return null;
-				breadcrumbsTaken.current = asked.count;
-				return { select: asked.select };
+				if (breadcrumbsTaken.current === breadcrumbsAsked.count) return null;
+				breadcrumbsTaken.current = breadcrumbsAsked.count;
+				return { select: breadcrumbsAsked.select };
 			},
 		}),
-		[asked],
+		[breadcrumbsAsked],
 	);
 	return useMemo(() => ({ breadcrumbs, focus }), [breadcrumbs, focus]);
 }

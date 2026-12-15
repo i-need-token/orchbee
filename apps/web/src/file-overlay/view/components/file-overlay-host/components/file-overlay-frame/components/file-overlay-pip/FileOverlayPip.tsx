@@ -19,6 +19,7 @@ import {
 	type FileOverlayRegions,
 } from '../../../../../../../model';
 import {
+	useFileOverlayHostAskRow,
 	useFileOverlayHostCommands,
 	useFileOverlayHostDispatch,
 	useFileOverlayHostFocusRequest,
@@ -63,6 +64,7 @@ export function FileOverlayPip({
 	const intl = useOrchbeeIntl();
 	const dispatch = useFileOverlayHostDispatch();
 	const focusRequest = useFileOverlayHostFocusRequest();
+	const askRow = useFileOverlayHostAskRow();
 	const focusTerminal = useFileOverlayHostFocusTerminal();
 	const returnFocus = useMemoizedFn(() => focusTerminal());
 	const shieldReference = useRef<HTMLButtonElement>(null);
@@ -88,8 +90,9 @@ export function FileOverlayPip({
 	const restore = useMemoizedFn(() => {
 		if (gesture.moved()) return;
 		dispatch({ type: 'pip-restored' });
-		// The shield goes as the overlay shows, so the active tab takes the keys.
-		focusRequest.ask();
+		// The shield goes as the overlay shows, so the row's tab takes the keys, which then acts,
+		// whichever tab was the active one.
+		askRow();
 	});
 	const forwardWheel = useMemoizedFn((event: WheelEvent<HTMLButtonElement>) => {
 		const content = contentReference.current;

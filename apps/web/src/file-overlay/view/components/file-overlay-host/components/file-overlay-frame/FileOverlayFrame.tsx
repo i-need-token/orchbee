@@ -133,7 +133,7 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 						{row === null ? (
 							<FileTabContent />
 						) : (
-							<FileOverlayHostView active={row.acting}>
+							<FileOverlayHostView active={row.acting} row>
 								<FileTabContent shownTab={row.tabId ?? undefined} />
 							</FileOverlayHostView>
 						)}

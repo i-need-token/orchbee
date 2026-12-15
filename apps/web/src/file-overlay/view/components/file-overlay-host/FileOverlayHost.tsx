@@ -129,7 +129,9 @@ export function FileOverlayHost({
 					{/* The views this window alone holds still show in the overlay, as before Panels. While a
 					    Panel's tab is the active one, the asks for the keys wait for that Panel's view. */}
 					<FileOverlayHostRow store={rowStore}>
-						<FileOverlayHostView active={rowActs}>{layer}</FileOverlayHostView>
+						<FileOverlayHostView active={rowActs} row>
+							{layer}
+						</FileOverlayHostView>
 					</FileOverlayHostRow>
 					<FileOverlayPanelViews rowTabId={rowTabId} views={panelViews} />
 				</>

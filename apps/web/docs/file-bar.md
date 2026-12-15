@@ -322,9 +322,11 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
 - A Panel's view shows its file as it is whatever the overlay does: the overlay's picture in
   picture makes only the frame's own editors and images compact, and its undo, find and lists keep
   to the frame's.
-- The keyboard given back to the terminal area, as Escape in the File Bar or a closed menu gives it,
-  goes to the view of the file the focused Panel shows, as VS Code gives it back to the active
-  editor, and so does the region cycle's stop at an Area of Tabs. Where the content that held the
+- The keyboard given back to the terminal area, as Escape in the File Bar or the overlay or a closed
+  menu gives it, goes to the view of the file the focused Panel shows, as VS Code gives it back to
+  the active editor, and so does the region cycle's stop at an Area of Tabs. The overlay's own stop
+  gives the keys to its row, open or as picture in picture, even while the active tab is a Panel's,
+  and restoring picture in picture gives them to the row's tab. Where the content that held the
   keys closes, the content its Panel shows next takes them, a file's view included, as a terminal
   takes them by itself, and where the Panel closes, the Panel that takes the focus does; a view in a
   floating window takes them so only while its window holds the keys, as its terminals do.
