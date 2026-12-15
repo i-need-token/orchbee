@@ -158,7 +158,7 @@ mod host_capacity_native;
 #[cfg(target_os = "macos")]
 #[allow(
     unsafe_code,
-    reason = "reviewed libproc reads of a process's start time, program and children are isolated here"
+    reason = "reviewed libproc reads of a process's start time, program, children and open files are isolated here"
 )]
 mod process_identity_native;
 #[cfg(target_os = "linux")]
@@ -188,7 +188,7 @@ mod process_observation;
 pub use process_observation::HostPresence;
 pub use process_observation::running_program;
 #[cfg(unix)]
-pub use process_observation::{process_ended, program_file, running_children};
+pub use process_observation::{open_files_in, process_ended, program_file, running_children};
 mod process_registration;
 mod recovery_blocker;
 pub use recovery_blocker::{BlockerRole, RecoveryBlocker};

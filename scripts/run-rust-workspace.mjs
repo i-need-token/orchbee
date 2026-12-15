@@ -75,7 +75,7 @@ const unsafeBoundaries = Object.freeze([
 		system: 'crates/local-runtime/src/process_identity_native.rs',
 		systemTests: 'crates/local-runtime/src/process_identity_native/tests.rs',
 		reason:
-			"reviewed libproc reads of a process's start time, program and children are isolated here",
+			"reviewed libproc reads of a process's start time, program, children and open files are isolated here",
 	},
 	{
 		name: 'orchbee-files',

@@ -1,6 +1,6 @@
 //! The Linux reads of a process's start, program file and children through `/proc`, which a
-//! registration names a process by, as `process_identity_native` reads them on macOS. Each is a file
-//! read, so none needs unsafe code.
+//! registration names a process by, and of the files it holds open, as `process_identity_native`
+//! reads them on macOS. Each is a file read, so none needs unsafe code.
 use std::{
     ffi::OsString,
     fs, io,
@@ -84,6 +84,77 @@ pub(crate) fn children(parent: u32) -> io::Result<Vec<u32>> {
         }
     }
     Ok(children)
+}
+
+/// Whether the live process `pid` is the one a Terminal Host sample names with the creation time
+/// `created`, in 100 ns units since 1601 UTC. The Host derives that time from the start in clock
+/// ticks since boot read here and its own reading of the boot time on the wall clock, which keeps
+/// within a few milliseconds of this one's, so the two agree within
+/// [`SAMPLED_TOLERANCE_NANOSECONDS`]; a later process that reuses the ID starts ticks later.
+pub(crate) fn sampled(pid: u32, created: u64) -> bool {
+    let Ok(stat) = fs::read(format!("/proc/{pid}/stat")) else {
+        return false;
+    };
+    let (Ok(fields), Some(boot), Some(per_second)) =
+        (Fields::parse(&stat), boot_nanoseconds(), ticks_per_second())
+    else {
+        return false;
+    };
+    let start = boot + i128::from(fields.start_ticks) * 1_000_000_000 / per_second;
+    let sampled = (i128::from(created) - i128::from(UNIX_EPOCH_FILETIME)) * 100;
+    !fields.ended && (start - sampled).abs() <= SAMPLED_TOLERANCE_NANOSECONDS
+}
+
+/// The paths of the files the process `pid` holds open: the targets of the links in
+/// `/proc/<pid>/fd`, which another account's process withholds. A descriptor closed while the list
+/// is read is left out, and one that names no file, such as a pipe or a socket, reads as the
+/// kernel's `type:[inode]` text, which is no absolute path. A process with more than
+/// [`MAXIMUM_OPEN_FILES`] descriptors is refused.
+pub(crate) fn open_files(pid: u32) -> io::Result<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+    for (index, entry) in fs::read_dir(format!("/proc/{pid}/fd"))?.enumerate() {
+        if index >= MAXIMUM_OPEN_FILES {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        if let Ok(target) = fs::read_link(entry?.path()) {
+            paths.push(target);
+        }
+    }
+    Ok(paths)
+}
+
+/// The most descriptors one open-file read looks at.
+const MAXIMUM_OPEN_FILES: usize = 4096;
+/// How far apart this module's reading of a process's start and a Terminal Host sample's creation
+/// time for it may be: more than the Host's boot time reading may lag this one's, and less than a
+/// clock tick.
+const SAMPLED_TOLERANCE_NANOSECONDS: i128 = 5_000_000;
+/// The Windows FILETIME of the Unix epoch, which a Host sample's creation time counts from.
+const UNIX_EPOCH_FILETIME: u64 = 116_444_736_000_000_000;
+
+/// This boot's time on the wall clock, in nanoseconds since the epoch, as a Terminal Host reads it:
+/// the real-time clock less the boot clock, the closest of three readings.
+fn boot_nanoseconds() -> Option<i128> {
+    use nix::time::{ClockId, clock_gettime};
+    let nanoseconds = |time: nix::sys::time::TimeSpec| {
+        i128::from(time.tv_sec()) * 1_000_000_000 + i128::from(time.tv_nsec())
+    };
+    (0..3)
+        .filter_map(|_| {
+            let real = clock_gettime(ClockId::CLOCK_REALTIME).ok()?;
+            let boot = clock_gettime(ClockId::CLOCK_BOOTTIME).ok()?;
+            Some(nanoseconds(real) - nanoseconds(boot))
+        })
+        .max()
+}
+
+/// The clock ticks per second that `/proc/<pid>/stat` counts a start in.
+fn ticks_per_second() -> Option<i128> {
+    nix::unistd::sysconf(nix::unistd::SysconfVar::CLK_TCK)
+        .ok()
+        .flatten()
+        .filter(|ticks| *ticks > 0)
+        .map(i128::from)
 }
 
 /// The fields of one `/proc/<pid>/stat` this module reads.

@@ -694,7 +694,7 @@ const localRuntimeBoundaries = {
 			module: 'process_identity_native',
 			cfg: 'target_os = "macos"',
 			reason:
-				"reviewed libproc reads of a process's start time, program and children are isolated here",
+				"reviewed libproc reads of a process's start time, program, children and open files are isolated here",
 		},
 	],
 };

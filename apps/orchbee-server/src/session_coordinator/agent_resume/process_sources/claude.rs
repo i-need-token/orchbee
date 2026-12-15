@@ -1,16 +1,16 @@
 //! Reads Claude Code's own run table: the `sessions/<pid>.json` entry each running Claude Code
 //! process keeps in its configuration directory, naming the conversation that process holds. An
 //! entry counts only for the exact process it is read for, the run or one of its descendants: its
-//! `pid` is that process id and its
-//! `procStart` is the creation time the Host sampled, written as the same decimal 100 ns count
-//! since 1601, so an entry a dead process left behind never names a later process that reuses its
-//! id. An entry also counts only while the conversation it names has a transcript: Claude Code
-//! writes none before the first message, and resuming such a session fails. The directory is
-//! `.claude` in the Server's home: process samples carry no environment, so a `CLAUDE_CONFIG_DIR`
-//! set for Claude Code alone is not seen and its entries are not found. Every read is bounded and
-//! every parse strict; a missing, unreadable, oversized, malformed, foreign or mismatched entry is
-//! no entry, never an error. Beyond the entry and whether that transcript exists it reads nothing,
-//! and it decides no capture.
+//! `pid` is that process id, and it was written by that process ([`Start`]), so an entry a dead
+//! process left behind never names a later process that reuses its id. On Windows its `procStart`
+//! is the creation time the Host sampled, written as the same decimal 100 ns count since 1601;
+//! elsewhere its `startedAt` is that creation time or later. An entry also counts only while the
+//! conversation it names has a transcript: Claude Code writes none before the first message, and
+//! resuming such a session fails. The directory is `.claude` in the Server's home: process samples
+//! carry no environment, so a `CLAUDE_CONFIG_DIR` set for Claude Code alone is not seen and its
+//! entries are not found. Every read is bounded and every parse strict; a missing, unreadable,
+//! oversized, malformed, foreign or mismatched entry is no entry, never an error. Beyond the entry
+//! and whether that transcript exists it reads nothing, and it decides no capture.
 
 use super::super::RunAnchor;
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
@@ -31,22 +31,33 @@ const MAXIMUM_ENTRY_BYTES: u64 = 64 * 1024;
 /// suffix, so such a folder is found by its cut.
 const MAXIMUM_FOLDER_NAME: usize = 200;
 
-/// Whether this platform's Claude Code writes `procStart` in the unit its Host samples. Only the
-/// native Windows build does; its POSIX build writes `ps -o lstart` text, which never equals a
-/// sampled creation time, so its entries are never read. A policy constant rather than a `cfg`,
-/// so every branch compiles everywhere.
-const SAMPLED_START: bool = cfg!(windows);
+/// How an entry shows that the process it is read for wrote it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Start {
+    /// Its `procStart` is the creation time the Host sampled, digit for digit: the native Windows
+    /// build writes the same decimal 100 ns count since 1601.
+    Sampled,
+    /// Its `startedAt`, the Unix milliseconds at which the process wrote it, is the process's
+    /// creation time or later: the POSIX build writes `procStart` as `ps -o lstart` text, which
+    /// never equals a sampled creation time.
+    Written,
+}
+
+/// This platform's [`Start`]. A policy constant rather than a `cfg`, so every branch compiles
+/// everywhere.
+const START: Start = if cfg!(windows) {
+    Start::Sampled
+} else {
+    Start::Written
+};
 
 /// The session the first of `processes` with an entry names, if any. Call it with no lock held:
 /// it reads one small file per process.
 pub(super) fn read(processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
-    match root() {
-        Some(root) if SAMPLED_START => read_in(&root, processes)
-            .into_iter()
-            .next()
-            .map(|(_, session)| session),
-        _ => None,
-    }
+    read_in(&root()?, processes, START)
+        .into_iter()
+        .next()
+        .map(|(_, session)| session)
 }
 
 /// Claude Code's default configuration directory, `~/.claude`, whose `sessions` folder is its run
@@ -55,12 +66,16 @@ fn root() -> Option<PathBuf> {
     std::env::home_dir().map(|home| home.join(".claude"))
 }
 
-fn read_in(root: &Path, anchors: &[RunAnchor]) -> Vec<(RunAnchor, RetainedAgentSession)> {
+fn read_in(
+    root: &Path,
+    anchors: &[RunAnchor],
+    start: Start,
+) -> Vec<(RunAnchor, RetainedAgentSession)> {
     let (sessions, projects) = (root.join("sessions"), root.join("projects"));
     anchors
         .iter()
         .filter_map(|&anchor| {
-            let (session, directory) = entry(&sessions, anchor)?;
+            let (session, directory) = entry(&sessions, anchor, start)?;
             has_transcript(&projects, &directory, &session).then_some((anchor, session))
         })
         .collect()
@@ -91,7 +106,11 @@ fn has_transcript(projects: &Path, directory: &str, session: &RetainedAgentSessi
         })
 }
 
-fn entry(directory: &Path, anchor: RunAnchor) -> Option<(RetainedAgentSession, String)> {
+fn entry(
+    directory: &Path,
+    anchor: RunAnchor,
+    start: Start,
+) -> Option<(RetainedAgentSession, String)> {
     let file = File::open(directory.join(format!("{}.json", anchor.pid))).ok()?;
     let metadata = file.metadata().ok()?;
     if !metadata.is_file() || metadata.len() > MAXIMUM_ENTRY_BYTES {
@@ -104,30 +123,46 @@ fn entry(directory: &Path, anchor: RunAnchor) -> Option<(RetainedAgentSession, S
     if u64::try_from(bytes.len()).ok()? > MAXIMUM_ENTRY_BYTES {
         return None;
     }
-    parse(&bytes, anchor)
+    parse(&bytes, anchor, start)
 }
 
-/// The fields an entry must carry; Claude Code writes others beside them, which are ignored.
-/// A repeated field is rejected.
+/// The fields an entry must carry, and the two starts of which [`Start`] reads one; Claude Code
+/// writes others beside them, which are ignored. A repeated field is rejected.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Entry {
     pid: u64,
     session_id: String,
     cwd: String,
-    proc_start: String,
+    proc_start: Option<serde_json::Value>,
+    started_at: Option<serde_json::Value>,
 }
 
 /// The session `bytes` names, with its directory, when they are one JSON object, as Claude Code
-/// writes it, whose `pid` and `procStart` are `anchor`'s process id and creation time digit for
-/// digit and whose `sessionId` is a valid Claude Code id.
-fn parse(bytes: &[u8], anchor: RunAnchor) -> Option<(RetainedAgentSession, String)> {
+/// writes it, whose `pid` is `anchor`'s process id, whose start shows as `start` reads it that this
+/// process wrote it, and whose `sessionId` is a valid Claude Code id.
+fn parse(bytes: &[u8], anchor: RunAnchor, start: Start) -> Option<(RetainedAgentSession, String)> {
     // Serde would also read these fields from a JSON array.
     if bytes.first() != Some(&b'{') {
         return None;
     }
     let entry: Entry = serde_json::from_slice(bytes).ok()?;
-    if entry.pid != u64::from(anchor.pid) || entry.proc_start != anchor.created.to_string() {
+    let written_by_it = match start {
+        Start::Sampled => {
+            entry
+                .proc_start
+                .as_ref()
+                .and_then(serde_json::Value::as_str)
+                == Some(anchor.created.to_string().as_str())
+        }
+        Start::Written => entry
+            .started_at
+            .as_ref()
+            .and_then(serde_json::Value::as_u64)
+            .zip(super::unix_milliseconds(anchor.created))
+            .is_some_and(|(written, created)| written >= created),
+    };
+    if entry.pid != u64::from(anchor.pid) || !written_by_it {
         return None;
     }
     RetainedAgentSession::new(AgentResumeProvider::ClaudeCode, &entry.session_id)

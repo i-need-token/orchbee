@@ -41,6 +41,10 @@ wildcard_imports = "deny"
 exacl = { version = "0.13.0", default-features = false }
 nix = { workspace = true, features = ["mount"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The clock tick rate and the boot time a Host sample's creation times count from.
+nix = { workspace = true, features = ["feature", "time"] }
+
 [target.'cfg(windows)'.dependencies]
 process-wrap.workspace = true
 windows.workspace = true

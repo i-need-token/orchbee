@@ -1,8 +1,12 @@
 //! Boundary evidence for the reviewed libproc adapter: a child's start time falls within its spawn
-//! and stays put, an ended child reads as gone before and after it is reaped, and another account's
-//! process reads as denied while its program stays readable.
-use super::{Started, program_file_name, program_path, started};
+//! and stays put, an ended child reads as gone before and after it is reaped, another account's
+//! process reads as denied while its program stays readable, and a child's open files name the file
+//! it holds by its real path.
+use super::{
+    Started, UNIX_EPOCH_FILETIME, open_files, program_file_name, program_path, sampled, started,
+};
 use std::{
+    fs,
     path::Path,
     process::Command,
     thread,
@@ -45,4 +49,37 @@ fn another_accounts_process_is_denied_but_names_its_program() {
     // Process 1 is root's launchd; these tests never run as root.
     assert_eq!(started(1).unwrap(), Started::Denied);
     assert_eq!(program_path(1).as_deref(), Some(Path::new("/sbin/launchd")));
+}
+
+#[test]
+fn a_childs_open_files_name_the_file_it_holds_while_its_sample_matches() {
+    let file = std::env::temp_dir().join(format!(
+        "orchbee-open-files-{}-{}.lock",
+        std::process::id(),
+        now()
+    ));
+    fs::write(&file, "").unwrap();
+    let mut child = Command::new("/usr/bin/tail")
+        .arg("-f")
+        .arg(&file)
+        .spawn()
+        .unwrap();
+    let Started::At(start) = started(child.id()).unwrap() else {
+        panic!("the child runs");
+    };
+    let created = start * 10 + UNIX_EPOCH_FILETIME;
+    assert!(sampled(child.id(), created));
+    assert!(!sampled(child.id(), created + 10));
+    // The kernel names the file by its real path; the temporary directory is a link on macOS.
+    let real = fs::canonicalize(&file).unwrap();
+    let until = Instant::now() + Duration::from_secs(5);
+    while !open_files(child.id()).unwrap().contains(&real) {
+        assert!(Instant::now() < until, "the child never held the file open");
+        thread::sleep(Duration::from_millis(10));
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(!sampled(child.id(), created));
+    assert!(open_files(child.id()).is_err());
+    fs::remove_file(&file).unwrap();
 }
