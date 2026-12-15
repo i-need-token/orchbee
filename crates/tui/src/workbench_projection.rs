@@ -1706,8 +1706,9 @@ fn member_tuples(tab: &ClientTab) -> impl Iterator<Item = MemberTuple<'_>> {
 /// unreplaced Panels retain the original complete tuple. The owning Tab field may differ
 /// — exactly the authorized same-context relocation delta, expressed per member identity
 /// rather than per Tab roster. A Tab whose identity survives must still own at least one of
-/// its own original members inside that same Tab: genuinely removed members and entirely
-/// fresh identities need no comparison. This surviving-Tab floor is a conservative consumer
+/// its own original members inside that same Tab, a terminal or a file, as a Tab whose
+/// terminals moved away keeps its files: genuinely removed members and entirely fresh
+/// identities need no comparison. This surviving-Tab floor is a conservative consumer
 /// boundary, not a complete characterization of every reachable producer history — a folded
 /// history that relocates all of a Tab's members elsewhere (for example a two-Tab full member
 /// exchange, which legal command steps can produce) is still rejected as divergence.
@@ -1808,7 +1809,24 @@ fn retained_member_tuples(
                 retains_member = retains_member || hit.0 == member.0;
             }
         }
-        retains_member || candidate.iter().all(|entry| entry.tab_id != tab.tab_id)
+        let surviving = candidate.iter().find(|entry| entry.tab_id == tab.tab_id);
+        retains_member
+            || surviving.is_none_or(|next| {
+                tab_files(tab).any(|file| tab_files(next).any(|kept| kept == file))
+            })
+    })
+}
+
+/// The identities of the files `tab` holds.
+fn tab_files(
+    tab: &ClientTab,
+) -> impl Iterator<Item = &orchbee_workbench_protocol::WorkbenchContentId> {
+    tab.panels.iter().flat_map(|panel| {
+        panel
+            .contents()
+            .iter()
+            .filter_map(ClientContent::file)
+            .map(ClientFile::content_id)
     })
 }
 
