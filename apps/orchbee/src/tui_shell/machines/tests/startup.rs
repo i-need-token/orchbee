@@ -248,6 +248,39 @@ fn machine_workspace_candidate_starts_exact_context_including_empty_without_open
     Ok(())
 }
 #[test]
+fn a_surface_that_replaces_another_keeps_the_host_appearance_the_terminal_settled() -> io::Result<()>
+{
+    use orchbee_workbench_client::test_support::client_view::ClientViewTestAccess;
+    use orchbee_workbench_client::test_support::terminal_host_appearance::HostAppearance;
+    let snapshot = snapshot(false);
+    let target = target(&snapshot);
+    let server = peer(snapshot)?;
+    let (mut manager, mut view, mut surface) = setup();
+    // The host terminal answers the appearance probe after the TUI started.
+    view.configure_host_appearance(HostAppearance::Light);
+    view.machines.show();
+    manager.selection_scope = view.machines.selection_scope();
+    manager.attempt = Some(attempt(&server, Some(target)));
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !manager
+        .tick(
+            &mut surface,
+            &mut view,
+            dimensions(),
+            Instant::now(),
+            &mut |_| {},
+        )
+        .switched
+    {
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(view.host_appearance(), HostAppearance::Light);
+    drop(manager);
+    drop(surface);
+    server.finish()
+}
+#[test]
 fn machine_workspace_missing_session_or_membership_refuses_without_fallback() -> io::Result<()> {
     for changed_session in [true, false] {
         let snapshot = snapshot(false);
