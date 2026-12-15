@@ -41,6 +41,8 @@ pub struct DrawReceipt {
     copy_crop: Option<crate::terminal_copy_mode::CopyCrop>,
     /// The input caret the frame keeps hidden: its program hides the cursor, or a chip covers it.
     hidden_caret: Option<ratatui::layout::Position>,
+    /// The terminals whose last lines the frame's pictures-in-picture showed.
+    pictures: Vec<crate::read_only_view::ReadOnlyTarget>,
 }
 
 impl DrawReceipt {
@@ -93,6 +95,13 @@ impl DrawReceipt {
         self.hidden_caret = caret;
         self
     }
+    pub(crate) fn with_pictures(
+        mut self,
+        pictures: Vec<crate::read_only_view::ReadOnlyTarget>,
+    ) -> Self {
+        self.pictures = pictures;
+        self
+    }
     /// Where the host's hidden cursor rests after the frame, for the host's input method.
     pub(crate) fn hidden_caret(&self) -> Option<ratatui::layout::Position> {
         self.hidden_caret
@@ -136,6 +145,7 @@ impl DrawReceipt {
             graphics: Vec::new(),
             copy_crop: None,
             hidden_caret: None,
+            pictures: Vec::new(),
         }
     }
     pub(crate) const fn with_rename(
@@ -931,6 +941,11 @@ impl WorkbenchClientUi {
         self.after_settings_draw(receipt.settings);
         self.attention.after_draw();
         self.after_graphics_draw(receipt.graphics);
+        if self.retirement_failure.is_none() {
+            self.pictures.want(&receipt.pictures);
+        } else {
+            self.pictures.close();
+        }
         if let Some(crop) = receipt.copy_crop {
             self.copy_mode.record_crop(crop);
         }

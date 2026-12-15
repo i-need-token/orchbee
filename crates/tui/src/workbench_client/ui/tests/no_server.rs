@@ -4,6 +4,7 @@
 
 use crate::agent_board::start::jobs::{RunRequest, StartOrigin, StartRun};
 use crate::independent_popup::{PopupLaunch, PopupOrigin, PopupRun};
+use crate::read_only_view::{ReadOnlyLaunch, ReadOnlyRun, ReadOnlyViewOrigin};
 use crate::terminal_copy_query::Outcome;
 use crate::terminal_copy_query::driver::{CopyQueryLane, CopyQueryLaneOrigin, Job, Refusal};
 use crate::terminal_link_activation::driver::{LinkLane, LinkLaneOrigin};
@@ -162,6 +163,12 @@ impl StartOrigin for NoServer {
 
 impl PopupOrigin for NoServer {
     fn popup_run(&self, _launch: PopupLaunch) -> io::Result<Box<dyn PopupRun>> {
+        not_connected()
+    }
+}
+
+impl ReadOnlyViewOrigin for NoServer {
+    fn read_only_run(&self, _launch: ReadOnlyLaunch) -> io::Result<Box<dyn ReadOnlyRun>> {
         not_connected()
     }
 }

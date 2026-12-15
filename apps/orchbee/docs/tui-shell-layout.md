@@ -438,7 +438,9 @@ controls out; the global menu still reaches both. At Full, each other floating A
 is a picture-in-picture box at the layout's bottom right, 32 cells wide, stacked upward above the
 last row while the upper half stays clear. Its first row names the Tab a restore shows, followed by
 `· {count} items` (`等 {count} 项`) while it holds several contents; the name gives way first. A
-second row follows with the state of the Agent in that Tab, else the path of the file it shows. A
+second row follows with the state of the Agent in that Tab, else the path of the file it shows.
+While the Tab shows a terminal, a last row in `text-secondary` holds the terminal's bottom-most row
+with text, trimmed, in the first four such boxes; it stays blank until the terminal's first frame. A
 press restores it; its tooltip says `Restore {name}` (`还原 {name}`). A box takes the pointer input
 and hides the caret of the panes beneath it, and while any box shows, panes place no host images,
 as under an overlay. Below Full, and for boxes that do not fit, the status line counts

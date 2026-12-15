@@ -49,6 +49,7 @@ pub mod machines;
 pub mod native_settings;
 pub mod notifications;
 pub mod pane_canvas;
+pub mod read_only_view;
 pub mod remembered_answers;
 pub mod search_match;
 pub mod session_capabilities;

@@ -6,6 +6,7 @@
 
 use super::{WorkbenchClientUi, WorkbenchClientView};
 use crate::client_view::ClientActionDisposition;
+use crate::read_only_view::ReadOnlyTarget;
 use crate::tui_hit_map::FloatingAreaControl;
 use crate::workbench_state::{AreaRequest, AreaSummary, FloatingMode, WorkbenchClientState};
 use orchbee_workbench_protocol::WorkbenchTerminalContextId;
@@ -33,6 +34,18 @@ impl WorkbenchClientView<'_> {
         self.state
             .as_ref()
             .map_or_else(Vec::new, |state| state.pictures_in_picture())
+    }
+
+    /// Whether a picture-in-picture can read the last line of its terminal.
+    pub(crate) fn picture_views_available(&self) -> bool {
+        self.pictures
+            .is_some_and(crate::read_only_view::ReadOnlyViews::available)
+    }
+
+    /// The last line the terminal `target` shows, once a picture-in-picture's view of it holds a
+    /// frame.
+    pub(crate) fn picture_last_line(&self, target: &ReadOnlyTarget) -> Option<String> {
+        self.pictures?.last_line(target)
     }
 }
 

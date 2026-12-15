@@ -20,6 +20,9 @@ use crate::local_client::{
     multiplex::{self, Subscription},
     subscription::{ChangeSubscription, Request},
 };
+use crate::read_only_view::{
+    ReadOnlyLaunch, ReadOnlyRun, ReadOnlyViewOrigin, lane as read_only_lane,
+};
 use crate::terminal_copy_query::{
     driver::{CopyQueryLane, CopyQueryLaneOrigin},
     lane as copy_query_lane,
@@ -125,6 +128,16 @@ impl StartOrigin for NativeLaneOrigin {
 impl PopupOrigin for NativeLaneOrigin {
     fn popup_run(&self, launch: PopupLaunch) -> io::Result<Box<dyn PopupRun>> {
         Ok(Box::new(popup_lane::Run::spawn(
+            self.origin.clone(),
+            self.clock.clone(),
+            launch,
+        )?))
+    }
+}
+
+impl ReadOnlyViewOrigin for NativeLaneOrigin {
+    fn read_only_run(&self, launch: ReadOnlyLaunch) -> io::Result<Box<dyn ReadOnlyRun>> {
+        Ok(Box::new(read_only_lane::Run::spawn(
             self.origin.clone(),
             self.clock.clone(),
             launch,
