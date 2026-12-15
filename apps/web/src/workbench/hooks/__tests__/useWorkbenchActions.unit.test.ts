@@ -330,13 +330,15 @@ describe('useWorkbenchActions', () => {
 						// Only a floating window's close names the Tabs this closes.
 						actionId !== WORKBENCH_ACTION_IDS.closeTabSet &&
 						// Only an authority that serves the Area commands closes or moves one content of a
-						// Panel, adds a terminal content, floats a Panel, or docks or merges a floating window.
+						// Panel, adds a terminal content, floats a Panel or moves it to a new Tab, or docks or
+						// merges a floating window.
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTarget &&
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTargetConfirmed &&
 						actionId !== WORKBENCH_ACTION_IDS.moveContent &&
 						actionId !== WORKBENCH_ACTION_IDS.moveActiveContent &&
 						actionId !== WORKBENCH_ACTION_IDS.createContentTerminal &&
 						actionId !== WORKBENCH_ACTION_IDS.floatPanel &&
+						actionId !== WORKBENCH_ACTION_IDS.movePanelToNewTab &&
 						actionId !== WORKBENCH_ACTION_IDS.dockFloatingArea &&
 						actionId !== WORKBENCH_ACTION_IDS.mergeFloatingArea &&
 						// Only an authority whose Server answers Agent confirmations offers this.
