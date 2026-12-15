@@ -128,6 +128,12 @@ required for complete user acceptance. Generic semantic events remain a separate
 
 Identities are allocated as zero for a Panel, four for a split, two for a new Tab, and a floating Area's identities plus one for its Panel. A Panel the move leaves empty closes, collapsing its parent split, then an emptied Tab, then an emptied floating Area as the candidate settles; a move to another Workspace that leaves no Tab in any Area of Tabs of the source's removes that Workspace as a relocation does. After the refusals, an open Close or a terminal still settling over the source Panel, an aggregate Close of its Tab, or an open Close or settling terminal over the destination Panel, an aggregate Close or settling terminal in the destination Tab, or a Workspace Close over the destination context, answers `terminal-busy`. `content-moved` names the Panel the content now sits in.
 
+## File contents
+
+`content.file.open` opens a file content of a Workspace in one commit. The Workspace must exist, else `workspace-unavailable`. A file content of that Workspace on the same machine with equal editor text is the same view: the first one in the order of the Workspace's Areas, Tabs, Panels and contents is named in `file-content-opened` with `existing: true`, at the current revision, and nothing opens, whatever the destination. Otherwise a `panel` destination resolves its Terminal Context (`terminal-context-unavailable`), which must be an Area of Tabs of that Workspace (`area-unavailable`), its Tab and Panel, and an `index` within the Panel's contents (`content-unavailable`); a full Panel is `resource-limit`. The file content takes one identity and joins the Panel at `index`, else at its end. A `float` destination opens a new floating Area of the Workspace, as a floated Panel's, holding one Tab with one Panel, and takes that Area's identities plus two. After the refusals, an open Close that would remove the destination Panel, its Tab or its Workspace answers `terminal-busy`.
+
+`content.file.update` changes the `label`, `path` and `editor` text it names on the file content `contentId`, wherever it sits. A terminal content or an identity no content holds is `content-unavailable`, and an update that leaves the file content as it stands is `unchanged`. Neither command reads or touches a file: the File Bar's editors own what the text means.
+
 ## Accepted Workspace ordering model
 
 Users reorder a Session-wide Workspace list without moving Projects, directories, terminal contexts,

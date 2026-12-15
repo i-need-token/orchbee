@@ -62,18 +62,6 @@ fn withheld_agent_integration_enable(request: &WorkbenchRequest) -> bool {
     )
 }
 
-/// Area commands, and the Area forms of older commands, are answered as unavailable until the
-/// Server serves `workbench-areas`; a Client sends none of them before the Server lists it.
-fn withheld_area_command(request: &WorkbenchRequest) -> bool {
-    let WorkbenchRequest::Command(command) = request else {
-        return false;
-    };
-    matches!(
-        &command.action,
-        WorkbenchAction::FileContentOpen { .. } | WorkbenchAction::FileContentUpdate { .. }
-    )
-}
-
 pub(crate) struct WorkbenchService {
     changes: orchbee_server::SessionChangeSource,
     agent_views: std::sync::Mutex<agent_view::Registry>,
@@ -284,7 +272,7 @@ impl WorkbenchService {
         if !permitted {
             return WorkbenchExecution::Response(unavailable_or_denied(request, true));
         }
-        if withheld_agent_integration_enable(&request) || withheld_area_command(&request) {
+        if withheld_agent_integration_enable(&request) {
             return WorkbenchExecution::Response(unavailable_or_denied(request, false));
         }
         match &request {
