@@ -295,7 +295,10 @@ impl Manager {
         self.reattach_spent = true;
         self.queued = Some(Queued {
             destination: Destination::Rejoin {
-                context: active_context(surface).map(ClientStartupTarget::Context),
+                context: surface
+                    .view()
+                    .and_then(|native| native.rejoin_context_target())
+                    .map(ClientStartupTarget::Context),
                 start: false,
             },
             deadline: now + REJOIN,

@@ -37,4 +37,16 @@ impl WorkbenchClientView<'_> {
             location,
         })
     }
+
+    /// The context a reconnect to the same Session shows again: the one the view shows now, at
+    /// the floating Area it shows there in place of the layout.
+    #[must_use]
+    pub fn rejoin_context_target(&self) -> Option<ClientContextTarget> {
+        let mut target = self.active_context_target()?;
+        let state = self.state.as_ref()?;
+        if state.shows_floating_area() && state.docked_location() == &target.location {
+            state.location().clone_into(&mut target.location);
+        }
+        Some(target)
+    }
 }

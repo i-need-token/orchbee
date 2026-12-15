@@ -30,6 +30,10 @@ pub struct Startup {
     pub saved: Option<Position>,
 }
 
+/// Where a Client starts at `position`: its location while the Session holds it, a Workspace's
+/// first Area or, for a reconnect, the floating Area it showed while that Area still floats, else
+/// that Workspace's first Area, else the first Workspace; and its member there while it remains,
+/// else the first Tab's first terminal. The flag tells whether the start differs from `position`.
 pub fn resolve(
     snapshot: &Snapshot,
     position: &Position,
@@ -45,8 +49,23 @@ pub fn resolve(
             terminal_context_id: workspace.terminal_context_id.clone(),
         });
     }
-    let location_exists = locations.contains(&position.location);
-    let fallback_location = preferred_workspace_location(snapshot)?;
+    let workspace = match &position.location {
+        ClientContextLocation::Workspace { workspace_id, .. } => {
+            snapshot.navigation.workspace(workspace_id)
+        }
+        ClientContextLocation::NoWorkspace => None,
+    };
+    let floats = workspace
+        .zip(position.location.terminal_context_id())
+        .is_some_and(|(workspace, area)| workspace.floats(area));
+    let location_exists = locations.contains(&position.location) || floats;
+    let fallback_location = match workspace {
+        Some(workspace) => ClientContextLocation::Workspace {
+            workspace_id: workspace.workspace_id.clone(),
+            terminal_context_id: workspace.terminal_context_id.clone(),
+        },
+        None => preferred_workspace_location(snapshot)?,
+    };
     let location = if location_exists {
         &position.location
     } else {
