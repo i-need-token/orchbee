@@ -1,15 +1,11 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { WORKBENCH_MAXIMUM_LABEL_LENGTH } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
 import {
 	encodeFileContentEditor,
 	fileContentTab,
 	fileTabId,
-	fileTabName,
-	fileTabPath,
-	splitFileTabPath,
 	type FileOverlayEvent,
 	type FileOverlayPanelView,
 	type FileOverlayRegistry,
@@ -20,11 +16,18 @@ import type { WorkbenchNotificationQueue } from '../components/workbench-notific
 import {
 	collectPanelLeaves,
 	panelShownContent,
-	type PanelLeaf,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelFile, WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
+import {
+	fileContentLabel,
+	findFileContent,
+	UNCANCELLED,
+	workspacePanels,
+	type PanelPlace,
+	type PlacedPanel,
+} from './workbench-file-content-places';
 import { hasWorkbenchExclusiveFocusSurface } from '../utils/workbench-focus-dom';
 
 type FileOpened = Extract<FileOverlayEvent, { readonly type: 'file-opened' }>;
@@ -65,26 +68,6 @@ interface WorkbenchFileContents {
 	readonly panelViews: readonly FileOverlayPanelView[] | undefined;
 }
 
-/** A Panel with the Tab and the Area of Tabs it stands in. */
-interface PlacedPanel {
-	readonly panel: PanelLeaf;
-	readonly tabId: string;
-	readonly terminalContextId: string;
-}
-
-/** A Panel by its Tab and Area of Tabs, as an open names where it puts a content. */
-interface PanelPlace {
-	readonly panelId: string;
-	readonly tabId: string;
-	readonly terminalContextId: string;
-}
-
-/** A context for an authority call that nobody cancels. */
-const UNCANCELLED = {
-	markCommitted: (): void => undefined,
-	signal: new AbortController().signal,
-};
-
 /** The Panels that show a file content now, with the bodies their views fill. */
 class WorkbenchPanelFiles {
 	private files: readonly WorkbenchPanelFile[] = [];
@@ -111,21 +94,6 @@ class WorkbenchPanelFiles {
 	private notify(): void {
 		for (const listener of this.listeners) listener();
 	}
-}
-
-/** Every Panel of a Workspace, in each of its Areas of Tabs. */
-function workspacePanels(
-	runtime: WorkbenchProjectWorkspaceRuntime,
-	workspace: WorkbenchWorkspace,
-): PlacedPanel[] {
-	const contexts = [workspace.terminalContextId, ...(workspace.floatingTerminalContextIds ?? [])];
-	return contexts.flatMap((terminalContextId) =>
-		(
-			runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? []
-		).flatMap(({ root, tabId }) =>
-			collectPanelLeaves(root).map((panel) => ({ panel, tabId, terminalContextId })),
-		),
-	);
 }
 
 /**
@@ -166,26 +134,6 @@ function workspaceFileContents(
 /** What a sync of a Workspace's contents compares, so an unchanged one sends nothing. */
 function contentsKey(contents: readonly FileTabContentSync[]): string {
 	return JSON.stringify(contents.map(({ input, machine, terminal }) => [input, machine, terminal]));
-}
-
-/** The file content of the Workspace that shows the tab `tabId`, with its Panel; null where none does. */
-function findFileContent(
-	panels: readonly PlacedPanel[],
-	workspaceMachine: string,
-	tabId: string,
-): { readonly contentId: string; readonly place: PanelPlace } | null {
-	for (const { panel, tabId: placeTabId, terminalContextId } of panels) {
-		for (const content of panel.contents) {
-			if (content.kind !== 'file' || fileContentTab(content, workspaceMachine)?.id !== tabId) {
-				continue;
-			}
-			return {
-				contentId: content.contentId,
-				place: { panelId: panel.id, tabId: placeTabId, terminalContextId },
-			};
-		}
-	}
-	return null;
 }
 
 /**
@@ -372,10 +320,7 @@ export function useWorkbenchFileContents({
 		const workspace = workspaces.find((each) => each.id === id);
 		if (workspace === undefined) return false;
 		const { input } = event;
-		const fileName = splitFileTabPath(fileTabPath(input)).name;
-		const label = [...fileTabName({ input }, fileName, intl)]
-			.slice(0, WORKBENCH_MAXIMUM_LABEL_LENGTH)
-			.join('');
+		const label = fileContentLabel(input, intl);
 		const editor = encodeFileContentEditor(input);
 		if (editor === null || openFileContent === undefined) {
 			void notifications.notify({

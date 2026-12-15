@@ -225,6 +225,33 @@ export function writeFileOverlayTabs(
 	writeStored(storage, entry === null ? others : withinLength(entry, others));
 }
 
+/**
+ * Takes a Workspace's overlay out of the record, as its tabs move elsewhere: its tabs, with how to
+ * put the overlay back where they could not move; null where the record keeps none it can trust.
+ */
+export function takeFileOverlayTabs(
+	storage: FileRecordStorage | undefined,
+	workspaceId: string,
+): { readonly putBack: () => void; readonly tabs: FileOverlayState['tabs'] } | null {
+	if (storage === undefined) return null;
+	const stored = readStored(storage);
+	const entry = stored?.workspaces.find((each) => isFileRecordOf(storage, workspaceId, each));
+	if (stored === null || entry === undefined) return null;
+	writeStored(
+		storage,
+		stored.workspaces.filter((each) => each !== entry),
+	);
+	const state = restoreFileOverlay(snapshotOf(entry), false);
+	if (state === null) return null;
+	const putBack = (): void => {
+		const others = (readStored(storage)?.workspaces ?? []).filter(
+			(other) => !isFileRecordOf(storage, workspaceId, other),
+		);
+		writeStored(storage, withinLength(entry, others));
+	};
+	return { putBack, tabs: state.tabs };
+}
+
 /** Drops what the record keeps of Workspaces that no longer exist. */
 export function forgetFileOverlayTabs(
 	storage: FileRecordStorage | undefined,
