@@ -1,9 +1,13 @@
 /* The windows lie over the terminal area, and over the dividers of the layout around it where their
-   widened targets reach into it, on either side, without taking presses where none stands. */
+   widened targets reach into it, on either side, without taking presses where none stands. Its
+   padding and gap are how far the pictures in picture keep from its edges and from each other,
+   which their layout reads; they move nothing that lies in it. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-dropdown);
 	overflow: hidden;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-3);
 	inset: 0;
 	pointer-events: none;
 }
@@ -133,68 +137,17 @@
 	cursor: nwse-resize;
 }
 
-/* Picture in picture stacks up from the bottom right corner, above the windows. */
-/* Each corner's pictures in picture stand in a column that grows away from it. */
-.pipColumn {
+/* Each picture in picture stands where the layout of the cards places it, in columns that grow away
+   from its corner, above the windows. */
+.pipSlot {
 	position: absolute;
+	top: var(--ob-comp-workbench-floating-pip-block-start);
+	left: var(--ob-comp-workbench-floating-pip-inline-start);
 	z-index: var(--ob-ref-layer-sticky);
-	display: flex;
-	flex-direction: column;
-	gap: var(--ob-ref-space-2);
 }
 
-.pipColumn[data-corner='top-left'],
-.pipColumn[data-corner='top-right'] {
-	top: var(--ob-ref-space-3);
-}
-
-.pipColumn[data-corner='bottom-left'],
-.pipColumn[data-corner='bottom-right'] {
-	bottom: var(--ob-ref-space-3);
-	flex-direction: column-reverse;
-}
-
-.pipColumn[data-corner='top-left'],
-.pipColumn[data-corner='bottom-left'] {
-	left: var(--ob-ref-space-3);
-}
-
-.pipColumn[data-corner='top-right'],
-.pipColumn[data-corner='bottom-right'] {
-	right: var(--ob-ref-space-3);
-}
-
-/* At the corner of another picture in picture, as the file overlay's, the column starts past it
-   and keeps to its side, so that the cards stand in one column with it; at the other corner of its
-   side, top or bottom, a column that would meet it starts past it too. */
-.pipColumn[data-beside][data-corner='top-left'],
-.pipColumn[data-beside][data-corner='top-right'] {
-	top: max(
-		var(--ob-ref-space-3),
-		calc(var(--ob-comp-workbench-floating-pip-column-start) + var(--ob-ref-space-2))
-	);
-}
-
-.pipColumn[data-beside][data-corner='bottom-left'],
-.pipColumn[data-beside][data-corner='bottom-right'] {
-	bottom: max(
-		var(--ob-ref-space-3),
-		calc(var(--ob-comp-workbench-floating-pip-column-start) + var(--ob-ref-space-2))
-	);
-}
-
-.pipColumn[data-beside][data-corner='top-left'],
-.pipColumn[data-beside][data-corner='bottom-left'] {
-	left: max(var(--ob-ref-space-3), var(--ob-comp-workbench-floating-pip-column-side));
-}
-
-.pipColumn[data-beside][data-corner='top-right'],
-.pipColumn[data-beside][data-corner='bottom-right'] {
-	right: max(var(--ob-ref-space-3), var(--ob-comp-workbench-floating-pip-column-side));
-}
-
-/* The column of a dragged card stands above the others while the card crosses them. */
-.pipColumn:has([data-dragging]) {
+/* A dragged card stands above the others while it crosses them. */
+.pipSlot:has([data-dragging]) {
 	z-index: var(--ob-ref-layer-overlay);
 }
 
