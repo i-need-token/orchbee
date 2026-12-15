@@ -22,6 +22,7 @@ import {
 	panelContentId,
 	panelContentTitle,
 	type PanelContent,
+	type PanelFileContent,
 	type PanelLeaf,
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
@@ -120,8 +121,8 @@ export function WorkbenchPanelContentTabs({
 		return status === undefined ? markedTitle(tab) : `${markedTitle(tab)}, ${status.status}`;
 	};
 	/**
-	 * A tab's right-click menu: Move to first, then a terminal's Sidebar row menu, or a file's Close,
-	 * which ends the menu as each Close does.
+	 * A tab's right-click menu: Move to first, then a terminal's Sidebar row menu, or a file's Reveal in
+	 * File Bar and its Close, which ends the menu as each Close does.
 	 */
 	const contentMenuEntries = (
 		tab: ContentTab,
@@ -151,10 +152,26 @@ export function WorkbenchPanelContentTabs({
 					},
 				]
 			: [];
+		const fileEntries = (
+			content: PanelFileContent,
+		): readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] => {
+			const reveal = view.revealFileContent;
+			if (reveal === undefined) return close;
+			const revealEntry: WorkbenchActionMenuEntry = {
+				icon: 'files',
+				id: 'reveal-content-in-file-bar',
+				kind: 'command',
+				label: view.messages.revealContentInFileBar,
+				onSelect: () => reveal(content),
+			};
+			return close.length === 0
+				? [revealEntry]
+				: [revealEntry, { id: 'reveal-content-separator', kind: 'separator' }, ...close];
+		};
 		const rest: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] =
 			tab.content.kind === 'terminal'
 				? view.terminalMenuEntries(panel.id, tab.content.primaryPresentation.presentationId)
-				: close;
+				: fileEntries(tab.content);
 		return head.length === 0 || rest.length === 0
 			? [...head, ...rest]
 			: [...head, { id: 'move-content-separator', kind: 'separator' }, ...rest];

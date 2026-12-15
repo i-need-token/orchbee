@@ -42,6 +42,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
+	readonly revealFileContent?: WorkbenchPanelWorkspaceView['revealFileContent'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
 	/** Whether this Area of Tabs is a floating window. */
@@ -81,6 +82,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	closeChildTerminal,
 	createPanelTerminal,
 	attachFileContent,
+	revealFileContent,
 	contentMoves,
 	floating,
 	machineMarks,
@@ -111,6 +113,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		closeChildTerminal,
 		createPanelTerminal,
 		attachFileContent,
+		revealFileContent,
 		contentMoves,
 		floating,
 		machineMarks,

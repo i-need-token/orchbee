@@ -46,6 +46,6 @@ export const zhCNFileBarMessages = {
 	'fileBar.watch.reload': '重新加载',
 	'fileBar.watch.stopped':
 		'文件更改监视器意外停止。重新加载可能会再次启用监视器，除非无法监视该文件夹的文件更改。',
-	'fileBar.workspaceMenu.revealInFileBar': '在文件中显示',
+	'fileBar.workspaceMenu.revealInFileBar': '在文件栏中显示',
 	'fileBar.workspaceMenu.viewChanges': '查看更改',
 } as const satisfies Readonly<Record<FileBarMessageId, string>>;
