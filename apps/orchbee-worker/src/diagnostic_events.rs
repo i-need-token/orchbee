@@ -320,6 +320,18 @@ pub(crate) fn host_draining(slot: u8) {
     );
 }
 
+/// The older Host in `slot` disposed of `terminals` that no binding named, once each had ended.
+pub(crate) fn host_unbound_disposed(slot: u8, terminals: u64) {
+    log_event(
+        LogLevel::Info,
+        "host-unbound-disposed",
+        &[
+            ("slot", LogValue::Count(u64::from(slot))),
+            ("terminals", LogValue::Count(terminals)),
+        ],
+    );
+}
+
 /// The drained Host in `slot` ended: `released` once the Session record freed its slot.
 pub(crate) fn host_drained(slot: u8, released: bool) {
     log_event(
