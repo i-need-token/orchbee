@@ -12,8 +12,8 @@ use orchbee_connection_handshake::{
     RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS,
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_HUB_ELEVATED,
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
-    WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
+    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKBENCH_AREAS, WORKSPACE_GIT_CHANGES,
+    WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -127,6 +127,10 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // About's check reads it itself: without it, a run shows Checking until it ends and a failure
     // names no phase.
     (UPDATE_PHASES, &[]),
+    // Every Area command asks `serves_area_commands`, which reads it itself: without it, the TUI
+    // offers none of them, and the Server shows it each Workspace's first Area of Tabs alone and
+    // each Panel's first terminal.
+    (WORKBENCH_AREAS, &[]),
     // The Server reads it itself: without it, a Workspace's Git answer carries no line counts,
     // and its sidebar row shows none.
     (WORKSPACE_GIT_CHANGES, &[]),
@@ -155,9 +159,10 @@ pub fn serves(answer: Option<&CapabilitySet>, action: SessionAction) -> bool {
 
 /// Whether the Session serves the Area commands: moving and closing a Panel's contents, floating a
 /// Panel, and merging or closing a floating window. Every Area command this TUI sends asks here
-/// first. No Session offers them yet, so each stays unavailable with its reason.
-pub const fn serves_area_commands(_answer: Option<&CapabilitySet>) -> bool {
-    false
+/// first. Only an answer that lists `workbench-areas` serves them: without an answer, as before the
+/// first connection is promoted, the Server's projection is not known yet, so none is offered.
+pub fn serves_area_commands(answer: Option<&CapabilitySet>) -> bool {
+    answer.is_some_and(|answer| answer.contains(WORKBENCH_AREAS))
 }
 
 #[cfg(test)]
