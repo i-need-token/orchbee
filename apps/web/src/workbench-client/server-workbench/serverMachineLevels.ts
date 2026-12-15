@@ -1,4 +1,8 @@
-import type { WorkbenchPanelNode, WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
+import {
+	panelPresentations,
+	type WorkbenchPanelNode,
+	type WorkbenchSnapshot,
+} from '@orchbee/workbench-client-protocol';
 
 import type { WorkbenchMachineLevels } from '../../workbench';
 
@@ -34,7 +38,7 @@ export function serverMachineLevels(snapshot: WorkbenchSnapshot): WorkbenchMachi
 			for (const slot of node.children) terminalsIn(slot.node, workspace);
 			return;
 		}
-		for (const presentation of [node.primaryPresentation, ...node.childPresentations]) {
+		for (const presentation of panelPresentations(node)) {
 			const machine = presentation.machine ?? workspace;
 			terminals[presentation.presentationId] = machine;
 			if (presentation.binding !== null) counts[machine] = (counts[machine] ?? 0) + 1;

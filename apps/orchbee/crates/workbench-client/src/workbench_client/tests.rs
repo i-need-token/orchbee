@@ -258,14 +258,18 @@ fn move_tab_keys_send_the_menu_configuration_and_land_its_result() -> TestResult
             let mut second = snapshot.terminal_contexts[0].tabs[0].clone();
             second.tab_id = WorkbenchTabId::parse(CREATED_TAB_ID).map_err(io::Error::other)?;
             second.label = "second".into();
-            let PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                ..
-            } = &mut second.root
+            let PanelNode::Panel(found_panel) = &mut second.root else {
+                unreachable!()
+            };
+            let Some(found_terminal) = found_panel
+                .contents
+                .iter_mut()
+                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
             else {
                 unreachable!()
             };
+            let panel_id = &mut found_panel.panel_id;
+            let primary_presentation = &mut found_terminal.primary_presentation;
             *panel_id = WorkbenchPanelId::parse(CREATED_PANEL_ID).map_err(io::Error::other)?;
             primary_presentation.presentation_id =
                 TerminalPresentationId::parse(CREATED_PRESENTATION_ID).map_err(io::Error::other)?;

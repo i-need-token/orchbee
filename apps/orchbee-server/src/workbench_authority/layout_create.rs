@@ -16,7 +16,7 @@ pub(super) fn materialize(
 ) -> Result<WorkbenchTabId, PlanFailure> {
     fn nodes(node: &PanelNode) -> usize {
         match node {
-            PanelNode::Panel { .. } => 1,
+            PanelNode::Panel(_) => 1,
             PanelNode::Split { children, .. } => {
                 1 + children.iter().map(|slot| nodes(&slot.node)).sum::<usize>()
             }
@@ -88,14 +88,14 @@ fn member(
 }
 fn tree(node: &WorkbenchLayoutNode, cursor: &mut u128) -> Result<PanelNode, PlanFailure> {
     Ok(match node {
-        WorkbenchLayoutNode::Panel { primary, children } => PanelNode::Panel {
-            panel_id: WorkbenchPanelId::parse(&take(cursor)).map_err(|_| PlanFailure::Internal)?,
-            primary_presentation: member(primary, cursor)?,
-            child_presentations: children
+        WorkbenchLayoutNode::Panel { primary, children } => PanelNode::terminal_panel(
+            WorkbenchPanelId::parse(&take(cursor)).map_err(|_| PlanFailure::Internal)?,
+            member(primary, cursor)?,
+            children
                 .iter()
                 .map(|child| member(child, cursor))
                 .collect::<Result<_, _>>()?,
-        },
+        ),
         WorkbenchLayoutNode::Split {
             orientation,
             children,

@@ -365,13 +365,13 @@ fn tab_rename_preserves_every_non_target_fact_and_replays_its_historical_revisio
         after_first.terminal_contexts[0].tabs[0].label,
         after_first.terminal_contexts[0].tabs[1].label
     );
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &after_first.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &after_first.terminal_contexts[0].tabs[0].root else {
         panic!("expected simple first tab")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("expected simple first tab")
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     assert_eq!(primary_presentation.label, "1");
     assert_eq!(primary_presentation.binding.as_ref(), Some(first.binding()));
     assert_eq!(authority.last_identity, old_cursor);

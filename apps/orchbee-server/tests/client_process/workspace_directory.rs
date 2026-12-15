@@ -120,13 +120,13 @@ fn workspace_context(snapshot: &Snapshot) -> TestResult<&TerminalContext> {
 }
 
 fn first_tab_binding(tab: &Tab) -> TestResult<&PresentationBinding> {
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         return Err(io::Error::other("Workspace Tab root was not a Panel").into());
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(io::Error::other("Workspace Tab root was not a Panel").into());
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     primary_presentation
         .binding
         .as_ref()

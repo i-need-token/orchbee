@@ -8,11 +8,12 @@ use super::{
 use crate::workbench_authority::terminal_membership::tree_terminal_membership;
 use orchbee_workbench_protocol::{
     ContractError, MAXIMUM_PANEL_NODE_DEPTH, MAXIMUM_PANEL_NODES_PER_CONTEXT,
-    MAXIMUM_TABS_PER_CONTEXT, MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES_PER_PROJECT, PanelNode,
-    Snapshot, Tab, TerminalContext, WorkbenchCommandOutcome, WorkbenchPanelRelocateDestination,
-    WorkbenchPanelSlotId, WorkbenchPanelTransfer, WorkbenchProtocolDocument,
-    WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId,
-    WorkbenchWorkspaceId, Workspace, serialize_document,
+    MAXIMUM_TABS_PER_CONTEXT, MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES,
+    MAXIMUM_WORKSPACES_PER_PROJECT, PanelNode, Snapshot, Tab, TerminalContext,
+    WorkbenchCommandOutcome, WorkbenchPanelRelocateDestination, WorkbenchPanelSlotId,
+    WorkbenchPanelTransfer, WorkbenchProtocolDocument, WorkbenchRejectionReason, WorkbenchSplitId,
+    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId, Workspace,
+    serialize_document,
 };
 
 impl WorkbenchPanelRelocateAdmission<'_> {
@@ -29,7 +30,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             .ok_or(PlanFailure::Rejected(
                 WorkbenchRejectionReason::TabUnavailable,
             ))?;
-        let closed_source_tab = matches!(&source_tab.root, PanelNode::Panel { .. });
+        let closed_source_tab = matches!(&source_tab.root, PanelNode::Panel(_));
         let count = match self.destination {
             WorkbenchPanelRelocateDestination::Tab { .. } => 3,
             WorkbenchPanelRelocateDestination::NewWorkspace {
@@ -121,16 +122,14 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                             WorkbenchRejectionReason::ResourceLimit,
                         ));
                     }
-                    let Some(PanelNode::Panel {
-                        primary_presentation,
-                        ..
-                    }) = find_panel(&source_tab.root, &self.panel_id)
+                    let Some(PanelNode::Panel(panel)) =
+                        find_panel(&source_tab.root, &self.panel_id)
                     else {
                         return Err(PlanFailure::Internal);
                     };
-                    if primary_presentation
-                        .binding
-                        .as_ref()
+                    if panel
+                        .sole_terminal()
+                        .and_then(|terminal| terminal.primary_presentation.binding.as_ref())
                         .is_none_or(|binding| Some(&binding.worker_id) != directory_worker)
                     {
                         return Err(PlanFailure::Rejected(
@@ -237,6 +236,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 created_directory_id = Some(directory_id);
             }
             candidate.navigation.workspaces.push(Workspace {
+                layout: None,
                 terminal_directory: None,
                 automatic_label: false,
                 project_id: project_id.clone(),
@@ -352,6 +352,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
         };
         // Check the resulting shape, allowing a final-leaf exchange at capacity.
         if candidate.terminal_contexts.len() > MAXIMUM_TERMINAL_CONTEXTS
+            || candidate.navigation.workspaces.len() > MAXIMUM_WORKSPACES
             || candidate.navigation.projects.iter().any(|project| {
                 candidate
                     .navigation
@@ -419,7 +420,7 @@ fn context<'a>(
 
 fn node_count(node: &PanelNode) -> usize {
     match node {
-        PanelNode::Panel { .. } => 1,
+        PanelNode::Panel(_) => 1,
         PanelNode::Split { children, .. } => {
             1 + children
                 .iter()

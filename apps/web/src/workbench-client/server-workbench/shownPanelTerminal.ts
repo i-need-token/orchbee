@@ -1,8 +1,9 @@
 import type { WorkbenchPanelTerminal } from '../../workbench';
-import type {
-	TerminalPresentationId,
-	WorkbenchPanelNode,
-	WorkbenchSnapshot,
+import {
+	panelPresentations,
+	type TerminalPresentationId,
+	type WorkbenchPanelNode,
+	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
 type SnapshotPanel = Extract<WorkbenchPanelNode, { readonly kind: 'panel' }>;
@@ -32,8 +33,8 @@ export function shownPanelTerminal(
 	const panel = context?.tabs
 		.flatMap((tab) => panelsOf(tab.root))
 		.find((candidate) => candidate.panelId === shown.panelId);
-	const presentation = [panel?.primaryPresentation, ...(panel?.childPresentations ?? [])].find(
-		(candidate) => candidate?.presentationId === shown.presentationId,
+	const presentation = (panel === undefined ? [] : panelPresentations(panel)).find(
+		(candidate) => candidate.presentationId === shown.presentationId,
 	);
 	return panel === undefined || presentation === undefined
 		? null

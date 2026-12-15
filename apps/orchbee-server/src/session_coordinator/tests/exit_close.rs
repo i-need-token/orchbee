@@ -29,10 +29,12 @@ fn target(binding: &PresentationBinding) -> BindingViewerTarget {
 /// Primary Presentation targets of every leaf, in tree order.
 fn leaves(node: &PanelNode) -> Vec<BindingViewerTarget> {
     match node {
-        PanelNode::Panel {
-            primary_presentation,
-            ..
-        } => vec![target(primary_presentation.binding.as_ref().unwrap())],
+        PanelNode::Panel(panel) => vec![target(
+            panel
+                .sole_terminal()
+                .and_then(|terminal| terminal.primary_presentation.binding.as_ref())
+                .unwrap(),
+        )],
         PanelNode::Split { children, .. } => children
             .iter()
             .flat_map(|slot| leaves(&slot.node))
@@ -369,13 +371,15 @@ fn a_panel_with_another_presentation_keeps_an_exited_shell() {
     coordinator
         .complete_terminal_panel_create(pending, completion, Some(worker(1)))
         .unwrap();
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &snapshot(&mut coordinator).terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) =
+        &snapshot(&mut coordinator).terminal_contexts[0].tabs[0].root
     else {
         panic!("Panel expected")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("Panel expected")
+    };
+    let child_presentations = &found_terminal.child_presentations;
     let child = target(child_presentations[0].binding.as_ref().unwrap());
 
     for exited in [shell, child] {

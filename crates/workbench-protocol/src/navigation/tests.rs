@@ -19,6 +19,7 @@ fn snapshot() -> Snapshot {
                 projects: vec![],
                 directories: vec![],
                 workspaces: std::iter::once(crate::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -75,6 +76,7 @@ fn membership_limits_and_order_are_independent_of_identity_and_resources() {
     for index in 1..=1025 {
         let context = WorkbenchTerminalContextId::parse(&format!("{:032x}", index + 1)).unwrap();
         value.navigation.workspaces.push(Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             workspace_id: WorkbenchWorkspaceId::parse(&format!("{index:032x}")).unwrap(),
@@ -139,6 +141,7 @@ fn project_folders_are_member_current_paths_in_display_order_once_per_machine() 
     };
     let workspace =
         |value: u128, member: bool, primary: Option<u128>, terminal: Option<&str>| Workspace {
+            layout: None,
             terminal_directory: terminal.map(path),
             automatic_label: false,
             workspace_id: WorkbenchWorkspaceId::parse(&id(value)).unwrap(),

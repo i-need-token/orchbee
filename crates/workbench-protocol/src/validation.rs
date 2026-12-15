@@ -9,13 +9,14 @@ use std::{
 
 use crate::{
     identity::{
-        TerminalId, TerminalPresentationId, WorkbenchPanelId, WorkbenchPanelSlotId,
-        WorkbenchSplitId, WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId,
+        TerminalId, TerminalPresentationId, WorkbenchAreaId, WorkbenchAreaSlotId,
+        WorkbenchAreaSplitId, WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchSplitId,
+        WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId,
     },
     model::{
-        Delta, DeltaChange, DeltaRejectionReason, Navigation, PanelNode, Presentation, Snapshot,
-        SnapshotReadIntent, TerminalContext, WorkbenchProtocolDocument,
-        WorkbenchPublicationDocument,
+        AreaNode, Delta, DeltaChange, DeltaRejectionReason, FloatingArea, Navigation, Panel,
+        PanelContent, PanelNode, Presentation, Snapshot, SnapshotReadIntent, TerminalContext,
+        WorkbenchProtocolDocument, WorkbenchPublicationDocument, Workspace, WorkspaceLayout,
     },
 };
 
@@ -29,7 +30,13 @@ pub const MAXIMUM_DIRECTORIES_PER_PROJECT: usize = 256;
 /// Session capacity preserves the aggregate admitted by historical Project-owned directories.
 pub const MAXIMUM_DIRECTORIES: usize = MAXIMUM_PROJECTS * MAXIMUM_DIRECTORIES_PER_PROJECT;
 pub const MAXIMUM_WORKSPACES_PER_PROJECT: usize = 256;
-pub const MAXIMUM_TERMINAL_CONTEXTS: usize = 1024;
+pub const MAXIMUM_WORKSPACES: usize = 1024;
+/// Every Area of Tabs of every Workspace.
+pub const MAXIMUM_TERMINAL_CONTEXTS: usize = 4096;
+/// The Areas of Tabs of one Workspace, in its split tree and floating.
+pub const MAXIMUM_AREAS_PER_WORKSPACE: usize = 256;
+pub const MAXIMUM_AREA_NODE_DEPTH: usize = 16;
+pub const MAXIMUM_CONTENTS_PER_PANEL: usize = 256;
 pub const MAXIMUM_TAB_GROUPS_PER_CONTEXT: usize = 64;
 pub const MAXIMUM_TABS_PER_CONTEXT: usize = 256;
 pub const MAXIMUM_PANEL_NODE_DEPTH: usize = 16;
@@ -219,6 +226,8 @@ pub(crate) struct ValidationError;
 #[derive(Default)]
 struct SnapshotIdentities {
     bound_terminal_ids: HashSet<TerminalId>,
+    /// Every Presentation's identity and every file content's, which name contents alike.
+    content_identities: HashSet<String>,
     group_ids: HashSet<WorkbenchTabGroupId>,
     panel_ids: HashSet<WorkbenchPanelId>,
     presentation_ids: HashSet<TerminalPresentationId>,
@@ -246,10 +255,9 @@ pub(crate) fn validate_snapshot(snapshot: &Snapshot) -> Result<(), ContractError
 
     let mut referenced_context_counts = HashMap::<WorkbenchTerminalContextId, usize>::new();
     for workspace in &snapshot.navigation.workspaces {
-        increment_reference(
-            &mut referenced_context_counts,
-            workspace.terminal_context_id.clone(),
-        );
+        for terminal_context_id in workspace.terminal_contexts() {
+            increment_reference(&mut referenced_context_counts, terminal_context_id.clone());
+        }
     }
 
     let context_ids = snapshot
@@ -271,6 +279,36 @@ pub(crate) fn validate_snapshot(snapshot: &Snapshot) -> Result<(), ContractError
     for terminal_context in &snapshot.terminal_contexts {
         validate_terminal_context(terminal_context, &mut identities)
             .map_err(|_error| ContractError::InvalidDocument)?;
+    }
+    let tab_counts = snapshot
+        .terminal_contexts
+        .iter()
+        .map(|context| (&context.terminal_context_id, context.tabs.len()))
+        .collect::<HashMap<_, _>>();
+    for workspace in &snapshot.navigation.workspaces {
+        if let Some(layout) = &workspace.layout {
+            validate_layout_occupancy(layout, &tab_counts)
+                .map_err(|_error| ContractError::InvalidDocument)?;
+        }
+    }
+    Ok(())
+}
+
+/// Only the last Area of Tabs in a split tree stays when empty: a floating Area, or one beside
+/// another Area of Tabs in the tree, holds a Tab.
+fn validate_layout_occupancy(
+    layout: &WorkspaceLayout,
+    tab_counts: &HashMap<&WorkbenchTerminalContextId, usize>,
+) -> Result<(), ValidationError> {
+    let holds_tabs = |identity: &WorkbenchTerminalContextId| {
+        tab_counts.get(identity).is_some_and(|count| *count > 0)
+    };
+    let docked = layout.docked_terminal_contexts();
+    if docked.len() > 1 && !docked.iter().copied().all(holds_tabs) {
+        return Err(ValidationError);
+    }
+    if !layout.floating_terminal_contexts().all(holds_tabs) {
+        return Err(ValidationError);
     }
     Ok(())
 }
@@ -302,7 +340,7 @@ pub(crate) fn validate_navigation_structure(
 ) -> Result<(), ValidationError> {
     if navigation.projects.len() > MAXIMUM_PROJECTS
         || navigation.directories.len() > MAXIMUM_DIRECTORIES
-        || navigation.workspaces.len() > MAXIMUM_TERMINAL_CONTEXTS
+        || navigation.workspaces.len() > MAXIMUM_WORKSPACES
         || !strictly_ordered_by(&navigation.projects, |project| &project.project_id)
         || !strictly_ordered_by(&navigation.directories, |directory| &directory.directory_id)
         || !strictly_ordered_by(&navigation.workspaces, |workspace| &workspace.workspace_id)
@@ -330,10 +368,14 @@ pub(crate) fn validate_navigation_structure(
         .collect();
     let mut group_sizes = HashMap::new();
     let mut context_ids = HashSet::new();
+    let mut layout_identities = LayoutIdentities::default();
     for workspace in &navigation.workspaces {
         validate_label(&workspace.label)?;
-        if !context_ids.insert(&workspace.terminal_context_id) {
-            return Err(ValidationError);
+        validate_workspace_layout(workspace, &mut layout_identities)?;
+        for terminal_context_id in workspace.terminal_contexts() {
+            if !context_ids.insert(terminal_context_id) {
+                return Err(ValidationError);
+            }
         }
         if let Some(project_id) = &workspace.project_id {
             if !project_ids.contains(project_id) {
@@ -354,6 +396,77 @@ pub(crate) fn validate_navigation_structure(
         }
     }
     Ok(())
+}
+
+#[derive(Default)]
+struct LayoutIdentities {
+    area_ids: HashSet<WorkbenchAreaId>,
+    slot_ids: HashSet<WorkbenchAreaSlotId>,
+    split_ids: HashSet<WorkbenchAreaSplitId>,
+}
+
+/// A layout holds the Workspace's File Bar once and at least one Area of Tabs in its split tree,
+/// the first of which the Workspace names.
+fn validate_workspace_layout(
+    workspace: &Workspace,
+    identities: &mut LayoutIdentities,
+) -> Result<(), ValidationError> {
+    let Some(layout) = &workspace.layout else {
+        return Ok(());
+    };
+    let mut file_bars = 0_usize;
+    validate_area_node(&layout.root, 1, &mut file_bars, identities)?;
+    for area in &layout.floating {
+        if let FloatingArea::FileBar { area_id } = area {
+            file_bars += 1;
+            if !identities.area_ids.insert(area_id.clone()) {
+                return Err(ValidationError);
+            }
+        }
+    }
+    if file_bars != 1
+        || layout.first_terminal_context() != Some(&workspace.terminal_context_id)
+        || layout.terminal_contexts().len() > MAXIMUM_AREAS_PER_WORKSPACE
+    {
+        return Err(ValidationError);
+    }
+    Ok(())
+}
+
+fn validate_area_node(
+    node: &AreaNode,
+    depth: usize,
+    file_bars: &mut usize,
+    identities: &mut LayoutIdentities,
+) -> Result<(), ValidationError> {
+    if depth > MAXIMUM_AREA_NODE_DEPTH {
+        return Err(ValidationError);
+    }
+    match node {
+        AreaNode::Tabs { .. } => Ok(()),
+        AreaNode::FileBar { area_id } => {
+            *file_bars += 1;
+            if identities.area_ids.insert(area_id.clone()) {
+                Ok(())
+            } else {
+                Err(ValidationError)
+            }
+        }
+        AreaNode::Split {
+            children, split_id, ..
+        } => {
+            if !identities.split_ids.insert(split_id.clone()) {
+                return Err(ValidationError);
+            }
+            for child in children.iter() {
+                if !identities.slot_ids.insert(child.slot_id.clone()) {
+                    return Err(ValidationError);
+                }
+                validate_area_node(&child.node, depth + 1, file_bars, identities)?;
+            }
+            Ok(())
+        }
+    }
 }
 
 fn validate_terminal_context(
@@ -442,17 +555,27 @@ fn validate_panel_node(
         return Err(ValidationError);
     }
     match node {
-        PanelNode::Panel {
-            child_presentations,
-            panel_id,
-            primary_presentation,
-        } => {
-            if !identities.panel_ids.insert(panel_id.clone()) {
+        PanelNode::Panel(panel) => {
+            validate_panel_structure(panel)?;
+            if !identities.panel_ids.insert(panel.panel_id.clone()) {
                 return Err(ValidationError);
             }
-            validate_presentation(primary_presentation, identities)?;
-            for presentation in child_presentations {
-                validate_presentation(presentation, identities)?;
+            for content in &panel.contents {
+                match content {
+                    PanelContent::Terminal(terminal) => {
+                        for presentation in terminal.presentations() {
+                            validate_presentation(presentation, identities)?;
+                        }
+                    }
+                    PanelContent::File(file) => {
+                        if !identities
+                            .content_identities
+                            .insert(file.content_id.as_str().to_owned())
+                        {
+                            return Err(ValidationError);
+                        }
+                    }
+                }
             }
         }
         PanelNode::Split {
@@ -486,16 +609,7 @@ fn validate_panel_node_structure(
         return Err(ValidationError);
     }
     match node {
-        PanelNode::Panel {
-            child_presentations,
-            panel_id: _panel_id,
-            primary_presentation,
-        } => {
-            validate_presentation_structure(primary_presentation)?;
-            for presentation in child_presentations {
-                validate_presentation_structure(presentation)?;
-            }
-        }
+        PanelNode::Panel(panel) => validate_panel_structure(panel)?,
         PanelNode::Split {
             children,
             orientation: _orientation,
@@ -510,14 +624,34 @@ fn validate_panel_node_structure(
     Ok(())
 }
 
+/// A Panel holds 1 through `MAXIMUM_CONTENTS_PER_PANEL` contents, each well formed.
+fn validate_panel_structure(panel: &Panel) -> Result<(), ValidationError> {
+    if panel.contents.is_empty() || panel.contents.len() > MAXIMUM_CONTENTS_PER_PANEL {
+        return Err(ValidationError);
+    }
+    for content in &panel.contents {
+        match content {
+            PanelContent::Terminal(terminal) => {
+                for presentation in terminal.presentations() {
+                    validate_presentation_structure(presentation)?;
+                }
+            }
+            PanelContent::File(file) => validate_label(&file.label)?,
+        }
+    }
+    Ok(())
+}
+
 fn validate_presentation(
     presentation: &Presentation,
     identities: &mut SnapshotIdentities,
 ) -> Result<(), ValidationError> {
-    validate_presentation_structure(presentation)?;
     if !identities
         .presentation_ids
         .insert(presentation.presentation_id.clone())
+        || !identities
+            .content_identities
+            .insert(presentation.presentation_id.as_str().to_owned())
     {
         return Err(ValidationError);
     }

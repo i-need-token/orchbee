@@ -606,17 +606,12 @@ fn find_presentation<'node>(
     target: &WorkbenchRestoreTarget,
 ) -> Option<&'node mut Presentation> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            if *panel_id != target.panel_id {
+        PanelNode::Panel(panel) => {
+            if panel.panel_id != target.panel_id {
                 return None;
             }
-            std::iter::once(primary_presentation)
-                .chain(child_presentations)
+            panel
+                .presentations_mut()
                 .find(|presentation| presentation.presentation_id == target.presentation_id)
         }
         PanelNode::Split { children, .. } => children

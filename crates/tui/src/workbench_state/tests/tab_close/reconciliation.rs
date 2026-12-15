@@ -421,13 +421,13 @@ fn unbound_selected_panel_uses_exact_closed_tab_proof_to_retire_bound_sibling_vi
     let PanelNode::Split { children, .. } = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut children[1].node
-    else {
+    let PanelNode::Panel(found_panel) = &mut children[1].node else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     let cache = crate::workbench_projection::project_preferred_workspace(&source).unwrap();
     let mut state = super::super::ready_with_cache(cache);

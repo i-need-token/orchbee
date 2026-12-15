@@ -119,14 +119,18 @@ pub(in crate::workbench_client::ui) fn launched(
     let mut tab = fresh.terminal_contexts[0].tabs.pop().unwrap();
     tab.label = "1".to_owned();
     tab.automatic_label = true;
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &mut tab.root
+    let PanelNode::Panel(found_panel) = &mut tab.root else {
+        panic!("first shell")
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!("first shell")
     };
+    let panel_id = &mut found_panel.panel_id;
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.label = "1".to_owned();
     let commit = orchbee_client_exchange::workbench::workspace_launch::WorkspaceLaunchCommit {
         revision: snapshot.revision,
@@ -153,6 +157,7 @@ pub(in crate::workbench_client::ui) fn launched(
         machine: None,
     });
     snapshot.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: *automatic_label,
         workspace_id: commit.workspace_id.clone(),

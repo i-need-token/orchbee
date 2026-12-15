@@ -36,6 +36,7 @@ fn board_index_keeps_workspace_presentations_after_regroup_and_dissolve() {
     snapshot.terminal_contexts[0].tabs.clear();
     terminal.terminal_context_id = context_id(80);
     snapshot.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         workspace_id: WorkbenchWorkspaceId::parse(&hex(81)).unwrap(),
@@ -190,6 +191,7 @@ fn presentation_snapshot() -> Snapshot {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -217,10 +219,9 @@ fn presentation_snapshot() -> Snapshot {
                 pinned: false,
                 label: "Tab".into(),
                 tab_id: tab_id(5),
-                root: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: panel_id(6),
-                    primary_presentation: Presentation {
+                root: PanelNode::terminal_panel(
+                    panel_id(6),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         label: "Terminal".to_owned(),
@@ -234,7 +235,8 @@ fn presentation_snapshot() -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
             }],
         }],
     }
@@ -265,13 +267,13 @@ fn presentation_index_resolves_only_live_panel_identities() {
     // An identity the snapshot never painted resolves to nothing, never a guess.
     assert!(index.placement_by_presentation(&hex(43)).is_none());
     let mut with_child = snapshot;
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut with_child.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut with_child.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
         machine: None,
         presentation_id: TerminalPresentationId::parse(&hex(43)).unwrap(),

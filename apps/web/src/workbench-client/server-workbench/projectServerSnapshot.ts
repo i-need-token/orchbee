@@ -5,12 +5,15 @@ import type {
 	WorkbenchPublishedTerminalContext,
 	WorkbenchTerminalPresentation,
 } from '../../workbench';
-import type {
-	TerminalPresentationLifecycle,
-	WorkbenchPanelNode,
-	WorkbenchPresentation,
-	WorkbenchSnapshot,
-	WorkbenchTerminalContext,
+import {
+	panelPresentations,
+	panelTerminals,
+	type TerminalPresentationLifecycle,
+	type WorkbenchPanel,
+	type WorkbenchPanelNode,
+	type WorkbenchPresentation,
+	type WorkbenchSnapshot,
+	type WorkbenchTerminalContext,
 } from '@orchbee/workbench-client-protocol';
 
 import type { ServerLeavingView } from './ServerLeaving';
@@ -156,8 +159,12 @@ function projectTerminalContext(
 	// A Tab keeps its place among all the Server holds, so no other Tab is renumbered while it leaves.
 	const shownTabs = context.tabs.flatMap((tab, position): ShownTab[] => {
 		if (leaving.tab(terminalContextId, tab.tabId)) return [];
-		const root = withholdPanels(tab.root, (panelId) =>
-			leaving.panel(terminalContextId, tab.tabId, panelId),
+		// Until this window shows a Panel's other contents, it shows only Panels with a terminal.
+		const root = withholdPanels(
+			tab.root,
+			(panel) =>
+				panelTerminals(panel).length === 0 ||
+				leaving.panel(terminalContextId, tab.tabId, panel.panelId),
 		);
 		return root === null
 			? []
@@ -219,9 +226,9 @@ function projectTerminalContext(
  */
 function withholdPanels(
 	node: WorkbenchPanelNode,
-	isWithheld: (panelId: string) => boolean,
+	isWithheld: (panel: WorkbenchPanel) => boolean,
 ): WorkbenchPanelNode | null {
-	if (node.kind === 'panel') return isWithheld(node.panelId) ? null : node;
+	if (node.kind === 'panel') return isWithheld(node) ? null : node;
 	const [first, second] = node.children;
 	const shownFirst = withholdPanels(first.node, isWithheld);
 	const shownSecond = withholdPanels(second.node, isWithheld);
@@ -243,12 +250,25 @@ function withholdChildren(
 	isWithheld: (panelId: string, presentationId: string) => boolean,
 ): WorkbenchPanelNode {
 	if (node.kind === 'panel') {
-		const childPresentations = node.childPresentations.filter(
-			(child) => !isWithheld(node.panelId, child.presentationId),
+		const shown = <
+			Terminal extends { readonly childPresentations: readonly WorkbenchPresentation[] },
+		>(
+			terminal: Terminal,
+		): Terminal => {
+			const childPresentations = terminal.childPresentations.filter(
+				(child) => !isWithheld(node.panelId, child.presentationId),
+			);
+			return childPresentations.length === terminal.childPresentations.length
+				? terminal
+				: { ...terminal, childPresentations };
+		};
+		if (!('contents' in node)) return shown(node);
+		const contents = node.contents.map((content) =>
+			content.kind === 'terminal' ? shown(content) : content,
 		);
-		return childPresentations.length === node.childPresentations.length
+		return contents.every((content, index) => content === node.contents[index])
 			? node
-			: { ...node, childPresentations };
+			: { ...node, contents };
 	}
 	const [first, second] = node.children;
 	const shownFirst = withholdChildren(first.node, isWithheld);
@@ -271,7 +291,14 @@ function shownPanelsOf(
 	node: WorkbenchPanelNode,
 ): readonly (readonly [string, readonly string[]])[] {
 	return node.kind === 'panel'
-		? [[node.panelId, node.childPresentations.map((child) => child.presentationId)]]
+		? [
+				[
+					node.panelId,
+					panelTerminals(node).flatMap((terminal) =>
+						terminal.childPresentations.map((child) => child.presentationId),
+					),
+				],
+			]
 		: node.children.flatMap((slot) => shownPanelsOf(slot.node));
 }
 
@@ -289,14 +316,17 @@ function customTabTitle(tab: Tab): string | null {
 
 function projectPanelNode(node: WorkbenchPanelNode, projection: PanelProjection): PanelNode {
 	if (node.kind === 'panel') {
+		// The shown tree holds only Panels with a terminal, of which this window shows the first.
+		const [terminal] = panelTerminals(node);
+		if (terminal === undefined) throw new Error(`Panel ${node.panelId} holds no terminal.`);
 		return {
 			activeChildPresentationId: null,
-			childPresentations: node.childPresentations.map((presentation) =>
+			childPresentations: terminal.childPresentations.map((presentation) =>
 				projectPresentation(presentation, projection),
 			),
 			id: node.panelId,
 			kind: 'panel',
-			primaryPresentation: projectPresentation(node.primaryPresentation, projection),
+			primaryPresentation: projectPresentation(terminal.primaryPresentation, projection),
 		};
 	}
 	const [first, second] = node.children;
@@ -359,6 +389,6 @@ function projectTerminalLifecycle(
 
 function presentationsOf(node: WorkbenchPanelNode): readonly WorkbenchPresentation[] {
 	return node.kind === 'panel'
-		? [node.primaryPresentation, ...node.childPresentations]
+		? panelPresentations(node)
 		: node.children.flatMap((slot) => presentationsOf(slot.node));
 }

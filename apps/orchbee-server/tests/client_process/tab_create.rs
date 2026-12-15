@@ -285,14 +285,15 @@ fn initial_workspace_context(snapshot: &Snapshot) -> TestResult<&TerminalContext
 }
 
 fn primary_presentation(tab: &Tab) -> TestResult<(&Presentation, &WorkbenchPanelId)> {
-    let PanelNode::Panel {
-        child_presentations,
-        panel_id,
-        primary_presentation,
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         return Err(io::Error::other("initial_workspace Tab root was not a Panel").into());
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(io::Error::other("initial_workspace Tab root was not a Panel").into());
+    };
+    let child_presentations = &found_terminal.child_presentations;
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     assert!(child_presentations.is_empty());
     Ok((primary_presentation, panel_id))
 }

@@ -91,16 +91,9 @@ fn contains_presentation(
     id: &orchbee_workbench_protocol::TerminalPresentationId,
 ) -> bool {
     match node {
-        orchbee_workbench_protocol::PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            &primary_presentation.presentation_id == id
-                || child_presentations
-                    .iter()
-                    .any(|member| &member.presentation_id == id)
-        }
+        orchbee_workbench_protocol::PanelNode::Panel(panel) => panel
+            .presentations()
+            .any(|member| &member.presentation_id == id),
         orchbee_workbench_protocol::PanelNode::Split { children, .. } => children
             .iter()
             .any(|child| contains_presentation(&child.node, id)),

@@ -32,13 +32,17 @@ fn plugin_overlay_open_pins_actual_source_member_and_preserves_creation_on_focus
                 else {
                     panic!()
                 };
-                let PanelNode::Panel {
-                    child_presentations,
-                    ..
-                } = &mut children[0].node
+                let PanelNode::Panel(found_panel) = &mut children[0].node else {
+                    panic!()
+                };
+                let Some(found_terminal) = found_panel
+                    .contents
+                    .iter_mut()
+                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
                 else {
                     panic!()
                 };
+                let child_presentations = &mut found_terminal.child_presentations;
                 child_presentations.push(Presentation {
                     machine: None,
                     presentation_id: TerminalPresentationId::parse(&id(206)).unwrap(),
@@ -124,35 +128,43 @@ fn plugin_overlay_open_pins_actual_source_member_and_preserves_creation_on_focus
                 panic!()
             };
             if child {
-                let PanelNode::Panel {
-                    child_presentations,
-                    ..
-                } = &mut children[0].node
+                let PanelNode::Panel(found_panel) = &mut children[0].node else {
+                    panic!()
+                };
+                let Some(found_terminal) = found_panel
+                    .contents
+                    .iter_mut()
+                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
                 else {
                     panic!()
                 };
+                let child_presentations = &mut found_terminal.child_presentations;
                 let PanelNode::Split {
                     children: prior, ..
                 } = &before.terminal_contexts[0].tabs[0].root
                 else {
                     panic!()
                 };
-                let PanelNode::Panel {
-                    child_presentations: selected,
-                    ..
-                } = &prior[0].node
-                else {
+                let PanelNode::Panel(found_panel) = &prior[0].node else {
                     panic!()
                 };
+                let Some(found_terminal) = found_panel.sole_terminal() else {
+                    panic!()
+                };
+                let selected = &found_terminal.child_presentations;
                 *child_presentations = selected.clone();
             }
-            let PanelNode::Panel {
-                primary_presentation,
-                ..
-            } = &mut children[1].node
+            let PanelNode::Panel(found_panel) = &mut children[1].node else {
+                panic!()
+            };
+            let Some(found_terminal) = found_panel
+                .contents
+                .iter_mut()
+                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
             else {
                 panic!()
             };
+            let primary_presentation = &mut found_terminal.primary_presentation;
             primary_presentation.binding = Some(PresentationBinding {
                 worker_id: WorkerId::parse(&id(9)).unwrap(),
                 terminal_id: TerminalId::parse(&id(10)).unwrap(),
@@ -465,13 +477,17 @@ fn plugin_pane_focus_close_require_exact_membership_and_never_repeat_effects() {
             else {
                 panic!()
             };
-            let PanelNode::Panel {
-                primary_presentation,
-                ..
-            } = &mut children[0].node
+            let PanelNode::Panel(found_panel) = &mut children[0].node else {
+                panic!()
+            };
+            let Some(found_terminal) = found_panel
+                .contents
+                .iter_mut()
+                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
             else {
                 panic!()
             };
+            let primary_presentation = &mut found_terminal.primary_presentation;
             let binding = PresentationBinding {
                 worker_id: WorkerId::parse(&id(300)).unwrap(),
                 terminal_id: TerminalId::parse(&id(301)).unwrap(),

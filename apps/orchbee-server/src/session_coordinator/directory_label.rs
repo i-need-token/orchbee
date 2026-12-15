@@ -28,10 +28,8 @@ pub(super) fn first_terminal<'a>(
     let mut node = &context.tabs.first()?.root;
     loop {
         match node {
-            PanelNode::Panel {
-                primary_presentation,
-                ..
-            } => {
+            PanelNode::Panel(panel) => {
+                let primary_presentation = &panel.first_terminal()?.primary_presentation;
                 break primary_presentation
                     .binding
                     .as_ref()
@@ -54,14 +52,9 @@ pub(super) fn displayed_terminal<'a>(
         target: &CurrentDirectoryPanel,
     ) -> Option<Option<&'a PresentationBinding>> {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } => (panel_id == &target.panel_id).then(|| {
-                std::iter::once(primary_presentation)
-                    .chain(child_presentations)
+            PanelNode::Panel(panel) => (panel.panel_id == target.panel_id).then(|| {
+                panel
+                    .presentations()
                     .find(|presentation| presentation.presentation_id == target.presentation_id)
                     .map(|presentation| presentation.binding.as_ref())
             })?,
@@ -114,12 +107,8 @@ impl<'a> Scoped<'a> {
 
 fn presentation_in<'a>(node: &'a PanelNode, id: &str) -> Option<&'a Presentation> {
     match node {
-        PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } => std::iter::once(primary_presentation)
-            .chain(child_presentations)
+        PanelNode::Panel(panel) => panel
+            .presentations()
             .find(|presentation| presentation.presentation_id.as_str() == id),
         PanelNode::Split { children, .. } => children
             .iter()

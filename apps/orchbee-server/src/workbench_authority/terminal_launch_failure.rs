@@ -95,12 +95,8 @@ fn presentation_mut<'node>(
     presentation_id: &TerminalPresentationId,
 ) -> Option<&'node mut Presentation> {
     match node {
-        PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } => std::iter::once(primary_presentation)
-            .chain(child_presentations)
+        PanelNode::Panel(panel) => panel
+            .presentations_mut()
             .find(|presentation| &presentation.presentation_id == presentation_id),
         PanelNode::Split { children, .. } => children
             .iter_mut()

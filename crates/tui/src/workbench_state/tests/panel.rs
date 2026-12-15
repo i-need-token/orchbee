@@ -353,10 +353,9 @@ fn split_two_tab_baseline() -> Snapshot {
         ratio: Default::default(),
         children: Box::new([
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: panel_id(1_001),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    panel_id(1_001),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -370,14 +369,14 @@ fn split_two_tab_baseline() -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&id(3_001)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: panel_id(3_010),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    panel_id(3_010),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -391,7 +390,8 @@ fn split_two_tab_baseline() -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&id(3_014)).unwrap(),
             },
         ]),
@@ -435,14 +435,14 @@ fn selected_without_attachment_state() -> WorkbenchClientState {
     assert!(state.begin_create(operation));
     let candidate = snapshot(2, 2, Some("2"));
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     assert!(state.retain_create_commit(
         &key,
         WorkbenchTabCreateCommit::Created {
@@ -515,10 +515,9 @@ fn split_grafted_snapshot() -> Snapshot {
                     ratio: Default::default(),
                     children: Box::new([
                         PanelSlot {
-                            node: PanelNode::Panel {
-                                child_presentations: Vec::new(),
-                                panel_id: panel_id(1_001),
-                                primary_presentation: Presentation {
+                            node: PanelNode::terminal_panel(
+                                panel_id(1_001),
+                                Presentation {
                                     machine: None,
                                     custom_label: None,
                                     binding: Some(PresentationBinding {
@@ -532,14 +531,14 @@ fn split_grafted_snapshot() -> Snapshot {
                                     agent_start_failure: None,
                                     launch_program: None,
                                 },
-                            },
+                                Vec::new(),
+                            ),
                             slot_id: WorkbenchPanelSlotId::parse(&id(90_003)).unwrap(),
                         },
                         PanelSlot {
-                            node: PanelNode::Panel {
-                                child_presentations: Vec::new(),
-                                panel_id: panel_id(90_001),
-                                primary_presentation: Presentation {
+                            node: PanelNode::terminal_panel(
+                                panel_id(90_001),
+                                Presentation {
                                     machine: None,
                                     custom_label: None,
                                     binding: Some(PresentationBinding {
@@ -553,7 +552,8 @@ fn split_grafted_snapshot() -> Snapshot {
                                     agent_start_failure: None,
                                     launch_program: None,
                                 },
-                            },
+                                Vec::new(),
+                            ),
                             slot_id: WorkbenchPanelSlotId::parse(&id(90_004)).unwrap(),
                         },
                     ]),
@@ -563,10 +563,9 @@ fn split_grafted_snapshot() -> Snapshot {
                 slot_id: WorkbenchPanelSlotId::parse(&id(3_001)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: panel_id(3_010),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    panel_id(3_010),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -580,7 +579,8 @@ fn split_grafted_snapshot() -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&id(3_014)).unwrap(),
             },
         ]),
@@ -599,10 +599,9 @@ fn move_grafted_snapshot() -> Snapshot {
         ratio: Default::default(),
         children: Box::new([
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: panel_id(3_010),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    panel_id(3_010),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -616,14 +615,14 @@ fn move_grafted_snapshot() -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&id(90_031)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: panel_id(1_001),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    panel_id(1_001),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -637,7 +636,8 @@ fn move_grafted_snapshot() -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&id(90_032)).unwrap(),
             },
         ]),
@@ -652,10 +652,9 @@ fn move_grafted_snapshot() -> Snapshot {
 fn selected_leaf_lost_snapshot(revision: u64) -> Snapshot {
     let mut candidate = split_panel_baseline();
     candidate.revision = WorkbenchRevision::new(revision);
-    candidate.terminal_contexts[0].tabs[0].root = PanelNode::Panel {
-        child_presentations: Vec::new(),
-        panel_id: panel_id(3_010),
-        primary_presentation: Presentation {
+    candidate.terminal_contexts[0].tabs[0].root = PanelNode::terminal_panel(
+        panel_id(3_010),
+        Presentation {
             machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
@@ -669,7 +668,8 @@ fn selected_leaf_lost_snapshot(revision: u64) -> Snapshot {
             agent_start_failure: None,
             launch_program: None,
         },
-    };
+        Vec::new(),
+    );
     candidate
 }
 
@@ -677,10 +677,9 @@ fn selected_leaf_lost_snapshot(revision: u64) -> Snapshot {
 fn second_leaf_lost_snapshot(revision: u64) -> Snapshot {
     let mut candidate = split_panel_baseline();
     candidate.revision = WorkbenchRevision::new(revision);
-    candidate.terminal_contexts[0].tabs[0].root = PanelNode::Panel {
-        child_presentations: Vec::new(),
-        panel_id: panel_id(1_001),
-        primary_presentation: Presentation {
+    candidate.terminal_contexts[0].tabs[0].root = PanelNode::terminal_panel(
+        panel_id(1_001),
+        Presentation {
             machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
@@ -694,7 +693,8 @@ fn second_leaf_lost_snapshot(revision: u64) -> Snapshot {
             agent_start_failure: None,
             launch_program: None,
         },
-    };
+        Vec::new(),
+    );
     candidate
 }
 

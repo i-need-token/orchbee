@@ -8,20 +8,20 @@ fn exact_context_member_refuses_missing_or_rebound_child_before_cleanup_and_pres
     use crate::workbench_projection::{ClientMemberSelection, project_native_context_tabs};
     for change in 0..4 {
         let mut snapshot = contexts(2, 1);
-        let PanelNode::Panel {
-            primary_presentation: child,
-            ..
-        } = tab(99).root
-        else {
+        let PanelNode::Panel(found_panel) = tab(99).root else {
             panic!("child fixture");
         };
-        let PanelNode::Panel {
-            child_presentations,
-            ..
-        } = &mut snapshot.terminal_contexts[1].tabs[1].root
-        else {
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("child fixture");
+        };
+        let child = &found_terminal.primary_presentation;
+        let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[1].tabs[1].root else {
             panic!("target panel");
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            panic!("target panel");
+        };
+        let child_presentations = &mut found_terminal.child_presentations;
         child_presentations.push(child.clone());
         let mut state = ready_with_cache(project_preferred_workspace(&snapshot).unwrap());
         let original = state.desired().cloned();
@@ -46,13 +46,14 @@ fn exact_context_member_refuses_missing_or_rebound_child_before_cleanup_and_pres
         ));
         if change != 0 {
             snapshot.revision = WorkbenchRevision::new(2);
-            let PanelNode::Panel {
-                child_presentations,
-                ..
-            } = &mut snapshot.terminal_contexts[1].tabs[1].root
+            let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[1].tabs[1].root
             else {
                 panic!("target panel");
             };
+            let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                panic!("target panel");
+            };
+            let child_presentations = &mut found_terminal.child_presentations;
             match change {
                 1 => {
                     child_presentations.clear();
@@ -110,13 +111,13 @@ fn worktree_entry_exact_primary_override_survives_cleanup_and_does_not_change_or
     for exact in [false, true] {
         let mut snapshot = contexts(1, 1);
         let child_id = presentation_id(9100);
-        let PanelNode::Panel {
-            child_presentations,
-            ..
-        } = &mut snapshot.terminal_contexts[1].tabs[0].root
-        else {
+        let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[1].tabs[0].root else {
             panic!("workspace panel");
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            panic!("workspace panel");
+        };
+        let child_presentations = &mut found_terminal.child_presentations;
         child_presentations.push(Presentation {
             machine: None,
             presentation_id: child_id.clone(),
@@ -202,6 +203,7 @@ pub(super) fn contexts(workspace_tabs: usize, revision: u64) -> Snapshot {
     let mut snapshot = snapshot(2, revision, None);
     snapshot.navigation.workspaces.extend(vec![
         Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: Some((WorkbenchProjectId::parse(&id(70)).unwrap()).clone()),
@@ -211,6 +213,7 @@ pub(super) fn contexts(workspace_tabs: usize, revision: u64) -> Snapshot {
             terminal_context_id: context_id(72),
         },
         Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: Some((WorkbenchProjectId::parse(&id(70)).unwrap()).clone()),
@@ -621,6 +624,7 @@ fn context_selection_retains_exact_target_when_same_label_workspace_is_inserted_
     candidate.navigation.workspaces.insert(
         0,
         Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: Some(candidate.navigation.projects[0].project_id.clone()),
@@ -656,13 +660,14 @@ fn retained_context_reentry_rejects_same_revision_label_change_and_later_immutab
         assert!(state.start_context_selection(2, false, deadlines()));
         let mut candidate = contexts(0, if rebind { 2 } else { 1 });
         if rebind {
-            let PanelNode::Panel {
-                primary_presentation,
-                ..
-            } = &mut candidate.terminal_contexts[0].tabs[0].root
+            let PanelNode::Panel(found_panel) = &mut candidate.terminal_contexts[0].tabs[0].root
             else {
                 unreachable!()
             };
+            let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                unreachable!()
+            };
+            let primary_presentation = &mut found_terminal.primary_presentation;
             primary_presentation.binding.as_mut().unwrap().terminal_id = terminal_id(999);
         } else {
             candidate.terminal_contexts[0].tabs[0].label =
@@ -715,13 +720,13 @@ fn intermediate_context_switch_cannot_prune_known_facts_when_context_id_changes_
 
 fn restored_workspace(revision: u64) -> Snapshot {
     let mut snapshot = contexts(1, revision);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut snapshot.terminal_contexts[1].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[1].tabs[0].root else {
         panic!("workspace panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!("workspace panel")
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.presentation_id =
         orchbee_workbench_protocol::TerminalPresentationId::parse(&id(9000)).unwrap();
     primary_presentation.binding.as_mut().unwrap().terminal_id = terminal_id(9001);
@@ -815,13 +820,13 @@ fn restored_workspace_background_tab_drops_old_launch_failure_without_detaching_
     state.provenance[1] =
         CreateTerminalProvenance::Failed(WorkbenchTerminalFailureReason::TerminalCreateFailed);
     let mut snapshot = contexts(2, 2);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut snapshot.terminal_contexts[1].tabs[1].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[1].tabs[1].root else {
         panic!("panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!("panel")
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.presentation_id =
         orchbee_workbench_protocol::TerminalPresentationId::parse(&id(9000)).unwrap();
     primary_presentation.binding.as_mut().unwrap().terminal_id = terminal_id(9001);
@@ -871,13 +876,13 @@ fn restored_workspace_unselected_split_replaces_anchor_before_reusing_panel_slot
     let PanelNode::Split { children, .. } = &mut snapshot.terminal_contexts[1].tabs[0].root else {
         panic!("split")
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut children[1].node
-    else {
+    let PanelNode::Panel(found_panel) = &mut children[1].node else {
         panic!("peer panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!("peer panel")
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.presentation_id =
         orchbee_workbench_protocol::TerminalPresentationId::parse(&id(9000)).unwrap();
     primary_presentation.binding.as_mut().unwrap().terminal_id = terminal_id(9001);

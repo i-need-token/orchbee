@@ -4,6 +4,15 @@
 
 use serde::{Deserialize, Serialize};
 
+mod area_layout;
+mod panel_content;
+
+pub use area_layout::{AreaNode, AreaSlot, FileBarSide, FloatingArea, WorkspaceLayout};
+pub use panel_content::{
+    FileContent, FileContentEditor, FileContentEditorError, MAXIMUM_FILE_EDITOR_BYTES, Panel,
+    PanelContent, TerminalContent,
+};
+
 use crate::directory::WorkbenchDirectoryPath;
 use crate::identity::{
     ProtocolVersion, SessionId, TerminalId, TerminalPresentationId, WorkbenchDirectoryId,
@@ -376,11 +385,7 @@ pub struct PanelSlot {
     deny_unknown_fields
 )]
 pub enum PanelNode {
-    Panel {
-        child_presentations: Vec<Presentation>,
-        panel_id: WorkbenchPanelId,
-        primary_presentation: Presentation,
-    },
+    Panel(Panel),
     Split {
         children: Box<[PanelSlot; 2]>,
         orientation: PanelOrientation,
@@ -391,16 +396,21 @@ pub enum PanelNode {
 }
 
 impl PanelNode {
-    /// Visits every Presentation in this tree, each Panel's main terminal before its children.
+    /// A Panel holding one terminal: `primary` with its child terminals.
+    #[must_use]
+    pub fn terminal_panel(
+        panel_id: WorkbenchPanelId,
+        primary: Presentation,
+        children: Vec<Presentation>,
+    ) -> Self {
+        Self::Panel(Panel::terminal(panel_id, primary, children))
+    }
+
+    /// Visits every Presentation in this tree, each terminal's main terminal before its children.
     pub fn visit_presentations_mut(&mut self, visit: &mut impl FnMut(&mut Presentation)) {
         match self {
-            Self::Panel {
-                child_presentations,
-                primary_presentation,
-                ..
-            } => {
-                for presentation in std::iter::once(primary_presentation).chain(child_presentations)
-                {
+            Self::Panel(panel) => {
+                for presentation in panel.presentations_mut() {
                     visit(presentation);
                 }
             }
@@ -409,6 +419,58 @@ impl PanelNode {
                     child.node.visit_presentations_mut(visit);
                 }
             }
+        }
+    }
+
+    /// Every Panel of this tree, first child before second.
+    #[must_use]
+    pub fn panels(&self) -> Vec<&Panel> {
+        let mut panels = Vec::new();
+        self.collect_panels(&mut panels);
+        panels
+    }
+
+    fn collect_panels<'node>(&'node self, panels: &mut Vec<&'node Panel>) {
+        match self {
+            Self::Panel(panel) => panels.push(panel),
+            Self::Split { children, .. } => {
+                for child in children.iter() {
+                    child.node.collect_panels(panels);
+                }
+            }
+        }
+    }
+
+    /// Every Panel of this tree, first child before second, to change.
+    pub fn visit_panels_mut(&mut self, visit: &mut impl FnMut(&mut Panel)) {
+        match self {
+            Self::Panel(panel) => visit(panel),
+            Self::Split { children, .. } => {
+                for child in children.iter_mut() {
+                    child.node.visit_panels_mut(visit);
+                }
+            }
+        }
+    }
+
+    /// The Panel `panel_id` names in this tree.
+    #[must_use]
+    pub fn panel(&self, panel_id: &WorkbenchPanelId) -> Option<&Panel> {
+        match self {
+            Self::Panel(panel) => (&panel.panel_id == panel_id).then_some(panel),
+            Self::Split { children, .. } => {
+                children.iter().find_map(|child| child.node.panel(panel_id))
+            }
+        }
+    }
+
+    /// The Panel `panel_id` names in this tree, to change.
+    pub fn panel_mut(&mut self, panel_id: &WorkbenchPanelId) -> Option<&mut Panel> {
+        match self {
+            Self::Panel(panel) => (&panel.panel_id == panel_id).then_some(panel),
+            Self::Split { children, .. } => children
+                .iter_mut()
+                .find_map(|child| child.node.panel_mut(panel_id)),
         }
     }
 }
@@ -515,12 +577,30 @@ pub struct Workspace {
     pub project_id: Option<WorkbenchProjectId>,
     #[serde(deserialize_with = "deserialize_required_nullable")]
     pub primary_directory_id: Option<WorkbenchDirectoryId>,
+    /// Its first Area of Tabs in its layout, left to right and top to bottom, and its only one
+    /// without a layout.
     pub terminal_context_id: WorkbenchTerminalContextId,
     /// The working directory Server last observed in the first terminal, present only while it
     /// differs from the primary Directory. It is an observation, never Directory identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terminal_directory: Option<WorkbenchDirectoryPath>,
+    /// Its Areas. A Server sends it only to a Client that reads `workbench-areas`, and then for
+    /// every Workspace; without it the Workspace has one Area of Tabs, `terminal_context_id`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<WorkspaceLayout>,
     pub workspace_id: WorkbenchWorkspaceId,
+}
+
+impl Workspace {
+    /// Its Areas of Tabs: the split tree's, left to right and top to bottom, then the floating
+    /// ones.
+    #[must_use]
+    pub fn terminal_contexts(&self) -> Vec<&WorkbenchTerminalContextId> {
+        self.layout.as_ref().map_or_else(
+            || vec![&self.terminal_context_id],
+            WorkspaceLayout::terminal_contexts,
+        )
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

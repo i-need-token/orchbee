@@ -281,7 +281,7 @@ mod process_samples {
         AttachmentId, TerminalId, TerminalProcess, TerminalProcessConsole, TerminalProcessInfo,
     };
     use orchbee_workbench_protocol::{
-        PanelAgentAction, PanelAgentOutcome, PanelAgentRequest, PanelAgentState,
+        Panel, PanelAgentAction, PanelAgentOutcome, PanelAgentRequest, PanelAgentState,
     };
     use std::time::{Duration, Instant};
     fn fixture() -> (
@@ -337,7 +337,8 @@ mod process_samples {
         orchbee_workbench_protocol::PanelAgentView,
     ) {
         let snap = session.workbench.as_ref().unwrap().snapshot();
-        let PanelNode::Panel { panel_id, .. } = &snap.terminal_contexts[0].tabs[0].root else {
+        let PanelNode::Panel(Panel { panel_id, .. }) = &snap.terminal_contexts[0].tabs[0].root
+        else {
             panic!("panel")
         };
         let request = PanelAgentRequest {
@@ -521,13 +522,13 @@ mod process_samples {
         use orchbee_workbench_protocol::{PanelAgentFailure, TerminalPresentationId};
         let (mut session, target, sample) = fixture();
         let snap = session.workbench.as_ref().unwrap().snapshot().clone();
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &snap.terminal_contexts[0].tabs[0].root
-        else {
+        let PanelNode::Panel(found_panel) = &snap.terminal_contexts[0].tabs[0].root else {
             panic!("panel")
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("panel")
+        };
+        let primary_presentation = &found_terminal.primary_presentation;
         let identify = |session: &mut SessionCoordinator, presentation_id| {
             session.identify_presentation(
                 &PanelAgentRequest {
@@ -606,13 +607,13 @@ mod process_samples {
         };
         let (mut session, target, sample) = fixture();
         let snap = session.workbench.as_ref().unwrap().snapshot().clone();
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &snap.terminal_contexts[0].tabs[0].root
-        else {
+        let PanelNode::Panel(found_panel) = &snap.terminal_contexts[0].tabs[0].root else {
             panic!("panel")
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("panel")
+        };
+        let primary_presentation = &found_terminal.primary_presentation;
         let presentation_id = primary_presentation.presentation_id.clone();
         let identify = |session: &mut SessionCoordinator| match session.identify_presentation(
             &PanelAgentRequest {
@@ -1015,10 +1016,9 @@ mod process_samples {
             .iter()
             .find(|candidate| candidate.terminal_context_id == context)
             .and_then(|context| match &context.tabs[0].root {
-                orchbee_workbench_protocol::PanelNode::Panel {
-                    primary_presentation,
-                    ..
-                } => primary_presentation.binding.clone(),
+                orchbee_workbench_protocol::PanelNode::Panel(panel) => panel
+                    .sole_terminal()
+                    .and_then(|terminal| terminal.primary_presentation.binding.clone()),
                 orchbee_workbench_protocol::PanelNode::Split { .. } => None,
             })
             .unwrap();

@@ -9,8 +9,8 @@ use orchbee_client_exchange::workbench::{
     panel_split::WorkbenchPanelSplitCommit,
 };
 use orchbee_workbench_protocol::{
-    WorkbenchCommandUnavailableReason, WorkbenchPanelSplitDirection, WorkbenchRejectionReason,
-    WorkbenchTerminalOutcome,
+    Panel, WorkbenchCommandUnavailableReason, WorkbenchPanelSplitDirection,
+    WorkbenchRejectionReason, WorkbenchTerminalOutcome,
 };
 
 const SEEDS: [u64; 8] = [
@@ -1356,13 +1356,13 @@ fn create_committed_then_reselect(
     // were removed earlier can never reappear, so the appended Tab uses a new seed.
     let mut created_tab = fresh_tab(trace);
     created_tab.label = label.clone();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut created_tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &mut created_tab.root else {
         return Err("created root");
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        return Err("created root");
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.label = label.clone();
     trace.server_tabs.push(created_tab);
     trace.server_revision = trace.server_revision.checked_add(1).ok_or("revision")?;
@@ -1371,14 +1371,14 @@ fn create_committed_then_reselect(
         .tabs
         .last()
         .ok_or("created")?;
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return Err("panel");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err("panel");
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let created_tab_id = created.tab_id.clone();
     if trace.committed_tabs.contains(&created_tab_id) {
         return Err("committed Tab tuple reused");
@@ -1517,14 +1517,14 @@ fn reject_reused_committed_tuple(trace: &mut TraceState) -> Result<(), &'static 
         .tabs
         .last()
         .ok_or("first created")?;
-    let PanelNode::Panel {
-        panel_id: first_panel_id,
-        primary_presentation: first_presentation,
-        ..
-    } = &first_created.root
-    else {
+    let PanelNode::Panel(found_panel) = &first_created.root else {
         return Err("first created panel");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err("first created panel");
+    };
+    let first_panel_id = &found_panel.panel_id;
+    let first_presentation = &found_terminal.primary_presentation;
     if !session.begin_create(first_operation)
         || !session.retain_create_commit(
             &first_key,
@@ -2058,7 +2058,7 @@ fn split_orientation(direction: WorkbenchPanelSplitDirection) -> PanelOrientatio
 
 fn leaf_node<'a>(node: &'a PanelNode, panel_id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
     match node {
-        PanelNode::Panel { panel_id: id, .. } => (id == panel_id).then_some(node),
+        PanelNode::Panel(Panel { panel_id: id, .. }) => (id == panel_id).then_some(node),
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|slot| leaf_node(&slot.node, panel_id)),
@@ -2078,7 +2078,7 @@ fn graft_split(
     second_slot_id: &WorkbenchPanelSlotId,
 ) -> bool {
     match node {
-        PanelNode::Panel { panel_id: id, .. } if id == panel_id => {
+        PanelNode::Panel(Panel { panel_id: id, .. }) if id == panel_id => {
             let source = node.clone();
             let (first_node, second_node) = match direction {
                 WorkbenchPanelSplitDirection::Right | WorkbenchPanelSplitDirection::Below => {
@@ -2105,7 +2105,7 @@ fn graft_split(
             };
             true
         }
-        PanelNode::Panel { .. } => false,
+        PanelNode::Panel(_) => false,
         PanelNode::Split { children, .. } => {
             graft_split(
                 &mut children[0].node,
@@ -2136,9 +2136,9 @@ fn collapse_leaf(node: &mut PanelNode, panel_id: &WorkbenchPanelId) -> bool {
     };
     let [first, second] = children.as_mut();
     let remove_first =
-        matches!(&first.node, PanelNode::Panel { panel_id: id, .. } if id == panel_id);
+        matches!(&first.node, PanelNode::Panel(Panel { panel_id: id, .. }) if id == panel_id);
     let remove_second = !remove_first
-        && matches!(&second.node, PanelNode::Panel { panel_id: id, .. } if id == panel_id);
+        && matches!(&second.node, PanelNode::Panel(Panel { panel_id: id, .. }) if id == panel_id);
     if remove_first || remove_second {
         *node = if remove_first {
             second.node.clone()
@@ -2163,7 +2163,7 @@ fn graft_move(
     second_slot_id: &WorkbenchPanelSlotId,
 ) -> bool {
     match node {
-        PanelNode::Panel { panel_id: id, .. } if id == target_panel_id => {
+        PanelNode::Panel(Panel { panel_id: id, .. }) if id == target_panel_id => {
             let target = node.clone();
             let (first_node, second_node) = match direction {
                 WorkbenchPanelSplitDirection::Right | WorkbenchPanelSplitDirection::Below => {
@@ -2190,7 +2190,7 @@ fn graft_move(
             };
             true
         }
-        PanelNode::Panel { .. } => false,
+        PanelNode::Panel(_) => false,
         PanelNode::Split { children, .. } => {
             graft_move(
                 &mut children[0].node,
@@ -2242,10 +2242,9 @@ fn commit_edit(
             let new_split = split_id(next_identity(identity));
             let first_slot = slot_id(next_identity(identity));
             let second_slot = slot_id(next_identity(identity));
-            let added = PanelNode::Panel {
-                child_presentations: Vec::new(),
-                panel_id: new_panel_id.clone(),
-                primary_presentation: Presentation {
+            let added = PanelNode::terminal_panel(
+                new_panel_id.clone(),
+                Presentation {
                     machine: None,
                     custom_label: None,
                     binding: Some(PresentationBinding {
@@ -2259,7 +2258,8 @@ fn commit_edit(
                     agent_start_failure: None,
                     launch_program: None,
                 },
-            };
+                Vec::new(),
+            );
             if !graft_split(
                 &mut tab.root,
                 operation.panel_id(),

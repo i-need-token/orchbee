@@ -16,10 +16,9 @@ const LEAF_A_PANEL: u128 = 5;
 const LEAF_B_PANEL: u128 = 3_010;
 
 fn leaf(panel: u128, presentation: u128, worker: u128, terminal: u128, label: &str) -> PanelNode {
-    PanelNode::Panel {
-        child_presentations: Vec::new(),
-        panel_id: WorkbenchPanelId::parse(&id(panel)).unwrap(),
-        primary_presentation: Presentation {
+    PanelNode::terminal_panel(
+        WorkbenchPanelId::parse(&id(panel)).unwrap(),
+        Presentation {
             machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
@@ -33,7 +32,8 @@ fn leaf(panel: u128, presentation: u128, worker: u128, terminal: u128, label: &s
             agent_start_failure: None,
             launch_program: None,
         },
-    }
+        Vec::new(),
+    )
 }
 
 fn leaf_b() -> PanelNode {
@@ -70,6 +70,7 @@ fn panel_snapshot(revision: u64, root: PanelNode) -> Snapshot {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),

@@ -31,6 +31,7 @@ fn navigation(groups: &[Option<usize>]) -> Navigation {
             .iter()
             .enumerate()
             .map(|(index, group)| Workspace {
+                layout: None,
                 terminal_directory: None,
                 automatic_label: false,
                 workspace_id: workspace(index),

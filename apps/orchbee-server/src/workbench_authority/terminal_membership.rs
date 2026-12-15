@@ -13,14 +13,9 @@ pub(super) fn visit_panel_presentations(
     visitor: &mut impl FnMut(&WorkbenchPanelId, &Presentation),
 ) {
     match node {
-        PanelNode::Panel {
-            child_presentations,
-            panel_id,
-            primary_presentation,
-        } => {
-            visitor(panel_id, primary_presentation);
-            for presentation in child_presentations {
-                visitor(panel_id, presentation);
+        PanelNode::Panel(panel) => {
+            for presentation in panel.presentations() {
+                visitor(&panel.panel_id, presentation);
             }
         }
         PanelNode::Split { children, .. } => {
@@ -178,9 +173,9 @@ pub(super) fn append_simple_tab(
         label: label.to_owned(),
         group_id: None,
         pinned: false,
-        root: PanelNode::Panel {
-            panel_id: ids.panel_id.clone(),
-            primary_presentation: Presentation {
+        root: PanelNode::terminal_panel(
+            ids.panel_id.clone(),
+            Presentation {
                 machine: None,
                 custom_label: None,
                 presentation_id: ids.presentation_id.clone(),
@@ -191,8 +186,8 @@ pub(super) fn append_simple_tab(
                 agent_start_failure: None,
                 launch_program: None,
             },
-            child_presentations: Vec::new(),
-        },
+            Vec::new(),
+        ),
     });
 }
 
@@ -287,15 +282,14 @@ fn collect_tree_members(
     require_binding: bool,
 ) -> Result<(), WorkbenchTerminalInvariantError> {
     match node {
-        PanelNode::Panel {
-            child_presentations,
-            panel_id,
-            primary_presentation,
-        } => {
-            for (index, presentation) in std::iter::once(primary_presentation)
-                .chain(child_presentations)
-                .enumerate()
-            {
+        PanelNode::Panel(panel) => {
+            let panel_id = &panel.panel_id;
+            let presentations = panel.terminals().flat_map(|terminal| {
+                std::iter::once(&terminal.primary_presentation)
+                    .chain(&terminal.child_presentations)
+                    .enumerate()
+            });
+            for (index, presentation) in presentations {
                 let Some(binding) = &presentation.binding else {
                     if require_binding {
                         return Err(WorkbenchTerminalInvariantError);

@@ -58,13 +58,13 @@ pub fn snapshot(tab_count: usize, revision: u64, created_label: Option<&str>) ->
     if let Some(label) = created_label {
         let created = tabs.last_mut().unwrap();
         created.label = label.into();
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut created.root
-        else {
+        let PanelNode::Panel(found_panel) = &mut created.root else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            unreachable!()
+        };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         primary_presentation.label = label.into();
     }
     Snapshot {
@@ -78,6 +78,7 @@ pub fn snapshot(tab_count: usize, revision: u64, created_label: Option<&str>) ->
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -113,10 +114,9 @@ pub fn tab(index: usize) -> Tab {
         group_id: None,
         label: label.clone(),
         pinned: false,
-        root: PanelNode::Panel {
-            child_presentations: Vec::new(),
-            panel_id: panel_id(seed + 1),
-            primary_presentation: Presentation {
+        root: PanelNode::terminal_panel(
+            panel_id(seed + 1),
+            Presentation {
                 machine: None,
                 custom_label: None,
                 binding: Some(PresentationBinding {
@@ -130,7 +130,8 @@ pub fn tab(index: usize) -> Tab {
                 agent_start_failure: None,
                 launch_program: None,
             },
-        },
+            Vec::new(),
+        ),
         tab_id: tab_id(seed),
     }
 }

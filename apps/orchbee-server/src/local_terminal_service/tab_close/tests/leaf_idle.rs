@@ -4,7 +4,7 @@ use super::*;
 use crate::local_terminal_service::tab_close::evidence::{CloseFacts, ShellReport};
 use orchbee_capability_node_protocol::{LifecycleHostFailure, LifecycleInventoryCursor};
 use orchbee_server::{WorkbenchTabCloseMemberRuntime, WorkbenchTabCloseRuntimeTarget};
-use orchbee_workbench_protocol::{PanelNode, WorkbenchRejectionReason};
+use orchbee_workbench_protocol::{Panel, PanelNode, WorkbenchRejectionReason};
 
 const RUNNING: LifecycleTerminalPhase = LifecycleTerminalPhase::Running {
     terminate_requested: false,
@@ -29,7 +29,9 @@ fn conditional(
             .iter()
             .flat_map(|context| &context.tabs)
             .find_map(|tab| match &tab.root {
-                PanelNode::Panel { panel_id, .. } if tab.tab_id == tab_id => Some(panel_id.clone()),
+                PanelNode::Panel(Panel { panel_id, .. }) if tab.tab_id == tab_id => {
+                    Some(panel_id.clone())
+                }
                 _ => None,
             })
             .unwrap();

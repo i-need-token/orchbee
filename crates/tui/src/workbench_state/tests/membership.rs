@@ -61,6 +61,7 @@ fn removal_snapshot(tab_count: usize, revision: u64) -> Snapshot {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -95,10 +96,9 @@ fn removal_tab(index: usize) -> Tab {
         group_id: None,
         label: label.clone(),
         pinned: false,
-        root: PanelNode::Panel {
-            child_presentations: Vec::new(),
-            panel_id: panel_id(seed + 1),
-            primary_presentation: Presentation {
+        root: PanelNode::terminal_panel(
+            panel_id(seed + 1),
+            Presentation {
                 machine: None,
                 custom_label: None,
                 binding: Some(PresentationBinding {
@@ -112,7 +112,8 @@ fn removal_tab(index: usize) -> Tab {
                 agent_start_failure: None,
                 launch_program: None,
             },
-        },
+            Vec::new(),
+        ),
         tab_id: tab_id(seed),
     }
 }
@@ -363,6 +364,7 @@ fn removal_classification_diverges_on_uncertain_provenance_malformed_navigation_
     // this case cannot pass on an unrelated early rejection.
     let mut moved = removal_snapshot(1, 2);
     moved.navigation.workspaces.extend(vec![Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: Some((WorkbenchProjectId::parse(&id(80)).unwrap()).clone()),
@@ -522,14 +524,14 @@ fn empty_create_anchor_retains_known_commit_and_refusal_restores_no_viewer_origi
         if committed {
             let candidate = snapshot(1, 3, Some("1"));
             let created = &candidate.terminal_contexts[0].tabs[0];
-            let PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                ..
-            } = &created.root
-            else {
+            let PanelNode::Panel(found_panel) = &created.root else {
                 panic!("simple tab");
             };
+            let Some(found_terminal) = found_panel.sole_terminal() else {
+                panic!("simple tab");
+            };
+            let panel_id = &found_panel.panel_id;
+            let primary_presentation = &found_terminal.primary_presentation;
             assert!(state.retain_create_commit(
                 &key,
                 WorkbenchTabCreateCommit::Pending {
@@ -725,14 +727,14 @@ fn created_tab_two(root: PanelNode) -> (Snapshot, WorkbenchTabCreateCommit) {
     let mut candidate = snapshot(2, 2, Some("2"));
     candidate.terminal_contexts[0].tabs[0].root = root;
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let commit = WorkbenchTabCreateCommit::Pending {
         revision: WorkbenchRevision::new(2),
         terminal_context_id: context_id(2),

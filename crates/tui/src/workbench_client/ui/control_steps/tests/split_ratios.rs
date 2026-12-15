@@ -427,7 +427,9 @@ fn inactive_and_unvisited_shared_changes_acknowledge_without_selection_attachmen
         let PanelNode::Split { children, .. } = &target.root else {
             panic!()
         };
-        let PanelNode::Panel { panel_id, .. } = &children[0].node else {
+        let PanelNode::Panel(orchbee_workbench_protocol::Panel { panel_id, .. }) =
+            &children[0].node
+        else {
             panic!()
         };
         command.intent = ClientViewIntent::Layout {

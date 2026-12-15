@@ -25,10 +25,9 @@ fn panel_focus_switch_keeps_the_tab_and_targets_the_selected_leaf_binding() {
                 slot_id: WorkbenchPanelSlotId::parse(&super::id(2_001)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&super::id(2_010)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&super::id(2_010)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -42,7 +41,8 @@ fn panel_focus_switch_keeps_the_tab_and_targets_the_selected_leaf_binding() {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&super::id(2_014)).unwrap(),
             },
         ]),

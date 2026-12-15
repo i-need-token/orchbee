@@ -88,12 +88,12 @@ fn observation(fixture: &Fixture) -> PluginRequest {
         .tabs
         .iter()
         .find_map(|tab| match &tab.root {
-            PanelNode::Panel {
-                primary_presentation,
-                panel_id,
-                ..
-            } if primary_presentation.binding.as_ref() == Some(&target.binding) => {
-                Some(panel_id.clone())
+            PanelNode::Panel(panel)
+                if panel.sole_terminal().is_some_and(|terminal| {
+                    terminal.primary_presentation.binding.as_ref() == Some(&target.binding)
+                }) =>
+            {
+                Some(panel.panel_id.clone())
             }
             _ => None,
         })

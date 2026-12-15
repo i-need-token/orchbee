@@ -444,6 +444,7 @@ pub(crate) fn snapshot(count: usize, revision: u64) -> Snapshot {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -474,11 +475,9 @@ pub(crate) fn snapshot(count: usize, revision: u64) -> Snapshot {
                         pinned: false,
                         label: format!("Tab {index}"),
                         tab_id: WorkbenchTabId::parse(&format!("{base:032x}")).unwrap(),
-                        root: PanelNode::Panel {
-                            child_presentations: Vec::new(),
-                            panel_id: WorkbenchPanelId::parse(&format!("{:032x}", base + 1))
-                                .unwrap(),
-                            primary_presentation: Presentation {
+                        root: PanelNode::terminal_panel(
+                            WorkbenchPanelId::parse(&format!("{:032x}", base + 1)).unwrap(),
+                            Presentation {
                                 machine: None,
                                 custom_label: None,
                                 label: format!("Terminal {index}"),
@@ -497,7 +496,8 @@ pub(crate) fn snapshot(count: usize, revision: u64) -> Snapshot {
                                 agent_start_failure: None,
                                 launch_program: None,
                             },
-                        },
+                            Vec::new(),
+                        ),
                     }
                 })
                 .collect(),
@@ -524,10 +524,9 @@ pub(in crate::workbench_client) fn split_snapshot(revision: u64) -> Snapshot {
                 slot_id: WorkbenchPanelSlotId::parse(&format!("{:032x}", 3_001)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&format!("{:032x}", 3_010)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&format!("{:032x}", 3_010)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -542,7 +541,8 @@ pub(in crate::workbench_client) fn split_snapshot(revision: u64) -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&format!("{:032x}", 3_014)).unwrap(),
             },
         ]),

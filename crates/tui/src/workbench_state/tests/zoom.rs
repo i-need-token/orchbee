@@ -452,7 +452,7 @@ fn a_stale_retained_flag_drops_at_the_next_install() {
     let shrunk = contexts(1, 2);
     assert!(matches!(
         shrunk.terminal_contexts[1].tabs[0].root,
-        PanelNode::Panel { .. }
+        PanelNode::Panel(_)
     ));
     assert!(state.start_context_selection(3, false, deadlines()));
     finish_selection(&mut state, shrunk, 3);

@@ -121,55 +121,55 @@ fn collect(
                 collect(&child.node, context, within, rows)?;
             }
         }
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            let main = primary_presentation.placement(machine);
-            let primary = Arc::new(checkpoint::MainTerminal {
-                mark: (main != *machine).then(|| main.clone()),
-                presentation: primary_presentation.presentation_id.clone(),
-                label: primary_presentation
-                    .custom_label
-                    .as_ref()
-                    .map(|label| display_label(label.as_str())),
-                program: primary_presentation
-                    .launch_program
-                    .as_ref()
-                    .map(|program| program.as_str().to_owned()),
-            });
-            for member in std::iter::once(primary_presentation).chain(child_presentations) {
-                if let Some(binding) = &member.binding {
-                    if rows.len() == MAXIMUM_ROWS {
-                        return Err(());
+        PanelNode::Panel(panel) => {
+            let panel_id = &panel.panel_id;
+            for terminal in panel.terminals() {
+                let primary_presentation = &terminal.primary_presentation;
+                let child_presentations = &terminal.child_presentations;
+                let main = primary_presentation.placement(machine);
+                let primary = Arc::new(checkpoint::MainTerminal {
+                    mark: (main != *machine).then(|| main.clone()),
+                    presentation: primary_presentation.presentation_id.clone(),
+                    label: primary_presentation
+                        .custom_label
+                        .as_ref()
+                        .map(|label| display_label(label.as_str())),
+                    program: primary_presentation
+                        .launch_program
+                        .as_ref()
+                        .map(|program| program.as_str().to_owned()),
+                });
+                for member in std::iter::once(primary_presentation).chain(child_presentations) {
+                    if let Some(binding) = &member.binding {
+                        if rows.len() == MAXIMUM_ROWS {
+                            return Err(());
+                        }
+                        let own = member.placement(machine);
+                        rows.push(Placement {
+                            mark: if member.presentation_id == primary.presentation {
+                                primary.mark.clone()
+                            } else {
+                                (own != main).then_some(own)
+                            },
+                            order: PlacementOrder::default(),
+                            primary: (member.presentation_id != primary.presentation)
+                                .then(|| Arc::clone(&primary)),
+                            context: context.clone(),
+                            tab: tab.clone(),
+                            panel: panel_id.clone(),
+                            member: member.presentation_id.clone(),
+                            terminal: binding.clone(),
+                            label: display_label(
+                                member
+                                    .custom_label
+                                    .as_ref()
+                                    .map_or(member.label.as_str(), |l| l.as_str()),
+                            ),
+                            label_custom: member.custom_label.is_some(),
+                            workspace: workspace.into(),
+                            tab_label: None,
+                        });
                     }
-                    let own = member.placement(machine);
-                    rows.push(Placement {
-                        mark: if member.presentation_id == primary.presentation {
-                            primary.mark.clone()
-                        } else {
-                            (own != main).then_some(own)
-                        },
-                        order: PlacementOrder::default(),
-                        primary: (member.presentation_id != primary.presentation)
-                            .then(|| Arc::clone(&primary)),
-                        context: context.clone(),
-                        tab: tab.clone(),
-                        panel: panel_id.clone(),
-                        member: member.presentation_id.clone(),
-                        terminal: binding.clone(),
-                        label: display_label(
-                            member
-                                .custom_label
-                                .as_ref()
-                                .map_or(member.label.as_str(), |l| l.as_str()),
-                        ),
-                        label_custom: member.custom_label.is_some(),
-                        workspace: workspace.into(),
-                        tab_label: None,
-                    });
                 }
             }
         }

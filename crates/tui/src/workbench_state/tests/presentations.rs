@@ -2,13 +2,13 @@ use super::*;
 
 fn source() -> Snapshot {
     let mut source = snapshot(2, 1, None);
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut source.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
         machine: None,
         presentation_id: presentation_id(9000),
@@ -132,13 +132,13 @@ fn removed_selected_child_requires_cleanup_and_falls_back_to_primary() {
     let old = state.desired().unwrap().clone();
     let mut candidate = source();
     candidate.revision = WorkbenchRevision::new(2);
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut candidate.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut candidate.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.clear();
     assert!(state.start_pending_refresh(10));
     let PreparedRefresh::Membership { prepared, .. } = state.prepare_refresh(
@@ -181,13 +181,13 @@ fn accepted_child_close_keeps_the_only_panel_and_tracks_the_child_until_publicat
 
     let mut snapshot = source();
     snapshot.terminal_contexts[0].tabs.truncate(1);
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut snapshot.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     let mut sibling = child_presentations[0].clone();
     sibling.presentation_id = presentation_id(9003);
     sibling.binding = None;
@@ -261,14 +261,14 @@ fn child_creation_selects_its_new_member_within_the_same_panel() {
     let PanelIntent::CreateChild { label, source, .. } = operation.intent() else {
         unreachable!()
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &mut updated.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut updated.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     assert_eq!(source, &primary_presentation.presentation_id);
     let mut child = child_presentations[0].clone();
     child.label = label.as_str().to_owned();
@@ -320,14 +320,14 @@ fn child_creation_selects_its_new_member_within_the_same_panel() {
 
 fn empty_source() -> Snapshot {
     let mut source = source();
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &mut source.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     primary_presentation.binding = None;
     child_presentations[0].binding = None;
     source
@@ -404,13 +404,13 @@ fn unbound_startup_choice_round_trip_and_later_binding_keep_exact_child() {
     );
     let mut bound = source.clone();
     bound.revision = WorkbenchRevision::new(2);
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut bound.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut bound.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations[0].binding = Some(PresentationBinding {
         worker_id: worker_id(9001),
         terminal_id: terminal_id(9002),
@@ -445,13 +445,13 @@ fn unbound_panel_focus_preserves_live_siblings_and_empty_close_targets() {
     let PanelNode::Split { children, .. } = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut children[1].node
-    else {
+    let PanelNode::Panel(found_panel) = &mut children[1].node else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     let mut state = ready_with_cache(project_preferred_workspace(&source).unwrap());
     let old = state.focus_pane_ref().unwrap();
@@ -489,13 +489,13 @@ fn unbound_focus_with_live_sibling_cleans_the_real_epoch_on_switch_and_binding_r
         else {
             unreachable!()
         };
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut children[1].node
-        else {
+        let PanelNode::Panel(found_panel) = &mut children[1].node else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            unreachable!()
+        };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         primary_presentation.binding = None;
         let mut state = ready_with_cache(project_preferred_workspace(&source).unwrap());
         let old = state.desired().unwrap().anchor().clone();

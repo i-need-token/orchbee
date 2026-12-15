@@ -31,7 +31,7 @@ use orchbee_client_server_protocol::{
 };
 use orchbee_terminal_protocol::{AttachmentId, HostEpoch};
 use orchbee_workbench_protocol::{
-    Navigation, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
+    Navigation, Panel, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
     ProtocolVersion, SessionId, Snapshot, Tab, TerminalContext, TerminalId, TerminalPresentationId,
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandUnavailableReason, WorkbenchLabel,
     WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchRejectionReason,
@@ -4370,14 +4370,14 @@ fn pending_commit(snapshot: &Snapshot) -> Result<WorkbenchTabCreateCommit, Repla
         .tabs
         .last()
         .ok_or_else(|| violation_error("fixture snapshot has no created tab"))?;
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return violation("fixture created tab is not a single Panel");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return violation("fixture created tab is not a single Panel");
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     Ok(WorkbenchTabCreateCommit::Pending {
         revision: snapshot.revision,
         terminal_context_id: context.terminal_context_id.clone(),
@@ -5008,6 +5008,7 @@ impl Authority {
                     project_order: Vec::new(),
                     directories: Vec::new(),
                     workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                        layout: None,
                         terminal_directory: None,
                         automatic_label: false,
                         workspace_id: fixture_workspace_id.clone(),
@@ -5135,10 +5136,9 @@ impl Authority {
             .iter_mut()
             .find(|tab| &tab.tab_id == tab_id)
             .ok_or_else(|| violation_error("authority split missed its tab"))?;
-        let new_leaf = PanelNode::Panel {
-            child_presentations: Vec::new(),
-            panel_id: new_panel_id.clone(),
-            primary_presentation: Presentation {
+        let new_leaf = PanelNode::terminal_panel(
+            new_panel_id.clone(),
+            Presentation {
                 machine: None,
                 custom_label: None,
                 binding: Some(PresentationBinding {
@@ -5152,7 +5152,8 @@ impl Authority {
                 agent_start_failure: None,
                 launch_program: None,
             },
-        };
+            Vec::new(),
+        );
         require(
             graft_split(
                 &mut tab.root,
@@ -5236,10 +5237,9 @@ fn leaf_node(
     terminal: u128,
     worker: u128,
 ) -> PanelNode {
-    PanelNode::Panel {
-        child_presentations: Vec::new(),
-        panel_id: panel,
-        primary_presentation: Presentation {
+    PanelNode::terminal_panel(
+        panel,
+        Presentation {
             machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
@@ -5253,7 +5253,8 @@ fn leaf_node(
             agent_start_failure: None,
             launch_program: None,
         },
-    }
+        Vec::new(),
+    )
 }
 
 fn placeholder_leaf() -> PanelNode {
@@ -5262,7 +5263,7 @@ fn placeholder_leaf() -> PanelNode {
 
 fn count_leaves(node: &PanelNode) -> usize {
     match node {
-        PanelNode::Panel { .. } => 1,
+        PanelNode::Panel(_) => 1,
         PanelNode::Split { children, .. } => {
             children.iter().map(|slot| count_leaves(&slot.node)).sum()
         }
@@ -5281,7 +5282,7 @@ fn graft_split(
     second_slot_id: WorkbenchPanelSlotId,
 ) -> bool {
     match node {
-        PanelNode::Panel { panel_id, .. } if panel_id == source => {
+        PanelNode::Panel(Panel { panel_id, .. }) if panel_id == source => {
             let old = std::mem::replace(node, placeholder_leaf());
             let (first, second) = match direction {
                 WorkbenchPanelSplitDirection::Right | WorkbenchPanelSplitDirection::Below => {
@@ -5314,7 +5315,7 @@ fn graft_split(
                 };
             true
         }
-        PanelNode::Panel { .. } => false,
+        PanelNode::Panel(_) => false,
         PanelNode::Split { children, .. } => children.iter_mut().any(|slot| {
             graft_split(
                 &mut slot.node,
@@ -5336,7 +5337,7 @@ fn remove_leaf(node: &mut PanelNode, panel_id: &WorkbenchPanelId) -> Option<Pane
         return None;
     };
     for index in 0..2 {
-        if matches!(&children[index].node, PanelNode::Panel { panel_id: actual, .. }
+        if matches!(&children[index].node, PanelNode::Panel(Panel { panel_id: actual, .. })
             if actual == panel_id)
         {
             let removed = std::mem::replace(&mut children[index].node, placeholder_leaf());
@@ -5362,7 +5363,7 @@ fn graft_move(
     second_slot_id: WorkbenchPanelSlotId,
 ) -> bool {
     match node {
-        PanelNode::Panel { panel_id, .. } if panel_id == target => {
+        PanelNode::Panel(Panel { panel_id, .. }) if panel_id == target => {
             let old = std::mem::replace(node, placeholder_leaf());
             let (first, second) = match direction {
                 WorkbenchPanelSplitDirection::Right | WorkbenchPanelSplitDirection::Below => {
@@ -5395,7 +5396,7 @@ fn graft_move(
                 };
             true
         }
-        PanelNode::Panel { .. } => false,
+        PanelNode::Panel(_) => false,
         PanelNode::Split { children, .. } => children.iter_mut().any(|slot| {
             graft_move(
                 &mut slot.node,

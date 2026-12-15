@@ -679,13 +679,13 @@ fn refresh_attaches_the_shown_terminal_started_again_on_another_machine() {
     let old = ui.state.as_ref().unwrap().desired().unwrap().clone();
     let terminal = TerminalId::parse(&format!("{:032x}", 9001)).unwrap();
     let mut moved = snapshot(1, 2);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut moved.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut moved.terminal_contexts[0].tabs[0].root else {
         panic!("panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!("panel")
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.presentation_id =
         TerminalPresentationId::parse(&format!("{:032x}", 9000)).unwrap();
     primary_presentation.binding = Some(PresentationBinding {
@@ -764,10 +764,9 @@ fn split_snapshot() -> Snapshot {
                 slot_id: WorkbenchPanelSlotId::parse(&format!("{:032x}", 7_001)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&format!("{:032x}", 7_010)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&format!("{:032x}", 7_010)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -782,7 +781,8 @@ fn split_snapshot() -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&format!("{:032x}", 7_014)).unwrap(),
             },
         ]),

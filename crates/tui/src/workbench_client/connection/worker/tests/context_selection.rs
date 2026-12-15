@@ -10,13 +10,13 @@ fn snapshot(empty: bool, unbound: bool) -> Snapshot {
     let mut tab = snapshot.terminal_contexts[0].tabs.pop().unwrap();
     tab.pinned = true;
     if unbound {
-        let orchbee_workbench_protocol::PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut tab.root
-        else {
+        let orchbee_workbench_protocol::PanelNode::Panel(found_panel) = &mut tab.root else {
             panic!("single Panel fixture")
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            panic!("single Panel fixture")
+        };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         primary_presentation.binding = None;
     }
     let context = WorkbenchTerminalContextId::parse(&format!("{:032x}", 272)).unwrap();
@@ -26,6 +26,7 @@ fn snapshot(empty: bool, unbound: bool) -> Snapshot {
         tabs: if empty { Vec::new() } else { vec![tab] },
     });
     snapshot.navigation.workspaces.extend(vec![Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: Some((WorkbenchProjectId::parse(&format!("{:032x}", 70)).unwrap()).clone()),

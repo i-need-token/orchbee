@@ -206,13 +206,14 @@ fn exact_disposed_viewer_reuses_either_attach_form_without_old_host_cleanup() {
                 context.terminal_context_id == snapshot.navigation.workspaces[0].terminal_context_id
             })
             .unwrap();
-        let orchbee_workbench_protocol::PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &context.tabs[0].root
+        let orchbee_workbench_protocol::PanelNode::Panel(found_panel) = &context.tabs[0].root
         else {
             panic!("initial_workspace panel")
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("initial_workspace panel")
+        };
+        let primary_presentation = &found_terminal.primary_presentation;
         let binding = primary_presentation.binding.as_ref().unwrap();
         let session_id =
             orchbee_client_server_protocol::SessionId::parse(snapshot.session_id.as_str()).unwrap();

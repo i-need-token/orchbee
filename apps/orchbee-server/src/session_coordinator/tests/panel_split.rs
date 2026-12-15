@@ -10,7 +10,7 @@ use orchbee_capability_node_protocol::{
 use orchbee_server::CloseStepObservation;
 use orchbee_workbench_protocol::WorkbenchDirectoryPath;
 use orchbee_workbench_protocol::{
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
+    Panel, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
     WorkbenchLabel, WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchRejectionReason,
     WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
     WorkbenchTerminalOutcome,
@@ -88,7 +88,7 @@ pub(super) fn workspace_leaf(
         .tabs
         .first()
         .unwrap();
-    let PanelNode::Panel { panel_id, .. } = &tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
         panic!("simple panel expected")
     };
     (context, tab.tab_id.clone(), panel_id.clone())
@@ -190,7 +190,7 @@ fn workspace_leaf_panels(
 ) {
     fn collect(node: &PanelNode, panels: &mut Vec<WorkbenchPanelId>) {
         match node {
-            PanelNode::Panel { panel_id, .. } => panels.push(panel_id.clone()),
+            PanelNode::Panel(Panel { panel_id, .. }) => panels.push(panel_id.clone()),
             PanelNode::Split { children, .. } => {
                 for child in children.iter() {
                     collect(&child.node, panels);
@@ -421,7 +421,7 @@ fn workspace_split_completion_preserves_sibling_tab_settlement() {
         .find(|item| item.terminal_context_id == context)
         .unwrap()
         .tabs[0];
-    let PanelNode::Panel { panel_id, .. } = &tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
         panic!("simple panel expected")
     };
     let split = split_command(

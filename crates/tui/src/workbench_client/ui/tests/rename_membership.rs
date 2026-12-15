@@ -250,14 +250,13 @@ fn automatic_names_prefer_the_panel_name_then_the_program_title_then_the_launche
                     tab.label = "dev server".into();
                 }
                 let panels = source.terminal_contexts[0].tabs.iter_mut().map(|tab| {
-                    let PanelNode::Panel {
-                        primary_presentation,
-                        ..
-                    } = &mut tab.root
-                    else {
+                    let PanelNode::Panel(found_panel) = &mut tab.root else {
                         unreachable!()
                     };
-                    primary_presentation
+                    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                        unreachable!()
+                    };
+                    &mut found_terminal.primary_presentation
                 });
                 for (index, presentation) in panels.enumerate() {
                     presentation.launch_program =

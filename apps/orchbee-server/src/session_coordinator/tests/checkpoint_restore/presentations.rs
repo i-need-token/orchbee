@@ -2,7 +2,7 @@
 use super::*;
 use crate::test_support::WorkbenchFixture;
 use orchbee_workbench_protocol::{
-    PanelNode, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    Panel, PanelNode, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection,
 };
 
@@ -16,7 +16,7 @@ fn panel_member_creation_dispatches_literal_launch_and_preserves_original_member
     let initial = coordinator.workbench.as_ref().unwrap().snapshot().clone();
     let context = &initial.terminal_contexts[0];
     let tab = &context.tabs[0];
-    let PanelNode::Panel { panel_id, .. } = &tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
         panic!()
     };
     for (index, target) in [
@@ -139,14 +139,14 @@ fn panel_member_creation_dispatches_literal_launch_and_preserves_original_member
     let after = coordinator.workbench.as_ref().unwrap().snapshot();
     assert_eq!(after.terminal_contexts[0].tabs[1], context.tabs[1]);
     assert_eq!(after.terminal_contexts[0].groups, context.groups);
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &after.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &after.terminal_contexts[0].tabs[0].root else {
         panic!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!()
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
+    let child_presentations = &found_terminal.child_presentations;
     assert_eq!(
         primary_presentation.presentation_id,
         *targets[0].presentation_id()
@@ -180,7 +180,7 @@ fn unbound_layout_open_is_effect_free_and_explicit_split_establishes_first_refer
     );
     let context = &before.terminal_contexts[0];
     let tab = &context.tabs[0];
-    let PanelNode::Panel { panel_id, .. } = &tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
         panic!()
     };
     let command = super::super::panel_split::split_command(
@@ -321,7 +321,7 @@ fn entirely_unbound_tabs_close_without_a_worker() {
         let before = coordinator.workbench.as_ref().unwrap().snapshot().clone();
         let context = &before.terminal_contexts[0];
         let tab = &context.tabs[0];
-        let PanelNode::Panel { panel_id, .. } = &tab.root else {
+        let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
             panic!()
         };
         let close = WorkbenchCommand {
@@ -402,15 +402,15 @@ fn relocating_restored_children_preserves_all_bindings_and_the_open_reference() 
     let context = &before.terminal_contexts[0];
     let source = &context.tabs[0];
     let target = &context.tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &source.root
-    else {
+    let PanelNode::Panel(found_panel) = &source.root else {
         panic!("restored Panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("restored Panel")
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
+    let child_presentations = &found_terminal.child_presentations;
     assert_eq!(child_presentations.len(), 1);
     let authorizations: Vec<_> = (100..103)
         .map(|n| {

@@ -1,7 +1,8 @@
-import type {
-	WorkbenchPanelNode,
-	WorkbenchRequest,
-	WorkbenchSnapshot,
+import {
+	panelPresentations,
+	type WorkbenchPanelNode,
+	type WorkbenchRequest,
+	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
 import type { WorkbenchAgentObservation, WorkbenchWorkspaceGit } from '../../../workbench';
@@ -60,7 +61,7 @@ function membersOf(snapshot: WorkbenchSnapshot): Map<string, DemoTuiMember> {
 			for (const child of node.children) visit(child.node);
 			return;
 		}
-		for (const presentation of [node.primaryPresentation, ...node.childPresentations]) {
+		for (const presentation of panelPresentations(node)) {
 			members.set(presentation.presentationId, {
 				binding: presentation.binding,
 				panelId: node.panelId,

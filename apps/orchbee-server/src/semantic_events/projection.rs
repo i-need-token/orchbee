@@ -4,7 +4,7 @@ use super::{
     WorkbenchWorkspaceId, workspace_index,
 };
 use orchbee_workbench_protocol::{
-    PanelNode, SemanticPane, Tab, WorkbenchPanelId, WorkbenchTabId, Workspace,
+    Panel, PanelNode, SemanticPane, Tab, WorkbenchPanelId, WorkbenchTabId, Workspace,
 };
 type Workspaces<'a> = BTreeMap<&'a WorkbenchWorkspaceId, &'a Workspace>;
 type Tabs<'a> = BTreeMap<&'a WorkbenchTabId, (&'a WorkbenchTerminalContextId, usize, &'a Tab)>;
@@ -41,11 +41,12 @@ fn leaves<'a>(
     result: &mut Panes<'a>,
 ) {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } => {
+        PanelNode::Panel(panel) => {
+            let Some(terminal) = panel.first_terminal() else {
+                return;
+            };
+            let panel_id = &panel.panel_id;
+            let primary_presentation = &terminal.primary_presentation;
             result.insert(
                 panel_id,
                 (
@@ -316,9 +317,9 @@ fn workspace_order(snapshot: &Snapshot) -> Vec<WorkbenchWorkspaceId> {
 }
 fn same_layout(left: &PanelNode, right: &PanelNode) -> bool {
     match left {
-        PanelNode::Panel { panel_id: left, .. } => matches!(right, PanelNode::Panel {
-                panel_id: right, ..
-            } if left == right),
+        PanelNode::Panel(Panel { panel_id: left, .. }) => {
+            matches!(right, PanelNode::Panel(Panel { panel_id: right, .. }) if left == right)
+        }
         PanelNode::Split {
             split_id: left_id,
             orientation: left_axis,

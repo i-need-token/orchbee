@@ -114,30 +114,30 @@ impl Placements {
 
     fn terminals_in(&mut self, node: &PanelNode, tab: &WorkbenchPlacement) {
         match node {
-            PanelNode::Panel {
-                primary_presentation,
-                child_presentations,
-                ..
-            } => {
-                let main = primary_presentation.placement(&self.workspace);
-                for child in child_presentations {
+            PanelNode::Panel(panel) => {
+                for terminal in panel.terminals() {
+                    let primary_presentation = &terminal.primary_presentation;
+                    let child_presentations = &terminal.child_presentations;
+                    let main = primary_presentation.placement(&self.workspace);
+                    for child in child_presentations {
+                        self.terminals.insert(
+                            child.presentation_id.clone(),
+                            Terminal {
+                                machine: child.placement(&self.workspace),
+                                tab: tab.clone(),
+                                main: Some(main.clone()),
+                            },
+                        );
+                    }
                     self.terminals.insert(
-                        child.presentation_id.clone(),
+                        primary_presentation.presentation_id.clone(),
                         Terminal {
-                            machine: child.placement(&self.workspace),
+                            machine: main,
                             tab: tab.clone(),
-                            main: Some(main.clone()),
+                            main: None,
                         },
                     );
                 }
-                self.terminals.insert(
-                    primary_presentation.presentation_id.clone(),
-                    Terminal {
-                        machine: main,
-                        tab: tab.clone(),
-                        main: None,
-                    },
-                );
             }
             PanelNode::Split { children, .. } => {
                 for child in children.iter() {
@@ -204,12 +204,8 @@ impl Placements {
 pub(crate) fn runs_elsewhere(snapshot: &Snapshot) -> bool {
     fn placed(node: &PanelNode) -> bool {
         match node {
-            PanelNode::Panel {
-                primary_presentation,
-                child_presentations,
-                ..
-            } => std::iter::once(primary_presentation)
-                .chain(child_presentations.iter())
+            PanelNode::Panel(panel) => panel
+                .presentations()
                 .any(|presentation| elsewhere(presentation.machine.as_ref())),
             PanelNode::Split { children, .. } => children.iter().any(|child| placed(&child.node)),
         }
@@ -245,13 +241,9 @@ pub(crate) fn terminal_counts(snapshot: &Snapshot) -> HashMap<WorkbenchPlacement
         counts: &mut HashMap<WorkbenchPlacement, usize>,
     ) {
         match node {
-            PanelNode::Panel {
-                primary_presentation,
-                child_presentations,
-                ..
-            } => {
-                for presentation in std::iter::once(primary_presentation)
-                    .chain(child_presentations.iter())
+            PanelNode::Panel(panel) => {
+                for presentation in panel
+                    .presentations()
                     .filter(|presentation| presentation.binding.is_some())
                 {
                     *counts.entry(presentation.placement(workspace)).or_default() += 1;

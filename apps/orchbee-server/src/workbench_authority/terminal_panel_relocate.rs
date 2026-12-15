@@ -6,7 +6,7 @@ use super::{
     WorkbenchGrant, allocate, identity, result, unavailable,
 };
 use orchbee_workbench_protocol::{
-    PanelNode, PanelOrientation, PanelSlot, WorkbenchAction, WorkbenchCommand,
+    Panel, PanelNode, PanelOrientation, PanelSlot, WorkbenchAction, WorkbenchCommand,
     WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
     WorkbenchPanelId, WorkbenchPanelRelocateDestination, WorkbenchPanelSlotId,
     WorkbenchPanelSplitDirection, WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId,
@@ -295,7 +295,7 @@ impl WorkbenchAuthority {
         };
         let source_leaf = match find_panel(&source_tab.root, &panel_id) {
             None => Some(WorkbenchRejectionReason::PanelUnavailable),
-            Some(PanelNode::Panel { .. }) => None,
+            Some(PanelNode::Panel(_)) => None,
             Some(PanelNode::Split { .. }) => {
                 return WorkbenchPanelRelocateBegin::Ready(self.retire(&command));
             }
@@ -379,11 +379,11 @@ enum Minted {
 /// Locates the Panel node carrying `panel_id`, whether leaf or stacked.
 fn find_panel<'a>(node: &'a PanelNode, panel_id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
     match node {
-        PanelNode::Panel {
+        PanelNode::Panel(Panel {
             panel_id: candidate,
             ..
-        } if candidate == panel_id => Some(node),
-        PanelNode::Panel { .. } => None,
+        }) if candidate == panel_id => Some(node),
+        PanelNode::Panel(_) => None,
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|slot| find_panel(&slot.node, panel_id)),
@@ -392,7 +392,7 @@ fn find_panel<'a>(node: &'a PanelNode, panel_id: &WorkbenchPanelId) -> Option<&'
 
 fn tree_depth(node: &PanelNode) -> usize {
     match node {
-        PanelNode::Panel { .. } => 1,
+        PanelNode::Panel(_) => 1,
         PanelNode::Split { children, .. } => {
             1 + children
                 .iter()
@@ -431,10 +431,7 @@ fn take_leaf_panel(node: &mut PanelNode, panel_id: &WorkbenchPanelId) -> Option<
     for index in 0..2 {
         if matches!(
             &children[index].node,
-            PanelNode::Panel {
-                panel_id: candidate,
-                ..
-            } if candidate == panel_id
+            PanelNode::Panel(Panel { panel_id: candidate, .. }) if candidate == panel_id
         ) {
             let moved = children[index].node.clone();
             *node = children[1 - index].node.clone();

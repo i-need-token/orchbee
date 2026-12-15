@@ -1342,6 +1342,7 @@ fn snapshot() -> Snapshot {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -1367,10 +1368,9 @@ fn snapshot() -> Snapshot {
                 group_id: None,
                 label: "tab".into(),
                 pinned: false,
-                root: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&id(3)).unwrap(),
-                    primary_presentation: Presentation {
+                root: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&id(3)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -1384,7 +1384,8 @@ fn snapshot() -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 tab_id: orchbee_workbench_protocol::WorkbenchTabId::parse(&id(7)).unwrap(),
             }],
             terminal_context_id: context_id(1),

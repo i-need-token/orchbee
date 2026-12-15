@@ -280,14 +280,18 @@ fn stale_and_missing_placement_and_group_capacity_never_reserve_creation() {
             let mut tab = template.clone();
             tab.tab_id = WorkbenchTabId::parse(&identity(20000 + index as u128)).unwrap();
             tab.group_id = Some(group.group_id.clone());
-            let PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                ..
-            } = &mut tab.root
+            let PanelNode::Panel(found_panel) = &mut tab.root else {
+                unreachable!()
+            };
+            let Some(found_terminal) = found_panel
+                .contents
+                .iter_mut()
+                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
             else {
                 unreachable!()
             };
+            let panel_id = &mut found_panel.panel_id;
+            let primary_presentation = &mut found_terminal.primary_presentation;
             *panel_id = WorkbenchPanelId::parse(&identity(30000 + index as u128)).unwrap();
             primary_presentation.presentation_id =
                 TerminalPresentationId::parse(&identity(40000 + index as u128)).unwrap();

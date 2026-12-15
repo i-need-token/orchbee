@@ -156,7 +156,11 @@ fn restart_rebinds_children_and_grouped_pinned_tabs_before_open_reuses_first_ter
         let snapshot = coordinator.workbench.as_ref().unwrap().snapshot();
         let context = &snapshot.terminal_contexts[0];
         let tab = &context.tabs[0];
-        let orchbee_workbench_protocol::PanelNode::Panel { panel_id, .. } = &tab.root else {
+        let orchbee_workbench_protocol::PanelNode::Panel(orchbee_workbench_protocol::Panel {
+            panel_id,
+            ..
+        }) = &tab.root
+        else {
             panic!("restored Panel")
         };
         let close = orchbee_workbench_protocol::WorkbenchCommand {
@@ -284,13 +288,13 @@ fn an_ended_terminal_is_saved_ended_in_the_folder_it_started_in() {
         .complete_terminal_tab_create(pending, completion, Some(worker(1)))
         .unwrap();
     let committed = snapshot(&mut coordinator);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &committed.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &committed.terminal_contexts[0].tabs[0].root else {
         panic!("one Panel expected")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("one Panel expected")
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     let binding = primary_presentation.binding.clone().unwrap();
     let ended = BindingViewerTarget {
         terminal_id: orchbee_capability_node_protocol::TerminalId::from_bytes(

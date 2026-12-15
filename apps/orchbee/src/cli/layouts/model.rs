@@ -27,12 +27,11 @@ pub(super) fn leaves(
             return Err("layout-too-large");
         }
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } => {
+            PanelNode::Panel(panel) => {
+                let panel_id = &panel.panel_id;
+                let terminal = panel.sole_terminal().ok_or("layout-changed")?;
+                let primary_presentation = &terminal.primary_presentation;
+                let child_presentations = &terminal.child_presentations;
                 if child_presentations.len() > orchbee_workbench_protocol::MAXIMUM_LAYOUT_CHILDREN {
                     return Err("layout-too-large");
                 }
@@ -102,11 +101,11 @@ fn project(
         used: &mut BTreeSet<String>,
     ) -> Result<Value, &'static str> {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-            } => {
+            PanelNode::Panel(panel) => {
+                let panel_id = &panel.panel_id;
+                let terminal = panel.sole_terminal().ok_or("layout-changed")?;
+                let primary_presentation = &terminal.primary_presentation;
+                let child_presentations = &terminal.child_presentations;
                 fn member(
                     presentation: &Presentation,
                     facts: &BTreeMap<TerminalPresentationId, Leaf>,

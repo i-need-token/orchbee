@@ -142,13 +142,13 @@ fn panel_split_commits_one_new_leaf_and_retains_the_source_terminal() {
     assert_eq!(*orientation, PanelOrientation::Horizontal);
     assert_eq!(children.len(), 2);
     for (index, slot) in children.iter().enumerate() {
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &slot.node
-        else {
+        let PanelNode::Panel(found_panel) = &slot.node else {
             panic!("leaf")
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("leaf")
+        };
+        let primary_presentation = &found_terminal.primary_presentation;
         // Only the new leaf's binding requested this program; the source keeps its own fact.
         assert_eq!(
             primary_presentation.launch_program,

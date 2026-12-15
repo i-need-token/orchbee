@@ -288,10 +288,9 @@ fn split_close_uses_the_attached_leaf_binding_for_confirmation_and_submission() 
                 slot_id: WorkbenchPanelSlotId::parse(&super::id(2_001)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&super::id(2_010)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&super::id(2_010)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(peer_binding.clone()),
@@ -302,7 +301,8 @@ fn split_close_uses_the_attached_leaf_binding_for_confirmation_and_submission() 
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&super::id(2_014)).unwrap(),
             },
         ]),

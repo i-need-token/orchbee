@@ -693,14 +693,9 @@ fn launch_route_in_node(
 )> {
     use orchbee_workbench_protocol::PanelNode;
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-        } => {
-            for presentation in
-                std::iter::once(primary_presentation).chain(child_presentations.iter())
-            {
+        PanelNode::Panel(panel) => {
+            let panel_id = &panel.panel_id;
+            for presentation in panel.presentations() {
                 let Some(binding) = &presentation.binding else {
                     continue;
                 };

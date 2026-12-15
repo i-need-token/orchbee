@@ -39,14 +39,14 @@ fn placed_creation_receipt_rejects_extra_writes_wrong_position_and_reused_group_
         },
     ] {
         let fresh = tab(3);
-        let PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } = &fresh.root
-        else {
+        let PanelNode::Panel(found_panel) = &fresh.root else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            unreachable!()
+        };
+        let panel_id = &found_panel.panel_id;
+        let primary_presentation = &found_terminal.primary_presentation;
         let mut candidate = baseline.clone();
         candidate.revision = WorkbenchRevision::new(21);
         candidate.terminal_contexts[0] = create_terminal_tab(
@@ -103,11 +103,10 @@ fn placed_creation_receipt_rejects_extra_writes_wrong_position_and_reused_group_
                 3 => context.tabs.swap(index, index - 1),
                 4 => context.tabs[index].group_id = None,
                 5 => {
-                    if let PanelNode::Panel {
-                        primary_presentation,
-                        ..
-                    } = &mut context.tabs[index].root
+                    if let PanelNode::Panel(panel) = &mut context.tabs[index].root
+                        && let Some(terminal) = panel.sole_terminal_mut()
                     {
+                        let primary_presentation = &mut terminal.primary_presentation;
                         primary_presentation.custom_label = Some(
                             orchbee_workbench_protocol::PanelCustomLabel::parse("injected")
                                 .unwrap(),
@@ -115,11 +114,10 @@ fn placed_creation_receipt_rejects_extra_writes_wrong_position_and_reused_group_
                     }
                 }
                 6 => {
-                    if let PanelNode::Panel {
-                        primary_presentation,
-                        ..
-                    } = &mut context.tabs[0].root
+                    if let PanelNode::Panel(panel) = &mut context.tabs[0].root
+                        && let Some(terminal) = panel.sole_terminal_mut()
                     {
+                        let primary_presentation = &mut terminal.primary_presentation;
                         primary_presentation.launch_program =
                             orchbee_workbench_protocol::PresentationLaunchProgram::parse(
                                 "injected.exe",

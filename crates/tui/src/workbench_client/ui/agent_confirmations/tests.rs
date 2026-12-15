@@ -7,13 +7,13 @@ use orchbee_workbench_protocol::{
 };
 
 fn primary(source: &Snapshot, tab: usize) -> (TerminalPresentationId, PresentationBinding) {
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &source.terminal_contexts[0].tabs[tab].root
-    else {
+    let PanelNode::Panel(found_panel) = &source.terminal_contexts[0].tabs[tab].root else {
         unreachable!("a one-Panel Tab");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!("a one-Panel Tab");
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     (
         primary_presentation.presentation_id.clone(),
         primary_presentation.binding.clone().unwrap(),

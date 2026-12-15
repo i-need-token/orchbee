@@ -10,6 +10,7 @@ fn ready_sidebar() -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapsh
         let terminal_context_id =
             WorkbenchTerminalContextId::parse(&format!("{:032x}", n + 10)).unwrap();
         snapshot.navigation.workspaces.push(Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             workspace_id: WorkbenchWorkspaceId::parse(&format!("{n:032x}")).unwrap(),

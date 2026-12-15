@@ -4,7 +4,7 @@ use super::{
     split_ids,
 };
 use orchbee_workbench_protocol::{
-    MAXIMUM_PANEL_NODES_PER_CONTEXT, PanelNode, Presentation, PresentationBinding,
+    MAXIMUM_PANEL_NODES_PER_CONTEXT, Panel, PanelNode, Presentation, PresentationBinding,
     PresentationLaunchProgram, TerminalContext, TerminalPresentationId, WorkbenchAction,
     WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection,
     WorkbenchPanelTerminalTarget, WorkbenchPlacement, WorkbenchRejectionReason, WorkbenchSplitId,
@@ -111,14 +111,13 @@ impl TerminalPlacement {
                     ..
                 },
             ) => {
-                let Some(PanelNode::Panel {
-                    child_presentations,
-                    ..
-                }) = find_panel_mut(root, panel_id)
-                else {
+                let Some(PanelNode::Panel(panel)) = find_panel_mut(root, panel_id) else {
                     return false;
                 };
-                child_presentations.push(Presentation {
+                let Some(terminal) = panel.sole_terminal_mut() else {
+                    return false;
+                };
+                terminal.child_presentations.push(Presentation {
                     machine,
                     presentation_id: presentation_id.clone(),
                     label: label.as_str().to_owned(),
@@ -141,16 +140,11 @@ impl TerminalPlacement {
                     ..
                 },
             ) if requested == presentation_id => {
-                let Some(PanelNode::Panel {
-                    primary_presentation,
-                    child_presentations,
-                    ..
-                }) = find_panel_mut(root, panel_id)
-                else {
+                let Some(PanelNode::Panel(panel)) = find_panel_mut(root, panel_id) else {
                     return false;
                 };
-                let Some(member) = std::iter::once(primary_presentation)
-                    .chain(child_presentations)
+                let Some(member) = panel
+                    .presentations_mut()
                     .find(|p| &p.presentation_id == presentation_id && p.binding.is_none())
                 else {
                     return false;
@@ -176,12 +170,7 @@ pub(super) fn prepare(
     action: &WorkbenchAction,
     last_identity: u128,
 ) -> Result<PreparedPlacement, PlanFailure> {
-    let Some(PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    }) = find_panel(root, panel_id)
-    else {
+    let Some(PanelNode::Panel(panel)) = find_panel(root, panel_id) else {
         return Err(PlanFailure::Rejected(
             WorkbenchRejectionReason::PanelUnavailable,
         ));
@@ -214,6 +203,11 @@ pub(super) fn prepare(
             target: WorkbenchPanelTerminalTarget::Child { .. },
             ..
         } => {
+            if panel.sole_terminal().is_none() {
+                return Err(PlanFailure::Rejected(
+                    WorkbenchRejectionReason::PanelUnavailable,
+                ));
+            }
             let last_identity = allocate(last_identity, 1)?;
             Ok(PreparedPlacement {
                 placement: TerminalPlacement::Child,
@@ -226,8 +220,8 @@ pub(super) fn prepare(
             target: WorkbenchPanelTerminalTarget::Unbound { presentation_id },
             ..
         } => {
-            if !std::iter::once(primary_presentation)
-                .chain(child_presentations)
+            if !panel
+                .presentations()
                 .any(|p| &p.presentation_id == presentation_id && p.binding.is_none())
             {
                 return Err(PlanFailure::Rejected(
@@ -247,7 +241,7 @@ pub(super) fn prepare(
 
 fn find_panel<'a>(node: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
     match node {
-        PanelNode::Panel { panel_id, .. } => (panel_id == id).then_some(node),
+        PanelNode::Panel(Panel { panel_id, .. }) => (panel_id == id).then_some(node),
         PanelNode::Split { children, .. } => {
             children.iter().find_map(|slot| find_panel(&slot.node, id))
         }
@@ -256,8 +250,8 @@ fn find_panel<'a>(node: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a Pane
 
 fn find_panel_mut<'a>(node: &'a mut PanelNode, id: &WorkbenchPanelId) -> Option<&'a mut PanelNode> {
     match node {
-        PanelNode::Panel { panel_id, .. } if panel_id == id => Some(node),
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(Panel { panel_id, .. }) if panel_id == id => Some(node),
+        PanelNode::Panel(_) => None,
         PanelNode::Split { children, .. } => children
             .iter_mut()
             .find_map(|slot| find_panel_mut(&mut slot.node, id)),

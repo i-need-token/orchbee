@@ -30,6 +30,7 @@ pub fn fixture() -> Snapshot {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -56,11 +57,11 @@ pub fn fixture() -> Snapshot {
                     label: "tab".into(),
                     pinned: false,
                     tab_id: WorkbenchTabId::parse(&id(n)).unwrap(),
-                    root: PanelNode::Panel {
-                        panel_id: WorkbenchPanelId::parse(&id(n + 1)).unwrap(),
-                        primary_presentation: presentation(n + 2),
-                        child_presentations: vec![presentation(n + 3)],
-                    },
+                    root: PanelNode::terminal_panel(
+                        WorkbenchPanelId::parse(&id(n + 1)).unwrap(),
+                        presentation(n + 2),
+                        vec![presentation(n + 3)],
+                    ),
                 })
                 .collect(),
         }],

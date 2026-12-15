@@ -16,14 +16,16 @@ fn id(n: u128) -> WorkbenchRequestId {
 }
 fn target(fixture: &Fixture) -> PaneGraphicsTarget {
     let snapshot = read_snapshot(&fixture.service);
-    let orchbee_workbench_protocol::PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &snapshot.terminal_contexts[0].tabs[0].root
+    let orchbee_workbench_protocol::PanelNode::Panel(found_panel) =
+        &snapshot.terminal_contexts[0].tabs[0].root
     else {
         panic!("Panel fixture");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("Panel fixture");
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     PaneGraphicsTarget {
         panel_id: panel_id.clone(),
         presentation_id: Some(primary_presentation.presentation_id.clone()),

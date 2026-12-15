@@ -41,21 +41,17 @@ pub(in crate::cli) fn machines(
     let workspace = snapshot
         .navigation
         .context_placement(&context.terminal_context_id);
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = panel_node(&tab.root, panel)?
-    else {
+    let PanelNode::Panel(found) = panel_node(&tab.root, panel)? else {
         return None;
     };
-    let main_terminal = primary_presentation.placement(&workspace);
+    let terminal = found.sole_terminal()?;
+    let main_terminal = terminal.primary_presentation.placement(&workspace);
     let new_terminal = match parent {
         Parent::Workspace => workspace,
         Parent::Tab => tab.placement(&workspace),
         Parent::MainTerminal => main_terminal.clone(),
-        Parent::Presentation(presentation) => std::iter::once(primary_presentation)
-            .chain(child_presentations)
+        Parent::Presentation(presentation) => terminal
+            .presentations()
             .find(|candidate| &candidate.presentation_id == presentation)?
             .placement(&workspace),
     };
@@ -71,7 +67,7 @@ pub(in crate::cli) fn panel_node<'a>(
     panel: &WorkbenchPanelId,
 ) -> Option<&'a PanelNode> {
     match node {
-        PanelNode::Panel { panel_id, .. } => (panel_id == panel).then_some(node),
+        PanelNode::Panel(found) => (&found.panel_id == panel).then_some(node),
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|slot| panel_node(&slot.node, panel)),

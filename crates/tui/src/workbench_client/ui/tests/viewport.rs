@@ -936,13 +936,13 @@ fn client_viewport_reads_installed_live_history_and_pending_without_commands() {
     assert!(mailbox.try_recv().unwrap().is_none());
     // A new primary binding may not inherit this incarnation's old viewport.
     let mut rebound = snapshot.clone();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut rebound.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut rebound.terminal_contexts[0].tabs[0].root else {
         panic!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding.as_mut().unwrap().terminal_id =
         orchbee_workbench_protocol::TerminalId::parse(&format!("{:032x}", 999)).unwrap();
     assert!(matches!(

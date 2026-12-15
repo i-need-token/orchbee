@@ -36,6 +36,11 @@ const endedBeforeRestartCorpusUrl = new URL(
 	'../../../../../schemas/workbench/v1/workbench-ended-before-restart-conformance-v1.json',
 	import.meta.url,
 );
+/** The `workbench-areas` cases: Panel contents and Workspace layouts. */
+const areasCorpusUrl = new URL(
+	'../../../../../schemas/workbench/v1/workbench-areas-conformance-v1.json',
+	import.meta.url,
+);
 
 const MAXIMUM_DIRECTORIES = 256 * 256;
 const jsonObjectSchema = z.record(z.string(), z.unknown());
@@ -55,12 +60,13 @@ const corpusSchema = z.strictObject({
 });
 
 async function readContractArtifacts() {
-	const [schemaText, corpusText, launchFailureCauseText, endedBeforeRestartText] =
+	const [schemaText, corpusText, launchFailureCauseText, endedBeforeRestartText, areasText] =
 		await Promise.all([
 			readFile(schemaUrl, 'utf8'),
 			readFile(corpusUrl, 'utf8'),
 			readFile(launchFailureCauseCorpusUrl, 'utf8'),
 			readFile(endedBeforeRestartCorpusUrl, 'utf8'),
+			readFile(areasCorpusUrl, 'utf8'),
 		]);
 	const corpus = corpusSchema.parse(JSON.parse(corpusText));
 	return {
@@ -68,6 +74,7 @@ async function readContractArtifacts() {
 			corpus,
 			corpusSchema.parse(JSON.parse(launchFailureCauseText)),
 			corpusSchema.parse(JSON.parse(endedBeforeRestartText)),
+			corpusSchema.parse(JSON.parse(areasText)),
 		],
 		corpus,
 		schema: jsonObjectSchema.parse(JSON.parse(schemaText)),

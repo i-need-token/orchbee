@@ -167,11 +167,10 @@ fn execute(
 }
 fn primary<'a>(node: &'a PanelNode, panel_id: &WorkbenchPanelId) -> Option<&'a Presentation> {
     match node {
-        PanelNode::Panel {
-            panel_id: id,
-            primary_presentation,
-            ..
-        } => (id == panel_id).then_some(primary_presentation),
+        PanelNode::Panel(panel) => (&panel.panel_id == panel_id)
+            .then(|| panel.sole_terminal())
+            .flatten()
+            .map(|terminal| &terminal.primary_presentation),
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|child| primary(&child.node, panel_id)),

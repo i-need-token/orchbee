@@ -595,14 +595,14 @@ fn created_commit(terminal_outcome: WorkbenchTerminalOutcome) -> WorkbenchTabCre
 
 fn pending_commit(revision: u64, index: usize) -> WorkbenchTabCreateCommit {
     let tab = tab(index);
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = tab.root
-    else {
+    let PanelNode::Panel(found_panel) = tab.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let panel_id = found_panel.panel_id.clone();
+    let primary_presentation = found_terminal.primary_presentation.clone();
     WorkbenchTabCreateCommit::Pending {
         revision: WorkbenchRevision::new(revision),
         terminal_context_id: context_id(2),

@@ -5,6 +5,7 @@ use crate::client_view::PanelDirection;
 fn workspace_navigation_retains_empty_owners_and_empty_workbench_has_no_identity() {
     let mut source = snapshot(2, 8);
     source.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: None,
@@ -43,9 +44,10 @@ fn workspace_navigation_retains_empty_owners_and_empty_workbench_has_no_identity
 #[test]
 fn workspace_navigation_keeps_exact_owner_and_capacity_checks() {
     let mut source = snapshot(0, 1);
-    for index in 0..MAXIMUM_TERMINAL_CONTEXTS - 1 {
+    for index in 0..MAXIMUM_WORKSPACES - 1 {
         let seed = 10_000 + u128::try_from(index).unwrap() * 2;
         source.navigation.workspaces.push(Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: None,
@@ -73,6 +75,7 @@ fn workspace_navigation_keeps_exact_owner_and_capacity_checks() {
         .push(source.terminal_contexts[0].clone());
     assert!(project_native_context_tabs(&duplicate, &first).is_err());
     source.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: None,
@@ -142,6 +145,7 @@ fn requires_one_matching_context_and_ignores_project_workspace_contexts() {
     let mut coexistence = snapshot(2, 8);
     let unrelated_context_id = context_id(91);
     coexistence.navigation.workspaces.extend(vec![Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: Some((project_id(92)).clone()),
@@ -180,13 +184,17 @@ fn rejects_malformed_metadata_and_unsupported_members_without_filtering() {
     unsupported.push(pinned);
 
     let mut child = snapshot(3, 1);
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut child.terminal_contexts[0].tabs[1].root
+    let PanelNode::Panel(found_panel) = &mut child.terminal_contexts[0].tabs[1].root else {
+        unreachable!("fixture tab uses one Panel")
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         unreachable!("fixture tab uses one Panel")
     };
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
         machine: None,
         custom_label: None,
@@ -201,13 +209,17 @@ fn rejects_malformed_metadata_and_unsupported_members_without_filtering() {
     assert!(project_preferred_workspace(&child).is_ok());
 
     let mut unbound = snapshot(3, 1);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut unbound.terminal_contexts[0].tabs[1].root
+    let PanelNode::Panel(found_panel) = &mut unbound.terminal_contexts[0].tabs[1].root else {
+        unreachable!("fixture tab uses one Panel")
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         unreachable!("fixture tab uses one Panel")
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     assert!(project_preferred_workspace(&unbound).is_ok());
 
@@ -317,13 +329,17 @@ fn preserves_exact_duplicate_whitespace_labels_and_separate_identity_domains() {
     let mut labeled = snapshot(2, 1);
     for tab in &mut labeled.terminal_contexts[0].tabs {
         tab.label = exact_label.into();
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut tab.root
+        let PanelNode::Panel(found_panel) = &mut tab.root else {
+            unreachable!("fixture tab uses one Panel")
+        };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
         else {
             unreachable!("fixture tab uses one Panel")
         };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         primary_presentation.label = exact_label.into();
     }
     let projection = project_preferred_workspace(&labeled).unwrap();
@@ -341,14 +357,18 @@ fn preserves_exact_duplicate_whitespace_labels_and_separate_identity_domains() {
         WorkbenchTerminalContextId::parse(&same).unwrap();
     let tab = &mut equal_text.terminal_contexts[0].tabs[0];
     tab.tab_id = WorkbenchTabId::parse(&same).unwrap();
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &mut tab.root
+    let PanelNode::Panel(found_panel) = &mut tab.root else {
+        unreachable!("fixture tab uses one Panel")
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         unreachable!("fixture tab uses one Panel")
     };
+    let panel_id = &mut found_panel.panel_id;
+    let primary_presentation = &mut found_terminal.primary_presentation;
     *panel_id = WorkbenchPanelId::parse(&same).unwrap();
     primary_presentation.presentation_id = TerminalPresentationId::parse(&same).unwrap();
     let binding = primary_presentation.binding.as_mut().unwrap();
@@ -383,13 +403,19 @@ fn rejects_labels_that_cannot_be_represented_as_workbench_labels() {
     }
     for label in [String::new(), too_long] {
         let mut presentation_label = snapshot(1, 1);
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut presentation_label.terminal_contexts[0].tabs[0].root
+        let PanelNode::Panel(found_panel) =
+            &mut presentation_label.terminal_contexts[0].tabs[0].root
         else {
             unreachable!("fixture tab uses one Panel")
         };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
+        else {
+            unreachable!("fixture tab uses one Panel")
+        };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         primary_presentation.label = label;
         invalid.push(presentation_label);
     }

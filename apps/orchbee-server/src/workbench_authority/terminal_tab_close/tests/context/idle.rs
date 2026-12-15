@@ -551,14 +551,18 @@ fn child_only_bindings_cannot_be_omitted_from_idle_proof() {
     for project in [false, true] {
         let (mut owner, grant) = workspace_fixture(1);
         let mut snapshot = owner.snapshot().clone();
-        let PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } = &mut snapshot.terminal_contexts[2].tabs[0].root
+        let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[2].tabs[0].root else {
+            unreachable!()
+        };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
         else {
             unreachable!()
         };
+        let primary_presentation = &mut found_terminal.primary_presentation;
+        let child_presentations = &mut found_terminal.child_presentations;
         child_presentations.push(Presentation {
             machine: None,
             custom_label: None,

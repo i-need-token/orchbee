@@ -11,6 +11,7 @@ import type {
 	WorkbenchWorktreeStoppedRemoval,
 } from '../../workbench';
 import {
+	panelPresentations,
 	parseWorkbenchRequest,
 	WORKBENCH_PROTOCOL_VERSION,
 	type WorkbenchPanelNode,
@@ -131,9 +132,7 @@ function boundTerminals(node: WorkbenchPanelNode): number {
 	if (node.kind === 'split') {
 		return node.children.reduce((count, child) => count + boundTerminals(child.node), 0);
 	}
-	return [node.primaryPresentation, ...node.childPresentations].filter(
-		(presentation) => presentation.binding !== null,
-	).length;
+	return panelPresentations(node).filter((presentation) => presentation.binding !== null).length;
 }
 
 /**

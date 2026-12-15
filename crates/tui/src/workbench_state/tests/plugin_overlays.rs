@@ -1,7 +1,7 @@
 //! Overlay return and close ownership use canonical membership, never stream loss.
 use super::*;
 use crate::workbench_projection::ClientContextLocation;
-use orchbee_workbench_protocol::{ClientOverlayMember, ClientViewIntent};
+use orchbee_workbench_protocol::{ClientOverlayMember, ClientViewIntent, Panel};
 
 fn add_leaf(root: &mut PanelNode, seed: u128) {
     *root = PanelNode::Split {
@@ -12,10 +12,9 @@ fn add_leaf(root: &mut PanelNode, seed: u128) {
                 slot_id: WorkbenchPanelSlotId::parse(&id(seed + 1)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: panel_id(seed + 10),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    panel_id(seed + 10),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -29,7 +28,8 @@ fn add_leaf(root: &mut PanelNode, seed: u128) {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&id(seed + 14)).unwrap(),
             },
         ]),
@@ -107,7 +107,9 @@ fn open(state: &mut WorkbenchClientState, index: usize) -> PaneRef {
 fn remove(snapshot: &Snapshot, ids: &[WorkbenchPanelId]) -> Snapshot {
     fn prune(node: &PanelNode, ids: &[WorkbenchPanelId]) -> Option<PanelNode> {
         match node {
-            PanelNode::Panel { panel_id, .. } => (!ids.contains(panel_id)).then(|| node.clone()),
+            PanelNode::Panel(Panel { panel_id, .. }) => {
+                (!ids.contains(panel_id)).then(|| node.clone())
+            }
             PanelNode::Split {
                 children,
                 orientation,
@@ -211,13 +213,13 @@ fn overlay_return_preserves_a_bound_child_presentation_through_membership_cleanu
     let PanelNode::Split { children, .. } = &mut children[0].node else {
         panic!()
     };
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut children[0].node
-    else {
+    let PanelNode::Panel(found_panel) = &mut children[0].node else {
         panic!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
         machine: None,
         presentation_id: presentation_id(9_000),
@@ -385,13 +387,13 @@ fn overlay_parent_rebinding_preserves_the_child_return_chain_and_fences_stale_jo
     let PanelNode::Split { children, .. } = &mut children[0].node else {
         panic!()
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut children[1].node
-    else {
+    let PanelNode::Panel(found_panel) = &mut children[1].node else {
         panic!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding.as_mut().unwrap().terminal_id = terminal_id(9_999);
     state.observe_overlay_snapshot(&rebound);
     assert_eq!(state.cache().location(), &current_location);

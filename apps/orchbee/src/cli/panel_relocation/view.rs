@@ -230,7 +230,7 @@ pub(super) fn parent_split(
         else {
             return None;
         };
-        if children.iter().any(|child| matches!(&child.node, PanelNode::Panel { panel_id, .. } if panel_id == &target.panel_id)) {
+        if children.iter().any(|child| matches!(&child.node, PanelNode::Panel(panel) if panel.panel_id == target.panel_id)) {
             return Some(ClientSplitIdentity {
                 split_id: split_id.clone(),
                 first_slot_id: children[0].slot_id.clone(),

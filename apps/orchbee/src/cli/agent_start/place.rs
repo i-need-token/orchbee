@@ -280,19 +280,12 @@ fn child_action(
         &target,
         Resource::Panel,
     )?;
-    let Some(PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    }) = placement::panel_node(&tab.root, panel)
-    else {
+    let Some(PanelNode::Panel(found)) = placement::panel_node(&tab.root, panel) else {
         return Err(internal());
     };
-    let label = WorkbenchLabel::next_child(
-        std::iter::once(primary_presentation)
-            .chain(child_presentations)
-            .map(|member| member.label.as_str()),
-    );
+    let terminal = found.sole_terminal().ok_or_else(internal)?;
+    let label =
+        WorkbenchLabel::next_child(terminal.presentations().map(|member| member.label.as_str()));
     Ok(WorkbenchAction::PanelCreateTerminal {
         terminal_context_id: context.terminal_context_id.clone(),
         tab_id: tab.tab_id.clone(),

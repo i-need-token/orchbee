@@ -2388,6 +2388,7 @@ pub(super) fn snapshot(tab_count: usize, revision: u64) -> Snapshot {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -2434,10 +2435,9 @@ pub(super) fn panel_node(
     terminal: u128,
     label: &str,
 ) -> PanelNode {
-    PanelNode::Panel {
-        child_presentations: Vec::new(),
-        panel_id: WorkbenchPanelId::parse(&id(panel)).unwrap(),
-        primary_presentation: Presentation {
+    PanelNode::terminal_panel(
+        WorkbenchPanelId::parse(&id(panel)).unwrap(),
+        Presentation {
             machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
@@ -2451,7 +2451,8 @@ pub(super) fn panel_node(
             agent_start_failure: None,
             launch_program: None,
         },
-    }
+        Vec::new(),
+    )
 }
 
 pub(super) fn split_node(

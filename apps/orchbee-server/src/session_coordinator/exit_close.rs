@@ -97,14 +97,14 @@ fn sole_primary(
         binding: &PresentationBinding,
     ) -> Option<&'snapshot WorkbenchPanelId> {
         match node {
-            PanelNode::Panel {
-                child_presentations,
-                panel_id,
-                primary_presentation,
-                ..
-            } => (child_presentations.is_empty()
-                && primary_presentation.binding.as_ref() == Some(binding))
-            .then_some(panel_id),
+            PanelNode::Panel(panel) => panel
+                .sole_terminal()
+                .filter(|terminal| {
+                    panel.is_sole_terminal()
+                        && terminal.child_presentations.is_empty()
+                        && terminal.primary_presentation.binding.as_ref() == Some(binding)
+                })
+                .map(|_| &panel.panel_id),
             PanelNode::Split { children, .. } => {
                 children.iter().find_map(|slot| visit(&slot.node, binding))
             }

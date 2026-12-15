@@ -165,14 +165,18 @@ fn stale_or_wrong_worker_does_not_fall_back_to_any_panel() {
 #[test]
 fn duplicate_terminal_identity_fails_closed_even_with_one_matching_worker() {
     let mut snapshot = snapshot(false, false);
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &mut snapshot.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+        panic!("panel fixture")
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!("panel fixture")
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     let mut duplicate = primary_presentation.clone();
     duplicate.binding.as_mut().expect("binding").worker_id =
         WorkerId::parse(&hex(99)).expect("worker");

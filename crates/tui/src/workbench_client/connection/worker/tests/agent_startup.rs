@@ -187,25 +187,26 @@ fn agent_startup_missing_unbound_or_moved_member_never_falls_back_to_primary() -
             ClientStartupTarget::Agent(Box::new(target)),
         )?;
         let mut snapshot = machine_agents::test_support::fixture();
-        let PanelNode::Panel {
-            child_presentations,
-            ..
-        } = &mut snapshot.terminal_contexts[0].tabs[1].root
-        else {
+        let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[1].root else {
             return Err(test_error("fixture panel"));
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            return Err(test_error("fixture panel"));
+        };
+        let child_presentations = &mut found_terminal.child_presentations;
         match case {
             0 => child_presentations.clear(),
             1 => child_presentations[0].binding = None,
             _ => {
                 let moved = child_presentations.pop().unwrap();
-                let PanelNode::Panel {
-                    child_presentations,
-                    ..
-                } = &mut snapshot.terminal_contexts[0].tabs[0].root
+                let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root
                 else {
                     return Err(test_error("fixture destination panel"));
                 };
+                let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                    return Err(test_error("fixture destination panel"));
+                };
+                let child_presentations = &mut found_terminal.child_presentations;
                 child_presentations.push(moved);
             }
         }

@@ -12,14 +12,14 @@ fn open(fixture: &Fixture) -> PluginRequest {
     let snapshot = read_snapshot(&fixture.service);
     let context = &snapshot.terminal_contexts[0];
     let tab = &context.tabs[0];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         panic!("source pane");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("source pane");
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let spec: PluginPopupSpec = serde_json::from_value(serde_json::json!({
         "selector":{"pluginId":"tools","entrypointId":"dashboard"},
         "source":{"terminalContextId":context.terminal_context_id,"tabId":tab.tab_id,

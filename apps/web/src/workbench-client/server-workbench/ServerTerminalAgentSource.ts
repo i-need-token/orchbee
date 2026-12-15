@@ -4,6 +4,7 @@ import type {
 	WorkbenchAgentSource,
 } from '../../workbench';
 import {
+	panelPresentations,
 	WORKBENCH_PROTOCOL_VERSION,
 	type WorkbenchPanelNode,
 	type WorkbenchResponse,
@@ -307,8 +308,9 @@ function groupPresentations(snapshot: WorkbenchSnapshot): PresentationGroup[] {
 	const presentationIds: PresentationId[] = [];
 	const collect = (node: WorkbenchPanelNode): void => {
 		if (node.kind === 'panel') {
-			presentationIds.push(node.primaryPresentation.presentationId);
-			for (const child of node.childPresentations) presentationIds.push(child.presentationId);
+			for (const presentation of panelPresentations(node)) {
+				presentationIds.push(presentation.presentationId);
+			}
 			return;
 		}
 		for (const slot of node.children) collect(slot.node);

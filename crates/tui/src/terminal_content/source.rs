@@ -172,15 +172,10 @@ fn presentation<'a>(
     presentation_id: &TerminalPresentationId,
 ) -> Option<&'a Presentation> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } if panel_id == panel => std::iter::once(primary_presentation)
-            .chain(child_presentations)
+        PanelNode::Panel(holder) if &holder.panel_id == panel => holder
+            .presentations()
             .find(|member| &member.presentation_id == presentation_id),
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(_) => None,
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|slot| presentation(&slot.node, panel, presentation_id)),

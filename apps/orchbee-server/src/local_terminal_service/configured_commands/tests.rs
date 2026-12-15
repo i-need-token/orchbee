@@ -7,9 +7,10 @@ use crate::{
 };
 use orchbee_client_server_protocol::RequestId;
 use orchbee_workbench_protocol::{
-    ConfiguredCommandAction, ConfiguredCommandSource, PanelNode, SessionId, SnapshotReadIntent,
-    WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchRequest,
-    WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision, WorkbenchSnapshotOutcome,
+    ConfiguredCommandAction, ConfiguredCommandSource, Panel, PanelNode, SessionId,
+    SnapshotReadIntent, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
+    WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision,
+    WorkbenchSnapshotOutcome,
 };
 use std::sync::{Arc, Mutex};
 
@@ -320,7 +321,7 @@ fn configured_pane_command_is_admitted_as_a_panel_split() {
         .find(|context| context.terminal_context_id == workspace)
         .and_then(|context| context.tabs.first())
         .unwrap();
-    let PanelNode::Panel { panel_id, .. } = &tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
         panic!("one Panel expected")
     };
     // The source as a Client reports it: no frame, so the split takes the default size.

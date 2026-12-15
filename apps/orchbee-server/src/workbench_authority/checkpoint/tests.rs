@@ -328,13 +328,13 @@ fn restores_actual_committed_membership_with_new_grants_and_an_empty_journal() {
     let mut restored = restore(&source.checkpoint(&worker(200)).unwrap()).unwrap();
     let retained = &restored.snapshot().terminal_contexts[0].tabs[0];
     assert_eq!(&retained.tab_id, membership.tab_id());
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &retained.root
-    else {
+    let PanelNode::Panel(found_panel) = &retained.root else {
         panic!("expected initial_workspace panel");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("expected initial_workspace panel");
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     assert!(primary_presentation.binding.is_none());
     assert_eq!(
         &primary_presentation.presentation_id,

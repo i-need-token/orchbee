@@ -236,20 +236,24 @@ fn failed_remove_restores_original_slots_with_fresh_default_shells_and_keeps_par
             .zip(&after.terminal_contexts)
         {
             for (old_tab, new_tab) in old_context.tabs.iter_mut().zip(&new_context.tabs) {
-                let PanelNode::Panel {
-                    primary_presentation: old,
-                    ..
-                } = &mut old_tab.root
+                let PanelNode::Panel(found_panel) = &mut old_tab.root else {
+                    panic!("leaf")
+                };
+                let Some(found_terminal) = found_panel
+                    .contents
+                    .iter_mut()
+                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
                 else {
                     panic!("leaf")
                 };
-                let PanelNode::Panel {
-                    primary_presentation: new,
-                    ..
-                } = &new_tab.root
-                else {
+                let old = &mut found_terminal.primary_presentation;
+                let PanelNode::Panel(found_panel) = &new_tab.root else {
                     panic!("leaf")
                 };
+                let Some(found_terminal) = found_panel.sole_terminal() else {
+                    panic!("leaf")
+                };
+                let new = &found_terminal.primary_presentation;
                 assert_ne!(old.binding, new.binding);
                 assert_ne!(old.presentation_id, new.presentation_id);
                 // The replacement shell never inherits the old agent's program; this fixture's

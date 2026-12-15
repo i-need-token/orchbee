@@ -1413,12 +1413,12 @@ mod workflow {
     fn child_close(snapshot: &Snapshot, target: &Target) -> Result<WorkbenchAction, Failure> {
         fn main_terminal(node: &PanelNode, row: &results::TerminalRow) -> Option<bool> {
             match node {
-                PanelNode::Panel {
-                    panel_id,
-                    primary_presentation,
-                    ..
-                } => (panel_id.as_str() == row.panel_id)
-                    .then(|| primary_presentation.presentation_id.as_str() == row.presentation_id),
+                PanelNode::Panel(panel) => (panel.panel_id.as_str() == row.panel_id).then(|| {
+                    panel.terminals().any(|terminal| {
+                        terminal.primary_presentation.presentation_id.as_str()
+                            == row.presentation_id
+                    })
+                }),
                 PanelNode::Split { children, .. } => children
                     .iter()
                     .find_map(|slot| main_terminal(&slot.node, row)),

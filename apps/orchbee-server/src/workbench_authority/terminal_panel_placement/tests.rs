@@ -18,8 +18,9 @@ use orchbee_capability_node_protocol::{
     TerminalLifecycleResult, TerminalOperationLease, WorkerGeneration, WorkerId as RuntimeWorkerId,
 };
 use orchbee_workbench_protocol::{
-    PresentationBinding, ProtocolVersion, SessionId, TerminalId, WorkbenchLabel, WorkbenchRequest,
-    WorkbenchRequestId, WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkerId,
+    Panel, PresentationBinding, ProtocolVersion, SessionId, TerminalId, WorkbenchLabel,
+    WorkbenchRequest, WorkbenchRequestId, WorkbenchTerminalGeometry, WorkbenchTerminalOutcome,
+    WorkerId,
 };
 
 fn authority() -> (WorkbenchAuthority, WorkbenchGrant) {
@@ -141,7 +142,7 @@ fn move_command(
 /// Collects every leaf Panel node in DFS order.
 fn leaves(node: &PanelNode) -> Vec<PanelNode> {
     match node {
-        PanelNode::Panel { .. } => vec![node.clone()],
+        PanelNode::Panel(_) => vec![node.clone()],
         PanelNode::Split { children, .. } => children
             .iter()
             .flat_map(|slot| leaves(&slot.node))
@@ -151,7 +152,7 @@ fn leaves(node: &PanelNode) -> Vec<PanelNode> {
 
 fn leaf_panel_id(node: &PanelNode) -> WorkbenchPanelId {
     match node {
-        PanelNode::Panel { panel_id, .. } => panel_id.clone(),
+        PanelNode::Panel(Panel { panel_id, .. }) => panel_id.clone(),
         PanelNode::Split { .. } => panic!("expected a leaf Panel"),
     }
 }

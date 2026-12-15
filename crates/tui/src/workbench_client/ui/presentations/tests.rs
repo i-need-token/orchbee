@@ -5,7 +5,7 @@ use super::super::{
 use super::*;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::{
-    PanelNode, Presentation, PresentationBinding, TerminalId, WorkerId,
+    Panel, PanelNode, Presentation, PresentationBinding, TerminalId, WorkerId,
 };
 
 #[test]
@@ -26,13 +26,13 @@ fn automatic_tab_chrome_keeps_localized_and_fixed_names_without_a_second_title_r
                 } else {
                     fixed.into()
                 };
-                let PanelNode::Panel {
-                    primary_presentation,
-                    ..
-                } = &mut tab.root
-                else {
+                let PanelNode::Panel(found_panel) = &mut tab.root else {
                     unreachable!();
                 };
+                let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                    unreachable!();
+                };
+                let primary_presentation = &mut found_terminal.primary_presentation;
                 primary_presentation.label = tab.label.clone();
             }
             let (ui, mailbox, _, _) = super::super::tests::ready::ready_ui_with_snapshot(source);
@@ -148,13 +148,13 @@ fn tab_strip_uses_the_tab_identity_without_an_additional_location_breadcrumb() {
 #[test]
 fn prefix_choice_queues_exact_child_and_does_not_display_primary_report() {
     let mut source = super::super::tests::membership::snapshot(2, 1);
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut source.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     let child = TerminalPresentationId::parse(&format!("{:032x}", 9000)).unwrap();
     child_presentations.push(Presentation {
         machine: None,
@@ -219,27 +219,31 @@ fn child_source(split: bool) -> orchbee_workbench_protocol::Snapshot {
     };
     fn add(node: &mut PanelNode, id: &mut u128) {
         match node {
-            PanelNode::Panel {
-                child_presentations,
-                ..
-            } => {
-                for _ in 0..2 {
-                    child_presentations.push(Presentation {
-                        machine: None,
-                        presentation_id: TerminalPresentationId::parse(&format!("{:032x}", *id))
+            PanelNode::Panel(panel) => {
+                if let Some(terminal) = panel.first_terminal_mut() {
+                    let child_presentations = &mut terminal.child_presentations;
+                    for _ in 0..2 {
+                        child_presentations.push(Presentation {
+                            machine: None,
+                            presentation_id: TerminalPresentationId::parse(&format!(
+                                "{:032x}",
+                                *id
+                            ))
                             .unwrap(),
-                        label: "child".into(),
-                        custom_label: None,
-                        binding: Some(PresentationBinding {
-                            worker_id: WorkerId::parse(&format!("{:032x}", *id + 1)).unwrap(),
-                            terminal_id: TerminalId::parse(&format!("{:032x}", *id + 2)).unwrap(),
-                        }),
-                        launch_failure: None,
-                        agent_not_resumed: None,
-                        agent_start_failure: None,
-                        launch_program: None,
-                    });
-                    *id += 10;
+                            label: "child".into(),
+                            custom_label: None,
+                            binding: Some(PresentationBinding {
+                                worker_id: WorkerId::parse(&format!("{:032x}", *id + 1)).unwrap(),
+                                terminal_id: TerminalId::parse(&format!("{:032x}", *id + 2))
+                                    .unwrap(),
+                            }),
+                            launch_failure: None,
+                            agent_not_resumed: None,
+                            agent_start_failure: None,
+                            launch_program: None,
+                        });
+                        *id += 10;
+                    }
                 }
             }
             PanelNode::Split { children, .. } => {
@@ -590,7 +594,7 @@ fn narrow_split_titles_drop_controls_without_covering_terminal_content() {
         unreachable!()
     };
     let small_panel = match &children[0].node {
-        PanelNode::Panel { panel_id, .. } => panel_id.clone(),
+        PanelNode::Panel(Panel { panel_id, .. }) => panel_id.clone(),
         _ => unreachable!(),
     };
     children[0].node = PanelNode::Split {
@@ -763,13 +767,13 @@ fn passive_member_read_tracks_child_attachment_and_never_borrows_primary_frame()
     );
     assert!(mailbox.try_recv().unwrap().is_none());
     let mut rebound = source.clone();
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut rebound.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut rebound.terminal_contexts[0].tabs[0].root else {
         panic!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.clear();
     assert_eq!(
         ui.read_client_presentation(&command, &rebound),
@@ -787,14 +791,14 @@ fn passive_member_read_tracks_child_attachment_and_never_borrows_primary_frame()
 
 fn empty_source() -> orchbee_workbench_protocol::Snapshot {
     let mut source = child_source(false);
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &mut source.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     primary_presentation.binding = None;
     child_presentations[0].binding = None;
     source
@@ -946,14 +950,14 @@ fn passive_empty_member_read_keeps_identity_and_never_exports_a_pending_switch()
     assert!(mailbox.try_recv().unwrap().is_none());
 
     let mut rebound = source.clone();
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &mut rebound.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut rebound.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     primary_presentation.binding = child_presentations[1].binding.take();
     assert_eq!(
         ui.read_client_presentation(&command, &rebound),

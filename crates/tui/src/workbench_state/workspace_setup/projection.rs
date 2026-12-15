@@ -171,6 +171,7 @@ impl SetupKnownCommit {
                 navigation
                     .workspaces
                     .push(orchbee_workbench_protocol::Workspace {
+                        layout: None,
                         terminal_directory: None,
                         automatic_label: false,
                         project_id: project_id.clone(),
@@ -366,6 +367,7 @@ impl SetupKnownCommit {
             navigation
                 .workspaces
                 .push(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: *automatic_label,
                     workspace_id: commit.workspace_id.clone(),

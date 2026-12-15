@@ -106,13 +106,17 @@ fn panel_lists_preserve_primary_labels_and_workspace_identity() {
     let PanelNode::Split { children, .. } = &mut state.terminal_contexts[1].tabs[0].root else {
         panic!("split fixture");
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut children[1].node
+    let PanelNode::Panel(found_panel) = &mut children[1].node else {
+        panic!("panel fixture");
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!("panel fixture");
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.label = "shell\u{1b}[31m\n中文".into();
     primary_presentation.custom_label =
         Some(orchbee_workbench_protocol::PanelCustomLabel::parse("名称").unwrap());
@@ -152,13 +156,17 @@ fn panel_lists_preserve_primary_labels_and_workspace_identity() {
 fn topology_documents_validate_and_text_escapes_labels_in_both_locales() {
     use crate::{invocation::OutputFormat, localization::Locale};
     let mut state = snapshot();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut state.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut state.terminal_contexts[0].tabs[0].root else {
+        panic!("panel fixture");
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!("panel fixture");
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.custom_label =
         Some(orchbee_workbench_protocol::PanelCustomLabel::parse("中文\u{1b}[31m名").unwrap());
     for command in [

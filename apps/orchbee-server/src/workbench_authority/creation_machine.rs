@@ -6,9 +6,9 @@
 //! terminal starts in there.
 
 use orchbee_workbench_protocol::{
-    Directory, PanelNode, Snapshot, Tab, TabCreationPlacement, TerminalContext, WorkbenchAction,
-    WorkbenchDirectoryPath, WorkbenchPanelId, WorkbenchPanelTerminalTarget, WorkbenchPlacement,
-    WorkbenchTabId, WorkbenchTerminalContextId, WorkerId, Workspace,
+    Directory, Panel, PanelNode, Snapshot, Tab, TabCreationPlacement, TerminalContext,
+    WorkbenchAction, WorkbenchDirectoryPath, WorkbenchPanelId, WorkbenchPanelTerminalTarget,
+    WorkbenchPlacement, WorkbenchTabId, WorkbenchTerminalContextId, WorkerId, Workspace,
 };
 
 use super::WorkbenchAuthority;
@@ -173,24 +173,20 @@ pub(super) fn creation_machine(
                 target,
                 ..
             } => {
-                let PanelNode::Panel {
-                    primary_presentation,
-                    child_presentations,
-                    ..
-                } = find_panel(&find_tab(context, tab_id)?.root, panel_id)?
+                let PanelNode::Panel(panel) =
+                    find_panel(&find_tab(context, tab_id)?.root, panel_id)?
                 else {
                     return None;
                 };
                 match target {
-                    WorkbenchPanelTerminalTarget::Child { .. } => {
-                        primary_presentation.placement(workspace)
-                    }
-                    WorkbenchPanelTerminalTarget::Unbound { presentation_id } => {
-                        std::iter::once(primary_presentation)
-                            .chain(child_presentations)
-                            .find(|presentation| &presentation.presentation_id == presentation_id)?
-                            .placement(workspace)
-                    }
+                    WorkbenchPanelTerminalTarget::Child { .. } => panel
+                        .sole_terminal()?
+                        .primary_presentation
+                        .placement(workspace),
+                    WorkbenchPanelTerminalTarget::Unbound { presentation_id } => panel
+                        .presentations()
+                        .find(|presentation| &presentation.presentation_id == presentation_id)?
+                        .placement(workspace),
                 }
             }
             _ => workspace.clone(),
@@ -238,12 +234,8 @@ pub(super) fn rehome(node: &mut PanelNode, from: &WorkbenchPlacement, to: &Workb
                 rehome(&mut slot.node, from, to);
             }
         }
-        PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            for presentation in std::iter::once(primary_presentation).chain(child_presentations) {
+        PanelNode::Panel(panel) => {
+            for presentation in panel.presentations_mut() {
                 let placement = presentation.placement(from);
                 presentation.machine = (placement != *to).then_some(placement);
             }
@@ -257,7 +249,7 @@ fn find_tab<'a>(context: &'a TerminalContext, id: &WorkbenchTabId) -> Option<&'a
 
 fn find_panel<'a>(node: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
     match node {
-        PanelNode::Panel { panel_id, .. } => (panel_id == id).then_some(node),
+        PanelNode::Panel(Panel { panel_id, .. }) => (panel_id == id).then_some(node),
         PanelNode::Split { children, .. } => {
             children.iter().find_map(|slot| find_panel(&slot.node, id))
         }

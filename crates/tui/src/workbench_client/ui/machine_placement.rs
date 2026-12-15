@@ -280,13 +280,16 @@ fn left_in(
     entries: &mut Vec<LeftEntry>,
 ) {
     match node {
-        PanelNode::Panel {
-            child_presentations,
-            panel_id,
-            primary_presentation,
-        } => {
-            let members = std::iter::once((primary_presentation, true))
-                .chain(child_presentations.iter().map(|child| (child, false)));
+        PanelNode::Panel(panel) => {
+            let panel_id = &panel.panel_id;
+            let members = panel.terminals().flat_map(|terminal| {
+                std::iter::once((&terminal.primary_presentation, true)).chain(
+                    terminal
+                        .child_presentations
+                        .iter()
+                        .map(|child| (child, false)),
+                )
+            });
             for (member, main) in members {
                 let Some(binding) = member
                     .binding

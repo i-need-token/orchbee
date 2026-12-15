@@ -13,15 +13,15 @@ fn binding<'a>(
     id: &WorkbenchPanelId,
 ) -> Option<Option<&'a PresentationBinding>> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } if panel_id == id => Some(primary_presentation.binding.as_ref()),
+        PanelNode::Panel(panel) if &panel.panel_id == id => Some(
+            panel
+                .first_terminal()
+                .and_then(|terminal| terminal.primary_presentation.binding.as_ref()),
+        ),
         PanelNode::Split { children, .. } => {
             children.iter().find_map(|child| binding(&child.node, id))
         }
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(_) => None,
     }
 }
 

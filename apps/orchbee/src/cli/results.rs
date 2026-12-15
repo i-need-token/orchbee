@@ -1089,7 +1089,7 @@ pub(crate) fn terminal_wait_output_doc(
 pub(crate) fn panel_ids_in(node: &PanelNode) -> Vec<&WorkbenchPanelId> {
     fn collect<'a>(node: &'a PanelNode, ids: &mut Vec<&'a WorkbenchPanelId>) {
         match node {
-            PanelNode::Panel { panel_id, .. } => ids.push(panel_id),
+            PanelNode::Panel(panel) => ids.push(&panel.panel_id),
             PanelNode::Split { children, .. } => {
                 for slot in children.iter() {
                     collect(&slot.node, ids);
@@ -2599,16 +2599,10 @@ pub(crate) fn status(snapshot: &Snapshot, facts: super::query::StatusFacts) -> P
             let mut path = Vec::new();
             collect_panel_nodes(&tab.root, &mut path, &mut |node| {
                 panels += 1;
-                if let PanelNode::Panel {
-                    primary_presentation,
-                    child_presentations,
-                    ..
-                } = node
-                {
-                    bound_terminals += primary_presentation
-                        .binding
-                        .iter()
-                        .chain(child_presentations.iter().flat_map(|p| p.binding.iter()))
+                if let PanelNode::Panel(panel) = node {
+                    bound_terminals += panel
+                        .presentations()
+                        .filter(|presentation| presentation.binding.is_some())
                         .count();
                 }
             });
@@ -2730,7 +2724,7 @@ fn workspace_row(
 /// Count structural leaves, never presentations or only bound terminals.
 fn panel_count(node: &PanelNode) -> usize {
     match node {
-        PanelNode::Panel { .. } => 1,
+        PanelNode::Panel(_) => 1,
         PanelNode::Split { children, .. } => {
             children.iter().map(|slot| panel_count(&slot.node)).sum()
         }
@@ -2843,7 +2837,7 @@ fn collect_panel_nodes<'a>(
     visit: &mut impl FnMut(&'a PanelNode),
 ) {
     match node {
-        PanelNode::Panel { .. } => visit(node),
+        PanelNode::Panel(_) => visit(node),
         PanelNode::Split { children, .. } => {
             for slot in children.iter() {
                 let PanelSlot { node, slot_id } = slot;
@@ -2863,7 +2857,7 @@ fn collect_panel_sides<'a>(
     visit: &mut impl FnMut(&'a PanelNode, &[PanelSide]),
 ) {
     match node {
-        PanelNode::Panel { .. } => visit(node, sides),
+        PanelNode::Panel(_) => visit(node, sides),
         PanelNode::Split {
             children,
             orientation,
@@ -2887,33 +2881,40 @@ fn collect_panels<'a>(
     visit: &mut impl FnMut(PanelRow, &[String]),
 ) {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-        } => visit(
-            PanelRow {
-                workspace_id: workspace_id.to_owned(),
-                label: primary_presentation.label.clone(),
-                custom_label: primary_presentation
-                    .custom_label
-                    .as_ref()
-                    .map(|label| label.as_str().to_owned()),
-                display_label: primary_presentation.display_label().to_owned(),
-                launch_program: launch_program(primary_presentation),
-                panel_id: panel_id.as_str().to_owned(),
-                tab_id: tab.tab_id.as_str().to_owned(),
-                terminal_context_id: context.terminal_context_id.as_str().to_owned(),
-                primary_presentation_id: primary_presentation.presentation_id.as_str().to_owned(),
-                presentation_count: 1 + child_presentations.len(),
-                primary_terminal_id: primary_presentation
-                    .binding
-                    .as_ref()
-                    .map(|binding| binding.terminal_id.as_str().to_owned()),
-                primary_unavailable_directory: unavailable_directory(primary_presentation),
-            },
-            path,
-        ),
+        PanelNode::Panel(panel) => {
+            let Some(terminal) = panel.first_terminal() else {
+                return;
+            };
+            let panel_id = &panel.panel_id;
+            let primary_presentation = &terminal.primary_presentation;
+            let child_presentations = &terminal.child_presentations;
+            visit(
+                PanelRow {
+                    workspace_id: workspace_id.to_owned(),
+                    label: primary_presentation.label.clone(),
+                    custom_label: primary_presentation
+                        .custom_label
+                        .as_ref()
+                        .map(|label| label.as_str().to_owned()),
+                    display_label: primary_presentation.display_label().to_owned(),
+                    launch_program: launch_program(primary_presentation),
+                    panel_id: panel_id.as_str().to_owned(),
+                    tab_id: tab.tab_id.as_str().to_owned(),
+                    terminal_context_id: context.terminal_context_id.as_str().to_owned(),
+                    primary_presentation_id: primary_presentation
+                        .presentation_id
+                        .as_str()
+                        .to_owned(),
+                    presentation_count: 1 + child_presentations.len(),
+                    primary_terminal_id: primary_presentation
+                        .binding
+                        .as_ref()
+                        .map(|binding| binding.terminal_id.as_str().to_owned()),
+                    primary_unavailable_directory: unavailable_directory(primary_presentation),
+                },
+                path,
+            );
+        }
         PanelNode::Split { children, .. } => {
             for slot in children.iter() {
                 path.push(slot.slot_id.as_str().to_owned());
@@ -2930,18 +2931,22 @@ fn panel_presentations(
     panel_id: &str,
 ) -> Option<(PresentationRow, Vec<PresentationRow>)> {
     match node {
-        PanelNode::Panel {
-            panel_id: id,
-            primary_presentation,
-            child_presentations,
-        } if id.as_str() == panel_id => Some((
-            presentation_row(primary_presentation),
-            child_presentations.iter().map(presentation_row).collect(),
-        )),
+        PanelNode::Panel(panel) if panel.panel_id.as_str() == panel_id => {
+            panel.first_terminal().map(|terminal| {
+                (
+                    presentation_row(&terminal.primary_presentation),
+                    terminal
+                        .child_presentations
+                        .iter()
+                        .map(presentation_row)
+                        .collect(),
+                )
+            })
+        }
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|slot| panel_presentations(&slot.node, panel_id)),
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(_) => None,
     }
 }
 
@@ -3025,16 +3030,9 @@ fn terminal_list(
                 tab.display_label(position).into_owned(),
             );
             collect_panel_sides(&tab.root, &mut Vec::new(), &mut |node, sides| {
-                if let PanelNode::Panel {
-                    panel_id,
-                    primary_presentation,
-                    child_presentations,
-                } = node
-                {
-                    positions.insert(panel_id.as_str(), sides.to_vec());
-                    for presentation in
-                        std::iter::once(primary_presentation).chain(child_presentations.iter())
-                    {
+                if let PanelNode::Panel(panel) = node {
+                    positions.insert(panel.panel_id.as_str(), sides.to_vec());
+                    for presentation in panel.presentations() {
                         programs.insert(
                             presentation.presentation_id.as_str(),
                             launch_program(presentation),
@@ -3089,19 +3087,16 @@ fn terminal_list(
 pub(super) fn presentation_handle(snapshot: &Snapshot, presentation_id: &str) -> Option<String> {
     fn find(node: &PanelNode, presentation_id: &str) -> Option<(Resource, String)> {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } => {
-                if primary_presentation.presentation_id.as_str() == presentation_id {
-                    return Some((Resource::Panel, panel_id.as_str().to_owned()));
+            PanelNode::Panel(panel) => {
+                if panel.sole_terminal().is_some_and(|terminal| {
+                    terminal.primary_presentation.presentation_id.as_str() == presentation_id
+                }) {
+                    return Some((Resource::Panel, panel.panel_id.as_str().to_owned()));
                 }
-                child_presentations
-                    .iter()
-                    .find(|child| child.presentation_id.as_str() == presentation_id)
-                    .and_then(|child| child.binding.as_ref())
+                panel
+                    .presentations()
+                    .find(|member| member.presentation_id.as_str() == presentation_id)
+                    .and_then(|member| member.binding.as_ref())
                     .map(|binding| (Resource::Terminal, binding.terminal_id.as_str().to_owned()))
             }
             PanelNode::Split { children, .. } => children
@@ -3134,14 +3129,9 @@ fn collect_terminal_rows(
     rows: &mut Vec<TerminalRow>,
 ) {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-        } => {
-            for presentation in
-                std::iter::once(primary_presentation).chain(child_presentations.iter())
-            {
+        PanelNode::Panel(panel) => {
+            let panel_id = &panel.panel_id;
+            for presentation in panel.presentations() {
                 if let Some(binding) = &presentation.binding {
                     rows.push(TerminalRow {
                         terminal_id: binding.terminal_id.as_str().to_owned(),

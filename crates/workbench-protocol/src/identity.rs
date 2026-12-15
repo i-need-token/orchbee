@@ -86,6 +86,12 @@ define_identity!(WorkbenchPanelId);
 define_identity!(WorkbenchSplitId);
 define_identity!(WorkbenchPanelSlotId);
 define_identity!(TerminalPresentationId);
+// A Panel's content other than a terminal, which its main terminal's Presentation names instead.
+define_identity!(WorkbenchContentId);
+// An Area other than an Area of Tabs, whose Terminal Context names it instead.
+define_identity!(WorkbenchAreaId);
+define_identity!(WorkbenchAreaSplitId);
+define_identity!(WorkbenchAreaSlotId);
 define_identity!(WorkerId);
 // A machine of the Session's own catalog, as the `id` of its record names it.
 define_identity!(WorkbenchMachineId);

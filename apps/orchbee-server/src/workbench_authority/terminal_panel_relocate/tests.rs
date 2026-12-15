@@ -17,7 +17,7 @@ use orchbee_capability_node_protocol::{
     TerminalFence, TerminalId as RuntimeTerminalId, WorkerGeneration, WorkerId as RuntimeWorkerId,
 };
 use orchbee_workbench_protocol::{
-    MAXIMUM_PANEL_NODE_DEPTH, Presentation, PresentationBinding, ProtocolVersion, SessionId,
+    MAXIMUM_PANEL_NODE_DEPTH, Panel, Presentation, PresentationBinding, ProtocolVersion, SessionId,
     TerminalId, WorkbenchLabel, WorkbenchProtocolDocument, WorkbenchRequestId,
     WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkerId, serialize_document,
 };
@@ -189,7 +189,7 @@ fn relocate_command(
 
 fn leaves(node: &PanelNode) -> Vec<PanelNode> {
     match node {
-        PanelNode::Panel { .. } => vec![node.clone()],
+        PanelNode::Panel(_) => vec![node.clone()],
         PanelNode::Split { children, .. } => children
             .iter()
             .flat_map(|slot| leaves(&slot.node))
@@ -199,7 +199,7 @@ fn leaves(node: &PanelNode) -> Vec<PanelNode> {
 
 fn leaf_panel_id(node: &PanelNode) -> WorkbenchPanelId {
     match node {
-        PanelNode::Panel { panel_id, .. } => panel_id.clone(),
+        PanelNode::Panel(Panel { panel_id, .. }) => panel_id.clone(),
         PanelNode::Split { .. } => panic!("expected a leaf Panel"),
     }
 }
@@ -284,10 +284,10 @@ fn relocate_leaf_into_existing_tab_preserves_identity_and_mints_only_the_graft()
     // The source Split collapsed onto its surviving leaf — the leaf keeps its
     // complete node identity and the source Tab stays open.
     let after_source = tab_root(&authority, &source_tab);
-    let PanelNode::Panel {
+    let PanelNode::Panel(Panel {
         panel_id: surviving,
         ..
-    } = &after_source
+    }) = &after_source
     else {
         panic!("source Tab must collapse to its surviving leaf")
     };
@@ -382,10 +382,10 @@ fn relocate_leaf_into_new_tab_appends_a_single_leaf_tab() {
         .unwrap();
     assert_eq!(appended.label, "logs");
     assert_eq!(appended.root, moved_leaf);
-    let PanelNode::Panel {
+    let PanelNode::Panel(Panel {
         panel_id: surviving,
         ..
-    } = &tab_root(&authority, &source_tab)
+    }) = &tab_root(&authority, &source_tab)
     else {
         panic!("source Tab must collapse to its surviving leaf")
     };
@@ -593,12 +593,11 @@ fn relocate_preserves_the_complete_panel_with_child_presentations() {
         let mut stack = vec![&mut tab.root];
         while let Some(node) = stack.pop() {
             match node {
-                PanelNode::Panel {
-                    panel_id,
-                    child_presentations,
-                    primary_presentation,
-                } if *panel_id == panel_b => {
-                    child_presentations.push(Presentation {
+                PanelNode::Panel(panel) if panel.panel_id == panel_b => {
+                    let Some(terminal) = panel.sole_terminal_mut() else {
+                        unreachable!("the fixture's Panel holds one terminal");
+                    };
+                    terminal.child_presentations.push(Presentation {
                         machine: None,
                         custom_label: None,
                         presentation_id: orchbee_workbench_protocol::TerminalPresentationId::parse(
@@ -612,10 +611,9 @@ fn relocate_preserves_the_complete_panel_with_child_presentations() {
                         agent_start_failure: None,
                         launch_program: None,
                     });
-                    let _ = primary_presentation;
                     marked = true;
                 }
-                PanelNode::Panel { .. } => {}
+                PanelNode::Panel(_) => {}
                 PanelNode::Split { children, .. } => {
                     for slot in children.iter_mut() {
                         stack.push(&mut slot.node);
@@ -1014,9 +1012,9 @@ fn a_pending_split_settlement_on_the_moved_leaf_fences_relocate() {
 /// with a leaf Panel on every shallow branch so the shape stays a valid tree.
 fn deep_tree(depth: usize, seed: u128) -> PanelNode {
     if depth == 1 {
-        return PanelNode::Panel {
-            panel_id: WorkbenchPanelId::parse(&identity(seed)).unwrap(),
-            primary_presentation: Presentation {
+        return PanelNode::terminal_panel(
+            WorkbenchPanelId::parse(&identity(seed)).unwrap(),
+            Presentation {
                 machine: None,
                 custom_label: None,
                 presentation_id: orchbee_workbench_protocol::TerminalPresentationId::parse(
@@ -1030,8 +1028,8 @@ fn deep_tree(depth: usize, seed: u128) -> PanelNode {
                 agent_start_failure: None,
                 launch_program: None,
             },
-            child_presentations: Vec::new(),
-        };
+            Vec::new(),
+        );
     }
     PanelNode::Split {
         ratio: Default::default(),
@@ -1040,9 +1038,9 @@ fn deep_tree(depth: usize, seed: u128) -> PanelNode {
         children: Box::new([
             PanelSlot {
                 slot_id: WorkbenchPanelSlotId::parse(&identity(seed + 1)).unwrap(),
-                node: PanelNode::Panel {
-                    panel_id: WorkbenchPanelId::parse(&identity(seed + 2)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&identity(seed + 2)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         presentation_id: orchbee_workbench_protocol::TerminalPresentationId::parse(
@@ -1056,8 +1054,8 @@ fn deep_tree(depth: usize, seed: u128) -> PanelNode {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                    child_presentations: Vec::new(),
-                },
+                    Vec::new(),
+                ),
             },
             PanelSlot {
                 slot_id: WorkbenchPanelSlotId::parse(&identity(seed + 4)).unwrap(),

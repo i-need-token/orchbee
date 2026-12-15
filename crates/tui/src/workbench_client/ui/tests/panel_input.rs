@@ -1003,13 +1003,13 @@ fn a_panel_close_confirmed_while_another_close_reads_is_never_dropped_silently()
     let PanelNode::Split { children, .. } = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!("the split fixture");
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut children[1].node
-    else {
+    let PanelNode::Panel(found_panel) = &mut children[1].node else {
         unreachable!("the split fixture's second leaf");
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!("the split fixture's second leaf");
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     let (mut ui, mailbox, clock, _elapsed) =
         super::super::tests::ready::ready_ui_with_snapshot(source.clone());
@@ -1175,13 +1175,13 @@ fn a_panel_a_stopped_close_shows_again_takes_typing_and_keeps_the_client() {
     let PanelNode::Split { children, .. } = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!("the split fixture");
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut children[1].node
-    else {
+    let PanelNode::Panel(found_panel) = &mut children[1].node else {
         unreachable!("the split fixture's second leaf");
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!("the split fixture's second leaf");
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     let (mut ui, mailbox, clock, elapsed) = super::super::tests::ready::ready_ui_with_mode(
         source.clone(),

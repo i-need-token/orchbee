@@ -33,11 +33,11 @@ fn presentation(presentation: u128, terminal: Option<u128>) -> Presentation {
 }
 
 fn panel(panel: u128, primary: Presentation, children: Vec<Presentation>) -> PanelNode {
-    PanelNode::Panel {
-        child_presentations: children,
-        panel_id: WorkbenchPanelId::parse(&id(panel)).unwrap(),
-        primary_presentation: primary,
-    }
+    PanelNode::terminal_panel(
+        WorkbenchPanelId::parse(&id(panel)).unwrap(),
+        primary,
+        children,
+    )
 }
 
 fn target(panel: u128, presentation: u128) -> CurrentDirectoryPanel {
@@ -49,6 +49,7 @@ fn target(panel: u128, presentation: u128) -> CurrentDirectoryPanel {
 
 fn workspace(workspace: u128, context: u128) -> Workspace {
     Workspace {
+        layout: None,
         automatic_label: false,
         label: "Workspace".to_owned(),
         project_id: None,

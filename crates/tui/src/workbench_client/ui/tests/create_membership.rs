@@ -386,13 +386,13 @@ fn rename_created_fixture(candidate: &mut Snapshot, index: usize, label: &str) {
     let created = &mut candidate.terminal_contexts[0].tabs[index];
     created.label = label.to_owned();
     created.automatic_label = true;
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut created.root
-    else {
+    let PanelNode::Panel(found_panel) = &mut created.root else {
         panic!("Panel");
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!("Panel");
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.label = label.to_owned();
 }
 
@@ -413,14 +413,14 @@ fn retain_ui_create(
     };
     let operation = marker.operation().key().clone();
     let created = &committed.terminal_contexts[0].tabs[index];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         panic!("Panel");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("Panel");
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::CreateCommittedKnown {

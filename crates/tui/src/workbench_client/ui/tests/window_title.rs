@@ -4,13 +4,13 @@ use orchbee_workbench_protocol::{PanelCustomLabel, PanelNode};
 #[test]
 fn window_title_context_uses_current_view_manual_name_and_exact_live_frame() {
     let mut source = super::super::tests::membership::snapshot(1, 1);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut source.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
         panic!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.custom_label = Some(PanelCustomLabel::parse("Manual").unwrap());
     let (mut ui, _, _, _) = super::super::tests::ready::ready_ui_with_snapshot(source);
     let context = ui.view().window_title_context(Locale::EnUs);

@@ -762,13 +762,9 @@ impl AgentProjectionFixture {
             /// Every member that holds a terminal.
             fn collect(node: &PanelNode, result: &mut Vec<TerminalPresentationId>) {
                 match node {
-                    PanelNode::Panel {
-                        primary_presentation,
-                        child_presentations,
-                        ..
-                    } => result.extend(
-                        std::iter::once(primary_presentation)
-                            .chain(child_presentations)
+                    PanelNode::Panel(panel) => result.extend(
+                        panel
+                            .presentations()
                             .filter(|member| member.binding.is_some())
                             .map(|member| member.presentation_id.clone()),
                     ),
@@ -1416,12 +1412,12 @@ pub(super) fn snapshot_after_metadata(
     use orchbee_workbench_protocol::*;
     fn binding(node: &PanelNode, id: &WorkbenchPanelId) -> Option<Option<PresentationBinding>> {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                ..
-            } if panel_id == id => Some(primary_presentation.binding.clone()),
-            PanelNode::Panel { .. } => None,
+            PanelNode::Panel(panel) if &panel.panel_id == id => Some(
+                panel
+                    .sole_terminal()
+                    .and_then(|terminal| terminal.primary_presentation.binding.clone()),
+            ),
+            PanelNode::Panel(_) => None,
             PanelNode::Split { children, .. } => {
                 children.iter().find_map(|child| binding(&child.node, id))
             }
@@ -1432,15 +1428,10 @@ pub(super) fn snapshot_after_metadata(
         id: &TerminalPresentationId,
     ) -> Option<(WorkbenchPanelId, Option<PresentationBinding>)> {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } => std::iter::once(primary_presentation)
-                .chain(child_presentations)
+            PanelNode::Panel(panel) => panel
+                .presentations()
                 .find(|member| &member.presentation_id == id)
-                .map(|member| (panel_id.clone(), member.binding.clone())),
+                .map(|member| (panel.panel_id.clone(), member.binding.clone())),
             PanelNode::Split { children, .. } => children
                 .iter()
                 .find_map(|slot| presentation(&slot.node, id)),

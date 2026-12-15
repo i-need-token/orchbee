@@ -335,13 +335,13 @@ fn a_tab_that_names_another_machine_starts_there_and_records_it() {
         .find(|tab| tab.tab_id == tab_id)
         .unwrap();
     assert_eq!(tab.machine, Some(machine.clone()));
-    let orchbee_workbench_protocol::PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let orchbee_workbench_protocol::PanelNode::Panel(found_panel) = &tab.root else {
         panic!("the new Tab holds one Panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("the new Tab holds one Panel")
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     assert_eq!(primary_presentation.machine, Some(machine));
 
     node.end();

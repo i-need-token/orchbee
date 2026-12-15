@@ -12,10 +12,10 @@ use orchbee_workbench_protocol::{
     ContractError, Directory, LaunchProfileCatalogOutcome, LaunchProfileCatalogRevision,
     LaunchProfileEntry, LaunchProfileId, LaunchProfileSelector,
     MAXIMUM_LAUNCH_PROFILE_CATALOG_BYTES, MAXIMUM_LAUNCH_PROFILE_ENTRIES, MAXIMUM_PROJECTS,
-    MAXIMUM_TERMINAL_CONTEXTS, Navigation, Project, ProtocolVersion, SessionId, Snapshot,
-    TerminalContext, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchDirectoryId,
-    WorkbenchLabel, WorkbenchLaunchProfileCatalogResult, WorkbenchProjectId,
+    MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES, Navigation, Panel, Project, ProtocolVersion,
+    SessionId, Snapshot, TerminalContext, WorkbenchAction, WorkbenchCommand,
+    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
+    WorkbenchDirectoryId, WorkbenchLabel, WorkbenchLaunchProfileCatalogResult, WorkbenchProjectId,
     WorkbenchProtocolDocument, WorkbenchPublicationDocument, WorkbenchPublicationOutcome,
     WorkbenchPublicationResult, WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId,
     WorkbenchResponse, WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult,
@@ -883,7 +883,9 @@ impl WorkbenchAuthority {
                         &candidate.navigation,
                         project_id.as_ref(),
                     )?;
-                    if candidate.terminal_contexts.len() >= MAXIMUM_TERMINAL_CONTEXTS {
+                    if candidate.navigation.workspaces.len() >= MAXIMUM_WORKSPACES
+                        || candidate.terminal_contexts.len() >= MAXIMUM_TERMINAL_CONTEXTS
+                    {
                         return reject(WorkbenchRejectionReason::ResourceLimit);
                     }
                     last_identity = allocate(last_identity, 2)?;
@@ -894,6 +896,7 @@ impl WorkbenchAuthority {
                             .map_err(|_error| PlanFailure::Internal)?;
                     let revision = self.next_revision()?;
                     candidate.navigation.workspaces.push(Workspace {
+                        layout: None,
                         terminal_directory: None,
                         automatic_label: false,
                         project_id,
@@ -1361,11 +1364,11 @@ fn panel_mut<'a>(
 ) -> Option<&'a mut orchbee_workbench_protocol::PanelNode> {
     use orchbee_workbench_protocol::PanelNode;
     match node {
-        PanelNode::Panel {
+        PanelNode::Panel(Panel {
             panel_id: candidate,
             ..
-        } if candidate == panel_id => Some(node),
-        PanelNode::Panel { .. } => None,
+        }) if candidate == panel_id => Some(node),
+        PanelNode::Panel(_) => None,
         PanelNode::Split { children, .. } => children
             .iter_mut()
             .find_map(|slot| panel_mut(&mut slot.node, panel_id)),
@@ -1376,10 +1379,9 @@ fn panel_primary_mut<'a>(
     panel_id: &orchbee_workbench_protocol::WorkbenchPanelId,
 ) -> Option<&'a mut orchbee_workbench_protocol::Presentation> {
     match panel_mut(node, panel_id)? {
-        orchbee_workbench_protocol::PanelNode::Panel {
-            primary_presentation,
-            ..
-        } => Some(primary_presentation),
+        orchbee_workbench_protocol::PanelNode::Panel(panel) => panel
+            .sole_terminal_mut()
+            .map(|terminal| &mut terminal.primary_presentation),
         orchbee_workbench_protocol::PanelNode::Split { .. } => None,
     }
 }

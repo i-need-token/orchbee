@@ -1,8 +1,9 @@
 import type { WorkbenchHeldRestoreOutcome, WorkbenchHeldRestores } from '../../workbench';
-import type {
-	WorkbenchPanelNode,
-	WorkbenchPresentation,
-	WorkbenchSnapshot,
+import {
+	panelPresentations,
+	type WorkbenchPanelNode,
+	type WorkbenchPresentation,
+	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
@@ -85,7 +86,7 @@ function findInNode(
 	presentationId: string,
 ): { readonly panelId: string; readonly presentation: WorkbenchPresentation } | null {
 	if (node.kind === 'panel') {
-		const presentation = [node.primaryPresentation, ...node.childPresentations].find(
+		const presentation = panelPresentations(node).find(
 			(member) => member.presentationId === presentationId,
 		);
 		return presentation === undefined ? null : { panelId: node.panelId, presentation };

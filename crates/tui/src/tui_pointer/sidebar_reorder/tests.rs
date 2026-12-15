@@ -92,6 +92,7 @@ fn fixture_grouped(
                 })
                 .collect(),
             workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                layout: None,
                 terminal_directory: None,
                 automatic_label: false,
                 workspace_id: fixture_workspace_id.clone(),
@@ -106,6 +107,7 @@ fn fixture_grouped(
                     .copied()
                     .enumerate()
                     .map(|(index, group)| Workspace {
+                        layout: None,
                         terminal_directory: None,
                         automatic_label: false,
                         workspace_id: workspace(index),

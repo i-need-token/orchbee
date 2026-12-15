@@ -970,13 +970,13 @@ fn launch_failed_focus_beside_a_live_sibling() -> (
     let PanelNode::Split { children, .. } = &mut snapshot.terminal_contexts[0].tabs[0].root else {
         unreachable!("the split fixture")
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut children[0].node
-    else {
+    let PanelNode::Panel(found_panel) = &mut children[0].node else {
         unreachable!("the split fixture")
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!("the split fixture")
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.launch_failure = Some(Box::new(
         orchbee_workbench_protocol::PresentationLaunchFailure::terminal_create(None),
     ));
