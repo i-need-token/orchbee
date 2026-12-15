@@ -167,6 +167,7 @@ function renderPanel(
 				onlyContent: 'The Panel holds only this',
 				splitBelow: 'Split below',
 				splitRight: 'Split right',
+				workspace: 'Other Workspace',
 			},
 			floatPanel: 'Float Panel',
 			panelAlreadyFloating: 'Already a floating window',

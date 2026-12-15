@@ -24,13 +24,14 @@ function swallowEvent(event: MouseEvent): void {
  * reach the target, and Esc cancels, as the window losing focus or the browser taking the pointer
  * does. A release drops on a target that accepts, and the click the press would end in never arrives.
  * `end`, when given, runs once a drag that `start` began is over, after its target heard the drop or
- * the leave, so a source can take down what it showed for the drag.
+ * the leave, so a source can take down what it showed for the drag; it hears whether a target took a
+ * drop, or the drag was cancelled or released where nothing takes it.
  */
 export function startPointerDrag(
 	press: PointerEvent,
 	holder: Element,
 	start: () => PointerDragCargo | null,
-	end?: () => void,
+	end?: (dropped: boolean) => void,
 ): void {
 	const ownerDocument = holder.ownerDocument;
 	const view = ownerDocument.defaultView;
@@ -99,10 +100,11 @@ export function startPointerDrag(
 		}
 		active.move(event);
 		active.follow();
+		const dropped = active.accepts;
 		stop();
 		swallowClick();
 		active.drop();
-		end?.();
+		end?.(dropped);
 	};
 	const onKey = (event: KeyboardEvent) => {
 		if (carrier === null) return;
@@ -155,7 +157,7 @@ export function startPointerDrag(
 		if (active === null) return;
 		active.cancel();
 		if (pressed) awaitRelease();
-		end?.();
+		end?.(false);
 	};
 	const stop = () => {
 		view.removeEventListener('pointermove', onPointerMove, true);

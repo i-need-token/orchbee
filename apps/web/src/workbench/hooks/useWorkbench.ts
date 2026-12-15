@@ -118,6 +118,7 @@ import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes'
 import { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
 import { useWorkbenchAreaFocus } from './useWorkbenchAreaFocus';
 import { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
+import { WorkbenchDragHover } from '../model/WorkbenchDragHover';
 import { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
 import { readWorkbenchContentMoveScene } from '../model/readWorkbenchContentMoveScene';
 import type { WorkbenchContentMoves } from '../components/workbench-panel-workspace/types/panel-workspace-view';
@@ -1102,14 +1103,18 @@ export function useWorkbench({
 	const [floatingAreaPlaces] = React.useState(() => new WorkbenchFloatingAreaPlaces(storage));
 	const [contentMoveMenu] = React.useState(() => new WorkbenchContentMoveMenu());
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
+	const [dragHover] = React.useState(
+		() => new WorkbenchDragHover(projectWorkspaceRuntime, floatingAreaModes),
+	);
 	const contentMoves = React.useMemo<WorkbenchContentMoves>(
 		() => ({
 			float: floatDrop,
+			hover: dragHover,
 			menu: contentMoveMenu,
 			scene: (terminalContextId) =>
 				readWorkbenchContentMoveScene(projectWorkspaceRuntime, terminalContextId),
 		}),
-		[contentMoveMenu, floatDrop, projectWorkspaceRuntime],
+		[contentMoveMenu, dragHover, floatDrop, projectWorkspaceRuntime],
 	);
 	const floatingAreas = React.useMemo<WorkbenchFloatingAreaTabs>(
 		() => ({

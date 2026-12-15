@@ -2707,6 +2707,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Heading of the Move to rows that each name another Area of Tabs by the Tab it shows; the content becomes a new Tab there.',
 	},
+	contentMoveWorkspace: {
+		id: 'workbench.contents.move.workspace',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.workspace'],
+		description:
+			"Heading of the Move to rows that each name another Workspace, with its Project; the content becomes a new Tab of that Workspace's layout, keeping its machine and folder.",
+	},
 	contentMoveAloneInTab: {
 		id: 'workbench.contents.move.aloneInTab',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.aloneInTab'],

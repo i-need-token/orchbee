@@ -16,6 +16,15 @@ export interface WorkbenchContentMoveScene {
 	readonly floating: boolean;
 	/** The own Area's Tabs in its Tab row's order, with their titles. */
 	readonly tabs: readonly { readonly tabId: string; readonly title: string }[];
+	/**
+	 * The other Workspaces, whose layout's Area of Tabs a content can become a new Tab of, by name and
+	 * Project as the Sidebar shows them.
+	 */
+	readonly workspaces: readonly {
+		readonly name: string;
+		readonly project: string | null;
+		readonly terminalContextId: string;
+	}[];
 }
 
 /**
@@ -46,9 +55,17 @@ export function readWorkbenchContentMoveScene(
 		const name = (shown.find((tab) => tab.id === activeTabId) ?? shown[0])?.title ?? '';
 		areas.push({ floating, name, terminalContextId: id });
 	}
+	const { projects, workspaces } = runtime.getSnapshot();
 	return {
 		areas,
 		floating: workspace.terminalContextId !== terminalContextId,
 		tabs: own.tabModel.getSnapshot().tabs.map((tab) => ({ tabId: tab.id, title: tab.title })),
+		workspaces: workspaces
+			.filter((each) => each.id !== workspace.id)
+			.map((each) => ({
+				name: each.name,
+				project: projects.find((project) => project.id === each.projectId)?.name ?? null,
+				terminalContextId: each.terminalContextId,
+			})),
 	};
 }

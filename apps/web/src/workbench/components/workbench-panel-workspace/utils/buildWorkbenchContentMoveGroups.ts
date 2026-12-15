@@ -31,6 +31,7 @@ export interface WorkbenchContentMoveMessages {
 	readonly onlyContent: string;
 	readonly splitBelow: string;
 	readonly splitRight: string;
+	readonly workspace: string;
 }
 
 interface WorkbenchContentMoveGroupsOptions {
@@ -45,8 +46,9 @@ interface WorkbenchContentMoveGroupsOptions {
 /**
  * A content's Move to list, the same for its tab's right-click menu and the keyboard's menu: New Tab,
  * New floating window, Split right and Split below; Join Panel lists the Tab's other Panels, Into Tab
- * the Area's other Tabs, where the content joins the rightmost Panel, and New Tab in Area the
- * Workspace's other Areas of Tabs. A row that would change nothing stays, dimmed, and says why.
+ * the Area's other Tabs, where the content joins the rightmost Panel, New Tab in Area the
+ * Workspace's other Areas of Tabs, and Other Workspace the other Workspaces, where the content becomes
+ * a new Tab of the layout. A row that would change nothing stays, dimmed, and says why.
  */
 export function buildWorkbenchContentMoveGroups({
 	maximized,
@@ -157,6 +159,23 @@ export function buildWorkbenchContentMoveGroups({
 						),
 						id: 'move-content-areas',
 						label: messages.area,
+					},
+				]),
+		...(scene.workspaces.length === 0
+			? []
+			: [
+					{
+						commands: scene.workspaces.map((workspace) =>
+							command(
+								`workspace-${workspace.terminalContextId}`,
+								'layout',
+								workspace.name,
+								{ kind: 'new-tab', terminalContextId: workspace.terminalContextId },
+								workspace.project ?? undefined,
+							),
+						),
+						id: 'move-content-workspaces',
+						label: messages.workspace,
 					},
 				]),
 	];

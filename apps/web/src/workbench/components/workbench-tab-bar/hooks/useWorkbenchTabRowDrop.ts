@@ -2,19 +2,26 @@ import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { TabModel } from '@orchbee/tab-strip';
 import * as React from 'react';
 
-import { registerPointerDropTarget, type PointerDrag } from '../../../../pointer-drag';
+import {
+	registerPointerDropTarget,
+	type PointerDrag,
+	type PointerDragPoint,
+} from '../../../../pointer-drag';
 import {
 	WORKBENCH_CONTENT_DRAG,
 	WORKBENCH_PANEL_DRAG,
 	type WorkbenchContentDragPayload,
 	type WorkbenchPanelDragPayload,
 } from '../../../model/workbench-content-drag';
+import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import { tabRowDropPlace, type TabRowDropPlace } from '../utils/tabRowDropPlace';
 
 /** What an Area's Tab row needs to take a dragged content or Panel as a new Tab. */
 export interface WorkbenchTabRowDrops {
 	readonly float: WorkbenchFloatDrop;
+	/** Shows a Tab a dragged content rests over, so it can drop into that Tab's Panels. */
+	readonly hover: WorkbenchDragHover;
 }
 
 /** What the row shows while a drag is over it. */
@@ -62,10 +69,25 @@ export function useWorkbenchTabRowDrop(
 	const intl = useOrchbeeIntl();
 	const [view, setView] = React.useState<WorkbenchTabRowDropView | null>(null);
 	const float = drops?.float;
+	const hover = drops?.hover;
 	React.useEffect(() => {
-		if (element === null || float === undefined || terminalContextId === undefined) {
+		if (
+			element === null ||
+			float === undefined ||
+			hover === undefined ||
+			terminalContextId === undefined
+		) {
 			return undefined;
 		}
+		/** A content's drag shows the Tab it rests over; a Panel's stays with its own Tab. */
+		const rest = (drag: PointerDrag, point: PointerDragPoint | null) => {
+			const tab =
+				point === null || WORKBENCH_CONTENT_DRAG.read(drag) === undefined
+					? null
+					: point.element.closest<HTMLElement>('[role="tab"][data-tab-id]');
+			const tabId = tab !== null && element.contains(tab) ? tab.dataset['tabId'] : undefined;
+			hover.rest(tabId === undefined ? null : { kind: 'tab', tabId, terminalContextId });
+		};
 		let shown = '';
 		const show = (next: WorkbenchTabRowDropView | null) => {
 			const key = viewKey(next);
@@ -98,6 +120,7 @@ export function useWorkbenchTabRowDrop(
 			drop: (drag, point) => {
 				show(null);
 				float.light(false);
+				rest(drag, null);
 				const payload = dragPayload(drag);
 				if (payload === undefined) return;
 				if (drag.modifiers.altKey) {
@@ -112,13 +135,15 @@ export function useWorkbenchTabRowDrop(
 					...(place.index === undefined ? {} : { index: place.index }),
 				});
 			},
-			leave: () => {
+			leave: (drag) => {
 				show(null);
 				float.light(false);
+				rest(drag, null);
 			},
 			over: (drag, point) => {
 				const payload = dragPayload(drag);
 				if (payload === undefined) return false;
+				rest(drag, point);
 				if (drag.modifiers.altKey) {
 					show(null);
 					float.light(!payload.aloneInWindow);
@@ -145,6 +170,6 @@ export function useWorkbenchTabRowDrop(
 			},
 			takes: (drag) => dragPayload(drag) !== undefined,
 		});
-	}, [element, float, intl, tabModel, terminalContextId, vertical]);
+	}, [element, float, hover, intl, tabModel, terminalContextId, vertical]);
 	return view;
 }

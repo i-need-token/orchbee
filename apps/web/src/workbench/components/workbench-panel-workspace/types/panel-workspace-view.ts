@@ -21,6 +21,7 @@ import type {
 	WorkbenchContentMoveMenuTarget,
 } from '../../../model/WorkbenchContentMoveMenu';
 import type { WorkbenchContentMoveScene } from '../../../model/readWorkbenchContentMoveScene';
+import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import type { WorkbenchContentMoveMessages } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchChildTerminalCreation } from '../../../types/workbench-child-terminal-creation';
@@ -157,11 +158,12 @@ export interface SharedSplitResize {
 }
 
 /**
- * The window's content moves: its keyboard Move to menu, where a content of an Area can go, and the
- * place a drag drops on to float what it carries.
+ * The window's content moves: its keyboard Move to menu, where a content of an Area can go, the
+ * place a drag drops on to float what it carries, and the Tabs and Workspaces a drag shows on its way.
  */
 export interface WorkbenchContentMoves {
 	readonly float: WorkbenchFloatDrop;
+	readonly hover: WorkbenchDragHover;
 	readonly menu: WorkbenchContentMoveMenu;
 	readonly scene: (terminalContextId: string) => WorkbenchContentMoveScene | null;
 }

@@ -316,6 +316,7 @@ export function useWorkbenchPanelWorkspace({
 				joinPanel: intl.formatMessage(workbenchMessages.contentMoveJoinPanel),
 				layout: intl.formatMessage(workbenchMessages.contentMoveLayout),
 				maximized: intl.formatMessage(workbenchMessages.contentMoveMaximized),
+				workspace: intl.formatMessage(workbenchMessages.contentMoveWorkspace),
 				newTab: intl.formatMessage(workbenchMessages.contentMoveNewTab),
 				noOtherPanel: intl.formatMessage(workbenchMessages.contentMoveNoOtherPanel),
 				noOtherTab: intl.formatMessage(workbenchMessages.contentMoveNoOtherTab),
@@ -1165,6 +1166,8 @@ export function useWorkbenchPanelWorkspace({
 						float: contentMoves.float,
 						press: (event, panelId, contentId, label) => {
 							let endDrag: (() => void) | null = null;
+							let endHover: ((dropped: boolean) => void) | null = null;
+							const { ownerDocument } = event.currentTarget;
 							startPointerDrag(
 								event.nativeEvent,
 								event.currentTarget,
@@ -1181,6 +1184,7 @@ export function useWorkbenchPanelWorkspace({
 									const sole = panel.contents.length === 1;
 									const aloneInTab = sole && panelCount === 1;
 									endDrag = contentMoves.float.begin();
+									endHover = contentMoves.hover.begin(ownerDocument);
 									return WORKBENCH_CONTENT_DRAG.carry(
 										{
 											aloneInTab,
@@ -1197,7 +1201,9 @@ export function useWorkbenchPanelWorkspace({
 															tabId: tab.tabId,
 															terminalContextId,
 														},
-														{ scope: panelActions.scope, source: 'pointer' },
+														// The Workbench's scope outlives this Area, which a rest over
+														// another Workspace hides.
+														{ scope: parentActionScope, source: 'pointer' },
 													),
 												);
 											},
@@ -1209,7 +1215,10 @@ export function useWorkbenchPanelWorkspace({
 										label,
 									);
 								},
-								() => endDrag?.(),
+								(dropped) => {
+									endDrag?.();
+									endHover?.(dropped);
+								},
 							);
 						},
 						terminalContextId,
