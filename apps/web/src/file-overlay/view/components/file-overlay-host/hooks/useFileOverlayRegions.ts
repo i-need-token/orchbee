@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 
 import type { FileOverlayRegionElements } from '../../../file-overlay-contract';
 import type { FileOverlayRegions } from '../../../../model';
@@ -20,7 +21,9 @@ function sameRegions(left: FileOverlayRegions, right: FileOverlayRegions): boole
  * terminal area changes size, while `active`. Showing, hiding or resizing any column resizes the
  * terminal area, so observing it with the root sees those changes; moving the File Bar to the other
  * side shifts the terminal area at the same size, so a move measures again, and the new observer's
- * first report measures once more after the panels settle. Null until the elements exist.
+ * first report measures once more after the panels settle. An observer reports after layout and
+ * before paint, so picture-in-picture, which keeps inside the terminal area, moves in the frame the
+ * terminal area changes in. Null until the elements exist.
  */
 export function useFileOverlayRegions(
 	elements: FileOverlayRegionElements,
@@ -58,7 +61,7 @@ export function useFileOverlayRegions(
 			);
 		};
 		measure();
-		const observer = new ResizeObserver(measure);
+		const observer = new ResizeObserver(() => flushSync(measure));
 		observer.observe(root);
 		observer.observe(terminalArea);
 		return () => observer.disconnect();

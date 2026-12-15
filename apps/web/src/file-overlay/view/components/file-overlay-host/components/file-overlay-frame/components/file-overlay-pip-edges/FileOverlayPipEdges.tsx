@@ -28,8 +28,8 @@ interface FileOverlayPipEdgesProps {
 
 /**
  * Picture-in-picture's four sides and four corners, which resize it by dragging: the sides a side or
- * corner holds follow the pointer and the others stay, picture-in-picture keeping inside the window
- * below the 36px row and no smaller than 200 × 120 px. The release keeps that size for every
+ * corner holds follow the pointer and the others stay, picture-in-picture keeping inside the
+ * terminal area and no smaller than 200 × 120 px. The release keeps that size for every
  * Workspace on this device, and Esc puts it back. Like the frame's left edge, they answer the pointer
  * only.
  */

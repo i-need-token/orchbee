@@ -72,13 +72,12 @@ function sideOf(box: FileOverlayBox, side: Side): number {
 	return box.top + box.height;
 }
 
-/** Whether `box` lies inside the window below the 36px row. */
-function insideWindow(regions: FileOverlayRegions, box: FileOverlayBox): boolean {
-	const { terminal } = regions;
+/** Whether `box` lies inside the terminal area. */
+function insideTerminalArea({ terminal }: FileOverlayRegions, box: FileOverlayBox): boolean {
 	return (
-		box.left >= 0 &&
+		box.left >= terminal.left &&
 		box.top >= terminal.top &&
-		box.left + box.width <= regions.width + 1e-9 &&
+		box.left + box.width <= terminal.left + terminal.width + 1e-9 &&
 		box.top + box.height <= terminal.top + terminal.height + 1e-9
 	);
 }
@@ -90,15 +89,15 @@ const WIDE: FileOverlayRegions = {
 };
 
 describe('picture-in-picture geometry', () => {
-	it('stays inside the window below the 36px row', () => {
+	it('stays inside the terminal area', () => {
 		fc.assert(
 			fc.property(regionsArbitrary, positionArbitrary, sizeArbitrary, (regions, position, size) => {
-				expect(insideWindow(regions, fileOverlayPipBox(regions, position, size))).toBe(true);
+				expect(insideTerminalArea(regions, fileOverlayPipBox(regions, position, size))).toBe(true);
 			}),
 		);
 	});
 
-	it('keeps a drag inside the window below the 36px row', () => {
+	it('keeps a drag inside the terminal area', () => {
 		fc.assert(
 			fc.property(
 				regionsArbitrary,
@@ -109,14 +108,17 @@ describe('picture-in-picture geometry', () => {
 				(regions, position, size, deltaX, deltaY) => {
 					const origin = fileOverlayPipBox(regions, position, size);
 					const moved = moveFileOverlayPip(regions, origin, deltaX, deltaY);
-					expect(insideWindow(regions, moved)).toBe(true);
+					expect(insideTerminalArea(regions, moved)).toBe(true);
 					expect(moved.width).toBe(origin.width);
 					expect(moved.height).toBe(origin.height);
 				},
 			),
 		);
 		const origin = fileOverlayPipBox(WIDE, null, null);
-		expect(moveFileOverlayPip(WIDE, origin, -5000, -5000)).toMatchObject({ left: 0, top: 36 });
+		expect(moveFileOverlayPip(WIDE, origin, -5000, -5000)).toMatchObject({
+			left: WIDE.terminal.left,
+			top: WIDE.terminal.top,
+		});
 	});
 
 	it('puts picture-in-picture back where a drag left it, within half a pixel', () => {
@@ -135,7 +137,7 @@ describe('picture-in-picture geometry', () => {
 		);
 	});
 
-	it('keeps to its nearest corner as the window changes', () => {
+	it('keeps to its nearest corner as the terminal area changes', () => {
 		const nearTopLeft = moveFileOverlayPip(WIDE, fileOverlayPipBox(WIDE, null, null), -1000, -800);
 		const moved = moveFileOverlayPip(WIDE, nearTopLeft, 40, 30);
 		const position = fileOverlayPipPosition(WIDE, moved);
@@ -149,12 +151,13 @@ describe('picture-in-picture geometry', () => {
 			width: 1200,
 		};
 		const box = fileOverlayPipBox(narrower, nearBottomRight, null);
-		expect(1200 - box.left - box.width).toBe(nearBottomRight.x);
-		expect(36 + 600 - box.top - box.height).toBe(nearBottomRight.y);
+		const { terminal } = narrower;
+		expect(terminal.left + terminal.width - box.left - box.width).toBe(nearBottomRight.x);
+		expect(terminal.top + terminal.height - box.top - box.height).toBe(nearBottomRight.y);
 		expect(fileOverlayPipBox(narrower, position, null)).toMatchObject({ left: 40, top: 66 });
 	});
 
-	it('keeps a resize inside the window below the 36px row, moving only the sides it holds', () => {
+	it('keeps a resize inside the terminal area, moving only the sides it holds', () => {
 		fc.assert(
 			fc.property(
 				regionsArbitrary,
@@ -166,8 +169,8 @@ describe('picture-in-picture geometry', () => {
 				(regions, position, size, handle, deltaX, deltaY) => {
 					const origin = fileOverlayPipBox(regions, position, size);
 					const resized = resizeFileOverlayPip(regions, origin, handle, deltaX, deltaY);
-					expect(insideWindow(regions, resized)).toBe(true);
-					expect(resized.width).toBeGreaterThanOrEqual(Math.min(200, regions.width));
+					expect(insideTerminalArea(regions, resized)).toBe(true);
+					expect(resized.width).toBeGreaterThanOrEqual(Math.min(200, regions.terminal.width));
 					expect(resized.height).toBeGreaterThanOrEqual(Math.min(120, regions.terminal.height));
 					const kept = (['bottom', 'left', 'right', 'top'] as const).filter(
 						(side) => !HELD_SIDES[handle].includes(side),
@@ -185,7 +188,9 @@ describe('picture-in-picture geometry', () => {
 			top: origin.top - 30,
 			width: origin.width + 40,
 		});
-		expect(resizeFileOverlayPip(WIDE, origin, 'left', -5000, 0)).toMatchObject({ left: 0 });
+		expect(resizeFileOverlayPip(WIDE, origin, 'left', -5000, 0)).toMatchObject({
+			left: WIDE.terminal.left,
+		});
 		expect(resizeFileOverlayPip(WIDE, origin, 'bottom-right', -5000, -5000)).toMatchObject({
 			height: 120,
 			width: 200,
