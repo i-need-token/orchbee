@@ -35,7 +35,8 @@ Parsing rejects conflicting selectors, extra operands and unknown options before
 An explicit Client bypasses caller metadata; otherwise existing caller validation and unique-current
 Client selection apply. Server admission and the initial snapshot share the original deadline.
 Client selection is followed by the bounded Agent resolver and a canonical Get or physical Observe. An explicit
-Panel selects its primary Presentation; a Session/name must have exactly one currently navigable
+Panel selects the primary Presentation of the one terminal it holds, as every Panel target for a
+terminal does; a Session/name must have exactly one currently navigable
 primary Panel in the snapshot. Child-only attachments are not substituted for primary content.
 
 The resolved identity becomes `ClientViewIntent::AgentFocus`, retaining the Agent target and primary

@@ -61,7 +61,7 @@ orchbee --session work tui
 
 ## 解析目标并检查状态
 
-Workspace 拥有目录，可属于 Project；Project 分组是可选的。Workspace 包含 Tab，Tab 包含 Panel，Panel 有主终端且可包含子终端。每个客户端（桌面端窗口或 TUI）各自保存选择与视图。
+Workspace 拥有目录，可属于 Project；Project 分组是可选的。Workspace 包含 Tab，Tab 包含 Panel，Panel 通常放一个终端（主终端连同其子终端），也可以叠放多个终端或文件。每个客户端（桌面端窗口或 TUI）各自保存选择与视图。
 
 先用 `api snapshot`，再使用相关的 `project`、`workspace`、`tab`、`panel`、`terminal`、`launch-profile`、`client` 或 `agent` list/get 命令。复用返回的 ID。优先使用打印的 `@panel:0x1` 等稳定句柄：它只省略 ID 的前导零，其他资源增删不会改变其含义。PowerShell 中给句柄加引号。ID 和紧凑句柄受所选 Session 及底层身份寿命约束；Server 重启后重新发现运行时终端 ID。
 
@@ -224,4 +224,4 @@ Workspace、Tab、Panel、Project、Worktree、Client、Session 停止和 Agent 
 
 ## 终端输入输出的 Panel 目标
 
-`terminal run/read/send/wait-output` 接受终端 ID 或 `@terminal:`、Panel ID 或 `@panel:`，也接受 `--panel <panel>`。Panel 目标在一次已准入快照中选择主 Presentation，绝不改选子终端或改变焦点。子终端需显式使用其终端 ID。Panel 缺失、无绑定或歧义时在输入前失败。裸 ID 同时指向不同 Panel 和 Terminal 资源时拒绝，需类型化句柄消歧。响应保留实际终端及位置身份。示例：`terminal run --panel @panel:0x1 "git status"`。普通目标与 `--panel` 互斥。
+`terminal run/read/send/wait-output` 接受终端 ID 或 `@terminal:`、Panel ID 或 `@panel:`，也接受 `--panel <panel>`。Panel 代表它唯一的那个终端：Panel 目标在一次已准入快照中选择该终端的主终端，绝不改选子终端或改变焦点。叠放多个终端的 Panel 以 `ambiguous` 失败，并列出每个终端的 `@terminal:` 句柄；一个终端都没有、只有文件的 Panel 以 `not-found` 失败，`reason` 为 `"panel-without-terminal"`；CLI 绝不自行挑选终端。同一规则适用于每个指向终端的 `--panel` 和 `--current`，以及 `panel process-info`、`panel set-machine`、`panel rename`、`panel create-terminal`、`agent start --here` 或 `--child`。子终端、叠放 Panel 中的某个终端，需显式使用其终端 ID。Panel 缺失、无绑定或歧义时在输入前失败。裸 ID 同时指向不同 Panel 和 Terminal 资源时拒绝，需类型化句柄消歧。响应保留实际终端及位置身份。示例：`terminal run --panel @panel:0x1 "git status"`。普通目标与 `--panel` 互斥。

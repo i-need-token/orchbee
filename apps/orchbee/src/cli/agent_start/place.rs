@@ -16,9 +16,9 @@ use crate::{
     local_client::LocalClient,
 };
 use orchbee_workbench_protocol::{
-    AgentStartSelector, LaunchOptions, PanelNode, Snapshot, TerminalPresentationId,
-    WorkbenchAction, WorkbenchLabel, WorkbenchPanelId, WorkbenchPanelSplitDirection,
-    WorkbenchPanelTerminalTarget, WorkbenchTerminalGeometry,
+    AgentStartSelector, LaunchOptions, Snapshot, TerminalPresentationId, WorkbenchAction,
+    WorkbenchLabel, WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget,
+    WorkbenchTerminalGeometry,
 };
 use std::time::Instant;
 
@@ -273,23 +273,18 @@ fn child_action(
     options: &LaunchOptions,
 ) -> Result<WorkbenchAction, Failure> {
     let target = reference.resolve(snapshot)?;
-    let (panel, context, tab) = results::resolve_or_fail(
-        results::panel_entries(snapshot)
-            .into_iter()
-            .map(|(panel, context, tab)| (panel.as_str(), "", (panel, context, tab))),
-        &target,
-        Resource::Panel,
-    )?;
-    let Some(PanelNode::Panel(found)) = placement::panel_node(&tab.root, panel) else {
-        return Err(internal());
-    };
-    let terminal = found.sole_terminal().ok_or_else(internal)?;
-    let label =
-        WorkbenchLabel::next_child(terminal.presentations().map(|member| member.label.as_str()));
+    // The child joins the one terminal the reference Panel stands for.
+    let found = results::panel_terminal(snapshot, &target)?;
+    let label = WorkbenchLabel::next_child(
+        found
+            .terminal
+            .presentations()
+            .map(|member| member.label.as_str()),
+    );
     Ok(WorkbenchAction::PanelCreateTerminal {
-        terminal_context_id: context.terminal_context_id.clone(),
-        tab_id: tab.tab_id.clone(),
-        panel_id: panel.clone(),
+        terminal_context_id: found.located.context.terminal_context_id.clone(),
+        tab_id: found.located.tab.tab_id.clone(),
+        panel_id: found.located.panel.panel_id.clone(),
         target: WorkbenchPanelTerminalTarget::Child {
             label,
             custom_label: None,
@@ -331,7 +326,7 @@ fn command(
                 .navigation
                 .workspaces
                 .iter()
-                .find(|workspace| workspace.terminal_context_id == context.terminal_context_id)
+                .find(|workspace| workspace.holds_terminal_context(&context.terminal_context_id))
                 .ok_or_else(|| Failure::new(FailureKind::NotFound))?;
             return Ok(MutationCommand::TabCreate {
                 automatic_label: true,

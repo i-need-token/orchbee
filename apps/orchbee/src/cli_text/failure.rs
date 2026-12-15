@@ -337,6 +337,17 @@ impl super::CliText {
                     .unwrap_or("");
                 self.cli_invalid_identifier(resource, target, failure_list_command(failure))
             }
+            FailureKind::NotFound
+                if failure
+                    .details
+                    .as_ref()
+                    .and_then(|details| details.get("reason"))
+                    .and_then(|reason| reason.as_str())
+                    == Some(crate::cli_outcome::PANEL_WITHOUT_TERMINAL) =>
+            {
+                let (_, target) = failure_target(failure);
+                self.cli_panel_without_terminal(&target, failure_list_command(failure))
+            }
             FailureKind::NotFound => {
                 let (resource, target) = failure_target(failure);
                 self.cli_not_found(resource, &target, failure_list_command(failure))
@@ -555,6 +566,16 @@ impl super::CliText {
         let refusal = match self.locale {
             Locale::EnUs => format!("No {resource} matches {escaped}."),
             Locale::ZhCn => format!("没有与 {escaped} 匹配的 {resource}。"),
+        };
+        self.cli_with_list_hint(&refusal, list)
+    }
+
+    /// A Panel named for a terminal that holds none, only other contents such as files.
+    fn cli_panel_without_terminal(self, target: &str, list: &str) -> String {
+        let escaped = crate::cli_text::escape::quoted(target);
+        let refusal = match self.locale {
+            Locale::EnUs => format!("Panel {escaped} holds no terminal."),
+            Locale::ZhCn => format!("面板 {escaped} 里没有终端。"),
         };
         self.cli_with_list_hint(&refusal, list)
     }

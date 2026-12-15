@@ -68,6 +68,10 @@
 				},
 				"target": {
 					"type": "string"
+				},
+				"reason": {
+					"description": "Why the target named nothing: `panel-without-terminal` for a Panel named for a terminal that holds none.",
+					"enum": ["panel-without-terminal"]
 				}
 			}
 		},
@@ -83,11 +87,12 @@
 					"type": "string"
 				},
 				"candidates": {
+					"description": "Up to eight matches a handle can name; a Panel that holds several terminals lists only the main terminals that have a terminal ID, so the list may be shorter than two.",
 					"type": "array",
 					"items": {
 						"$ref": "#/$defs/id"
 					},
-					"minItems": 2,
+					"minItems": 0,
 					"maxItems": 8
 				},
 				"totalCount": {

@@ -244,6 +244,16 @@ pub(super) fn prepare(
 fn internal() -> Failure {
     Failure::new(FailureKind::InternalFailure)
 }
+/// Whether `failure` refuses a Panel for holding no terminal.
+fn without_terminal(failure: &Failure) -> bool {
+    failure.kind == FailureKind::NotFound
+        && failure
+            .details
+            .as_ref()
+            .and_then(|details| details.get("reason"))
+            .and_then(|reason| reason.as_str())
+            == Some(crate::cli_outcome::PANEL_WITHOUT_TERMINAL)
+}
 fn unavailable() -> Failure {
     Failure::new(FailureKind::ServiceUnavailable)
 }
@@ -268,7 +278,13 @@ fn followed(
     deadline: Instant,
     signals: &mut ArmedSignals,
 ) -> Result<Option<WorkbenchDirectoryPath>, Failure> {
-    let terminal = query::primary_terminal(snapshot, panel)?;
+    // A Panel with several terminals or none has no one folder to follow.
+    let terminal = match query::primary_terminal(snapshot, panel) {
+        Err(error) if error.kind == FailureKind::Ambiguous || without_terminal(&error) => {
+            return Ok(None);
+        }
+        terminal => terminal?,
+    };
     if !directory::follows(snapshot, panel, machine) {
         return Ok(None);
     }

@@ -247,26 +247,23 @@ pub(in crate::cli) fn metadata_failure(reason: MetadataExchangeReason) -> Failur
     }
 }
 
-/// Resolve CLI Panel syntax to its exact primary terminal through the existing Panel projection.
+/// Resolve CLI Panel syntax to the exact main terminal of the one terminal the Panel stands for.
 ///
 /// # Errors
-/// Preserve Panel selection errors and report an unbound primary as not found; no child fallback exists.
+/// Preserve Panel selection errors and the Panel terminal rule's, and report an unbound main
+/// terminal as not found; no child fallback exists.
 pub(crate) fn primary_terminal(snapshot: &Snapshot, target: &Target) -> Result<Target, Failure> {
-    let Projection::PanelGet(panel) = results::project(
-        &crate::invocation::QueryCommand::PanelGet(target.clone()),
-        snapshot,
-    )?
-    else {
-        return Err(Failure::new(FailureKind::InternalFailure));
-    };
-    panel
+    let found = results::panel_terminal(snapshot, target)?;
+    found
+        .terminal
         .primary_presentation
-        .terminal_id
-        .map(Target::Id)
+        .binding
+        .as_ref()
+        .map(|binding| Target::Id(binding.terminal_id.as_str().to_owned()))
         .ok_or_else(|| {
             Failure::new(FailureKind::NotFound).details(crate::cli::target_details(
                 crate::invocation::Resource::Panel,
-                &panel.row.panel_id,
+                found.located.panel.panel_id.as_str(),
             ))
         })
 }

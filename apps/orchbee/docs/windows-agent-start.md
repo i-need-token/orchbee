@@ -30,7 +30,8 @@ The place is relative to a reference Panel, named by `--panel`, by `--current`, 
 by valid caller context; `--panel` and `--current` conflict, and there is no Client-selection
 fallback. `--new-tab`, the default, opens a new Tab in the reference Panel's Workspace;
 `--split right|down` splits the reference Panel; `--child` opens a new child terminal in it;
-`--here` types into the reference Panel's own idle shell. The place flags are mutually exclusive, and `--here` rejects `--cwd`, `--focus`, `--no-focus`, and
+`--here` types into the reference Panel's own idle shell. `--child` and `--here` need a reference
+Panel that holds exactly one terminal, as every Panel target for a terminal does. The place flags are mutually exclusive, and `--here` rejects `--cwd`, `--focus`, `--no-focus`, and
 `--client` as usage errors. `--here` aimed at the caller's own Panel, whose
 shell is running the command, is refused with `own-panel` (exit 2) before any effect: from the
 caller context alone when `--panel` is absent, or once the Snapshot resolves an explicit `--panel`

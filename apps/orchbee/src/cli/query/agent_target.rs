@@ -3,10 +3,10 @@
 
 use super::AgentSessionId;
 use super::{
-    BorrowedFd, Failure, FailureKind, Instant, LocalClient, Projection, Resource, Snapshot, Target,
+    BorrowedFd, Failure, FailureKind, Instant, LocalClient, Resource, Snapshot, Target,
     WorkbenchSnapshotOutcome, agent_names_failure, classify_read, obap_request_id, stage_details,
 };
-use crate::invocation::{AgentTarget, QueryCommand};
+use crate::invocation::AgentTarget;
 use orchbee_agent_observation_protocol::{
     AgentName, AgentNameTarget, AgentNamesRequest, AgentNamesResult, AgentPresentationId,
     AgentResolveOutcome, AgentResolveRejectionReason, AgentSessionSelector,
@@ -350,23 +350,20 @@ pub(super) fn read_snapshot(
     }
 }
 
+/// The main terminal of the one terminal the Panel `panel` stands for, which must be bound.
 fn primary_presentation(snapshot: &Snapshot, panel: &Target) -> Result<String, Failure> {
     let failure = |error: Failure| {
         error
             .source(super::super::results::snapshot_source(snapshot))
             .failure_schema(super::super::schema::FAILURE_ID)
     };
-    let projected =
-        super::super::results::project(&QueryCommand::PanelGet(panel.clone()), snapshot)
-            .map_err(failure)?;
-    let Projection::PanelGet(panel_doc) = projected else {
-        return Err(failure(Failure::new(FailureKind::InternalFailure)));
-    };
-    if panel_doc.primary_presentation.terminal_id.is_none() {
+    let found = super::super::results::panel_terminal(snapshot, panel).map_err(failure)?;
+    let main = &found.terminal.primary_presentation;
+    if main.binding.is_none() {
         return Err(failure(super::super::results::not_found(
             Resource::Terminal,
             panel,
         )));
     }
-    Ok(panel_doc.primary_presentation.presentation_id)
+    Ok(main.presentation_id.as_str().to_owned())
 }
