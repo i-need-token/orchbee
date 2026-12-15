@@ -56,7 +56,8 @@ impl Scope {
             (0..tab.panel_count())
                 .filter_map(|i| tab.panel(i))
                 .find(|p| p.panel_id() == &source.target.panel_id)
-                .is_some_and(|p| Source::capture(p, state.selected_presentation(p)) == *source)
+                .and_then(|p| Some(Source::capture(p, state.selected_presentation(p)?)))
+                .is_some_and(|captured| captured == *source)
         })
     }
 }

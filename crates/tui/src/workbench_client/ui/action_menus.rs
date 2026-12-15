@@ -40,7 +40,12 @@ fn selected_presentation(
         .tabs()
         .get(state.cache().tab_index(pane.anchor().tab_id())?)?;
     let panel = tab.panel(tab.panel_index(pane.pane().panel())?)?;
-    Some(state.selected_presentation(panel).presentation_id().clone())
+    Some(
+        state
+            .selected_presentation(panel)?
+            .presentation_id()
+            .clone(),
+    )
 }
 
 /// The Agent's terminal in the canonical snapshot: whether it is its Panel's primary terminal, or
@@ -60,7 +65,7 @@ fn agent_member(
     let binding = member.binding()?;
     (binding.worker_id() == &target.terminal.worker_id
         && binding.terminal_id() == &target.terminal.terminal_id)
-        .then(|| panel.presentation_id() == &target.member)
+        .then(|| panel.is_main(&target.member))
 }
 
 fn main_terminal_exists(
@@ -76,7 +81,7 @@ fn main_terminal_exists(
                     .tab_index(&member.tab)
                     .and_then(|index| destination.tabs().get(index))
                     .and_then(|tab| tab.panel_by_id(&member.panel))
-                    .is_some_and(|panel| panel.presentation_id() == &member.presentation)
+                    .is_some_and(|panel| panel.is_main(&member.presentation))
             })
 }
 
@@ -100,9 +105,8 @@ fn main_terminal_focused(
             .cache()
             .tab_index(&member.tab)
             .and_then(|i| state.cache().tabs()[i].panel_by_id(&member.panel))
-            .is_some_and(|panel| {
-                state.selected_presentation(panel).presentation_id() == &member.presentation
-            })
+            .and_then(|panel| state.selected_presentation(panel))
+            .is_some_and(|shown| shown.presentation_id() == &member.presentation)
 }
 
 /// Whether the Agent's Panel holds focus with its terminal selected, in the Workspace it belongs to.
@@ -301,7 +305,7 @@ fn action_availability(
                     .cache()
                     .tab_index(pane.anchor().tab_id())
                     .and_then(|index| state.cache().tabs()[index].panel_by_id(pane.pane().panel()))
-                    .is_some_and(|panel| panel.presentation_id() != presentation);
+                    .is_some_and(|panel| !panel.is_main(presentation));
                 child == (action == MenuAction::ClosePane)
             }
             MenuAction::Zoom => state
@@ -938,10 +942,12 @@ impl WorkbenchClientUi {
                 else {
                     return false;
                 };
-                let title = state
+                let Some(title) = state
                     .selected_presentation(panel)
-                    .display_label()
-                    .to_owned();
+                    .map(|member| member.display_label().to_owned())
+                else {
+                    return false;
+                };
                 (
                     Target::Pane {
                         pane: pane.clone(),
@@ -1248,7 +1254,7 @@ impl WorkbenchClientUi {
             actions = view
                 .listed_members(panel)
                 .into_iter()
-                .filter(|member| member.presentation_id() != panel.presentation_id())
+                .filter(|member| !panel.is_main(member.presentation_id()))
                 .map(|member| {
                     let presentation = member.presentation_id().clone();
                     terminal_labels.push((
@@ -1261,7 +1267,7 @@ impl WorkbenchClientUi {
             if self.drawn_terminal_focused(drawn) {
                 actions.push(MenuAction::ChildTerminalCreation);
                 actions.push(MenuAction::ChildTerminalChoices);
-                if drawn.presentation() != panel.presentation_id() {
+                if !panel.is_main(drawn.presentation()) {
                     actions.push(MenuAction::CloseChildTerminal);
                 }
             }
@@ -2538,7 +2544,11 @@ impl WorkbenchClientUi {
                         self.fail_action_menu();
                         return None;
                     };
-                    drawn.showing(panel.presentation_id())
+                    let Some(main) = panel.main_of(presentation) else {
+                        self.fail_action_menu();
+                        return None;
+                    };
+                    drawn.showing(main.presentation_id())
                 } else {
                     drawn.showing(presentation)
                 };
@@ -2778,7 +2788,7 @@ impl WorkbenchClientUi {
                 let view = self.view();
                 let tab = view.tab(view.active_position()?.checked_sub(1)?)?;
                 let panel = tab.panel(tab.active_panel()?)?;
-                let selected = view.selected_presentation(panel);
+                let selected = view.selected_presentation(panel)?;
                 view.drawn_presentation_target(
                     panel,
                     panel.presentation_index(selected.presentation_id())?,
@@ -2794,7 +2804,9 @@ impl WorkbenchClientUi {
                 state
                     .desired()
                     .is_some_and(|key| key.panel() == panel.panel_id())
-                    && state.selected_presentation(panel).presentation_id() == drawn.presentation()
+                    && state
+                        .selected_presentation(panel)
+                        .is_some_and(|shown| shown.presentation_id() == drawn.presentation())
             })
         })
     }

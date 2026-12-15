@@ -3,7 +3,9 @@ use super::{
     AttachTarget, AttachmentKey, ClientPhase, CreateTerminalProvenance, OperationDeadlines,
     PaneKey, PaneRef, WorkbenchClientState, WorkbenchPanelId,
 };
-use crate::workbench_projection::{ClientMemberTarget, ClientPanel, ClientPresentation};
+use crate::workbench_projection::{
+    ClientMemberTarget, ClientPanel, ClientPresentation, ShownContent,
+};
 use orchbee_workbench_protocol::TerminalPresentationId;
 
 /// One presentation control exactly as it was drawn for a live pane source.
@@ -63,7 +65,8 @@ pub struct PointerUnboundPane {
 }
 
 impl WorkbenchClientState {
-    /// The focused Panel and the Presentation this Client shows in it.
+    /// The focused Panel and the Presentation this Client shows in it; `None` while it shows a
+    /// file.
     pub(crate) fn focused_member(&self) -> Option<ClientMemberTarget> {
         let active = self.active()?;
         let tab = self.cache().tabs().get(active.index())?;
@@ -71,33 +74,48 @@ impl WorkbenchClientState {
         Some(ClientMemberTarget {
             tab: tab.tab_id().clone(),
             panel: panel.panel_id().clone(),
-            presentation: self.selected_presentation(panel).presentation_id().clone(),
+            presentation: self.selected_presentation(panel)?.presentation_id().clone(),
         })
     }
+
+    /// What `panel` shows in this Client: the member a Switch in it targets, else the member its
+    /// viewer is bound to, else the content this Client chose there. A Panel that showed a child
+    /// terminal leaving with its accepted close shows that terminal's main terminal instead.
+    pub(crate) fn shown_content<'a>(&self, panel: &'a ClientPanel) -> Option<ShownContent<'a>> {
+        if let ClientPhase::Switching(setup) = &self.phase
+            && setup.target.selected.key().panel() == panel.panel_id()
+            && let Some(shown) = setup
+                .target
+                .presentation_id
+                .as_deref()
+                .and_then(|id| ShownContent::member_of(panel, id))
+        {
+            return Some(shown);
+        }
+        if let Some(shown) = self
+            .pane_by_panel(panel.panel_id())
+            .and_then(|record| panel.bound_presentation(record.binding()))
+            .and_then(|member| ShownContent::member_of(panel, member.presentation_id()))
+        {
+            return Some(shown);
+        }
+        match self.navigation_memory.shown(self.cache.location(), panel)? {
+            ShownContent::Terminal { terminal, member } if self.child_leaving(panel, member) => {
+                Some(ShownContent::Terminal {
+                    terminal,
+                    member: terminal.primary(),
+                })
+            }
+            shown => Some(shown),
+        }
+    }
+
+    /// The terminal member `panel` shows in this Client; `None` while it shows a file.
     pub(crate) fn selected_presentation<'a>(
         &self,
         panel: &'a ClientPanel,
-    ) -> &'a ClientPresentation {
-        if let ClientPhase::Switching(setup) = &self.phase
-            && setup.target.selected.key().panel() == panel.panel_id()
-            && let Some(member) = panel
-                .presentation_index(&setup.target.presentation_id)
-                .and_then(|i| panel.presentation(i))
-        {
-            return member;
-        }
-        self.pane_by_panel(panel.panel_id())
-            .and_then(|record| panel.bound_presentation(record.binding()))
-            .unwrap_or_else(|| {
-                let remembered = self
-                    .navigation_memory
-                    .presentation(self.cache.location(), panel);
-                if self.child_leaving(panel, remembered) {
-                    panel.primary()
-                } else {
-                    remembered
-                }
-            })
+    ) -> Option<&'a ClientPresentation> {
+        self.shown_content(panel).and_then(ShownContent::member)
     }
 
     /// Whether `member` is a child terminal leaving `panel` with the close the Server accepted. As a
@@ -105,26 +123,34 @@ impl WorkbenchClientState {
     /// that acceptance, and a Panel that shows it shows its main terminal instead; a close that
     /// stops shows it again with its report, and the publication that removes it ends its follow.
     pub(crate) fn child_leaving(&self, panel: &ClientPanel, member: &ClientPresentation) -> bool {
-        member.presentation_id() != panel.presentation_id()
+        !panel.is_main(member.presentation_id())
             && self
                 .close
                 .child_leaving(panel.panel_id(), member.presentation_id())
     }
 
-    /// The terminals of `panel` this Client lists, in canonical order: its main terminal and each
-    /// child terminal but those leaving, unless the Panel still shows one.
+    /// The members this Client lists for the terminal `panel` shows, in canonical order: its main
+    /// terminal and each child terminal but those leaving, unless the Panel still shows one. A
+    /// Panel that shows a file lists none.
     pub(crate) fn listed_members<'p>(&self, panel: &'p ClientPanel) -> Vec<&'p ClientPresentation> {
-        let shown = self.selected_presentation(panel).presentation_id();
-        panel
+        let Some(ShownContent::Terminal {
+            terminal,
+            member: shown,
+        }) = self.shown_content(panel)
+        else {
+            return Vec::new();
+        };
+        terminal
             .presentations()
             .filter(|member| {
-                member.presentation_id() == shown || !self.child_leaving(panel, member)
+                member.presentation_id() == shown.presentation_id()
+                    || !self.child_leaving(panel, member)
             })
             .collect()
     }
 
     /// A Panel of the active Tab that still shows a child terminal leaving with its accepted close,
-    /// the focused Panel first, with that Panel's main terminal, which it shows instead.
+    /// the focused Panel first, with the main terminal of that child, which it shows instead.
     pub(crate) fn leaving_child_shown(
         &self,
     ) -> Option<(usize, WorkbenchPanelId, TerminalPresentationId)> {
@@ -134,19 +160,26 @@ impl WorkbenchClientState {
         std::iter::once(focused)
             .chain((0..tab.panel_count()).filter(|index| *index != focused))
             .filter_map(|index| tab.panel(index))
-            .find(|panel| self.child_leaving(panel, self.selected_presentation(panel)))
-            .map(|panel| {
-                (
+            .find_map(|panel| {
+                let member = self
+                    .selected_presentation(panel)
+                    .filter(|member| self.child_leaving(panel, member))?;
+                Some((
                     active.index(),
                     panel.panel_id().clone(),
-                    panel.presentation_id().clone(),
-                )
+                    panel
+                        .main_of(member.presentation_id())?
+                        .presentation_id()
+                        .clone(),
+                ))
             })
     }
 
     pub(crate) fn panel_is_unbound(&self, id: &WorkbenchPanelId) -> bool {
-        self.active_tab_panel(id)
-            .is_some_and(|panel| self.selected_presentation(panel).binding().is_none())
+        self.active_tab_panel(id).is_some_and(|panel| {
+            self.selected_presentation(panel)
+                .is_none_or(|member| member.binding().is_none())
+        })
     }
 
     /// Why a restore holds the member shown in `id`, if one does: its saved directory was
@@ -156,7 +189,7 @@ impl WorkbenchClientState {
         id: &WorkbenchPanelId,
     ) -> Option<orchbee_workbench_protocol::PresentationHold<'_>> {
         let panel = self.active_tab_panel(id)?;
-        self.selected_presentation(panel)
+        self.selected_presentation(panel)?
             .hold()
             .map(|(hold, _)| hold)
     }
@@ -167,14 +200,16 @@ impl WorkbenchClientState {
         id: &WorkbenchPanelId,
     ) -> Option<&orchbee_workbench_protocol::TerminalPresentationId> {
         self.active_tab_panel(id)
-            .map(|panel| self.selected_presentation(panel).presentation_id())
+            .and_then(|panel| self.selected_presentation(panel))
+            .map(ClientPresentation::presentation_id)
     }
 
     /// Whether the active Tab's Panel `id` shows one of its child terminals, in the drawer over its
     /// main terminal.
     pub(crate) fn shows_child(&self, id: &WorkbenchPanelId) -> bool {
         self.active_tab_panel(id).is_some_and(|panel| {
-            self.selected_presentation(panel).presentation_id() != panel.presentation_id()
+            self.selected_presentation(panel)
+                .is_some_and(|member| !panel.is_main(member.presentation_id()))
         })
     }
 
@@ -195,7 +230,7 @@ impl WorkbenchClientState {
         panel: &ClientPanel,
         member: &ClientPresentation,
     ) -> CreateTerminalProvenance {
-        if member.presentation_id() == panel.presentation_id() {
+        if panel.is_main(member.presentation_id()) {
             self.provenance
                 .get(tab_index)
                 .cloned()
@@ -212,15 +247,20 @@ impl WorkbenchClientState {
             .get(target.selected.index())
             .and_then(|tab| tab.panel(target.selected.panel_index()))
             .filter(|panel| panel.panel_id() == target.selected.key().panel())
-            .and_then(|panel| {
-                panel
-                    .presentation_index(&target.presentation_id)
+            .is_some_and(|panel| match target.presentation_id.as_deref() {
+                // A Panel that shows a file attaches nothing.
+                None => {
+                    target.binding.is_none()
+                        && target.provenance == CreateTerminalProvenance::BindingOnly
+                }
+                Some(id) => panel
+                    .presentation_index(id)
                     .and_then(|index| panel.presentation(index))
                     .filter(|member| member.binding() == target.binding.as_ref())
-                    .map(|member| (panel, member))
-            })
-            .is_some_and(|(panel, member)| {
-                self.member_provenance(target.selected.index(), panel, member) == target.provenance
+                    .is_some_and(|member| {
+                        self.member_provenance(target.selected.index(), panel, member)
+                            == target.provenance
+                    }),
             })
     }
 
@@ -256,7 +296,7 @@ impl WorkbenchClientState {
         let key = AttachmentKey::new(generation, tab.tab_id().clone());
         let mut target = self.target_for_switch_for_panel(tab_index, key, deadlines, panel_id)?;
         target.binding = binding;
-        target.presentation_id = Box::new(presentation_id.clone());
+        target.presentation_id = Some(Box::new(presentation_id.clone()));
         target.provenance = provenance;
         Some(target)
     }
@@ -276,7 +316,7 @@ impl WorkbenchClientState {
         if count < 2 {
             return None;
         }
-        let shown = self.selected_presentation(panel).presentation_id();
+        let shown = self.selected_presentation(panel)?.presentation_id();
         let current = members
             .iter()
             .position(|member| member.presentation_id() == shown)?;

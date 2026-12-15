@@ -272,19 +272,28 @@ fn canonical_refresh_rejects_outer_revision_and_membership_divergence() {
 #[test]
 fn canonical_refresh_rejects_every_non_tab_label_change_to_existing_members() {
     type Mutation = fn(&mut ClientTab);
-    let mutations: [(&str, Mutation); 5] = [
-        ("Panel ID", |tab| tab.panel_id = panel_id(201)),
+    let mutations: [(&str, Mutation); 4] = [
         ("Presentation ID", |tab| {
-            tab.presentation_id = presentation_id(202);
+            tab.panels[0].primary_mut().presentation_id = presentation_id(202);
         }),
         ("Presentation label", |tab| {
-            tab.presentation_label = label("changed presentation");
+            tab.panels[0].primary_mut().presentation_label = label("changed presentation");
         }),
         ("Worker ID", |tab| {
-            tab.binding.as_mut().unwrap().worker_id = worker_id(203)
+            tab.panels[0]
+                .primary_mut()
+                .binding
+                .as_mut()
+                .unwrap()
+                .worker_id = worker_id(203)
         }),
         ("Terminal ID", |tab| {
-            tab.binding.as_mut().unwrap().terminal_id = terminal_id(204);
+            tab.panels[0]
+                .primary_mut()
+                .binding
+                .as_mut()
+                .unwrap()
+                .terminal_id = terminal_id(204);
         }),
     ];
     let current = projected(2, 10);

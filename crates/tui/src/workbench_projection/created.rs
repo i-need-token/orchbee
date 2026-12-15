@@ -103,9 +103,11 @@ pub(crate) fn validate_created_tab(
             // Only explicit relative placements require the anchor postcondition checked here.
             _ => &expected.requested_label,
         };
-        if created.panel_id != expected.panel_id
-            || created.presentation_id != expected.presentation_id
-            || &created.presentation_label != label
+        let panel = created.panels.first().ok_or(ClientProjectionDivergence)?;
+        let primary = panel.sole_primary().ok_or(ClientProjectionDivergence)?;
+        if panel.panel_id != expected.panel_id
+            || primary.presentation_id != expected.presentation_id
+            || &primary.presentation_label != label
         {
             return Err(ClientProjectionDivergence);
         }

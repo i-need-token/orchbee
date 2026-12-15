@@ -301,7 +301,7 @@ impl SetupKnownCommit {
             .iter()
             .find(|tab| tab.tab_id() == &commit.tab_id)?;
         let panel = tab.panel(tab.panel_index(&commit.panel_id)?)?;
-        let primary = panel.primary();
+        let primary = panel.first_primary()?;
         if primary.presentation_id() != &commit.presentation_id
             || primary
                 .binding()

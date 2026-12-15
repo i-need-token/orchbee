@@ -65,7 +65,7 @@ impl Origin {
         let member = self.member.as_ref()?;
         let tab = self.cache.tabs().get(self.cache.tab_index(&member.tab)?)?;
         tab.panel(tab.panel_index(&member.panel)?)?
-            .primary()
+            .main_of(&member.presentation)?
             .binding()
     }
 }
@@ -106,11 +106,13 @@ impl WorkbenchClientState {
         }
         let member = self.focused_member();
         let primary = self.active().and_then(|active| {
-            self.cache()
+            let panel = self
+                .cache()
                 .tabs()
                 .get(active.index())?
-                .panel(active.panel_index())?
-                .primary()
+                .panel(active.panel_index())?;
+            panel
+                .main_of(self.selected_presentation(panel)?.presentation_id())?
                 .binding()
         });
         let primary_pane = self

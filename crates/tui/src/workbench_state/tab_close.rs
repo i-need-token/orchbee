@@ -897,12 +897,25 @@ impl super::WorkbenchClientState {
             .panel_index(&accepted.panel_id)
             .and_then(|index| tab.panel(index))
             .ok_or(CloseStateError::UnknownTarget)?;
-        let presentation = match child {
-            Some(child) => panel
-                .presentation_index(child)
-                .and_then(|index| panel.presentation(index))
-                .ok_or(CloseStateError::UnknownTarget)?,
-            None => self.selected_presentation(panel),
+        let (label, binding) = match child {
+            Some(child) => {
+                let member = panel
+                    .presentation_index(child)
+                    .and_then(|index| panel.presentation(index))
+                    .ok_or(CloseStateError::UnknownTarget)?;
+                (member.display_label(), member.binding())
+            }
+            None => {
+                let shown = self
+                    .shown_content(panel)
+                    .ok_or(CloseStateError::UnknownTarget)?;
+                (
+                    shown.label(),
+                    shown
+                        .member()
+                        .and_then(crate::workbench_projection::ClientPresentation::binding),
+                )
+            }
         };
         let mut target = CloseTarget::panel(
             self.cache.session_id().clone(),
@@ -913,9 +926,8 @@ impl super::WorkbenchClientState {
         target.child = child.cloned();
         let selection = CloseSelection::new(
             target,
-            WorkbenchLabel::parse(presentation.display_label())
-                .map_err(|_| CloseStateError::UnknownTarget)?,
-            presentation.binding().cloned(),
+            WorkbenchLabel::parse(label).map_err(|_| CloseStateError::UnknownTarget)?,
+            binding.cloned(),
             None,
             self.cache.revision(),
         );
@@ -1128,7 +1140,9 @@ impl super::WorkbenchClientState {
             target,
             WorkbenchLabel::parse(&tab.display_label(selected.index()))
                 .map_err(|_| CloseStateError::UnknownTarget)?,
-            self.selected_presentation(panel).binding().cloned(),
+            self.selected_presentation(panel)
+                .and_then(crate::workbench_projection::ClientPresentation::binding)
+                .cloned(),
             self.desired.as_ref().map(|key| key.anchor().clone()),
             self.cache.revision(),
         );
@@ -1186,7 +1200,10 @@ impl super::WorkbenchClientState {
             && self.cache.terminal_context_id() == Some(selection.target().terminal_context_id())
             && self.cache.revision() == selection.base_revision()
             && tab.tab_id() == selection.target().tab_id()
-            && self.selected_presentation(panel).binding() == selection.binding()
+            && self
+                .selected_presentation(panel)
+                .and_then(crate::workbench_projection::ClientPresentation::binding)
+                == selection.binding()
             && self.desired.as_ref().map(PaneKey::anchor) == selection.attachment()
     }
 

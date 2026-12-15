@@ -38,7 +38,9 @@ impl WorkbenchClientUi {
             return ClientActionDisposition::KeepNavigator;
         };
         if panel.presentation_index(presentation_id).is_none()
-            || state.selected_presentation(panel).presentation_id() == presentation_id
+            || state
+                .selected_presentation(panel)
+                .is_some_and(|member| member.presentation_id() == presentation_id)
         {
             return ClientActionDisposition::KeepNavigator;
         }
@@ -59,13 +61,11 @@ impl WorkbenchClientUi {
             return ClientActionDisposition::KeepNavigator;
         }
         let Some((index, panel)) = self.resolve_drawn_panel(target).and_then(|(index, panel)| {
-            (self
-                .state
+            self.state
                 .as_ref()?
                 .selected_presentation(panel)
-                .presentation_id()
-                != target.presentation())
-            .then(|| (index, panel.panel_id().clone()))
+                .is_none_or(|member| member.presentation_id() != target.presentation())
+                .then(|| (index, panel.panel_id().clone()))
         }) else {
             return ClientActionDisposition::KeepNavigator;
         };
@@ -106,8 +106,9 @@ impl WorkbenchClientUi {
             }
             DrawnPresentationTarget::Unbound { selected, .. } => {
                 state.view().unbound_panel_key(panel).as_ref() == Some(&selected.key)
-                    && state.selected_presentation(panel).presentation_id()
-                        == &selected.presentation
+                    && state
+                        .selected_presentation(panel)
+                        .is_some_and(|member| member.presentation_id() == &selected.presentation)
             }
         };
         source_is_current.then_some((active.index(), panel))
@@ -246,7 +247,10 @@ impl<'a> WorkbenchClientView<'a> {
         let state = self.state.as_ref()?;
         Some(crate::workbench_client::input::PointerUnboundPane {
             key: state.unbound_panel_key(panel)?,
-            presentation: state.selected_presentation(panel).presentation_id().clone(),
+            presentation: state
+                .selected_presentation(panel)?
+                .presentation_id()
+                .clone(),
         })
     }
 
@@ -264,14 +268,36 @@ impl<'a> WorkbenchClientView<'a> {
         let id = self.focus_panel_id()?;
         self.state.as_ref()?.panel_hold(id)
     }
+    /// The terminal member `panel` shows in this Client; `None` while it shows a file.
     pub(crate) fn selected_presentation(
         &self,
         panel: &'a super::super::ClientPanel,
-    ) -> &'a super::super::ClientPresentation {
-        self.state.as_ref().map_or_else(
-            || panel.primary(),
-            |state| state.selected_presentation(panel),
-        )
+    ) -> Option<&'a super::super::ClientPresentation> {
+        self.shown_content(panel)
+            .and_then(crate::workbench_projection::ShownContent::member)
+    }
+
+    /// What `panel` shows in this Client: before any state, its first content.
+    pub(crate) fn shown_content(
+        &self,
+        panel: &'a super::super::ClientPanel,
+    ) -> Option<crate::workbench_projection::ShownContent<'a>> {
+        self.state
+            .as_ref()
+            .map_or_else(|| panel.first_shown(), |state| state.shown_content(panel))
+    }
+
+    /// The main terminal of the terminal `panel` shows, which names its machine.
+    pub(crate) fn shown_terminal_id(
+        &self,
+        panel: &'a super::super::ClientPanel,
+    ) -> Option<&'a TerminalPresentationId> {
+        match self.shown_content(panel)? {
+            crate::workbench_projection::ShownContent::Terminal { terminal, .. } => {
+                Some(terminal.presentation_id())
+            }
+            crate::workbench_projection::ShownContent::File(_) => None,
+        }
     }
 
     /// The terminals of `panel` this Client lists, in canonical order: its main terminal and each

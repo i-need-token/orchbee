@@ -286,9 +286,9 @@ impl RenameOperation {
             RenameUpdate::Panel { panel, label } => tab
                 .panel_index(panel)
                 .and_then(|index| tab.panel(index))
-                .is_some_and(|panel| {
-                    panel.primary().custom_label()
-                        == label.custom_label().map(|label| label.as_str())
+                .and_then(|panel| panel.sole_primary())
+                .is_some_and(|primary| {
+                    primary.custom_label() == label.custom_label().map(|label| label.as_str())
                 }),
         }
     }

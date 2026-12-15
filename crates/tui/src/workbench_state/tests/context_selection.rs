@@ -94,7 +94,10 @@ fn exact_context_member_refuses_missing_or_rebound_child_before_cleanup_and_pres
         else {
             panic!("exact member attach");
         };
-        assert_eq!(*attach.presentation_id, selection.member.presentation);
+        assert_eq!(
+            **attach.presentation_id.as_ref().unwrap(),
+            selection.member.presentation
+        );
         assert_eq!(
             attach.binding().unwrap().terminal_id(),
             &selection.binding.as_ref().unwrap().terminal_id
@@ -157,7 +160,9 @@ fn worktree_entry_exact_primary_override_survives_cleanup_and_does_not_change_or
         assert_eq!(
             state
                 .navigation_memory
-                .presentation(&location, panel)
+                .shown(&location, panel)
+                .and_then(crate::workbench_projection::ShownContent::member)
+                .unwrap()
                 .presentation_id(),
             &child_id
         );
@@ -185,10 +190,13 @@ fn worktree_entry_exact_primary_override_survives_cleanup_and_does_not_change_or
             panic!("exact attach");
         };
         if exact {
-            assert_eq!(*attach.presentation_id, member.presentation);
+            assert_eq!(
+                **attach.presentation_id.as_ref().unwrap(),
+                member.presentation
+            );
             assert_eq!(attach.binding(), Some(&primary_binding));
         } else {
-            assert_eq!(*attach.presentation_id, child_id);
+            assert_eq!(**attach.presentation_id.as_ref().unwrap(), child_id);
             assert_eq!(attach.binding().unwrap().terminal_id(), &terminal_id(9101));
         }
         assert!(state.invariant_holds());

@@ -57,7 +57,10 @@ impl WorkbenchClientUi {
             .filter_map(|index| tab.panel(index))
             .find(|panel| panel.panel_id() == panel_id)
             .ok_or(Reason::TargetUnavailable)?;
-        if state.selected_presentation(panel).presentation_id() != presentation_id {
+        if state
+            .selected_presentation(panel)
+            .is_none_or(|member| member.presentation_id() != presentation_id)
+        {
             return Err(Reason::TargetUnavailable);
         }
         if let AgentNameTarget::Terminal { binding } = target {

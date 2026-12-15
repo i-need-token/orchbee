@@ -38,7 +38,7 @@ impl WorkbenchClientUi {
         let panel = tab
             .panel_index(panel_id)
             .and_then(|index| tab.panel(index))?;
-        let selected = state.selected_presentation(panel);
+        let selected = state.selected_presentation(panel)?;
         let binding = selected.binding()?;
         let pane = state.pane_by_panel(panel_id)?;
         if pane.binding().worker_id() != binding.worker_id()
@@ -154,8 +154,10 @@ impl WorkbenchClientUi {
                 .get(active.index())
                 .and_then(|tab| tab.panel_index(panel_id).and_then(|index| tab.panel(index)))
         {
-            let local = state.selected_presentation(local_panel);
-            if local.binding().is_none() {
+            // A Panel that shows a file reports no member.
+            if let Some(local) = state.selected_presentation(local_panel)
+                && local.binding().is_none()
+            {
                 let canonical = canonical_panel
                     .presentations()
                     .find(|member| &member.presentation_id == local.presentation_id())

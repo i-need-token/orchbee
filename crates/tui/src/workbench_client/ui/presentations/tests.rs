@@ -182,7 +182,10 @@ fn prefix_choice_queues_exact_child_and_does_not_display_primary_report() {
     ));
     let view = ui.view();
     let panel = view.tab(0).unwrap().panel(0).unwrap();
-    assert_eq!(view.selected_presentation(panel).presentation_id(), &child);
+    assert_eq!(
+        view.selected_presentation(panel).unwrap().presentation_id(),
+        &child
+    );
     assert!(matches!(
         view.panel_report(panel),
         crate::workbench_client::PanelReportView::Pending
@@ -510,7 +513,7 @@ fn painted_member_arrows_select_exact_children_in_single_split_and_zoom_views() 
             })
         );
         assert_eq!(
-            view.selected_presentation(panel).presentation_id(),
+            view.selected_presentation(panel).unwrap().presentation_id(),
             &destination
         );
         if layout == 0 {
@@ -553,7 +556,11 @@ fn selector_degrades_in_minimal_view_and_exact_targets_reject_selected_or_foreig
     let tab = view.tab(0).unwrap();
     let primary = tab.panel(0).unwrap();
     let selected_index = primary
-        .presentation_index(view.selected_presentation(primary).presentation_id())
+        .presentation_index(
+            view.selected_presentation(primary)
+                .unwrap()
+                .presentation_id(),
+        )
         .unwrap();
     let selected = view
         .drawn_presentation_target(primary, selected_index)
@@ -883,7 +890,10 @@ fn unbound_bootstrap_paints_empty_guidance_and_clickable_member_selector_without
     ));
     let view = ui.view();
     let panel = view.tab(0).unwrap().panel(0).unwrap();
-    assert_eq!(view.selected_presentation(panel).presentation_id(), &target);
+    assert_eq!(
+        view.selected_presentation(panel).unwrap().presentation_id(),
+        &target
+    );
 }
 
 #[test]
@@ -940,6 +950,7 @@ fn passive_empty_member_read_keeps_identity_and_never_exports_a_pending_switch()
         presentation_id,
         state
             .selected_presentation(state.tab(0).unwrap().panel(0).unwrap())
+            .unwrap()
             .presentation_id()
     );
     assert_eq!(

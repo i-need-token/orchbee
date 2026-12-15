@@ -360,7 +360,7 @@ fn same_tab_agent_focus_requires_the_live_peer_host_before_local_focus() {
         let state = ui.state.as_ref().unwrap();
         let tab = &state.cache().tabs()[0];
         let panel = tab.panel(1).unwrap();
-        let member = state.selected_presentation(panel);
+        let member = state.selected_presentation(panel).unwrap();
         let binding = member.binding().unwrap();
         let mut target = crate::machine_agents::test_support::target();
         target.context = crate::workbench_projection::ClientContextTarget {

@@ -89,6 +89,7 @@ fn agent_startup_draws_exact_second_tab_child_without_opening_a_terminal() -> Te
             .ui
             .state()
             .selected_presentation(panel)
+            .unwrap()
             .presentation_id(),
         &target.member
     );

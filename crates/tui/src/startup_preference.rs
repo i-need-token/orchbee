@@ -66,7 +66,7 @@ pub fn resolve(
         Some(ClientMemberTarget {
             tab: tab.tab_id().clone(),
             panel: panel.panel_id().clone(),
-            presentation: panel.presentation_id().clone(),
+            presentation: panel.first_primary()?.presentation_id().clone(),
         })
     });
     let fallback = !location_exists || position.member != first;

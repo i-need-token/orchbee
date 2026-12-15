@@ -8,7 +8,7 @@ use super::{
     WorkbenchClientState, WorkbenchTabId, context_removal::ContextRemovalPermit,
 };
 mod close;
-use crate::workbench_projection::ClientPanel;
+use crate::workbench_projection::{ClientPanel, ShownContent};
 use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchRequestId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -789,32 +789,37 @@ impl WorkbenchClientState {
             let panel = tab
                 .panel(selected.panel_index())
                 .ok_or(CarrierFailure::Protocol)?;
+            // A Panel that shows a file has no terminal to attach.
             let member = if let Some(presentation) = &prepared.presentation_override {
-                panel
-                    .presentations()
-                    .find(|member| member.presentation_id() == presentation)
-                    .ok_or(CarrierFailure::AuthorityDivergence)?
+                Some(
+                    panel
+                        .presentations()
+                        .find(|member| member.presentation_id() == presentation)
+                        .ok_or(CarrierFailure::AuthorityDivergence)?,
+                )
             } else if prepared.candidate.location() == self.cache.location() {
-                {
-                    self.focus_panel_id()
-                        .and_then(|removed| self.overlay_return_presentation(tab, removed, panel))
-                        .unwrap_or_else(|| self.selected_presentation(panel))
-                }
+                self.focus_panel_id()
+                    .and_then(|removed| self.overlay_return_presentation(tab, removed, panel))
+                    .or_else(|| self.selected_presentation(panel))
             } else {
                 self.navigation_memory
-                    .presentation(prepared.candidate.location(), panel)
+                    .shown(prepared.candidate.location(), panel)
+                    .and_then(ShownContent::member)
             };
-            let provenance = if member.presentation_id() == panel.presentation_id() {
-                prepared.provenance[index].clone()
-            } else {
-                CreateTerminalProvenance::BindingOnly
-            }
-            .observed_for(member);
-            selected_presentation = Some(member.presentation_id().clone());
-            if let Some(binding) = member
-                .binding()
-                .cloned()
-                .filter(|_| provenance.attachable())
+            let provenance = member.map(|member| {
+                if panel.is_main(member.presentation_id()) {
+                    prepared.provenance[index].clone()
+                } else {
+                    CreateTerminalProvenance::BindingOnly
+                }
+                .observed_for(member)
+            });
+            selected_presentation = member.map(|member| member.presentation_id().clone());
+            if let Some((member, provenance)) = member.zip(provenance)
+                && let Some(binding) = member
+                    .binding()
+                    .cloned()
+                    .filter(|_| provenance.attachable())
             {
                 // A surviving record reuses its incarnation so a live viewer is
                 // never re-attached; a fresh pane mints the next incarnation.
@@ -827,7 +832,7 @@ impl WorkbenchClientState {
                     }
                 };
                 let target = AttachTarget {
-                    presentation_id: Box::new(member.presentation_id().clone()),
+                    presentation_id: Some(Box::new(member.presentation_id().clone())),
                     selected,
                     session_id: prepared.candidate.session_id().clone(),
                     binding: Some(binding),

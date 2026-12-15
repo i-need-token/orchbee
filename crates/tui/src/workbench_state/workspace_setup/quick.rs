@@ -45,8 +45,9 @@ impl WorkbenchClientState {
                         selected.key() == key
                             && self.cache.tabs().get(selected.index()).is_some_and(|tab| {
                                 tab.panel(selected.panel_index()).is_some_and(|panel| {
-                                    self.selected_presentation(panel).presentation_id()
-                                        == &receipt.presentation_id
+                                    self.selected_presentation(panel).is_some_and(|member| {
+                                        member.presentation_id() == &receipt.presentation_id
+                                    })
                                 })
                             })
                     })

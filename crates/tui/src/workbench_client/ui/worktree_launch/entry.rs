@@ -272,12 +272,13 @@ fn entry(
     let (candidate, directory) = target_context(op, snapshot)?;
     let tab = candidate.tabs().first()?;
     let panel = tab.panel(0)?;
-    let binding = panel.primary().binding()?.clone();
+    let primary = panel.first_primary()?;
+    let binding = primary.binding()?.clone();
     Some(Entry {
         member: crate::workbench_projection::ClientMemberTarget {
             tab: tab.tab_id().clone(),
             panel: panel.panel_id().clone(),
-            presentation: panel.primary().presentation_id().clone(),
+            presentation: primary.presentation_id().clone(),
         },
         binding,
         directory,

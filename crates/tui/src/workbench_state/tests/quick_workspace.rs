@@ -573,6 +573,7 @@ fn project_quick_entering(
     assert_eq!(
         state
             .selected_presentation(state.cache().tabs()[1].panel(1).unwrap())
+            .unwrap()
             .presentation_id(),
         &commit.presentation_id
     );

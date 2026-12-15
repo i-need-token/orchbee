@@ -43,13 +43,13 @@ impl<'a> WorkbenchClientView<'a> {
     }
     pub(crate) fn panel_graphics(&self, panel: &ClientPanel) -> Option<&PaneGraphicsCanvas> {
         self.graphics?
-            .view(panel, self.selected_presentation(panel))
+            .view(panel, self.selected_presentation(panel)?)
     }
 
     pub(crate) fn graphics_draw(&self, panel: &ClientPanel) -> Option<PaneGraphicsDraw> {
         self.graphics?;
         Some(PaneGraphicsDraw::new(
-            Source::capture(panel, self.selected_presentation(panel)),
+            Source::capture(panel, self.selected_presentation(panel)?),
             self.panel_graphics(panel).map(PaneGraphicsCanvas::revision),
         ))
     }
@@ -65,7 +65,9 @@ impl<'a> WorkbenchClientView<'a> {
         {
             return Vec::new();
         }
-        let source = self.terminal_graphics_source(panel);
+        let Some(source) = self.terminal_graphics_source(panel) else {
+            return Vec::new();
+        };
         match self.pane_viewport(panel_id) {
             Some(ViewportSurface::Window { window }) => {
                 return window.graphics.as_ref().map_or_else(Vec::new, |graphics| {
@@ -94,8 +96,11 @@ impl<'a> WorkbenchClientView<'a> {
     }
 
     /// Keeps this Panel's staged physical terminal images through the frame; never a receipt.
-    pub(crate) fn terminal_graphics_draw(&self, panel: &ClientPanel) -> PaneGraphicsDraw {
-        PaneGraphicsDraw::new(self.terminal_graphics_source(panel), None)
+    pub(crate) fn terminal_graphics_draw(&self, panel: &ClientPanel) -> Option<PaneGraphicsDraw> {
+        Some(PaneGraphicsDraw::new(
+            self.terminal_graphics_source(panel)?,
+            None,
+        ))
     }
 
     /// Physical output for one terminal image canvas when the host admits it.
@@ -108,11 +113,11 @@ impl<'a> WorkbenchClientView<'a> {
             .select(self.navigation_session()?, canvas, body)
     }
 
-    fn terminal_graphics_source(&self, panel: &ClientPanel) -> Source {
-        Source {
+    fn terminal_graphics_source(&self, panel: &ClientPanel) -> Option<Source> {
+        Some(Source {
             lane: Lane::Terminal,
-            ..Source::capture(panel, self.selected_presentation(panel))
-        }
+            ..Source::capture(panel, self.selected_presentation(panel)?)
+        })
     }
 }
 

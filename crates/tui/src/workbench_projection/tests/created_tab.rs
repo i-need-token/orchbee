@@ -215,11 +215,10 @@ fn created_tab_accepts_later_concurrent_members_and_snapshot_binding() {
     let mut candidate = created_candidate(1, 4, 9, "created");
     candidate.tabs[0].tab_label = label("renamed old member");
     candidate.tabs[1].tab_label = label("renamed created member");
-    candidate.tabs[1].binding = Some(ClientTerminalBinding {
+    candidate.tabs[1].panels[0].primary_mut().binding = Some(ClientTerminalBinding {
         worker_id: worker_id(300),
         terminal_id: terminal_id(301),
     });
-    candidate.tabs[1].panels[0].primary.binding = candidate.tabs[1].binding.clone();
     let expected = expectation_for(&candidate, 1, 6, "created");
     let ValidatedCreatedProjection {
         candidate: accepted,
@@ -344,7 +343,9 @@ fn created_tab_rejects_each_committed_tuple_or_label_mismatch() {
     );
 
     let mut presentation_label_mismatch = candidate;
-    presentation_label_mismatch.tabs[1].presentation_label = label("different presentation label");
+    presentation_label_mismatch.tabs[1].panels[0]
+        .primary_mut()
+        .presentation_label = label("different presentation label");
     assert_eq!(
         validate_created_tab(&current, &expected, presentation_label_mismatch),
         Err(ClientProjectionDivergence)

@@ -576,7 +576,12 @@ impl WorkbenchClientState {
                 member: crate::workbench_projection::ClientMemberTarget {
                     tab: marker.anchor().tab_id().clone(),
                     panel: marker.panel().clone(),
-                    presentation: (*setup.target.presentation_id).clone(),
+                    presentation: setup
+                        .target
+                        .presentation_id
+                        .as_deref()
+                        .ok_or(CarrierFailure::AuthorityDivergence)?
+                        .clone(),
                 },
                 binding: Some(orchbee_workbench_protocol::PresentationBinding {
                     worker_id: binding.worker_id().clone(),

@@ -119,7 +119,7 @@ fn declined_child_switch_restores_primary_frame_and_member_choice() {
     assert_eq!(state.desired(), Some(&old));
     assert_eq!(state.focus_accepted_frame(), frame);
     let panel = state.tab(0).unwrap().panel(0).unwrap();
-    assert_eq!(state.selected_presentation(panel), panel.primary());
+    assert_eq!(state.selected_presentation(panel), Some(panel.primary()));
     assert!(state.invariant_holds());
 }
 
@@ -371,6 +371,7 @@ fn unbound_startup_choice_round_trip_and_later_binding_keep_exact_child() {
     assert_eq!(
         state
             .selected_presentation(state.tab(0).unwrap().panel(0).unwrap())
+            .unwrap()
             .presentation_id(),
         &member
     );
@@ -399,6 +400,7 @@ fn unbound_startup_choice_round_trip_and_later_binding_keep_exact_child() {
     assert_eq!(
         state
             .selected_presentation(state.tab(0).unwrap().panel(0).unwrap())
+            .unwrap()
             .presentation_id(),
         &member
     );

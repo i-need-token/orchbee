@@ -143,8 +143,8 @@ fn expectation_for(
         WorkbenchRevision::new(committed_revision),
         candidate.terminal_context_id().unwrap().clone(),
         tab.tab_id.clone(),
-        tab.panel_id.clone(),
-        tab.presentation_id.clone(),
+        tab.panel_id().clone(),
+        tab.presentation_id().clone(),
         label(requested_label),
         tab.automatic_label,
     )

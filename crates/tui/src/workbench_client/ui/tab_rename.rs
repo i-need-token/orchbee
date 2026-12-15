@@ -85,7 +85,8 @@ impl<'a> WorkbenchClientView<'a> {
                         .is_some_and(|panel| panel.panel_id() == id)
                 })?;
                 let panel = tab.panel(index)?;
-                (self.panel_fallback(panel), index + 1)
+                // Only a Panel whose only content is one terminal takes a name.
+                (self.panel_fallback(panel, panel.sole_primary()?), index + 1)
             } else {
                 (tab.automatic_name, draft.position())
             };

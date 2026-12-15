@@ -236,7 +236,9 @@ impl WorkbenchClientState {
             .panel(selected.panel_index())
             .ok_or(PanelCloseStateError::Busy)?;
         let shown = self.selected_presentation(panel);
-        if child.is_some_and(|id| shown.presentation_id() != id || panel.presentation_id() == id) {
+        if child.is_some_and(|id| {
+            shown.is_none_or(|shown| shown.presentation_id() != id) || panel.is_main(id)
+        }) {
             return Err(PanelCloseStateError::StaleConfirmation);
         }
         let selection = PanelCloseSelection {
@@ -255,13 +257,19 @@ impl WorkbenchClientState {
                 .as_ref()
                 .map(|key| key.anchor().clone())
                 .ok_or(PanelCloseStateError::Busy)?,
-            panel_label: self.selected_presentation(panel).display_label().to_owned(),
+            panel_label: self
+                .shown_content(panel)
+                .ok_or(PanelCloseStateError::Busy)?
+                .label()
+                .to_owned(),
             tab_label: WorkbenchLabel::parse(&tab.display_label(selected.index()))
                 .map_err(|_| PanelCloseStateError::Busy)?,
             panel_position: selected.panel_index() + 1,
             child_index: child.and_then(|id| panel.presentation_index(id)),
             tab_position: selected.index() + 1,
-            binding: self.selected_presentation(panel).binding().cloned(),
+            binding: shown
+                .and_then(crate::workbench_projection::ClientPresentation::binding)
+                .cloned(),
             dissolves_tab: child.is_none() && tab.panel_count() == 1,
             base_revision: self.cache.revision(),
         };
@@ -303,12 +311,16 @@ impl WorkbenchClientState {
             && self.desired.as_ref().map(PaneKey::anchor) == Some(&selection.desired)
             && tab.tab_id() == &selection.target.tab_id
             && panel.panel_id() == &selection.target.panel_id
-            && self.selected_presentation(panel).binding() == selection.binding.as_ref()
+            && self
+                .selected_presentation(panel)
+                .and_then(crate::workbench_projection::ClientPresentation::binding)
+                == selection.binding.as_ref()
             && selection.target.child.as_ref().map_or_else(
                 || (tab.panel_count() == 1) == selection.dissolves_tab,
                 |child| {
-                    self.selected_presentation(panel).presentation_id() == child
-                        && panel.presentation_id() != child
+                    self.selected_presentation(panel)
+                        .is_some_and(|member| member.presentation_id() == child)
+                        && !panel.is_main(child)
                 },
             )
     }

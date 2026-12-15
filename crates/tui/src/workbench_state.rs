@@ -1042,7 +1042,8 @@ impl CommittedTabCreate {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AttachTarget {
     selected: SelectedTab,
-    presentation_id: Box<orchbee_workbench_protocol::TerminalPresentationId>,
+    /// The terminal member the Panel shows; `None` while it shows a file, which no viewer attaches.
+    presentation_id: Option<Box<orchbee_workbench_protocol::TerminalPresentationId>>,
     session_id: SessionId,
     binding: Option<ClientTerminalBinding>,
     provenance: CreateTerminalProvenance,
@@ -1374,14 +1375,19 @@ impl WorkbenchClientState {
         };
         let anchor = AttachmentKey::new(generation, first.tab_id().clone());
         let panel = first.panel(panel_index)?;
+        // A Panel shows its first content until this Client chooses another.
         let member = match selection {
-            Some(s) => panel.presentation(panel.presentation_index(&s.presentation)?)?,
-            None => panel.primary(),
+            Some(s) => Some(panel.presentation(panel.presentation_index(&s.presentation)?)?),
+            None => panel
+                .contents()
+                .first()
+                .and_then(crate::workbench_projection::ClientContent::terminal)
+                .map(crate::workbench_projection::ClientTerminal::primary),
         };
-        let member_id = member.presentation_id().clone();
         let key = PaneKey::new(anchor, panel.panel_id().clone());
         let selected = SelectedTab::new_panel(key.clone(), tab_index, panel_index);
-        let record = member.binding().map(|binding| {
+        let binding = member.and_then(crate::workbench_projection::ClientPresentation::binding);
+        let record = binding.map(|binding| {
             PaneRecord::new(
                 PaneRef::new(key.clone(), 1),
                 tab_index,
@@ -1395,11 +1401,14 @@ impl WorkbenchClientState {
         let target = BootstrapTarget {
             selected: selected.clone(),
             session_id: cache.session_id().clone(),
-            binding: member.binding().cloned(),
+            binding: binding.cloned(),
             incarnation: 1,
         };
+        let member_id = selection
+            .and(member)
+            .map(|member| member.presentation_id().clone());
         let mut state = Self::initial(cache, geometry);
-        if selection.is_some() {
+        if let Some(member_id) = member_id {
             state
                 .navigation_memory
                 .remember_presentation(&state.cache, &selected, member_id);
@@ -1960,7 +1969,9 @@ impl WorkbenchClientState {
                     let Some(panel) = tab.panel(*panel_index) else {
                         continue;
                     };
-                    let member = self.selected_presentation(panel);
+                    let Some(member) = self.selected_presentation(panel) else {
+                        continue;
+                    };
                     let Some(binding) = member.binding().cloned() else {
                         continue;
                     };
@@ -2253,7 +2264,9 @@ impl WorkbenchClientState {
         let Some(panel) = tab.panel(selected.panel_index) else {
             return;
         };
-        let member = self.selected_presentation(panel);
+        let Some(member) = self.selected_presentation(panel) else {
+            return;
+        };
         let Some(binding) = member.binding().cloned() else {
             return;
         };
@@ -3723,19 +3736,21 @@ impl WorkbenchClientState {
         let tab = &self.cache.tabs()[selected.index];
         let panel = tab.panel(selected.panel_index())?;
         let member = self.selected_presentation(panel);
-        let binding = member.binding().cloned();
-        let presentation_id = member.presentation_id().clone();
-        let provenance = if member.presentation_id() == panel.presentation_id() {
-            provenance
-        } else {
-            CreateTerminalProvenance::BindingOnly
-        }
-        .observed_for(member);
+        let binding = member.and_then(|member| member.binding().cloned());
+        let presentation_id = member.map(|member| Box::new(member.presentation_id().clone()));
+        let provenance = member.map_or(CreateTerminalProvenance::BindingOnly, |member| {
+            if panel.is_main(member.presentation_id()) {
+                provenance
+            } else {
+                CreateTerminalProvenance::BindingOnly
+            }
+            .observed_for(member)
+        });
         let incarnation = self.next_incarnation;
         self.next_incarnation += 1;
         Some(AttachTarget {
             selected,
-            presentation_id: Box::new(presentation_id),
+            presentation_id,
             session_id: self.cache.session_id().clone(),
             binding,
             provenance,
@@ -4614,7 +4629,9 @@ impl<'a> WorkbenchClientView<'a> {
         let active = self.state.active()?;
         let tab = self.state.cache.tabs().get(active.index())?;
         if tab.panel_index(panel.panel_id()).is_none()
-            || self.selected_presentation(panel).binding().is_some()
+            || self
+                .selected_presentation(panel)
+                .is_some_and(|member| member.binding().is_some())
         {
             return None;
         }
@@ -4649,8 +4666,16 @@ impl<'a> WorkbenchClientView<'a> {
     pub(crate) fn selected_presentation(
         &self,
         panel: &'a crate::workbench_projection::ClientPanel,
-    ) -> &'a crate::workbench_projection::ClientPresentation {
+    ) -> Option<&'a crate::workbench_projection::ClientPresentation> {
         self.state.selected_presentation(panel)
+    }
+
+    /// What `panel` shows in this Client.
+    pub(crate) fn shown_content(
+        &self,
+        panel: &'a crate::workbench_projection::ClientPanel,
+    ) -> Option<crate::workbench_projection::ShownContent<'a>> {
+        self.state.shown_content(panel)
     }
 
     /// The terminals of `panel` this Client lists: its main terminal and each child terminal but
@@ -4728,7 +4753,7 @@ impl<'a> WorkbenchClientView<'a> {
             .tabs()
             .get(active.index())?
             .panel(active.panel_index())?;
-        self.state.selected_presentation(panel).creation_failure()
+        self.state.selected_presentation(panel)?.creation_failure()
     }
 
     pub(crate) fn selected_provenance(&self) -> Option<&CreateTerminalProvenance> {
@@ -4746,7 +4771,7 @@ impl<'a> WorkbenchClientView<'a> {
         &self,
         panel: &crate::workbench_projection::ClientPanel,
     ) -> Option<&'a LaunchDescription> {
-        self.presentation_launch_description(self.state.selected_presentation(panel))
+        self.presentation_launch_description(self.state.selected_presentation(panel)?)
     }
 
     pub(crate) fn presentation_launch_description(

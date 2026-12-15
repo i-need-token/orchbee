@@ -128,19 +128,35 @@ fn created_member_is_found_after_later_moves_but_must_be_new_at_successor_revisi
 #[test]
 fn reordered_members_still_reject_every_immutable_change_and_duplicate_identity() {
     let current = projected(2, 10);
-    for field in 0..8 {
+    for field in 1..8 {
         let mut candidate = projected(3, 12);
         candidate.tabs.rotate_left(1);
         let tab = &mut candidate.tabs[2];
         match field {
-            0 => tab.panel_id = panel_id(900),
-            1 => tab.presentation_id = presentation_id(901),
-            2 => tab.presentation_label = label("wrong"),
-            3 => tab.binding.as_mut().unwrap().worker_id = worker_id(902),
-            4 => tab.binding.as_mut().unwrap().terminal_id = terminal_id(903),
+            1 => tab.panels[0].primary_mut().presentation_id = presentation_id(901),
+            2 => tab.panels[0].primary_mut().presentation_label = label("wrong"),
+            3 => {
+                tab.panels[0]
+                    .primary_mut()
+                    .binding
+                    .as_mut()
+                    .unwrap()
+                    .worker_id = worker_id(902)
+            }
+            4 => {
+                tab.panels[0]
+                    .primary_mut()
+                    .binding
+                    .as_mut()
+                    .unwrap()
+                    .terminal_id = terminal_id(903)
+            }
             5 => candidate.tabs[1].tab_id = candidate.tabs[0].tab_id.clone(),
-            6 => candidate.tabs[1].panel_id = candidate.tabs[0].panel_id.clone(),
-            _ => candidate.tabs[1].presentation_id = candidate.tabs[0].presentation_id.clone(),
+            6 => candidate.tabs[1].panels[0].panel_id = candidate.tabs[0].panel_id().clone(),
+            _ => {
+                candidate.tabs[1].panels[0].primary_mut().presentation_id =
+                    candidate.tabs[0].presentation_id().clone()
+            }
         }
         assert_eq!(
             validate_canonical_refresh(&current, candidate),
@@ -151,7 +167,7 @@ fn reordered_members_still_reject_every_immutable_change_and_duplicate_identity(
     let mut candidate = created_candidate(2, 3, 12, "created");
     let expected = expectation_for(&candidate, 2, 11, "created");
     candidate.tabs.rotate_right(1);
-    candidate.tabs[0].presentation_label = label("renamed presentation");
+    candidate.tabs[0].panels[0].primary_mut().presentation_label = label("renamed presentation");
     assert_eq!(
         validate_created_tab(&current, &expected, candidate),
         Err(ClientProjectionDivergence)

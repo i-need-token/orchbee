@@ -92,7 +92,9 @@ impl WorkbenchClientState {
             .panel(active.panel_index())
             .ok_or(Reason::TargetUnavailable)?;
         if !matches(source, return_to)
-            || self.selected_presentation(source).presentation_id() != &return_to.presentation_id
+            || self
+                .selected_presentation(source)
+                .is_none_or(|member| member.presentation_id() != &return_to.presentation_id)
         {
             return Err(Reason::TargetUnavailable);
         }
@@ -104,7 +106,7 @@ impl WorkbenchClientState {
         if tab
             .panel_index(panel_id)
             .and_then(|i| tab.panel(i))
-            .is_none_or(|p| !matches(p, &member) || p.presentation_id() != presentation_id)
+            .is_none_or(|p| !matches(p, &member) || !p.is_main(presentation_id))
         {
             return Err(Reason::TargetUnavailable);
         }

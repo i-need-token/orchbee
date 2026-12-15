@@ -66,7 +66,7 @@ fn intent(state: &WorkbenchClientState, index: usize) -> ClientViewIntent {
     let tab = state.tab(active.index()).unwrap();
     let panel = tab.panel(index).unwrap();
     let source = tab.panel(active.panel_index()).unwrap();
-    let member = state.selected_presentation(source);
+    let member = state.selected_presentation(source).unwrap();
     ClientViewIntent::Overlay {
         terminal_context_id: state.cache().terminal_context_id().unwrap().clone(),
         tab_id: tab.tab_id().clone(),
@@ -248,6 +248,7 @@ fn overlay_return_preserves_a_bound_child_presentation_through_membership_cleanu
     assert_eq!(
         state
             .selected_presentation(state.tab(0).unwrap().panel(0).unwrap())
+            .unwrap()
             .presentation_id(),
         &presentation_id(9_000)
     );

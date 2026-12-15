@@ -198,14 +198,16 @@ pub(crate) fn validate_workspace(
         .panel_index(&commit.panel_id)
         .and_then(|index| tab.panel(index))
         .ok_or(CarrierFailure::AuthorityDivergence)?;
-    let binding = panel
-        .primary()
+    let primary = panel
+        .first_primary()
+        .ok_or(CarrierFailure::AuthorityDivergence)?;
+    let binding = primary
         .binding()
         .ok_or(CarrierFailure::AuthorityDivergence)?;
     if directory.directory_id != commit.directory_id
         || directory.path != parameters.cwd
         || &directory.worker_id != binding.worker_id()
-        || panel.primary().presentation_id() != &commit.presentation_id
+        || primary.presentation_id() != &commit.presentation_id
     {
         return Err(CarrierFailure::AuthorityDivergence);
     }
