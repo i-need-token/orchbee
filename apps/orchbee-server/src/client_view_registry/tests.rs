@@ -266,7 +266,7 @@ fn semantic_events_publish_admitted_focus_and_client_ratio_changes_without_heart
         scope: SemanticEventScope::All {},
         condition: SemanticEventMatch::Any {},
     });
-    let focused = journal.read(&cursor, &filters, 32).unwrap();
+    let focused = journal.read(&cursor, &filters, 32, true).unwrap();
     assert_eq!(
         focused
             .events
@@ -288,7 +288,7 @@ fn semantic_events_publish_admitted_focus_and_client_ratio_changes_without_heart
     view.split_revision = Some(WorkbenchRevision::new(u64::MAX));
     *view_revision = ClientViewSequence::new(view_revision.value() + 1).unwrap();
     execute(&mut registry, 1, action.clone(), now);
-    let ratio = journal.read(&focused.cursor, &filters, 32).unwrap();
+    let ratio = journal.read(&focused.cursor, &filters, 32, true).unwrap();
     assert_eq!(ratio.events.len(), 1);
     assert_eq!(ratio.events[0].event, K::LayoutUpdated);
     let ClientViewAction::Synchronize { heartbeat, .. } = &mut action else {
@@ -298,7 +298,7 @@ fn semantic_events_publish_admitted_focus_and_client_ratio_changes_without_heart
     execute(&mut registry, 1, action, now);
     assert!(
         journal
-            .read(&ratio.cursor, &filters, 32)
+            .read(&ratio.cursor, &filters, 32, true)
             .unwrap()
             .events
             .is_empty()

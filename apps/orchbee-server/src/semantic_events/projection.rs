@@ -1,6 +1,6 @@
 //! Pure classification of committed identity, order, membership and layout changes.
 use super::{
-    BTreeMap, SemanticEventData, SemanticEventKind, Snapshot, State, WorkbenchTerminalContextId,
+    BTreeMap, SemanticEventData, SemanticEventKind, Snapshot, WorkbenchTerminalContextId,
     WorkbenchWorkspaceId, workspace_index,
 };
 use orchbee_workbench_protocol::{
@@ -71,7 +71,14 @@ fn leaves<'a>(
         }
     }
 }
-pub(super) fn publish(state: &mut State, before: &Snapshot, after: &Snapshot) {
+/// One event a commit publishes: its Workspace, kind and data.
+pub(super) type Change = (
+    Option<WorkbenchWorkspaceId>,
+    SemanticEventKind,
+    SemanticEventData,
+);
+/// The events of the commit from `before` to `after`, in publication order.
+pub(super) fn changes(before: &Snapshot, after: &Snapshot) -> Vec<Change> {
     use SemanticEventData as D;
     use SemanticEventKind as K;
     let (old_workspaces, old_tabs, old_panes) = indices(before);
@@ -134,17 +141,16 @@ pub(super) fn publish(state: &mut State, before: &Snapshot, after: &Snapshot) {
         .enumerate()
         .map(|(index, id)| (*id, index))
         .collect();
-    let revision = after.revision;
+    let mut changes = Vec::new();
     for (id, workspace) in &old_workspaces {
         if !new_workspaces.contains_key(id) {
-            state.publish(
-                revision,
+            changes.push((
                 Some((*id).clone()),
                 K::WorkspaceClosed,
                 D::Workspace {
                     workspace: (*workspace).clone(),
                 },
-            );
+            ));
         }
     }
     for (id, workspace) in &new_workspaces {
@@ -153,70 +159,65 @@ pub(super) fn publish(state: &mut State, before: &Snapshot, after: &Snapshot) {
         };
         match old_workspaces.get(id) {
             None => {
-                state.publish(revision, Some((*id).clone()), K::WorkspaceCreated, data());
+                changes.push((Some((*id).clone()), K::WorkspaceCreated, data()));
             }
             Some(old) => {
                 if old.label != workspace.label {
-                    state.publish(revision, Some((*id).clone()), K::WorkspaceRenamed, data());
+                    changes.push((Some((*id).clone()), K::WorkspaceRenamed, data()));
                 }
                 if old.project_id != workspace.project_id
                     || old_workspace_ranks.get(id) != new_workspace_ranks.get(id)
                 {
-                    state.publish(revision, Some((*id).clone()), K::WorkspaceMoved, data());
+                    changes.push((Some((*id).clone()), K::WorkspaceMoved, data()));
                 }
                 if old != workspace || old.project_id != workspace.project_id {
-                    state.publish(revision, Some((*id).clone()), K::WorkspaceUpdated, data());
+                    changes.push((Some((*id).clone()), K::WorkspaceUpdated, data()));
                 }
             }
         }
     }
     if old_survivors != new_survivors {
-        state.publish(
-            revision,
+        changes.push((
             None,
             K::WorkspaceReordered,
             D::WorkspaceOrder {
                 workspace_ids: new_order.clone(),
             },
-        );
+        ));
     }
     for (id, (context, index, tab)) in &old_tabs {
         if !new_tabs.contains_key(id) {
-            state.publish(
-                revision,
+            changes.push((
                 old_contexts.get(*context).cloned(),
                 K::TabClosed,
                 tab_data(context, *index, tab),
-            );
+            ));
         }
     }
     for (id, (context, index, tab)) in &new_tabs {
         let workspace = new_contexts.get(*context).cloned();
         match old_tabs.get(id) {
             None => {
-                state.publish(
-                    revision,
+                changes.push((
                     workspace.clone(),
                     K::TabCreated,
                     tab_data(context, *index, tab),
-                );
+                ));
             }
             Some((old_context, _, old)) => {
                 if old.label != tab.label {
-                    state.publish(
-                        revision,
+                    changes.push((
                         workspace.clone(),
                         K::TabRenamed,
                         tab_data(context, *index, tab),
-                    );
+                    ));
                 }
                 if old_context != context || old_tab_ranks.get(*id) != new_tab_ranks.get(*id) {
-                    state.publish(
-                        revision,
+                    changes.push((
                         workspace.clone(),
                         K::TabMoved,
                         tab_data(context, *index, tab),
-                    );
+                    ));
                 }
             }
         }
@@ -224,8 +225,7 @@ pub(super) fn publish(state: &mut State, before: &Snapshot, after: &Snapshot) {
             .get(id)
             .is_none_or(|(_, _, old)| !same_layout(&old.root, &tab.root))
         {
-            state.publish(
-                revision,
+            changes.push((
                 workspace,
                 K::LayoutUpdated,
                 D::Layout {
@@ -233,53 +233,42 @@ pub(super) fn publish(state: &mut State, before: &Snapshot, after: &Snapshot) {
                     tab_id: (*id).clone(),
                     root: Box::new(tab.root.clone()),
                 },
-            );
+            ));
         }
     }
     for (id, (pane, _, _)) in &old_panes {
         if !new_panes.contains_key(id) {
-            state.publish(
-                revision,
+            changes.push((
                 old_contexts.get(&pane.terminal_context_id).cloned(),
                 K::PaneClosed,
                 D::Pane { pane: pane.clone() },
-            );
+            ));
         }
     }
     for (id, (pane, node, _)) in &new_panes {
         let workspace = new_contexts.get(&pane.terminal_context_id).cloned();
         match old_panes.get(id) {
             None => {
-                state.publish(
-                    revision,
-                    workspace,
-                    K::PaneCreated,
-                    D::Pane { pane: pane.clone() },
-                );
+                changes.push((workspace, K::PaneCreated, D::Pane { pane: pane.clone() }));
             }
             Some((old, old_node, _)) => {
                 if old.terminal_context_id != pane.terminal_context_id
                     || old.tab_id != pane.tab_id
                     || old_pane_ranks.get(*id) != new_pane_ranks.get(*id)
                 {
-                    state.publish(
-                        revision,
+                    changes.push((
                         workspace.clone(),
                         K::PaneMoved,
                         D::Pane { pane: pane.clone() },
-                    );
+                    ));
                 }
                 if old_node != node {
-                    state.publish(
-                        revision,
-                        workspace,
-                        K::PaneUpdated,
-                        D::Pane { pane: pane.clone() },
-                    );
+                    changes.push((workspace, K::PaneUpdated, D::Pane { pane: pane.clone() }));
                 }
             }
         }
     }
+    changes
 }
 fn tab_data(context: &WorkbenchTerminalContextId, index: usize, tab: &Tab) -> SemanticEventData {
     SemanticEventData::Tab {

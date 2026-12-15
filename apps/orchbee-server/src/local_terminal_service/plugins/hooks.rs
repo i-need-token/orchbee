@@ -186,7 +186,7 @@ fn read(
 ) -> Vec<SemanticEvent> {
     let mut events = Vec::new();
     loop {
-        match journal.read(cursor, filters, MAXIMUM_EVENT_PAGE) {
+        match journal.read(cursor, filters, MAXIMUM_EVENT_PAGE, true) {
             Ok(page) => {
                 if page.gap.is_some() {
                     report("event", "history-lost", None, None);

@@ -49,7 +49,9 @@ fn semantic_event_journal_paging_preserves_filters_full_width_and_gap() {
             tab("shell")
         ));
     }
-    let first = journal.read(&start, &[filter(K::TabRenamed)], 2).unwrap();
+    let first = journal
+        .read(&start, &[filter(K::TabRenamed)], 2, true)
+        .unwrap();
     assert_eq!(
         first.gap,
         Some(SemanticEventGap {
@@ -68,7 +70,7 @@ fn semantic_event_journal_paging_preserves_filters_full_width_and_gap() {
                 && event.workbench_revision.value() == u64::MAX)
     );
     let empty = journal
-        .read(&first.cursor, &[filter(K::PaneExited)], 32)
+        .read(&first.cursor, &[filter(K::PaneExited)], 32, true)
         .unwrap();
     assert!(empty.events.is_empty());
     assert!(!empty.more);
@@ -93,7 +95,7 @@ fn semantic_event_journal_rejects_foreign_future_and_exhausted_cursors() {
     let mut cursor = journal.head().unwrap();
     cursor.sequence = WorkbenchRevision::new(1);
     assert!(matches!(
-        journal.read(&cursor, &[filter(K::TabCreated)], 1),
+        journal.read(&cursor, &[filter(K::TabCreated)], 1, true),
         Err(Failure::CursorAhead)
     ));
     cursor.sequence = WorkbenchRevision::new(0);
@@ -114,7 +116,9 @@ fn semantic_event_invalid_or_over_budget_publication_marks_loss_without_fabricat
         K::PaneExited,
         tab("incompatible")
     ));
-    let page = journal.read(&start, &[filter(K::TabCreated)], 32).unwrap();
+    let page = journal
+        .read(&start, &[filter(K::TabCreated)], 32, true)
+        .unwrap();
     assert!(page.events.is_empty());
     assert_eq!(page.gap.unwrap().through.value(), 2);
     let mut state = journal.0.lock().unwrap();
@@ -175,7 +179,12 @@ fn semantic_event_projection_records_intermediate_commits_and_noop_revision() {
     store.advance_projection(&encoded(&next)).unwrap();
     assert_eq!(journal.head().unwrap(), head);
     let page = journal
-        .read(&cursor, &[filter(K::TabRenamed), filter(K::TabCreated)], 32)
+        .read(
+            &cursor,
+            &[filter(K::TabRenamed), filter(K::TabCreated)],
+            32,
+            true,
+        )
         .unwrap();
     assert_eq!(
         page.events
