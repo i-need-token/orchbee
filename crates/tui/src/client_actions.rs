@@ -230,6 +230,9 @@ pub enum MenuAction {
     /// Lists the launch profiles and Agents a child terminal of the addressed Panel may start
     /// with, under a search field.
     ChildTerminalChoices,
+    /// Adds a new terminal content to the addressed Panel, started with the default launch
+    /// profile, which this window then shows.
+    NewContentTerminal,
     NewChildTerminal(Option<Box<orchbee_workbench_protocol::UserLaunchProfile>>),
     StartAgentInChild(&'static str),
     PanelTerminals,
@@ -617,6 +620,7 @@ impl MenuAction {
             | Self::StartAgentInTab(_)
             | Self::ChildTerminalCreation
             | Self::ChildTerminalChoices
+            | Self::NewContentTerminal
             | Self::NewChildTerminal(_)
             | Self::StartAgentInChild(_)
             | Self::PanelTerminals

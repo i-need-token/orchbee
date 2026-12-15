@@ -16,6 +16,8 @@ pub enum Refused {
     /// A split's new Panel.
     SplitPanel,
     NewChildTerminal,
+    /// A new terminal content of a Panel, which runs on its Tab's machine.
+    NewTerminal,
     /// A level's Change machine. A Workspace's goes to a disconnected machine only where it used a
     /// folder before, and a terminal's starts it again there.
     ChangeMachine {

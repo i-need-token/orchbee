@@ -40,9 +40,11 @@ pub(crate) enum PanelRequestKind {
     CloseIfIdle,
     CloseChild,
     CloseChildIfIdle,
-    /// A new child terminal, which opens in a drawer that starts where `drawer` says.
+    /// A new child terminal, which opens in a drawer that starts where `drawer` says. `areas`
+    /// while the Session serves the Area commands, whose Panels may hold several terminals.
     CreateChild {
         drawer: crate::child_drawer::DrawerStart,
+        areas: bool,
     },
     Move {
         direction: PanelDirection,
@@ -84,6 +86,17 @@ pub(crate) enum PanelIntent {
         label: WorkbenchLabel,
         geometry: WorkbenchTerminalGeometry,
         source: TerminalPresentationId,
+        /// The main terminal of the terminal content the child joins, which the Server needs named
+        /// in a Panel of several terminal contents.
+        primary: Option<TerminalPresentationId>,
+    },
+    /// `panel.create-terminal` of a new terminal content at the end of the Panel. `source` names
+    /// the main terminal whose directory it starts in: the one the Panel shows, while that runs on
+    /// its Tab's machine, where the new terminal runs.
+    CreateContent {
+        label: WorkbenchLabel,
+        geometry: WorkbenchTerminalGeometry,
+        source: Option<TerminalPresentationId>,
     },
     Move {
         target_panel_id: WorkbenchPanelId,
@@ -122,7 +135,7 @@ impl PanelIntent {
                 PanelCommit::Move(commit),
             ) => *target_panel_id == commit.target_panel_id,
             (Self::Split { .. }, PanelCommit::Split(_))
-            | (Self::CreateChild { .. }, PanelCommit::Child { .. })
+            | (Self::CreateChild { .. } | Self::CreateContent { .. }, PanelCommit::Child { .. })
             | (
                 Self::ContentMove { .. },
                 PanelCommit::Area {
@@ -416,15 +429,17 @@ impl PendingPanelCommit {
                     .commit
                     .new_panel_id()
                     .is_some_and(|panel_id| tab.panel_index(panel_id).is_none()),
-                PanelIntent::CreateChild { .. } => match &self.commit {
-                    PanelCommit::Child { member, .. } => tab
-                        .panel_index(&member.panel)
-                        .and_then(|index| tab.panel(index))
-                        .is_some_and(|panel| {
-                            panel.presentation_index(&member.presentation).is_none()
-                        }),
-                    _ => false,
-                },
+                PanelIntent::CreateChild { .. } | PanelIntent::CreateContent { .. } => {
+                    match &self.commit {
+                        PanelCommit::Child { member, .. } => tab
+                            .panel_index(&member.panel)
+                            .and_then(|index| tab.panel(index))
+                            .is_some_and(|panel| {
+                                panel.presentation_index(&member.presentation).is_none()
+                            }),
+                        _ => false,
+                    }
+                }
                 PanelIntent::ContentMove { content_id, .. }
                 | PanelIntent::ContentClose { content_id, .. } => tab
                     .panel_index(&self.operation.panel_id)
@@ -446,6 +461,18 @@ impl PendingPanelCommit {
                     revision, member, ..
                 },
             ) => crate::workbench_projection::validate_created_child(
+                &self.operation.baseline,
+                candidate,
+                *revision,
+                member,
+                label,
+            ),
+            (
+                PanelIntent::CreateContent { label, .. },
+                PanelCommit::Child {
+                    revision, member, ..
+                },
+            ) => crate::workbench_projection::validate_created_content(
                 &self.operation.baseline,
                 candidate,
                 *revision,
@@ -638,8 +665,9 @@ pub(crate) struct PreparedPanel {
     result: PreparedPanelResult,
 }
 
-/// What a split or a new child terminal refused for a disconnected machine names: the machine its
-/// new terminal would run on, its Tab's for a split and its main terminal's for a child terminal.
+/// What a split, a new child terminal or a new terminal content refused for a disconnected machine
+/// names: the machine its new terminal would run on, its main terminal's for a child terminal and
+/// its Tab's otherwise.
 fn machine_refusal(operation: &PanelOperation) -> crate::machine_refusal::Refusal {
     use crate::machine_refusal::{Refusal, Refused};
     let placements = operation.baseline.terminal_context_id().map(|context| {
@@ -653,8 +681,12 @@ fn machine_refusal(operation: &PanelOperation) -> crate::machine_refusal::Refusa
                 .and_then(|placements| placements.terminal(source))
                 .map(|(machine, _)| machine.clone()),
         ),
-        _ => (
-            Refused::SplitPanel,
+        intent => (
+            if matches!(intent, PanelIntent::CreateContent { .. }) {
+                Refused::NewTerminal
+            } else {
+                Refused::SplitPanel
+            },
             placements
                 .as_ref()
                 .and_then(|placements| placements.tab(operation.target.tab_id()))
@@ -848,8 +880,17 @@ impl WorkbenchClientState {
             PanelRequestKind::CloseIfIdle | PanelRequestKind::CloseChildIfIdle => {
                 PanelIntent::CloseIfIdle
             }
-            PanelRequestKind::CreateChild { drawer } => {
+            PanelRequestKind::CreateChild { drawer, areas } => {
                 let source = self.selected_presentation(panel)?.presentation_id();
+                // The child joins the terminal it was asked from, which a Panel of several
+                // terminals names to the Server by its main terminal.
+                let primary = (areas && panel.terminals().nth(1).is_some())
+                    .then(|| {
+                        panel
+                            .main_of(source)
+                            .map(|main| main.presentation_id().clone())
+                    })
+                    .flatten();
                 // The new child opens in the drawer over the main terminal, so it starts at the
                 // drawer's size: the pane's own while it already shows a child there.
                 let (columns, rows) = if panel.is_main(source) {
@@ -863,6 +904,7 @@ impl WorkbenchClientState {
                 };
                 PanelIntent::CreateChild {
                     source: source.clone(),
+                    primary,
                     label: WorkbenchLabel::next_child(
                         panel
                             .presentations()

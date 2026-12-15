@@ -909,6 +909,63 @@ pub(crate) fn validate_created_child(
     Ok(candidate)
 }
 
+/// Checks the layout read after a committed new terminal content: at the commit's revision, the
+/// Panel `target` names holds one terminal content more, whose main terminal is `target`'s
+/// Presentation, labelled `label` and without children, and nothing else changed.
+pub(crate) fn validate_created_content(
+    baseline: &ClientContextTabs,
+    candidate: ClientContextTabs,
+    revision: WorkbenchRevision,
+    target: &ClientMemberTarget,
+    label: &WorkbenchLabel,
+) -> Result<ClientContextTabs, ClientProjectionDivergence> {
+    validate_canonical_candidate(baseline, &candidate)?;
+    tab_metadata::validate_receipt(baseline, &candidate, revision)?;
+    if candidate.revision < revision {
+        return Err(ClientProjectionDivergence);
+    }
+    if candidate.revision == revision {
+        let index = baseline
+            .tab_index(&target.tab)
+            .ok_or(ClientProjectionDivergence)?;
+        let updated = candidate
+            .tabs
+            .get(index)
+            .ok_or(ClientProjectionDivergence)?;
+        let panel_index = updated
+            .panel_index(&target.panel)
+            .ok_or(ClientProjectionDivergence)?;
+        let mut expected = updated.clone();
+        let panel = &mut expected.panels[panel_index];
+        let position = panel
+            .content_position(target.presentation.as_str())
+            .ok_or(ClientProjectionDivergence)?;
+        let mut contents = panel.contents.to_vec();
+        let ClientContent::Terminal(created) = contents.remove(position) else {
+            return Err(ClientProjectionDivergence);
+        };
+        if created.presentation_id() != &target.presentation
+            || !created.children.is_empty()
+            || created.primary().presentation_label() != label
+        {
+            return Err(ClientProjectionDivergence);
+        }
+        panel.contents = contents.into_boxed_slice();
+        if expected != baseline.tabs[index]
+            || candidate.tabs.len() != baseline.tabs.len()
+            || candidate
+                .tabs
+                .iter()
+                .zip(&baseline.tabs)
+                .enumerate()
+                .any(|(position, (new, old))| position != index && new != old)
+        {
+            return Err(ClientProjectionDivergence);
+        }
+    }
+    Ok(candidate)
+}
+
 pub(crate) fn validate_split_panel(
     baseline: &ClientContextTabs,
     expected: &SplitPanelExpectation,

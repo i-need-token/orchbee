@@ -627,6 +627,11 @@ impl MenuAction {
                 words("Start in new child terminal", "在新子终端中启动"),
                 built_in("orchbee.native.child-terminal-create.open", C::Pane, PANE),
             ),
+            // Shares the GUI's new terminal content of a Panel.
+            Self::NewContentTerminal => declared(
+                words("New terminal in this Panel", "在这个面板中新建终端"),
+                built_in("workbench.panel.content.create-terminal", C::Pane, PANE),
+            ),
             Self::PanelTerminals | Self::ShowPanelTerminal { .. } => declared(
                 words("Child terminals", "子终端"),
                 built_in("orchbee.native.panel.terminals", C::Pane, PANE),
@@ -676,8 +681,6 @@ impl MenuAction {
                     &[alias::PANE, alias::SELECT],
                 ),
             ),
-            // No GUI identity names Move to… yet, so the identity is the TUI's own; each row
-            // carries the place it names.
             // Shares the GUI's close of one content named by its location; its row names the
             // content.
             Self::CloseContent => declared(
@@ -689,10 +692,11 @@ impl MenuAction {
                 ),
             )
             .destructive(),
+            // Shares the GUI's Move to… of the shown content; each row carries the place it names.
             Self::ContentMoves | Self::MoveContent(_) => declared(
                 words("Move to…", "移到…"),
                 built_in(
-                    "orchbee.native.panel.content.move",
+                    "workbench.panel.content.move",
                     C::Pane,
                     &[alias::PANE, alias::MOVE],
                 ),

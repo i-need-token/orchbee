@@ -1,4 +1,4 @@
-//! Submits one captured Panel split, placement, child launch, close or Area operation and reads the matching
+//! Submits one captured Panel split, placement, child or terminal content launch, close or Area operation and reads the matching
 //! canonical projection while retaining known commit evidence. An outcome the Server cannot report
 //! goes to the UI, which reads the layout again. It does not install UI membership or replay an
 //! uncertain structural effect.
@@ -131,6 +131,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 label,
                 geometry,
                 source,
+                primary,
             } => {
                 let terminal_context_id = baseline
                     .terminal_context_id()
@@ -175,7 +176,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         label: label.clone(),
                         custom_label: None,
                         agent_start,
-                        primary_presentation_id: None,
+                        primary_presentation_id: primary.clone(),
                     },
                     geometry: *geometry,
                     launch: operation.child_launch().cloned(),
@@ -185,6 +186,29 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         ..Default::default()
                     }),
                 });
+                self.submit_child_terminal(&operation, request, cutoff)?
+            }
+            PanelIntent::CreateContent { source, .. } => {
+                let mut request = operation.area_command().ok_or(CarrierFailure::Protocol)?;
+                // It starts in the directory of the terminal the Panel shows, as a child does.
+                if let Some(source) = source
+                    && let crate::workbench_projection::ClientContextLocation::Workspace {
+                        workspace_id,
+                        ..
+                    } = baseline.location()
+                    && let WorkbenchAction::PanelCreateTerminal { options, .. } =
+                        &mut request.action
+                {
+                    options.cwd = self.read_current_directory(
+                        baseline.session_id(),
+                        workspace_id,
+                        Some(CurrentDirectoryPanel {
+                            panel_id: operation.panel_id().clone(),
+                            presentation_id: source.clone(),
+                        }),
+                        cutoff,
+                    )?;
+                }
                 self.submit_child_terminal(&operation, request, cutoff)?
             }
             intent @ (PanelIntent::Close | PanelIntent::CloseIfIdle) => {
