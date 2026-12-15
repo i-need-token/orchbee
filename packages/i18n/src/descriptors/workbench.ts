@@ -2784,7 +2784,31 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.contents.drop.new-tab',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab'],
 		description:
-			"Hint over an Area's Tab row while a dragged Panel content would become a new Tab at its end.",
+			"Hint over an Area's Tab row while a dragged Panel content or whole Panel would become a new Tab there, in no Tab group.",
+	},
+	contentDropNewTabInGroup: {
+		id: 'workbench.contents.drop.new-tab-in-group',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab-in-group'],
+		description:
+			"Hint over an Area's Tab row while a dragged Panel content or whole Panel would become a new Tab between two Tabs, joining the Tab group named {group} of the Tab before it.",
+	},
+	contentDropNewTabInUnnamedGroup: {
+		id: 'workbench.contents.drop.new-tab-in-unnamed-group',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab-in-unnamed-group'],
+		description:
+			"Hint over an Area's Tab row while a dragged Panel content or whole Panel would become a new Tab joining the unnamed Tab group of the Tab before it.",
+	},
+	tabRowDropPinned: {
+		id: 'workbench.contents.drop.pinned',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.pinned'],
+		description:
+			"Hint over an Area's Tab row, with the no-drop pointer, while a dragged Panel content or whole Panel is between pinned Tabs, where no new Tab can go.",
+	},
+	tabRowDropPinnedRefused: {
+		id: 'workbench.areas.pinnedRefused',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.pinnedRefused'],
+		description:
+			'Notice after a drop between pinned Tabs was refused because another window pinned a Tab there first.',
 	},
 	floatingWindowDrop: {
 		id: 'workbench.floating.drop',
@@ -2797,6 +2821,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.layout'],
 		description:
 			"Row under New Tab in Area naming the layout's Area of Tabs while it holds no Tab, so the row has no Tab name to show.",
+	},
+	panelMoveToNewTab: {
+		id: 'workbench.panels.actions.moveToNewTab',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.moveToNewTab'],
+		description:
+			"Name of the action that moves a whole Panel, with all its contents, to a new Tab of an Area, as a drop on that Area's Tab row does.",
 	},
 	panelFloat: {
 		id: 'workbench.panels.actions.float',

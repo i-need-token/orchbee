@@ -1,5 +1,7 @@
 /** The document attribute the package stylesheet reads to show `grabbing` on every element. */
 const DRAG_CURSOR_ATTRIBUTE = 'data-ob-drag-cursor';
+/** The document attribute the package stylesheet reads to show `no-drop` instead. */
+const DRAG_REFUSED_ATTRIBUTE = 'data-ob-drag-refused';
 
 const holds = new WeakMap<Document, number>();
 
@@ -23,5 +25,16 @@ export function holdDragCursor(ownerDocument: Document): () => void {
 		}
 		holds.delete(ownerDocument);
 		root.removeAttribute(DRAG_CURSOR_ATTRIBUTE);
+		root.removeAttribute(DRAG_REFUSED_ATTRIBUTE);
 	};
+}
+
+/**
+ * Shows the `no-drop` pointer in place of `grabbing` while `refused`, as a held drag crosses a place
+ * that will never take it. It shows only while a drag is held, and the last hold's release clears it.
+ */
+export function refuseDragCursor(ownerDocument: Document, refused: boolean): void {
+	const root = ownerDocument.documentElement;
+	if (refused && holds.has(ownerDocument)) root.setAttribute(DRAG_REFUSED_ATTRIBUTE, '');
+	else root.removeAttribute(DRAG_REFUSED_ATTRIBUTE);
 }

@@ -30,9 +30,6 @@ export type WorkbenchPanelContentDropZone =
 	/** It becomes a new Panel on that side of this one. */
 	| { readonly direction: PanelSplitDirection; readonly kind: 'split' };
 
-/** How much of a Panel's body each edge takes for a split, as an editor group's edges in VS Code. */
-const CONTENT_EDGE_RATIO = 0.25;
-
 function sameZone(
 	current: WorkbenchPanelContentDropZone | null,
 	next: WorkbenchPanelContentDropZone | null,
@@ -114,7 +111,7 @@ export function useWorkbenchPanelContentDrop(
 				width: bounds.width,
 			},
 			{ x: point.clientX, y: point.clientY },
-			CONTENT_EDGE_RATIO,
+			'quarters',
 		);
 		if (direction !== null) return own && payload.sole ? null : { direction, kind: 'split' };
 		return own ? null : { kind: 'join' };

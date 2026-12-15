@@ -36,9 +36,10 @@ export interface PointerDropTarget {
 	takes?(drag: PointerDrag): boolean;
 	/**
 	 * Whether a drop at `point` would land, `copy` for one that would copy what the drag carries,
-	 * which its label says; the target shows where it would.
+	 * which its label says; the target shows where it would. `forbidden` refuses a place this drag can
+	 * never drop on, such as between pinned Tabs, where the pointer shows no-drop.
 	 */
-	over(drag: PointerDrag, point: PointerDragPoint): boolean | 'copy';
+	over(drag: PointerDrag, point: PointerDragPoint): boolean | 'copy' | 'forbidden';
 	/** The drag left the target, was cancelled, or was released where `over` refused it. */
 	leave(drag: PointerDrag): void;
 	/** The drag was released at `point`, which `over` accepted. */

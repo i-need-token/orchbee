@@ -48,6 +48,7 @@ export const WORKBENCH_ACTION_IDS = {
 	createContentTerminal: 'workbench.panel.content.create-terminal',
 	dockFloatingArea: 'workbench.floating.dock',
 	floatPanel: 'workbench.panel.float',
+	movePanelToNewTab: 'workbench.panel.move-to-new-tab',
 	mergeFloatingArea: 'workbench.floating.merge',
 	moveActiveContent: 'workbench.panel.content.move',
 	moveContent: 'workbench.panel.content.move-to',
@@ -384,6 +385,12 @@ export type WorkbenchPanelTargetInput = {
 	readonly terminalContextId: string;
 };
 
+/** A whole Panel's move to a new Tab of an Area, placed as `WorkbenchContentDestination` says. */
+export type WorkbenchPanelNewTabInput = WorkbenchPanelTargetInput & {
+	readonly index?: number | undefined;
+	readonly targetTerminalContextId: string;
+};
+
 /** One child terminal of a Panel named by its location, whichever Workspace shows it. */
 export type WorkbenchChildTerminalTargetInput = WorkbenchPanelTargetInput & {
 	readonly presentationId: string;
@@ -549,6 +556,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.createContentTerminal]: ActionSignature<WorkbenchContentTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.dockFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.floatPanel]: ActionSignature<WorkbenchPanelTargetInput>;
+	readonly [WORKBENCH_ACTION_IDS.movePanelToNewTab]: ActionSignature<WorkbenchPanelNewTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.mergeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveActiveContent]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.moveContent]: ActionSignature<WorkbenchContentMoveInput>;
@@ -1106,6 +1114,13 @@ export const workbenchContentTargetInput: ActionInputValidation<WorkbenchContent
 	},
 };
 
+/** Whether `value` is left out or names a boundary among an Area's Tabs. */
+function isTabBoundary(value: unknown): value is number | undefined {
+	return (
+		value === undefined || (typeof value === 'number' && Number.isInteger(value) && value >= 0)
+	);
+}
+
 /** A move's destination as `WorkbenchContentDestination` spells it, else null. */
 function parseContentDestination(value: unknown): WorkbenchContentDestination | null {
 	if (!isRecord(value)) return null;
@@ -1116,7 +1131,8 @@ function parseContentDestination(value: unknown): WorkbenchContentDestination | 
 		case 'float':
 			return { kind: 'float' };
 		case 'new-tab':
-			return { kind: 'new-tab', ...context };
+			if (!isTabBoundary(index)) return null;
+			return { kind: 'new-tab', ...context, ...(index === undefined ? {} : { index }) };
 		case 'panel':
 			if (
 				typeof panelId !== 'string' ||
@@ -1162,6 +1178,29 @@ export const workbenchContentMoveInput: ActionInputValidation<WorkbenchContentMo
 		if (!content.success || destination === null)
 			return { success: false, code: 'expected-content-move-input' };
 		return { success: true, data: { ...content.data, destination } };
+	},
+};
+
+export const workbenchPanelNewTabInput: ActionInputValidation<WorkbenchPanelNewTabInput> = {
+	name: 'WorkbenchPanelNewTabInput',
+	parse: (input) => {
+		const panel = workbenchPanelTargetInput.parse(input);
+		const index = isRecord(input) ? input['index'] : undefined;
+		if (
+			!panel.success ||
+			!isRecord(input) ||
+			typeof input['targetTerminalContextId'] !== 'string' ||
+			!isTabBoundary(index)
+		)
+			return { success: false, code: 'expected-panel-new-tab-input' };
+		return {
+			success: true,
+			data: {
+				...panel.data,
+				...(index === undefined ? {} : { index }),
+				targetTerminalContextId: input['targetTerminalContextId'],
+			},
+		};
 	},
 };
 

@@ -1,3 +1,5 @@
+import { refuseDragCursor } from '@orchbee/ui/components';
+
 import { attachCargo, type PointerDragCargo } from './pointer-drag-cargo';
 import type {
 	PointerDrag,
@@ -28,8 +30,11 @@ class ActivePointerDrag implements PointerDrag {
 
 interface PointerDragCarrierOptions {
 	readonly cargo: PointerDragCargo;
-	/** Where the label shows: beside the pointer wherever it is, or only where a drop would land. */
-	readonly label: 'always' | 'over-targets';
+	/**
+	 * Where the label shows: beside the pointer wherever it is, only where a drop would land, or
+	 * nowhere, for a drag that shows its own image.
+	 */
+	readonly label: 'always' | 'over-targets' | 'never';
 	readonly ownerDocument: Document;
 	/** The pointer's event as the drag starts. */
 	readonly pointer: MouseEvent;
@@ -60,7 +65,7 @@ export class PointerDragCarrier {
 		this.label.setAttribute('aria-hidden', 'true');
 		this.label.textContent = cargo.label;
 		this.move(pointer);
-		ownerDocument.body.append(this.label);
+		if (options.label !== 'never') ownerDocument.body.append(this.label);
 		this.follow();
 	}
 
@@ -94,15 +99,18 @@ export class PointerDragCarrier {
 	public follow(): void {
 		const hit = dropTargetAt(this.options.ownerDocument, this.clientX, this.clientY, this.drag);
 		if (this.target !== null && this.target !== hit?.target) this.leave();
-		let answer: boolean | 'copy' = false;
+		let answer: boolean | 'copy' | 'forbidden' = false;
 		if (hit !== null) {
 			this.target = hit.target;
 			const point = { clientX: this.clientX, clientY: this.clientY, element: hit.element };
 			answer = hit.target.over(this.drag, point);
-			this.accepted = answer === false ? null : point;
+			this.accepted = answer === false || answer === 'forbidden' ? null : point;
 		}
+		refuseDragCursor(this.options.ownerDocument, answer === 'forbidden');
 		this.label.toggleAttribute(COPY_ATTRIBUTE, answer === 'copy');
-		this.label.hidden = this.options.label === 'over-targets' && answer === false;
+		this.label.hidden =
+			this.options.label === 'never' ||
+			(this.options.label === 'over-targets' && this.accepted === null);
 	}
 
 	/** Ends the drag with a drop on the target under the pointer, where it last accepted one. */
@@ -128,6 +136,7 @@ export class PointerDragCarrier {
 		const { target } = this;
 		this.target = null;
 		this.accepted = null;
+		refuseDragCursor(this.options.ownerDocument, false);
 		target?.leave(this.drag);
 	}
 }

@@ -26,6 +26,18 @@ export function areaAction(
 				tabId: change.tabId,
 				terminalContextId: change.terminalContextId,
 			} as const;
+		case 'panel-new-tab':
+			return {
+				destination: {
+					kind: 'new-tab',
+					terminalContextId: change.targetTerminalContextId,
+					...(change.index === undefined ? {} : { index: change.index }),
+				},
+				kind: 'panel.relocate',
+				panelId: change.panelId,
+				tabId: change.tabId,
+				terminalContextId: change.terminalContextId,
+			} as const;
 		case 'panel-dock':
 			// Docking puts the Panel right of every Panel of that Tab.
 			return {

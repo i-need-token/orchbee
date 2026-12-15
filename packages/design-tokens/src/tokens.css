@@ -1004,6 +1004,8 @@
 	--ob-comp-workbench-floating-window-inline-size: 0%;
 	--ob-comp-workbench-floating-window-block-size: 0%;
 	--ob-comp-workbench-floating-window-layer: 0;
+	/* Where a dragged content's or Panel's new Tab would go on a Tab row, from the row's start. */
+	--ob-comp-workbench-tab-row-drop-inline-start: 0px;
 	--ob-comp-projected-terminal-progress-value: 0%;
 	--ob-comp-workbench-navigation-reorder-block-start: 0px;
 	--ob-comp-workbench-navigation-reorder-inline-size: 0px;

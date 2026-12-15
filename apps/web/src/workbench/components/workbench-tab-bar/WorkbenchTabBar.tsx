@@ -22,19 +22,16 @@ import { memo, useState, type ReactNode } from 'react';
 
 import { NameDialog } from '../name-dialog/NameDialog';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
-import {
-	useWorkbenchTabRowContentDrop,
-	type WorkbenchTabRowContentDrops,
-} from './hooks/useWorkbenchTabRowContentDrop';
+import { useWorkbenchTabRowDrop, type WorkbenchTabRowDrops } from './hooks/useWorkbenchTabRowDrop';
 import styles from './WorkbenchTabBar.module.css';
 
 interface WorkbenchTabBarProps {
 	readonly actionRuntime: ActionRuntime;
 	/**
-	 * Drops of a dragged content, which becomes a new Tab of `terminalContextId`, this row's Area;
-	 * absent where contents do not move.
+	 * Drops of a dragged content or whole Panel, which becomes a new Tab of `terminalContextId`, this
+	 * row's Area; absent where contents do not move.
 	 */
-	readonly contentDrops?: WorkbenchTabRowContentDrops | undefined;
+	readonly contentDrops?: WorkbenchTabRowDrops | undefined;
 	readonly parentActionScope: ActionScope;
 	readonly newTabSections?: readonly TabStripNewTabSection[] | undefined;
 	readonly onNewTerminal: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
@@ -103,7 +100,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 }: WorkbenchTabBarProps): ReactNode {
 	const groupName = useTabGroupNameDialog(tabModel);
 	const [root, setRoot] = useState<HTMLDivElement | null>(null);
-	const contentDropLit = useWorkbenchTabRowContentDrop(root, contentDrops, terminalContextId);
+	const drop = useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
 	return (
 		<>
@@ -169,11 +166,22 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					touchUi={touchUi}
 					verticalFill={fill}
 				/>
-				{contentDropLit && contentDrops !== undefined ? (
-					<div aria-hidden='true' className={styles['contentDrop']}>
-						<span className={styles['contentDropHint']}>{contentDrops.hint}</span>
+				{drop === null || (drop.kind === 'refused' && drop.hint === null) ? null : (
+					<div
+						aria-hidden='true'
+						className={styles['contentDrop']}
+						data-hint-start={(drop.kind === 'insert' && drop.hintAtStart) || undefined}
+						data-refused={drop.kind === 'refused' || undefined}
+					>
+						{drop.kind === 'insert' && drop.inlineStart !== null ? (
+							<span
+								className={styles['contentDropLine']}
+								style={{ '--ob-comp-workbench-tab-row-drop-inline-start': `${drop.inlineStart}px` }}
+							/>
+						) : null}
+						<span className={styles['contentDropHint']}>{drop.hint}</span>
 					</div>
-				) : null}
+				)}
 			</div>
 			{groupName.dialog === null ? null : (
 				<NameDialog

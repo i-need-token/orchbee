@@ -38,6 +38,7 @@ import {
 	workbenchContentMoveInput,
 	workbenchContentTerminalCreateInput,
 	workbenchFloatingAreaInput,
+	workbenchPanelNewTabInput,
 	workbenchPanelTargetInput,
 } from './workbench-action-ids';
 
@@ -349,6 +350,25 @@ export function registerWorkbenchAreaActions({
 				id: WORKBENCH_ACTION_IDS.floatPanel,
 				input: workbenchPanelTargetInput,
 				title: workbenchMessages.panelFloat,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) =>
+					hiddenWithoutAreas() ??
+					(panelAt(input) === null || areaOf(input.targetTerminalContextId) === null
+						? { kind: 'disabled' }
+						: { kind: 'enabled' }),
+				handler: {
+					execute: (context, input) =>
+						change(context, { ...input, type: 'panel-new-tab' }, { makesWindow: false }),
+				},
+				id: WORKBENCH_ACTION_IDS.movePanelToNewTab,
+				input: workbenchPanelNewTabInput,
+				title: workbenchMessages.panelMoveToNewTab,
 			}),
 		),
 		typedRuntime.register(

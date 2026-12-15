@@ -17,14 +17,24 @@ interface PanelDropRect {
 const DROP_EDGE_RATIO = 0.35;
 
 /**
- * The side of `rect` whose edge `point` is nearest, while it lies within `edgeRatio` of the rect's
- * size from that edge: a Panel's drop takes its 35 % edges, a content's its quarters.
+ * How much of a Panel's body each edge takes for a split: a content's drop takes its quarters, as an
+ * editor group's edges in VS Code, and so does a whole Panel's with the Area commands.
+ */
+const QUARTER_EDGE_RATIO = 0.25;
+
+/** Which edges of a Panel take a drop: its quarters, or the 35 % a Panel's drop takes without Areas. */
+export type PanelDropEdges = 'quarters' | 'wide';
+
+/**
+ * The side of `rect` whose edge `point` is nearest, while it lies within the share of the rect's size
+ * that `edges` gives each edge.
  */
 export function getPanelDropDirection(
 	rect: PanelDropRect,
 	point: PanelDropPoint,
-	edgeRatio = DROP_EDGE_RATIO,
+	edges: PanelDropEdges = 'wide',
 ): PanelSplitDirection | null {
+	const edgeRatio = edges === 'quarters' ? QUARTER_EDGE_RATIO : DROP_EDGE_RATIO;
 	if (rect.width <= 0 || rect.height <= 0) {
 		return null;
 	}

@@ -54,7 +54,7 @@ The product allowlist is the `ProductIconName` union; each name maps to one Codi
 
 The font, the icon theme, and the file associations of VS Code's built-in languages are copies from one pinned VS Code commit under [`src/file-icon/upstream`](src/file-icon/upstream), with their [notice](src/file-icon/upstream/NOTICE). `pnpm --filter @orchbee/ui file-icons:generate` rebuilds the lookup table from them, and the package tests fail while the table is stale. Moving the pin replaces all three files from the new commit, regenerates the table, and recomputes the parity fixture, whose expectations come from VS Code's own icon resolution at the pinned commit, run outside the repository.
 
-`holdDragCursor(document)` shows the `grabbing` pointer on every element of that document until its returned release runs; drag owners call it as a drag starts, and the package stylesheet's base layer applies it over any element's own cursor.
+`holdDragCursor(document)` shows the `grabbing` pointer on every element of that document until its returned release runs; drag owners call it as a drag starts, and the package stylesheet's base layer applies it over any element's own cursor. While a drag is held, `refuseDragCursor(document, true)` shows `no-drop` instead over a place that will never take the drag, until it is called with `false` or the last hold ends.
 
 The resizable component facade exports `ResizablePanelGroupHandle` for product adapters that need to constrain live layouts through the group imperative API.
 
