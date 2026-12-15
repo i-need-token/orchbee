@@ -211,9 +211,9 @@ impl WorkbenchTabCloseStepTarget {
 }
 
 /// Whether the Close removes one Tab, one leaf Panel, one child Presentation of a leaf Panel,
-/// or a whole Workspace Terminal Context. The Context scope carries its Workspace join identity:
-/// coverage, join, status, and publication all key on this triple, never on
-/// `members.any` — a Workspace with zero leaf members still owns a scope.
+/// or a whole Workspace with the Terminal Context of each of its Areas of Tabs. The Context scope
+/// carries its Workspace join identity: coverage, join, status, and publication all key on this
+/// triple, never on `members.any` — a Workspace with zero leaf members still owns a scope.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum CloseScope {
     Tab,
@@ -222,6 +222,9 @@ pub(super) enum CloseScope {
     Child,
     Context {
         workspace_id: WorkbenchWorkspaceId,
+        /// The Workspace's Areas of Tabs besides the record's own first one, floating ones
+        /// included, which the Close covers as well.
+        other_contexts: Box<[WorkbenchTerminalContextId]>,
     },
 }
 
@@ -386,6 +389,8 @@ impl CloseRecord {
 
     fn matches_context(&self, context_id: &WorkbenchTerminalContextId) -> bool {
         self.terminal_context_id == *context_id
+            || matches!(&self.scope, CloseScope::Context { other_contexts, .. }
+                if other_contexts.contains(context_id))
     }
 
     /// Tab/Panel addresses come from the retained command, including unbound scopes.
@@ -424,6 +429,7 @@ impl CloseRecord {
                 &self.scope,
                 CloseScope::Context {
                     workspace_id: workspace,
+                    ..
                 } if workspace == workspace_id
             )
     }
@@ -981,7 +987,7 @@ impl WorkbenchAuthority {
     ) -> bool {
         self.ledger.values().any(|entry| {
             matches!(entry, RetainedRequest::TabClose(record)
-                if !record.is_finished() && &record.terminal_context_id == context_id)
+                if !record.is_finished() && record.matches_context(context_id))
         })
     }
 

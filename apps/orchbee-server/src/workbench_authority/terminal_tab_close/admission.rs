@@ -8,9 +8,10 @@ use orchbee_capability_node_protocol::LifecycleTerminalPhase;
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
     WorkbenchCommandUnavailableReason, WorkbenchRejectionReason,
-    WorkbenchTabCloseAttemptGeneration, WorkbenchTabId,
+    WorkbenchTabCloseAttemptGeneration, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 
+use super::super::terminal_membership::workspace_membership;
 use super::super::{
     CommitPlan, MAXIMUM_LEDGER_BYTES, MAXIMUM_LEDGER_ENTRIES, PlanFailure, RetainedRequest,
     WorkbenchAuthority, WorkbenchGrant, WorkbenchTerminalMembership, result, unavailable,
@@ -45,7 +46,10 @@ pub enum WorkbenchWorkspaceCloseBegin<'a> {
 pub struct WorkbenchWorkspaceCloseAdmission<'a> {
     authority: &'a mut WorkbenchAuthority,
     command: WorkbenchCommand,
+    /// The members of every Area of Tabs of the Workspace, addressed by its first one.
     membership: WorkbenchTerminalMembership,
+    /// The Workspace's other Areas of Tabs, floating ones included.
+    other_contexts: Box<[WorkbenchTerminalContextId]>,
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -296,10 +300,11 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
         self.authority.retire(&self.command)
     }
 
-    /// The captured scope is the whole Context membership — possibly empty.
-    /// Judgment order: identical scope joins the retained operation; any other
-    /// retained Close covering a captured member refuses busy; a pending
-    /// create/split owing this Context a member refuses busy.
+    /// The captured scope is the whole membership of every Area of Tabs of the
+    /// Workspace — possibly empty. Judgment order: identical scope joins the
+    /// retained operation; any other retained Close covering a captured member or
+    /// one of those Areas refuses busy; a pending create/split owing one of them a
+    /// member refuses busy.
     #[must_use]
     pub fn resolve_after_composition(self) -> WorkbenchTabCloseResolution<'a> {
         self.resolve_workspace_scope(None, false)
@@ -317,7 +322,10 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
             _ => return WorkbenchTabCloseResolution::Ready(self.authority.retire(&self.command)),
         };
         let members: Vec<_> = self.membership.members().to_vec();
-        let context_id = self.membership.terminal_context_id().clone();
+        let contexts: Vec<_> = std::iter::once(self.membership.terminal_context_id())
+            .chain(&self.other_contexts)
+            .cloned()
+            .collect();
         // Scope join precedes member conflict: an open Context Close on this
         // exact triple replays its original acknowledgement with no further
         // close credit, even while members sit inside it.
@@ -409,7 +417,10 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
             .find_map(|entry| match entry {
                 RetainedRequest::TabClose(record)
                     if members.iter().any(|member| record.covers_member(member))
-                        || (!record.is_finished() && record.matches_context(&context_id)) =>
+                        || (!record.is_finished()
+                            && contexts
+                                .iter()
+                                .any(|context| record.matches_context(context))) =>
                 {
                     Some(record)
                 }
@@ -426,7 +437,10 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
                 unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
             ));
         }
-        if self.authority.pending_terminal_covers_context(&context_id) {
+        if contexts
+            .iter()
+            .any(|context| self.authority.pending_terminal_covers_context(context))
+        {
             return WorkbenchTabCloseResolution::Ready(result(
                 &self.command,
                 unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
@@ -437,7 +451,10 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
             command: self.command,
             membership: self.membership,
             members,
-            scope: CloseScope::Context { workspace_id },
+            scope: CloseScope::Context {
+                workspace_id,
+                other_contexts: self.other_contexts,
+            },
         }))
     }
 }
@@ -471,6 +488,32 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
     #[must_use]
     pub fn retire_composition_failure(self) -> WorkbenchCommandResult {
         self.authority.retire(&self.command)
+    }
+
+    /// The Area of Tabs each captured member sits in: the membership's own, or for a Workspace
+    /// Close the Area of its Workspace that holds the member's Tab.
+    fn member_contexts(&self) -> Vec<WorkbenchTerminalContextId> {
+        let own = self.membership.terminal_context_id();
+        let CloseScope::Context { other_contexts, .. } = &self.scope else {
+            return vec![own.clone(); self.members.len()];
+        };
+        let contexts = &self.authority.projection.snapshot().terminal_contexts;
+        self.members
+            .iter()
+            .map(|member| {
+                contexts
+                    .iter()
+                    .filter(|context| other_contexts.contains(&context.terminal_context_id))
+                    .find(|context| {
+                        context
+                            .tabs
+                            .iter()
+                            .any(|tab| &tab.tab_id == member.tab_id())
+                    })
+                    .map_or(own, |context| &context.terminal_context_id)
+                    .clone()
+            })
+            .collect()
     }
 
     /// The Session supplies an exact retained association and a fresh monotonic acceptance sample.
@@ -593,9 +636,12 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
         let response = result(&self.command, outcome);
         let member_count = self.members.len();
         let request_id = self.command.request_id.clone();
+        let member_contexts = self.member_contexts();
         let mut targets = Vec::with_capacity(member_count);
         let mut continuations = Vec::with_capacity(member_count);
-        for (member, evidence) in self.members.into_iter().zip(runtimes) {
+        for ((member, evidence), terminal_context_id) in
+            self.members.into_iter().zip(runtimes).zip(member_contexts)
+        {
             let (runtime, continuation) = match evidence {
                 WorkbenchTabCloseMemberRuntime::Runtime {
                     target,
@@ -628,7 +674,7 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
                 return WorkbenchTabClosePreparation::Ready(self.authority.retire(&self.command));
             };
             targets.push(WorkbenchTabCloseTarget {
-                terminal_context_id: self.membership.terminal_context_id().clone(),
+                terminal_context_id,
                 member,
                 runtime,
             });
@@ -932,8 +978,13 @@ impl WorkbenchAuthority {
         let Some(workspace) = workspace else {
             return WorkbenchWorkspaceCloseBegin::Ready(self.retire(&command));
         };
-        let terminal_context_id = workspace.terminal_context_id.clone();
-        let membership = match self.presentation_membership(&terminal_context_id) {
+        let other_contexts = workspace
+            .terminal_contexts()
+            .into_iter()
+            .filter(|context| **context != workspace.terminal_context_id)
+            .cloned()
+            .collect();
+        let membership = match workspace_membership(snapshot, workspace) {
             Ok(membership) => membership,
             Err(_invariant) => return WorkbenchWorkspaceCloseBegin::Ready(self.retire(&command)),
         };
@@ -941,6 +992,7 @@ impl WorkbenchAuthority {
             authority: self,
             command,
             membership,
+            other_contexts,
         }))
     }
 }

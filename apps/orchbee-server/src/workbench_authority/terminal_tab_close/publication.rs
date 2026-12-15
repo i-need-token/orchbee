@@ -9,6 +9,7 @@ use orchbee_workbench_protocol::{
     WorkbenchTabCloseStatus,
 };
 
+use super::super::terminal_membership::{WorkbenchTerminalInvariantError, workspace_membership};
 use super::super::{
     RetainedRequest, WorkbenchAuthority, WorkbenchTerminalMembership, WorkbenchTerminalTab,
 };
@@ -133,7 +134,21 @@ impl WorkbenchAuthority {
                 WorkbenchTabClosePublicationError::CompositionMismatch,
             );
         }
-        let before = match self.presentation_membership(&context_id) {
+        // A Workspace Close re-proves every Area of Tabs of its Workspace.
+        let before = match &scope {
+            CloseScope::Context { workspace_id, .. } => {
+                let snapshot = self.projection.snapshot();
+                snapshot
+                    .navigation
+                    .workspace(workspace_id)
+                    .ok_or(WorkbenchTerminalInvariantError)
+                    .and_then(|workspace| workspace_membership(snapshot, workspace))
+            }
+            CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
+                self.presentation_membership(&context_id)
+            }
+        };
+        let before = match before {
             Ok(membership) => membership,
             Err(_error) => {
                 return self.fail_close_publication(
@@ -297,22 +312,11 @@ impl WorkbenchAuthority {
                     );
                 }
             }
-            CloseScope::Context { workspace_id } => {
+            CloseScope::Context { workspace_id, .. } => {
                 // One authoritative projection commit removes the Workspace
-                // and its Terminal Context; Project, Directories, checkout,
-                // and branch are not touched by construction.
-                if candidate
-                    .terminal_contexts
-                    .iter()
-                    .position(|context| context.terminal_context_id == context_id)
-                    .is_none()
-                {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                }
+                // with the Terminal Context of each of its Areas of Tabs;
+                // Project, Directories, checkout, and branch are not touched by
+                // construction.
                 let Some(workspace_index) =
                     candidate
                         .navigation
@@ -329,14 +333,23 @@ impl WorkbenchAuthority {
                         WorkbenchTabClosePublicationError::CompositionMismatch,
                     );
                 };
-                candidate.navigation.workspaces.remove(workspace_index);
+                let removed = candidate.navigation.workspaces.remove(workspace_index);
                 candidate
                     .navigation
                     .workspace_order
                     .retain(|id| id != workspace_id);
+                let contexts = removed.terminal_contexts();
+                let remaining = candidate.terminal_contexts.len();
                 candidate
                     .terminal_contexts
-                    .retain(|context| context.terminal_context_id != context_id);
+                    .retain(|context| !contexts.contains(&&context.terminal_context_id));
+                if candidate.terminal_contexts.len() + contexts.len() != remaining {
+                    return self.fail_close_publication(
+                        now,
+                        close_request_id,
+                        WorkbenchTabClosePublicationError::CompositionMismatch,
+                    );
+                }
             }
         }
         candidate.revision = revision;

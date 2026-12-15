@@ -272,11 +272,11 @@ fn workspace_index(
         .navigation
         .workspaces
         .iter()
-        .map(|workspace| {
-            (
-                workspace.terminal_context_id.clone(),
-                workspace.workspace_id.clone(),
-            )
+        .flat_map(|workspace| {
+            workspace
+                .terminal_contexts()
+                .into_iter()
+                .map(|context| (context.clone(), workspace.workspace_id.clone()))
         })
         .collect()
 }

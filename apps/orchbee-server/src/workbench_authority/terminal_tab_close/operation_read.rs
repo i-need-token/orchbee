@@ -21,7 +21,7 @@ impl WorkbenchAuthority {
             self.ledger.get(&request.operation_id)
         {
             let target = match &record.scope {
-                CloseScope::Context { workspace_id } => Some(CloseOperationTarget::Workspace {
+                CloseScope::Context { workspace_id, .. } => Some(CloseOperationTarget::Workspace {
                     workspace_id: workspace_id.clone(),
                 }),
                 CloseScope::Tab => record.tab_id().map(|tab_id| CloseOperationTarget::Tab {

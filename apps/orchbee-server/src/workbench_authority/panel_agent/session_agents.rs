@@ -52,14 +52,19 @@ impl WorkbenchAuthority {
             .map(|fact| (key(&fact.binding), fact))
             .collect();
         let mut agents = Vec::new();
-        for workspace in &snapshot.navigation.workspaces {
-            let Some(context) = snapshot
-                .terminal_contexts
-                .iter()
-                .find(|context| context.terminal_context_id == workspace.terminal_context_id)
-            else {
-                continue;
-            };
+        let areas = snapshot.navigation.workspaces.iter().flat_map(|workspace| {
+            workspace
+                .terminal_contexts()
+                .into_iter()
+                .filter_map(move |id| {
+                    let context = snapshot
+                        .terminal_contexts
+                        .iter()
+                        .find(|context| &context.terminal_context_id == id)?;
+                    Some((workspace, context))
+                })
+        });
+        for (workspace, context) in areas {
             for (position, tab) in context.tabs.iter().enumerate() {
                 let mut panels = Vec::new();
                 leaves(&tab.root, &mut panels);

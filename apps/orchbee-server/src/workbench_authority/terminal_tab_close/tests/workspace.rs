@@ -2,8 +2,9 @@ use super::*;
 use crate::test_support::WorkbenchFixture;
 use crate::workbench_authority::terminal_membership::{append_simple_tab, parse_tab_ids};
 use orchbee_workbench_protocol::{
-    Directory, PanelNode, Project, Snapshot, WorkbenchDirectoryId, WorkbenchDirectoryPath,
-    WorkbenchProjectId, WorkbenchWorkspaceId, Workspace,
+    Directory, FileBarSide, FloatingArea, PanelNode, Project, Snapshot, WorkbenchAreaId,
+    WorkbenchAreaSlotId, WorkbenchAreaSplitId, WorkbenchDirectoryId, WorkbenchDirectoryPath,
+    WorkbenchProjectId, WorkbenchWorkspaceId, Workspace, WorkspaceLayout,
 };
 
 /// Two project Workspaces with `count` members each follow the fixture Workspace, so they
@@ -57,7 +58,7 @@ pub(super) fn workspace_fixture(count: u128) -> (WorkbenchAuthority, WorkbenchGr
     (authority, grant)
 }
 
-fn load(authority: &mut WorkbenchAuthority, snapshot: Snapshot) {
+pub(super) fn load(authority: &mut WorkbenchAuthority, snapshot: Snapshot) {
     authority.projection = WorkbenchProjectionStore::load(
         &orchbee_workbench_protocol::serialize_document(
             &orchbee_workbench_protocol::WorkbenchProtocolDocument::Snapshot(snapshot),
@@ -517,4 +518,89 @@ fn workspace_membership_admits_pinned_tabs_and_unbound_presentations() {
         );
         assert_eq!(authority.snapshot().navigation, snapshot.navigation);
     }
+}
+
+/// Floats one Tab of its own in the first project Workspace, beside its docked Area of Tabs and
+/// the File Bar on the right; answers the Workspace and its docked and floating contexts.
+pub(super) fn float_one_tab(
+    authority: &mut WorkbenchAuthority,
+) -> (
+    WorkbenchWorkspaceId,
+    WorkbenchTerminalContextId,
+    WorkbenchTerminalContextId,
+) {
+    let mut snapshot = authority.projection.snapshot().clone();
+    let floating = WorkbenchTerminalContextId::parse(&identity(150)).unwrap();
+    let mut context = crate::workbench_authority::empty_context(floating.clone());
+    append_simple_tab(
+        &mut context,
+        &parse_tab_ids(902).unwrap(),
+        "floating",
+        false,
+        binding(3900),
+    );
+    snapshot.terminal_contexts.push(context);
+    let workspace = &mut snapshot.navigation.workspaces[1];
+    let docked = workspace.terminal_context_id.clone();
+    let workspace_id = workspace.workspace_id.clone();
+    let mut layout = WorkspaceLayout::single(
+        docked.clone(),
+        WorkbenchAreaId::parse(&identity(903)).unwrap(),
+        FileBarSide::Right,
+        WorkbenchAreaSplitId::parse(&identity(904)).unwrap(),
+        [
+            WorkbenchAreaSlotId::parse(&identity(905)).unwrap(),
+            WorkbenchAreaSlotId::parse(&identity(906)).unwrap(),
+        ],
+    );
+    layout.floating.push(FloatingArea::Tabs {
+        terminal_context_id: floating.clone(),
+    });
+    workspace.layout = Some(layout);
+    load(authority, snapshot);
+    (workspace_id, docked, floating)
+}
+
+/// Closing the last Tab of a floating Area takes the Area and its context away on commit, and the
+/// layout left, the implicit one, reverts to none.
+#[test]
+fn closing_a_floating_area_s_last_tab_removes_the_area() {
+    let (mut authority, grant) = workspace_fixture(1);
+    let now = Instant::now();
+    let (workspace_id, docked, floating) = float_one_tab(&mut authority);
+    let tab_id = authority
+        .projection
+        .snapshot()
+        .terminal_contexts
+        .iter()
+        .find(|context| context.terminal_context_id == floating)
+        .unwrap()
+        .tabs[0]
+        .tab_id
+        .clone();
+    let close = command(
+        &authority,
+        10000,
+        WorkbenchAction::TabClose {
+            terminal_context_id: floating.clone(),
+            tab_id,
+        },
+    );
+    accept(&mut authority, &grant, close.clone(), now);
+    dispose_and_cleanup(&mut authority, &close.request_id, now);
+    let closed = authority
+        .prepare_terminal_tab_close_publication(&close.request_id, now)
+        .unwrap()
+        .commit();
+    assert!(matches!(closed, WorkbenchTabCloseStatus::Closed { .. }));
+    let snapshot = authority.projection.snapshot();
+    let workspace = snapshot.navigation.workspace(&workspace_id).unwrap();
+    assert_eq!(workspace.layout, None);
+    assert_eq!(workspace.terminal_context_id, docked);
+    assert!(
+        snapshot
+            .terminal_contexts
+            .iter()
+            .all(|context| context.terminal_context_id != floating)
+    );
 }

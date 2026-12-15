@@ -133,7 +133,7 @@ impl WorkbenchAuthority {
             .snapshot()
             .navigation
             .workspaces_in_project(Some(project_id))
-            .map(|workspace| workspace.terminal_context_id.clone())
+            .flat_map(|workspace| workspace.terminal_contexts().into_iter().cloned())
             .collect();
         let mut members = Vec::new();
         for context in contexts {

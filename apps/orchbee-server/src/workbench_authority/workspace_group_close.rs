@@ -4,7 +4,7 @@ use orchbee_workbench_protocol::{
     MAXIMUM_WORKSPACE_GROUP_CLOSE_ATTEMPTS, MAXIMUM_WORKSPACE_GROUP_CLOSE_MEMBERS, ProtocolVersion,
     WorkbenchProjectId, WorkbenchRequestId, WorkbenchTerminalContextId,
     WorkbenchWorkspaceGroupCloseRequest, WorkbenchWorkspaceGroupCloseResult, WorkbenchWorkspaceId,
-    WorkerId, WorkspaceGroupCloseAction as Action, WorkspaceGroupCloseMember,
+    WorkerId, Workspace, WorkspaceGroupCloseAction as Action, WorkspaceGroupCloseMember,
     WorkspaceGroupCloseOutcome as Outcome, WorkspaceGroupCloseStatus as Status,
     WorkspaceGroupCloseUnavailable as Unavailable,
 };
@@ -308,17 +308,23 @@ impl WorkbenchAuthority {
             })
             && self.workspace_directory_target(workspace_id) == member.directory
     }
-    /// The Terminal Context of every member of a pending group, its members not yet reached
-    /// included. A group that stops gives back the members it did not close.
+    /// The Terminal Context of every Area of Tabs of every member of a pending group, its members
+    /// not yet reached included. A group that stops gives back the members it did not close.
     pub(super) fn workspace_group_removing_contexts(
         &self,
     ) -> impl Iterator<Item = &WorkbenchTerminalContextId> {
+        let navigation = &self.snapshot().navigation;
         self.workspace_groups
             .records
             .values()
             .filter(|record| matches!(record.status, Status::Pending {}))
             .flat_map(|record| &record.plan.members)
-            .map(|member| &member.context_id)
+            .flat_map(move |member| {
+                navigation
+                    .workspace(&member.member.workspace_id)
+                    .filter(|workspace| workspace.terminal_context_id == member.context_id)
+                    .map_or_else(|| vec![&member.context_id], Workspace::terminal_contexts)
+            })
     }
     pub(super) fn workspace_group_close_active(&self) -> bool {
         self.workspace_groups
