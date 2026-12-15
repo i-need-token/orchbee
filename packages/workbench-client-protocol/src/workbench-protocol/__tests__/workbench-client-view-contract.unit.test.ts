@@ -33,6 +33,7 @@ describe('ephemeral Client view and acknowledged control', () => {
 				'workbench-client-view-conformance-v1.json',
 				'workbench-client-view-terminal-focus-conformance-v1.json',
 				'workbench-client-view-client-kind-conformance-v1.json',
+				'workbench-client-view-content-focus-conformance-v1.json',
 			].map(async (name) =>
 				corpusSchema.parse(
 					JSON.parse(

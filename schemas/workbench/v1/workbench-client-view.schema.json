@@ -26,6 +26,9 @@
 		"panelId": {
 			"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
 		},
+		"contentId": {
+			"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+		},
 		"revision": {
 			"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
 		},
@@ -499,6 +502,28 @@
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId", "presentationId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content-focus"
+						},
+						"terminalContextId": {
+							"$ref": "#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "#/$defs/panelId"
+						},
+						"contentId": {
+							"$ref": "#/$defs/contentId"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "contentId"],
 					"additionalProperties": false
 				},
 				{

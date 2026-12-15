@@ -626,6 +626,14 @@ TypeScript and JSON Schema witnesses read beside the shared one, so the sealed c
 bytes. Only a Client whose `client-server` offer lists `terminal-focus` decodes it; the Server
 settles one for any other Client as `rejected: unsupported` at Submit, before delivery.
 
+`content-focus` names one Panel content by exact context, Tab, Panel and `contentId`, which for a
+terminal content is its primary Presentation's ID, on ordinary frames 25/26. The Client shows the
+Panel, shows that content in it and moves the keyboard to it where it can; Applied requires a Ready
+view of that Panel, and a Panel without that content answers `target-unavailable`. Its cases live in
+[a corpus of their own](v1/workbench-client-view-content-focus-conformance-v1.json), which the same
+witnesses read. Only a Client whose `client-server` offer lists `workbench-areas` decodes it; the
+Server settles one for any other Client as `rejected: unsupported` at Submit, before delivery.
+
 Synchronize and every Client record accept an optional non-null `clientKind`, `desktop` or `tui`,
 the kind of Client that publishes the view; an explicit null or another value is invalid. With the
 negotiated `client-kind` capability a Client names it and the Server keeps it in that Client's

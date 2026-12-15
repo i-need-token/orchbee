@@ -195,7 +195,11 @@ fn closing_during_the_one_workbench_snapshot_read_wakes_and_joins_without_delive
         "../../../../../../../../schemas/workbench/v1/workbench-client-view-terminal-focus-conformance-v1.json"
     ))
     .unwrap();
-    for intent in ["layout", "panel", "terminal-focus"] {
+    let content_focus: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../../../../schemas/workbench/v1/workbench-client-view-content-focus-conformance-v1.json"
+    ))
+    .unwrap();
+    for intent in ["layout", "panel", "terminal-focus", "content-focus"] {
         let mut reply = document("synchronized");
         match intent {
             "layout" => {
@@ -208,6 +212,15 @@ fn closing_during_the_one_workbench_snapshot_read_wakes_and_joins_without_delive
                     .unwrap()
                     .iter()
                     .find(|case| case["name"] == "submit-terminal-focus-child")
+                    .unwrap()["document"]["action"]["command"]["intent"]
+                    .clone();
+            }
+            "content-focus" => {
+                reply["outcome"]["control"]["intent"] = content_focus["valid"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|case| case["name"] == "submit-content-focus")
                     .unwrap()["document"]["action"]["command"]["intent"]
                     .clone();
             }

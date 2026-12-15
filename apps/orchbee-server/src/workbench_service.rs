@@ -1503,7 +1503,7 @@ impl WorkbenchClientConnection<'_> {
                 } else if let Ok(mut registry) = self.service.client_views.lock() {
                     let outcome = registry.execute(
                         self.generation,
-                        self.named.terminal_focus,
+                        self.named.control_decoding(),
                         request.action,
                         std::time::Instant::now(),
                     );
@@ -1519,7 +1519,7 @@ impl WorkbenchClientConnection<'_> {
             } else if let Ok(mut registry) = self.service.client_views.lock() {
                 registry.execute(
                     self.generation,
-                    self.named.terminal_focus,
+                    self.named.control_decoding(),
                     request.action,
                     std::time::Instant::now(),
                 )
@@ -1605,6 +1605,18 @@ pub(crate) struct Naming {
     pub(crate) worktrees_path: bool,
     /// `worktree-branch-removal`: what became of the branch a Worktree removal deleted.
     pub(crate) worktree_branch_removal: bool,
+    /// `workbench-areas`: Areas of Tabs beside a Workspace's first, Panels whose contents are not
+    /// one terminal, the commands over them and the `content-focus` control.
+    pub(crate) workbench_areas: bool,
+}
+impl Naming {
+    /// The Client view controls this Client decodes.
+    pub(crate) fn control_decoding(self) -> crate::client_view_registry::ControlDecoding {
+        crate::client_view_registry::ControlDecoding {
+            terminal_focus: self.terminal_focus,
+            content_focus: self.workbench_areas,
+        }
+    }
 }
 
 /// Whether a Client decodes the Agent provider whose canonical id is `id`: one of

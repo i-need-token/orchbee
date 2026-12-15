@@ -520,7 +520,8 @@ impl WorkbenchClientUi {
             | ClientViewIntent::SetSplitRatio { .. }
             | ClientViewIntent::CommandPopupOpen { .. }
             | ClientViewIntent::PopupOpen { .. }
-            | ClientViewIntent::PopupClose { .. } => {
+            | ClientViewIntent::PopupClose { .. }
+            | ClientViewIntent::ContentFocus { .. } => {
                 return ControlStep::Failed(Reason::Unsupported);
             }
             ClientViewIntent::Context {

@@ -28,10 +28,28 @@ pub(crate) struct GraphicsInfo {
 struct PublishedView {
     record: ClientViewRecord,
     graphics: Option<orchbee_workbench_protocol::PaneGraphicsClientObservation>,
-    /// Whether the Client's handshake answer listed `terminal-focus`. One without it, such as
-    /// 0.1.0-beta.27, cannot decode that control, so the registry refuses one as unsupported
-    /// instead of delivering it.
-    terminal_focus: bool,
+    /// The controls the Client decodes. The registry refuses any other as unsupported instead of
+    /// delivering it.
+    decoding: ControlDecoding,
+}
+
+/// The Client view controls that only a Client whose handshake answer lists their capability
+/// decodes.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ControlDecoding {
+    /// `terminal-focus`, which one such as 0.1.0-beta.27 cannot decode.
+    pub(crate) terminal_focus: bool,
+    /// `content-focus`, under `workbench-areas`.
+    pub(crate) content_focus: bool,
+}
+impl ControlDecoding {
+    fn decodes(self, intent: &ClientViewIntent) -> bool {
+        match intent {
+            ClientViewIntent::TerminalFocus { .. } => self.terminal_focus,
+            ClientViewIntent::ContentFocus { .. } => self.content_focus,
+            _ => true,
+        }
+    }
 }
 impl PublishedView {
     fn observe(&self, _now: Instant) -> ClientViewRecord {
@@ -242,13 +260,12 @@ impl ClientViewRegistry {
             emit(Kind::LayoutUpdated);
         }
     }
-    /// Runs `action` for connection `generation`, whose Client decodes a `terminal-focus` control
-    /// when `terminal_focus` says its handshake answer listed it; only a view it synchronizes reads
-    /// that.
+    /// Runs `action` for connection `generation`, whose Client decodes the controls `decoding`
+    /// names; only a view it synchronizes reads that.
     pub(crate) fn execute(
         &mut self,
         generation: NonZeroU64,
-        terminal_focus: bool,
+        decoding: ControlDecoding,
         action: ClientViewAction,
         now: Instant,
     ) -> ClientViewOutcome {
@@ -269,7 +286,7 @@ impl ClientViewRegistry {
                     heartbeat,
                     view_revision,
                     view: *view,
-                    terminal_focus,
+                    decoding,
                     client_kind,
                 };
                 self.synchronize(client_id, view, completion, now)
@@ -368,10 +385,10 @@ impl ClientViewRegistry {
                 ClientViewOutcome::Conflict {}
             };
         }
-        let Some((client, terminal_focus)) = self
+        let Some((client, decoding)) = self
             .clients
             .get(&command.client_id)
-            .map(|client| (client.observe(now), client.terminal_focus))
+            .map(|client| (client.observe(now), client.decoding))
         else {
             return unavailable(ClientViewUnavailable::ClientUnavailable);
         };
@@ -399,9 +416,7 @@ impl ClientViewRegistry {
         {
             return unavailable(ClientViewUnavailable::ReceiptCapacity);
         }
-        let reason = if matches!(command.intent, ClientViewIntent::TerminalFocus { .. })
-            && !terminal_focus
-        {
+        let reason = if !decoding.decodes(&command.intent) {
             Some(ClientViewControlReason::Unsupported)
         } else if client.availability != ClientViewAvailability::Current
             || client.view_revision != command.expected_view_revision
@@ -449,7 +464,7 @@ impl ClientViewRegistry {
             heartbeat,
             view_revision,
             view,
-            terminal_focus,
+            decoding,
             client_kind,
         } = synchronized;
         if view.validate().is_err() {
@@ -598,7 +613,7 @@ impl ClientViewRegistry {
                 .get(&client_id)
                 .filter(|previous| previous.record.heartbeat == heartbeat)
                 .and_then(|previous| previous.graphics.clone()),
-            terminal_focus,
+            decoding,
         };
         let client = published.observe(now);
         let previous = self
@@ -650,7 +665,7 @@ struct Synchronized {
     heartbeat: ClientViewSequence,
     view_revision: ClientViewSequence,
     view: ClientViewObservation,
-    terminal_focus: bool,
+    decoding: ControlDecoding,
     client_kind: Option<orchbee_workbench_protocol::ClientKind>,
 }
 

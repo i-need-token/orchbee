@@ -2,6 +2,11 @@
 use super::*;
 use std::collections::BTreeSet;
 
+const DECODES_EVERY_CONTROL: ControlDecoding = ControlDecoding {
+    terminal_focus: true,
+    content_focus: true,
+};
+
 fn replay(tape: &[u8]) -> Result<(), String> {
     let start = Instant::now();
     let mut now = start;
@@ -9,7 +14,7 @@ fn replay(tape: &[u8]) -> Result<(), String> {
     let mut live = [true; 2];
     let mut samples = [sample(), sample()];
     for generation in 1..=2 {
-        registry.execute(owner(generation), true, sample(), now);
+        registry.execute(owner(generation), DECODES_EVERY_CONTROL, sample(), now);
     }
     let mut delivered = BTreeSet::new();
     for (index, encoded) in tape.iter().copied().enumerate() {
@@ -73,7 +78,7 @@ fn replay(tape: &[u8]) -> Result<(), String> {
             _ => None,
         };
         if let Some(action) = action {
-            let outcome = registry.execute(owner(target), true, action, now);
+            let outcome = registry.execute(owner(target), DECODES_EVERY_CONTROL, action, now);
             if let ClientViewOutcome::Synchronized {
                 client,
                 control: Some(command),
