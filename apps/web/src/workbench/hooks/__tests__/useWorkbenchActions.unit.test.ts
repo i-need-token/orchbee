@@ -24,6 +24,8 @@ import {
 import { inertWorkbenchAuthority } from '../../../__tests__/inertWorkbenchAuthority';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
+import { WorkbenchContentMoveMenu } from '../../model/WorkbenchContentMoveMenu';
+import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import { WORKBENCH_SEARCH_FILTERS } from '../../types/workbench-search';
 import type {
@@ -97,10 +99,14 @@ function WorkbenchActionsHarness({
 		projectWorkspaceRuntime.getSnapshot,
 		projectWorkspaceRuntime.getSnapshot,
 	);
+	const [contentMoveMenu] = React.useState(() => new WorkbenchContentMoveMenu());
+	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
 	const actions = useWorkbenchActions({
 		agentStartElsewhere: startsHere,
 		authority,
 		configuredCommandCatalog: [],
+		contentMoveMenu,
+		floatingAreaModes,
 		configuredCommandKeys: NO_CONFIGURED_COMMAND_KEYS,
 		focusRouting,
 		formatCloseWarning: closeWarningTestText,
@@ -323,9 +329,16 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.closeTabConfirmed &&
 						// Only a floating window's close names the Tabs this closes.
 						actionId !== WORKBENCH_ACTION_IDS.closeTabSet &&
-						// Only an authority that serves the Area commands closes one content of a Panel.
+						// Only an authority that serves the Area commands closes or moves one content of a
+						// Panel, adds a terminal content, floats a Panel, or docks or merges a floating window.
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTarget &&
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTargetConfirmed &&
+						actionId !== WORKBENCH_ACTION_IDS.moveContent &&
+						actionId !== WORKBENCH_ACTION_IDS.moveActiveContent &&
+						actionId !== WORKBENCH_ACTION_IDS.createContentTerminal &&
+						actionId !== WORKBENCH_ACTION_IDS.floatPanel &&
+						actionId !== WORKBENCH_ACTION_IDS.dockFloatingArea &&
+						actionId !== WORKBENCH_ACTION_IDS.mergeFloatingArea &&
 						// Only an authority whose Server answers Agent confirmations offers this.
 						actionId !== WORKBENCH_ACTION_IDS.chooseAgentConfirmation &&
 						// Only an authority that reads the Session's Agent catalog starts an Agent.

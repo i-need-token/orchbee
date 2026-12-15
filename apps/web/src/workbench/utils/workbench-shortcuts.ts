@@ -55,6 +55,7 @@ interface WorkbenchShortcutDefinition {
 		| typeof WORKBENCH_ACTION_IDS.resizeActivePanelUp
 		| typeof WORKBENCH_ACTION_IDS.selectNextChildTerminal
 		| typeof WORKBENCH_ACTION_IDS.selectNextContent
+		| typeof WORKBENCH_ACTION_IDS.moveActiveContent
 		| typeof WORKBENCH_ACTION_IDS.selectNextTab
 		| typeof WORKBENCH_ACTION_IDS.selectPreviousChildTerminal
 		| typeof WORKBENCH_ACTION_IDS.selectPreviousContent
@@ -418,6 +419,15 @@ export const WORKBENCH_SHORTCUTS = {
 		input: undefined,
 		shortcutId: WORKBENCH_ACTION_IDS.selectNextContent,
 	},
+	moveActiveContent: {
+		defaults: {
+			apple: chord('KeyM', ['mod', 'shift']),
+			standard: chord('KeyM', ['mod', 'shift']),
+		},
+		id: WORKBENCH_ACTION_IDS.moveActiveContent,
+		input: undefined,
+		shortcutId: WORKBENCH_ACTION_IDS.moveActiveContent,
+	},
 	selectNextTab: {
 		defaults: {
 			apple: chord('BracketRight', ['mod', 'shift']),
@@ -710,6 +720,7 @@ const WORKBENCH_SHORTCUT_ACTIONS = Object.freeze([
 	'resizeActivePanelUp',
 	'selectNextChildTerminal',
 	'selectNextContent',
+	'moveActiveContent',
 	'selectNextTab',
 	'selectPreviousChildTerminal',
 	'selectPreviousContent',
@@ -862,6 +873,8 @@ export function formatWorkbenchActionShortcut(
 			return formatWorkbenchShortcut('selectPreviousChildTerminal', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectNextContent:
 			return formatWorkbenchShortcut('selectNextContent', platform, bindings);
+		case WORKBENCH_ACTION_IDS.moveActiveContent:
+			return formatWorkbenchShortcut('moveActiveContent', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectPreviousContent:
 			return formatWorkbenchShortcut('selectPreviousContent', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectNextTab:
@@ -1023,6 +1036,8 @@ function defaultBindingsFor(platform: WorkbenchShortcutPlatform): WorkbenchShort
 			WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectNextContent.shortcutId]:
 			WORKBENCH_SHORTCUTS.selectNextContent.defaults[platform],
+		[WORKBENCH_SHORTCUTS.moveActiveContent.shortcutId]:
+			WORKBENCH_SHORTCUTS.moveActiveContent.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectPreviousContent.shortcutId]:
 			WORKBENCH_SHORTCUTS.selectPreviousContent.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectNextTab.shortcutId]:

@@ -25,11 +25,18 @@ import {
 	type PanelLeaf,
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
+import type {
+	WorkbenchActionMenuChoice,
+	WorkbenchActionMenuEntry,
+} from '../../../../../../../../types/workbench-action-menu';
 import { usePanelRowWidth } from '../../hooks/usePanelRowWidth';
+import { ContentMoveMenu } from '../content-move-menu/ContentMoveMenu';
 import { layoutPanelContentTabs } from './utils/layoutPanelContentTabs';
 import styles from './WorkbenchPanelContentTabs.module.css';
 
 interface WorkbenchPanelContentTabsProps {
+	/** The content whose keyboard Move to menu opens below its tab, if any. */
+	readonly moveMenuContentId: string | null;
 	readonly panel: PanelLeaf;
 	readonly view: WorkbenchPanelWorkspaceView;
 }
@@ -60,6 +67,7 @@ function markedTitle(tab: ContentTab): string {
  * them out. The row has no +: new contents come from the Area's + menu, Search and the Panel menu.
  */
 export function WorkbenchPanelContentTabs({
+	moveMenuContentId,
 	panel,
 	view,
 }: WorkbenchPanelContentTabsProps): React.ReactNode {
@@ -100,6 +108,46 @@ export function WorkbenchPanelContentTabs({
 		const status = agentStatus(tab);
 		return status === undefined ? markedTitle(tab) : `${markedTitle(tab)}, ${status.status}`;
 	};
+	/**
+	 * A tab's right-click menu: Move to first, then a terminal's Sidebar row menu, or a file's Close,
+	 * which ends the menu as each Close does.
+	 */
+	const contentMenuEntries = (
+		tab: ContentTab,
+	): readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] => {
+		const moveGroups = view.contentMoveGroups?.(panel.id, tab.id, 'context-menu');
+		const head: readonly WorkbenchActionMenuEntry[] =
+			moveGroups === undefined
+				? []
+				: [
+						{
+							groups: moveGroups,
+							icon: 'arrow-swap',
+							id: 'move-content',
+							kind: 'submenu',
+							label: view.messages.contentMove,
+						},
+					];
+		const close: readonly WorkbenchActionMenuEntry[] = view.canCloseContent
+			? [
+					{
+						destructive: true,
+						icon: 'close',
+						id: 'close-content',
+						kind: 'command',
+						label: view.messages.closeContent(tab.title),
+						onSelect: () => view.closeContent(panel.id, tab.id),
+					},
+				]
+			: [];
+		const rest: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] =
+			tab.content.kind === 'terminal'
+				? view.terminalMenuEntries(panel.id, tab.content.primaryPresentation.presentationId)
+				: close;
+		return head.length === 0 || rest.length === 0
+			? [...head, ...rest]
+			: [...head, { id: 'move-content-separator', kind: 'separator' }, ...rest];
+	};
 	// The keyboard goes to the content shown after a click, as a bottom bar item's click does.
 	const showAndFocus = (tab: ContentTab) => {
 		view.showContent(panel.id, tab.id, 'button');
@@ -108,10 +156,7 @@ export function WorkbenchPanelContentTabs({
 
 	const item = (tab: ContentTab) => {
 		const selected = tab.id === panel.shownContentId;
-		const menuEntries =
-			tab.content.kind === 'terminal'
-				? view.terminalMenuEntries(panel.id, tab.content.primaryPresentation.presentationId)
-				: [];
+		const menuEntries = contentMenuEntries(tab);
 		const button = (
 			<button
 				aria-label={describe(tab)}
@@ -171,6 +216,9 @@ export function WorkbenchPanelContentTabs({
 					{trigger}
 					<TooltipContent side='bottom'>{markedTitle(tab)}</TooltipContent>
 				</Tooltip>
+				{tab.id === moveMenuContentId ? (
+					<ContentMoveMenu at='tab' contentId={tab.id} panelId={panel.id} view={view} />
+				) : null}
 				{closable ? (
 					<Tooltip>
 						<TooltipTrigger

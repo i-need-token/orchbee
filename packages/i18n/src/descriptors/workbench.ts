@@ -2637,6 +2637,159 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Accessible name of the button that lists all of a Panel's contents; {count} is how many tabs did not fit.",
 	},
+	contentMoveNotApplied: {
+		id: 'workbench.contents.move.notApplied',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.notApplied'],
+		description:
+			'Notice after moving one content of a Panel, a terminal or a file, was refused or failed.',
+	},
+	floatingWindowMergeNotApplied: {
+		id: 'workbench.areas.merge.notApplied',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.merge.notApplied'],
+		description:
+			"Notice after merging a floating window's Tabs into an Area was refused or failed.",
+	},
+	areasStale: {
+		id: 'workbench.areas.stale',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.stale'],
+		description:
+			'Notice after a move of a content, a Panel or a floating window was refused because the layout changed elsewhere first.',
+	},
+	contentMoveMenu: {
+		id: 'workbench.contents.move.menu',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.menu'],
+		description:
+			"Label of the submenu in a content tab's menu that lists where the content can move; the rows below name each destination.",
+	},
+	contentMoveAction: {
+		id: 'workbench.contents.move.action',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.action'],
+		description:
+			'Action that opens the menu of destinations for the content the focused Panel shows, from Search or its shortcut.',
+	},
+	contentMoveNewTab: {
+		id: 'workbench.contents.move.newTab',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.newTab'],
+		description: 'Row of the Move to menu that moves the content into a new Tab of its Area.',
+	},
+	contentMoveFloat: {
+		id: 'workbench.contents.move.float',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.float'],
+		description:
+			'Row of the Move to menu that moves the content into a new floating window of its Workspace.',
+	},
+	contentMoveSplitRight: {
+		id: 'workbench.contents.move.splitRight',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.splitRight'],
+		description:
+			'Row of the Move to menu that moves the content into a new Panel right of its own.',
+	},
+	contentMoveSplitBelow: {
+		id: 'workbench.contents.move.splitBelow',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.splitBelow'],
+		description: 'Row of the Move to menu that moves the content into a new Panel below its own.',
+	},
+	contentMoveJoinPanel: {
+		id: 'workbench.contents.move.joinPanel',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.joinPanel'],
+		description:
+			'Heading of the Move to rows that each name another Panel of the same Tab, which the content joins.',
+	},
+	contentMoveIntoTab: {
+		id: 'workbench.contents.move.intoTab',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.intoTab'],
+		description:
+			"Heading of the Move to rows that each name another Tab of the same Area, whose rightmost Panel the content's new Panel stands beside.",
+	},
+	contentMoveArea: {
+		id: 'workbench.contents.move.area',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.area'],
+		description:
+			'Heading of the Move to rows that each name another Area of Tabs by the Tab it shows; the content becomes a new Tab there.',
+	},
+	contentMoveAloneInTab: {
+		id: 'workbench.contents.move.aloneInTab',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.aloneInTab'],
+		description: 'Why the New Tab row is unavailable: the content is the only content of its Tab.',
+	},
+	contentMoveAloneInWindow: {
+		id: 'workbench.contents.move.aloneInWindow',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.aloneInWindow'],
+		description:
+			'Why the New floating window row is unavailable: the content is the only content of a floating window.',
+	},
+	contentMoveOnlyContent: {
+		id: 'workbench.contents.move.onlyContent',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.onlyContent'],
+		description: 'Why a split row is unavailable: the content is the only content of its Panel.',
+	},
+	contentMoveNoOtherPanel: {
+		id: 'workbench.contents.move.noOtherPanel',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.noOtherPanel'],
+		description: 'Unavailable row under Join Panel when the Tab has no other Panel.',
+	},
+	contentMoveNoOtherTab: {
+		id: 'workbench.contents.move.noOtherTab',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.noOtherTab'],
+		description: 'Unavailable row under Into Tab when the Area has no other Tab.',
+	},
+	contentMoveMaximized: {
+		id: 'workbench.contents.move.maximized',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.maximized'],
+		description: 'Why the split rows are unavailable while the Panel is maximized.',
+	},
+	contentMoveLayout: {
+		id: 'workbench.contents.move.layout',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.layout'],
+		description:
+			"Row under New Tab in Area naming the layout's Area of Tabs while it holds no Tab, so the row has no Tab name to show.",
+	},
+	panelFloat: {
+		id: 'workbench.panels.actions.float',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.float'],
+		description:
+			'Panel menu row that makes the whole Panel, with all its contents, a new floating window with one Tab.',
+	},
+	panelAlreadyFloating: {
+		id: 'workbench.panels.actions.alreadyFloating',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.alreadyFloating'],
+		description: "Why Float Panel is unavailable: the Panel is a floating window's only Panel.",
+	},
+	panelNewContentTerminal: {
+		id: 'workbench.panels.actions.newContentTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.newContentTerminal'],
+		description:
+			'Panel menu row that adds a new terminal content to the Panel, shown beside its other contents.',
+	},
+	floatingWindowMenu: {
+		id: 'workbench.floating.menu',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.menu'],
+		description:
+			"Accessible name of the button on a floating window's title bar that opens its menu.",
+	},
+	floatingWindowMerge: {
+		id: 'workbench.floating.merge',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.merge'],
+		description:
+			"Floating window menu row that appends the window's Tabs to an Area of the layout; {name} is the Tab that Area shows.",
+	},
+	floatingWindowPutBack: {
+		id: 'workbench.floating.putBack',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.putBack'],
+		description:
+			"Floating window menu row, while the layout's Area has no Tab, that makes the window's Tabs its Tabs.",
+	},
+	floatingWindowDock: {
+		id: 'workbench.floating.dock',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock'],
+		description:
+			"Floating window menu row, for a window of one Tab and one Panel, that puts that Panel right of the current Tab's Panels.",
+	},
+	floatingWindowNewTerminal: {
+		id: 'workbench.floating.newTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.newTerminal'],
+		description: 'Floating window menu row that adds a new Tab with a terminal to the window.',
+	},
 	workspaceSubAgentsFold: {
 		id: 'workbench.workspaces.agents.actions.foldSubAgents',
 		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.agents.actions.foldSubAgents'],

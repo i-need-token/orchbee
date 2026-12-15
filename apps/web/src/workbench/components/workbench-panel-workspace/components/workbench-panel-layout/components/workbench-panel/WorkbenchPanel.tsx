@@ -9,6 +9,7 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-worksp
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
 import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/resolveWorkbenchFocusTarget';
+import { ContentMoveMenu } from './components/content-move-menu/ContentMoveMenu';
 import { WorkbenchChildTerminalDrawer } from './components/workbench-child-terminal-drawer/WorkbenchChildTerminalDrawer';
 import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
 import { WorkbenchPanelContentTabs } from './components/workbench-panel-content-tabs/WorkbenchPanelContentTabs';
@@ -59,6 +60,16 @@ export function WorkbenchPanel({
 	const visualSelectionTarget = view.panelVisualSelection?.targets.find(
 		(target) => target.panelId === panel.id,
 	);
+	// The keyboard's Move to menu of a content here opens below the shown content's tab, which the
+	// tabs always show, else at the top of the body.
+	const moveTarget = view.contentMoveTarget;
+	const movedContentId =
+		moveTarget !== null &&
+		moveTarget.panelId === panel.id &&
+		moveTarget.tabId === view.activeTab?.tabId
+			? moveTarget.contentId
+			: null;
+	const moveMenuAtTab = severalContents && movedContentId === panel.shownContentId;
 
 	const renderTerminal = (
 		terminal: TerminalPresentation,
@@ -107,7 +118,13 @@ export function WorkbenchPanel({
 			{showHeader && (
 				<WorkbenchPanelHeader
 					contentTabs={
-						severalContents ? <WorkbenchPanelContentTabs panel={panel} view={view} /> : undefined
+						severalContents ? (
+							<WorkbenchPanelContentTabs
+								moveMenuContentId={moveMenuAtTab ? movedContentId : null}
+								panel={panel}
+								view={view}
+							/>
+						) : undefined
 					}
 					machine={machine}
 					panel={panel}
@@ -115,6 +132,9 @@ export function WorkbenchPanel({
 				/>
 			)}
 			<div className={styles['body']}>
+				{movedContentId === null || moveMenuAtTab ? null : (
+					<ContentMoveMenu at='body' contentId={movedContentId} panelId={panel.id} view={view} />
+				)}
 				{shown.kind === 'file' ? (
 					<WorkbenchPanelFile content={shown} panelId={panel.id} view={view} />
 				) : null}

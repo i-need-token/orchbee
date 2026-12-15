@@ -700,6 +700,8 @@ export function Workbench({
 			closeChildTerminal={view.closeAgentPanel}
 			createPanelTerminal={view.createPanelTerminal}
 			attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
+			contentMoves={view.contentMoves}
+			floating={floating}
 			machineMarks={machineMarks}
 			machineMenu={machineMenu}
 			terminalNotifications={fileBarView?.notifications}
@@ -1159,6 +1161,7 @@ export function Workbench({
 										{view.floatingTerminalContexts.length === 0 ? null : (
 											<WorkbenchFloatingAreas
 												areas={view.floatingTerminalContexts}
+												menuEntries={view.floatingAreas.menu}
 												modes={view.floatingAreas.modes}
 												onClose={view.floatingAreas.closeArea}
 												renderBody={(context) => renderPanelWorkspace(context, true)}

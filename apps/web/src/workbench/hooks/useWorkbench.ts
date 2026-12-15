@@ -106,13 +106,18 @@ import {
 import type { WorkbenchTabTitleEditorRequest } from '../actions/registerWorkbenchTabTitleAction';
 import type { WorkbenchPanelNameEditorRequest } from '../actions/registerWorkbenchPanelNameAction';
 import {
+	collectPanelLeaves,
 	findPanel,
 	panelMainTerminal,
 	panelTerminalContents,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
 import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
+import { readWorkbenchContentMoveScene } from '../model/readWorkbenchContentMoveScene';
+import type { WorkbenchContentMoves } from '../components/workbench-panel-workspace/types/panel-workspace-view';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
 	WorkbenchTerminalContext,
@@ -265,6 +270,11 @@ interface WorkbenchFloatingAreaTabs {
 	) => ReturnType<TabStripCloseCallback>;
 	/** Closes the window with all its Tabs, asking first. */
 	readonly closeArea: (terminalContextId: string) => void;
+	/**
+	 * The window's own rows of its menu: its merge into the Area of Tabs in the layout, its dock where
+	 * it holds one Panel, and New terminal.
+	 */
+	readonly menu: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/** How each floating window shows in this window. */
 	readonly modes: WorkbenchFloatingAreaModes;
 	readonly rename: (terminalContextId: string, tabId: string) => void;
@@ -369,6 +379,8 @@ export interface WorkbenchView {
 	readonly onTabsChange: TabStripChangeCallback;
 	/** What the Tab row of a floating Area of Tabs, its window's title bar, does, by the Area. */
 	readonly floatingAreas: WorkbenchFloatingAreaTabs;
+	/** The keyboard's Move to menu, and where a content of an Area can move. */
+	readonly contentMoves: WorkbenchContentMoves;
 	/** The active Workspace's floating Areas of Tabs, oldest first. */
 	readonly floatingTerminalContexts: readonly WorkbenchTerminalContext[];
 	readonly getTabCreationAvailability: (intent: TabStripTabCreationIntent) => ActionAvailability;
@@ -1006,12 +1018,97 @@ export function useWorkbench({
 		area.tabModel.selectTab(input.tabId);
 		return { kind: 'completed' };
 	});
+	// Merge names the Area in the layout by the Tab it shows, or puts the window back while it has none.
+	const floatingAreaMenu = useMemoizedFn(
+		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
+			const workspace = projectWorkspaceRuntime
+				.getSnapshot()
+				.workspaces.find(
+					(each) => each.floatingTerminalContextIds?.includes(terminalContextId) === true,
+				);
+			if (workspace === undefined) return [];
+			const docked = projectWorkspaceRuntime
+				.getTerminalContext(workspace.terminalContextId)
+				?.tabModel.getSnapshot();
+			const dockedTab =
+				docked?.tabs.find((tab) => tab.id === docked.activeTabId) ?? docked?.tabs[0];
+			const [tab, ...otherTabs] =
+				projectWorkspaceRuntime
+					.getTerminalContext(terminalContextId)
+					?.panelWorkspaceStore.getSnapshot().tabs ?? [];
+			const onePanel =
+				tab !== undefined && otherTabs.length === 0 && collectPanelLeaves(tab.root).length === 1;
+			const areaRows: readonly WorkbenchActionMenuEntry[] =
+				authorityNotice.authority.changeAreas === undefined
+					? []
+					: [
+							{
+								icon: 'layout',
+								id: 'merge-floating-window',
+								kind: 'command',
+								label:
+									dockedTab === undefined
+										? intl.formatMessage(workbenchMessages.floatingWindowPutBack)
+										: intl.formatMessage(workbenchMessages.floatingWindowMerge, {
+												name: dockedTab.title,
+											}),
+								onSelect: () =>
+									actions.invoke(
+										WORKBENCH_ACTION_IDS.mergeFloatingArea,
+										{ terminalContextId },
+										'menu',
+									),
+							},
+							...(onePanel && dockedTab !== undefined
+								? [
+										{
+											icon: 'panels',
+											id: 'dock-floating-window',
+											kind: 'command',
+											label: intl.formatMessage(workbenchMessages.floatingWindowDock),
+											onSelect: () =>
+												actions.invoke(
+													WORKBENCH_ACTION_IDS.dockFloatingArea,
+													{ terminalContextId },
+													'menu',
+												),
+										} as const,
+									]
+								: []),
+						];
+			return [
+				...areaRows,
+				{
+					icon: 'add',
+					id: 'new-floating-terminal',
+					kind: 'command',
+					label: intl.formatMessage(workbenchMessages.floatingWindowNewTerminal),
+					onSelect: () =>
+						actions.invoke(
+							WORKBENCH_ACTION_IDS.createTerminal,
+							{ groupId: null, terminalContextId },
+							'menu',
+						),
+				},
+			];
+		},
+	);
 	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
+	const [contentMoveMenu] = React.useState(() => new WorkbenchContentMoveMenu());
+	const contentMoves = React.useMemo<WorkbenchContentMoves>(
+		() => ({
+			menu: contentMoveMenu,
+			scene: (terminalContextId) =>
+				readWorkbenchContentMoveScene(projectWorkspaceRuntime, terminalContextId),
+		}),
+		[contentMoveMenu, projectWorkspaceRuntime],
+	);
 	const floatingAreas = React.useMemo<WorkbenchFloatingAreaTabs>(
 		() => ({
 			change: changeFloatingTabs,
 			close: closeFloatingTabs,
 			closeArea: closeFloatingArea,
+			menu: floatingAreaMenu,
 			modes: floatingAreaModes,
 			rename: renameFloatingTab,
 			select: selectFloatingTab,
@@ -1020,6 +1117,7 @@ export function useWorkbench({
 			changeFloatingTabs,
 			closeFloatingArea,
 			closeFloatingTabs,
+			floatingAreaMenu,
 			floatingAreaModes,
 			renameFloatingTab,
 			selectFloatingTab,
@@ -1066,6 +1164,8 @@ export function useWorkbench({
 		agentObservationSource,
 		agentStartElsewhere,
 		authority: authorityNotice.authority,
+		contentMoveMenu,
+		floatingAreaModes,
 		configuredCommandCatalog,
 		configuredCommandKeys,
 		focusRouting: focusRouter,
@@ -1550,14 +1650,15 @@ export function useWorkbench({
 				);
 				return;
 			case 'terminal':
-				// A Panel's main terminal goes by its Panel.
+				// Each terminal goes by its own Presentation, which tells the main terminals of a Panel's
+				// several terminal contents apart; the Panel's only main terminal is found by it as well.
 				actions.invoke(
 					WORKBENCH_ACTION_IDS.setTerminalMachine,
 					{
 						machine,
 						machineName: name,
 						panelId: level.panelId,
-						...(level.main ? {} : { presentationId: level.presentationId }),
+						presentationId: level.presentationId,
 						tabId: level.tabId,
 						terminalContextId: level.terminalContextId,
 					},
@@ -1779,6 +1880,7 @@ export function useWorkbench({
 		createPanelTerminal,
 		onTabsChange: changeSharedTabs,
 		floatingAreas,
+		contentMoves,
 		floatingTerminalContexts,
 		getTabCreationAvailability,
 		onLayoutChanged: (_layout, meta) => {

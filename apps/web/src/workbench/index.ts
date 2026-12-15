@@ -100,6 +100,8 @@ export type {
 	WorkbenchAuthorityPanelTerminalReceipt,
 	WorkbenchAuthoritySplitRatioChange,
 	WorkbenchFileContentOpened,
+	WorkbenchAreaChange,
+	WorkbenchAreaChangeReceipt,
 	WorkbenchAuthorityTabCreation,
 	WorkbenchAuthorityTabDuplication,
 	WorkbenchAuthorityTabDuplicationReport,

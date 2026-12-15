@@ -1,6 +1,13 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
-import { Button, ProductIcon } from '@orchbee/ui/components';
+import {
+	Button,
+	ContextMenu,
+	ContextMenuTrigger,
+	DropdownMenu,
+	DropdownMenuTrigger,
+	ProductIcon,
+} from '@orchbee/ui/components';
 import * as React from 'react';
 
 import {
@@ -10,6 +17,9 @@ import {
 	type WorkbenchLayoutStorage,
 } from '../../../workbench-layout-storage';
 import type { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
+import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
+import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import type { WorkbenchTerminalContext } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import { FloatingAreaPip } from './components/floating-area-pip/FloatingAreaPip';
 import {
@@ -23,6 +33,8 @@ import styles from './WorkbenchFloatingAreas.module.css';
 interface WorkbenchFloatingAreasProps {
 	/** The shown Workspace's floating Areas of Tabs, oldest first. */
 	readonly areas: readonly WorkbenchTerminalContext[];
+	/** A window's own rows of its menu, between how it shows and its Close. */
+	readonly menuEntries: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/** How each window shows in this window. */
 	readonly modes: WorkbenchFloatingAreaModes;
 	/** Closes a window with all its Tabs. */
@@ -68,14 +80,15 @@ function onTitleBar(target: EventTarget): boolean {
 
 /**
  * The shown Workspace's floating Areas of Tabs, as windows over the terminal area. Each window's
- * title bar is its own Tab row with picture in picture, expand and close; a press raises it, a drag
- * of its title bar's empty space moves it, its sides and corners resize it and a double click there
- * expands or restores it. Places and stacking are this device's; how each window shows lasts while
+ * title bar is its own Tab row with the window's menu, picture in picture, expand and close; a press
+ * raises it, a drag of its title bar's empty space moves it, a right-click there opens the window's
+ * menu, its sides and corners resize it and a double click there expands or restores it. Places and stacking are this device's; how each window shows lasts while
  * this window runs, so a window another window created, or that a later run finds, starts as picture
  * in picture: a card in the corner that names what the window shows and restores it on a click.
  */
 export function WorkbenchFloatingAreas({
 	areas,
+	menuEntries,
 	modes,
 	onClose,
 	renderBody,
@@ -88,6 +101,10 @@ export function WorkbenchFloatingAreas({
 		modes.getSnapshot,
 		modes.getSnapshot,
 	);
+	// A window keeps the mode it first appeared with.
+	React.useLayoutEffect(() => {
+		modes.adopt(areas.map((area) => area.terminalContextId));
+	});
 	const [places, setPlaces] = React.useState(() => readWorkbenchFloatingAreas(storage));
 	const [drag, setDrag] = React.useState<FloatingAreaDrag | null>(null);
 	const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
@@ -152,11 +169,47 @@ export function WorkbenchFloatingAreas({
 		const at = places.findIndex((place) => place.id === id);
 		return at < 0 ? places.length + 1 + index : at + 1;
 	};
+	// A window's menu: how it shows, its own rows, then its Close.
+	const windowMenu = (id: string, expanded: boolean): readonly WorkbenchActionMenuEntry[] => {
+		const own = menuEntries(id);
+		return [
+			{
+				icon: 'picture-in-picture',
+				id: 'pip',
+				kind: 'command',
+				label: intl.formatMessage(workbenchMessages.floatingWindowPip),
+				onSelect: () => modes.set(id, 'pip'),
+			},
+			{
+				icon: expanded ? 'screen-normal' : 'screen-full',
+				id: 'expand',
+				kind: 'command',
+				label: intl.formatMessage(
+					expanded
+						? workbenchMessages.floatingWindowRestore
+						: workbenchMessages.floatingWindowExpand,
+				),
+				onSelect: () => modes.set(id, expanded ? 'window' : 'expanded'),
+			},
+			...(own.length === 0
+				? []
+				: [{ id: 'floating-window-rows', kind: 'separator' } as const, ...own]),
+			{ id: 'floating-window-close', kind: 'separator' },
+			{
+				destructive: true,
+				icon: 'close',
+				id: 'close',
+				kind: 'command',
+				label: intl.formatMessage(workbenchMessages.floatingWindowClose),
+				onSelect: () => onClose(id),
+			},
+		];
+	};
 	const windows: React.ReactNode[] = [];
 	const cards: React.ReactNode[] = [];
 	for (const [index, context] of areas.entries()) {
 		const id = context.terminalContextId;
-		const mode = shownModes.get(id) ?? 'pip';
+		const mode = shownModes.get(id) ?? modes.modeOf(id);
 		if (mode === 'pip') {
 			cards.push(
 				<FloatingAreaPip
@@ -189,50 +242,75 @@ export function WorkbenchFloatingAreas({
 				onPointerDownCapture={() => raise(id, index)}
 				style={{ ...frame, zIndex: stacking(id, index) }}
 			>
-				<header
-					className={styles['titleBar']}
-					onDoubleClick={(event) => {
-						if (onTitleBar(event.target)) modes.set(id, expanded ? 'window' : 'expanded');
-					}}
-					onLostPointerCapture={endDrag}
-					onPointerDown={(event) => {
-						if (!expanded && onTitleBar(event.target)) startDrag(event, id, index, null);
-					}}
-					onPointerMove={moveDrag}
-					onPointerUp={endDrag}
-				>
-					<div className={styles['tabRow']}>{renderTabRow(context)}</div>
-					<div className={styles['buttons']}>
-						<Button
-							aria-label={intl.formatMessage(workbenchMessages.floatingWindowPip)}
-							onClick={() => modes.set(id, 'pip')}
-							size='icon-sm'
-							variant='ghost'
-						>
-							<ProductIcon name='picture-in-picture' />
-						</Button>
-						<Button
-							aria-label={intl.formatMessage(
-								expanded
-									? workbenchMessages.floatingWindowRestore
-									: workbenchMessages.floatingWindowExpand,
-							)}
-							onClick={() => modes.set(id, expanded ? 'window' : 'expanded')}
-							size='icon-sm'
-							variant='ghost'
-						>
-							<ProductIcon name={expanded ? 'screen-normal' : 'screen-full'} />
-						</Button>
-						<Button
-							aria-label={intl.formatMessage(workbenchMessages.floatingWindowClose)}
-							onClick={() => onClose(id)}
-							size='icon-sm'
-							variant='ghost'
-						>
-							<ProductIcon name='close' />
-						</Button>
-					</div>
-				</header>
+				<ContextMenu>
+					<ContextMenuTrigger
+						className={styles['titleBar']}
+						// Only the title bar's own space opens the window's menu; a Tab and a button keep theirs.
+						onContextMenu={(event) => {
+							if (!onTitleBar(event.target)) event.preventBaseUIHandler();
+						}}
+						onDoubleClick={(event) => {
+							if (onTitleBar(event.target)) modes.set(id, expanded ? 'window' : 'expanded');
+						}}
+						onLostPointerCapture={endDrag}
+						onPointerDown={(event) => {
+							if (!expanded && onTitleBar(event.target)) startDrag(event, id, index, null);
+						}}
+						onPointerMove={moveDrag}
+						onPointerUp={endDrag}
+						render={<header />}
+					>
+						<div className={styles['tabRow']}>{renderTabRow(context)}</div>
+						<div className={styles['buttons']}>
+							<DropdownMenu>
+								<DropdownMenuTrigger
+									render={
+										<Button
+											aria-label={intl.formatMessage(workbenchMessages.floatingWindowMenu)}
+											size='icon-sm'
+											variant='ghost'
+										/>
+									}
+								>
+									<ProductIcon name='ellipsis' />
+								</DropdownMenuTrigger>
+								<WorkbenchActionDropdownMenuContent
+									align='end'
+									entries={windowMenu(id, expanded)}
+								/>
+							</DropdownMenu>
+							<Button
+								aria-label={intl.formatMessage(workbenchMessages.floatingWindowPip)}
+								onClick={() => modes.set(id, 'pip')}
+								size='icon-sm'
+								variant='ghost'
+							>
+								<ProductIcon name='picture-in-picture' />
+							</Button>
+							<Button
+								aria-label={intl.formatMessage(
+									expanded
+										? workbenchMessages.floatingWindowRestore
+										: workbenchMessages.floatingWindowExpand,
+								)}
+								onClick={() => modes.set(id, expanded ? 'window' : 'expanded')}
+								size='icon-sm'
+								variant='ghost'
+							>
+								<ProductIcon name={expanded ? 'screen-normal' : 'screen-full'} />
+							</Button>
+							<Button
+								aria-label={intl.formatMessage(workbenchMessages.floatingWindowClose)}
+								onClick={() => onClose(id)}
+								size='icon-sm'
+								variant='ghost'
+							>
+								<ProductIcon name='close' />
+							</Button>
+						</div>
+					</ContextMenuTrigger>
+					<WorkbenchActionContextMenuContent entries={windowMenu(id, expanded)} />
+				</ContextMenu>
 				<div className={styles['body']}>{renderBody(context)}</div>
 				{expanded
 					? null

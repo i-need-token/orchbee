@@ -4,7 +4,10 @@ import type { TabStripTabCreationIntent } from '@orchbee/tab-strip';
 import { findWorkbenchWorkspace } from '../../project-workspace';
 import type { WorkbenchTerminalCreateInput } from './workbench-action-ids';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
-import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type {
+	WorkbenchProjectWorkspaceRuntime,
+	WorkbenchTerminalContext,
+} from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
 	WorkbenchAuthority,
 	WorkbenchAuthorityTabCreation,
@@ -21,6 +24,11 @@ interface SharedTabCreationOptions {
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
+	/**
+	 * A floating window's Area of Tabs to add the Tab to: the window shows the Tab, while the keyboard
+	 * and the Workspace shown stay as they are.
+	 */
+	readonly terminalContextId?: string | undefined;
 	readonly workspaceId?: string | undefined;
 }
 
@@ -86,17 +94,28 @@ function withoutReceipt<Receipt>(result: ActionResult<Receipt>): ActionResult<vo
 export async function createSharedTab(
 	context: ActionExecutionContext,
 	creation: Omit<WorkbenchAuthorityTabCreation, 'terminalContextId'>,
-	{ authority, beginTerminalHandover, navigation, runtime, workspaceId }: SharedTabCreationOptions,
+	{
+		authority,
+		beginTerminalHandover,
+		navigation,
+		runtime,
+		terminalContextId: floatingTerminalContextId,
+		workspaceId,
+	}: SharedTabCreationOptions,
 ): Promise<ActionResult<void>> {
 	const state = runtime.getSnapshot();
 	const origin = state.activeLocation;
 	const workspace =
 		workspaceId === undefined ? undefined : findWorkbenchWorkspace(state, workspaceId);
 	if (workspaceId !== undefined && workspace === undefined) return ACTIVE_TAB_UNAVAILABLE;
-	const target =
-		workspace === undefined
-			? runtime.getActiveTerminalContext()
-			: runtime.getTerminalContext(workspace.terminalContextId);
+	let target: WorkbenchTerminalContext | null;
+	if (floatingTerminalContextId !== undefined) {
+		target = runtime.getTerminalContext(floatingTerminalContextId);
+	} else if (workspace === undefined) {
+		target = runtime.getActiveTerminalContext();
+	} else {
+		target = runtime.getTerminalContext(workspace.terminalContextId);
+	}
 	if (target === null) return ACTIVE_TAB_UNAVAILABLE;
 	const handover = beginTerminalHandover();
 	const created = await authority.createTab(context, {
@@ -113,6 +132,7 @@ export async function createSharedTab(
 		workbenchActiveLocationsEqual(origin, runtime.getSnapshot().activeLocation)
 	) {
 		tabModel.selectTab(tabId);
+		if (floatingTerminalContextId !== undefined) return { kind: 'completed' };
 		if (
 			workspace !== undefined &&
 			(origin.kind !== 'workspace' || origin.workspaceId !== workspace.id)
@@ -152,6 +172,16 @@ export function createSharedTerminal(
 		return directory.kind === 'ready'
 			? createSharedTab(context, { cwd: directory.cwd, placement: null, ...launch }, options)
 			: { code: directory.reason, kind: 'blocked' };
+	}
+	if (input.terminalContextId !== undefined) {
+		return createSharedTab(
+			context,
+			{ placement: null, ...launch },
+			{
+				...options,
+				terminalContextId: input.terminalContextId,
+			},
+		);
 	}
 	const tabs = options.runtime.getActiveTerminalContext()?.tabModel.getSnapshot().tabs ?? [];
 	const previous = input.index === undefined ? undefined : tabs[input.index - 1];
