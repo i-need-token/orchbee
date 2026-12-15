@@ -337,6 +337,13 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-border-strong);
 }
 
+/* A floating window's edge over a divider's widened target takes the pointer there, so the divider
+   beneath it shows no hover. */
+.root:has([data-slot='workbench-floating-areas'][data-over-divider])
+	.resizeHandle[data-separator='hover']:not(:focus-visible) {
+	background: var(--ob-sys-color-border-default);
+}
+
 /* Focused, the divider takes ← and → in 10 px steps; a double-click returns it to 250 px. */
 .resizeHandle:focus-visible {
 	outline: none;
