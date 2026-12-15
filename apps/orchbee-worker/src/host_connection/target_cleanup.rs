@@ -2,8 +2,8 @@
 //! and color state, retaining bounded tombstones for late events. It also remembers attachments
 //! detached in this Host epoch, so their late events are dropped, attachments whose Detach no
 //! request had room for, which later cleanups detach, and the Host terminals an adoption
-//! quarantined. It does not dispose the Host terminal or publish cleanup before its owner confirms
-//! the physical outcome.
+//! quarantined, with those of them the Host has since disposed of. It does not dispose the Host
+//! terminal or publish cleanup before its owner confirms the physical outcome.
 
 use std::{
     collections::{BTreeSet, VecDeque},
@@ -51,6 +51,8 @@ pub(super) struct RetiredTargets {
     pending: VecDeque<[u8; 16]>,
     /// Host terminals an adoption quarantined, bounded by the inventory the adoption read.
     quarantined: BTreeSet<HostTerminalId>,
+    /// The quarantined terminals the Host has disposed of, which it is not asked about again.
+    disposed_quarantined: BTreeSet<HostTerminalId>,
 }
 
 #[derive(Clone, Copy)]
@@ -226,6 +228,24 @@ impl HostBrokerConnection {
             .borrow_mut()
             .quarantined
             .extend(terminals);
+    }
+
+    /// The quarantined terminals the Host has not disposed of.
+    pub(crate) fn undisposed_quarantined(&self) -> Vec<HostTerminalId> {
+        let retired = self.retired_targets.borrow();
+        retired
+            .quarantined
+            .difference(&retired.disposed_quarantined)
+            .copied()
+            .collect()
+    }
+
+    /// Records that the Host disposed of `terminal`, a quarantined terminal; it stays quarantined.
+    pub(crate) fn note_quarantined_disposed(&self, terminal: HostTerminalId) {
+        let mut retired = self.retired_targets.borrow_mut();
+        if retired.quarantined.contains(&terminal) {
+            retired.disposed_quarantined.insert(terminal);
+        }
     }
 }
 

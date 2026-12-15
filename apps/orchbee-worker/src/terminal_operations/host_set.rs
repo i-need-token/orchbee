@@ -3,27 +3,35 @@
 //! the older Hosts a replacement adopted from another installation, which keep
 //! serving their terminals. It routes a request to the Host that serves what the request names, starts the
 //! Worker's own Host when a launch needs one, and, while the Worker holds its own Host, drains an
-//! older Host that runs neither a terminal nor a program, then frees its slot once it ends. It
-//! serves no request itself.
+//! older Host that runs neither a terminal nor a program, then frees its slot once it ends. An
+//! older Host whose only terminals are ones no binding names is asked to dispose of those that
+//! ended, so nothing a person can reach keeps it. It serves no request itself.
 
 use std::{cell::RefCell, error::Error, path::Path, rc::Rc, time::Instant};
 
-use orchbee_capability_node_protocol::{HostEpoch, OperationId};
+use orchbee_capability_node_protocol::{HostEpoch, HostTerminalId, OperationId};
 use orchbee_local_ipc::LocalStream as UnixStream;
 use orchbee_local_runtime::{Cohort, HostSlot};
+use orchbee_terminal_protocol::{
+    CorrelationId, LifecycleControl, PayloadEncoding, TerminalId, TerminalTarget,
+    decode_lifecycle_control, decode_transport_envelope, encode_lifecycle_control,
+};
 
 use super::{
     host_start::{HOST_START_ATTEMPTS, HostStart, start_host},
     shutdown::{ManagedHost, StopHosts},
 };
 use crate::{
-    agent_drain::AgentDrain, diagnostic_events::Site, host_connection::HostBrokerConnection,
+    agent_drain::AgentDrain,
+    diagnostic_events::Site,
+    host_connection::{HostBrokerConnection, exchange_between_requests},
     host_programs::HeldPrograms,
+    worker_identity::fresh_identity,
 };
 
 /// How often an older Host is checked for emptiness between requests.
 const DRAIN_CHECK_PERIOD: std::time::Duration = std::time::Duration::from_secs(2);
-/// How long one emptiness check or `drain` request may take.
+/// How long one emptiness check, disposal or `drain` request may take.
 const DRAIN_BOUND: std::time::Duration = std::time::Duration::from_millis(500);
 /// How long a drained Host that closed its connection may take to exit.
 const END_BOUND: std::time::Duration = std::time::Duration::from_secs(2);
@@ -549,7 +557,9 @@ impl HostSet<'_> {
 
     /// Drains each older Host that holds no terminal and runs no program, while the Worker holds its
     /// own Host: such a Host takes nothing new, so one check between requests at most every
-    /// [`DRAIN_CHECK_PERIOD`] finds it empty for good. Returns whether any Host was checked.
+    /// [`DRAIN_CHECK_PERIOD`] finds it empty for good. A Host whose only terminals are ones its
+    /// adoption quarantined is first asked to dispose of them, which it does for each that settled or
+    /// never started. Returns whether any Host was checked.
     fn drain_empty(&mut self) -> bool {
         if self.own().is_none() {
             return false;
@@ -565,11 +575,16 @@ impl HostSet<'_> {
             }
             checked = true;
             held.drain = Drain::Serving(now + DRAIN_CHECK_PERIOD);
-            let empty = held
-                .connection
-                .query_process(Instant::now() + DRAIN_BOUND)
-                .is_some_and(|entry| entry.terminals == 0);
-            if empty && held.connection.drain_host(Instant::now() + DRAIN_BOUND) {
+            let terminals = |held: &HeldHost| {
+                held.connection
+                    .query_process(Instant::now() + DRAIN_BOUND)
+                    .map(|entry| entry.terminals)
+            };
+            let mut holding = terminals(held);
+            if holding.is_some_and(|count| count > 0) && dispose_unreachable(held, holding) {
+                holding = terminals(held);
+            }
+            if holding == Some(0) && held.connection.drain_host(Instant::now() + DRAIN_BOUND) {
                 held.drain = Drain::Drained;
                 crate::diagnostic_events::host_draining(held.slot.index());
             }
@@ -595,4 +610,60 @@ impl HostSet<'_> {
             });
         crate::diagnostic_events::host_drained(held.slot.index(), released);
     }
+}
+
+/// Asks the older Host of `held`, while it holds no more than `holding` terminals, each of them one
+/// its adoption quarantined, to dispose of every such terminal: no binding names one, so no person
+/// can reach it. The Host disposes of one only once it settled, or when it never started, and
+/// refuses one whose program still runs, which keeps that Host serving; a refusal or a lost
+/// exchange leaves the terminal to the next check. Returns whether the Host disposed of any.
+fn dispose_unreachable(held: &HeldHost, holding: Option<u32>) -> bool {
+    let quarantined = held.connection.undisposed_quarantined();
+    let only_quarantined = holding
+        .and_then(|count| usize::try_from(count).ok())
+        .is_some_and(|count| count <= quarantined.len());
+    if !only_quarantined {
+        return false;
+    }
+    let mut disposed = 0_u64;
+    for terminal in quarantined {
+        if dispose_between_requests(&held.connection, terminal) {
+            held.connection.note_quarantined_disposed(terminal);
+            disposed += 1;
+        }
+    }
+    if disposed > 0 {
+        crate::diagnostic_events::host_unbound_disposed(held.slot.index(), disposed);
+    }
+    disposed > 0
+}
+
+/// Asks `host`, between requests, to dispose of `terminal`; whether it did.
+fn dispose_between_requests(host: &HostBrokerConnection, terminal: HostTerminalId) -> bool {
+    let Ok(terminal_id) = TerminalId::from_bytes(terminal.as_bytes()) else {
+        return false;
+    };
+    let target = TerminalTarget { terminal_id };
+    let Ok(command) = encode_lifecycle_control(&LifecycleControl::DisposeTerminal(target)) else {
+        return false;
+    };
+    let Some(correlation) = fresh_identity()
+        .ok()
+        .and_then(|identity| CorrelationId::from_bytes(identity).ok())
+    else {
+        return false;
+    };
+    exchange_between_requests(
+        host,
+        correlation,
+        command.kind,
+        &command.payload,
+        PayloadEncoding::ControlJson,
+        DRAIN_BOUND,
+    )
+    .ok()
+    .and_then(|response| {
+        let envelope = decode_transport_envelope(&response).ok()?;
+        decode_lifecycle_control(envelope.kind, envelope.role, envelope.payload).ok()
+    }) == Some(LifecycleControl::DisposeTerminalAccepted(target))
 }

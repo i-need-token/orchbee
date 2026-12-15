@@ -35,8 +35,10 @@ or `reexec` on macOS) and `attempt` when one rolled back, and `keeper-failed` fo
 failed, with `error`, `osError` and `step` (`start`, `attach`, `adopt`, `replace`, `discard`, `hold`
 when the Host runs a terminal its Keeper does not hold, `detach`, `release`, or `end`). `host-hung` records a Host whose dispatch stopped turning: `stalledMs`, and `ended` when the
 Worker ended it. `host-epoch-unrecorded` records, with `error`, a Host epoch the Session record did
-not take. `host-draining` records the `slot` of an older Host the Worker told to drain, and
-`host-drained` its end: `slot`, and `released` once the Session record freed that slot. It also
+not take. `host-unbound-disposed` records the `slot` of an older Host and the `terminals` it
+disposed of that no binding named. `host-draining` records the `slot` of an older Host the Worker
+told to drain, and `host-drained` its end: `slot`, and `released` once the Session record freed
+that slot. It also
 records the slot of an older Host that ended on its own running no program and no bound terminal,
 and of an adopted Host that had ended holding nothing.
 `terminal-moved` records a terminal [moved](#several-hosts) into the own Host: the `from` and `to`
@@ -293,7 +295,8 @@ The last page is answered within 18 seconds of its arrival, inside the Server's 
   refused. A Close in flight keeps its receipts: no step of its attempt at or below the issued
   ordinal reaches the Host, a step whose effect was unknown closes that attempt, and only a later
   attempt continues. A Host terminal no binding matches is quarantined for the connection's life:
-  it is never attached, sent input, named in a title or drained, and a Start naming it is refused.
+  it is never attached, sent input, named in a title or drained, and a Start naming it is refused;
+  an older Host that holds nothing else is asked to dispose of it ([Several Hosts](#several-hosts)).
   A binding the inventory lacks or contradicts is reported missing.
 - On Windows, before that import, the copies a half-done move left of a terminal a binding names
   pair by creation id across the adopted Hosts, from the `handoverState` a Host reports while moves
@@ -385,7 +388,11 @@ binding names.
 While it holds its own Host, the Worker checks each older Host between requests at most every two
 seconds and tells one that runs no terminal and no program to drain; before each check it collects the
 program exits a Host reported and disposes of those programs, so a Host whose last program ended
-counts as running none without waiting for a plugin-job request. A drained Host takes nothing
+counts as running none without waiting for a plugin-job request. When every terminal an older Host
+still holds is one its adoption quarantined, which no binding names and no person can reach, the
+Worker first asks the Host to dispose of each: the Host disposes of one that settled or never
+started and refuses one whose program still runs, so only a running program keeps that Host and an
+ended one never keeps the previous version alive. A drained Host takes nothing
 new and ends; its end is normal, the Worker drops it and, once its process exited, frees its slot
 in the Session record. A stop that disposes ends every Host in turn, counting the terminals of all;
 the first Host that does not stop answers the attempt, and a later attempt finds the stopped ones
