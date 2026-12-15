@@ -2,7 +2,11 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import { encodeFileContentEditor, takeFileOverlayTabs } from '../../file-overlay';
+import {
+	encodeFileContentEditor,
+	keepFileOverlayOwnViews,
+	takeFileOverlayTabs,
+} from '../../file-overlay';
 import type { FileRecordStorage } from '../../file-session';
 import type { WorkbenchWorkspace } from '../../project-workspace';
 import type { WorkbenchFloatingAreaPlace } from '../../workbench-layout-storage';
@@ -38,9 +42,10 @@ interface UseWorkbenchFileOverlayMigrationOptions {
  * The first time a window lays a Workspace out in Areas, the file overlay this device kept for it
  * becomes a floating window of the Workspace: its tabs, in their order, become the contents of the
  * window's one Panel, which shows the tab that was active. The window stands where the overlay did,
- * over the terminal area, and opens as picture-in-picture, as the overlay did after a restart. A file
- * open in the Workspace already stays where it is; an overlay whose window could not open stays kept
- * for a later run.
+ * over the terminal area, and opens as picture-in-picture, as the overlay did after a restart. A view
+ * no Panel can show, as a search longer than a content holds, stays the overlay's own and comes back
+ * there. A file open in the Workspace already stays where it is; an overlay whose window could not
+ * open stays kept for a later run.
  */
 export function useWorkbenchFileOverlayMigration({
 	areas,
@@ -56,6 +61,8 @@ export function useWorkbenchFileOverlayMigration({
 	// The Workspaces this window has moved the overlays of, once each.
 	const moved = React.useRef(new Set<string>());
 	const move = useMemoizedFn(async (workspace: WorkbenchWorkspace): Promise<void> => {
+		// Views no Panel can show stay the overlay's own, as after a restart.
+		keepFileOverlayOwnViews(recordStorage, workspace.id);
 		const taken = takeFileOverlayTabs(recordStorage, workspace.id);
 		if (taken === null || openFileContent === undefined) return;
 		const workspaceMachine = machineOf(workspace.id);

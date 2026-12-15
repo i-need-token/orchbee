@@ -9,6 +9,7 @@ import {
 } from '../file-overlay-state';
 import {
 	forgetFileOverlayTabs,
+	keepFileOverlayOwnViews,
 	readFileOverlayTabs,
 	takeFileOverlayTabs,
 	writeFileOverlayTabs,
@@ -118,6 +119,36 @@ describe('file overlay tabs storage', () => {
 		expect(tabIds(readFileOverlayTabs(storage, id, true, 'own-views'))).toEqual(['file:/w/own.ts']);
 		expect(takeFileOverlayTabs(storage, id)).toBeNull();
 		expect(tabIds(readFileOverlayTabs(storage, id, true, 'own-views'))).toEqual(['file:/w/own.ts']);
+	});
+
+	it('keeps among the own views the views no Panel can show of the record from before Panels', () => {
+		const records = new Map<string, string>();
+		const storage = {
+			getItem: (key: string) => records.get(key) ?? null,
+			scopeOf: () => SCOPE,
+			setItem: (key: string, value: string) => {
+				records.set(key, value);
+			},
+		};
+		const id = workspaceId(1);
+		// Its path names it twice in a content's text, longer than a content holds.
+		const long = `/w/${'a'.repeat(4090)}`;
+		let state = createFileOverlayState(true);
+		for (const event of [opened('/w/A.ts'), opened(long)]) {
+			const next = transitionFileOverlay(state, event).state;
+			writeFileOverlayTabs(storage, id, next, state);
+			state = next;
+		}
+
+		keepFileOverlayOwnViews(storage, id);
+		keepFileOverlayOwnViews(storage, id);
+
+		expect(tabIds(readFileOverlayTabs(storage, id, true, 'own-views'))).toEqual([
+			`file:${long.toLowerCase()}`,
+		]);
+		expect(takeFileOverlayTabs(storage, id)?.tabs.tabs.map((tab) => tab.id)).toEqual([
+			'file:/w/a.ts',
+		]);
 	});
 
 	it("brings back each Workspace's row, active, preview and sticky tabs and tier, shrunk", () => {
