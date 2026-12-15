@@ -209,8 +209,10 @@ pub(super) fn unavailable(
     state: Option<&WorkbenchClientState>,
     action: &MenuAction,
 ) -> Option<MenuUnavailable> {
-    let (MenuTarget::ContentMoves(drawn), MenuAction::MoveContent(ContentMove::Split(_))) =
-        (entry, action)
+    let (
+        MenuTarget::ContentMoves(drawn) | MenuTarget::Content(drawn),
+        MenuAction::MoveContent(ContentMove::Split(_)),
+    ) = (entry, action)
     else {
         return None;
     };

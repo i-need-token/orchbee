@@ -104,6 +104,15 @@ pub(crate) enum PanelIntent {
 }
 
 impl PanelIntent {
+    /// Whether it closes only once the Server finds nothing running in what it ends, and is
+    /// otherwise refused `confirmation-required`.
+    pub(crate) const fn closes_if_idle(&self) -> bool {
+        matches!(
+            self,
+            Self::CloseIfIdle | Self::ContentClose { if_idle: true, .. }
+        )
+    }
+
     fn matches_commit(&self, commit: &PanelCommit) -> bool {
         match (self, commit) {
             (
@@ -725,9 +734,11 @@ impl WorkbenchClientState {
         }
     }
 
+    /// Whether the Server is deciding if the armed Panel close needs asking: its conditional
+    /// close, of the Panel, a child terminal or a content, is on its way.
     pub(super) fn panel_close_confirmation_deciding(&self) -> bool {
         self.pending_panel()
-            .is_some_and(|operation| matches!(operation.intent(), PanelIntent::CloseIfIdle))
+            .is_some_and(|operation| operation.intent().closes_if_idle())
     }
 
     /// The Panel the focused Panel trades places with when it moves toward `direction`, found in
@@ -930,14 +941,7 @@ impl WorkbenchClientState {
             PanelResult::Precommit(PanelPrecommit::Rejected {
                 reason: WorkbenchRejectionReason::ConfirmationRequired,
                 ..
-            }) if operation.intent == PanelIntent::CloseIfIdle
-                || matches!(
-                    operation.intent,
-                    PanelIntent::ContentClose { if_idle: true, .. }
-                ) =>
-            {
-                PreparedPanelResult::ConfirmationRequired
-            }
+            }) if operation.intent.closes_if_idle() => PreparedPanelResult::ConfirmationRequired,
             PanelResult::Precommit(PanelPrecommit::Unavailable {
                 reason: WorkbenchCommandUnavailableReason::TerminalLimitReached,
             }) => PreparedPanelResult::TerminalLimitReached,
@@ -1082,7 +1086,7 @@ impl WorkbenchClientState {
             return PanelDecision::Retire;
         }
         // A conditional close that went ahead or was refused withdraws its armed confirmation.
-        if prepared.operation.intent == PanelIntent::CloseIfIdle
+        if prepared.operation.intent.closes_if_idle()
             && !matches!(prepared.result, PreparedPanelResult::ConfirmationRequired)
         {
             self.cancel_panel_close_confirmation();
@@ -1093,7 +1097,13 @@ impl WorkbenchClientState {
         };
         match prepared.result {
             PreparedPanelResult::NotApplied => {
-                self.notice = Some(WorkbenchClientNotice::PanelNotApplied)
+                self.notice = Some(
+                    if matches!(prepared.operation.intent, PanelIntent::ContentClose { .. }) {
+                        WorkbenchClientNotice::ContentNotClosed
+                    } else {
+                        WorkbenchClientNotice::PanelNotApplied
+                    },
+                );
             }
             PreparedPanelResult::LaunchRequestTooLarge => {
                 self.notice = Some(WorkbenchClientNotice::LaunchRequestTooLarge)

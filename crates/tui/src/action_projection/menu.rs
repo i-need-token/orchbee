@@ -678,6 +678,17 @@ impl MenuAction {
             ),
             // No GUI identity names Move to… yet, so the identity is the TUI's own; each row
             // carries the place it names.
+            // Shares the GUI's close of one content named by its location; its row names the
+            // content.
+            Self::CloseContent => declared(
+                words("Close…", "关闭…"),
+                built_in(
+                    "workbench.panel.content.target.close",
+                    C::Pane,
+                    &[alias::PANE, alias::CLOSE],
+                ),
+            )
+            .destructive(),
             Self::ContentMoves | Self::MoveContent(_) => declared(
                 words("Move to…", "移到…"),
                 built_in(

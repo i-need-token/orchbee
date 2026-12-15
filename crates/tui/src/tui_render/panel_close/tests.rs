@@ -15,6 +15,7 @@ fn copy(locale: Locale) -> PanelCloseCopy {
             locale.panel_close_target(2, "git"),
             locale.panel_close_tab("build"),
         )),
+        contents: Vec::new(),
         dissolves_tab: true,
         consequence: locale.close_warning(CloseImpact {
             running: 1,

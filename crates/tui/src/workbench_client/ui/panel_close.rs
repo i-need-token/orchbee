@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 pub(crate) use crate::workbench_state::PanelCloseConfirmationToken;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct PanelCloseConfirmationView<'a> {
     inner: workbench_state::PanelCloseConfirmationView<'a>,
     impact: crate::localization::CloseImpact,
@@ -22,6 +22,33 @@ pub struct PanelCloseConfirmationView<'a> {
     panel_name: Option<crate::terminal_title::ChromeName<'a>>,
     /// The closed child's place among its Panel's terminals, live or else as the question opened.
     child_index: Option<usize>,
+    /// The name of the one content the close ends, as its tab shows it, live or else as the
+    /// question opened; `None` while it closes the Panel or a child terminal.
+    content_name: Option<ContentName<'a>>,
+    /// Every content the close of a Panel holding several ends, as their tabs name them; empty
+    /// otherwise.
+    contents: Vec<ContentName<'a>>,
+}
+
+/// A content's name as its tab shows it, before the drawing locale resolves it.
+#[derive(Clone, Copy)]
+enum ContentName<'a> {
+    /// A terminal's name of its own: a custom label, a program's title or the program it launched.
+    Chrome(crate::terminal_title::ChromeName<'a>),
+    /// A terminal with none, by its place among its Panel's terminals.
+    Terminal(usize),
+    /// A file's title, or a name frozen as the question opened.
+    Text(&'a str),
+}
+
+impl<'a> ContentName<'a> {
+    fn resolve(self, locale: crate::localization::Locale) -> std::borrow::Cow<'a, str> {
+        match self {
+            Self::Chrome(name) => locale.chrome_name(name),
+            Self::Terminal(index) => locale.panel_terminal_label(index),
+            Self::Text(text) => text.into(),
+        }
+    }
 }
 
 impl<'a> PanelCloseConfirmationView<'a> {
@@ -43,6 +70,24 @@ impl<'a> PanelCloseConfirmationView<'a> {
             || locale.panel_terminal_label(index),
             |name| locale.chrome_name(name),
         ))
+    }
+    /// The name of the one content the close ends; `None` while it closes the Panel or a child
+    /// terminal.
+    pub(crate) fn content_name(
+        &self,
+        locale: crate::localization::Locale,
+    ) -> Option<std::borrow::Cow<'a, str>> {
+        self.content_name.map(|name| name.resolve(locale))
+    }
+    /// The contents the close of a Panel holding several ends, in their order; empty otherwise.
+    pub(crate) fn contents(
+        &self,
+        locale: crate::localization::Locale,
+    ) -> Vec<std::borrow::Cow<'a, str>> {
+        self.contents
+            .iter()
+            .map(|name| name.resolve(locale))
+            .collect()
     }
     pub(crate) fn panel_label(
         &self,
@@ -102,12 +147,53 @@ impl<'a> WorkbenchClientView<'a> {
             }
             None => self.panel_name(panel),
         });
+        // A content goes by the name its tab shows.
+        let content_label =
+            |panel: &'a crate::workbench_projection::ClientPanel,
+             content: &'a crate::workbench_projection::ClientContent| {
+                match content {
+                    crate::workbench_projection::ClientContent::Terminal(terminal) => {
+                        let primary = terminal.primary();
+                        self.presentation_display_name(panel, primary).map_or_else(
+                            || {
+                                ContentName::Terminal(
+                                    panel
+                                        .presentation_index(primary.presentation_id())
+                                        .unwrap_or_default(),
+                                )
+                            },
+                            ContentName::Chrome,
+                        )
+                    }
+                    crate::workbench_projection::ClientContent::File(file) => {
+                        ContentName::Text(file.label())
+                    }
+                }
+            };
+        let content_name = inner.content().map(|content| {
+            panel
+                .and_then(|panel| {
+                    let found = panel.contents().get(panel.content_position(content)?)?;
+                    Some(content_label(panel, found))
+                })
+                .unwrap_or_else(|| ContentName::Text(inner.panel_label()))
+        });
+        let contents = match (inner.child(), inner.content(), panel) {
+            (None, None, Some(panel)) if panel.contents().len() > 1 => panel
+                .contents()
+                .iter()
+                .map(|content| content_label(panel, content))
+                .collect(),
+            _ => Vec::new(),
+        };
         Some(PanelCloseConfirmationView {
             inner,
             impact,
             tab,
             panel_name,
             child_index: inner.child().and(live_child.or(inner.child_index())),
+            content_name,
+            contents,
         })
     }
 }

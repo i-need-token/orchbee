@@ -70,6 +70,8 @@ pub(crate) enum WorkbenchClientNotice {
     /// outcome is unknown. The layout is read again; the notice stays until the next keypress.
     ChangeOutcomeUnknown,
     PanelNotApplied,
+    /// A content of a Panel did not close: the Server refused, or the content was gone.
+    ContentNotClosed,
     RenameNotRenamed,
     TerminalClearUnconfirmed,
     TerminalClearRefused,

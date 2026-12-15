@@ -1,5 +1,5 @@
-//! Copy for a Panel's contents: the buttons on a file's card, why Open in Desktop is disabled, and
-//! the places Move to… lists.
+//! Copy for a Panel's contents: the buttons on a file's card, why Open in Desktop is disabled, the
+//! places Move to… lists, and the row that closes one content.
 
 use super::{Locale, PanelDirection};
 
@@ -17,6 +17,17 @@ pub(crate) enum DesktopButton {
     Checking,
     /// Disabled, for the reason the card says.
     Disabled(DesktopUnavailable),
+}
+
+impl Locale {
+    /// The row that closes one content of a Panel, which it names as its tab does.
+    pub(crate) fn content_close_row(self, name: &str) -> String {
+        let name = crate::terminal_text::sanitize_terminal_text(name);
+        match self {
+            Self::EnUs => format!("Close {name}…"),
+            Self::ZhCn => format!("关闭 {name}…"),
+        }
+    }
 }
 
 /// A row of Move to…, by the place it takes the content; a name is the label that place shows.

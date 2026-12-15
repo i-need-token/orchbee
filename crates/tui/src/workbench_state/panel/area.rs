@@ -23,10 +23,6 @@ pub(crate) enum AreaRequest {
     },
     /// Closes the content named by `content`; `confirmed` once the person agreed to end what runs
     /// in its terminals.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the content close arrives with its confirmation")
-    )]
     CloseContent { content: String, confirmed: bool },
     /// Floats the Panel whole into a new floating window.
     #[cfg_attr(

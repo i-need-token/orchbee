@@ -6,7 +6,11 @@ The native Client treats `Ctrl+b Shift+X` (close the selected panel leaf) as a d
 that must be confirmed before it can reach the workbench carrier, unless the Server finds no program
 running in its terminals ([idle close](native-tab-close-sets.md#idle-close)). It closes the whole
 panel even while its drawer shows a child terminal; the pane menu's Close on that child closes the
-child alone, as [native action menus](native-action-menus.md) set out. This reference governs
+child alone, as [native action menus](native-action-menus.md) set out. It also closes every content
+of a Panel that holds several: the prompt names up to three of them by the names their tabs show
+and counts the rest. A terminal content's own Close asks the same question of that content alone,
+titled `Close {name}?` without the Panel and Tab rows, and closes it with its child terminals by
+`content.close`; its conditional close is `content.close-if-idle`. This reference governs
 the panel-close confirmation extension of the [native Tab Session](workbench-client-runtime.md) and
 the [native panel lifecycle](native-panel-lifecycle.md). Maintain it with
 `workbench_state/panel_close.rs`, `workbench_client/ui/panel_close.rs`, `tui_render/panel_close.rs`,
@@ -69,7 +73,8 @@ complete-fit, draw-token and cancellation guards continue to authorize the close
   never leaks trailing bytes to the shell.
 - `PanelStaysPanel`: the confirmed effect is `PanelIntent::Close`, and the unasked one
   `PanelIntent::CloseIfIdle`, on the frozen leaf via the existing panel submission path — never a
-  Tab close, never a different leaf.
+  Tab close, never a different leaf. A content's question ends with `PanelIntent::ContentClose` of
+  that exact content, confirmed or conditional, and never with its Panel's close.
 - `CancelIsDefault`: absent or refused decisions leave the panel untouched.
 - `ImpactNeverUnderstates`: the warning counts a terminal as ended only from a launch failure, a
   Host settlement on its exact binding, or a stop the Server names for its Presentation, after which

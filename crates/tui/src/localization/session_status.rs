@@ -383,6 +383,7 @@ impl Locale {
             ),
             N::RenameNotRenamed => say("Couldn't rename the Tab.", "没能重命名标签页。"),
             N::PanelNotApplied => say("Couldn't change the Panel.", "没能更改面板。"),
+            N::ContentNotClosed => say("Couldn't close the content.", "没能关闭内容。"),
             N::DialogRefused => self.presentation_notice(false).to_owned(),
             N::ModalOwnsInput => say("Close the open dialog first.", "请先关闭当前对话框。"),
             N::CommandRefused(
