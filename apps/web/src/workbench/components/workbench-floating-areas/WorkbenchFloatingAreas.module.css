@@ -32,6 +32,12 @@
 	border-radius: 0;
 }
 
+/* A window that a drag of its only Panel leaves empty steps aside while the drag runs, so the
+   places beneath show and take it; the Panel's image goes on showing. */
+.window:has([data-slot='workbench-panel-workspace'][data-empties-window]) {
+	visibility: hidden;
+}
+
 /* The Tab row, as tall as the Tab bar; the window's buttons end it. */
 .titleBar {
 	display: flex;
@@ -188,4 +194,11 @@
 /* The column of a dragged card stands above the others while the card crosses them. */
 .pipColumn:has([data-dragging]) {
 	z-index: var(--ob-ref-layer-overlay);
+}
+
+/* While a drag of a content or a Panel runs, the cards fade and let it through to the places
+   beneath, which show where it would drop; they come back as it ends. */
+.root[data-drag-through] [data-slot='workbench-floating-pip'] {
+	opacity: var(--ob-sys-opacity-disabled);
+	pointer-events: none;
 }

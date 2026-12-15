@@ -191,6 +191,7 @@ function renderPanel(
 		panelDrag: {
 			draggingPanelId: options.dragging === true ? panel.id : null,
 			dropTarget: null,
+			emptiesWindow: false,
 			ghost: null,
 			previewRoot: options.dragging === true ? panel : null,
 			sourceRevision: null,

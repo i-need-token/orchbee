@@ -313,6 +313,11 @@ export interface WorkbenchPanelWorkspaceView {
 		readonly draggingPanelId: string | null;
 		/** Where a release moves the Panel among its Tab's Panels; null where it moves nothing. */
 		readonly dropTarget: PanelDropTarget | null;
+		/**
+		 * Whether the Panel alone fills its floating window, which steps aside while the drag runs
+		 * and until a drop elsewhere settles.
+		 */
+		readonly emptiesWindow: boolean;
 		/** Null once released: the drop can stay on screen after the pointer lets go. */
 		readonly ghost: PanelDragGhost | null;
 		readonly previewRoot: PanelLayoutNode | null;

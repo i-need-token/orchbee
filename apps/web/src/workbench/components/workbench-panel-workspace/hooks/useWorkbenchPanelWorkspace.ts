@@ -1,5 +1,10 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
-import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
+import type {
+	ActionExecution,
+	ActionInvocationSource,
+	ActionRuntime,
+	ActionScope,
+} from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
@@ -148,6 +153,11 @@ interface PanelDragSession {
 	readonly hover: WorkbenchDragHover | null;
 	/** The Panel's name, beside the pointer once the drag leaves this layout. */
 	readonly label: string;
+	/**
+	 * The move a drop outside the Tab's layout sent, null until one does: a floating window the
+	 * Panel alone filled stays aside until it settles.
+	 */
+	readonly landing: { completion: ActionExecution['completion'] | null };
 	readonly panelId: string;
 	readonly pointerId: number;
 	readonly previewHeight: number;
@@ -176,6 +186,7 @@ const PANEL_DRAG_PREVIEW_MAX_WIDTH_PX = 320;
 const EMPTY_PANEL_DRAG: WorkbenchPanelWorkspaceView['panelDrag'] = Object.freeze({
 	draggingPanelId: null,
 	dropTarget: null,
+	emptiesWindow: false,
 	ghost: null,
 	previewRoot: null,
 	sourceRevision: null,
@@ -788,6 +799,7 @@ export function useWorkbenchPanelWorkspace({
 			const source = { panelId, tabId, terminalContextId };
 			// The Workbench's scope outlives this Area, which a rest over another Workspace hides.
 			const options = { scope: parentActionScope, source: 'pointer' } as const;
+			const landing: PanelDragSession['landing'] = { completion: null };
 			setPanelDragSession({
 				captureElement: workspaceElement,
 				// With the Area commands a Panel's edges take its quarters, as a content's do.
@@ -801,12 +813,12 @@ export function useWorkbenchPanelWorkspace({
 								move: (destination) => {
 									switch (destination.kind) {
 										case 'float':
-											reportActionOutcome('pointer', () =>
+											landing.completion = reportActionOutcome('pointer', () =>
 												actionRuntime.execute(WORKBENCH_ACTION_IDS.floatPanel, source, options),
-											);
+											).completion;
 											return;
 										case 'new-tab':
-											reportActionOutcome('pointer', () =>
+											landing.completion = reportActionOutcome('pointer', () =>
 												actionRuntime.execute(
 													WORKBENCH_ACTION_IDS.movePanelToNewTab,
 													{
@@ -819,10 +831,10 @@ export function useWorkbenchPanelWorkspace({
 													},
 													options,
 												),
-											);
+											).completion;
 											return;
 										case 'panel':
-											reportActionOutcome('pointer', () =>
+											landing.completion = reportActionOutcome('pointer', () =>
 												actionRuntime.execute(
 													WORKBENCH_ACTION_IDS.movePanelIntoPanel,
 													{
@@ -837,12 +849,12 @@ export function useWorkbenchPanelWorkspace({
 													},
 													options,
 												),
-											);
+											).completion;
 											return;
 										case 'split': {
 											const { targetPanelId } = destination;
 											if (targetPanelId === undefined) return;
-											reportActionOutcome('pointer', () =>
+											landing.completion = reportActionOutcome('pointer', () =>
 												actionRuntime.execute(
 													WORKBENCH_ACTION_IDS.movePanelToTab,
 													{
@@ -855,7 +867,7 @@ export function useWorkbenchPanelWorkspace({
 													},
 													options,
 												),
-											);
+											).completion;
 										}
 									}
 								},
@@ -868,6 +880,7 @@ export function useWorkbenchPanelWorkspace({
 				grabOffsetY: (event.clientY - sourceBounds.top) * previewScale,
 				hover,
 				label: panelContentTitle(panelShownContent(panel)),
+				landing,
 				panelId,
 				pointerId: event.pointerId,
 				previewHeight,
@@ -1011,7 +1024,28 @@ export function useWorkbenchPanelWorkspace({
 				const target = elsewhere;
 				elsewhere = null;
 				target.drop();
-				return 'dropped';
+				const { completion } = panelDragSession.landing;
+				if (panelDragSession.elsewhere?.aloneInWindow !== true || completion === null) {
+					return 'dropped';
+				}
+				// The window the Panel alone filled stays aside until the move closes it, or comes
+				// back where it does not apply.
+				const { panelId, sourceRevision } = panelDragSession;
+				setPanelDrag({
+					draggingPanelId: panelId,
+					dropTarget: null,
+					emptiesWindow: true,
+					ghost: null,
+					previewRoot,
+					sourceRevision,
+				});
+				const comeBack = () => {
+					releasePanelDragHold(sourceRevision);
+				};
+				void completion.then((result) => {
+					if (result.kind !== 'completed') comeBack();
+				}, comeBack);
+				return 'held';
 			}
 			if (
 				!dragStarted ||
@@ -1031,6 +1065,7 @@ export function useWorkbenchPanelWorkspace({
 			setPanelDrag({
 				draggingPanelId: panelId,
 				dropTarget: null,
+				emptiesWindow: false,
 				ghost: null,
 				previewRoot,
 				sourceRevision,
@@ -1148,6 +1183,7 @@ export function useWorkbenchPanelWorkspace({
 				draggingPanelId: panelDragSession.panelId,
 				// The preview of a Panel already at its target is the layout it started from.
 				dropTarget: previewRoot === panelDragSession.sourceRoot ? null : dropTarget,
+				emptiesWindow: panelDragSession.elsewhere?.aloneInWindow === true,
 				ghost: {
 					blockStart: event.clientY - panelDragSession.grabOffsetY,
 					height: panelDragSession.previewHeight,

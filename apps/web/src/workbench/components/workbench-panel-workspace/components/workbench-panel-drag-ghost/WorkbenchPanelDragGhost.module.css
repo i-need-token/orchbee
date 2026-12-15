@@ -13,6 +13,8 @@
 		0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default),
 		var(--ob-sys-shadow-overlay);
 	opacity: var(--ob-comp-workbench-panel-drag-opacity);
+	/* It shows over a floating window that steps aside for the drag. */
+	visibility: visible;
 }
 
 .snapshot {

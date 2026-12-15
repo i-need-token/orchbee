@@ -165,6 +165,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 			aria-label={view.panelVisualSelectionLabel}
 			className={styles['root']}
 			data-dragging={view.panelDrag.ghost !== null || undefined}
+			data-empties-window={view.panelDrag.emptiesWindow || undefined}
 			data-panel-visual-selection-mode={view.panelVisualSelection?.mode}
 			data-slot='workbench-panel-workspace'
 			data-workbench-keyboard-capture={view.panelVisualSelection === null ? undefined : 'true'}
