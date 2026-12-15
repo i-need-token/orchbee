@@ -604,6 +604,24 @@ fn client_control_routing_failures_are_closed_schema_documents() {
             assert!(!diagnostic.contains("\"\""), "{diagnostic}");
         }
     }
+    // A Client that shows none of a Panel's terminals names that Panel.
+    let failure = || {
+        selection::terminal_unavailable(
+            &record(),
+            &orchbee_workbench_protocol::WorkbenchPanelId::parse(&format!("{:032x}", 6)).unwrap(),
+        )
+    };
+    let output = failure_output(failure(), Some(OutputFormat::Json), Locale::EnUs);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    validator.validate(&document).unwrap();
+    assert_eq!(
+        document["failure"]["details"]["reason"],
+        "client-terminal-unavailable"
+    );
+    for locale in [Locale::EnUs, Locale::ZhCn] {
+        let diagnostic = CliText::new(locale).cli_failure(&failure());
+        assert!(diagnostic.contains("@panel:0x6"), "{diagnostic}");
+    }
 }
 
 #[test]

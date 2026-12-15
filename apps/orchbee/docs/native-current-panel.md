@@ -25,6 +25,9 @@ fails. `panel current` accepts Ready or Busy observations (history reading is Bu
 `process-info` retains Ready-only selection. The selected Panel must still belong to the reported
 Context and Tab in the snapshot. Missing or changed membership fails with
 `client-panel-unavailable`; the query never follows that Panel into another location implicitly.
+A selected Panel that holds only files fails as `not-found` with `reason: "panel-without-terminal"`
+before the member read. A Client that reports no member of a Panel holding a terminal, such as while
+it shows one of the Panel's files, fails with `client-terminal-unavailable`, whatever the cause.
 
 The snapshot and Client record are successive observations. `panel current` pins the
 selected Client's selection and current member before joining Agent, terminal, report,

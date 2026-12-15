@@ -65,7 +65,7 @@ Workspace 拥有目录，可属于 Project；Project 分组是可选的。Worksp
 
 先用 `api snapshot`，再使用相关的 `project`、`workspace`、`tab`、`panel`、`terminal`、`launch-profile`、`client` 或 `agent` list/get 命令。复用返回的 ID。优先使用打印的 `@panel:0x1` 等稳定句柄：它只省略 ID 的前导零，其他资源增删不会改变其含义。PowerShell 中给句柄加引号。ID 和紧凑句柄受所选 Session 及底层身份寿命约束；Server 重启后重新发现运行时终端 ID。
 
-在 Orchbee 终端内，调用者元数据可以选择其 Panel；在外部，`panel current` 可使用唯一当前客户端。存在多个客户端时传入 `--client <id>`；无界面查找可使用位置参数 Panel ID。`agent start` 省略 `--panel` 时明确要求有效调用者元数据。部分或过期元数据不会授权回退；从终端启动的后台进程会保留该终端的 `ORCHBEE_TERMINAL_ID` 和 `ORCHBEE_WORKER_ID`，启动时请去掉它们，或显式传入目标。只有一个就绪客户端时，`workspace`、`tab` 与 `panel` 的 list/get 按它给出 `focused`；否则传入 `--client <id>`，不然 `focused` 为 null。
+在 Orchbee 终端内，调用者元数据可以选择其 Panel；在外部，`panel current` 可使用唯一当前客户端。存在多个客户端时传入 `--client <id>`；无界面查找可使用位置参数 Panel ID。客户端的当前 Panel 只有文件时以 `not-found` 失败，`reason` 为 `"panel-without-terminal"`；客户端未显示该 Panel 的任何终端（例如正在显示文件）时以 `client-terminal-unavailable` 失败。`agent start` 省略 `--panel` 时明确要求有效调用者元数据。部分或过期元数据不会授权回退；从终端启动的后台进程会保留该终端的 `ORCHBEE_TERMINAL_ID` 和 `ORCHBEE_WORKER_ID`，启动时请去掉它们，或显式传入目标。只有一个就绪客户端时，`workspace`、`tab` 与 `panel` 的 list/get 按它给出 `focused`；否则传入 `--client <id>`，不然 `focused` 为 null。
 
 `terminal list` 标出运行它的终端（`caller: true`；文本中为 `*`），并给出每行在 Tab 中的位置：`tabLabel` 是 Tab 名称，`panelPosition` 由外向内列出 Panel 在每层分割中的一侧，例如 `["right", "top"]`。调用者 Tab 右侧的终端，就是 `boundTo.tabId` 与调用者相同且 `panelPosition` 以 `right` 开头的行。
 

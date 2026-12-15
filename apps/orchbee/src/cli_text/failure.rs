@@ -111,7 +111,11 @@ impl super::CliText {
                 .and_then(|details| details.get("reason"))
                 .and_then(|reason| reason.as_str())
                 .and_then(|reason| {
-                    self.cli_client_selection_failure(reason, failure.named_client_kinds())
+                    self.cli_client_selection_failure(
+                        reason,
+                        failure.named_client_kinds(),
+                        failure.named_client_panel(),
+                    )
                 })
         {
             return message;

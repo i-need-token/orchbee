@@ -40,6 +40,20 @@ pub(in crate::cli) fn refusal(
     )
     .client_kinds(clients.iter().map(|client| client.client_kind).collect())
 }
+
+/// `client` reported no member of `panel`, which holds a terminal: it shows none of that Panel's
+/// terminals, whatever the cause.
+pub(in crate::cli) fn terminal_unavailable(
+    client: &ClientViewRecord,
+    panel: &WorkbenchPanelId,
+) -> Failure {
+    failure(
+        FailureKind::NotFound,
+        "client-terminal-unavailable",
+        vec![client.client_id.to_string()],
+    )
+    .client_panel(client.client_kind, panel.to_string())
+}
 pub(in crate::cli) fn select<'a>(
     clients: &'a [ClientViewRecord],
     explicit: Option<&WorkbenchClientId>,

@@ -25,7 +25,9 @@ mod narrowing;
 mod panel_terminal;
 mod shape;
 pub(super) use narrowing::narrow;
-pub(crate) use panel_terminal::{locate as locate_panel, panel_terminal, sole as sole_terminal};
+pub(crate) use panel_terminal::{
+    holds_terminal, locate as locate_panel, panel_terminal, sole as sole_terminal,
+};
 pub(super) use shape::complete;
 pub(in crate::cli) mod local_report;
 pub(in crate::cli) mod terminal_agent;

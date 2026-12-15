@@ -70,6 +70,25 @@ pub(crate) fn panel_terminal<'a>(
     Ok(PanelTerminal { located, terminal })
 }
 
+/// Refuses `panel`, which `target` names, while it holds no terminal content: none of its
+/// terminals can be read.
+///
+/// # Errors
+/// `not-found` with the reason [`PANEL_WITHOUT_TERMINAL`].
+pub(crate) fn holds_terminal(panel: &Panel, target: &str) -> Result<(), Failure> {
+    match panel.terminals().next() {
+        Some(_) => Ok(()),
+        None => Err(without_terminal(target)),
+    }
+}
+
+/// `not-found` with the reason [`PANEL_WITHOUT_TERMINAL`] for the Panel `target` names.
+fn without_terminal(target: &str) -> Failure {
+    let mut details = target_details(Resource::Terminal, target);
+    details.insert("reason".to_owned(), json!(PANEL_WITHOUT_TERMINAL));
+    Failure::new(FailureKind::NotFound).details(details)
+}
+
 /// The one terminal content `panel`, which `target` named, holds.
 ///
 /// # Errors
@@ -79,9 +98,7 @@ pub(crate) fn panel_terminal<'a>(
 pub(crate) fn sole<'a>(panel: &'a Panel, target: &Target) -> Result<&'a TerminalContent, Failure> {
     let mut terminals = panel.terminals();
     let Some(first) = terminals.next() else {
-        let mut details = target_details(Resource::Terminal, target.text());
-        details.insert("reason".to_owned(), json!(PANEL_WITHOUT_TERMINAL));
-        return Err(Failure::new(FailureKind::NotFound).details(details));
+        return Err(without_terminal(target.text()));
     };
     if terminals.next().is_none() {
         return Ok(first);
