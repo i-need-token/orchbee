@@ -532,6 +532,7 @@ export function useWorkbenchFileBarHost({
 		saves: fileSaves,
 	} = useWorkbenchFileSaves({
 		actionScope: view.actionScope,
+		areas: areaCommands,
 		changes: fileBar.gitSession?.changes ?? null,
 		contents: fileTabContents.shown,
 		contentsOf: contentsIn,

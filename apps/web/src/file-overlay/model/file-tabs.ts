@@ -39,6 +39,12 @@ export interface FileTab {
 	 */
 	readonly machine?: string | undefined;
 	/**
+	 * Whether a Panel's file content shows it, where the Session holds the Workspace's files: such a
+	 * tab follows the Panels' contents, stays out of the overlay's own row and after its tabs, and only
+	 * a close that names it takes it. The overlay's row keeps the views this window alone holds.
+	 */
+	readonly panel?: true | undefined;
+	/**
 	 * The terminal whose files it shows, by its Presentation, as the File Bar that opened it showed
 	 * them: they are on the machine that runs it. Absent for the Workspace's own files.
 	 */
@@ -477,6 +483,11 @@ function sameItems<Item>(left: readonly Item[], right: readonly Item[]): boolean
 
 /** The draft as state, keeping the earlier state, or its arrays, wherever nothing changed. */
 function settle(draft: FileTabsDraft, earlier: FileTabs): FileTabs {
+	// The Panels' tabs stand after the overlay's own row, so the row's places are the tabs' own.
+	const row = draft.tabs.filter((tab) => tab.panel !== true);
+	if (row.length < draft.tabs.length) {
+		draft.tabs = [...row, ...draft.tabs.filter((tab) => tab.panel === true)];
+	}
 	const tabs = sameItems(draft.tabs, earlier.tabs) ? earlier.tabs : draft.tabs;
 	const recent = sameItems(draft.recent, earlier.recent) ? earlier.recent : draft.recent;
 	const chosen = draft.tabs.flatMap(({ id }) => (draft.selected.has(id) ? [id] : []));
@@ -604,7 +615,14 @@ function remove(draft: FileTabsDraft, id: string, pickNext: boolean): ClosedFile
 	if (tab === undefined) return null;
 	const sticky = isStickyIndex(draft, index);
 	if (draft.activeId === id) {
-		const next = pickNext ? draft.recent[1] : undefined;
+		// A tab of the overlay's own row leaves the front to the row's most recent one, if any.
+		const rowNext =
+			tab.panel === true
+				? undefined
+				: draft.recent.find(
+						(other) => other !== id && draft.tabs[indexOfTab(draft, other)]?.panel !== true,
+					);
+		const next = pickNext ? (rowNext ?? draft.recent.find((other) => other !== id)) : undefined;
 		if (next === undefined) draft.activeId = null;
 		else activate(draft, next);
 	}
@@ -770,20 +788,40 @@ function sync(draft: FileTabsDraft, contents: readonly FileTabContentSync[]): vo
 		const id = fileTabId(input, machine);
 		if (named.has(id)) continue;
 		named.add(id);
-		if (indexOfTab(draft, id) >= 0) continue;
+		const index = indexOfTab(draft, id);
+		const existing = draft.tabs[index];
+		// A view of this window's own that became a content, as a new file saved, keeps its state.
+		if (existing !== undefined) {
+			if (existing.panel !== true) {
+				unstick(draft, id);
+				const at = indexOfTab(draft, id);
+				draft.tabs[at] = { ...existing, panel: true };
+				if (draft.previewId === id) draft.previewId = null;
+			}
+			continue;
+		}
 		forget(draft, id);
-		const tab: FileTab = { deleted: false, id, input, machine, terminal, unsaved: false };
+		const tab: FileTab = {
+			deleted: false,
+			id,
+			input,
+			machine,
+			panel: true,
+			terminal,
+			unsaved: false,
+		};
 		draft.tabs.push(tab);
 		if (draft.activeId === null) activate(draft, id);
 		if (!draft.recent.includes(id)) draft.recent.push(id);
 	}
 	// A tab whose text is unsaved stays until that text is saved or given up, as a Workspace's close
-	// asks, even once another Client closed its content; this window's closes ask first.
+	// asks, even once another Client closed its content; this window's closes ask first. The views
+	// this window alone holds are no contents, and Reopen Closed Editor brings back none of these.
 	const waiting = new Set(draft.pendingClose?.ids ?? []);
-	const gone = draft.tabs.flatMap(({ id, unsaved }) =>
-		named.has(id) || waiting.has(id) || unsaved ? [] : [id],
+	const gone = draft.tabs.flatMap(({ id, panel, unsaved }) =>
+		panel !== true || named.has(id) || waiting.has(id) || unsaved ? [] : [id],
 	);
-	if (gone.length > 0) close(draft, gone);
+	for (const id of gone) remove(draft, id, true);
 }
 
 /**
@@ -814,19 +852,24 @@ function close(draft: FileTabsDraft, ids: readonly string[]): void {
  * tab before closing, as VS Code's commands do.
  */
 function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readonly string[] {
-	const nonSticky = draft.tabs.slice(draft.stickyCount).map((tab) => tab.id);
+	// Past the named tabs, a close takes only the overlay's own row, never a Panel's content.
+	const row = draft.tabs.filter((tab) => tab.panel !== true);
+	const nonSticky = row.slice(draft.stickyCount).map((tab) => tab.id);
 	switch (target.kind) {
 		case 'tabs':
 			return target.ids;
 		case 'active': {
 			const activeId = draft.activeId;
-			if (activeId === null) return [];
+			if (activeId === null || !row.some((tab) => tab.id === activeId)) return [];
 			if (!isStickyIndex(draft, indexOfTab(draft, activeId))) {
 				if (target.ids !== undefined) return target.ids.filter((id) => nonSticky.includes(id));
 				const others = nonSticky.filter((id) => id !== activeId && draft.selected.has(id));
 				return [activeId, ...others];
 			}
-			const next = draft.recent.find((id) => !isStickyIndex(draft, indexOfTab(draft, id)));
+			const next = draft.recent.find((id) => {
+				const index = indexOfTab(draft, id);
+				return draft.tabs[index]?.panel !== true && !isStickyIndex(draft, index);
+			});
 			if (next !== undefined) activate(draft, next);
 			return [];
 		}
@@ -838,9 +881,9 @@ function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readon
 		case 'left':
 		case 'right': {
 			if (target.kind === 'right' && draft.activeId !== null) pin(draft, draft.activeId);
-			const index = indexOfTab(draft, target.id);
+			const index = row.findIndex((tab) => tab.id === target.id);
 			if (index < 0) return [];
-			return draft.tabs
+			return row
 				.filter(
 					(_tab, at) =>
 						at >= draft.stickyCount && (target.kind === 'left' ? at < index : at > index),
@@ -857,7 +900,7 @@ function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readon
 		case 'all':
 			return nonSticky;
 		case 'overlay':
-			return draft.tabs.map((tab) => tab.id);
+			return row.map((tab) => tab.id);
 	}
 }
 

@@ -12,7 +12,12 @@ import type {
 	FileOverlayPipSize,
 	FileOverlayRegions,
 } from '../../../../../model';
-import { useFileOverlayHostStore } from '../../contexts/file-overlay-host-store';
+import {
+	FileOverlayHostView,
+	useFileOverlayHostDispatch,
+	useFileOverlayHostRowView,
+	useFileOverlayHostStore,
+} from '../../contexts/file-overlay-host-store';
 import type { FileOverlayFrameDrop } from '../../../../file-overlay-contract';
 import { FileBreadcrumbs } from './components/file-breadcrumbs/FileBreadcrumbs';
 import { FileOverlayInfoRow } from './components/file-overlay-info-row/FileOverlayInfoRow';
@@ -83,6 +88,13 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 	const activeIndex = useFileOverlayHostStore((state) =>
 		state.tabs.tabs.findIndex((tab) => tab.id === state.tabs.activeId),
 	);
+	// Beside Panels, the frame shows its own row's tab, which acts once the keys come into the frame.
+	const row = useFileOverlayHostRowView();
+	const dispatch = useFileOverlayHostDispatch();
+	const takeAction = useMemoizedFn(() => {
+		if (row === null || row.acting || row.tabId === null || pip !== null) return;
+		dispatch({ id: row.tabId, type: 'tab-activated' });
+	});
 	return (
 		<>
 			<section
@@ -95,6 +107,7 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 				// A press where nothing takes focus keeps it in the open overlay rather than letting the
 				// covered terminal take it; picture-in-picture's controls take their own.
 				tabIndex={pip === null ? -1 : undefined}
+				onFocus={takeAction}
 				onKeyDown={escape}
 			>
 				<FileOverlayFrameStoreProvider>
@@ -117,7 +130,13 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 						ref={contentReference}
 						role='tabpanel'
 					>
-						<FileTabContent />
+						{row === null ? (
+							<FileTabContent />
+						) : (
+							<FileOverlayHostView active={row.acting}>
+								<FileTabContent shownTab={row.tabId ?? undefined} />
+							</FileOverlayHostView>
+						)}
 					</div>
 					<FileOverlayInfoRow shown={pip === null} />
 				</FileOverlayFrameStoreProvider>

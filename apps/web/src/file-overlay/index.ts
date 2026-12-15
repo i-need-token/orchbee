@@ -115,6 +115,7 @@ export {
 	dispatchFileOverlayEvent,
 	FileOverlayRegistry,
 	FileTabContentRegistry,
+	projectFileOverlayRow,
 } from './workspace-stores';
 export type {
 	FileOverlayStore,

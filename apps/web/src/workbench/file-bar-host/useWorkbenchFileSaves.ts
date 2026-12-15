@@ -74,6 +74,11 @@ interface WorkbenchFileSavesView {
 
 interface UseWorkbenchFileSavesOptions {
 	readonly actionScope: ActionScope;
+	/**
+	 * Whether the Workspaces' files show as contents of their Panels, where a file saved from the
+	 * overlay's own row then becomes a content, as every file does there.
+	 */
+	readonly areas: boolean;
 	/** Source Control's changes in the shown Workspace; null until the File Bar serves them. */
 	readonly changes: FileOverlayChanges | null;
 	/** The content behind the shown Workspace's tabs; null while no overlay shows them. */
@@ -150,6 +155,7 @@ function showTab({ store }: FileTabContents, tabId: string): boolean {
  */
 export function useWorkbenchFileSaves({
 	actionScope,
+	areas,
 	changes,
 	contents,
 	contentsOf,
@@ -314,10 +320,13 @@ export function useWorkbenchFileSaves({
 			}
 		},
 	);
-	/** The tab that shows a file just saved as takes the keys, where the open overlay shows it. */
+	/**
+	 * The tab that shows a file just saved as takes the keys, where the open overlay shows it. Beside
+	 * Panels, the file becomes a content where files open, or shows the content of it already open.
+	 */
 	const showSaved: FileSaveAsContext['showSaved'] = useMemoizedFn((savedIn, saved) => {
 		if (savedIn !== workspaceId || contents === null) return;
-		if (contents.store.state.getState().mode.kind !== 'open') return;
+		if (!areas && contents.store.state.getState().mode.kind !== 'open') return;
 		const editor = saved.kind === 'search-file' ? 'search-editor' : undefined;
 		void openFile(
 			{ editor, focus: true, preview: false, resource: saved.resource, workspaceId },

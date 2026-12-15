@@ -1,16 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { FileOverlayRegistry } from '../../../file-overlay';
+import { encodeFileContentEditor, FileOverlayRegistry } from '../../../file-overlay';
 import { FileSessionRegistry, MemoryFileSessionPort, type GitPrompt } from '../../../file-session';
 import { WorkbenchCommitMessages } from '../WorkbenchCommitMessages';
 import { WorkbenchGitSessions } from '../WorkbenchGitSessions';
 
-/** One window over these Workspaces, whose message tabs Git's editor prompts open. */
+/**
+ * One window over these Workspaces, whose message tabs Git's editor prompts open; with `areas`, a
+ * window whose Panels show the Workspaces' files, which opens only what no content can name itself.
+ */
 function windowOver(...workspaces: readonly string[]) {
+	return windowWith(false, ...workspaces);
+}
+
+function windowWith(areas: boolean, ...workspaces: readonly string[]) {
 	const port = new MemoryFileSessionPort();
 	const sessions = new FileSessionRegistry(port);
 	const gitSessions = new WorkbenchGitSessions(sessions);
-	const overlays = new FileOverlayRegistry(false);
+	const overlays = new FileOverlayRegistry(false, undefined, areas);
 	const opened: string[] = [];
 	for (const workspace of workspaces) {
 		port.makeDirectory(`/${workspace}`);
@@ -19,6 +26,7 @@ function windowOver(...workspaces: readonly string[]) {
 	const messages = new WorkbenchCommitMessages({
 		open: (workspace, input) => {
 			opened.push(input.resource.path);
+			if (areas && encodeFileContentEditor(input) !== null) return;
 			overlays.store(workspace).dispatch({ input, preview: false, type: 'file-opened' });
 		},
 		storeOf: (workspace) => overlays.store(workspace),
@@ -141,5 +149,34 @@ describe('a hidden window', () => {
 		await vi.waitFor(() =>
 			expect(answers()).toEqual([{ answer: WRITTEN, promptId: 'message', workspaceId: 'a' }]),
 		);
+	});
+});
+
+describe('a window whose Panels show the files', () => {
+	it('keeps the message in its own overlay while the Panels change, until it closes', async () => {
+		const { answers, close, overlays, port, show, tabs } = windowWith(true, 'a');
+		show('a');
+		port.git.prompt('a', editor('message', '/a/.git/COMMIT_EDITMSG'));
+		await vi.waitFor(() => expect(tabs('a')).toEqual(['commit-message:/a/.git/COMMIT_EDITMSG']));
+		expect(overlays.store('a').state.getState().mode.kind).toBe('open');
+
+		// A file content comes and goes in the Panels, which the overlay's row leaves alone.
+		const resource = { key: '/a/notes.md', path: '/a/notes.md' };
+		const store = overlays.store('a');
+		const content = {
+			input: { kind: 'file', resource } as const,
+			machine: undefined,
+			terminal: undefined,
+		};
+		store.dispatch({ contents: [content], type: 'tabs-synced' });
+		store.dispatch({ contents: [], type: 'tabs-synced' });
+		expect(tabs('a')).toEqual(['commit-message:/a/.git/COMMIT_EDITMSG']);
+		expect(answers()).toEqual([]);
+
+		close('a', 'COMMIT_EDITMSG');
+		await vi.waitFor(() =>
+			expect(answers()).toEqual([{ answer: WRITTEN, promptId: 'message', workspaceId: 'a' }]),
+		);
+		expect(store.state.getState().mode.kind).toBe('closed');
 	});
 });

@@ -10,6 +10,7 @@ import {
 	useSyncExternalStore,
 	type ReactNode,
 } from 'react';
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useStore } from 'zustand';
 
 import type {
@@ -251,6 +252,58 @@ export function FileOverlayHostView({
 	readonly children: ReactNode;
 }): ReactNode {
 	return createElement(FileOverlayHostViewContext.Provider, { value: active }, children);
+}
+
+/** Within the overlay's own row, the Workspace's whole overlay, whose active tab is the one that acts. */
+const FileOverlayHostWholeContext = createContext<FileOverlayStore | null>(null);
+
+/**
+ * The overlay's own row where Panels show the Workspace's files: the components below read `store`,
+ * the views this window alone holds, while the Workspace's whole overlay decides which tab acts.
+ */
+export function FileOverlayHostRow({
+	children,
+	store,
+}: {
+	readonly children: ReactNode;
+	readonly store: FileOverlayStore;
+}): ReactNode {
+	const parent = useFileOverlayHostValue();
+	const value = useMemo(() => ({ ...parent, store }), [parent, store]);
+	return createElement(
+		FileOverlayHostContext.Provider,
+		{ value },
+		createElement(FileOverlayHostWholeContext.Provider, { value: parent.store }, children),
+	);
+}
+
+/** The tab the overlay's own row shows while it shows; null while it is closed or empty. */
+export function useFileOverlayRowShownTab(row: FileOverlayStore): string | null {
+	return useStore(row.state, (state) =>
+		state.mode.kind === 'closed' ? null : state.tabs.activeId,
+	);
+}
+
+/** What the overlay's own row shows, and whether it acts; null outside such a row. */
+interface FileOverlayHostRowView {
+	/** Whether the row's tab is the one that acts, rather than one a Panel shows. */
+	readonly acting: boolean;
+	/** The row's tab in front; null without one. */
+	readonly tabId: string | null;
+}
+
+const subscribeToNothing = (): (() => void) => () => undefined;
+
+/** The tab the overlay's own row shows, and whether it acts; null outside such a row. */
+export function useFileOverlayHostRowView(): FileOverlayHostRowView | null {
+	const whole = useContext(FileOverlayHostWholeContext);
+	const tabId = useFileOverlayHostStore((state) => state.tabs.activeId);
+	const readActing = useMemoizedFn(() => whole?.state.getState().tabs.activeId ?? null);
+	const acting = useSyncExternalStore(whole?.state.subscribe ?? subscribeToNothing, readActing);
+	return useMemo(
+		() => (whole === null ? null : { acting: acting === tabId, tabId }),
+		[acting, tabId, whole],
+	);
 }
 
 /** An ask nobody makes, for a view that does not act for the active tab. */
