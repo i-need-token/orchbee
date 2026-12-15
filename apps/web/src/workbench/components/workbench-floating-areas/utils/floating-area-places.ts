@@ -13,25 +13,90 @@ interface AreaSize {
 	readonly width: number;
 }
 
-/** The smallest a window resizes to, in pixels, so its Tab row and a Panel stay usable. */
+/** The terminal area's size and a window's title bar height, in pixels. */
+export interface FloatingAreaMeasure extends AreaSize {
+	readonly titleBar: number;
+}
+
+/** The smallest a window shows or resizes to, in pixels, so its Tab row and a Panel stay usable. */
 const MINIMUM_WIDTH = 320;
 const MINIMUM_HEIGHT = 200;
 
+/** Where a window opens, as shares of the terminal area: at its right, before the margin it keeps. */
+const OPENING_RIGHT = 0.98;
+const OPENING_TOP = 0.08;
+const OPENING_WIDTH = 0.5;
+const OPENING_HEIGHT = 0.6;
+
 /**
- * Where a window with no kept place opens: at the right of the terminal area, half its width and
- * three fifths of its height, each later one a little lower and to the left.
+ * A place shown in the terminal area: no smaller than a usable window unless the area is, and whole
+ * inside it.
  */
-export function defaultFloatingAreaPlace(id: string, index: number): WorkbenchFloatingAreaPlace {
-	const step = (index % 5) * 0.03;
-	return { height: 0.6, id, left: 0.48 - step, top: 0.08 + step, width: 0.5 };
+export function fittedFloatingAreaPlace(
+	place: WorkbenchFloatingAreaPlace,
+	area: AreaSize,
+): WorkbenchFloatingAreaPlace {
+	if (area.width <= 0 || area.height <= 0) return place;
+	const width = Math.min(1, Math.max(place.width, MINIMUM_WIDTH / area.width));
+	const height = Math.min(1, Math.max(place.height, MINIMUM_HEIGHT / area.height));
+	return {
+		...place,
+		height,
+		left: clamp(place.left, 0, 1 - width),
+		top: clamp(place.top, 0, 1 - height),
+		width,
+	};
 }
 
-/** Where each of a Workspace's floating windows opens while it has no kept place. */
-export function defaultFloatingAreaPlaces(
-	areas: readonly { readonly terminalContextId: string }[],
-): readonly WorkbenchFloatingAreaPlace[] {
-	return areas.map(({ terminalContextId }, index) =>
-		defaultFloatingAreaPlace(terminalContextId, index),
+/**
+ * Where windows with no kept place open, in order: at the right of the terminal area, half its
+ * width and three fifths of its height but no smaller than a usable window. One that would open
+ * where another already stands, a `standing` window or one opened before it, opens a title bar's
+ * height lower and to the left, again while that spot is taken, still whole inside the area.
+ */
+export function openingFloatingAreaPlaces(
+	ids: readonly string[],
+	standing: readonly WorkbenchFloatingAreaPlace[],
+	area: FloatingAreaMeasure,
+): WorkbenchFloatingAreaPlace[] {
+	const taken = standing.map((place) => fittedFloatingAreaPlace(place, area));
+	const opened: WorkbenchFloatingAreaPlace[] = [];
+	for (const id of ids) {
+		const sized = fittedFloatingAreaPlace(
+			{ height: OPENING_HEIGHT, id, left: 0, top: OPENING_TOP, width: OPENING_WIDTH },
+			area,
+		);
+		let place = fittedFloatingAreaPlace({ ...sized, left: OPENING_RIGHT - sized.width }, area);
+		const steps = area.width > 0 && area.height > 0 ? taken.length : 0;
+		for (let tries = 0; tries < steps; tries += 1) {
+			if (!taken.some((other) => sameSpot(other, place, area))) break;
+			const next = fittedFloatingAreaPlace(
+				{
+					...place,
+					left: place.left - area.titleBar / area.width,
+					top: place.top + area.titleBar / area.height,
+				},
+				area,
+			);
+			if (next.left === place.left && next.top === place.top) break;
+			place = next;
+		}
+		opened.push(place);
+		taken.push(place);
+	}
+	return opened;
+}
+
+/** Whether two windows' top left corners stand within half a title bar of each other. */
+function sameSpot(
+	one: WorkbenchFloatingAreaPlace,
+	other: WorkbenchFloatingAreaPlace,
+	area: FloatingAreaMeasure,
+): boolean {
+	const near = Math.max(1, area.titleBar / 2);
+	return (
+		Math.abs((one.left - other.left) * area.width) < near &&
+		Math.abs((one.top - other.top) * area.height) < near
 	);
 }
 

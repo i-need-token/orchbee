@@ -1,7 +1,6 @@
 import type { TabModel } from '@orchbee/tab-strip';
 import * as React from 'react';
 
-import { defaultFloatingAreaPlaces } from '../components/workbench-floating-areas/utils/floating-area-places';
 import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -50,11 +49,7 @@ function bringForward(
 	if (!floating.includes(terminalContextId)) return false;
 	const before = modes.modeOf(terminalContextId);
 	modes.show(terminalContextId);
-	const shown = floating.filter((id) => runtime.getTerminalContext(id) !== null);
-	const raised = places.raise(
-		terminalContextId,
-		defaultFloatingAreaPlaces(shown.map((id) => ({ terminalContextId: id }))),
-	);
+	const raised = places.raise(terminalContextId);
 	return raised || modes.modeOf(terminalContextId) !== before;
 }
 

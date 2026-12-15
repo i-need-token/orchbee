@@ -24,11 +24,12 @@ import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown
 import type { WorkbenchTerminalContext } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import { FloatingAreaPip } from './components/floating-area-pip/FloatingAreaPip';
 import {
-	defaultFloatingAreaPlace,
-	defaultFloatingAreaPlaces,
+	fittedFloatingAreaPlace,
 	movedFloatingAreaPlace,
+	openingFloatingAreaPlaces,
 	resizedFloatingAreaPlace,
 	type FloatingAreaEdges,
+	type FloatingAreaMeasure,
 } from './utils/floating-area-places';
 import styles from './WorkbenchFloatingAreas.module.css';
 
@@ -54,6 +55,9 @@ interface WorkbenchFloatingAreasProps {
 	/** Where this device keeps each window. */
 	readonly places: WorkbenchFloatingAreaPlaces;
 }
+
+/** The height of a window's title bar, which a window opening where another stands steps by. */
+const TITLE_BAR_HEIGHT = '--ob-comp-workbench-horizontal-chrome-height';
 
 /** A pointer that moves or resizes a window, with where the window stood when it pressed. */
 interface FloatingAreaDrag {
@@ -125,19 +129,70 @@ export function WorkbenchFloatingAreas({
 	);
 	const [drag, setDrag] = React.useState<FloatingAreaDrag | null>(null);
 	const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
+	// The terminal area's size, read before the first paint and again as it changes.
+	const [measure, setMeasure] = React.useState<FloatingAreaMeasure | null>(null);
+	React.useLayoutEffect(() => {
+		const ownerWindow = container?.ownerDocument.defaultView;
+		if (container === null || !ownerWindow) return undefined;
+		const titleBar = Number.parseFloat(
+			ownerWindow.getComputedStyle(container).getPropertyValue(TITLE_BAR_HEIGHT),
+		);
+		const read = (): void => {
+			const next: FloatingAreaMeasure = {
+				height: container.clientHeight,
+				titleBar: Number.isFinite(titleBar) ? titleBar : 0,
+				width: container.clientWidth,
+			};
+			setMeasure((current) =>
+				current?.width === next.width &&
+				current.height === next.height &&
+				current.titleBar === next.titleBar
+					? current
+					: next,
+			);
+		};
+		read();
+		const observer = new ownerWindow.ResizeObserver(read);
+		observer.observe(container);
+		return () => {
+			observer.disconnect();
+		};
+	}, [container]);
 	const { keep } = placeStore;
-	const placeOf = (id: string, index: number): WorkbenchFloatingAreaPlace =>
-		places.find((place) => place.id === id) ?? defaultFloatingAreaPlace(id, index);
+	const kept = new Map(places.map((place) => [place.id, place]));
+	// Windows shown as windows; one with no kept place yet opens clear of the ones standing there.
+	const standing = areas
+		.map(({ terminalContextId }) => terminalContextId)
+		.filter((id) => (shownModes.get(id) ?? modes.modeOf(id)) !== 'pip');
+	// A terminal area laid out to nothing, as a hidden one is, has no place to open a window at yet.
+	const opening =
+		measure === null || measure.width <= 0 || measure.height <= 0
+			? []
+			: openingFloatingAreaPlaces(
+					standing.filter((id) => !kept.has(id)),
+					standing.flatMap((id) => kept.get(id) ?? []),
+					measure,
+				);
+	// A window keeps the place it opened at as others come and go.
+	React.useLayoutEffect(() => {
+		for (const place of opening) placeStore.seed(place);
+	});
+	/** Where a window shows, in the terminal area as it is now; null until it has a place. */
+	const placeOf = (id: string): WorkbenchFloatingAreaPlace | null => {
+		const place = kept.get(id) ?? opening.find((each) => each.id === id);
+		if (place === undefined) return null;
+		return measure === null ? place : fittedFloatingAreaPlace(place, measure);
+	};
 	/** Puts a window above the others, as a press on it does. */
 	const raise = useMemoizedFn((id: string) => {
-		placeStore.raise(id, defaultFloatingAreaPlaces(areas));
+		placeStore.raise(id);
 	});
 	const startDrag = useMemoizedFn(
-		(event: React.PointerEvent, id: string, index: number, edges: FloatingAreaEdges | null) => {
-			if (event.button !== 0 || container === null) return;
+		(event: React.PointerEvent, id: string, edges: FloatingAreaEdges | null) => {
+			const place = placeOf(id);
+			if (event.button !== 0 || container === null || place === null) return;
 			event.preventDefault();
 			event.currentTarget.setPointerCapture(event.pointerId);
-			const place = placeOf(id, index);
 			setDrag({
 				area: { height: container.clientHeight, width: container.clientWidth },
 				edges,
@@ -176,8 +231,7 @@ export function WorkbenchFloatingAreas({
 		window.addEventListener('keydown', cancel, true);
 		return () => window.removeEventListener('keydown', cancel, true);
 	}, [drag]);
-	// Windows this device placed stack in the order they were last raised; one it never placed, just
-	// opened, stands above them.
+	// Windows stack in the order they were last raised; one just opening stands above them.
 	const stacking = (id: string, index: number): number => {
 		const at = places.findIndex((place) => place.id === id);
 		return at < 0 ? places.length + 1 + index : at + 1;
@@ -242,7 +296,9 @@ export function WorkbenchFloatingAreas({
 			]);
 			continue;
 		}
-		const place = drag?.id === id ? drag.to : placeOf(id, index);
+		const place = drag?.id === id ? drag.to : placeOf(id);
+		// A window opening shows once the terminal area is measured, before the first paint.
+		if (place === null) continue;
 		const expanded = mode === 'expanded';
 		windows.push(
 			<section
@@ -275,7 +331,7 @@ export function WorkbenchFloatingAreas({
 						}}
 						onLostPointerCapture={endDrag}
 						onPointerDown={(event) => {
-							if (!expanded && onTitleBar(event.target)) startDrag(event, id, index, null);
+							if (!expanded && onTitleBar(event.target)) startDrag(event, id, null);
 						}}
 						onPointerMove={moveDrag}
 						onPointerUp={endDrag}
@@ -342,7 +398,7 @@ export function WorkbenchFloatingAreas({
 								data-side={side}
 								key={side}
 								onLostPointerCapture={endDrag}
-								onPointerDown={(event) => startDrag(event, id, index, edges)}
+								onPointerDown={(event) => startDrag(event, id, edges)}
 								onPointerMove={moveDrag}
 								onPointerUp={endDrag}
 							/>
