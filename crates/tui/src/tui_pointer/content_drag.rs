@@ -218,7 +218,7 @@ fn header_landing(subject: &DragSubject, panel: &PanelDrop, header: Rect, column
                     panel: panel.panel.clone(),
                     index: None,
                 },
-                ContentDropLabel::Join,
+                ContentDropLabel::Join(panel.name.clone()),
                 panel.frame,
             )
         };
@@ -249,7 +249,7 @@ fn header_landing(subject: &DragSubject, panel: &PanelDrop, header: Rect, column
             _ => return Landing::nowhere(),
         }
     } else {
-        ContentDropLabel::Join
+        ContentDropLabel::Join(panel.name.clone())
     };
     Landing {
         marker: Some((marker, header.y)),
@@ -293,7 +293,7 @@ fn body_landing(subject: &DragSubject, panel: &PanelDrop, column: u16, row: u16)
                 panel: panel.panel.clone(),
                 index: None,
             },
-            ContentDropLabel::Join,
+            ContentDropLabel::Join(panel.name.clone()),
             panel.frame,
         ),
     }
@@ -534,7 +534,7 @@ impl ContentDrag {
             outline: landing.outline,
             divide: landing.divide,
             marker: landing.marker,
-            hint: landing.hint,
+            hint: landing.hint.clone(),
         })
     }
 }

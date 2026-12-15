@@ -168,6 +168,8 @@ pub(crate) struct PanelOperation {
     agent_start: Option<&'static str>,
     launch: Option<Box<LaunchSelection>>,
     child_close: Option<TerminalPresentationId>,
+    /// The terminal a whole Panel showed, which this window shows in the Panel it joins.
+    shown: Option<TerminalPresentationId>,
     area: Option<Box<AreaRequest>>,
 }
 
@@ -192,6 +194,7 @@ impl PanelOperation {
             agent_start: None,
             launch: None,
             child_close: None,
+            shown: None,
             area: None,
         }
     }
@@ -419,6 +422,21 @@ impl PendingPanelCommit {
                     if &landing.tab_id == self.operation.target.tab_id() =>
                 {
                     TerminalPresentationId::parse(content_id.as_str()).is_ok_and(|presentation| {
+                        prepared.retarget_selected_member(
+                            self.operation.baseline.location(),
+                            &ClientMemberTarget {
+                                tab: landing.tab_id.clone(),
+                                panel: landing.panel_id.clone(),
+                                presentation,
+                            },
+                        )
+                    })
+                }
+                // A whole Panel that joined another of its Tab shows there what it showed.
+                PanelIntent::Relocate {
+                    destination: WorkbenchPanelRelocateDestination::Panel { .. },
+                } if &landing.tab_id == self.operation.target.tab_id() => {
+                    self.operation.shown.clone().is_some_and(|presentation| {
                         prepared.retarget_selected_member(
                             self.operation.baseline.location(),
                             &ClientMemberTarget {

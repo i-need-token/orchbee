@@ -80,6 +80,8 @@ pub struct PanelDrop {
     pub(crate) frame: Rect,
     /// Its contents' identities in order.
     pub(crate) contents: Vec<String>,
+    /// The title of the content it shows, which names it where a drop joins it.
+    pub(crate) name: String,
     /// The tabs painted for its contents: each one's position among them and its cells, in order.
     pub(crate) tabs: Vec<(usize, Rect)>,
 }

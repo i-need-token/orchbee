@@ -447,14 +447,16 @@ shows that content. A release where the drag shows a place moves what it carries
 - The quarter of a Panel at each edge splits it on that side, where a whole Panel moves beside it,
   and the rest of a Panel joins it at its end.
 
-While a Panel is maximized, no Panel takes a drop. A drop that would leave everything as it is, such
-as a whole Panel onto itself, a content onto its own place, or a split of a Panel by its only
-content, moves nothing. The dragged tab or title takes a dragged Tab's tint; the place a release
-takes or joins is outlined in the bold focus color around what the release does, with a split's new
-divider drawn; and the status line reads `Release: Split Panel right · Esc cancel` (`松开：向右拆分面板 ·
-Esc 取消`), or `Can't go between pinned Tabs · Esc cancel` or `Release here to cancel · Esc cancel`
-where a release moves nothing. Escape, a modifier, focus loss, an overlay, or a repaint that moves a
-place cancels the drag, and its release then does nothing.
+A Panel that joins another of its Tab takes the focus there showing the terminal it showed. While a
+Panel is maximized, no Panel takes a drop. A drop that would leave everything as it is, such as a
+whole Panel onto itself, a content onto its own place, or a split of a Panel by its only content,
+moves nothing. The dragged tab or title takes a dragged Tab's tint; the place a release takes or
+joins is outlined in the bold focus color around what the release does, such as `Join Panel “zsh”`
+(`并入“zsh”面板`), which names the content the Panel shows, with a split's new divider drawn; and the
+status line reads `Release: Split Panel right · Esc cancel` (`松开：向右拆分面板 · Esc 取消`), or
+`Can't go between pinned Tabs · Esc cancel` or `Release here to cancel · Esc cancel` where a release
+moves nothing. Escape, a modifier, focus loss, an overlay, or a repaint that moves a place cancels
+the drag, and its release then does nothing.
 
 ### Floating windows
 

@@ -111,6 +111,7 @@ impl WorkbenchClientState {
         let tab = self.cache.tabs().get(active.index())?;
         let panel = tab.panel(tab.panel_index(panel_id)?)?;
         let mut child_close = None;
+        let mut shown = None;
         let intent = match request {
             AreaRequest::NewTerminal => {
                 // A folder names a place on one machine, so the new terminal, which runs on its
@@ -229,6 +230,13 @@ impl WorkbenchClientState {
                     (target != panel.panel_id()).then_some(())?;
                     let held = tab.panel(tab.panel_index(target)?)?.contents().len();
                     (*index).is_none_or(|index| index <= held).then_some(())?;
+                    if let Some(crate::workbench_projection::ShownContent::Terminal {
+                        member,
+                        ..
+                    }) = self.shown_content(panel)
+                    {
+                        shown = Some(member.presentation_id().clone());
+                    }
                     PanelIntent::Relocate {
                         destination: WorkbenchPanelRelocateDestination::Panel {
                             terminal_context_id: None,
@@ -278,6 +286,7 @@ impl WorkbenchClientState {
             deadline,
         );
         operation.child_close = child_close;
+        operation.shown = shown;
         operation.area = Some(Box::new(request.clone()));
         Some(operation)
     }
