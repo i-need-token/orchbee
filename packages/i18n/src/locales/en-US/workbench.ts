@@ -698,6 +698,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.contents.move.intoTab': 'Into Tab',
 	'workbench.contents.move.area': 'New Tab in Area',
 	'workbench.contents.move.workspace': 'Other Workspace',
+	'workbench.contents.revealInFileBar': 'Reveal in File Bar',
 	'workbench.contents.move.aloneInTab': 'Already alone in its Tab',
 	'workbench.contents.move.aloneInWindow': 'Already alone in a floating window',
 	'workbench.contents.move.onlyContent': 'The Panel holds only this',

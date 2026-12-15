@@ -135,6 +135,7 @@ function renderPanel(
 			closeTitle: 'Close Panel?',
 			closeChildTerminal: (name: string) => `Close ${name}`,
 			closeContent: (name: string) => `Close ${name}`,
+			revealContentInFileBar: 'Reveal in File Bar',
 			contentsLabel: 'Contents of this Panel',
 			contentsOverflow: (count) => `${count} more`,
 			contentsOverflowLabel: (count) => `${count} more contents`,

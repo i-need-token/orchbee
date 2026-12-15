@@ -26,6 +26,7 @@ import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import type { WorkbenchContentMoveMessages } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchChildTerminalCreation } from '../../../types/workbench-child-terminal-creation';
 import type {
+	PanelFileContent,
 	PanelLayoutNode,
 	PanelSplitDirection,
 	PanelWorkspaceState,
@@ -78,6 +79,8 @@ export interface PanelWorkspaceMessages {
 	/** A Panel's content tabs, the close button of one, and the button that lists all its contents. */
 	readonly contentsLabel: string;
 	readonly closeContent: (name: string) => string;
+	/** A file content's menu row that shows its file in the File Bar's Explorer. */
+	readonly revealContentInFileBar: string;
 	readonly contentsOverflow: (count: number) => string;
 	readonly contentsOverflowLabel: (count: number) => string;
 	/** The bottom bar's +N item and what it is named. */
@@ -281,6 +284,8 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	/** Gives the file views the body of a Panel that shows a file content; absent until they load. */
 	readonly attachFileContent?: WorkbenchPanelFileAttach | undefined;
+	/** Shows a file content's file in the File Bar's Explorer; absent where the window has no File Bar. */
+	readonly revealFileContent?: ((content: PanelFileContent) => void) | undefined;
 	readonly maximizedPanelId: string | null;
 	readonly messages: PanelWorkspaceMessages;
 	readonly panelCount: number;

@@ -2707,6 +2707,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Heading of the Move to rows that each name another Area of Tabs by the Tab it shows; the content becomes a new Tab there.',
 	},
+	contentRevealInFileBar: {
+		id: 'workbench.contents.revealInFileBar',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.revealInFileBar'],
+		description:
+			"Menu item of a file content's tab in a Panel: shows its file in the File Bar's Explorer and gives the Explorer the keys.",
+	},
 	contentMoveWorkspace: {
 		id: 'workbench.contents.move.workspace',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.workspace'],

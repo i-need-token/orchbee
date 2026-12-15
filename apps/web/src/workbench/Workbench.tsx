@@ -714,6 +714,7 @@ export function Workbench({
 			closeChildTerminal={view.closeAgentPanel}
 			createPanelTerminal={view.createPanelTerminal}
 			attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
+			revealFileContent={fileBarView?.fileOverlay.revealPanelFile}
 			contentMoves={view.contentMoves}
 			floating={floating}
 			machineMarks={machineMarks}

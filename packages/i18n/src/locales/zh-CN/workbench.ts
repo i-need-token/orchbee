@@ -649,6 +649,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.contents.move.intoTab': '放进标签页',
 	'workbench.contents.move.area': '成为区域的新标签页',
 	'workbench.contents.move.workspace': '其他工作区',
+	'workbench.contents.revealInFileBar': '在文件栏中显示',
 	'workbench.contents.move.aloneInTab': '已独占一个标签页',
 	'workbench.contents.move.aloneInWindow': '已独占一个浮窗',
 	'workbench.contents.move.onlyContent': '面板里只有它',

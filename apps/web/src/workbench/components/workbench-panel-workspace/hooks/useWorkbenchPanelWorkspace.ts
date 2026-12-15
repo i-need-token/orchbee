@@ -95,6 +95,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly requestTerminalFocus: () => void;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
+	readonly revealFileContent?: WorkbenchPanelWorkspaceView['revealFileContent'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
 	/** Whether this Area of Tabs is a floating window. */
@@ -196,6 +197,7 @@ export function useWorkbenchPanelWorkspace({
 	requestTerminalFocus,
 	createPanelTerminal,
 	attachFileContent,
+	revealFileContent,
 	contentMoves,
 	floating = false,
 	machineMarks,
@@ -282,6 +284,7 @@ export function useWorkbenchPanelWorkspace({
 			closeChildTerminal: (name) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalClose, { name }),
 			closeContent: (name) => intl.formatMessage(workbenchMessages.panelContentClose, { name }),
+			revealContentInFileBar: intl.formatMessage(workbenchMessages.contentRevealInFileBar),
 			contentsLabel: intl.formatMessage(workbenchMessages.panelContentsLabel),
 			contentsOverflow: (count) =>
 				intl.formatMessage(workbenchMessages.panelContentsOverflow, { count }),
@@ -1301,6 +1304,7 @@ export function useWorkbenchPanelWorkspace({
 			);
 		},
 		attachFileContent,
+		revealFileContent,
 		displayedRoot,
 		focusPanel: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			executePanelAction(PANEL_ACTION_IDS.focus, { panelId } satisfies PanelTargetInput, source);
