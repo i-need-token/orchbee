@@ -7,6 +7,11 @@ interface WorkbenchDirectory {
 export interface WorkbenchWorkspace {
 	/** Null while the Workspace records no folder, so no Tab can start in it. */
 	readonly directory: WorkbenchDirectory | null;
+	/**
+	 * Its floating Areas of Tabs, oldest first, by their terminal contexts; absent where the authority
+	 * lays Workspaces out in no Areas, which leaves each with the one `terminalContextId` names.
+	 */
+	readonly floatingTerminalContextIds?: readonly string[] | undefined;
 	readonly id: string;
 	readonly name: string;
 	readonly projectId: string | null;

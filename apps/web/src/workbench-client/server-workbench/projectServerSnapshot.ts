@@ -99,6 +99,9 @@ export function projectServerSnapshot(
 			.map((context) => projectTerminalContext(context, intl, observedEnds, leaving)),
 		workspaces: workspaces.map((workspace) => ({
 			directory: projectWorkspaceDirectory(workspace, directories),
+			floatingTerminalContextIds: (workspace.layout?.floating ?? []).flatMap((area) =>
+				area.kind === 'tabs' ? [area.terminalContextId] : [],
+			),
 			id: workspace.workspaceId,
 			name: workspace.label,
 			projectId: workspace.projectId,

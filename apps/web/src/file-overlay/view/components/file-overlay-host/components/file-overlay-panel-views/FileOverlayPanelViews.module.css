@@ -1,0 +1,26 @@
+/* A Panel's file view fills the Panel's body, as the terminal it replaces does. */
+.root {
+	display: flex;
+	height: 100%;
+	min-height: 0;
+	flex-direction: column;
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.root > :only-child {
+	min-height: 0;
+	flex: 1;
+}
+
+.unreadable {
+	box-sizing: border-box;
+	display: flex;
+	margin: 0;
+	align-items: center;
+	justify-content: center;
+	padding: var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-md);
+	overflow-wrap: anywhere;
+	text-align: center;
+}

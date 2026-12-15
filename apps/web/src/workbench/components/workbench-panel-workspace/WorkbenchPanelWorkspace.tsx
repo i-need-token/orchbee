@@ -40,6 +40,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly childTerminalDrawerStart: WorkbenchPanelWorkspaceView['childTerminalDrawerStart'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
+	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
 	/** Change machine at every level, where the Session offers it. */
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
@@ -74,6 +75,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	childTerminalDrawerStart,
 	closeChildTerminal,
 	createPanelTerminal,
+	attachFileContent,
 	machineMarks,
 	machineMenu,
 	terminalFileLinks,
@@ -101,6 +103,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		childTerminalDrawerStart,
 		closeChildTerminal,
 		createPanelTerminal,
+		attachFileContent,
 		machineMarks,
 		machineMenu,
 		terminalFileLinks,

@@ -20,6 +20,7 @@ export type {
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 	FileOverlayModule,
+	FileOverlayPanelView,
 	FileOverlayPlace,
 	FileOverlayQuickDiffVersions,
 	FileOverlayRegionElements,

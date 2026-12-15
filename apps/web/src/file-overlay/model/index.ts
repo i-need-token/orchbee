@@ -26,7 +26,14 @@ export {
 	unsavedFileTabsWithin,
 } from './file-tab-moves';
 export type { FileTabMove } from './file-tab-moves';
-export type { FileTab, FileTabChosenEditor, FileTabs, FileTabSelection } from './file-tabs';
+export type {
+	FileTab,
+	FileTabChosenEditor,
+	FileTabContentSync,
+	FileTabs,
+	FileTabSelection,
+} from './file-tabs';
+export { encodeFileContentEditor, fileContentTab } from './file-content-editor';
 export { DEFAULT_FILE_OVERLAY_DIFF_VIEW } from './file-overlay-diff-view';
 export type { FileOverlayDiffFileList, FileOverlayDiffView } from './file-overlay-diff-view';
 export {

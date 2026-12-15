@@ -122,13 +122,19 @@ export class FileOverlayRegistry {
 	private previews: boolean;
 	private shown: FileOverlayTerminalView | null = null;
 	private readonly storage: FileRecordStorage | undefined;
+	/**
+	 * Whether the Workspaces' files show as contents of their Panels, where the Session holds them:
+	 * each overlay then starts empty, and the device keeps none of its tabs.
+	 */
+	private readonly areas: boolean;
 	private readonly stores = new Map<string, FileOverlayStore>();
 	private readonly tabListeners = new Set<() => void>();
 
-	public constructor(leftExpandOffered: boolean, storage?: FileRecordStorage) {
+	public constructor(leftExpandOffered: boolean, storage?: FileRecordStorage, areas = false) {
 		this.leftExpandOffered = leftExpandOffered;
 		this.previews = readFileOverlayPreviews(storage);
 		this.storage = storage;
+		this.areas = areas;
 	}
 
 	/** Whether files can open in preview, VS Code's Enable Preview Editors. */
@@ -148,7 +154,9 @@ export class FileOverlayRegistry {
 	public store(workspaceId: string): FileOverlayStore {
 		let store = this.stores.get(workspaceId);
 		if (store === undefined) {
-			const restored = readFileOverlayTabs(this.storage, workspaceId, this.leftExpandOffered);
+			const restored = this.areas
+				? null
+				: readFileOverlayTabs(this.storage, workspaceId, this.leftExpandOffered);
 			store = createFileOverlayStore(
 				restored ?? createFileOverlayState(this.leftExpandOffered),
 				filePositionsOf(this.storage, workspaceId),
@@ -156,7 +164,7 @@ export class FileOverlayRegistry {
 			);
 			if (!this.previews) keepPreviewTab(store);
 			store.state.subscribe((state, previous) => {
-				writeFileOverlayTabs(this.storage, workspaceId, state, previous);
+				if (!this.areas) writeFileOverlayTabs(this.storage, workspaceId, state, previous);
 				if (state.tabs.tabs === previous.tabs.tabs) return;
 				for (const listener of this.tabListeners) listener();
 			});

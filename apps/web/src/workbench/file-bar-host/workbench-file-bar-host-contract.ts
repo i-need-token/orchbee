@@ -58,6 +58,10 @@ import type { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections'
 /** What the File Bar host takes from the Workbench on each render. */
 export interface WorkbenchFileBarHostOptions {
 	readonly actionRuntime: ActionRuntime;
+	/** Whether the authority serves the Area commands, so that files show as contents of Panels. */
+	readonly areaCommands: boolean;
+	/** Opens a file content in a Panel, where the authority serves the Area commands. */
+	readonly openFileContent: WorkbenchAuthority['openFileContent'];
 	/** The keys configured commands hold, which run those commands in place of the editor's. */
 	readonly configuredCommandHeldLabels: ReadonlySet<string>;
 	/** What only Desktop does for the File Bar; absent outside Desktop. */

@@ -338,6 +338,8 @@ export function Workbench({
 		mountedFileBarHost?.useView ?? useNoFileBarView;
 	const fileBarView = useFileBarView({
 		actionRuntime,
+		areaCommands: authority.areaCommands === true,
+		openFileContent: authority.openFileContent,
 		configuredCommandHeldLabels: configuredCommandKeys.keys.heldLabels,
 		desktopFileHost,
 		fileSessionPort,
@@ -1058,6 +1060,7 @@ export function Workbench({
 												childTerminalDrawerStart={view.childTerminalDrawerStart}
 												closeChildTerminal={view.closeAgentPanel}
 												createPanelTerminal={view.createPanelTerminal}
+												attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
 												machineMarks={machineMarks}
 												machineMenu={machineMenu}
 												terminalNotifications={fileBarView?.notifications}
@@ -1180,6 +1183,7 @@ export function Workbench({
 						frameDrop={fileOverlayHost.frameDrop}
 						gitDecorations={fileBarGitSession?.decorations ?? null}
 						movePip={fileOverlayHost.movePip}
+						panelViews={fileOverlayHost.panelViews}
 						pipPosition={fileOverlayHost.pipPosition}
 						pipSize={fileOverlayHost.pipSize}
 						platform={fileOverlayHost.platform}

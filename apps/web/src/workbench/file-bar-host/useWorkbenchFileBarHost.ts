@@ -78,7 +78,9 @@ const THIS_COMPUTER = 'local';
  */
 export function useWorkbenchFileBarHost({
 	actionRuntime,
+	areaCommands,
 	configuredCommandHeldLabels,
+	openFileContent,
 	desktopFileHost,
 	fileSessionPort,
 	layoutStorage,
@@ -287,6 +289,7 @@ export function useWorkbenchFileBarHost({
 	const fileOverlay = useWorkbenchFileOverlay({
 		actionRuntime,
 		actionScope: view.actionScope,
+		areas: areaCommands,
 		changes: () => fileBar.gitSession?.changes ?? null,
 		coverTerminal: view.coverTerminal,
 		currentTerminal,
@@ -298,11 +301,14 @@ export function useWorkbenchFileBarHost({
 		focusTerminal: view.returnToTerminal,
 		focusWindow,
 		localFileHost,
+		machineOf,
 		notifications,
+		openFileContent,
 		quickInputSessions: quickInput,
 		recordStorage,
 		reportActionOutcome: view.reportActionOutcome,
 		rootReference: view.shortcutScopeReference,
+		runtime: projectWorkspaceRuntime,
 		scopedShortcutBindings: fileBarShortcutBindings,
 		sessions,
 		shortcutLabelForAction,

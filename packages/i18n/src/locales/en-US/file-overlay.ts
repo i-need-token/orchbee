@@ -147,6 +147,9 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.openWith.placeholder': 'Select editor for “{name}”',
 	'fileOverlay.openWith.searchEditor': 'Search Editor',
 	'fileOverlay.openWith.textEditor': 'Text Editor',
+	'fileOverlay.panel.openFailed': 'Couldn’t open {name}.',
+	'fileOverlay.panel.openRefused': '{name} can’t open in a panel yet.',
+	'fileOverlay.panel.unreadable': 'This version of Orchbee can’t show {name}.',
 	'fileOverlay.pip.restore': 'Restore File Overlay',
 	'fileOverlay.revertError.failed': 'Failed to revert “{name}”.',
 	'fileOverlay.saveAs.createFolder':

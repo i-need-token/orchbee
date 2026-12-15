@@ -1,0 +1,358 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { WORKBENCH_MAXIMUM_LABEL_LENGTH } from '@orchbee/workbench-client-protocol';
+import * as React from 'react';
+
+import {
+	encodeFileContentEditor,
+	fileContentTab,
+	fileTabId,
+	fileTabName,
+	fileTabPath,
+	splitFileTabPath,
+	type FileOverlayEvent,
+	type FileOverlayPanelView,
+	type FileOverlayRegistry,
+	type FileTabContentSync,
+} from '../../file-overlay';
+import type { WorkbenchWorkspace } from '../../project-workspace';
+import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
+import {
+	collectPanelLeaves,
+	panelShownContent,
+	type PanelLeaf,
+} from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchAuthority } from '../types/workbench-authority';
+import type { WorkbenchPanelFile, WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
+
+type FileOpened = Extract<FileOverlayEvent, { readonly type: 'file-opened' }>;
+
+interface UseWorkbenchFileContentsOptions {
+	/**
+	 * Whether the Workspaces' files show as contents of their Panels, as an authority that serves the
+	 * Area commands lays them out; otherwise nothing here acts.
+	 */
+	readonly areas: boolean;
+	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
+	readonly machineOf: (id: string) => string;
+	/** Where an open that failed says so. */
+	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
+	readonly openFileContent: WorkbenchAuthority['openFileContent'];
+	readonly registry: FileOverlayRegistry;
+	readonly runtime: WorkbenchProjectWorkspaceRuntime;
+	/** The active Workspace; null outside a Workspace. */
+	readonly workspaceId: string | null;
+	/** The window's Workspaces. */
+	readonly workspaces: readonly WorkbenchWorkspace[];
+}
+
+interface WorkbenchFileContents {
+	/** Gives the file views the body of a Panel that shows a file content. */
+	readonly attach: WorkbenchPanelFileAttach;
+	/**
+	 * Opens a file the File Bar opened as a content of the Workspace and shows it: where it is open
+	 * already, else in the Panel of the Workspace that last showed a file in this window, else in a new
+	 * floating Area. Answers whether this window shows it in a Panel of the active Workspace.
+	 */
+	readonly open: (workspaceId: string, event: FileOpened) => Promise<boolean>;
+	/** The views of the Panels that show a file content, which the overlay draws; absent without Areas. */
+	readonly panelViews: readonly FileOverlayPanelView[] | undefined;
+}
+
+/** A Panel with the Tab and the Area of Tabs it stands in. */
+interface PlacedPanel {
+	readonly panel: PanelLeaf;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
+
+/** A Panel by its Tab and Area of Tabs, as an open names where it puts a content. */
+interface PanelPlace {
+	readonly panelId: string;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
+
+/** A context for an authority call that nobody cancels. */
+const UNCANCELLED = {
+	markCommitted: (): void => undefined,
+	signal: new AbortController().signal,
+};
+
+/** The Panels that show a file content now, with the bodies their views fill. */
+class WorkbenchPanelFiles {
+	private files: readonly WorkbenchPanelFile[] = [];
+	private readonly listeners = new Set<() => void>();
+
+	public readonly attach: WorkbenchPanelFileAttach = (file) => {
+		this.files = [...this.files, file];
+		this.notify();
+		return () => {
+			this.files = this.files.filter((each) => each !== file);
+			this.notify();
+		};
+	};
+
+	public readonly getFiles = (): readonly WorkbenchPanelFile[] => this.files;
+
+	public readonly subscribe = (listener: () => void): (() => void) => {
+		this.listeners.add(listener);
+		return () => {
+			this.listeners.delete(listener);
+		};
+	};
+
+	private notify(): void {
+		for (const listener of this.listeners) listener();
+	}
+}
+
+/** Every Panel of a Workspace, in each of its Areas of Tabs. */
+function workspacePanels(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	workspace: WorkbenchWorkspace,
+): PlacedPanel[] {
+	const contexts = [workspace.terminalContextId, ...(workspace.floatingTerminalContextIds ?? [])];
+	return contexts.flatMap((terminalContextId) =>
+		(
+			runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? []
+		).flatMap(({ root, tabId }) =>
+			collectPanelLeaves(root).map((panel) => ({ panel, tabId, terminalContextId })),
+		),
+	);
+}
+
+/**
+ * A Workspace's file contents as its tabs read them. A content on another machine than the
+ * Workspace's reads its files through a terminal of the Workspace on that machine, where one runs.
+ */
+function workspaceFileContents(
+	panels: readonly PlacedPanel[],
+	workspaceMachine: string,
+	machineOf: (id: string) => string,
+): FileTabContentSync[] {
+	let terminals: Map<string, string> | null = null;
+	const terminalOn = (machine: string): string | undefined => {
+		if (terminals === null) {
+			terminals = new Map();
+			for (const { panel } of panels) {
+				for (const content of panel.contents) {
+					if (content.kind !== 'terminal') continue;
+					const { presentationId } = content.primaryPresentation;
+					const there = machineOf(presentationId);
+					if (!terminals.has(there)) terminals.set(there, presentationId);
+				}
+			}
+		}
+		return terminals.get(machine);
+	};
+	return panels.flatMap(({ panel }) =>
+		panel.contents.flatMap((content) => {
+			if (content.kind !== 'file') return [];
+			const tab = fileContentTab(content, workspaceMachine);
+			if (tab === null) return [];
+			const terminal = tab.machine === undefined ? undefined : terminalOn(tab.machine);
+			return [{ input: tab.input, machine: tab.machine, terminal }];
+		}),
+	);
+}
+
+/** What a sync of a Workspace's contents compares, so an unchanged one sends nothing. */
+function contentsKey(contents: readonly FileTabContentSync[]): string {
+	return JSON.stringify(contents.map(({ input, machine, terminal }) => [input, machine, terminal]));
+}
+
+/** The file content of the Workspace that shows the tab `tabId`, with its Panel; null where none does. */
+function findFileContent(
+	panels: readonly PlacedPanel[],
+	workspaceMachine: string,
+	tabId: string,
+): { readonly contentId: string; readonly place: PanelPlace } | null {
+	for (const { panel, tabId: placeTabId, terminalContextId } of panels) {
+		for (const content of panel.contents) {
+			if (content.kind !== 'file' || fileContentTab(content, workspaceMachine)?.id !== tabId) {
+				continue;
+			}
+			return {
+				contentId: content.contentId,
+				place: { panelId: panel.id, tabId: placeTabId, terminalContextId },
+			};
+		}
+	}
+	return null;
+}
+
+/**
+ * Where a Workspace is laid out in Areas, its file contents are its overlay's tabs: each Workspace's
+ * tabs follow the contents of its Panels, the active tab follows the file the person works in, which
+ * the focused Panel of the active Workspace shows, and each Panel that shows a file content gets the
+ * view of its tab. A file the File Bar opens becomes a content of the Workspace.
+ */
+export function useWorkbenchFileContents({
+	areas,
+	machineOf,
+	notifications,
+	openFileContent,
+	registry,
+	runtime,
+	workspaceId,
+	workspaces,
+}: UseWorkbenchFileContentsOptions): WorkbenchFileContents {
+	const intl = useOrchbeeIntl();
+	const [panelFiles] = React.useState(() => new WorkbenchPanelFiles());
+	const synced = React.useRef(new Map<string, string>());
+	// By Workspace, the Panel that last showed a file in this window, where the next file opens.
+	const lastFilePanels = React.useRef(new Map<string, PanelPlace>());
+	const sync = useMemoizedFn(() => {
+		const keys = synced.current;
+		for (const workspace of workspaces) {
+			const panels = workspacePanels(runtime, workspace);
+			const workspaceMachine = machineOf(workspace.id);
+			const contents = workspaceFileContents(panels, workspaceMachine, machineOf);
+			const key = contentsKey(contents);
+			if (keys.get(workspace.id) !== key) {
+				keys.set(workspace.id, key);
+				if (contents.length > 0 || registry.peek(workspace.id) !== null) {
+					registry.store(workspace.id).dispatch({ contents, type: 'tabs-synced' });
+				}
+			}
+			if (workspace.id !== workspaceId) continue;
+			const context = runtime.getTerminalContext(workspace.terminalContextId);
+			const activeTabId = context?.panelWorkspaceStore.getActiveTabId() ?? null;
+			const tab = context?.panelWorkspaceStore
+				.getSnapshot()
+				.tabs.find((each) => each.tabId === activeTabId);
+			const focused = panels.find(
+				(each) => each.tabId === activeTabId && each.panel.id === tab?.focusedPanelId,
+			);
+			const shown = focused === undefined ? null : panelShownContent(focused.panel);
+			if (focused === undefined || shown?.kind !== 'file') continue;
+			lastFilePanels.current.set(workspace.id, {
+				panelId: focused.panel.id,
+				tabId: focused.tabId,
+				terminalContextId: focused.terminalContextId,
+			});
+			const active = fileContentTab(shown, workspaceMachine);
+			const store = registry.peek(workspace.id);
+			if (active === null || store === null) continue;
+			if (store.state.getState().tabs.activeId !== active.id) {
+				store.dispatch({ id: active.id, type: 'tab-activated' });
+			}
+		}
+		const listed = new Set(workspaces.map((workspace) => workspace.id));
+		for (const id of keys.keys()) if (!listed.has(id)) keys.delete(id);
+		for (const id of lastFilePanels.current.keys()) {
+			if (!listed.has(id)) lastFilePanels.current.delete(id);
+		}
+	});
+	React.useEffect(() => {
+		if (!areas) return undefined;
+		sync();
+		const stopPublications = runtime.subscribe(sync);
+		const stopViews = runtime.subscribeClientView(sync);
+		return () => {
+			stopPublications();
+			stopViews();
+		};
+	}, [areas, runtime, sync, workspaceId, workspaces]);
+	/** Shows a content in its Panel where this window shows that Panel's Area; whether it did. */
+	const reveal = useMemoizedFn(
+		(contentId: string, place: PanelPlace, workspace: WorkbenchWorkspace): boolean => {
+			if (workspace.id !== workspaceId || place.terminalContextId !== workspace.terminalContextId) {
+				return false;
+			}
+			const context = runtime.getTerminalContext(place.terminalContextId);
+			if (context === null) return false;
+			if (context.panelWorkspaceStore.getActiveTabId() !== place.tabId) {
+				context.tabModel.selectTab(place.tabId);
+			}
+			const transition = context.panelWorkspaceStore.transition({
+				contentId,
+				panelId: place.panelId,
+				tabId: place.tabId,
+				type: 'content-shown',
+			});
+			return transition.outcome !== 'rejected';
+		},
+	);
+	const open = useMemoizedFn(async (id: string, event: FileOpened): Promise<boolean> => {
+		const workspace = workspaces.find((each) => each.id === id);
+		if (workspace === undefined) return false;
+		const { input } = event;
+		const fileName = splitFileTabPath(fileTabPath(input)).name;
+		const label = [...fileTabName({ input }, fileName, intl)]
+			.slice(0, WORKBENCH_MAXIMUM_LABEL_LENGTH)
+			.join('');
+		const editor = encodeFileContentEditor(input);
+		if (editor === null || openFileContent === undefined) {
+			void notifications.notify({
+				message: intl.formatMessage(fileOverlayMessages.panelOpenRefused, { name: label }),
+				severity: 'info',
+			});
+			return false;
+		}
+		const workspaceMachine = machineOf(id);
+		const panels = workspacePanels(runtime, workspace);
+		// The same file on the same machine opens once: where it is open, it shows.
+		const existing = findFileContent(panels, workspaceMachine, fileTabId(input, event.machine));
+		if (existing !== null) return reveal(existing.contentId, existing.place, workspace);
+		const last = lastFilePanels.current.get(id);
+		const target =
+			last === undefined
+				? undefined
+				: panels.find(
+						(each) =>
+							each.panel.id === last.panelId &&
+							each.tabId === last.tabId &&
+							each.terminalContextId === last.terminalContextId,
+					);
+		const path = input.kind === 'file' ? input.resource.path : undefined;
+		const result = await openFileContent(UNCANCELLED, {
+			destination:
+				target === undefined
+					? { kind: 'float' }
+					: {
+							kind: 'panel',
+							panelId: target.panel.id,
+							tabId: target.tabId,
+							terminalContextId: target.terminalContextId,
+						},
+			editor,
+			label,
+			machine: event.machine ?? workspaceMachine,
+			path,
+			workspaceId: id,
+		});
+		if (result.kind !== 'completed' || result.value === undefined) {
+			if (result.kind !== 'cancelled') {
+				void notifications.notify({
+					message: intl.formatMessage(fileOverlayMessages.panelOpenFailed, { name: label }),
+					severity: 'error',
+				});
+			}
+			return false;
+		}
+		const { contentId, panelId, tabId, terminalContextId } = result.value;
+		return reveal(contentId, { panelId, tabId, terminalContextId }, workspace);
+	});
+	const files = React.useSyncExternalStore(
+		panelFiles.subscribe,
+		panelFiles.getFiles,
+		panelFiles.getFiles,
+	);
+	const workspaceMachine = workspaceId === null ? null : machineOf(workspaceId);
+	const panelViews = React.useMemo(
+		() =>
+			!areas || workspaceMachine === null
+				? undefined
+				: files.map(({ content, element }) => ({
+						contentId: content.contentId,
+						element,
+						label: content.label,
+						tabId: fileContentTab(content, workspaceMachine)?.id ?? null,
+					})),
+		[areas, files, workspaceMachine],
+	);
+	return { attach: panelFiles.attach, open, panelViews };
+}

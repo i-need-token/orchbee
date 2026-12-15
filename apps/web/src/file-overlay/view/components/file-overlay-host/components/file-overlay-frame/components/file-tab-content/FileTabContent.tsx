@@ -22,20 +22,25 @@ import { useFileTabDocuments } from './hooks/useFileTabDocuments';
 import { isSvgPath } from './utils/isSvgPath';
 
 /**
- * The active tab's content: its file in the text editor or the image preview, each keeping one
+ * The active tab's content, or with `shownTab` the content of the tab a Panel shows: its file in the
+ * text editor or the image preview, each keeping one
  * editor while it shows and moving it from file to file, a commit's message among them, Git's output,
  * the Markdown preview of a file or in its text's place, a search editor, or the change or list of
  * changes Source Control or the Timeline opened in it. Nothing shows while the code editor loads, and a chunk that
  * failed to load says so, as VS Code says an editor failed to open, with Try Again.
  */
-export function FileTabContent(): ReactNode {
+export function FileTabContent({
+	shownTab,
+}: {
+	readonly shownTab?: string | undefined;
+}): ReactNode {
 	const intl = useOrchbeeIntl();
 	const contents = useFileOverlayHostContents();
 	const active = useFileOverlayHostStore(
-		(state) => state.tabs.tabs.find((tab) => tab.id === state.tabs.activeId) ?? null,
+		(state) => state.tabs.tabs.find((tab) => tab.id === (shownTab ?? state.tabs.activeId)) ?? null,
 	);
 	const input = active?.input ?? null;
-	const { documents, load, retry, shown } = useFileTabDocuments(contents);
+	const { documents, load, retry, shown } = useFileTabDocuments(contents, shownTab);
 	if (load.kind === 'failed') return <FileTabContentFailure onRetry={retry} />;
 	if (load.kind !== 'ready' || contents === null) return null;
 	const { runtime } = load;

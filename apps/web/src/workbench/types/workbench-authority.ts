@@ -385,6 +385,45 @@ export interface WorkbenchHeldRestores {
  * Client's read model holds what it reports, so the caller can act on what it reads next. A caller
  * never repeats a change whose outcome is unknown.
  */
+/** A file content to open in a Workspace, as `content.file.open` names it. */
+interface WorkbenchFileContentOpen {
+	/** A Panel to stack it in, or a new floating Area of the Workspace. */
+	readonly destination:
+		| { readonly kind: 'float' }
+		| {
+				readonly kind: 'panel';
+				readonly panelId: string;
+				readonly tabId: string;
+				readonly terminalContextId: string;
+		  };
+	/** What the File Bar's editors read; equal text on one machine names the same view. */
+	readonly editor: string;
+	readonly label: string;
+	/** The machine whose files it reads: `local` or a saved machine. */
+	readonly machine: string;
+	/** The one file it shows, when it shows one. */
+	readonly path?: string | undefined;
+	readonly workspaceId: string;
+}
+
+/** Where a file content stands once it opened, or where the same view already stood. */
+export interface WorkbenchFileContentOpened {
+	readonly contentId: string;
+	/** Whether the same view was open already, which then stays where it was. */
+	readonly existing: boolean;
+	readonly panelId: string;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
+
+/** A file content's new title, file or `editor` text, as a rename or Save As changes them. */
+interface WorkbenchFileContentUpdate {
+	readonly contentId: string;
+	readonly editor?: string | undefined;
+	readonly label?: string | undefined;
+	readonly path?: string | undefined;
+}
+
 /** Where a new Workspace beside the focused one opens while that one runs on another machine. */
 interface WorkbenchOtherMachinePlace {
 	/** The machine the focused Workspace runs on, which the new Workspace runs on too. */
@@ -401,6 +440,23 @@ export interface WorkbenchAuthority {
 	 * floating Area, file contents, and a Panel's float.
 	 */
 	readonly areaCommands?: boolean | undefined;
+	/**
+	 * Opens a file content in a Panel or a new floating Area; the same view on the same machine stays
+	 * where it is and is named instead. Offered only with the Area commands.
+	 */
+	readonly openFileContent?:
+		| ((
+				context: WorkbenchAuthorityContext,
+				request: WorkbenchFileContentOpen,
+		  ) => Promise<ActionResult<WorkbenchFileContentOpened>>)
+		| undefined;
+	/** Changes a file content's title, file or `editor` text. Offered only with the Area commands. */
+	readonly updateFileContent?:
+		| ((
+				context: WorkbenchAuthorityContext,
+				update: WorkbenchFileContentUpdate,
+		  ) => Promise<ActionResult<void>>)
+		| undefined;
 	/** Whether this Server accepts an Agent start on a child target and a close of one child. */
 	readonly childTerminalActions?: boolean | undefined;
 	/** Whether this Server changes the machine each level runs on, where remote nodes run. */

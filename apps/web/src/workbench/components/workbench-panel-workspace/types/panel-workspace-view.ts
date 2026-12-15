@@ -10,6 +10,7 @@ import type {
 	WorkbenchTerminalNotifications,
 } from '../../../types/workbench-terminal-surface';
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
+import type { WorkbenchPanelFileAttach } from '../../../types/workbench-panel-file';
 import type {
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuEntry,
@@ -191,6 +192,8 @@ export interface WorkbenchPanelWorkspaceView {
 	 * saved a machine; null otherwise.
 	 */
 	readonly machineMarks: WorkbenchMachineMarks | null;
+	/** Gives the file views the body of a Panel that shows a file content; absent until they load. */
+	readonly attachFileContent?: WorkbenchPanelFileAttach | undefined;
 	readonly maximizedPanelId: string | null;
 	readonly messages: PanelWorkspaceMessages;
 	readonly panelCount: number;

@@ -43,6 +43,7 @@ import {
 	type FileOverlayRegionElements,
 	type FileOverlayShortcutLabels,
 	type FileOverlayState,
+	type FileOverlayPanelView,
 	type FileOverlayStore,
 	type FileOverlayTitleActions,
 	type FileTab,
@@ -77,8 +78,14 @@ import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
-import type { WorkbenchTerminalContext } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type {
+	WorkbenchProjectWorkspaceRuntime,
+	WorkbenchTerminalContext,
+} from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchAuthority } from '../types/workbench-authority';
+import type { WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
 import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
+import { useWorkbenchFileContents } from './useWorkbenchFileContents';
 import {
 	buildFileOverlayTitleActions,
 	buildFileTabMenuEntries,
@@ -100,6 +107,12 @@ const IDLE_LOAD: FileOverlayLoad = { kind: 'idle' };
 
 interface UseWorkbenchFileOverlayOptions {
 	readonly actionRuntime: ActionRuntime;
+	/**
+	 * Whether the Workspaces' files show as contents of their Panels, as an authority that serves the
+	 * Area commands lays them out: the overlay then draws no frame of its own, only each such Panel's
+	 * view and the save question.
+	 */
+	readonly areas: boolean;
 	/** The Workbench's own scope, where the overlay's Actions resolve. */
 	readonly actionScope: ActionScope;
 	/** Source Control's changes in the active Workspace; null until the File Bar serves them. */
@@ -125,6 +138,10 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly focusTerminal: () => void;
 	/** Brings the window to the front. */
 	readonly focusWindow: () => void;
+	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
+	readonly machineOf: (id: string) => string;
+	/** Opens a file content in a Panel, where the authority serves the Area commands. */
+	readonly openFileContent: WorkbenchAuthority['openFileContent'];
 	/** This computer's file manager, which shows a tab's file; null where the files are not on it. */
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Whether a tab shows the files of a terminal that runs on another computer than this one. */
@@ -170,6 +187,8 @@ interface UseWorkbenchFileOverlayOptions {
 		workspaceId: string,
 		terminal: string | null | undefined,
 	) => string | undefined;
+	/** The window's Workspaces and their terminals, whose Panels show file contents where they are laid out in Areas. */
+	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	/** The active Workspace's terminals, which the terminal area shows; null outside a Workspace. */
 	readonly terminalContext: WorkbenchTerminalContext | null;
 	/** Drops of files on terminals, which the scrim passes to the terminal it covers. */
@@ -190,6 +209,8 @@ interface WorkbenchFileOverlayHost {
 	readonly focusTerminal: () => void;
 	readonly frameDrop: FileOverlayFrameDrop | null;
 	readonly movePip: (position: FileOverlayPipPosition) => void;
+	/** The views of the Panels that show a file content; absent where Workspaces have no Areas. */
+	readonly panelViews: readonly FileOverlayPanelView[] | undefined;
 	readonly pipPosition: FileOverlayPipPosition | null;
 	readonly pipSize: FileOverlayPipSize | null;
 	readonly platform: WorkbenchShortcutPlatform;
@@ -212,6 +233,8 @@ export interface WorkbenchWorkspaceTabs {
 }
 
 export interface WorkbenchFileOverlayView {
+	/** Gives the file views the body of a Panel that shows a file content. */
+	readonly attachPanelFile: WorkbenchPanelFileAttach;
 	/** The file the shown overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
 	/** What the shown overlay's active tab shows, whichever version of its file that is; null without one. */
@@ -348,6 +371,7 @@ type FileOverlayTabActionId =
 export function useWorkbenchFileOverlay({
 	actionRuntime,
 	actionScope,
+	areas,
 	changes,
 	coverTerminal,
 	currentTerminal,
@@ -359,6 +383,8 @@ export function useWorkbenchFileOverlay({
 	focusTerminal,
 	focusWindow,
 	localFileHost,
+	machineOf,
+	openFileContent,
 	notifications,
 	quickInputSessions,
 	recordStorage,
@@ -372,6 +398,7 @@ export function useWorkbenchFileOverlay({
 	storage,
 	supplyFocusRegion,
 	tabContent = NO_TAB_CONTENT,
+	runtime,
 	tabMachine,
 	terminalContext,
 	terminalPathDrops,
@@ -381,8 +408,18 @@ export function useWorkbenchFileOverlay({
 	const intl = useOrchbeeIntl();
 	const leftExpandOffered = sidebarDocked && fileBarPosition === 'right';
 	const [registry] = React.useState(
-		() => new FileOverlayRegistry(leftExpandOffered, recordStorage),
+		() => new FileOverlayRegistry(leftExpandOffered, recordStorage, areas),
 	);
+	const fileContents = useWorkbenchFileContents({
+		areas,
+		machineOf,
+		notifications,
+		openFileContent,
+		registry,
+		runtime,
+		workspaceId,
+		workspaces,
+	});
 	// Every Workspace's picture-in-picture shows where a drag last left one, as large as a resize
 	// last left one.
 	const [pipPosition, setPipPosition] = React.useState<FileOverlayPipPosition | null>(() =>
@@ -444,9 +481,11 @@ export function useWorkbenchFileOverlay({
 		isShown,
 		isShown,
 	);
+	// Where files show in Panels, the overlay never opens over the terminal area.
 	const isOpen = React.useMemo(
-		() => (store === null ? neverShown : () => store.state.getState().mode.kind === 'open'),
-		[store],
+		() =>
+			store === null || areas ? neverShown : () => store.state.getState().mode.kind === 'open',
+		[areas, store],
 	);
 	const open = React.useSyncExternalStore(
 		store?.state.subscribe ?? subscribeToNothing,
@@ -485,7 +524,20 @@ export function useWorkbenchFileOverlay({
 			else returnFocus();
 		};
 	});
+	// Where files show in Panels, a file the File Bar opens becomes a content of its Workspace, whose
+	// view takes the keys once it shows.
+	const openInPanel = useMemoizedFn(
+		(id: string, event: Extract<FileOverlayEvent, { readonly type: 'file-opened' }>) => {
+			void fileContents.open(id, event).then((shownHere) => {
+				if (shownHere) focusOverlay(true);
+			});
+		},
+	);
 	const dispatch = useMemoizedFn((event: FileOverlayEvent) => {
+		if (areas && event.type === 'file-opened' && workspaceId !== null) {
+			openInPanel(workspaceId, event);
+			return;
+		}
 		if (store !== null) {
 			dispatchFileOverlayEvent(store, event, { content: tabContent, contentKeys, focusTerminal });
 		}
@@ -495,6 +547,10 @@ export function useWorkbenchFileOverlay({
 		const tabsStore = registry.store(id);
 		return {
 			dispatch: (event) => {
+				if (areas && event.type === 'file-opened') {
+					openInPanel(id, event);
+					return;
+				}
 				dispatchFileOverlayEvent(tabsStore, event, {
 					content: tabContent,
 					contentKeys,
@@ -766,9 +822,9 @@ export function useWorkbenchFileOverlay({
 	// The shown overlay takes its place in the region cycle after the File Bar: open, its active tab
 	// takes the keys; shrunk, picture-in-picture does.
 	React.useEffect(() => {
-		if (!shown) return undefined;
+		if (!shown || areas) return undefined;
 		return supplyFocusRegion('file-overlay', () => focusOverlay(true));
-	}, [focusOverlay, shown, supplyFocusRegion]);
+	}, [areas, focusOverlay, shown, supplyFocusRegion]);
 	// The open overlay covers the terminal, which then takes no keys by itself, as when focus leaves
 	// for nowhere, and the keyboard given back comes to the overlay rather than going behind it.
 	React.useEffect(() => {
@@ -929,6 +985,7 @@ export function useWorkbenchFileOverlay({
 					focusTerminal: returnToTerminal,
 					frameDrop,
 					movePip,
+					panelViews: fileContents.panelViews,
 					pipPosition,
 					pipSize,
 					platform: shortcutPlatform,
@@ -944,6 +1001,7 @@ export function useWorkbenchFileOverlay({
 	return {
 		activeFile,
 		activeSide,
+		attachPanelFile: fileContents.attach,
 		covers,
 		dropWorkspace: registry.drop,
 		focusBreadcrumbs,
