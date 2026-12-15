@@ -44,7 +44,6 @@ import {
 	panelContentId,
 	panelContentTitle,
 	panelMainTerminal,
-	panelShownContent,
 	panelTerminalContents,
 	panelTerminalPresentations,
 	type PanelLayoutNode,
@@ -156,6 +155,19 @@ const EMPTY_PANEL_DRAG: WorkbenchPanelWorkspaceView['panelDrag'] = Object.freeze
 	sourceRevision: null,
 });
 const subscribeToNothing = (): (() => void) => () => undefined;
+
+/** Whether two readings of an open close question would show the same words. */
+function isSamePanelClose(left: PendingPanelClose, right: PendingPanelClose): boolean {
+	return (
+		left.dissolvesTab === right.dissolvesTab &&
+		left.tabTitle === right.tabTitle &&
+		left.targets.length === right.targets.length &&
+		left.targets.every(
+			(target, index) =>
+				target.id === right.targets[index]?.id && target.name === right.targets[index]?.name,
+		)
+	);
+}
 const noMoveTarget = (): WorkbenchContentMoveMenuTarget | null => null;
 /** A divider's release is not an Action anyone can cancel: it settles once, with what it submitted. */
 const SPLIT_RATIO_CONTEXT: WorkbenchAuthorityContext = {
@@ -602,40 +614,52 @@ export function useWorkbenchPanelWorkspace({
 		const registration = actionRuntime.registerConfirmationPresenter(
 			panelActions.scope,
 			(confirmation, invocation, signal) => {
-				const tab = store
-					.getSnapshot()
-					.tabs.find((candidate) => candidate.tabId === store.getActiveTabId());
-				const panel =
-					tab === undefined || invocation.target?.type !== 'panel'
-						? null
-						: findPanel(tab.root, invocation.target.id);
-				const tabTitle = tab === undefined ? null : store.getTabTitle(tab.tabId);
+				const tabId = store.getActiveTabId();
 				const ended = confirmation.description.values?.['ended'];
 				const running = confirmation.description.values?.['running'];
 				if (
-					tab === undefined ||
-					panel === null ||
-					tabTitle === null ||
+					invocation.target?.type !== 'panel' ||
 					typeof ended !== 'number' ||
 					typeof running !== 'number'
 				) {
 					return false;
 				}
-				const close: PendingPanelClose = {
-					dissolvesTab: collectPanelLeaves(tab.root).length === 1,
-					impact: { ended, running },
-					panelId: panel.id,
-					tabTitle,
-					target: panelContentTitle(panelShownContent(panel)),
+				const panelId = invocation.target.id;
+				// The question keeps its Panel, and names what closing it closes as the layout stands.
+				const read = (): PendingPanelClose | null => {
+					const tab = store.getSnapshot().tabs.find((candidate) => candidate.tabId === tabId);
+					const panel = tab === undefined ? null : findPanel(tab.root, panelId);
+					const tabTitle = tab === undefined ? null : store.getTabTitle(tab.tabId);
+					if (tab === undefined || panel === null || tabTitle === null) return null;
+					return {
+						dissolvesTab: collectPanelLeaves(tab.root).length === 1,
+						impact: { ended, running },
+						panelId,
+						tabTitle,
+						targets: panel.contents.map((content) => ({
+							id: panelContentId(content),
+							name: panelContentTitle(content),
+						})),
+					};
 				};
+				const close = read();
+				if (close === null) return false;
 				return new Promise<boolean>((resolve) => {
 					pendingConfirmationRef.current?.(false);
 					let settled = false;
+					let shown = close;
+					const unsubscribe = store.subscribe(() => {
+						const next = read();
+						if (next === null || isSamePanelClose(next, shown)) return;
+						shown = next;
+						setPendingClose(next);
+					});
 					const finish = (accepted: boolean) => {
 						if (settled) {
 							return;
 						}
 						settled = true;
+						unsubscribe();
 						signal.removeEventListener('abort', onAbort);
 						if (pendingConfirmationRef.current === finish) {
 							pendingConfirmationRef.current = null;
