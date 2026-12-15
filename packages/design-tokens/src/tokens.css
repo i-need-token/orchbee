@@ -996,6 +996,14 @@
 	--ob-comp-workbench-panel-drag-source-height: 0px;
 	--ob-comp-workbench-panel-drag-scale: 1;
 	--ob-comp-workbench-panel-drag-opacity: 0.96;
+	/* How wide each tab of a Panel's contents is, which the row's measured width decides. */
+	--ob-comp-workbench-panel-content-tab-inline-size: 0px;
+	/* Where a floating window stands, as shares of the terminal area, and its place in their stack. */
+	--ob-comp-workbench-floating-window-inline-start: 0%;
+	--ob-comp-workbench-floating-window-block-start: 0%;
+	--ob-comp-workbench-floating-window-inline-size: 0%;
+	--ob-comp-workbench-floating-window-block-size: 0%;
+	--ob-comp-workbench-floating-window-layer: 0;
 	--ob-comp-projected-terminal-progress-value: 0%;
 	--ob-comp-workbench-navigation-reorder-block-start: 0px;
 	--ob-comp-workbench-navigation-reorder-inline-size: 0px;

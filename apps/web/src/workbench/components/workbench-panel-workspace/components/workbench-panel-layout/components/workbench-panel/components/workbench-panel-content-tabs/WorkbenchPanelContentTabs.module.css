@@ -110,13 +110,11 @@
 	position: absolute;
 	inset-inline-end: var(--ob-ref-space-0-5);
 	color: var(--ob-sys-color-icon-muted);
-	opacity: 0;
 }
 
-.cell[data-selected] .close,
-.cell:hover .close,
-.cell:focus-within .close {
-	opacity: 1;
+/* The close button shows on the shown tab, under the pointer and with the keyboard on its tab. */
+.cell:not([data-selected], :hover, :focus-within) .close {
+	opacity: 0;
 }
 
 .overflow {
