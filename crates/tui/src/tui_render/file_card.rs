@@ -1,9 +1,20 @@
 //! The card a Panel shows in place of a file, which only the GUI's editors open: the file's path,
 //! or its title when it names no single file, and the machine it reads from where that differs
-//! from its Tab's, marked as every level marks its machine.
+//! from its Tab's, marked as every level marks its machine. Below them sit its buttons: Open in
+//! Desktop, and Copy path while the file names one.
+use super::controls::{
+    ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
+    InteractionState, NavigationState, OperationState, PointerPresentation, action_rect,
+    render_action,
+};
 use super::machine_marks::Mark;
-use super::{Role, Theme};
+use super::{HitLayer, HitMapBuilder, Locale, Role, Theme};
+use crate::localization::ContentCardLabel;
 use crate::terminal_text::wrap_text;
+use crate::tui_hit_map::{
+    ContentCardAction, DrawnContentTarget, InteractionSpec, InteractionTarget, PrimaryContract,
+    ProjectedPointer,
+};
 use crate::workbench_projection::ClientFile;
 use ratatui::{
     Frame,
@@ -12,23 +23,107 @@ use ratatui::{
     widgets::Paragraph,
 };
 
+/// What the card paints: the shown file, its machine mark, and the content its buttons act on.
+pub(super) struct Card<'a> {
+    pub(super) file: &'a ClientFile,
+    pub(super) mark: Option<&'a Mark>,
+    pub(super) target: DrawnContentTarget,
+    pub(super) locale: Locale,
+}
+
 pub(super) fn render(
     frame: &mut Frame<'_>,
     area: Rect,
-    file: &ClientFile,
-    mark: Option<&Mark>,
+    card: Card<'_>,
     theme: &Theme,
+    hits: &mut HitMapBuilder,
 ) {
     let base = theme.style(Role::TextPrimary);
+    let file = card.file;
     let title = file
         .path()
         .map_or_else(|| file.label(), |path| path.as_str());
     let mut spans = vec![Span::styled(title.to_owned(), base)];
-    if let Some(mark) = mark {
+    if let Some(mark) = card.mark {
         spans.extend(mark.spans(mark.width(), base, None, theme));
     }
-    frame.render_widget(
-        Paragraph::new(wrap_text(&Text::from(Line::from(spans)), area.width)),
-        area,
-    );
+    let text = wrap_text(&Text::from(Line::from(spans)), area.width);
+    let rows = u16::try_from(text.lines.len()).unwrap_or(u16::MAX);
+    frame.render_widget(Paragraph::new(text), area);
+    // One blank row parts the buttons from the text; a card too short for them keeps the text.
+    let y = area.y.saturating_add(rows).saturating_add(1);
+    if y >= area.bottom() {
+        return;
+    }
+    let buttons = [
+        // A Desktop window cannot yet be asked to show a content, so the button waits disabled.
+        (
+            ContentCardAction::ShowInDesktop,
+            ContentCardLabel::OpenInDesktop,
+            false,
+        ),
+        (
+            ContentCardAction::CopyPath,
+            ContentCardLabel::CopyPath,
+            file.path().is_some(),
+        ),
+    ];
+    let mut x = area.x;
+    for (action, label, enabled) in buttons {
+        let row = Rect::new(x, y, area.right().saturating_sub(x), 1);
+        let target = InteractionTarget::ContentCard(action, card.target.clone());
+        let label = card.locale.content_card_label(label);
+        let Some(painted) = paint_button(frame, row, (label, enabled), target, theme, hits) else {
+            break;
+        };
+        x = painted.right().saturating_add(2);
+    }
+}
+
+fn paint_button(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    (label, enabled): (&str, bool),
+    target: InteractionTarget,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) -> Option<Rect> {
+    let spec = |pointer| {
+        ActionSpec::new(
+            label,
+            ActionKind::Secondary,
+            ControlSurface::Chrome,
+            InteractionState::new(
+                FocusState::Unfocused,
+                pointer,
+                NavigationState::None,
+                CurrentState::NotCurrent,
+                CheckedState::Unchecked,
+                if enabled {
+                    Availability::Enabled
+                } else {
+                    Availability::Disabled
+                },
+                OperationState::Idle,
+            ),
+        )
+    };
+    let rect = action_rect(frame.area(), area, spec(PointerPresentation::Rest), theme)?;
+    let interaction = if enabled {
+        InteractionSpec::enabled(PrimaryContract::ActivateOnRelease)
+    } else {
+        InteractionSpec::disabled(PrimaryContract::ActivateOnRelease)
+    };
+    let pointer =
+        match hits.projected_pointer(HitLayer::Foreground, rect, rect, &target, interaction) {
+            ProjectedPointer::Rest => PointerPresentation::Rest,
+            ProjectedPointer::Hovered => PointerPresentation::Hovered,
+            ProjectedPointer::Pressed => PointerPresentation::Pressed,
+        };
+    let painted = render_action(frame, area, spec(pointer), theme)?;
+    if painted != rect {
+        return None;
+    }
+    hits.record_interaction(HitLayer::Foreground, rect, rect, target, interaction);
+    Some(rect)
 }

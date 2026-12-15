@@ -284,6 +284,8 @@ pub enum HitTarget {
     Presentation(DrawnPresentationTarget),
     /// One content tab of a Panel holding several contents.
     PanelContent(DrawnContentTarget),
+    /// One button on the card of the content a Panel shows.
+    ContentCard(ContentCardAction, DrawnContentTarget),
     /// A Panel's terminal selector, which opens its terminals menu.
     PanelMenu(DrawnPresentationTarget),
     /// One action of a held restore's placeholder.
@@ -335,6 +337,7 @@ impl HitTarget {
                 | Self::Scrollbar { .. }
                 | Self::Presentation(_)
                 | Self::PanelContent(_)
+                | Self::ContentCard(..)
                 | Self::PanelMenu(..)
                 | Self::HeldRestore(_)
                 | Self::Unbound { .. }
@@ -348,6 +351,15 @@ impl HitTarget {
                 | Self::HeldPanel
         )
     }
+}
+
+/// A button on the card of a content the TUI cannot show itself.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ContentCardAction {
+    /// Copies the file's path through the outer terminal's clipboard.
+    CopyPath,
+    /// Shows the content in a Desktop window.
+    ShowInDesktop,
 }
 
 /// Stable Client-owned actions painted in the root chrome. Their live

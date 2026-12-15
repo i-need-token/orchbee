@@ -43,6 +43,8 @@ pub(crate) use machines::SidebarPlacementLabel;
 mod navigator;
 mod notification;
 pub(crate) use notification::NotificationTerminal;
+mod panel_contents;
+pub(crate) use panel_contents::ContentCardLabel;
 mod presentation;
 mod release_update;
 mod tab_menu;

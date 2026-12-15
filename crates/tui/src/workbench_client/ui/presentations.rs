@@ -165,6 +165,42 @@ impl WorkbenchClientUi {
         }
     }
 
+    /// A button on the card of the file content a Panel shows. Copy path copies the shown file's
+    /// path through the outer terminal's clipboard; Show in Desktop stays disabled until a Desktop
+    /// window can be asked to show a content.
+    pub(super) fn activate_content_card(
+        &mut self,
+        action: crate::tui_hit_map::ContentCardAction,
+        target: &DrawnContentTarget,
+    ) -> ClientActionDisposition {
+        if self.modal_owns_input() || self.retirement_failure.is_some() {
+            return ClientActionDisposition::KeepNavigator;
+        }
+        let crate::tui_hit_map::ContentCardAction::CopyPath = action else {
+            return ClientActionDisposition::KeepNavigator;
+        };
+        let Some(path) = self.state.as_ref().and_then(|state| {
+            let active = state.active()?;
+            let tab = state.cache().tabs().get(active.index())?;
+            if tab.tab_id() != &target.tab {
+                return None;
+            }
+            let panel = tab.panel(tab.panel_index(&target.panel)?)?;
+            let file = state.shown_content(panel)?.file()?;
+            (file.content_id().as_str() == target.content)
+                .then(|| file.path().map(|path| path.as_str().to_owned()))
+                .flatten()
+        }) else {
+            return ClientActionDisposition::KeepNavigator;
+        };
+        if !self.effects.enqueue_chrome(path)
+            && let Some(state) = self.state.as_mut()
+        {
+            state.set_notice(crate::localization::WorkbenchClientNotice::CopyFailed);
+        }
+        ClientActionDisposition::KeepNavigator
+    }
+
     /// `Ctrl+b t` / `Ctrl+b T`: the focused Panel's next or previous content.
     pub(super) fn cycle_content(&mut self, forward: bool) -> ClientActionDisposition {
         if self.modal_owns_input() {
