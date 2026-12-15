@@ -300,6 +300,24 @@ fn an_unknown_focus_transfer_does_not_loop_and_a_later_activation_can_reconcile_
     assert!(!ui.drive_focus_control());
 }
 
+/// A claim reads the Workbench again, and a click or drag on a Tab, a content tab or a Panel's
+/// title ends when the Workbench no longer reads as at its press, so a claim armed while such a
+/// press is held waits for the release.
+#[test]
+fn a_claim_waits_for_a_held_press_on_a_tab_to_end() {
+    let (mut ui, mailbox, _, _) = ready_ui();
+    ui.observe_structure_press(true);
+    ui.observe_focus(true);
+    assert!(!ui.drive_focus_control());
+    assert!(mailbox.try_recv().unwrap().is_none());
+    ui.observe_structure_press(false);
+    assert!(ui.drive_focus_control());
+    let lease = mailbox.try_recv().unwrap().unwrap();
+    assert!(
+        matches!(lease.record(), QueuedCommand::Refresh(marker) if marker.takeover().is_some())
+    );
+}
+
 #[test]
 fn focus_activation_queues_one_transfer_and_focus_loss_cancels_unsubmitted_intent() {
     let (mut ui, mailbox, _, _) = ready_ui();

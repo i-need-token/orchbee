@@ -22,6 +22,8 @@ pub(super) struct FocusControl {
     pending: Option<FocusActivation>,
     activated: bool,
     input: Option<FocusInput>,
+    /// The pointer holds a press on a Tab, a content tab or a Panel's title.
+    press_held: bool,
 }
 
 struct FocusInput {
@@ -93,6 +95,12 @@ impl WorkbenchClientUi {
         self.focus_control.foreground(input, viewing);
     }
 
+    /// A press on a Tab, a content tab or a Panel's title is held, or no longer is. A claim reads
+    /// the Workbench again, which would end that click or drag, so it waits for the release.
+    pub(in crate::workbench_client) const fn observe_structure_press(&mut self, held: bool) {
+        self.focus_control.press_held = held;
+    }
+
     /// The focused terminal is being claimed: an activation is armed, or its transfer has not
     /// settled.
     pub(super) fn focus_claim_settling(&self) -> bool {
@@ -133,6 +141,7 @@ impl WorkbenchClientUi {
             self.focus_control.pending = None;
         }
         if self.focus_control.pending.is_none()
+            || self.focus_control.press_held
             || self.outer_focused == Some(false)
             || self.modal_owns_input()
             || self.action_menu_active()

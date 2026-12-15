@@ -1151,6 +1151,11 @@ impl<H: ClientHost> TerminalInputPort for WorkbenchClient<H> {
                     native.observe_pointer_press();
                 }
             }
+            TerminalObservation::StructurePressHeld(held) => {
+                if let Some(native) = self.backend.native_mut() {
+                    native.observe_structure_press(held);
+                }
+            }
             TerminalObservation::DisplayInvalidated => {
                 if let Some(native) = self.backend.native_mut() {
                     native.invalidate_close_display();

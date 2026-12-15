@@ -202,6 +202,12 @@ impl ShellStep {
             // instead of resolving against stale geometry.
             dispatcher.invalidate_hit_map(surface);
         }
+        // A claim of the focused terminal reads the Workbench again, which would end a held press
+        // on a Tab, a content tab or a Panel's title, so the Client lets the claim wait for the
+        // release.
+        surface.observe_terminal(TerminalObservation::StructurePressHeld(
+            dispatcher.structure_press_held(),
+        ));
         redraw |= surface.tick_with_client_capture(client_capture_claims(view));
         let now = host.now();
         redraw |= view.expire_notice(now);

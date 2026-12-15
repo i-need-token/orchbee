@@ -10,10 +10,12 @@ Every attached Client can read the public ownership and focus order.
 
 Host focus gain and foreground pane changes arm one activation, including while the new pane's
 controller mode is still unknown. The activation waits for attachment readiness and capture to
-clear. It reads Server ownership before requesting Takeover. Verified self ownership at the same
-geometry keeps the current frame, grant and input sequence without another Host acquisition,
-projection reactivation or control-acquired notice. The first activation also preserves a fresh
-startup grant, so initial pointer selection and drag do not acquire a redundant barrier.
+clear, and for the release of a held press on a Tab, a content tab or a Panel's title: a Takeover
+reads the Workbench again, which would end that click or drag. It reads Server ownership before
+requesting Takeover. Verified self ownership at the same geometry keeps the current frame, grant
+and input sequence without another Host acquisition, projection reactivation or control-acquired
+notice. The first activation also preserves a fresh startup grant, so initial pointer selection
+and drag do not acquire a redundant barrier.
 
 Routed keyboard input and button presses may precede the emulator's FocusIn report. They supply
 foreground evidence early enough to start the same activation and hold its first keys; the later
