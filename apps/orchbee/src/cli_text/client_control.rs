@@ -23,11 +23,12 @@ pub(super) const HELP_AGENT_FOCUS_ZH: crate::cli_text::HelpDetails =
 
 impl super::CliText {
     /// Why no single Client was selected, naming the Clients by kind where the Session reported
-    /// it: a Desktop window or a TUI.
+    /// it: a Desktop window or a TUI, and the Panel whose terminals the Client does not show.
     pub(super) fn cli_client_selection_failure(
         self,
         reason: &str,
         kinds: &[Option<ClientKind>],
+        panel: Option<&str>,
     ) -> Option<String> {
         // The one Client a refusal names; an unnamed kind reads as a Client.
         let one = match kinds {
@@ -60,6 +61,16 @@ impl super::CliText {
             (Locale::ZhCn, "client-panel-unavailable") => format!(
                 "所选{}没有可用的当前面板。请在其中选择面板，或传入显式面板目标。\n",
                 self.client_kind_inline(one)
+            ),
+            (Locale::EnUs, "client-terminal-unavailable") => format!(
+                "The selected {} shows no terminal in Panel {}. Show one of its terminals there or pass an explicit Panel target.\n",
+                self.client_kind_inline(one),
+                crate::invocation::handles::panel(panel?)
+            ),
+            (Locale::ZhCn, "client-terminal-unavailable") => format!(
+                "所选{}在面板 {} 中没有显示终端。请在其中显示一个终端，或传入显式面板目标。\n",
+                self.client_kind_inline(one),
+                crate::invocation::handles::panel(panel?)
             ),
             (Locale::EnUs, "client-stale") => format!(
                 "The selected {} is stale. Inspect `orchbee client list` and choose a current Client.\n",

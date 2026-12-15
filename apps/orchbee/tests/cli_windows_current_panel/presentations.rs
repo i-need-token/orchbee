@@ -149,7 +149,7 @@ fn process_info_uses_exact_child_and_rejects_member_changes_before_publication()
                 );
                 assert_eq!(
                     doc["failure"]["details"]["reason"],
-                    "client-panel-unavailable"
+                    "client-terminal-unavailable"
                 );
             } else {
                 validate(

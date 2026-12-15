@@ -1914,7 +1914,8 @@
 												"client-stale",
 												"client-not-ready",
 												"client-ambiguous",
-												"client-panel-unavailable"
+												"client-panel-unavailable",
+												"client-terminal-unavailable"
 											]
 										},
 										"candidates": {

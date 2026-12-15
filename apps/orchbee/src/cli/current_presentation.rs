@@ -47,6 +47,16 @@ pub(super) fn read_with_receipt(
     deadline: Instant,
     signals: &mut impl SignalWatch,
 ) -> Result<Read, Failure> {
+    // A Panel that holds only files has no member to read.
+    let handle = crate::invocation::handles::panel(panel_id.as_str());
+    results::holds_terminal(
+        results::locate_panel(
+            snapshot,
+            &crate::invocation::Target::Id(panel_id.to_string()),
+        )?
+        .panel,
+        &handle,
+    )?;
     let (operation_id, presentation, view) = fence.address(
         client,
         &snapshot.session_id,
@@ -65,13 +75,10 @@ pub(super) fn read_with_receipt(
     if !presentation.answers(panel_id, &view, snapshot.revision) {
         return Err(Failure::new(FailureKind::ProtocolInvalid));
     }
-    let member = presentation.presentation.ok_or_else(|| {
-        client_control::selection::failure(
-            FailureKind::NotFound,
-            "client-panel-unavailable",
-            vec![selected.client_id.to_string()],
-        )
-    })?;
+    // The Client shows none of the Panel's terminals, such as while it shows one of its files.
+    let member = presentation
+        .presentation
+        .ok_or_else(|| client_control::selection::terminal_unavailable(selected, panel_id))?;
     if let Some(binding) = member.binding() {
         let rows = results::terminal_rows(snapshot);
         if rows

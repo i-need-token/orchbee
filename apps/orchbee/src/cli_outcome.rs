@@ -146,6 +146,13 @@ pub(crate) enum FailureDisplay {
     /// The kind of each Client a Client selection failure names, in candidate order, where the
     /// Session reported it; the machine document keeps their identifiers.
     ClientKinds(Vec<Option<orchbee_workbench_protocol::ClientKind>>),
+    /// The one Client a selection failure names, by kind where the Session reported it, and the
+    /// ID of the Panel it shows no terminal of; the machine document keeps the Client's
+    /// identifier alone.
+    ClientPanel {
+        kinds: [Option<orchbee_workbench_protocol::ClientKind>; 1],
+        panel_id: String,
+    },
 }
 
 /// An outcome a CLI wait observes through the local session.
@@ -237,11 +244,34 @@ impl Failure {
         self
     }
 
+    /// Attach the kind of the one Client a selection failure names and the ID of the Panel it
+    /// shows no terminal of, for the localized diagnostic only.
+    pub(crate) fn client_panel(
+        mut self,
+        kind: Option<orchbee_workbench_protocol::ClientKind>,
+        panel_id: String,
+    ) -> Self {
+        self.display = Some(Box::new(FailureDisplay::ClientPanel {
+            kinds: [kind],
+            panel_id,
+        }));
+        self
+    }
+
     /// The kinds a Client selection failure names, empty where it names none.
     pub(crate) fn named_client_kinds(&self) -> &[Option<orchbee_workbench_protocol::ClientKind>] {
         match self.display.as_deref() {
             Some(FailureDisplay::ClientKinds(kinds)) => kinds,
+            Some(FailureDisplay::ClientPanel { kinds, .. }) => kinds,
             _ => &[],
+        }
+    }
+
+    /// The ID of the Panel a Client selection failure's Client shows no terminal of.
+    pub(crate) fn named_client_panel(&self) -> Option<&str> {
+        match self.display.as_deref() {
+            Some(FailureDisplay::ClientPanel { panel_id, .. }) => Some(panel_id),
+            _ => None,
         }
     }
 
