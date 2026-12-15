@@ -1,10 +1,7 @@
-/* At the top right of the terminal area, above the floating windows, during a drag that can float
-   what it carries. */
+/* At the top right of the terminal area during a drag that can float what it carries: laid out
+   there, and drawn at that spot. */
+.standIn,
 .root {
-	position: absolute;
-	top: var(--ob-ref-space-3);
-	right: var(--ob-ref-space-3);
-	z-index: var(--ob-ref-layer-dropdown);
 	box-sizing: border-box;
 	display: flex;
 	align-items: center;
@@ -12,11 +9,26 @@
 	padding: var(--ob-ref-space-3) var(--ob-ref-space-4);
 	border: var(--ob-ref-border-width-default) dashed var(--ob-sys-color-border-strong);
 	border-radius: var(--ob-ref-radius-lg);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+
+.standIn {
+	position: absolute;
+	top: var(--ob-ref-space-3);
+	right: var(--ob-ref-space-3);
+	visibility: hidden;
+}
+
+/* Above the floating windows and the pictures in picture, below the drag's own label. */
+.root {
+	position: fixed;
+	top: var(--ob-comp-workbench-drop-label-block-start);
+	left: var(--ob-comp-workbench-drop-label-inline-start);
+	z-index: var(--ob-ref-layer-modal);
 	background: var(--ob-sys-color-surface-overlay);
 	box-shadow: var(--ob-sys-shadow-overlay);
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-body-sm);
-	white-space: nowrap;
 }
 
 /* A release would float what the drag carries. */

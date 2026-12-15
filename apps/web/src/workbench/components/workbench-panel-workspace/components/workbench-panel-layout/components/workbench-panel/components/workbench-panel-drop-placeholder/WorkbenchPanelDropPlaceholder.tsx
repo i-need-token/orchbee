@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import type { PanelSplitDirection } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelContentDropMessages } from '../../../../../../types/panel-workspace-view';
+import { WorkbenchDropHint } from '../../../../../../../workbench-drop-hint/WorkbenchDropHint';
 import styles from './WorkbenchPanelDropPlaceholder.module.css';
 
 interface WorkbenchPanelDropPlaceholderProps {
@@ -39,7 +40,7 @@ export function WorkbenchPanelDropPlaceholder({
 			data-slot='workbench-panel-drop-placeholder'
 		>
 			{direction === null ? null : (
-				<span className={styles['hint']}>{hint(messages, direction)}</span>
+				<WorkbenchDropHint>{hint(messages, direction)}</WorkbenchDropHint>
 			)}
 		</div>
 	);

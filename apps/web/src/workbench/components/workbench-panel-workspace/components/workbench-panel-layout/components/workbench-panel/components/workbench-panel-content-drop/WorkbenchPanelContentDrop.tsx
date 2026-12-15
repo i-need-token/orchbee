@@ -1,6 +1,7 @@
 import type * as React from 'react';
 
 import type { WorkbenchPanelContentDropMessages } from '../../../../../../types/panel-workspace-view';
+import { WorkbenchDropHint } from '../../../../../../../workbench-drop-hint/WorkbenchDropHint';
 import type { WorkbenchPanelContentDropZone } from '../../hooks/useWorkbenchPanelContentDrop';
 import styles from './WorkbenchPanelContentDrop.module.css';
 
@@ -53,7 +54,7 @@ export function WorkbenchPanelContentDrop({
 			data-slot='workbench-panel-content-drop'
 			data-zone={zone.kind === 'split' ? zone.direction : zone.kind}
 		>
-			<span className={styles['hint']}>{hint(messages, name, zone)}</span>
+			<WorkbenchDropHint>{hint(messages, name, zone)}</WorkbenchDropHint>
 		</div>
 	);
 }
