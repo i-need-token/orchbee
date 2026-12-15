@@ -57,6 +57,7 @@ export function FileOverlayHost({
 	frameDrop,
 	gitDecorations,
 	movePip,
+	onPipPlace,
 	panelViews,
 	pipPosition,
 	pipSize,
@@ -83,6 +84,7 @@ export function FileOverlayHost({
 			fileBarPosition={fileBarPosition}
 			frameDrop={frameDrop}
 			movePip={movePip}
+			onPipPlace={onPipPlace}
 			pipPosition={pipPosition}
 			pipSize={pipSize}
 			regions={regions}
@@ -141,6 +143,7 @@ interface FileOverlayLayerProps {
 	readonly fileBarPosition: FileOverlayHostProps['fileBarPosition'];
 	readonly frameDrop: FileOverlayHostProps['frameDrop'];
 	readonly movePip: (position: FileOverlayPipPosition) => void;
+	readonly onPipPlace: FileOverlayHostProps['onPipPlace'];
 	readonly pipPosition: FileOverlayPipPosition | null;
 	readonly pipSize: FileOverlayPipSize | null;
 	readonly regions: FileOverlayRegionElements;
@@ -164,6 +167,7 @@ function FileOverlayLayer({
 	fileBarPosition,
 	frameDrop,
 	movePip,
+	onPipPlace,
 	pipPosition,
 	pipSize,
 	regions,
@@ -184,6 +188,20 @@ function FileOverlayLayer({
 	useLayoutEffect(() => {
 		if (focusRequest.count > 0 && !shown) focusRequest.take();
 	}, [focusRequest, shown]);
+	// Where picture-in-picture shows, out of sight under the File Bar shown over the terminal area.
+	const pipShows = kind === 'pip' && !underFileBar && measured !== null;
+	useLayoutEffect(() => {
+		if (onPipPlace === undefined) return;
+		onPipPlace(
+			pipShows && measured !== null
+				? {
+						box: fileOverlayPipBox(measured, pipPosition, pipSize),
+						corner: pipPosition?.corner ?? 'bottom-right',
+					}
+				: null,
+		);
+	}, [measured, onPipPlace, pipPosition, pipShows, pipSize]);
+	useLayoutEffect(() => () => onPipPlace?.(null), [onPipPlace]);
 	const [scrim, setScrim] = useState<HTMLDivElement | null>(null);
 	const dropTarget = useFileOverlayDrop(scrimDrop, kind === 'open' ? scrim : null);
 	// A press on the scrim shrinks the overlay to picture-in-picture and gives the terminal the keys.

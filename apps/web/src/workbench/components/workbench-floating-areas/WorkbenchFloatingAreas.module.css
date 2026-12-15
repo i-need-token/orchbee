@@ -157,6 +157,23 @@
 	right: var(--ob-ref-space-3);
 }
 
+/* At the corner of another picture in picture, as the file overlay's, the column starts past it. */
+.pipColumn[data-beside][data-corner='top-left'],
+.pipColumn[data-beside][data-corner='top-right'] {
+	top: max(
+		var(--ob-ref-space-3),
+		calc(var(--ob-comp-workbench-floating-pip-column-start) + var(--ob-ref-space-2))
+	);
+}
+
+.pipColumn[data-beside][data-corner='bottom-left'],
+.pipColumn[data-beside][data-corner='bottom-right'] {
+	bottom: max(
+		var(--ob-ref-space-3),
+		calc(var(--ob-comp-workbench-floating-pip-column-start) + var(--ob-ref-space-2))
+	);
+}
+
 /* The column of a dragged card stands above the others while the card crosses them. */
 .pipColumn:has([data-dragging]) {
 	z-index: var(--ob-ref-layer-overlay);

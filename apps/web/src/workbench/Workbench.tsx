@@ -44,7 +44,10 @@ import { WorkbenchSearchSurface } from './components/workbench-search-surface/Wo
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 import { WorkbenchFloatDropZone } from './components/workbench-float-drop-zone/WorkbenchFloatDropZone';
-import { WorkbenchFloatingAreas } from './components/workbench-floating-areas/WorkbenchFloatingAreas';
+import {
+	WorkbenchFloatingAreas,
+	type WorkbenchFloatingAreasBeside,
+} from './components/workbench-floating-areas/WorkbenchFloatingAreas';
 import type { WorkbenchTabRowDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowDrop';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
@@ -432,6 +435,42 @@ export function Workbench({
 		readMachineMarks,
 		readMachineMarks,
 	);
+	// The Area of Tabs the keys act on, docked or floating, whose terminals alone take them.
+	const readKeysArea = () =>
+		projectWorkspaceRuntime.getFocusedTerminalContext()?.terminalContextId ?? null;
+	const keysArea = React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeClientView,
+		readKeysArea,
+		readKeysArea,
+	);
+	// The file contents unsaved here or in another window, whose content tabs show a dot.
+	const heldElsewhere = React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeClientView,
+		projectWorkspaceRuntime.getHeldElsewhere,
+		projectWorkspaceRuntime.getHeldElsewhere,
+	);
+	const readOwnUnsaved = useMemoizedFn(() => projectWorkspaceRuntime.getUnsavedContents());
+	const ownUnsaved = React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeClientView,
+		readOwnUnsaved,
+		readOwnUnsaved,
+	);
+	const unsavedContents = React.useMemo(
+		() => new Set([...heldElsewhere, ...ownUnsaved]),
+		[heldElsewhere, ownUnsaved],
+	);
+	// Where the file overlay's picture-in-picture shows, which the floating windows' cards at its
+	// corner stand beyond, in one column with it.
+	const [overlayPip, setOverlayPip] = React.useState<WorkbenchFloatingAreasBeside | null>(null);
+	const placeOverlayPip = useMemoizedFn((place: WorkbenchFloatingAreasBeside | null) => {
+		setOverlayPip((current) =>
+			current?.corner === place?.corner &&
+			current?.box.top === place?.box.top &&
+			current?.box.height === place?.box.height
+				? current
+				: place,
+		);
+	});
 	const confirmationOffer = agentPresentation.confirmationOffer;
 	// The host's own authority: a restart that fails says so on its row, and nowhere else.
 	const terminalsLeft = useWorkbenchTerminalsLeft({
@@ -708,7 +747,7 @@ export function Workbench({
 	}
 
 	// The Panels of an Area's active Tab, docked or in a floating window, where the terminal keeps the
-	// keys first.
+	// keys first while the keys act on that Area.
 	const renderPanelWorkspace = (
 		context: WorkbenchTerminalContext,
 		floating: boolean,
@@ -736,13 +775,16 @@ export function Workbench({
 			requestTerminalFocus={view.requestTerminalFocus}
 			resizeChildTerminalDrawer={view.resizeChildTerminalDrawer}
 			shortcutLabelForAction={shortcutLabelForAction}
-			terminalAutoFocusAllowed={!floating && view.terminalAutoFocusAllowed}
+			terminalAutoFocusAllowed={
+				view.terminalAutoFocusAllowed && keysArea === context.terminalContextId
+			}
 			terminalContextId={context.terminalContextId}
 			terminalFocusRequest={view.terminalFocusRequest}
 			terminalPathDrops={fileBarView?.terminalPathDrops}
 			terminalSelections={fileBarView?.terminalSelections}
 			terminalMenuEntries={terminalMenuEntries}
 			terminalSurface={terminalSurface}
+			unsavedContents={unsavedContents}
 		/>
 	);
 	// A floating window's title bar: its Area's own Tab row.
@@ -1189,10 +1231,12 @@ export function Workbench({
 											<WorkbenchFloatingAreas
 												agentStatuses={agentPresentation.presentationAgentStatuses}
 												areas={view.floatingTerminalContexts}
+												beside={overlayPip}
 												lastLines={terminalLastLines}
 												menuEntries={view.floatingAreas.menu}
 												modes={view.floatingAreas.modes}
 												onClose={view.floatingAreas.closeArea}
+												onRestore={view.floatingAreas.restoreArea}
 												onShrink={view.floatingAreas.shrinkArea}
 												places={view.floatingAreas.places}
 												renderBody={(context) => renderPanelWorkspace(context, true)}
@@ -1280,6 +1324,7 @@ export function Workbench({
 						frameDrop={fileOverlayHost.frameDrop}
 						gitDecorations={fileBarGitSession?.decorations ?? null}
 						movePip={fileOverlayHost.movePip}
+						onPipPlace={placeOverlayPip}
 						panelViews={fileOverlayHost.panelViews}
 						pipPosition={fileOverlayHost.pipPosition}
 						pipSize={fileOverlayHost.pipSize}
