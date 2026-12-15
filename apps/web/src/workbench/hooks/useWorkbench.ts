@@ -116,6 +116,7 @@ import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
 import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
+import { useWorkbenchAreaFocus } from './useWorkbenchAreaFocus';
 import { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
 import { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
 import { readWorkbenchContentMoveScene } from '../model/readWorkbenchContentMoveScene';
@@ -1161,7 +1162,7 @@ export function useWorkbench({
 			case 'split-right': {
 				const tabId =
 					projectWorkspaceRuntime
-						.getActiveTerminalContext()
+						.getFocusedTerminalContext()
 						?.panelWorkspaceStore.getActiveTabId() ?? null;
 				return tabId !== null && runsElsewhere(levels.tabs[tabId]);
 			}
@@ -1349,7 +1350,7 @@ export function useWorkbench({
 	const newTerminalsElsewhere = React.useMemo(
 		(): WorkbenchNewTerminalsElsewhere => ({
 			child: (panelId) => {
-				const context = projectWorkspaceRuntime.getActiveTerminalContext();
+				const context = projectWorkspaceRuntime.getFocusedTerminalContext();
 				for (const tab of context?.panelWorkspaceStore.getSnapshot().tabs ?? []) {
 					const panel = findPanel(tab.root, panelId);
 					if (panel !== null) {
@@ -1574,6 +1575,7 @@ export function useWorkbench({
 		invokeConfiguredCommandKey,
 		shortcutScopes,
 	);
+	useWorkbenchAreaFocus(projectWorkspaceRuntime, floatingAreaModes, shortcutScopeReference);
 
 	// The sidebar, the Tab bar and the panels skip renders whose inputs keep their identity, so the
 	// callbacks and message sets handed to them stay the same object from render to render.

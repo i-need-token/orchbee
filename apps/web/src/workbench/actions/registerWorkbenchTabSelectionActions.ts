@@ -179,7 +179,7 @@ function prepareAdjacentTabSelection({
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 }): DescendantActionPreparation {
-	const snapshot = projectWorkspaceRuntime.getActiveTerminalContext()?.tabModel.getSnapshot();
+	const snapshot = projectWorkspaceRuntime.getFocusedTerminalContext()?.tabModel.getSnapshot();
 	if (snapshot === undefined) return UNAVAILABLE;
 	const tabId = resolveAdjacentTabSelection({
 		activeTabId: snapshot.activeTabId,
@@ -202,7 +202,7 @@ function prepareTabPositionSelection({
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 }): DescendantActionPreparation {
-	const tabModel = projectWorkspaceRuntime.getActiveTerminalContext()?.tabModel;
+	const tabModel = projectWorkspaceRuntime.getFocusedTerminalContext()?.tabModel;
 	if (tabModel === undefined) return UNAVAILABLE;
 	const tab = tabModel.getSnapshot().tabs[input.position - 1];
 	return tab === undefined

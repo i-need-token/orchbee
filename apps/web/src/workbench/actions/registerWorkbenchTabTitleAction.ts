@@ -113,7 +113,7 @@ function resolveTarget(
 	const missing = { unavailable: true } as const;
 	const terminalContext =
 		input === undefined
-			? projectWorkspaceRuntime.getActiveTerminalContext()
+			? projectWorkspaceRuntime.getFocusedTerminalContext()
 			: projectWorkspaceRuntime.getTerminalContext(input.terminalContextId);
 	if (terminalContext === null) {
 		return input === undefined ? { unavailable: true } : missing;

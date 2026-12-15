@@ -660,7 +660,7 @@ function resolvePanelPositionForContext(
 	if (context.target !== undefined && context.target.type !== 'panel') {
 		return { kind: 'unavailable', reason: 'panel-unavailable' };
 	}
-	const terminalContext = projectWorkspaceRuntime.getActiveTerminalContext();
+	const terminalContext = projectWorkspaceRuntime.getFocusedTerminalContext();
 	const activeTabId = terminalContext?.panelWorkspaceStore.getActiveTabId() ?? null;
 	if (terminalContext === null || activeTabId === null) {
 		return { kind: 'unavailable', reason: 'active-tab-unavailable' };
@@ -688,7 +688,7 @@ function resolveForContext(
 	if (context.target !== undefined && context.target.type !== 'panel') {
 		return { kind: 'unavailable', reason: 'panel-unavailable' };
 	}
-	const terminalContext = projectWorkspaceRuntime.getActiveTerminalContext();
+	const terminalContext = projectWorkspaceRuntime.getFocusedTerminalContext();
 	if (terminalContext === null) return { kind: 'unavailable', reason: 'active-tab-unavailable' };
 	return resolveActiveTerminalCommand({
 		activeTabId: terminalContext.panelWorkspaceStore.getActiveTabId(),

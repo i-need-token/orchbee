@@ -177,7 +177,7 @@ export function registerWorkbenchAreaActions({
 	};
 	/** The content the focused Panel of the active Tab shows. */
 	const activeContent = () => {
-		const terminalContext = projectWorkspaceRuntime.getActiveTerminalContext();
+		const terminalContext = projectWorkspaceRuntime.getFocusedTerminalContext();
 		const store = terminalContext?.panelWorkspaceStore;
 		const tabId = store?.getActiveTabId() ?? null;
 		const tab = store?.getSnapshot().tabs.find((candidate) => candidate.tabId === tabId);

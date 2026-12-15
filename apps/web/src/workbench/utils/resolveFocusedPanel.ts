@@ -10,7 +10,7 @@ export function resolveFocusedPanel(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 ): WorkbenchFocusedPanel | null {
 	const location = projectWorkspaceRuntime.getSnapshot().activeLocation;
-	const terminalContext = projectWorkspaceRuntime.getActiveTerminalContext();
+	const terminalContext = projectWorkspaceRuntime.getFocusedTerminalContext();
 	if (location.kind === 'no-workspace' || terminalContext === null) return null;
 	const activeTabId = terminalContext.tabModel.getSnapshot().activeTabId;
 	const activeTab = terminalContext.panelWorkspaceStore
