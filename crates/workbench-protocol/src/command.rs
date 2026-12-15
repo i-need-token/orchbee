@@ -766,11 +766,20 @@ pub enum WorkbenchAction {
         terminal_context_id: WorkbenchTerminalContextId,
         operation: crate::TabConfiguration,
     },
+    /// Renames the Panel's terminal content whose primary Presentation `presentation_id` names,
+    /// which a Panel with several terminal contents needs; without it, the Panel's only terminal
+    /// content. The member is sent only where the Server lists `workbench-areas`.
     #[serde(rename = "panel.rename")]
     PanelRename {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
         panel_id: WorkbenchPanelId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        presentation_id: Option<TerminalPresentationId>,
         #[serde(default)]
         label: crate::PanelLabelUpdate,
     },

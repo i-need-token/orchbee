@@ -155,6 +155,7 @@ fn panel_rename_uses_the_canonical_primary_override_set_and_clear_request() {
                         terminal_context_id: state.cache().terminal_context_id().unwrap().clone(),
                         tab_id: state.tab(0).unwrap().tab_id().clone(),
                         panel_id: panel,
+                        presentation_id: None,
                         label,
                     },
                 },

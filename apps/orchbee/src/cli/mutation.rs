@@ -1162,6 +1162,7 @@ mod workflow {
                     terminal_context_id: found.located.context.terminal_context_id.clone(),
                     tab_id: found.located.tab.tab_id.clone(),
                     panel_id: found.located.panel.panel_id.clone(),
+                    presentation_id: None,
                     label: label.clone(),
                 })
             }
@@ -2179,6 +2180,7 @@ mod workflow {
                         tab_id,
                         panel_id,
                         label,
+                        ..
                     } => {
                         let mut base = receipt(&resolved, "panel.rename", "renamed")
                             .schema(super::super::schema::PANEL_RENAME_RESULT_ID)

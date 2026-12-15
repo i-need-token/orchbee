@@ -245,6 +245,9 @@ they cannot supply new product identities, replace the shared document, or publi
 ## Navigation model
 
 `panel.rename` adds exact context/Tab/leaf-primary Presentation overrides to the pure metadata owner.
+It renames the Panel's only terminal content, refused `panel-unavailable` for a Panel that holds none
+or several, or the terminal content whose primary Presentation `presentationId` names, refused
+`content-unavailable` for a child or a Presentation the Panel does not hold.
 Its [Panel label contract](../../orchbee/docs/native-panel-labels.md) keeps the creation fallback
 immutable and defines bounded normalized set/clear, no-op and projection semantics.
 [Panel label authority tests][panel-label-tests] exercise normalization, set/clear, replay,

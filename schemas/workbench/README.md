@@ -753,6 +753,9 @@ explicit null is invalid.
   target. Like a `child` target, it may name `options.machine`. A `child` target also takes an
   optional `primaryPresentationId`, the terminal content whose child it becomes, which a Panel with
   several terminal contents needs.
+- `panel.rename` also takes an optional `presentationId`, the terminal content it renames by its
+  primary Presentation identity, which a Panel with several terminal contents needs. A child
+  Presentation, or one the Panel does not hold, is `content-unavailable`.
 - `content-unavailable` rejects a content the Panel does not hold, and `area-unavailable` a Terminal
   Context that is no Area of Tabs the command can use.
 

@@ -30,7 +30,15 @@ impl<X: Exchange> Exchanges<X> {
         let command = request.into_command();
         let request_id = command.request_id.clone();
         let expected_revision = command.expected_revision;
-        let panel_target = matches!(command.action, WorkbenchAction::PanelRename { .. });
+        let target = match &command.action {
+            WorkbenchAction::PanelRename {
+                presentation_id: Some(_),
+                ..
+            } => Target::Content,
+            WorkbenchAction::PanelRename { .. } => Target::Panel,
+            // The request admits only Tab and Panel renames.
+            _ => Target::Tab,
+        };
         let mut frame = Vec::new();
         if let Err(error) = write_workbench_request(&mut frame, &WorkbenchRequest::Command(command))
         {
@@ -95,7 +103,7 @@ impl<X: Exchange> Exchanges<X> {
                 },
             );
         }
-        match classify_outcome(expected_revision, panel_target, result.outcome) {
+        match classify_outcome(expected_revision, target, result.outcome) {
             Ok(submission) => submission,
             Err(reason) => self.retire_with_label_rename_unknown(request_id, reason),
         }
@@ -225,9 +233,19 @@ impl std::error::Error for WorkbenchLabelRenameOutcomeUnknownReason {
     }
 }
 
+/// What a rename names, which decides the rejections it can meet before any commit.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Target {
+    Tab,
+    /// A Panel's only terminal content.
+    Panel,
+    /// One terminal content of a Panel, by its primary Presentation.
+    Content,
+}
+
 fn classify_outcome(
     expected_revision: WorkbenchRevision,
-    panel_target: bool,
+    target: Target,
     outcome: WorkbenchCommandOutcome,
 ) -> Result<WorkbenchLabelRenameSubmission, WorkbenchLabelRenameOutcomeUnknownReason> {
     match outcome {
@@ -241,7 +259,10 @@ fn classify_outcome(
                     | WorkbenchRejectionReason::ResourceLimit
                     | WorkbenchRejectionReason::RevisionExhausted
                     | WorkbenchRejectionReason::RequestIdentityConflict
-            ) || (panel_target && reason == WorkbenchRejectionReason::PanelUnavailable) =>
+            ) || (target != Target::Tab
+                && reason == WorkbenchRejectionReason::PanelUnavailable)
+                || (target == Target::Content
+                    && reason == WorkbenchRejectionReason::ContentUnavailable) =>
         {
             Ok(WorkbenchLabelRenameSubmission::DefinitePrecommit(
                 WorkbenchLabelRenamePrecommit::Rejected { revision, reason },
