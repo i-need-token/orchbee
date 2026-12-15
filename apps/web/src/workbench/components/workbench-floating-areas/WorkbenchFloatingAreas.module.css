@@ -125,12 +125,37 @@
 }
 
 /* Picture in picture stacks up from the bottom right corner, above the windows. */
+/* Each corner's pictures in picture stand in a column that grows away from it. */
 .pipColumn {
 	position: absolute;
-	right: var(--ob-ref-space-3);
-	bottom: var(--ob-ref-space-3);
 	z-index: var(--ob-ref-layer-sticky);
 	display: flex;
-	flex-direction: column-reverse;
+	flex-direction: column;
 	gap: var(--ob-ref-space-2);
+}
+
+.pipColumn[data-corner='top-left'],
+.pipColumn[data-corner='top-right'] {
+	top: var(--ob-ref-space-3);
+}
+
+.pipColumn[data-corner='bottom-left'],
+.pipColumn[data-corner='bottom-right'] {
+	bottom: var(--ob-ref-space-3);
+	flex-direction: column-reverse;
+}
+
+.pipColumn[data-corner='top-left'],
+.pipColumn[data-corner='bottom-left'] {
+	left: var(--ob-ref-space-3);
+}
+
+.pipColumn[data-corner='top-right'],
+.pipColumn[data-corner='bottom-right'] {
+	right: var(--ob-ref-space-3);
+}
+
+/* The column of a dragged card stands above the others while the card crosses them. */
+.pipColumn:has([data-dragging]) {
+	z-index: var(--ob-ref-layer-overlay);
 }

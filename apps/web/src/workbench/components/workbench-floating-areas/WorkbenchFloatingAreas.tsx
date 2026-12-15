@@ -11,9 +11,13 @@ import {
 import * as React from 'react';
 
 import type { WorkbenchFloatingAreaPlace } from '../../../workbench-layout-storage';
-import type { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
+import type {
+	WorkbenchFloatingAreaCorner,
+	WorkbenchFloatingAreaModes,
+} from '../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchFloatingAreaPlaces } from '../../model/WorkbenchFloatingAreaPlaces';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
+import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
 import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import type { WorkbenchTerminalContext } from '../../model/WorkbenchProjectWorkspaceRuntime';
@@ -34,6 +38,8 @@ interface WorkbenchFloatingAreasProps {
 	readonly menuEntries: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/** How each window shows in this window. */
 	readonly modes: WorkbenchFloatingAreaModes;
+	/** The Agent state of each terminal, by its Presentation, which a picture in picture shows. */
+	readonly agentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
 	/** Closes a window with all its Tabs. */
 	readonly onClose: (terminalContextId: string) => void;
 	/** Shrinks a window to picture in picture. */
@@ -89,6 +95,7 @@ function onTitleBar(target: EventTarget): boolean {
 export function WorkbenchFloatingAreas({
 	areas,
 	menuEntries,
+	agentStatuses,
 	modes,
 	onClose,
 	onShrink,
@@ -106,6 +113,7 @@ export function WorkbenchFloatingAreas({
 	React.useLayoutEffect(() => {
 		modes.adopt(areas.map((area) => area.terminalContextId));
 	});
+	const corners = React.useSyncExternalStore(modes.subscribe, modes.getCorners, modes.getCorners);
 	const places = React.useSyncExternalStore(
 		placeStore.subscribe,
 		placeStore.getSnapshot,
@@ -207,19 +215,23 @@ export function WorkbenchFloatingAreas({
 		];
 	};
 	const windows: React.ReactNode[] = [];
-	const cards: React.ReactNode[] = [];
+	const cards = new Map<WorkbenchFloatingAreaCorner, React.ReactNode[]>();
 	for (const [index, context] of areas.entries()) {
 		const id = context.terminalContextId;
 		const mode = shownModes.get(id) ?? modes.modeOf(id);
 		if (mode === 'pip') {
-			cards.push(
+			const corner = corners.get(id) ?? 'bottom-right';
+			cards.set(corner, [
+				...(cards.get(corner) ?? []),
 				<FloatingAreaPip
+					agentStatuses={agentStatuses}
 					context={context}
 					key={id}
 					onClose={() => onClose(id)}
+					onMove={(to) => modes.moveCorner(id, to)}
 					onRestore={() => modes.set(id, 'window')}
 				/>,
-			);
+			]);
 			continue;
 		}
 		const place = drag?.id === id ? drag.to : placeOf(id, index);
@@ -333,7 +345,11 @@ export function WorkbenchFloatingAreas({
 	return (
 		<div className={styles['root']} data-slot='workbench-floating-areas' ref={setContainer}>
 			{windows}
-			{cards.length === 0 ? null : <div className={styles['pipColumn']}>{cards}</div>}
+			{[...cards].map(([corner, column]) => (
+				<div className={styles['pipColumn']} data-corner={corner} key={corner}>
+					{column}
+				</div>
+			))}
 		</div>
 	);
 }

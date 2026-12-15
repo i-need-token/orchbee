@@ -1004,6 +1004,9 @@
 	--ob-comp-workbench-floating-window-inline-size: 0%;
 	--ob-comp-workbench-floating-window-block-size: 0%;
 	--ob-comp-workbench-floating-window-layer: 0;
+	/* How far a dragged picture in picture has moved from its place, before it settles in a corner. */
+	--ob-comp-workbench-floating-pip-drag-x: 0px;
+	--ob-comp-workbench-floating-pip-drag-y: 0px;
 	/* Where a dragged content's or Panel's new Tab would go on a Tab row, from the row's start. */
 	--ob-comp-workbench-tab-row-drop-inline-start: 0px;
 	--ob-comp-projected-terminal-progress-value: 0%;

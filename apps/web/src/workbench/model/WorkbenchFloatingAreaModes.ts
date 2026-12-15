@@ -1,6 +1,9 @@
 /** How a floating window shows: as a window, filling the terminal area, or shrunk to a corner. */
 export type WorkbenchFloatingAreaMode = 'expanded' | 'pip' | 'window';
 
+/** The corner of the terminal area a picture in picture keeps to. */
+export type WorkbenchFloatingAreaCorner = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
+
 /**
  * How each floating window shows in this window, by its Area of Tabs. It lasts while this window
  * runs: a window that nothing here asked to show, which another window created or a later run finds,
@@ -9,10 +12,24 @@ export type WorkbenchFloatingAreaMode = 'expanded' | 'pip' | 'window';
  */
 export class WorkbenchFloatingAreaModes {
 	private modes: ReadonlyMap<string, WorkbenchFloatingAreaMode> = new Map();
+	private corners: ReadonlyMap<string, WorkbenchFloatingAreaCorner> = new Map();
 	private expected = 0;
 	private readonly listeners = new Set<() => void>();
 
 	public readonly getSnapshot = (): ReadonlyMap<string, WorkbenchFloatingAreaMode> => this.modes;
+
+	/** The corner each window moved to as picture in picture; one never moved keeps to the bottom right. */
+	public readonly getCorners = (): ReadonlyMap<string, WorkbenchFloatingAreaCorner> => this.corners;
+
+	/** Moves a window's picture in picture to a corner of the terminal area. */
+	public readonly moveCorner = (
+		terminalContextId: string,
+		corner: WorkbenchFloatingAreaCorner,
+	): void => {
+		if ((this.corners.get(terminalContextId) ?? 'bottom-right') === corner) return;
+		this.corners = new Map(this.corners).set(terminalContextId, corner);
+		for (const listener of this.listeners) listener();
+	};
 
 	public readonly subscribe = (listener: () => void): (() => void) => {
 		this.listeners.add(listener);

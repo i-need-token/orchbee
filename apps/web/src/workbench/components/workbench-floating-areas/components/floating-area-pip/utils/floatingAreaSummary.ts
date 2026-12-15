@@ -1,5 +1,6 @@
 import {
 	collectPanelLeaves,
+	getDisplayedTerminal,
 	panelContentTitle,
 	panelShownContent,
 	type PanelWorkspaceState,
@@ -13,6 +14,8 @@ export interface FloatingAreaSummary {
 	readonly detail: string | null;
 	/** The name of what the window shows: the focused Panel's content in the active Tab. */
 	readonly name: string;
+	/** The terminal it shows, by its Presentation, when it shows one. */
+	readonly presentationId: string | null;
 }
 
 /** What a floating window shows, as picture-in-picture names it. */
@@ -33,5 +36,9 @@ export function floatingAreaSummary(
 		count,
 		detail: shown?.kind === 'file' ? shown.path : null,
 		name: shown === undefined ? '' : panelContentTitle(shown),
+		presentationId:
+			panel === undefined || shown?.kind === 'file'
+				? null
+				: (getDisplayedTerminal(panel)?.presentationId ?? null),
 	};
 }
