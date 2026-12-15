@@ -174,7 +174,7 @@ function renderPanel(
 			panelAlreadyFloating: 'Already a floating window',
 			newContentTerminal: 'New terminal in this Panel',
 			contentDrop: {
-				join: 'Join this Panel',
+				join: (name) => `Join Panel “${name}”`,
 				reorder: 'Move here',
 				splitAbove: 'Split Panel up',
 				splitBelow: 'Split Panel down',

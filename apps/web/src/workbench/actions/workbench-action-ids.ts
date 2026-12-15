@@ -51,6 +51,7 @@ export const WORKBENCH_ACTION_IDS = {
 	floatPanel: 'workbench.panel.float',
 	movePanelToNewTab: 'workbench.panel.move-to-new-tab',
 	movePanelToTab: 'workbench.panel.move-to-tab',
+	movePanelIntoPanel: 'workbench.panel.move-into-panel',
 	mergeFloatingArea: 'workbench.floating.merge',
 	shrinkFloatingArea: 'workbench.floating.shrink',
 	moveActiveContent: 'workbench.panel.content.move',
@@ -402,6 +403,17 @@ export type WorkbenchPanelToTabInput = WorkbenchPanelTargetInput & {
 	readonly targetTerminalContextId: string;
 };
 
+/**
+ * A whole Panel's join into another Panel, in order at `index` among that Panel's contents or after
+ * the last.
+ */
+export type WorkbenchPanelIntoPanelInput = WorkbenchPanelTargetInput & {
+	readonly index?: number | undefined;
+	readonly targetPanelId: string;
+	readonly targetTabId: string;
+	readonly targetTerminalContextId: string;
+};
+
 /** One child terminal of a Panel named by its location, whichever Workspace shows it. */
 export type WorkbenchChildTerminalTargetInput = WorkbenchPanelTargetInput & {
 	readonly presentationId: string;
@@ -570,6 +582,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.floatPanel]: ActionSignature<WorkbenchPanelTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.movePanelToNewTab]: ActionSignature<WorkbenchPanelNewTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.movePanelToTab]: ActionSignature<WorkbenchPanelToTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.movePanelIntoPanel]: ActionSignature<WorkbenchPanelIntoPanelInput>;
 	readonly [WORKBENCH_ACTION_IDS.mergeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.shrinkFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveActiveContent]: ActionSignature<void>;
@@ -1128,8 +1141,8 @@ export const workbenchContentTargetInput: ActionInputValidation<WorkbenchContent
 	},
 };
 
-/** Whether `value` is left out or names a boundary among an Area's Tabs. */
-function isTabBoundary(value: unknown): value is number | undefined {
+/** Whether `value` is left out or names a boundary among an Area's Tabs or a Panel's contents. */
+function isBoundary(value: unknown): value is number | undefined {
 	return (
 		value === undefined || (typeof value === 'number' && Number.isInteger(value) && value >= 0)
 	);
@@ -1145,15 +1158,10 @@ function parseContentDestination(value: unknown): WorkbenchContentDestination | 
 		case 'float':
 			return { kind: 'float' };
 		case 'new-tab':
-			if (!isTabBoundary(index)) return null;
+			if (!isBoundary(index)) return null;
 			return { kind: 'new-tab', ...context, ...(index === undefined ? {} : { index }) };
 		case 'panel':
-			if (
-				typeof panelId !== 'string' ||
-				typeof tabId !== 'string' ||
-				(index !== undefined &&
-					(typeof index !== 'number' || !Number.isInteger(index) || index < 0))
-			)
+			if (typeof panelId !== 'string' || typeof tabId !== 'string' || !isBoundary(index))
 				return null;
 			return {
 				kind: 'panel',
@@ -1204,7 +1212,7 @@ export const workbenchPanelNewTabInput: ActionInputValidation<WorkbenchPanelNewT
 			!panel.success ||
 			!isRecord(input) ||
 			typeof input['targetTerminalContextId'] !== 'string' ||
-			!isTabBoundary(index)
+			!isBoundary(index)
 		)
 			return { success: false, code: 'expected-panel-new-tab-input' };
 		return {
@@ -1238,6 +1246,33 @@ export const workbenchPanelToTabInput: ActionInputValidation<WorkbenchPanelToTab
 		return {
 			success: true,
 			data: { ...panel.data, direction, targetPanelId, targetTabId, targetTerminalContextId },
+		};
+	},
+};
+
+export const workbenchPanelIntoPanelInput: ActionInputValidation<WorkbenchPanelIntoPanelInput> = {
+	name: 'WorkbenchPanelIntoPanelInput',
+	parse: (input) => {
+		const panel = workbenchPanelTargetInput.parse(input);
+		if (!panel.success || !isRecord(input))
+			return { success: false, code: 'expected-panel-into-panel-input' };
+		const { index, targetPanelId, targetTabId, targetTerminalContextId } = input;
+		if (
+			typeof targetPanelId !== 'string' ||
+			typeof targetTabId !== 'string' ||
+			typeof targetTerminalContextId !== 'string' ||
+			!isBoundary(index)
+		)
+			return { success: false, code: 'expected-panel-into-panel-input' };
+		return {
+			success: true,
+			data: {
+				...panel.data,
+				...(index === undefined ? {} : { index }),
+				targetPanelId,
+				targetTabId,
+				targetTerminalContextId,
+			},
 		};
 	},
 };

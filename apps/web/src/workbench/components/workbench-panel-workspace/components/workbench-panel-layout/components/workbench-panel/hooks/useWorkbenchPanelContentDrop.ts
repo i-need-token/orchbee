@@ -18,7 +18,7 @@ import {
 	type PanelSplitDirection,
 } from '../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
-import { getPanelDropDirection } from '../../../../../utils/getPanelDropDirection';
+import { getPanelBodyDropDirection } from '../../../../../utils/getPanelBodyDropDirection';
 
 /** Where a dragged content or whole Panel released over a Panel would go, which the Panel shows. */
 export type WorkbenchPanelContentDropZone =
@@ -31,6 +31,14 @@ export type WorkbenchPanelContentDropZone =
 	| { readonly index: number; readonly kind: 'tabs'; readonly reorder: boolean }
 	/** It becomes a new Panel on that side of this one, or a whole Panel stands there. */
 	| { readonly direction: PanelSplitDirection; readonly kind: 'split' };
+
+/**
+ * What a drag over a Panel carries: one content, or a whole Panel, which its own Tab's layout may
+ * still carry over the Panels of that Tab.
+ */
+type WorkbenchPanelDropCargo =
+	| { readonly content: WorkbenchContentDragPayload; readonly kind: 'content' }
+	| { readonly held: boolean; readonly kind: 'panel'; readonly panel: WorkbenchPanelDragPayload };
 
 function sameZone(
 	current: WorkbenchPanelContentDropZone | null,
@@ -49,13 +57,13 @@ function sameZone(
 /**
  * Lets a dragged content or whole Panel drop on `panel`, a Panel of the active Tab, while the
  * authority moves contents. Over its title bar a content joins at the tab boundary nearest the
- * pointer, which in its own Panel only moves it; over a quarter of its body at an edge it becomes a
- * new Panel on that side; elsewhere it joins after the last content. A whole Panel stands on the side
- * of the quarter at an edge it is over; the Panels of its own Tab leave it to that Tab's layout while
- * that layout carries the drag. A release that would change nothing, a split of a content from a
- * Panel it holds alone, a Panel over itself, and any drop in a Tab whose Panel is maximized do not
- * land. With Alt held a release floats what the drag carries instead, which lights the place to float
- * it. Returns where a release would go now.
+ * pointer, which in its own Panel only moves it, and so do a whole Panel's contents, in order; over a
+ * quarter of its body at an edge either becomes a new Panel on that side; over the rest of the body
+ * either joins after the last content. While its own Tab's layout carries a whole Panel's drag, that
+ * layout shows the splits among that Tab's Panels, which then take only its joins. A release that
+ * would change nothing, a split of a content from a Panel it holds alone, a Panel over itself, and
+ * any drop in a Tab whose Panel is maximized do not land. With Alt held a release floats what the
+ * drag carries instead, which lights the place to float it. Returns where a release would go now.
  */
 export function useWorkbenchPanelContentDrop(
 	element: HTMLElement | null,
@@ -67,45 +75,31 @@ export function useWorkbenchPanelContentDrop(
 	const show = (next: WorkbenchPanelContentDropZone | null) => {
 		setZone((current) => (sameZone(current, next) ? current : next));
 	};
-	/** Whether a whole Panel's drag is one its own Tab's layout carries over this Panel of that Tab. */
-	const heldHere = (payload: WorkbenchPanelDragPayload): boolean =>
-		payload.heldByItsTab() &&
-		payload.terminalContextId === drags?.terminalContextId &&
-		payload.tabId === view.activeTab?.tabId;
-	const panelZoneAt = (
-		payload: WorkbenchPanelDragPayload,
-		point: PointerDragPoint,
-	): Extract<WorkbenchPanelContentDropZone, { kind: 'split' }> | null => {
-		const tab = view.activeTab;
-		if (element === null || drags === undefined || tab === null || tab.maximizedPanelId !== null) {
-			return null;
-		}
-		if (
-			payload.panelId === panel.id &&
-			payload.tabId === tab.tabId &&
-			payload.terminalContextId === drags.terminalContextId
-		) {
-			return null;
-		}
-		const direction = getPanelDropDirection(
-			element.getBoundingClientRect(),
-			{ x: point.clientX, y: point.clientY },
-			'quarters',
-		);
-		return direction === null ? null : { direction, kind: 'split' };
+	const cargoOf = (drag: PointerDrag): WorkbenchPanelDropCargo | null => {
+		const content = WORKBENCH_CONTENT_DRAG.read(drag);
+		if (content !== undefined) return { content, kind: 'content' };
+		const whole = WORKBENCH_PANEL_DRAG.read(drag);
+		if (whole === undefined) return null;
+		const held =
+			whole.heldByItsTab() &&
+			whole.terminalContextId === drags?.terminalContextId &&
+			whole.tabId === view.activeTab?.tabId;
+		return { held, kind: 'panel', panel: whole };
 	};
 	const zoneAt = (
-		payload: WorkbenchContentDragPayload,
+		cargo: WorkbenchPanelDropCargo,
 		point: PointerDragPoint,
 	): WorkbenchPanelContentDropZone | null => {
 		const tab = view.activeTab;
 		if (element === null || drags === undefined || tab === null || tab.maximizedPanelId !== null) {
 			return null;
 		}
+		const source = cargo.kind === 'content' ? cargo.content : cargo.panel;
 		const own =
-			payload.terminalContextId === drags.terminalContextId &&
-			payload.tabId === tab.tabId &&
-			payload.panelId === panel.id;
+			source.terminalContextId === drags.terminalContextId &&
+			source.tabId === tab.tabId &&
+			source.panelId === panel.id;
+		if (cargo.kind === 'panel' && own) return null;
 		const header = element.querySelector<HTMLElement>('[data-slot="workbench-panel-header"]');
 		const headerBounds = header?.getBoundingClientRect();
 		if (header !== null && headerBounds !== undefined && point.clientY < headerBounds.bottom) {
@@ -122,49 +116,37 @@ export function useWorkbenchPanelContentDrop(
 							(content) => panelContentId(content) === before.dataset['contentTab'],
 						);
 			if (index < 0) return null;
-			if (own) {
-				const from = panel.contents.findIndex(
-					(content) => panelContentId(content) === payload.contentId,
-				);
+			if (own && cargo.kind === 'content') {
+				const { contentId } = cargo.content;
+				const from = panel.contents.findIndex((content) => panelContentId(content) === contentId);
 				if (index === from || index === from + 1) return null;
 			}
 			return { index, kind: 'tabs', reorder: own };
 		}
-		const bounds = element.getBoundingClientRect();
-		const top = headerBounds?.bottom ?? bounds.top;
-		const direction = getPanelDropDirection(
-			{
-				bottom: bounds.bottom,
-				height: bounds.bottom - top,
-				left: bounds.left,
-				right: bounds.right,
-				top,
-				width: bounds.width,
-			},
-			{ x: point.clientX, y: point.clientY },
-			'quarters',
-		);
-		if (direction !== null) return own && payload.sole ? null : { direction, kind: 'split' };
+		const direction = getPanelBodyDropDirection(element, { x: point.clientX, y: point.clientY });
+		if (direction !== null) {
+			if (cargo.kind === 'panel') return cargo.held ? null : { direction, kind: 'split' };
+			return own && cargo.content.sole ? null : { direction, kind: 'split' };
+		}
 		return own ? null : { kind: 'join' };
 	};
 	const over = useMemoizedFn((drag: PointerDrag, point: PointerDragPoint): boolean => {
-		const content = WORKBENCH_CONTENT_DRAG.read(drag);
-		const whole = content === undefined ? WORKBENCH_PANEL_DRAG.read(drag) : undefined;
-		const payload = content ?? whole;
-		// Its own Tab's layout moves a carried Panel, and floats it with Alt.
-		if (payload === undefined || drags === undefined || (whole !== undefined && heldHere(whole))) {
+		const cargo = cargoOf(drag);
+		if (cargo === null || drags === undefined) {
 			show(null);
 			return false;
 		}
+		const held = cargo.kind === 'panel' && cargo.held;
 		if (drag.modifiers.altKey) {
 			show(null);
-			drags.float.light(!payload.aloneInWindow);
-			return !payload.aloneInWindow;
+			// Its own Tab's layout floats a Panel it carries.
+			if (held) return false;
+			const { aloneInWindow } = cargo.kind === 'content' ? cargo.content : cargo.panel;
+			drags.float.light(!aloneInWindow);
+			return !aloneInWindow;
 		}
-		drags.float.light(false);
-		let next: WorkbenchPanelContentDropZone | null = null;
-		if (content !== undefined) next = zoneAt(content, point);
-		else if (whole !== undefined) next = panelZoneAt(whole, point);
+		if (!held) drags.float.light(false);
+		const next = zoneAt(cargo, point);
 		show(next);
 		return next !== null;
 	});
@@ -174,40 +156,36 @@ export function useWorkbenchPanelContentDrop(
 	});
 	const drop = useMemoizedFn((drag: PointerDrag, point: PointerDragPoint) => {
 		leave();
-		const content = WORKBENCH_CONTENT_DRAG.read(drag);
-		const whole = content === undefined ? WORKBENCH_PANEL_DRAG.read(drag) : undefined;
+		const cargo = cargoOf(drag);
 		const tab = view.activeTab;
-		const payload = content ?? whole;
-		if (payload === undefined || drags === undefined || tab === null) return;
+		if (cargo === null || drags === undefined || tab === null) return;
+		const source = cargo.kind === 'content' ? cargo.content : cargo.panel;
 		if (drag.modifiers.altKey) {
-			if (!payload.aloneInWindow) payload.move({ kind: 'float' });
+			if (!source.aloneInWindow) source.move({ kind: 'float' });
 			return;
 		}
-		const place = { tabId: tab.tabId, terminalContextId: drags.terminalContextId };
-		if (whole !== undefined) {
-			const side = panelZoneAt(whole, point);
-			if (side === null) return;
-			// Within its own Tab a Panel moves by that Tab's own move.
-			if (whole.tabId === tab.tabId && whole.terminalContextId === drags.terminalContextId) {
-				drags.movePanel(whole.panelId, panel.id, side.direction);
-				return;
-			}
-			whole.move({ ...place, direction: side.direction, kind: 'split', targetPanelId: panel.id });
-			return;
-		}
-		if (content === undefined) return;
-		const target = zoneAt(content, point);
+		const target = zoneAt(cargo, point);
 		if (target === null) return;
-		content.move(
-			target.kind === 'split'
-				? { ...place, direction: target.direction, kind: 'split', targetPanelId: panel.id }
-				: {
-						...place,
-						index: target.kind === 'tabs' ? target.index : undefined,
-						kind: 'panel',
-						panelId: panel.id,
-					},
-		);
+		const place = { tabId: tab.tabId, terminalContextId: drags.terminalContextId };
+		if (target.kind !== 'split') {
+			source.move({
+				...place,
+				index: target.kind === 'tabs' ? target.index : undefined,
+				kind: 'panel',
+				panelId: panel.id,
+			});
+			return;
+		}
+		// Within its own Tab a Panel moves by that Tab's own move.
+		if (
+			cargo.kind === 'panel' &&
+			cargo.panel.tabId === tab.tabId &&
+			cargo.panel.terminalContextId === drags.terminalContextId
+		) {
+			drags.movePanel(cargo.panel.panelId, panel.id, target.direction);
+			return;
+		}
+		source.move({ ...place, direction: target.direction, kind: 'split', targetPanelId: panel.id });
 	});
 	const enabled = drags !== undefined;
 	React.useEffect(() => {

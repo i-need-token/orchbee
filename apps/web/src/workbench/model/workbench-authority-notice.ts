@@ -587,6 +587,7 @@ const AREA_CHANGE_NOT_APPLIED = {
 	'area-merge': workbenchMessages.floatingWindowMergeNotApplied,
 	'content-move': workbenchMessages.contentMoveNotApplied,
 	'panel-float': workbenchMessages.panelsMoveNotApplied,
+	'panel-join': workbenchMessages.panelsMoveNotApplied,
 	'panel-new-tab': workbenchMessages.panelsMoveNotApplied,
 	'panel-to-tab': workbenchMessages.panelsMoveNotApplied,
 } as const satisfies Record<WorkbenchAreaChange['type'], unknown>;

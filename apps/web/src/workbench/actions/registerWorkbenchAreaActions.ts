@@ -38,6 +38,7 @@ import {
 	workbenchContentMoveInput,
 	workbenchContentTerminalCreateInput,
 	workbenchFloatingAreaInput,
+	workbenchPanelIntoPanelInput,
 	workbenchPanelNewTabInput,
 	workbenchPanelTargetInput,
 	workbenchPanelToTabInput,
@@ -64,10 +65,11 @@ interface AreaChangeOptions {
 
 /**
  * The Area commands of the Panel and content layers: a content's move, the keyboard's Move to menu, a
- * new terminal content, a Panel's float, and a floating window's dock and merge. Each sends its
- * source by its full place, then shows where the change left what it moved and gives that the
- * keyboard, unless the person moved on while the authority decided; a floating window the change
- * made or filled shows as a window. Without the Area commands they are hidden.
+ * new terminal content, a whole Panel's float and moves to a Tab or into a Panel, and a floating
+ * window's dock and merge. Each sends its source by its full place, then shows where the change left
+ * what it moved and gives that the keyboard, unless the person moved on while the authority decided;
+ * a floating window the change made or filled shows as a window. Without the Area commands they are
+ * hidden.
  */
 export function registerWorkbenchAreaActions({
 	authority,
@@ -397,6 +399,47 @@ export function registerWorkbenchAreaActions({
 				id: WORKBENCH_ACTION_IDS.movePanelToTab,
 				input: workbenchPanelToTabInput,
 				title: workbenchMessages.panelMoveToTab,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) =>
+					hiddenWithoutAreas() ??
+					(panelAt(input) === null ||
+					(input.targetTerminalContextId === input.terminalContextId &&
+						input.targetTabId === input.tabId &&
+						input.targetPanelId === input.panelId) ||
+					panelAt({
+						panelId: input.targetPanelId,
+						tabId: input.targetTabId,
+						terminalContextId: input.targetTerminalContextId,
+					}) === null
+						? { kind: 'disabled' }
+						: { kind: 'enabled' }),
+				handler: {
+					execute: (context, input) => {
+						// The window that moved the Panel goes on showing what it showed, now in the Panel it
+						// joined, which the other windows leave as they show it.
+						const shownContentId = panelAt(input)?.shownContentId;
+						return change(
+							context,
+							{ ...input, type: 'panel-join' },
+							{
+								makesWindow: false,
+								place: (receipt) =>
+									shownContentId === undefined
+										? receipt
+										: { ...receipt, contentId: shownContentId },
+							},
+						);
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.movePanelIntoPanel,
+				input: workbenchPanelIntoPanelInput,
+				title: workbenchMessages.panelMoveIntoPanel,
 			}),
 		),
 		typedRuntime.register(

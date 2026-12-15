@@ -82,6 +82,7 @@ import {
 	WORKBENCH_PANEL_DRAG,
 	type WorkbenchPanelDragPayload,
 } from '../../../model/workbench-content-drag';
+import { getPanelBodyDropDirection } from '../utils/getPanelBodyDropDirection';
 import { getPanelDropDirection, type PanelDropEdges } from '../utils/getPanelDropDirection';
 import { useWorkbenchPanelActions } from './useWorkbenchPanelActions';
 import { workbenchActionNotAppliedDescriptor } from '../../../actions/workbenchActionNotAppliedDescriptor';
@@ -128,11 +129,15 @@ interface PanelDragSession {
 	/** The place to float the Panel, where a release there or with Alt makes it a floating window. */
 	readonly float: WorkbenchFloatDrop | null;
 	/**
-	 * What the places outside the Tab's layout read of the Panel, such as an Area's Tab row, which
-	 * takes it as a new Tab; null where Panels move only within their Tab.
+	 * What the drop targets read of the Panel: those outside the Tab's layout, such as an Area's Tab
+	 * row, which takes it as a new Tab, and any other Panel's title bar and middle, its own Tab's
+	 * included, which take its contents; null where Panels move only within their Tab.
 	 */
 	readonly elsewhere: Omit<WorkbenchPanelDragPayload, 'heldByItsTab'> | null;
-	/** Which edges of a Panel take the drop as a split. */
+	/**
+	 * Which edges of a Panel take the drop as a split; with the quarters, those of its body, as its
+	 * title bar and middle take its contents.
+	 */
 	readonly edges: PanelDropEdges;
 	readonly grabOffsetX: number;
 	readonly grabOffsetY: number;
@@ -338,7 +343,7 @@ export function useWorkbenchPanelWorkspace({
 			panelAlreadyFloating: intl.formatMessage(workbenchMessages.panelAlreadyFloating),
 			newContentTerminal: intl.formatMessage(workbenchMessages.panelNewContentTerminal),
 			contentDrop: {
-				join: intl.formatMessage(workbenchMessages.contentDropJoin),
+				join: (name) => intl.formatMessage(workbenchMessages.contentDropJoin, { name }),
 				reorder: intl.formatMessage(workbenchMessages.contentDropReorder),
 				splitAbove: intl.formatMessage(workbenchMessages.contentDropSplitAbove),
 				splitBelow: intl.formatMessage(workbenchMessages.contentDropSplitBelow),
@@ -807,6 +812,24 @@ export function useWorkbenchPanelWorkspace({
 												),
 											);
 											return;
+										case 'panel':
+											reportActionOutcome('pointer', () =>
+												actionRuntime.execute(
+													WORKBENCH_ACTION_IDS.movePanelIntoPanel,
+													{
+														...source,
+														...(destination.index === undefined
+															? {}
+															: { index: destination.index }),
+														targetPanelId: destination.panelId,
+														targetTabId: destination.tabId,
+														targetTerminalContextId:
+															destination.terminalContextId ?? terminalContextId,
+													},
+													options,
+												),
+											);
+											return;
 										case 'split': {
 											const { targetPanelId } = destination;
 											if (targetPanelId === undefined) return;
@@ -1086,17 +1109,20 @@ export function useWorkbenchPanelWorkspace({
 				panelElement.dataset['dropPlaceholder'] === 'true' &&
 				dropTarget !== null;
 			if (!isCurrentPlaceholder) {
-				const direction =
+				let direction: PanelSplitDirection | null = null;
+				if (
 					panelElement instanceof HTMLElement &&
 					isWorkspaceTarget &&
 					panelId !== undefined &&
 					panelId !== panelDragSession.panelId
-						? getPanelDropDirection(
-								panelElement.getBoundingClientRect(),
-								{ x: event.clientX, y: event.clientY },
-								panelDragSession.edges,
-							)
-						: null;
+				) {
+					const point = { x: event.clientX, y: event.clientY };
+					// The Panel's own drop target joins the Panel over its title bar and middle.
+					direction =
+						panelDragSession.edges === 'quarters'
+							? getPanelBodyDropDirection(panelElement, point)
+							: getPanelDropDirection(panelElement.getBoundingClientRect(), point);
+				}
 				dropTarget = direction === null || panelId === undefined ? null : { direction, panelId };
 			}
 			previewRoot = projectPanelDrag(

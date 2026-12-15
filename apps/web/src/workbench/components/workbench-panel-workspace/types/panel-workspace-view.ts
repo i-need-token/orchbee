@@ -104,9 +104,10 @@ export interface PanelWorkspaceMessages {
 	readonly visualSelectionSwapTarget: (label: string) => string;
 }
 
-/** A dragged content's release over a Panel, by where it would go. */
+/** A dragged content's or whole Panel's release over a Panel, by where it would go. */
 export interface WorkbenchPanelContentDropMessages {
-	readonly join: string;
+	/** Joining the Panel of that name. */
+	readonly join: (name: string) => string;
 	readonly reorder: string;
 	readonly splitAbove: string;
 	readonly splitBelow: string;
