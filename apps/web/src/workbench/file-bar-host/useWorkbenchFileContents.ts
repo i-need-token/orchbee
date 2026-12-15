@@ -29,6 +29,7 @@ import type { WorkbenchPanelFile, WorkbenchPanelFileAttach } from '../types/work
 import { panelFileActionScopeId } from '../utils/panelFileActionScopeId';
 import {
 	fileContentLabel,
+	fileContentPath,
 	findFileContent,
 	UNCANCELLED,
 	workspacePanels,
@@ -388,7 +389,7 @@ export function useWorkbenchFileContents({
 		const editor = encodeFileContentEditor(to.input);
 		if (editor === null || updateFileContent === undefined) return;
 		const label = fileContentLabel(to.input, intl);
-		const path = to.input.kind === 'file' ? to.input.resource.path : null;
+		const path = fileContentPath(to.input);
 		const earlier = pending.current.get(content.contentId);
 		const waiting =
 			earlier?.kind === 'updating' ? [...earlier.waiting, earlier.editor] : [content.editor];
@@ -643,7 +644,7 @@ export function useWorkbenchFileContents({
 		if (existing !== null) return reveal(existing.contentId, existing.place, workspace);
 		const last = lastFilePanels.current.get(id);
 		const target = last === undefined ? undefined : panels.find((each) => each.panel.id === last);
-		const path = input.kind === 'file' ? input.resource.path : undefined;
+		const path = fileContentPath(input) ?? undefined;
 		const result = await openFileContent(UNCANCELLED, {
 			destination:
 				target === undefined

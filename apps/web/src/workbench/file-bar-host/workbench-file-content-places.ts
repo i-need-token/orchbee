@@ -70,6 +70,20 @@ export function findFileContent(
 	return null;
 }
 
+/**
+ * The one file a content of `input` shows, which a window that cannot read its editor names and
+ * copies: a file's, its Markdown preview's, or a change's between two versions of that file; null
+ * where it shows none or several.
+ */
+export function fileContentPath(input: FileTabInput): string | null {
+	if (input.kind === 'file' || input.kind === 'markdown-preview') return input.resource.path;
+	if (input.kind !== 'change' || input.right.kind === 'untitled') return null;
+	const { left, right } = input;
+	return left === null || (left.kind !== 'untitled' && left.resource.key === right.resource.key)
+		? right.resource.path
+		: null;
+}
+
 /** The name a file content of `input` carries, as its tab names it, within the bound of a label. */
 export function fileContentLabel(input: FileTabInput, intl: IntlShape): string {
 	const fileName = splitFileTabPath(fileTabPath(input)).name;
