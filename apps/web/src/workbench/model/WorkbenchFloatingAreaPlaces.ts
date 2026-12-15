@@ -7,7 +7,7 @@ import {
 
 /**
  * Where this device keeps each floating window over the terminal area, by its Area of Tabs, from the
- * lowest to the topmost. A window without a place stands at its default one until it moves.
+ * lowest to the topmost. A window takes its place when it first shows as a window.
  */
 export class WorkbenchFloatingAreaPlaces {
 	private places: readonly WorkbenchFloatingAreaPlace[];
@@ -36,21 +36,13 @@ export class WorkbenchFloatingAreaPlaces {
 	};
 
 	/**
-	 * Puts a window above the others, as a press on it does; whether that changed anything. The shown
-	 * windows this device never placed, which stand above the placed ones, take their default places
-	 * first, in the order they stand, so the rest stay as they stood.
+	 * Puts a window above the others, as a press on it does; whether that changed anything. A window
+	 * with no place yet stands above them already and takes its place above them when it shows.
 	 */
-	public readonly raise = (
-		id: string,
-		defaults: readonly WorkbenchFloatingAreaPlace[],
-	): boolean => {
-		const placed = new Set(this.places.map((place) => place.id));
-		const all = [...this.places, ...defaults.filter((place) => !placed.has(place.id))];
-		const place = all.find((each) => each.id === id);
-		if (place === undefined || (all.length === this.places.length && all.at(-1) === place)) {
-			return false;
-		}
-		this.keep([...all.filter((each) => each !== place), place]);
+	public readonly raise = (id: string): boolean => {
+		const place = this.places.find((each) => each.id === id);
+		if (place === undefined || this.places.at(-1) === place) return false;
+		this.keep([...this.places.filter((each) => each !== place), place]);
 		return true;
 	};
 
