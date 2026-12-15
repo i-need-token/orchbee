@@ -118,6 +118,7 @@ export {
 	projectFileOverlayRow,
 } from './workspace-stores';
 export type {
+	FileOverlayPanelTabChange,
 	FileOverlayStore,
 	FileTabContentPort,
 	FileTabContents,

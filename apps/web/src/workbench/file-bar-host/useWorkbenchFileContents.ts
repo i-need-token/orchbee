@@ -7,8 +7,10 @@ import {
 	fileContentTab,
 	fileTabId,
 	type FileOverlayEvent,
+	type FileOverlayPanelTabChange,
 	type FileOverlayPanelView,
 	type FileOverlayRegistry,
+	type FileTab,
 	type FileTabContentSync,
 } from '../../file-overlay';
 import { findWorkbenchWorkspace, type WorkbenchWorkspace } from '../../project-workspace';
@@ -16,6 +18,8 @@ import type { WorkbenchNotificationQueue } from '../components/workbench-notific
 import {
 	collectPanelLeaves,
 	panelShownContent,
+	type PanelContent,
+	type PanelFileContent,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -38,6 +42,11 @@ interface UseWorkbenchFileContentsOptions {
 	 * Area commands lays them out; otherwise nothing here acts.
 	 */
 	readonly areas: boolean;
+	/**
+	 * Closes a Panel's content as this window's own Close does: asks about unsaved text first and
+	 * says what it left undone.
+	 */
+	readonly closeContent: WorkbenchAuthority['close'];
 	/** Gives the active tab's view the keyboard. */
 	readonly focusFiles: () => void;
 	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
@@ -49,10 +58,57 @@ interface UseWorkbenchFileContentsOptions {
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	/** Shows a floating window of the active Workspace that a file opened into. */
 	readonly showFloatingArea: (terminalContextId: string) => void;
+	/** Changes a file content to show the file its tab moved to, as this window renamed or saved it. */
+	readonly updateFileContent: WorkbenchAuthority['updateFileContent'];
 	/** The active Workspace; null outside a Workspace. */
 	readonly workspaceId: string | null;
 	/** The window's Workspaces. */
 	readonly workspaces: readonly WorkbenchWorkspace[];
+}
+
+/**
+ * What this window asked of a file content that the Session has not published yet, which this
+ * window's tabs and Panels read in its place meanwhile: its next view, or none as it closes.
+ */
+type PendingFileContent =
+	| { readonly kind: 'closing' }
+	| {
+			readonly editor: string;
+			readonly kind: 'updating';
+			readonly label: string;
+			readonly path: string | null;
+			/** The `editor` texts the Session may still publish before this one: the content's earlier ones. */
+			readonly waiting: readonly string[];
+	  };
+
+/** The update this window asked of a file content that the Session has not published yet. */
+function pendingUpdate(
+	content: { readonly contentId: string; readonly editor: string },
+	pending: ReadonlyMap<string, PendingFileContent>,
+): Extract<PendingFileContent, { readonly kind: 'updating' }> | null {
+	const request = pending.get(content.contentId);
+	return request?.kind === 'updating' && request.waiting.includes(content.editor) ? request : null;
+}
+
+/** A Workspace's Panels as this window's requests for their file contents leave them. */
+function withPendingContents(
+	panels: readonly PlacedPanel[],
+	pending: ReadonlyMap<string, PendingFileContent>,
+): PlacedPanel[] {
+	if (pending.size === 0) return [...panels];
+	return panels.map((placed) => {
+		const contents = placed.panel.contents.flatMap((content): PanelContent[] => {
+			if (content.kind !== 'file') return [content];
+			if (pending.get(content.contentId)?.kind === 'closing') return [];
+			const update = pendingUpdate(content, pending);
+			return [
+				update === null
+					? content
+					: { ...content, editor: update.editor, label: update.label, path: update.path },
+			];
+		});
+		return { ...placed, panel: { ...placed.panel, contents } };
+	});
 }
 
 interface WorkbenchFileContents {
@@ -144,6 +200,7 @@ function contentsKey(contents: readonly FileTabContentSync[]): string {
  */
 export function useWorkbenchFileContents({
 	areas,
+	closeContent,
 	focusFiles,
 	machineOf,
 	notifications,
@@ -151,6 +208,7 @@ export function useWorkbenchFileContents({
 	registry,
 	runtime,
 	showFloatingArea,
+	updateFileContent,
 	workspaceId,
 	workspaces,
 }: UseWorkbenchFileContentsOptions): WorkbenchFileContents {
@@ -159,10 +217,46 @@ export function useWorkbenchFileContents({
 	const synced = React.useRef(new Map<string, string>());
 	// By Workspace, the Panel that last showed a file in this window, where the next file opens.
 	const lastFilePanels = React.useRef(new Map<string, PanelPlace>());
+	// By content, what this window asked of a file content and the Session has not published yet.
+	const pending = React.useRef(new Map<string, PendingFileContent>());
+	// What the Panels' views read of them, renewed with each change.
+	const [pendingShown, setPendingShown] = React.useState<ReadonlyMap<string, PendingFileContent>>(
+		() => new Map(),
+	);
+	const pendingChanged = (): void => setPendingShown(new Map(pending.current));
+	const panelsOf = useMemoizedFn((workspace: WorkbenchWorkspace): PlacedPanel[] =>
+		withPendingContents(workspacePanels(runtime, workspace), pending.current),
+	);
+	/** Forgets each request the Session published, or that another Client's change overtook. */
+	const settlePending = useMemoizedFn(() => {
+		if (pending.current.size === 0) return;
+		const editors = new Map<string, string>();
+		for (const workspace of workspaces) {
+			for (const { panel } of workspacePanels(runtime, workspace)) {
+				for (const content of panel.contents) {
+					if (content.kind === 'file') editors.set(content.contentId, content.editor);
+				}
+			}
+		}
+		let settled = false;
+		for (const [contentId, request] of pending.current) {
+			const editor = editors.get(contentId);
+			if (
+				editor !== undefined &&
+				(request.kind === 'closing' || request.waiting.includes(editor))
+			) {
+				continue;
+			}
+			pending.current.delete(contentId);
+			settled = true;
+		}
+		if (settled) pendingChanged();
+	});
 	const sync = useMemoizedFn(() => {
+		settlePending();
 		const keys = synced.current;
 		for (const workspace of workspaces) {
-			const panels = workspacePanels(runtime, workspace);
+			const panels = panelsOf(workspace);
 			const workspaceMachine = machineOf(workspace.id);
 			const contents = workspaceFileContents(panels, workspaceMachine, machineOf);
 			const key = contentsKey(contents);
@@ -215,6 +309,91 @@ export function useWorkbenchFileContents({
 			stopViews();
 		};
 	}, [areas, runtime, sync, workspaceId, workspaces]);
+	/** Asks the Session to show the file a content's tab moved to in that content. */
+	const updateContent = useMemoizedFn((content: PanelFileContent, to: FileTab) => {
+		const editor = encodeFileContentEditor(to.input);
+		if (editor === null || updateFileContent === undefined) return;
+		const label = fileContentLabel(to.input, intl);
+		const path = to.input.kind === 'file' ? to.input.resource.path : null;
+		const earlier = pending.current.get(content.contentId);
+		const waiting =
+			earlier?.kind === 'updating' ? [...earlier.waiting, earlier.editor] : [content.editor];
+		pending.current.set(content.contentId, { editor, kind: 'updating', label, path, waiting });
+		pendingChanged();
+		void updateFileContent(UNCANCELLED, {
+			contentId: content.contentId,
+			editor,
+			label,
+			...(path === null ? {} : { path }),
+		}).then((result) => {
+			if (result.kind === 'completed' || result.kind === 'unchanged') return;
+			// The content stays as the Session holds it, and its tab follows it there again.
+			const request = pending.current.get(content.contentId);
+			if (request?.kind === 'updating' && request.editor === editor) {
+				pending.current.delete(content.contentId);
+				pendingChanged();
+				sync();
+			}
+			if (result.kind === 'cancelled') return;
+			if (result.kind === 'blocked' && result.code === 'content-unavailable') return;
+			void notifications.notify({
+				message: intl.formatMessage(fileOverlayMessages.panelUpdateFailed, { name: label }),
+				severity: 'error',
+			});
+		});
+	});
+	/** Closes a content whose tab this window let go of, as the file was deleted or saved elsewhere. */
+	const closeLetGo = useMemoizedFn((content: PanelFileContent, place: PanelPlace) => {
+		pending.current.set(content.contentId, { kind: 'closing' });
+		pendingChanged();
+		void closeContent(UNCANCELLED, {
+			contentId: content.contentId,
+			panelId: place.panelId,
+			tabId: place.tabId,
+			terminalContextId: place.terminalContextId,
+			type: 'content-close',
+		}).then((result) => {
+			if (result.kind === 'completed' || result.kind === 'unchanged') return;
+			// A refused close keeps the content, whose tab comes back; the authority said why.
+			if (pending.current.get(content.contentId)?.kind !== 'closing') return;
+			pending.current.delete(content.contentId);
+			pendingChanged();
+			sync();
+		});
+	});
+	// A file content follows its tab where this window moves the tab to another file, as a rename or
+	// a Save As does, and closes where this window lets go of it, as a deletion does, in whichever
+	// Panel or floating window of the Workspace shows it.
+	const followTabs = useMemoizedFn((id: string, changes: readonly FileOverlayPanelTabChange[]) => {
+		const workspace = workspaces.find((each) => each.id === id);
+		if (workspace === undefined) return;
+		const workspaceMachine = machineOf(id);
+		const files = panelsOf(workspace).flatMap(({ panel, tabId, terminalContextId }) =>
+			panel.contents.flatMap((content) =>
+				content.kind === 'file'
+					? [
+							{
+								content,
+								place: { panelId: panel.id, tabId, terminalContextId },
+								tabId: fileContentTab(content, workspaceMachine)?.id,
+							},
+						]
+					: [],
+			),
+		);
+		for (const change of changes) {
+			const tabId = change.kind === 'discarded' ? change.tab.id : change.from.id;
+			for (const file of files) {
+				if (file.tabId !== tabId) continue;
+				if (change.kind === 'discarded') closeLetGo(file.content, file.place);
+				else updateContent(file.content, change.to);
+			}
+		}
+	});
+	React.useEffect(() => {
+		if (!areas) return undefined;
+		return registry.observePanelTabs(followTabs);
+	}, [areas, followTabs, registry]);
 	// The file contents whose text this window holds unsaved changes for, which the window reports to
 	// the Session so that no Client's request removes them meanwhile.
 	const holdUnsaved = useMemoizedFn(() => {
@@ -229,7 +408,7 @@ export function useWorkbenchFileContents({
 			const tabIds = unsavedTabs.get(workspace.id);
 			if (tabIds === undefined) continue;
 			const workspaceMachine = machineOf(workspace.id);
-			for (const { panel } of workspacePanels(runtime, workspace)) {
+			for (const { panel } of panelsOf(workspace)) {
 				for (const content of panel.contents) {
 					if (content.kind !== 'file') continue;
 					const tab = fileContentTab(content, workspaceMachine);
@@ -259,7 +438,7 @@ export function useWorkbenchFileContents({
 			if (store === null) continue;
 			const workspaceMachine = machineOf(workspace.id);
 			const ids = new Set(
-				workspacePanels(runtime, workspace).flatMap(({ panel }) =>
+				panelsOf(workspace).flatMap(({ panel }) =>
 					panel.contents.flatMap((content) => {
 						if (content.kind !== 'file' || !wanted.has(content.contentId)) return [];
 						const tab = fileContentTab(content, workspaceMachine);
@@ -369,7 +548,7 @@ export function useWorkbenchFileContents({
 			return false;
 		}
 		const workspaceMachine = machineOf(id);
-		const panels = workspacePanels(runtime, workspace);
+		const panels = panelsOf(workspace);
 		// The same file on the same machine opens once: where it is open, it shows.
 		const existing = findFileContent(panels, workspaceMachine, fileTabId(input, event.machine));
 		if (existing !== null) return reveal(existing.contentId, existing.place, workspace);
@@ -434,15 +613,23 @@ export function useWorkbenchFileContents({
 		() =>
 			!areas || workspaceMachine === null
 				? undefined
-				: files.map(({ content, element }) => ({
-						contentId: content.contentId,
-						element,
-						heldElsewhere:
-							heldElsewhere.has(content.contentId) && !ownUnsaved.includes(content.contentId),
-						label: content.label,
-						tabId: fileContentTab(content, workspaceMachine)?.id ?? null,
-					})),
-		[areas, files, heldElsewhere, ownUnsaved, workspaceMachine],
+				: files.map(({ content, element }) => {
+						// A content this window renamed shows the new file before the Session publishes it.
+						const update = pendingUpdate(content, pendingShown);
+						const shown =
+							update === null
+								? content
+								: { ...content, editor: update.editor, label: update.label };
+						return {
+							contentId: content.contentId,
+							element,
+							heldElsewhere:
+								heldElsewhere.has(content.contentId) && !ownUnsaved.includes(content.contentId),
+							label: shown.label,
+							tabId: fileContentTab(shown, workspaceMachine)?.id ?? null,
+						};
+					}),
+		[areas, files, heldElsewhere, ownUnsaved, pendingShown, workspaceMachine],
 	);
 	return { attach: panelFiles.attach, open, panelViews };
 }

@@ -94,4 +94,42 @@ describe('FileOverlayRegistry', () => {
 		expect(later.store(gone).state.getState().mode.kind).toBe('closed');
 		expect(later.store(kept).state.getState().mode.kind).toBe('pip');
 	});
+
+	it("reports a Panel's tab this window moved or let go of, and nothing the contents changed", () => {
+		const registry = new FileOverlayRegistry(false, undefined, true);
+		const reports: unknown[] = [];
+		registry.observePanelTabs((workspaceId, changes) => {
+			reports.push(
+				...changes.map((change) =>
+					change.kind === 'discarded'
+						? [workspaceId, 'discarded', change.tab.id]
+						: [workspaceId, 'retargeted', change.from.id, change.to.id],
+				),
+			);
+		});
+		const file = (path: string) =>
+			({
+				input: { kind: 'file', resource: { key: path, path } },
+				machine: undefined,
+				terminal: undefined,
+			}) as const;
+		const store = registry.store('w1');
+		store.dispatch({ contents: [file('/a'), file('/b')], type: 'tabs-synced' });
+		openFile(registry, 'w1', '/c');
+
+		store.dispatch({
+			moves: [
+				{ id: 'file:/a', input: { kind: 'file', resource: { key: '/z', path: '/z' } } },
+				{ id: 'file:/c', input: { kind: 'file', resource: { key: '/y', path: '/y' } } },
+			],
+			type: 'tabs-retargeted',
+		});
+		store.dispatch({ ids: ['file:/b', 'file:/y'], type: 'tabs-discarded' });
+		store.dispatch({ contents: [], type: 'tabs-synced' });
+
+		expect(reports).toEqual([
+			['w1', 'retargeted', 'file:/a', 'file:/z'],
+			['w1', 'discarded', 'file:/b'],
+		]);
+	});
 });

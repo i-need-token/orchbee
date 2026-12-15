@@ -431,6 +431,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.panel.openRefused',
 		'Notification when the person opens a view that cannot be shown in a panel, such as a new unsaved file, Git’s output or a commit message; name is its title.',
 	),
+	panelUpdateFailed: message(
+		'fileOverlay.panel.updateFailed',
+		'Notification when a file shown in a panel was renamed, moved or saved under another name, but the panel could not be switched to the file under its new name; name is the new title.',
+	),
 	panelViewHeldElsewhere: message(
 		'fileOverlay.panel.heldElsewhere',
 		'Line above a file shown in a panel while another window holds unsaved changes to it; the editor here is read-only until they are saved or discarded there.',

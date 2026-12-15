@@ -307,6 +307,14 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   edited in another window, unless this window holds it unsaved too. The Session pushes no view
   changes, so the window lists the other Clients' views when it comes to the front and when the file
   contents of its shown Workspace change.
+- A file content follows its tab where this window moves the tab to another file or lets go of it,
+  as the overlay's tabs do, in whichever Panel or floating window of the Workspace shows it
+  (`observePanelTabs`): a rename or move of the file or a folder holding it, and a Save As that
+  shows the new file in the tab's place, change the content's `editor` text, title and path
+  (`content.file.update`), keeping the tab and its editor; a deletion, a Save As whose file is open
+  as a content already, which then shows, and a move onto an open file close it. Until the Session
+  publishes such a change, this window's tabs and Panels read the content as it will be, and one the
+  Session refuses goes back to what the Session holds, saying so unless the content is gone.
 - The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
   showed a file in this window, else in a new floating Area. A floating window it opens in shows as
   a window, out of picture in picture, and its Panel is where the next file opens.

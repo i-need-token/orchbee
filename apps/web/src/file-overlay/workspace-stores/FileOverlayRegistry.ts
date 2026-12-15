@@ -4,6 +4,7 @@ import type { CodeEditorViewPosition } from '../../code-editor';
 import type { FileRecordStorage } from '../../file-session';
 import {
 	createFileOverlayState,
+	fileTabId,
 	forgetFileOverlayTabs,
 	readFileOverlayPreviews,
 	readFileOverlayTabs,
@@ -42,6 +43,19 @@ export interface FileOverlayStore {
 	readonly state: Pick<StoreApi<FileOverlayState>, 'getInitialState' | 'getState' | 'subscribe'>;
 }
 
+/**
+ * A tab of a Panel's file content that this window moved to another file or let go of itself, as a
+ * rename, a Save As or a deletion does, which the content then follows.
+ */
+export type FileOverlayPanelTabChange =
+	| { readonly from: FileTab; readonly kind: 'retargeted'; readonly to: FileTab }
+	| { readonly kind: 'discarded'; readonly tab: FileTab };
+
+type FileOverlayPanelTabListener = (
+	workspaceId: string,
+	changes: readonly FileOverlayPanelTabChange[],
+) => void;
+
 /** A tab with unsaved edits, with the Workspace and the overlay that hold it. */
 interface FileOverlayUnsavedTab {
 	readonly store: FileOverlayStore;
@@ -60,10 +74,36 @@ interface FileOverlayTerminalView {
 
 const NO_EFFECTS: readonly FileOverlayEffect[] = [];
 
+/** The tabs of Panels' file contents that a retarget moved to another file or a discard let go of. */
+function panelTabChanges(
+	before: readonly FileTab[],
+	after: readonly FileTab[],
+	event: Extract<FileOverlayEvent, { readonly type: 'tabs-discarded' | 'tabs-retargeted' }>,
+): readonly FileOverlayPanelTabChange[] {
+	const panelTabs = new Map(before.flatMap((tab) => (tab.panel === true ? [[tab.id, tab]] : [])));
+	if (panelTabs.size === 0) return [];
+	const afterTabs = new Map(after.map((tab) => [tab.id, tab]));
+	if (event.type === 'tabs-discarded') {
+		return [...new Set(event.ids)].flatMap((id): FileOverlayPanelTabChange[] => {
+			const tab = panelTabs.get(id);
+			return tab === undefined || afterTabs.has(id) ? [] : [{ kind: 'discarded', tab }];
+		});
+	}
+	return event.moves.flatMap(({ id, input }): FileOverlayPanelTabChange[] => {
+		const from = panelTabs.get(id);
+		if (from === undefined) return [];
+		// A file moves on its own machine; a rename that changes only case keeps the tab's id.
+		const to = afterTabs.get(fileTabId(input, from.machine));
+		const moved = to !== undefined && (to.id === id ? to.input !== from.input : !afterTabs.has(id));
+		return moved ? [{ from, kind: 'retargeted', to }] : [];
+	});
+}
+
 function createFileOverlayStore(
 	initial: FileOverlayState,
 	positions: FileTabPositions | null,
 	previewsEnabled: () => boolean,
+	reportPanelTabs: (changes: readonly FileOverlayPanelTabChange[]) => void,
 ): FileOverlayStore {
 	const state = createStore<FileOverlayState>()(() => initial);
 	const history = new FileTabHistory(initial.tabs);
@@ -83,6 +123,10 @@ function createFileOverlayStore(
 			state.setState(transition.state, true);
 			if (transition.state.tabs.tabs !== before.tabs.tabs) {
 				openings.retain(new Set(transition.state.tabs.tabs.map((tab) => tab.id)));
+				if (event.type === 'tabs-retargeted' || event.type === 'tabs-discarded') {
+					const changes = panelTabChanges(before.tabs.tabs, transition.state.tabs.tabs, event);
+					if (changes.length > 0) reportPanelTabs(changes);
+				}
 			}
 			return transition.effects;
 		},
@@ -128,6 +172,7 @@ export class FileOverlayRegistry {
 	 */
 	private readonly areas: boolean;
 	private readonly stores = new Map<string, FileOverlayStore>();
+	private readonly panelTabListeners = new Set<FileOverlayPanelTabListener>();
 	private readonly tabListeners = new Set<() => void>();
 
 	public constructor(leftExpandOffered: boolean, storage?: FileRecordStorage, areas = false) {
@@ -161,6 +206,9 @@ export class FileOverlayRegistry {
 				restored ?? createFileOverlayState(this.leftExpandOffered),
 				filePositionsOf(this.storage, workspaceId),
 				this.previewsEnabled,
+				(changes) => {
+					for (const listener of this.panelTabListeners) listener(workspaceId, changes);
+				},
 			);
 			if (!this.previews) keepPreviewTab(store);
 			store.state.subscribe((state, previous) => {
@@ -189,6 +237,17 @@ export class FileOverlayRegistry {
 			}
 		}
 		return unsaved;
+	};
+
+	/**
+	 * Hears each tab of a Panel's file content that this window moved to another file or let go of
+	 * itself, with its Workspace, so the content follows; a change the contents brought hears nothing.
+	 */
+	public readonly observePanelTabs = (listener: FileOverlayPanelTabListener): (() => void) => {
+		this.panelTabListeners.add(listener);
+		return () => {
+			this.panelTabListeners.delete(listener);
+		};
 	};
 
 	/** Hears each change to any overlay's tabs, and each overlay dropped while tabs of it were unsaved. */
