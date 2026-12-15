@@ -210,6 +210,8 @@ export const designTokenNames = [
 	'--ob-comp-website-terminal-success',
 	'--ob-comp-workbench-child-terminal-drawer-block-start',
 	'--ob-comp-workbench-child-terminal-strip-height',
+	'--ob-comp-workbench-drop-label-block-start',
+	'--ob-comp-workbench-drop-label-inline-start',
 	'--ob-comp-workbench-file-bar-move-zone-inline-size',
 	'--ob-comp-workbench-file-bar-move-zone-inline-start',
 	'--ob-comp-workbench-file-bar-overlay-inline-size',

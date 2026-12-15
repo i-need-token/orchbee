@@ -22,6 +22,7 @@ import { memo, useState, type ReactNode } from 'react';
 
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
 import { NameDialog } from '../name-dialog/NameDialog';
+import { WorkbenchDropHint } from '../workbench-drop-hint/WorkbenchDropHint';
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
 import { useWorkbenchTabRowDrop, type WorkbenchTabRowDrops } from './hooks/useWorkbenchTabRowDrop';
@@ -185,7 +186,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 								style={{ '--ob-comp-workbench-tab-row-drop-inline-start': `${drop.inlineStart}px` }}
 							/>
 						) : null}
-						<span className={styles['contentDropHint']}>{drop.hint}</span>
+						<WorkbenchDropHint>{drop.hint}</WorkbenchDropHint>
 					</div>
 				)}
 			</div>

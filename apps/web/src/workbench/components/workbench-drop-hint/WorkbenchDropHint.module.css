@@ -1,0 +1,28 @@
+/* A pill, laid out in its drop place and drawn where the place lays it out. */
+.standIn,
+.hint {
+	box-sizing: border-box;
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-full);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+
+/* In the place, the line only takes its room. */
+.standIn {
+	visibility: hidden;
+}
+
+/* Above the floating windows and the pictures in picture, below the drag's own label, letting the
+   pointer through to the places beneath. */
+.hint {
+	position: fixed;
+	top: var(--ob-comp-workbench-drop-label-block-start);
+	left: var(--ob-comp-workbench-drop-label-inline-start);
+	z-index: var(--ob-ref-layer-modal);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+	pointer-events: none;
+}

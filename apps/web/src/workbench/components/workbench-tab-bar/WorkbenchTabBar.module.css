@@ -42,17 +42,6 @@
 	background: var(--ob-sys-color-border-focus);
 }
 
-.contentDropHint {
-	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-surface-overlay);
-	box-shadow: var(--ob-sys-shadow-overlay);
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-body-sm);
-	white-space: nowrap;
-}
-
 .root[data-orientation='vertical'] {
 	box-sizing: border-box;
 	height: 100%;
