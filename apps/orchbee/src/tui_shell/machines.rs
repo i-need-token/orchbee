@@ -804,8 +804,8 @@ impl Manager {
         dimensions: WindowDimensions,
         before_switch: &mut dyn FnMut(&mut dyn crate::terminal_input::TerminalInputPort),
     ) {
-        // Retain the picker catalog and host capture truth; all per-Session navigation stays with
-        // its surface.
+        // Retain the picker catalog, host capture truth and what the host terminal settled; all
+        // per-Session navigation stays with its surface.
         before_switch(surface.active());
         let focus = surface.active().suspend_machine();
         let mut next: Box<dyn TerminalSurface> = Box::new(next);
@@ -825,6 +825,7 @@ impl Manager {
         let mut next_view = self.template.clone();
         next_view.resize(dimensions.columns);
         let mut old_view = std::mem::replace(view, next_view);
+        view.inherit_host_terminal(&old_view);
         view.settle_pointer_released(old_view.pointer_released());
         view.machines = picker;
         // The Session switcher belongs to this TUI's Session, not to one surface.

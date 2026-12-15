@@ -803,11 +803,16 @@ impl ClientView {
     pub fn for_switched_session(&self, template: &Self, current: String) -> Self {
         let mut next = template.clone();
         next.notice = None;
-        next.configure_host_terminal(self.host_appearance, self.host_colors);
+        next.inherit_host_terminal(self);
         next.pointer_released = self.pointer_released;
         next.wide_sidebar_visible = self.wide_sidebar_visible;
         next.sessions = self.sessions.switched(current);
         next
+    }
+    /// Takes on what `older`, the view this one replaces, learned of the host terminal: the
+    /// appearance and colors it settled, which System and the terminal colors follow.
+    pub fn inherit_host_terminal(&mut self, older: &Self) {
+        self.configure_host_terminal(older.host_appearance, older.host_colors);
     }
     /// The Session switcher's switch did not happen, for the reason `notice` names.
     pub fn session_switch_refused(&mut self, hosts_tui: bool) {
@@ -1254,6 +1259,11 @@ pub trait ClientViewTestAccess {
     fn decide(&self, input: PrefixInput) -> ClientTransition;
     fn decide_action(&self, action: ClientAction) -> ClientTransition;
     fn commit(&mut self, transition: ClientTransition, disposition: ClientActionDisposition);
+    fn configure_host_appearance(
+        &mut self,
+        appearance: crate::host_appearance::HostAppearance,
+    ) -> bool;
+    fn host_appearance(&self) -> crate::host_appearance::HostAppearance;
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -1269,6 +1279,15 @@ impl ClientViewTestAccess for ClientView {
     }
     fn commit(&mut self, transition: ClientTransition, disposition: ClientActionDisposition) {
         ClientView::commit(self, transition, disposition)
+    }
+    fn configure_host_appearance(
+        &mut self,
+        appearance: crate::host_appearance::HostAppearance,
+    ) -> bool {
+        ClientView::configure_host_appearance(self, appearance)
+    }
+    fn host_appearance(&self) -> crate::host_appearance::HostAppearance {
+        self.host_appearance
     }
 }
 
