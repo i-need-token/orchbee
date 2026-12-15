@@ -354,7 +354,7 @@ fn semantic_events_keep_real_settlement_independent_of_process_refusal_and_rejec
         scope: SemanticEventScope::All {},
         condition: SemanticEventMatch::Any {},
     });
-    let page = journal.read(&cursor, &filters, 32).unwrap();
+    let page = journal.read(&cursor, &filters, 32, true).unwrap();
     let effects = fixture.barrier().unwrap();
     let samples = effects
         .iter()
@@ -375,7 +375,7 @@ fn semantic_events_keep_real_settlement_independent_of_process_refusal_and_rejec
         started,
         started
     ));
-    let changed = journal.read(&baseline, &filters, 32).unwrap();
+    let changed = journal.read(&baseline, &filters, 32, true).unwrap();
     assert_eq!(changed.events.len(), 1);
     assert_eq!(changed.events[0].event, K::PaneOutputChanged);
     let started = Instant::now();
@@ -389,7 +389,7 @@ fn semantic_events_keep_real_settlement_independent_of_process_refusal_and_rejec
     ));
     assert!(
         journal
-            .read(&changed.cursor, &filters, 32)
+            .read(&changed.cursor, &filters, 32, true)
             .unwrap()
             .events
             .is_empty()

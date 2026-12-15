@@ -104,14 +104,27 @@ impl Journaled {
 pub(crate) struct PreparedProjectionAdvance {
     candidate: Snapshot,
     publication: WorkbenchPublication,
-    without_areas: Option<WorkbenchPublication>,
+    without_areas: Option<AdvanceWithoutAreas>,
+}
+
+/// What a Client without `workbench-areas` reads of an advance while either side holds what it
+/// cannot read: its projections of both sides and the publication between them.
+struct AdvanceWithoutAreas {
+    current: Snapshot,
+    candidate: Snapshot,
+    publication: WorkbenchPublication,
 }
 
 impl WorkbenchProjectionStore {
     pub(crate) fn load(encoded_snapshot: &[u8]) -> Result<Self, ContractError> {
         let snapshot = parse_snapshot(encoded_snapshot)?;
+        let without_areas =
+            without_areas::holds_areas(&snapshot).then(|| without_areas::project(&snapshot));
         Ok(Self {
-            events: crate::semantic_events::SessionEventJournal::new(&snapshot)?,
+            events: crate::semantic_events::SessionEventJournal::new(
+                &snapshot,
+                without_areas.as_ref(),
+            )?,
             graphics: std::sync::Arc::default(),
             snapshot,
             publications: VecDeque::new(),
@@ -209,7 +222,14 @@ impl WorkbenchProjectionStore {
         let without_areas = if without_areas::holds_areas(&self.snapshot)
             || without_areas::holds_areas(&candidate)
         {
-            Some(publication_without_areas(&self.snapshot, &candidate)?)
+            let current = without_areas::project(&self.snapshot);
+            let projected = without_areas::project(&candidate);
+            let publication = publication_without_areas(&current, &projected)?;
+            Some(AdvanceWithoutAreas {
+                current,
+                candidate: projected,
+                publication,
+            })
         } else {
             None
         };
@@ -231,13 +251,20 @@ impl WorkbenchProjectionStore {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(&self.snapshot);
-        self.events.projection_committed(&before, &self.snapshot);
+        self.events.projection_committed(
+            &before,
+            &self.snapshot,
+            prepared
+                .without_areas
+                .as_ref()
+                .map(|read| (&read.current, &read.candidate)),
+        );
         if matches!(prepared.publication, WorkbenchPublication::Snapshot(_)) {
             self.publications.clear();
         }
         self.publications.push_back(Journaled {
             publication: prepared.publication.clone(),
-            without_areas: prepared.without_areas,
+            without_areas: prepared.without_areas.map(|read| read.publication),
         });
         while self.publications.len() > MAXIMUM_RESULT_PUBLICATIONS {
             self.publications.pop_front();
@@ -372,15 +399,13 @@ fn derive_changes(current: &Snapshot, candidate: &Snapshot) -> Vec<DeltaChange> 
     changes
 }
 
-/// The publication a Client without `workbench-areas` reads for the advance from `current` to
-/// `candidate`: the changes between what it reads of each, else what it reads of `candidate`.
+/// The publication a Client without `workbench-areas` reads for the advance between its
+/// projections `current` and `candidate`: the changes between them, else `candidate`.
 fn publication_without_areas(
     current: &Snapshot,
     candidate: &Snapshot,
 ) -> Result<WorkbenchPublication, ProjectionAdvanceError> {
-    let current = without_areas::project(current);
-    let candidate = without_areas::project(candidate);
-    let changes = derive_changes(&current, &candidate);
+    let changes = derive_changes(current, candidate);
     if changes.len() <= MAXIMUM_DELTA_CHANGES {
         let delta = Delta {
             base_revision: current.revision,
@@ -390,12 +415,12 @@ fn publication_without_areas(
             session_id: candidate.session_id.clone(),
         };
         if serialize_document(&WorkbenchProtocolDocument::Delta(delta.clone())).is_ok()
-            && apply_workbench_delta(&current, &delta).is_ok_and(|applied| applied == candidate)
+            && apply_workbench_delta(current, &delta).is_ok_and(|applied| applied == *candidate)
         {
             return Ok(WorkbenchPublication::Delta(delta));
         }
     }
-    preflight_snapshot_publication(&candidate)
+    preflight_snapshot_publication(candidate)
 }
 
 fn preflight_snapshot_publication(

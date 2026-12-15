@@ -22,16 +22,35 @@ struct Source {
     presentation_id: TerminalPresentationId,
     expected: ProcessObservationTarget,
 }
+/// The committed source `selector` names, as the connection's Client reads it: one without
+/// `workbench-areas` finds nothing where its projection shows nothing.
+fn event_source(
+    connection: &WorkbenchClientConnection<'_>,
+    session: &SessionId,
+    selector: &SemanticEventSource,
+) -> Result<(SemanticPane, WorkbenchRevision, ProcessObservationTarget), Failure> {
+    let source = connection
+        .service
+        .terminals
+        .event_source(session, selector)?;
+    if !connection.named.workbench_areas
+        && connection
+            .service
+            .terminals
+            .event_journal()
+            .is_some_and(|journal| journal.withholds(&source.0))
+    {
+        return Err(Failure::NotFound);
+    }
+    Ok(source)
+}
 impl Source {
     fn prepare(
         connection: &WorkbenchClientConnection<'_>,
         session: &SessionId,
         selector: &SemanticEventSource,
     ) -> Result<Self, Failure> {
-        let (pane, _, expected) = connection
-            .service
-            .terminals
-            .event_source(session, selector)?;
+        let (pane, _, expected) = event_source(connection, session, selector)?;
         Ok(Self {
             selector: selector.clone(),
             presentation_id: pane.presentation_id,
@@ -43,10 +62,7 @@ impl Source {
         connection: &WorkbenchClientConnection<'_>,
         session: &SessionId,
     ) -> Result<(SemanticPane, WorkbenchRevision, ProcessObservationTarget), Failure> {
-        let current = connection
-            .service
-            .terminals
-            .event_source(session, &self.selector)?;
+        let current = event_source(connection, session, &self.selector)?;
         if current.2 != self.expected || current.0.presentation_id != self.presentation_id {
             return Err(Failure::SourceChanged);
         }
@@ -173,7 +189,8 @@ fn check_primary(
     session: &SessionId,
     source: &Source,
 ) -> Result<(), Failure> {
-    let primary = connection.service.terminals.event_source(
+    let primary = event_source(
+        connection,
         session,
         &SemanticEventSource {
             panel_id: source.selector.panel_id.clone(),

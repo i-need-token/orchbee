@@ -1,12 +1,14 @@
 //! A Client without `workbench-areas` reads each Workspace's first Area of Tabs alone and each
 //! Panel as its first terminal, its publications lead from what it read before to what it reads
-//! now, and a close of something it cannot read is refused.
+//! now, its events say nothing of what it cannot read, and a close of something it cannot read is
+//! refused.
 
 use super::*;
 use crate::test_support::WorkbenchFixture;
 use crate::workbench_authority::{WorkbenchGrant, WorkbenchReadOrNavigationRequest, identity};
 use orchbee_workbench_protocol::{
-    FileContentEditor, PresentationBinding, ProtocolVersion, PublicationReadIntent, SessionId,
+    FileContentEditor, PresentationBinding, ProtocolVersion, PublicationReadIntent,
+    SemanticEventFilter, SemanticEventKind, SemanticEventMatch, SemanticEventScope, SessionId,
     SnapshotReadIntent, TerminalId, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchFileOpenDestination, WorkbenchLabel, WorkbenchPlacement, WorkbenchPublicationDocument,
     WorkbenchPublicationOutcome, WorkbenchRequestId, WorkbenchResponse, WorkbenchSnapshotOutcome,
@@ -89,6 +91,8 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
     for action in &closes {
         assert!(!authority.closes_unread_areas(&command(&authority, 9, action.clone())));
     }
+    let journal = authority.event_journal();
+    let cursor = journal.head().unwrap();
 
     // A file joins the Panel beside its terminal, and another opens in a floating Area.
     let beside = open(
@@ -119,6 +123,31 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
     for action in &closes {
         assert!(authority.closes_unread_areas(&command(&authority, 12, action.clone())));
     }
+    let every: Vec<_> = SemanticEventKind::ALL
+        .iter()
+        .filter(|kind| {
+            !matches!(
+                kind,
+                SemanticEventKind::PaneOutputMatched | SemanticEventKind::PaneScrollChanged
+            )
+        })
+        .map(|kind| SemanticEventFilter::Event {
+            event: *kind,
+            scope: SemanticEventScope::All {},
+            condition: SemanticEventMatch::Any {},
+        })
+        .collect();
+    let events = |areas| {
+        let page = journal.read(&cursor, &every, 32, areas).unwrap();
+        page.events
+            .into_iter()
+            .map(|event| event.event)
+            .collect::<Vec<_>>()
+    };
+    assert!(events(false).is_empty());
+    let read = events(true);
+    assert!(read.contains(&SemanticEventKind::PaneUpdated));
+    assert!(read.contains(&SemanticEventKind::TabCreated));
     let floating_context =
         authority.projection.snapshot().navigation.workspaces[0].terminal_contexts()[1].clone();
     let floating_tab = WorkbenchAction::TabClose {

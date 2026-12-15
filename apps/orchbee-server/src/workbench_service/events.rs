@@ -229,9 +229,12 @@ impl Subscription {
             }
         }
         session.service.terminals.maintain_events()?;
-        let mut page = self
-            .journal
-            .read(&self.cursor, &self.journal_filters, limit)?;
+        let mut page = self.journal.read(
+            &self.cursor,
+            &self.journal_filters,
+            limit,
+            session.named.workbench_areas,
+        )?;
         if gap_only && let Some(gap) = &page.gap {
             // A gap receipt must not consume a retained match that was not delivered.
             page.cursor.sequence = gap.through;

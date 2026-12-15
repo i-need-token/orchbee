@@ -536,6 +536,7 @@ fn a_removal_hands_its_branch_tip_to_the_worker_and_keeps_the_outcome_out_of_eve
                 condition: SemanticEventMatch::Any {},
             }],
             8,
+            true,
         )
         .unwrap();
     assert!(matches!(page.events.as_slice(), [event]
