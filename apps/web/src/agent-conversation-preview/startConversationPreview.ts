@@ -1,0 +1,65 @@
+import { resolveOrchbeeLocale } from '@orchbee/i18n';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import { TranscriptWorkerClient } from '../agent-transcripts';
+import { loadCodeEditor, prefetchCodeEditor } from '../code-editor';
+import { loadMarkdownPreview } from '../markdown-preview';
+import { ConversationPreview } from './components/conversation-preview/ConversationPreview';
+import { OpenedTranscript, type PreviewMessagePorts } from './OpenedTranscript';
+import { PreviewReadings } from './PreviewReadings';
+import { PreviewSettings } from './PreviewSettings';
+import { TranscriptLibrary } from './TranscriptLibrary';
+
+/** A link a message gives that the page opens, in the browser: a web address. */
+const WEB_ADDRESS = /^https?:\/\//iu;
+
+/**
+ * Starts the page that shows Agent records a person picks on this computer as conversations, which
+ * only the development server serves. What it reads stays in the page.
+ */
+export function startConversationPreview(view: Window): void {
+	const { document, navigator } = view;
+	const container = document.querySelector('#root');
+	if (container === null) return;
+	const locale = resolveOrchbeeLocale(navigator.languages);
+	const settings = new PreviewSettings(document.documentElement, {
+		internalSteps: false,
+		locale,
+		theme: view.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+		width: 760,
+	});
+	const client = new TranscriptWorkerClient();
+	const readings = new PreviewReadings(view);
+	const stopReadings = readings.start();
+	const library = new TranscriptLibrary(client);
+	const messagePorts: PreviewMessagePorts = {
+		// The code editor keeps the language the page first loaded it in.
+		highlight: (code, language) =>
+			loadCodeEditor(locale).then((runtime) => runtime.tokenizeCode(code, language, runtime)),
+		openLink: (href) => {
+			if (WEB_ADDRESS.test(href)) view.open(href, '_blank', 'noopener,noreferrer');
+		},
+	};
+	const opened = new OpenedTranscript(client, library, readings, messagePorts);
+	// A conversation's messages need the Markdown chunk and their code the code editor. Both load
+	// while the page waits for a pick, so neither holds up the first conversation or its scrolling.
+	prefetchCodeEditor(locale);
+	const loadMarkdown = (): void => {
+		// A failed load stays silent here; the view reports its own when it needs the chunk.
+		loadMarkdownPreview().catch(() => undefined);
+	};
+	if (typeof view.requestIdleCallback === 'function') view.requestIdleCallback(loadMarkdown);
+	else view.setTimeout(loadMarkdown, 0);
+	view.addEventListener(
+		'pagehide',
+		() => {
+			stopReadings();
+			client.dispose();
+		},
+		{ once: true },
+	);
+	createRoot(container).render(
+		createElement(ConversationPreview, { library, opened, readings, settings }),
+	);
+}

@@ -1,6 +1,4 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { markdownPreviewMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Button, ProductIcon } from '@orchbee/ui/components';
 import { createElement, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { CodeEditorCodeLines } from '../../../code-editor';
@@ -9,6 +7,7 @@ import {
 	requiredMarkdownElementPorts,
 } from '../../markdown-element-ports';
 import type { MarkdownElementProperties } from '../../markdownElementProperties';
+import { MarkdownCopyButton } from '../markdown-copy-button/MarkdownCopyButton';
 import styles from './MarkdownCodeBlock.module.css';
 
 interface MarkdownCodeBlockProps {
@@ -21,9 +20,6 @@ interface MarkdownCodeBlockProps {
 	readonly properties: MarkdownElementProperties;
 }
 
-/** How long the button says the code was copied. */
-const COPIED_MILLISECONDS = 2000;
-
 /**
  * A block of code, colored as the editor colors its language once the language has loaded, with VS
  * Code's button that copies it.
@@ -34,7 +30,6 @@ export function MarkdownCodeBlock({
 	language,
 	properties,
 }: MarkdownCodeBlockProps): ReactNode {
-	const intl = useOrchbeeIntl();
 	const { highlight } = requiredMarkdownElementPorts(useContext(MarkdownElementPortsContext));
 	const codeReference = useRef<HTMLElement>(null);
 	const [highlighted, setHighlighted] = useState<{
@@ -56,19 +51,7 @@ export function MarkdownCodeBlock({
 			current = false;
 		};
 	}, [code, highlight, language]);
-	const [copied, setCopied] = useState(false);
-	useEffect(() => {
-		if (!copied) return undefined;
-		const timer = setTimeout(() => setCopied(false), COPIED_MILLISECONDS);
-		return () => clearTimeout(timer);
-	}, [copied]);
-	const copy = useMemoizedFn(() => {
-		void navigator.clipboard.writeText(codeReference.current?.textContent ?? code).then(
-			() => setCopied(true),
-			// A refused clipboard leaves the button as it was, and the code there to select.
-			() => undefined,
-		);
-	});
+	const copied = useMemoizedFn(() => codeReference.current?.textContent ?? code);
 	const lines =
 		highlighted?.code === code && highlighted.language === language ? highlighted.lines : null;
 	return (
@@ -95,15 +78,9 @@ export function MarkdownCodeBlock({
 							))}
 				</code>,
 			)}
-			<Button
-				aria-label={intl.formatMessage(markdownPreviewMessages.copyCodeBlock)}
-				className={styles['copy']}
-				size='icon-xs'
-				variant='ghost'
-				onClick={copy}
-			>
-				<ProductIcon name={copied ? 'check' : 'copy'} />
-			</Button>
+			<span className={styles['copy']}>
+				<MarkdownCopyButton text={copied} />
+			</span>
 		</div>
 	);
 }

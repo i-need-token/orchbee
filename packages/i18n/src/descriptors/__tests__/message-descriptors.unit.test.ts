@@ -2,6 +2,8 @@ import type { MessageDescriptor } from 'react-intl';
 import { describe, expect, it } from 'vitest';
 
 import { enUSMessages } from '../../locales';
+import { agentConversationMessages } from '../agent-conversation';
+import { agentConversationPreviewMessages } from '../agent-conversation-preview';
 import { agentObservationMessages } from '../agent-observation';
 import { agentStartMessages } from '../agent-start';
 import { applicationRoutingMessages } from '../application-routing';
@@ -36,6 +38,8 @@ const descriptorCollections: readonly (readonly [
 	owner: string,
 	descriptors: Readonly<Record<string, MessageDescriptor>>,
 ])[] = [
+	['agent conversation', agentConversationMessages],
+	['agent conversation preview', agentConversationPreviewMessages],
 	['agent observation', agentObservationMessages],
 	['agent start', agentStartMessages],
 	['application routing', applicationRoutingMessages],

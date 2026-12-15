@@ -1,0 +1,28 @@
+/* The page fills the window: a header, then the list, the conversation and the side panel, each of
+   which scrolls on its own. */
+.root {
+	position: fixed;
+	display: flex;
+	flex-direction: column;
+	inset: 0;
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.body {
+	display: grid;
+	flex: 1;
+	grid-template-columns: var(--ob-ref-container-2xs) minmax(0, 1fr) var(--ob-ref-container-3xs);
+	min-block-size: 0;
+}
+
+.side {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-6);
+	min-block-size: 0;
+	padding: var(--ob-ref-space-4);
+	overflow-y: auto;
+	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}

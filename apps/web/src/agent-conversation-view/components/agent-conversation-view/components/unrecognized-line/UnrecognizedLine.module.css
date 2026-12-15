@@ -1,0 +1,41 @@
+.root {
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0;
+	border: none;
+	background: none;
+	color: inherit;
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+.line:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.line:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.text {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.details {
+	padding-block: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	padding-inline-start: var(--ob-ref-space-6);
+}

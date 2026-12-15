@@ -1,0 +1,33 @@
+import { OrchbeeI18nProvider } from '@orchbee/i18n';
+import { TooltipProvider } from '@orchbee/ui/components';
+import { useSyncExternalStore, type ReactNode } from 'react';
+
+import type { OpenedTranscript } from '../../OpenedTranscript';
+import type { PreviewReadings } from '../../PreviewReadings';
+import type { PreviewSettings } from '../../PreviewSettings';
+import type { TranscriptLibrary } from '../../TranscriptLibrary';
+import { PreviewLayout } from './components/preview-layout/PreviewLayout';
+
+interface ConversationPreviewProps {
+	readonly library: TranscriptLibrary;
+	readonly opened: OpenedTranscript;
+	readonly readings: PreviewReadings;
+	readonly settings: PreviewSettings;
+}
+
+/** The conversation preview page, in the language its switch chooses. */
+export function ConversationPreview({
+	library,
+	opened,
+	readings,
+	settings,
+}: ConversationPreviewProps): ReactNode {
+	const { locale } = useSyncExternalStore(settings.subscribe, settings.state);
+	return (
+		<OrchbeeI18nProvider locale={locale}>
+			<TooltipProvider>
+				<PreviewLayout library={library} opened={opened} readings={readings} settings={settings} />
+			</TooltipProvider>
+		</OrchbeeI18nProvider>
+	);
+}

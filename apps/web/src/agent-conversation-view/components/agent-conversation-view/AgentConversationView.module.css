@@ -1,0 +1,48 @@
+/* The list scrolls itself: rows are drawn only near what shows, and measuring them never lets the
+   browser move what shows, which the view keeps in place itself. An opened fold line whose process
+   fills the top stays above it, in a layer that takes no room. How tall the rows are together and
+   where the drawn ones start change as the list scrolls, so they size elements beside the rows
+   rather than ones around them, whose every row the browser would style again. The first row's own
+   room stands above it, since what stays in sight keeps clear of the list's padding. */
+.root {
+	position: relative;
+	box-sizing: border-box;
+	block-size: 100%;
+	padding-block: 0 var(--ob-ref-space-8);
+	overflow: hidden auto;
+	overflow-anchor: none;
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}
+
+.root:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.sticky {
+	position: sticky;
+	z-index: var(--ob-ref-layer-sticky);
+	inset-block-start: 0;
+	block-size: 0;
+	overflow: visible;
+}
+
+.content {
+	position: relative;
+}
+
+.extent {
+	block-size: var(--ob-comp-agent-conversation-content-height);
+}
+
+.window {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+}
+
+.lead {
+	block-size: var(--ob-comp-agent-conversation-content-offset);
+}

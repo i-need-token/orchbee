@@ -11,3 +11,4 @@ export type {
 	MarkdownPreviewStart,
 	MarkdownPreviewText,
 } from './markdown-preview-ports';
+export type { MarkdownMessageFolding } from './markdown-message-folding';

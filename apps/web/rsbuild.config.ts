@@ -50,6 +50,11 @@ export default defineConfig(({ command }) => ({
 	source: {
 		entry: {
 			index: './src/composition/entry.ts',
+			// The page that shows Agent records on this computer as conversations, for working on the
+			// conversation view; only the development server serves it.
+			...(command === 'dev'
+				? { 'agent-conversations': './src/agent-conversation-preview/entry.ts' }
+				: {}),
 		},
 	},
 	html: {

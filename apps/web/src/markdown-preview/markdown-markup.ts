@@ -1,9 +1,13 @@
-/** The elements Markdown and the HTML in it may show, which are VS Code's for basic markup. */
+/**
+ * The elements Markdown and the HTML in it may show, which are VS Code's for basic markup; an input
+ * shows only as a checkbox that cannot be changed, as a task list's.
+ */
 export const MARKDOWN_ELEMENTS: ReadonlySet<string> = new Set(
 	(
 		'a abbr b bdo blockquote br caption cite code col colgroup dd del details dfn div dl dt em ' +
-		'figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre q rp rt ruby s samp ' +
-		'small span strike strong sub summary sup table tbody td tfoot th thead time tr tt u ul var wbr'
+		'figcaption figure h1 h2 h3 h4 h5 h6 hr i img input ins kbd li mark ol p pre q rp rt ruby s ' +
+		'samp small span strike strong sub summary sup table tbody td tfoot th thead time tr tt u ul ' +
+		'var wbr'
 	).split(' '),
 );
 
@@ -36,7 +40,7 @@ export const MARKDOWN_ATTRIBUTES: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** The attributes those elements keep that are set by being there. */
-export const MARKDOWN_FLAGS: readonly string[] = ['open', 'reversed'];
+export const MARKDOWN_FLAGS: readonly string[] = ['checked', 'open', 'reversed'];
 
 /** The attributes that the preview reads to build its own links, images and code blocks. */
 export const MARKDOWN_SOURCES: readonly string[] = [

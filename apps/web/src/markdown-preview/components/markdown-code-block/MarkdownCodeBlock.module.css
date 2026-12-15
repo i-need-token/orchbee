@@ -17,11 +17,13 @@
 	position: absolute;
 	inset-block-start: var(--ob-ref-space-2);
 	inset-inline-end: var(--ob-ref-space-2);
+	display: flex;
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-raised);
 	user-select: none;
 }
 
-.root:not(:hover) > .copy:not(:focus-visible) {
+.root:not(:hover) > .copy:not(:has(:focus-visible)) {
 	opacity: 0;
 }
 

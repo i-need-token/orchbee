@@ -5,4 +5,6 @@
 export interface WorkbenchEnvironmentMarker {
 	readonly environment: 'development' | 'test';
 	readonly checkoutName: string | null;
+	/** The page for developers the marker opens, which only a development server serves. */
+	readonly developmentPage?: string | undefined;
 }

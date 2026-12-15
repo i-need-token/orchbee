@@ -1,0 +1,30 @@
+/* A table of an Agent's message: it scrolls sideways inside the column rather than widening it. */
+.root {
+	margin-block-end: var(--ob-ref-space-4);
+}
+
+.scroller {
+	overflow-x: auto;
+}
+
+.scroller > table {
+	margin-block-end: 0;
+}
+
+.toggle {
+	padding-block: var(--ob-ref-space-1);
+	padding-inline: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-link-hover);
+}
+
+.toggle:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

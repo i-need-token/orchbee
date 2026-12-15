@@ -1,4 +1,6 @@
-/* A message as a conversation shows it: the preview's type, without space before or after it. */
+/* A message as a conversation shows it: the preview's type, without space before or after it, and
+   headings no larger than the conversation's own, in three sizes. A task list's item shows its
+   checkbox where its bullet would be. */
 .root {
 	composes: typography from '../../MarkdownTypography.module.css';
 }
@@ -9,4 +11,35 @@
 
 .root > :last-child {
 	margin-block-end: 0;
+}
+
+.root :is(h1, h2) {
+	padding-block-end: 0;
+	border-block-end: none;
+	font: var(--ob-sys-typography-heading-sm);
+}
+
+.root :is(h3, h4) {
+	font: var(--ob-sys-typography-label-lg);
+}
+
+.root :is(h5, h6) {
+	font: var(--ob-sys-typography-label-md);
+}
+
+.root
+	li:has(
+		> input[type='checkbox']:first-child,
+		> p:first-child > input[type='checkbox']:first-child
+	) {
+	list-style: none;
+}
+
+.root li > input[type='checkbox']:first-child,
+.root li > p:first-child > input[type='checkbox']:first-child {
+	inline-size: var(--ob-ref-size-icon-sm);
+	block-size: var(--ob-ref-size-icon-sm);
+	margin-block: 0;
+	margin-inline: calc(var(--ob-ref-space-5) * -1) var(--ob-ref-space-1-5);
+	vertical-align: middle;
 }

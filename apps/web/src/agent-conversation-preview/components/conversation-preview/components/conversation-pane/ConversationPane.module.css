@@ -1,0 +1,39 @@
+/* The conversation stands in a frame of the width chosen, centered, its edges drawn while it is
+   narrower than the page. */
+.root {
+	display: flex;
+	justify-content: center;
+	min-inline-size: 0;
+	min-block-size: 0;
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.frame {
+	position: relative;
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: var(--ob-comp-agent-conversation-preview-width);
+	min-block-size: 0;
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.frame:not([data-width='full']) {
+	border-inline: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.status {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	margin: 0;
+	padding: var(--ob-ref-space-12) var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-md);
+	text-align: center;
+}
+
+.failure {
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+}

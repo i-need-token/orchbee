@@ -13,6 +13,10 @@ export const enUSMarkdownPreviewMessages = {
 	'markdownPreview.content.frontMatter': 'Frontmatter',
 	'markdownPreview.content.label': 'Preview of {name}',
 	'markdownPreview.content.notFound': '{name} cannot be found',
+	'markdownPreview.content.showAllLines':
+		'Show all ({count, plural, one {# line} other {# lines}})',
+	'markdownPreview.content.showAllRows': 'Show all ({count, plural, one {# row} other {# rows}})',
+	'markdownPreview.content.showLess': 'Show less',
 	'markdownPreview.find.close': 'Close',
 	'markdownPreview.find.label': 'Find',
 	'markdownPreview.find.next': 'Next Match',

@@ -1,0 +1,114 @@
+/* The person's message: a bubble on the right, at most most of the column wide, with its text as
+   written; its time and copy button wait under it until the pointer comes. */
+.root {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--ob-ref-space-1);
+	container-type: inline-size;
+}
+
+.label {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.images {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-1);
+	max-inline-size: 80%;
+}
+
+.image {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+.bubble {
+	box-sizing: border-box;
+	max-inline-size: 80%;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border-radius: var(--ob-ref-radius-lg);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}
+
+@container (max-inline-size: 40rem) {
+	.bubble,
+	.images {
+		max-inline-size: 90%;
+	}
+}
+
+.text {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.link {
+	color: var(--ob-sys-color-text-link);
+	cursor: pointer;
+}
+
+.link:hover {
+	color: var(--ob-sys-color-text-link-hover);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.link:focus-visible,
+.toggle:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.code {
+	font: var(--ob-sys-typography-code-md);
+}
+
+.tag {
+	padding-inline: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-xs);
+	background: var(--ob-sys-color-surface-hovered);
+	font: var(--ob-sys-typography-code-md);
+}
+
+.toggle {
+	display: block;
+	margin-block-start: var(--ob-ref-space-1);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-link-hover);
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
+.time {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.root:not(:hover) > .actions:not(:focus-within) {
+	opacity: 0;
+}

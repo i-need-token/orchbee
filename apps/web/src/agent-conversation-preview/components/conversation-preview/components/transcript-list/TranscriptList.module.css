@@ -1,0 +1,110 @@
+/* The list of conversations: a filter above entries of fixed heights, so that only those near what
+   shows are drawn, in a layer as tall as all of them. The heights are the list's GROUP_HEIGHT and
+   ITEM_HEIGHT. */
+.root {
+	display: flex;
+	flex-direction: column;
+	min-block-size: 0;
+	border-inline-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.header {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-3);
+}
+
+.status {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.scroller {
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+}
+
+.content {
+	position: relative;
+	block-size: var(--ob-comp-agent-conversation-preview-list-height);
+}
+
+.window {
+	position: absolute;
+	inset-block-start: var(--ob-comp-agent-conversation-preview-list-offset);
+	inset-inline: 0;
+}
+
+.group {
+	box-sizing: border-box;
+	block-size: var(--ob-ref-space-8);
+	margin: 0;
+	padding: var(--ob-ref-space-3) var(--ob-ref-space-3) 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm-strong);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.item {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--ob-ref-space-0-5);
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: var(--ob-ref-space-12);
+	padding: 0 var(--ob-ref-space-3);
+	border: none;
+	background: none;
+	color: inherit;
+	font: var(--ob-sys-typography-label-md);
+	text-align: start;
+}
+
+.item:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.item[aria-current='true'] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.item:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.line {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+.name {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.time,
+.facts {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.facts {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

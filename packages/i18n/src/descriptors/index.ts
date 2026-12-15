@@ -1,4 +1,6 @@
 export { applicationRoutingMessages } from './application-routing';
+export { agentConversationMessages } from './agent-conversation';
+export { agentConversationPreviewMessages } from './agent-conversation-preview';
 export { agentObservationMessages } from './agent-observation';
 export { agentStartMessages } from './agent-start';
 export { codeEditorMessages } from './code-editor';

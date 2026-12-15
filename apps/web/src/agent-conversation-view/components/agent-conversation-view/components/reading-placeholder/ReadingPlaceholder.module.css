@@ -1,0 +1,15 @@
+/* The part still being read: as tall as guessed, saying so at its end, where scrolling up meets it. */
+.root {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	box-sizing: border-box;
+	block-size: var(--ob-comp-agent-conversation-placeholder-height);
+	padding-block-end: var(--ob-ref-space-4);
+}
+
+.label {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
