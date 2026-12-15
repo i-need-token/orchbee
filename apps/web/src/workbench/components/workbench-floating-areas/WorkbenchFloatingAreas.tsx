@@ -10,13 +10,13 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import { runningPointerDrags } from '../../../pointer-drag';
 import type { WorkbenchFloatingAreaPlace } from '../../../workbench-layout-storage';
 import type {
 	WorkbenchFloatingAreaCorner,
 	WorkbenchFloatingAreaModes,
 } from '../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchFloatingAreaPlaces } from '../../model/WorkbenchFloatingAreaPlaces';
-import type { WorkbenchFloatDrop } from '../../model/WorkbenchFloatDrop';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import type { WorkbenchTerminalLastLines } from '../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
@@ -56,11 +56,6 @@ interface WorkbenchFloatingAreasProps {
 	 * those at the other corner of its side, top or bottom, that would meet it.
 	 */
 	readonly beside: WorkbenchFloatingAreasBeside | null;
-	/**
-	 * The place to float a dragged content or Panel, which shows while such a drag runs; the cards
-	 * let the drag through to the places beneath meanwhile.
-	 */
-	readonly floatDrop: WorkbenchFloatDrop;
 	/** A window's own rows of its menu, between how it shows and its Close. */
 	readonly menuEntries: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/** How each window shows in this window. */
@@ -194,7 +189,6 @@ function onTitleBar({ currentTarget, target }: React.SyntheticEvent): boolean {
 export function WorkbenchFloatingAreas({
 	areas,
 	beside,
-	floatDrop,
 	menuEntries,
 	agentStatuses,
 	lastLines,
@@ -253,12 +247,9 @@ export function WorkbenchFloatingAreas({
 			observer.disconnect();
 		};
 	}, [container]);
-	// While a drag of a content or a Panel runs, the cards let it through to the places beneath.
-	const dragRuns = React.useSyncExternalStore(
-		floatDrop.subscribe,
-		() => floatDrop.getSnapshot().shown,
-		() => floatDrop.getSnapshot().shown,
-	);
+	// While a drag runs, the cards let it through to the places beneath.
+	const drags = runningPointerDrags(document);
+	const dragRuns = React.useSyncExternalStore(drags.subscribe, drags.runs, drags.runs);
 	useFloatingAreaPresses(container);
 	const { keep } = placeStore;
 	const kept = new Map(places.map((place) => [place.id, place]));

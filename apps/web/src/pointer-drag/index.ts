@@ -11,5 +11,6 @@ export type {
 } from './pointer-drag-types';
 export { PointerDragCarrier } from './PointerDragCarrier';
 export { registerPointerDropTarget } from './pointer-drop-targets';
+export { runningPointerDrags } from './runningPointerDrags';
 export { startPointerDrag } from './startPointerDrag';
 export { registerSystemFileDropTarget, SYSTEM_FILE_DRAG } from './system-file-drag';

@@ -12,6 +12,17 @@
 	z-index: var(--ob-ref-layer-base);
 }
 
+/* While a drag runs, picture-in-picture fades and lets it through to the places beneath, which show
+   where it would drop, as the Workbench's own cards do; it comes back as the drag ends. */
+.layer[data-drag-through] {
+	opacity: var(--ob-sys-opacity-disabled);
+}
+
+.layer[data-drag-through]
+	:is([data-slot='file-overlay-frame'], [data-slot='file-overlay-pip-edge']) {
+	pointer-events: none;
+}
+
 /* It fades in as the overlay opens or shows again, and out as the overlay shrinks, when it takes the
    pointer no more. */
 .scrim {

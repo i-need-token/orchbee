@@ -2,6 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { holdDragCursor } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import { runningPointerDrags } from '../../../pointer-drag';
 import type { WorkbenchSharedPanelTerminalCreate } from '../../actions/createSharedPanelTerminal';
 import type { PanelWorkspaceStore } from './model/PanelWorkspaceStore';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
@@ -158,7 +159,17 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		if (heldRevision !== null && !holdShown) releasePanelDragHold(heldRevision);
 	}, [heldRevision, holdShown, releasePanelDragHold]);
 	const panelDragging = view.panelDrag.ghost !== null;
-	React.useEffect(() => (panelDragging ? holdDragCursor(document) : undefined), [panelDragging]);
+	// A Panel's drag draws its own image, so it holds the cursor itself, and counts as a running
+	// drag even where no carrier takes it beyond the layout.
+	React.useEffect(() => {
+		if (!panelDragging) return undefined;
+		const releaseCursor = holdDragCursor(document);
+		const endRun = runningPointerDrags(document).hold();
+		return () => {
+			releaseCursor();
+			endRun();
+		};
+	}, [panelDragging]);
 
 	return (
 		<div

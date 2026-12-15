@@ -8,10 +8,11 @@ has the same result, as [Frontend Actions](../../../docs/frontend/actions.md) as
 from outside Orchbee arrive as the browser's own drag events, which it turns into the same drags for
 the targets that take them. The API and its contracts are the TSDoc of `startPointerDrag`,
 `carryPointerDrag`, `followReorderPress`, `PointerDragKind`, `registerPointerDropTarget`,
-`registerSystemFileDropTarget`, `PointerDragCarrier` and `pointer-drag-types.ts`. A drag that moves
-by its own pointer and draws its own image, as a whole Panel's does, lets the targets hear it through
-a `PointerDragCarrier` without a label; once it stops drawing that image, it shows the carrier's label
-and hands the drag to `carryPointerDrag`, which runs it to its end as `startPointerDrag` runs one.
+`registerSystemFileDropTarget`, `PointerDragCarrier`, `runningPointerDrags` and
+`pointer-drag-types.ts`. A drag that moves by its own pointer and draws its own image, as a whole
+Panel's does, lets the targets hear it through a `PointerDragCarrier` without a label; once it stops
+drawing that image, it shows the carrier's label and hands the drag to `carryPointerDrag`, which
+runs it to its end as `startPointerDrag` runs one.
 
 ## Dragging from a surface and dropping on one
 
@@ -31,6 +32,9 @@ and hands the drag to `carryPointerDrag`, which runs it to its end as `startPoin
   target around it, as a terminal that takes only the File Bar's files lets a dragged Panel content
   through to its Panel. `over` runs on every frame while the drag is over the element, so cache its answer by what
   it depends on, as the virtual tree caches it by row and keys held.
+- A surface that floats over the places a drag drops on, such as a picture in picture, reads
+  `runningPointerDrags` and lets a running drag through to them. A drag that draws its own image
+  counts itself there while it runs, as a whole Panel's does.
 - Register an element that also takes files from outside with `registerSystemFileDropTarget` and the
   same target. Such a drag is of the kind `SYSTEM_FILE_DRAG`, whose payload holds the drop's
   `DataTransfer` once it drops; read what it carries before `drop` returns.

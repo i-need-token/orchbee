@@ -3,12 +3,13 @@ import {
 	useLayoutEffect,
 	useMemo,
 	useState,
+	useSyncExternalStore,
 	type CSSProperties,
 	type PointerEvent,
 	type ReactNode,
 } from 'react';
 
-import type { PointerDropTarget } from '../../../../pointer-drag';
+import { runningPointerDrags, type PointerDropTarget } from '../../../../pointer-drag';
 import {
 	fileOverlayCover,
 	fileOverlayPipBox,
@@ -161,9 +162,11 @@ interface FileOverlayLayerProps {
  * of the window stays operable. Files dragged over the scrim drop on the terminal it covers, and over
  * the frame they open. While the window offers left-expand, the frame's left edge chooses between it
  * and default. Shrunk, the same frame shows at picture-in-picture's box with everything around it
- * operable, so its content stays mounted, and the scrim fades out of the way. A File Bar shown over
- * the terminal area covers it, and picture-in-picture shows again where it was once that File Bar
- * closes.
+ * operable, so its content stays mounted, and the scrim fades out of the way. While a drag inside
+ * the window runs, picture-in-picture fades and lets it through to the places beneath, as the
+ * Workbench's own cards do; files dragged in from outside, which nothing beneath takes, still drop
+ * on it. A File Bar shown over the terminal area covers it, and picture-in-picture shows again
+ * where it was once that File Bar closes.
  */
 function FileOverlayLayer({
 	fileBarPosition,
@@ -206,6 +209,10 @@ function FileOverlayLayer({
 	useLayoutEffect(() => () => onPipPlace?.(null), [onPipPlace]);
 	const [scrim, setScrim] = useState<HTMLDivElement | null>(null);
 	const dropTarget = useFileOverlayDrop(scrimDrop, kind === 'open' ? scrim : null);
+	// Only picture-in-picture lets a running drag through; the open overlay ignores drags.
+	const drags = runningPointerDrags(document);
+	const pipDragThrough = (): boolean => kind === 'pip' && drags.runs();
+	const dragThrough = useSyncExternalStore(drags.subscribe, pipDragThrough, pipDragThrough);
 	// A press on the scrim shrinks the overlay to picture-in-picture and gives the terminal the keys.
 	// The scrim is gone before the press's mousedown, which would land on the Workbench root and blur
 	// the terminal again, so the press is cancelled.
@@ -230,6 +237,7 @@ function FileOverlayLayer({
 	return (
 		<div
 			className={styles['layer']}
+			data-drag-through={dragThrough || undefined}
 			data-mode={kind}
 			data-slot='file-overlay'
 			data-tier={tier}
