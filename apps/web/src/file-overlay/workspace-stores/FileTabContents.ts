@@ -429,8 +429,29 @@ export class FileTabContents {
 	): void {
 		if (this.disposed) return;
 		const tabs = this.store.state.getState().tabs.tabs.filter((tab) => tab.machine === machine);
-		const retargeted = fileTabMoves(tabs, moves, rules);
-		const changes = fileChangesMoved(tabs, moves, rules);
+		this.moveTabs(fileTabMoves(tabs, moves, rules), fileChangesMoved(tabs, moves, rules), machine);
+	}
+
+	/**
+	 * Moves tabs to the files another Client moved the contents they show to, as a move from within
+	 * Orchbee moves them: each with its unsaved edits and where its text was left.
+	 */
+	public retargetTabs(
+		retargeted: readonly {
+			readonly id: string;
+			readonly input: FileTabFileInput | FileTabSearchFileInput;
+		}[],
+		machine: string | undefined,
+	): void {
+		if (this.disposed) return;
+		this.moveTabs(retargeted, [], machine);
+	}
+
+	private moveTabs(
+		retargeted: ReturnType<typeof fileTabMoves>,
+		changes: ReturnType<typeof fileChangesMoved>,
+		machine: string | undefined,
+	): void {
 		if (retargeted.length === 0 && changes.length === 0) return;
 		// A rename that changes only case keeps the tab, whose document stays with it.
 		const moved = retargeted.filter(({ id, input }) => fileTabId(input, machine) !== id);

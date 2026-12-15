@@ -6,12 +6,14 @@ import {
 	encodeFileContentEditor,
 	fileContentTab,
 	fileTabId,
+	fileTabPath,
 	type FileOverlayEvent,
 	type FileOverlayPanelTabChange,
 	type FileOverlayPanelView,
 	type FileOverlayRegistry,
 	type FileTab,
 	type FileTabContentSync,
+	type FileTabInput,
 } from '../../file-overlay';
 import { findWorkbenchWorkspace, type WorkbenchWorkspace } from '../../project-workspace';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
@@ -55,6 +57,15 @@ interface UseWorkbenchFileContentsOptions {
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
 	readonly openFileContent: WorkbenchAuthority['openFileContent'];
 	readonly registry: FileOverlayRegistry;
+	/**
+	 * Moves a Workspace's tabs of the files on `machine` to the files another Client moved their
+	 * contents to, each with its unsaved text, as a move from within Orchbee moves them.
+	 */
+	readonly retargetTabs: (
+		workspaceId: string,
+		retargets: readonly WorkbenchFileTabRetarget[],
+		machine: string | undefined,
+	) => void;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	/** Shows a floating window of the active Workspace that a file opened into. */
 	readonly showFloatingArea: (terminalContextId: string) => void;
@@ -65,6 +76,14 @@ interface UseWorkbenchFileContentsOptions {
 	/** The window's Workspaces. */
 	readonly workspaces: readonly WorkbenchWorkspace[];
 }
+
+/** A tab, and the file it shows from now on. */
+export interface WorkbenchFileTabRetarget {
+	readonly id: string;
+	readonly input: Extract<FileTabInput, { readonly kind: 'file' | 'search-file' }>;
+}
+
+type ContentTab = NonNullable<ReturnType<typeof fileContentTab>>;
 
 /**
  * What this window asked of a file content that the Session has not published yet, which this
@@ -206,6 +225,7 @@ export function useWorkbenchFileContents({
 	notifications,
 	openFileContent,
 	registry,
+	retargetTabs,
 	runtime,
 	showFloatingArea,
 	updateFileContent,
@@ -226,6 +246,54 @@ export function useWorkbenchFileContents({
 	const pendingChanged = (): void => setPendingShown(new Map(pending.current));
 	const panelsOf = useMemoizedFn((workspace: WorkbenchWorkspace): PlacedPanel[] =>
 		withPendingContents(workspacePanels(runtime, workspace), pending.current),
+	);
+	// By Workspace, the tab each file content showed at the last sync, and whether a move another
+	// Client made is moving this window's tabs.
+	const contentTabs = React.useRef(new Map<string, ReadonlyMap<string, ContentTab>>());
+	const movingElsewhere = React.useRef(false);
+	/**
+	 * Moves this window's tab of a file content another Client moved to another file, as a rename or
+	 * a Save As there does, to that file, where this window has no tab of it yet: the tab keeps its
+	 * unsaved text, so it stays listed unsaved, as VS Code moves a dirty working copy on a rename.
+	 */
+	const followMovedElsewhere = useMemoizedFn(
+		(id: string, panels: readonly PlacedPanel[], workspaceMachine: string) => {
+			const shown = new Map<string, ContentTab>();
+			for (const { panel } of panels) {
+				for (const content of panel.contents) {
+					if (content.kind !== 'file') continue;
+					const tab = fileContentTab(content, workspaceMachine);
+					if (tab !== null) shown.set(content.contentId, tab);
+				}
+			}
+			const before = contentTabs.current.get(id);
+			contentTabs.current.set(id, shown);
+			const store = registry.peek(id);
+			if (before === undefined || store === null) return;
+			const open = new Set(store.state.getState().tabs.tabs.map((tab) => tab.id));
+			const moves = new Map<string | undefined, WorkbenchFileTabRetarget[]>();
+			for (const [contentId, tab] of shown) {
+				const earlier = before.get(contentId);
+				const { input } = tab;
+				if (earlier === undefined || !open.has(earlier.id) || earlier.input.kind !== input.kind) {
+					continue;
+				}
+				if (input.kind !== 'file' && input.kind !== 'search-file') continue;
+				const moved =
+					earlier.id === tab.id
+						? fileTabPath(earlier.input) !== fileTabPath(input)
+						: !open.has(tab.id);
+				if (!moved) continue;
+				moves.set(tab.machine, [...(moves.get(tab.machine) ?? []), { id: earlier.id, input }]);
+			}
+			if (moves.size === 0) return;
+			movingElsewhere.current = true;
+			try {
+				for (const [machine, retargets] of moves) retargetTabs(id, retargets, machine);
+			} finally {
+				movingElsewhere.current = false;
+			}
+		},
 	);
 	/** Forgets each request the Session published, or that another Client's change overtook. */
 	const settlePending = useMemoizedFn(() => {
@@ -258,6 +326,7 @@ export function useWorkbenchFileContents({
 		for (const workspace of workspaces) {
 			const panels = panelsOf(workspace);
 			const workspaceMachine = machineOf(workspace.id);
+			followMovedElsewhere(workspace.id, panels, workspaceMachine);
 			const contents = workspaceFileContents(panels, workspaceMachine, machineOf);
 			const key = contentsKey(contents);
 			if (keys.get(workspace.id) !== key) {
@@ -295,6 +364,9 @@ export function useWorkbenchFileContents({
 		}
 		const listed = new Set(workspaces.map((workspace) => workspace.id));
 		for (const id of keys.keys()) if (!listed.has(id)) keys.delete(id);
+		for (const id of contentTabs.current.keys()) {
+			if (!listed.has(id)) contentTabs.current.delete(id);
+		}
 		for (const id of lastFilePanels.current.keys()) {
 			if (!listed.has(id)) lastFilePanels.current.delete(id);
 		}
@@ -365,6 +437,8 @@ export function useWorkbenchFileContents({
 	// a Save As does, and closes where this window lets go of it, as a deletion does, in whichever
 	// Panel or floating window of the Workspace shows it.
 	const followTabs = useMemoizedFn((id: string, changes: readonly FileOverlayPanelTabChange[]) => {
+		// A move another Client made is in the Session already.
+		if (movingElsewhere.current) return;
 		const workspace = workspaces.find((each) => each.id === id);
 		if (workspace === undefined) return;
 		const workspaceMachine = machineOf(id);

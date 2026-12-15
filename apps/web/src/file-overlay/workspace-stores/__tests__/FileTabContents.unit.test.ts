@@ -333,6 +333,23 @@ describe('FileTabContents', () => {
 		expect(row()).toEqual([{ id: 'file:/w/b', unsaved: true }]);
 	});
 
+	it('moves a tab to the file another Client moved its content to, with its unsaved edits', () => {
+		const { attach, contents, documents, row, store } = createContents();
+		attach();
+		store.dispatch({ input: FILE, preview: false, type: 'file-opened' });
+		const before = documents.get('/w/a');
+		if (before === undefined) throw new Error('The tab holds no document.');
+		before.edits = heldText('edited');
+		before.settle({ deleted: false, kind: 'text', unsaved: true });
+
+		const moved = { kind: 'file', resource: { key: '/w/b', path: '/w/b' } } as const;
+		contents.retargetTabs([{ id: 'file:/w/a', input: moved }], undefined);
+		expect(contents.heldEdits('file:/w/b')).toMatchObject({ text: before.edits });
+		documents.get('/w/b')?.settle({ kind: 'error' });
+		expect(documents.get('/w/b')?.restored).toEqual([before.edits]);
+		expect(row()).toEqual([{ id: 'file:/w/b', unsaved: true }]);
+	});
+
 	it('keeps a search editor going in the tab of the file it was saved as, and where that file moves', () => {
 		const searchEditor = new FakeSearchEditor();
 		const { attach, contents, documents, row, store } = createContents(searchEditor);
