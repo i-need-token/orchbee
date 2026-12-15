@@ -322,15 +322,10 @@ fn command(
         AgentStartPlace::SplitRight => WorkbenchPanelSplitDirection::Right,
         AgentStartPlace::SplitDown => WorkbenchPanelSplitDirection::Below,
         AgentStartPlace::NewTab => {
-            let workspace = snapshot
-                .navigation
-                .workspaces
-                .iter()
-                .find(|workspace| workspace.holds_terminal_context(&context.terminal_context_id))
-                .ok_or_else(|| Failure::new(FailureKind::NotFound))?;
+            // The new Tab opens beside the reference Panel's, in its Area of Tabs.
             return Ok(MutationCommand::TabCreate {
                 automatic_label: true,
-                context: TabContext::Workspace(Target::Id(workspace.workspace_id.to_string())),
+                context: TabContext::Area(context.terminal_context_id.clone()),
                 label: label(context.tabs.len())?,
                 geometry,
                 launch: None,

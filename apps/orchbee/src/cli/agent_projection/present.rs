@@ -189,7 +189,10 @@ mod tests {
                 else {
                     panic!("{handle} selects no Panel");
                 };
-                panel.primary_presentation.presentation_id
+                panel
+                    .primary_presentation
+                    .expect("a placed Agent's Panel has a main terminal")
+                    .presentation_id
             } else {
                 results::terminal_select(&snapshot, &target)
                     .unwrap()

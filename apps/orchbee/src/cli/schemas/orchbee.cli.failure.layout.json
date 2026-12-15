@@ -41,7 +41,9 @@
 								"launch-untracked",
 								"terminal-binding-changed",
 								"client-not-ready",
-								"layout-unavailable"
+								"layout-unavailable",
+								"workspace-unavailable",
+								"content-unsupported"
 							]
 						}
 					}

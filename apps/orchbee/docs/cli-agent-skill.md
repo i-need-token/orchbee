@@ -61,7 +61,7 @@ A missing runtime base is an environment check failure; inspect `config check` b
 
 ## Resolve targets and inspect state
 
-A Workspace has a directory and may belong to a Project; Project grouping is optional. A Workspace contains Tabs; Tabs contain Panels; a Panel usually holds one terminal, a main terminal with any child terminals, and can stack several terminals or files. Each Client, a Desktop window or a TUI, keeps its own selection and view.
+A Workspace has a directory and may belong to a Project; Project grouping is optional. A Workspace contains Tabs in one or more Areas of Tabs, each docked in its layout or floating over it; Tabs contain Panels; a Panel usually holds one terminal, a main terminal with any child terminals, and can stack several terminals or files. `panel list` and `panel get` list each Panel's `contents` in order, and their other members describe its first terminal. Each Client, a Desktop window or a TUI, keeps its own selection and view.
 
 Use `api snapshot`, then the relevant `project`, `workspace`, `tab`, `panel`, `terminal`, `launch-profile`, `client`, or `agent` list/get command. Reuse returned IDs and prefer printed handles such as `@panel:0x1`: they omit leading zeros without changing identity when other resources come or go. Quote handles in PowerShell. IDs and compact handles are scoped to the selected Session and underlying identity lifetime; rediscover runtime terminal IDs after Server restart.
 
@@ -78,7 +78,7 @@ orchbee panel list --format json
 orchbee panel split <panel-id> --direction right
 ```
 
-Inspect each creation receipt: committed layout membership does not prove a process started. `workspace create`, `tab create` and `panel split` report the new IDs at the top of `result`; `terminal read`, `wait-output`, `send` and `run` accept the new Panel ID and act on its terminal. Commands that need a Client refuse missing, ambiguous or unready Clients; use `client list` and an explicit `--client`.
+Inspect each creation receipt: committed layout membership does not prove a process started. `tab create` opens the Tab in the caller's Area of Tabs; with `--workspace`, there when the caller sits in that Workspace, else in its first Area. `workspace create`, `tab create` and `panel split` report the new IDs at the top of `result`; `terminal read`, `wait-output`, `send` and `run` accept the new Panel ID and act on its terminal. Commands that need a Client refuse missing, ambiguous or unready Clients; use `client list` and an explicit `--client`.
 
 `tab create`, `panel split` and `panel create-terminal` support the declared launch choices, cwd and literal environment entries. Use `--profile` for a saved Launch Profile or `--exec` with repeatable `--arg` for an explicit program; add `--close-on-exit` for a one-off task whose Panel should close once it exits with code 0. The directory must already exist. Inspect help for `--cwd home|current|workspace`, absolute overrides, complete terminal geometry and the bounds on `--env NAME=VALUE`. These overrides do not modify a saved profile.
 
@@ -203,7 +203,9 @@ Explicit targets let shared layout operations run without a TUI. Use `panel layo
 and `panel swap <panel> --with <other-panel>` without `--client`. The shared receipts retain
 canonical identities and outcomes; they make no viewport or focus claim. `layout apply --file
 layout.json --workspace <workspace>` also runs headlessly; explicit Workspace and confirmed Tab destinations
-are supported. Add `--client` for Client geometry/observations, or `--focus` when applying to a
+are supported. A layout holds only Panels with one terminal: `layout export`, and `layout apply`
+onto a Tab, refuse a Tab with a Panel that stacks a file or more than one content
+(`content-unsupported`). Add `--client` for Client geometry/observations, or `--focus` when applying to a
 Client. Directional neighbors, resize, and `panel maximize` require Client geometry. Only stop, close,
 and worktree commands accept `--request-id` or `--detach`. Inspect unknown mutation receipts before another submission.
 

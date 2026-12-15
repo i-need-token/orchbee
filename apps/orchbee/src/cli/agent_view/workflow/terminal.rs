@@ -44,10 +44,11 @@ pub(super) fn read(
     else {
         return Err(view_failure(FailureKind::InternalFailure));
     };
-    if let Some(panel) = panels
-        .iter()
-        .find(|p| p.primary_presentation_id == row.presentation_id)
-    {
+    // Only a Panel that stands for one terminal has a Panel report.
+    if let Some(panel) = panels.iter().find(|p| {
+        p.stands_for_one_terminal()
+            && p.primary_presentation_id.as_deref() == Some(row.presentation_id.as_str())
+    }) {
         let panel_id = orchbee_workbench_protocol::WorkbenchPanelId::parse(&panel.panel_id)
             .map_err(|_| view_failure(FailureKind::ProtocolInvalid))?;
         let mut metadata = crate::cli::panel_metadata_query::read(

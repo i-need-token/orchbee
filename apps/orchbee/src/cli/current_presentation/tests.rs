@@ -53,8 +53,9 @@ fn all_current_origins_preserve_canonical_structure_and_exact_member() {
         client.value()["source"],
         json!({"kind":"client","attachmentGeneration":"9","incarnation":1})
     );
-    assert_eq!(panel.primary_presentation.presentation_id, id(5));
-    assert!(panel.primary_presentation.terminal_id.is_none());
+    let primary = panel.primary_presentation.as_ref().unwrap();
+    assert_eq!(primary.presentation_id, id(5));
+    assert!(primary.terminal_id.is_none());
     assert_eq!(panel.child_presentations[0].presentation_id, id(6));
     assert!(Resolved::new(&panel, Origin::Caller(TerminalId::parse(&id(99)).unwrap())).is_err());
     let mut stale = read();

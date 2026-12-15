@@ -41,8 +41,12 @@ pub(super) fn read(
                 .binding
                 .as_ref()
                 .map(|binding| binding.terminal_id.as_str())
-        } else {
+        } else if panel.stands_for_one_terminal() {
             panel.primary_terminal_id.as_deref()
+        } else {
+            // A Panel's terminal observation describes the one terminal it stands for; another
+            // Panel's stays unknown.
+            continue;
         };
         let observation = match terminal {
             None => Observation::Unbound,

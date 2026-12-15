@@ -4,10 +4,10 @@
 //! computer's current folder is refused.
 use super::placement::{self, Parent};
 use crate::{
-    cli::{Failure, FailureKind, console_interrupt::SignalWatch, machines::home, query},
+    cli::{Failure, FailureKind, console_interrupt::SignalWatch, machines::home, query, results},
     invocation::{
-        CreationCommand, CreationDirectory, ExpectedValue, MutationCommand, TabContext, Target,
-        UsageContext, UsageReason,
+        CreationCommand, CreationDirectory, ExpectedValue, MutationCommand, Target, UsageContext,
+        UsageReason,
     },
     local_client::LocalClient,
 };
@@ -104,21 +104,14 @@ pub(super) fn resolve(
     let (machine, command_path) = match &*canonical {
         // A new Tab runs on its Workspace's machine unless it names one.
         MutationCommand::TabCreate {
-            context: TabContext::Workspace(workspace),
-            options,
-            ..
+            context, options, ..
         } => (
             options.machine.clone().unwrap_or_else(|| {
-                snapshot
-                    .navigation
-                    .workspaces
-                    .iter()
-                    .find(|entry| entry.workspace_id.as_str() == workspace.text())
-                    .map_or(WorkbenchPlacement::Local, |entry| {
-                        snapshot
-                            .navigation
-                            .context_placement(&entry.terminal_context_id)
-                    })
+                results::tab_area(snapshot, context).map_or(WorkbenchPlacement::Local, |area| {
+                    snapshot
+                        .navigation
+                        .context_placement(&area.terminal_context_id)
+                })
             }),
             "tab create",
         ),
@@ -330,17 +323,9 @@ fn source(
     match canonical {
         MutationCommand::PanelSplit { target, .. } => Ok(Some(target.clone())),
         MutationCommand::TabCreate { context, .. } => {
-            let context_id = match context {
-                TabContext::Workspace(workspace) => {
-                    &snapshot
-                        .navigation
-                        .workspaces
-                        .iter()
-                        .find(|entry| entry.workspace_id.as_str() == workspace.text())
-                        .ok_or_else(unavailable)?
-                        .terminal_context_id
-                }
-            };
+            let context_id = &results::tab_area(snapshot, context)
+                .map_err(|_| unavailable())?
+                .terminal_context_id;
             let selected_panel = selected
                 .and_then(|client| client.view.selection.as_ref())
                 .filter(|view| &view.terminal_context_id == context_id)

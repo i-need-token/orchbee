@@ -926,10 +926,11 @@
 							"$ref": "#/$defs/id"
 						},
 						"tabs": {
+							"description": "Every Tab of every Area of Tabs: the docked Areas' first, then the floating ones'.",
 							"type": "array",
 							"items": {
 								"type": "object",
-								"required": ["tabId", "label"],
+								"required": ["tabId", "label", "terminalContextId"],
 								"additionalProperties": false,
 								"properties": {
 									"tabId": {
@@ -937,6 +938,10 @@
 									},
 									"label": {
 										"type": "string"
+									},
+									"terminalContextId": {
+										"description": "The Area of Tabs that holds the Tab.",
+										"$ref": "#/$defs/id"
 									}
 								}
 							}

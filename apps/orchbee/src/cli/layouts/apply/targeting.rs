@@ -52,6 +52,7 @@ pub(super) fn resolve(
                 )?
                 .terminal_context_id
                 .clone(),
+                Some(TabContext::Area(id)) => id.clone(),
                 None => selected
                     .ok_or_else(|| error(FailureKind::NotFound, "destination-unavailable"))?
                     .terminal_context_id
@@ -60,6 +61,16 @@ pub(super) fn resolve(
             (context, None)
         }
     };
+    // Replacing a Tab would close a Panel the layout cannot hold.
+    if old
+        .as_ref()
+        .is_some_and(|tab| !super::super::model::portable(&tab.root))
+    {
+        return Err(error(
+            FailureKind::Denied,
+            super::super::model::CONTENT_UNSUPPORTED,
+        ));
+    }
     let destination = snapshot
         .terminal_contexts
         .iter()

@@ -212,14 +212,17 @@ pub(crate) fn agent_focus_target(
         WorkbenchTerminalContextId,
     };
     let resolved = agent_target::resolve_named(client, target, Some(snapshot), deadline, wake)?;
+    let mut session_presentation = None;
     let panel = match &resolved.target {
         AgentNameTarget::Session { session_id } => {
             let observation = read_agent_observation(client, session_id, deadline, wake)?;
-            select_primary_panel(
+            let (panel, presentation) = select_primary_panel(
                 snapshot,
                 &observation.session,
                 resolved.presentation.as_deref(),
-            )?
+            )?;
+            session_presentation = Some(presentation);
+            panel
         }
         AgentNameTarget::Terminal { binding } => {
             let read = terminal_agent::read(client, snapshot, binding, None, deadline, wake)?;
@@ -247,30 +250,38 @@ pub(crate) fn agent_focus_target(
         .into_iter()
         .find(|row| panel == Target::Id(row.panel_id.clone()))
         .ok_or_else(|| results::not_found(Resource::Panel, &panel))?;
-    if let AgentNameTarget::Terminal { binding } = &resolved.target
-        && row.primary_presentation_id != binding.presentation_id.as_str()
-    {
+    // The Agent runs in one of the main terminals the Panel stacks, never in a child.
+    let main = match &resolved.target {
+        AgentNameTarget::Terminal { binding } => row
+            .main_presentations()
+            .find(|main| main.presentation_id == binding.presentation_id.as_str()),
+        AgentNameTarget::Session { .. } => row
+            .main_presentations()
+            .find(|main| Some(main.presentation_id.as_str()) == session_presentation.as_deref()),
+    };
+    let Some(main) = main else {
         return Err(
             results::not_found(Resource::Panel, &panel).source(results::snapshot_source(snapshot))
         );
-    }
+    };
     let invalid = |_| Failure::new(FailureKind::ProtocolInvalid);
     Ok(ClientViewIntent::AgentFocus {
         terminal_context_id: WorkbenchTerminalContextId::parse(&row.terminal_context_id)
             .map_err(invalid)?,
         tab_id: WorkbenchTabId::parse(&row.tab_id).map_err(invalid)?,
         panel_id: WorkbenchPanelId::parse(&row.panel_id).map_err(invalid)?,
-        presentation_id: TerminalPresentationId::parse(&row.primary_presentation_id)
-            .map_err(invalid)?,
+        presentation_id: TerminalPresentationId::parse(&main.presentation_id).map_err(invalid)?,
         target: resolved.target,
     })
 }
 
+/// The Panel whose main terminal, one of those it stacks, shows the Agent session, with that main
+/// terminal's Presentation.
 fn select_primary_panel(
     snapshot: &Snapshot,
     session: &AgentSessionDetail,
     presentation: Option<&str>,
-) -> Result<Target, Failure> {
+) -> Result<(Target, String), Failure> {
     let Projection::PanelList(rows) = results::project(
         &QueryCommand::PanelList {
             tab: None,
@@ -281,30 +292,32 @@ fn select_primary_panel(
     else {
         return Err(Failure::new(FailureKind::InternalFailure));
     };
-    let matches: Vec<_> = rows
-        .into_iter()
-        .filter(|panel| {
+    let matches: Vec<(String, String)> = rows
+        .iter()
+        .flat_map(|panel| panel.main_presentations().map(move |main| (panel, main)))
+        .filter(|(_, main)| {
             session.snapshot.lifecycle == AgentLifecycle::Live
-                && panel.primary_terminal_id.is_some()
-                && presentation.is_none_or(|id| id == panel.primary_presentation_id)
+                && main.terminal_id.is_some()
+                && presentation.is_none_or(|id| id == main.presentation_id)
                 && session
                     .snapshot
                     .presentation_attachments
                     .iter()
                     .any(|attachment| {
                         attachment.navigable
-                            && attachment.presentation_id.as_str() == panel.primary_presentation_id
+                            && attachment.presentation_id.as_str() == main.presentation_id
                     })
         })
+        .map(|(panel, main)| (panel.panel_id.clone(), main.presentation_id.clone()))
         .collect();
     let target = Target::Label(session.snapshot.session_id.as_str().to_owned());
     let error = match matches.as_slice() {
-        [panel] => return Ok(Target::Id(panel.panel_id.clone())),
+        [(panel, main)] => return Ok((Target::Id(panel.clone()), main.clone())),
         [] => results::not_found(Resource::Panel, &target),
         _ => results::ambiguous(
             Resource::Panel,
             &target,
-            matches.into_iter().map(|panel| panel.panel_id).collect(),
+            matches.into_iter().map(|(panel, _)| panel).collect(),
         ),
     };
     Err(error.source(results::snapshot_source(snapshot)))

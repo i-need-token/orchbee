@@ -104,12 +104,22 @@ fn execute(
         CreationKind::Split { ratio, .. } => ratio,
         _ => None,
     };
-    let caller = if command.client.is_none()
-        && (needs_client(command) || targeting::needs_source(command))
-    {
-        PanelTarget::prepare_optional(|name| std::env::var_os(name))?
-    } else {
-        None
+    let callers = Callers {
+        source: if command.client.is_none()
+            && (needs_client(command) || targeting::needs_source(command))
+        {
+            PanelTarget::prepare_optional(|name| std::env::var_os(name))?
+        } else {
+            None
+        },
+        // Only an Area choice: a caller that cannot be read leaves the Workspace's first Area.
+        area: if command.client.is_none() && targeting::follows_caller_area(command) {
+            PanelTarget::prepare_optional(|name| std::env::var_os(name))
+                .ok()
+                .flatten()
+        } else {
+            None
+        },
     };
     let (mut client, _, mut snapshot) = query::snapshot_session_until(deadline)?;
     let mut configured = command.clone();
@@ -135,7 +145,7 @@ fn execute(
         |client, snapshot, signals| {
             let (prepared, canonical) = prepare(
                 command,
-                caller.as_ref(),
+                &callers,
                 correlation.as_str(),
                 client,
                 snapshot,
@@ -646,19 +656,34 @@ fn fatal(kind: FailureKind) -> bool {
     )
 }
 
+/// The caller a creation reads: `source`, the Panel it starts from and may follow, and `area`, the
+/// Panel whose Area a new Tab of a named Workspace opens in when it sits there.
+struct Callers {
+    source: Option<PanelTarget>,
+    area: Option<PanelTarget>,
+}
+
 /// Prepare the canonical creation and everything it takes from `snapshot`: the caller and Client
 /// targets, the label, the directory, the overlay return and the plugin context. A stale-view
 /// retry prepares all of it again from a fresh snapshot (ORC-413).
 fn prepare(
     command: &CreationCommand,
-    caller: Option<&PanelTarget>,
+    callers: &Callers,
     correlation: &str,
     client: &mut LocalClient,
     snapshot: &Snapshot,
     deadline: Instant,
     signals: &mut ArmedSignals,
 ) -> Result<(Prepared, crate::invocation::MutationCommand), Failure> {
-    let caller = caller.map(|caller| caller.resolve(snapshot)).transpose()?;
+    let caller = callers
+        .source
+        .as_ref()
+        .map(|caller| caller.resolve(snapshot))
+        .transpose()?;
+    let area_caller = callers
+        .area
+        .as_ref()
+        .and_then(|caller| caller.resolve(snapshot).ok());
     check(signals, deadline)?;
     let selected =
         if needs_client(command) || (targeting::needs_source(command) && caller.is_none()) {
@@ -680,6 +705,11 @@ fn prepare(
             None
         } else {
             caller.as_ref()
+        },
+        if command.overlay {
+            None
+        } else {
+            area_caller.as_ref()
         },
         selected.as_ref(),
     )?;

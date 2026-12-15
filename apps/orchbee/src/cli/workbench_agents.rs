@@ -169,12 +169,14 @@ fn membership(
     Ok(rows)
 }
 
-/// The primary Presentations of `panels` that hold a terminal, which live Agent sessions join.
+/// The main terminals' Presentations of `panels` that hold a terminal, which live Agent sessions
+/// join; a Panel stacks one per terminal content.
 fn primaries(panels: &[PanelRow]) -> BTreeSet<String> {
     panels
         .iter()
-        .filter(|panel| panel.primary_terminal_id.is_some())
-        .map(|panel| panel.primary_presentation_id.clone())
+        .flat_map(PanelRow::main_presentations)
+        .filter(|main| main.terminal_id.is_some())
+        .map(|main| main.presentation_id.clone())
         .collect()
 }
 

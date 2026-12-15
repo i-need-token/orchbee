@@ -334,6 +334,10 @@ impl Document {
         let enrich = |row: &mut Value| {
             let id = WorkbenchPanelId::parse(row["panelId"].as_str().expect("typed Panel row"))
                 .expect("typed Panel ID");
+            // Only a Panel that stands for one terminal was read; another stays unknown.
+            if !self.rows.contains_key(&id) {
+                return;
+            }
             row["metadata"] = self.value(&id);
             row["reportedAgent"] = self.report_value(&id);
         };

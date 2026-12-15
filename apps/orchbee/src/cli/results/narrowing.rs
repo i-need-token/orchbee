@@ -1,12 +1,12 @@
 //! `--machine` on a list where remote nodes run: the rows whose node runs on one machine.
 
-use super::{Projection, TerminalListDocument};
+use super::{ContentRow, Projection, TerminalListDocument};
 use orchbee_workbench_protocol::{PanelNode, Snapshot, WorkbenchPlacement};
 use std::collections::HashMap;
 
 /// Keeps the rows of `projection`, a list, whose node runs on `machine`: a Workspace by its own
-/// machine, a Tab by the machine its new terminals open on, a Panel by its main terminal's, and a
-/// terminal by its own. Any other projection passes unchanged.
+/// machine, a Tab by the machine its new terminals open on, a Panel by its contents' (each main
+/// terminal's and each file's), and a terminal by its own. Any other projection passes unchanged.
 pub(crate) fn narrow(
     projection: Projection,
     snapshot: &Snapshot,
@@ -27,7 +27,12 @@ pub(crate) fn narrow(
         Projection::PanelList(rows) => Projection::PanelList(
             rows.into_iter()
                 .filter(|row| {
-                    on.presentations.get(row.primary_presentation_id.as_str()) == Some(machine)
+                    row.contents.iter().any(|content| match content {
+                        ContentRow::Terminal { primary, .. } => {
+                            on.presentations.get(primary.presentation_id.as_str()) == Some(machine)
+                        }
+                        ContentRow::File { machine: place, .. } => place == machine.as_str(),
+                    })
                 })
                 .collect(),
         ),

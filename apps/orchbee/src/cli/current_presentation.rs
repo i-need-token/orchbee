@@ -98,14 +98,11 @@ pub(super) fn read_with_receipt(
         else {
             return Err(Failure::new(FailureKind::InternalFailure));
         };
-        if !std::iter::once(&panel.primary_presentation)
-            .chain(&panel.child_presentations)
-            .any(|row| {
-                row.presentation_id == member.presentation_id().as_str()
-                    && row.terminal_id.is_none()
-                    && row.worker_id.is_none()
-            })
-        {
+        if !panel.row.presentations().any(|row| {
+            row.presentation_id == member.presentation_id().as_str()
+                && row.terminal_id.is_none()
+                && row.worker_id.is_none()
+        }) {
             return Err(Failure::new(FailureKind::ProtocolInvalid));
         }
     }
@@ -193,10 +190,16 @@ pub(super) struct Resolved {
 impl Resolved {
     pub(super) fn new(panel: &results::PanelDoc, origin: Origin) -> Result<Self, Failure> {
         let invalid = || Failure::new(FailureKind::ProtocolInvalid);
-        let members =
-            || std::iter::once(&panel.primary_presentation).chain(&panel.child_presentations);
+        let members = || panel.row.presentations();
         let presentation = match &origin {
-            Origin::Primary => &panel.primary_presentation,
+            // The caller applied the Panel terminal rule, so the Panel stands for one terminal.
+            Origin::Primary => {
+                let mut mains = panel.row.main_presentations();
+                match (mains.next(), mains.next()) {
+                    (Some(main), None) => main,
+                    _ => return Err(Failure::new(FailureKind::InternalFailure)),
+                }
+            }
             Origin::Caller(terminal) => members()
                 .find(|row| row.terminal_id.as_deref() == Some(terminal.as_str()))
                 .ok_or_else(invalid)?,

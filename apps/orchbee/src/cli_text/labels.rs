@@ -73,6 +73,8 @@ pub(crate) struct CliLabels {
     pub(crate) directory_unavailable: &'static str,
     /// The `panel get` line of a child terminal a restore held.
     pub(crate) child_terminal: &'static str,
+    /// The `panel get` line of a file a Panel stacks.
+    pub(crate) file: &'static str,
     pub(crate) terminal_list_headers: [&'static str; 9],
     // Agent read field labels and column headers.
     pub(crate) agent_session: &'static str,
@@ -142,6 +144,7 @@ const EN_US_LABELS: CliLabels = CliLabels {
     panel_headers: ["ID", "NAME", "WORKSPACE", "TAB", "TERMINAL"],
     directory_unavailable: "Directory unavailable",
     child_terminal: "Child terminal",
+    file: "File",
     terminal_list_headers: [
         "HANDLE",
         "TITLE",
@@ -220,6 +223,7 @@ const ZH_CN_LABELS: CliLabels = CliLabels {
     panel_headers: ["ID", "名称", "工作区", "标签页", "终端"],
     directory_unavailable: "目录不可用",
     child_terminal: "子终端",
+    file: "文件",
     terminal_list_headers: [
         "句柄",
         "标题",
@@ -300,6 +304,14 @@ impl super::CliText {
         match self.locale {
             Locale::EnUs => format!("{label}: {cell}"),
             Locale::ZhCn => format!("{label}：{cell}"),
+        }
+    }
+
+    /// A `panel list` terminal cell of a Panel that stacks `more` contents besides the one shown.
+    pub(crate) fn cli_more_contents(self, cell: &str, more: usize) -> String {
+        match self.locale {
+            Locale::EnUs => format!("{cell}, +{more} more"),
+            Locale::ZhCn => format!("{cell}，另有 {more} 项"),
         }
     }
 

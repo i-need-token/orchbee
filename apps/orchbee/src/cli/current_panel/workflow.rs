@@ -115,7 +115,7 @@ fn collect(
     let result = match command {
         QueryCommand::PanelCurrent(_) => (|| {
             use crate::cli::current_presentation::{self, Origin, Resolved};
-            let projection = results::project(&QueryCommand::PanelGet(panel), &snapshot)?;
+            let projection = results::project(&QueryCommand::PanelGet(panel.clone()), &snapshot)?;
             let results::Projection::PanelGet(doc) = &projection else {
                 return Err(Failure::new(FailureKind::InternalFailure));
             };
@@ -134,8 +134,13 @@ fn collect(
                     deadline,
                     signals,
                 )?))
+            } else if let Some(terminal) = caller_terminal {
+                Origin::Caller(terminal)
             } else {
-                caller_terminal.map_or(Origin::Primary, Origin::Caller)
+                // An explicit Panel stands for its one terminal.
+                results::panel_terminal(&snapshot, &panel)
+                    .map_err(|error| error.source(source.clone()))?;
+                Origin::Primary
             };
             let member = Resolved::new(doc, origin)?;
             workbench_query::collect(

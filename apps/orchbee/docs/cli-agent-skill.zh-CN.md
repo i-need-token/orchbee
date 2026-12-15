@@ -61,7 +61,7 @@ orchbee --session work tui
 
 ## 解析目标并检查状态
 
-Workspace 拥有目录，可属于 Project；Project 分组是可选的。Workspace 包含 Tab，Tab 包含 Panel，Panel 通常放一个终端（主终端连同其子终端），也可以叠放多个终端或文件。每个客户端（桌面端窗口或 TUI）各自保存选择与视图。
+Workspace 拥有目录，可属于 Project；Project 分组是可选的。Workspace 的 Tab 位于一个或多个标签页区域中，每个区域停靠在布局里或浮于其上；Tab 包含 Panel，Panel 通常放一个终端（主终端连同其子终端），也可以叠放多个终端或文件。`panel list` 和 `panel get` 按顺序在 `contents` 中列出每个 Panel 的内容，其他字段描述它的第一个终端。每个客户端（桌面端窗口或 TUI）各自保存选择与视图。
 
 先用 `api snapshot`，再使用相关的 `project`、`workspace`、`tab`、`panel`、`terminal`、`launch-profile`、`client` 或 `agent` list/get 命令。复用返回的 ID。优先使用打印的 `@panel:0x1` 等稳定句柄：它只省略 ID 的前导零，其他资源增删不会改变其含义。PowerShell 中给句柄加引号。ID 和紧凑句柄受所选 Session 及底层身份寿命约束；Server 重启后重新发现运行时终端 ID。
 
@@ -78,7 +78,7 @@ orchbee panel list --format json
 orchbee panel split <panel-id> --direction right
 ```
 
-检查每份创建回执：布局成员已提交不代表进程已启动。`workspace create`、`tab create` 和 `panel split` 在 `result` 顶层给出新建的 ID；`terminal read`、`wait-output`、`send` 和 `run` 接受新面板的 ID，并作用于它的终端。需要客户端的命令会拒绝缺失、有歧义或尚未就绪的客户端；使用 `client list` 并显式传入 `--client`。
+检查每份创建回执：布局成员已提交不代表进程已启动。`tab create` 在调用方所在的标签页区域新建 Tab；带 `--workspace` 时，调用方位于该 Workspace 就建在调用方的区域，否则建在它的第一个区域。`workspace create`、`tab create` 和 `panel split` 在 `result` 顶层给出新建的 ID；`terminal read`、`wait-output`、`send` 和 `run` 接受新面板的 ID，并作用于它的终端。需要客户端的命令会拒绝缺失、有歧义或尚未就绪的客户端；使用 `client list` 并显式传入 `--client`。
 
 `tab create`、`panel split` 和 `panel create-terminal` 支持其声明的启动选择、cwd 和字面环境条目。保存的 Launch Profile 使用 `--profile`；显式程序使用 `--exec` 和可重复的 `--arg`；一次性任务可加 `--close-on-exit`，程序以退出码 0 结束后关闭其面板。目录必须已存在。查看帮助中的 `--cwd home|current|workspace`、绝对路径覆盖、完整终端几何参数及 `--env NAME=VALUE` 边界。这些覆盖不修改保存的 profile。
 
@@ -202,6 +202,7 @@ channel 选择也可通过帮助发现。`channel set` 保存选择并发起更�
 `layout export --tab <tab>`、`layout set-split-ratio --tab <tab> --path root --ratio 0.6`
 以及 `panel swap <panel> --with <other-panel>`。共享回执保留规范身份及结果，不声明视口或焦点。
 `layout apply --file layout.json --workspace <workspace>` 也可无头运行；支持显式 Workspace 和已确认的 Tab 目的地。
+布局只能包含只有一个终端的 Panel：Tab 中有 Panel 叠放了文件或多个内容时，`layout export` 和应用到该 Tab 的 `layout apply` 会拒绝（`content-unsupported`）。
 添加 `--client` 可获取 Client 几何／观察，应用时添加 `--focus` 可请求 Client 聚焦。
 方向邻居、resize 和 `panel maximize` 需要 Client 几何。只有 stop、close 和 worktree 命令接受 `--request-id` 或 `--detach`。
 修改结果未知时，先检查回执再重新提交。

@@ -54,7 +54,7 @@ pub(super) fn execute(
                 .any(|(id, context, entry)| {
                     id == *panel
                         && &entry.tab_id == *tab
-                        && context.terminal_context_id == workspace.terminal_context_id
+                        && workspace.holds_terminal_context(&context.terminal_context_id)
                 });
         if !valid {
             return Err(Failure::new(FailureKind::NotFound));
