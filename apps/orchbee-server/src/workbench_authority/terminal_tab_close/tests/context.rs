@@ -1081,3 +1081,35 @@ fn workspace_resume_judgment_order_denies_mismatches_and_receipt_conflicts() {
         }
     ));
 }
+
+/// A Workspace Close captures the terminals of every Area of Tabs of its Workspace, fences its
+/// floating Area while it is open, and removes the Workspace with every one of its contexts.
+#[test]
+fn workspace_close_covers_and_removes_its_floating_area() {
+    let (mut authority, grant) = workspace_fixture(1);
+    let now = Instant::now();
+    let (workspace_id, docked, floating) = super::workspace::float_one_tab(&mut authority);
+
+    let close = workspace_close_command(&authority, 10000, 0, 0);
+    let primary = primary_workspace(&mut authority, &grant, close.clone());
+    assert_eq!(primary.members().len(), 2);
+    let runtimes = primary
+        .members()
+        .iter()
+        .map(|member| (runtime(member), Some(LifecycleTerminalPhase::AwaitingStart)))
+        .collect();
+    let WorkbenchTabClosePreparation::Prepared(prepared) = primary.finish_members(runtimes, now)
+    else {
+        panic!("Workspace Close preparation")
+    };
+    let _accepted = prepared.commit();
+    assert!(authority.open_close_fences_context(&floating));
+
+    let status = drive_close_to_publication(&mut authority, &close.request_id, now);
+    assert!(matches!(status, WorkbenchTabCloseStatus::Closed { .. }));
+    let snapshot = authority.projection.snapshot();
+    assert!(snapshot.navigation.workspace(&workspace_id).is_none());
+    assert!(snapshot.terminal_contexts.iter().all(|context| {
+        context.terminal_context_id != docked && context.terminal_context_id != floating
+    }));
+}

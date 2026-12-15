@@ -94,14 +94,16 @@ impl WorkbenchAuthority {
             .ok_or(PlanFailure::Rejected(
                 WorkbenchRejectionReason::WorkspaceUnavailable,
             ))?;
-        let context = snapshot
+        // Only an empty Workspace takes a primary Directory, and a floating Area holds Tabs.
+        let areas = workspace.terminal_contexts();
+        let mut contexts = snapshot
             .terminal_contexts
             .iter()
-            .find(|context| context.terminal_context_id == workspace.terminal_context_id)
-            .ok_or(PlanFailure::Internal)?;
+            .filter(|context| areas.contains(&&context.terminal_context_id))
+            .peekable();
+        contexts.peek().ok_or(PlanFailure::Internal)?;
         if workspace.primary_directory_id.is_some()
-            || !context.tabs.is_empty()
-            || !context.groups.is_empty()
+            || contexts.any(|context| !context.tabs.is_empty() || !context.groups.is_empty())
         {
             return super::reject(WorkbenchRejectionReason::WorkspaceDirectoryConflict);
         }

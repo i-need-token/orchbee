@@ -6,6 +6,7 @@ use super::{WorkbenchAuthority, identity};
 use orchbee_workbench_protocol::{
     PanelNode, Presentation, PresentationBinding, Snapshot, Tab, TerminalContext,
     TerminalPresentationId, WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId,
+    WorkbenchWorkspaceId, Workspace,
 };
 
 pub(super) fn visit_panel_presentations(
@@ -125,6 +126,19 @@ impl WorkbenchAuthority {
         presentation_membership(self.projection.snapshot(), context_id)
     }
 
+    /// Complete bound membership of every Area of Tabs of a Workspace, as its Close captures it.
+    pub fn workspace_membership(
+        &self,
+        workspace_id: &WorkbenchWorkspaceId,
+    ) -> Result<WorkbenchTerminalMembership, WorkbenchTerminalInvariantError> {
+        let snapshot = self.projection.snapshot();
+        let workspace = snapshot
+            .navigation
+            .workspace(workspace_id)
+            .ok_or(WorkbenchTerminalInvariantError)?;
+        workspace_membership(snapshot, workspace)
+    }
+
     pub fn terminal_membership(
         &self,
         context_id: &WorkbenchTerminalContextId,
@@ -222,6 +236,22 @@ pub(super) fn presentation_membership(
     }
     Ok(WorkbenchTerminalMembership {
         terminal_context_id: context_id.clone(),
+        members,
+    })
+}
+
+/// Complete bound membership of every Area of Tabs of `workspace`, in layout order with the
+/// floating ones last, addressed by its first Area of Tabs.
+pub(super) fn workspace_membership(
+    snapshot: &Snapshot,
+    workspace: &Workspace,
+) -> Result<WorkbenchTerminalMembership, WorkbenchTerminalInvariantError> {
+    let mut members = Vec::new();
+    for context_id in workspace.terminal_contexts() {
+        members.extend(presentation_membership(snapshot, context_id)?.members);
+    }
+    Ok(WorkbenchTerminalMembership {
+        terminal_context_id: workspace.terminal_context_id.clone(),
         members,
     })
 }

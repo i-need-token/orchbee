@@ -25,13 +25,13 @@ impl SessionCoordinator {
             .workbench
             .as_ref()
             .ok_or(WorkspaceIdleFailure::Unavailable)?;
-        let workspace = workbench
+        workbench
             .snapshot()
             .navigation
             .workspace(workspace_id)
             .ok_or(WorkspaceIdleFailure::NotFound)?;
         let membership = workbench
-            .presentation_membership(&workspace.terminal_context_id)
+            .workspace_membership(workspace_id)
             .map_err(|_invariant| WorkspaceIdleFailure::Unavailable)?;
         let session_id = workbench.session_id();
         Ok(membership

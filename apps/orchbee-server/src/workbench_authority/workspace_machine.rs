@@ -28,8 +28,8 @@ pub struct WorkspaceMachineChange {
     /// The folder it last used on the machine it goes to, which it has left since; none the first
     /// time it goes there.
     pub last_folder: Option<WorkbenchDirectoryPath>,
-    /// The Terminal Context that holds its Tabs.
-    pub terminal_context_id: WorkbenchTerminalContextId,
+    /// The Terminal Contexts that hold its Tabs, one for each of its Areas of Tabs.
+    pub terminal_contexts: Vec<WorkbenchTerminalContextId>,
 }
 
 /// What a Workspace's machine change finds before anything reaches a machine.
@@ -91,8 +91,10 @@ impl WorkbenchAuthority {
         // A Close or a worktree removal decides over the Workspace's terminals and folder first,
         // and a creation still settling records its terminal's machine against the Workspace's.
         if self.worktree_removal_active()
-            || self.open_close_fences_context(&change.terminal_context_id)
-            || self.pending_terminal_covers_context(&change.terminal_context_id)
+            || change.terminal_contexts.iter().any(|context| {
+                self.open_close_fences_context(context)
+                    || self.pending_terminal_covers_context(context)
+            })
         {
             return WorkspaceMachinePreflight::Answered(Box::new(result(
                 command,
@@ -196,7 +198,7 @@ impl WorkbenchAuthority {
                 .workspace_folders
                 .folder(workspace_id, machine)
                 .cloned(),
-            terminal_context_id: workspace.terminal_context_id.clone(),
+            terminal_contexts: workspace.terminal_contexts().into_iter().cloned().collect(),
         })
     }
 
@@ -252,16 +254,23 @@ impl WorkbenchAuthority {
         workspace.primary_directory_id = Some(directory_id.clone());
         // The first terminal's folder was one on the machine the Workspace leaves.
         workspace.terminal_directory = None;
-        let context = candidate
-            .terminal_contexts
-            .iter_mut()
-            .find(|context| context.terminal_context_id == change.terminal_context_id)
-            .ok_or(PlanFailure::Internal)?;
-        for tab in &mut context.tabs {
-            rehome(&mut tab.root, &change.current, &change.target);
-            if tab.machine.as_ref() == Some(&change.target) {
-                tab.machine = None;
+        // Every Area of Tabs places its terminals on the Workspace's machine.
+        let mut rehomed = 0;
+        for context in candidate.terminal_contexts.iter_mut().filter(|context| {
+            change
+                .terminal_contexts
+                .contains(&context.terminal_context_id)
+        }) {
+            rehomed += 1;
+            for tab in &mut context.tabs {
+                rehome(&mut tab.root, &change.current, &change.target);
+                if tab.machine.as_ref() == Some(&change.target) {
+                    tab.machine = None;
+                }
             }
+        }
+        if rehomed != change.terminal_contexts.len() {
+            return Err(PlanFailure::Internal);
         }
         let revision = self.next_revision()?;
         candidate.revision = revision;

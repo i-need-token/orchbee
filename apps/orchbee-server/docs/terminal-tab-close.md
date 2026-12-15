@@ -70,16 +70,18 @@ reject Close-only reasons, accepted outcomes and response envelopes as action-in
 
 ### Workspace scope Close
 
-`workspace.close {workspaceId}` admits a scope Close over the named
-Workspace's Terminal Context under the same lifecycle grant, fingerprint,
-replay/join precedence and revision-credit rules as a member Close. Admission
-resolves the current `(workspace, terminalContext)` pair independently of Project membership, freezes the
-context's complete ordered leaf membership — an Empty context with zero members is
-a valid scope — and reserves one credit plus the bounded retained record. An open
+`workspace.close {workspaceId}` admits a scope Close over the Terminal Context of
+every Area of Tabs of the named Workspace, floating ones included, under the same
+lifecycle grant, fingerprint, replay/join precedence and revision-credit rules as a
+member Close. Admission resolves the current `(workspace, terminalContext)` pair,
+the context being the Workspace's first Area of Tabs, independently of Project
+membership, freezes the complete ordered leaf membership of every Area, its first
+one first and the floating ones last — an Empty Workspace with zero members is a
+valid scope — and reserves one credit plus the bounded retained record. An open
 member Close, an admitted-but-uncommitted structural write, or another scope Close
-covering the context refuses `terminal-busy`; the retained record then fences
-later member closes and structural writes on that context until publication or a
-terminal status. A same-scope fresh command joins the operation with its own fixed
+covering any of those contexts refuses `terminal-busy`; the retained record then
+fences later member closes and structural writes on each of them until publication
+or a terminal status. A same-scope fresh command joins the operation with its own fixed
 ledger acknowledgment, renewing it once when it is ordinary and the operation is parked
 resumable, as [a member Close join](#close-command-and-retained-status) does; an identical
 retained fingerprint replays it.
@@ -101,8 +103,9 @@ expectedAttemptGeneration}` applies the identical generation discipline and
 reserved control storage, echoing the scope fields in every result.
 
 Once every captured member is known-disposed and exact cleanup is done,
-publication removes the Workspace and its Terminal Context together in one
-canonical commit and records the Closed tombstone. Project metadata, the global Directory pool,
+publication re-proves the membership of every Area of Tabs of the Workspace and
+removes the Workspace, its layout and every one of those Terminal Contexts together
+in one canonical commit and records the Closed tombstone. Project metadata, the global Directory pool,
 other Workspaces' directory associations and the Git checkout are preserved, and no member
 row carries the close revision.
 

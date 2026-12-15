@@ -162,8 +162,20 @@ pub(super) fn record_controlled_heap(record: &CloseRecord) -> Option<usize> {
     let mut charge = size_of::<CloseRecord>();
     charge = charge.checked_add(command_owned_bytes(&record.command)?)?;
     charge = charge.checked_add(result_owned_bytes(&record.result)?)?;
-    if let CloseScope::Context { workspace_id } = &record.scope {
+    if let CloseScope::Context {
+        workspace_id,
+        other_contexts,
+    } = &record.scope
+    {
         charge = charge.checked_add(workspace_id.owned_capacity())?;
+        charge = charge.checked_add(
+            other_contexts
+                .len()
+                .checked_mul(size_of::<WorkbenchTerminalContextId>())?,
+        )?;
+        for context in other_contexts {
+            charge = charge.checked_add(context.owned_capacity())?;
+        }
     }
     charge = charge.checked_add(record.terminal_context_id.owned_capacity())?;
     for target in &record.targets {
