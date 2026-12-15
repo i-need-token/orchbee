@@ -1178,6 +1178,7 @@ export function Workbench({
 										)}
 										{view.floatingTerminalContexts.length === 0 ? null : (
 											<WorkbenchFloatingAreas
+												agentStatuses={agentPresentation.presentationAgentStatuses}
 												areas={view.floatingTerminalContexts}
 												menuEntries={view.floatingAreas.menu}
 												modes={view.floatingAreas.modes}

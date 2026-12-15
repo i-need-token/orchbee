@@ -13,6 +13,16 @@
 	pointer-events: auto;
 }
 
+/* A dragged card follows the pointer above the others until it settles in a corner. */
+.root[data-dragging] {
+	z-index: var(--ob-ref-layer-raised);
+	transform: translate(
+		var(--ob-comp-workbench-floating-pip-drag-x),
+		var(--ob-comp-workbench-floating-pip-drag-y)
+	);
+	cursor: grabbing;
+}
+
 .restore {
 	display: flex;
 	min-width: 0;
@@ -52,6 +62,14 @@
 	flex: none;
 	color: var(--ob-sys-color-text-secondary);
 	white-space: nowrap;
+}
+
+/* The Agent's state in the shown terminal: its glyph, then its words. */
+.status {
+	display: flex;
+	max-width: 100%;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
 }
 
 .detail {
