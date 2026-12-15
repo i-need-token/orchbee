@@ -759,6 +759,12 @@ explicit null is invalid.
 - `content.file.update` changes at least one of a file content's `label`, `path` and `editor`.
 - `panel.relocate` also takes a `float` destination. Its `panel-relocated-to-new-tab` result
   carries a `transfer` naming the new floating Area's Terminal Context.
+- `panel.relocate` also takes a `panel` destination, shaped as `content.move`'s: every content of
+  the moved Panel joins that Panel in order, at the optional `index` or at its end, in one commit,
+  and the emptied Panel closes as after any move. `panel-relocated-into-panel` names the Panel the
+  contents now sit in, without a `transfer`. The moved Panel itself answers `unchanged`; an `index`
+  past the target's contents is `content-unavailable`, and more than 256 contents together are
+  `resource-limit`.
 - The `new-tab` destination of `content.move` and of `panel.relocate` takes an optional `index` in
   0..256: the new Tab's place, a boundary among the Area's Tabs before the move that counts a source
   Tab the move closes, as `tab.move-index` counts its own Tab; without one the new Tab goes at the

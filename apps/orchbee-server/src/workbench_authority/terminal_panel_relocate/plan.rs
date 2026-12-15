@@ -9,7 +9,7 @@ use crate::workbench_authority::new_tab::NewTabPlace;
 use crate::workbench_authority::terminal_membership::tree_terminal_membership;
 use crate::workbench_authority::{floating_area, panel_contents};
 use orchbee_workbench_protocol::{
-    PanelNode, Snapshot, TerminalContext, WorkbenchCommandOutcome,
+    MAXIMUM_CONTENTS_PER_PANEL, PanelNode, Snapshot, TerminalContext, WorkbenchCommandOutcome,
     WorkbenchPanelRelocateDestination, WorkbenchPanelSlotId, WorkbenchPanelTransfer,
     WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId,
     WorkbenchWorkspaceId, Workspace,
@@ -44,6 +44,8 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 }
             }
             WorkbenchPanelRelocateDestination::NewTab { .. } => 1,
+            // Joining a Panel mints nothing.
+            WorkbenchPanelRelocateDestination::Panel { .. } => 0,
             WorkbenchPanelRelocateDestination::Float {} => floating_area::identity_count(
                 snapshot
                     .navigation
@@ -75,6 +77,51 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 {
                     return Err(PlanFailure::Rejected(
                         WorkbenchRejectionReason::PanelUnavailable,
+                    ));
+                }
+                tree_terminal_membership(snapshot, target_context)
+                    .map_err(|_| PlanFailure::Internal)?;
+                NewTabPlace::default()
+            }
+            // The target answers as `content.move`'s Panel destination does, and joining its own
+            // Panel leaves every content where it is.
+            WorkbenchPanelRelocateDestination::Panel {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                index,
+            } => {
+                let target_context = terminal_context_id
+                    .as_ref()
+                    .unwrap_or(&self.terminal_context_id);
+                let target = context(snapshot, target_context)?
+                    .tabs
+                    .iter()
+                    .find(|tab| &tab.tab_id == tab_id)
+                    .ok_or(PlanFailure::Rejected(
+                        WorkbenchRejectionReason::TabUnavailable,
+                    ))?
+                    .root
+                    .panel(panel_id)
+                    .ok_or(PlanFailure::Rejected(
+                        WorkbenchRejectionReason::PanelUnavailable,
+                    ))?;
+                panel_contents::insertion_index(target, *index)?;
+                if target_context == &self.terminal_context_id
+                    && tab_id == &self.tab_id
+                    && panel_id == &self.panel_id
+                {
+                    return Ok(RelocationPlan {
+                        commit: self.authority.unchanged(),
+                    });
+                }
+                let moved = source_tab
+                    .root
+                    .panel(&self.panel_id)
+                    .ok_or(PlanFailure::Internal)?;
+                if target.contents.len() + moved.contents.len() > MAXIMUM_CONTENTS_PER_PANEL {
+                    return Err(PlanFailure::Rejected(
+                        WorkbenchRejectionReason::ResourceLimit,
                     ));
                 }
                 tree_terminal_membership(snapshot, target_context)
@@ -161,20 +208,21 @@ impl WorkbenchPanelRelocateAdmission<'_> {
         };
         let last_identity = allocate(self.authority.last_identity, count)?;
         let minted = match &self.destination {
-            WorkbenchPanelRelocateDestination::Tab { .. } => Minted::Split {
+            WorkbenchPanelRelocateDestination::Tab { .. } => Some(Minted::Split {
                 split_id: WorkbenchSplitId::parse(&identity(last_identity - 2))
                     .map_err(|_| PlanFailure::Internal)?,
                 first_slot_id: WorkbenchPanelSlotId::parse(&identity(last_identity - 1))
                     .map_err(|_| PlanFailure::Internal)?,
                 second_slot_id: WorkbenchPanelSlotId::parse(&identity(last_identity))
                     .map_err(|_| PlanFailure::Internal)?,
-            },
+            }),
             WorkbenchPanelRelocateDestination::NewTab { .. }
             | WorkbenchPanelRelocateDestination::NewWorkspace { .. }
-            | WorkbenchPanelRelocateDestination::Float {} => Minted::Tab {
+            | WorkbenchPanelRelocateDestination::Float {} => Some(Minted::Tab {
                 tab_id: WorkbenchTabId::parse(&identity(last_identity))
                     .map_err(|_| PlanFailure::Internal)?,
-            },
+            }),
+            WorkbenchPanelRelocateDestination::Panel { .. } => None,
         };
         let target_context_id = match &self.destination {
             WorkbenchPanelRelocateDestination::Tab {
@@ -182,6 +230,10 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 ..
             }
             | WorkbenchPanelRelocateDestination::NewTab {
+                terminal_context_id,
+                ..
+            }
+            | WorkbenchPanelRelocateDestination::Panel {
                 terminal_context_id,
                 ..
             } => terminal_context_id
@@ -208,7 +260,16 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             .position(|tab| tab.tab_id == self.tab_id)
             .ok_or(PlanFailure::Internal)?;
         let mut moved = if closed_source_tab {
-            source.tabs.remove(source_index).root
+            if matches!(
+                self.destination,
+                WorkbenchPanelRelocateDestination::Panel { .. }
+            ) {
+                // Joining a Panel closes the emptied Tab as `content.move` does, with a group only
+                // that Tab held; the other destinations keep relocation's empty groups.
+                panel_contents::remove_tab(source, source_index).root
+            } else {
+                source.tabs.remove(source_index).root
+            }
         } else {
             take_leaf_panel(&mut source.tabs[source_index].root, &self.panel_id)
                 .ok_or(PlanFailure::Internal)?
@@ -316,11 +377,13 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     direction,
                     ..
                 },
-                Minted::Split {
-                    split_id,
-                    first_slot_id,
-                    second_slot_id,
-                },
+                Some(
+                    minted @ Minted::Split {
+                        split_id,
+                        first_slot_id,
+                        second_slot_id,
+                    },
+                ),
             ) => {
                 let tab = target
                     .tabs
@@ -332,7 +395,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                         .ok_or(PlanFailure::Internal)?,
                     None => &mut tab.root,
                 };
-                insert_at_root(graft, moved, *direction, &minted);
+                insert_at_root(graft, moved, *direction, minted);
                 WorkbenchCommandOutcome::PanelRelocated {
                     revision,
                     terminal_context_id: self.terminal_context_id.clone(),
@@ -349,7 +412,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 WorkbenchPanelRelocateDestination::NewTab { .. }
                 | WorkbenchPanelRelocateDestination::NewWorkspace { .. }
                 | WorkbenchPanelRelocateDestination::Float {},
-                Minted::Tab { tab_id },
+                Some(Minted::Tab { tab_id }),
             ) => {
                 let label = match &self.destination {
                     WorkbenchPanelRelocateDestination::NewTab { label, .. }
@@ -357,6 +420,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                         tab_label: label, ..
                     } => label.as_ref(),
                     WorkbenchPanelRelocateDestination::Tab { .. }
+                    | WorkbenchPanelRelocateDestination::Panel { .. }
                     | WorkbenchPanelRelocateDestination::Float {} => None,
                 };
                 place.open(target, tab_id.clone(), label, moved)?;
@@ -367,6 +431,37 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     panel_id: self.panel_id.clone(),
                     new_tab_id: tab_id.clone(),
                     transfer,
+                }
+            }
+            (
+                WorkbenchPanelRelocateDestination::Panel {
+                    tab_id,
+                    panel_id,
+                    index,
+                    ..
+                },
+                None,
+            ) => {
+                let PanelNode::Panel(moved) = moved else {
+                    return Err(PlanFailure::Internal);
+                };
+                let panel = target
+                    .tabs
+                    .iter_mut()
+                    .find(|tab| &tab.tab_id == tab_id)
+                    .and_then(|tab| tab.root.panel_mut(panel_id))
+                    .ok_or(PlanFailure::Internal)?;
+                // The target is another Panel, so the move left its contents as resolved.
+                let boundary = index.map_or(panel.contents.len(), |index| index.value());
+                if boundary > panel.contents.len() {
+                    return Err(PlanFailure::Internal);
+                }
+                panel.contents.splice(boundary..boundary, moved.contents);
+                WorkbenchCommandOutcome::PanelRelocatedIntoPanel {
+                    revision,
+                    terminal_context_id: target_context_id.clone(),
+                    tab_id: tab_id.clone(),
+                    panel_id: panel_id.clone(),
                 }
             }
             // Destination planning fixes the minted identity shape; a cross-shape pair cannot form a valid relocation.

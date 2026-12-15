@@ -185,7 +185,19 @@ pub struct RelocatedSplitIds {
 pub enum WorkbenchPanelRelocateSubmission {
     DefinitelyNotSubmitted(WorkbenchPanelRelocateNotSubmitted),
     DefinitePrecommit(WorkbenchPanelRelocatePrecommit),
+    /// A `panel` destination naming the source Panel itself: every content stays where it is.
+    Unchanged {
+        revision: WorkbenchRevision,
+    },
     Committed(WorkbenchPanelRelocateCommit),
+    /// Every content of the Panel joined `panel_id` of `tab_id` in `terminal_context_id`, the
+    /// Panel a `panel` destination named.
+    Joined {
+        revision: WorkbenchRevision,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+    },
     OutcomeUnknown {
         request_id: WorkbenchRequestId,
         reason: WorkbenchPanelRelocateOutcomeUnknownReason,
@@ -348,11 +360,93 @@ fn classify_outcome(
                 && matches!(
                     expected_destination,
                     WorkbenchPanelRelocateDestination::NewTab { index: Some(_), .. }
-                )) =>
+                ))
+                || (reason == WorkbenchRejectionReason::ContentUnavailable
+                    // Only a joined Panel names a content boundary.
+                    && matches!(
+                        expected_destination,
+                        WorkbenchPanelRelocateDestination::Panel { index: Some(_), .. }
+                    )) =>
         {
             Ok(WorkbenchPanelRelocateSubmission::DefinitePrecommit(
                 WorkbenchPanelRelocatePrecommit::Rejected { revision, reason },
             ))
+        }
+        WorkbenchCommandOutcome::Unchanged { revision }
+            // Only a joined Panel that is the source leaves every content where it is.
+            if matches!(
+                expected_destination,
+                WorkbenchPanelRelocateDestination::Panel {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    ..
+                } if terminal_context_id.as_ref().unwrap_or(expected_context) == expected_context
+                    && tab_id == expected_tab
+                    && panel_id == expected_panel
+            ) =>
+        {
+            if revision != expected_revision {
+                return Err(
+                    WorkbenchPanelRelocateOutcomeUnknownReason::RevisionMismatch {
+                        expected: expected_revision,
+                        received: revision,
+                    },
+                );
+            }
+            Ok(WorkbenchPanelRelocateSubmission::Unchanged { revision })
+        }
+        WorkbenchCommandOutcome::PanelRelocatedIntoPanel {
+            revision,
+            terminal_context_id,
+            tab_id,
+            panel_id,
+        } => {
+            let WorkbenchPanelRelocateDestination::Panel {
+                terminal_context_id: target_context,
+                tab_id: target_tab,
+                panel_id: target_panel,
+                ..
+            } = expected_destination
+            else {
+                return Err(WorkbenchPanelRelocateOutcomeUnknownReason::ActionIncompatible);
+            };
+            committed_revision(expected_revision, revision)?;
+            let target_context = target_context.as_ref().unwrap_or(expected_context);
+            if &terminal_context_id != target_context {
+                return Err(
+                    WorkbenchPanelRelocateOutcomeUnknownReason::TerminalContextMismatch {
+                        expected: target_context.clone(),
+                        received: terminal_context_id,
+                    },
+                );
+            }
+            if &tab_id != target_tab {
+                return Err(
+                    WorkbenchPanelRelocateOutcomeUnknownReason::TargetTabMismatch {
+                        expected: target_tab.clone(),
+                        received: tab_id,
+                    },
+                );
+            }
+            if &panel_id != target_panel {
+                return Err(WorkbenchPanelRelocateOutcomeUnknownReason::PanelMismatch {
+                    expected: target_panel.clone(),
+                    received: panel_id,
+                });
+            }
+            // Joining its own Panel answers `unchanged`.
+            if (&terminal_context_id, &tab_id, &panel_id)
+                == (expected_context, expected_tab, expected_panel)
+            {
+                return Err(WorkbenchPanelRelocateOutcomeUnknownReason::ActionIncompatible);
+            }
+            Ok(WorkbenchPanelRelocateSubmission::Joined {
+                revision,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+            })
         }
         WorkbenchCommandOutcome::Denied {} => {
             Ok(WorkbenchPanelRelocateSubmission::DefinitePrecommit(
@@ -446,20 +540,7 @@ fn classify_committed(
     split: Option<RelocatedSplitIds>,
     transfer: Option<orchbee_workbench_protocol::WorkbenchPanelTransfer>,
 ) -> Result<WorkbenchPanelRelocateSubmission, WorkbenchPanelRelocateOutcomeUnknownReason> {
-    let successor = expected_revision.value().checked_add(1).ok_or(
-        WorkbenchPanelRelocateOutcomeUnknownReason::ExpectedRevisionOverflow {
-            expected: expected_revision,
-        },
-    )?;
-    let expected = WorkbenchRevision::new(successor);
-    if expected != revision {
-        return Err(
-            WorkbenchPanelRelocateOutcomeUnknownReason::RevisionMismatch {
-                expected,
-                received: revision,
-            },
-        );
-    }
+    committed_revision(expected_revision, revision)?;
     if &terminal_context_id != expected_context {
         return Err(
             WorkbenchPanelRelocateOutcomeUnknownReason::TerminalContextMismatch {
@@ -500,6 +581,10 @@ fn classify_committed(
         ),
         WorkbenchPanelRelocateDestination::NewWorkspace { .. } => (None, None, true),
         WorkbenchPanelRelocateDestination::Float {} => (None, None, false),
+        // A joined Panel answers only `panel-relocated-into-panel`.
+        WorkbenchPanelRelocateDestination::Panel { .. } => {
+            return Err(WorkbenchPanelRelocateOutcomeUnknownReason::ActionIncompatible);
+        }
     };
     let floating = matches!(
         expected_destination,
@@ -557,4 +642,22 @@ fn classify_committed(
             transfer,
         },
     ))
+}
+
+/// Whether `received` is the revision a commit on `expected` publishes: its successor.
+fn committed_revision(
+    expected: WorkbenchRevision,
+    received: WorkbenchRevision,
+) -> Result<(), WorkbenchPanelRelocateOutcomeUnknownReason> {
+    let successor = expected
+        .value()
+        .checked_add(1)
+        .ok_or(WorkbenchPanelRelocateOutcomeUnknownReason::ExpectedRevisionOverflow { expected })?;
+    let expected = WorkbenchRevision::new(successor);
+    if expected != received {
+        return Err(
+            WorkbenchPanelRelocateOutcomeUnknownReason::RevisionMismatch { expected, received },
+        );
+    }
+    Ok(())
 }
