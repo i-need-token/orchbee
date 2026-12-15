@@ -16,9 +16,14 @@ interface PanelDropRect {
 
 const DROP_EDGE_RATIO = 0.35;
 
+/**
+ * The side of `rect` whose edge `point` is nearest, while it lies within `edgeRatio` of the rect's
+ * size from that edge: a Panel's drop takes its 35 % edges, a content's its quarters.
+ */
 export function getPanelDropDirection(
 	rect: PanelDropRect,
 	point: PanelDropPoint,
+	edgeRatio = DROP_EDGE_RATIO,
 ): PanelSplitDirection | null {
 	if (rect.width <= 0 || rect.height <= 0) {
 		return null;
@@ -32,5 +37,5 @@ export function getPanelDropDirection(
 	const closestEdge = distances.reduce((closest, candidate) =>
 		candidate.ratio < closest.ratio ? candidate : closest,
 	);
-	return closestEdge.ratio <= DROP_EDGE_RATIO ? closestEdge.direction : null;
+	return closestEdge.ratio <= edgeRatio ? closestEdge.direction : null;
 }

@@ -1,4 +1,4 @@
-import type { PointerDropTarget } from './pointer-drag-types';
+import type { PointerDrag, PointerDropTarget } from './pointer-drag-types';
 
 /** Marks an element that a drag can drop on, so the element under the pointer finds it. */
 const DROP_TARGET_ATTRIBUTE = 'data-pointer-drop-target';
@@ -14,7 +14,7 @@ interface DropTargetHit {
 
 /**
  * Lets drags drop on `element` through `target` until the returned function runs. The innermost
- * registered element under the pointer takes the drag.
+ * registered element under the pointer whose target takes the drag takes it.
  */
 export function registerPointerDropTarget(element: Element, target: PointerDropTarget): () => void {
 	targets.set(element, target);
@@ -26,11 +26,12 @@ export function registerPointerDropTarget(element: Element, target: PointerDropT
 	};
 }
 
-/** The drop target under a point of the document, found through `elementFromPoint`. */
+/** The drop target under a point of the document that takes `drag`, found through `elementFromPoint`. */
 export function dropTargetAt(
 	ownerDocument: Document,
 	clientX: number,
 	clientY: number,
+	drag: PointerDrag,
 ): DropTargetHit | null {
 	const element = ownerDocument.elementFromPoint(clientX, clientY);
 	if (element === null) return null;
@@ -40,7 +41,7 @@ export function dropTargetAt(
 		candidate = candidate.parentElement?.closest(DROP_TARGET_SELECTOR) ?? null
 	) {
 		const target = targets.get(candidate);
-		if (target !== undefined) return { element, target };
+		if (target !== undefined && target.takes?.(drag) !== false) return { element, target };
 	}
 	return null;
 }

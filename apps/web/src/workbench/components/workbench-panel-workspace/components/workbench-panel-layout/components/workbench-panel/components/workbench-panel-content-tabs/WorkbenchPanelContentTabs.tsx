@@ -35,6 +35,11 @@ import { layoutPanelContentTabs } from './utils/layoutPanelContentTabs';
 import styles from './WorkbenchPanelContentTabs.module.css';
 
 interface WorkbenchPanelContentTabsProps {
+	/**
+	 * Where a dragged content would join among the contents, which the tab boundary there marks;
+	 * null while no drag would.
+	 */
+	readonly dropIndex: number | null;
 	/** The content whose keyboard Move to menu opens below its tab, if any. */
 	readonly moveMenuContentId: string | null;
 	readonly panel: PanelLeaf;
@@ -67,6 +72,7 @@ function markedTitle(tab: ContentTab): string {
  * them out. The row has no +: new contents come from the Area's + menu, Search and the Panel menu.
  */
 export function WorkbenchPanelContentTabs({
+	dropIndex,
 	moveMenuContentId,
 	panel,
 	view,
@@ -89,6 +95,11 @@ export function WorkbenchPanelContentTabs({
 		0,
 	);
 	const layout = layoutPanelContentTabs(rowWidth, tabs.length, shownPosition);
+	// A drop before a shown tab marks its start; one after the last shown tab marks that tab's end.
+	const lastShown = tabs[layout.shown.at(-1) ?? -1]?.id ?? null;
+	const dropBefore =
+		dropIndex === null || !layout.shown.includes(dropIndex) ? null : (tabs[dropIndex]?.id ?? null);
+	const dropAfter = dropIndex === null || dropBefore !== null ? null : lastShown;
 	const agentStatus = (tab: ContentTab) =>
 		tab.content.kind === 'terminal'
 			? view.presentationAgentStatuses.get(tab.content.primaryPresentation.presentationId)
@@ -166,6 +177,7 @@ export function WorkbenchPanelContentTabs({
 				data-selected={selected || undefined}
 				type='button'
 				onClick={() => showAndFocus(tab)}
+				onPointerDown={(event) => view.contentDrags?.press(event, panel.id, tab.id, tab.title)}
 			/>
 		);
 		const tabContent = (
@@ -196,6 +208,8 @@ export function WorkbenchPanelContentTabs({
 			<span
 				className={styles['cell']}
 				data-closable={closable || undefined}
+				data-drop-after={dropAfter === tab.id || undefined}
+				data-drop-before={dropBefore === tab.id || undefined}
 				data-selected={selected || undefined}
 				key={tab.id}
 			>

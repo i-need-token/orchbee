@@ -18,14 +18,23 @@ import {
 	type TabStripTabCreationIntent,
 	type TabTitleMark,
 } from '@orchbee/tab-strip';
-import { memo, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 
 import { NameDialog } from '../name-dialog/NameDialog';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
+import {
+	useWorkbenchTabRowContentDrop,
+	type WorkbenchTabRowContentDrops,
+} from './hooks/useWorkbenchTabRowContentDrop';
 import styles from './WorkbenchTabBar.module.css';
 
 interface WorkbenchTabBarProps {
 	readonly actionRuntime: ActionRuntime;
+	/**
+	 * Drops of a dragged content, which becomes a new Tab of `terminalContextId`, this row's Area;
+	 * absent where contents do not move.
+	 */
+	readonly contentDrops?: WorkbenchTabRowContentDrops | undefined;
 	readonly parentActionScope: ActionScope;
 	readonly newTabSections?: readonly TabStripNewTabSection[] | undefined;
 	readonly onNewTerminal: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
@@ -62,10 +71,13 @@ interface WorkbenchTabBarProps {
 	readonly tabStripMessages: TabStripMessages;
 	/** Touch rows: 44 px targets 2 px apart. */
 	readonly touchUi?: boolean | undefined;
+	/** The Area of Tabs this row shows, which a dropped content joins. */
+	readonly terminalContextId?: string | undefined;
 }
 
 export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	actionRuntime,
+	contentDrops,
 	fill = false,
 	floating = false,
 	newTabSections,
@@ -87,8 +99,11 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	statusAdornments,
 	tabStripMessages,
 	touchUi = false,
+	terminalContextId,
 }: WorkbenchTabBarProps): ReactNode {
 	const groupName = useTabGroupNameDialog(tabModel);
+	const [root, setRoot] = useState<HTMLDivElement | null>(null);
+	const contentDropLit = useWorkbenchTabRowContentDrop(root, contentDrops, terminalContextId);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
 	return (
 		<>
@@ -99,6 +114,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 				data-fill={fill || undefined}
 				data-orientation={orientation}
 				data-reserve-sidebar-toggle-space={reserveSidebarToggleSpace || undefined}
+				ref={setRoot}
 			>
 				<TabStrip
 					actionRuntime={actionRuntime}
@@ -153,6 +169,11 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					touchUi={touchUi}
 					verticalFill={fill}
 				/>
+				{contentDropLit && contentDrops !== undefined ? (
+					<div aria-hidden='true' className={styles['contentDrop']}>
+						<span className={styles['contentDropHint']}>{contentDrops.hint}</span>
+					</div>
+				) : null}
 			</div>
 			{groupName.dialog === null ? null : (
 				<NameDialog

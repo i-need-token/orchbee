@@ -10,6 +10,7 @@ import {
 	sessionSwitcherMessages,
 	terminalSettingsMessages,
 	useOrchbeeIntl,
+	workbenchMessages,
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { TabTitleMark } from '@orchbee/tab-strip';
@@ -43,7 +44,9 @@ import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
+import { WorkbenchFloatDropZone } from './components/workbench-float-drop-zone/WorkbenchFloatDropZone';
 import { WorkbenchFloatingAreas } from './components/workbench-floating-areas/WorkbenchFloatingAreas';
+import type { WorkbenchTabRowContentDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowContentDrop';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
@@ -362,6 +365,14 @@ export function Workbench({
 	});
 	const fileBar = fileBarView?.fileBar;
 	const fileOverlay = fileBarView?.fileOverlay;
+	// An Area's Tab row takes a dragged content as a new Tab where the authority moves contents.
+	const movesContents = view.authority.changeAreas !== undefined;
+	const contentFloat = view.contentMoves.float;
+	const newTabHint = intl.formatMessage(workbenchMessages.contentDropNewTab);
+	const tabRowContentDrops = React.useMemo<WorkbenchTabRowContentDrops | undefined>(
+		() => (movesContents ? { float: contentFloat, hint: newTabHint } : undefined),
+		[contentFloat, movesContents, newTabHint],
+	);
 	// Search finds the shown Workspace's files where it offers its Files filter.
 	const searchFiles = view.searchFilters.includes('files')
 		? (fileBarView?.searchFiles ?? null)
@@ -665,6 +676,7 @@ export function Workbench({
 		tabChrome = (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
+				contentDrops={tabRowContentDrops}
 				newTabSections={view.newTabSections}
 				onNewTerminal={view.newTab}
 				onCloseTabs={view.onCloseTabs}
@@ -682,6 +694,7 @@ export function Workbench({
 				tabMenuItems={tabMenuItems}
 				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
+				terminalContextId={terminalContext.terminalContextId}
 			/>
 		);
 	}
@@ -729,6 +742,7 @@ export function Workbench({
 		return (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
+				contentDrops={tabRowContentDrops}
 				floating
 				focusRequest={0}
 				onNewTerminal={undefined}
@@ -759,6 +773,7 @@ export function Workbench({
 				}
 				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
+				terminalContextId={terminalContextId}
 			/>
 		);
 	};
@@ -1169,6 +1184,7 @@ export function Workbench({
 												storage={layoutStorage}
 											/>
 										)}
+										{movesContents ? <WorkbenchFloatDropZone float={contentFloat} /> : null}
 									</div>
 								</div>
 							</ResizablePanel>

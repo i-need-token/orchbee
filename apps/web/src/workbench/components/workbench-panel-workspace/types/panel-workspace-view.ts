@@ -21,6 +21,7 @@ import type {
 	WorkbenchContentMoveMenuTarget,
 } from '../../../model/WorkbenchContentMoveMenu';
 import type { WorkbenchContentMoveScene } from '../../../model/readWorkbenchContentMoveScene';
+import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import type { WorkbenchContentMoveMessages } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchChildTerminalCreation } from '../../../types/workbench-child-terminal-creation';
 import type {
@@ -91,10 +92,22 @@ export interface PanelWorkspaceMessages {
 	readonly floatPanel: string;
 	readonly panelAlreadyFloating: string;
 	readonly newContentTerminal: string;
+	/** What a dragged content's release over a Panel does, which the place it would take shows. */
+	readonly contentDrop: WorkbenchPanelContentDropMessages;
 	readonly visualSelectionFocusLabel: string;
 	readonly visualSelectionFocusTarget: (label: string) => string;
 	readonly visualSelectionSwapLabel: string;
 	readonly visualSelectionSwapTarget: (label: string) => string;
+}
+
+/** A dragged content's release over a Panel, by where it would go. */
+export interface WorkbenchPanelContentDropMessages {
+	readonly join: string;
+	readonly reorder: string;
+	readonly splitAbove: string;
+	readonly splitBelow: string;
+	readonly splitLeft: string;
+	readonly splitRight: string;
 }
 
 type WorkbenchTerminalMenuEntry = WorkbenchActionMenuChoice | WorkbenchActionMenuEntry;
@@ -143,10 +156,28 @@ export interface SharedSplitResize {
 	readonly minimumChildPercent: number;
 }
 
-/** The window's content moves: its keyboard Move to menu, and where a content of an Area can go. */
+/**
+ * The window's content moves: its keyboard Move to menu, where a content of an Area can go, and the
+ * place a drag drops on to float what it carries.
+ */
 export interface WorkbenchContentMoves {
+	readonly float: WorkbenchFloatDrop;
 	readonly menu: WorkbenchContentMoveMenu;
 	readonly scene: (terminalContextId: string) => WorkbenchContentMoveScene | null;
+}
+
+/** Drags of this Area's contents by their tabs, and drops of any dragged content on its Panels. */
+interface WorkbenchPanelContentDrags {
+	readonly float: WorkbenchFloatDrop;
+	/** Follows a press on a content's tab, which a drag past the threshold turns into its drag. */
+	readonly press: (
+		event: ReactPointerEvent<HTMLElement>,
+		panelId: string,
+		contentId: string,
+		label: string,
+	) => void;
+	/** This Area, which a drop on its Panels names. */
+	readonly terminalContextId: string;
 }
 
 export interface WorkbenchPanelWorkspaceView {
@@ -201,6 +232,8 @@ export interface WorkbenchPanelWorkspaceView {
 		| undefined;
 	/** The content of this Area whose Move to menu the keyboard opened, until the menu closes. */
 	readonly contentMoveTarget: WorkbenchContentMoveMenuTarget | null;
+	/** Drags of contents and drops on Panels in the active Tab; absent where the authority moves none. */
+	readonly contentDrags: WorkbenchPanelContentDrags | undefined;
 	readonly closeContentMoveMenu: () => void;
 	/** Adds a terminal content to a Panel of the active Tab; absent where the authority adds none. */
 	readonly createContentTerminal:

@@ -4,6 +4,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { startPointerDrag } from '../../../../pointer-drag';
 import type { WorkbenchSharedPanelTerminalCreate } from '../../../actions/createSharedPanelTerminal';
 import { WORKBENCH_ACTION_IDS } from '../../../actions/workbench-action-ids';
 import type { WorkbenchAuthorityNoticeView } from '../../../hooks/useWorkbenchAuthorityNotice';
@@ -74,6 +75,8 @@ import type {
 import { createPanelDragSnapshot } from '../utils/createPanelDragSnapshot';
 import { buildWorkbenchContentMoveGroups } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchContentMoveMenuTarget } from '../../../model/WorkbenchContentMoveMenu';
+import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
+import { WORKBENCH_CONTENT_DRAG } from '../../../model/workbench-content-drag';
 import { getPanelDropDirection } from '../utils/getPanelDropDirection';
 import { useWorkbenchPanelActions } from './useWorkbenchPanelActions';
 import { workbenchActionNotAppliedDescriptor } from '../../../actions/workbenchActionNotAppliedDescriptor';
@@ -116,6 +119,8 @@ interface UseWorkbenchPanelWorkspaceOptions {
 
 interface PanelDragSession {
 	readonly captureElement: HTMLElement;
+	/** The place to float the Panel, where a release there or with Alt makes it a floating window. */
+	readonly float: WorkbenchFloatDrop | null;
 	readonly grabOffsetX: number;
 	readonly grabOffsetY: number;
 	readonly panelId: string;
@@ -298,6 +303,14 @@ export function useWorkbenchPanelWorkspace({
 			floatPanel: intl.formatMessage(workbenchMessages.panelFloat),
 			panelAlreadyFloating: intl.formatMessage(workbenchMessages.panelAlreadyFloating),
 			newContentTerminal: intl.formatMessage(workbenchMessages.panelNewContentTerminal),
+			contentDrop: {
+				join: intl.formatMessage(workbenchMessages.contentDropJoin),
+				reorder: intl.formatMessage(workbenchMessages.contentDropReorder),
+				splitAbove: intl.formatMessage(workbenchMessages.contentDropSplitAbove),
+				splitBelow: intl.formatMessage(workbenchMessages.contentDropSplitBelow),
+				splitLeft: intl.formatMessage(workbenchMessages.contentDropSplitLeft),
+				splitRight: intl.formatMessage(workbenchMessages.contentDropSplitRight),
+			},
 			visualSelectionFocusLabel: intl.formatMessage(
 				workbenchMessages.panelVisualSelectionFocusLabel,
 			),
@@ -656,9 +669,25 @@ export function useWorkbenchPanelWorkspace({
 			current.sourceRevision === sourceRevision ? EMPTY_PANEL_DRAG : current,
 		);
 	});
+	const floatDraggedPanel = useMemoizedFn((panelId: string, tabId: string) => {
+		reportActionOutcome('pointer', () =>
+			actionRuntime.execute(
+				WORKBENCH_ACTION_IDS.floatPanel,
+				{ panelId, tabId, terminalContextId },
+				{ scope: panelActions.scope, source: 'pointer' },
+			),
+		);
+	});
 	const startPanelDrag = useMemoizedFn(
 		(panelId: string, event: React.PointerEvent<HTMLElement>) => {
 			const sourceRevision = projectTerminalTabPresentationRevision(terminalContextId, activeTab);
+			// A floating window's only Panel of its only Tab already floats.
+			const float =
+				authority.changeAreas === undefined ||
+				contentMoves === undefined ||
+				(floating && state.tabs.length === 1 && panelCount === 1)
+					? null
+					: contentMoves.float;
 			if (
 				event.button !== 0 ||
 				panelDragSession !== null ||
@@ -667,7 +696,7 @@ export function useWorkbenchPanelWorkspace({
 				activeTab === null ||
 				activeTab.maximizedPanelId !== null ||
 				sourceRevision === null ||
-				panelCount < 2
+				(panelCount < 2 && float === null)
 			) {
 				return;
 			}
@@ -696,6 +725,7 @@ export function useWorkbenchPanelWorkspace({
 			workspaceElement.setPointerCapture(event.pointerId);
 			setPanelDragSession({
 				captureElement: workspaceElement,
+				float,
 				grabOffsetX: (event.clientX - sourceBounds.left) * previewScale,
 				grabOffsetY: (event.clientY - sourceBounds.top) * previewScale,
 				panelId,
@@ -724,10 +754,24 @@ export function useWorkbenchPanelWorkspace({
 		let dragStarted = false;
 		let dropTarget: PanelDropTarget | null = null;
 		let finished = false;
+		// Whether a release floats the Panel: over the place to float it, or with Alt held.
+		let altHeld = false;
+		let overFloat = false;
+		let floats = false;
+		let endFloat: (() => void) | null = null;
+		const { float } = panelDragSession;
+		const updateFloat = () => {
+			floats = endFloat !== null && (altHeld || overFloat);
+			float?.light(floats);
+		};
 		let mountSnapshot: PanelDragGhost['mountSnapshot'] | null = null;
 		let previewRoot: PanelLayoutNode | null = null;
 		/** Whether the drop stays on screen, because an authority still has to say what became of it. */
 		const submitDrop = (): boolean => {
+			if (dragStarted && floats && readActiveTabId() === panelDragSession.tabId) {
+				floatDraggedPanel(panelDragSession.panelId, panelDragSession.tabId);
+				return false;
+			}
 			if (
 				!dragStarted ||
 				dropTarget === null ||
@@ -766,6 +810,8 @@ export function useWorkbenchPanelWorkspace({
 			if (!commit || !submitDrop()) {
 				setPanelDrag(EMPTY_PANEL_DRAG);
 			}
+			float?.light(false);
+			endFloat?.();
 			setPanelDragSession(null);
 			if (panelDragSession.captureElement.hasPointerCapture(panelDragSession.pointerId)) {
 				panelDragSession.captureElement.releasePointerCapture(panelDragSession.pointerId);
@@ -789,6 +835,7 @@ export function useWorkbenchPanelWorkspace({
 				return;
 			}
 			dragStarted = true;
+			if (endFloat === null && float !== null) endFloat = float.begin();
 			if (mountSnapshot === null) {
 				const snapshot = createPanelDragSnapshot(panelDragSession.sourceElement);
 				if (snapshot === null) {
@@ -798,7 +845,10 @@ export function useWorkbenchPanelWorkspace({
 				mountSnapshot = snapshot.mount;
 			}
 			const hitElement = ownerDocument.elementFromPoint(event.clientX, event.clientY);
-			const panelElement = hitElement?.closest('[data-slot="workbench-panel"]');
+			altHeld = event.altKey;
+			overFloat = (hitElement?.closest('[data-slot="workbench-float-drop"]') ?? null) !== null;
+			updateFloat();
+			const panelElement = floats ? null : hitElement?.closest('[data-slot="workbench-panel"]');
 			const panelId =
 				panelElement instanceof HTMLElement ? panelElement.dataset['panelId'] : undefined;
 			const isWorkspaceTarget =
@@ -852,8 +902,22 @@ export function useWorkbenchPanelWorkspace({
 		};
 		const handlePointerUp = (event: PointerEvent) => {
 			if (event.pointerId === panelDragSession.pointerId) {
+				altHeld = event.altKey;
+				updateFloat();
 				finishDrag(true);
 			}
+		};
+		// Every key belongs to a drag once it moves: Escape puts the Panel back, Alt floats it.
+		const handleKey = (event: KeyboardEvent) => {
+			if (!dragStarted) return;
+			event.preventDefault();
+			event.stopPropagation();
+			if (event.type === 'keydown' && event.key === 'Escape') {
+				finishDrag(false);
+				return;
+			}
+			altHeld = event.altKey;
+			updateFloat();
 		};
 		const handlePointerCancel = (event: PointerEvent) => {
 			if (event.pointerId === panelDragSession.pointerId) {
@@ -865,6 +929,8 @@ export function useWorkbenchPanelWorkspace({
 		};
 		ownerDocument.addEventListener('pointermove', handlePointerMove, { passive: false });
 		ownerDocument.addEventListener('pointerup', handlePointerUp);
+		ownerDocument.defaultView?.addEventListener('keydown', handleKey, true);
+		ownerDocument.defaultView?.addEventListener('keyup', handleKey, true);
 		ownerDocument.addEventListener('pointercancel', handlePointerCancel);
 		panelDragSession.captureElement.addEventListener(
 			'lostpointercapture',
@@ -873,6 +939,10 @@ export function useWorkbenchPanelWorkspace({
 		return () => {
 			ownerDocument.removeEventListener('pointermove', handlePointerMove);
 			ownerDocument.removeEventListener('pointerup', handlePointerUp);
+			ownerDocument.defaultView?.removeEventListener('keydown', handleKey, true);
+			ownerDocument.defaultView?.removeEventListener('keyup', handleKey, true);
+			float?.light(false);
+			endFloat?.();
 			ownerDocument.removeEventListener('pointercancel', handlePointerCancel);
 			panelDragSession.captureElement.removeEventListener(
 				'lostpointercapture',
@@ -882,7 +952,14 @@ export function useWorkbenchPanelWorkspace({
 				panelDragSession.captureElement.releasePointerCapture(panelDragSession.pointerId);
 			}
 		};
-	}, [authority, movePanel, panelDragSession, readActiveTabId, releasePanelDragHold]);
+	}, [
+		authority,
+		floatDraggedPanel,
+		movePanel,
+		panelDragSession,
+		readActiveTabId,
+		releasePanelDragHold,
+	]);
 	let panelVisualSelectionLabel: string | undefined;
 	if (panelVisualSelection?.mode === 'focus') {
 		panelVisualSelectionLabel = messages.visualSelectionFocusLabel;
@@ -984,6 +1061,62 @@ export function useWorkbenchPanelWorkspace({
 						});
 					},
 		contentMoveTarget: openedMove?.terminalContextId === terminalContextId ? openedMove : null,
+		contentDrags:
+			authority.changeAreas === undefined || contentMoves === undefined
+				? undefined
+				: {
+						float: contentMoves.float,
+						press: (event, panelId, contentId, label) => {
+							let endDrag: (() => void) | null = null;
+							startPointerDrag(
+								event.nativeEvent,
+								event.currentTarget,
+								() => {
+									const tab = activeTab;
+									const panel = tab === null ? null : findPanel(tab.root, panelId);
+									if (
+										tab === null ||
+										panel === null ||
+										!panel.contents.some((each) => panelContentId(each) === contentId)
+									) {
+										return null;
+									}
+									const sole = panel.contents.length === 1;
+									const aloneInTab = sole && panelCount === 1;
+									endDrag = contentMoves.float.begin();
+									return WORKBENCH_CONTENT_DRAG.carry(
+										{
+											aloneInTab,
+											aloneInWindow: floating && aloneInTab && state.tabs.length === 1,
+											contentId,
+											move: (destination) => {
+												reportActionOutcome('pointer', () =>
+													actionRuntime.execute(
+														WORKBENCH_ACTION_IDS.moveContent,
+														{
+															contentId,
+															destination,
+															panelId,
+															tabId: tab.tabId,
+															terminalContextId,
+														},
+														{ scope: panelActions.scope, source: 'pointer' },
+													),
+												);
+											},
+											panelId,
+											sole,
+											tabId: tab.tabId,
+											terminalContextId,
+										},
+										label,
+									);
+								},
+								() => endDrag?.(),
+							);
+						},
+						terminalContextId,
+					},
 		closeContentMoveMenu: () => moveMenu?.close(),
 		createContentTerminal:
 			authority.areaCommands === true

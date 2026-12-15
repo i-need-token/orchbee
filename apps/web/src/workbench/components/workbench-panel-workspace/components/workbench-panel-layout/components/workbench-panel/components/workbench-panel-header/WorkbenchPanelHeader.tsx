@@ -52,7 +52,9 @@ export function WorkbenchPanelHeader({
 			? view.presentationAgentStatuses.get(shown.primaryPresentation.presentationId)
 			: undefined;
 	// As the TUI moves a Panel whichever terminal it shows, only a lone Panel has nowhere to go.
-	const canDrag = view.panelCount > 1;
+	// A lone Panel drags only to become a floating window, where the authority floats Panels.
+	const canDrag =
+		view.panelCount > 1 || (view.floatPanel !== undefined && !view.floatPanel.floating(panel.id));
 	// The header closes the whole Panel. The Close key closes the content the Panel shows, which is
 	// the Panel only while it shows its only content's main terminal or file, so only then does the
 	// header name that key.
