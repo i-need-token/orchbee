@@ -238,9 +238,12 @@ fn follow(
     signals: &mut impl SignalWatch,
 ) -> Result<(), Failure> {
     result.source_panel_id = Some(panel.text().to_owned());
+    // A Panel with several terminals or none has no one folder to follow.
     let terminal = match query::primary_terminal(snapshot, panel) {
         Ok(terminal) => terminal,
-        Err(error) if error.kind == FailureKind::NotFound => return Ok(()),
+        Err(error) if matches!(error.kind, FailureKind::NotFound | FailureKind::Ambiguous) => {
+            return Ok(());
+        }
         Err(error) => return Err(error),
     };
     if !follows(snapshot, panel, &place.machine) {
@@ -276,7 +279,7 @@ pub(in crate::cli) fn follows(
     machine: &WorkbenchPlacement,
 ) -> bool {
     machines(snapshot, panel, Parent::MainTerminal)
-        .is_some_and(|machines| &machines.main_terminal == machine)
+        .is_some_and(|machines| machines.main_terminal.as_ref() == Some(machine))
 }
 
 /// Where a new terminal that takes its machine from `parent` of the Panel `panel` runs, beside

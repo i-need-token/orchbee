@@ -21,8 +21,10 @@ use serde_json::{Map, Value, json};
 use super::{Failure, FailureKind, target_details};
 use crate::cli_outcome::{AgentClientViewDoc, PanelSide, TerminalListState};
 mod narrowing;
+mod panel_terminal;
 mod shape;
 pub(super) use narrowing::narrow;
+pub(crate) use panel_terminal::{locate as locate_panel, panel_terminal, sole as sole_terminal};
 pub(super) use shape::complete;
 pub(in crate::cli) mod local_report;
 pub(in crate::cli) mod terminal_agent;
@@ -1175,16 +1177,15 @@ pub(crate) fn terminal_select(
     .cloned()
 }
 
+/// The bound main terminal of the one terminal the Panel `target` names stands for.
 fn primary_terminal(snapshot: &Snapshot, target: &Target) -> Result<TerminalRow, Failure> {
-    let Projection::PanelGet(panel) = project(&QueryCommand::PanelGet(target.clone()), snapshot)?
-    else {
-        return Err(Failure::new(FailureKind::InternalFailure));
-    };
+    let found = panel_terminal(snapshot, target)?;
+    let presentation = &found.terminal.primary_presentation.presentation_id;
     terminal_rows(snapshot)
         .into_iter()
         .find(|row| {
-            row.panel_id == panel.row.panel_id
-                && row.presentation_id == panel.primary_presentation.presentation_id
+            row.panel_id == found.located.panel.panel_id.as_str()
+                && row.presentation_id == presentation.as_str()
         })
         .ok_or_else(|| not_found(Resource::Terminal, target))
 }

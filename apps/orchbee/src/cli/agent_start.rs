@@ -240,6 +240,15 @@ fn run_local(
             );
         }
     }
+    // `--here` types into, and `--child` adds to, the one terminal the reference Panel stands for.
+    if matches!(placed.place, AgentStartPlace::Here | AgentStartPlace::Child)
+        && let Err(error) = reference
+            .target
+            .resolve(&snapshot)
+            .and_then(|target| super::results::panel_terminal(&snapshot, &target).map(drop))
+    {
+        return Report::preflight(request, started, error);
+    }
     if place::elsewhere(&snapshot, &panel, placed.place) {
         return Report::preflight(
             request,

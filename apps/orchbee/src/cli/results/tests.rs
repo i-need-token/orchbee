@@ -6,6 +6,7 @@ use super::*;
 use crate::cli_text::CliText;
 use orchbee_workbench_protocol::parse_snapshot;
 
+mod areas;
 mod topology;
 
 fn hex(n: u8) -> String {

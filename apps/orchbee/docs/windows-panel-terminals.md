@@ -4,8 +4,10 @@
 [--child|--presentation <id>] [--label <label>] [--exec <path|name> --arg <value>...|--profile <selector>]
 [--cwd follow|home|current|workspace|<absolute-path>] [--env NAME=VALUE] [--timeout <ms>]`
 creates a terminal inside an existing Panel without splitting its geometry.
-Omitted member selection binds the unbound primary; `--presentation` selects an exact unbound
-primary or child in that Panel; `--child` appends a fresh child. A bound target is refused,
+Omitted member selection binds the unbound primary and `--child` appends a fresh child, both to the
+one terminal the Panel holds: a Panel with several terminals or none is refused as every Panel
+target for a terminal is. `--presentation` selects an exact unbound primary or child of any
+terminal in that Panel. A bound target is refused,
 and a Presentation in another Panel is never selected. `--label` is child-only and names the new
 child as `panel rename` names a Panel, so both Clients and `terminal list` show it; a Session that
 does not list `child-terminal-label` refuses it as incompatible before anything is created. Without

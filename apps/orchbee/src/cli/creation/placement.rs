@@ -25,11 +25,14 @@ pub(in crate::cli) enum Parent<'a> {
 pub(in crate::cli) struct Machines {
     /// Where a new terminal runs that names no machine.
     pub(in crate::cli) new_terminal: WorkbenchPlacement,
-    pub(in crate::cli) main_terminal: WorkbenchPlacement,
+    /// Where the main terminal of the one terminal the Panel stands for runs; none for a Panel
+    /// that holds several terminals or none.
+    pub(in crate::cli) main_terminal: Option<WorkbenchPlacement>,
 }
 
 /// Where a new terminal that takes its machine from `parent` of the Panel `panel` runs, beside
-/// where that Panel's main terminal runs; none for a Panel or Presentation `snapshot` lacks.
+/// where that Panel's main terminal runs; none for a Panel or Presentation `snapshot` lacks, and
+/// for a main terminal a Panel without exactly one terminal does not have.
 pub(in crate::cli) fn machines(
     snapshot: &Snapshot,
     panel: &WorkbenchPanelId,
@@ -44,13 +47,14 @@ pub(in crate::cli) fn machines(
     let PanelNode::Panel(found) = panel_node(&tab.root, panel)? else {
         return None;
     };
-    let terminal = found.sole_terminal()?;
-    let main_terminal = terminal.primary_presentation.placement(&workspace);
+    let main_terminal = found
+        .sole_terminal()
+        .map(|terminal| terminal.primary_presentation.placement(&workspace));
     let new_terminal = match parent {
         Parent::Workspace => workspace,
         Parent::Tab => tab.placement(&workspace),
-        Parent::MainTerminal => main_terminal.clone(),
-        Parent::Presentation(presentation) => terminal
+        Parent::MainTerminal => main_terminal.clone()?,
+        Parent::Presentation(presentation) => found
             .presentations()
             .find(|candidate| &candidate.presentation_id == presentation)?
             .placement(&workspace),

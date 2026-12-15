@@ -86,7 +86,9 @@ the existing cohort; they do not migrate saved data.
 
 ## Exact current Presentation for process information
 
-Windows `panel process-info` resolves an explicit Panel to its primary terminal. With caller
+Windows `panel process-info` resolves an explicit Panel to the primary terminal of the one
+terminal it holds, refusing a Panel with several terminals or none as every Panel target for a
+terminal does. With caller
 metadata it retains the exact validated terminal, including a child Presentation. With a Client
 it passively reads `Presentation { panelId }` before querying the Host: the Workbench Client owns
 the selected Presentation, binding, attachment generation and pane incarnation. Missing local

@@ -423,6 +423,9 @@ impl Failure {
     }
 }
 
+/// The `not-found` reason of a Panel named for a terminal that holds none.
+pub(crate) const PANEL_WITHOUT_TERMINAL: &str = "panel-without-terminal";
+
 pub(crate) fn target_details(
     resource: crate::invocation::Resource,
     target: &str,

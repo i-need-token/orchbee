@@ -132,8 +132,11 @@ Key modifiers use `ctrl+`, `alt+`,
 
 Terminal input/output commands may declare a Terminal-or-Panel target: `terminal run`,
 `terminal read`, `terminal send` and `terminal wait-output` accept Panel IDs, `@panel:` and
-`--panel`. A Panel resolves only to its primary terminal. Child terminals require their own
-terminal identity. A bare ID that selects different resources across both kinds is ambiguous;
+`--panel`. A Panel resolves only to the primary terminal of the one terminal it holds: a Panel
+that holds several terminals is ambiguous and lists each one's `@terminal:` handle, and one that
+holds none is not-found with its own reason, so the CLI never picks a terminal. Every command that
+names a Panel for a terminal applies the same rule. Child terminals require their own terminal
+identity. A bare ID that selects different resources across both kinds is ambiguous;
 `@terminal:` or `@panel:` disambiguates. Other commands retain their declared target kind.
 
 ## Help, version, and completion

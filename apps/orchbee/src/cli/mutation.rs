@@ -1156,11 +1156,12 @@ mod workflow {
                 })
             }
             MutationCommand::PanelRename { target, label } => {
-                let (context, tab, panel_id) = resolve_panel(snapshot, target)?;
+                // A Panel's name is the name of the one terminal it stands for.
+                let found = results::panel_terminal(snapshot, target)?;
                 Ok(WorkbenchAction::PanelRename {
-                    terminal_context_id: context.terminal_context_id.clone(),
-                    tab_id: tab.tab_id.clone(),
-                    panel_id,
+                    terminal_context_id: found.located.context.terminal_context_id.clone(),
+                    tab_id: found.located.tab.tab_id.clone(),
+                    panel_id: found.located.panel.panel_id.clone(),
                     label: label.clone(),
                 })
             }
@@ -1503,11 +1504,12 @@ mod workflow {
                 })
             }
             MachineLevel::Panel => {
-                let (context, tab, panel_id) = resolve_panel(snapshot, target)?;
+                // The one terminal the Panel stands for starts again, as the Server reads it.
+                let found = results::panel_terminal(snapshot, target)?;
                 Ok(WorkbenchAction::PanelSetMachine {
-                    terminal_context_id: context.terminal_context_id.clone(),
-                    tab_id: tab.tab_id.clone(),
-                    panel_id,
+                    terminal_context_id: found.located.context.terminal_context_id.clone(),
+                    tab_id: found.located.tab.tab_id.clone(),
+                    panel_id: found.located.panel.panel_id.clone(),
                     presentation_id: None,
                     machine,
                     geometry: geometry()?,
