@@ -286,7 +286,8 @@ Panel that the Session keeps, and the overlay draws no frame of its own:
 - Each Panel that shows a file gets the view of its tab, drawn through a portal by the overlay's
   chunk, which keeps the documents of every tab a Panel shows held as the active tab's.
 - The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
-  showed a file in this window, else in a new floating Area.
+  showed a file in this window, else in a new floating Area. A floating window it opens in shows as
+  a window, out of picture in picture, and its Panel is where the next file opens.
 
 ## Unsaved work
 

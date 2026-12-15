@@ -309,6 +309,7 @@ export function useWorkbenchFileBarHost({
 		reportActionOutcome: view.reportActionOutcome,
 		rootReference: view.shortcutScopeReference,
 		runtime: projectWorkspaceRuntime,
+		showFloatingArea: view.floatingAreas.modes.show,
 		scopedShortcutBindings: fileBarShortcutBindings,
 		sessions,
 		shortcutLabelForAction,

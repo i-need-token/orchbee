@@ -1,0 +1,260 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { Button, ProductIcon } from '@orchbee/ui/components';
+import * as React from 'react';
+
+import {
+	readWorkbenchFloatingAreas,
+	writeWorkbenchFloatingAreas,
+	type WorkbenchFloatingAreaPlace,
+	type WorkbenchLayoutStorage,
+} from '../../../workbench-layout-storage';
+import type { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchTerminalContext } from '../../model/WorkbenchProjectWorkspaceRuntime';
+import { FloatingAreaPip } from './components/floating-area-pip/FloatingAreaPip';
+import {
+	defaultFloatingAreaPlace,
+	movedFloatingAreaPlace,
+	resizedFloatingAreaPlace,
+	type FloatingAreaEdges,
+} from './utils/floating-area-places';
+import styles from './WorkbenchFloatingAreas.module.css';
+
+interface WorkbenchFloatingAreasProps {
+	/** The shown Workspace's floating Areas of Tabs, oldest first. */
+	readonly areas: readonly WorkbenchTerminalContext[];
+	/** How each window shows in this window. */
+	readonly modes: WorkbenchFloatingAreaModes;
+	/** Closes a window with all its Tabs. */
+	readonly onClose: (terminalContextId: string) => void;
+	/** The Panels of an Area's active Tab. */
+	readonly renderBody: (context: WorkbenchTerminalContext) => React.ReactNode;
+	/** An Area's own Tab row, which is its title bar. */
+	readonly renderTabRow: (context: WorkbenchTerminalContext) => React.ReactNode;
+	readonly storage: WorkbenchLayoutStorage | undefined;
+}
+
+/** A pointer that moves or resizes a window, with where the window stood when it pressed. */
+interface FloatingAreaDrag {
+	readonly area: { readonly height: number; readonly width: number };
+	/** The edges a resize moves; null for a move. */
+	readonly edges: FloatingAreaEdges | null;
+	readonly id: string;
+	readonly place: WorkbenchFloatingAreaPlace;
+	readonly to: WorkbenchFloatingAreaPlace;
+	readonly x: number;
+	readonly y: number;
+}
+
+/** The handles on a window's four sides and four corners, each with the edges it moves. */
+const RESIZE_HANDLES: readonly (readonly [string, FloatingAreaEdges])[] = [
+	['n', { top: true }],
+	['s', { bottom: true }],
+	['e', { right: true }],
+	['w', { left: true }],
+	['ne', { right: true, top: true }],
+	['nw', { left: true, top: true }],
+	['se', { bottom: true, right: true }],
+	['sw', { bottom: true, left: true }],
+];
+
+/** Presses on these belong to the Tab row or the window's buttons, never to a move of the window. */
+const NOT_A_HANDLE = '[role="tab"], button, input, [data-tab-id], [data-group-id]';
+
+/** Whether a press lands on the title bar itself, which moves the window, rather than on a control. */
+function onTitleBar(target: EventTarget): boolean {
+	return target instanceof Element && target.closest(NOT_A_HANDLE) === null;
+}
+
+/**
+ * The shown Workspace's floating Areas of Tabs, as windows over the terminal area. Each window's
+ * title bar is its own Tab row with picture in picture, expand and close; a press raises it, a drag
+ * of its title bar's empty space moves it, its sides and corners resize it and a double click there
+ * expands or restores it. Places and stacking are this device's; how each window shows lasts while
+ * this window runs, so a window another window created, or that a later run finds, starts as picture
+ * in picture: a card in the corner that names what the window shows and restores it on a click.
+ */
+export function WorkbenchFloatingAreas({
+	areas,
+	modes,
+	onClose,
+	renderBody,
+	renderTabRow,
+	storage,
+}: WorkbenchFloatingAreasProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const shownModes = React.useSyncExternalStore(
+		modes.subscribe,
+		modes.getSnapshot,
+		modes.getSnapshot,
+	);
+	const [places, setPlaces] = React.useState(() => readWorkbenchFloatingAreas(storage));
+	const [drag, setDrag] = React.useState<FloatingAreaDrag | null>(null);
+	const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
+	const keep = useMemoizedFn((next: readonly WorkbenchFloatingAreaPlace[]) => {
+		setPlaces(next);
+		writeWorkbenchFloatingAreas(storage, next);
+	});
+	const placeOf = (id: string, index: number): WorkbenchFloatingAreaPlace =>
+		places.find((place) => place.id === id) ?? defaultFloatingAreaPlace(id, index);
+	/** Puts a window above the others, as a press on it does. */
+	const raise = useMemoizedFn((id: string, index: number) => {
+		if (places.at(-1)?.id === id) return;
+		keep([...places.filter((each) => each.id !== id), placeOf(id, index)]);
+	});
+	const startDrag = useMemoizedFn(
+		(event: React.PointerEvent, id: string, index: number, edges: FloatingAreaEdges | null) => {
+			if (event.button !== 0 || container === null) return;
+			event.preventDefault();
+			event.currentTarget.setPointerCapture(event.pointerId);
+			const place = placeOf(id, index);
+			setDrag({
+				area: { height: container.clientHeight, width: container.clientWidth },
+				edges,
+				id,
+				place,
+				to: place,
+				x: event.clientX,
+				y: event.clientY,
+			});
+		},
+	);
+	const moveDrag = useMemoizedFn((event: React.PointerEvent) => {
+		if (drag === null) return;
+		const deltaX = event.clientX - drag.x;
+		const deltaY = event.clientY - drag.y;
+		const to =
+			drag.edges === null
+				? movedFloatingAreaPlace(drag.place, deltaX, deltaY, drag.area)
+				: resizedFloatingAreaPlace(drag.place, drag.edges, deltaX, deltaY, drag.area);
+		setDrag({ ...drag, to });
+	});
+	const endDrag = useMemoizedFn(() => {
+		if (drag === null) return;
+		setDrag(null);
+		keep([...places.filter((each) => each.id !== drag.id), drag.to]);
+	});
+	// Escape puts a window that is moving or resizing back where it stood.
+	React.useEffect(() => {
+		if (drag === null) return undefined;
+		const cancel = (event: KeyboardEvent): void => {
+			if (event.key !== 'Escape') return;
+			event.preventDefault();
+			event.stopPropagation();
+			setDrag(null);
+		};
+		window.addEventListener('keydown', cancel, true);
+		return () => window.removeEventListener('keydown', cancel, true);
+	}, [drag]);
+	// Windows this device placed stack in the order they were last raised; one it never placed, just
+	// opened, stands above them.
+	const stacking = (id: string, index: number): number => {
+		const at = places.findIndex((place) => place.id === id);
+		return at < 0 ? places.length + 1 + index : at + 1;
+	};
+	const windows: React.ReactNode[] = [];
+	const cards: React.ReactNode[] = [];
+	for (const [index, context] of areas.entries()) {
+		const id = context.terminalContextId;
+		const mode = shownModes.get(id) ?? 'pip';
+		if (mode === 'pip') {
+			cards.push(
+				<FloatingAreaPip
+					context={context}
+					key={id}
+					onClose={() => onClose(id)}
+					onRestore={() => modes.set(id, 'window')}
+				/>,
+			);
+			continue;
+		}
+		const place = drag?.id === id ? drag.to : placeOf(id, index);
+		const expanded = mode === 'expanded';
+		const frame: React.CSSProperties = expanded
+			? { inset: 0 }
+			: {
+					height: `${place.height * 100}%`,
+					left: `${place.left * 100}%`,
+					top: `${place.top * 100}%`,
+					width: `${place.width * 100}%`,
+				};
+		windows.push(
+			<section
+				aria-label={intl.formatMessage(workbenchMessages.floatingWindowLabel)}
+				className={styles['window']}
+				data-dragging={drag?.id === id || undefined}
+				data-mode={mode}
+				data-terminal-context-id={id}
+				key={id}
+				onPointerDownCapture={() => raise(id, index)}
+				style={{ ...frame, zIndex: stacking(id, index) }}
+			>
+				<header
+					className={styles['titleBar']}
+					onDoubleClick={(event) => {
+						if (onTitleBar(event.target)) modes.set(id, expanded ? 'window' : 'expanded');
+					}}
+					onLostPointerCapture={endDrag}
+					onPointerDown={(event) => {
+						if (!expanded && onTitleBar(event.target)) startDrag(event, id, index, null);
+					}}
+					onPointerMove={moveDrag}
+					onPointerUp={endDrag}
+				>
+					<div className={styles['tabRow']}>{renderTabRow(context)}</div>
+					<div className={styles['buttons']}>
+						<Button
+							aria-label={intl.formatMessage(workbenchMessages.floatingWindowPip)}
+							onClick={() => modes.set(id, 'pip')}
+							size='icon-sm'
+							variant='ghost'
+						>
+							<ProductIcon name='picture-in-picture' />
+						</Button>
+						<Button
+							aria-label={intl.formatMessage(
+								expanded
+									? workbenchMessages.floatingWindowRestore
+									: workbenchMessages.floatingWindowExpand,
+							)}
+							onClick={() => modes.set(id, expanded ? 'window' : 'expanded')}
+							size='icon-sm'
+							variant='ghost'
+						>
+							<ProductIcon name={expanded ? 'screen-normal' : 'screen-full'} />
+						</Button>
+						<Button
+							aria-label={intl.formatMessage(workbenchMessages.floatingWindowClose)}
+							onClick={() => onClose(id)}
+							size='icon-sm'
+							variant='ghost'
+						>
+							<ProductIcon name='close' />
+						</Button>
+					</div>
+				</header>
+				<div className={styles['body']}>{renderBody(context)}</div>
+				{expanded
+					? null
+					: RESIZE_HANDLES.map(([side, edges]) => (
+							<div
+								aria-hidden
+								className={styles['resize']}
+								data-side={side}
+								key={side}
+								onLostPointerCapture={endDrag}
+								onPointerDown={(event) => startDrag(event, id, index, edges)}
+								onPointerMove={moveDrag}
+								onPointerUp={endDrag}
+							/>
+						))}
+			</section>,
+		);
+	}
+	return (
+		<div className={styles['root']} data-slot='workbench-floating-areas' ref={setContainer}>
+			{windows}
+			{cards.length === 0 ? null : <div className={styles['pipColumn']}>{cards}</div>}
+		</div>
+	);
+}

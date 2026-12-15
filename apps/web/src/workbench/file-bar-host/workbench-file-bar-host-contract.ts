@@ -94,6 +94,7 @@ export interface WorkbenchFileBarHostOptions {
 		| 'activeWorkspaceMachineDeleted'
 		| 'closeSurfacesOverContent'
 		| 'coverTerminal'
+		| 'floatingAreas'
 		| 'keyboardScopeRegistry'
 		| 'mobileLayout'
 		| 'openTerminalTab'

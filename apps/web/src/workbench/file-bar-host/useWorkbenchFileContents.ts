@@ -15,7 +15,7 @@ import {
 	type FileOverlayRegistry,
 	type FileTabContentSync,
 } from '../../file-overlay';
-import type { WorkbenchWorkspace } from '../../project-workspace';
+import { findWorkbenchWorkspace, type WorkbenchWorkspace } from '../../project-workspace';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import {
 	collectPanelLeaves,
@@ -41,6 +41,8 @@ interface UseWorkbenchFileContentsOptions {
 	readonly openFileContent: WorkbenchAuthority['openFileContent'];
 	readonly registry: FileOverlayRegistry;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
+	/** Shows a floating window of the active Workspace that a file opened into. */
+	readonly showFloatingArea: (terminalContextId: string) => void;
 	/** The active Workspace; null outside a Workspace. */
 	readonly workspaceId: string | null;
 	/** The window's Workspaces. */
@@ -196,6 +198,7 @@ export function useWorkbenchFileContents({
 	openFileContent,
 	registry,
 	runtime,
+	showFloatingArea,
 	workspaceId,
 	workspaces,
 }: UseWorkbenchFileContentsOptions): WorkbenchFileContents {
@@ -256,10 +259,20 @@ export function useWorkbenchFileContents({
 			stopViews();
 		};
 	}, [areas, runtime, sync, workspaceId, workspaces]);
-	/** Shows a content in its Panel where this window shows that Panel's Area; whether it did. */
+	/**
+	 * Shows a content in its Panel where this window shows that Panel's Area, a floating window as a
+	 * window; whether it did. The Panel is then where the next file opens.
+	 */
 	const reveal = useMemoizedFn(
 		(contentId: string, place: PanelPlace, workspace: WorkbenchWorkspace): boolean => {
-			if (workspace.id !== workspaceId || place.terminalContextId !== workspace.terminalContextId) {
+			// An open settles once its publication applied, before this window renders it.
+			const current = findWorkbenchWorkspace(runtime.getSnapshot(), workspace.id) ?? workspace;
+			const floating =
+				current.floatingTerminalContextIds?.includes(place.terminalContextId) === true;
+			if (
+				current.id !== workspaceId ||
+				(!floating && place.terminalContextId !== current.terminalContextId)
+			) {
 				return false;
 			}
 			const context = runtime.getTerminalContext(place.terminalContextId);
@@ -273,7 +286,10 @@ export function useWorkbenchFileContents({
 				tabId: place.tabId,
 				type: 'content-shown',
 			});
-			return transition.outcome !== 'rejected';
+			if (transition.outcome === 'rejected') return false;
+			if (floating) showFloatingArea(place.terminalContextId);
+			lastFilePanels.current.set(current.id, place);
+			return true;
 		},
 	);
 	const open = useMemoizedFn(async (id: string, event: FileOpened): Promise<boolean> => {

@@ -321,6 +321,8 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.closeChildTerminalTargetConfirmed &&
 						// Only the authority's answer names the Tab this asks about.
 						actionId !== WORKBENCH_ACTION_IDS.closeTabConfirmed &&
+						// Only a floating window's close names the Tabs this closes.
+						actionId !== WORKBENCH_ACTION_IDS.closeTabSet &&
 						// Only an authority that serves the Area commands closes one content of a Panel.
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTarget &&
 						actionId !== WORKBENCH_ACTION_IDS.closeContentTargetConfirmed &&

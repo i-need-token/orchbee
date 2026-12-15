@@ -80,6 +80,7 @@ export type ProductIconName =
 	| 'open-preview'
 	| 'output'
 	| 'panels'
+	| 'picture-in-picture'
 	| 'pin'
 	| 'pin-outline'
 	| 'pin-unsaved'
@@ -211,6 +212,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'open-preview' && styles['openPreview'],
 				name === 'output' && styles['output'],
 				name === 'panels' && styles['panels'],
+				name === 'picture-in-picture' && styles['pictureInPicture'],
 				name === 'pin' && styles['pin'],
 				name === 'pin-outline' && styles['pinOutline'],
 				name === 'pin-unsaved' && styles['pinUnsaved'],

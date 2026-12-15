@@ -3,6 +3,11 @@ export {
 	writeWorkbenchChildTerminalDrawerStart,
 } from './workbench-child-terminal-drawer-storage';
 export {
+	readWorkbenchFloatingAreas,
+	writeWorkbenchFloatingAreas,
+} from './workbench-floating-area-storage';
+export type { WorkbenchFloatingAreaPlace } from './workbench-floating-area-storage';
+export {
 	DEFAULT_LEFT_PANEL_WIDTH,
 	MAXIMUM_LEFT_PANEL_WIDTH,
 	MINIMUM_LEFT_PANEL_WIDTH,

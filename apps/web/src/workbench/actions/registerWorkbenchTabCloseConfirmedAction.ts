@@ -46,7 +46,7 @@ function closureFor({ tabIds, terminalContextId }: ShownTabs) {
 /**
  * Close these Tabs after asking. A Close of one Tab or of a set asks the authority first, as the
  * TUI does, and raises this question only when the authority answers that something may still run
- * in one of them.
+ * in one of them; this is that question, and the first Action closes a floating window's Tabs.
  */
 export function registerWorkbenchTabCloseConfirmedAction({
 	authority,
@@ -56,13 +56,17 @@ export function registerWorkbenchTabCloseConfirmedAction({
 	projectWorkspaceRuntime,
 	scope,
 	typedRuntime,
-}: RegisterWorkbenchTabCloseConfirmedActionOptions): ActionDisposable {
+}: RegisterWorkbenchTabCloseConfirmedActionOptions): readonly ActionDisposable[] {
 	/** The Tabs in the order the strip shows them, while it still shows every one. */
 	const shownTabs = (input: WorkbenchTabSetTargetInput): ShownTabs | null => {
-		const active = projectWorkspaceRuntime.getActiveTerminalContext();
-		if (input === undefined || active?.terminalContextId !== input.terminalContextId) return null;
+		// A floating Area's Tabs close here too, as its window's own Tab row shows them.
+		const shown =
+			input === undefined
+				? null
+				: projectWorkspaceRuntime.getTerminalContext(input.terminalContextId);
+		if (input === undefined || shown === null) return null;
 		const requested = new Set(input.tabIds);
-		const tabs = active.tabModel.getSnapshot().tabs.filter((tab) => requested.has(tab.id));
+		const tabs = shown.tabModel.getSnapshot().tabs.filter((tab) => requested.has(tab.id));
 		return tabs.length === requested.size
 			? {
 					tabIds: tabs.map((tab) => tab.id),
@@ -71,58 +75,96 @@ export function registerWorkbenchTabCloseConfirmedAction({
 				}
 			: null;
 	};
-	return typedRuntime.register(
-		scope,
-		defineAction({
-			category: { id: 'tabs', title: workbenchTabMessages.actionCategoryTabs },
-			confirmation: (input) => {
-				const tabs = shownTabs(input);
-				if (tabs === null) return null;
-				const named = tabs.titles.slice(0, NAMED_TABS);
-				return {
-					cancelLabel: workbenchMessages.panelCancel,
-					confirmLabel: workbenchMessages.panelClose,
-					defaultAnswer: 'confirm',
-					description: {
-						...workbenchMessages.tabCloseDescription,
-						values: {
-							more: tabs.titles.length - named.length,
-							names: named.join(', '),
-							warning: formatCloseWarning(
-								projectWorkspaceRuntime.getActiveTerminalTabsCloseImpact(
-									tabs.tabIds,
-									authority.terminalStopped,
-								),
-							),
-						},
+	const category = { id: 'tabs', title: workbenchTabMessages.actionCategoryTabs };
+	const execution = {
+		concurrency: 'serialize',
+		concurrencyKey: (input: WorkbenchTabSetTargetInput) =>
+			`${input?.terminalContextId ?? ''}:${input?.tabIds.join(',') ?? ''}`,
+		mode: 'foreground',
+	} as const;
+	return [
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) =>
+					shownTabs(input) === null ? { kind: 'hidden' } : { kind: 'enabled' },
+				// Tabs that run nothing close without asking, and only the authority can tell.
+				handler: {
+					execute: async (context, input) => {
+						const tabs = shownTabs(input);
+						if (tabs === null) return { code: 'scope-changed', kind: 'blocked' };
+						const result = await closeReturningToTerminal(
+							authority,
+							context,
+							{ ...closureFor(tabs), type: 'tabs-close-if-idle' },
+							{ focusAfterTabClose, handover: beginTerminalHandover() },
+						);
+						if (result.kind !== 'blocked' || result.code !== 'confirmation-required') {
+							return result;
+						}
+						typedRuntime.execute(WORKBENCH_ACTION_IDS.closeTabConfirmed, input, {
+							scope,
+							source: context.source,
+						});
+						return { kind: 'unchanged' };
 					},
-					risk: 'destructive',
-					title: { ...workbenchMessages.tabCloseTitle, values: { count: tabs.tabIds.length } },
-					watch: (withdraw) => authority.watchClose(closureFor(tabs), withdraw),
-				};
-			},
-			execution: {
-				concurrency: 'serialize',
-				concurrencyKey: (input) =>
-					`${input?.terminalContextId ?? ''}:${input?.tabIds.join(',') ?? ''}`,
-				mode: 'foreground',
-			},
-			// It names the Tabs the authority asked about, so without them nothing offers it.
-			getAvailability: (_context, input) =>
-				shownTabs(input) === null ? { kind: 'hidden' } : { kind: 'enabled' },
-			handler: {
-				execute: async (context, input) => {
-					const tabs = shownTabs(input);
-					if (tabs === null) return { code: 'scope-changed', kind: 'blocked' };
-					return closeReturningToTerminal(authority, context, closureFor(tabs), {
-						focusAfterTabClose,
-						handover: beginTerminalHandover(),
-					});
 				},
-			},
-			id: WORKBENCH_ACTION_IDS.closeTabConfirmed,
-			input: workbenchTabSetTargetInput,
-			title: workbenchTabMessages.close,
-		}),
-	);
+				id: WORKBENCH_ACTION_IDS.closeTabSet,
+				input: workbenchTabSetTargetInput,
+				title: workbenchTabMessages.close,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				confirmation: (input) => {
+					const tabs = shownTabs(input);
+					if (tabs === null) return null;
+					const named = tabs.titles.slice(0, NAMED_TABS);
+					return {
+						cancelLabel: workbenchMessages.panelCancel,
+						confirmLabel: workbenchMessages.panelClose,
+						defaultAnswer: 'confirm',
+						description: {
+							...workbenchMessages.tabCloseDescription,
+							values: {
+								more: tabs.titles.length - named.length,
+								names: named.join(', '),
+								warning: formatCloseWarning(
+									projectWorkspaceRuntime.getTerminalTabsCloseImpact(
+										tabs.terminalContextId,
+										tabs.tabIds,
+										authority.terminalStopped,
+									),
+								),
+							},
+						},
+						risk: 'destructive',
+						title: { ...workbenchMessages.tabCloseTitle, values: { count: tabs.tabIds.length } },
+						watch: (withdraw) => authority.watchClose(closureFor(tabs), withdraw),
+					};
+				},
+				execution,
+				// It names the Tabs the authority asked about, so without them nothing offers it.
+				getAvailability: (_context, input) =>
+					shownTabs(input) === null ? { kind: 'hidden' } : { kind: 'enabled' },
+				handler: {
+					execute: async (context, input) => {
+						const tabs = shownTabs(input);
+						if (tabs === null) return { code: 'scope-changed', kind: 'blocked' };
+						return closeReturningToTerminal(authority, context, closureFor(tabs), {
+							focusAfterTabClose,
+							handover: beginTerminalHandover(),
+						});
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.closeTabConfirmed,
+				input: workbenchTabSetTargetInput,
+				title: workbenchTabMessages.close,
+			}),
+		),
+	];
 }
