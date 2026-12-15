@@ -273,13 +273,22 @@ is 4 ms.
 ## Files in Panels
 
 Where the authority serves the Area commands (`serverServesAreaCommands`), a file is a content of a
-Panel that the Session keeps, and the overlay draws no frame of its own:
+Panel that the Session keeps, and the overlay keeps only the views no content can name:
 
 - A content's `editor` text is `{"v":1,"input":…}` with the tab's restorable input and its keys in
   order (`model/file-content-editor.ts`), at most 8 KiB, so one view on one machine always writes one
   text and the Session opens it once. The editor a file shows in, where it scrolled and which Panel
-  shows it stay this window's. A view a later run cannot show again (a new file, Git's output, a
-  commit's message, a save conflict) or whose text is longer does not open in a Panel yet and says so.
+  shows it stay this window's.
+- A view a later run cannot show again (a new file's text, Git's output, a commit's message, a diff
+  with a side only this run holds, such as a save conflict, Compare with Saved, the replace preview
+  or Compare Changes) or whose text is longer stays this window's own and opens in the overlay as
+  before Panels: its row lists only such views, it covers the docked layout, shrinks to
+  picture-in-picture, leaves on Esc, asks the save question as it closes, and closing a commit's
+  message answers Git. Each tab a content shows carries `panel`, stays after the row's tabs and out
+  of the row (`projectFileOverlayRow`), and only a close that names it takes it; the row's tab acts
+  while the keys are in the frame, a Panel's while they are in its view. Once a new file is saved,
+  the saved file becomes a content where files open, keeping the tab and its editor, or shows the
+  content of that file already open.
 - Each Workspace's overlay tabs follow its file contents (`tabs-synced`); a content this Client cannot
   read shows its title. The active tab follows the file the focused Panel shows, and only its view
   takes the keys the Workbench asks for and publishes its editor to the overlay's commands.

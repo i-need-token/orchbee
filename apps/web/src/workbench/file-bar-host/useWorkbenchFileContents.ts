@@ -191,6 +191,10 @@ export function useWorkbenchFileContents({
 			const active = fileContentTab(shown, workspaceMachine);
 			const store = registry.peek(workspace.id);
 			if (active === null || store === null) continue;
+			// The overlay's own row acts while the keys are in its frame.
+			if ((document.activeElement?.closest('[data-slot="file-overlay-frame"]') ?? null) !== null) {
+				continue;
+			}
 			if (store.state.getState().tabs.activeId !== active.id) {
 				store.dispatch({ id: active.id, type: 'tab-activated' });
 			}

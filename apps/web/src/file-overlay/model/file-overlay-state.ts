@@ -1,8 +1,10 @@
 import {
 	EMPTY_FILE_TABS,
+	fileTabId,
 	restoreFileTabs,
 	snapshotFileTabs,
 	transitionFileTabs,
+	type FileTab,
 	type FileTabs,
 	type FileTabsEffect,
 	type FileTabsEvent,
@@ -72,8 +74,9 @@ export function transitionFileOverlay(
 		}
 		default: {
 			const { effects, tabs } = transitionFileTabs(state.tabs, event);
+			// The tabs Panels show are no part of the overlay's own row, which alone opens it.
 			let mode = state.mode;
-			if (tabs.tabs.length === 0) mode = closeFileOverlayMode(mode);
+			if (!tabs.tabs.some(isRowTab)) mode = closeFileOverlayMode(mode);
 			else if (shows(event, state.tabs, tabs)) mode = openFileOverlayMode(mode);
 			else if (mode.kind === 'closed') mode = shrunk(openFileOverlayMode(mode));
 			if (tabs === state.tabs && mode === state.mode) return { effects, state };
@@ -92,19 +95,29 @@ function shrunk(mode: FileOverlayMode): FileOverlayMode {
  * an open tab, a reopen that brought a tab back, or a close that waits on the save question.
  */
 function shows(event: FileTabsEvent, before: FileTabs, after: FileTabs): boolean {
+	const inRow = (id: string): boolean => after.tabs.some((tab) => tab.id === id && isRowTab(tab));
 	switch (event.type) {
 		case 'file-opened':
-			return true;
+			return inRow(fileTabId(event.input, event.machine));
 		case 'tab-activated':
 		case 'tab-selected':
-			return after.tabs.some((tab) => tab.id === event.id);
+			return inRow(event.id);
 		case 'reopen-requested':
-			return after.tabs.length > before.tabs.length;
+			return after.tabs.filter(isRowTab).length > before.tabs.filter(isRowTab).length;
 		case 'close-requested':
-			return before.pendingClose === null && after.pendingClose !== null;
+			return (
+				before.pendingClose === null &&
+				after.pendingClose !== null &&
+				after.pendingClose.ids.some(inRow)
+			);
 		default:
 			return false;
 	}
+}
+
+/** A tab of the overlay's own row, which no Panel's content shows. */
+function isRowTab(tab: FileTab): boolean {
+	return tab.panel !== true;
 }
 
 /**

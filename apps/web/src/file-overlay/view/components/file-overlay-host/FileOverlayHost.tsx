@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	useLayoutEffect,
+	useMemo,
 	useState,
 	type CSSProperties,
 	type PointerEvent,
@@ -14,6 +15,7 @@ import {
 	type FileOverlayPipPosition,
 	type FileOverlayPipSize,
 } from '../../../model';
+import { projectFileOverlayRow } from '../../../workspace-stores';
 import type { FileOverlayHostProps, FileOverlayRegionElements } from '../../file-overlay-contract';
 import { FileOverlayCloseDialog } from './components/file-overlay-close-dialog/FileOverlayCloseDialog';
 import { FileOverlayEdge } from './components/file-overlay-edge/FileOverlayEdge';
@@ -21,10 +23,12 @@ import { FileOverlayFrame } from './components/file-overlay-frame/FileOverlayFra
 import { FileOverlayPanelViews } from './components/file-overlay-panel-views/FileOverlayPanelViews';
 import {
 	createFileOverlayTextEditorSlot,
+	FileOverlayHostRow,
 	FileOverlayHostStoreProvider,
 	useFileOverlayHostDispatch,
 	useFileOverlayHostFocusRequest,
 	useFileOverlayHostStore,
+	useFileOverlayRowShownTab,
 } from './contexts/file-overlay-host-store';
 import { useFileOverlayDrop } from './hooks/useFileOverlayDrop';
 import { useFileOverlayFocusRequest } from './hooks/useFileOverlayFocusRequest';
@@ -68,6 +72,22 @@ export function FileOverlayHost({
 	workspaceId,
 }: FileOverlayHostProps): ReactNode {
 	const [textEditor] = useState(createFileOverlayTextEditorSlot);
+	const rowStore = useMemo(() => projectFileOverlayRow(store), [store]);
+	const rowTabId = useFileOverlayRowShownTab(rowStore);
+	const layer = (
+		<FileOverlayLayer
+			fileBarPosition={fileBarPosition}
+			frameDrop={frameDrop}
+			movePip={movePip}
+			pipPosition={pipPosition}
+			pipSize={pipSize}
+			regions={regions}
+			resizePip={resizePip}
+			scrimDrop={scrimDrop}
+			sidebarDocked={sidebarDocked}
+			underFileBar={underFileBar}
+		/>
+	);
 	const requests = useFileOverlayFocusRequest(
 		ref,
 		textEditor.searchSeed,
@@ -97,20 +117,13 @@ export function FileOverlayHost({
 			workspaceId={workspaceId}
 		>
 			{panelViews === undefined ? (
-				<FileOverlayLayer
-					fileBarPosition={fileBarPosition}
-					frameDrop={frameDrop}
-					movePip={movePip}
-					pipPosition={pipPosition}
-					pipSize={pipSize}
-					regions={regions}
-					resizePip={resizePip}
-					scrimDrop={scrimDrop}
-					sidebarDocked={sidebarDocked}
-					underFileBar={underFileBar}
-				/>
+				layer
 			) : (
-				<FileOverlayPanelViews views={panelViews} />
+				<>
+					{/* The views this window alone holds still show in the overlay, as before Panels. */}
+					<FileOverlayHostRow store={rowStore}>{layer}</FileOverlayHostRow>
+					<FileOverlayPanelViews rowTabId={rowTabId} views={panelViews} />
+				</>
 			)}
 			<FileOverlayCloseDialog />
 		</FileOverlayHostStoreProvider>

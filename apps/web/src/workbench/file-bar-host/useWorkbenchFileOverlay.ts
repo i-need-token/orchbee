@@ -14,6 +14,7 @@ import * as React from 'react';
 import type { CodeEditorSearchSeed } from '../../code-editor';
 import {
 	dispatchFileOverlayEvent,
+	encodeFileContentEditor,
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
 	fileTabFile,
@@ -53,6 +54,7 @@ import {
 	type FileTabSearchEditorInput,
 	type FileTabSearchFileInput,
 	type FileTabSelection,
+	projectFileOverlayRow,
 } from '../../file-overlay';
 import type { FileBarPosition } from '../../file-bar';
 import type {
@@ -360,6 +362,13 @@ const noActiveTab = (): null => null;
 const noActiveInput = (): null => null;
 const neverShown = (): boolean => false;
 
+/** Whether an event opens a view a Panel's content can name, which then opens as one. */
+function opensInPanel(
+	event: FileOverlayEvent,
+): event is Extract<FileOverlayEvent, { readonly type: 'file-opened' }> {
+	return event.type === 'file-opened' && encodeFileContentEditor(event.input) !== null;
+}
+
 /** The overlay's Actions that name one tab. */
 type FileOverlayTabActionId =
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTab
@@ -503,11 +512,10 @@ export function useWorkbenchFileOverlay({
 		isShown,
 		isShown,
 	);
-	// Where files show in Panels, the overlay never opens over the terminal area.
+	// Where files show in Panels, the overlay opens over the terminal area for its own row alone.
 	const isOpen = React.useMemo(
-		() =>
-			store === null || areas ? neverShown : () => store.state.getState().mode.kind === 'open',
-		[areas, store],
+		() => (store === null ? neverShown : () => store.state.getState().mode.kind === 'open'),
+		[store],
 	);
 	const open = React.useSyncExternalStore(
 		store?.state.subscribe ?? subscribeToNothing,
@@ -547,7 +555,8 @@ export function useWorkbenchFileOverlay({
 		};
 	});
 	// Where files show in Panels, a file the File Bar opens becomes a content of its Workspace, whose
-	// view takes the keys once it shows.
+	// view takes the keys once it shows. A view a content cannot name, such as a new file's text, Git's
+	// output or a commit's message, stays this window's own and opens in the overlay as before.
 	const openInPanel = useMemoizedFn(
 		(id: string, event: Extract<FileOverlayEvent, { readonly type: 'file-opened' }>) => {
 			void fileContents.open(id, event).then((shownHere) => {
@@ -556,7 +565,7 @@ export function useWorkbenchFileOverlay({
 		},
 	);
 	const dispatch = useMemoizedFn((event: FileOverlayEvent) => {
-		if (areas && event.type === 'file-opened' && workspaceId !== null) {
+		if (areas && opensInPanel(event) && workspaceId !== null) {
 			openInPanel(workspaceId, event);
 			return;
 		}
@@ -569,7 +578,7 @@ export function useWorkbenchFileOverlay({
 		const tabsStore = registry.store(id);
 		return {
 			dispatch: (event) => {
-				if (areas && event.type === 'file-opened') {
+				if (areas && opensInPanel(event)) {
 					openInPanel(id, event);
 					return;
 				}
@@ -844,9 +853,9 @@ export function useWorkbenchFileOverlay({
 	// The shown overlay takes its place in the region cycle after the File Bar: open, its active tab
 	// takes the keys; shrunk, picture-in-picture does.
 	React.useEffect(() => {
-		if (!shown || areas) return undefined;
+		if (!shown) return undefined;
 		return supplyFocusRegion('file-overlay', () => focusOverlay(true));
-	}, [areas, focusOverlay, shown, supplyFocusRegion]);
+	}, [focusOverlay, shown, supplyFocusRegion]);
 	// The open overlay covers the terminal, which then takes no keys by itself, as when focus leaves
 	// for nowhere, and the keyboard given back comes to the overlay rather than going behind it.
 	React.useEffect(() => {
@@ -876,7 +885,8 @@ export function useWorkbenchFileOverlay({
 				elsewhere,
 				fileOpened,
 				focusOverlay,
-				getState: () => store.state.getState(),
+				// Beside Panels, the overlay's commands act on its own row.
+				getState: () => (areas ? projectFileOverlayRow(store) : store).state.getState(),
 				localFileHost,
 				machineOfTerminal: (terminal) => tabMachine(workspaceId, terminal),
 				openings: store.openings,
@@ -891,7 +901,7 @@ export function useWorkbenchFileOverlay({
 			}),
 			...registerWorkbenchFileTabMoveActions({
 				dispatch,
-				getState: () => store.state.getState(),
+				getState: () => (areas ? projectFileOverlayRow(store) : store).state.getState(),
 				scope: actionScope,
 				typedRuntime,
 				workspaceId,
@@ -911,6 +921,7 @@ export function useWorkbenchFileOverlay({
 		};
 	}, [
 		actionScope,
+		areas,
 		dispatch,
 		elsewhere,
 		fileOpened,
