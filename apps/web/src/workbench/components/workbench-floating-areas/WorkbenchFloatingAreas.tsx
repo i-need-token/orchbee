@@ -223,14 +223,6 @@ export function WorkbenchFloatingAreas({
 		}
 		const place = drag?.id === id ? drag.to : placeOf(id, index);
 		const expanded = mode === 'expanded';
-		const frame: React.CSSProperties = expanded
-			? { inset: 0 }
-			: {
-					height: `${place.height * 100}%`,
-					left: `${place.left * 100}%`,
-					top: `${place.top * 100}%`,
-					width: `${place.width * 100}%`,
-				};
 		windows.push(
 			<section
 				aria-label={intl.formatMessage(workbenchMessages.floatingWindowLabel)}
@@ -240,7 +232,14 @@ export function WorkbenchFloatingAreas({
 				data-terminal-context-id={id}
 				key={id}
 				onPointerDownCapture={() => raise(id, index)}
-				style={{ ...frame, zIndex: stacking(id, index) }}
+				// Expanded, the window covers the terminal area whatever its place.
+				style={{
+					'--ob-comp-workbench-floating-window-block-size': `${place.height * 100}%`,
+					'--ob-comp-workbench-floating-window-block-start': `${place.top * 100}%`,
+					'--ob-comp-workbench-floating-window-inline-size': `${place.width * 100}%`,
+					'--ob-comp-workbench-floating-window-inline-start': `${place.left * 100}%`,
+					'--ob-comp-workbench-floating-window-layer': String(stacking(id, index)),
+				}}
 			>
 				<ContextMenu>
 					<ContextMenuTrigger

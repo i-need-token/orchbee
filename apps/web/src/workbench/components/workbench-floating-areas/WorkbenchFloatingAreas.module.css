@@ -1,7 +1,7 @@
 /* The windows lie over the terminal area without taking presses where none stands. */
 .root {
 	position: absolute;
-	z-index: 1;
+	z-index: var(--ob-ref-layer-raised);
 	overflow: hidden;
 	inset: 0;
 	pointer-events: none;
@@ -9,7 +9,12 @@
 
 .window {
 	position: absolute;
+	top: var(--ob-comp-workbench-floating-window-block-start);
+	left: var(--ob-comp-workbench-floating-window-inline-start);
+	z-index: var(--ob-comp-workbench-floating-window-layer);
 	display: flex;
+	width: var(--ob-comp-workbench-floating-window-inline-size);
+	height: var(--ob-comp-workbench-floating-window-block-size);
 	min-width: 0;
 	min-height: 0;
 	flex-direction: column;
@@ -21,6 +26,9 @@
 }
 
 .window[data-mode='expanded'] {
+	inset: 0;
+	width: auto;
+	height: auto;
 	border-radius: 0;
 }
 
@@ -68,7 +76,7 @@
 /* The handles straddle the window's edges, the corners above the sides. */
 .resize {
 	position: absolute;
-	z-index: 1;
+	z-index: var(--ob-ref-layer-raised);
 	touch-action: none;
 }
 
@@ -87,7 +95,7 @@
 }
 
 .resize:is([data-side='ne'], [data-side='nw'], [data-side='se'], [data-side='sw']) {
-	z-index: 2;
+	z-index: var(--ob-ref-layer-dropdown);
 	width: var(--ob-ref-space-3);
 	height: var(--ob-ref-space-3);
 }
@@ -121,7 +129,7 @@
 	position: absolute;
 	right: var(--ob-ref-space-3);
 	bottom: var(--ob-ref-space-3);
-	z-index: 1000;
+	z-index: var(--ob-ref-layer-sticky);
 	display: flex;
 	flex-direction: column-reverse;
 	gap: var(--ob-ref-space-2);

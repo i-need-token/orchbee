@@ -11,6 +11,7 @@ import {
 	ProductIcon,
 } from '@orchbee/ui/components';
 import * as React from 'react';
+import { useMemoizedFn } from '@orchbee/foundation/react';
 
 import type {
 	WorkbenchActionMenuCommand,
@@ -45,7 +46,19 @@ export function WorkbenchActionDropdownMenuContent({
 	side = 'bottom',
 	sideOffset,
 }: WorkbenchActionDropdownMenuContentProps): React.ReactNode {
-	const popup = React.useRef<HTMLDivElement>(null);
+	// The popup's own first focus runs in the frame after it mounts, so the first row takes the
+	// keyboard in the frame after that, which highlights it, unless a row already has it.
+	const attachPopup = useMemoizedFn((popup: HTMLDivElement | null) => {
+		const view = popup?.ownerDocument.defaultView;
+		if (!highlightFirst || popup === null || view === null || view === undefined) return;
+		view.requestAnimationFrame(() => {
+			view.requestAnimationFrame(() => {
+				const focused = popup.ownerDocument.activeElement;
+				if (!popup.isConnected || (focused !== popup && popup.contains(focused))) return;
+				popup.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus();
+			});
+		});
+	});
 	const commandItem = (command: WorkbenchActionMenuCommand) => (
 		<DropdownMenuItem
 			key={command.id}
@@ -87,17 +100,9 @@ export function WorkbenchActionDropdownMenuContent({
 			alignOffset={alignOffset}
 			className={styles['menu']}
 			finalFocus={finalFocus}
-			ref={popup}
+			ref={attachPopup}
 			side={side}
 			sideOffset={sideOffset}
-			{...(highlightFirst
-				? {
-						// A focused row is the highlighted one.
-						initialFocus: () =>
-							popup.current?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])') ??
-							true,
-					}
-				: {})}
 		>
 			{entries.map((entry) => {
 				switch (entry.kind) {
