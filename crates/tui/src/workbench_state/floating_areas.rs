@@ -49,10 +49,32 @@ pub(crate) enum FloatingMode {
     Picture,
 }
 
+/// Where the person put a floating window's box, in cells from the layout's top-left cell.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct FloatingFrame {
+    pub(crate) x: u16,
+    pub(crate) y: u16,
+    pub(crate) width: u16,
+    pub(crate) height: u16,
+}
+
 #[derive(Clone, Debug)]
 struct FloatingWindow {
     terminal_context_id: WorkbenchTerminalContextId,
     mode: FloatingMode,
+    /// Where the person put its box; `None` leaves it in its default place.
+    frame: Option<FloatingFrame>,
+    /// Its place among the default places, which the windows of a Workspace take in turn.
+    slot: u16,
+}
+
+/// A floating window of the current Workspace that this window shows as a box or expanded.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct FloatingBox {
+    pub(crate) terminal_context_id: WorkbenchTerminalContextId,
+    pub(crate) mode: FloatingMode,
+    pub(crate) frame: Option<FloatingFrame>,
+    pub(crate) slot: u16,
 }
 
 /// One Workspace's floating windows as this window shows them.
@@ -63,9 +85,21 @@ struct WorkspaceWindows {
     focused: WorkbenchTerminalContextId,
     /// Its floating windows, the bottom of the stack first.
     windows: Vec<FloatingWindow>,
+    /// The default place the next window to join takes.
+    next_slot: u16,
 }
 
 impl WorkspaceWindows {
+    fn join(&mut self, terminal_context_id: &WorkbenchTerminalContextId, mode: FloatingMode) {
+        self.windows.push(FloatingWindow {
+            terminal_context_id: terminal_context_id.clone(),
+            mode,
+            frame: None,
+            slot: self.next_slot,
+        });
+        self.next_slot = self.next_slot.wrapping_add(1);
+    }
+
     fn window_mut(
         &mut self,
         terminal_context_id: &WorkbenchTerminalContextId,
@@ -114,14 +148,14 @@ impl FloatingWindows {
                 .retain(|window| floating.contains(&&window.terminal_context_id));
             for terminal_context_id in floating.iter().copied() {
                 if entry.window_mut(terminal_context_id).is_none() {
-                    entry.windows.push(FloatingWindow {
-                        terminal_context_id: terminal_context_id.clone(),
-                        mode: if floated == Some(terminal_context_id) {
+                    entry.join(
+                        terminal_context_id,
+                        if floated == Some(terminal_context_id) {
                             FloatingMode::Window
                         } else {
                             FloatingMode::Picture
                         },
-                    });
+                    );
                 }
             }
             if !floating.contains(&&entry.focused) {
@@ -148,19 +182,20 @@ impl FloatingWindows {
             .iter()
             .position(|entry| &entry.workspace_id == workspace_id)
             .unwrap_or_else(|| {
-                self.workspaces.push(WorkspaceWindows {
+                let mut entry = WorkspaceWindows {
                     workspace_id: workspace_id.clone(),
                     focused: workspace.terminal_context_id.clone(),
-                    windows: workspace
-                        .layout
-                        .iter()
-                        .flat_map(WorkspaceLayout::floating_terminal_contexts)
-                        .map(|terminal_context_id| FloatingWindow {
-                            terminal_context_id: terminal_context_id.clone(),
-                            mode: FloatingMode::Picture,
-                        })
-                        .collect(),
-                });
+                    windows: Vec::new(),
+                    next_slot: 0,
+                };
+                for terminal_context_id in workspace
+                    .layout
+                    .iter()
+                    .flat_map(WorkspaceLayout::floating_terminal_contexts)
+                {
+                    entry.join(terminal_context_id, FloatingMode::Picture);
+                }
+                self.workspaces.push(entry);
                 self.workspaces.len() - 1
             });
         let entry = &mut self.workspaces[index];
@@ -168,17 +203,17 @@ impl FloatingWindows {
             return;
         }
         terminal_context_id.clone_into(&mut entry.focused);
+        // An expanded window keeps its size only while it holds the focus.
+        for window in &mut entry.windows {
+            if window.mode == FloatingMode::Expanded {
+                window.mode = FloatingMode::Window;
+            }
+        }
         if let Some(window) = entry.window_mut(terminal_context_id) {
             if window.mode == FloatingMode::Picture {
                 window.mode = FloatingMode::Window;
             }
             entry.raise(terminal_context_id);
-        } else {
-            for window in &mut entry.windows {
-                if window.mode == FloatingMode::Expanded {
-                    window.mode = FloatingMode::Window;
-                }
-            }
         }
     }
 
@@ -195,6 +230,14 @@ impl FloatingWindows {
             .window_mut(terminal_context_id)
     }
 
+    /// The windows of the Workspace `workspace_id`, the bottom of the stack first.
+    fn windows(&self, workspace_id: &WorkbenchWorkspaceId) -> &[FloatingWindow] {
+        self.workspaces
+            .iter()
+            .find(|entry| &entry.workspace_id == workspace_id)
+            .map_or(&[], |entry| &entry.windows)
+    }
+
     /// The Area of Tabs this window focused last in the Workspace `workspace_id`.
     fn focused(&self, workspace_id: &WorkbenchWorkspaceId) -> Option<&WorkbenchTerminalContextId> {
         self.workspaces
@@ -205,15 +248,66 @@ impl FloatingWindows {
 }
 
 impl WorkbenchClientState {
-    /// The current Workspace's floating Areas this window does not show, oldest first.
+    /// The current Workspace's floating Areas this window shows as picture-in-picture, oldest
+    /// first: each it does not show, unless it shows as a box.
     pub(crate) fn pictures_in_picture(&self) -> Vec<AreaSummary> {
+        let boxes = self.floating_boxes();
         self.cache
             .area_locations()
             .into_iter()
             .skip(1)
             .filter(|location| location != self.cache.location())
+            .filter(|location| {
+                location.terminal_context_id().is_none_or(|area| {
+                    !boxes.iter().any(|shown| &shown.terminal_context_id == area)
+                })
+            })
             .filter_map(|location| self.area_summary(&location))
             .collect()
+    }
+
+    /// The current Workspace's floating windows this window shows as a box, or expanded, the
+    /// bottom of the stack first. Among them is the floating Area this window shows, as a box
+    /// while it shows it so.
+    pub(crate) fn floating_boxes(&self) -> Vec<FloatingBox> {
+        let ClientContextLocation::Workspace { workspace_id, .. } = self.cache.location() else {
+            return Vec::new();
+        };
+        self.floating_windows
+            .windows(workspace_id)
+            .iter()
+            .filter(|window| window.mode != FloatingMode::Picture)
+            .filter(|window| {
+                self.cache
+                    .location_of(&window.terminal_context_id)
+                    .is_some()
+            })
+            .map(|window| FloatingBox {
+                terminal_context_id: window.terminal_context_id.clone(),
+                mode: window.mode,
+                frame: window.frame,
+                slot: window.slot,
+            })
+            .collect()
+    }
+
+    /// The box of the floating Area this window shows, while it shows that Area as a box.
+    pub(crate) fn shown_box(&self) -> Option<FloatingBox> {
+        let shown = self.cache.terminal_context_id()?;
+        self.cache.shows_floating_area().then_some(())?;
+        self.floating_boxes()
+            .into_iter()
+            .find(|window| &window.terminal_context_id == shown)
+            .filter(|window| window.mode == FloatingMode::Window)
+    }
+
+    /// The name and contents of the current Workspace's Area of Tabs `terminal_context_id`, as
+    /// its strip shows them.
+    pub(crate) fn area_named(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<AreaSummary> {
+        self.area_summary(&self.cache.location_of(terminal_context_id)?)
     }
 
     /// Where `Ctrl+b F` goes from the Area of Tabs this window shows: the current Workspace's next

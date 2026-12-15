@@ -244,6 +244,8 @@ pub struct GlyphSet {
     /// one. The ASCII forms appear only inside that bracketed toggle, never in a marker track.
     pub(crate) sidebar_hide: &'static str,
     pub(crate) sidebar_show: &'static str,
+    /// A floating window's expand control, inside its brackets.
+    pub(crate) floating_resize: &'static str,
     /// The controls beside a narrow strip's current item that show the item before and after it.
     pub(crate) previous: &'static str,
     pub(crate) next: &'static str,
@@ -282,6 +284,7 @@ impl GlyphSet {
         tree_guide_current: "┃",
         sidebar_hide: "«",
         sidebar_show: "»",
+        floating_resize: "□",
         previous: "‹",
         next: "›",
         half_blocks: Some(("▀", "▄")),
@@ -316,6 +319,7 @@ impl GlyphSet {
         tree_guide_current: "#",
         sidebar_hide: "<",
         sidebar_show: ">",
+        floating_resize: "^",
         previous: "<",
         next: ">",
         half_blocks: None,

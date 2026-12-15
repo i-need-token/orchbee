@@ -104,7 +104,7 @@ impl WorkbenchClientUi {
         if state.zoom_active() {
             return Err(Reason::StaleView);
         }
-        let areas = project_shell_areas(viewport, sidebar);
+        let areas = self.view().located(project_shell_areas(viewport, sidebar));
         if !areas.tier.shows_panel_frame() {
             return Err(Reason::ProjectionUnavailable);
         }

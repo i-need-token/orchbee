@@ -42,6 +42,12 @@ pub(crate) trait PaneArrangement {
     /// child terminals, which then takes the drawer instead of the whole pane; `None` while it
     /// shows its main terminal.
     fn child_drawer(&self, panel: &WorkbenchPanelId) -> Option<crate::child_drawer::DrawerStart>;
+
+    /// The shell areas the active Tab's strip and Panels take: `areas`, unless the Client shows
+    /// them in a floating window's box over the layout.
+    fn located(&self, areas: ShellAreas) -> ShellAreas {
+        areas
+    }
 }
 
 /// One Tab's Panels as a Workbench Client arranges them.
@@ -107,6 +113,7 @@ pub(crate) fn arranged_pane_area(
     areas: &ShellAreas,
     arrangement: &impl PaneArrangement,
 ) -> Option<Rect> {
+    let areas = &arrangement.located(*areas);
     if areas.tier == ViewportTier::TooSmall {
         return None;
     }
@@ -202,6 +209,7 @@ fn arranged_panes(
     areas: &ShellAreas,
     arrangement: &impl PaneArrangement,
 ) -> Vec<(WorkbenchPanelId, usize, Rect)> {
+    let areas = &arrangement.located(*areas);
     if areas.tier == ViewportTier::TooSmall {
         return Vec::new();
     }

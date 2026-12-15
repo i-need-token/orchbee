@@ -206,6 +206,7 @@ fn project_create_entry_uses_the_existing_exact_machine_and_session_menu_admissi
         rect: Rect::new(20, 1, 3, 1),
         target: HitTarget::CreateMenu(Some(project.clone())),
         interaction: None,
+        stratum: 0,
     });
     for stale in [false, true] {
         let mut pointer = PointerState::default();

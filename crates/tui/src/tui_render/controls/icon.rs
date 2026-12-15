@@ -27,6 +27,8 @@ pub(crate) enum IconActionGlyph {
     Add,
     /// Shrinks a floating window to picture-in-picture.
     Minimize,
+    /// Expands a floating window over the layout, or returns it to its box.
+    Resize,
     /// The sidebar toggle while the sidebar is visible.
     HideSidebar,
     /// The sidebar toggle while the sidebar is hidden.
@@ -34,8 +36,8 @@ pub(crate) enum IconActionGlyph {
 }
 
 impl IconActionGlyph {
-    /// The one cell between the brackets; only the sidebar toggle takes a non-ASCII glyph, so it
-    /// follows the host's glyph set.
+    /// The one cell between the brackets; only the sidebar toggle and a floating window's expand
+    /// take a non-ASCII glyph, so they follow the host's glyph set.
     fn glyph(self, glyphs: GlyphSet) -> &'static str {
         match self {
             Self::Close => "x",
@@ -46,6 +48,7 @@ impl IconActionGlyph {
             Self::Help => "?",
             Self::Add => "+",
             Self::Minimize => "_",
+            Self::Resize => glyphs.floating_resize,
             Self::HideSidebar => glyphs.sidebar_hide,
             Self::ShowSidebar => glyphs.sidebar_show,
         }

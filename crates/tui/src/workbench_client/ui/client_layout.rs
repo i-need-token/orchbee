@@ -133,9 +133,15 @@ impl WorkbenchClientUi {
         let active_panel = focused.as_ref().and_then(|id| tab.panel_index(id));
         let zoomed = state.layout_zoomed(tab);
         let tree = state.display_panel_tree(tab);
+        let areas = tui_layout::project_shell_areas(viewport, sidebar);
+        // The floating Area this window shows in a box lays its Panels out in the box.
+        let areas = if &location == state.cache().location() {
+            self.view().located(areas)
+        } else {
+            areas
+        };
         let (area, panels, splits) = project_geometry(
-            viewport,
-            sidebar,
+            &areas,
             tab,
             tree,
             active_panel,
@@ -169,8 +175,7 @@ impl WorkbenchClientUi {
 }
 
 fn project_geometry(
-    viewport: Rect,
-    sidebar: SidebarSurface,
+    areas: &tui_layout::ShellAreas,
     tab: &ClientTab,
     tree: &crate::workbench_projection::ClientPanelTree,
     active_panel: Option<usize>,
@@ -181,7 +186,6 @@ fn project_geometry(
         &orchbee_workbench_protocol::WorkbenchPanelSlotId,
     ) -> ClientSplitRatio,
 ) -> Result<(Rect, Vec<ClientPanelArea>, Vec<ClientSplitArea>), Reason> {
-    let areas = tui_layout::project_shell_areas(viewport, sidebar);
     if areas.tier == ViewportTier::TooSmall {
         return Err(Reason::Busy);
     }

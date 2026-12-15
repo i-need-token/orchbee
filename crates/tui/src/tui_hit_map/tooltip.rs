@@ -24,8 +24,12 @@ pub(crate) enum Key {
     },
     /// A pane title's painted text. It records no target of its own, so a press there still
     /// reaches the divider or dead frame beneath; only base-layer regions without a tooltip of
-    /// their own let it through.
-    PaneTitle { rect: Rect, pane: PaneRef },
+    /// their own let it through, and only where no surface painted later covers it.
+    PaneTitle {
+        rect: Rect,
+        pane: PaneRef,
+        stratum: u32,
+    },
 }
 
 impl Key {
@@ -46,8 +50,12 @@ impl Key {
         }
     }
 
-    pub(crate) const fn pane_title(rect: Rect, pane: PaneRef) -> Self {
-        Self::PaneTitle { rect, pane }
+    pub(crate) const fn pane_title(rect: Rect, pane: PaneRef, stratum: u32) -> Self {
+        Self::PaneTitle {
+            rect,
+            pane,
+            stratum,
+        }
     }
 
     pub(crate) const fn rect(&self) -> Rect {
@@ -84,8 +92,9 @@ impl Key {
             }
     }
 
-    pub(crate) fn spans(&self, column: u16, row: u16) -> bool {
-        matches!(self, Self::PaneTitle { rect, .. } if super::contains(*rect, column, row))
+    pub(crate) fn spans(&self, column: u16, row: u16, floor: u32) -> bool {
+        matches!(self, Self::PaneTitle { rect, stratum, .. }
+            if *stratum >= floor && super::contains(*rect, column, row))
     }
 }
 
@@ -145,7 +154,7 @@ impl FrameHitMap {
         base.then(|| {
             self.tooltips
                 .iter()
-                .find(|key| key.spans(column, row))
+                .find(|key| key.spans(column, row, self.floor(column, row)))
                 .cloned()
         })
         .flatten()

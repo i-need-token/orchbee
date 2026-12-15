@@ -43,6 +43,8 @@ pub struct DrawReceipt {
     hidden_caret: Option<ratatui::layout::Position>,
     /// The terminals whose last lines the frame's pictures-in-picture showed.
     pictures: Vec<crate::read_only_view::ReadOnlyTarget>,
+    /// What the Area this window shows drew, while another Area of its Workspace may show.
+    area_snapshot: Option<crate::area_snapshot::AreaSnapshot>,
 }
 
 impl DrawReceipt {
@@ -102,6 +104,13 @@ impl DrawReceipt {
         self.pictures = pictures;
         self
     }
+    pub(crate) fn with_area_snapshot(
+        mut self,
+        snapshot: Option<crate::area_snapshot::AreaSnapshot>,
+    ) -> Self {
+        self.area_snapshot = snapshot;
+        self
+    }
     /// Where the host's hidden cursor rests after the frame, for the host's input method.
     pub(crate) fn hidden_caret(&self) -> Option<ratatui::layout::Position> {
         self.hidden_caret
@@ -146,6 +155,7 @@ impl DrawReceipt {
             copy_crop: None,
             hidden_caret: None,
             pictures: Vec::new(),
+            area_snapshot: None,
         }
     }
     pub(crate) const fn with_rename(
@@ -945,6 +955,9 @@ impl WorkbenchClientUi {
             self.pictures.want(&receipt.pictures);
         } else {
             self.pictures.close();
+        }
+        if let Some(snapshot) = receipt.area_snapshot {
+            self.area_snapshots.remember(snapshot);
         }
         if let Some(crop) = receipt.copy_crop {
             self.copy_mode.record_crop(crop);

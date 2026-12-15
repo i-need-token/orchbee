@@ -5,10 +5,13 @@
 //! any of it. `apps/orchbee/docs/workbench-client-runtime.md` owns the rules.
 
 use super::{WorkbenchClientUi, WorkbenchClientView};
+use crate::area_snapshot::AreaSnapshot;
 use crate::client_view::ClientActionDisposition;
 use crate::read_only_view::ReadOnlyTarget;
 use crate::tui_hit_map::FloatingAreaControl;
-use crate::workbench_state::{AreaRequest, AreaSummary, FloatingMode, WorkbenchClientState};
+use crate::workbench_state::{
+    AreaRequest, AreaSummary, FloatingBox, FloatingMode, WorkbenchClientState,
+};
 use orchbee_workbench_protocol::WorkbenchTerminalContextId;
 
 impl WorkbenchClientView<'_> {
@@ -47,6 +50,59 @@ impl WorkbenchClientView<'_> {
     pub(crate) fn picture_last_line(&self, target: &ReadOnlyTarget) -> Option<String> {
         self.pictures?.last_line(target)
     }
+
+    /// The current Workspace's floating windows this window shows as a box or expanded, the
+    /// bottom of the stack first.
+    pub(crate) fn floating_boxes(&self) -> Vec<FloatingBox> {
+        self.state
+            .as_ref()
+            .map_or_else(Vec::new, |state| state.floating_boxes())
+    }
+
+    /// How the floating Area this window shows shows: `None` while it shows the layout.
+    pub(crate) fn shown_floating_mode(&self) -> Option<FloatingMode> {
+        let state = self.state.as_ref()?;
+        let shown = state.shown_area_id()?;
+        state
+            .floating_boxes()
+            .into_iter()
+            .find(|window| &window.terminal_context_id == shown)
+            .map(|window| window.mode)
+    }
+
+    /// The Area of Tabs this window shows.
+    pub(crate) fn shown_area_id(&self) -> Option<&WorkbenchTerminalContextId> {
+        self.state.as_ref()?.shown_area_id()
+    }
+
+    /// The current Workspace's first Area of Tabs, which the layout shows.
+    pub(crate) fn docked_area_id(&self) -> Option<&WorkbenchTerminalContextId> {
+        self.state.as_ref()?.docked_terminal_context_id()
+    }
+
+    /// Whether the current Workspace has another Area of Tabs than the one this window shows,
+    /// which what that Area draws may stand in for while it shows the other.
+    pub(crate) fn shows_one_of_areas(&self) -> bool {
+        self.state
+            .as_ref()
+            .is_some_and(|state| state.area_count() > 1)
+    }
+
+    /// The name and contents of the current Workspace's Area of Tabs `terminal_context_id`.
+    pub(crate) fn area_named(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<AreaSummary> {
+        self.state.as_ref()?.area_named(terminal_context_id)
+    }
+
+    /// What the Area of Tabs `terminal_context_id` drew the last time this window showed it.
+    pub(crate) fn area_snapshot(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<&AreaSnapshot> {
+        self.area_snapshots?.get(terminal_context_id)
+    }
 }
 
 impl WorkbenchClientUi {
@@ -74,6 +130,7 @@ impl WorkbenchClientUi {
     ) -> ClientActionDisposition {
         match control {
             FloatingAreaControl::Shrink => self.shrink_floating_area(),
+            FloatingAreaControl::Resize => self.resize_floating_area(),
             FloatingAreaControl::Close => self.close_floating_area(),
             FloatingAreaControl::Restore(terminal_context_id) => {
                 self.restore_floating_area(terminal_context_id)
@@ -98,6 +155,22 @@ impl WorkbenchClientUi {
             && let Some(state) = self.state.as_mut()
         {
             state.set_floating_mode(&terminal_context_id, FloatingMode::Picture);
+        }
+        ClientActionDisposition::KeepNavigator
+    }
+
+    /// Expands the floating Area this window shows in a box over the whole layout, or returns it
+    /// to its box.
+    pub(super) fn resize_floating_area(&mut self) -> ClientActionDisposition {
+        let mode = match self.view().shown_floating_mode() {
+            Some(FloatingMode::Window) => FloatingMode::Expanded,
+            Some(FloatingMode::Expanded) => FloatingMode::Window,
+            Some(FloatingMode::Picture) | None => return ClientActionDisposition::KeepNavigator,
+        };
+        if let Some(state) = self.state.as_mut()
+            && let Some(shown) = state.cache().terminal_context_id().cloned()
+        {
+            state.set_floating_mode(&shown, mode);
         }
         ClientActionDisposition::KeepNavigator
     }

@@ -13,6 +13,7 @@ pub mod agent_board;
 pub mod agent_notifications;
 pub mod agent_provider;
 pub mod agent_unread;
+pub mod area_snapshot;
 pub mod browser_host;
 pub mod child_drawer;
 pub mod client_actions;

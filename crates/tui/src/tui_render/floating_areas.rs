@@ -30,49 +30,67 @@ const PICTURE_WIDTH: u16 = 32;
 /// The narrowest strip that still leads with the floating window's name.
 const LABEL_MINIMUM_STRIP: u16 = 40;
 
-/// Paints the strip controls of the floating window this window shows, holding `shown` contents,
-/// at the end of `strip` and its name at the start, and returns what remains for its Tabs. A strip
-/// too narrow for the controls keeps them out; the global menu still reaches both.
+/// The floating window this window shows, as its strip ends: the contents its close names, and
+/// whether its `[□]` expands it or returns it to its box.
+pub(super) struct StripFloat {
+    pub(super) contents: usize,
+    /// `Some(true)` while it shows in a box, `Some(false)` while it shows expanded, and `None`
+    /// where it cannot show in a box.
+    pub(super) expand: Option<bool>,
+    /// Whether the strip leads with the floating window's name, as it does in place of the
+    /// layout; a box needs none.
+    pub(super) labelled: bool,
+}
+
+/// Paints the strip controls of the floating window this window shows at the end of `strip`, and
+/// its name at the start while `shown` says so, and returns what remains for its Tabs. A strip too
+/// narrow for the controls keeps them out; the global menu still reaches them.
 pub(super) fn strip_controls(
     frame: &mut Frame<'_>,
     strip: Rect,
-    shown: Option<usize>,
+    shown: Option<StripFloat>,
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> Rect {
-    let Some(contents) = shown.filter(|_| strip.height > 0 && strip.width >= 16) else {
+    let Some(shown) = shown.filter(|_| strip.height > 0 && strip.width >= 16) else {
         return strip;
     };
-    let buffer = frame.buffer_mut();
-    let controls = Rect::new(strip.right().saturating_sub(7), strip.y, 7, 1);
-    buffer.set_style(controls, theme.style(Role::SurfaceStrip));
-    for (offset, glyph, control, label) in [
-        (
-            1,
-            controls::IconActionGlyph::Minimize,
-            FloatingAreaControl::Shrink,
-            locale.floating_shrink().to_owned(),
-        ),
-        (
-            4,
-            controls::IconActionGlyph::Close,
-            FloatingAreaControl::Close,
-            locale.floating_close(contents),
-        ),
-    ] {
+    let mut controls = vec![(
+        controls::IconActionGlyph::Minimize,
+        FloatingAreaControl::Shrink,
+        locale.floating_shrink().to_owned(),
+    )];
+    if let Some(expand) = shown.expand {
+        controls.push((
+            controls::IconActionGlyph::Resize,
+            FloatingAreaControl::Resize,
+            locale.floating_resize(expand).to_owned(),
+        ));
+    }
+    controls.push((
+        controls::IconActionGlyph::Close,
+        FloatingAreaControl::Close,
+        locale.floating_close(shown.contents),
+    ));
+    let width = 1 + 3 * u16::try_from(controls.len()).unwrap_or(0);
+    let area = Rect::new(strip.right().saturating_sub(width), strip.y, width, 1);
+    frame
+        .buffer_mut()
+        .set_style(area, theme.style(Role::SurfaceStrip));
+    for (offset, (glyph, control, label)) in (1..).step_by(3).zip(controls) {
         icon_control(
             frame,
             hits,
-            Rect::new(controls.x + offset, controls.y, 3, 1),
+            Rect::new(area.x + offset, area.y, 3, 1),
             InteractionTarget::FloatingArea(control),
             glyph,
             TooltipContent::Action { label, key: None },
             theme,
         );
     }
-    let mut remaining = Rect::new(strip.x, strip.y, strip.width - controls.width, 1);
-    if strip.width >= LABEL_MINIMUM_STRIP {
+    let mut remaining = Rect::new(strip.x, strip.y, strip.width - area.width, 1);
+    if shown.labelled && strip.width >= LABEL_MINIMUM_STRIP {
         let label = locale.floating_label();
         let width = u16::try_from(display_width(label) + 2).unwrap_or(u16::MAX);
         let area = Rect::new(remaining.x, remaining.y, width.min(remaining.width), 1);

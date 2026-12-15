@@ -4,12 +4,14 @@
 
 mod child_drawer;
 mod divider;
+mod floating_box;
 mod pane_geometry;
 mod resize;
 mod sidebar;
 pub use crate::sidebar_width::SidebarWidth;
 pub use child_drawer::{DrawerEdgeDrag, DrawnDrawerEdge};
 pub use divider::{DividerDrag, DividerSource, DrawnDivider};
+pub(crate) use floating_box::{box_areas, floating_box};
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use pane_geometry::arranged_pane_area;
 #[cfg(test)]
