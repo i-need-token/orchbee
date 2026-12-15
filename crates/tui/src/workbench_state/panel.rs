@@ -3,8 +3,9 @@
 //! canonical topology locally, or substitute a new target after submission.
 
 use super::{
-    AttachTarget, AttachmentKey, CarrierFailure, ClientPhase, MembershipCleanup, PaneKey,
-    PreparedMembershipCandidate, WorkbenchClientNotice, WorkbenchClientState,
+    AttachTarget, AttachmentKey, CarrierFailure, ClientPhase, ContentChoice, MembershipCleanup,
+    MovedTarget, PaneKey, PreparedMembershipCandidate, WorkbenchClientNotice, WorkbenchClientState,
+    moved::Moved,
 };
 use crate::client_view::PanelDirection;
 use crate::workbench_projection::{
@@ -168,8 +169,9 @@ pub(crate) struct PanelOperation {
     agent_start: Option<&'static str>,
     launch: Option<Box<LaunchSelection>>,
     child_close: Option<TerminalPresentationId>,
-    /// The terminal a whole Panel showed, which this window shows in the Panel it joins.
-    shown: Option<TerminalPresentationId>,
+    /// What a moved content or Panel shows where it lands in this window: the content, or what
+    /// the Panel showed.
+    shown: Option<ContentChoice>,
     area: Option<Box<AreaRequest>>,
 }
 
@@ -359,26 +361,58 @@ impl PendingPanelCommit {
         let tab = candidate
             .tabs()
             .get(candidate.tab_index(self.operation.target.tab_id())?)?;
-        match self.landing_here(candidate) {
-            // A content moved within its Tab takes the focus to the Panel it now sits in.
-            Some(landing) => tab.panel_index(&landing.panel_id),
-            None => tab.panel_index(self.commit.new_panel_id()?),
-        }
+        tab.panel_index(self.commit.new_panel_id()?)
     }
 
-    /// Where a moved content landed, when that is in the operation's own Tab of `candidate`.
-    fn landing_here(&self, candidate: &ClientContextTabs) -> Option<&ContentLanding> {
-        match &self.commit {
+    /// Where the window that made the move shows what it moved, in the Area of Tabs it names, from
+    /// the commit's revision: the Tab and Panel a content or Panel landed in, or a Panel dragged
+    /// beside another of its Tab in its new place, and what that Panel shows.
+    pub(super) fn moved_target(
+        &self,
+    ) -> Option<(&WorkbenchTerminalContextId, MovedTarget, WorkbenchRevision)> {
+        let (terminal_context_id, tab, panel, revision) = match &self.commit {
             PanelCommit::Area {
+                revision,
                 landing: Some(landing),
                 ..
-            } if candidate.terminal_context_id() == Some(&landing.terminal_context_id)
-                && &landing.tab_id == self.operation.target.tab_id() =>
-            {
-                Some(landing)
-            }
-            _ => None,
-        }
+            } => (
+                &landing.terminal_context_id,
+                &landing.tab_id,
+                &landing.panel_id,
+                *revision,
+            ),
+            PanelCommit::Move(commit) if self.operation.area.is_some() => (
+                &commit.terminal_context_id,
+                &commit.tab_id,
+                &commit.panel_id,
+                commit.revision,
+            ),
+            _ => return None,
+        };
+        Some((
+            terminal_context_id,
+            MovedTarget {
+                tab: tab.clone(),
+                panel: panel.clone(),
+                shown: self.operation.shown.clone(),
+            },
+            revision,
+        ))
+    }
+
+    /// Where the window that made the move shows what it moved, when that is in `candidate`, the
+    /// layout of the operation's own Area read after the commit, and not what `state` shows
+    /// already.
+    fn moved_here(
+        &self,
+        state: &WorkbenchClientState,
+        candidate: &ClientContextTabs,
+    ) -> Option<MovedTarget> {
+        let (terminal_context_id, target, _) = self.moved_target()?;
+        (candidate.terminal_context_id() == Some(terminal_context_id)
+            && candidate.tab_index(&target.tab).is_some()
+            && !state.shows_moved(&target))
+        .then_some(target)
     }
 
     /// The floating Area a floated Panel, or a content moved to a new floating window, landed in,
@@ -413,42 +447,6 @@ impl PendingPanelCommit {
             PanelCommit::Child { member, .. } => {
                 prepared.retarget_selected_member(self.operation.baseline.location(), member)
             }
-            // A terminal content moved within its Tab shows its main terminal where it landed.
-            PanelCommit::Area {
-                landing: Some(landing),
-                ..
-            } => match &self.operation.intent {
-                PanelIntent::ContentMove { content_id, .. }
-                    if &landing.tab_id == self.operation.target.tab_id() =>
-                {
-                    TerminalPresentationId::parse(content_id.as_str()).is_ok_and(|presentation| {
-                        prepared.retarget_selected_member(
-                            self.operation.baseline.location(),
-                            &ClientMemberTarget {
-                                tab: landing.tab_id.clone(),
-                                panel: landing.panel_id.clone(),
-                                presentation,
-                            },
-                        )
-                    })
-                }
-                // A whole Panel that joined another of its Tab shows there what it showed.
-                PanelIntent::Relocate {
-                    destination: WorkbenchPanelRelocateDestination::Panel { .. },
-                } if &landing.tab_id == self.operation.target.tab_id() => {
-                    self.operation.shown.clone().is_some_and(|presentation| {
-                        prepared.retarget_selected_member(
-                            self.operation.baseline.location(),
-                            &ClientMemberTarget {
-                                tab: landing.tab_id.clone(),
-                                panel: landing.panel_id.clone(),
-                                presentation,
-                            },
-                        )
-                    })
-                }
-                _ => false,
-            },
             _ => false,
         }
     }
@@ -1022,9 +1020,32 @@ impl WorkbenchClientState {
         if expected.as_ref() != Some(&operation) {
             return false;
         }
+        if operation.area.is_some() {
+            self.moved = Some(Moved::Sent(operation.request_id.clone()));
+        }
         self.pending_mutation = Some(super::PendingMutation::Panel(operation));
         self.notice = None;
         true
+    }
+
+    /// Notes what a committed move of this window's goes on to show. A floating window it made
+    /// shows here as a window; while the person has not acted since sending it, what it moved
+    /// shows where it landed once the layout this window holds has the commit, unless the commit's
+    /// own layout showed it already.
+    fn note_moved(&mut self, pending: &PendingPanelCommit) {
+        if let Some((terminal_context_id, _)) = pending.floated_area() {
+            self.float_as_window(terminal_context_id);
+        }
+        let follows = self.follows_move(pending.operation.request_id());
+        self.moved = None;
+        if follows && let Some((terminal_context_id, target, revision)) = pending.moved_target() {
+            self.moved = Some(Moved::Landed {
+                origin: pending.operation.baseline.location().clone(),
+                terminal_context_id: terminal_context_id.clone(),
+                target,
+                revision,
+            });
+        }
     }
 
     pub(crate) fn prepare_panel(
@@ -1140,6 +1161,12 @@ impl WorkbenchClientState {
         let mut leaf_repair = pending
             .as_ref()
             .and_then(|pending| pending.focus_index(&candidate));
+        // The window that made a move shows what it moved where it landed in this Area, while the
+        // person has not acted since sending it.
+        let moved = pending
+            .as_ref()
+            .filter(|_| self.follows_move(operation.request_id()))
+            .and_then(|pending| pending.moved_here(self, &candidate));
         if candidate.tab_index(operation.target.tab_id()).is_some() {
             // A superseding candidate may have folded in a peer panel.close that removed the
             // selected leaf while the Tab survives: repair the selection through the paired
@@ -1149,6 +1176,7 @@ impl WorkbenchClientState {
                     .and_then(|active| self.selected_leaf_repair_index(&candidate, active))
             });
             if leaf_repair.is_none()
+                && moved.is_none()
                 && !pending
                     .as_ref()
                     .is_some_and(PendingPanelCommit::creates_child)
@@ -1170,11 +1198,13 @@ impl WorkbenchClientState {
             None,
         ) {
             Ok(mut prepared) => {
-                if !pending
+                let shown = pending
                     .as_ref()
                     .is_some_and(|receipt| receipt.focus_child(&mut prepared))
-                    && let Some(panel_index) = leaf_repair
-                {
+                    || moved.as_ref().is_some_and(|target| {
+                        prepared.retarget_moved(operation.baseline.location(), target)
+                    });
+                if !shown && let Some(panel_index) = leaf_repair {
                     prepared.retarget_selected_panel(panel_index);
                 }
                 PreparedPanelResult::Membership {
@@ -1250,7 +1280,7 @@ impl WorkbenchClientState {
                 return PanelDecision::Retire;
             }
             PreparedPanelResult::Committed { pending, candidate } => {
-                self.note_floated(&pending);
+                self.note_moved(&pending);
                 self.settled_panel = Some(pending.clone());
                 if let Some(candidate) = candidate {
                     if !self.merge_projection(candidate) {
@@ -1270,7 +1300,7 @@ impl WorkbenchClientState {
                 return PanelDecision::Retire;
             }
             PreparedPanelResult::LeftArea { pending } => {
-                self.note_floated(&pending);
+                self.note_moved(&pending);
                 self.settled_panel = Some(pending);
                 self.notice = None;
                 self.owe_publication_read();
@@ -1320,7 +1350,7 @@ impl WorkbenchClientState {
             return Err(CarrierFailure::Protocol);
         };
         self.notice = if let Some(pending) = pending {
-            self.note_floated(&pending);
+            self.note_moved(&pending);
             self.settled_panel = Some(pending);
             None
         } else {

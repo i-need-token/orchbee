@@ -1,8 +1,8 @@
 //! Move to…: the places one content of a Panel of the selected Tab can go, as its key, the global
-//! menu and a content tab's secondary button list them, and the `content.move` a row sends; and
-//! where a drag of a content tab or a Panel's title released, the move of that content or Panel.
-//! Only a Session that serves the Area commands is offered them, so no row or drag reaches an
-//! earlier one.
+//! menu and a content tab's secondary button list them, and the `content.move` a row sends; where
+//! a drag of a content tab or a Panel's title released, the move of that content or Panel; and
+//! showing what a move of this window's put elsewhere once the layout holds it. Only a Session
+//! that serves the Area commands is offered them, so no row or drag reaches an earlier one.
 
 use super::{ActionBuildError, WorkbenchClientUi};
 use crate::action_menu::{MenuAction, MenuTarget};
@@ -279,6 +279,45 @@ impl WorkbenchClientUi {
             }
             Err(_) => ClientActionDisposition::KeepNavigator,
         }
+    }
+
+    /// The person acted since sending a move: this window stays where it is.
+    pub(super) fn forget_moved(&mut self) {
+        if let Some(state) = self.state.as_mut() {
+            state.forget_moved();
+        }
+    }
+
+    /// Shows what a move of this window's put where it landed, once the layout holds it: by a
+    /// Switch in the Area this window shows, else by showing the landing's Area.
+    pub(super) fn follow_moved(&mut self) -> bool {
+        if self.retirement_failure.is_some() {
+            return false;
+        }
+        let Some((location, target)) = self
+            .state
+            .as_mut()
+            .and_then(WorkbenchClientState::take_moved)
+        else {
+            return false;
+        };
+        if self
+            .state
+            .as_ref()
+            .is_none_or(|state| state.cache().location() != &location)
+        {
+            return self
+                .select_location_landing(location, Some(target))
+                .is_some();
+        }
+        let Some((index, choice)) = self
+            .state
+            .as_ref()
+            .and_then(|state| state.moved_switch(&target))
+        else {
+            return false;
+        };
+        self.select_content(index, &target.panel, &choice)
     }
 }
 

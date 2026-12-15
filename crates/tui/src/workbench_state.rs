@@ -43,6 +43,8 @@ pub(crate) use context_selection::ClientContextView;
 pub(crate) use field_window::{FieldWindow, field_window};
 mod create_membership;
 mod membership;
+mod moved;
+pub(crate) use moved::MovedTarget;
 mod navigation_memory;
 mod panel;
 mod panel_close;
@@ -1320,8 +1322,11 @@ pub struct WorkbenchClientState {
     pending_mutation: Option<PendingMutation>,
     panel_recovery: Option<PendingPanelCommit>,
     settled_panel: Option<PendingPanelCommit>,
-    /// The floating Area a Panel or content this window floated stands in, until it shows it.
-    floated: Option<floating_areas::Floated>,
+    /// A move of this window's that it goes on to show, from its admission.
+    moved: Option<moved::Moved>,
+    /// The floating Area a Panel or content this window floated stands in, until it joins this
+    /// window's floating windows, as a window.
+    floated: Option<WorkbenchTerminalContextId>,
     /// How this window shows each Workspace's floating windows, which a switch away keeps.
     floating_windows: floating_areas::FloatingWindows,
     settled_rename: Option<tab_rename::PendingRenameCommit>,
@@ -1482,6 +1487,7 @@ impl WorkbenchClientState {
             pending_mutation: None,
             panel_recovery: None,
             settled_panel: None,
+            moved: None,
             floated: None,
             floating_windows: floating_areas::FloatingWindows::default(),
             settled_rename: None,

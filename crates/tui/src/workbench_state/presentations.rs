@@ -38,6 +38,38 @@ impl ContentChoice {
             |terminal| Self::Terminal(terminal.presentation_id().clone()),
         ))
     }
+
+    /// What `shown` shows: the terminal member, or the file.
+    pub(crate) fn shown(shown: ShownContent<'_>) -> Self {
+        match shown {
+            ShownContent::Terminal { member, .. } => {
+                Self::Terminal(member.presentation_id().clone())
+            }
+            ShownContent::File(_) => Self::File(shown.identity().to_owned()),
+        }
+    }
+
+    /// Whether `panel` holds what it names.
+    pub(crate) fn held_by(&self, panel: &ClientPanel) -> bool {
+        match self {
+            Self::Terminal(presentation) => panel.presentation_index(presentation).is_some(),
+            Self::File(identity) => panel
+                .content_position(identity)
+                .and_then(|position| panel.contents().get(position))
+                .is_some_and(|content| content.file().is_some()),
+        }
+    }
+
+    /// Whether `shown` is what it names.
+    pub(crate) fn is(&self, shown: ShownContent<'_>) -> bool {
+        match (self, shown) {
+            (Self::Terminal(presentation), ShownContent::Terminal { member, .. }) => {
+                member.presentation_id() == presentation
+            }
+            (Self::File(identity), ShownContent::File(_)) => shown.identity() == identity,
+            _ => false,
+        }
+    }
 }
 
 /// One presentation control exactly as it was drawn for a live pane source.
