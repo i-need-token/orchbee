@@ -484,8 +484,8 @@ export function createServerWorkbenchRuntime({
 	});
 
 	// A publication can replace the terminal a Panel shows and this Client can move its focus, so both
-	// are watched; only a different terminal is written. A focused Panel that shows a file leaves
-	// another terminal of its Workspace to reopen at.
+	// are watched, from the view the window starts with on; only a different terminal is written. A
+	// focused Panel that shows no terminal leaves another terminal of its Workspace to reopen at.
 	let persistedPresentationId: TerminalPresentationId | null | undefined;
 	const persistFocusRecovery = (): void => {
 		if (focusRecovery === undefined) return;
@@ -503,6 +503,7 @@ export function createServerWorkbenchRuntime({
 		focusRecovery === undefined
 			? undefined
 			: projectWorkspaceRuntime.subscribeClientView(persistFocusRecovery);
+	persistFocusRecovery();
 
 	const projectionClient = new ServerTerminalProjectionClient(
 		connection,
