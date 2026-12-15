@@ -89,6 +89,140 @@ fn organization_events_have_one_nullable_project_location_in_both_machine_envelo
     }
 }
 
+/// The replies a Server sends a `workbench-areas` reader for each Workspace and Tab root that
+/// `document`, a snapshot or delta of the Areas corpus, holds, each in `carrier`'s one event.
+fn areas_replies(
+    carrier: &serde_json::Value,
+    document: &serde_json::Value,
+) -> Vec<serde_json::Value> {
+    let list = |value: &serde_json::Value| value.as_array().cloned().unwrap_or_default();
+    let mut workspaces = list(&document["navigation"]["workspaces"]);
+    let mut contexts = list(&document["terminalContexts"]);
+    for change in list(&document["changes"]) {
+        workspaces.extend(list(&change["navigation"]["workspaces"]));
+        if !change["terminalContext"].is_null() {
+            contexts.push(change["terminalContext"].clone());
+        }
+    }
+    let mut events = Vec::new();
+    for workspace in &workspaces {
+        events.push((
+            workspace["workspaceId"].clone(),
+            "workspace.updated",
+            json!({"kind":"workspace","workspace":workspace}),
+        ));
+    }
+    for context in &contexts {
+        let id = context["terminalContextId"].as_str().unwrap();
+        // The Workspace that names the context, as its own or in its layout.
+        let holder = workspaces
+            .iter()
+            .find(|workspace| workspace.to_string().contains(id))
+            .map_or(serde_json::Value::Null, |workspace| {
+                workspace["workspaceId"].clone()
+            });
+        for tab in list(&context["tabs"]) {
+            events.push((
+                holder.clone(),
+                "layout.updated",
+                json!({"kind":"layout","terminalContextId":id,"tabId":tab["tabId"],"root":tab["root"]}),
+            ));
+        }
+    }
+    events
+        .into_iter()
+        .map(|(workspace_id, name, data)| {
+            let mut reply = carrier.clone();
+            let event = &mut reply["outcome"]["events"][0];
+            event["workspaceId"] = workspace_id;
+            event["event"] = json!(name);
+            event["data"] = data;
+            reply
+        })
+        .collect()
+}
+
+/// The machine envelopes keep the shared Workspace and Panel shapes, which no sealed events case
+/// carries: every Workspace and Tab root of the Areas corpus, carried in a `workspace` or `layout`
+/// event, validates in both, and each document the corpus refuses at the schema yields an event
+/// both refuse.
+#[test]
+fn areas_workspace_and_layout_events_keep_the_shared_shapes_in_both_machine_envelopes() {
+    let events: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../schemas/workbench/v1/workbench-events-conformance-v1.json"
+    ))
+    .unwrap();
+    let areas: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../schemas/workbench/v1/workbench-areas-conformance-v1.json"
+    ))
+    .unwrap();
+    let mut carrier = events["valid"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["name"] == "grouped-workspace-event")
+        .unwrap()["document"]
+        .clone();
+    carrier.as_object_mut().unwrap().remove("kind");
+    let validators = [
+        (
+            "orchbee.events.stream",
+            include_str!("../schemas/orchbee.events.stream.json"),
+        ),
+        (
+            "orchbee.events.wait",
+            include_str!("../schemas/orchbee.events.wait.json"),
+        ),
+    ]
+    .map(|(id, schema)| {
+        let schema: serde_json::Value = serde_json::from_str(schema).unwrap();
+        (id, jsonschema::validator_for(&schema).unwrap())
+    });
+    let document = |schema_id: &str, result: serde_json::Value| {
+        let mut document = json!({"schema":schema_id,"version":1,
+            "source":{"kind":"server","sessionId":result["sessionId"],"revision":"1"},"result":result});
+        if schema_id == "orchbee.events.stream" {
+            document["kind"] = json!("event");
+        } else {
+            document["result"]["cleanup"] = json!("closed");
+        }
+        document
+    };
+    let mut carried = 0;
+    for name in areas["validDocuments"].as_array().unwrap() {
+        let name = name.as_str().unwrap();
+        for reply in areas_replies(&carrier, &areas["documents"][name]) {
+            let reply: SemanticEventsResult = serde_json::from_value(reply).unwrap();
+            let result = public_reply(&reply).unwrap();
+            for (id, validator) in &validators {
+                let document = document(id, result.clone());
+                if let Err(error) = validator.validate(&crate::cli::output::public(&document)) {
+                    panic!("{name} in {id}: {error}");
+                }
+            }
+            carried += 1;
+        }
+    }
+    assert!(carried > 0);
+    for case in areas["invalidDocuments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|case| case["boundary"] == "schema")
+    {
+        let replies = areas_replies(&carrier, &case["value"]);
+        for (id, validator) in &validators {
+            assert!(
+                replies
+                    .iter()
+                    .any(|reply| !validator.is_valid(&document(id, reply.clone()))),
+                "{} in {id}",
+                case["name"]
+            );
+        }
+    }
+}
+
 #[test]
 fn semantic_events_parser_owns_repeatable_filters_zero_deadline_and_rejects_scope_leakage() {
     use crate::invocation::{Request, parse_request};
