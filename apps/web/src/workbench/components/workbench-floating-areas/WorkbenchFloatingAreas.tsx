@@ -33,6 +33,11 @@ import {
 	type FloatingAreaEdges,
 	type FloatingAreaMeasure,
 } from './utils/floating-area-places';
+import {
+	placeFloatingPips,
+	sameFloatingPipPlaces,
+	type FloatingPipPlace,
+} from './utils/floating-pip-places';
 import styles from './WorkbenchFloatingAreas.module.css';
 
 /**
@@ -52,8 +57,8 @@ interface WorkbenchFloatingAreasProps {
 	/** The shown Workspace's floating Areas of Tabs, oldest first. */
 	readonly areas: readonly WorkbenchTerminalContext[];
 	/**
-	 * Another picture in picture, whose corner's cards stand past it, in one column with it, as do
-	 * those at the other corner of its side, top or bottom, that would meet it.
+	 * Another picture in picture, which no card covers: its corner's cards stand past it, in one
+	 * column with it, and every other card that would meet it does too.
 	 */
 	readonly beside: WorkbenchFloatingAreasBeside | null;
 	/** A window's own rows of its menu, between how it shows and its Close. */
@@ -93,60 +98,65 @@ interface FloatingAreaDrag {
 	readonly y: number;
 }
 
-/** How the cards at a corner stand beside another picture in picture. */
-interface BesideReach {
-	/** From the corner's side of the terminal area to the column's side, 0 for its own. */
-	readonly side: number;
-	/** From the corner's top or bottom of the terminal area to the far edge of the other one. */
-	readonly start: number;
+/** A card to draw, at its corner. */
+interface FloatingAreaPipEntry {
+	readonly corner: WorkbenchFloatingAreaCorner;
+	readonly id: string;
+	readonly node: React.ReactNode;
 }
 
-const NO_REACHES: ReadonlyMap<WorkbenchFloatingAreaCorner, BesideReach> = new Map();
+const NO_PIP_PLACES: ReadonlyMap<string, FloatingPipPlace> = new Map();
 
-const CORNERS: readonly WorkbenchFloatingAreaCorner[] = [
-	'bottom-left',
-	'bottom-right',
-	'top-left',
-	'top-right',
-];
+/** A card, which names its window's Area of Tabs. */
+const PIP_SELECTOR = '[data-slot="workbench-floating-pip"]';
+
+function pixels(value: string): number {
+	const parsed = Number.parseFloat(value);
+	return Number.isFinite(parsed) ? parsed : 0;
+}
 
 /**
- * How the cards in `layer`, the terminal area's floating windows, stand beside `beside`, by corner:
- * at its own corner they start past it and keep to its side, in one column with it; at the other
- * corner of its side, top or bottom, they start past it where their column would stand across it,
- * so that no picture in picture covers another. The other one keeps its own free place.
+ * Where the cards drawn in `layer`, the terminal area's floating windows, stand, each as large as
+ * it draws, beside `beside`; the layer's padding and gap are how far they keep from its edges and
+ * from each other.
  */
-function besideReaches(
+function readPipPlaces(
 	layer: HTMLElement | null,
 	beside: WorkbenchFloatingAreasBeside | null,
-): ReadonlyMap<WorkbenchFloatingAreaCorner, BesideReach> {
-	if (layer === null || beside === null) return NO_REACHES;
+	pips: readonly FloatingAreaPipEntry[],
+): ReadonlyMap<string, FloatingPipPlace> {
+	const view = layer?.ownerDocument.defaultView;
+	if (layer === null || !view || pips.length === 0) return NO_PIP_PLACES;
+	const sizes = new Map<string, DOMRect>();
+	for (const card of layer.querySelectorAll(PIP_SELECTOR)) {
+		const id = card.getAttribute('data-terminal-context-id');
+		if (id !== null) sizes.set(id, card.getBoundingClientRect());
+	}
+	const cards = pips.flatMap(({ corner, id }) => {
+		const size = sizes.get(id);
+		return size === undefined ? [] : [{ corner, height: size.height, id, width: size.width }];
+	});
 	const frame = layer.getBoundingClientRect();
-	const { box, corner } = beside;
-	const top = corner.startsWith('top');
-	const start = top ? box.top + box.height - frame.top : frame.bottom - box.top;
-	const side = corner.endsWith('left') ? box.left - frame.left : frame.right - box.left - box.width;
-	const reaches = new Map([[corner, { side, start }]]);
-	for (const column of layer.children) {
-		const other = CORNERS.find((each) => each === column.getAttribute('data-corner'));
-		if (other === undefined || other === corner || other.startsWith('top') !== top) continue;
-		// A column at another corner keeps its own side, wherever it starts.
-		const { left, right } = column.getBoundingClientRect();
-		if (left < box.left + box.width && box.left < right) reaches.set(other, { side: 0, start });
-	}
-	return reaches;
-}
-
-function sameReaches(
-	left: ReadonlyMap<WorkbenchFloatingAreaCorner, BesideReach>,
-	right: ReadonlyMap<WorkbenchFloatingAreaCorner, BesideReach>,
-): boolean {
-	if (left.size !== right.size) return false;
-	for (const [corner, reach] of left) {
-		const other = right.get(corner);
-		if (other?.side !== reach.side || other.start !== reach.start) return false;
-	}
-	return true;
+	const style = view.getComputedStyle(layer);
+	return placeFloatingPips(
+		cards,
+		{
+			gap: pixels(style.rowGap),
+			height: layer.clientHeight,
+			inset: pixels(style.paddingTop),
+			width: layer.clientWidth,
+		},
+		beside === null
+			? null
+			: {
+					box: {
+						...beside.box,
+						left: beside.box.left - frame.left,
+						top: beside.box.top - frame.top,
+					},
+					corner: beside.corner,
+				},
+	);
 }
 
 /** The handles on a window's four sides and four corners, each with the edges it moves. */
@@ -366,24 +376,25 @@ export function WorkbenchFloatingAreas({
 		];
 	};
 	const windows: React.ReactNode[] = [];
-	const cards = new Map<WorkbenchFloatingAreaCorner, React.ReactNode[]>();
+	const pips: FloatingAreaPipEntry[] = [];
 	for (const [index, context] of areas.entries()) {
 		const id = context.terminalContextId;
 		const mode = shownModes.get(id) ?? modes.modeOf(id);
 		if (mode === 'pip') {
-			const corner = corners.get(id) ?? 'bottom-right';
-			cards.set(corner, [
-				...(cards.get(corner) ?? []),
-				<FloatingAreaPip
-					agentStatuses={agentStatuses}
-					context={context}
-					key={id}
-					lastLines={lastLines}
-					onClose={() => onClose(id)}
-					onMove={(to) => modes.moveCorner(id, to)}
-					onRestore={() => onRestore(id)}
-				/>,
-			]);
+			pips.push({
+				corner: corners.get(id) ?? 'bottom-right',
+				id,
+				node: (
+					<FloatingAreaPip
+						agentStatuses={agentStatuses}
+						context={context}
+						lastLines={lastLines}
+						onClose={() => onClose(id)}
+						onMove={(to) => modes.moveCorner(id, to)}
+						onRestore={() => onRestore(id)}
+					/>
+				),
+			});
 			continue;
 		}
 		const place = drag?.id === id ? drag.to : placeOf(id);
@@ -496,14 +507,31 @@ export function WorkbenchFloatingAreas({
 			</section>,
 		);
 	}
-	// Where the cards at each corner stand beside the other picture in picture, read once their
-	// columns stand, and again as the corners they take or the terminal area change.
-	const cardCorners = [...cards.keys()].sort().join(' ');
-	const [reaches, setReaches] = React.useState(NO_REACHES);
+	// The cards in one run for each corner, in the order the corners first hold one, as the keys
+	// reach them.
+	const shownPips = [...new Set(pips.map(({ corner }) => corner))].flatMap((corner) =>
+		pips.filter((pip) => pip.corner === corner),
+	);
+	// Where each card stands, placed once the cards are drawn, before they show, and again as their
+	// corners, their sizes, the other picture in picture or the terminal area change.
+	const pipKey = shownPips.map(({ corner, id }) => `${corner} ${id}`).join(' ');
+	const [pipPlaces, setPipPlaces] = React.useState(NO_PIP_PLACES);
+	const placePips = useMemoizedFn(() => {
+		const next = readPipPlaces(container, beside, shownPips);
+		setPipPlaces((current) => (sameFloatingPipPlaces(current, next) ? current : next));
+	});
 	React.useLayoutEffect(() => {
-		const next = besideReaches(container, beside);
-		setReaches((current) => (sameReaches(current, next) ? current : next));
-	}, [beside, cardCorners, container, measure]);
+		placePips();
+	}, [beside, container, measure, pipKey, placePips]);
+	React.useEffect(() => {
+		const ownerWindow = container?.ownerDocument.defaultView;
+		if (container === null || !ownerWindow || pipKey === '') return undefined;
+		const observer = new ownerWindow.ResizeObserver(() => placePips());
+		for (const card of container.querySelectorAll(PIP_SELECTOR)) observer.observe(card);
+		return () => {
+			observer.disconnect();
+		};
+	}, [container, pipKey, placePips]);
 	return (
 		<div
 			className={styles['root']}
@@ -512,20 +540,18 @@ export function WorkbenchFloatingAreas({
 			ref={setContainer}
 		>
 			{windows}
-			{[...cards].map(([corner, column]) => {
-				const reach = reaches.get(corner) ?? null;
+			{shownPips.map(({ id, node }) => {
+				const place = pipPlaces.get(id);
 				return (
 					<div
-						className={styles['pipColumn']}
-						data-beside={reach === null ? undefined : ''}
-						data-corner={corner}
-						key={corner}
+						className={styles['pipSlot']}
+						key={id}
 						style={{
-							'--ob-comp-workbench-floating-pip-column-side': `${reach?.side ?? 0}px`,
-							'--ob-comp-workbench-floating-pip-column-start': `${reach?.start ?? 0}px`,
+							'--ob-comp-workbench-floating-pip-block-start': `${place?.top ?? 0}px`,
+							'--ob-comp-workbench-floating-pip-inline-start': `${place?.left ?? 0}px`,
 						}}
 					>
-						{column}
+						{node}
 					</div>
 				);
 			})}
