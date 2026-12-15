@@ -588,12 +588,22 @@ const AREA_CHANGE_NOT_APPLIED = {
 	'content-move': workbenchMessages.contentMoveNotApplied,
 	'panel-dock': workbenchMessages.panelsMoveNotApplied,
 	'panel-float': workbenchMessages.panelsMoveNotApplied,
+	'panel-new-tab': workbenchMessages.panelsMoveNotApplied,
 } as const satisfies Record<WorkbenchAreaChange['type'], unknown>;
 
 export function workbenchAreaChangeFailureNotice(
 	result: ActionResult<unknown>,
 	change: WorkbenchAreaChange,
 ): WorkbenchAuthorityNotice | null {
+	if (result.kind === 'blocked') {
+		// A Tab another Client pinned or closed after this window placed the drop.
+		if (result.code === 'tab-move-order-conflict') {
+			return { descriptor: workbenchMessages.tabRowDropPinnedRefused, lifetime: 'until-press' };
+		}
+		if (result.code === 'tab-unavailable') {
+			return { descriptor: workbenchMessages.areasStale, lifetime: 'until-press' };
+		}
+	}
 	return failureNotice(result, AREA_CHANGE_NOT_APPLIED[change.type], workbenchMessages.areasStale);
 }
 

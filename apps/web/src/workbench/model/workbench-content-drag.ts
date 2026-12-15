@@ -19,3 +19,23 @@ export interface WorkbenchContentDragPayload {
 
 /** Drags of a Panel content, from its tab in the Panel's title bar. */
 export const WORKBENCH_CONTENT_DRAG = new PointerDragKind<WorkbenchContentDragPayload>();
+
+/**
+ * A whole Panel a drag carries from its title bar, by the place this window showed it at as the drag
+ * began, as the places outside its Tab's layout read it: an Area's Tab row takes it as a new Tab.
+ */
+export interface WorkbenchPanelDragPayload {
+	/** Whether it is its Tab's only Panel, so the move closes that Tab. */
+	readonly aloneInTab: boolean;
+	/** Whether it is alone in a floating window of one Tab, so floating it would change nothing. */
+	readonly aloneInWindow: boolean;
+	readonly move: (
+		destination: Extract<WorkbenchContentDestination, { kind: 'float' | 'new-tab' }>,
+	) => void;
+	readonly panelId: string;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
+
+/** Drags of a whole Panel, which move by the Panel layout's own pointer and reach other places here. */
+export const WORKBENCH_PANEL_DRAG = new PointerDragKind<WorkbenchPanelDragPayload>();

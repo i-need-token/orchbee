@@ -463,8 +463,16 @@ export type WorkbenchContentDestination =
 			readonly targetPanelId?: string | undefined;
 			readonly terminalContextId?: string | undefined;
 	  }
-	/** A new Tab at the end of that Area of Tabs. */
-	| { readonly kind: 'new-tab'; readonly terminalContextId?: string | undefined }
+	/**
+	 * A new Tab of that Area of Tabs at `index`, a boundary among its Tabs before the move that counts
+	 * a source Tab the move closes, joining the group of the Tab before it; left out, at the end in no
+	 * group. An index is sent only with the Area commands.
+	 */
+	| {
+			readonly index?: number | undefined;
+			readonly kind: 'new-tab';
+			readonly terminalContextId?: string | undefined;
+	  }
 	/** A new floating Area of the content's Workspace. */
 	| { readonly kind: 'float' };
 
@@ -481,6 +489,13 @@ export type WorkbenchAreaChange =
 	  })
 	/** The whole Panel becomes a new floating Area of its Workspace, with one Tab. */
 	| (WorkbenchAuthorityTabTarget & { readonly panelId: string; readonly type: 'panel-float' })
+	/** The whole Panel becomes a new Tab of that Area of Tabs, placed as a content's new Tab is. */
+	| (WorkbenchAuthorityTabTarget & {
+			readonly index?: number | undefined;
+			readonly panelId: string;
+			readonly targetTerminalContextId: string;
+			readonly type: 'panel-new-tab';
+	  })
 	/** The Panel joins that Tab as its rightmost Panel. */
 	| (WorkbenchAuthorityTabTarget & {
 			readonly panelId: string;

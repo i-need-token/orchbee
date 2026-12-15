@@ -10,7 +10,6 @@ import {
 	sessionSwitcherMessages,
 	terminalSettingsMessages,
 	useOrchbeeIntl,
-	workbenchMessages,
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { TabTitleMark } from '@orchbee/tab-strip';
@@ -46,7 +45,7 @@ import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 import { WorkbenchFloatDropZone } from './components/workbench-float-drop-zone/WorkbenchFloatDropZone';
 import { WorkbenchFloatingAreas } from './components/workbench-floating-areas/WorkbenchFloatingAreas';
-import type { WorkbenchTabRowContentDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowContentDrop';
+import type { WorkbenchTabRowDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowDrop';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
@@ -367,13 +366,12 @@ export function Workbench({
 	});
 	const fileBar = fileBarView?.fileBar;
 	const fileOverlay = fileBarView?.fileOverlay;
-	// An Area's Tab row takes a dragged content as a new Tab where the authority moves contents.
+	// An Area's Tab row takes a dragged content or Panel as a new Tab where the authority moves them.
 	const movesContents = view.authority.changeAreas !== undefined;
 	const contentFloat = view.contentMoves.float;
-	const newTabHint = intl.formatMessage(workbenchMessages.contentDropNewTab);
-	const tabRowContentDrops = React.useMemo<WorkbenchTabRowContentDrops | undefined>(
-		() => (movesContents ? { float: contentFloat, hint: newTabHint } : undefined),
-		[contentFloat, movesContents, newTabHint],
+	const tabRowContentDrops = React.useMemo<WorkbenchTabRowDrops | undefined>(
+		() => (movesContents ? { float: contentFloat } : undefined),
+		[contentFloat, movesContents],
 	);
 	// Search finds the shown Workspace's files where it offers its Files filter.
 	const searchFiles = view.searchFilters.includes('files')

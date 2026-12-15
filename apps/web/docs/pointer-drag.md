@@ -7,8 +7,10 @@ target's `drop` hands it to the target's owner, which runs an Action where anoth
 has the same result, as [Frontend Actions](../../../docs/frontend/actions.md) asks. Files dragged in
 from outside Orchbee arrive as the browser's own drag events, which it turns into the same drags for
 the targets that take them. The API and its contracts are the TSDoc of `startPointerDrag`,
-`followReorderPress`, `PointerDragKind`, `registerPointerDropTarget`, `registerSystemFileDropTarget`
-and `pointer-drag-types.ts`.
+`followReorderPress`, `PointerDragKind`, `registerPointerDropTarget`, `registerSystemFileDropTarget`,
+`PointerDragCarrier` and `pointer-drag-types.ts`. A drag that moves by its own pointer and draws its
+own image, as a whole Panel's does, lets the targets hear it through a `PointerDragCarrier` without a
+label.
 
 ## Dragging from a surface and dropping on one
 
@@ -52,7 +54,8 @@ and `pointer-drag-types.ts`.
 - **The label is a pill 10 px right of and below the pointer**, where VS Code places its drag
   image's label, above every layer, as the system draws a drag image. While a drop where the pointer
   is would copy, the label starts with a plus sign, as the cursor of every Orchbee drag stays
-  `grabbing`.
+  `grabbing`. Only a place whose target answers `forbidden`, one this drag can never drop on, shows
+  `no-drop` instead.
 
 ## Browser behavior it relies on
 

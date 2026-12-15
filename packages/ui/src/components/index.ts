@@ -1,6 +1,6 @@
 export { AnchoredHoverCard } from '../anchored-hover-card';
 export type { HoverCardAnchor } from '../anchored-hover-card';
-export { holdDragCursor } from '../drag-cursor';
+export { holdDragCursor, refuseDragCursor } from '../drag-cursor';
 export { createHoverCardHandle, HoverCard } from '../hover-card';
 export { HoverCardTrigger } from '../hover-card-trigger';
 export { useMenuClose } from '../menu-close';
