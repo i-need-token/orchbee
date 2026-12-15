@@ -1,6 +1,7 @@
 //! Floating Areas as this window shows them: one shown in place of the layout names its own Tabs
-//! and Panel, `Ctrl+b F` walks the first Area and each floating Area, and every floating Area not
-//! shown is a picture-in-picture.
+//! and Panel, `Ctrl+b F` walks the first Area and each floating Area, every floating Area not
+//! shown is a picture-in-picture, and a Workspace shows again on the Area this window focused
+//! there.
 use super::*;
 use crate::workbench_projection::{ClientContextLocation, project_native_context_tabs};
 use orchbee_workbench_protocol::{AreaNode, FloatingArea, WorkbenchWorkspaceId, WorkspaceLayout};
@@ -133,5 +134,44 @@ fn every_floating_area_not_shown_is_a_picture_in_picture() {
         shown.docked_area().map(|area| area.name),
         Some("1".to_owned()),
         "a merge names the Tab the first Area shows"
+    );
+}
+
+#[test]
+fn a_workspace_shows_again_on_the_floating_area_this_window_focused_there() {
+    let mut snapshot = super::context_selection::contexts(1, 1);
+    float_area(&mut snapshot, context_id(FLOATING[0]), tab(20));
+    let mut state = showing(&snapshot, FLOATING[0]);
+    state.observe_floating_windows();
+    let deadlines = || OperationDeadlines::from_sample(Instant::now()).unwrap();
+    assert!(state.start_context_selection(1, true, deadlines()));
+    super::context_selection::finish_selection(&mut state, snapshot.clone(), 1);
+    assert_eq!(state.cache().terminal_context_id(), Some(&context_id(72)));
+    assert!(state.start_context_selection(2, false, deadlines()));
+    super::context_selection::finish_selection(&mut state, snapshot.clone(), 2);
+    assert_eq!(
+        state.cache().location(),
+        &location(FLOATING[0]),
+        "the floating Area this window left the Workspace on shows again"
+    );
+    assert!(state.start_context_selection(3, true, deadlines()));
+    super::context_selection::finish_selection(&mut state, snapshot.clone(), 3);
+    // Another window closes the floating Area before this one hears of it.
+    snapshot.revision = WorkbenchRevision::new(2);
+    snapshot.navigation.workspaces[0]
+        .layout
+        .as_mut()
+        .unwrap()
+        .floating
+        .clear();
+    snapshot
+        .terminal_contexts
+        .retain(|context| context.terminal_context_id != context_id(FLOATING[0]));
+    assert!(state.start_context_selection(4, false, deadlines()));
+    super::context_selection::finish_selection(&mut state, snapshot, 4);
+    assert_eq!(
+        state.cache().location(),
+        &location(DOCKED),
+        "once that Area no longer floats, the Workspace shows its first Area"
     );
 }

@@ -19,8 +19,18 @@ use orchbee_workbench_protocol::{
 pub(super) struct ContextSelection {
     generation: u64,
     target: ClientContextLocation,
+    /// Where the selection lands instead once `target`, a floating Area this window lands on
+    /// again, no longer floats: its Workspace's first Area of Tabs.
+    fallback: Option<ClientContextLocation>,
     deadlines: OperationDeadlines,
     member: Option<ClientMemberSelection>,
+}
+
+impl ContextSelection {
+    /// Whether the selection may land in `location`: its target, or the fallback for it.
+    fn lands_in(&self, location: &ClientContextLocation) -> bool {
+        &self.target == location || self.fallback.as_ref() == Some(location)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -173,11 +183,15 @@ impl WorkbenchClientState {
             (None, true) => 0,
             (None, false) => navigation.len() - 1,
         };
-        let target = navigation[target_index].location.clone();
+        // A Workspace shows again as this window left it, on the Area of Tabs it focused there.
+        let docked = navigation[target_index].location.clone();
+        let target = self.workspace_landing(docked.clone());
+        let fallback = (target != docked).then_some(docked);
         self.remember_current_navigation();
         self.context_selection = Some(ContextSelection {
             generation,
             target,
+            fallback,
             deadlines,
             member: None,
         });
@@ -216,7 +230,13 @@ impl WorkbenchClientState {
         else {
             return false;
         };
-        self.start_location_selection(generation, target, deadlines, member)
+        // A Workspace shows again as this window left it, unless a terminal there is asked for.
+        if member.is_some() {
+            return self.start_location_selection(generation, target, deadlines, member);
+        }
+        let landing = self.workspace_landing(target.clone());
+        let fallback = (landing != target).then_some(target);
+        self.begin_location_selection(generation, landing, fallback, deadlines, None)
     }
 
     /// Whether this window can start showing `location`: a displayed navigation entry, or a
@@ -244,6 +264,17 @@ impl WorkbenchClientState {
         deadlines: OperationDeadlines,
         member: Option<ClientMemberSelection>,
     ) -> bool {
+        self.begin_location_selection(generation, target, None, deadlines, member)
+    }
+
+    fn begin_location_selection(
+        &mut self,
+        generation: u64,
+        target: ClientContextLocation,
+        fallback: Option<ClientContextLocation>,
+        deadlines: OperationDeadlines,
+        member: Option<ClientMemberSelection>,
+    ) -> bool {
         if generation == 0
             || !self.context_selection_available()
             || &target == self.cache.location()
@@ -263,6 +294,7 @@ impl WorkbenchClientState {
         self.context_selection = Some(ContextSelection {
             generation,
             target,
+            fallback,
             deadlines,
             member,
         });
@@ -315,17 +347,23 @@ impl WorkbenchClientState {
         if valid_baseline.is_none() {
             return PreparedRefresh::Divergent { generation };
         }
-        let Ok(candidate) = project_native_context_tabs(snapshot, &intent.target) else {
+        let candidate = project_native_context_tabs(snapshot, &intent.target).or_else(|error| {
+            intent.fallback.as_ref().map_or(Err(error), |fallback| {
+                project_native_context_tabs(snapshot, fallback)
+            })
+        });
+        let Ok(candidate) = candidate else {
             return PreparedRefresh::DefiniteFailure {
                 generation,
                 baseline_revision: self.cache.revision(),
             };
         };
+        let landed = candidate.location().clone();
         let preferred = intent
             .member
             .as_ref()
             .map(|selection| &selection.member.tab)
-            .or_else(|| self.navigation_memory.tab(candidate.location()));
+            .or_else(|| self.navigation_memory.tab(&landed));
         match self.prepare_membership_candidate(candidate, preferred, None, None, None) {
             Ok(mut prepared) => {
                 if let Some(selection) = &intent.member {
@@ -336,7 +374,7 @@ impl WorkbenchClientState {
                         };
                     }
                 } else if let Some(tab) = prepared.selected_tab() {
-                    let panel_index = self.navigation_memory.panel_index(&intent.target, tab);
+                    let panel_index = self.navigation_memory.panel_index(&landed, tab);
                     prepared.retarget_selected_panel(panel_index);
                 }
                 PreparedRefresh::Membership {
@@ -371,7 +409,7 @@ impl WorkbenchClientState {
             || (!removal_landing
                 && self.context_selection.as_ref().is_none_or(|intent| {
                     self.pending_refresh_generation() != Some(intent.generation)
-                        || &intent.target != candidate.location()
+                        || !intent.lands_in(candidate.location())
                 })
                 && !self.setup_target_matches(candidate.location()))
         {

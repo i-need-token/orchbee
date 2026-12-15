@@ -1,13 +1,16 @@
-//! The current Workspace's floating Areas as this window shows them: at most one expanded in place
-//! of the layout, every other as picture-in-picture. Which one shows is this window's alone, so a
-//! floating Area another window creates starts here as picture-in-picture and a restart shows the
-//! layout; a Panel or content this window floats shows here once the layout it reads holds it.
+//! The current Workspace's floating Areas as this window shows them: each a window over the layout,
+//! expanded over all of it, or shrunk to picture-in-picture. How each shows, where its box stands,
+//! their stacking order and which Area holds the focus are this window's alone, kept per Workspace
+//! while this window runs, so a switch away and back finds them as they were. A floating Area
+//! another window creates starts here as picture-in-picture and a restart starts over; a Panel or
+//! content this window floats shows here once the layout it reads holds it.
 
 use super::WorkbenchClientState;
 use super::panel::PendingPanelCommit;
 use crate::workbench_projection::{ClientContextLocation, ShownContent};
 use orchbee_workbench_protocol::{
-    WorkbenchPanelId, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
+    Snapshot, WorkbenchPanelId, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
+    WorkbenchWorkspaceId, WorkspaceLayout,
 };
 
 /// An Area of Tabs of the current Workspace as this window would show it: a floating Area it shows
@@ -30,6 +33,172 @@ pub(crate) struct AreaSummary {
 pub(super) struct Floated {
     terminal_context_id: WorkbenchTerminalContextId,
     revision: WorkbenchRevision,
+}
+
+/// How this window shows a floating window.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum FloatingMode {
+    /// A box over the layout.
+    Window,
+    /// Over the whole layout.
+    Expanded,
+    /// Shrunk to picture-in-picture.
+    Picture,
+}
+
+#[derive(Clone, Debug)]
+struct FloatingWindow {
+    terminal_context_id: WorkbenchTerminalContextId,
+    mode: FloatingMode,
+}
+
+/// One Workspace's floating windows as this window shows them.
+#[derive(Clone, Debug)]
+struct WorkspaceWindows {
+    workspace_id: WorkbenchWorkspaceId,
+    /// The Area of Tabs this window focused there last: its first Area, or a floating one.
+    focused: WorkbenchTerminalContextId,
+    /// Its floating windows, the bottom of the stack first.
+    windows: Vec<FloatingWindow>,
+}
+
+impl WorkspaceWindows {
+    fn window_mut(
+        &mut self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<&mut FloatingWindow> {
+        self.windows
+            .iter_mut()
+            .find(|window| &window.terminal_context_id == terminal_context_id)
+    }
+
+    /// Puts the window `terminal_context_id` on top of the others.
+    fn raise(&mut self, terminal_context_id: &WorkbenchTerminalContextId) {
+        if let Some(index) = self
+            .windows
+            .iter()
+            .position(|window| &window.terminal_context_id == terminal_context_id)
+        {
+            let window = self.windows.remove(index);
+            self.windows.push(window);
+        }
+    }
+}
+
+/// How this window shows the floating windows of each Workspace it showed, bounded by the
+/// Workspaces and floating Areas of the Session's layout.
+#[derive(Debug, Default)]
+pub(super) struct FloatingWindows {
+    workspaces: Vec<WorkspaceWindows>,
+}
+
+impl FloatingWindows {
+    /// Follows the Session's layouts: a floating Area that left its Workspace leaves here too, and
+    /// one this window has not seen joins on top as picture-in-picture, or as a window when it is
+    /// the one this window floated.
+    fn reconcile(&mut self, snapshot: &Snapshot, floated: Option<&WorkbenchTerminalContextId>) {
+        self.workspaces.retain_mut(|entry| {
+            let Some(workspace) = snapshot.navigation.workspace(&entry.workspace_id) else {
+                return false;
+            };
+            let floating: Vec<_> = workspace
+                .layout
+                .iter()
+                .flat_map(WorkspaceLayout::floating_terminal_contexts)
+                .collect();
+            entry
+                .windows
+                .retain(|window| floating.contains(&&window.terminal_context_id));
+            for terminal_context_id in floating.iter().copied() {
+                if entry.window_mut(terminal_context_id).is_none() {
+                    entry.windows.push(FloatingWindow {
+                        terminal_context_id: terminal_context_id.clone(),
+                        mode: if floated == Some(terminal_context_id) {
+                            FloatingMode::Window
+                        } else {
+                            FloatingMode::Picture
+                        },
+                    });
+                }
+            }
+            if !floating.contains(&&entry.focused) {
+                entry.focused.clone_from(&workspace.terminal_context_id);
+            }
+            true
+        });
+    }
+
+    /// This window focuses the Area of Tabs `terminal_context_id` of the Workspace `workspace_id`:
+    /// a floating window it focuses shows, on top of the others, and the layout taking the focus
+    /// takes it from beneath an expanded window, so no key goes to a terminal out of sight.
+    fn focus(
+        &mut self,
+        snapshot: &Snapshot,
+        workspace_id: &WorkbenchWorkspaceId,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) {
+        let Some(workspace) = snapshot.navigation.workspace(workspace_id) else {
+            return;
+        };
+        let index = self
+            .workspaces
+            .iter()
+            .position(|entry| &entry.workspace_id == workspace_id)
+            .unwrap_or_else(|| {
+                self.workspaces.push(WorkspaceWindows {
+                    workspace_id: workspace_id.clone(),
+                    focused: workspace.terminal_context_id.clone(),
+                    windows: workspace
+                        .layout
+                        .iter()
+                        .flat_map(WorkspaceLayout::floating_terminal_contexts)
+                        .map(|terminal_context_id| FloatingWindow {
+                            terminal_context_id: terminal_context_id.clone(),
+                            mode: FloatingMode::Picture,
+                        })
+                        .collect(),
+                });
+                self.workspaces.len() - 1
+            });
+        let entry = &mut self.workspaces[index];
+        if &entry.focused == terminal_context_id {
+            return;
+        }
+        terminal_context_id.clone_into(&mut entry.focused);
+        if let Some(window) = entry.window_mut(terminal_context_id) {
+            if window.mode == FloatingMode::Picture {
+                window.mode = FloatingMode::Window;
+            }
+            entry.raise(terminal_context_id);
+        } else {
+            for window in &mut entry.windows {
+                if window.mode == FloatingMode::Expanded {
+                    window.mode = FloatingMode::Window;
+                }
+            }
+        }
+    }
+
+    /// The floating window `terminal_context_id` of the Workspace `workspace_id`, when this window
+    /// knows it.
+    fn window_mut(
+        &mut self,
+        workspace_id: &WorkbenchWorkspaceId,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<&mut FloatingWindow> {
+        self.workspaces
+            .iter_mut()
+            .find(|entry| &entry.workspace_id == workspace_id)?
+            .window_mut(terminal_context_id)
+    }
+
+    /// The Area of Tabs this window focused last in the Workspace `workspace_id`.
+    fn focused(&self, workspace_id: &WorkbenchWorkspaceId) -> Option<&WorkbenchTerminalContextId> {
+        self.workspaces
+            .iter()
+            .find(|entry| &entry.workspace_id == workspace_id)
+            .map(|entry| &entry.focused)
+    }
 }
 
 impl WorkbenchClientState {
@@ -115,14 +284,89 @@ impl WorkbenchClientState {
             }))
     }
 
-    /// Notes the floating Area a committed float of this window's left its Panel or content in.
+    /// Notes the floating Area a committed float of this window's left its Panel or content in,
+    /// which shows as a window even when the layout this window holds already has it.
     pub(super) fn note_floated(&mut self, pending: &PendingPanelCommit) {
         if let Some((terminal_context_id, revision)) = pending.floated_area() {
+            if let ClientContextLocation::Workspace { workspace_id, .. } = self.cache.location()
+                && let Some(window) = self
+                    .floating_windows
+                    .window_mut(workspace_id, terminal_context_id)
+                && window.mode == FloatingMode::Picture
+            {
+                window.mode = FloatingMode::Window;
+            }
             self.floated = Some(Floated {
                 terminal_context_id: terminal_context_id.clone(),
                 revision,
             });
         }
+    }
+
+    /// Follows the layout this window installed: its floating windows join and leave with the
+    /// Session's floating Areas, and the Area of Tabs this window shows is the one it focuses.
+    pub(super) fn observe_floating_windows(&mut self) {
+        let floated = self
+            .floated
+            .as_ref()
+            .map(|floated| &floated.terminal_context_id);
+        let snapshot = self.cache.canonical_snapshot();
+        self.floating_windows.reconcile(snapshot, floated);
+        if let ClientContextLocation::Workspace {
+            workspace_id,
+            terminal_context_id,
+        } = self.cache.location()
+        {
+            self.floating_windows
+                .focus(snapshot, workspace_id, terminal_context_id);
+        }
+    }
+
+    /// Where selecting the Workspace whose first Area of Tabs `docked` names lands: the Area this
+    /// window focused there last, while it still floats there and may show; else `docked`.
+    pub(super) fn workspace_landing(&self, docked: ClientContextLocation) -> ClientContextLocation {
+        let ClientContextLocation::Workspace { workspace_id, .. } = &docked else {
+            return docked;
+        };
+        self.floating_windows
+            .focused(workspace_id)
+            .map(|terminal_context_id| ClientContextLocation::Workspace {
+                workspace_id: workspace_id.clone(),
+                terminal_context_id: terminal_context_id.clone(),
+            })
+            .filter(|landing| landing != &docked && self.selectable_location(landing))
+            .unwrap_or(docked)
+    }
+
+    /// Shows the current Workspace's floating window `terminal_context_id` as `mode`; expanding it
+    /// returns any other expanded window there to a box. False when no such window is known.
+    pub(crate) fn set_floating_mode(
+        &mut self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+        mode: FloatingMode,
+    ) -> bool {
+        let ClientContextLocation::Workspace { workspace_id, .. } = self.cache.location() else {
+            return false;
+        };
+        let Some(entry) = self
+            .floating_windows
+            .workspaces
+            .iter_mut()
+            .find(|entry| &entry.workspace_id == workspace_id)
+        else {
+            return false;
+        };
+        if entry.window_mut(terminal_context_id).is_none() {
+            return false;
+        }
+        for window in &mut entry.windows {
+            if &window.terminal_context_id == terminal_context_id {
+                window.mode = mode;
+            } else if mode == FloatingMode::Expanded && window.mode == FloatingMode::Expanded {
+                window.mode = FloatingMode::Window;
+            }
+        }
+        true
     }
 
     /// The person acted since: what this window floated stays where it is.

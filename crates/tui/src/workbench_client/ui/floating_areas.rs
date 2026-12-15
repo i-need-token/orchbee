@@ -7,7 +7,7 @@
 use super::{WorkbenchClientUi, WorkbenchClientView};
 use crate::client_view::ClientActionDisposition;
 use crate::tui_hit_map::FloatingAreaControl;
-use crate::workbench_state::{AreaRequest, AreaSummary, WorkbenchClientState};
+use crate::workbench_state::{AreaRequest, AreaSummary, FloatingMode, WorkbenchClientState};
 use orchbee_workbench_protocol::WorkbenchTerminalContextId;
 
 impl WorkbenchClientView<'_> {
@@ -70,13 +70,21 @@ impl WorkbenchClientUi {
 
     /// Shows the layout again, leaving the floating Area this window showed picture-in-picture.
     pub(super) fn shrink_floating_area(&mut self) -> ClientActionDisposition {
-        let docked = self
+        let shown = self
             .state
             .as_ref()
             .filter(|state| state.cache().shows_floating_area())
-            .map(|state| state.cache().docked_location().clone());
-        if let Some(docked) = docked {
-            self.select_location(docked);
+            .and_then(|state| {
+                Some((
+                    state.cache().terminal_context_id()?.clone(),
+                    state.cache().docked_location().clone(),
+                ))
+            });
+        if let Some((terminal_context_id, docked)) = shown
+            && self.select_location(docked).is_some()
+            && let Some(state) = self.state.as_mut()
+        {
+            state.set_floating_mode(&terminal_context_id, FloatingMode::Picture);
         }
         ClientActionDisposition::KeepNavigator
     }
