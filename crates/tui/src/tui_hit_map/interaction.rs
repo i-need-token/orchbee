@@ -36,7 +36,6 @@ pub enum InteractionTarget {
     },
     AgentBoardControl(crate::agent_board::AgentBoardControlTarget),
     Presentation(super::DrawnPresentationTarget),
-    PanelContent(super::DrawnContentTarget),
     ContentCard(super::ContentCardAction, super::DrawnContentTarget),
     PanelMenu(super::DrawnPresentationTarget),
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
@@ -99,7 +98,6 @@ impl InteractionTarget {
         if matches!(
             self,
             Self::Presentation(_)
-                | Self::PanelContent(_)
                 | Self::ContentCard(..)
                 | Self::PanelMenu(..)
                 | Self::HeldRestore(_)
@@ -168,7 +166,6 @@ impl InteractionTarget {
             },
             Self::AgentBoardControl(target) => HitTarget::AgentBoardControl(target.clone()),
             Self::Presentation(target) => HitTarget::Presentation(target.clone()),
-            Self::PanelContent(target) => HitTarget::PanelContent(target.clone()),
             Self::ContentCard(action, target) => HitTarget::ContentCard(*action, target.clone()),
             Self::PanelMenu(target) => HitTarget::PanelMenu(target.clone()),
             Self::HeldRestore(target) => HitTarget::HeldRestore(target.clone()),

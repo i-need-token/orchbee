@@ -20,12 +20,12 @@ use orchbee_workbench_protocol::exchange::{
 use orchbee_workbench_protocol::{
     LaunchSelection, TerminalPresentationId, WorkbenchCommandUnavailableReason, WorkbenchContentId,
     WorkbenchContentMoveDestination, WorkbenchLabel, WorkbenchPanelId,
-    WorkbenchPanelSplitDirection, WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision,
-    WorkbenchSnapshotOutcome, WorkbenchTabId, WorkbenchTerminalContextId,
-    WorkbenchTerminalGeometry,
+    WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchRejectionReason,
+    WorkbenchRequestId, WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchTabId,
+    WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
 };
 
-pub(crate) use area::{AreaRequest, ContentDestination, ContentLanding};
+pub(crate) use area::{AreaRequest, ContentDestination, ContentLanding, PanelPlace};
 
 mod area;
 
@@ -112,8 +112,10 @@ pub(crate) enum PanelIntent {
         content_id: WorkbenchContentId,
         if_idle: bool,
     },
-    /// `panel.relocate` of the whole Panel to a new floating window.
-    Float,
+    /// `panel.relocate` of the whole Panel to `destination`.
+    Relocate {
+        destination: WorkbenchPanelRelocateDestination,
+    },
     /// `area.merge` of the floating Area this window shows into `target`, another Area of Tabs of
     /// its Workspace.
     Merge {
@@ -142,7 +144,7 @@ impl PanelIntent {
             (Self::Split { .. }, PanelCommit::Split(_))
             | (Self::CreateChild { .. } | Self::CreateContent { .. }, PanelCommit::Child { .. })
             | (
-                Self::ContentMove { .. } | Self::Float | Self::Merge { .. },
+                Self::ContentMove { .. } | Self::Relocate { .. } | Self::Merge { .. },
                 PanelCommit::Area {
                     landing: Some(_), ..
                 },
@@ -381,7 +383,9 @@ impl PendingPanelCommit {
     pub(super) fn floated_area(&self) -> Option<(&WorkbenchTerminalContextId, WorkbenchRevision)> {
         match (&self.operation.intent, &self.commit) {
             (
-                PanelIntent::Float
+                PanelIntent::Relocate {
+                    destination: WorkbenchPanelRelocateDestination::Float {},
+                }
                 | PanelIntent::ContentMove {
                     destination: WorkbenchContentMoveDestination::Float {},
                     ..
@@ -468,7 +472,7 @@ impl PendingPanelCommit {
                     .panel_index(&self.operation.panel_id)
                     .and_then(|index| tab.panel(index))
                     .is_some_and(|panel| panel.content_position(content_id.as_str()).is_some()),
-                PanelIntent::Float => true,
+                PanelIntent::Relocate { .. } => true,
                 PanelIntent::Merge { target } => matches!(
                     &self.commit,
                     PanelCommit::Area { landing: Some(landing), .. }

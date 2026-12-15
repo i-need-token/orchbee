@@ -1,8 +1,8 @@
 //! A Panel holding several contents names each on one row of tabs: on its frame line where its Tab
 //! frames several panes, or on a row of its own above a bare pane. The shown content's tab takes
 //! the current fill, in the focus color in the focused Panel, and the others read secondary; a
-//! press on one shows it. Tabs that no longer fit give way to an ellipsis after the last that
-//! does, and the shown tab always stays.
+//! click on one shows it, and a drag of one moves that content. Tabs that no longer fit give way to
+//! an ellipsis after the last that does, and the shown tab always stays.
 
 use ratatui::{
     style::{Modifier, Style},
@@ -12,9 +12,7 @@ use ratatui::{
 use super::{Frame, HitMapBuilder, Rect, Role, Theme, machine_marks::Mark};
 use crate::{
     terminal_text::{display_width, line_display_width, sanitize_terminal_text, truncate_display},
-    tui_hit_map::{
-        DrawnContentTarget, HitLayer, InteractionSpec, InteractionTarget, PrimaryContract,
-    },
+    tui_hit_map::{DrawnContentTarget, HitLayer, HitTarget},
 };
 use orchbee_workbench_protocol::{MetadataState, WorkbenchPanelId, WorkbenchTabId};
 
@@ -45,6 +43,13 @@ pub(super) struct ContentTabs {
     pub(super) working_frame: usize,
 }
 
+/// What [`paint`] painted: the cells its tabs and ellipsis take from the line's start, and each
+/// painted tab's content position and cells, in order.
+pub(super) struct PaintedTabs {
+    pub(super) width: u16,
+    pub(super) tabs: Vec<(usize, Rect)>,
+}
+
 struct Item {
     spans: Vec<Span<'static>>,
     width: usize,
@@ -52,14 +57,14 @@ struct Item {
     current: bool,
 }
 
-/// Paints the tabs from the start of `line` and returns the cells they take.
+/// Paints the tabs from the start of `line`.
 pub(super) fn paint(
     frame: &mut Frame<'_>,
     line: Rect,
     tabs: &ContentTabs,
     theme: &Theme,
     hits: &mut HitMapBuilder,
-) -> u16 {
+) -> PaintedTabs {
     let surface = if tabs.embedded {
         Role::SurfaceCanvas
     } else {
@@ -93,6 +98,7 @@ pub(super) fn paint(
     }
     let mut x = line.x;
     let right = line.right();
+    let mut painted = Vec::new();
     for (index, item) in items[start..end].iter().enumerate() {
         if index > 0 {
             x = x.saturating_add(1);
@@ -105,20 +111,17 @@ pub(super) fn paint(
         frame.buffer_mut().set_line(x, line.y, &spans, room);
         let cells = u16::try_from(item.width).unwrap_or(u16::MAX).min(room);
         let rect = Rect::new(x, line.y, cells, 1);
-        if !item.current {
-            hits.record_interaction(
-                HitLayer::Foreground,
-                rect,
-                rect,
-                InteractionTarget::PanelContent(DrawnContentTarget {
-                    tab: tabs.tab.clone(),
-                    panel: tabs.panel.clone(),
-                    content: item.identity.clone(),
-                    shown: tabs.shown.clone(),
-                }),
-                InteractionSpec::enabled(PrimaryContract::ActivateOnRelease),
-            );
-        }
+        hits.record(
+            HitLayer::Foreground,
+            rect,
+            HitTarget::PanelContent(DrawnContentTarget {
+                tab: tabs.tab.clone(),
+                panel: tabs.panel.clone(),
+                content: item.identity.clone(),
+                shown: tabs.shown.clone(),
+            }),
+        );
+        painted.push((start + index, rect));
         x = x.saturating_add(cells);
     }
     if end < items.len() || start > 0 {
@@ -137,7 +140,10 @@ pub(super) fn paint(
             x = x.saturating_add(u16::try_from(ellipsis_width).unwrap_or(u16::MAX).min(room));
         }
     }
-    x.saturating_sub(line.x)
+    PaintedTabs {
+        width: x.saturating_sub(line.x),
+        tabs: painted,
+    }
 }
 
 /// One tab's cells: its Agent's state glyph, its name and its machine mark, padded by a cell on

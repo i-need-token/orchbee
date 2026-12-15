@@ -54,6 +54,7 @@ use crate::tui_hit_map::{
 
 mod child_drawer;
 mod chrome;
+mod content_drag;
 mod copy_mode;
 mod find;
 mod floating_box;
@@ -392,6 +393,8 @@ enum Gesture {
     SidebarWidth(crate::tui_layout::SidebarWidthDrag),
     ChildDrawer(crate::tui_layout::DrawerEdgeDrag),
     FloatingBox(crate::tui_layout::FloatingBoxDrag),
+    /// A drag of a content tab or a Panel's title, which a cancel leaves as `TabCancelled`.
+    ContentDrag(content_drag::ContentDrag),
     Link(LinkGesture),
 }
 
@@ -546,6 +549,7 @@ impl PointerState {
                 self.cancel_child_drawer();
                 self.cancel_floating_box();
                 self.cancel_tab_drag();
+                self.cancel_content_drag();
                 self.tab_click = None;
                 self.cancel_sidebar_reorder();
             }
@@ -1114,6 +1118,9 @@ impl PointerState {
         if matches!(&self.gesture, Gesture::Tab(_)) {
             return self.cancel_tab_drag();
         }
+        if self.content_drag_captured() {
+            return self.cancel_content_drag();
+        }
         false
     }
 
@@ -1454,6 +1461,7 @@ impl PointerState {
                 self.cancel_child_drawer();
                 self.cancel_floating_box();
                 self.cancel_tab_drag();
+                self.cancel_content_drag();
                 self.tab_click = None;
                 self.cancel_sidebar_reorder();
             }
@@ -1506,6 +1514,9 @@ impl PointerState {
         if matches!(&self.gesture, Gesture::Tab(drag) if !drag.painted_in(&map)) {
             self.cancel_tab_drag();
             self.cancel_sidebar_reorder();
+        }
+        if self.content_drag_lost(&map) {
+            self.cancel_content_drag();
         }
         self.publish_sidebar_reorder(&map);
         for press in [&mut self.close_press, &mut self.modal_press]
@@ -1631,6 +1642,7 @@ impl PointerState {
             self.cancel_child_drawer();
             self.cancel_floating_box();
             self.cancel_tab_drag();
+            self.cancel_content_drag();
             self.cancel_sidebar_reorder();
         }
         if let Gesture::Link(link) = &mut self.gesture {
@@ -1736,6 +1748,7 @@ impl PointerState {
                 self.cancel_child_drawer();
                 self.cancel_floating_box();
                 self.cancel_tab_drag();
+                self.cancel_content_drag();
                 self.cancel_sidebar_reorder();
             }
             let cancelled = self.cancelled_ui_event(event);
@@ -1810,6 +1823,7 @@ impl PointerState {
             Gesture::SidebarWidth(_) => self.sidebar_width_event(view, event),
             Gesture::ChildDrawer(_) => self.child_drawer_event(port, event),
             Gesture::FloatingBox(_) => self.floating_box_event(port, now, event),
+            Gesture::ContentDrag(_) => self.content_drag_event(view, port, event),
             Gesture::Link(_) => self.link_event(port, &probe, event),
             Gesture::Idle => self.fresh_event(view, port, &probe, now, event),
         };
@@ -1874,6 +1888,7 @@ impl PointerState {
                 self.cancel_child_drawer();
                 self.cancel_floating_box();
                 self.cancel_tab_drag();
+                self.cancel_content_drag();
                 self.cancel_sidebar_reorder();
             }
             if let Gesture::Link(link) = &mut self.gesture {
@@ -1894,6 +1909,13 @@ impl PointerState {
         {
             changed |= self.cancel_tab_drag();
             self.cancel_sidebar_reorder();
+        }
+        if self.content_drag_captured()
+            && view
+                .overlay()
+                .is_some_and(|overlay| !overlay.keeps_chrome_pointer())
+        {
+            changed |= self.cancel_content_drag();
         }
         {
             changed |= self.tick_sidebar_reorder(view, port, now);
@@ -2184,6 +2206,12 @@ impl PointerState {
                 self.begin_floating_box(target, grip, event)
             }
             HitResolution::Region(
+                target @ (HitTarget::PanelContent(_) | HitTarget::PanelTitle(_)),
+            ) => {
+                let target = target.clone();
+                self.begin_content_drag(port, &target, event)
+            }
+            HitResolution::Region(
                 HitTarget::CreateMenu(_)
                 | HitTarget::SidebarRestoreButton
                 | HitTarget::SidebarHideButton
@@ -2206,7 +2234,6 @@ impl PointerState {
                 | HitTarget::FindSurface(_)
                 | HitTarget::FindContent(_)
                 | HitTarget::Presentation(_)
-                | HitTarget::PanelContent(_)
                 | HitTarget::ContentCard(..)
                 | HitTarget::PanelMenu(..)
                 | HitTarget::HeldRestore(_)

@@ -388,6 +388,9 @@ pub struct WorkbenchClientView<'a> {
     popup: Option<&'a crate::independent_popup::Driver>,
     /// The read-only views behind the pictures-in-picture' last lines.
     pictures: Option<&'a crate::read_only_view::ReadOnlyViews>,
+    /// Whether a drag of a content tab or a Panel's title moves it, which the Session's Area
+    /// commands carry out.
+    content_drags: bool,
     /// What the Areas of Tabs this window showed last drew.
     area_snapshots: Option<&'a crate::area_snapshot::AreaSnapshots>,
     /// The version the Update control offers while it is Ready.
@@ -1643,6 +1646,7 @@ impl<'a> WorkbenchClientView<'a> {
             notice_context: None,
             popup: None,
             pictures: None,
+            content_drags: false,
             area_snapshots: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
@@ -1698,6 +1702,7 @@ impl<'a> WorkbenchClientView<'a> {
             notice_context: None,
             popup: None,
             pictures: None,
+            content_drags: false,
             area_snapshots: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
@@ -2216,6 +2221,7 @@ impl WorkbenchClientUi {
             notice_context: self.command_notice.context(),
             popup: Some(&self.popup),
             pictures: Some(&self.pictures),
+            content_drags: self.serves_area_commands(),
             area_snapshots: Some(&self.area_snapshots),
             update: self.update_version.as_deref(),
             terminal_runtime: self.terminal_runtime_state,

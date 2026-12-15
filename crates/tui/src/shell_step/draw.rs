@@ -151,6 +151,10 @@ pub fn draw_measured_surface<B: Backend + ResizableBackend>(
         .is_none()
         .then(|| dispatcher.tab_drag_preview())
         .flatten();
+    let content_drag = capture_owner
+        .is_none()
+        .then(|| dispatcher.content_drag_preview())
+        .flatten();
     let sidebar_reorder = capture_owner
         .is_none()
         .then(|| dispatcher.sidebar_reorder_preview())
@@ -160,6 +164,7 @@ pub fn draw_measured_surface<B: Backend + ResizableBackend>(
         && (resize != crate::tui_layout::ResizeProjection::Canonical
             || preview.is_some()
             || tab_drag.is_some()
+            || content_drag.is_some()
             || sidebar_reorder.is_some())
     {
         // A gesture preview reshapes or covers the Panel it would keep; hold the whole frame.
@@ -238,6 +243,14 @@ pub fn draw_measured_surface<B: Backend + ResizableBackend>(
         if let Some(preview) = &tab_drag {
             crate::tui_render::render_tab_drag_preview(frame, preview, chrome.locale, chrome.theme);
         }
+        if let Some(preview) = &content_drag {
+            crate::tui_render::render_content_drag_preview(
+                frame,
+                preview,
+                chrome.locale,
+                chrome.theme,
+            );
+        }
         if let Some(graphics) = &graphics {
             graphics.finish_frame(
                 receipt.graphics_draws(),
@@ -250,7 +263,8 @@ pub fn draw_measured_surface<B: Backend + ResizableBackend>(
                         )
                     )
                     || notification_painted
-                    || sidebar_reorder.is_some(),
+                    || sidebar_reorder.is_some()
+                    || content_drag.is_some(),
             );
         }
         if panel_held {

@@ -128,6 +128,11 @@ pub enum SurfaceAction<'a> {
     Presentation(&'a DrawnPresentationTarget),
     /// Shows the content one painted content tab names.
     PanelContent(&'a crate::tui_hit_map::DrawnContentTarget),
+    /// Moves what a drag of a content tab or a Panel's title carried to where it was released.
+    ContentDrop {
+        subject: &'a crate::tui_hit_map::DragSubject,
+        destination: &'a crate::tui_hit_map::DropDestination,
+    },
     /// Activates one painted button of the shown content's card.
     ContentCard(
         crate::tui_hit_map::ContentCardAction,

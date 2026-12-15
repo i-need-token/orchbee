@@ -159,10 +159,14 @@ fn content() -> String {
 
 #[test]
 fn content_moves_send_the_corpus_commands() {
+    let (_, panel) = ready_with_file();
     assert_eq!(
         sent(&AreaRequest::MoveContent {
             content: content(),
-            destination: ContentDestination::Split(crate::client_view::PanelDirection::Right),
+            destination: ContentDestination::Split {
+                beside: panel,
+                direction: crate::client_view::PanelDirection::Right,
+            },
         }),
         case("content-move-split"),
         "a split goes beside the content's own Panel"
@@ -170,7 +174,7 @@ fn content_moves_send_the_corpus_commands() {
     assert_eq!(
         sent(&AreaRequest::MoveContent {
             content: content(),
-            destination: ContentDestination::NewTab,
+            destination: ContentDestination::NewTab { index: None },
         }),
         case("content-move-new-tab-bare"),
     );
@@ -549,7 +553,10 @@ fn moves_name_the_place_in_the_same_area_and_refuse_what_does_nothing() {
         )
     };
     let peer = WorkbenchPanelId::parse(&id(3_010)).unwrap();
-    let Some(operation) = plan(ContentDestination::Panel(peer.clone())) else {
+    let Some(operation) = plan(ContentDestination::Panel {
+        panel: peer.clone(),
+        index: None,
+    }) else {
         panic!("another Panel of the Tab takes the content");
     };
     let PanelIntent::ContentMove { destination, .. } = operation.intent() else {
@@ -565,10 +572,18 @@ fn moves_name_the_place_in_the_same_area_and_refuse_what_does_nothing() {
         },
         "the content joins the end of a Panel of its own Area"
     );
+    let own = |index| ContentDestination::Panel {
+        panel: panel.clone(),
+        index,
+    };
+    // The file is the Panel's second content.
     assert!(
-        plan(ContentDestination::Panel(panel.clone())).is_none(),
-        "its own Panel is no other Panel"
+        [None, Some(1), Some(2)]
+            .into_iter()
+            .all(|index| plan(own(index)).is_none()),
+        "in its own Panel, only a boundary away from its own place moves it"
     );
+    assert!(plan(own(Some(0))).is_some(), "it moves before the terminal");
     assert!(
         plan(ContentDestination::Tab(
             state.tab(0).unwrap().tab_id().clone()
