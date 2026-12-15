@@ -197,8 +197,8 @@
 	z-index: var(--ob-ref-layer-overlay);
 }
 
-/* While a drag of a content or a Panel runs, the cards fade and let it through to the places
-   beneath, which show where it would drop; they come back as it ends. */
+/* While a drag runs, the cards fade and let it through to the places beneath, which show where it
+   would drop; they come back as it ends. */
 .root[data-drag-through] [data-slot='workbench-floating-pip'] {
 	opacity: var(--ob-sys-opacity-disabled);
 	pointer-events: none;

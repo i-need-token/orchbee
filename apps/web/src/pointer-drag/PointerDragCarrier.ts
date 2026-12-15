@@ -10,6 +10,7 @@ import type {
 import { dropTargetAt } from './pointer-drop-targets';
 import styles from './PointerDragLabel.module.css';
 import { pointerDragModifiers } from './pointerDragModifiers';
+import { runningPointerDrags } from './runningPointerDrags';
 
 /** How far right of and below the pointer the label sits, as VS Code places its drag image. */
 const LABEL_OFFSET = 10;
@@ -43,7 +44,7 @@ interface PointerDragCarrierOptions {
 /**
  * What a drag carries, under a pointer its source follows: the label beside the pointer, and the drop
  * target there, found through `elementFromPoint`, which hears the drag whenever `follow` runs. Either
- * `drop` or `cancel` ends it.
+ * `drop` or `cancel` ends it; until then the drag counts among `runningPointerDrags`.
  */
 export class PointerDragCarrier {
 	/** Where the target under the pointer last accepted the drag; null while it refuses. */
@@ -51,6 +52,8 @@ export class PointerDragCarrier {
 	private clientX = 0;
 	private clientY = 0;
 	private readonly drag: ActivePointerDrag;
+	/** Ends the drag's count among the running ones. */
+	private readonly endRun: () => void;
 	private readonly label: HTMLElement;
 	/** Where the label shows, as the options start it. */
 	private labelPlacement: PointerDragCarrierOptions['label'];
@@ -69,6 +72,7 @@ export class PointerDragCarrier {
 		this.label.textContent = cargo.label;
 		this.move(pointer);
 		if (options.label !== 'never') ownerDocument.body.append(this.label);
+		this.endRun = runningPointerDrags(ownerDocument).hold();
 		this.follow();
 	}
 
@@ -130,6 +134,7 @@ export class PointerDragCarrier {
 	public drop(): void {
 		const { accepted, target } = this;
 		this.label.remove();
+		this.endRun();
 		if (target === null || accepted === null) {
 			this.leave();
 			return;
@@ -142,6 +147,7 @@ export class PointerDragCarrier {
 	/** Ends the drag without a drop. */
 	public cancel(): void {
 		this.label.remove();
+		this.endRun();
 		this.leave();
 	}
 

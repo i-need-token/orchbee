@@ -1234,7 +1234,6 @@ export function Workbench({
 												agentStatuses={agentPresentation.presentationAgentStatuses}
 												areas={view.floatingTerminalContexts}
 												beside={overlayPip}
-												floatDrop={contentFloat}
 												lastLines={terminalLastLines}
 												menuEntries={view.floatingAreas.menu}
 												modes={view.floatingAreas.modes}
