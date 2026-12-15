@@ -74,6 +74,9 @@ pub(crate) enum WorkbenchClientNotice {
     ContentNotClosed,
     /// A close did not run because another window holds unsaved changes to a file it would close.
     ContentUnsaved,
+    /// The terminal this window typed into moved elsewhere, so typing stopped until the person
+    /// clicks or acts in this window.
+    TypingStopped,
     RenameNotRenamed,
     TerminalClearUnconfirmed,
     TerminalClearRefused,

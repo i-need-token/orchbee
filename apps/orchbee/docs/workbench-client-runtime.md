@@ -416,6 +416,12 @@ leaf's `WorkbenchPanelId` — and each record's physical attachment is a `PaneRe
 when its attach target was issued. Polls continue for every admitted pane incarnation, so inactive
 leaves keep rendering their own live frames. Input admits only the focused pane; resize admits
 each visible controlling pane's exact incarnation. Read-only panes never acquire control for resize.
+While the Session serves the Area commands, keys stay with the terminal this window types into:
+once another window or an Agent moves that terminal elsewhere, typing stops instead of following it
+or reaching what its Panel shows next. What is typed or pasted is dropped, and the status line says
+`The terminal you were typing in moved. Click to type here.` until a click or any action in this
+window. A terminal that closes, or starts again in its place, stops nothing. The outer terminal
+composes input-method text, so no composition is pending in this Client to cancel.
 
 In a connected Workbench Client, `Ctrl+b` followed by an arrow key, or by `h`, `j`, `k`, or `l`,
 is a Client-local focus action; help and menus show the arrows first. When a

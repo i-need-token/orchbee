@@ -1872,6 +1872,8 @@ pub struct WorkbenchClientUi {
     copy_query: crate::terminal_copy_query::driver::Driver,
     popup: crate::independent_popup::Driver,
     command_notice: super::command_notice::CommandNotice,
+    /// The terminal this window types into, and whether typing stopped once it moved elsewhere.
+    typing: typing_hold::TypingHold,
     /// Images pasted into a terminal on their way to its machine.
     image_pastes: super::image_pastes::ImagePastes,
     /// Whether closing one Tab or Panel first asks the Server if it may close unasked. Harnesses
@@ -1936,6 +1938,7 @@ mod link_activation;
 mod navigation_draw;
 mod pane_arrangement;
 mod terminal_tail;
+mod typing_hold;
 mod viewer_recovery;
 
 impl WorkbenchClientUi {
@@ -2085,6 +2088,7 @@ impl WorkbenchClientUi {
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
             popup: crate::independent_popup::Driver::default(),
             command_notice: super::command_notice::CommandNotice::default(),
+            typing: typing_hold::TypingHold::default(),
             image_pastes: super::image_pastes::ImagePastes::default(),
             idle_close: true,
             agent_index: crate::agent_board::PresentationIndex::default(),
@@ -2603,6 +2607,7 @@ impl WorkbenchClientUi {
             // leaving a child terminal whose close it accepted.
             changed |= self.follow_leaving_selection(&mailbox);
             changed |= self.follow_leaving_child();
+            changed |= self.observe_typed_terminal();
             if crate::tui_composition::project_capture(client_capture, self.capture_claims())
                 .is_none()
             {
@@ -2757,6 +2762,7 @@ impl WorkbenchClientUi {
     }
     pub fn observe_pointer_press(&mut self) {
         self.observe_foreground(true);
+        self.release_typing();
     }
     pub fn inherit_host_focus(&mut self, focused: Option<bool>) {
         if self.outer_focused != focused {
@@ -3036,8 +3042,11 @@ impl WorkbenchClientUi {
         if let Some(consumed) = self.held_restore_key(input) {
             return consumed;
         }
-        if self.focus_input_dropped() {
+        if self.focus_input_dropped() || self.typing_stopped() {
             return true;
+        }
+        if !input.is_empty() {
+            self.note_typed();
         }
         if let Some(admitted) = self.hold_focus_input(input) {
             return admitted;
@@ -3056,9 +3065,10 @@ impl WorkbenchClientUi {
     /// placeholder's key, and while focus is still taking control of the terminal it is refused
     /// rather than held behind the typed bytes held there.
     pub fn paste(&mut self, text: &str) -> bool {
-        if self.focus_input_dropped() {
+        if self.focus_input_dropped() || self.typing_stopped() {
             return true;
         }
+        self.note_typed();
         if self.hold_focus_input(&[]).is_some() {
             return false;
         }
@@ -3721,6 +3731,7 @@ impl WorkbenchClientUi {
         if !self.admit_client_action(&action) {
             return ClientActionDisposition::KeepNavigator;
         }
+        self.release_typing();
         self.remember_history_positions();
         if let Some(state) = self.state.as_mut() {
             // New intent wins even when its admission is refused.
