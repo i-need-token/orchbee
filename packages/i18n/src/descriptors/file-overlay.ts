@@ -423,6 +423,18 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.openWith.textEditor',
 		'Item of the Open With pick that shows a file as its text, as VS Code names that editor.',
 	),
+	panelOpenFailed: message(
+		'fileOverlay.panel.openFailed',
+		'Notification when a file the person opened from the File Bar could not be opened in a panel; name is the file’s or view’s title.',
+	),
+	panelOpenRefused: message(
+		'fileOverlay.panel.openRefused',
+		'Notification when the person opens a view that cannot be shown in a panel, such as a new unsaved file, Git’s output or a commit message; name is its title.',
+	),
+	panelViewUnreadable: message(
+		'fileOverlay.panel.unreadable',
+		'Shown in a panel in place of a file or another view a newer version of Orchbee opened there, which this version cannot show; name is the title it was opened with.',
+	),
 	pinEditor: message(
 		'fileOverlay.actions.pinEditor',
 		'Action that pins a file tab to the start of the file overlay’s tab row, the active one unless a tab is named. VS Code calls a file open in a tab an editor.',

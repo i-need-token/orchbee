@@ -15,8 +15,10 @@ export type {
 	FileOverlayOpenFile,
 } from './file-overlay-actions';
 export {
+	encodeFileContentEditor,
 	fileBreadcrumbsPath,
 	fileChangesMoved,
+	fileContentTab,
 	fileTabDescription,
 	fileTabFile,
 	fileTabIcon,
@@ -65,6 +67,7 @@ export type {
 	FileOverlayPipStorage,
 	FileOverlayState,
 	FileTab,
+	FileTabContentSync,
 	FileTabs,
 	FileTabSelection,
 } from './model';
@@ -92,6 +95,7 @@ export type {
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 	FileOverlayModule,
+	FileOverlayPanelView,
 	FileOverlayPlace,
 	FileOverlayQuickDiffVersions,
 	FileOverlayRegionElements,

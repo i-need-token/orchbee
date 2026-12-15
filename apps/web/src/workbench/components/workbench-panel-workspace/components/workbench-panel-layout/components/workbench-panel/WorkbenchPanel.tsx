@@ -13,6 +13,7 @@ import { WorkbenchChildTerminalDrawer } from './components/workbench-child-termi
 import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
 import { WorkbenchPanelContentTabs } from './components/workbench-panel-content-tabs/WorkbenchPanelContentTabs';
 import { WorkbenchPanelDropPlaceholder } from './components/workbench-panel-drop-placeholder/WorkbenchPanelDropPlaceholder';
+import { WorkbenchPanelFile } from './components/workbench-panel-file/WorkbenchPanelFile';
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
@@ -114,6 +115,9 @@ export function WorkbenchPanel({
 				/>
 			)}
 			<div className={styles['body']}>
+				{shown.kind === 'file' ? (
+					<WorkbenchPanelFile content={shown} panelId={panel.id} view={view} />
+				) : null}
 				{content === null ? null : (
 					<React.Fragment key={content.primaryPresentation.presentationId}>
 						{renderTerminal(

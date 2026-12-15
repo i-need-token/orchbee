@@ -270,6 +270,24 @@ is 4 ms.
   and restoring load nothing. A later run restores an overlay that way even if it was open, because
   the terminal takes the keys as a Workspace first shows.
 
+## Files in Panels
+
+Where the authority serves the Area commands (`serverServesAreaCommands`), a file is a content of a
+Panel that the Session keeps, and the overlay draws no frame of its own:
+
+- A content's `editor` text is `{"v":1,"input":…}` with the tab's restorable input and its keys in
+  order (`model/file-content-editor.ts`), at most 8 KiB, so one view on one machine always writes one
+  text and the Session opens it once. The editor a file shows in, where it scrolled and which Panel
+  shows it stay this window's. A view a later run cannot show again (a new file, Git's output, a
+  commit's message, a save conflict) or whose text is longer does not open in a Panel yet and says so.
+- Each Workspace's overlay tabs follow its file contents (`tabs-synced`); a content this Client cannot
+  read shows its title. The active tab follows the file the focused Panel shows, and only its view
+  takes the keys the Workbench asks for and publishes its editor to the overlay's commands.
+- Each Panel that shows a file gets the view of its tab, drawn through a portal by the overlay's
+  chunk, which keeps the documents of every tab a Panel shows held as the active tab's.
+- The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
+  showed a file in this window, else in a new floating Area.
+
 ## Unsaved work
 
 - A tab holds unsaved text, and a multi-diff never does: editing a file in one opens the file's own
@@ -412,8 +430,9 @@ under [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
   loads with the column's chunk, and add its show and focus Actions in
   `registerWorkbenchFileBarActions.ts`.
 - **A tab kind:** add its input to `file-overlay/file-tab-inputs.ts` and follow the type checker. A
-  kind that returns in the next run also needs its shape in `model/file-overlay-tabs-storage.ts`: a
-  row with a kind that the strict schema lacks is not saved at all.
+  kind that returns in the next run also needs its shape in `model/file-tab-input-schemas.ts`, which
+  the stored tabs and a file content's `editor` text share: a kind that the strict schema lacks is
+  neither saved nor opened in a Panel.
 - **An Action and its key:** declare the ID with its module's others and register the handler in the
   module's Action scope. The key is a row of `WORKBENCH_SCOPED_SHORTCUTS` with its scope, its
   platforms' defaults and its own `name`; choose the TUI's with it, under the

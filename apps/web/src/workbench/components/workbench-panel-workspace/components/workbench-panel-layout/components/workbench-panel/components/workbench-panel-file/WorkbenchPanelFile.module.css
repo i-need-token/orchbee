@@ -1,0 +1,26 @@
+/* A file fills the Panel's body, as a terminal does. */
+.root {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	inset: 0;
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.root > * {
+	min-height: 0;
+	flex: 1;
+}
+
+.title {
+	box-sizing: border-box;
+	display: flex;
+	margin: 0;
+	align-items: center;
+	justify-content: center;
+	padding: var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-md);
+	overflow-wrap: anywhere;
+	text-align: center;
+}

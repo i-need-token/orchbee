@@ -18,6 +18,7 @@ import type { FileOverlayHostProps, FileOverlayRegionElements } from '../../file
 import { FileOverlayCloseDialog } from './components/file-overlay-close-dialog/FileOverlayCloseDialog';
 import { FileOverlayEdge } from './components/file-overlay-edge/FileOverlayEdge';
 import { FileOverlayFrame } from './components/file-overlay-frame/FileOverlayFrame';
+import { FileOverlayPanelViews } from './components/file-overlay-panel-views/FileOverlayPanelViews';
 import {
 	createFileOverlayTextEditorSlot,
 	FileOverlayHostStoreProvider,
@@ -49,6 +50,7 @@ export function FileOverlayHost({
 	frameDrop,
 	gitDecorations,
 	movePip,
+	panelViews,
 	pipPosition,
 	pipSize,
 	platform,
@@ -94,18 +96,22 @@ export function FileOverlayHost({
 			textEditor={textEditor}
 			workspaceId={workspaceId}
 		>
-			<FileOverlayLayer
-				fileBarPosition={fileBarPosition}
-				frameDrop={frameDrop}
-				movePip={movePip}
-				pipPosition={pipPosition}
-				pipSize={pipSize}
-				regions={regions}
-				resizePip={resizePip}
-				scrimDrop={scrimDrop}
-				sidebarDocked={sidebarDocked}
-				underFileBar={underFileBar}
-			/>
+			{panelViews === undefined ? (
+				<FileOverlayLayer
+					fileBarPosition={fileBarPosition}
+					frameDrop={frameDrop}
+					movePip={movePip}
+					pipPosition={pipPosition}
+					pipSize={pipSize}
+					regions={regions}
+					resizePip={resizePip}
+					scrimDrop={scrimDrop}
+					sidebarDocked={sidebarDocked}
+					underFileBar={underFileBar}
+				/>
+			) : (
+				<FileOverlayPanelViews views={panelViews} />
+			)}
 			<FileOverlayCloseDialog />
 		</FileOverlayHostStoreProvider>
 	);

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { FILE_GIT_REF } from '../file-tab-inputs';
 import {
 	FILE_RECORD_WORKSPACE_SHAPE,
 	fileRecordWorkspace,
@@ -14,6 +13,7 @@ import {
 	type FileOverlaySnapshot,
 	type FileOverlayState,
 } from './file-overlay-state';
+import { FILE_TAB_RESTORABLE_INPUT_SCHEMAS } from './file-tab-input-schemas';
 
 /**
  * Each Workspace's overlay, kept on this device so that its tabs come back in the next run with their
@@ -26,68 +26,11 @@ const FILE_OVERLAY_TABS_STORAGE_KEY = 'orchbee:file-overlay:tabs:v1';
 const MAXIMUM_STORED_WORKSPACES = 50;
 /** The tabs it keeps of one Workspace: the most recently active, in row order. */
 const MAXIMUM_STORED_TABS = 200;
-/** The longest path the backend sends. */
-const MAXIMUM_PATH_LENGTH = 4096;
-/** Lowercasing, which makes a comparison key where case is ignored, can lengthen a path. */
-const MAXIMUM_KEY_LENGTH = 2 * MAXIMUM_PATH_LENGTH;
-/** A change's title names its files, or a repository, with a few words. */
-const MAXIMUM_TITLE_LENGTH = MAXIMUM_PATH_LENGTH;
-/** A search editor's boxes hold what one person typed or selected. */
-const MAXIMUM_SEARCH_TEXT_LENGTH = 10_000;
 /**
  * The serialized record's length at most, a small share of the storage every record of the origin
  * shares: past it the least recently changed Workspaces go.
  */
 const MAXIMUM_RECORD_LENGTH = 500_000;
-
-const StoredPathSchema = z.string().min(1).max(MAXIMUM_PATH_LENGTH);
-
-/** A file by its path and its comparison key. */
-const StoredResourceSchema = z.strictObject({
-	key: z.string().min(1).max(MAXIMUM_KEY_LENGTH),
-	path: StoredPathSchema,
-});
-
-const StoredFileSchema = z.strictObject({
-	kind: z.literal('file'),
-	resource: StoredResourceSchema,
-});
-
-const StoredGitRefSchema = z.string().regex(FILE_GIT_REF);
-
-const StoredSideSchema = z.discriminatedUnion('kind', [
-	StoredFileSchema,
-	z.strictObject({
-		kind: z.literal('empty'),
-		resource: StoredResourceSchema,
-	}),
-	z.strictObject({
-		kind: z.literal('git'),
-		ref: StoredGitRefSchema,
-		repository: StoredPathSchema,
-		resource: StoredResourceSchema,
-	}),
-	z.strictObject({
-		entry: z.string().regex(/^[0-9a-f]{32}$/u),
-		kind: z.literal('history'),
-		resource: StoredResourceSchema,
-	}),
-]);
-
-const StoredSearchTextSchema = z.string().max(MAXIMUM_SEARCH_TEXT_LENGTH);
-
-const StoredSearchSchema = z.strictObject({
-	caseSensitive: z.boolean(),
-	contextLines: z.number().int().min(0),
-	excludes: StoredSearchTextSchema,
-	includes: StoredSearchTextSchema,
-	only: z.literal('open-editors').nullable().default(null),
-	pattern: StoredSearchTextSchema,
-	regex: z.boolean(),
-	showDetails: z.boolean(),
-	useExcludeSettings: z.boolean(),
-	wholeWord: z.boolean(),
-});
 
 /**
  * The machine of a tab's files where that is not its Workspace's, and the terminal whose files it
@@ -104,62 +47,29 @@ const StoredPlace = {
 		.optional(),
 };
 
+const [
+	StoredFileSchema,
+	StoredChangeSchema,
+	StoredCommitDiffSchema,
+	StoredMarkdownPreviewSchema,
+	StoredMultiDiffSchema,
+	StoredSearchEditorSchema,
+	StoredSearchFileSchema,
+	StoredStashDiffSchema,
+] = FILE_TAB_RESTORABLE_INPUT_SCHEMAS;
+
 const StoredTabSchema = z.discriminatedUnion('kind', [
 	StoredFileSchema.extend({
 		editor: z.enum(['markdown-preview', 'text-editor']).optional(),
 		...StoredPlace,
 	}),
-	z.strictObject({
-		kind: z.literal('change'),
-		left: StoredSideSchema.nullable(),
-		right: StoredSideSchema,
-		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
-		...StoredPlace,
-	}),
-	z.strictObject({
-		commit: StoredGitRefSchema,
-		kind: z.literal('commit-diff'),
-		parent: StoredGitRefSchema.nullable(),
-		repository: StoredPathSchema,
-		reveal: z.null(),
-		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
-		...StoredPlace,
-	}),
-	z.strictObject({
-		kind: z.literal('markdown-preview'),
-		locked: z.boolean(),
-		resource: StoredResourceSchema,
-		...StoredPlace,
-	}),
-	z.strictObject({
-		group: z.enum(['index', 'merge', 'workingTree']),
-		kind: z.literal('multi-diff'),
-		repository: StoredPathSchema,
-		reveal: z.null(),
-		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
-		...StoredPlace,
-	}),
-	z.strictObject({
-		kind: z.literal('search-editor'),
-		number: z.number().int().min(1),
-		search: StoredSearchSchema,
-		...StoredPlace,
-	}),
-	z.strictObject({
-		kind: z.literal('search-file'),
-		resource: StoredResourceSchema,
-		...StoredPlace,
-	}),
-	z.strictObject({
-		commit: StoredGitRefSchema,
-		kind: z.literal('stash-diff'),
-		parent: StoredGitRefSchema,
-		repository: StoredPathSchema,
-		reveal: z.null(),
-		title: z.string().min(1).max(MAXIMUM_TITLE_LENGTH),
-		untracked: StoredGitRefSchema.nullable(),
-		...StoredPlace,
-	}),
+	StoredChangeSchema.extend(StoredPlace),
+	StoredCommitDiffSchema.extend(StoredPlace),
+	StoredMarkdownPreviewSchema.extend(StoredPlace),
+	StoredMultiDiffSchema.extend(StoredPlace),
+	StoredSearchEditorSchema.extend(StoredPlace),
+	StoredSearchFileSchema.extend(StoredPlace),
+	StoredStashDiffSchema.extend(StoredPlace),
 ]);
 
 const StoredWorkspaceSchema = z.strictObject({

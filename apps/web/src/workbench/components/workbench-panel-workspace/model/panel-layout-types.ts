@@ -36,7 +36,7 @@ export interface PanelTerminalContent {
 }
 
 /** A file, or another view the File Bar's editors open, which only they read from `editor`. */
-interface PanelFileContent {
+export interface PanelFileContent {
 	readonly contentId: string;
 	readonly editor: string;
 	readonly kind: 'file';

@@ -84,6 +84,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
+	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
 	/** Change machine at every level, where the Session offers it. */
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
@@ -156,6 +157,7 @@ export function useWorkbenchPanelWorkspace({
 	closeChildTerminal,
 	requestTerminalFocus,
 	createPanelTerminal,
+	attachFileContent,
 	machineMarks,
 	machineMenu,
 	terminalFileLinks,
@@ -953,6 +955,7 @@ export function useWorkbenchPanelWorkspace({
 				workbenchActionNotAppliedDescriptor(WORKBENCH_ACTION_IDS.createTerminal),
 			);
 		},
+		attachFileContent,
 		displayedRoot,
 		focusPanel: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			executePanelAction(PANEL_ACTION_IDS.focus, { panelId } satisfies PanelTargetInput, source);

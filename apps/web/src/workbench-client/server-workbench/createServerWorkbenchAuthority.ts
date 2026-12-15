@@ -11,6 +11,7 @@ import type {
 	WorkbenchAuthoritySplitRatioChange,
 	WorkbenchAuthorityTabReceipt,
 	WorkbenchConfiguredCommands,
+	WorkbenchFileContentOpened,
 	WorkbenchFocusedPanel,
 	WorkbenchProjectCreationReceipt,
 } from '../../workbench';
@@ -394,6 +395,55 @@ export function createServerWorkbenchAuthority({
 	return {
 		...createServerWorkbenchClose(session, leave, { areaCommands, childTerminalActions }),
 		areaCommands,
+		...(areaCommands
+			? {
+					openFileContent: async (context, request) => {
+						const { destination, editor, label, machine, path, workspaceId } = request;
+						const submission = await session.submit(() =>
+							handOverServerWorkbenchAction(
+								context,
+								readServerWorkbenchAction({
+									destination,
+									editor,
+									kind: 'content.file.open',
+									label,
+									machine,
+									path,
+									workspaceId,
+								}),
+							),
+						);
+						return serverWorkbenchResult<WorkbenchFileContentOpened>(
+							context,
+							submission,
+							(outcome) =>
+								outcome.kind === 'file-content-opened'
+									? {
+											kind: 'completed',
+											value: {
+												contentId: outcome.contentId,
+												existing: outcome.existing === true,
+												panelId: outcome.panelId,
+												tabId: outcome.tabId,
+												terminalContextId: outcome.terminalContextId,
+											},
+										}
+									: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
+						);
+					},
+					updateFileContent: async (context, update) =>
+						serverWorkbenchResult<void>(
+							context,
+							await session.submit(() =>
+								handOverServerWorkbenchAction(
+									context,
+									readServerWorkbenchAction({ ...update, kind: 'content.file.update' }),
+								),
+							),
+							() => ({ kind: 'completed' }),
+						),
+				}
+			: {}),
 		childTerminalActions,
 		machinePlacement,
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),

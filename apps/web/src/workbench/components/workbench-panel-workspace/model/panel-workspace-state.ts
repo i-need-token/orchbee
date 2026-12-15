@@ -13,6 +13,7 @@ import type {
 
 export type {
 	PanelContent,
+	PanelFileContent,
 	PanelLayoutNode,
 	PanelLeaf,
 	PanelSplit,

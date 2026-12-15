@@ -516,10 +516,13 @@ export function useWorkbenchAuthorityNotice(
 					? undefined
 					: reportingHeldRestores(authority.heldRestores, setNotice),
 			launchProfiles: authority.launchProfiles,
+			// The File Bar reports what a file open or a rename leaves undone itself.
+			openFileContent: authority.openFileContent,
 			otherMachinePlace: authority.otherMachinePlace,
 			terminalDirectory: authority.terminalDirectory,
 			terminalPresentation: authority.terminalPresentation,
 			terminalStopped: authority.terminalStopped,
+			updateFileContent: authority.updateFileContent,
 			watchClose: (closure, onChanged) =>
 				authority.watchClose(closure, () => {
 					setNotice(workbenchCloseWithdrawnNotice(closure));

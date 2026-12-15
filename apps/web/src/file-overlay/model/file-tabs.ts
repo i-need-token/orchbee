@@ -60,6 +60,15 @@ interface ClosedFileTab {
 	readonly terminal: string | undefined;
 }
 
+/** A file content of the Workspace, as its tab reads it. */
+export interface FileTabContentSync {
+	readonly input: FileTabInput;
+	/** The machine of its files where that is not the Workspace's. */
+	readonly machine: string | undefined;
+	/** A terminal on that machine whose files a new tab reads, where the machine is not the Workspace's. */
+	readonly terminal: string | undefined;
+}
+
 /** A close that waits for the person's save decision on the unsaved tabs among those it takes. */
 interface PendingFileTabClose {
 	/** Every tab the close takes, in closing order. */
@@ -230,6 +239,13 @@ export type FileTabsEvent =
 	 * reads its file through the Workspace's own session from now on.
 	 */
 	| { readonly ids: readonly string[]; readonly type: 'tabs-rehomed' }
+	/**
+	 * The file contents of a Workspace laid out in Areas, which are its tabs there: a content no tab
+	 * shows yet joins the row as a pinned tab, behind the active one, and a tab no content names
+	 * leaves it without the save question, as its content closed through the Session. A tab a close
+	 * waits on stays until the person decides.
+	 */
+	| { readonly contents: readonly FileTabContentSync[]; readonly type: 'tabs-synced' }
 	/**
 	 * Files deleted from within Orchbee, as VS Code closes the editors of a file its Explorer deletes
 	 * once the person agreed to lose their unsaved edits: these tabs close without the save question.
@@ -747,6 +763,25 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	activate(draft, id);
 }
 
+/** Makes the row hold exactly the tabs of `contents`, as `tabs-synced` describes. */
+function sync(draft: FileTabsDraft, contents: readonly FileTabContentSync[]): void {
+	const named = new Set<string>();
+	for (const { input, machine, terminal } of contents) {
+		const id = fileTabId(input, machine);
+		if (named.has(id)) continue;
+		named.add(id);
+		if (indexOfTab(draft, id) >= 0) continue;
+		forget(draft, id);
+		const tab: FileTab = { deleted: false, id, input, machine, terminal, unsaved: false };
+		draft.tabs.push(tab);
+		if (draft.activeId === null) activate(draft, id);
+		if (!draft.recent.includes(id)) draft.recent.push(id);
+	}
+	const waiting = new Set(draft.pendingClose?.ids ?? []);
+	const gone = draft.tabs.flatMap(({ id }) => (named.has(id) || waiting.has(id) ? [] : [id]));
+	if (gone.length > 0) close(draft, gone);
+}
+
 /**
  * Closes tabs in the order given, inactive ones first and the active one last, so the most recent
  * remaining tab becomes active. They form one batch for Reopen Closed Editor, without a commit's
@@ -1153,6 +1188,9 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 		case 'tabs-retargeted':
 			retarget(draft, event.moves);
 			break;
+		case 'tabs-synced':
+			sync(draft, event.contents);
+			break;
 		case 'tabs-rehomed':
 			for (const id of event.ids) {
 				const index = indexOfTab(draft, id);
@@ -1232,7 +1270,7 @@ function isRestorableSide(side: FileTabSide): side is FileTabRestorableSide {
 }
 
 /** What a later run restores a tab with; null for one it does not restore. */
-function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
+export function restorableInput(input: FileTabInput): FileTabRestorableInput | null {
 	// A list restores where it is left, as VS Code's multi-diff reveals nothing then.
 	if (isFileTabChangeList(input)) return { ...input, reveal: null };
 	// A new file's text and Git's output are in memory alone, and a commit's message is its commit's.

@@ -507,7 +507,24 @@ export interface FileOverlayBlamedEditor {
 export type FileOverlayRenderBlame = (editor: FileOverlayBlamedEditor) => ReactNode;
 
 /** What the Workbench tells the shown Workspace's overlay. */
+/** A Panel of the shown Workspace that shows a file content, into which the overlay draws its view. */
+export interface FileOverlayPanelView {
+	/** The content, which names the view across renders. */
+	readonly contentId: string;
+	readonly element: HTMLElement;
+	/** The content's title, which a view this Client cannot read shows. */
+	readonly label: string;
+	/** The tab that shows the content; null for a content whose `editor` text this Client cannot read. */
+	readonly tabId: string | null;
+}
+
 export interface FileOverlayHostProps {
+	/**
+	 * Present where the Workspace's files show as contents of its Panels, as an authority that serves
+	 * the Area commands lays them out: the overlay then draws only the view of each such Panel, and
+	 * the save question.
+	 */
+	readonly panelViews?: readonly FileOverlayPanelView[] | undefined;
 	readonly breadcrumbs: FileOverlayBreadcrumbs;
 	/** Source Control's changes, from the File Bar's chunk; null until it loads a session's. */
 	readonly changes: FileOverlayChanges | null;

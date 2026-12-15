@@ -22,7 +22,10 @@ interface FileTabDocuments {
 	readonly load: CodeEditorLoad;
 	/** Loads the code editor again after its chunk failed to load. */
 	readonly retry: () => void;
-	/** The active tab's file and document; null without tabs or until the documents are attached. */
+	/**
+	 * The file and document of the active tab, or of the tab a Panel shows; null without one or until
+	 * the documents are attached.
+	 */
 	readonly shown: FileTabShown | null;
 }
 
@@ -34,9 +37,13 @@ const noDocuments = (): null => null;
 
 /**
  * Loads the code editor for the content area, gives the tabs their documents once it has loaded,
- * and follows what the active tab shows. Without a file session to read from, nothing loads.
+ * and follows what the active tab shows, or with `tabId` what the tab a Panel shows does. Without a
+ * file session to read from, nothing loads.
  */
-export function useFileTabDocuments(contents: FileTabContents | null): FileTabDocuments {
+export function useFileTabDocuments(
+	contents: FileTabContents | null,
+	tabId?: string,
+): FileTabDocuments {
 	const locale = resolveOrchbeeLocale([useOrchbeeIntl().locale]);
 	const [load, setLoad] = useState<CodeEditorLoad>(LOADING);
 	const [attempt, setAttempt] = useState(0);
@@ -62,15 +69,19 @@ export function useFileTabDocuments(contents: FileTabContents | null): FileTabDo
 		if (runtime === null || contents === null) return;
 		contents.attach((lease) => runtime.createCodeEditorFileDocuments(runtime, lease));
 	}, [contents, runtime]);
-	const shown = useSyncExternalStore(
-		contents?.subscribe ?? subscribeToNothing,
-		contents?.getShown ?? nothingShown,
-		contents?.getShown ?? nothingShown,
-	);
+	const shownOf = useMemoizedFn((): FileTabShown | null => {
+		if (contents === null) return nothingShown();
+		return tabId === undefined ? contents.getShown() : contents.getViewShown(tabId);
+	});
+	const documentsOf = useMemoizedFn((): CodeEditorOverlayDocuments | null => {
+		if (contents === null) return noDocuments();
+		return tabId === undefined ? contents.getDocuments() : contents.getViewDocuments(tabId);
+	});
+	const shown = useSyncExternalStore(contents?.subscribe ?? subscribeToNothing, shownOf, shownOf);
 	const documents = useSyncExternalStore(
 		contents?.subscribe ?? subscribeToNothing,
-		contents?.getDocuments ?? noDocuments,
-		contents?.getDocuments ?? noDocuments,
+		documentsOf,
+		documentsOf,
 	);
 	const retry = useMemoizedFn(() => {
 		setLoad(LOADING);

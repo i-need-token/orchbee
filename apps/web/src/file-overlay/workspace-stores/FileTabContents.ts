@@ -192,6 +192,16 @@ export class FileTabContents {
 	private shown: FileTabShown | null = null;
 	/** The documents of the active tab's files, or of the Workspace's own without one. */
 	private shownDocuments: CodeEditorOverlayDocuments | null = null;
+	/**
+	 * The tabs that Panels of this window show besides the active one, which hold their documents
+	 * and show them as the active tab does.
+	 */
+	private visible: ReadonlySet<string> = new Set();
+	/** By visible tab: what it shows, kept while that stays the same, and the documents it reads. */
+	private readonly views = new Map<
+		string,
+		{ readonly documents: CodeEditorOverlayDocuments | null; readonly shown: FileTabShown }
+	>();
 	private unfollow: (() => void) | null = null;
 	/** By tab: stops reporting its text document's unsaved edits on it. */
 	private readonly unwatch = new Map<string, () => void>();
@@ -221,6 +231,26 @@ export class FileTabContents {
 	 * editor has loaded and they are attached.
 	 */
 	public readonly getDocuments = (): CodeEditorOverlayDocuments | null => this.shownDocuments;
+
+	/**
+	 * What a tab that a Panel of this window shows holds of a file it can write, as `getShown` gives
+	 * the active tab's; null until it is visible and its documents are attached.
+	 */
+	public readonly getViewShown = (tabId: string): FileTabShown | null =>
+		this.views.get(tabId)?.shown ?? null;
+
+	/** The documents a visible tab reads, as `getDocuments` gives the active tab's. */
+	public readonly getViewDocuments = (tabId: string): CodeEditorOverlayDocuments | null =>
+		this.views.get(tabId)?.documents ?? null;
+
+	/** Holds the documents of the tabs that Panels of this window show, and lets the others go. */
+	public showVisible(tabIds: ReadonlySet<string>): void {
+		const same =
+			tabIds.size === this.visible.size && [...tabIds].every((tabId) => this.visible.has(tabId));
+		if (same) return;
+		this.visible = tabIds;
+		this.follow();
+	}
 
 	/** The editor a tab shows its file in; null for a tab that shows no file, or a change of one. */
 	public editorOf({ editor, input }: FileTab): FileTabEditor | 'search-editor' | null {
@@ -727,6 +757,7 @@ export class FileTabContents {
 		this.create = null;
 		this.shown = null;
 		this.shownDocuments = null;
+		this.views.clear();
 		this.notify();
 		this.listeners.clear();
 	}
@@ -794,8 +825,9 @@ export class FileTabContents {
 					: { hold, markdownPreview, path, tabId };
 		}
 		const shownDocuments = this.documentsOf(active);
+		const viewsChanged = this.followVisible(tabs.tabs);
 		if (shown === this.shown) {
-			if (shownDocuments === this.shownDocuments) return;
+			if (shownDocuments === this.shownDocuments && !viewsChanged) return;
 			this.shownDocuments = shownDocuments;
 			this.notify();
 			return;
@@ -805,6 +837,43 @@ export class FileTabContents {
 		this.shownDocuments = shownDocuments;
 		this.notify();
 		this.followMarkdown();
+	}
+
+	/**
+	 * Holds the document of each tab a Panel of this window shows, as the active tab's, and forgets
+	 * what the others showed; whether any visible tab now shows something else.
+	 */
+	private followVisible(tabs: readonly FileTab[]): boolean {
+		let changed = false;
+		for (const tabId of this.views.keys()) {
+			if (this.visible.has(tabId) && tabs.some((tab) => tab.id === tabId)) continue;
+			this.views.delete(tabId);
+			changed = true;
+		}
+		for (const tab of tabs) {
+			if (!this.visible.has(tab.id)) continue;
+			const hold = this.hold(tab);
+			const before = this.views.get(tab.id);
+			if (hold === null) {
+				if (before !== undefined) this.views.delete(tab.id);
+				changed ||= before !== undefined;
+				continue;
+			}
+			const path = fileTabPath(tab.input);
+			const markdownPreview = tab.editor === 'markdown-preview';
+			const documents = this.documentsOf(tab);
+			if (
+				before?.shown.hold === hold &&
+				before.shown.markdownPreview === markdownPreview &&
+				before.shown.path === path &&
+				before.documents === documents
+			) {
+				continue;
+			}
+			this.views.set(tab.id, { documents, shown: { hold, markdownPreview, path, tabId: tab.id } });
+			changed = true;
+		}
+		return changed;
 	}
 
 	/**

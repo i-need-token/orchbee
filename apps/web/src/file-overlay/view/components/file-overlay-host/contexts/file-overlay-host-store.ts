@@ -235,6 +235,31 @@ function createFileTabContentFocus(): FileTabContentFocus {
 
 const FileOverlayHostContext = createContext<FileOverlayHostValue | null>(null);
 
+/**
+ * Whether the content below acts for the active tab: the overlay's own does, and of the views that
+ * Panels show, the one of the active tab. Only that one takes the keys the Workbench asks for and
+ * publishes its editor, which the overlay's commands then act on.
+ */
+const FileOverlayHostViewContext = createContext(true);
+
+/** A view that a Panel shows of one of the tabs, acting for the active tab while it shows that one. */
+export function FileOverlayHostView({
+	active,
+	children,
+}: {
+	readonly active: boolean;
+	readonly children: ReactNode;
+}): ReactNode {
+	return createElement(FileOverlayHostViewContext.Provider, { value: active }, children);
+}
+
+/** An ask nobody makes, for a view that does not act for the active tab. */
+const NO_FOCUS_REQUEST: FileOverlayFocusRequest = {
+	ask: () => undefined,
+	count: 0,
+	take: () => false,
+};
+
 interface FileOverlayHostStoreProviderProps extends Omit<
 	FileOverlayHostValue,
 	'contentFocus' | 'image'
@@ -413,7 +438,8 @@ export function useFileOverlayHostCommands(): FileOverlayCommands {
 
 /** The Workbench's asks to give the active tab the keys. */
 export function useFileOverlayHostFocusRequest(): FileOverlayFocusRequest {
-	return useFileOverlayHostValue().focusRequest;
+	const { focusRequest } = useFileOverlayHostValue();
+	return useContext(FileOverlayHostViewContext) ? focusRequest : NO_FOCUS_REQUEST;
 }
 
 /** Hands the keys an ask gave the active tab on to its content once that can take them. */
@@ -470,7 +496,11 @@ export function useFileOverlayHostPublishTextEditor({
 	whole,
 }: PublishedTextEditor): void {
 	const { textEditor } = useFileOverlayHostValue();
-	useEffect(() => textEditor.publish({ main, side, whole }), [main, side, textEditor, whole]);
+	const active = useContext(FileOverlayHostViewContext);
+	useEffect(
+		() => (active ? textEditor.publish({ main, side, whole }) : undefined),
+		[active, main, side, textEditor, whole],
+	);
 }
 
 /**
@@ -479,13 +509,21 @@ export function useFileOverlayHostPublishTextEditor({
  */
 export function useFileOverlayHostPublishEditorKeys(holdsKeys: () => boolean): void {
 	const { textEditor } = useFileOverlayHostValue();
-	useEffect(() => textEditor.publishKeys(holdsKeys), [holdsKeys, textEditor]);
+	const active = useContext(FileOverlayHostViewContext);
+	useEffect(
+		() => (active ? textEditor.publishKeys(holdsKeys) : undefined),
+		[active, holdsKeys, textEditor],
+	);
 }
 
 /** Publishes the active tab's image preview, until it goes away; null while it shows none. */
 export function useFileOverlayHostPublishImage(handle: ImagePreviewHandle | null): void {
 	const { image } = useFileOverlayHostValue();
-	useEffect(() => (handle === null ? undefined : image.publish(handle)), [handle, image]);
+	const active = useContext(FileOverlayHostViewContext);
+	useEffect(
+		() => (handle === null || !active ? undefined : image.publish(handle)),
+		[active, handle, image],
+	);
 }
 
 /** The active tab's image preview; null while it shows none. */
