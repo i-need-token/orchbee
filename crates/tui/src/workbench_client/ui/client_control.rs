@@ -164,13 +164,10 @@ impl WorkbenchClientUi {
         }
         let navigation =
             project_preferred_workspace(snapshot).map_err(|_| Reason::ProjectionUnavailable)?;
-        let location = &navigation
-            .navigation()
-            .iter()
-            .find(|entry| entry.location.terminal_context_id() == Some(terminal_context_id))
-            .ok_or(Reason::TargetUnavailable)?
-            .location;
-        let candidate = project_native_context_tabs(snapshot, location)
+        let location = navigation
+            .location_of(terminal_context_id)
+            .ok_or(Reason::TargetUnavailable)?;
+        let candidate = project_native_context_tabs(snapshot, &location)
             .map_err(|_| Reason::ProjectionUnavailable)?;
         let tab = candidate
             .tab_index(tab_id)
@@ -650,15 +647,15 @@ impl WorkbenchClientUi {
             if progress.context_attempted {
                 return ControlStep::Failed(Reason::ProjectionUnavailable);
             }
-            // Selection indexes the displayed list, which leaves out a closing Workspace.
-            let Some(index) = state
-                .display_navigation()
-                .iter()
-                .position(|context| context.location.terminal_context_id() == Some(context_id))
+            // A closing Workspace is no destination, and neither are its floating Areas.
+            let Some(location) = state
+                .cache()
+                .location_of(context_id)
+                .filter(|location| state.selectable_location(location))
             else {
                 return ControlStep::Failed(Reason::TargetUnavailable);
             };
-            self.select_context_at(index);
+            self.select_location(location);
             if self
                 .state
                 .as_ref()

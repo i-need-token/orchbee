@@ -1,12 +1,13 @@
-//! Submits a Panel operation's Area request: a content's move or close through the Area command
-//! exchange, or the Panel's float through `panel.relocate`. A commit stays worker-owned with the
-//! layout read after it, as a split's does; a terminal content's accepted close goes to the UI to
-//! follow as a child terminal's close is followed.
+//! Submits a Panel operation's Area request: a content's move or close, or the merge of the
+//! floating Area it sits in, through the Area command exchange, or the Panel's float through
+//! `panel.relocate`. A commit stays worker-owned with the layout read after it, as a split's does;
+//! a terminal content's accepted close goes to the UI to follow as a child terminal's close is
+//! followed.
 
 use super::super::{ClientExecutor, Result, SessionCarrier};
 use crate::workbench_state::{
-    CarrierFailure, ContentLanding, PanelCommit, PanelOperation, PanelPrecommit, PanelResult,
-    PendingPanelCommit,
+    CarrierFailure, ContentLanding, PanelCommit, PanelIntent, PanelOperation, PanelPrecommit,
+    PanelResult, PendingPanelCommit,
 };
 use orchbee_client_exchange::time::Instant;
 use orchbee_client_exchange::workbench::area_command::{
@@ -115,10 +116,26 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 panel_id,
                 landing: None,
             },
-            // A Panel operation never sends `area.merge`.
+            // The exchange checked the merge target; the merged Tabs keep their identities, so the
+            // operation's Panel lands there.
             WorkbenchAreaCommandSubmission::Committed(WorkbenchAreaCommandCommit::AreaMerged {
-                ..
-            }) => return Err(CarrierFailure::Protocol),
+                revision,
+            }) => {
+                let PanelIntent::Merge { target } = operation.intent() else {
+                    return Err(CarrierFailure::Protocol);
+                };
+                PanelCommit::Area {
+                    revision,
+                    terminal_context_id,
+                    tab_id: tab_id.clone(),
+                    panel_id: panel_id.clone(),
+                    landing: Some(ContentLanding {
+                        terminal_context_id: target.clone(),
+                        tab_id,
+                        panel_id,
+                    }),
+                }
+            }
         };
         self.keep_area_commit(operation, commit, cutoff)
     }
@@ -159,12 +176,17 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 self.ensure_unknown_is_request_scoped()?;
                 return Ok(PanelResult::OutcomeUnknown);
             }
+            // The new floating Area holds the Panel in a new Tab.
             WorkbenchPanelRelocateSubmission::Committed(commit) => PanelCommit::Area {
                 revision: commit.revision,
                 terminal_context_id: commit.terminal_context_id,
                 tab_id: commit.tab_id,
+                landing: commit.transfer.map(|transfer| ContentLanding {
+                    terminal_context_id: transfer.target_terminal_context_id,
+                    tab_id: commit.target_tab_id,
+                    panel_id: commit.panel_id.clone(),
+                }),
                 panel_id: commit.panel_id,
-                landing: None,
             },
         };
         self.keep_area_commit(operation, commit, cutoff)

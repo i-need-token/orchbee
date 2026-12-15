@@ -114,6 +114,11 @@ pub(crate) enum PanelIntent {
     },
     /// `panel.relocate` of the whole Panel to a new floating window.
     Float,
+    /// `area.merge` of the floating Area this window shows into `target`, another Area of Tabs of
+    /// its Workspace.
+    Merge {
+        target: WorkbenchTerminalContextId,
+    },
 }
 
 impl PanelIntent {
@@ -137,14 +142,12 @@ impl PanelIntent {
             (Self::Split { .. }, PanelCommit::Split(_))
             | (Self::CreateChild { .. } | Self::CreateContent { .. }, PanelCommit::Child { .. })
             | (
-                Self::ContentMove { .. },
+                Self::ContentMove { .. } | Self::Float | Self::Merge { .. },
                 PanelCommit::Area {
                     landing: Some(_), ..
                 },
             )
-            | (Self::ContentClose { .. } | Self::Float, PanelCommit::Area { landing: None, .. }) => {
-                true
-            }
+            | (Self::ContentClose { .. }, PanelCommit::Area { landing: None, .. }) => true,
             _ => false,
         }
     }
@@ -373,6 +376,26 @@ impl PendingPanelCommit {
         }
     }
 
+    /// The floating Area a floated Panel, or a content moved to a new floating window, landed in,
+    /// with the commit's revision.
+    pub(super) fn floated_area(&self) -> Option<(&WorkbenchTerminalContextId, WorkbenchRevision)> {
+        match (&self.operation.intent, &self.commit) {
+            (
+                PanelIntent::Float
+                | PanelIntent::ContentMove {
+                    destination: WorkbenchContentMoveDestination::Float {},
+                    ..
+                },
+                PanelCommit::Area {
+                    revision,
+                    landing: Some(landing),
+                    ..
+                },
+            ) => Some((&landing.terminal_context_id, *revision)),
+            _ => None,
+        }
+    }
+
     /// Selects the acknowledged child if it still belongs to the receipt's Panel.
     pub(super) const fn creates_child(&self) -> bool {
         matches!(self.commit, PanelCommit::Child { .. })
@@ -446,6 +469,11 @@ impl PendingPanelCommit {
                     .and_then(|index| tab.panel(index))
                     .is_some_and(|panel| panel.content_position(content_id.as_str()).is_some()),
                 PanelIntent::Float => true,
+                PanelIntent::Merge { target } => matches!(
+                    &self.commit,
+                    PanelCommit::Area { landing: Some(landing), .. }
+                        if &landing.terminal_context_id == target
+                ),
                 PanelIntent::Close | PanelIntent::CloseIfIdle => false,
             }
     }
@@ -726,6 +754,11 @@ enum PreparedPanelResult {
     Committed {
         pending: PendingPanelCommit,
         candidate: Option<ClientContextTabs>,
+    },
+    /// The commit took away the floating Area this window shows: the read after it lands on the
+    /// Workspace's first Area, as a peer's removal of it would.
+    LeftArea {
+        pending: PendingPanelCommit,
     },
     RefusedProjection(ClientContextTabs),
     Membership {
@@ -1055,6 +1088,9 @@ impl WorkbenchClientState {
                         Ok(candidate) => {
                             self.prepare_panel_candidate(operation, Some(pending), candidate)
                         }
+                        Err(()) if self.snapshot_removes_context(&snapshot) => {
+                            PreparedPanelResult::LeftArea { pending }
+                        }
                         Err(()) => PreparedPanelResult::Divergent {
                             pending: Some(pending),
                         },
@@ -1145,13 +1181,11 @@ impl WorkbenchClientState {
         };
         match prepared.result {
             PreparedPanelResult::NotApplied => {
-                self.notice = Some(
-                    if matches!(prepared.operation.intent, PanelIntent::ContentClose { .. }) {
-                        WorkbenchClientNotice::ContentNotClosed
-                    } else {
-                        WorkbenchClientNotice::PanelNotApplied
-                    },
-                );
+                self.notice = Some(match prepared.operation.intent {
+                    PanelIntent::ContentClose { .. } => WorkbenchClientNotice::ContentNotClosed,
+                    PanelIntent::Merge { .. } => WorkbenchClientNotice::MergeNotApplied,
+                    _ => WorkbenchClientNotice::PanelNotApplied,
+                });
             }
             PreparedPanelResult::LaunchRequestTooLarge => {
                 self.notice = Some(WorkbenchClientNotice::LaunchRequestTooLarge)
@@ -1194,6 +1228,7 @@ impl WorkbenchClientState {
                 return PanelDecision::Retire;
             }
             PreparedPanelResult::Committed { pending, candidate } => {
+                self.note_floated(&pending);
                 self.settled_panel = Some(pending.clone());
                 if let Some(candidate) = candidate {
                     if !self.merge_projection(candidate) {
@@ -1211,6 +1246,12 @@ impl WorkbenchClientState {
                 }
                 self.retire(CarrierFailure::AuthorityDivergence);
                 return PanelDecision::Retire;
+            }
+            PreparedPanelResult::LeftArea { pending } => {
+                self.note_floated(&pending);
+                self.settled_panel = Some(pending);
+                self.notice = None;
+                self.owe_publication_read();
             }
         }
         self.pending_mutation = None;
@@ -1257,6 +1298,7 @@ impl WorkbenchClientState {
             return Err(CarrierFailure::Protocol);
         };
         self.notice = if let Some(pending) = pending {
+            self.note_floated(&pending);
             self.settled_panel = Some(pending);
             None
         } else {

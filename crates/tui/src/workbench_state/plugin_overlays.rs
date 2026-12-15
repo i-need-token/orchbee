@@ -228,22 +228,14 @@ impl WorkbenchClientState {
             if Some(&context) == self.cache.terminal_context_id() {
                 continue;
             }
-            if let Some(location) = navigation
-                .navigation()
-                .iter()
-                .find(|n| n.location.terminal_context_id() == Some(&context))
-                .map(|n| &n.location)
-                && let Ok(cache) = project_native_context_tabs(snapshot, location)
+            if let Some(location) = navigation.location_of(&context)
+                && let Ok(cache) = project_native_context_tabs(snapshot, &location)
             {
                 self.prune_plugin_overlays_in(&cache, None);
             }
         }
         self.plugin_overlays.retain(|o| {
-            if navigation
-                .navigation()
-                .iter()
-                .any(|n| n.location.terminal_context_id() == Some(&o.context))
-            {
+            if navigation.location_of(&o.context).is_some() {
                 true
             } else {
                 self.zoomed_tabs.remove(&o.tab);
@@ -263,11 +255,7 @@ impl WorkbenchClientState {
         self.plugin_overlays = records.clone();
         for overlay in records.iter().rev() {
             if Some(&overlay.context) != cache.terminal_context_id() {
-                if !cache
-                    .navigation()
-                    .iter()
-                    .any(|n| n.location.terminal_context_id() == Some(&overlay.context))
-                {
+                if cache.location_of(&overlay.context).is_none() {
                     self.plugin_overlays.retain(|o| o.member != overlay.member);
                 }
                 continue;
@@ -333,10 +321,7 @@ impl WorkbenchClientState {
         }
         self.plugin_overlays.retain(|o| {
             Some(&o.context) != cache.terminal_context_id()
-                && cache
-                    .navigation()
-                    .iter()
-                    .any(|n| n.location.terminal_context_id() == Some(&o.context))
+                && cache.location_of(&o.context).is_some()
                 || Some(&o.context) == cache.terminal_context_id()
                     && cache
                         .tabs()

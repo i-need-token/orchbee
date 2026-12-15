@@ -4,6 +4,7 @@
 		"workbench": [
 			"workbench.agent.navigate",
 			"workbench.client.update",
+			"workbench.floating.merge",
 			"workbench.focus.sidebar",
 			"workbench.panel.active.focus-down",
 			"workbench.panel.active.focus-left",
@@ -29,6 +30,7 @@
 			"workbench.panel.content.select-next",
 			"workbench.panel.content.select-previous",
 			"workbench.panel.content.target.close",
+			"workbench.panel.float",
 			"workbench.panel.focus-last",
 			"workbench.panel.rename",
 			"workbench.panel.target.close",

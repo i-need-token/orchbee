@@ -1313,8 +1313,11 @@ impl WorkbenchClientState {
         if !current_leaves(self.cache.location(), &leaving) {
             return None;
         }
-        let neighbour =
-            neighbour_after_leaving(self.cache.navigation(), &leaving, self.cache.location())?;
+        let neighbour = neighbour_after_leaving(
+            self.cache.navigation(),
+            &leaving,
+            self.cache.docked_location(),
+        )?;
         let ClientContextLocation::Workspace {
             workspace_id,
             terminal_context_id,

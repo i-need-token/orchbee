@@ -38,13 +38,10 @@ impl WorkbenchClientUi {
         let contexts = terminal_context_ids
             .iter()
             .map(|id| {
-                let location = &navigation
-                    .navigation()
-                    .iter()
-                    .find(|entry| entry.location.terminal_context_id() == Some(id))
-                    .ok_or(Reason::TargetUnavailable)?
-                    .location;
-                let candidate = project_native_context_tabs(snapshot, location)
+                let location = navigation
+                    .location_of(id)
+                    .ok_or(Reason::TargetUnavailable)?;
+                let candidate = project_native_context_tabs(snapshot, &location)
                     .map_err(|_| Reason::ProjectionUnavailable)?;
                 Ok(orchbee_workbench_protocol::ClientContextSelection {
                     terminal_context_id: id.clone(),
@@ -102,12 +99,8 @@ impl WorkbenchClientUi {
         let navigation =
             project_preferred_workspace(snapshot).map_err(|_| Reason::ProjectionUnavailable)?;
         let location = navigation
-            .navigation()
-            .iter()
-            .find(|entry| entry.location.terminal_context_id() == Some(terminal_context_id))
-            .ok_or(Reason::TargetUnavailable)?
-            .location
-            .clone();
+            .location_of(terminal_context_id)
+            .ok_or(Reason::TargetUnavailable)?;
         let candidate = project_native_context_tabs(snapshot, &location)
             .map_err(|_| Reason::ProjectionUnavailable)?;
         let canonical = candidate

@@ -87,8 +87,8 @@ enum Step {
     Panel(WorkbenchPanelId),
     /// A Panel of another Tab here, by the Tab's shown position.
     Tab(u8),
-    /// A Panel of another Workbench location, by its displayed position.
-    Context(usize),
+    /// A Panel of another Workbench location: another Workspace, or another Area of Tabs.
+    Context,
 }
 
 impl WorkbenchClientUi {
@@ -181,11 +181,12 @@ impl WorkbenchClientUi {
                     position,
                 )))
             }
-            Step::Context(index) => {
+            Step::Context => {
                 if let Some(state) = self.state.as_mut() {
                     state.prefer_panel(&entry.location, &entry.tab, &entry.panel);
                 }
-                self.select_context_at(index)
+                self.select_location(entry.location.clone());
+                ClientActionDisposition::KeepNavigator
             }
         }
     }
@@ -239,11 +240,13 @@ impl WorkbenchClientUi {
             return u8::try_from(position).ok().map(Step::Tab);
         }
         // An accepted Workspace close takes the Workspace out of navigation first.
-        let index = state.display_position(&entry.location)?;
+        if !state.selectable_location(&entry.location) {
+            return None;
+        }
         let tabs = project_native_context_tabs(state.cache().canonical_snapshot(), &entry.location)
             .ok()?;
         let tab = tabs.tabs().get(tabs.tab_index(&entry.tab)?)?;
         tab.panel_index(&entry.panel)?;
-        Some(Step::Context(index))
+        Some(Step::Context)
     }
 }

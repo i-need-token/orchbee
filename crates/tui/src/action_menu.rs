@@ -185,6 +185,7 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::ChildTerminalCreation,
     MenuAction::ChildTerminalChoices,
     MenuAction::NewContentTerminal,
+    MenuAction::FloatPanel,
     MenuAction::Zoom,
     MenuAction::Takeover,
     MenuAction::ChangeMachine,
@@ -274,6 +275,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::PreviousContent,
     MenuAction::ContentMoves,
     MenuAction::CloseContent,
+    MenuAction::FloatPanel,
     MenuAction::ClosePane,
     MenuAction::Zoom,
     MenuAction::MovePanel(PanelDirection::Up),
@@ -286,6 +288,10 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::ResizePanel(PanelDirection::Right),
     MenuAction::FindInTerminal,
     MenuAction::Copy,
+    MenuAction::NextArea,
+    MenuAction::ShrinkFloatingArea,
+    MenuAction::MergeFloatingArea,
+    MenuAction::CloseFloatingArea,
     MenuAction::NewWorkspace,
     MenuAction::WorkspaceAtDirectory,
     MenuAction::NewWorktree,
@@ -405,6 +411,7 @@ pub(crate) fn menu_binding_action(
         (T::Global, M::NextContent) => PrefixAction::Client(A::NextContent),
         (T::Global, M::PreviousContent) => PrefixAction::Client(A::PreviousContent),
         (T::Global, M::ContentMoves) => PrefixAction::Client(A::OpenContentMoves),
+        (T::Global, M::NextArea) => PrefixAction::Client(A::NextArea),
         (T::Global, M::NextWorkspace) => PrefixAction::Client(A::SelectNextContext),
         (T::Global, M::PreviousWorkspace) => PrefixAction::Client(A::SelectPreviousContext),
         (T::Global, M::RenameWorkspace) => PrefixAction::Client(A::RequestWorkspaceRename),
@@ -669,6 +676,8 @@ enum GlobalMenuGroup {
     Panel,
     /// New child terminal and Start in new child terminal ▸, as in the Panel menu.
     ChildCreation,
+    /// The Areas of Tabs: the next one, and the floating Area this window shows.
+    Area,
     Workspace,
     Client,
     Other,
@@ -706,7 +715,8 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::PreviousContent
         | MenuAction::ContentMoves
         | MenuAction::MoveContent(_)
-        | MenuAction::CloseContent => GlobalMenuGroup::Panel,
+        | MenuAction::CloseContent
+        | MenuAction::FloatPanel => GlobalMenuGroup::Panel,
         MenuAction::FindInTerminal
         | MenuAction::ClearTerminal
         | MenuAction::ReopenTerminal
@@ -714,6 +724,10 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         MenuAction::ChildTerminalCreation
         | MenuAction::ChildTerminalChoices
         | MenuAction::NewContentTerminal => GlobalMenuGroup::ChildCreation,
+        MenuAction::NextArea
+        | MenuAction::ShrinkFloatingArea
+        | MenuAction::MergeFloatingArea
+        | MenuAction::CloseFloatingArea => GlobalMenuGroup::Area,
         MenuAction::NewWorkspace
         | MenuAction::WorkspaceAtDirectory
         | MenuAction::NewWorktree

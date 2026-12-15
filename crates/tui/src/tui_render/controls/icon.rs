@@ -25,6 +25,8 @@ pub(crate) enum IconActionGlyph {
     Down,
     Help,
     Add,
+    /// Shrinks a floating window to picture-in-picture.
+    Minimize,
     /// The sidebar toggle while the sidebar is visible.
     HideSidebar,
     /// The sidebar toggle while the sidebar is hidden.
@@ -43,6 +45,7 @@ impl IconActionGlyph {
             Self::Down => "v",
             Self::Help => "?",
             Self::Add => "+",
+            Self::Minimize => "_",
             Self::HideSidebar => glyphs.sidebar_hide,
             Self::ShowSidebar => glyphs.sidebar_show,
         }

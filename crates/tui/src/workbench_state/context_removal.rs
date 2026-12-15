@@ -65,12 +65,30 @@ impl WorkbenchClientState {
         if !self.context_removal_guards_hold() {
             return PreparedRefresh::Divergent { generation };
         }
+        // A floating Area that joined its Workspace's first Area took the shown Tab with it, which
+        // this window goes on showing there.
+        let kept = self
+            .active()
+            .map(|active| active.key().anchor().tab_id().clone())
+            .filter(|tab| candidate.tab_index(tab).is_some());
+        let focused = self.focus_panel_id().cloned();
         let permit = self.mint_context_removal_permit(generation, &candidate);
-        match self.prepare_membership_candidate(candidate, None, None, None, Some(permit)) {
-            Ok(prepared) => PreparedRefresh::Membership {
-                generation,
-                prepared,
-            },
+        match self.prepare_membership_candidate(candidate, kept.as_ref(), None, None, Some(permit))
+        {
+            Ok(mut prepared) => {
+                if kept.is_some()
+                    && let Some(index) = prepared
+                        .selected_tab()
+                        .zip(focused.as_ref())
+                        .and_then(|(tab, panel)| tab.panel_index(panel))
+                {
+                    prepared.retarget_selected_panel(index);
+                }
+                PreparedRefresh::Membership {
+                    generation,
+                    prepared,
+                }
+            }
             Err(_) => PreparedRefresh::Divergent { generation },
         }
     }
@@ -88,7 +106,8 @@ impl WorkbenchClientState {
         if !self.current_workspace_leaves() {
             return None;
         }
-        let closing = self.cache.terminal_context_id()?;
+        // The closing Workspace, by its first Area even while this window shows a floating one.
+        let closing = self.cache.docked_location().terminal_context_id()?;
         if &snapshot.session_id != self.cache.session_id()
             || snapshot.revision < self.cache.revision()
             || !snapshot
@@ -145,6 +164,30 @@ impl WorkbenchClientState {
                 .any(|workspace| &workspace.terminal_context_id == removed_id)
         }) {
             return None;
+        }
+        // A floating Area that joined another Area or closed lands on its Workspace's first Area.
+        if self.cache.shows_floating_area()
+            && let ClientContextLocation::Workspace {
+                workspace_id,
+                terminal_context_id,
+            } = self.cache.location()
+            && let Some(workspace) = snapshot.navigation.workspace(workspace_id)
+        {
+            if workspace
+                .layout
+                .as_ref()
+                .is_some_and(|layout| layout.floats(terminal_context_id))
+            {
+                return None;
+            }
+            return project_native_context_tabs(
+                snapshot,
+                &ClientContextLocation::Workspace {
+                    workspace_id: workspace_id.clone(),
+                    terminal_context_id: workspace.terminal_context_id.clone(),
+                },
+            )
+            .ok();
         }
         let landing = match self.accepted_close_neighbour(snapshot) {
             Some(neighbour) => neighbour,

@@ -392,6 +392,7 @@ impl Locale {
             N::RenameNotRenamed => say("Couldn't rename the Tab.", "没能重命名标签页。"),
             N::PanelNotApplied => say("Couldn't change the Panel.", "没能更改面板。"),
             N::ContentNotClosed => say("Couldn't close the content.", "没能关闭内容。"),
+            N::MergeNotApplied => say("Couldn't merge the floating window.", "没能并入浮窗。"),
             N::ContentUnsaved => say(
                 "Couldn't close it: a file has unsaved changes in another window.",
                 "没能关闭：有文件在另一个窗口里有未保存的修改。",

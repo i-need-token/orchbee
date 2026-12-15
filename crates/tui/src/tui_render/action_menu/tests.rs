@@ -845,7 +845,7 @@ fn global_tab_and_panel_rows_render_the_current_binding_for_each_localized_actio
     ];
 
     let width = 140;
-    let height = 84;
+    let height = 96;
     let client = ClientView::new(width);
     let theme = Theme::terminal_native();
     for locale in [Locale::EnUs, Locale::ZhCn] {
@@ -874,7 +874,7 @@ fn global_tab_and_panel_rows_render_the_current_binding_for_each_localized_actio
             })
             .unwrap();
         let ModalPresentation::Presented(draw) = presentation else {
-            panic!("the global menu fits at 140x84");
+            panic!("the global menu fits at 140x96");
         };
         assert_eq!(draw.visible_rows, GLOBAL_ACTIONS.len());
         assert!(menu.presented(draw.clone()));

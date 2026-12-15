@@ -16,6 +16,8 @@ impl WorkbenchClientView<'_> {
             || self.worktree().is_some()
             || self.agent_board().is_some()
             || self.popup().is_some()
+            // A restart shows the Workspace's first Area, so a floating Area saves no position.
+            || self.shows_floating_area()
         {
             return None;
         }

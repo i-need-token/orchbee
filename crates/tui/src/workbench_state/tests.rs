@@ -16,6 +16,7 @@ mod area;
 mod context_selection;
 mod control_takeover;
 mod create_projection;
+mod floating_areas;
 mod generated;
 mod location_labels;
 mod membership;
