@@ -342,6 +342,7 @@ fn cross_context_reference_matrix_conserves_leaves_and_reports_source_disposal()
                         1 => WorkbenchPanelRelocateDestination::NewTab {
                             terminal_context_id: Some(target_context),
                             label: None,
+                            index: None,
                         },
                         _ => WorkbenchPanelRelocateDestination::NewWorkspace {
                             project_id: Some(initial.navigation.projects[1].project_id.clone()),
@@ -444,6 +445,7 @@ fn final_leaf_new_tab_exchange_works_at_capacity_and_nonempty_growth_refuses() {
             WorkbenchPanelRelocateDestination::NewTab {
                 terminal_context_id: None,
                 label: None,
+                index: None,
             },
         );
         let result = submit(&mut owner, &grant, request);
@@ -483,6 +485,7 @@ fn transfer_resolution_refuses_without_allocating_or_removing_source() {
                     WorkbenchTerminalContextId::parse(&identity(99_000)).unwrap(),
                 ),
                 label: None,
+                index: None,
             },
             WorkbenchRejectionReason::TerminalContextUnavailable,
         ),
@@ -594,6 +597,7 @@ fn run_transfers(steps: &[(u8, bool)]) -> Result<(), String> {
                         .clone(),
                 ),
                 label: None,
+                index: None,
             }
         };
         // The fixture Tab retains request 100_000; generated requests start above it.

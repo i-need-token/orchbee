@@ -242,6 +242,7 @@ fn a_content_moves_to_every_destination_and_emptied_containers_close() {
     let new_tab = WorkbenchContentMoveDestination::NewTab {
         terminal_context_id: None,
         label: Some(WorkbenchLabel::parse("notes").unwrap()),
+        index: None,
     };
     let (notes_tab, notes_panel) = moved(move_content(
         &mut fixture,
@@ -309,5 +310,114 @@ fn a_content_moves_to_every_destination_and_emptied_containers_close() {
     assert_eq!(
         contents(snapshot, &fixture.context_id, &notes_panel),
         [terminal.as_str(), file.as_str()]
+    );
+}
+
+/// A new Tab takes its `index` among the Area's Tabs before the move, counting a source Tab the
+/// move closes, and joins the group of the Tab it follows; an index past the Tabs, or before a
+/// pinned Tab the move leaves, is refused.
+#[test]
+fn a_new_tab_takes_its_index_among_the_tabs_before_the_move() {
+    use orchbee_workbench_protocol::{
+        TabGroup, TabGroupColor, WorkbenchTabGroupId, WorkbenchTabInsertIndex,
+    };
+    let mut fixture = fixture();
+    let (tab_id, panel_id) = (fixture.tab_id.clone(), fixture.panel_id.clone());
+    let (terminal, second, file) = (
+        fixture.terminal.clone(),
+        fixture.second.clone(),
+        fixture.file.clone(),
+    );
+    let at = |index: Option<usize>| WorkbenchContentMoveDestination::NewTab {
+        terminal_context_id: None,
+        label: None,
+        index: index.map(|index| WorkbenchTabInsertIndex::new(index).unwrap()),
+    };
+    let (second_tab, _) = moved(move_content(
+        &mut fixture,
+        10,
+        (&tab_id, &panel_id),
+        &second,
+        at(None),
+    ));
+    let (file_tab, file_panel) = moved(move_content(
+        &mut fixture,
+        11,
+        (&tab_id, &panel_id),
+        &file,
+        at(None),
+    ));
+    // The first Tab is pinned, and the other two share a group.
+    let group = WorkbenchTabGroupId::parse(&identity(6000)).unwrap();
+    let mut snapshot = fixture.authority.projection.snapshot().clone();
+    let context = &mut snapshot.terminal_contexts[0];
+    context.groups.push(TabGroup {
+        color: TabGroupColor::Grey,
+        group_id: group.clone(),
+        label: String::new(),
+    });
+    context.tabs[0].pinned = true;
+    for tab in &mut context.tabs[1..] {
+        tab.group_id = Some(group.clone());
+    }
+    fixture.authority.projection = WorkbenchProjectionStore::load(
+        &serialize_document(&WorkbenchProtocolDocument::Snapshot(snapshot)).unwrap(),
+    )
+    .unwrap();
+    let revision = fixture.authority.projection.snapshot().revision;
+    for (id, index, reason) in [
+        (12, 4, WorkbenchRejectionReason::TabUnavailable),
+        (13, 0, WorkbenchRejectionReason::TabMoveOrderConflict),
+    ] {
+        let outcome = move_content(
+            &mut fixture,
+            id,
+            (&file_tab, &file_panel),
+            &file,
+            at(Some(index)),
+        );
+        assert!(
+            matches!(outcome, WorkbenchCommandOutcome::Rejected { reason: refused, .. } if refused == reason),
+            "{outcome:?}"
+        );
+    }
+    assert_eq!(fixture.authority.projection.snapshot().revision, revision);
+
+    // Past its own Tab, which closes, the file's new Tab stands where that Tab stood, in the group
+    // of the Tab it follows.
+    let (new_tab, _) = moved(move_content(
+        &mut fixture,
+        14,
+        (&file_tab, &file_panel),
+        &file,
+        at(Some(3)),
+    ));
+    let tabs: Vec<_> = area(fixture.authority.projection.snapshot(), &fixture.context_id)
+        .tabs
+        .iter()
+        .map(|tab| (tab.tab_id.clone(), tab.group_id.clone()))
+        .collect();
+    assert_eq!(
+        tabs,
+        [
+            (tab_id.clone(), None),
+            (second_tab, Some(group.clone())),
+            (new_tab, Some(group)),
+        ]
+    );
+
+    // The pinned Tab's only content may go first, since its Tab closes; the new Tab is unpinned.
+    let (first_tab, _) = moved(move_content(
+        &mut fixture,
+        15,
+        (&tab_id, &panel_id),
+        &terminal,
+        at(Some(0)),
+    ));
+    let snapshot = fixture.authority.projection.snapshot();
+    let first = &area(snapshot, &fixture.context_id).tabs[0];
+    assert_eq!(
+        (&first.tab_id, first.pinned, first.group_id.as_ref()),
+        (&first_tab, false, None)
     );
 }

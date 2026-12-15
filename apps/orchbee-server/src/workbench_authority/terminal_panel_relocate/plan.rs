@@ -5,10 +5,11 @@ use super::{
     CommitPlan, Minted, PlanFailure, RelocationPlan, WorkbenchPanelRelocateAdmission, allocate,
     exceeds_shape_limits, identity, insert_at_root, take_leaf_panel,
 };
+use crate::workbench_authority::new_tab::NewTabPlace;
 use crate::workbench_authority::terminal_membership::tree_terminal_membership;
 use crate::workbench_authority::{floating_area, panel_contents};
 use orchbee_workbench_protocol::{
-    PanelNode, Snapshot, Tab, TerminalContext, WorkbenchCommandOutcome,
+    PanelNode, Snapshot, TerminalContext, WorkbenchCommandOutcome,
     WorkbenchPanelRelocateDestination, WorkbenchPanelSlotId, WorkbenchPanelTransfer,
     WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId,
     WorkbenchWorkspaceId, Workspace,
@@ -21,13 +22,14 @@ impl WorkbenchPanelRelocateAdmission<'_> {
     ) -> Result<RelocationPlan, PlanFailure> {
         let snapshot = self.authority.projection.snapshot();
         let source = context(snapshot, &self.terminal_context_id)?;
-        let source_tab = source
+        let source_position = source
             .tabs
             .iter()
-            .find(|tab| tab.tab_id == self.tab_id)
+            .position(|tab| tab.tab_id == self.tab_id)
             .ok_or(PlanFailure::Rejected(
                 WorkbenchRejectionReason::TabUnavailable,
             ))?;
+        let source_tab = &source.tabs[source_position];
         let closed_source_tab = matches!(&source_tab.root, PanelNode::Panel(_));
         let count = match self.destination {
             WorkbenchPanelRelocateDestination::Tab { .. } => 3,
@@ -51,7 +53,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
         };
 
         // Resolve all caller-owned destinations before allocation or candidate mutation.
-        match &self.destination {
+        let place = match &self.destination {
             WorkbenchPanelRelocateDestination::Tab {
                 terminal_context_id,
                 tab_id,
@@ -77,18 +79,26 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 }
                 tree_terminal_membership(snapshot, target_context)
                     .map_err(|_| PlanFailure::Internal)?;
+                NewTabPlace::default()
             }
             WorkbenchPanelRelocateDestination::NewTab {
                 terminal_context_id,
+                index,
                 ..
             } => {
                 let target = terminal_context_id
                     .as_ref()
                     .unwrap_or(&self.terminal_context_id);
-                context(snapshot, target)?;
+                let target_context = context(snapshot, target)?;
                 tree_terminal_membership(snapshot, target).map_err(|_| PlanFailure::Internal)?;
+                NewTabPlace::resolve(
+                    target_context,
+                    *index,
+                    (closed_source_tab && target == &self.terminal_context_id)
+                        .then_some(source_position),
+                )?
             }
-            WorkbenchPanelRelocateDestination::Float {} => {}
+            WorkbenchPanelRelocateDestination::Float {} => NewTabPlace::default(),
             WorkbenchPanelRelocateDestination::NewWorkspace {
                 project_id,
                 primary_directory_id,
@@ -146,8 +156,9 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                         ));
                     }
                 }
+                NewTabPlace::default()
             }
-        }
+        };
         let last_identity = allocate(self.authority.last_identity, count)?;
         let minted = match &self.destination {
             WorkbenchPanelRelocateDestination::Tab { .. } => Minted::Split {
@@ -348,18 +359,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     WorkbenchPanelRelocateDestination::Tab { .. }
                     | WorkbenchPanelRelocateDestination::Float {} => None,
                 };
-                target.tabs.push(Tab {
-                    machine: None,
-                    automatic_label: label.is_none(),
-                    label: label.as_ref().map_or_else(
-                        || (target.tabs.len() + 1).to_string(),
-                        |label| label.as_str().to_owned(),
-                    ),
-                    tab_id: tab_id.clone(),
-                    group_id: None,
-                    pinned: false,
-                    root: moved,
-                });
+                place.open(target, tab_id.clone(), label, moved)?;
                 WorkbenchCommandOutcome::PanelRelocatedToNewTab {
                     revision,
                     terminal_context_id: self.terminal_context_id.clone(),

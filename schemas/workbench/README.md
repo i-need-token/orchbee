@@ -739,8 +739,8 @@ explicit null is invalid.
 - `content.move` moves one content of a Panel. Its `destination` is `panel`, an existing Panel at an
   optional `index` insertion boundary among its contents, else at its end, where a content of the
   same Panel reorders; `split`, a new Panel beside the optional `targetPanelId`, else beside the
-  whole Tab; `new-tab`, with an optional `label`; or `float`, a new floating Area of the source
-  Workspace with one Tab of one Panel. An omitted `terminalContextId` is the source's.
+  whole Tab; `new-tab`, with an optional `label` and `index`; or `float`, a new floating Area of
+  the source Workspace with one Tab of one Panel. An omitted `terminalContextId` is the source's.
   `content-moved` names the Panel the content now sits in.
 - `content.close` closes one content. A file content closes at once, answered `content-closed`; a
   terminal content closes with its child terminals as a closed Panel's terminals do, answered
@@ -759,6 +759,12 @@ explicit null is invalid.
 - `content.file.update` changes at least one of a file content's `label`, `path` and `editor`.
 - `panel.relocate` also takes a `float` destination. Its `panel-relocated-to-new-tab` result
   carries a `transfer` naming the new floating Area's Terminal Context.
+- The `new-tab` destination of `content.move` and of `panel.relocate` takes an optional `index` in
+  0..256: the new Tab's place, a boundary among the Area's Tabs before the move that counts a source
+  Tab the move closes, as `tab.move-index` counts its own Tab; without one the new Tab goes at the
+  end. Placed at an index, the unpinned new Tab joins the group of the Tab it follows, as
+  `tab.create`'s `after-tab` placement does. An index past the Area's Tabs is `tab-unavailable`, and
+  one before a pinned Tab the move leaves is `tab-move-order-conflict`.
 - `panel.create-terminal` also takes a `content` target: a new terminal content of the Panel, at
   the optional `index`, with a `label` and the optional `customLabel` and `agentStart` of a `child`
   target. Like a `child` target, it may name `options.machine`. A `child` target also takes an

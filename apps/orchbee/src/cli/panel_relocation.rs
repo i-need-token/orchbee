@@ -232,6 +232,7 @@ fn execute(
                     &source,
                 )?),
                 label: label.clone(),
+                index: None,
             }
         }
         PanelRelocationDestination::NewWorkspace {

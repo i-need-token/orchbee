@@ -355,6 +355,7 @@ fn relocate_leaf_into_new_tab_appends_a_single_leaf_tab() {
         WorkbenchPanelRelocateDestination::NewTab {
             terminal_context_id: None,
             label: Some(WorkbenchLabel::parse("logs").unwrap()),
+            index: None,
         },
     );
     let result = submit(&mut authority, &grant, request.clone());
@@ -394,6 +395,45 @@ fn relocate_leaf_into_new_tab_appends_a_single_leaf_tab() {
     assert_eq!(authority.last_identity, last_identity + 1);
     assert_eq!(submit(&mut authority, &grant, request), result);
     assert!(!authority.retired);
+}
+
+/// A new Tab takes its `index` among the Tabs before the relocation, which counts the source Tab
+/// the relocation closes; an index past them is `tab-unavailable`.
+#[test]
+fn relocate_into_a_new_tab_at_an_index_counts_the_closed_source_tab() {
+    use orchbee_workbench_protocol::WorkbenchTabInsertIndex;
+    let (mut authority, grant) = authority();
+    let first = authority.projection.snapshot().terminal_contexts[0].tabs[0]
+        .tab_id
+        .clone();
+    let second = create_tab(&mut authority, &grant, 20, "second", 701);
+    let third = create_tab(&mut authority, &grant, 21, "third", 702);
+    let panel = leaf_panel_id(&tab_root(&authority, &first));
+    let at = |index| WorkbenchPanelRelocateDestination::NewTab {
+        terminal_context_id: None,
+        label: None,
+        index: Some(WorkbenchTabInsertIndex::new(index).unwrap()),
+    };
+    let past = relocate_command(&authority, 22, &first, &panel, at(4));
+    assert!(matches!(
+        submit(&mut authority, &grant, past).outcome,
+        WorkbenchCommandOutcome::Rejected {
+            reason: WorkbenchRejectionReason::TabUnavailable,
+            ..
+        }
+    ));
+    let between = relocate_command(&authority, 23, &first, &panel, at(2));
+    let WorkbenchCommandOutcome::PanelRelocatedToNewTab { new_tab_id, .. } =
+        submit(&mut authority, &grant, between).outcome
+    else {
+        panic!("a relocation into a new Tab")
+    };
+    let order: Vec<_> = authority.projection.snapshot().terminal_contexts[0]
+        .tabs
+        .iter()
+        .map(|tab| tab.tab_id.clone())
+        .collect();
+    assert_eq!(order, [second, new_tab_id, third]);
 }
 
 #[test]
@@ -925,6 +965,7 @@ fn an_open_aggregate_close_on_either_endpoint_fences_relocate() {
         WorkbenchPanelRelocateDestination::NewTab {
             terminal_context_id: None,
             label: Some(WorkbenchLabel::parse("logs").unwrap()),
+            index: None,
         },
     );
     let result = submit(&mut authority, &grant, request);
