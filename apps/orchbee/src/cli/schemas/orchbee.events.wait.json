@@ -573,16 +573,20 @@
 				"terminalDirectory": {
 					"$ref": "#/$defs/publicPanel_d40"
 				},
+				"layout": {
+					"$comment": "Sent only to a Client that reads workbench-areas, and only while it differs from what a Workspace without one shows: its one Area of Tabs, terminalContextId, with the File Bar on its right.",
+					"$ref": "#/$defs/publicPanel_d67"
+				},
 				"workspaceId": {
 					"$ref": "#/$defs/publicPanel_d8"
 				},
 				"projectId": {
 					"oneOf": [
 						{
-							"$ref": "#/$defs/publicPanel_d11"
+							"type": "null"
 						},
 						{
-							"type": "null"
+							"$ref": "#/$defs/publicPanel_d11"
 						}
 					]
 				}
@@ -706,34 +710,79 @@
 			]
 		},
 		"publicPanel_d27": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": ["childPresentations", "kind", "panelId", "primaryPresentation"],
-			"properties": {
-				"childPresentations": {
-					"type": "array",
-					"items": {
-						"$ref": "#/$defs/publicPanel_d28"
+			"$comment": "A Panel whose only content is one terminal spells its Presentations, as every earlier binding reads it; any other Panel spells its contents. Bindings refuse a Panel that spells one terminal as its contents.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["childPresentations", "kind", "panelId", "primaryPresentation"],
+					"properties": {
+						"childPresentations": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/publicPanel_d28"
+							}
+						},
+						"kind": {
+							"const": "panel"
+						},
+						"panelId": {
+							"$ref": "#/$defs/publicPanel_d21"
+						},
+						"primaryPresentation": {
+							"$ref": "#/$defs/publicPanel_d28"
+						}
 					}
 				},
-				"kind": {
-					"const": "panel"
-				},
-				"panelId": {
-					"$ref": "#/$defs/publicPanel_d21"
-				},
-				"primaryPresentation": {
-					"$ref": "#/$defs/publicPanel_d28"
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["contents", "kind", "panelId"],
+					"properties": {
+						"contents": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 256,
+							"items": {
+								"$ref": "#/$defs/publicPanel_d77"
+							},
+							"not": {
+								"maxItems": 1,
+								"items": {
+									"$ref": "#/$defs/publicPanel_d78"
+								}
+							}
+						},
+						"kind": {
+							"const": "panel"
+						},
+						"panelId": {
+							"$ref": "#/$defs/publicPanel_d21"
+						}
+					}
 				}
-			}
+			]
 		},
 		"publicPanel_d28": {
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["binding", "label", "presentationId"],
+			"required": ["binding", "label", "presentationId", "customLabel"],
 			"properties": {
+				"agentNotResumed": {
+					"$ref": "#/$defs/publicPanel_d89"
+				},
+				"agentStartFailure": {
+					"$ref": "#/$defs/publicPanel_d87"
+				},
 				"customLabel": {
-					"$ref": "#/$defs/publicPanel_d29"
+					"oneOf": [
+						{
+							"$ref": "#/$defs/publicPanel_d29"
+						},
+						{
+							"type": "null"
+						}
+					]
 				},
 				"binding": {
 					"oneOf": [
@@ -747,6 +796,16 @@
 				},
 				"label": {
 					"$ref": "#/$defs/publicPanel_d13"
+				},
+				"launchFailure": {
+					"$ref": "#/$defs/publicPanel_d85"
+				},
+				"launchProgram": {
+					"$ref": "#/$defs/publicPanel_d84"
+				},
+				"machine": {
+					"$ref": "#/$defs/publicPanel_d82",
+					"$comment": "Where its terminal runs; present only while that differs from its Workspace's machine."
 				},
 				"presentationId": {
 					"$ref": "#/$defs/publicPanel_d22"
@@ -777,6 +836,11 @@
 				},
 				"orientation": {
 					"enum": ["horizontal", "vertical"]
+				},
+				"ratio": {
+					"type": "number",
+					"minimum": 0.1,
+					"maximum": 0.9
 				},
 				"splitId": {
 					"$ref": "#/$defs/publicPanel_d33"
@@ -1785,6 +1849,389 @@
 			},
 			"required": ["after", "through"],
 			"additionalProperties": false
+		},
+		"publicPanel_d67": {
+			"$comment": "A Workspace's Areas: its split tree and its floating Areas, oldest first. Bindings enforce that every Terminal Context of the Workspace and its File Bar appear once, that the tree holds an Area of Tabs, the first of which, left to right and top to bottom, the Workspace's terminalContextId names, and that a floating Area or one beside another Area of Tabs in the tree holds a Tab.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["root"],
+			"properties": {
+				"floating": {
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"$ref": "#/$defs/publicPanel_d69"
+					}
+				},
+				"root": {
+					"$ref": "#/$defs/publicPanel_d68"
+				}
+			}
+		},
+		"publicPanel_d68": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/publicPanel_d70"
+				},
+				{
+					"$ref": "#/$defs/publicPanel_d71"
+				},
+				{
+					"$ref": "#/$defs/publicPanel_d73"
+				}
+			]
+		},
+		"publicPanel_d69": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/publicPanel_d70"
+				},
+				{
+					"$ref": "#/$defs/publicPanel_d71"
+				}
+			]
+		},
+		"publicPanel_d70": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "terminalContextId"],
+			"properties": {
+				"kind": {
+					"const": "tabs"
+				},
+				"terminalContextId": {
+					"$ref": "#/$defs/publicPanel_d15"
+				}
+			}
+		},
+		"publicPanel_d71": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["areaId", "kind"],
+			"properties": {
+				"areaId": {
+					"$ref": "#/$defs/publicPanel_d72"
+				},
+				"kind": {
+					"const": "file-bar"
+				}
+			}
+		},
+		"publicPanel_d72": {
+			"title": "WorkbenchAreaId",
+			"$ref": "#/$defs/publicPanel_d1"
+		},
+		"publicPanel_d73": {
+			"$comment": "Bindings bound the tree's depth to 16.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["children", "kind", "orientation", "splitId"],
+			"properties": {
+				"children": {
+					"type": "array",
+					"minItems": 2,
+					"maxItems": 2,
+					"items": {
+						"$ref": "#/$defs/publicPanel_d75"
+					}
+				},
+				"kind": {
+					"const": "split"
+				},
+				"orientation": {
+					"enum": ["horizontal", "vertical"]
+				},
+				"ratio": {
+					"type": "number",
+					"minimum": 0.1,
+					"maximum": 0.9
+				},
+				"splitId": {
+					"$ref": "#/$defs/publicPanel_d74"
+				}
+			}
+		},
+		"publicPanel_d74": {
+			"title": "WorkbenchAreaSplitId",
+			"$ref": "#/$defs/publicPanel_d1"
+		},
+		"publicPanel_d75": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["node", "slotId"],
+			"properties": {
+				"node": {
+					"$ref": "#/$defs/publicPanel_d68"
+				},
+				"slotId": {
+					"$ref": "#/$defs/publicPanel_d76"
+				}
+			}
+		},
+		"publicPanel_d76": {
+			"title": "WorkbenchAreaSlotId",
+			"$ref": "#/$defs/publicPanel_d1"
+		},
+		"publicPanel_d77": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/publicPanel_d78"
+				},
+				{
+					"$ref": "#/$defs/publicPanel_d79"
+				}
+			]
+		},
+		"publicPanel_d78": {
+			"$comment": "A main terminal with its child terminals; its main Presentation's identity names the content.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["childPresentations", "kind", "primaryPresentation"],
+			"properties": {
+				"childPresentations": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/publicPanel_d28"
+					}
+				},
+				"kind": {
+					"const": "terminal"
+				},
+				"primaryPresentation": {
+					"$ref": "#/$defs/publicPanel_d28"
+				}
+			}
+		},
+		"publicPanel_d79": {
+			"$comment": "A file, or another view the File Bar's editors open. Only those editors read editor, which the independent bindings bound to 8192 UTF-8 bytes; equal editor text on one machine names the same view.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["contentId", "editor", "kind", "label", "machine"],
+			"properties": {
+				"contentId": {
+					"$ref": "#/$defs/publicPanel_d81"
+				},
+				"editor": {
+					"$ref": "#/$defs/publicPanel_d80"
+				},
+				"kind": {
+					"const": "file"
+				},
+				"label": {
+					"$ref": "#/$defs/publicPanel_d13"
+				},
+				"machine": {
+					"$ref": "#/$defs/publicPanel_d82"
+				},
+				"path": {
+					"$ref": "#/$defs/publicPanel_d40"
+				}
+			}
+		},
+		"publicPanel_d80": {
+			"$comment": "What a window's editor needs to show a file content; the independent bindings bound it to 8192 UTF-8 bytes.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 8192
+		},
+		"publicPanel_d81": {
+			"title": "WorkbenchContentId",
+			"$ref": "#/$defs/publicPanel_d1"
+		},
+		"publicPanel_d82": {
+			"title": "WorkbenchPlacement",
+			"$comment": "Where a level places its terminals: local for this computer, else a machine of the Session's own catalog through its remote node.",
+			"anyOf": [
+				{
+					"const": "local"
+				},
+				{
+					"$ref": "#/$defs/publicPanel_d83"
+				}
+			]
+		},
+		"publicPanel_d83": {
+			"title": "WorkbenchMachineId",
+			"$comment": "A machine of the Session's own catalog, as the id of its record names it.",
+			"$ref": "#/$defs/publicPanel_d1"
+		},
+		"publicPanel_d84": {
+			"$comment": "The file name of the program the current binding launches. Requires a non-null binding on the same Presentation; Rust and TypeScript enforce that and the 128-byte UTF-8 limit.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f/\\\\]*$"
+		},
+		"publicPanel_d85": {
+			"$comment": "terminal-create-failed requires a non-null binding on the same Presentation, no agentResume and no end, and carries a directory exactly when it carries a cause; directory-unavailable requires a null binding, a null executable and a directory, and no cause or end; ended-before-restart requires a null binding, a null executable and an end, and no cause or agentResume, and carries a directory unless a shell reopened in its place starts in the home folder. Rust and TypeScript enforce those pairings and the 30 KiB worst-case escaped-content budget.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["executable", "reason"],
+			"properties": {
+				"agentResume": {
+					"type": "boolean"
+				},
+				"cause": {
+					"$comment": "What the machine that runs the terminal found at the directory a terminal-create-failed creation was to start in. A Server sends it only to a Client that negotiated launch-failure-cause.",
+					"enum": ["directory-missing", "not-a-directory", "directory-inaccessible"]
+				},
+				"directory": {
+					"$ref": "#/$defs/publicPanel_d40"
+				},
+				"end": {
+					"$ref": "#/$defs/publicPanel_d86"
+				},
+				"executable": {
+					"oneOf": [
+						{
+							"type": "null"
+						},
+						{
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 30720,
+							"pattern": "^(?:/|(?:\\\\\\\\\\?\\\\)?[A-Za-z]:[/\\\\])[^\\u0000]*$"
+						}
+					]
+				},
+				"reason": {
+					"$comment": "A Server sends ended-before-restart only to a Client that negotiated ended-before-restart.",
+					"enum": ["terminal-create-failed", "directory-unavailable", "ended-before-restart"]
+				}
+			}
+		},
+		"publicPanel_d86": {
+			"$comment": "How a terminal a restore held had ended before the restart: its process exited with an unsigned code, a signal ended it, it ended without a readable code, or the terminal stopped after a runtime failure.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["code", "kind"],
+					"properties": {
+						"code": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						},
+						"kind": {
+							"const": "exited"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "signal"],
+					"properties": {
+						"kind": {
+							"const": "signaled"
+						},
+						"signal": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"enum": ["unknown", "failed"]
+						}
+					}
+				}
+			]
+		},
+		"publicPanel_d87": {
+			"$comment": "The Server found that the Agent start the Presentation's creation carried did not happen in the current binding's terminal. Requires a non-null binding on the same Presentation; Rust and TypeScript enforce that. It names the provider and why.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["at", "providerId", "reason"],
+			"properties": {
+				"at": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991
+				},
+				"providerId": {
+					"$ref": "#/$defs/publicPanel_d88"
+				},
+				"reason": {
+					"enum": [
+						"not-found",
+						"exited",
+						"unsupported-shell",
+						"prompt-unconfirmed",
+						"terminal-too-old"
+					]
+				}
+			}
+		},
+		"publicPanel_d88": {
+			"enum": [
+				"pi",
+				"claude-code",
+				"codex",
+				"gemini",
+				"cursor",
+				"devin",
+				"antigravity",
+				"cline",
+				"omp",
+				"mastracode",
+				"opencode",
+				"github-copilot",
+				"kimi",
+				"kiro",
+				"droid",
+				"amp",
+				"grok",
+				"hermes",
+				"kilo",
+				"qodercli",
+				"qwen-code",
+				"letta",
+				"maki",
+				"muse",
+				"atomcode",
+				"codebuddy",
+				"command-code",
+				"deveco",
+				"mimo",
+				"reasonix",
+				"snow",
+				"minimax-code",
+				"mothx",
+				"jcode",
+				"openclaw",
+				"prime-agent",
+				"doubao"
+			],
+			"$comment": "The startable Agent catalog of orchbee-agent-observation-protocol, in its order; the same set as workbench-command's agentStartProvider."
+		},
+		"publicPanel_d89": {
+			"$comment": "The Server gave up resuming a retained Agent conversation in the current binding's terminal and typed nothing. Requires a non-null binding on the same Presentation; Rust and TypeScript enforce that. It names the provider, never the session.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["at", "providerId", "reason"],
+			"properties": {
+				"at": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991
+				},
+				"providerId": {
+					"type": "string",
+					"pattern": "^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$",
+					"maxLength": 64
+				},
+				"reason": {
+					"enum": ["prompt-unconfirmed", "terminal-too-old"]
+				}
+			}
 		}
 	},
 	"description": "Current event envelopes use public panel.* vocabulary. Private wire event names are translated at the CLI boundary.",
