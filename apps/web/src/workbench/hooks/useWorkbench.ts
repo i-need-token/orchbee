@@ -618,9 +618,11 @@ export function useWorkbench({
 		() => guardFileContentCloses(authority, projectWorkspaceRuntime),
 		[authority, projectWorkspaceRuntime],
 	);
+	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
 	const authorityNotice = useWorkbenchAuthorityNotice(
 		guardedAuthority,
 		projectWorkspaceRuntime,
+		floatingAreaModes,
 		startAgentShortcutLabel,
 		otherMachines,
 	);
@@ -1099,7 +1101,6 @@ export function useWorkbench({
 			];
 		},
 	);
-	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
 	const [floatingAreaPlaces] = React.useState(() => new WorkbenchFloatingAreaPlaces(storage));
 	const [contentMoveMenu] = React.useState(() => new WorkbenchContentMoveMenu());
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());

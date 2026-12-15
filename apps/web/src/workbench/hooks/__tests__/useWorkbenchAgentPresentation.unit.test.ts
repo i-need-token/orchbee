@@ -14,6 +14,7 @@ import {
 	snapshotTab,
 } from '../../../__tests__/server-workbench-snapshot';
 import type { WorkbenchAgentSnapshot } from '../../types/workbench-agent-observation';
+import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
 import { useWorkbenchAgentPresentation } from '../useWorkbenchAgentPresentation';
 
 describe('useWorkbenchAgentPresentation', () => {
@@ -44,6 +45,7 @@ describe('useWorkbenchAgentPresentation', () => {
 		const rendered = renderHook(
 			() =>
 				useWorkbenchAgentPresentation({
+					floatingAreaModes: new WorkbenchFloatingAreaModes(),
 					navigateAgent: () => undefined,
 					notificationObserver: undefined,
 					notificationSession: () => null,

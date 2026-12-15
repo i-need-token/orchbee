@@ -59,7 +59,8 @@ const UNAVAILABLE: WorkbenchClientNavigation = { kind: 'unavailable' };
 
 /**
  * Reads what the window shows: null while it shows no Workspace, and undefined while what it shows
- * is not settled, such as a Tab whose Panels are not there yet.
+ * is not settled, such as a Tab whose Panels are not there yet. It names the Area of Tabs the keys
+ * act on, a floating window while it holds them, else the docked Area.
  */
 export function readWorkbenchClientSelection(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -67,9 +68,10 @@ export function readWorkbenchClientSelection(
 	const { activeLocation, workspaces } = runtime.getSnapshot();
 	if (activeLocation.kind !== 'workspace') return null;
 	const workspace = workspaces.find(({ id }) => id === activeLocation.workspaceId);
-	const context =
+	const docked =
 		workspace === undefined ? null : runtime.getTerminalContext(workspace.terminalContextId);
-	if (context === null) return undefined;
+	if (docked === null) return undefined;
+	const context = runtime.getFocusedTerminalContext() ?? docked;
 	const { terminalContextId } = context;
 	const tabId = context.tabModel.getSnapshot().activeTabId;
 	if (tabId === null) {

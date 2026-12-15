@@ -165,11 +165,16 @@ export function bindServerClientView({
 			outcome: { kind: effect ? 'incomplete' : 'rejected', reason },
 			view: null,
 		});
-		/** Shows the target and waits until React has drawn it; false when the target is missing. */
+		/**
+		 * Shows the target, whose docked Area takes the keys back from a floating window, and waits until
+		 * React has drawn it; false when the target is missing.
+		 */
 		const show = async (next: WorkbenchClientTarget): Promise<boolean> => {
 			const navigation = showWorkbenchClientTarget(runtime, next);
 			if (navigation.kind === 'unavailable') return false;
-			if (navigation.changed) {
+			const refocused = runtime.getFocusedTerminalContext() !== runtime.getActiveTerminalContext();
+			if (refocused) runtime.focusArea(null);
+			if (navigation.changed || refocused) {
 				effect = true;
 				// React commits a store change within the task that made it, so the next task sees it drawn.
 				await wait(0);
@@ -177,7 +182,7 @@ export function bindServerClientView({
 			return true;
 		};
 		let target = navigationTarget(intent);
-		// A floating Area's Panel is not yet what this window reports as shown, so it cannot claim one.
+		// A floating window shows as this window's own modes have it, which a control cannot change yet.
 		if (target === null || floating(runtime, target.terminalContextId))
 			return failed('unsupported');
 		const focusInput =

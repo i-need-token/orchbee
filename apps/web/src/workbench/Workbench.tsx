@@ -410,6 +410,7 @@ export function Workbench({
 	);
 	const agentPresentation = useWorkbenchAgentPresentation({
 		confirmations: view.authority.agentConfirmations,
+		floatingAreaModes: view.floatingAreas.modes,
 		nameSource: agentNameSource,
 		navigateAgent: view.navigateAgent,
 		notificationObserver: agentNotificationObserver,
