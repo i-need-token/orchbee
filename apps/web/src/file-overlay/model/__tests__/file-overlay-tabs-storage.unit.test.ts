@@ -10,6 +10,7 @@ import {
 import {
 	forgetFileOverlayTabs,
 	readFileOverlayTabs,
+	takeFileOverlayTabs,
 	writeFileOverlayTabs,
 } from '../file-overlay-tabs-storage';
 import { fileTabPath } from '../file-tabs';
@@ -87,6 +88,38 @@ function tabIds(state: FileOverlayState | null): readonly string[] | undefined {
 }
 
 describe('file overlay tabs storage', () => {
+	it("keeps where Panels show files only the overlay's own views, which its migration leaves", () => {
+		const records = new Map<string, string>();
+		const storage = {
+			getItem: (key: string) => records.get(key) ?? null,
+			scopeOf: () => SCOPE,
+			setItem: (key: string, value: string) => {
+				records.set(key, value);
+			},
+		};
+		const id = workspaceId(1);
+		const panelFile: FileTabInput = {
+			kind: 'file',
+			resource: { key: '/w/panel.ts', path: '/w/Panel.ts' },
+		};
+		let state = createFileOverlayState(true);
+		for (const event of [
+			opened('/w/Own.ts'),
+			{
+				contents: [{ input: panelFile, machine: undefined, terminal: undefined }],
+				type: 'tabs-synced',
+			} satisfies FileOverlayEvent,
+		]) {
+			const next = transitionFileOverlay(state, event).state;
+			writeFileOverlayTabs(storage, id, next, state, 'own-views');
+			state = next;
+		}
+
+		expect(tabIds(readFileOverlayTabs(storage, id, true, 'own-views'))).toEqual(['file:/w/own.ts']);
+		expect(takeFileOverlayTabs(storage, id)).toBeNull();
+		expect(tabIds(readFileOverlayTabs(storage, id, true, 'own-views'))).toEqual(['file:/w/own.ts']);
+	});
+
 	it("brings back each Workspace's row, active, preview and sticky tabs and tier, shrunk", () => {
 		const { storage } = memoryStorage();
 		const id = workspaceId(1);

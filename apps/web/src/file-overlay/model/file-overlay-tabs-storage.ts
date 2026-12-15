@@ -22,6 +22,20 @@ import { FILE_TAB_RESTORABLE_INPUT_SCHEMAS } from './file-tab-input-schemas';
  * bounds below; losing it only starts the overlays closed.
  */
 const FILE_OVERLAY_TABS_STORAGE_KEY = 'orchbee:file-overlay:tabs:v1';
+/**
+ * Where Panels show the Workspace's files, the views its overlay keeps of its own, as a search too
+ * long for a file content to name, under the same bounds. The tabs Panels show come back from the
+ * Session and stay out, as the views no later run can show again stay out of either record.
+ */
+const FILE_OVERLAY_OWN_VIEWS_STORAGE_KEY = 'orchbee:file-overlay:own-views:v1';
+
+/** Which record keeps a Workspace's overlay: the overlay's own, or its own views where Panels show files. */
+type FileOverlayRecord = 'overlay' | 'own-views';
+
+const RECORD_KEYS = {
+	overlay: FILE_OVERLAY_TABS_STORAGE_KEY,
+	'own-views': FILE_OVERLAY_OWN_VIEWS_STORAGE_KEY,
+} as const satisfies Record<FileOverlayRecord, string>;
 /** The Workspaces the record keeps, most recently changed first. */
 const MAXIMUM_STORED_WORKSPACES = 50;
 /** The tabs it keeps of one Workspace: the most recently active, in row order. */
@@ -103,9 +117,9 @@ type StoredWorkspace = z.output<typeof StoredWorkspaceSchema>;
 
 const RECORD_FRAME_LENGTH = JSON.stringify({ workspaces: [] }).length;
 
-function readStored(storage: FileRecordStorage): StoredTabs | null {
+function readStored(storage: FileRecordStorage, record: FileOverlayRecord): StoredTabs | null {
 	try {
-		const serializedValue = storage.getItem(FILE_OVERLAY_TABS_STORAGE_KEY);
+		const serializedValue = storage.getItem(RECORD_KEYS[record]);
 		if (serializedValue === null) return null;
 		const result = StoredTabsSchema.safeParse(JSON.parse(serializedValue));
 		return result.success ? result.data : null;
@@ -114,11 +128,15 @@ function readStored(storage: FileRecordStorage): StoredTabs | null {
 	}
 }
 
-function writeStored(storage: FileRecordStorage, workspaces: readonly StoredWorkspace[]): void {
+function writeStored(
+	storage: FileRecordStorage,
+	record: FileOverlayRecord,
+	workspaces: readonly StoredWorkspace[],
+): void {
 	const result = StoredTabsSchema.safeParse({ workspaces });
 	if (!result.success) return;
 	try {
-		storage.setItem(FILE_OVERLAY_TABS_STORAGE_KEY, JSON.stringify(result.data));
+		storage.setItem(RECORD_KEYS[record], JSON.stringify(result.data));
 	} catch {
 		// Device-local layout memory is best effort and must not block the interface.
 	}
@@ -147,13 +165,25 @@ function snapshotOf(stored: StoredWorkspace): FileOverlaySnapshot {
 	};
 }
 
+/** The overlay without the tabs Panels show, which hold no view of the overlay's own. */
+function ownViews(state: FileOverlayState): FileOverlayState {
+	return {
+		...state,
+		tabs: { ...state.tabs, tabs: state.tabs.tabs.filter((tab) => tab.panel !== true) },
+	};
+}
+
 /** A Workspace's entry for its overlay, or null when the overlay is closed or the record cannot hold it. */
 function entryOf(
 	storage: FileRecordStorage,
+	record: FileOverlayRecord,
 	workspaceId: string,
 	state: FileOverlayState,
 ): StoredWorkspace | null {
-	const snapshot = snapshotFileOverlay(state, MAXIMUM_STORED_TABS);
+	const snapshot = snapshotFileOverlay(
+		record === 'own-views' ? ownViews(state) : state,
+		MAXIMUM_STORED_TABS,
+	);
 	if (snapshot === null) return null;
 	const result = StoredWorkspaceSchema.safeParse({
 		...fileRecordWorkspace(storage, workspaceId),
@@ -190,39 +220,43 @@ function withinLength(
 }
 
 /**
- * The overlay a Workspace had when this device last kept it, as a window that offers left-expand or
- * not restores it; null, when there is none it can trust, starts it closed.
+ * The overlay a Workspace had when this device last kept it in `record`, as a window that offers
+ * left-expand or not restores it; null, when there is none it can trust, starts it closed.
  */
 export function readFileOverlayTabs(
 	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 	leftExpandOffered: boolean,
+	record: FileOverlayRecord = 'overlay',
 ): FileOverlayState | null {
 	if (storage === undefined) return null;
-	const stored = readStored(storage)?.workspaces.find((entry) =>
+	const stored = readStored(storage, record)?.workspaces.find((entry) =>
 		isFileRecordOf(storage, workspaceId, entry),
 	);
 	return stored === undefined ? null : restoreFileOverlay(snapshotOf(stored), leftExpandOffered);
 }
 
 /**
- * Keeps a Workspace's overlay after a change from `previous` as the most recently changed; a change to
- * nothing the record holds, as a tab gaining unsaved edits, writes nothing, and a closed overlay
- * leaves the record.
+ * Keeps a Workspace's overlay in `record` after a change from `previous` as the most recently
+ * changed; a change to nothing the record holds, as a tab gaining unsaved edits, writes nothing, and
+ * a closed overlay leaves the record.
  */
 export function writeFileOverlayTabs(
 	storage: FileRecordStorage | undefined,
 	workspaceId: string,
 	state: FileOverlayState,
 	previous: FileOverlayState,
+	record: FileOverlayRecord = 'overlay',
 ): void {
 	if (storage === undefined) return;
-	const entry = entryOf(storage, workspaceId, state);
-	if (JSON.stringify(entry) === JSON.stringify(entryOf(storage, workspaceId, previous))) return;
-	const others = (readStored(storage)?.workspaces ?? []).filter(
+	const entry = entryOf(storage, record, workspaceId, state);
+	if (JSON.stringify(entry) === JSON.stringify(entryOf(storage, record, workspaceId, previous))) {
+		return;
+	}
+	const others = (readStored(storage, record)?.workspaces ?? []).filter(
 		(other) => !isFileRecordOf(storage, workspaceId, other),
 	);
-	writeStored(storage, entry === null ? others : withinLength(entry, others));
+	writeStored(storage, record, entry === null ? others : withinLength(entry, others));
 }
 
 /**
@@ -234,35 +268,38 @@ export function takeFileOverlayTabs(
 	workspaceId: string,
 ): { readonly putBack: () => void; readonly tabs: FileOverlayState['tabs'] } | null {
 	if (storage === undefined) return null;
-	const stored = readStored(storage);
+	const stored = readStored(storage, 'overlay');
 	const entry = stored?.workspaces.find((each) => isFileRecordOf(storage, workspaceId, each));
 	if (stored === null || entry === undefined) return null;
 	writeStored(
 		storage,
+		'overlay',
 		stored.workspaces.filter((each) => each !== entry),
 	);
 	const state = restoreFileOverlay(snapshotOf(entry), false);
 	if (state === null) return null;
 	const putBack = (): void => {
-		const others = (readStored(storage)?.workspaces ?? []).filter(
+		const others = (readStored(storage, 'overlay')?.workspaces ?? []).filter(
 			(other) => !isFileRecordOf(storage, workspaceId, other),
 		);
-		writeStored(storage, withinLength(entry, others));
+		writeStored(storage, 'overlay', withinLength(entry, others));
 	};
 	return { putBack, tabs: state.tabs };
 }
 
-/** Drops what the record keeps of Workspaces that no longer exist. */
+/** Drops what either record keeps of Workspaces that no longer exist. */
 export function forgetFileOverlayTabs(
 	storage: FileRecordStorage | undefined,
 	workspaceIds: readonly string[],
 ): void {
 	if (storage === undefined || workspaceIds.length === 0) return;
-	const stored = readStored(storage);
-	if (stored === null) return;
-	const kept = stored.workspaces.filter(
-		(entry) =>
-			!workspaceIds.some((workspaceId) => isFileRecordOfWorkspace(storage, workspaceId, entry)),
-	);
-	if (kept.length < stored.workspaces.length) writeStored(storage, kept);
+	for (const record of ['overlay', 'own-views'] as const) {
+		const stored = readStored(storage, record);
+		if (stored === null) continue;
+		const kept = stored.workspaces.filter(
+			(entry) =>
+				!workspaceIds.some((workspaceId) => isFileRecordOfWorkspace(storage, workspaceId, entry)),
+		);
+		if (kept.length < stored.workspaces.length) writeStored(storage, record, kept);
+	}
 }

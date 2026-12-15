@@ -199,9 +199,14 @@ export class FileOverlayRegistry {
 	public store(workspaceId: string): FileOverlayStore {
 		let store = this.stores.get(workspaceId);
 		if (store === undefined) {
-			const restored = this.areas
-				? null
-				: readFileOverlayTabs(this.storage, workspaceId, this.leftExpandOffered);
+			// Where Panels show the files, the overlay keeps only its own views.
+			const record = this.areas ? 'own-views' : 'overlay';
+			const restored = readFileOverlayTabs(
+				this.storage,
+				workspaceId,
+				this.leftExpandOffered,
+				record,
+			);
 			store = createFileOverlayStore(
 				restored ?? createFileOverlayState(this.leftExpandOffered),
 				filePositionsOf(this.storage, workspaceId),
@@ -212,7 +217,7 @@ export class FileOverlayRegistry {
 			);
 			if (!this.previews) keepPreviewTab(store);
 			store.state.subscribe((state, previous) => {
-				if (!this.areas) writeFileOverlayTabs(this.storage, workspaceId, state, previous);
+				writeFileOverlayTabs(this.storage, workspaceId, state, previous, record);
 				if (state.tabs.tabs === previous.tabs.tabs) return;
 				for (const listener of this.tabListeners) listener();
 			});
