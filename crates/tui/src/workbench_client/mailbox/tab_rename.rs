@@ -69,20 +69,24 @@ impl CommandMailbox {
         &self,
         canonical: &mut WorkbenchClientState,
     ) -> Option<DraftToken> {
-        self.open_label_draft_for(canonical, false)
+        self.open_label_draft_for(canonical, None)
     }
 
+    /// `areas` is whether the Session serves the Area commands.
     pub(in crate::workbench_client) fn open_panel_rename_draft_for(
         &self,
         canonical: &mut WorkbenchClientState,
+        areas: bool,
     ) -> Option<DraftToken> {
-        self.open_label_draft_for(canonical, true)
+        self.open_label_draft_for(canonical, Some(areas))
     }
 
+    /// Opens the Tab's name, or with `panel_name` the focused Panel's, which says whether the
+    /// Session serves the Area commands.
     fn open_label_draft_for(
         &self,
         canonical: &mut WorkbenchClientState,
-        panel_name: bool,
+        panel_name: Option<bool>,
     ) -> Option<DraftToken> {
         let state = self.lock();
         if Self::ensure_open(&state).is_err()
@@ -101,10 +105,9 @@ impl CommandMailbox {
         {
             return None;
         }
-        if panel_name {
-            canonical.open_panel_rename_draft()
-        } else {
-            canonical.open_rename_draft()
+        match panel_name {
+            Some(areas) => canonical.open_panel_rename_draft(areas),
+            None => canonical.open_rename_draft(),
         }
     }
     pub(in crate::workbench_client) fn try_enqueue_rename_for(

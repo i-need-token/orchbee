@@ -293,6 +293,7 @@ fn panel_rename_receipt_changes_only_the_primary_override_and_clear_restores_cre
             WorkbenchRevision::new(11),
             &tab,
             &panel,
+            None,
             &update,
             candidate.clone(),
         )
@@ -310,6 +311,7 @@ fn panel_rename_receipt_changes_only_the_primary_override_and_clear_restores_cre
                 WorkbenchRevision::new(11),
                 &tab,
                 &panel,
+                None,
                 &update,
                 candidate
             )

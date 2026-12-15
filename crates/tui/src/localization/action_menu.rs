@@ -85,6 +85,8 @@ pub enum MenuUnavailable {
     OtherMachine,
     /// Splitting from a Panel that holds only this content would only move the Panel.
     OnlyContent,
+    /// Rename names the terminal a Panel shows; this one shows a file beside several terminals.
+    ShowTerminalToRename,
 }
 
 impl Locale {
@@ -229,6 +231,10 @@ impl Locale {
             (Self::ZhCn, MenuUnavailable::OtherMachine) => "暂时不能在别的机器上启动智能体",
             (Self::EnUs, MenuUnavailable::OnlyContent) => "Nothing else is in this panel",
             (Self::ZhCn, MenuUnavailable::OnlyContent) => "面板里没有别的内容",
+            (Self::EnUs, MenuUnavailable::ShowTerminalToRename) => {
+                "Show the terminal to rename first"
+            }
+            (Self::ZhCn, MenuUnavailable::ShowTerminalToRename) => "请先显示要重命名的终端",
             _ => return None,
         })
     }

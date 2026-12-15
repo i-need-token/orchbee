@@ -85,8 +85,10 @@ impl<'a> WorkbenchClientView<'a> {
                         .is_some_and(|panel| panel.panel_id() == id)
                 })?;
                 let panel = tab.panel(index)?;
-                // Only a Panel whose only content is one terminal takes a name.
-                (self.panel_fallback(panel, panel.sole_primary()?), index + 1)
+                (
+                    self.panel_fallback(panel, panel.renamed_primary(draft.content())?),
+                    index + 1,
+                )
             } else {
                 (tab.automatic_name, draft.position())
             };
@@ -142,9 +144,10 @@ impl WorkbenchClientUi {
         if self.retirement_failure.is_some() {
             return None;
         }
+        let areas = self.serves_area_commands();
         self.mailbox
             .as_ref()?
-            .open_panel_rename_draft_for(self.state.as_mut()?)
+            .open_panel_rename_draft_for(self.state.as_mut()?, areas)
             .map(RenameDraftToken)
     }
     pub(in crate::workbench_client) fn rename_input_context(
