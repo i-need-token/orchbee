@@ -36,6 +36,36 @@ export function resolveWorkbenchFocusRegionFromTarget(
 		: null;
 }
 
+/** The floating window, or its picture in picture, that holds `target`, by its Area of Tabs. */
+export function resolveWorkbenchFloatingAreaFromTarget(target: EventTarget | null): string | null {
+	if (!(target instanceof Element)) return null;
+	return (
+		target
+			.closest('[data-slot="workbench-floating-window"], [data-slot="workbench-floating-pip"]')
+			?.getAttribute('data-terminal-context-id') ?? null
+	);
+}
+
+/**
+ * The layout's regions in the order they stand, from left to right and then from top to bottom;
+ * regions that are not drawn, or stand at the same place, keep the order given.
+ */
+export function orderWorkbenchLayoutRegions<Region extends WorkbenchFocusRegion>(
+	root: ParentNode,
+	regions: readonly Region[],
+): readonly Region[] {
+	const place = (region: Region) =>
+		root.querySelector(`[data-workbench-focus-region="${region}"]`)?.getBoundingClientRect() ??
+		null;
+	const places = new Map(regions.map((region) => [region, place(region)]));
+	return [...regions].sort((first, second) => {
+		const a = places.get(first);
+		const b = places.get(second);
+		if (a === null || a === undefined || b === null || b === undefined) return 0;
+		return a.left - b.left || a.top - b.top;
+	});
+}
+
 /**
  * What holds focus at `target` for the terminal's taking focus by itself: a region, `elsewhere` for an
  * element no region holds, such as a column's toggle, or null when nothing has focus.

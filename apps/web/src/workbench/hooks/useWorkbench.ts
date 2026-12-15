@@ -109,6 +109,7 @@ import {
 	collectPanelLeaves,
 	findPanel,
 	panelMainTerminal,
+	panelShownContent,
 	panelTerminalContents,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
@@ -654,7 +655,47 @@ export function useWorkbench({
 	const resolveTerminalFocusTarget = useMemoizedFn(() =>
 		terminalSurfaceAvailable ? resolveActiveTerminalPresentationId(projectWorkspaceRuntime) : null,
 	);
+	const areasLaidOut = guardedAuthority.changeAreas !== undefined;
+	const dockedAreaHasTab = useMemoizedFn(
+		(): boolean =>
+			(projectWorkspaceRuntime.getActiveTerminalContext()?.tabModel.getSnapshot().activeTabId ??
+				null) !== null,
+	);
+	const shownFloatingAreas = useMemoizedFn((): readonly string[] => {
+		const { activeLocation, workspaces } = projectWorkspaceRuntime.getSnapshot();
+		const workspace =
+			activeLocation.kind === 'workspace'
+				? workspaces.find(({ id }) => id === activeLocation.workspaceId)
+				: undefined;
+		return (workspace?.floatingTerminalContextIds ?? []).filter(
+			(id) => projectWorkspaceRuntime.getTerminalContext(id) !== null,
+		);
+	});
+	// The region cycle reaches an Area of Tabs as a whole: in front, with the keys on what its focused
+	// Panel shows, a picture in picture restored.
+	const enterArea = useMemoizedFn((terminalContextId: string | null): boolean => {
+		projectWorkspaceRuntime.showArea(terminalContextId);
+		projectWorkspaceRuntime.focusArea(terminalContextId);
+		const context = projectWorkspaceRuntime.getFocusedTerminalContext();
+		const tabId = context?.panelWorkspaceStore.getActiveTabId() ?? null;
+		const tab = context?.panelWorkspaceStore
+			.getSnapshot()
+			.tabs.find((each) => each.tabId === tabId);
+		const panel = tab === undefined ? null : findPanel(tab.root, tab.focusedPanelId);
+		const shown = panel === null ? null : panelShownContent(panel);
+		if (shown?.kind !== 'file') return true;
+		projectWorkspaceRuntime.claimFileContentInputFocus()?.(shown.contentId);
+		return false;
+	});
+	const focusAreas = React.useMemo(
+		() =>
+			areasLaidOut
+				? { docked: dockedAreaHasTab, enter: enterArea, floating: shownFloatingAreas }
+				: undefined,
+		[areasLaidOut, dockedAreaHasTab, enterArea, shownFloatingAreas],
+	);
 	const focusRouting = useWorkbenchFocusRouting({
+		areas: focusAreas,
 		isSidebarVisible,
 		isTabStripVisible: !sidebar.mobile || sidebar.tabListOpen,
 		resolveTerminalTarget: resolveTerminalFocusTarget,

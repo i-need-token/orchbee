@@ -22,7 +22,12 @@ export type WorkbenchFocusIntent =
 	| { readonly kind: 'direct'; readonly region: WorkbenchFocusRegion };
 
 export type WorkbenchFocusResolution =
-	| { readonly kind: 'target'; readonly region: WorkbenchFocusRegion }
+	| {
+			/** The floating window the region's stop is, where a Session lays out Areas of Tabs. */
+			readonly floating?: string | undefined;
+			readonly kind: 'target';
+			readonly region: WorkbenchFocusRegion;
+	  }
 	| { readonly kind: 'unchanged'; readonly region: WorkbenchFocusRegion }
 	| {
 			readonly kind: 'unavailable';

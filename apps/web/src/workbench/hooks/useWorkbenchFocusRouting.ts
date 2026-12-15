@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
+import { resolveWorkbenchAreaFocusTarget } from '../model/resolveWorkbenchAreaFocusTarget';
 import {
 	resolveWorkbenchFocusTarget,
 	type WorkbenchFocusIntent,
@@ -8,6 +9,7 @@ import {
 	type WorkbenchFocusResolution,
 } from '../model/resolveWorkbenchFocusTarget';
 import type {
+	WorkbenchFocusAreas,
 	WorkbenchFocusInvocation,
 	WorkbenchFocusRouting,
 	WorkbenchSuppliedFocusRegion,
@@ -17,6 +19,8 @@ import {
 	hasWorkbenchCommandSurface,
 	hasWorkbenchExclusiveFocusSurface,
 	isWorkbenchExclusiveFocusTarget,
+	orderWorkbenchLayoutRegions,
+	resolveWorkbenchFloatingAreaFromTarget,
 	resolveWorkbenchFocusOwnerFromTarget,
 	resolveWorkbenchFocusRegionFromTarget,
 } from '../utils/workbench-focus-dom';
@@ -36,10 +40,16 @@ function ownerTerminalAutoFocus(owner: WorkbenchFocusOwner): WorkbenchOwnerTermi
 }
 
 export function useWorkbenchFocusRouting({
+	areas,
 	isSidebarVisible,
 	isTabStripVisible = true,
 	resolveTerminalTarget,
 }: {
+	/**
+	 * Where a Session lays out Areas of Tabs, the Areas the region cycle visits one at a time in their
+	 * place in the order; absent, the cycle goes through the ordinary regions only.
+	 */
+	readonly areas?: WorkbenchFocusAreas | undefined;
 	readonly isSidebarVisible: boolean;
 	/** False while the mobile layout's Tab list, which holds its strip, is closed. */
 	readonly isTabStripVisible?: boolean | undefined;
@@ -66,6 +76,8 @@ export function useWorkbenchFocusRouting({
 	const pendingFocusReference = React.useRef<(() => void) | null>(null);
 	/** The region of the last focus outside any menu or dialog, where a closing one returns it. */
 	const focusReturnRegionReference = React.useRef<WorkbenchFocusRegion | null>(null);
+	/** The floating window that last focus outside any menu or dialog was in; null outside one. */
+	const focusReturnFloatingReference = React.useRef<string | null>(null);
 	/** How each region that shows only at times takes the keys, while it shows. */
 	const [suppliedRegions] = React.useState(
 		() => new Map<WorkbenchSuppliedFocusRegion, () => void>(),
@@ -150,11 +162,36 @@ export function useWorkbenchFocusRouting({
 					? exclusiveSurfaceMounted
 					: hasWorkbenchExclusiveFocusSurface(document, fromCommandSurface) ||
 						isWorkbenchExclusiveFocusTarget(activeElement, fromCommandSurface);
+			const currentRegion = fromCommandSurface
+				? focusReturnRegionReference.current
+				: resolveWorkbenchFocusRegionFromTarget(activeElement);
+			if (areas !== undefined && intent.kind === 'cycle') {
+				const supplied = [...suppliedRegions.keys()];
+				const layout = [
+					...(areas.docked() ? (['terminal'] as const) : []),
+					...(supplied.includes('file-bar') ? (['file-bar'] as const) : []),
+				];
+				return resolveWorkbenchAreaFocusTarget({
+					current: {
+						floating: fromCommandSurface
+							? focusReturnFloatingReference.current
+							: resolveWorkbenchFloatingAreaFromTarget(activeElement),
+						region: currentRegion,
+					},
+					direction: intent.direction,
+					exclusiveSurfaceActive,
+					floating: areas.floating(),
+					layout:
+						typeof document === 'undefined'
+							? layout
+							: orderWorkbenchLayoutRegions(document, layout),
+					overlay: supplied.includes('file-overlay'),
+					sidebar: isSidebarVisible,
+				});
+			}
 			return resolveWorkbenchFocusTarget({
 				availableRegions: availableRegions(),
-				currentRegion: fromCommandSurface
-					? focusReturnRegionReference.current
-					: resolveWorkbenchFocusRegionFromTarget(activeElement),
+				currentRegion,
 				exclusiveSurfaceActive,
 				intent,
 			});
@@ -179,6 +216,18 @@ export function useWorkbenchFocusRouting({
 				break;
 		}
 	});
+	/** Takes the target a resolution names: an Area of Tabs as a whole where the cycle visits Areas. */
+	const focusTarget = (
+		intent: WorkbenchFocusIntent,
+		target: Extract<WorkbenchFocusResolution, { readonly kind: 'target' }>,
+	): void => {
+		if (areas === undefined || intent.kind !== 'cycle' || target.region !== 'terminal') {
+			focusRegion(target.region);
+			return;
+		}
+		updateOwner('terminal');
+		if (areas.enter(target.floating ?? null)) requestTerminalFocus();
+	};
 	const supplyRegion = useMemoizedFn(
 		(region: WorkbenchSuppliedFocusRegion, focus: () => void): (() => void) => {
 			suppliedRegions.set(region, focus);
@@ -196,11 +245,10 @@ export function useWorkbenchFocusRouting({
 			if (resolution.kind !== 'target') return resolution;
 			// The closing command surface still gives focus back, so the target takes it after that.
 			if (asksFromOpenCommandSurface(invocation)) {
-				const { region } = resolution;
-				pendingFocusReference.current = () => focusRegion(region);
+				pendingFocusReference.current = () => focusTarget(intent, resolution);
 				return resolution;
 			}
-			focusRegion(resolution.region);
+			focusTarget(intent, resolution);
 			return resolution;
 		},
 	);
@@ -215,6 +263,7 @@ export function useWorkbenchFocusRouting({
 		}
 		if (!event.currentTarget.contains(event.target)) return;
 		focusReturnRegionReference.current = resolveWorkbenchFocusRegionFromTarget(event.target);
+		focusReturnFloatingReference.current = resolveWorkbenchFloatingAreaFromTarget(event.target);
 		updateOwner(resolveWorkbenchFocusOwnerFromTarget(event.target));
 	});
 	const onBlurCapture = useMemoizedFn((event: React.FocusEvent<HTMLDivElement>): void => {
