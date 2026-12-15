@@ -264,11 +264,11 @@ that run's provider. The order is decided in one place, `select` in the Session 
 
 #### Coverage
 
-| Source        | Provider ids                                                                                    |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`; on macOS and Linux `antigravity` |
-| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`          |
-| Command line  | every provider in the [table](#rows)                                                            |
+| Source        | Provider ids                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------- |
+| Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`; on macOS and Linux `antigravity`, `omp` |
+| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`                         |
+| Command line  | every provider in the [table](#rows)                                                                           |
 
 Kilo and MiMo Code keep a session's directory only in SQLite, which the Server does not read.
 Hermes 0.23 records a CLI run under an id that its own session list never holds and keeps the
@@ -295,12 +295,14 @@ most 32 from the latest sample: its process id is one of theirs, and the start i
 time it was written, is that process's creation time or later, so a record a dead process left
 behind never names a later process that reuses its id.
 
-Antigravity keeps no such record, but each `agy` holds its conversation's empty lock file open for
-as long as it runs that conversation. On macOS and Linux the Server reads the open files of those
-same processes through `open_files_in` in `orchbee-local-runtime`, each only while its process id
-still names the process the Host sampled, compared before and after the read, so a later process
-that reuses the id gives nothing. Windows has no such read, so there Antigravity keeps only its
-[session store](#session-store) entry.
+Antigravity and Oh My Pi keep no such record. Each `agy` holds its conversation's empty lock file
+open for as long as it runs that conversation, and Oh My Pi 19.6.1 holds the transcript of the
+session it writes open from that session's first write until it leaves the session, its subagents'
+transcripts a level deeper. On macOS and Linux the Server reads the open files of those same
+processes through `open_files_in` and `open_files_beneath` in `orchbee-local-runtime`, each only
+while its process id still names the process the Host sampled, compared before and after the read,
+so a later process that reuses the id gives nothing. Windows has no such read, so there both keep
+only their [session store](#session-store) entries.
 
 | Provider id      | Record                                           | Admitted                                                                                                      |
 | ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
@@ -309,13 +311,22 @@ that reuses the id gives nothing. Windows has no such read, so there Antigravity
 | `qwen-code`      | `~/.qwen/sessions/<pid>.json`                    | an interactive (`tui`) entry started at or after the process's creation; one session only                     |
 | `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock` | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                      |
 | `cline`          | `~/.cline/data/sessions/<id>/<id>.json`          | the newest session the process started, named for a time since the run started                                |
+| `kimi`           | `~/.kimi-code/sessions/<folder>/<id>/presence/`  | the one session holding a `<pid>-<uuid>.json` marker of version 1 whose `startedAt` is at or after creation   |
 | `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`   | the one conversation lock the process holds open, on macOS and Linux                                          |
+| `omp`            | `~/.omp/agent/sessions/<folder>/<file>.jsonl`    | the one transcript the process holds open, named by its `session` line, on macOS and Linux                    |
 
 Claude Code and Copilot write no conversation before its first message and cannot resume a session
 without one, so their records count only once it exists: Claude Code's
 `projects/<folder>/<id>.jsonl`, the folder named for the record's `cwd` with each UTF-16 unit but
 an ASCII letter or digit as `-` and a name past 200 characters found by its cut, and Copilot's
 `events.jsonl`.
+
+Kimi Code 2.10.0 writes a marker into a session's `presence` folder when a process opens that
+session, holding `version`, `pid`, `hostname`, `startedAt` (the Unix milliseconds at which the
+process started) and on Windows a `liveness` pipe name, and removes it when the process leaves the
+session, including a switch inside its interface, or exits; a killed process leaves it behind, with
+a `startedAt` before any later process that reuses its pid. Writing a marker rewrites the
+`presence` folder, so only folders written since the run started are read.
 
 Claude Code 2.1.322 writes `pid`, `sessionId`, `cwd`, `procStart` and other fields, removes the
 entry when it exits normally, and leaves it behind when it is killed.
@@ -754,8 +765,8 @@ selection (once per fact, only while fresh),
 and the Retry handover (a reference handed over while the driver runs is taken before
 it ends, one handed over after it ended starts a new run, and a stopping Server refuses it and
 leaves it pending). Candidate joining, lock order, the gate, ordering, spacing, the observer lane, saver
-wiring, the process source reads outside the locks, the run tables of Grok, Qwen Code, Copilot and
-Cline, every session store reader, carry-forward's record, bind and prune wiring, the refusal retry
+wiring, the process source reads outside the locks, the run tables of Grok, Qwen Code, Copilot,
+Cline, Kimi, Antigravity and Oh My Pi, every session store reader, carry-forward's record, bind and prune wiring, the refusal retry
 and the give-up's commit are not claimed by unit tests.
 
 `apps/orchbee/tests/cli_windows_agent_resume.rs` witnesses them across real stops and restarts in

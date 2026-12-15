@@ -1,6 +1,6 @@
 //! Reads what each published Agent run's own files say about the conversation it holds, outside
 //! every lock before a capture: its Agent's run table, a record one of the run's processes keeps
-//! that names its process id or the conversation lock it holds open, else, for an Agent that keeps
+//! that names its process id or the conversation file it holds open, else, for an Agent that keeps
 //! neither, its session store, where only the one session in the run's directory written since the
 //! run started counts. Every read is bounded and every parse strict; anything missing, unreadable,
 //! oversized, malformed or ambiguous is no entry, never an error. The capture rule decides what an

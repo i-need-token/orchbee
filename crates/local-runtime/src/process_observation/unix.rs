@@ -16,7 +16,11 @@ use crate::{
         ProcessIdentity, ProcessObservation, ProcessRole, ROLES, Registration, SessionProcesses,
     },
 };
-use std::{ffi::OsString, io};
+use std::{
+    ffi::OsString,
+    io,
+    path::{Path, PathBuf},
+};
 
 /// The live process `pid` names: its ID and start time.
 pub(crate) fn identity(pid: u32) -> io::Result<ProcessIdentity> {
@@ -133,20 +137,40 @@ pub fn program_file(pid: u32) -> Option<std::path::PathBuf> {
 /// files are that process's. The kernel names a file by its real path, so `directory` is resolved
 /// first.
 #[must_use]
-pub fn open_files_in(process: (u32, u64), directory: &std::path::Path) -> Option<Vec<OsString>> {
+pub fn open_files_in(process: (u32, u64), directory: &Path) -> Option<Vec<OsString>> {
     let directory = std::fs::canonicalize(directory).ok()?;
+    Some(
+        sampled_open_files(process)?
+            .into_iter()
+            .filter(|path| path.parent() == Some(directory.as_path()))
+            .filter_map(|path| path.file_name().map(ToOwned::to_owned))
+            .collect(),
+    )
+}
+
+/// The paths relative to `directory` of the files that `process`, as [`open_files_in`] names it,
+/// holds open anywhere beneath `directory`, under the same rules.
+#[must_use]
+pub fn open_files_beneath(process: (u32, u64), directory: &Path) -> Option<Vec<PathBuf>> {
+    let directory = std::fs::canonicalize(directory).ok()?;
+    Some(
+        sampled_open_files(process)?
+            .into_iter()
+            .filter_map(|path| Some(path.strip_prefix(&directory).ok()?.to_path_buf()))
+            .filter(|relative| !relative.as_os_str().is_empty())
+            .collect(),
+    )
+}
+
+/// The real paths of the files the sampled `process` holds open, read only while its ID still names
+/// that process.
+fn sampled_open_files(process: (u32, u64)) -> Option<Vec<PathBuf>> {
     let same = || native::sampled(process.0, process.1);
     if !same() {
         return None;
     }
     let paths = native::open_files(process.0).ok()?;
-    same().then(|| {
-        paths
-            .into_iter()
-            .filter(|path| path.parent() == Some(directory.as_path()))
-            .filter_map(|path| path.file_name().map(ToOwned::to_owned))
-            .collect()
-    })
+    same().then_some(paths)
 }
 
 /// Whether `process`, an ID and start time, ended: its ID names no live process, or a later one. A
