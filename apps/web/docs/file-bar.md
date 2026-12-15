@@ -343,7 +343,8 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   with its unsaved text, which stays in sight and listed unsaved, as VS Code moves a dirty working
   copy on a rename; only a content that really closed leaves unsaved text out of sight.
 - The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
-  showed a file in this window, else in a new floating Area. A floating window it opens in shows as
+  showed a file in this window, wherever that Panel stands now, in the layout or a floating window,
+  else in a new floating Area. A floating window it opens in shows as
   a window, out of picture in picture, and its Panel is where the next file opens. The Area that
   shows the file becomes the one the keys act on, and the file's view takes the keys.
 - The overlay a Workspace kept on this device (`orchbee:file-overlay:tabs:v1`) moves the first time
