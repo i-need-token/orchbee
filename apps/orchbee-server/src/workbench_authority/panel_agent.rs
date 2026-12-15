@@ -462,7 +462,10 @@ impl WorkbenchAuthority {
             Action::Read { panel_ids } => {
                 let mut panels = Vec::new();
                 for id in panel_ids {
-                    let binding = membership.panels.get(id).ok_or(Failure::NotFound)?.clone();
+                    let binding = membership
+                        .panel_binding(id, None)
+                        .ok_or(Failure::NotFound)?
+                        .clone();
                     let report = binding.as_ref().map(|b| {
                         self.panel_agent
                             .resources
@@ -521,7 +524,9 @@ impl WorkbenchAuthority {
                         .get(id.as_str())
                         .ok_or(Failure::NotFound)?
                 } else {
-                    membership.panels.get(panel_id).ok_or(Failure::NotFound)?
+                    membership
+                        .panel_binding(panel_id, Some(expected_binding))
+                        .ok_or(Failure::NotFound)?
                 }
                 .as_ref()
                 .ok_or(Failure::Unbound)?;

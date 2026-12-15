@@ -40,8 +40,9 @@ pub(super) fn first_terminal<'a>(
     }
 }
 
-/// The terminal a Client shows in one Panel of the Workspace, `None` while that Presentation is
-/// unbound. `Err` when the Workspace has no such Panel or the Panel no such Presentation.
+/// The terminal a Client shows in one Panel of the Workspace, in any of its Areas of Tabs, `None`
+/// while that Presentation is unbound. `Err` when the Workspace has no such Panel or the Panel no
+/// such Presentation.
 pub(super) fn displayed_terminal<'a>(
     snapshot: &'a Snapshot,
     workspace: &Workspace,
@@ -66,8 +67,9 @@ pub(super) fn displayed_terminal<'a>(
     snapshot
         .terminal_contexts
         .iter()
-        .find(|context| context.terminal_context_id == workspace.terminal_context_id)
-        .and_then(|context| context.tabs.iter().find_map(|tab| find(&tab.root, target)))
+        .filter(|context| workspace.holds_terminal_context(&context.terminal_context_id))
+        .flat_map(|context| &context.tabs)
+        .find_map(|tab| find(&tab.root, target))
         .ok_or(())
 }
 

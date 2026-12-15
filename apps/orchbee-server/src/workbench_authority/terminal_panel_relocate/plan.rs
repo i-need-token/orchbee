@@ -130,10 +130,16 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     let Some(panel) = source_tab.root.panel(&self.panel_id) else {
                         return Err(PlanFailure::Internal);
                     };
-                    if panel
-                        .sole_terminal()
-                        .and_then(|terminal| terminal.primary_presentation.binding.as_ref())
-                        .is_none_or(|binding| Some(&binding.worker_id) != directory_worker)
+                    // Every terminal content of the Panel runs where the new Directory is.
+                    let mut terminals = panel.terminals().peekable();
+                    if terminals.peek().is_none()
+                        || terminals.any(|terminal| {
+                            terminal
+                                .primary_presentation
+                                .binding
+                                .as_ref()
+                                .is_none_or(|binding| Some(&binding.worker_id) != directory_worker)
+                        })
                     {
                         return Err(PlanFailure::Rejected(
                             WorkbenchRejectionReason::WorkspaceDirectoryUnavailable,

@@ -1,9 +1,8 @@
 //! Canonical reservation owns plugin membership; display metadata never registers it.
 use super::super::{WorkbenchAuthority, report_membership::ReportMembership};
 use orchbee_workbench_protocol::{
-    PanelNode, PluginOutcome, PluginPaneInfo, PluginPaneSelector, Presentation,
-    PresentationBinding, Snapshot, TerminalPresentationId, WorkbenchPanelId,
-    WorkbenchRejectionReason,
+    PluginOutcome, PluginPaneInfo, PluginPaneSelector, PresentationBinding, Snapshot,
+    TerminalPresentationId, WorkbenchPanelId, WorkbenchRejectionReason,
 };
 use std::collections::BTreeMap;
 const MAXIMUM_MEMBERS: usize = 4096;
@@ -59,13 +58,23 @@ impl WorkbenchAuthority {
         }
         let snapshot = self.projection.snapshot();
         self.plugin_panes.retain(snapshot);
+        // A plugin's terminal is a terminal content of the Panel, beside any other content.
         for context in &snapshot.terminal_contexts {
             for tab in &context.tabs {
-                if let Some(presentation) = primary(&tab.root, panel_id)
-                    && let Some((binding, selector)) =
+                let terminals = tab.root.panel(panel_id).into_iter().flat_map(|panel| {
+                    panel
+                        .terminals()
+                        .map(|terminal| &terminal.primary_presentation)
+                });
+                for presentation in terminals {
+                    let Some((binding, selector)) =
                         self.plugin_panes.0.get(&presentation.presentation_id)
-                    && presentation.binding.as_ref() == Some(binding)
-                {
+                    else {
+                        continue;
+                    };
+                    if presentation.binding.as_ref() != Some(binding) {
+                        continue;
+                    }
                     return PluginOutcome::PanelFound {
                         revision: snapshot.revision,
                         pane: Box::new(PluginPaneInfo {
@@ -83,16 +92,5 @@ impl WorkbenchAuthority {
         PluginOutcome::Failed {
             reason: orchbee_workbench_protocol::PluginFailure::NotFound,
         }
-    }
-}
-fn primary<'a>(node: &'a PanelNode, target: &WorkbenchPanelId) -> Option<&'a Presentation> {
-    match node {
-        PanelNode::Panel(panel) => (&panel.panel_id == target)
-            .then(|| panel.sole_terminal())
-            .flatten()
-            .map(|terminal| &terminal.primary_presentation),
-        PanelNode::Split { children, .. } => children
-            .iter()
-            .find_map(|child| primary(&child.node, target)),
     }
 }

@@ -315,13 +315,14 @@ impl WorkbenchAuthority {
         if request.session_id != *self.session_id() {
             return Err(Failure::SessionMismatch);
         }
+        let membership = ReportMembership::read(self.snapshot());
         let ReportMembership {
-            panels,
             presentations,
             owners,
             live,
-        } = ReportMembership::read(self.snapshot());
-        self.panel_metadata.maintain(&live, now)?;
+            ..
+        } = &membership;
+        self.panel_metadata.maintain(live, now)?;
         let workbench_revision = self.snapshot().revision;
         match &request.action {
             Action::ReadPresentations { presentation_ids } => {
@@ -346,15 +347,17 @@ impl WorkbenchAuthority {
                 })
             }
             Action::Read { panel_ids } => {
-                if panel_ids.iter().any(|id| !panels.contains_key(id)) {
-                    return Err(Failure::NotFound);
-                }
+                let bindings = panel_ids
+                    .iter()
+                    .map(|id| membership.panel_binding(id, None).ok_or(Failure::NotFound))
+                    .collect::<Result<Vec<_>, Failure>>()?;
                 Ok(Outcome::Read {
                     workbench_revision,
                     metadata_revision: WorkbenchRevision::new(self.panel_metadata.revision),
                     panels: panel_ids
                         .iter()
-                        .map(|id| self.panel_metadata.row(id.clone(), panels[id].clone()))
+                        .zip(bindings)
+                        .map(|(id, binding)| self.panel_metadata.row(id.clone(), binding.clone()))
                         .collect(),
                 })
             }
@@ -389,7 +392,9 @@ impl WorkbenchAuthority {
                     }
                     presentations.get(id.as_str()).ok_or(Failure::NotFound)?
                 } else {
-                    panels.get(panel_id).ok_or(Failure::NotFound)?
+                    membership
+                        .panel_binding(panel_id, Some(expected_binding))
+                        .ok_or(Failure::NotFound)?
                 }
                 .as_ref()
                 .ok_or(Failure::Unbound)?;

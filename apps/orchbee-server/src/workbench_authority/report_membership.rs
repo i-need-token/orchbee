@@ -10,7 +10,9 @@ pub(super) fn key(binding: &PresentationBinding) -> BindingKey {
 }
 #[derive(Default)]
 pub(super) struct ReportMembership {
-    pub(super) panels: BTreeMap<WorkbenchPanelId, Option<PresentationBinding>>,
+    /// The main bindings of each Panel's terminal contents, in their order; a Panel without a
+    /// terminal content has none.
+    panels: BTreeMap<WorkbenchPanelId, Vec<Option<PresentationBinding>>>,
     pub(super) presentations: BTreeMap<String, Option<PresentationBinding>>,
     pub(super) owners: BTreeMap<TerminalPresentationId, WorkbenchPanelId>,
     pub(super) live: BTreeSet<BindingKey>,
@@ -43,15 +45,33 @@ impl ReportMembership {
         }
         result.live
     }
+    /// The main binding a report or read that names only the Panel `panel_id` addresses: that of
+    /// its terminal content bound to `expected`, else of its first terminal content. `None` for a
+    /// Panel without a terminal content.
+    pub(super) fn panel_binding(
+        &self,
+        panel_id: &WorkbenchPanelId,
+        expected: Option<&PresentationBinding>,
+    ) -> Option<&Option<PresentationBinding>> {
+        let terminals = self.panels.get(panel_id)?;
+        expected
+            .and_then(|expected| {
+                terminals
+                    .iter()
+                    .find(|binding| binding.as_ref() == Some(expected))
+            })
+            .or_else(|| terminals.first())
+    }
     fn include(&mut self, node: &PanelNode) {
         match node {
             PanelNode::Panel(panel) => {
                 let panel_id = &panel.panel_id;
-                if let Some(terminal) = panel.sole_terminal() {
-                    self.panels.insert(
-                        panel_id.clone(),
-                        terminal.primary_presentation.binding.clone(),
-                    );
+                let terminals: Vec<_> = panel
+                    .terminals()
+                    .map(|terminal| terminal.primary_presentation.binding.clone())
+                    .collect();
+                if !terminals.is_empty() {
+                    self.panels.insert(panel_id.clone(), terminals);
                 }
                 for p in panel.presentations() {
                     self.owners
