@@ -235,6 +235,8 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly closeChildTerminal: (panelId: string, presentationId: TerminalPresentationId) => void;
 	/** Whether the authority closes one content of a Panel, which gives content tabs their close button. */
 	readonly canCloseContent: boolean;
+	/** The file contents with unsaved edits, whose content tabs show a dot. */
+	readonly unsavedContents: ReadonlySet<string>;
 	/** Closes one content of a Panel of the active Tab, as its tab's close button, asking first as needed. */
 	readonly closeContent: (panelId: string, contentId: string) => void;
 	/**
@@ -309,6 +311,7 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly panelCount: number;
 	readonly panelDrag: {
 		readonly draggingPanelId: string | null;
+		/** Where a release moves the Panel among its Tab's Panels; null where it moves nothing. */
 		readonly dropTarget: PanelDropTarget | null;
 		/** Null once released: the drop can stay on screen after the pointer lets go. */
 		readonly ghost: PanelDragGhost | null;

@@ -221,13 +221,18 @@ export function WorkbenchPanelContentTabs({
 			);
 		const closable = view.canCloseContent && (selected ? layout.shownClosable : layout.closable);
 		const closeLabel = view.messages.closeContent(tab.title);
+		// A file with unsaved edits shows a dot where its close button stands, as VS Code's tab
+		// does.
+		const unsaved = tab.content.kind === 'file' && view.unsavedContents.has(tab.id);
+		const unsavedDot = <ProductIcon name='unsaved' />;
 		return (
 			<span
 				className={styles['cell']}
-				data-closable={closable || undefined}
+				data-closable={closable || unsaved || undefined}
 				data-drop-after={dropAfter === tab.id || undefined}
 				data-drop-before={dropBefore === tab.id || undefined}
 				data-selected={selected || undefined}
+				data-unsaved={unsaved || undefined}
 				key={tab.id}
 			>
 				<Tooltip
@@ -266,10 +271,24 @@ export function WorkbenchPanelContentTabs({
 								/>
 							}
 						>
-							<ProductIcon name='close' />
+							{unsaved ? (
+								<>
+									<span className={styles['restGlyph']}>{unsavedDot}</span>
+									<span className={styles['hoverGlyph']}>
+										<ProductIcon name='close' />
+									</span>
+								</>
+							) : (
+								<ProductIcon name='close' />
+							)}
 						</TooltipTrigger>
 						<TooltipContent side='bottom'>{closeLabel}</TooltipContent>
 					</Tooltip>
+				) : null}
+				{!closable && unsaved ? (
+					<span aria-hidden='true' className={styles['unsaved']}>
+						{unsavedDot}
+					</span>
 				) : null}
 			</span>
 		);

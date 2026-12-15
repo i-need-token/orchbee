@@ -113,6 +113,8 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
+	/** The file contents with unsaved edits, whose content tabs show a dot; none when absent. */
+	readonly unsavedContents?: ReadonlySet<string> | undefined;
 	/** Reports a refusal or failure of an Action a person invoked, unless a surface already said it. */
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly resizeChildTerminalDrawer: WorkbenchPanelWorkspaceView['resizeChildTerminalDrawer'];
@@ -193,6 +195,7 @@ function isSamePanelClose(left: PendingPanelClose, right: PendingPanelClose): bo
 	);
 }
 const noMoveTarget = (): WorkbenchContentMoveMenuTarget | null => null;
+const NO_UNSAVED_CONTENTS: ReadonlySet<string> = new Set();
 /** A divider's release is not an Action anyone can cancel: it settles once, with what it submitted. */
 const SPLIT_RATIO_CONTEXT: WorkbenchAuthorityContext = {
 	markCommitted: () => undefined,
@@ -224,6 +227,7 @@ export function useWorkbenchPanelWorkspace({
 	resizeChildTerminalDrawer,
 	shortcutLabelForAction,
 	terminalContextId,
+	unsavedContents = NO_UNSAVED_CONTENTS,
 	terminalMenuEntries,
 	terminalPathDrops,
 	terminalSelections,
@@ -741,6 +745,7 @@ export function useWorkbenchPanelWorkspace({
 				(floating && state.tabs.length === 1 && panelCount === 1)
 					? null
 					: contentMoves.float;
+			const hover = authority.changeAreas === undefined ? null : (contentMoves?.hover ?? null);
 			if (
 				event.button !== 0 ||
 				panelDragSession !== null ||
@@ -749,7 +754,10 @@ export function useWorkbenchPanelWorkspace({
 				activeTab === null ||
 				activeTab.maximizedPanelId !== null ||
 				sourceRevision === null ||
-				(panelCount < 2 && float === null)
+				// A Panel alone in its Tab still goes to another Tab or Area of Tabs where the
+				// Session serves the Area commands, as a floating window's only Panel goes into the
+				// layout.
+				(panelCount < 2 && float === null && hover === null)
 			) {
 				return;
 			}
@@ -777,7 +785,6 @@ export function useWorkbenchPanelWorkspace({
 			event.preventDefault();
 			workspaceElement.setPointerCapture(event.pointerId);
 			const { tabId } = activeTab;
-			const hover = authority.changeAreas === undefined ? null : (contentMoves?.hover ?? null);
 			const source = { panelId, tabId, terminalContextId };
 			// The Workbench's scope outlives this Area, which a rest over another Workspace hides.
 			const options = { scope: parentActionScope, source: 'pointer' } as const;
@@ -1139,7 +1146,8 @@ export function useWorkbenchPanelWorkspace({
 			);
 			setPanelDrag({
 				draggingPanelId: panelDragSession.panelId,
-				dropTarget,
+				// The preview of a Panel already at its target is the layout it started from.
+				dropTarget: previewRoot === panelDragSession.sourceRoot ? null : dropTarget,
 				ghost: {
 					blockStart: event.clientY - panelDragSession.grabOffsetY,
 					height: panelDragSession.previewHeight,
@@ -1283,6 +1291,7 @@ export function useWorkbenchPanelWorkspace({
 			});
 		},
 		canCloseContent: authority.areaCommands === true,
+		unsavedContents,
 		closeContent: (panelId, contentId) => {
 			if (activeTab === null) return;
 			// A tab's button leaves with its content, so the keyboard goes back to the Panel first.

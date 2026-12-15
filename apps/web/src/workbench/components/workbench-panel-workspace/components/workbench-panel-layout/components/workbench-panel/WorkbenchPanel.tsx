@@ -134,7 +134,12 @@ export function WorkbenchPanel({
 				data-panel-id={panel.id}
 				data-slot='workbench-panel'
 			>
-				<WorkbenchPanelDropPlaceholder />
+				<WorkbenchPanelDropPlaceholder
+					direction={
+						view.panelDrag.ghost === null ? null : (view.panelDrag.dropTarget?.direction ?? null)
+					}
+					messages={view.messages.contentDrop}
+				/>
 			</section>
 		);
 	}
