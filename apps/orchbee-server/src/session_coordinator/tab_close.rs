@@ -275,6 +275,7 @@ impl SessionCoordinator {
             command.action,
             orchbee_workbench_protocol::WorkbenchAction::TabCloseIfIdle { .. }
                 | orchbee_workbench_protocol::WorkbenchAction::PanelCloseIfIdle { .. }
+                | orchbee_workbench_protocol::WorkbenchAction::ContentCloseIfIdle { .. }
         );
         let Self {
             terminals,

@@ -70,19 +70,7 @@ fn withheld_area_command(request: &WorkbenchRequest) -> bool {
     };
     matches!(
         &command.action,
-        WorkbenchAction::ContentMove { .. }
-            | WorkbenchAction::ContentClose { .. }
-            | WorkbenchAction::ContentCloseIfIdle { .. }
-            | WorkbenchAction::FileContentOpen { .. }
-            | WorkbenchAction::FileContentUpdate { .. }
-            | WorkbenchAction::PanelCreateTerminal {
-                target: orchbee_workbench_protocol::WorkbenchPanelTerminalTarget::Content { .. }
-                    | orchbee_workbench_protocol::WorkbenchPanelTerminalTarget::Child {
-                        primary_presentation_id: Some(_),
-                        ..
-                    },
-                ..
-            }
+        WorkbenchAction::FileContentOpen { .. } | WorkbenchAction::FileContentUpdate { .. }
     )
 }
 
@@ -255,6 +243,8 @@ impl WorkbenchService {
                         | WorkbenchAction::TabCloseIfIdle { .. }
                         | WorkbenchAction::PanelClose { .. }
                         | WorkbenchAction::PanelCloseIfIdle { .. }
+                        | WorkbenchAction::ContentClose { .. }
+                        | WorkbenchAction::ContentCloseIfIdle { .. }
                         | WorkbenchAction::WorkspaceClose { .. }
                         | WorkbenchAction::WorkspaceCloseIfIdle { .. }
                 ) =>
@@ -498,6 +488,8 @@ impl WorkbenchService {
                         | WorkbenchAction::TabCloseIfIdle { .. }
                         | WorkbenchAction::PanelClose { .. }
                         | WorkbenchAction::PanelCloseIfIdle { .. }
+                        | WorkbenchAction::ContentClose { .. }
+                        | WorkbenchAction::ContentCloseIfIdle { .. }
                 ) =>
             {
                 let response = self

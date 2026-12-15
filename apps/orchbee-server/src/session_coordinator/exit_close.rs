@@ -1,15 +1,16 @@
 //! Admits the canonical Close owed to an interactive Shell, or a launch created to close on exit,
 //! that exited with code 0. It decides
 //! eligibility from retained creation facts and committed Presentation membership, then reuses
-//! the ordinary Panel Close admission. It does not observe Host lifecycle, dispose terminals, or
-//! publish removal; the existing Close continuation owns every effect after admission.
+//! the ordinary Panel Close admission, or the content Close of a terminal beside other contents.
+//! It does not observe Host lifecycle, dispose terminals, or publish removal; the existing Close
+//! continuation owns every effect after admission.
 
 use std::time::Instant;
 
 use orchbee_workbench_protocol::{
-    PanelNode, PresentationBinding, ProtocolVersion, Snapshot, WorkbenchAction, WorkbenchCommand,
-    WorkbenchCommandOutcome, WorkbenchPanelId, WorkbenchRequestId, WorkbenchTabId,
-    WorkbenchTerminalContextId,
+    Panel, PanelNode, PresentationBinding, ProtocolVersion, Snapshot, TerminalContent,
+    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchContentId,
+    WorkbenchPanelId, WorkbenchRequestId, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 
 use super::{SessionCoordinator, TargetLifecycle, target_lifecycle::target_binding};
@@ -18,9 +19,9 @@ use crate::terminal_coordinator::{BindingViewerTarget, TerminalPhase, WorkerPlac
 impl SessionCoordinator {
     /// `target` names the exact physical terminal whose Host exit record with exit code 0 Server
     /// has just validated. Returns whether this call admitted a new Close. A target that is already
-    /// fenced, launched as a non-interactive program without close-on-exit, not the only
-    /// Presentation of its Panel, or no
-    /// longer the retained Started incarnation keeps its settled output.
+    /// fenced, launched as a non-interactive program without close-on-exit, a child or a main
+    /// terminal with children, or no longer the retained Started incarnation keeps its settled
+    /// output. The Panel's only content closes its Panel; one beside other contents closes alone.
     pub(crate) fn close_after_normal_exit(
         &mut self,
         target: BindingViewerTarget,
@@ -55,8 +56,8 @@ impl SessionCoordinator {
         else {
             return false;
         };
-        let Some((terminal_context_id, tab_id, panel_id)) =
-            target_binding(target).and_then(|binding| sole_primary(snapshot, &binding))
+        let Some((terminal_context_id, tab_id, panel_id, content_id)) =
+            target_binding(target).and_then(|binding| lone_primary(snapshot, &binding))
         else {
             return false;
         };
@@ -69,11 +70,19 @@ impl SessionCoordinator {
             request_id,
             session_id,
             expected_revision,
-            action: WorkbenchAction::PanelClose {
-                terminal_context_id,
-                tab_id,
-                panel_id,
-                presentation_id: None,
+            action: match content_id {
+                None => WorkbenchAction::PanelClose {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    presentation_id: None,
+                },
+                Some(content_id) => WorkbenchAction::ContentClose {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    content_id,
+                },
             },
         };
         self.execute_terminal_tab_close(command, serving, owner_available, now)
@@ -82,29 +91,35 @@ impl SessionCoordinator {
                     result.outcome,
                     WorkbenchCommandOutcome::PanelCloseAccepted { .. }
                         | WorkbenchCommandOutcome::TabCloseAccepted { .. }
+                        | WorkbenchCommandOutcome::ContentCloseAccepted { .. }
                 )
             })
     }
 }
 
-/// The Panel whose primary Presentation is the only Presentation and is bound to `binding`.
-fn sole_primary(
+/// The Panel holding a terminal content without children whose main terminal is bound to
+/// `binding`, and that content's identity when the Panel holds other contents too.
+fn lone_primary(
     snapshot: &Snapshot,
     binding: &PresentationBinding,
-) -> Option<(WorkbenchTerminalContextId, WorkbenchTabId, WorkbenchPanelId)> {
+) -> Option<(
+    WorkbenchTerminalContextId,
+    WorkbenchTabId,
+    WorkbenchPanelId,
+    Option<WorkbenchContentId>,
+)> {
     fn visit<'snapshot>(
         node: &'snapshot PanelNode,
         binding: &PresentationBinding,
-    ) -> Option<&'snapshot WorkbenchPanelId> {
+    ) -> Option<(&'snapshot Panel, &'snapshot TerminalContent)> {
         match node {
             PanelNode::Panel(panel) => panel
-                .sole_terminal()
-                .filter(|terminal| {
-                    panel.is_sole_terminal()
-                        && terminal.child_presentations.is_empty()
+                .terminals()
+                .find(|terminal| {
+                    terminal.child_presentations.is_empty()
                         && terminal.primary_presentation.binding.as_ref() == Some(binding)
                 })
-                .map(|_| &panel.panel_id),
+                .map(|terminal| (panel, terminal)),
             PanelNode::Split { children, .. } => {
                 children.iter().find_map(|slot| visit(&slot.node, binding))
             }
@@ -112,13 +127,23 @@ fn sole_primary(
     }
     snapshot.terminal_contexts.iter().find_map(|context| {
         context.tabs.iter().find_map(|tab| {
-            visit(&tab.root, binding).map(|panel_id| {
-                (
-                    context.terminal_context_id.clone(),
-                    tab.tab_id.clone(),
-                    panel_id.clone(),
+            let (panel, terminal) = visit(&tab.root, binding)?;
+            let content_id = if panel.contents.len() > 1 {
+                Some(
+                    WorkbenchContentId::parse(
+                        terminal.primary_presentation.presentation_id.as_str(),
+                    )
+                    .ok()?,
                 )
-            })
+            } else {
+                None
+            };
+            Some((
+                context.terminal_context_id.clone(),
+                tab.tab_id.clone(),
+                panel.panel_id.clone(),
+                content_id,
+            ))
         })
     })
 }

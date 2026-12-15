@@ -362,3 +362,110 @@ fn publication_only_close_fences_child_creation_and_existing_member_binding() {
         assert_eq!(authority.last_identity, cursor);
     }
 }
+
+/// A `content` target stacks a new terminal content at its boundary; a child then names the
+/// terminal content it joins once the Panel holds two.
+#[test]
+fn a_content_target_stacks_a_terminal_and_a_child_names_its_parent() {
+    let (mut authority, grant, child) = fixture();
+    let WorkbenchAction::PanelCreateTerminal {
+        terminal_context_id,
+        tab_id,
+        panel_id,
+        geometry,
+        ..
+    } = child.action.clone()
+    else {
+        panic!()
+    };
+    let first = authority.snapshot().terminal_contexts[0].tabs[0]
+        .root
+        .panels()[0]
+        .contents[0]
+        .identity()
+        .to_owned();
+    let create = |authority: &WorkbenchAuthority, id: u128, target| WorkbenchCommand {
+        protocol_version: ProtocolVersion,
+        request_id: WorkbenchRequestId::parse(&identity(id)).unwrap(),
+        session_id: authority.session_id().clone(),
+        expected_revision: authority.snapshot().revision,
+        action: WorkbenchAction::PanelCreateTerminal {
+            terminal_context_id: terminal_context_id.clone(),
+            tab_id: tab_id.clone(),
+            panel_id: panel_id.clone(),
+            target,
+            geometry,
+            launch: None,
+            profile: None,
+            options: Default::default(),
+        },
+    };
+    let content = create(
+        &authority,
+        901,
+        WorkbenchPanelTerminalTarget::Content {
+            label: WorkbenchLabel::parse("stacked").unwrap(),
+            custom_label: None,
+            agent_start: None,
+            index: Some(orchbee_workbench_protocol::WorkbenchContentIndex::new(0).unwrap()),
+        },
+    );
+    let pending = prepare(&mut authority, &grant, content).commit_into_pending();
+    let stacked = pending.metadata().presentation_id().clone();
+    let panel = &authority.snapshot().terminal_contexts[0].tabs[0]
+        .root
+        .panels()[0];
+    let order: Vec<_> = panel
+        .contents
+        .iter()
+        .map(|content| content.identity())
+        .collect();
+    assert_eq!(order, [stacked.as_str(), first.as_str()]);
+
+    let child_of = |primary: Option<TerminalPresentationId>| WorkbenchPanelTerminalTarget::Child {
+        agent_start: None,
+        custom_label: None,
+        label: WorkbenchLabel::parse("child").unwrap(),
+        primary_presentation_id: primary,
+    };
+    for (id, primary, reason) in [
+        (902, None, WorkbenchRejectionReason::PanelUnavailable),
+        (
+            903,
+            Some(TerminalPresentationId::parse(&identity(4242)).unwrap()),
+            WorkbenchRejectionReason::ContentUnavailable,
+        ),
+    ] {
+        let request = create(&authority, id, child_of(primary));
+        assert!(matches!(
+            authority.begin_terminal_panel_create(Some(&grant), request, None),
+            WorkbenchPanelCreateBegin::Ready(WorkbenchCommandResult {
+                outcome: WorkbenchCommandOutcome::Rejected { reason: actual, .. },
+                ..
+            }) if actual == reason
+        ));
+    }
+    let request = create(
+        &authority,
+        904,
+        child_of(Some(TerminalPresentationId::parse(&first).unwrap())),
+    );
+    let WorkbenchPanelCreateBegin::Admitted(admission) =
+        authority.begin_terminal_panel_create(Some(&grant), request, None)
+    else {
+        panic!("child admission")
+    };
+    let WorkbenchPanelCreatePreparation::Prepared(prepared) =
+        admission.finish(binding(3), program())
+    else {
+        panic!("child preparation")
+    };
+    let child = prepared.commit_into_pending();
+    let panel = &authority.snapshot().terminal_contexts[0].tabs[0]
+        .root
+        .panels()[0];
+    let joined = panel
+        .terminal_holding(child.metadata().presentation_id())
+        .unwrap();
+    assert_eq!(joined.primary_presentation.presentation_id.as_str(), first);
+}

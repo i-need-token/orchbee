@@ -3,11 +3,13 @@ use super::{
     PanelSplitReplacement, PlanFailure, allocate, count_panel_nodes, identity, replace_panel,
     split_ids,
 };
+use crate::workbench_authority::panel_contents;
 use orchbee_workbench_protocol::{
-    MAXIMUM_PANEL_NODES_PER_CONTEXT, Panel, PanelNode, Presentation, PresentationBinding,
-    PresentationLaunchProgram, TerminalContext, TerminalPresentationId, WorkbenchAction,
-    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection,
-    WorkbenchPanelTerminalTarget, WorkbenchPlacement, WorkbenchRejectionReason, WorkbenchSplitId,
+    MAXIMUM_CONTENTS_PER_PANEL, MAXIMUM_PANEL_NODES_PER_CONTEXT, PanelContent, PanelNode,
+    Presentation, PresentationBinding, PresentationLaunchProgram, TerminalContent, TerminalContext,
+    TerminalPresentationId, WorkbenchAction, WorkbenchPanelId, WorkbenchPanelSlotId,
+    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchPlacement,
+    WorkbenchRejectionReason, WorkbenchSplitId,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -20,6 +22,10 @@ pub(super) enum TerminalPlacement {
         direction: WorkbenchPanelSplitDirection,
     },
     Child,
+    /// A new terminal content at this insertion boundary among the Panel's contents.
+    Content {
+        index: usize,
+    },
     Unbound,
 }
 
@@ -44,14 +50,14 @@ impl TerminalPlacement {
     ) -> &'a WorkbenchPanelId {
         match self {
             Self::Split { new_panel_id, .. } => new_panel_id,
-            Self::Child | Self::Unbound => existing,
+            Self::Child | Self::Content { .. } | Self::Unbound => existing,
         }
     }
 
     pub(super) const fn direction(&self) -> Option<WorkbenchPanelSplitDirection> {
         match self {
             Self::Split { direction, .. } => Some(*direction),
-            Self::Child | Self::Unbound => None,
+            Self::Child | Self::Content { .. } | Self::Unbound => None,
         }
     }
 
@@ -106,15 +112,18 @@ impl TerminalPlacement {
                         WorkbenchPanelTerminalTarget::Child {
                             label,
                             custom_label,
+                            primary_presentation_id,
                             ..
                         },
                     ..
                 },
             ) => {
-                let Some(PanelNode::Panel(panel)) = find_panel_mut(root, panel_id) else {
+                let Some(panel) = root.panel_mut(panel_id) else {
                     return false;
                 };
-                let Some(terminal) = panel.sole_terminal_mut() else {
+                let Some(terminal) =
+                    panel_contents::child_parent_mut(panel, primary_presentation_id.as_ref())
+                else {
                     return false;
                 };
                 terminal.child_presentations.push(Presentation {
@@ -131,6 +140,43 @@ impl TerminalPlacement {
                 true
             }
             (
+                Self::Content { index },
+                WorkbenchAction::PanelCreateTerminal {
+                    target:
+                        WorkbenchPanelTerminalTarget::Content {
+                            label,
+                            custom_label,
+                            ..
+                        },
+                    ..
+                },
+            ) => {
+                let Some(panel) = root.panel_mut(panel_id) else {
+                    return false;
+                };
+                if *index > panel.contents.len() {
+                    return false;
+                }
+                panel.contents.insert(
+                    *index,
+                    PanelContent::Terminal(TerminalContent {
+                        child_presentations: Vec::new(),
+                        primary_presentation: Presentation {
+                            machine,
+                            presentation_id: presentation_id.clone(),
+                            label: label.as_str().to_owned(),
+                            custom_label: custom_label.clone(),
+                            binding: Some(binding),
+                            launch_failure: None,
+                            agent_not_resumed: None,
+                            agent_start_failure: None,
+                            launch_program,
+                        },
+                    }),
+                );
+                true
+            }
+            (
                 Self::Unbound,
                 WorkbenchAction::PanelCreateTerminal {
                     target:
@@ -140,7 +186,7 @@ impl TerminalPlacement {
                     ..
                 },
             ) if requested == presentation_id => {
-                let Some(PanelNode::Panel(panel)) = find_panel_mut(root, panel_id) else {
+                let Some(panel) = root.panel_mut(panel_id) else {
                     return false;
                 };
                 let Some(member) = panel
@@ -170,7 +216,7 @@ pub(super) fn prepare(
     action: &WorkbenchAction,
     last_identity: u128,
 ) -> Result<PreparedPlacement, PlanFailure> {
-    let Some(PanelNode::Panel(panel)) = find_panel(root, panel_id) else {
+    let Some(panel) = root.panel(panel_id) else {
         return Err(PlanFailure::Rejected(
             WorkbenchRejectionReason::PanelUnavailable,
         ));
@@ -200,17 +246,45 @@ pub(super) fn prepare(
             })
         }
         WorkbenchAction::PanelCreateTerminal {
-            target: WorkbenchPanelTerminalTarget::Child { .. },
+            target:
+                WorkbenchPanelTerminalTarget::Child {
+                    primary_presentation_id,
+                    ..
+                },
             ..
         } => {
-            if panel.sole_terminal().is_none() {
+            if panel_contents::child_parent(panel, primary_presentation_id.as_ref()).is_none() {
+                // A named terminal content the Panel lacks is unavailable; without a name, the
+                // Panel needs exactly one terminal content.
                 return Err(PlanFailure::Rejected(
-                    WorkbenchRejectionReason::PanelUnavailable,
+                    if primary_presentation_id.is_some() {
+                        WorkbenchRejectionReason::ContentUnavailable
+                    } else {
+                        WorkbenchRejectionReason::PanelUnavailable
+                    },
                 ));
             }
             let last_identity = allocate(last_identity, 1)?;
             Ok(PreparedPlacement {
                 placement: TerminalPlacement::Child,
+                presentation_id: TerminalPresentationId::parse(&identity(last_identity))
+                    .map_err(|_| PlanFailure::Internal)?,
+                last_identity,
+            })
+        }
+        WorkbenchAction::PanelCreateTerminal {
+            target: WorkbenchPanelTerminalTarget::Content { index, .. },
+            ..
+        } => {
+            let index = panel_contents::insertion_index(panel, *index)?;
+            if panel.contents.len() >= MAXIMUM_CONTENTS_PER_PANEL {
+                return Err(PlanFailure::Rejected(
+                    WorkbenchRejectionReason::ResourceLimit,
+                ));
+            }
+            let last_identity = allocate(last_identity, 1)?;
+            Ok(PreparedPlacement {
+                placement: TerminalPlacement::Content { index },
                 presentation_id: TerminalPresentationId::parse(&identity(last_identity))
                     .map_err(|_| PlanFailure::Internal)?,
                 last_identity,
@@ -236,24 +310,5 @@ pub(super) fn prepare(
         }
         // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
         _ => Err(PlanFailure::Internal),
-    }
-}
-
-fn find_panel<'a>(node: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
-    match node {
-        PanelNode::Panel(Panel { panel_id, .. }) => (panel_id == id).then_some(node),
-        PanelNode::Split { children, .. } => {
-            children.iter().find_map(|slot| find_panel(&slot.node, id))
-        }
-    }
-}
-
-fn find_panel_mut<'a>(node: &'a mut PanelNode, id: &WorkbenchPanelId) -> Option<&'a mut PanelNode> {
-    match node {
-        PanelNode::Panel(Panel { panel_id, .. }) if panel_id == id => Some(node),
-        PanelNode::Panel(_) => None,
-        PanelNode::Split { children, .. } => children
-            .iter_mut()
-            .find_map(|slot| find_panel_mut(&mut slot.node, id)),
     }
 }

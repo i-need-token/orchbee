@@ -65,6 +65,16 @@ pub(super) fn maximum_wire_charge(
             terminal_context_id,
             tab_id,
             ..
+        }
+        | WorkbenchAction::ContentClose {
+            terminal_context_id,
+            tab_id,
+            ..
+        }
+        | WorkbenchAction::ContentCloseIfIdle {
+            terminal_context_id,
+            tab_id,
+            ..
         } => (terminal_context_id, tab_id),
         // Close retention accounting applies only to admitted Close commands and their acceptance receipts.
         _ => return None,
@@ -79,6 +89,9 @@ pub(super) fn maximum_wire_charge(
             accepted_revision, ..
         }
         | WorkbenchCommandOutcome::PanelCloseAccepted {
+            accepted_revision, ..
+        }
+        | WorkbenchCommandOutcome::ContentCloseAccepted {
             accepted_revision, ..
         } => *accepted_revision = maximum_revision,
         // Close retention accounting applies only to admitted Close commands and their acceptance receipts.
@@ -276,7 +289,7 @@ pub(super) fn receipt_slot_bytes(scope: &CloseScope) -> Option<usize> {
             );
             workspace_receipt_owned_bytes(&request, &result)
         }
-        CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
+        CloseScope::Tab | CloseScope::Panel | CloseScope::Child | CloseScope::Content => {
             let request = WorkbenchTabCloseResume {
                 protocol_version: ProtocolVersion,
                 request_id: WorkbenchRequestId::parse(&id_max()).ok()?,
@@ -329,6 +342,22 @@ fn command_owned_bytes(command: &WorkbenchCommand) -> Option<usize> {
                     .as_ref()
                     .map_or(0, |presentation| presentation.owned_capacity()),
             ),
+        WorkbenchAction::ContentClose {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            content_id,
+        }
+        | WorkbenchAction::ContentCloseIfIdle {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            content_id,
+        } => terminal_context_id
+            .owned_capacity()
+            .checked_add(tab_id.owned_capacity())?
+            .checked_add(panel_id.owned_capacity())?
+            .checked_add(content_id.owned_capacity()),
         WorkbenchAction::WorkspaceClose { workspace_id }
         | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => {
             Some(workspace_id.owned_capacity())
@@ -365,6 +394,19 @@ fn result_owned_bytes(result: &WorkbenchCommandResult) -> Option<usize> {
             .checked_add(terminal_context_id.owned_capacity())?
             .checked_add(tab_id.owned_capacity())?
             .checked_add(panel_id.owned_capacity()),
+        WorkbenchCommandOutcome::ContentCloseAccepted {
+            close_request_id,
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            content_id,
+            ..
+        } => close_request_id
+            .owned_capacity()
+            .checked_add(terminal_context_id.owned_capacity())?
+            .checked_add(tab_id.owned_capacity())?
+            .checked_add(panel_id.owned_capacity())?
+            .checked_add(content_id.owned_capacity()),
         WorkbenchCommandOutcome::WorkspaceCloseAccepted {
             close_request_id,
             workspace_id,

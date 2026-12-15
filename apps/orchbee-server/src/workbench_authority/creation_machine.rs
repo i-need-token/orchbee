@@ -6,9 +6,9 @@
 //! terminal starts in there.
 
 use orchbee_workbench_protocol::{
-    Directory, Panel, PanelNode, Snapshot, Tab, TabCreationPlacement, TerminalContext,
-    WorkbenchAction, WorkbenchDirectoryPath, WorkbenchPanelId, WorkbenchPanelTerminalTarget,
-    WorkbenchPlacement, WorkbenchTabId, WorkbenchTerminalContextId, WorkerId, Workspace,
+    Directory, PanelNode, Presentation, Snapshot, Tab, TabCreationPlacement, TerminalContext,
+    WorkbenchAction, WorkbenchDirectoryPath, WorkbenchPanelTerminalTarget, WorkbenchPlacement,
+    WorkbenchTabId, WorkbenchTerminalContextId, WorkerId, Workspace,
 };
 
 use super::WorkbenchAuthority;
@@ -173,16 +173,17 @@ pub(super) fn creation_machine(
                 target,
                 ..
             } => {
-                let PanelNode::Panel(panel) =
-                    find_panel(&find_tab(context, tab_id)?.root, panel_id)?
-                else {
-                    return None;
-                };
+                let panel = find_tab(context, tab_id)?.root.panel(panel_id)?;
                 match target {
-                    WorkbenchPanelTerminalTarget::Child { .. } => panel
-                        .sole_terminal()?
-                        .primary_presentation
-                        .placement(workspace),
+                    WorkbenchPanelTerminalTarget::Child {
+                        primary_presentation_id,
+                        ..
+                    } => super::panel_contents::child_parent(
+                        panel,
+                        primary_presentation_id.as_ref(),
+                    )?
+                    .primary_presentation
+                    .placement(workspace),
                     WorkbenchPanelTerminalTarget::Unbound { presentation_id } => panel
                         .presentations()
                         .find(|presentation| &presentation.presentation_id == presentation_id)?
@@ -237,22 +238,23 @@ pub(super) fn rehome(node: &mut PanelNode, from: &WorkbenchPlacement, to: &Workb
         }
         PanelNode::Panel(panel) => {
             for presentation in panel.presentations_mut() {
-                let placement = presentation.placement(from);
-                presentation.machine = (placement != *to).then_some(placement);
+                rehome_presentation(presentation, from, to);
             }
         }
     }
 }
 
-fn find_tab<'a>(context: &'a TerminalContext, id: &WorkbenchTabId) -> Option<&'a Tab> {
-    context.tabs.iter().find(|tab| &tab.tab_id == id)
+/// Keeps one terminal, moved from a Workspace that places terminals on `from` to one that places
+/// them on `to`, running where it runs.
+pub(super) fn rehome_presentation(
+    presentation: &mut Presentation,
+    from: &WorkbenchPlacement,
+    to: &WorkbenchPlacement,
+) {
+    let placement = presentation.placement(from);
+    presentation.machine = (placement != *to).then_some(placement);
 }
 
-fn find_panel<'a>(node: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
-    match node {
-        PanelNode::Panel(Panel { panel_id, .. }) => (panel_id == id).then_some(node),
-        PanelNode::Split { children, .. } => {
-            children.iter().find_map(|slot| find_panel(&slot.node, id))
-        }
-    }
+fn find_tab<'a>(context: &'a TerminalContext, id: &WorkbenchTabId) -> Option<&'a Tab> {
+    context.tabs.iter().find(|tab| &tab.tab_id == id)
 }

@@ -122,7 +122,9 @@ impl SessionCoordinator {
         };
         let options = match &command.action {
             WorkbenchAction::PanelCreateTerminal {
-                target: WorkbenchPanelTerminalTarget::Child { agent_start, .. },
+                target:
+                    WorkbenchPanelTerminalTarget::Child { agent_start, .. }
+                    | WorkbenchPanelTerminalTarget::Content { agent_start, .. },
                 options,
                 ..
             } => {

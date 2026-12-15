@@ -10,8 +10,8 @@ use orchbee_capability_node_protocol::{
     WorkerId,
 };
 use orchbee_workbench_protocol::{
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandResult, WorkbenchPanelId,
-    WorkbenchRequestId, WorkbenchRevision, WorkbenchTabCloseAttemptGeneration,
+    WorkbenchAction, WorkbenchCommand, WorkbenchCommandResult, WorkbenchContentId,
+    WorkbenchPanelId, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabCloseAttemptGeneration,
     WorkbenchTabClosePhase, WorkbenchTabClosePublicationReason, WorkbenchTabCloseResume,
     WorkbenchTabCloseResumeResult, WorkbenchTabCloseStatus, WorkbenchTabId,
     WorkbenchTerminalContextId, WorkbenchWorkspaceCloseResume, WorkbenchWorkspaceCloseResumeResult,
@@ -220,6 +220,9 @@ pub(super) enum CloseScope {
     Panel,
     /// One child Presentation of a leaf Panel; the Panel, its primary and other children stay.
     Child,
+    /// One terminal content, with its child terminals, of a leaf Panel that holds other contents;
+    /// the Panel stays unless it is left empty.
+    Content,
     Context {
         workspace_id: WorkbenchWorkspaceId,
         /// The Workspace's Areas of Tabs besides the record's own first one, floating ones
@@ -275,7 +278,9 @@ impl CloseRecord {
             WorkbenchAction::TabClose { tab_id, .. }
             | WorkbenchAction::TabCloseIfIdle { tab_id, .. }
             | WorkbenchAction::PanelClose { tab_id, .. }
-            | WorkbenchAction::PanelCloseIfIdle { tab_id, .. } => Some(tab_id),
+            | WorkbenchAction::PanelCloseIfIdle { tab_id, .. }
+            | WorkbenchAction::ContentClose { tab_id, .. }
+            | WorkbenchAction::ContentCloseIfIdle { tab_id, .. } => Some(tab_id),
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
             _ => None,
         }
@@ -284,7 +289,19 @@ impl CloseRecord {
     fn panel_id(&self) -> Option<&WorkbenchPanelId> {
         match &self.command.action {
             WorkbenchAction::PanelClose { panel_id, .. }
-            | WorkbenchAction::PanelCloseIfIdle { panel_id, .. } => Some(panel_id),
+            | WorkbenchAction::PanelCloseIfIdle { panel_id, .. }
+            | WorkbenchAction::ContentClose { panel_id, .. }
+            | WorkbenchAction::ContentCloseIfIdle { panel_id, .. } => Some(panel_id),
+            // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
+            _ => None,
+        }
+    }
+
+    /// The content a content Close names.
+    fn content_id(&self) -> Option<&WorkbenchContentId> {
+        match &self.command.action {
+            WorkbenchAction::ContentClose { content_id, .. }
+            | WorkbenchAction::ContentCloseIfIdle { content_id, .. } => Some(content_id),
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
             _ => None,
         }
@@ -317,7 +334,7 @@ impl CloseRecord {
         match self.scope {
             CloseScope::Context { .. } => true,
             CloseScope::Tab => self.tab_id() == Some(tab_id),
-            CloseScope::Panel | CloseScope::Child => {
+            CloseScope::Panel | CloseScope::Child | CloseScope::Content => {
                 self.tab_id() == Some(tab_id)
                     && panel_id.is_none_or(|panel| self.panel_id() == Some(panel))
             }
@@ -403,7 +420,7 @@ impl CloseRecord {
         !self.workspace_retained
             && self.matches_context(context_id)
             && match self.scope {
-                CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
+                CloseScope::Tab | CloseScope::Panel | CloseScope::Child | CloseScope::Content => {
                     self.tab_id() == Some(tab_id)
                 }
                 CloseScope::Context { .. } => false,
@@ -449,7 +466,7 @@ impl CloseRecord {
         }
         match self.scope {
             CloseScope::Tab => self.matches_context_tab(context_id, tab_id),
-            CloseScope::Panel | CloseScope::Child => false,
+            CloseScope::Panel | CloseScope::Child | CloseScope::Content => false,
             CloseScope::Context { .. } => self.matches_context(context_id),
         }
     }
@@ -656,6 +673,7 @@ impl CloseRecord {
             self.command.action,
             WorkbenchAction::TabCloseIfIdle { .. }
                 | WorkbenchAction::PanelCloseIfIdle { .. }
+                | WorkbenchAction::ContentCloseIfIdle { .. }
                 | WorkbenchAction::WorkspaceCloseIfIdle { .. }
         ) {
             for continuation in &mut self.continuations {
