@@ -31,6 +31,7 @@ function createHarness(paths: readonly string[]) {
 		fileOpened: () => false,
 		focusOverlay: () => undefined,
 		getState: () => store.state.getState(),
+		getTabs: () => store.state.getState().tabs.tabs,
 		localFileHost: null,
 		machineOfTerminal: () => undefined,
 		openings: store.openings,

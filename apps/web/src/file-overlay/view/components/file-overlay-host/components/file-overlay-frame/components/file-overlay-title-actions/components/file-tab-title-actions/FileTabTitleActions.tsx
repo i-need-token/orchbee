@@ -1,10 +1,11 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import type { ReactNode } from 'react';
+import { useEffect, useReducer, type ReactNode } from 'react';
 
 import type { FileOverlayTitleMenuEntry } from '../../../../../../../../file-overlay-contract';
 import {
 	useFileOverlayHostCommands,
+	useFileOverlayHostEditor,
 	useFileOverlayHostStore,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileOverlayFrameStore } from '../../../../contexts/file-overlay-frame-store';
@@ -27,9 +28,10 @@ interface FileTabTitleActionsProps {
 }
 
 /**
- * A tab's title actions, as VS Code's editor title has them: those VS Code shows as buttons, the ones
- * its content adds first, then More Actions with the rest. What the content adds comes from the frame
- * store of the view that shows it.
+ * A tab's title actions, as VS Code's editor title has them: those VS Code shows as buttons, the
+ * ones its content adds first, then More Actions with the rest, while there are any, as the Actions
+ * say each time they change. What the content adds comes from the frame store of the view that
+ * shows it.
  */
 export function FileTabTitleActions({
 	keysArea,
@@ -39,6 +41,14 @@ export function FileTabTitleActions({
 }: FileTabTitleActionsProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const commands = useFileOverlayHostCommands();
+	const { actionRuntime } = useFileOverlayHostEditor();
+	const [, actionsChanged] = useReducer((count: number) => count + 1, 0);
+	useEffect(() => {
+		const subscription = actionRuntime.subscribe(actionsChanged);
+		// The Actions may have changed between the render and this subscription.
+		actionsChanged();
+		return () => subscription.dispose();
+	}, [actionRuntime]);
 	// Any change to the tabs can change which of the Actions are offered.
 	const tabs = useFileOverlayHostStore((state) => state.tabs);
 	const shownId = tabId ?? tabs.activeId;
@@ -87,8 +97,9 @@ export function FileTabTitleActions({
 			shownId === null || !rowGroups ? [] : commands.titleActions(shownId).more,
 		]),
 	);
-	const offersMore =
-		actions !== null && (contentMenus.length > 0 || (rowGroups && actions.more.length > 0));
+	// A Panel's file whose content adds no row that stands now, as a saved file's, has no More
+	// Actions.
+	const offersMore = actions !== null && moreActions().length > 0;
 	return (
 		<>
 			{places}

@@ -210,8 +210,12 @@ export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 			for (const registration of registrations) registration.dispose();
 		};
 	}, [actionRuntime, actionScope, availability, execute, shown]);
-	// Where the file is listed stays current only while the rows are followed.
-	useEffect(() => changes?.subscribe(() => undefined), [changes]);
+	// Where the file is listed stays current only while the rows are followed; the Stage and
+	// Unstage rows that menus and Action search read stand as each change of it says.
+	useEffect(
+		() => changes?.subscribe(() => actionRuntime.notifyChanged()),
+		[actionRuntime, changes],
+	);
 	const menu = useMemoizedFn((): readonly FileOverlayMenuCommand[] => {
 		if (editor === null) return [];
 		// VS Code lists Stage Changes for a file in Changes, not for one Merge Changes lists.
