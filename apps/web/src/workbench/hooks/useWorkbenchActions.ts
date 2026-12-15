@@ -317,6 +317,7 @@ export function useWorkbenchActions({
 				typedRuntime,
 			}),
 			...registerWorkbenchActiveTerminalActions({
+				closesContents: authority.areaCommands === true,
 				projectWorkspaceRuntime,
 				runtime,
 				scope,
@@ -748,8 +749,10 @@ export function useWorkbenchActions({
 				case 'moveActiveTabBackward':
 				case 'moveActiveTabForward':
 				case 'selectNextChildTerminal':
+				case 'selectNextContent':
 				case 'selectNextTab':
 				case 'selectPreviousChildTerminal':
+				case 'selectPreviousContent':
 				case 'selectPreviousTab':
 				case 'resetTerminalFontSize':
 				case 'resizeActivePanelDown':

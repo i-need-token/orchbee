@@ -29,6 +29,7 @@ import {
 	PANEL_ACTION_IDS,
 	type PanelCloseInput,
 	type PanelChildTerminalInput,
+	type PanelContentInput,
 	type PanelMoveInput,
 	type PanelSplitInput,
 	type PanelSwapInput,
@@ -221,6 +222,12 @@ export function useWorkbenchPanelWorkspace({
 			closeTitle: intl.formatMessage(workbenchMessages.panelCloseTitle),
 			closeChildTerminal: (name) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalClose, { name }),
+			closeContent: (name) => intl.formatMessage(workbenchMessages.panelContentClose, { name }),
+			contentsLabel: intl.formatMessage(workbenchMessages.panelContentsLabel),
+			contentsOverflow: (count) =>
+				intl.formatMessage(workbenchMessages.panelContentsOverflow, { count }),
+			contentsOverflowLabel: (count) =>
+				intl.formatMessage(workbenchMessages.panelContentsOverflowLabel, { count }),
 			collapseChildTerminal: intl.formatMessage(workbenchMessages.panelChildTerminalCollapse),
 			closeWarning: (impact) =>
 				intl.formatMessage(
@@ -264,6 +271,8 @@ export function useWorkbenchPanelWorkspace({
 					type: 'child-terminal-activated',
 				}),
 			focusPanel: (panelId: string) => transitionForActiveTab({ panelId, type: 'panel-focused' }),
+			showContent: (panelId: string, contentId: string) =>
+				transitionForActiveTab({ contentId, panelId, type: 'content-shown' }),
 			showPrimaryTerminal: (panelId: string) =>
 				transitionForActiveTab({ panelId, type: 'primary-terminal-shown' }),
 			startPanelVisualSelection: (panelId: string, mode: PanelVisualSelectionInput['mode']) => {
@@ -876,7 +885,26 @@ export function useWorkbenchPanelWorkspace({
 			// The button leaves with its child, so the keyboard goes back to the terminal first; a
 			// question that asks returns it there when it closes.
 			requestTerminalFocus();
-			closeChildTerminal({ panelId, presentationId, tabId: activeTab.tabId, terminalContextId });
+			closeChildTerminal({
+				main: false,
+				panelId,
+				presentationId,
+				tabId: activeTab.tabId,
+				terminalContextId,
+			});
+		},
+		canCloseContent: authority.areaCommands === true,
+		closeContent: (panelId, contentId) => {
+			if (activeTab === null) return;
+			// A tab's button leaves with its content, so the keyboard goes back to the Panel first.
+			requestTerminalFocus();
+			reportActionOutcome('button', () =>
+				actionRuntime.execute(
+					WORKBENCH_ACTION_IDS.closeContentTarget,
+					{ contentId, panelId, tabId: activeTab.tabId, terminalContextId },
+					{ scope: panelActions.scope, source: 'button' },
+				),
+			);
 		},
 		renamePanel: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			const tabId = store.getActiveTabId();
@@ -953,6 +981,13 @@ export function useWorkbenchPanelWorkspace({
 			);
 		},
 		sharedSplitResize,
+		showContent: (panelId, contentId, source: ActionInvocationSource = 'programmatic') => {
+			executePanelAction(
+				PANEL_ACTION_IDS.showContent,
+				{ contentId, panelId } satisfies PanelContentInput,
+				source,
+			);
+		},
 		showPrimaryTerminal: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			executePanelAction(
 				PANEL_ACTION_IDS.showPrimaryTerminal,

@@ -1,6 +1,7 @@
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchChildTerminalTargetInput,
+	type WorkbenchContentTargetInput,
 } from '../actions/workbench-action-ids';
 import {
 	CHILD_TERMINAL_DRAWER_ACTION_IDS,
@@ -8,6 +9,7 @@ import {
 	type PanelChildTerminalDrawerEdgeInput,
 	type PanelChildTerminalInput,
 	type PanelCloseInput,
+	type PanelContentInput,
 	type PanelResizeInput,
 	type PanelSplitInput,
 	type PanelSwapInput,
@@ -17,6 +19,7 @@ import {
 import {
 	collectPanelLeaves,
 	findPanel,
+	panelContentId,
 	panelShownTerminal,
 	type PanelSplitDirection,
 	type PanelWorkspaceState,
@@ -43,6 +46,8 @@ export type ActiveTerminalCommand =
 	| 'child-terminal-next'
 	| 'child-terminal-previous'
 	| 'close'
+	| 'content-next'
+	| 'content-previous'
 	| 'equalize'
 	| 'focus-down'
 	| 'focus-left'
@@ -121,6 +126,8 @@ const PANEL_VISUAL_SELECTION_UNAVAILABLE_REASON_BY_REASON = {
 
 interface ResolveActiveTerminalCommandOptions {
 	readonly activeTabId: string | null;
+	/** Whether the authority closes one content of a Panel, as the Close of a Panel of several needs. */
+	readonly closesContents?: boolean | undefined;
 	readonly command: ActiveTerminalCommand;
 	readonly state: PanelWorkspaceState;
 	readonly targetPanelId: string | null;
@@ -132,6 +139,18 @@ export type ActiveTerminalCommandResolution =
 	| {
 			readonly actionId: typeof PANEL_ACTION_IDS.activateChildTerminal;
 			readonly input: PanelChildTerminalInput;
+			readonly kind: 'ready';
+			readonly panelId: string;
+	  }
+	| {
+			readonly actionId: typeof PANEL_ACTION_IDS.showContent;
+			readonly input: PanelContentInput;
+			readonly kind: 'ready';
+			readonly panelId: string;
+	  }
+	| {
+			readonly actionId: typeof WORKBENCH_ACTION_IDS.closeContentTarget;
+			readonly input: WorkbenchContentTargetInput;
 			readonly kind: 'ready';
 			readonly panelId: string;
 	  }
@@ -215,11 +234,13 @@ export type ActiveTerminalCommandResolution =
 				| 'panel-maximized'
 				| 'panel-unavailable'
 				| 'requires-child-terminals'
-				| 'requires-multiple-panels';
+				| 'requires-multiple-panels'
+				| 'requires-panel-contents';
 	  };
 
 export function resolveActiveTerminalCommand({
 	activeTabId,
+	closesContents = false,
 	command,
 	state,
 	targetPanelId,
@@ -268,9 +289,31 @@ export function resolveActiveTerminalCommand({
 						panelId,
 					};
 		}
+		// Each content of the Panel in its title bar's order, wrapping at both ends.
+		case 'content-next':
+		case 'content-previous': {
+			const { contents } = panel;
+			if (contents.length < 2) {
+				return { kind: 'unavailable', reason: 'requires-panel-contents' };
+			}
+			const shown = Math.max(
+				0,
+				contents.findIndex((content) => panelContentId(content) === panel.shownContentId),
+			);
+			const step = command === 'content-next' ? 1 : contents.length - 1;
+			const next = contents[(shown + step) % contents.length];
+			return next === undefined
+				? { kind: 'unavailable', reason: 'requires-panel-contents' }
+				: {
+						actionId: PANEL_ACTION_IDS.showContent,
+						input: { contentId: panelContentId(next), panelId },
+						kind: 'ready',
+						panelId,
+					};
+		}
 		// Close acts on what it is invoked on. A child terminal the drawer shows closes alone, as its
-		// bottom bar item's close does; a Panel's only content closes its whole Panel, and the Server
-		// closes a last Panel's Tab with it.
+		// bottom bar item's close does; otherwise the content the Panel shows closes. A Panel's only
+		// content closes its whole Panel, and the Server closes a last Panel's Tab with it.
 		case 'close': {
 			const activeChildPresentationId =
 				panelShownTerminal(panel)?.activeChildPresentationId ?? null;
@@ -287,10 +330,23 @@ export function resolveActiveTerminalCommand({
 					panelId,
 				};
 			}
-			return panel.contents.length === 1
+			if (panel.contents.length === 1) {
+				return {
+					actionId: PANEL_ACTION_IDS.close,
+					input: { panelId, tabId: activeTabId },
+					kind: 'ready',
+					panelId,
+				};
+			}
+			return closesContents
 				? {
-						actionId: PANEL_ACTION_IDS.close,
-						input: { panelId, tabId: activeTabId },
+						actionId: WORKBENCH_ACTION_IDS.closeContentTarget,
+						input: {
+							contentId: panel.shownContentId,
+							panelId,
+							tabId: activeTabId,
+							terminalContextId,
+						},
 						kind: 'ready',
 						panelId,
 					}

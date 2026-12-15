@@ -403,6 +403,10 @@ export function createDemoAuthority(session: DemoSession): WorkbenchAuthority {
 					.map((each) => each.presentationId)
 					.join(',');
 			}
+			// The demo takes no Area command, so none of its closes reaches it.
+			case 'content-close':
+			case 'content-close-if-idle':
+				return '';
 		}
 	};
 
@@ -475,6 +479,9 @@ export function createDemoAuthority(session: DemoSession): WorkbenchAuthority {
 				if (last) context.markLeft?.();
 				return COMPLETED;
 			}
+			case 'content-close':
+			case 'content-close-if-idle':
+				return { kind: 'unsupported' };
 		}
 	};
 

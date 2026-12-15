@@ -37,6 +37,8 @@ import {
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchActiveTerminalActionsOptions {
+	/** Whether the authority closes one content of a Panel, as the Close of a Panel of several needs. */
+	readonly closesContents?: boolean | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
@@ -44,6 +46,7 @@ interface RegisterWorkbenchActiveTerminalActionsOptions {
 }
 
 export function registerWorkbenchActiveTerminalActions({
+	closesContents = false,
 	projectWorkspaceRuntime,
 	runtime,
 	scope,
@@ -59,13 +62,19 @@ export function registerWorkbenchActiveTerminalActions({
 	};
 	const availabilityFor =
 		(command: ActiveTerminalCommand) => (context: ActionAvailabilityContext) => {
-			const resolution = resolveForContext(projectWorkspaceRuntime, command, context);
+			const resolution = resolveForContext(
+				projectWorkspaceRuntime,
+				command,
+				context,
+				closesContents,
+			);
 			return resolution.kind === 'ready'
 				? ({ kind: 'enabled' } as const)
 				: ({ kind: 'disabled' } as const);
 		};
 	const execute = (command: ActiveTerminalCommand) => async (context: ActionExecutionContext) =>
 		await executeResolvedCommand({
+			closesContents,
 			command,
 			context,
 			projectWorkspaceRuntime,
@@ -78,6 +87,7 @@ export function registerWorkbenchActiveTerminalActions({
 		async (context: ActionExecutionContext, input: WorkbenchAgentStartOption) =>
 			await executeResolvedCommand({
 				agentStart: input?.agentStart,
+				closesContents,
 				command,
 				context,
 				projectWorkspaceRuntime,
@@ -248,6 +258,38 @@ export function registerWorkbenchActiveTerminalActions({
 				id: WORKBENCH_ACTION_IDS.selectPreviousChildTerminal,
 				input: noActionInput,
 				title: workbenchMessages.panelChildTerminalSelectPrevious,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: panelCategory,
+				execution: {
+					concurrency: 'parallel',
+					concurrencyKey: () => 'active-panel-content-next',
+					mode: 'foreground',
+				},
+				getAvailability: availabilityFor('content-next'),
+				handler: { execute: execute('content-next') },
+				id: WORKBENCH_ACTION_IDS.selectNextContent,
+				input: noActionInput,
+				title: workbenchMessages.panelContentSelectNext,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: panelCategory,
+				execution: {
+					concurrency: 'parallel',
+					concurrencyKey: () => 'active-panel-content-previous',
+					mode: 'foreground',
+				},
+				getAvailability: availabilityFor('content-previous'),
+				handler: { execute: execute('content-previous') },
+				id: WORKBENCH_ACTION_IDS.selectPreviousContent,
+				input: noActionInput,
+				title: workbenchMessages.panelContentSelectPrevious,
 			}),
 		),
 		typedRuntime.register(
@@ -641,6 +683,7 @@ function resolveForContext(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 	command: ActiveTerminalCommand,
 	context: ActionAvailabilityContext,
+	closesContents: boolean,
 ): ActiveTerminalCommandResolution {
 	if (context.target !== undefined && context.target.type !== 'panel') {
 		return { kind: 'unavailable', reason: 'panel-unavailable' };
@@ -649,6 +692,7 @@ function resolveForContext(
 	if (terminalContext === null) return { kind: 'unavailable', reason: 'active-tab-unavailable' };
 	return resolveActiveTerminalCommand({
 		activeTabId: terminalContext.panelWorkspaceStore.getActiveTabId(),
+		closesContents,
 		command,
 		state: terminalContext.panelWorkspaceStore.getSnapshot(),
 		targetPanelId: context.target?.id ?? null,
@@ -658,6 +702,7 @@ function resolveForContext(
 
 async function executeResolvedCommand({
 	agentStart,
+	closesContents,
 	command,
 	context,
 	projectWorkspaceRuntime,
@@ -666,13 +711,14 @@ async function executeResolvedCommand({
 }: {
 	/** The Agent a split's new terminal runs first. */
 	readonly agentStart?: WorkbenchAgentStartProvider | undefined;
+	readonly closesContents: boolean;
 	readonly command: ActiveTerminalCommand;
 	readonly context: ActionExecutionContext;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 }): Promise<ActionResult<void>> {
-	const resolution = resolveForContext(projectWorkspaceRuntime, command, context);
+	const resolution = resolveForContext(projectWorkspaceRuntime, command, context, closesContents);
 	if (resolution.kind === 'unavailable') {
 		return { code: resolution.reason, kind: 'blocked' };
 	}

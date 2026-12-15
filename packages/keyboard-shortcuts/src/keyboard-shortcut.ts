@@ -10,9 +10,9 @@ export interface KeyboardShortcutChord {
  * Which chords a binding may hold. A window binding keeps at least one modifier other than Shift. A
  * region binding, in a part of the window that owns keys such as a side bar or a picker, does too,
  * except that a function key may be unmodified or Shift-only. A widget binding, in a tree or list
- * scope, may be unmodified or Shift-only and may hold Escape as a declared default. A region or
- * widget binding may hold Tab only with Control, and Shift if any, on every platform, as VS Code's
- * quick switch does. The second step of a sequence may be unmodified but is never Escape or Tab.
+ * scope, may be unmodified or Shift-only and may hold Escape as a declared default. A binding may
+ * hold Tab only with Control, and Shift if any, on every platform, as VS Code's quick switch does.
+ * The second step of a sequence may be unmodified but is never Escape or Tab.
  */
 export type KeyboardShortcutChordRule = 'region' | 'second-step' | 'widget' | 'window';
 
@@ -348,7 +348,7 @@ function requiresModifier(code: string, rule: KeyboardShortcutChordRule): boolea
 }
 
 function isAdmittedCode(code: string, rule: KeyboardShortcutChordRule): boolean {
-	if (code === 'Tab') return rule === 'region' || rule === 'widget';
+	if (code === 'Tab') return rule !== 'second-step';
 	return isSupportedCode(code) || (rule === 'widget' && code === 'Escape');
 }
 

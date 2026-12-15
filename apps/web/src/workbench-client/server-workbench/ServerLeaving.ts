@@ -1,5 +1,7 @@
 import {
+	panelContents,
 	panelTerminals,
+	workbenchContentId,
 	type WorkbenchPanelNode,
 	type WorkbenchSnapshot,
 	type WorkbenchTerminalContext,
@@ -7,7 +9,7 @@ import {
 
 /**
  * A part of the Server's Workbench that a close takes out of what this window shows while the close
- * progresses: a Tab, a Panel of a Tab, one child terminal of a Panel, or a Workspace.
+ * progresses: a Tab, a Panel of a Tab, one content or child terminal of a Panel, or a Workspace.
  */
 export type ServerLeavingMember =
 	| {
@@ -23,6 +25,13 @@ export type ServerLeavingMember =
 			readonly tabId: string;
 			readonly terminalContextId: string;
 	  }
+	| {
+			readonly contentId: string;
+			readonly kind: 'content';
+			readonly panelId: string;
+			readonly tabId: string;
+			readonly terminalContextId: string;
+	  }
 	| { readonly kind: 'tab'; readonly tabId: string; readonly terminalContextId: string }
 	| { readonly kind: 'workspace'; readonly workspaceId: string };
 
@@ -33,6 +42,12 @@ export interface ServerLeavingView {
 		tabId: string,
 		panelId: string,
 		presentationId: string,
+	) => boolean;
+	readonly content: (
+		terminalContextId: string,
+		tabId: string,
+		panelId: string,
+		contentId: string,
 	) => boolean;
 	readonly panel: (terminalContextId: string, tabId: string, panelId: string) => boolean;
 	readonly tab: (terminalContextId: string, tabId: string) => boolean;
@@ -57,7 +72,7 @@ interface FollowedMember {
 /**
  * The members whose progressing close the window follows. As the TUI leaves out a Tab whose close is
  * progressing, the window projects the Server's snapshot without the members it follows, so a Tab, a
- * Panel, a child terminal or a Workspace leaves the window when its close is accepted instead of
+ * Panel, a content, a child terminal or a Workspace leaves the window when its close is accepted instead of
  * when the publication removes it. A Panel leaves as the Server removes it, its sibling taking the
  * split's place; the selection moves on as the publication reconciles. A member shows again once no
  * close of it is followed, which a refused, stopped, unknown or lost close ends with; a completed
@@ -85,6 +100,16 @@ export class ServerLeaving implements ServerLeave, ServerLeavingView {
 	): boolean =>
 		this.#followed.has(
 			memberKey({ kind: 'child', panelId, presentationId, tabId, terminalContextId }),
+		);
+
+	public readonly content = (
+		terminalContextId: string,
+		tabId: string,
+		panelId: string,
+		contentId: string,
+	): boolean =>
+		this.#followed.has(
+			memberKey({ contentId, kind: 'content', panelId, tabId, terminalContextId }),
 		);
 
 	public readonly panel = (terminalContextId: string, tabId: string, panelId: string): boolean =>
@@ -145,6 +170,8 @@ function memberKey(member: ServerLeavingMember): string {
 			return `panel:${member.terminalContextId}:${member.tabId}:${member.panelId}`;
 		case 'child':
 			return `child:${member.terminalContextId}:${member.tabId}:${member.panelId}:${member.presentationId}`;
+		case 'content':
+			return `content:${member.terminalContextId}:${member.tabId}:${member.panelId}:${member.contentId}`;
 		case 'tab':
 			return `tab:${member.terminalContextId}:${member.tabId}`;
 		case 'workspace':
@@ -174,6 +201,14 @@ function holdsMember(snapshot: WorkbenchSnapshot, member: ServerLeavingMember): 
 						(child) => child.presentationId === member.presentationId,
 					),
 				)
+			);
+		}
+		case 'content': {
+			const tab = findTab(snapshot, member.terminalContextId, member.tabId);
+			const panel = tab === undefined ? undefined : findPanel(tab.root, member.panelId);
+			return (
+				panel !== undefined &&
+				panelContents(panel).some((content) => workbenchContentId(content) === member.contentId)
 			);
 		}
 	}

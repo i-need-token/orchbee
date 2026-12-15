@@ -5,8 +5,10 @@ import type {
 	WorkbenchAuthorityClosure,
 } from '../../workbench';
 import {
+	panelContents,
 	panelTerminals,
 	WORKBENCH_PROTOCOL_VERSION,
+	workbenchContentId,
 	type WorkbenchResponse,
 	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
@@ -168,6 +170,25 @@ function childFacts(
 	return JSON.stringify(child) ?? '';
 }
 
+/**
+ * A content close ends one content, or its Panel with it when it is the Panel's last, so only that
+ * content and how many its Panel holds concern its question.
+ */
+function contentFacts(
+	snapshot: WorkbenchSnapshot,
+	terminalContextId: string,
+	tabId: string,
+	panelId: string,
+	contentId: string,
+): string {
+	const root = findTab(snapshot, terminalContextId, tabId)?.root;
+	const panel = root === undefined ? undefined : findPanelNode(root, panelId);
+	if (panel?.kind !== 'panel') return '';
+	const contents = panelContents(panel);
+	const content = contents.find((candidate) => workbenchContentId(candidate) === contentId);
+	return content === undefined ? '' : JSON.stringify([content, contents.length === 1]);
+}
+
 /** What a person confirming this close was told. Anything else changing does not concern them. */
 function closureFacts(closure: WorkbenchAuthorityClosure, snapshot: WorkbenchSnapshot): string {
 	switch (closure.type) {
@@ -199,6 +220,15 @@ function closureFacts(closure: WorkbenchAuthorityClosure, snapshot: WorkbenchSna
 						closure.panelId,
 						closure.presentationId,
 					);
+		case 'content-close':
+		case 'content-close-if-idle':
+			return contentFacts(
+				snapshot,
+				closure.terminalContextId,
+				closure.tabId,
+				closure.panelId,
+				closure.contentId,
+			);
 	}
 }
 
@@ -686,7 +716,7 @@ async function closeTabIfIdle(
 async function followMemberClose(
 	session: CloseSession,
 	leave: ServerLeave,
-	member: Extract<ServerLeavingMember, { readonly kind: 'child' | 'panel' }>,
+	member: Extract<ServerLeavingMember, { readonly kind: 'child' | 'content' | 'panel' }>,
 	closeRequestId: CloseOperationResult['operationId'],
 ): Promise<ActionResult<void>> {
 	const stay = leave.leave([member]);
@@ -747,6 +777,76 @@ async function closePanel(
 	// The Server decided at this snapshot's revision, so its Tab held exactly these Panels.
 	if (findTab(decidedFrom, terminalContextId, tabId)?.root.kind === 'panel') {
 		// The last Panel is its whole Tab, so its close follows as the close of that Tab.
+		return followTabClose(
+			session,
+			follow,
+			closure,
+			outcome.closeRequestId,
+			performance.now() + OBSERVATION_BUDGET_MILLISECONDS,
+			context.markLeft,
+		);
+	}
+	return followMemberClose(
+		session,
+		follow.leave,
+		{ kind: 'panel', panelId, tabId, terminalContextId },
+		outcome.closeRequestId,
+	);
+}
+
+/**
+ * Closes one content of a Panel. A file closes at once. A terminal's accepted close is followed as a
+ * Panel's: a Panel's last content leaves with its Panel, a Tab's last Panel with its Tab, and any
+ * other content leaves alone, each until its close settles.
+ */
+async function closeContent(
+	session: CloseSession,
+	context: CloseContext,
+	closure: Extract<
+		WorkbenchAuthorityClosure,
+		{ readonly type: 'content-close' | 'content-close-if-idle' }
+	>,
+	follow: TabCloseFollow,
+): Promise<ActionResult<void>> {
+	const { contentId, panelId, tabId, terminalContextId } = closure;
+	const factsOf = (snapshot: WorkbenchSnapshot): string => closureFacts(closure, snapshot);
+	const target = { contentId, panelId, tabId, terminalContextId };
+	const submission =
+		closure.type === 'content-close-if-idle'
+			? await submitShownClose(
+					session,
+					context,
+					readServerWorkbenchAction({ kind: 'content.close-if-idle', ...target }),
+					factsOf,
+				)
+			: await submitClose(
+					session,
+					context,
+					readServerWorkbenchAction({ kind: 'content.close', ...target }),
+					factsOf,
+					factsOf(session.snapshot),
+				);
+	if (submission.kind === 'ended') return submission.result;
+	const { decidedFrom, outcome } = submission;
+	// The Server decided at this snapshot's revision, so the Panel held exactly these contents.
+	const root = findTab(decidedFrom, terminalContextId, tabId)?.root;
+	const panel = root === undefined ? undefined : findPanelNode(root, panelId);
+	const lastContent = panel?.kind === 'panel' && panelContents(panel).length === 1;
+	if (outcome.kind === 'content-closed') {
+		// A file closes at once; as the Tab's last, it took the Tab with it.
+		if (lastContent && root?.kind === 'panel') context.markLeft?.();
+		return { kind: 'completed' };
+	}
+	if (outcome.kind !== 'content-close-accepted') return refused(outcome);
+	if (!lastContent) {
+		return followMemberClose(
+			session,
+			follow.leave,
+			{ contentId, kind: 'content', panelId, tabId, terminalContextId },
+			outcome.closeRequestId,
+		);
+	}
+	if (root?.kind === 'panel') {
 		return followTabClose(
 			session,
 			follow,
@@ -902,7 +1002,10 @@ function tabKey(terminalContextId: string, tabId: string): string {
 export function createServerWorkbenchClose(
 	session: CloseSession,
 	leave: ServerLeave = NO_LEAVE,
-	childTerminalActions = false,
+	{
+		areaCommands = false,
+		childTerminalActions = false,
+	}: { readonly areaCommands?: boolean; readonly childTerminalActions?: boolean } = {},
 ): Pick<WorkbenchAuthority, 'close' | 'watchClose'> {
 	const unsettledTabCloses = new Map<string, UnsettledTabClose>();
 	const follow: TabCloseFollow = {
@@ -949,6 +1052,11 @@ export function createServerWorkbenchClose(
 						return Promise.resolve({ kind: 'unsupported' });
 					}
 					return closePanel(session, closeContext(context), closure, follow);
+				case 'content-close':
+				case 'content-close-if-idle':
+					return areaCommands
+						? closeContent(session, closeContext(context), closure, follow)
+						: Promise.resolve({ kind: 'unsupported' });
 			}
 		},
 		watchClose: (closure, onChanged) => {

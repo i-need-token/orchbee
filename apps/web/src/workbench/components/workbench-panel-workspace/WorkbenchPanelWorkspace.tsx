@@ -182,7 +182,8 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 						<WorkbenchPanelLayout
 							layer={layer}
 							node={node}
-							terminalAutoFocusAllowed={terminalAutoFocusAllowed}
+							// A terminal moved away from this window's keyboard takes it nowhere else.
+							terminalAutoFocusAllowed={terminalAutoFocusAllowed && tab.keyboardWithheld !== true}
 							terminalFocusRequest={terminalFocusRequest}
 							terminalSurface={terminalSurface}
 							view={layerView}

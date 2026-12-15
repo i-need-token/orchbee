@@ -61,6 +61,7 @@ import {
 	ServerUserSettingsClient,
 	ServerWorkbenchSession,
 	releaseServerMachine,
+	serverServesAreaCommands,
 	serverSessionServes,
 	stopServerSession,
 	workspaceLaunchAction,
@@ -480,6 +481,7 @@ async function run(
 
 	await userSettings.refresh();
 	runtime = createServerWorkbenchRuntime({
+		areaCommands: serverServesAreaCommands(bootstrap.negotiatedCapabilities),
 		agentCompletionAcknowledgement: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
 			'acknowledge-agent-completion',

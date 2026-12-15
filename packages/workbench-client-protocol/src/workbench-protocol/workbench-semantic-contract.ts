@@ -891,10 +891,15 @@ interface LayoutValidationIdentities {
 }
 
 /** A Panel's contents in tab order, whichever way it is spelled. */
-function panelContents(panel: WorkbenchPanel): readonly WorkbenchPanelContent[] {
+export function panelContents(panel: WorkbenchPanel): readonly WorkbenchPanelContent[] {
 	if ('contents' in panel) return panel.contents;
 	const { childPresentations, primaryPresentation } = panel;
 	return [{ childPresentations, kind: 'terminal', primaryPresentation }];
+}
+
+/** The identity a command names a content by: a file's own, or its main terminal's Presentation's. */
+export function workbenchContentId(content: WorkbenchPanelContent): string {
+	return content.kind === 'file' ? content.contentId : content.primaryPresentation.presentationId;
 }
 
 /** A Panel's terminals, in tab order. */

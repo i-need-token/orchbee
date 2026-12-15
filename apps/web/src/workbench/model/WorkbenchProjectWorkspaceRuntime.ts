@@ -608,6 +608,7 @@ function hydrateTerminalContext(
 			const tabView = requireDefined(tabViews.get(tab.id));
 			return {
 				focusedPanelId: tabView.focusedPanelId,
+				...(tabView.keyboardWithheld ? { keyboardWithheld: true } : {}),
 				maximizedPanelId: tabView.maximizedPanelId,
 				panelFocusHistory: survivingPanelFocusHistory(
 					tab.root,

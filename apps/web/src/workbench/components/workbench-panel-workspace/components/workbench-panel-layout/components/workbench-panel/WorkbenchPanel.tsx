@@ -11,6 +11,7 @@ import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/resolveWorkbenchFocusTarget';
 import { WorkbenchChildTerminalDrawer } from './components/workbench-child-terminal-drawer/WorkbenchChildTerminalDrawer';
 import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
+import { WorkbenchPanelContentTabs } from './components/workbench-panel-content-tabs/WorkbenchPanelContentTabs';
 import { WorkbenchPanelDropPlaceholder } from './components/workbench-panel-drop-placeholder/WorkbenchPanelDropPlaceholder';
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
@@ -46,8 +47,10 @@ export function WorkbenchPanel({
 			? undefined
 			: view.machineMarks?.shown[content.primaryPresentation.presentationId];
 	// A lone Panel needs no header: its child terminal drawer names the child it shows. Only a main
-	// terminal on another machine than its Tab's gets one, to name that machine.
-	const showHeader = view.panelCount > 1 || machine !== undefined;
+	// terminal on another machine than its Tab's gets one, to name that machine, and a Panel of
+	// several contents, whose tabs are the only sign of the others.
+	const severalContents = panel.contents.length > 1;
+	const showHeader = view.panelCount > 1 || machine !== undefined || severalContents;
 	const warmChildren = useWarmChildTerminals(content);
 	const isDropPlaceholder = view.panelDrag.draggingPanelId === panel.id;
 	const isInactive =
@@ -100,7 +103,16 @@ export function WorkbenchPanel({
 				if (event.button === 0) view.focusPanel(panel.id, 'pointer');
 			}}
 		>
-			{showHeader && <WorkbenchPanelHeader machine={machine} panel={panel} view={view} />}
+			{showHeader && (
+				<WorkbenchPanelHeader
+					contentTabs={
+						severalContents ? <WorkbenchPanelContentTabs panel={panel} view={view} /> : undefined
+					}
+					machine={machine}
+					panel={panel}
+					view={view}
+				/>
+			)}
 			<div className={styles['body']}>
 				{content === null ? null : (
 					<React.Fragment key={content.primaryPresentation.presentationId}>

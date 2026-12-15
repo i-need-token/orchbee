@@ -34,6 +34,8 @@ those surfaces owns another binding copy.
 | `workbench.panel.focus-last`                     | Workbench                         | `Ctrl+Shift+;`           | `Ctrl+Shift+;`         |
 | `workbench.panel.child-terminal.select-next`     | Active panel                      | `Cmd+Option+]`           | `Ctrl+Alt+PageDown`    |
 | `workbench.panel.child-terminal.select-previous` | Active panel                      | `Cmd+Option+[`           | `Ctrl+Alt+PageUp`      |
+| `workbench.panel.content.select-next`            | Active panel                      | `Ctrl+Tab`               | `Ctrl+Tab`             |
+| `workbench.panel.content.select-previous`        | Active panel                      | `Ctrl+Shift+Tab`         | `Ctrl+Shift+Tab`       |
 | `workbench.panel.active.focus-right`             | Active panel                      | `Cmd+Option+Right`       | `Ctrl+Alt+Right`       |
 | `workbench.panel.active.focus-up`                | Active panel                      | `Cmd+Option+Up`          | `Ctrl+Alt+Up`          |
 | `workbench.panel.active.move-down`               | Active panel                      | `Cmd+Option+Shift+Down`  | `Ctrl+Alt+Shift+Down`  |
@@ -97,6 +99,8 @@ Find in terminal uses Apple `Cmd+F` and Standard `Ctrl+Shift+F`, the counterpart
 Last Panel uses `Ctrl+Shift+;` on both platforms, the TUI's `Ctrl+B ;` with the Panel-focus family's `Ctrl+Shift`. It returns to the most recent other Panel this window focused that still exists, in any Tab or Workspace, and falls through when there is none. Active-Tab movement uses `Ctrl+Shift+,` and `Ctrl+Shift+.`. Cyclic Panel focus uses `Ctrl+Shift+]` and `Ctrl+Shift+[` in canonical depth-first leaf order within the current Tab, wrapping with at least two Panels. Positional focus uses `Ctrl+Shift+1` through `Ctrl+Shift+0`, where `0` means ten; missing positions never clamp. Apple `Command+digit` remains Tab selection.
 
 Select next child terminal and Select previous child terminal use Apple `Cmd+Option+]` and `Cmd+Option+[` and Standard `Ctrl+Alt+PageDown` and `Ctrl+Alt+PageUp`: Tab selection's keys with the Panel-focus family's Alt, which replaces Shift on Apple. They are the TUI's `Ctrl+B )` and `Ctrl+B (`. Each press shows the focused Panel's next or previous terminal, the main terminal, with the child terminal drawer collapsed, and then each child terminal in the bottom bar's order, wrapping at both ends, and gives that terminal the keyboard. Without a child terminal both are unavailable and the chord falls through. While a code editor has focus, the Apple chords fold and unfold there.
+
+Select next content and Select previous content use `Ctrl+Tab` and `Ctrl+Shift+Tab` on both platforms, Control even on Apple, as VS Code's quick switch does; they are the TUI's `Ctrl+B t` and `Ctrl+B T`. Each press shows the focused Panel's next or previous content in its title bar's order, wrapping at both ends, and gives it the keyboard. With one content both are unavailable and the chord falls through to the terminal. A browser keeps both chords for its own tabs, so the web client in a browser reaches them only through Action search.
 
 Visible Panel focus and swap use `Ctrl+Shift+F7` and `Ctrl+Shift+F8`. Two Panels select the other Panel immediately; larger layouts use a source-excluding alphanumeric selector. Workbench owns order, multi-character labels, stale cancellation and Action delegation. Rename Tab uses Apple `Shift+Cmd+I` and Standard `Ctrl+Shift+Alt+T`, sharing one semantic Action with the Tab menu's Rename row and Action search.
 

@@ -48,6 +48,7 @@ export type KeyboardShortcutAvailability =
 	| 'multiple-panels'
 	| 'multiple-panels-or-child-terminal'
 	| 'multiple-tabs'
+	| 'panel-contents'
 	| 'panel-position'
 	| 'directional-panel'
 	| 'last-panel'
@@ -95,10 +96,12 @@ type KeyboardShortcutName =
 	| 'new-terminal-current-directory'
 	| 'new-workspace'
 	| 'next-child-terminal'
+	| 'next-content'
 	| 'next-prompt'
 	| 'next-tab'
 	| 'paste'
 	| 'previous-child-terminal'
+	| 'previous-content'
 	| 'previous-prompt'
 	| 'previous-tab'
 	| 'reset-terminal-font-size'
@@ -450,6 +453,26 @@ export const KEYBOARD_SHORTCUT_CATALOG = Object.freeze([
 		name: 'previous-child-terminal',
 		scope: 'active-panel',
 		shortcutId: WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId,
+	}),
+	Object.freeze({
+		actionId: WORKBENCH_SHORTCUTS.selectNextContent.id,
+		actionInput: WORKBENCH_SHORTCUTS.selectNextContent.input,
+		availability: 'panel-contents',
+		defaults: WORKBENCH_SHORTCUTS.selectNextContent.defaults,
+		feature: 'workbench',
+		name: 'next-content',
+		scope: 'active-panel',
+		shortcutId: WORKBENCH_SHORTCUTS.selectNextContent.shortcutId,
+	}),
+	Object.freeze({
+		actionId: WORKBENCH_SHORTCUTS.selectPreviousContent.id,
+		actionInput: WORKBENCH_SHORTCUTS.selectPreviousContent.input,
+		availability: 'panel-contents',
+		defaults: WORKBENCH_SHORTCUTS.selectPreviousContent.defaults,
+		feature: 'workbench',
+		name: 'previous-content',
+		scope: 'active-panel',
+		shortcutId: WORKBENCH_SHORTCUTS.selectPreviousContent.shortcutId,
 	}),
 	Object.freeze({
 		actionId: WORKBENCH_SHORTCUTS.focusActivePanelRight.id,

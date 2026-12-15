@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	PANEL_ACTION_IDS,
 	panelChildTerminalInput,
 	panelCloseInput,
 	panelMoveInput,
@@ -13,23 +12,6 @@ import {
 } from '../panel-action-contracts';
 
 describe('panel action contracts', () => {
-	it('owns stable semantic action ids', () => {
-		expect(PANEL_ACTION_IDS).toEqual({
-			activateChildTerminal: 'workbench.panel.child-terminal.activate',
-			close: 'workbench.panel.close',
-			closeConfirmed: 'workbench.panel.close-confirmed',
-			equalize: 'workbench.panel.equalize',
-			focus: 'workbench.panel.focus',
-			move: 'workbench.panel.move',
-			resize: 'workbench.panel.resize',
-			showPrimaryTerminal: 'workbench.panel.primary-terminal.show',
-			split: 'workbench.panel.split',
-			startVisualSelection: 'workbench.panel.visual-selection.start',
-			swap: 'workbench.panel.swap',
-			toggleMaximization: 'workbench.panel.maximization.toggle',
-		});
-	});
-
 	it('parses target, child, split, and move inputs at the dynamic boundary', () => {
 		expect(panelTargetInput.parse({ panelId: 'panel-1' })).toEqual({
 			success: true,

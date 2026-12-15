@@ -67,5 +67,6 @@ export { stopServerSession } from './stopServerSession';
 export { releaseServerMachine } from './releaseServerMachine';
 export type { ServerMachineRelease } from './releaseServerMachine';
 export { askServerUpdateCheck } from './askServerUpdateCheck';
+export { serverServesAreaCommands } from './serverServesAreaCommands';
 export { serverSessionServes } from './serverSessionServes';
 export { serverSplitRatioAt, setServerSplitRatio } from './server-workbench-panels';

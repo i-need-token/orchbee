@@ -605,7 +605,7 @@ describe('close', () => {
 		const { context } = executionContext();
 		const leave = vi.fn<() => () => void>(() => () => undefined);
 		const legacy = createServerWorkbenchClose(session);
-		const current = createServerWorkbenchClose(session, { leave }, true);
+		const current = createServerWorkbenchClose(session, { leave }, { childTerminalActions: true });
 		for (const type of ['panel-close-if-idle', 'panel-close'] as const) {
 			await expect(legacy.close(context, { ...target, type })).resolves.toEqual({
 				kind: 'unsupported',

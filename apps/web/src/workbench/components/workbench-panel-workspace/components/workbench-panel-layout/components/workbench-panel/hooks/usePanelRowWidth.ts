@@ -1,12 +1,11 @@
 import * as React from 'react';
 
 /**
- * The bottom bar's content width as the browser lays it out, which decides how many items keep a
- * place on the bar; null until the first layout.
+ * A row's content width as the browser lays it out, which decides how many of its items keep a
+ * place, as the bottom bar's child items and the title bar's content tabs do; null until the first
+ * layout.
  */
-export function usePanelBottomBarWidth(
-	barReference: React.RefObject<HTMLElement | null>,
-): number | null {
+export function usePanelRowWidth(barReference: React.RefObject<HTMLElement | null>): number | null {
 	const [width, setWidth] = React.useState<number | null>(null);
 	React.useLayoutEffect(() => {
 		const bar = barReference.current;

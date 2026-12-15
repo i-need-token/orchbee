@@ -14,6 +14,7 @@ const WORKBENCH_ACTION_NOT_APPLIED: Readonly<Partial<Record<string, WorkbenchNot
 	[WORKBENCH_ACTION_IDS.chooseAgentConfirmation]: workbenchMessages.agentConfirmationNotChanged,
 	[WORKBENCH_ACTION_IDS.closeActiveTab]: workbenchMessages.tabCloseSingleNotApplied,
 	[WORKBENCH_ACTION_IDS.closeChildTerminalTarget]: workbenchMessages.panelChildTerminalNotClosed,
+	[WORKBENCH_ACTION_IDS.closeContentTarget]: workbenchMessages.panelContentNotClosed,
 	[WORKBENCH_ACTION_IDS.closePanelTarget]: workbenchMessages.panelCloseNotApplied,
 	[WORKBENCH_ACTION_IDS.createTabAfterActive]: workbenchMessages.tabCreateNotCreated,
 	[WORKBENCH_ACTION_IDS.createTerminal]: workbenchMessages.tabCreateNotCreated,

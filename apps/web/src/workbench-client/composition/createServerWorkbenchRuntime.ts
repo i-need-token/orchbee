@@ -182,6 +182,8 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 * handshake answer lists `agent-completion-acknowledge`.
 	 */
 	readonly agentCompletionAcknowledgement?: boolean | undefined;
+	/** The Session serves the Area commands, as {@link serverServesAreaCommands} decides. */
+	readonly areaCommands?: boolean | undefined;
 	/** The Session negotiated Agent starts and scoped closes for child terminals. */
 	readonly childTerminalActions?: boolean | undefined;
 	/**
@@ -264,6 +266,7 @@ export interface CreateServerWorkbenchRuntimeOptions {
  */
 export function createServerWorkbenchRuntime({
 	agentCompletionAcknowledgement = false,
+	areaCommands = false,
 	childTerminalActions = false,
 	clientKind = false,
 	machineHome = false,
@@ -442,6 +445,7 @@ export function createServerWorkbenchRuntime({
 		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
 		: undefined;
 	const authority = createServerWorkbenchAuthority({
+		areaCommands,
 		childTerminalActions,
 		machineHome,
 		machinePlacement,

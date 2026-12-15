@@ -37,6 +37,8 @@ export interface WorkbenchTabTitlePolicy {
  */
 export class PanelWorkspaceStore {
 	private readonly listeners = new Set<Listener>();
+	/** The Tab the strip showed when this store last looked, whose switch gives a Tab's keyboard back. */
+	private shownTabId: string | null;
 	private readonly tabTitlePolicies: ReadonlyMap<string, WorkbenchTabTitlePolicy>;
 	private synchronizingTabTitles = false;
 	private readonly tabModel: TabModel;
@@ -45,6 +47,7 @@ export class PanelWorkspaceStore {
 
 	public constructor(tabModel: TabModel, options: PanelWorkspaceStoreOptions) {
 		this.tabModel = tabModel;
+		this.shownTabId = tabModel.getSnapshot().activeTabId;
 		this.tabTitlePolicies = new Map(
 			options.tabTitlePolicies.map((policy) => [policy.tabId, policy]),
 		);
@@ -89,15 +92,23 @@ export class PanelWorkspaceStore {
 
 	public readonly reconcileTabs = (): void => {
 		if (this.synchronizingTabTitles) return;
-		const result = this.transition({
-			tabIds: this.tabModel.getSnapshot().tabs.map((tab) => tab.id),
-			type: 'tabs-reconciled',
-		});
+		const { activeTabId, tabs } = this.tabModel.getSnapshot();
+		const result = this.transition({ tabIds: tabs.map((tab) => tab.id), type: 'tabs-reconciled' });
+		this.returnKeyboardOnSwitch(activeTabId);
 		this.syncTabTitles();
 		if (result.outcome === 'unchanged') {
 			this.emit();
 		}
 	};
+
+	/** A switch to a Tab gives back the keyboard a move withheld there, as a click in it does. */
+	private returnKeyboardOnSwitch(activeTabId: string | null): void {
+		if (activeTabId === this.shownTabId) return;
+		this.shownTabId = activeTabId;
+		const tab = this.state.tabs.find((candidate) => candidate.tabId === activeTabId);
+		if (tab?.keyboardWithheld !== true) return;
+		this.transition({ panelId: tab.focusedPanelId, tabId: tab.tabId, type: 'panel-focused' });
+	}
 
 	private emit(): void {
 		for (const listener of this.listeners) {

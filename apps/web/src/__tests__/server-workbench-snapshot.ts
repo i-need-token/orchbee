@@ -268,6 +268,7 @@ export function snapshotPublication(
 ): WorkbenchPublication {
 	return projectServerSnapshot(snapshot, FIXTURE_INTL, undefined, {
 		child: () => false,
+		content: () => false,
 		panel: () => false,
 		tab: (_terminalContextId, tabId) => withheldTabIds.includes(tabId),
 		workspace: () => false,

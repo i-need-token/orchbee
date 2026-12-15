@@ -6,10 +6,11 @@ import type {
 	WorkbenchTerminalPresentation,
 } from '../../workbench';
 import {
+	panelContents,
 	panelPresentations,
 	panelTerminals,
+	workbenchContentId,
 	type TerminalPresentationLifecycle,
-	type WorkbenchPanel,
 	type WorkbenchPanelNode,
 	type WorkbenchPresentation,
 	type WorkbenchSnapshot,
@@ -28,10 +29,6 @@ type Workspace = Navigation['workspaces'][number];
 type Tab = WorkbenchTerminalContext['tabs'][number];
 type PanelNode = WorkbenchPublishedTab['root'];
 type WorkbenchPanelContent = Extract<PanelNode, { readonly kind: 'panel' }>['contents'][number];
-type ServerPanelContent = Extract<
-	WorkbenchPanel,
-	{ readonly contents: unknown }
->['contents'][number];
 
 /** A Tab the window shows, with its Server Panel tree after the Panels a close leaves out. */
 interface ShownTab {
@@ -43,6 +40,7 @@ interface ShownTab {
 const NO_OBSERVED_ENDS: ObservedServerTerminalEnds = new Map();
 const NONE_LEAVING: ServerLeavingView = {
 	child: () => false,
+	content: () => false,
 	panel: () => false,
 	tab: () => false,
 	workspace: () => false,
@@ -172,9 +170,12 @@ function projectTerminalContext(
 			: [
 					{
 						position,
-						root: withholdChildren(root, (panelId, presentationId) =>
-							leaving.child(terminalContextId, tab.tabId, panelId, presentationId),
-						),
+						root: withholdMembers(root, {
+							child: (panelId, presentationId) =>
+								leaving.child(terminalContextId, tab.tabId, panelId, presentationId),
+							content: (panelId, contentId) =>
+								leaving.content(terminalContextId, tab.tabId, panelId, contentId),
+						}),
 						tab,
 					},
 				];
@@ -227,7 +228,7 @@ function projectTerminalContext(
  */
 function withholdPanels(
 	node: WorkbenchPanelNode,
-	isWithheld: (panel: WorkbenchPanel) => boolean,
+	isWithheld: (panel: Extract<WorkbenchPanelNode, { readonly kind: 'panel' }>) => boolean,
 ): WorkbenchPanelNode | null {
 	if (node.kind === 'panel') return isWithheld(node) ? null : node;
 	const [first, second] = node.children;
@@ -245,11 +246,17 @@ function withholdPanels(
 	};
 }
 
-/** The Server's Panel tree without the child terminals a close leaves out. */
-function withholdChildren(
-	node: WorkbenchPanelNode,
-	isWithheld: (panelId: string, presentationId: string) => boolean,
-): WorkbenchPanelNode {
+/** Which contents and child terminals of a Tab's Panels a close leaves out. */
+interface WithheldMembers {
+	readonly child: (panelId: string, presentationId: string) => boolean;
+	readonly content: (panelId: string, contentId: string) => boolean;
+}
+
+/**
+ * The Server's Panel tree without the contents and child terminals a close leaves out. A Panel keeps
+ * a content it would otherwise lose last, since its last content leaves only with the Panel.
+ */
+function withholdMembers(node: WorkbenchPanelNode, withheld: WithheldMembers): WorkbenchPanelNode {
 	if (node.kind === 'panel') {
 		const shown = <
 			Terminal extends { readonly childPresentations: readonly WorkbenchPresentation[] },
@@ -257,23 +264,27 @@ function withholdChildren(
 			terminal: Terminal,
 		): Terminal => {
 			const childPresentations = terminal.childPresentations.filter(
-				(child) => !isWithheld(node.panelId, child.presentationId),
+				(child) => !withheld.child(node.panelId, child.presentationId),
 			);
 			return childPresentations.length === terminal.childPresentations.length
 				? terminal
 				: { ...terminal, childPresentations };
 		};
 		if (!('contents' in node)) return shown(node);
-		const contents = node.contents.map((content) =>
+		const staying = node.contents.filter(
+			(content) => !withheld.content(node.panelId, workbenchContentId(content)),
+		);
+		const contents = (staying.length === 0 ? node.contents : staying).map((content) =>
 			content.kind === 'terminal' ? shown(content) : content,
 		);
-		return contents.every((content, index) => content === node.contents[index])
+		return contents.length === node.contents.length &&
+			contents.every((content, index) => content === node.contents[index])
 			? node
 			: { ...node, contents };
 	}
 	const [first, second] = node.children;
-	const shownFirst = withholdChildren(first.node, isWithheld);
-	const shownSecond = withholdChildren(second.node, isWithheld);
+	const shownFirst = withholdMembers(first.node, withheld);
+	const shownSecond = withholdMembers(second.node, withheld);
 	if (shownFirst === first.node && shownSecond === second.node) return node;
 	return {
 		...node,
@@ -285,16 +296,17 @@ function withholdChildren(
 }
 
 /**
- * The Panels a Tab's tree shows with the child terminals each shows, so a context's fingerprint
- * changes as its Panels or their children leave or return.
+ * The Panels a Tab's tree shows with the contents and child terminals each shows, so a context's
+ * fingerprint changes as its Panels, their contents or their children leave or return.
  */
 function shownPanelsOf(
 	node: WorkbenchPanelNode,
-): readonly (readonly [string, readonly string[]])[] {
+): readonly (readonly [string, readonly string[], readonly string[]])[] {
 	return node.kind === 'panel'
 		? [
 				[
 					node.panelId,
+					panelContents(node).map(workbenchContentId),
 					panelTerminals(node).flatMap((terminal) =>
 						terminal.childPresentations.map((child) => child.presentationId),
 					),
@@ -317,17 +329,7 @@ function customTabTitle(tab: Tab): string | null {
 
 function projectPanelNode(node: WorkbenchPanelNode, projection: PanelProjection): PanelNode {
 	if (node.kind === 'panel') {
-		const serverContents: readonly ServerPanelContent[] =
-			'contents' in node
-				? node.contents
-				: [
-						{
-							childPresentations: node.childPresentations,
-							kind: 'terminal',
-							primaryPresentation: node.primaryPresentation,
-						},
-					];
-		const contents = serverContents.map(
+		const contents = panelContents(node).map(
 			(content): WorkbenchPanelContent =>
 				content.kind === 'terminal'
 					? {

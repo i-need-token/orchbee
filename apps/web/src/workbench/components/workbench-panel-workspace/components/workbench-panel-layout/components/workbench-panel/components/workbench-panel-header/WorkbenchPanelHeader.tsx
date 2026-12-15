@@ -27,6 +27,11 @@ import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelM
 import styles from './WorkbenchPanelHeader.module.css';
 
 interface WorkbenchPanelHeaderProps {
+	/**
+	 * The tabs of a Panel that holds several contents, which take the title's place; the Panel menu
+	 * stays at the end, and closing the whole Panel is one of its rows.
+	 */
+	readonly contentTabs?: React.ReactNode;
 	/** The machine the main terminal runs on, where that differs from its Tab's. */
 	readonly machine: WorkbenchMachineMark | undefined;
 	readonly panel: PanelLeaf;
@@ -34,6 +39,7 @@ interface WorkbenchPanelHeaderProps {
 }
 
 export function WorkbenchPanelHeader({
+	contentTabs,
 	machine,
 	panel,
 	view,
@@ -83,6 +89,7 @@ export function WorkbenchPanelHeader({
 		<header
 			className={styles['root']}
 			ref={headerRef}
+			data-contents={contentTabs === undefined ? undefined : ''}
 			data-drag-enabled={canDrag || undefined}
 			data-slot='workbench-panel-header'
 			onPointerDown={
@@ -106,22 +113,26 @@ export function WorkbenchPanelHeader({
 					: undefined
 			}
 		>
-			<div className={styles['left']} data-slot='workbench-panel-header-leading' />
-			<div className={styles['titleGroup']}>
-				{agentStatus === undefined ? null : (
-					<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
-						<WorkbenchAgentStateGlyph status={agentStatus} />
-					</span>
-				)}
-				<div className={styles['title']} data-slot='workbench-panel-header-title'>
-					{shown.kind === 'terminal'
-						? getTerminalDisplayTitle(shown.primaryPresentation)
-						: shown.label}
-				</div>
-				{machine === undefined ? null : (
-					<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />
-				)}
-			</div>
+			{contentTabs ?? (
+				<>
+					<div className={styles['left']} data-slot='workbench-panel-header-leading' />
+					<div className={styles['titleGroup']}>
+						{agentStatus === undefined ? null : (
+							<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
+								<WorkbenchAgentStateGlyph status={agentStatus} />
+							</span>
+						)}
+						<div className={styles['title']} data-slot='workbench-panel-header-title'>
+							{shown.kind === 'terminal'
+								? getTerminalDisplayTitle(shown.primaryPresentation)
+								: shown.label}
+						</div>
+						{machine === undefined ? null : (
+							<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />
+						)}
+					</div>
+				</>
+			)}
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
 				<Tooltip>
 					<DropdownMenu>
@@ -148,26 +159,28 @@ export function WorkbenchPanelHeader({
 					</DropdownMenu>
 					<TooltipContent side='bottom'>{view.messages.more}</TooltipContent>
 				</Tooltip>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Button
-								aria-label={view.messages.close}
-								className={styles['mutedAction']}
-								onClick={() => view.requestClose(panel.id, 'button')}
-								size='icon-xs'
-								variant='ghost'
-							/>
-						}
-					>
-						<ProductIcon name='close' />
-					</TooltipTrigger>
-					<TooltipContent side='bottom'>
-						{closeShortcut === undefined
-							? view.messages.close
-							: `${view.messages.close} (${closeShortcut})`}
-					</TooltipContent>
-				</Tooltip>
+				{contentTabs === undefined ? (
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<Button
+									aria-label={view.messages.close}
+									className={styles['mutedAction']}
+									onClick={() => view.requestClose(panel.id, 'button')}
+									size='icon-xs'
+									variant='ghost'
+								/>
+							}
+						>
+							<ProductIcon name='close' />
+						</TooltipTrigger>
+						<TooltipContent side='bottom'>
+							{closeShortcut === undefined
+								? view.messages.close
+								: `${view.messages.close} (${closeShortcut})`}
+						</TooltipContent>
+					</Tooltip>
+				) : null}
 			</div>
 		</header>
 	);

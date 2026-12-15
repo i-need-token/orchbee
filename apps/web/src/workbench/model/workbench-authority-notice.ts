@@ -5,6 +5,7 @@ import {
 	collectPanelLeaves,
 	findPanel,
 	getTerminalDisplayTitle,
+	panelContentId,
 	panelContentTitle,
 	panelShownContent,
 	panelTerminalPresentations,
@@ -120,6 +121,35 @@ function panelSubject(
 	};
 }
 
+/**
+ * One content of a Panel. Its Panel's last content closes as its Panel does, which a Tab's last
+ * Panel closes as its Tab does; any other content leaves alone, as a Panel does that is not its Tab's
+ * last.
+ */
+function contentSubject(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	closure: Extract<
+		WorkbenchAuthorityClosure,
+		{ readonly type: 'content-close' | 'content-close-if-idle' }
+	>,
+): WorkbenchCloseSubject {
+	const { contentId, panelId, tabId, terminalContextId } = closure;
+	const tab = runtime
+		.getTerminalContext(terminalContextId)
+		?.panelWorkspaceStore.getSnapshot()
+		.tabs.find((candidate) => candidate.tabId === tabId);
+	const panel = tab === undefined ? null : findPanel(tab.root, panelId);
+	if (
+		panel !== null &&
+		panel.contents.length === 1 &&
+		closesTab(runtime, terminalContextId, tabId)
+	) {
+		return tabSubject(runtime, terminalContextId, tabId);
+	}
+	const content = panel?.contents.find((candidate) => panelContentId(candidate) === contentId);
+	return { kind: 'panel', label: content === undefined ? '' : panelContentTitle(content) };
+}
+
 /** One child terminal of a Panel, whose close leaves its Panel and Tab in place. */
 function childSubject(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -171,6 +201,9 @@ export function readWorkbenchCloseSubject(
 			return closesTab(runtime, closure.terminalContextId, closure.tabId)
 				? tabSubject(runtime, closure.terminalContextId, closure.tabId)
 				: panelSubject(runtime, closure.terminalContextId, closure.tabId, closure.panelId);
+		case 'content-close':
+		case 'content-close-if-idle':
+			return contentSubject(runtime, closure);
 		case 'project-workspaces-close':
 			return {
 				kind: 'project',

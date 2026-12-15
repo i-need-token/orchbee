@@ -296,6 +296,26 @@ export type WorkbenchAuthorityClosure =
 			readonly tabId: string;
 			readonly panelId: string;
 			readonly presentationId?: string | undefined;
+	  }
+	/**
+	 * Closes one content of a Panel, named by its content identity: a file at once, a terminal with its
+	 * child terminals as a Panel's close does. A Panel's last content takes the Panel with it, and that
+	 * close settles as `panel-close` does.
+	 */
+	| {
+			readonly type: 'content-close';
+			readonly terminalContextId: string;
+			readonly tabId: string;
+			readonly panelId: string;
+			readonly contentId: string;
+	  }
+	/** As `content-close`, only if what it closes runs nothing; otherwise as `tabs-close-if-idle` refuses. */
+	| {
+			readonly type: 'content-close-if-idle';
+			readonly terminalContextId: string;
+			readonly tabId: string;
+			readonly panelId: string;
+			readonly contentId: string;
 	  };
 
 /** What an authority takes from the Action asking it: cancellation, and the commit point to mark. */
@@ -376,6 +396,11 @@ interface WorkbenchOtherMachinePlace {
 }
 
 export interface WorkbenchAuthority {
+	/**
+	 * Whether this Server takes the Area commands: a Panel content's own move and close, a merge of a
+	 * floating Area, file contents, and a Panel's float.
+	 */
+	readonly areaCommands?: boolean | undefined;
 	/** Whether this Server accepts an Agent start on a child target and a close of one child. */
 	readonly childTerminalActions?: boolean | undefined;
 	/** Whether this Server changes the machine each level runs on, where remote nodes run. */

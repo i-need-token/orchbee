@@ -200,6 +200,8 @@ export function useKeyboardShortcutSettingsView({
 				return intl.formatMessage(keyboardShortcutMessages.availabilityChildTerminals);
 			case 'multiple-tabs':
 				return intl.formatMessage(keyboardShortcutMessages.availabilityMultipleTabs);
+			case 'panel-contents':
+				return intl.formatMessage(keyboardShortcutMessages.availabilityPanelContents);
 			case 'movable-tab':
 				return intl.formatMessage(keyboardShortcutMessages.availabilityMovableTab);
 			case 'panel-position':

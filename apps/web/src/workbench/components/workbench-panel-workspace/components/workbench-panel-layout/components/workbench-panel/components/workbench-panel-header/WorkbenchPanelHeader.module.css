@@ -15,6 +15,13 @@
 	cursor: default;
 }
 
+/* A Panel of several contents: its tabs fill the bar up to the Panel menu, on a band the shown tab's
+   canvas stands out from. */
+.root[data-contents] {
+	grid-template-columns: minmax(0, 1fr) auto;
+	background: var(--ob-sys-color-surface-subtle);
+}
+
 /* A Panel drag's grabbing cursor comes from the document while the drag is held. */
 .root[data-drag-enabled='true'] {
 	touch-action: none;

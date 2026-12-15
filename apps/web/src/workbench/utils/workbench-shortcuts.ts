@@ -54,8 +54,10 @@ interface WorkbenchShortcutDefinition {
 		| typeof WORKBENCH_ACTION_IDS.resizeActivePanelRight
 		| typeof WORKBENCH_ACTION_IDS.resizeActivePanelUp
 		| typeof WORKBENCH_ACTION_IDS.selectNextChildTerminal
+		| typeof WORKBENCH_ACTION_IDS.selectNextContent
 		| typeof WORKBENCH_ACTION_IDS.selectNextTab
 		| typeof WORKBENCH_ACTION_IDS.selectPreviousChildTerminal
+		| typeof WORKBENCH_ACTION_IDS.selectPreviousContent
 		| typeof WORKBENCH_ACTION_IDS.selectPreviousTab
 		| typeof WORKBENCH_ACTION_IDS.selectTabByPosition
 		| typeof WORKBENCH_ACTION_IDS.splitActivePanelBelow
@@ -405,6 +407,17 @@ export const WORKBENCH_SHORTCUTS = {
 		input: undefined,
 		shortcutId: WORKBENCH_ACTION_IDS.selectNextChildTerminal,
 	},
+	// VS Code's quick switch, which holds Control on every platform, as the TUI's Ctrl+B t and
+	// Ctrl+B T do.
+	selectNextContent: {
+		defaults: {
+			apple: chord('Tab', ['control']),
+			standard: chord('Tab', ['mod']),
+		},
+		id: WORKBENCH_ACTION_IDS.selectNextContent,
+		input: undefined,
+		shortcutId: WORKBENCH_ACTION_IDS.selectNextContent,
+	},
 	selectNextTab: {
 		defaults: {
 			apple: chord('BracketRight', ['mod', 'shift']),
@@ -422,6 +435,15 @@ export const WORKBENCH_SHORTCUTS = {
 		id: WORKBENCH_ACTION_IDS.selectPreviousChildTerminal,
 		input: undefined,
 		shortcutId: WORKBENCH_ACTION_IDS.selectPreviousChildTerminal,
+	},
+	selectPreviousContent: {
+		defaults: {
+			apple: chord('Tab', ['control', 'shift']),
+			standard: chord('Tab', ['mod', 'shift']),
+		},
+		id: WORKBENCH_ACTION_IDS.selectPreviousContent,
+		input: undefined,
+		shortcutId: WORKBENCH_ACTION_IDS.selectPreviousContent,
 	},
 	selectPreviousTab: {
 		defaults: {
@@ -687,8 +709,10 @@ const WORKBENCH_SHORTCUT_ACTIONS = Object.freeze([
 	'resizeActivePanelRight',
 	'resizeActivePanelUp',
 	'selectNextChildTerminal',
+	'selectNextContent',
 	'selectNextTab',
 	'selectPreviousChildTerminal',
+	'selectPreviousContent',
 	'selectPreviousTab',
 	'selectTab1',
 	'selectTab2',
@@ -836,6 +860,10 @@ export function formatWorkbenchActionShortcut(
 			return formatWorkbenchShortcut('selectNextChildTerminal', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectPreviousChildTerminal:
 			return formatWorkbenchShortcut('selectPreviousChildTerminal', platform, bindings);
+		case WORKBENCH_ACTION_IDS.selectNextContent:
+			return formatWorkbenchShortcut('selectNextContent', platform, bindings);
+		case WORKBENCH_ACTION_IDS.selectPreviousContent:
+			return formatWorkbenchShortcut('selectPreviousContent', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectNextTab:
 			return formatWorkbenchShortcut('selectNextTab', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectPreviousTab:
@@ -993,6 +1021,10 @@ function defaultBindingsFor(platform: WorkbenchShortcutPlatform): WorkbenchShort
 			WORKBENCH_SHORTCUTS.selectNextChildTerminal.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId]:
 			WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.defaults[platform],
+		[WORKBENCH_SHORTCUTS.selectNextContent.shortcutId]:
+			WORKBENCH_SHORTCUTS.selectNextContent.defaults[platform],
+		[WORKBENCH_SHORTCUTS.selectPreviousContent.shortcutId]:
+			WORKBENCH_SHORTCUTS.selectPreviousContent.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectNextTab.shortcutId]:
 			WORKBENCH_SHORTCUTS.selectNextTab.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectPreviousTab.shortcutId]:

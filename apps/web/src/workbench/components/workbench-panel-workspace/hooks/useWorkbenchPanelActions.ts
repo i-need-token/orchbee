@@ -28,6 +28,7 @@ import {
 	PANEL_ACTION_IDS,
 	panelChildTerminalInput,
 	panelCloseInput,
+	panelContentInput,
 	panelMoveInput,
 	panelResizeInput,
 	panelSplitInput,
@@ -55,6 +56,7 @@ interface PanelActionOperations {
 		childPresentationId: TerminalPresentationId,
 	) => PanelWorkspaceTransition | null;
 	readonly focusPanel: (panelId: string) => PanelWorkspaceTransition | null;
+	readonly showContent: (panelId: string, contentId: string) => PanelWorkspaceTransition | null;
 	readonly showPrimaryTerminal: (panelId: string) => PanelWorkspaceTransition | null;
 	readonly startPanelVisualSelection: (
 		panelId: string,
@@ -213,6 +215,23 @@ export function useWorkbenchPanelActions({
 					id: PANEL_ACTION_IDS.activateChildTerminal,
 					input: panelChildTerminalInput,
 					title: workbenchMessages.panelActivateChild,
+				}),
+			),
+			typedRuntime.register(
+				scope,
+				defineAction({
+					category,
+					execution,
+					getAvailability: (_context, input) => targetAvailability(input.panelId),
+					handler: {
+						execute: (context, input) => {
+							context.markCommitted();
+							return resultFor(operations.showContent(input.panelId, input.contentId));
+						},
+					},
+					id: PANEL_ACTION_IDS.showContent,
+					input: panelContentInput,
+					title: workbenchMessages.panelContentShow,
 				}),
 			),
 			typedRuntime.register(

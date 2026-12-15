@@ -354,6 +354,9 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.actions.showMainTerminal': 'Show main terminal',
 	'workbench.panels.actions.selectNextChildTerminal': 'Select next child terminal',
 	'workbench.panels.actions.selectPreviousChildTerminal': 'Select previous child terminal',
+	'workbench.panels.actions.selectNextContent': 'Select next content',
+	'workbench.panels.actions.selectPreviousContent': 'Select previous content',
+	'workbench.panels.actions.showContent': 'Show content',
 	'workbench.panels.actions.focus': 'Focus panel',
 	'workbench.panels.actions.focusDown': 'Focus Panel Below',
 	'workbench.panels.actions.focusLeft': 'Focus Panel Left',
@@ -667,6 +670,13 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.childTerminals.overflow': '+{count}',
 	'workbench.panels.childTerminals.overflowLabel':
 		'{count, plural, one {# more terminal} other {# more terminals}}',
+	'workbench.panels.contents.label': 'Contents of this Panel',
+	'workbench.panels.contents.close': 'Close {name}',
+	'workbench.panels.contents.closeTitle': 'Close {name}?',
+	'workbench.panels.contents.notClosed': "Couldn't close the content.",
+	'workbench.panels.contents.overflow': '{count} more',
+	'workbench.panels.contents.overflowLabel':
+		'{count, plural, one {# more content} other {# more contents}}',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'Hide {count, plural, one {# sub-Agent} other {# sub-Agents}} of {agent}',
 	'workbench.workspaces.agents.actions.unfoldSubAgents':
