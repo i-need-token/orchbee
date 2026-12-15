@@ -85,7 +85,11 @@ impl<X: Exchange> Exchanges<X> {
                             | WorkbenchRejectionReason::RequestIdentityConflict
                             | WorkbenchRejectionReason::ConfirmationRequired
                             | WorkbenchRejectionReason::LaunchRequestTooLarge
-                            | WorkbenchRejectionReason::SameTab => Reason::TargetUnavailable,
+                            | WorkbenchRejectionReason::SameTab
+                            | WorkbenchRejectionReason::ContentUnavailable
+                            | WorkbenchRejectionReason::AreaUnavailable => {
+                                Reason::TargetUnavailable
+                            }
                         };
                         return Err(before(reason));
                     }

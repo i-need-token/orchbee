@@ -744,7 +744,7 @@
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
 						},
 						"destination": {
-							"$comment": "Retained Panel relocation to a source or explicit target context, or a new Workspace; optional targetPanelId selects the graft leaf.",
+							"$comment": "Retained Panel relocation to a source or explicit target context, a new Workspace, or a new floating Area of the source Workspace; optional targetPanelId selects the graft leaf.",
 							"oneOf": [
 								{
 									"type": "object",
@@ -825,12 +825,171 @@
 											"primaryDirectoryPath": {}
 										}
 									}
+								},
+								{
+									"$ref": "#/$defs/floatDestination"
 								}
 							]
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId", "destination"],
 					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.move"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"destination": {
+							"$ref": "#/$defs/contentMoveDestination"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "contentId", "destination"],
+					"additionalProperties": false,
+					"$comment": "Area commands are sent only to a Server that lists workbench-areas."
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.close"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "contentId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.close-if-idle"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "contentId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "area.merge"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"targetTerminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						}
+					},
+					"required": ["kind", "terminalContextId", "targetTerminalContextId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.file.open"
+						},
+						"workspaceId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						},
+						"label": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"
+						},
+						"editor": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/fileContentEditor"
+						},
+						"path": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/directoryPath"
+						},
+						"destination": {
+							"$ref": "#/$defs/fileOpenDestination"
+						}
+					},
+					"required": ["kind", "workspaceId", "machine", "label", "editor", "destination"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.file.update"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"label": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"
+						},
+						"path": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/directoryPath"
+						},
+						"editor": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/fileContentEditor"
+						}
+					},
+					"required": ["kind", "contentId"],
+					"additionalProperties": false,
+					"anyOf": [
+						{
+							"required": ["label"],
+							"properties": {
+								"label": {}
+							}
+						},
+						{
+							"required": ["path"],
+							"properties": {
+								"path": {}
+							}
+						},
+						{
+							"required": ["editor"],
+							"properties": {
+								"editor": {}
+							}
+						}
+					]
 				},
 				{
 					"type": "object",
@@ -1027,7 +1186,7 @@
 					},
 					"allOf": [
 						{
-							"$comment": "Only a new child terminal names a machine; an unbound Presentation starts on its own.",
+							"$comment": "A new child terminal or terminal content may name a machine; an unbound Presentation starts on its own.",
 							"if": {
 								"required": ["options"],
 								"properties": {
@@ -1047,7 +1206,7 @@
 									"target": {
 										"properties": {
 											"kind": {
-												"const": "child"
+												"enum": ["child", "content"]
 											}
 										},
 										"type": "object"
@@ -1642,7 +1801,9 @@
 				"workspace-move-target-in-block",
 				"tab-group-unavailable",
 				"invalid-navigation-configuration",
-				"launch-request-too-large"
+				"launch-request-too-large",
+				"content-unavailable",
+				"area-unavailable"
 			]
 		},
 		"commandUnavailableReason": {
@@ -2250,6 +2411,149 @@
 						}
 					},
 					"required": ["kind", "revision", "terminalContextId", "tabId", "panelId", "newTabId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content-moved"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						}
+					},
+					"required": ["kind", "revision", "contentId", "terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content-close-accepted"
+						},
+						"closeRequestId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"acceptedRevision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						}
+					},
+					"required": [
+						"kind",
+						"closeRequestId",
+						"terminalContextId",
+						"tabId",
+						"panelId",
+						"contentId",
+						"acceptedRevision"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content-closed"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						}
+					},
+					"required": ["kind", "revision", "terminalContextId", "tabId", "panelId", "contentId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "area-merged"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						},
+						"targetTerminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						}
+					},
+					"required": ["kind", "revision", "targetTerminalContextId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "file-content-opened"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"existing": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "revision", "contentId", "terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "file-content-updated"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						}
+					},
+					"required": ["kind", "revision"],
 					"additionalProperties": false
 				},
 				{
@@ -3752,6 +4056,31 @@
 						},
 						"customLabel": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelCustomLabel"
+						},
+						"primaryPresentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+						}
+					},
+					"required": ["kind", "label"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content"
+						},
+						"label": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"
+						},
+						"customLabel": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelCustomLabel"
+						},
+						"agentStart": {
+							"$ref": "#/$defs/agentStartProvider"
+						},
+						"index": {
+							"$ref": "#/$defs/contentIndex"
 						}
 					},
 					"required": ["kind", "label"],
@@ -3769,6 +4098,119 @@
 					},
 					"required": ["kind", "presentationId"],
 					"additionalProperties": false
+				}
+			]
+		},
+		"contentIndex": {
+			"$comment": "An insertion boundary among a Panel's contents; the Server checks the Panel's own count.",
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 256
+		},
+		"floatDestination": {
+			"type": "object",
+			"properties": {
+				"kind": {
+					"const": "float"
+				}
+			},
+			"required": ["kind"],
+			"additionalProperties": false
+		},
+		"contentMoveDestination": {
+			"$comment": "Where content.move puts a content; an omitted terminalContextId is the source's.",
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "panel"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"index": {
+							"$ref": "#/$defs/contentIndex"
+						}
+					},
+					"required": ["kind", "tabId", "panelId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "split"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"targetPanelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"direction": {
+							"enum": ["above", "below", "left", "right"]
+						}
+					},
+					"required": ["kind", "tabId", "direction"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "new-tab"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"label": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
+				},
+				{
+					"$ref": "#/$defs/floatDestination"
+				}
+			]
+		},
+		"fileOpenDestination": {
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "panel"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"index": {
+							"$ref": "#/$defs/contentIndex"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false
+				},
+				{
+					"$ref": "#/$defs/floatDestination"
 				}
 			]
 		},

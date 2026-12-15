@@ -70,7 +70,9 @@ impl WorkbenchCommand {
                 | Rejection::TabMoveIndexOutOfBounds
                 | Rejection::TabMoveOrderConflict
                 | Rejection::SplitUnavailable
-                | Rejection::SameTab => false,
+                | Rejection::SameTab
+                | Rejection::ContentUnavailable
+                | Rejection::AreaUnavailable => false,
             },
             Outcome::Unavailable { reason } => match reason {
                 Unavailable::RequestLedgerFull

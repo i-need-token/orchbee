@@ -348,6 +348,7 @@ fn a_panel_with_another_presentation_keeps_an_exited_shell() {
                 agent_start: None,
                 custom_label: None,
                 label: WorkbenchLabel::parse("child").unwrap(),
+                primary_presentation_id: None,
             },
             geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
             launch: None,

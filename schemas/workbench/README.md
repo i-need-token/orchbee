@@ -694,7 +694,8 @@ defines the Server/Client join and paint gates.
 `panel.relocate` retains the exact source context/Tab/Panel tuple. Its `tab` destination accepts
 optional `terminalContextId` and `targetPanelId`; absent context means the source context, and
 absent Panel retains root grafting. `new-tab` accepts optional `terminalContextId` and `label`;
-absent label creates an automatically numbered Tab. `new-workspace` requires nullable `projectId` and
+absent label creates an automatically numbered Tab. `float`, one of the [Area commands](#area-commands),
+makes a new floating Area. `new-workspace` requires nullable `projectId` and
 `label`, with optional `primaryDirectoryId`, `primaryDirectoryPath` and `tabLabel`. The directory ID and path are mutually exclusive; a path requires Worker validation and creates the Directory atomically with relocation, returned as optional `transfer.createdDirectoryId`. Optional fields are omitted; explicit
 null is invalid for these optional fields. Directory IDs resolve in the global Directory pool,
 independently of Project membership. The nullable Project ID selects optional organization.
@@ -708,6 +709,47 @@ survive. The [Server relocation model](../../apps/orchbee-server/docs/workbench-
 owns source removal, candidate bounds, publication and Workspace binding conservation; Client ratios and
 focus remain outside this atomic structural result. Shared command fixtures cover the new forms,
 legacy forms, omitted labels and invalid/null optional values.
+
+## Area commands
+
+A Client sends these commands and forms only to a Server whose `client-server` handshake answer
+lists `workbench-areas`. A command names a Panel content by `contentId`: a file content's own
+identity, or a terminal content's primary Presentation identity. Optional fields are omitted, and
+explicit null is invalid.
+
+- `content.move` moves one content of a Panel. Its `destination` is `panel`, an existing Panel at an
+  optional `index` insertion boundary among its contents, else at its end, where a content of the
+  same Panel reorders; `split`, a new Panel beside the optional `targetPanelId`, else beside the
+  whole Tab; `new-tab`, with an optional `label`; or `float`, a new floating Area of the source
+  Workspace with one Tab of one Panel. An omitted `terminalContextId` is the source's.
+  `content-moved` names the Panel the content now sits in.
+- `content.close` closes one content. A file content closes at once, answered `content-closed`; a
+  terminal content closes with its child terminals as a closed Panel's terminals do, answered
+  `content-close-accepted` under its `closeRequestId`. `content.close-if-idle` closes only when the
+  authority's own evidence shows idle shells, else it is rejected `confirmation-required`.
+- After a move or a close, an emptied Panel closes, then its emptied Tab, then its emptied floating
+  Area.
+- `area.merge` joins the Tabs of the floating Area `terminalContextId`, in their order, to the end
+  of another Area of Tabs of its Workspace, `targetTerminalContextId`; the floating Area goes.
+  `area-merged` names the target.
+- `content.file.open` opens a file content of `workspaceId` on `machine`, with its `label`, `editor`
+  text and optional `path`, in a `panel` destination, which names its Terminal Context, Tab and
+  Panel and takes an optional `index`, or in `float`. A file content of that Workspace on the same
+  machine with equal `editor` text is the same view: the Server opens nothing and names it in
+  `file-content-opened` with `existing: true`.
+- `content.file.update` changes at least one of a file content's `label`, `path` and `editor`.
+- `panel.relocate` also takes a `float` destination. Its `panel-relocated-to-new-tab` result
+  carries a `transfer` naming the new floating Area's Terminal Context.
+- `panel.create-terminal` also takes a `content` target: a new terminal content of the Panel, at
+  the optional `index`, with a `label` and the optional `customLabel` and `agentStart` of a `child`
+  target. Like a `child` target, it may name `options.machine`. A `child` target also takes an
+  optional `primaryPresentationId`, the terminal content whose child it becomes, which a Panel with
+  several terminal contents needs.
+- `content-unavailable` rejects a content the Panel does not hold, and `area-unavailable` a Terminal
+  Context that is no Area of Tabs the command can use.
+
+The [Area command corpus](v1/workbench-command-areas-conformance-v1.json) holds their cases for
+every binding.
 
 ## Workspace metadata
 
@@ -794,7 +836,8 @@ Both Panel carriers also admit `read-presentations` and `presentations-read` for
 ## Panel terminal creation extension
 
 `panel.create-terminal` names Context/Tab/Panel plus required geometry and one closed target:
-`child { label }` or `unbound { presentationId }`. Optional `launch { exec, args }` and `profile`
+`child { label }`, `unbound { presentationId }` or, as [Area commands](#area-commands) describe,
+`content { label }`. Optional `launch { exec, args }` and `profile`
 are mutually exclusive when non-null. Optional `options` supplies an absolute `cwd` and literal
 `environment` name/value tuples. The shared Rust/TypeScript/JSON corpus covers shape, identity,
 program selection, byte bounds, environment restrictions and normalization. Null selectors and

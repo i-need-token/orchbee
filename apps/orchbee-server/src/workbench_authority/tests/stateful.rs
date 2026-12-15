@@ -424,6 +424,14 @@ fn run(steps: &[Step]) -> Result<(), String> {
                         "direct navigation trace generated Session-composed move".to_owned()
                     );
                 }
+                WorkbenchAction::ContentMove { .. }
+                | WorkbenchAction::ContentClose { .. }
+                | WorkbenchAction::ContentCloseIfIdle { .. }
+                | WorkbenchAction::AreaMerge { .. }
+                | WorkbenchAction::FileContentOpen { .. }
+                | WorkbenchAction::FileContentUpdate { .. } => {
+                    return Err("navigation trace generated an Area command".to_owned());
+                }
                 WorkbenchAction::TabsConfigure { .. } => {
                     return Err(
                         "tab configuration belongs to its dedicated transition corpus".to_owned(),

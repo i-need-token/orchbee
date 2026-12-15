@@ -25,7 +25,7 @@ const WORKBENCH_MAXIMUM_TERMINAL_CONTEXTS = 4096;
 /** The Areas of Tabs of one Workspace, in its split tree and floating. */
 const WORKBENCH_MAXIMUM_AREAS_PER_WORKSPACE = 256;
 const WORKBENCH_MAXIMUM_AREA_NODE_DEPTH = 16;
-const WORKBENCH_MAXIMUM_CONTENTS_PER_PANEL = 256;
+export const WORKBENCH_MAXIMUM_CONTENTS_PER_PANEL = 256;
 /** The most UTF-8 bytes a file content's editor text holds. */
 const WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES = 8 * 1024;
 const WORKBENCH_MAXIMUM_TAB_GROUPS_PER_CONTEXT = 64;
@@ -58,7 +58,7 @@ export const WorkbenchSplitIdSchema = identitySchema.brand<'WorkbenchSplitId'>()
 export const WorkbenchPanelSlotIdSchema = identitySchema.brand<'WorkbenchPanelSlotId'>();
 export const TerminalPresentationIdSchema = identitySchema.brand<'TerminalPresentationId'>();
 /** A Panel's content other than a terminal, which its main terminal's Presentation names instead. */
-const WorkbenchContentIdSchema = identitySchema.brand<'WorkbenchContentId'>();
+export const WorkbenchContentIdSchema = identitySchema.brand<'WorkbenchContentId'>();
 /** An Area other than an Area of Tabs, whose Terminal Context names it instead. */
 const WorkbenchAreaIdSchema = identitySchema.brand<'WorkbenchAreaId'>();
 const WorkbenchAreaSplitIdSchema = identitySchema.brand<'WorkbenchAreaSplitId'>();
@@ -402,19 +402,22 @@ const WorkbenchTerminalContentSchema = z
 	})
 	.readonly();
 
+/** What a window's editor needs to show a file content; equal text names the same view. */
+export const WorkbenchFileContentEditorSchema = z
+	.string()
+	.min(1)
+	.max(WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES)
+	.refine(
+		(value) =>
+			!/[\uD800-\uDFFF]/u.test(value) &&
+			new TextEncoder().encode(value).length <= WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES,
+		"A file content's editor text exceeds the UTF-8 byte limit",
+	);
+
 const WorkbenchFileContentSchema = z
 	.strictObject({
 		contentId: WorkbenchContentIdSchema,
-		editor: z
-			.string()
-			.min(1)
-			.max(WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES)
-			.refine(
-				(value) =>
-					!/[\uD800-\uDFFF]/u.test(value) &&
-					new TextEncoder().encode(value).length <= WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES,
-				"A file content's editor text exceeds the UTF-8 byte limit",
-			),
+		editor: WorkbenchFileContentEditorSchema,
 		kind: z.literal('file'),
 		label: WorkbenchLabelSchema,
 		machine: WorkbenchPlacementSchema,

@@ -86,7 +86,7 @@ impl UiDriver {
             WorkerEvent::WorkspaceSetupResult { operation, outcome } => {
                 let prepared = match outcome {
                     SetupResult::Committed { known, outcome } => {
-                        assert_eq!(known.operation, operation);
+                        assert_eq!(known.operation, *operation);
                         assert!(
                             self.state_mut()
                                 .retain_setup_worker(SetupWorkerEvidence::Known(*known))

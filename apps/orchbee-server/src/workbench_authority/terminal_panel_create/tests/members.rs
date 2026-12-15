@@ -26,6 +26,7 @@ fn fixture() -> (WorkbenchAuthority, WorkbenchGrant, WorkbenchCommand) {
                 agent_start: None,
                 custom_label: None,
                 label: WorkbenchLabel::parse("child").unwrap(),
+                primary_presentation_id: None,
             },
             geometry: WorkbenchTerminalGeometry::new(80, 24, 0, 0).unwrap(),
             launch: None,

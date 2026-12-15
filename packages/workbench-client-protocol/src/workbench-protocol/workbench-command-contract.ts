@@ -203,6 +203,9 @@ import {
 	WorkbenchWorkspacePlacementSchema,
 	WorkbenchPlacementSchema,
 	TerminalPresentationIdSchema,
+	WORKBENCH_MAXIMUM_CONTENTS_PER_PANEL,
+	WorkbenchContentIdSchema,
+	WorkbenchFileContentEditorSchema,
 } from './workbench-semantic-contract';
 
 const WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_ORDER_BYTES = 48 * 1024;
@@ -223,6 +226,13 @@ const WorkbenchTabIdSetSchema = z
 	.refine((ids) => new Set(ids).size === ids.length)
 	.readonly();
 
+/** An insertion boundary among a Panel's contents; the Server checks the Panel's own count. */
+const WorkbenchContentIndexSchema = z
+	.number()
+	.int()
+	.min(0)
+	.max(WORKBENCH_MAXIMUM_CONTENTS_PER_PANEL);
+
 const WorkbenchPanelTerminalTargetSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
@@ -231,12 +241,77 @@ const WorkbenchPanelTerminalTargetSchema = z.discriminatedUnion('kind', [
 			// The name a person chose, sent only to a Server that lists `child-terminal-label`.
 			customLabel: WorkbenchPanelCustomLabelSchema.optional(),
 			agentStart: WorkbenchAgentStartProviderSchema.optional(),
+			// The terminal content whose child it becomes; sent only to a Server that lists `workbench-areas`.
+			primaryPresentationId: TerminalPresentationIdSchema.optional(),
+		})
+		.readonly(),
+	// A new terminal content of the Panel; sent only to a Server that lists `workbench-areas`.
+	z
+		.strictObject({
+			kind: z.literal('content'),
+			label: WorkbenchLabelSchema,
+			customLabel: WorkbenchPanelCustomLabelSchema.optional(),
+			agentStart: WorkbenchAgentStartProviderSchema.optional(),
+			index: WorkbenchContentIndexSchema.optional(),
 		})
 		.readonly(),
 	z
 		.strictObject({ kind: z.literal('unbound'), presentationId: TerminalPresentationIdSchema })
 		.readonly(),
 ]);
+
+const WorkbenchFloatDestinationSchema = z.strictObject({ kind: z.literal('float') }).readonly();
+
+/** Where `content.move` puts a content; an omitted Terminal Context is the source's. */
+const WorkbenchContentMoveDestinationSchema = z.discriminatedUnion('kind', [
+	z
+		.strictObject({
+			kind: z.literal('panel'),
+			terminalContextId: WorkbenchTerminalContextIdSchema.optional(),
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			index: WorkbenchContentIndexSchema.optional(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('split'),
+			terminalContextId: WorkbenchTerminalContextIdSchema.optional(),
+			tabId: WorkbenchTabIdSchema,
+			targetPanelId: WorkbenchPanelIdSchema.optional(),
+			direction: WorkbenchPanelSplitDirectionSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('new-tab'),
+			terminalContextId: WorkbenchTerminalContextIdSchema.optional(),
+			label: WorkbenchLabelSchema.optional(),
+		})
+		.readonly(),
+	WorkbenchFloatDestinationSchema,
+]);
+
+/** Where `content.file.open` puts a new file content. */
+const WorkbenchFileOpenDestinationSchema = z.discriminatedUnion('kind', [
+	z
+		.strictObject({
+			kind: z.literal('panel'),
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			index: WorkbenchContentIndexSchema.optional(),
+		})
+		.readonly(),
+	WorkbenchFloatDestinationSchema,
+]);
+
+const panelContent = {
+	terminalContextId: WorkbenchTerminalContextIdSchema,
+	tabId: WorkbenchTabIdSchema,
+	panelId: WorkbenchPanelIdSchema,
+	contentId: WorkbenchContentIdSchema,
+};
 
 export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 	z
@@ -265,7 +340,7 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			'A new child terminal carries its Agent start in its target',
 		)
 		.refine(
-			(value) => !value.options?.machine || value.target.kind === 'child',
+			(value) => !value.options?.machine || value.target.kind !== 'unbound',
 			'An unbound Presentation starts on its own machine',
 		)
 		.transform(normalizeWorkbenchTerminalLaunch)
@@ -710,8 +785,52 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 							value.primaryDirectoryId === undefined || value.primaryDirectoryPath === undefined,
 					)
 					.readonly(),
+				// A new floating Area of the source Workspace; sent only to a Server that lists `workbench-areas`.
+				WorkbenchFloatDestinationSchema,
 			]),
 		})
+		.readonly(),
+	// The Area commands below are sent only to a Server that lists `workbench-areas`.
+	z
+		.strictObject({
+			kind: z.literal('content.move'),
+			...panelContent,
+			destination: WorkbenchContentMoveDestinationSchema,
+		})
+		.readonly(),
+	z.strictObject({ kind: z.literal('content.close'), ...panelContent }).readonly(),
+	z.strictObject({ kind: z.literal('content.close-if-idle'), ...panelContent }).readonly(),
+	z
+		.strictObject({
+			kind: z.literal('area.merge'),
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			targetTerminalContextId: WorkbenchTerminalContextIdSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content.file.open'),
+			workspaceId: WorkbenchWorkspaceIdSchema,
+			machine: WorkbenchPlacementSchema,
+			label: WorkbenchLabelSchema,
+			editor: WorkbenchFileContentEditorSchema,
+			path: WorkbenchDirectoryPathSchema.optional(),
+			destination: WorkbenchFileOpenDestinationSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content.file.update'),
+			contentId: WorkbenchContentIdSchema,
+			label: WorkbenchLabelSchema.optional(),
+			path: WorkbenchDirectoryPathSchema.optional(),
+			editor: WorkbenchFileContentEditorSchema.optional(),
+		})
+		.refine(
+			(value) =>
+				value.label !== undefined || value.path !== undefined || value.editor !== undefined,
+			'An update changes at least one thing',
+		)
 		.readonly(),
 ]);
 

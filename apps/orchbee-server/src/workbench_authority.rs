@@ -1599,6 +1599,12 @@ impl PureWorkbenchAction {
             | WorkbenchAction::PanelMove { .. }
             | WorkbenchAction::PanelSwap { .. }
             | WorkbenchAction::PanelRelocate { .. }
+            | WorkbenchAction::ContentMove { .. }
+            | WorkbenchAction::ContentClose { .. }
+            | WorkbenchAction::ContentCloseIfIdle { .. }
+            | WorkbenchAction::AreaMerge { .. }
+            | WorkbenchAction::FileContentOpen { .. }
+            | WorkbenchAction::FileContentUpdate { .. }
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
             | WorkbenchAction::ProjectDissolveIfIdle { .. } => return None,

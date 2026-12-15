@@ -729,7 +729,7 @@ pub(super) enum WorkerEvent {
         outcome: Box<WorkbenchSnapshotOutcome>,
     },
     WorkspaceSetupResult {
-        operation: SetupOperation,
+        operation: Box<SetupOperation>,
         outcome: SetupResult,
     },
     RenameResult {

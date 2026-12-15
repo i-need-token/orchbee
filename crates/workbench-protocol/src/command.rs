@@ -106,11 +106,15 @@ pub use client_viewport::{
     MAXIMUM_CLIENT_VIEWPORT_PANELS, MAXIMUM_ENCODED_CLIENT_VIEWPORT_BYTES,
 };
 mod client_attention;
+mod content;
 pub use client_attention::{
     ClientAgentAttentionEntry, ClientAgentAttentionSnapshot, ClientAgentAttentionVersion,
     ClientTerminalAgentAttentionEntry, ClientTerminalAgentAttentionSnapshot,
     ClientTerminalAgentAttentionVersion, MAXIMUM_CLIENT_ATTENTION_SESSIONS,
     MAXIMUM_ENCODED_CLIENT_ATTENTION_BYTES,
+};
+pub use content::{
+    WorkbenchContentIndex, WorkbenchContentMoveDestination, WorkbenchFileOpenDestination,
 };
 mod client_layout;
 mod client_layout_adjustment;
@@ -281,13 +285,14 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de, de::Visitor};
 use crate::{
     directory::WorkbenchDirectoryPath,
     identity::{
-        ProtocolVersion, SessionId, TerminalPresentationId, WorkbenchDirectoryId, WorkbenchPanelId,
-        WorkbenchPanelSlotId, WorkbenchProjectId, WorkbenchRequestId, WorkbenchRevision,
-        WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
-        WorkerId,
+        ProtocolVersion, SessionId, TerminalPresentationId, WorkbenchContentId,
+        WorkbenchDirectoryId, WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPlacement,
+        WorkbenchProjectId, WorkbenchRequestId, WorkbenchRevision, WorkbenchSplitId,
+        WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId,
     },
     model::{
-        Snapshot, SnapshotReadIntent, WorkbenchProtocolDocument, WorkbenchPublicationDocument,
+        FileContentEditor, Snapshot, SnapshotReadIntent, WorkbenchProtocolDocument,
+        WorkbenchPublicationDocument,
     },
     validation::{
         ContractError, MAXIMUM_ENCODED_INTENT_BYTES, MAXIMUM_ENCODED_PROJECTION_BYTES,
@@ -975,6 +980,87 @@ pub enum WorkbenchAction {
         panel_id: WorkbenchPanelId,
         destination: WorkbenchPanelRelocateDestination,
     },
+    /// Move one content of a Panel, named by its identity (a terminal content's is its primary
+    /// Presentation's), into another Panel, a new Panel, a new Tab or a new floating Area. An
+    /// emptied source Panel closes, then its emptied Tab, then its emptied floating Area. Sent only
+    /// to a Server that lists `workbench-areas`.
+    #[serde(rename = "content.move")]
+    ContentMove {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        content_id: WorkbenchContentId,
+        destination: WorkbenchContentMoveDestination,
+    },
+    /// Close one content of a Panel: a terminal content with its child terminals, or a file
+    /// content, which the Server refuses while a window holds unsaved edits of it. An emptied Panel
+    /// closes, then its emptied Tab, then its emptied floating Area. Sent only to a Server that
+    /// lists `workbench-areas`.
+    #[serde(rename = "content.close")]
+    ContentClose {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        content_id: WorkbenchContentId,
+    },
+    /// `content.close` only after the authority's own evidence shows that the content's terminals
+    /// run nothing beyond an idle shell; otherwise `confirmation_required`.
+    #[serde(rename = "content.close-if-idle")]
+    ContentCloseIfIdle {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        content_id: WorkbenchContentId,
+    },
+    /// Join the Tabs of a floating Area to the end of another Area of Tabs of its Workspace, in
+    /// their order, keeping their groups, pinned Tabs joining the pinned ones; the floating Area
+    /// goes. Sent only to a Server that lists `workbench-areas`.
+    #[serde(rename = "area.merge")]
+    AreaMerge {
+        terminal_context_id: WorkbenchTerminalContextId,
+        target_terminal_context_id: WorkbenchTerminalContextId,
+    },
+    /// Open a file content of a Workspace in one of its Panels or in a new floating Area. A content
+    /// of the Workspace on the same machine with equal `editor` text is the same view: the Server
+    /// names it instead of opening another. Sent only to a Server that lists `workbench-areas`.
+    #[serde(rename = "content.file.open")]
+    FileContentOpen {
+        workspace_id: WorkbenchWorkspaceId,
+        machine: WorkbenchPlacement,
+        label: WorkbenchLabel,
+        editor: FileContentEditor,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        path: Option<WorkbenchDirectoryPath>,
+        destination: WorkbenchFileOpenDestination,
+    },
+    /// Change what a file content shows: its title, its file, or its editor text. Sent only to a
+    /// Server that lists `workbench-areas`.
+    #[serde(rename = "content.file.update")]
+    FileContentUpdate {
+        content_id: WorkbenchContentId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        label: Option<WorkbenchLabel>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        path: Option<WorkbenchDirectoryPath>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        editor: Option<FileContentEditor>,
+    },
     /// Create one ephemeral per-Session Launch Profile catalog entry. The
     /// selection passes the same closed lexical contract as an explicit
     /// `launch`, so a stored profile is always launchable.
@@ -1055,6 +1141,9 @@ pub enum WorkbenchPanelRelocateDestination {
         )]
         tab_label: Option<WorkbenchLabel>,
     },
+    /// A new floating Area of the source Workspace, holding one Tab with the Panel. Sent only to a
+    /// Server that lists `workbench-areas`.
+    Float {},
 }
 
 /// Additional effects when relocation crosses a context or removes its source
@@ -1160,6 +1249,39 @@ pub enum WorkbenchPanelTerminalTarget {
             deserialize_with = "deserialize_present"
         )]
         agent_start: Option<crate::AgentStartSelector>,
+        /// The terminal content whose child it becomes, by its primary Presentation; a Panel
+        /// holding several terminals needs it. Sent only to a Server that lists `workbench-areas`.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        primary_presentation_id: Option<TerminalPresentationId>,
+    },
+    /// A new terminal content of the Panel, at `index` or at its end. Sent only to a Server that
+    /// lists `workbench-areas`.
+    Content {
+        label: WorkbenchLabel,
+        /// The name a person chose for the new terminal, stored as `panel.rename` stores a Panel's.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        custom_label: Option<crate::PanelCustomLabel>,
+        /// The first command in this new shell.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        agent_start: Option<crate::AgentStartSelector>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        index: Option<WorkbenchContentIndex>,
     },
     Unbound {
         presentation_id: TerminalPresentationId,
@@ -1311,6 +1433,11 @@ pub enum WorkbenchRejectionReason {
     LaunchRequestTooLarge,
     /// The relocation destination resolved to the source Tab itself.
     SameTab,
+    /// The named Panel holds no content with that identity.
+    ContentUnavailable,
+    /// The named Terminal Context is no Area of Tabs the command can use: `area.merge` takes a
+    /// floating Area and another Area of Tabs of its Workspace.
+    AreaUnavailable,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -1594,6 +1721,52 @@ pub enum WorkbenchCommandOutcome {
             deserialize_with = "deserialize_present"
         )]
         transfer: Option<WorkbenchPanelTransfer>,
+    },
+    /// The content now sits in `panel_id` of `tab_id` in `terminal_context_id`: the Panel it
+    /// joined, or the Panel, Tab or floating Area the move made.
+    ContentMoved {
+        revision: WorkbenchRevision,
+        content_id: WorkbenchContentId,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+    },
+    /// A terminal content's close was accepted: its terminals end as a closed Panel's do, under
+    /// `close_request_id`.
+    ContentCloseAccepted {
+        close_request_id: WorkbenchRequestId,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        content_id: WorkbenchContentId,
+        accepted_revision: WorkbenchRevision,
+    },
+    /// A file content closed at once.
+    ContentClosed {
+        revision: WorkbenchRevision,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        content_id: WorkbenchContentId,
+    },
+    /// The floating Area's Tabs joined `target_terminal_context_id`.
+    AreaMerged {
+        revision: WorkbenchRevision,
+        target_terminal_context_id: WorkbenchTerminalContextId,
+    },
+    /// The file content sits in `panel_id`: opened there, or, with `existing`, the same view that
+    /// was already open, left where it was.
+    FileContentOpened {
+        revision: WorkbenchRevision,
+        content_id: WorkbenchContentId,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        existing: bool,
+    },
+    FileContentUpdated {
+        revision: WorkbenchRevision,
     },
     /// One catalog entry committed; `revision` is the new Workbench revision
     /// (every committed command advances it) and `catalog_revision` is the
@@ -1883,8 +2056,8 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
                 || options.plugin_context.is_some()
                 || (launch.is_some() && profile.is_some())
         }
-        // A new child's selector belongs to its target, and an unbound Presentation starts on its
-        // own machine.
+        // A new terminal's selector belongs to its target, and an unbound Presentation starts on
+        // its own machine.
         WorkbenchAction::PanelCreateTerminal {
             launch,
             profile,
@@ -1896,9 +2069,16 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
                 || options.plugin_context.is_some()
                 || options.agent_start.is_some()
                 || (options.machine.is_some()
-                    && !matches!(target, WorkbenchPanelTerminalTarget::Child { .. }))
+                    && matches!(target, WorkbenchPanelTerminalTarget::Unbound { .. }))
                 || (launch.is_some() && profile.is_some())
         }
+        // An update changes at least one thing.
+        WorkbenchAction::FileContentUpdate {
+            label: None,
+            path: None,
+            editor: None,
+            ..
+        } => true,
         // Only launch-bearing actions expose mutually exclusive program/profile/plugin selectors.
         _ => false,
     };

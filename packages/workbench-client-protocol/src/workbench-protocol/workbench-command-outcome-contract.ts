@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { WorkbenchTerminalOutcomeSchema } from './workbench-terminal-launch-contract';
 import {
 	TerminalPresentationIdSchema,
+	WorkbenchContentIdSchema,
 	WorkbenchDirectoryIdSchema,
 	WorkbenchPanelIdSchema,
 	WorkbenchPanelSlotIdSchema,
@@ -58,6 +59,8 @@ const WorkbenchRejectionReasonSchema = z.enum([
 	'request-identity-conflict',
 	'confirmation-required',
 	'launch-request-too-large',
+	'content-unavailable',
+	'area-unavailable',
 ]);
 
 const WorkbenchCommandUnavailableReasonSchema = z.enum([
@@ -332,6 +335,59 @@ export const WorkbenchCommandOutcomeSchema = z.discriminatedUnion('kind', [
 			panelId: WorkbenchPanelIdSchema,
 			newTabId: WorkbenchTabIdSchema,
 		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content-moved'),
+			revision: WorkbenchRevisionSchema,
+			contentId: WorkbenchContentIdSchema,
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content-close-accepted'),
+			closeRequestId: WorkbenchRequestIdSchema,
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			contentId: WorkbenchContentIdSchema,
+			acceptedRevision: WorkbenchRevisionSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content-closed'),
+			revision: WorkbenchRevisionSchema,
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			contentId: WorkbenchContentIdSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('area-merged'),
+			revision: WorkbenchRevisionSchema,
+			targetTerminalContextId: WorkbenchTerminalContextIdSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('file-content-opened'),
+			revision: WorkbenchRevisionSchema,
+			contentId: WorkbenchContentIdSchema,
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			// The same view was already open and stays where it was.
+			existing: z.boolean().optional(),
+		})
+		.readonly(),
+	z
+		.strictObject({ kind: z.literal('file-content-updated'), revision: WorkbenchRevisionSchema })
 		.readonly(),
 	z
 		.strictObject({

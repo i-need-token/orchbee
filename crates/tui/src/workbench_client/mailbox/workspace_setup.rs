@@ -327,7 +327,10 @@ impl CommandMailbox {
     ) -> Result<UiWaitKey, EventError> {
         let deadline = operation.deadlines.forward_cutoff();
         self.publish_event_before(
-            WorkerEvent::WorkspaceSetupResult { operation, outcome },
+            WorkerEvent::WorkspaceSetupResult {
+                operation: Box::new(operation),
+                outcome,
+            },
             EventDeadline::PlacementOnly(deadline),
             clock,
         )

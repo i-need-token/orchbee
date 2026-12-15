@@ -174,6 +174,8 @@ fn execute(
     let resolved = targeting::resolve(&snapshot, &panel, command)?;
     let parent = match &resolved.target {
         WorkbenchPanelTerminalTarget::Child { .. } => Parent::MainTerminal,
+        // A new terminal content runs where its Tab places terminals, as a split does.
+        WorkbenchPanelTerminalTarget::Content { .. } => Parent::Tab,
         WorkbenchPanelTerminalTarget::Unbound { presentation_id } => {
             Parent::Presentation(presentation_id)
         }

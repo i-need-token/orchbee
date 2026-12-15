@@ -187,6 +187,10 @@ pub(super) fn creation_machine(
                         .presentations()
                         .find(|presentation| &presentation.presentation_id == presentation_id)?
                         .placement(workspace),
+                    // A new terminal content runs where its Tab places terminals, as a split's does.
+                    WorkbenchPanelTerminalTarget::Content { .. } => {
+                        find_tab(context, tab_id)?.placement(workspace)
+                    }
                 }
             }
             _ => workspace.clone(),
