@@ -174,6 +174,103 @@ fn removed_selected_child_requires_cleanup_and_falls_back_to_primary() {
     assert!(state.invariant_holds());
 }
 
+/// The source whose Panel holds a second terminal, presentation 9000 on terminal 9002.
+fn two_terminals() -> Snapshot {
+    use orchbee_workbench_protocol::PanelContent;
+    let mut source = snapshot(2, 1, None);
+    let PanelNode::Panel(panel) = &mut source.terminal_contexts[0].tabs[0].root else {
+        unreachable!()
+    };
+    let Some(PanelContent::Terminal(mut second)) = panel.contents.first().cloned() else {
+        unreachable!()
+    };
+    second.child_presentations.clear();
+    second.primary_presentation.presentation_id = presentation_id(9000);
+    second.primary_presentation.label = "2".into();
+    second.primary_presentation.binding = Some(PresentationBinding {
+        worker_id: worker_id(9001),
+        terminal_id: terminal_id(9002),
+    });
+    panel.contents.push(PanelContent::Terminal(second));
+    source
+}
+
+#[test]
+fn a_terminal_content_started_again_in_its_place_stays_shown() {
+    use orchbee_workbench_protocol::PanelContent;
+    let mut state = ready_with_cache(project_preferred_workspace(&two_terminals()).unwrap());
+    let (index, panel, choice) = state.next_content(true).unwrap();
+    let crate::workbench_state::ContentChoice::Terminal(second) = choice else {
+        panic!("the next content is the second terminal")
+    };
+    let target = state
+        .target_for_presentation(
+            index,
+            &panel,
+            &second,
+            2,
+            OperationDeadlines::from_sample(Instant::now()).unwrap(),
+        )
+        .unwrap();
+    let marker = target.selected().key().anchor().clone();
+    assert!(state.begin_switch(target));
+    install_switch_candidate(&mut state, &marker);
+    finish(&mut state);
+    // A machine change starts the second terminal again in a fresh Presentation in its place.
+    let mut candidate = two_terminals();
+    candidate.revision = WorkbenchRevision::new(2);
+    let PanelNode::Panel(found) = &mut candidate.terminal_contexts[0].tabs[0].root else {
+        unreachable!()
+    };
+    let Some(PanelContent::Terminal(restarted)) = found.contents.get_mut(1) else {
+        unreachable!()
+    };
+    restarted.primary_presentation.presentation_id = presentation_id(9003);
+    restarted.primary_presentation.binding = Some(PresentationBinding {
+        worker_id: worker_id(9001),
+        terminal_id: terminal_id(9004),
+    });
+    let old = state.desired().unwrap().clone();
+    assert!(state.start_pending_refresh(10));
+    let PreparedRefresh::Membership { prepared, .. } = state.prepare_refresh(
+        10,
+        WorkbenchSnapshotOutcome::Available {
+            snapshot: candidate,
+        },
+    ) else {
+        panic!("a replaced terminal needs a fresh attachment")
+    };
+    let deadlines = OperationDeadlines::from_sample(Instant::now()).unwrap();
+    let cleanup = state
+        .stage_refresh_membership_cleanup(10, prepared, deadlines)
+        .unwrap();
+    let candidate = state
+        .prepare_cleaned_membership_candidate(&cleanup, old.anchor())
+        .unwrap();
+    let desired = AttachmentKey::new(old.generation() + 1, old.anchor().tab_id().clone());
+    let MembershipInstallDecision::Attach(target) = state
+        .prepare_cleaned_membership_install(&cleanup, candidate, Some(desired))
+        .unwrap()
+        .commit()
+    else {
+        panic!("attach the terminal the Panel shows")
+    };
+    assert_eq!(
+        target.binding().unwrap().terminal_id(),
+        &terminal_id(9004),
+        "the Panel goes on showing the terminal started again in its place"
+    );
+    let panel = state.tab(0).unwrap().panel(0).unwrap();
+    assert_eq!(
+        state
+            .selected_presentation(panel)
+            .unwrap()
+            .presentation_id(),
+        &presentation_id(9003)
+    );
+    assert!(state.invariant_holds());
+}
+
 #[test]
 fn accepted_child_close_keeps_the_only_panel_and_tracks_the_child_until_publication() {
     use crate::workbench_state::{PanelDecision, PanelRequestKind, PanelResult};
