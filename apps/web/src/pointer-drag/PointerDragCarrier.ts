@@ -92,7 +92,7 @@ export class PointerDragCarrier {
 
 	/** Finds the target under the pointer and lets it hear the drag. */
 	public follow(): void {
-		const hit = dropTargetAt(this.options.ownerDocument, this.clientX, this.clientY);
+		const hit = dropTargetAt(this.options.ownerDocument, this.clientX, this.clientY, this.drag);
 		if (this.target !== null && this.target !== hit?.target) this.leave();
 		let answer: boolean | 'copy' = false;
 		if (hit !== null) {

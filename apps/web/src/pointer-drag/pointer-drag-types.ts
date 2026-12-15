@@ -29,6 +29,12 @@ export interface PointerDragPoint {
  */
 export interface PointerDropTarget {
 	/**
+	 * Whether the target takes what `drag` carries at all. One that does not lets the drag through to
+	 * the registered element around it, as a terminal that takes only paths lets a dragged Panel
+	 * content through to its Panel. Absent, the target takes every drag and refuses with `over`.
+	 */
+	takes?(drag: PointerDrag): boolean;
+	/**
 	 * Whether a drop at `point` would land, `copy` for one that would copy what the drag carries,
 	 * which its label says; the target shows where it would.
 	 */

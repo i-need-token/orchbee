@@ -2738,6 +2738,54 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.maximized'],
 		description: 'Why the split rows are unavailable while the Panel is maximized.',
 	},
+	contentDropJoin: {
+		id: 'workbench.contents.drop.join',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.join'],
+		description:
+			'Hint over a Panel while a dragged Panel content would join it as one more content, shown in the accent block that covers the Panel.',
+	},
+	contentDropReorder: {
+		id: 'workbench.contents.drop.reorder',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.reorder'],
+		description:
+			"Hint while a dragged Panel content would move to another place among its own Panel's tabs.",
+	},
+	contentDropSplitAbove: {
+		id: 'workbench.contents.drop.split-above',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-above'],
+		description:
+			'Hint while a dragged Panel content would become a new Panel above the Panel under the pointer.',
+	},
+	contentDropSplitBelow: {
+		id: 'workbench.contents.drop.split-below',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-below'],
+		description:
+			'Hint while a dragged Panel content would become a new Panel below the Panel under the pointer.',
+	},
+	contentDropSplitLeft: {
+		id: 'workbench.contents.drop.split-left',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-left'],
+		description:
+			'Hint while a dragged Panel content would become a new Panel left of the Panel under the pointer.',
+	},
+	contentDropSplitRight: {
+		id: 'workbench.contents.drop.split-right',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-right'],
+		description:
+			'Hint while a dragged Panel content would become a new Panel right of the Panel under the pointer.',
+	},
+	contentDropNewTab: {
+		id: 'workbench.contents.drop.new-tab',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab'],
+		description:
+			"Hint over an Area's Tab row while a dragged Panel content would become a new Tab at its end.",
+	},
+	floatingWindowDrop: {
+		id: 'workbench.floating.drop',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.drop'],
+		description:
+			'The place at the top right of the terminal area, shown during a drag of a Panel content or a whole Panel, where a release makes what the drag carries a new floating window.',
+	},
 	contentMoveLayout: {
 		id: 'workbench.contents.move.layout',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.layout'],

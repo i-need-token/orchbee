@@ -116,6 +116,7 @@ import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
 import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
+import { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
 import { readWorkbenchContentMoveScene } from '../model/readWorkbenchContentMoveScene';
 import type { WorkbenchContentMoves } from '../components/workbench-panel-workspace/types/panel-workspace-view';
 import type {
@@ -1095,13 +1096,15 @@ export function useWorkbench({
 	);
 	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
 	const [contentMoveMenu] = React.useState(() => new WorkbenchContentMoveMenu());
+	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
 	const contentMoves = React.useMemo<WorkbenchContentMoves>(
 		() => ({
+			float: floatDrop,
 			menu: contentMoveMenu,
 			scene: (terminalContextId) =>
 				readWorkbenchContentMoveScene(projectWorkspaceRuntime, terminalContextId),
 		}),
-		[contentMoveMenu, projectWorkspaceRuntime],
+		[contentMoveMenu, floatDrop, projectWorkspaceRuntime],
 	);
 	const floatingAreas = React.useMemo<WorkbenchFloatingAreaTabs>(
 		() => ({

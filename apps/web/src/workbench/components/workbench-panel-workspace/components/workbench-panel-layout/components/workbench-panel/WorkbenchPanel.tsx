@@ -12,6 +12,7 @@ import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/reso
 import { ContentMoveMenu } from './components/content-move-menu/ContentMoveMenu';
 import { WorkbenchChildTerminalDrawer } from './components/workbench-child-terminal-drawer/WorkbenchChildTerminalDrawer';
 import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
+import { WorkbenchPanelContentDrop } from './components/workbench-panel-content-drop/WorkbenchPanelContentDrop';
 import { WorkbenchPanelContentTabs } from './components/workbench-panel-content-tabs/WorkbenchPanelContentTabs';
 import { WorkbenchPanelDropPlaceholder } from './components/workbench-panel-drop-placeholder/WorkbenchPanelDropPlaceholder';
 import { WorkbenchPanelFile } from './components/workbench-panel-file/WorkbenchPanelFile';
@@ -20,6 +21,7 @@ import { WorkbenchPanelHeader } from './components/workbench-panel-header/Workbe
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';
 import { useWarmChildTerminals } from './hooks/useWarmChildTerminals';
+import { useWorkbenchPanelContentDrop } from './hooks/useWorkbenchPanelContentDrop';
 import styles from './WorkbenchPanel.module.css';
 
 interface WorkbenchPanelProps {
@@ -54,6 +56,8 @@ export function WorkbenchPanel({
 	const severalContents = panel.contents.length > 1;
 	const showHeader = view.panelCount > 1 || machine !== undefined || severalContents;
 	const warmChildren = useWarmChildTerminals(content);
+	const [element, setElement] = React.useState<HTMLElement | null>(null);
+	const contentDrop = useWorkbenchPanelContentDrop(element, panel, view);
 	const isDropPlaceholder = view.panelDrag.draggingPanelId === panel.id;
 	const isInactive =
 		view.panelCount > 1 && view.activeTab !== null && view.activeTab.focusedPanelId !== panel.id;
@@ -110,6 +114,7 @@ export function WorkbenchPanel({
 			data-inactive={isInactive || undefined}
 			data-panel-id={panel.id}
 			data-slot='workbench-panel'
+			ref={setElement}
 			onFocusCapture={() => view.focusPanel(panel.id, 'programmatic')}
 			onPointerDown={(event) => {
 				if (event.button === 0) view.focusPanel(panel.id, 'pointer');
@@ -120,6 +125,7 @@ export function WorkbenchPanel({
 					contentTabs={
 						severalContents ? (
 							<WorkbenchPanelContentTabs
+								dropIndex={contentDrop?.kind === 'tabs' ? contentDrop.index : null}
 								moveMenuContentId={moveMenuAtTab ? movedContentId : null}
 								panel={panel}
 								view={view}
@@ -161,6 +167,9 @@ export function WorkbenchPanel({
 				<WorkbenchPanelBottomBar content={content} panelId={panel.id} view={view} />
 			)}
 			{isInactive && <WorkbenchPanelFocusScrim />}
+			{contentDrop === null ? null : (
+				<WorkbenchPanelContentDrop messages={view.messages.contentDrop} zone={contentDrop} />
+			)}
 			{view.panelVisualSelection !== null && visualSelectionTarget !== undefined && (
 				<WorkbenchPanelVisualSelectionTarget
 					label={visualSelectionTarget.label}

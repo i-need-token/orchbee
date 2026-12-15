@@ -24,7 +24,9 @@ and `pointer-drag-types.ts`.
   of a kind it does not take. Payloads never leave the window, so they stay live objects.
 - Register a target's element with `registerPointerDropTarget` while it is mounted, and call the
   returned function when it unmounts. The innermost registered element under the pointer takes the
-  drag. `over` runs on every frame while the drag is over the element, so cache its answer by what
+  drag, unless its target's `takes` turns the drag's kind away, which lets the drag through to the
+  target around it, as a terminal that takes only the File Bar's files lets a dragged Panel content
+  through to its Panel. `over` runs on every frame while the drag is over the element, so cache its answer by what
   it depends on, as the virtual tree caches it by row and keys held.
 - Register an element that also takes files from outside with `registerSystemFileDropTarget` and the
   same target. Such a drag is of the kind `SYSTEM_FILE_DRAG`, whose payload holds the drop's

@@ -1,0 +1,32 @@
+/* At the top right of the terminal area, above the floating windows, during a drag that can float
+   what it carries. */
+.root {
+	position: absolute;
+	top: var(--ob-ref-space-3);
+	right: var(--ob-ref-space-3);
+	z-index: var(--ob-ref-layer-dropdown);
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-3) var(--ob-ref-space-4);
+	border: var(--ob-ref-border-width-default) dashed var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-lg);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+
+/* A release would float what the drag carries. */
+.root[data-lit] {
+	border-style: solid;
+	border-color: var(--ob-sys-color-border-focus);
+	background: color-mix(
+		in oklch,
+		var(--ob-sys-color-border-focus) 14%,
+		var(--ob-sys-color-surface-overlay)
+	);
+	color: var(--ob-sys-color-text-primary);
+}

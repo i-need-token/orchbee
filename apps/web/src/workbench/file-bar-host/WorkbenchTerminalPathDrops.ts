@@ -167,6 +167,8 @@ export class WorkbenchTerminalPathDrops {
 				showDropTarget(accepted);
 				return accepted;
 			},
+			// Anything but the File Bar's files goes through to the Panel around the terminal.
+			takes: (drag) => FILE_DRAG.read(drag) !== undefined,
 		};
 	}
 
