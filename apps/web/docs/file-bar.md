@@ -291,9 +291,9 @@ Panel that the Session keeps, and the overlay draws no frame of its own:
   text, out of sight, until a Workspace's close or opening that file again brings it back.
 - The window's view reports the file contents whose text it holds unsaved (`unsavedContents`, at
   most 256), and the Session refuses any Client's close that would remove one meanwhile. A close
-  from this window, after the save question, waits until the Session acknowledged a view without
-  the contents it removes, at most two Synchronize deadlines, so this window's own text never
-  refuses it; one the Session refuses for another window's unsaved text says so (`content-unsaved`).
+  from this window, after the save question, leaves the contents it removes out of its view until
+  the close is answered, and sends once the Session acknowledged that, at most two Synchronize
+  deadlines later, so this window's own text never refuses it; one the Session refuses for another window's unsaved text says so (`content-unsaved`).
 - A file content another window holds unsaved shows read-only here, under one line that says it is
   edited in another window, unless this window holds it unsaved too. The Session pushes no view
   changes, so the window lists the other Clients' views when it comes to the front and when the file

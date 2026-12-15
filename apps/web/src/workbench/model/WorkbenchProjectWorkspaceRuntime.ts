@@ -104,6 +104,10 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private closeFileViews: CloseFileContents | undefined;
 	private releaseUnsaved: ReleaseUnsavedContents | undefined;
 	/** The file contents whose text this window holds unsaved changes for, sorted. */
+	private heldUnsaved: readonly string[] = [];
+	/** How many closes leave each file content out of what the window reports unsaved. */
+	private readonly releasingUnsaved = new Map<string, number>();
+	/** What the window reports unsaved: the contents it holds, but those a close leaves out. */
 	private unsavedContents: readonly string[] = [];
 	/** The file contents other Clients hold unsaved, as the Session last listed them. */
 	private heldElsewhere: ReadonlySet<string> = new Set();
@@ -160,7 +164,38 @@ export class WorkbenchProjectWorkspaceRuntime {
 	 * reports to the Session so that nothing removes them meanwhile.
 	 */
 	public holdUnsavedContents(contentIds: readonly string[]): void {
-		const next = [...new Set(contentIds)].sort();
+		this.heldUnsaved = [...new Set(contentIds)].sort();
+		this.reportUnsavedContents();
+	}
+
+	/**
+	 * Leaves the file contents out of what the window reports unsaved while a close of them runs,
+	 * which starts once the Session acknowledged that or nothing reports, so it is not refused for
+	 * this window's own text; whichever of them the close leaves is reported again after it.
+	 */
+	public async closeReleasingUnsavedContents<Result>(
+		contentIds: readonly string[],
+		close: () => Promise<Result>,
+	): Promise<Result> {
+		for (const id of contentIds) {
+			this.releasingUnsaved.set(id, (this.releasingUnsaved.get(id) ?? 0) + 1);
+		}
+		this.reportUnsavedContents();
+		try {
+			await this.releaseUnsaved?.(contentIds);
+			return await close();
+		} finally {
+			for (const id of contentIds) {
+				const closes = (this.releasingUnsaved.get(id) ?? 1) - 1;
+				if (closes > 0) this.releasingUnsaved.set(id, closes);
+				else this.releasingUnsaved.delete(id);
+			}
+			this.reportUnsavedContents();
+		}
+	}
+
+	private reportUnsavedContents(): void {
+		const next = this.heldUnsaved.filter((id) => !this.releasingUnsaved.has(id));
 		const previous = this.unsavedContents;
 		if (next.length === previous.length && next.every((id, index) => id === previous[index])) {
 			return;
@@ -194,14 +229,6 @@ export class WorkbenchProjectWorkspaceRuntime {
 		return () => {
 			if (this.releaseUnsaved === release) this.releaseUnsaved = undefined;
 		};
-	}
-
-	/**
-	 * Settles once the Session holds none of the file contents for this window, so a close of them
-	 * that follows is not refused for this window's own unsaved text; at once where nothing reports.
-	 */
-	public releaseUnsavedContents(contentIds: readonly string[]): Promise<void> {
-		return this.releaseUnsaved?.(contentIds) ?? Promise.resolve();
 	}
 
 	/** Whether the file contents may leave: true where no file view holds them. */
