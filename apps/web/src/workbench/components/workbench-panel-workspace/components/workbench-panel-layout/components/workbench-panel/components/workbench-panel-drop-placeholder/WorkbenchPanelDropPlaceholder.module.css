@@ -2,5 +2,30 @@
 	height: 100%;
 	min-height: 0;
 	min-width: 0;
+	box-sizing: border-box;
 	background: var(--ob-sys-color-surface-canvas);
+}
+
+/* Where a release moves the Panel, in the accent's tint, as a content's drop shows its place. */
+.root[data-moves] {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
+	background: color-mix(
+		in oklch,
+		var(--ob-sys-color-border-focus) 14%,
+		var(--ob-sys-color-surface-canvas)
+	);
+}
+
+.hint {
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
 }

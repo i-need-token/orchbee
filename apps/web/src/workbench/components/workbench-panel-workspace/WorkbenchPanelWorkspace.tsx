@@ -57,6 +57,8 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
 	readonly parentActionScope: ActionScope;
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
+	/** The file contents with unsaved edits, whose content tabs show a dot; none when absent. */
+	readonly unsavedContents?: ReadonlySet<string> | undefined;
 	/** Reports a refusal or failure of an Action a person invoked, unless a surface already said it. */
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly resizeChildTerminalDrawer: WorkbenchPanelWorkspaceView['resizeChildTerminalDrawer'];
@@ -98,6 +100,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	requestTerminalFocus,
 	resizeChildTerminalDrawer,
 	shortcutLabelForAction,
+	unsavedContents,
 	terminalAutoFocusAllowed,
 	terminalContextId,
 	terminalFocusRequest,
@@ -130,6 +133,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		requestTerminalFocus,
 		resizeChildTerminalDrawer,
 		shortcutLabelForAction,
+		unsavedContents,
 		terminalContextId,
 		terminalMenuEntries,
 		terminalPathDrops,

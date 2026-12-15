@@ -113,8 +113,38 @@
 }
 
 /* The close button shows on the shown tab, under the pointer and with the keyboard on its tab. */
-.cell:not([data-selected], :hover, :focus-within) .close {
+.cell:not([data-selected], [data-unsaved], :hover, :focus-within) .close {
 	opacity: 0;
+}
+
+/* An unsaved file's dot stands in the close button's place, and gives way to its glyph under the
+   pointer, as in VS Code; without a close button, the dot stands alone there. */
+.restGlyph {
+	display: contents;
+}
+
+.hoverGlyph {
+	display: none;
+}
+
+.close:hover .restGlyph {
+	display: none;
+}
+
+.close:hover .hoverGlyph {
+	display: contents;
+}
+
+.unsaved {
+	position: absolute;
+	display: inline-flex;
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	justify-content: center;
+	inset-inline-end: var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-icon-muted);
+	pointer-events: none;
 }
 
 .overflow {

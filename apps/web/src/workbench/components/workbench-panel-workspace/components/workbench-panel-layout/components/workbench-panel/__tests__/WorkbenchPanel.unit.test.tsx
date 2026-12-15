@@ -103,6 +103,7 @@ function renderPanel(
 		cancelClose: () => undefined,
 		canCloseChildTerminal: true,
 		canCloseContent: false,
+		unsavedContents: new Set(),
 		childTerminalCreation: () => undefined,
 		childTerminalDrawerStart: null,
 		resizeChildTerminalDrawer: () => undefined,
