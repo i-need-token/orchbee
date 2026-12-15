@@ -2150,6 +2150,7 @@ impl PointerState {
                 | HitTarget::FindContent(_)
                 | HitTarget::Presentation(_)
                 | HitTarget::PanelContent(_)
+                | HitTarget::ContentCard(..)
                 | HitTarget::PanelMenu(..)
                 | HitTarget::HeldRestore(_),
             ) => PointerOutcome::Ignored,

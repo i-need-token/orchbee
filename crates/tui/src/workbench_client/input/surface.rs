@@ -128,6 +128,11 @@ pub enum SurfaceAction<'a> {
     Presentation(&'a DrawnPresentationTarget),
     /// Shows the content one painted content tab names.
     PanelContent(&'a crate::tui_hit_map::DrawnContentTarget),
+    /// Activates one painted button of the shown content's card.
+    ContentCard(
+        crate::tui_hit_map::ContentCardAction,
+        &'a crate::tui_hit_map::DrawnContentTarget,
+    ),
     /// Activates one painted action of a held restore's placeholder.
     HeldRestore(&'a crate::tui_hit_map::HeldRestoreTarget),
     /// Closes an independent popup through its painted close control.

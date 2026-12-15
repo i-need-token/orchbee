@@ -36,6 +36,9 @@ impl WorkbenchClientUi {
             let Some(state) = state else {
                 return false;
             };
+            let Some(key) = key else {
+                return scope == Scope::Chrome;
+            };
             if scope == Scope::Diagnostic {
                 return state.focus_pane_ref().as_ref() == Some(key)
                     && state
@@ -62,7 +65,7 @@ impl WorkbenchClientUi {
                     return false;
                 }
                 match scope {
-                    Scope::Diagnostic => false,
+                    Scope::Diagnostic | Scope::Chrome => false,
                     Scope::Program { attachment, epoch } => {
                         *projection.value.attachment() == attachment
                             && *projection.value.epoch() == epoch
@@ -166,14 +169,9 @@ impl WorkbenchClientUi {
             export: Some(export),
             episode: Some(episode),
         } = completion.scope
+            && let Some(key) = &completion.key
         {
-            let _ = self.copy_effect_outcome(
-                &completion.key,
-                generation,
-                export,
-                episode,
-                completion.outcome,
-            );
+            let _ = self.copy_effect_outcome(key, generation, export, episode, completion.outcome);
             return true;
         }
         // Only a delivered Ctrl+C copy clears its selection; any other outcome keeps it and
@@ -184,8 +182,9 @@ impl WorkbenchClientUi {
             episode: None,
         } = completion.scope
             && completion.outcome == Outcome::Delivered
+            && let Some(key) = &completion.key
         {
-            self.clear_copied_selection(&completion.key, generation, export);
+            self.clear_copied_selection(key, generation, export);
         }
         let kind = completion.kind;
         let outcome = completion.outcome;

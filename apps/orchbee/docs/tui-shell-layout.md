@@ -416,7 +416,11 @@ bold, in the focus accent while its Panel is focused, and the others read `text-
 past the line's end give way to an ellipsis after the last that fits, and the shown tab always
 stays. A press on another tab shows that content in this window only. A Panel that shows a file
 attaches no terminal: its card names the file's path, or its title where it names no single file,
-and the file's machine mark where it differs from its Tab's.
+and the file's machine mark where it differs from its Tab's. One blank row below, its buttons follow
+in a line, each dropped once the line has no room: Open in Desktop, disabled until a Desktop window
+can be asked to show a content, and Copy path, enabled while the file names a path. Copy path writes
+through the outer terminal's clipboard on the same effect queue as a selection copy, under no pane,
+so it survives a focus or Tab change and reports only a failed or unconfirmed copy.
 The renderer, PTY dimensions, popups and read-only layout queries share
 this geometry; maximized hidden leaves retain their canonical unmaximized dimensions.
 Inactive terminal content retains normal text contrast; focus is expressed by

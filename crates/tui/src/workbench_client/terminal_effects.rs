@@ -38,6 +38,9 @@ pub(super) enum Kind {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Scope {
     Diagnostic,
+    /// A copy a person asked for from chrome that no pane owns, such as a file card's path. It
+    /// stays current while the Client lives.
+    Chrome,
     Selection {
         generation: NonZeroU64,
         export: Option<NonZeroU64>,
@@ -177,13 +180,14 @@ impl Drop for Job {
     }
 }
 
+/// The pane a job belongs to; `None` for a [`Scope::Chrome`] copy.
 struct Pending {
-    key: PaneRef,
+    key: Option<PaneRef>,
     scope: Scope,
     payload: Payload,
 }
 struct Active {
-    key: PaneRef,
+    key: Option<PaneRef>,
     scope: Scope,
     kind: Kind,
     bytes: usize,
@@ -192,7 +196,7 @@ struct Active {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Completion {
-    pub(super) key: PaneRef,
+    pub(super) key: Option<PaneRef>,
     pub(super) scope: Scope,
     pub(super) kind: Kind,
     pub(super) outcome: Outcome,
@@ -206,7 +210,11 @@ pub(super) struct Queue {
 }
 impl Queue {
     pub(super) fn enqueue_diagnostic(&mut self, key: PaneRef, text: String) -> bool {
-        self.enqueue(key, Scope::Diagnostic, Payload::Clipboard(text))
+        self.enqueue(Some(key), Scope::Diagnostic, Payload::Clipboard(text))
+    }
+    /// Copies `text` for chrome no pane owns.
+    pub(super) fn enqueue_chrome(&mut self, text: String) -> bool {
+        self.enqueue(None, Scope::Chrome, Payload::Clipboard(text))
     }
     pub(super) fn has_pending(&self) -> bool {
         !self.pending.is_empty()
@@ -218,7 +226,7 @@ impl Queue {
         text: String,
     ) -> bool {
         self.enqueue(
-            key,
+            Some(key),
             Scope::Selection {
                 generation,
                 export: None,
@@ -237,7 +245,7 @@ impl Queue {
         text: String,
     ) -> bool {
         self.enqueue(
-            key,
+            Some(key),
             Scope::Selection {
                 generation,
                 export: Some(export),
@@ -248,8 +256,8 @@ impl Queue {
     }
     /// Whether the Ctrl+C copy of `export` from `key` is still queued or awaiting its outcome.
     pub(super) fn holds_clearing_selection(&self, key: &PaneRef, export: NonZeroU64) -> bool {
-        let holds = |candidate: &PaneRef, scope: Scope| {
-            candidate == key
+        let holds = |candidate: Option<&PaneRef>, scope: Scope| {
+            candidate == Some(key)
                 && matches!(
                     scope,
                     Scope::Selection { export: Some(held), episode: None, .. } if held == export
@@ -257,11 +265,11 @@ impl Queue {
         };
         self.pending
             .iter()
-            .any(|pending| holds(&pending.key, pending.scope))
+            .any(|pending| holds(pending.key.as_ref(), pending.scope))
             || self
                 .active
                 .as_ref()
-                .is_some_and(|active| holds(&active.key, active.scope))
+                .is_some_and(|active| holds(active.key.as_ref(), active.scope))
     }
     pub(super) fn enqueue_copy_selection(
         &mut self,
@@ -272,7 +280,7 @@ impl Queue {
         text: String,
     ) -> bool {
         self.enqueue(
-            key,
+            Some(key),
             Scope::Selection {
                 generation,
                 export: Some(export),
@@ -293,9 +301,9 @@ impl Queue {
         {
             return false;
         }
-        self.enqueue(key, Scope::Program { attachment, epoch }, payload)
+        self.enqueue(Some(key), Scope::Program { attachment, epoch }, payload)
     }
-    fn enqueue(&mut self, key: PaneRef, scope: Scope, payload: Payload) -> bool {
+    fn enqueue(&mut self, key: Option<PaneRef>, scope: Scope, payload: Payload) -> bool {
         if matches!(&payload, Payload::Clipboard(text) if text.contains('\0'))
             || self.pending.len() >= CAPACITY
             || payload.bytes() > BYTE_CAPACITY.saturating_sub(self.bytes)
@@ -310,9 +318,9 @@ impl Queue {
         });
         true
     }
-    pub(super) fn reconcile(&mut self, current: impl Fn(&PaneRef, Scope) -> bool) {
+    pub(super) fn reconcile(&mut self, current: impl Fn(Option<&PaneRef>, Scope) -> bool) {
         self.pending.retain(|pending| {
-            if current(&pending.key, pending.scope) {
+            if current(pending.key.as_ref(), pending.scope) {
                 true
             } else {
                 self.bytes -= pending.payload.bytes();
@@ -320,7 +328,7 @@ impl Queue {
             }
         });
         if let Some(active) = &self.active
-            && !current(&active.key, active.scope)
+            && !current(active.key.as_ref(), active.scope)
         {
             active.receipt.cancel();
         }
@@ -364,11 +372,11 @@ impl Queue {
         self.reconcile(|_, _| false);
     }
     pub(super) fn cancel_pane(&mut self, key: &PaneRef) {
-        self.reconcile(|candidate, _| candidate != key);
+        self.reconcile(|candidate, _| candidate != Some(key));
     }
     pub(super) fn cancel_selection(&mut self, key: &PaneRef) {
         self.reconcile(|candidate, scope| {
-            candidate != key || !matches!(scope, Scope::Selection { .. })
+            candidate != Some(key) || !matches!(scope, Scope::Selection { .. })
         });
     }
 }

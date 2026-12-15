@@ -270,6 +270,9 @@ impl WorkbenchClientUi {
             }
             SurfaceAction::Presentation(target) => Some(self.activate_drawn_presentation(target)),
             SurfaceAction::PanelContent(target) => Some(self.activate_drawn_content(target)),
+            SurfaceAction::ContentCard(action, target) => {
+                Some(self.activate_content_card(action, target))
+            }
             SurfaceAction::HeldRestore(target) => Some(self.activate_held_restore(target)),
             SurfaceAction::PopupClose(target) => accepted(self.activate_drawn_popup_close(target)),
         }

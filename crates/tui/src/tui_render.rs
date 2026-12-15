@@ -1999,10 +1999,11 @@ fn render_native_workbench(
         let shown_file = shown
             .and_then(|panel| native.shown_content(panel))
             .and_then(crate::workbench_projection::ShownContent::file);
-        if let (Some(file), Some(tab)) = (shown_file, active_tab) {
+        if let (Some(file), Some(tab), Some(panel)) = (shown_file, active_tab, shown) {
             // A file holds no terminal surface: its card is all the Panel paints.
             let mark = file_mark(file, &tab, native, client_view);
-            file_card::render(frame, content_area, file, mark.as_ref(), theme);
+            let card = file_card_of(file, mark.as_ref(), tab.tab_id(), panel, locale);
+            file_card::render(frame, content_area, card, theme, hits);
         } else if terminal_runtime::covers(shown, native) {
             // As in a split leaf, a terminal its machine stopped for good draws nothing of
             // itself: only its stop's rows show, painted below.
@@ -2748,6 +2749,28 @@ fn history_stand_in_surface(
     stand_in.map(|window| crate::workbench_client::ViewportSurface::Window { window })
 }
 
+/// The card of `file`, the content `panel` of Tab `tab` shows.
+fn file_card_of<'a>(
+    file: &'a crate::workbench_projection::ClientFile,
+    mark: Option<&'a machine_marks::Mark>,
+    tab: &orchbee_workbench_protocol::WorkbenchTabId,
+    panel: &crate::workbench_projection::ClientPanel,
+    locale: Locale,
+) -> file_card::Card<'a> {
+    let content = file.content_id().as_str().to_owned();
+    file_card::Card {
+        file,
+        mark,
+        target: crate::tui_hit_map::DrawnContentTarget {
+            tab: tab.clone(),
+            panel: panel.panel_id().clone(),
+            content: content.clone(),
+            shown: content,
+        },
+        locale,
+    }
+}
+
 /// Paints one projected leaf: its own pane's latest frame when the pane's
 /// viewer has delivered one, otherwise the pane-local status. Background
 /// panes keep their real terminal content — focus only changes which pane
@@ -2786,7 +2809,10 @@ fn render_leaf(
         .and_then(crate::workbench_projection::ShownContent::file)
     {
         let mark = file_mark(file, &tab, native, client_view);
-        file_card::render(frame, content, file, mark.as_ref(), theme);
+        if let Some(panel) = panel {
+            let card = file_card_of(file, mark.as_ref(), tab.tab_id(), panel, locale);
+            file_card::render(frame, content, card, theme, hits);
+        }
         return;
     }
     let terminal = panel.map(|panel| panel.panel_id()).and_then(|panel_id| {

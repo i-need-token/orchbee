@@ -2202,6 +2202,13 @@ impl InputDispatcher {
                                         after_layout(view, port)?;
                                     }
                                 }
+                                InteractionTarget::ContentCard(action, target) => {
+                                    let disposition = port
+                                        .surface_action(SurfaceAction::ContentCard(action, &target))
+                                        .unwrap_or(ClientActionDisposition::KeepNavigator);
+                                    view.commit_pointer(disposition);
+                                    self.reconcile(view, port, now);
+                                }
                                 InteractionTarget::PanelContent(target) => {
                                     let disposition = port
                                         .surface_action(SurfaceAction::PanelContent(&target))

@@ -76,7 +76,7 @@ fn keyboard_copy_completion_retains_exact_episode_export_and_pane_identity() {
         assert_eq!(
             queue.take_completion(),
             Some(Completion {
-                key: pane(2),
+                key: Some(pane(2)),
                 scope: Scope::Selection {
                     generation,
                     export: Some(export),
