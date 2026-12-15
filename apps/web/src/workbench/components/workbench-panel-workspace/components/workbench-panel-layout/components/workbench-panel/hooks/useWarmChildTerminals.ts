@@ -1,7 +1,10 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
-import type { PanelLeaf, TerminalPresentation } from '../../../../../model/panel-workspace-state';
+import type {
+	PanelTerminalContent,
+	TerminalPresentation,
+} from '../../../../../model/panel-workspace-state';
 
 /** How many child terminals of a Panel stay attached, the one its drawer shows among them. */
 const WARM_CHILD_TERMINAL_LIMIT = 3;
@@ -12,25 +15,27 @@ const WARM_CHILD_TERMINAL_LIMIT = 3;
  * picture and takes keys at once; another child attaches as the drawer opens on it. A closed child
  * leaves at once.
  */
-export function useWarmChildTerminals(panel: PanelLeaf): readonly TerminalPresentation[] {
+export function useWarmChildTerminals(
+	content: PanelTerminalContent | null,
+): readonly TerminalPresentation[] {
 	const [recent, setRecent] = React.useState<readonly TerminalPresentationId[]>(() =>
-		remember([], panel),
+		remember([], content),
 	);
-	const next = remember(recent, panel);
+	const next = remember(recent, content);
 	if (next !== recent) setRecent(next);
-	return panel.childPresentations.filter((child) => next.includes(child.presentationId));
+	return (content?.childPresentations ?? []).filter((child) => next.includes(child.presentationId));
 }
 
 /** The most recent first: the shown child, then those shown before it that the Panel still holds. */
 function remember(
 	recent: readonly TerminalPresentationId[],
-	panel: PanelLeaf,
+	content: PanelTerminalContent | null,
 ): readonly TerminalPresentationId[] {
-	const shown = panel.activeChildPresentationId;
+	const shown = content?.activeChildPresentationId ?? null;
 	const held = recent.filter(
 		(presentationId) =>
 			presentationId !== shown &&
-			panel.childPresentations.some((child) => child.presentationId === presentationId),
+			(content?.childPresentations ?? []).some((child) => child.presentationId === presentationId),
 	);
 	const next = (shown === null ? held : [shown, ...held]).slice(0, WARM_CHILD_TERMINAL_LIMIT);
 	return next.length === recent.length &&

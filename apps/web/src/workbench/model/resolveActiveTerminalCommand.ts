@@ -17,6 +17,7 @@ import {
 import {
 	collectPanelLeaves,
 	findPanel,
+	panelShownTerminal,
 	type PanelSplitDirection,
 	type PanelWorkspaceState,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
@@ -242,11 +243,15 @@ export function resolveActiveTerminalCommand({
 		// order, wrapping at both ends.
 		case 'child-terminal-next':
 		case 'child-terminal-previous': {
-			const terminals = [null, ...panel.childPresentations.map((child) => child.presentationId)];
-			if (terminals.length < 2) {
+			const content = panelShownTerminal(panel);
+			const terminals = [
+				null,
+				...(content?.childPresentations ?? []).map((child) => child.presentationId),
+			];
+			if (content === null || terminals.length < 2) {
 				return { kind: 'unavailable', reason: 'requires-child-terminals' };
 			}
-			const shown = Math.max(0, terminals.indexOf(panel.activeChildPresentationId));
+			const shown = Math.max(0, terminals.indexOf(content.activeChildPresentationId));
 			const step = command === 'child-terminal-next' ? 1 : terminals.length - 1;
 			const childPresentationId = terminals[(shown + step) % terminals.length] ?? null;
 			return childPresentationId === null
@@ -263,28 +268,34 @@ export function resolveActiveTerminalCommand({
 						panelId,
 					};
 		}
-		// Close acts on the terminal it is invoked on. A child terminal the drawer shows closes alone,
-		// as its bottom bar item's close does; the main terminal closes its whole Panel, and the
-		// Server closes a last Panel's Tab with it.
-		case 'close':
-			return panel.activeChildPresentationId === null
+		// Close acts on what it is invoked on. A child terminal the drawer shows closes alone, as its
+		// bottom bar item's close does; a Panel's only content closes its whole Panel, and the Server
+		// closes a last Panel's Tab with it.
+		case 'close': {
+			const activeChildPresentationId =
+				panelShownTerminal(panel)?.activeChildPresentationId ?? null;
+			if (activeChildPresentationId !== null) {
+				return {
+					actionId: WORKBENCH_ACTION_IDS.closeChildTerminalTarget,
+					input: {
+						panelId,
+						presentationId: activeChildPresentationId,
+						tabId: activeTabId,
+						terminalContextId,
+					},
+					kind: 'ready',
+					panelId,
+				};
+			}
+			return panel.contents.length === 1
 				? {
 						actionId: PANEL_ACTION_IDS.close,
 						input: { panelId, tabId: activeTabId },
 						kind: 'ready',
 						panelId,
 					}
-				: {
-						actionId: WORKBENCH_ACTION_IDS.closeChildTerminalTarget,
-						input: {
-							panelId,
-							presentationId: panel.activeChildPresentationId,
-							tabId: activeTabId,
-							terminalContextId,
-						},
-						kind: 'ready',
-						panelId,
-					};
+				: { kind: 'unavailable', reason: 'panel-unavailable' };
+		}
 		case 'split-above':
 		case 'split-below':
 		case 'split-left':
@@ -315,7 +326,7 @@ export function resolveActiveTerminalCommand({
 			// with one Panel or a maximized one too; Left and Right still move a divider.
 			if (
 				(command === 'resize-down' || command === 'resize-up') &&
-				panel.activeChildPresentationId !== null
+				(panelShownTerminal(panel)?.activeChildPresentationId ?? null) !== null
 			) {
 				return {
 					actionId: CHILD_TERMINAL_DRAWER_ACTION_IDS.moveEdge,

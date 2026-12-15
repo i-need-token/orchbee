@@ -18,11 +18,13 @@ export function resolveFocusedPanel(
 		.tabs.find((tab) => tab.tabId === activeTabId);
 	if (activeTab === undefined) return null;
 	const focusedPanel = findPanel(activeTab.root, activeTab.focusedPanelId);
-	return focusedPanel === null
+	// A Panel showing a file stands nowhere a terminal could say.
+	const shown = focusedPanel === null ? null : getDisplayedTerminal(focusedPanel);
+	return focusedPanel === null || shown === null
 		? null
 		: {
 				panelId: focusedPanel.id,
-				presentationId: getDisplayedTerminal(focusedPanel).presentationId,
+				presentationId: shown.presentationId,
 				workspaceId: location.workspaceId,
 			};
 }

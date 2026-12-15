@@ -42,6 +42,8 @@ export interface WorkbenchFocusRecovery {
 
 interface WorkbenchPresentationLocation {
 	readonly activeChildPresentationId: TerminalPresentationId | null;
+	/** The terminal content that holds it, by its main terminal. */
+	readonly contentId: TerminalPresentationId;
 	readonly panelId: string;
 	readonly tabId: string;
 	readonly terminalContextId: string;
@@ -141,7 +143,12 @@ export function createFocusRecoveredWorkbenchClientView(
 								panel.panelId === location.panelId
 									? {
 											...panel,
-											activeChildPresentationId: location.activeChildPresentationId,
+											// A default view shows no child terminal anywhere.
+											activeChildPresentationIds:
+												location.activeChildPresentationId === null
+													? []
+													: [location.activeChildPresentationId],
+											shownContentId: location.contentId,
 										}
 									: panel,
 							),
@@ -174,16 +181,29 @@ function findPresentationLocation(
 function findPresentationInPanelTree(
 	node: WorkbenchPublishedTab['root'],
 	presentationId: TerminalPresentationId,
-): Pick<WorkbenchPresentationLocation, 'activeChildPresentationId' | 'panelId'> | null {
+): Pick<
+	WorkbenchPresentationLocation,
+	'activeChildPresentationId' | 'contentId' | 'panelId'
+> | null {
 	if (node.kind === 'panel') {
-		if (node.primaryPresentation.presentationId === presentationId) {
-			return { activeChildPresentationId: null, panelId: node.id };
+		for (const content of node.contents) {
+			if (content.kind !== 'terminal') continue;
+			if (content.primaryPresentation.presentationId === presentationId) {
+				return { activeChildPresentationId: null, contentId: presentationId, panelId: node.id };
+			}
+			if (
+				content.childPresentations.some(
+					(presentation) => presentation.presentationId === presentationId,
+				)
+			) {
+				return {
+					activeChildPresentationId: presentationId,
+					contentId: content.primaryPresentation.presentationId,
+					panelId: node.id,
+				};
+			}
 		}
-		return node.childPresentations.some(
-			(presentation) => presentation.presentationId === presentationId,
-		)
-			? { activeChildPresentationId: presentationId, panelId: node.id }
-			: null;
+		return null;
 	}
 	for (const child of node.children) {
 		const location = findPresentationInPanelTree(child.node, presentationId);

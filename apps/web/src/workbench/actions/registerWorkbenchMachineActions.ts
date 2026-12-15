@@ -12,6 +12,8 @@ import { workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
 import {
 	findPanel,
 	getTerminalDisplayTitle,
+	panelMainTerminal,
+	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -77,8 +79,10 @@ export function registerWorkbenchMachineActions({
 		if (panel === null) return '';
 		const terminal =
 			input.presentationId === undefined
-				? panel.primaryPresentation
-				: panel.childPresentations.find((child) => child.presentationId === input.presentationId);
+				? panelMainTerminal(panel)?.primaryPresentation
+				: panelTerminalPresentations(panel).find(
+						(child) => child.presentationId === input.presentationId,
+					);
 		return terminal === undefined ? '' : getTerminalDisplayTitle(terminal).trim();
 	};
 	const restartConfirmation = (input: WorkbenchTerminalMachineInput): ActionConfirmation => {

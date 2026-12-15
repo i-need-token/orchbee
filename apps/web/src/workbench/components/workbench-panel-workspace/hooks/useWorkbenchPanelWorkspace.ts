@@ -39,6 +39,11 @@ import {
 	collectPanelLeaves,
 	findPanel,
 	getTerminalDisplayTitle,
+	panelContentTitle,
+	panelMainTerminal,
+	panelShownContent,
+	panelTerminalContents,
+	panelTerminalPresentations,
 	type PanelLayoutNode,
 	type PanelSplitDirection,
 	type PanelWorkspaceEvent,
@@ -546,7 +551,7 @@ export function useWorkbenchPanelWorkspace({
 					impact: { ended, running },
 					panelId: panel.id,
 					tabTitle,
-					target: getTerminalDisplayTitle(panel.primaryPresentation),
+					target: panelContentTitle(panelShownContent(panel)),
 				};
 				return new Promise<boolean>((resolve) => {
 					pendingConfirmationRef.current?.(false);
@@ -848,13 +853,14 @@ export function useWorkbenchPanelWorkspace({
 		// A Panel runs where its main terminal runs.
 		panelMachineMenu: (panelId) => {
 			const panel = activeTab === null ? null : findPanel(activeTab.root, panelId);
-			return panel === null || activeTab === null
+			const main = panel === null ? null : panelMainTerminal(panel);
+			return main === null || activeTab === null
 				? undefined
 				: machineMenu?.({
 						kind: 'terminal',
 						main: true,
 						panelId,
-						presentationId: panel.primaryPresentation.presentationId,
+						presentationId: main.primaryPresentation.presentationId,
 						tabId: activeTab.tabId,
 						terminalContextId,
 					});
@@ -970,10 +976,12 @@ export function useWorkbenchPanelWorkspace({
 			if (activeTab === null) return [];
 			const panel = findPanel(activeTab.root, panelId);
 			if (panel === null) return [];
-			const primary = panel.primaryPresentation.presentationId === presentationId;
-			const terminal = primary
-				? panel.primaryPresentation
-				: panel.childPresentations.find((child) => child.presentationId === presentationId);
+			const primary = panelTerminalContents(panel).some(
+				(content) => content.primaryPresentation.presentationId === presentationId,
+			);
+			const terminal = panelTerminalPresentations(panel).find(
+				(candidate) => candidate.presentationId === presentationId,
+			);
 			if (terminal === undefined) return [];
 			return terminalMenuEntries({
 				panelId,

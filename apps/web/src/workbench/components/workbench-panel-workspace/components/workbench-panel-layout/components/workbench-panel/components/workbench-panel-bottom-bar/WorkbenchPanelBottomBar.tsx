@@ -20,7 +20,7 @@ import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import {
 	getTerminalDisplayTitle,
-	type PanelLeaf,
+	type PanelTerminalContent,
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { isTextCutShort } from '../../../../../../../../utils/isTextCutShort';
@@ -29,7 +29,8 @@ import { layoutPanelBottomBar, type PanelBottomBarAddControl } from './utils/lay
 import styles from './WorkbenchPanelBottomBar.module.css';
 
 interface WorkbenchPanelBottomBarProps {
-	readonly panel: PanelLeaf;
+	readonly content: PanelTerminalContent;
+	readonly panelId: string;
 	readonly view: WorkbenchPanelWorkspaceView;
 }
 
@@ -63,7 +64,8 @@ function markedTitle(terminal: BottomBarTerminal): string {
  * child terminal with the default launch profile and ⌄ after it offers the New Tab menu's choices.
  */
 export function WorkbenchPanelBottomBar({
-	panel,
+	content,
+	panelId,
 	view,
 }: WorkbenchPanelBottomBarProps): React.ReactNode {
 	const rootReference = React.useRef<HTMLDivElement>(null);
@@ -72,22 +74,22 @@ export function WorkbenchPanelBottomBar({
 	// The bar's content width: what its items, +N and + share.
 	const barWidth = usePanelBottomBarWidth(rootReference);
 	const marks = view.machineMarks?.terminals;
-	const terminals: readonly BottomBarTerminal[] = panel.childPresentations.map((child) => ({
+	const terminals: readonly BottomBarTerminal[] = content.childPresentations.map((child) => ({
 		machine: marks?.[child.presentationId],
 		presentationId: child.presentationId,
 		title: getTerminalDisplayTitle(child),
 	}));
-	const shownId = panel.activeChildPresentationId;
+	const shownId = content.activeChildPresentationId;
 	const shownIndex = terminals.findIndex((terminal) => terminal.presentationId === shownId);
 	const shownPosition = shownIndex === -1 ? null : shownIndex;
-	const creation = view.childTerminalCreation(panel.id);
+	const creation = view.childTerminalCreation(panelId);
 	let addControl: PanelBottomBarAddControl = 'none';
 	if (creation !== undefined) addControl = creation.catalog === undefined ? 'button' : 'split';
 	const layout = layoutPanelBottomBar(barWidth, terminals.length, shownPosition, addControl);
 	const { closable, named, shownClosable } = layout;
 	const show = (terminal: BottomBarTerminal) => {
-		if (terminal.presentationId === shownId) view.showPrimaryTerminal(panel.id, 'button');
-		else view.activateChildTerminal(panel.id, terminal.presentationId, 'button');
+		if (terminal.presentationId === shownId) view.showPrimaryTerminal(panelId, 'button');
+		else view.activateChildTerminal(panelId, terminal.presentationId, 'button');
 	};
 	// The keyboard goes to the terminal the Panel shows after a click: the child the drawer opened
 	// on, or the main terminal once it collapsed.
@@ -113,7 +115,7 @@ export function WorkbenchPanelBottomBar({
 
 	const item = (terminal: BottomBarTerminal) => {
 		const selected = terminal.presentationId === shownId;
-		const menuEntries = view.terminalMenuEntries(panel.id, terminal.presentationId);
+		const menuEntries = view.terminalMenuEntries(panelId, terminal.presentationId);
 		const button = (
 			<button
 				aria-label={describe(terminal)}
@@ -125,7 +127,7 @@ export function WorkbenchPanelBottomBar({
 				onClick={() => showAndFocus(terminal)}
 			/>
 		);
-		const content = (
+		const itemContent = (
 			<>
 				<span className={styles['glyph']}>{glyph(terminal)}</span>
 				{named ? (
@@ -140,11 +142,11 @@ export function WorkbenchPanelBottomBar({
 		);
 		const trigger =
 			menuEntries.length === 0 ? (
-				<TooltipTrigger render={button}>{content}</TooltipTrigger>
+				<TooltipTrigger render={button}>{itemContent}</TooltipTrigger>
 			) : (
 				<ContextMenu>
 					<ContextMenuTrigger render={<TooltipTrigger render={button} />}>
-						{content}
+						{itemContent}
 					</ContextMenuTrigger>
 					<WorkbenchActionContextMenuContent entries={menuEntries} />
 				</ContextMenu>
@@ -191,7 +193,7 @@ export function WorkbenchPanelBottomBar({
 								variant='ghost'
 								onClick={(event) => {
 									event.stopPropagation();
-									view.closeChildTerminal(panel.id, terminal.presentationId);
+									view.closeChildTerminal(panelId, terminal.presentationId);
 								}}
 							/>
 						}

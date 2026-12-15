@@ -10,6 +10,7 @@ import {
 	findPanel,
 	getTerminalAutomaticTitle,
 	getTerminalDisplayTitle,
+	panelMainTerminal,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -107,7 +108,10 @@ export function registerWorkbenchPanelNameAction({
 		if (panel === null) {
 			return input === undefined ? { unavailable: true } : missing;
 		}
-		const primary = panel.primaryPresentation;
+		const primary = panelMainTerminal(panel)?.primaryPresentation;
+		if (primary === undefined) {
+			return input === undefined ? { unavailable: true } : missing;
+		}
 		// The name belongs to the primary terminal the editor opened on; another one is not it.
 		if (input?.kind === 'commit' && input.presentationId !== primary.presentationId) return missing;
 		return {

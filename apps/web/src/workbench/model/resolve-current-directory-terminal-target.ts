@@ -61,6 +61,9 @@ export function resolveCurrentDirectoryTerminalTarget({
 		return { kind: 'unavailable', reason: 'panel-unavailable' };
 	}
 	const terminal = getDisplayedTerminal(panel);
+	if (terminal === null) {
+		return { kind: 'unavailable', reason: 'terminal-current-directory-unavailable' };
+	}
 	const cwd = terminal.currentCwd;
 	if (cwd === null || cwd.length === 0) {
 		return { kind: 'unavailable', reason: 'terminal-current-directory-unavailable' };

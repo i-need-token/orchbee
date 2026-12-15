@@ -1,6 +1,9 @@
 import * as React from 'react';
 
-import { collectPanelLeaves } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import {
+	collectPanelLeaves,
+	getDisplayedTerminal,
+} from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchTerminalContext } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentSnapshot } from '../types/workbench-agent-observation';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
@@ -46,9 +49,8 @@ export function useWorkbenchAgentPaintWitness(
 		if (active !== undefined) {
 			for (const panel of collectPanelLeaves(active.root)) {
 				if (active.maximizedPanelId === null || active.maximizedPanelId === panel.id) {
-					visiblePresentations.add(
-						panel.activeChildPresentationId ?? panel.primaryPresentation.presentationId,
-					);
+					const shown = getDisplayedTerminal(panel);
+					if (shown !== null) visiblePresentations.add(shown.presentationId);
 				}
 			}
 		}

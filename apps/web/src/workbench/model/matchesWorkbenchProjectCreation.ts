@@ -1,5 +1,8 @@
 import { findWorkbenchWorkspace } from '../../project-workspace';
-import { collectPanelLeaves } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import {
+	collectPanelLeaves,
+	panelTerminalPresentations,
+} from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
@@ -28,7 +31,7 @@ export function matchesWorkbenchProjectCreation(
 			.getSnapshot()
 			.tabs.some((tab) =>
 				collectPanelLeaves(tab.root).some((panel) =>
-					[panel.primaryPresentation, ...panel.childPresentations].some(
+					panelTerminalPresentations(panel).some(
 						(presentation) => presentation.presentationId === receipt.presentationId,
 					),
 				),

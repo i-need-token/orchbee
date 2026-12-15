@@ -18,6 +18,7 @@ import {
 	collectPanelLeaves,
 	findPanel,
 	getDisplayedTerminal,
+	panelShownTerminal,
 	projectPanelDrag,
 	transitionPanelWorkspace,
 	validatePanelWorkspaceState,
@@ -376,13 +377,14 @@ describe('panel workspace state', () => {
 					const cwdResult = transitionPanelWorkspace(state, {
 						currentCwd,
 						naturalTitle: null,
-						presentationId: panel.primaryPresentation.presentationId,
+						presentationId: requireDefined(getDisplayedTerminal(panel)).presentationId,
 						tabId: tab.tabId,
 						type: 'terminal-metadata-changed',
 					});
 					expect(
-						requireDefined(findPanel(requireTab(cwdResult.state).root, panel.id))
-							.primaryPresentation.currentCwd,
+						getDisplayedTerminal(
+							requireDefined(findPanel(requireTab(cwdResult.state).root, panel.id)),
+						)?.currentCwd,
 					).toBe(currentCwd);
 					expect(hasPanelMembership(requireTab(cwdResult.state).root, originalPanelIds)).toBe(true);
 					exploredActionCount += 1;
@@ -424,7 +426,7 @@ describe('panel workspace state', () => {
 		}).state;
 		const activatedPanel = requireDefined(findPanel(requireTab(activated).root, fixturePanelId(1)));
 
-		expect(getDisplayedTerminal(activatedPanel).presentationId).toBe(fixturePresentationId(4));
+		expect(getDisplayedTerminal(activatedPanel)?.presentationId).toBe(fixturePresentationId(4));
 		expect(requireTab(activated).focusedPanelId).toBe(fixturePanelId(1));
 
 		const primary = transitionPanelWorkspace(activated, {
@@ -434,8 +436,10 @@ describe('panel workspace state', () => {
 		}).state;
 		const primaryPanel = requireDefined(findPanel(requireTab(primary).root, fixturePanelId(1)));
 
-		expect(primaryPanel.activeChildPresentationId).toBeNull();
-		expect(getDisplayedTerminal(primaryPanel)).toBe(primaryPanel.primaryPresentation);
+		expect(panelShownTerminal(primaryPanel)?.activeChildPresentationId).toBeNull();
+		expect(getDisplayedTerminal(primaryPanel)).toBe(
+			panelShownTerminal(primaryPanel)?.primaryPresentation,
+		);
 	});
 
 	it('reports malformed panel focus histories', () => {

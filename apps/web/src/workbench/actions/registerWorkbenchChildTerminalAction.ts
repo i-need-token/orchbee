@@ -9,7 +9,8 @@ import { workbenchMessages } from '@orchbee/i18n';
 
 import {
 	findPanel,
-	getDisplayedTerminal,
+	getContentDisplayedTerminal,
+	panelShownTerminal,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -71,10 +72,13 @@ export function registerWorkbenchChildTerminalAction({
 		}
 		const panel = findPanel(tab.root, input?.panelId ?? targetPanelId ?? tab.focusedPanelId);
 		if (panel === null) return { kind: 'unavailable' };
-		const shown = getDisplayedTerminal(panel);
+		const content = panelShownTerminal(panel);
+		// A child terminal joins the terminal the Panel shows, so a Panel showing a file has none.
+		if (content === null) return { kind: 'unavailable' };
+		const shown = getContentDisplayedTerminal(content);
 		// A directory on another machine names nothing on the main terminal's.
 		const elsewhere =
-			shown.presentationId !== panel.primaryPresentation.presentationId &&
+			shown.presentationId !== content.primaryPresentation.presentationId &&
 			otherMachines?.getSnapshot().marks?.terminals[shown.presentationId] !== undefined;
 		return {
 			cwd: elsewhere ? undefined : (shown.currentCwd ?? undefined),

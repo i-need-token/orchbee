@@ -1,6 +1,7 @@
 import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
+	panelTerminalContents,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchTerminalContext } from '../model/WorkbenchProjectWorkspaceRuntime';
 
@@ -16,12 +17,12 @@ export function focusedPresentationId(
 		active === undefined
 			? undefined
 			: collectPanelLeaves(active.root).find((leaf) => leaf.id === active.focusedPanelId);
-	return panel === undefined ? null : getDisplayedTerminal(panel).presentationId;
+	return panel === undefined ? null : (getDisplayedTerminal(panel)?.presentationId ?? null);
 }
 
 /**
- * The primary terminal of the first Tab's leading Panel, the terminal whose directory its Workspace
- * follows while it runs on the Workspace's machine; null without a Tab.
+ * The first main terminal of the first Tab, its leading Panel's unless that holds none, the terminal
+ * whose directory its Workspace follows while it runs on the Workspace's machine; null without one.
  */
 export function firstPresentationId(
 	panelTabs: PanelTabs,
@@ -30,5 +31,6 @@ export function firstPresentationId(
 	const first = panelTabs.find((tab) => tab.tabId === firstTabId);
 	return first === undefined
 		? null
-		: (collectPanelLeaves(first.root)[0]?.primaryPresentation.presentationId ?? null);
+		: (collectPanelLeaves(first.root).flatMap(panelTerminalContents)[0]?.primaryPresentation
+				.presentationId ?? null);
 }

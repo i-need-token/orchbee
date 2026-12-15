@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { PanelLayoutNode, PanelLeaf, TabPanelWorkspace } from '../panel-workspace-state';
+import { terminalPanelLeaf } from './terminalPanelLeaf';
 import { projectTerminalTabPresentationRevision } from '../projectTerminalTabPresentationRevision';
 
 function panel(id: string, childIds: readonly string[] = []): PanelLeaf {
@@ -12,11 +13,9 @@ function panel(id: string, childIds: readonly string[] = []): PanelLeaf {
 		presentationId: terminalPresentationId(childId),
 		title: childId,
 	}));
-	return {
+	return terminalPanelLeaf(id, {
 		activeChildPresentationId: children[0]?.presentationId ?? null,
 		childPresentations: children,
-		id,
-		kind: 'panel',
 		primaryPresentation: {
 			currentCwd: null,
 			lifecycle: { kind: 'running' },
@@ -24,7 +23,7 @@ function panel(id: string, childIds: readonly string[] = []): PanelLeaf {
 			presentationId: terminalPresentationId(`${id}-primary`),
 			title: id,
 		},
-	};
+	});
 }
 
 function split(left: PanelLeaf, right: PanelLeaf, weights: readonly [number, number] = [50, 50]) {
@@ -85,16 +84,17 @@ describe('projectTerminalTabPresentationRevision', () => {
 		const panelA = panel('panel-a');
 		const panelB = panel('panel-b');
 		const baseline = tab(split(panelA, panelB));
-		const changedPanelA: PanelLeaf = {
-			...panelA,
+		const changedPanelA = terminalPanelLeaf('panel-a', {
+			activeChildPresentationId: null,
+			childPresentations: [],
 			primaryPresentation: {
-				...panelA.primaryPresentation,
 				currentCwd: '/changed',
 				lifecycle: { kind: 'running' },
 				naturalTitle: 'changed',
+				presentationId: terminalPresentationId('panel-a-primary'),
 				title: 'changed',
 			},
-		};
+		});
 		const changed: TabPanelWorkspace = {
 			...baseline,
 			focusedPanelId: 'panel-b',

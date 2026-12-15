@@ -22,6 +22,7 @@ import {
 } from '../components/workbench-panel-workspace/model/PanelWorkspaceStore';
 import {
 	collectPanelLeaves,
+	panelTerminalPresentations,
 	findTerminal,
 	validatePanelWorkspaceState,
 	type PanelLayoutNode,
@@ -375,7 +376,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 		for (const context of this.contexts.values()) {
 			for (const tab of context.panelWorkspaceStore.getSnapshot().tabs) {
 				for (const panel of collectPanelLeaves(tab.root)) {
-					for (const terminal of [panel.primaryPresentation, ...panel.childPresentations]) {
+					for (const terminal of panelTerminalPresentations(panel)) {
 						if (terminal.lifecycle.kind === 'running') running += 1;
 					}
 				}
@@ -394,7 +395,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 			(this.getActiveTerminalContext()?.panelWorkspaceStore.getSnapshot().tabs ?? [])
 				.filter((tab) => requestedTabIds.has(tab.tabId))
 				.flatMap((tab) => collectPanelLeaves(tab.root))
-				.flatMap((panel) => [panel.primaryPresentation, ...panel.childPresentations]),
+				.flatMap((panel) => panelTerminalPresentations(panel)),
 			stopped,
 		);
 	}
@@ -542,7 +543,7 @@ function collectRuntimeTerminals(
 	for (const context of contexts.values()) {
 		for (const tab of context.panelWorkspaceStore.getSnapshot().tabs) {
 			for (const panel of collectPanelLeaves(tab.root)) {
-				for (const terminal of [panel.primaryPresentation, ...panel.childPresentations]) {
+				for (const terminal of panelTerminalPresentations(panel)) {
 					terminals.set(terminal.presentationId, terminal);
 				}
 			}
@@ -659,13 +660,25 @@ function hydratePanelNode(
 	observedTerminals: ReadonlyMap<string, TerminalPresentation>,
 ): PanelLayoutNode {
 	if (node.kind === 'panel') {
+		const panelView = requireDefined(panelViews.get(node.id));
+		const activeChildren = new Set<string>(panelView.activeChildPresentationIds);
 		return {
 			...node,
-			activeChildPresentationId: requireDefined(panelViews.get(node.id)).activeChildPresentationId,
-			childPresentations: node.childPresentations.map((terminal) =>
-				observedTerminal(terminal, observedTerminals),
+			contents: node.contents.map((content) =>
+				content.kind === 'file'
+					? content
+					: {
+							...content,
+							activeChildPresentationId:
+								content.childPresentations.find((child) => activeChildren.has(child.presentationId))
+									?.presentationId ?? null,
+							childPresentations: content.childPresentations.map((terminal) =>
+								observedTerminal(terminal, observedTerminals),
+							),
+							primaryPresentation: observedTerminal(content.primaryPresentation, observedTerminals),
+						},
 			),
-			primaryPresentation: observedTerminal(node.primaryPresentation, observedTerminals),
+			shownContentId: panelView.shownContentId,
 		};
 	}
 	return {

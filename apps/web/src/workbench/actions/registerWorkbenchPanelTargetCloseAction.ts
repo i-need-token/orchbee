@@ -13,6 +13,8 @@ import type { TerminalPresentation } from '../components/workbench-panel-workspa
 import {
 	findPanel,
 	getTerminalDisplayTitle,
+	panelTerminalContents,
+	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import { terminalCloseImpact, terminalCloseWarningValues } from '../model/terminal-close-impact';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -79,12 +81,10 @@ export function registerWorkbenchPanelTargetCloseAction({
 	const closedTerminals = (input: CloseTargetInput): readonly TerminalPresentation[] => {
 		const panel = resolvePanel(input);
 		if (panel === null) return [];
-		if (input.presentationId === undefined) {
-			return [panel.primaryPresentation, ...panel.childPresentations];
-		}
-		return panel.childPresentations.filter(
-			(child) => child.presentationId === input.presentationId,
-		);
+		if (input.presentationId === undefined) return panelTerminalPresentations(panel);
+		return panelTerminalContents(panel)
+			.flatMap((content) => content.childPresentations)
+			.filter((child) => child.presentationId === input.presentationId);
 	};
 	const availability = <Input extends CloseTargetInput>(_context: unknown, input: Input) => {
 		if (input.presentationId !== undefined && !authority.childTerminalActions)

@@ -4,6 +4,7 @@ import type { WorkbenchWorkspace } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	getTerminalDisplayTitle,
+	panelTerminalContents,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type {
 	WorkbenchAgentObservation,
@@ -263,21 +264,23 @@ function collectWorkspaceDestinations(
 				workspaceId: workspace.id,
 				workspaceName: workspace.name,
 			};
-			destinations.push({
-				...location,
-				presentationId: panel.primaryPresentation.presentationId,
-				terminalNames: panel.primaryPresentation,
-				terminalPosition: { kind: 'primary' },
-				terminalTitle: getTerminalDisplayTitle(panel.primaryPresentation),
-			});
-			for (const [childIndex, child] of panel.childPresentations.entries()) {
+			for (const content of panelTerminalContents(panel)) {
 				destinations.push({
 					...location,
-					presentationId: child.presentationId,
-					terminalNames: child,
-					terminalPosition: { kind: 'child', position: childIndex + 1 },
-					terminalTitle: getTerminalDisplayTitle(child),
+					presentationId: content.primaryPresentation.presentationId,
+					terminalNames: content.primaryPresentation,
+					terminalPosition: { kind: 'primary' },
+					terminalTitle: getTerminalDisplayTitle(content.primaryPresentation),
 				});
+				for (const [childIndex, child] of content.childPresentations.entries()) {
+					destinations.push({
+						...location,
+						presentationId: child.presentationId,
+						terminalNames: child,
+						terminalPosition: { kind: 'child', position: childIndex + 1 },
+						terminalTitle: getTerminalDisplayTitle(child),
+					});
+				}
 			}
 		}
 	}

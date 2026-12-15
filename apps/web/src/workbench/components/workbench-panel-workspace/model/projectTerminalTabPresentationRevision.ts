@@ -31,7 +31,7 @@ export function projectTerminalTabPresentationRevision(
 
 function projectLayoutRevisionNode(node: PanelLayoutNode): LayoutRevisionNode {
 	if (node.kind === 'panel') {
-		return ['panel', node.id, node.primaryPresentation.presentationId];
+		return ['panel', node.id, node.shownContentId];
 	}
 	return [
 		'split',

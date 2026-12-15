@@ -4,6 +4,8 @@ import {
 	collectPanelLeaves,
 	findPanel,
 	getDisplayedTerminal,
+	panelTerminalContents,
+	panelTerminalPresentations,
 	type PanelLeaf,
 	type PanelWorkspaceEvent,
 	type TabPanelWorkspace,
@@ -88,7 +90,7 @@ export function readWorkbenchShownPresentationId(
 	const context = runtime.getTerminalContext(terminalContextId);
 	const tab = context === null ? null : panelTab(context, tabId);
 	const panel = tab === null ? null : findPanel(tab.root, panelId);
-	return panel === null ? null : getDisplayedTerminal(panel).presentationId;
+	return panel === null ? null : (getDisplayedTerminal(panel)?.presentationId ?? null);
 }
 
 /**
@@ -125,7 +127,7 @@ export function showWorkbenchClientTarget(
 			changed = true;
 		}
 		if (target.kind === 'panel' && panel !== null) {
-			for (const event of [panelFocusEvent(tab, target), terminalShownEvent(panel, target)]) {
+			for (const event of [panelFocusEvent(tab, target), ...terminalShownEvents(panel, target)]) {
 				if (event !== null) {
 					changed = context.panelWorkspaceStore.transition(event).outcome === 'applied' || changed;
 				}
@@ -168,23 +170,29 @@ function holdsTerminal(
 ): boolean {
 	return (
 		presentationId === undefined ||
-		panel.primaryPresentation.presentationId === presentationId ||
-		panel.childPresentations.some((terminal) => terminal.presentationId === presentationId)
+		panelTerminalPresentations(panel).some((terminal) => terminal.presentationId === presentationId)
 	);
 }
 
 /**
- * The change that shows the terminal the target names in its Panel, if it names one: the main
- * terminal closes the Panel's drawer, and a child terminal opens it on that child.
+ * The changes that show the terminal the target names in its Panel, if it names one: a main
+ * terminal shows its content with its drawer closed, and a child terminal opens its content's drawer
+ * on that child.
  */
-function terminalShownEvent(
+function terminalShownEvents(
 	panel: PanelLeaf,
 	{ panelId, presentationId, tabId }: Extract<WorkbenchClientTarget, { readonly kind: 'panel' }>,
-): PanelWorkspaceEvent | null {
-	if (presentationId === undefined) return null;
-	return presentationId === panel.primaryPresentation.presentationId
-		? { panelId, tabId, type: 'primary-terminal-shown' }
-		: { childPresentationId: presentationId, panelId, tabId, type: 'child-terminal-activated' };
+): readonly PanelWorkspaceEvent[] {
+	if (presentationId === undefined) return [];
+	const main = panelTerminalContents(panel).some(
+		(content) => content.primaryPresentation.presentationId === presentationId,
+	);
+	return main
+		? [
+				{ contentId: presentationId, panelId, tabId, type: 'content-shown' },
+				{ panelId, tabId, type: 'primary-terminal-shown' },
+			]
+		: [{ childPresentationId: presentationId, panelId, tabId, type: 'child-terminal-activated' }];
 }
 
 function panelTab(context: WorkbenchTerminalContext, tabId: string): TabPanelWorkspace | null {

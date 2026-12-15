@@ -123,15 +123,15 @@ describe('Workbench focus recovery storage', () => {
 		expect(recoveredPrimary?.terminalContexts[0]?.panelWorkspace.tabs[0]).toMatchObject({
 			focusedPanelId: fixturePanelId(2),
 			panels: [
-				{ activeChildPresentationId: null, panelId: fixturePanelId(1) },
-				{ activeChildPresentationId: null, panelId: fixturePanelId(2) },
+				{ activeChildPresentationIds: [], panelId: fixturePanelId(1) },
+				{ activeChildPresentationIds: [], panelId: fixturePanelId(2) },
 			],
 		});
 		expect(recoveredChild?.terminalContexts[0]?.panelWorkspace.tabs[0]).toMatchObject({
 			focusedPanelId: fixturePanelId(2),
 			panels: [
-				{ activeChildPresentationId: null, panelId: fixturePanelId(1) },
-				{ activeChildPresentationId: childPresentationId, panelId: fixturePanelId(2) },
+				{ activeChildPresentationIds: [], panelId: fixturePanelId(1) },
+				{ activeChildPresentationIds: [childPresentationId], panelId: fixturePanelId(2) },
 			],
 		});
 		expect(recoveredOtherTab?.terminalContexts[0]?.tabCollection).toMatchObject({

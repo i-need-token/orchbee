@@ -15,7 +15,7 @@ import { WorkbenchAgentStateGlyph } from '../../../../../../../workbench-agent-s
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import {
 	getTerminalDisplayTitle,
-	type PanelLeaf,
+	type PanelTerminalContent,
 	type TerminalPresentation,
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
@@ -23,7 +23,8 @@ import styles from './WorkbenchChildTerminalDrawer.module.css';
 import { useWorkbenchChildTerminalDrawerEdge } from './hooks/useWorkbenchChildTerminalDrawerEdge';
 
 interface WorkbenchChildTerminalDrawerProps {
-	readonly panel: PanelLeaf;
+	readonly content: PanelTerminalContent;
+	readonly panelId: string;
 	/** Draws one child terminal, `displayed` while the drawer is open on it. */
 	readonly renderTerminal: (child: TerminalPresentation, displayed: boolean) => React.ReactNode;
 	readonly view: WorkbenchPanelWorkspaceView;
@@ -46,13 +47,14 @@ interface WorkbenchChildTerminalDrawerProps {
  * window then starts at that share of its terminal area.
  */
 export function WorkbenchChildTerminalDrawer({
-	panel,
+	content,
+	panelId,
 	renderTerminal,
 	view,
 	warmChildren,
 }: WorkbenchChildTerminalDrawerProps): React.ReactNode {
-	const shown = panel.childPresentations.find(
-		(child) => child.presentationId === panel.activeChildPresentationId,
+	const shown = content.childPresentations.find(
+		(child) => child.presentationId === content.activeChildPresentationId,
 	);
 	// The drawer keeps showing the last child it showed while it slides down.
 	const [lastShown, setLastShown] = React.useState(shown);
@@ -62,16 +64,16 @@ export function WorkbenchChildTerminalDrawer({
 	const closed =
 		!open &&
 		lastShown !== undefined &&
-		!panel.childPresentations.some((child) => child.presentationId === lastShown.presentationId);
+		!content.childPresentations.some((child) => child.presentationId === lastShown.presentationId);
 	const collapse = () => {
-		view.showPrimaryTerminal(panel.id, 'button');
+		view.showPrimaryTerminal(panelId, 'button');
 		view.requestTerminalFocus();
 	};
 	const start = view.childTerminalDrawerStart;
 	const { edgeReference, endDrag, gapReference, moveDrag, rootReference, startDrag } =
 		useWorkbenchChildTerminalDrawerEdge({
 			open,
-			panelId: panel.id,
+			panelId: panelId,
 			parentScope: view.actionScope,
 			resize: view.resizeChildTerminalDrawer,
 			runtime: view.actionRuntime,
@@ -82,7 +84,7 @@ export function WorkbenchChildTerminalDrawer({
 	const machine =
 		headed === undefined ? undefined : view.machineMarks?.terminals[headed.presentationId];
 	const menuEntries =
-		headed === undefined || closed ? [] : view.terminalMenuEntries(panel.id, headed.presentationId);
+		headed === undefined || closed ? [] : view.terminalMenuEntries(panelId, headed.presentationId);
 	const header = (
 		<>
 			<div className={styles['start']} />
@@ -153,7 +155,7 @@ export function WorkbenchChildTerminalDrawer({
 							data-visible={child.presentationId === headed?.presentationId || undefined}
 							key={child.presentationId}
 						>
-							{renderTerminal(child, child.presentationId === panel.activeChildPresentationId)}
+							{renderTerminal(child, child.presentationId === content.activeChildPresentationId)}
 						</div>
 					))}
 				</div>

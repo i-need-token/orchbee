@@ -19,6 +19,7 @@ import type { WorkbenchMachineMark } from '../../../../../../../../types/workben
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
 import {
 	getTerminalDisplayTitle,
+	panelShownContent,
 	type PanelLeaf,
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
@@ -37,14 +38,21 @@ export function WorkbenchPanelHeader({
 	panel,
 	view,
 }: WorkbenchPanelHeaderProps): React.ReactNode {
-	// The header names the main terminal; the child terminal drawer names the child it shows.
-	const agentStatus = view.presentationAgentStatuses.get(panel.primaryPresentation.presentationId);
+	// The header names the main terminal, or the file the Panel shows; the child terminal drawer names
+	// the child it shows.
+	const shown = panelShownContent(panel);
+	const agentStatus =
+		shown.kind === 'terminal'
+			? view.presentationAgentStatuses.get(shown.primaryPresentation.presentationId)
+			: undefined;
 	// As the TUI moves a Panel whichever terminal it shows, only a lone Panel has nowhere to go.
 	const canDrag = view.panelCount > 1;
-	// The header closes the whole Panel. The Close key closes the terminal the Panel shows, which is
-	// the Panel only while it shows its main terminal, so only then does the header name that key.
+	// The header closes the whole Panel. The Close key closes the content the Panel shows, which is
+	// the Panel only while it shows its only content's main terminal or file, so only then does the
+	// header name that key.
 	const closeShortcut =
-		panel.activeChildPresentationId === null
+		panel.contents.length === 1 &&
+		(shown.kind === 'file' || shown.activeChildPresentationId === null)
 			? view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)
 			: undefined;
 	const headerRef = React.useRef<HTMLElement>(null);
@@ -106,7 +114,9 @@ export function WorkbenchPanelHeader({
 					</span>
 				)}
 				<div className={styles['title']} data-slot='workbench-panel-header-title'>
-					{getTerminalDisplayTitle(panel.primaryPresentation)}
+					{shown.kind === 'terminal'
+						? getTerminalDisplayTitle(shown.primaryPresentation)
+						: shown.label}
 				</div>
 				{machine === undefined ? null : (
 					<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />

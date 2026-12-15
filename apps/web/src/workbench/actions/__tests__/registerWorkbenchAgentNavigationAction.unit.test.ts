@@ -79,7 +79,7 @@ describe('registerWorkbenchAgentNavigationAction', () => {
 		expect(selectedTab?.focusedPanelId).toBe(fixturePanelId(2));
 		expect(
 			selectedTab?.root.kind === 'panel'
-				? getDisplayedTerminal(selectedTab.root).presentationId
+				? getDisplayedTerminal(selectedTab.root)?.presentationId
 				: null,
 		).toBe(targetPresentationId);
 
@@ -141,7 +141,7 @@ describe('registerWorkbenchAgentNavigationAction', () => {
 		expect(navigatedTab?.maximizedPanelId).toBeNull();
 		const targetPanel =
 			navigatedTab === undefined ? null : findPanel(navigatedTab.root, targetPanelId);
-		expect(targetPanel === null ? null : getDisplayedTerminal(targetPanel).presentationId).toBe(
+		expect(targetPanel === null ? null : getDisplayedTerminal(targetPanel)?.presentationId).toBe(
 			childPresentationId,
 		);
 

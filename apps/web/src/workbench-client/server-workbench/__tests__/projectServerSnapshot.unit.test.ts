@@ -38,8 +38,11 @@ function publishWithEnds(
 function activeLeaf(runtime: WorkbenchProjectWorkspaceRuntime, tabIndex = 0) {
 	const root =
 		activeTerminalContext(runtime).panelWorkspaceStore.getSnapshot().tabs[tabIndex]?.root;
-	if (root?.kind !== 'panel') throw new Error('The fixture Tab is not one Panel.');
-	return root;
+	const [content] = root?.kind === 'panel' ? root.contents : [];
+	if (content?.kind !== 'terminal' || root?.kind !== 'panel' || root.contents.length !== 1) {
+		throw new Error('The fixture Tab is not one Panel of one terminal.');
+	}
+	return content;
 }
 
 describe('projectServerSnapshot', () => {

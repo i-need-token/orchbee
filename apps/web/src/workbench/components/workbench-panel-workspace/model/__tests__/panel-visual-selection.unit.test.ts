@@ -2,6 +2,7 @@ import { assert, integer, property } from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { PanelLayoutNode, PanelLeaf, PanelSplit } from '../panel-workspace-state';
+import { terminalPanelLeaf } from './terminalPanelLeaf';
 import type { PanelSplitOrientation } from '../panel-layout-types';
 import {
 	startPanelVisualSelection,
@@ -326,11 +327,9 @@ function start(root: PanelLayoutNode, sourcePanelId: string, mode: 'focus' | 'sw
 }
 
 function panel(id: string): PanelLeaf {
-	return {
+	return terminalPanelLeaf(id, {
 		activeChildPresentationId: null,
 		childPresentations: [],
-		id,
-		kind: 'panel',
 		primaryPresentation: {
 			currentCwd: null,
 			lifecycle: { kind: 'running' },
@@ -338,7 +337,7 @@ function panel(id: string): PanelLeaf {
 			presentationId: `terminal-${id}` as never,
 			title: id,
 		},
-	};
+	});
 }
 
 function split(

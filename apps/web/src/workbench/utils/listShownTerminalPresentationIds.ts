@@ -18,5 +18,8 @@ export function listShownTerminalPresentationIds(
 		.tabs.find((tab) => tab.tabId === activeTabId);
 	return activeTab === undefined
 		? []
-		: collectPanelLeaves(activeTab.root).map((panel) => getDisplayedTerminal(panel).presentationId);
+		: collectPanelLeaves(activeTab.root).flatMap((panel) => {
+				const shown = getDisplayedTerminal(panel);
+				return shown === null ? [] : [shown.presentationId];
+			});
 }

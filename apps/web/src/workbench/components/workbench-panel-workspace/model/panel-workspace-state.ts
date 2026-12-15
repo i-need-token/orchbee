@@ -1,19 +1,23 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type {
+	PanelContent,
 	PanelLayoutNode,
 	PanelLeaf,
 	PanelSplit,
 	PanelSplitDirection,
 	PanelSplitOrientation,
+	PanelTerminalContent,
 	TerminalPresentation,
 } from './panel-layout-types';
 
 export type {
+	PanelContent,
 	PanelLayoutNode,
 	PanelLeaf,
 	PanelSplit,
 	PanelSplitDirection,
+	PanelTerminalContent,
 	TerminalPresentation,
 } from './panel-layout-types';
 
@@ -40,6 +44,13 @@ export type PanelWorkspaceEvent =
 			readonly panelId: string;
 			readonly tabId: string;
 			readonly type: 'child-terminal-activated';
+	  }
+	/** Shows one of a Panel's contents in this window, which focuses the Panel. */
+	| {
+			readonly contentId: string;
+			readonly panelId: string;
+			readonly tabId: string;
+			readonly type: 'content-shown';
 	  }
 	| {
 			readonly panelId: string;
@@ -78,6 +89,7 @@ export type PanelWorkspaceEvent =
 
 type PanelWorkspaceRejection =
 	| 'child-terminal-not-found'
+	| 'content-not-found'
 	| 'panel-not-found'
 	| 'tab-not-found'
 	| 'terminal-presentation-required'
@@ -159,28 +171,12 @@ function mapTerminal(
 	update: (terminal: TerminalPresentation) => TerminalPresentation,
 ): TreeUpdate {
 	if (node.kind === 'panel') {
-		if (node.primaryPresentation.presentationId === presentationId) {
-			const terminal = update(node.primaryPresentation);
-			return {
-				changed: terminal !== node.primaryPresentation,
-				node:
-					terminal === node.primaryPresentation ? node : { ...node, primaryPresentation: terminal },
-			};
-		}
-		const terminalIndex = node.childPresentations.findIndex(
-			(terminal) => terminal.presentationId === presentationId,
+		const contents = node.contents.map((content) =>
+			content.kind === 'terminal' ? mapContentTerminal(content, presentationId, update) : content,
 		);
-		const terminal = node.childPresentations[terminalIndex];
-		if (terminal === undefined) {
-			return { changed: false, node };
-		}
-		const nextTerminal = update(terminal);
-		if (nextTerminal === terminal) {
-			return { changed: false, node };
-		}
-		const childPresentations = [...node.childPresentations];
-		childPresentations[terminalIndex] = nextTerminal;
-		return { changed: true, node: { ...node, childPresentations } };
+		return contents.every((content, index) => content === node.contents[index])
+			? { changed: false, node }
+			: { changed: true, node: { ...node, contents } };
 	}
 	for (const [index, child] of node.children.entries()) {
 		const result = mapTerminal(child.node, presentationId, update);
@@ -191,6 +187,29 @@ function mapTerminal(
 		}
 	}
 	return { changed: false, node };
+}
+
+function mapContentTerminal(
+	content: PanelTerminalContent,
+	presentationId: TerminalPresentationId,
+	update: (terminal: TerminalPresentation) => TerminalPresentation,
+): PanelTerminalContent {
+	if (content.primaryPresentation.presentationId === presentationId) {
+		const terminal = update(content.primaryPresentation);
+		return terminal === content.primaryPresentation
+			? content
+			: { ...content, primaryPresentation: terminal };
+	}
+	const terminalIndex = content.childPresentations.findIndex(
+		(terminal) => terminal.presentationId === presentationId,
+	);
+	const terminal = content.childPresentations[terminalIndex];
+	if (terminal === undefined) return content;
+	const nextTerminal = update(terminal);
+	if (nextTerminal === terminal) return content;
+	const childPresentations = [...content.childPresentations];
+	childPresentations[terminalIndex] = nextTerminal;
+	return { ...content, childPresentations };
 }
 
 function mapTerminalMetadata(
@@ -220,11 +239,10 @@ function findTerminalInNode(
 	presentationId: TerminalPresentationId,
 ): TerminalPresentation | null {
 	if (node.kind === 'panel') {
-		if (node.primaryPresentation.presentationId === presentationId) {
-			return node.primaryPresentation;
-		}
 		return (
-			node.childPresentations.find((terminal) => terminal.presentationId === presentationId) ?? null
+			panelTerminalPresentations(node).find(
+				(terminal) => terminal.presentationId === presentationId,
+			) ?? null
 		);
 	}
 	for (const child of node.children) {
@@ -402,12 +420,72 @@ export function findPanel(root: PanelLayoutNode, panelId: string): PanelLeaf | n
 	return findPanelInNode(root, panelId);
 }
 
-export function getDisplayedTerminal(panel: PanelLeaf): TerminalPresentation {
-	return (
-		panel.childPresentations.find(
-			(terminal) => terminal.presentationId === panel.activeChildPresentationId,
-		) ?? panel.primaryPresentation
+/** What names a content among a Panel's: a terminal by its main Presentation, a file by its own. */
+export function panelContentId(content: PanelContent): string {
+	return content.kind === 'terminal'
+		? content.primaryPresentation.presentationId
+		: content.contentId;
+}
+
+/** What a content's tab and its Panel's header name it: a terminal's title, a file's label. */
+export function panelContentTitle(content: PanelContent): string {
+	return content.kind === 'terminal'
+		? getTerminalDisplayTitle(content.primaryPresentation)
+		: content.label;
+}
+
+/** The content this window shows in a Panel. */
+export function panelShownContent(panel: PanelLeaf): PanelContent {
+	const shown = panel.contents.find((content) => panelContentId(content) === panel.shownContentId);
+	if (shown === undefined) throw new Error(`Panel ${panel.id} shows no content of its own.`);
+	return shown;
+}
+
+/** The terminal content this window shows in a Panel; null while it shows another content. */
+export function panelShownTerminal(panel: PanelLeaf): PanelTerminalContent | null {
+	const shown = panelShownContent(panel);
+	return shown.kind === 'terminal' ? shown : null;
+}
+
+/** A Panel's terminal contents, in tab order. */
+export function panelTerminalContents(panel: PanelLeaf): readonly PanelTerminalContent[] {
+	return panel.contents.filter(
+		(content): content is PanelTerminalContent => content.kind === 'terminal',
 	);
+}
+
+/** Every terminal a Panel holds: each main terminal before its children, in tab order. */
+export function panelTerminalPresentations(panel: PanelLeaf): readonly TerminalPresentation[] {
+	return panelTerminalContents(panel).flatMap((content) => [
+		content.primaryPresentation,
+		...content.childPresentations,
+	]);
+}
+
+/** The terminal a terminal content shows in this window: its active child, else its main terminal. */
+export function getContentDisplayedTerminal(content: PanelTerminalContent): TerminalPresentation {
+	return (
+		content.childPresentations.find(
+			(terminal) => terminal.presentationId === content.activeChildPresentationId,
+		) ?? content.primaryPresentation
+	);
+}
+
+/** The terminal this window shows in a Panel; null while the Panel shows another content. */
+export function getDisplayedTerminal(panel: PanelLeaf): TerminalPresentation | null {
+	const shown = panelShownTerminal(panel);
+	return shown === null ? null : getContentDisplayedTerminal(shown);
+}
+
+/**
+ * The terminal content a command on a Panel's terminal acts on: the one this window shows, else the
+ * Panel's only one; null while the Panel shows another content beside several terminals or none.
+ */
+export function panelMainTerminal(panel: PanelLeaf): PanelTerminalContent | null {
+	const shown = panelShownTerminal(panel);
+	if (shown !== null) return shown;
+	const terminals = panelTerminalContents(panel);
+	return terminals.length === 1 ? (terminals[0] ?? null) : null;
 }
 
 export function getTerminalDisplayTitle(terminal: TerminalPresentation): string {
@@ -502,20 +580,51 @@ export function transitionPanelWorkspace(
 		return rejected(state, 'panel-not-found');
 	}
 
+	if (event.type === 'content-shown') {
+		if (!panel.contents.some((content) => panelContentId(content) === event.contentId)) {
+			return rejected(state, 'content-not-found');
+		}
+		if (panel.shownContentId === event.contentId) {
+			return tab.focusedPanelId === event.panelId
+				? unchanged(state)
+				: applied(replaceTab(state, tabIndex, focusPanelInTab(tab, event.panelId)));
+		}
+		const result = mapPanel(tab.root, event.panelId, (currentPanel) => ({
+			...currentPanel,
+			shownContentId: event.contentId,
+		}));
+		return applied(
+			replaceTab(state, tabIndex, {
+				...focusPanelInTab(tab, event.panelId),
+				root: result.node,
+			}),
+		);
+	}
+
 	if (event.type === 'child-terminal-activated') {
-		if (
-			!panel.childPresentations.some(
+		const owner = panelTerminalContents(panel).find((content) =>
+			content.childPresentations.some(
 				(terminal) => terminal.presentationId === event.childPresentationId,
-			)
-		) {
+			),
+		);
+		if (owner === undefined) {
 			return rejected(state, 'child-terminal-not-found');
 		}
-		if (panel.activeChildPresentationId === event.childPresentationId) {
+		const ownerId = panelContentId(owner);
+		if (
+			owner.activeChildPresentationId === event.childPresentationId &&
+			panel.shownContentId === ownerId
+		) {
 			return unchanged(state);
 		}
 		const result = mapPanel(tab.root, event.panelId, (currentPanel) => ({
 			...currentPanel,
-			activeChildPresentationId: event.childPresentationId,
+			contents: currentPanel.contents.map((content) =>
+				content === owner
+					? { ...owner, activeChildPresentationId: event.childPresentationId }
+					: content,
+			),
+			shownContentId: ownerId,
 		}));
 		return applied(
 			replaceTab(state, tabIndex, {
@@ -526,12 +635,15 @@ export function transitionPanelWorkspace(
 	}
 
 	if (event.type === 'primary-terminal-shown') {
-		if (panel.activeChildPresentationId === null) {
+		const shown = panelShownTerminal(panel);
+		if (shown === null || shown.activeChildPresentationId === null) {
 			return unchanged(state);
 		}
 		const result = mapPanel(tab.root, event.panelId, (currentPanel) => ({
 			...currentPanel,
-			activeChildPresentationId: null,
+			contents: currentPanel.contents.map((content) =>
+				content === shown ? { ...shown, activeChildPresentationId: null } : content,
+			),
 		}));
 		return applied(replaceTab(state, tabIndex, { ...tab, root: result.node }));
 	}
@@ -604,20 +716,35 @@ export function validatePanelWorkspaceState(state: PanelWorkspaceState): readonl
 					errors.push(`Duplicate panel id: ${node.id}`);
 				}
 				panelIds.add(node.id);
-				const childIds = new Set(
-					node.childPresentations.map((terminal) => terminal.presentationId),
-				);
-				if (
-					node.activeChildPresentationId !== null &&
-					!childIds.has(node.activeChildPresentationId)
-				) {
-					errors.push(`Missing active child terminal: ${node.activeChildPresentationId}`);
+				if (node.contents.length === 0) {
+					errors.push(`Panel holds no content: ${node.id}`);
 				}
-				for (const terminal of [node.primaryPresentation, ...node.childPresentations]) {
-					if (presentationIds.has(terminal.presentationId)) {
-						errors.push(`Duplicate terminal id: ${terminal.presentationId}`);
+				if (!node.contents.some((content) => panelContentId(content) === node.shownContentId)) {
+					errors.push(`Missing shown content: ${node.shownContentId}`);
+				}
+				for (const content of node.contents) {
+					if (content.kind === 'file') {
+						if (presentationIds.has(content.contentId)) {
+							errors.push(`Duplicate content id: ${content.contentId}`);
+						}
+						presentationIds.add(content.contentId);
+						continue;
 					}
-					presentationIds.add(terminal.presentationId);
+					const childIds = new Set(
+						content.childPresentations.map((terminal) => terminal.presentationId),
+					);
+					if (
+						content.activeChildPresentationId !== null &&
+						!childIds.has(content.activeChildPresentationId)
+					) {
+						errors.push(`Missing active child terminal: ${content.activeChildPresentationId}`);
+					}
+					for (const terminal of [content.primaryPresentation, ...content.childPresentations]) {
+						if (presentationIds.has(terminal.presentationId)) {
+							errors.push(`Duplicate terminal id: ${terminal.presentationId}`);
+						}
+						presentationIds.add(terminal.presentationId);
+					}
 				}
 				return;
 			}
