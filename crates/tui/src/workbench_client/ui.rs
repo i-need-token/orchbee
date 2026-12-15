@@ -388,6 +388,8 @@ pub struct WorkbenchClientView<'a> {
     popup: Option<&'a crate::independent_popup::Driver>,
     /// The read-only views behind the pictures-in-picture' last lines.
     pictures: Option<&'a crate::read_only_view::ReadOnlyViews>,
+    /// The read-only views behind the panes of the Areas this window shows without the focus.
+    panel_views: Option<&'a crate::read_only_view::ReadOnlyViews>,
     /// Whether a drag of a content tab or a Panel's title moves it, which the Session's Area
     /// commands carry out.
     content_drags: bool,
@@ -1646,6 +1648,7 @@ impl<'a> WorkbenchClientView<'a> {
             notice_context: None,
             popup: None,
             pictures: None,
+            panel_views: None,
             content_drags: false,
             area_snapshots: None,
             update: None,
@@ -1702,6 +1705,7 @@ impl<'a> WorkbenchClientView<'a> {
             notice_context: None,
             popup: None,
             pictures: None,
+            panel_views: None,
             content_drags: false,
             area_snapshots: None,
             update: None,
@@ -1887,6 +1891,9 @@ pub struct WorkbenchClientUi {
     /// The read-only views behind the pictures-in-picture' last lines, which follow what the last
     /// frame drew.
     pictures: crate::read_only_view::ReadOnlyViews,
+    /// The read-only views behind the panes of the Areas this window shows without the focus,
+    /// which follow what the last frame drew.
+    panel_views: crate::read_only_view::ReadOnlyViews,
     /// What the Areas of Tabs this window showed last drew, which stand for them while it shows
     /// another Area of their Workspace in front.
     area_snapshots: crate::area_snapshot::AreaSnapshots,
@@ -2110,6 +2117,9 @@ impl WorkbenchClientUi {
             pictures: crate::read_only_view::ReadOnlyViews::new(
                 crate::read_only_view::MAXIMUM_PICTURE_VIEWS,
             ),
+            panel_views: crate::read_only_view::ReadOnlyViews::new(
+                crate::read_only_view::MAXIMUM_PANEL_VIEWS,
+            ),
             area_snapshots: crate::area_snapshot::AreaSnapshots::default(),
             command_notice: super::command_notice::CommandNotice::default(),
             typing: typing_hold::TypingHold::default(),
@@ -2221,6 +2231,7 @@ impl WorkbenchClientUi {
             notice_context: self.command_notice.context(),
             popup: Some(&self.popup),
             pictures: Some(&self.pictures),
+            panel_views: Some(&self.panel_views),
             content_drags: self.serves_area_commands(),
             area_snapshots: Some(&self.area_snapshots),
             update: self.update_version.as_deref(),
@@ -2458,6 +2469,7 @@ impl WorkbenchClientUi {
         self.copy_query.request_stop();
         self.popup.request_stop();
         self.pictures.request_stop();
+        self.panel_views.request_stop();
         if let Some(clipboard) = &mut self.clipboard {
             clipboard.request_stop();
         }
@@ -2483,6 +2495,7 @@ impl WorkbenchClientUi {
             self.copy_query.stop_before(deadline),
             self.popup.stop_before(deadline),
             self.pictures.stop_before(deadline),
+            self.panel_views.stop_before(deadline),
             self.clipboard
                 .as_mut()
                 .map_or(Ok(()), |clipboard| clipboard.stop_before(deadline)),
@@ -2675,6 +2688,7 @@ impl WorkbenchClientUi {
                 changed |= self.links.tick();
                 changed |= self.popup.tick();
                 changed |= self.pictures.tick();
+                changed |= self.panel_views.tick();
                 changed |= self.graphics.tick(self.state.as_ref());
                 changed |= self.reports.tick(
                     self.state
@@ -5813,6 +5827,7 @@ impl WorkbenchClientUi {
         self.copy_mode.close();
         self.popup.shutdown();
         self.pictures.close();
+        self.panel_views.close();
         self.area_snapshots.clear();
         self.duplication.interrupt(self.clock.now());
         self.workspace_close_read = None;

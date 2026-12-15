@@ -9,10 +9,29 @@ use crate::area_snapshot::AreaSnapshot;
 use crate::client_view::ClientActionDisposition;
 use crate::read_only_view::ReadOnlyTarget;
 use crate::tui_hit_map::FloatingAreaControl;
+use crate::workbench_projection::ClientPanel;
 use crate::workbench_state::{
     AreaRequest, AreaSummary, FloatingBox, FloatingMode, WorkbenchClientState,
 };
+use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::WorkbenchTerminalContextId;
+
+impl<'a> WorkbenchClientView<'a> {
+    /// The terminal `target` as a pane's read-only view last read it, once the view holds a frame.
+    pub(crate) fn panel_view(&self, target: &ReadOnlyTarget) -> Option<&'a TerminalTextFrame> {
+        self.panel_views?.frame(target)
+    }
+
+    /// The terminal `panel` shows, as a read-only view reads it: its shown terminal's binding.
+    pub(crate) fn read_only_target(&self, panel: &ClientPanel) -> Option<ReadOnlyTarget> {
+        let binding = self.selected_presentation(panel)?.binding()?;
+        Some(ReadOnlyTarget {
+            session: self.state.as_ref()?.session_id().clone(),
+            worker: binding.worker_id().clone(),
+            terminal: binding.terminal_id().clone(),
+        })
+    }
+}
 
 impl WorkbenchClientView<'_> {
     /// Whether this window shows one of the current Workspace's floating Areas in place of the

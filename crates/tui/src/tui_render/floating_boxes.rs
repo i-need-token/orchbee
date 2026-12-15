@@ -1,8 +1,9 @@
 //! The Areas of Tabs of the current Workspace that this window shows at Full but does not focus:
 //! the boxes of floating windows over the layout, and the layout beneath the box it focuses. Each
-//! shows the cells it drew the last time it held the focus, or, where those no longer fit, a card
-//! naming the Tab it shows. A press anywhere on one focuses it. The focused box's own chrome, its
-//! strip row and the frame a bare pane lacks, is painted here too; its Tabs and Panels draw live.
+//! shows the cells it drew the last time it held the focus, its panes' terminals as their
+//! read-only views read them, or, where those cells no longer fit, a card naming the Tab it shows.
+//! A press anywhere on one focuses it. The focused box's own chrome, its strip row and the frame a
+//! bare pane lacks, is painted here too; its Tabs and Panels draw live.
 
 use ratatui::{
     Frame,
@@ -12,6 +13,9 @@ use ratatui::{
 };
 
 use crate::area_snapshot::AreaSnapshot;
+use crate::localization::Locale;
+use crate::read_only_view::ReadOnlyTarget;
+use crate::terminal_live_view::LiveView;
 use crate::terminal_text::{sanitize_terminal_text, truncate_display};
 use crate::tui_hit_map::{
     FloatingAreaControl, HitLayer, HitMapBuilder, InteractionSpec, InteractionTarget,
@@ -19,6 +23,7 @@ use crate::tui_hit_map::{
 };
 use crate::tui_theme::{Role, Theme};
 use crate::workbench_state::AreaSummary;
+use orchbee_terminal_protocol::TerminalTextFrame;
 
 /// An Area of Tabs this window does not focus, where it stands: the layout's strip and Panel, or
 /// a floating window's box.
@@ -44,13 +49,16 @@ impl FrozenPlace {
 }
 
 /// Paints `frozen` over what lies beneath it, and makes a press on it focus it. A box hides the
-/// presses on what it covers.
-pub(super) fn paint_frozen(
+/// presses on what it covers. Over its last cells, each pane that showed a terminal shows it as
+/// `view` reads it; the terminals of those panes return, in their order, for their views to follow.
+pub(super) fn paint_frozen<'v>(
     frame: &mut Frame<'_>,
     frozen: &Frozen<'_>,
+    view: &dyn Fn(&ReadOnlyTarget) -> Option<&'v TerminalTextFrame>,
+    locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
-) {
+) -> Vec<ReadOnlyTarget> {
     let rects = frozen.place.rects();
     if let FrozenPlace::Box(area) = frozen.place {
         hits.occlude(area);
@@ -61,9 +69,18 @@ pub(super) fn paint_frozen(
     }
     let painted = frozen
         .snapshot
-        .is_some_and(|snapshot| snapshot.paint(frame.buffer_mut(), &rects));
-    if !painted {
-        paint_card(frame, frozen.summary, frozen.place, theme);
+        .filter(|snapshot| snapshot.paint(frame.buffer_mut(), &rects));
+    let mut panes = Vec::new();
+    match painted {
+        Some(snapshot) => {
+            for (pane, target) in snapshot.panes(&rects) {
+                if let Some(terminal) = view(target) {
+                    paint_view(frame, pane, terminal, locale, theme);
+                }
+                panes.push(target.clone());
+            }
+        }
+        None => paint_card(frame, frozen.summary, frozen.place, theme),
     }
     let target = InteractionTarget::FloatingArea(FloatingAreaControl::Restore(
         frozen.summary.terminal_context_id.clone(),
@@ -77,6 +94,22 @@ pub(super) fn paint_frozen(
             InteractionSpec::enabled(PrimaryContract::ActivateOnRelease),
         );
     }
+    panes
+}
+
+/// Paints a pane's terminal as its read-only view last read it: cropped to the pane as a live
+/// pane crops a larger terminal, or padded with blank cells, never stretched, and with no cursor.
+fn paint_view(
+    frame: &mut Frame<'_>,
+    pane: Rect,
+    terminal: &TerminalTextFrame,
+    locale: Locale,
+    theme: &Theme,
+) {
+    super::clear_crossing_wide_cells(frame, pane);
+    frame.render_widget(Clear, pane);
+    let view = LiveView::new(terminal, pane.width, pane.height);
+    super::viewport::render_live(frame, pane, terminal, view, false, None, locale, theme);
 }
 
 /// The card that stands for an Area of Tabs whose last cells no longer fit where it stands: its

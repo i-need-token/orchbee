@@ -46,14 +46,13 @@ impl WorkbenchClientUi {
         self.copy_query.set_origin(lanes.clone());
         self.popup.set_origin(lanes.clone());
         let mailbox = self.mailbox.as_ref().map(Arc::downgrade);
-        self.pictures.set_origin(
-            lanes.clone(),
-            Arc::new(move || {
-                if let Some(mailbox) = mailbox.as_ref().and_then(std::sync::Weak::upgrade) {
-                    mailbox.wake_ui();
-                }
-            }),
-        );
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+            if let Some(mailbox) = mailbox.as_ref().and_then(std::sync::Weak::upgrade) {
+                mailbox.wake_ui();
+            }
+        });
+        self.pictures.set_origin(lanes.clone(), Arc::clone(&wake));
+        self.panel_views.set_origin(lanes.clone(), wake);
         self.worktrees.set_origin(lanes.clone());
         self.settings.set_origin(lanes.clone());
         self.duplication.set_origin(lanes.clone());

@@ -1,8 +1,10 @@
 //! The cells an Area of Tabs drew the last time this window showed it, which stand for it while
-//! the window shows another Area of the Workspace in front of it; copying and painting cells only.
+//! the window shows another Area of the Workspace in front of it, with the panes where its
+//! terminals showed; copying and painting cells only.
 
 // module-layer: values
 
+use crate::read_only_view::target::ReadOnlyTarget;
 use orchbee_workbench_protocol::WorkbenchTerminalContextId;
 use ratatui::{buffer::Buffer, buffer::Cell, layout::Rect};
 
@@ -15,6 +17,17 @@ pub(crate) const MAXIMUM_AREA_SNAPSHOTS: usize = 8;
 pub struct AreaSnapshot {
     terminal_context_id: WorkbenchTerminalContextId,
     regions: Vec<Region>,
+    panes: Vec<Pane>,
+}
+
+/// A pane of the Area that showed a terminal.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct Pane {
+    /// The region it lies in, by index.
+    region: usize,
+    /// Its cells, from the region's top-left cell.
+    rect: Rect,
+    target: ReadOnlyTarget,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -26,13 +39,30 @@ struct Region {
 }
 
 impl AreaSnapshot {
-    /// Copies the cells the Area `terminal_context_id` drew in `rects` of `buffer`; a rect beyond the
-    /// buffer copies only the part inside it.
+    /// Copies the cells the Area `terminal_context_id` drew in `rects` of `buffer`, with the
+    /// `panes` where it showed terminals; a rect beyond the buffer copies only the part inside it,
+    /// and a pane keeps only its part inside the first rect that holds its top-left cell.
     pub(crate) fn capture(
         buffer: &Buffer,
         terminal_context_id: &WorkbenchTerminalContextId,
         rects: &[Rect],
+        panes: Vec<(Rect, ReadOnlyTarget)>,
     ) -> Self {
+        let panes = panes
+            .into_iter()
+            .filter_map(|(pane, target)| {
+                let (region, rect) = rects.iter().enumerate().find_map(|(index, rect)| {
+                    let rect = rect.intersection(buffer.area);
+                    rect.contains(pane.as_position()).then_some((index, rect))
+                })?;
+                let pane = pane.intersection(rect);
+                Some(Pane {
+                    region,
+                    rect: Rect::new(pane.x - rect.x, pane.y - rect.y, pane.width, pane.height),
+                    target,
+                })
+            })
+            .collect();
         let regions = rects
             .iter()
             .map(|rect| {
@@ -54,7 +84,28 @@ impl AreaSnapshot {
         Self {
             terminal_context_id: terminal_context_id.clone(),
             regions,
+            panes,
         }
+    }
+
+    /// The panes where the Area showed terminals, where they stand in `rects`, which the snapshot
+    /// [fits](Self::fits).
+    pub(crate) fn panes<'a>(
+        &'a self,
+        rects: &'a [Rect],
+    ) -> impl Iterator<Item = (Rect, &'a ReadOnlyTarget)> + 'a {
+        self.panes.iter().filter_map(|pane| {
+            let region = rects.get(pane.region)?;
+            Some((
+                Rect::new(
+                    region.x.saturating_add(pane.rect.x),
+                    region.y.saturating_add(pane.rect.y),
+                    pane.rect.width,
+                    pane.rect.height,
+                ),
+                &pane.target,
+            ))
+        })
     }
 
     /// Whether the snapshot fills `rects` exactly: one region each, as large as the rect.
