@@ -1,5 +1,7 @@
 //! Framed panes title themselves on the frame or divider line above them, so a title never takes a
 //! terminal row. Titles paint after the focus outline, keeping a neighbor's title in its own color.
+//! Where drops land, a drag of a title's name, or of its cells beside the name or tabs that no
+//! divider takes, moves the whole Panel.
 use super::{
     ClientTabView, Frame, HitMapBuilder, Locale, Rect, Role, ShellText, Theme, WorkbenchClientView,
     controls::ControlSurface, presentation_selector::PresentationSelector,
@@ -7,7 +9,7 @@ use super::{
 
 use crate::{
     terminal_text::{display_width, line_display_width, truncate_display},
-    tui_hit_map::TooltipContent,
+    tui_hit_map::{DrawnPanelTitle, TooltipContent},
     tui_layout::LeafArea,
 };
 use ratatui::{
@@ -29,6 +31,15 @@ pub(super) struct PaneTitle<'a> {
     pub(super) client_view: &'a crate::client_view::ClientView,
 }
 
+/// What a title line holds for drags: the tabs painted for its Panel's contents, and the cells
+/// beside its name or tabs that drag the whole Panel unless a divider takes them, which the caller
+/// records once the dividers are.
+#[derive(Default)]
+pub(super) struct TitleCells {
+    pub(super) tabs: Vec<(usize, Rect)>,
+    pub(super) free: Option<(Rect, DrawnPanelTitle)>,
+}
+
 /// A title needs its rule corner and one rule cell on each side.
 const MINIMUM_LEAF_WIDTH: u16 = 4;
 /// Narrower names drop the zoom badge before truncating further.
@@ -41,15 +52,30 @@ pub(super) fn paint(
     native: &WorkbenchClientView<'_>,
     theme: &Theme,
     hits: &mut HitMapBuilder,
-) {
+) -> TitleCells {
     let (text, locale) = (title.text, title.locale);
     let area = leaf.leaf;
     if area.y == 0 || area.width < MINIMUM_LEAF_WIDTH {
-        return;
+        return TitleCells::default();
     }
     let line = Rect::new(area.x + 1, area.y - 1, area.width - 2, 1);
     let panel = title.tab.panel(leaf.panel_index);
     let selector = panel.and_then(|panel| PresentationSelector::new(line, panel, native));
+    let grip = panel
+        .filter(|_| native.content_drags())
+        .map(|panel| DrawnPanelTitle {
+            tab: title.tab.tab_id().clone(),
+            panel: panel.panel_id().clone(),
+        });
+    // The cells from `start` up to the selector or badge that ends the line.
+    let free = |start: u16, right: usize| {
+        let end = line
+            .right()
+            .saturating_sub(u16::try_from(right).unwrap_or(u16::MAX));
+        grip.clone()
+            .filter(|_| end > start)
+            .map(|grip| (Rect::new(start, line.y, end - start, 1), grip))
+    };
     let flat = |role: Role| theme.style(role).remove_modifier(Modifier::BOLD);
     // A Panel holding several contents names each on its tabs instead of naming itself.
     if let Some(tabs) = panel.and_then(|panel| {
@@ -69,7 +95,7 @@ pub(super) fn paint(
             |selector| usize::from(selector.area.width),
         );
         let room = u16::try_from(usize::from(line.width).saturating_sub(right + 1)).unwrap_or(0);
-        super::content_tabs::paint(
+        let painted = super::content_tabs::paint(
             frame,
             Rect::new(line.x, line.y, room, 1),
             &tabs,
@@ -77,7 +103,10 @@ pub(super) fn paint(
             hits,
         );
         paint_end(frame, line, selector.as_ref(), badge, locale, theme, hits);
-        return;
+        return TitleCells {
+            free: free(line.x.saturating_add(painted.width), right),
+            tabs: painted.tabs,
+        };
     }
     let name_style = if title.focused {
         theme.style(Role::AccentFocus).add_modifier(Modifier::BOLD)
@@ -163,17 +192,26 @@ pub(super) fn paint(
     frame
         .buffer_mut()
         .set_line(line.x, line.y, &left, line.width);
+    let width = u16::try_from(line_display_width(&left))
+        .unwrap_or(u16::MAX)
+        .min(line.width);
+    // The name drags its Panel ahead of the divider it sits on.
+    if let Some(grip) = &grip {
+        hits.record_panel_title(Rect::new(line.x, line.y, width, 1), grip.clone());
+    }
     // The title gives only a cut name, in full; its state glyph names nothing. The tooltip records
-    // no target, so a press there still reaches the divider beneath.
+    // no target of its own.
     if let Some(content) = cut
         && let Some(pane) = panel.and_then(|panel| native.pane_ref_for_panel(panel.panel_id()))
     {
-        let width = u16::try_from(line_display_width(&left))
-            .unwrap_or(u16::MAX)
-            .min(line.width);
         hits.record_pane_title_tooltip(Rect::new(line.x, line.y, width, 1), pane, content);
     }
+    let right = right(&badge);
     paint_end(frame, line, selector.as_ref(), badge, locale, theme, hits);
+    TitleCells {
+        tabs: Vec::new(),
+        free: free(line.x.saturating_add(width), right),
+    }
 }
 
 /// The title line's end: the member selector, else the zoom badge.

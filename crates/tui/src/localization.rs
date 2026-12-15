@@ -13,6 +13,8 @@ pub(crate) use agent_confirmation::ConfirmationAnswer;
 mod parameters;
 pub use parameters::Notice;
 pub(crate) use parameters::{BackendAction, LaunchProfileName, PanelDirection};
+mod content_drags;
+pub use content_drags::{ContentDropHint, ContentDropLabel};
 mod control_takeover;
 mod data_versions;
 pub(crate) use control_takeover::TakeoverStatus;

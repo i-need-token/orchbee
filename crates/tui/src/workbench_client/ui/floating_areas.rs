@@ -23,6 +23,19 @@ impl WorkbenchClientView<'_> {
             .is_some_and(|state| state.shows_floating_area())
     }
 
+    /// Whether the floating Area this window shows holds one Tab of one Panel, which a new floating
+    /// window would only move whole.
+    pub(crate) fn lone_floating_panel(&self) -> bool {
+        self.state
+            .as_ref()
+            .is_some_and(|state| state.lone_floating_panel())
+    }
+
+    /// Whether a drag of a content tab or a Panel's title moves it.
+    pub(crate) const fn content_drags(&self) -> bool {
+        self.content_drags
+    }
+
     /// The contents of all Tabs and Panels of the floating Area this window shows, which its close
     /// names.
     pub(crate) fn floating_contents(&self) -> usize {

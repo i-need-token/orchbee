@@ -328,7 +328,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
             PanelIntent::ContentMove { .. }
             | PanelIntent::ContentClose { .. }
-            | PanelIntent::Float
+            | PanelIntent::Relocate { .. }
             | PanelIntent::Merge { .. } => self.submit_area(&operation, cutoff)?,
         };
         let wait = self

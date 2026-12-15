@@ -1,16 +1,19 @@
 //! Move to…: the places one content of a Panel of the selected Tab can go, as its key, the global
-//! menu and a content tab's secondary button list them, and the `content.move` a row sends. Only a
-//! Session that serves the Area commands is offered them, so no row reaches an earlier one.
+//! menu and a content tab's secondary button list them, and the `content.move` a row sends; and
+//! where a drag of a content tab or a Panel's title released, the move of that content or Panel.
+//! Only a Session that serves the Area commands is offered them, so no row or drag reaches an
+//! earlier one.
 
 use super::{ActionBuildError, WorkbenchClientUi};
 use crate::action_menu::{MenuAction, MenuTarget};
 use crate::client_actions::ContentMove;
 use crate::client_view::{ClientActionDisposition, PanelDirection};
 use crate::localization::{ContentMoveLabel, MenuUnavailable};
+use crate::tui_hit_map::{DragSubject, DropDestination};
 use crate::workbench_client::mailbox::MutationAdmissionError;
 use crate::workbench_projection::{ClientContent, ShownContent};
 use crate::workbench_state::{
-    AreaRequest, ContentDestination, DrawnContentTarget, WorkbenchClientState,
+    AreaRequest, ContentDestination, DrawnContentTarget, PanelPlace, WorkbenchClientState,
 };
 use std::sync::Arc;
 
@@ -144,9 +147,15 @@ impl WorkbenchClientUi {
         row: &ContentMove,
     ) -> ClientActionDisposition {
         let destination = match row {
-            ContentMove::NewTab => ContentDestination::NewTab,
-            ContentMove::Split(direction) => ContentDestination::Split(*direction),
-            ContentMove::IntoPanel(panel) => ContentDestination::Panel(panel.clone()),
+            ContentMove::NewTab => ContentDestination::NewTab { index: None },
+            ContentMove::Split(direction) => ContentDestination::Split {
+                beside: drawn.panel.clone(),
+                direction: *direction,
+            },
+            ContentMove::IntoPanel(panel) => ContentDestination::Panel {
+                panel: panel.clone(),
+                index: None,
+            },
             ContentMove::IntoTab(tab) => ContentDestination::Tab(tab.clone()),
             ContentMove::Workspace(context) => ContentDestination::Workspace(context.clone()),
             ContentMove::Float => ContentDestination::Float,
@@ -158,6 +167,58 @@ impl WorkbenchClientUi {
                 destination,
             },
         )
+    }
+
+    /// Moves what a drag carried, one content or a whole Panel of the selected Tab, to where it
+    /// was released.
+    pub(super) fn drop_dragged(
+        &mut self,
+        subject: &DragSubject,
+        destination: &DropDestination,
+    ) -> ClientActionDisposition {
+        let selected = self.state.as_ref().and_then(|state| {
+            let active = state.active()?;
+            Some(state.cache().tabs().get(active.index())?.tab_id() == subject.tab())
+        });
+        if self.modal_owns_input() || selected != Some(true) {
+            return ClientActionDisposition::KeepNavigator;
+        }
+        let request = match (subject, destination) {
+            (DragSubject::Content(drawn), destination) => AreaRequest::MoveContent {
+                content: drawn.content.clone(),
+                destination: match destination {
+                    DropDestination::Join { panel, index } => ContentDestination::Panel {
+                        panel: panel.clone(),
+                        index: *index,
+                    },
+                    DropDestination::Split { panel, direction } => ContentDestination::Split {
+                        beside: panel.clone(),
+                        direction: *direction,
+                    },
+                    DropDestination::NewTab { index } => {
+                        ContentDestination::NewTab { index: *index }
+                    }
+                    DropDestination::Float => ContentDestination::Float,
+                },
+            },
+            (DragSubject::Panel(_), DropDestination::Join { panel, index }) => {
+                AreaRequest::PlacePanel(PanelPlace::Join {
+                    panel: panel.clone(),
+                    index: *index,
+                })
+            }
+            (DragSubject::Panel(_), DropDestination::Split { panel, direction }) => {
+                AreaRequest::PlacePanel(PanelPlace::Beside {
+                    panel: panel.clone(),
+                    direction: *direction,
+                })
+            }
+            (DragSubject::Panel(_), DropDestination::NewTab { index }) => {
+                AreaRequest::PlacePanel(PanelPlace::NewTab { index: *index })
+            }
+            (DragSubject::Panel(_), DropDestination::Float) => AreaRequest::FloatPanel,
+        };
+        self.area_operation(subject.panel(), request)
     }
 
     /// Admits one Area request of the Panel `panel` of the selected Tab, as a split or a move of

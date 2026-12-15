@@ -78,6 +78,8 @@ use crate::localization::TerminalStatus;
 mod agent_board;
 mod agent_sidebar;
 mod child_drawer;
+mod content_drag;
+pub use content_drag::render_content_drag_preview;
 mod content_tabs;
 mod contexts;
 pub(crate) mod controls;
@@ -578,6 +580,10 @@ pub fn render_terminal_shell_with_resize<'a>(
                     &mut copy_crop,
                     live_box.is_some(),
                 );
+                // A drag floats what it carries on the place at the layout's top right.
+                if let Some(place) = content_drag::float_place(areas.panel, locale) {
+                    hits.record_drop_float(place);
+                }
                 // The title row's cells that hold no Tab or control move the box, and two clicks
                 // there expand it or return it to its box.
                 let title = match live_box {
@@ -2096,6 +2102,8 @@ fn render_native_workbench(
         {
             emphasize_pane_boundary(frame, leaf.leaf, panel_area, theme);
         }
+        let mut drops = Vec::new();
+        let mut free_titles = Vec::new();
         for leaf in &projection.leaves {
             let mark = tab
                 .panel(leaf.panel_index)
@@ -2105,7 +2113,7 @@ fn render_native_workbench(
                         .shown_mark(native.shown_terminal_id(panel)?)
                 })
                 .map(|machine| machine_marks::Mark::of(client_view, machine));
-            pane_titles::paint(
+            let cells = pane_titles::paint(
                 frame,
                 leaf,
                 &pane_titles::PaneTitle {
@@ -2122,17 +2130,50 @@ fn render_native_workbench(
                 theme,
                 hits,
             );
+            if let Some(panel) = tab.panel(leaf.panel_index) {
+                // A leaf's frame runs on the frame and divider lines around it.
+                let area = leaf.leaf;
+                drops.push(content_drag::panel_drop(
+                    panel,
+                    (area.y > 0).then(|| Rect::new(area.x, area.y - 1, area.width, 1)),
+                    area,
+                    Rect::new(
+                        area.x.saturating_sub(1),
+                        area.y.saturating_sub(1),
+                        area.width.saturating_add(2),
+                        area.height.saturating_add(2),
+                    ),
+                    cells.tabs,
+                ));
+            }
+            free_titles.extend(cells.free);
         }
         // Titles and their selectors on a divider line take pointer precedence over the divider.
         for target in drawn_dividers {
             hits.record_divider(target);
         }
+        // Beside a title's name or tabs, the cells no divider took drag the whole Panel.
+        for (rect, title) in free_titles {
+            hits.record_panel_title(rect, title);
+        }
+        if native.content_drags() {
+            hits.record_drop_zones(crate::tui_hit_map::DropZones {
+                panels: drops,
+                panel_count: tab.panel_count(),
+                zoomed: native.zoom_active(),
+                lone_float: native.lone_floating_panel(),
+                strip: Some(tabs_area).filter(|strip| strip.height > 0),
+                float: None,
+                stratum: 0,
+            });
+        }
     } else {
         // A bare pane whose Panel holds several contents names them on a row above it, where the
         // tier frames panes.
-        let (panel_area, content_area) = match active_tab
-            .and_then(|tab| Some((tab, tab.active_panel().and_then(|index| tab.panel(index))?)))
-        {
+        let bare_panel = active_tab
+            .and_then(|tab| Some((tab, tab.active_panel().and_then(|index| tab.panel(index))?)));
+        let mut header = None;
+        let (panel_area, content_area) = match bare_panel {
             Some((tab, panel))
                 if crate::tui_layout::content_row(areas.tier, panel.contents().len()) =>
             {
@@ -2140,20 +2181,61 @@ fn render_native_workbench(
                 frame
                     .buffer_mut()
                     .set_style(row, theme.style(Role::SurfaceStrip));
-                if let Some(tabs) = content_tabs_of(
+                let painted = content_tabs_of(
                     &tab,
                     panel,
                     (pane_focused, false),
                     native,
                     client_view,
                     locale,
-                ) {
-                    content_tabs::paint(frame, row, &tabs, theme, hits);
+                )
+                .map(|tabs| content_tabs::paint(frame, row, &tabs, theme, hits));
+                // The row's cells beside its tabs drag the whole Panel.
+                let width = painted.as_ref().map_or(0, |painted| painted.width);
+                if native.content_drags() && width < row.width {
+                    hits.record_panel_title(
+                        Rect::new(row.x + width, row.y, row.width - width, 1),
+                        crate::tui_hit_map::DrawnPanelTitle {
+                            tab: tab.tab_id().clone(),
+                            panel: panel.panel_id().clone(),
+                        },
+                    );
                 }
+                header = Some((row, painted.map(|painted| painted.tabs).unwrap_or_default()));
                 (pane, native_terminal_area(pane, PaneFrame::Bare))
             }
             _ => (panel_area, content_area),
         };
+        if native.content_drags()
+            && let Some((tab, panel)) = bare_panel
+        {
+            // A bare pane's frame is its box's, else its own edge cells.
+            let whole = header
+                .as_ref()
+                .map_or(panel_area, |(row, _)| row.union(panel_area));
+            let frame_area = if boxed {
+                Rect::new(
+                    whole.x.saturating_sub(1),
+                    whole.y.saturating_sub(1),
+                    whole.width.saturating_add(2),
+                    whole.height.saturating_add(2),
+                )
+            } else {
+                whole
+            };
+            let (row, tabs) = header.map_or((None, Vec::new()), |(row, tabs)| (Some(row), tabs));
+            hits.record_drop_zones(crate::tui_hit_map::DropZones {
+                panels: vec![content_drag::panel_drop(
+                    panel, row, panel_area, frame_area, tabs,
+                )],
+                panel_count: tab.panel_count(),
+                zoomed: native.zoom_active(),
+                lone_float: native.lone_floating_panel(),
+                strip: Some(tabs_area).filter(|strip| strip.height > 0),
+                float: None,
+                stratum: 0,
+            });
+        }
         // A bare pane that shows a child terminal draws it in the drawer over its main terminal.
         let drawer = active_tab
             .and_then(|tab| tab.active_panel().and_then(|index| tab.panel(index)))

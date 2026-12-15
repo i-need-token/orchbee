@@ -1,7 +1,7 @@
 //! Plans the Area requests a person makes of a Panel of the selected Tab, adding a terminal content,
-//! moving or closing one of its contents, floating the Panel whole or merging the floating Area it
-//! sits in, and checks a committed one against the layout read after it. Only a Session serving
-//! the Area commands takes them; the caller asks that first.
+//! moving or closing one of its contents, placing or floating the Panel whole or merging the
+//! floating Area it sits in, and checks a committed one against the layout read after it. Only a
+//! Session serving the Area commands takes them; the caller asks that first.
 
 use super::{PanelIntent, PanelOperation, PanelRequestKind, wire_direction};
 use crate::client_view::PanelDirection;
@@ -9,10 +9,11 @@ use crate::workbench_projection::{ClientContextTabs, ClientProjectionDivergence}
 use crate::workbench_state::WorkbenchClientState;
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchContentId,
+    ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchContentId, WorkbenchContentIndex,
     WorkbenchContentMoveDestination, WorkbenchLabel, WorkbenchPanelId,
     WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget,
-    WorkbenchRequestId, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
+    WorkbenchRequestId, WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTerminalContextId,
+    WorkbenchTerminalGeometry,
 };
 
 /// What a person asked of one of a Panel's contents, or of the Panel's own place.
@@ -28,6 +29,8 @@ pub(crate) enum AreaRequest {
     /// Closes the content named by `content`; `confirmed` once the person agreed to end what runs
     /// in its terminals.
     CloseContent { content: String, confirmed: bool },
+    /// Places the Panel whole as `place` says, among its own Area's Panels and Tabs.
+    PlacePanel(PanelPlace),
     /// Floats the Panel whole into a new floating window.
     FloatPanel,
     /// Joins the Tabs of the floating Area this window shows to the end of its Workspace's first
@@ -38,12 +41,22 @@ pub(crate) enum AreaRequest {
 /// Where a moved content goes, as the person chose it from this window.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ContentDestination {
-    /// The end of another Panel of the same Tab.
-    Panel(WorkbenchPanelId),
-    /// A new Panel on one side of its own; its Panel keeps its other contents.
-    Split(PanelDirection),
-    /// A new Tab at the end of the same Area.
-    NewTab,
+    /// A Panel of the same Tab, at its content boundary `index`, else after its last content. In
+    /// its own Panel only a boundary that moves it.
+    Panel {
+        panel: WorkbenchPanelId,
+        index: Option<usize>,
+    },
+    /// A new Panel on the `direction` side of `beside`, a Panel of the same Tab; beside its own
+    /// only while that keeps other contents.
+    Split {
+        beside: WorkbenchPanelId,
+        direction: PanelDirection,
+    },
+    /// A new Tab of the same Area at the boundary `index` among its Tabs, else at their end.
+    NewTab {
+        index: Option<WorkbenchTabInsertIndex>,
+    },
     /// A new Panel at the right end of another Tab of the same Area.
     Tab(WorkbenchTabId),
     /// A new floating window of the Workspace.
@@ -52,7 +65,28 @@ pub(crate) enum ContentDestination {
     Workspace(WorkbenchTerminalContextId),
 }
 
-/// Where a committed `content.move` put the content.
+/// Where a Panel moved whole goes among its own Area's Panels and Tabs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum PanelPlace {
+    /// Every content joins `panel`, another Panel of the same Tab, at its content boundary
+    /// `index`, else after its last content.
+    Join {
+        panel: WorkbenchPanelId,
+        index: Option<usize>,
+    },
+    /// The Panel moves to the `direction` side of `panel`, another Panel of the same Tab.
+    Beside {
+        panel: WorkbenchPanelId,
+        direction: PanelDirection,
+    },
+    /// The Panel moves to a new Tab of the same Area at the boundary `index` among its Tabs, else
+    /// at their end.
+    NewTab {
+        index: Option<WorkbenchTabInsertIndex>,
+    },
+}
+
+/// Where a committed `content.move`, `panel.relocate` or `area.merge` put what it moved.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ContentLanding {
     pub(crate) terminal_context_id: WorkbenchTerminalContextId,
@@ -112,33 +146,45 @@ impl WorkbenchClientState {
                 content,
                 destination,
             } => {
-                panel.content_position(content)?;
+                let from = panel.content_position(content)?;
                 let destination = match destination {
-                    ContentDestination::Panel(panel_id) => {
-                        (panel_id != panel.panel_id()).then_some(())?;
-                        tab.panel_index(panel_id)?;
+                    ContentDestination::Panel {
+                        panel: panel_id,
+                        index,
+                    } => {
+                        let target = tab.panel(tab.panel_index(panel_id)?)?;
+                        (*index)
+                            .is_none_or(|index| index <= target.contents().len())
+                            .then_some(())?;
+                        // Within its own Panel only a boundary away from its own place moves it.
+                        (panel_id != panel.panel_id()
+                            || index.is_some_and(|index| index != from && index != from + 1))
+                        .then_some(())?;
                         WorkbenchContentMoveDestination::Panel {
                             terminal_context_id: None,
                             tab_id: tab.tab_id().clone(),
                             panel_id: panel_id.clone(),
-                            index: None,
+                            index: index.map(WorkbenchContentIndex::new).transpose().ok()?,
                         }
                     }
                     // Split from a Panel holding nothing else would only move the Panel.
-                    ContentDestination::Split(direction) => {
-                        (panel.contents().len() > 1).then_some(())?;
+                    ContentDestination::Split { beside, direction } => {
+                        tab.panel_index(beside)?;
+                        (beside != panel.panel_id() || panel.contents().len() > 1).then_some(())?;
                         WorkbenchContentMoveDestination::Split {
                             terminal_context_id: None,
                             tab_id: tab.tab_id().clone(),
-                            target_panel_id: Some(panel.panel_id().clone()),
+                            target_panel_id: Some(beside.clone()),
                             direction: wire_direction(*direction),
                         }
                     }
-                    ContentDestination::NewTab => WorkbenchContentMoveDestination::NewTab {
-                        terminal_context_id: None,
-                        label: None,
-                        index: None,
-                    },
+                    ContentDestination::NewTab { index } => {
+                        WorkbenchContentMoveDestination::NewTab {
+                            terminal_context_id: None,
+                            label: None,
+                            index: *index,
+                        }
+                    }
                     ContentDestination::Tab(tab_id) => {
                         (tab_id != tab.tab_id()).then_some(())?;
                         self.cache.tab_index(tab_id)?;
@@ -175,7 +221,46 @@ impl WorkbenchClientState {
                     if_idle: !confirmed,
                 }
             }
-            AreaRequest::FloatPanel => PanelIntent::Float,
+            AreaRequest::PlacePanel(place) => match place {
+                PanelPlace::Join {
+                    panel: target,
+                    index,
+                } => {
+                    (target != panel.panel_id()).then_some(())?;
+                    let held = tab.panel(tab.panel_index(target)?)?.contents().len();
+                    (*index).is_none_or(|index| index <= held).then_some(())?;
+                    PanelIntent::Relocate {
+                        destination: WorkbenchPanelRelocateDestination::Panel {
+                            terminal_context_id: None,
+                            tab_id: tab.tab_id().clone(),
+                            panel_id: target.clone(),
+                            index: index.map(WorkbenchContentIndex::new).transpose().ok()?,
+                        },
+                    }
+                }
+                // Within its Tab a Panel moves by `panel.move`.
+                PanelPlace::Beside {
+                    panel: target,
+                    direction,
+                } => {
+                    (target != panel.panel_id()).then_some(())?;
+                    tab.panel_index(target)?;
+                    PanelIntent::Move {
+                        target_panel_id: target.clone(),
+                        direction: wire_direction(*direction),
+                    }
+                }
+                PanelPlace::NewTab { index } => PanelIntent::Relocate {
+                    destination: WorkbenchPanelRelocateDestination::NewTab {
+                        terminal_context_id: None,
+                        label: None,
+                        index: *index,
+                    },
+                },
+            },
+            AreaRequest::FloatPanel => PanelIntent::Relocate {
+                destination: WorkbenchPanelRelocateDestination::Float {},
+            },
             AreaRequest::MergeFloating => {
                 (self.cache.shows_floating_area()).then_some(())?;
                 PanelIntent::Merge {
@@ -201,8 +286,9 @@ impl WorkbenchClientState {
 impl PanelOperation {
     /// The command an Area request sends at its baseline's revision: `panel.create-terminal` of a
     /// new terminal content, `content.move`, `content.close`, `content.close-if-idle`,
-    /// `panel.relocate` to a new floating window, or `area.merge` of the floating Area. A new
-    /// terminal content's directory is the sender's to add.
+    /// `panel.relocate`, or `area.merge` of the floating Area. A Panel moved within its Tab sends
+    /// `panel.move` instead, as a keyboard move does. A new terminal content's directory is the
+    /// sender's to add.
     pub(crate) fn area_command(&self) -> Option<WorkbenchCommand> {
         let terminal_context_id = self.baseline.terminal_context_id()?.clone();
         let tab_id = self.target.tab_id().clone();
@@ -253,11 +339,11 @@ impl PanelOperation {
                 panel_id,
                 content_id: content_id.clone(),
             },
-            PanelIntent::Float => WorkbenchAction::PanelRelocate {
+            PanelIntent::Relocate { destination } => WorkbenchAction::PanelRelocate {
                 terminal_context_id,
                 tab_id,
                 panel_id,
-                destination: WorkbenchPanelRelocateDestination::Float {},
+                destination: destination.clone(),
             },
             PanelIntent::Merge { target } => WorkbenchAction::AreaMerge {
                 terminal_context_id,
@@ -277,8 +363,9 @@ impl PanelOperation {
 
 /// Whether `candidate`, the layout read after the commit, shows what the committed `intent` did:
 /// a moved content in the Panel it landed in when that is in this Area, and gone from its own
-/// Panel unless it only reordered there; a closed file gone; a floated Panel gone from its Tab. A
-/// merged floating Area is gone, so no read of it shows the merge.
+/// Panel unless it only reordered there; a closed file gone; a Panel moved whole gone from its Tab,
+/// and the Panel it joined or its new Tab there when that is in this Area. A merged floating Area
+/// is gone, so no read of it shows the merge.
 pub(super) fn validate_projection(
     operation: &PanelOperation,
     intent: &PanelIntent,
@@ -305,10 +392,18 @@ pub(super) fn validate_projection(
         (PanelIntent::ContentClose { content_id, .. }, None) => {
             operation.child_close.is_some() || !holds_source(content_id)
         }
-        (PanelIntent::Float, Some(_)) => candidate
-            .tab_index(source_tab)
-            .and_then(|index| candidate.tabs().get(index))
-            .is_none_or(|tab| tab.panel_index(source_panel).is_none()),
+        (PanelIntent::Relocate { .. }, Some(landing)) => {
+            let here = candidate.terminal_context_id() == Some(&landing.terminal_context_id);
+            let landed = candidate
+                .tab_index(&landing.tab_id)
+                .and_then(|index| candidate.tabs().get(index))
+                .is_some_and(|tab| tab.panel_index(&landing.panel_id).is_some());
+            let left = candidate
+                .tab_index(source_tab)
+                .and_then(|index| candidate.tabs().get(index))
+                .is_none_or(|tab| tab.panel_index(source_panel).is_none());
+            (!here || landed) && left
+        }
         _ => false,
     };
     if shown {

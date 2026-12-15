@@ -68,8 +68,8 @@ pub(crate) use membership::{
 pub(crate) use panel::PanelPrecommit;
 pub(crate) use panel::{
     AreaRequest, ContentDestination, ContentLanding, PanelCommit, PanelDecision, PanelIntent,
-    PanelMoveUnavailable, PanelOperation, PanelRequestKind, PanelResult, PendingPanelCommit,
-    ZoomUnavailable,
+    PanelMoveUnavailable, PanelOperation, PanelPlace, PanelRequestKind, PanelResult,
+    PendingPanelCommit, ZoomUnavailable,
 };
 pub(crate) use panel_close::PanelCloseConfirmationToken;
 pub(crate) use panel_close::{PanelCloseConfirmationView, PanelCloseState};
@@ -4614,6 +4614,12 @@ impl<'a> WorkbenchClientView<'a> {
     /// How many Areas of Tabs the current Workspace has.
     pub(crate) fn area_count(&self) -> usize {
         self.state.cache.area_locations().len()
+    }
+
+    /// Whether the floating Area this window shows holds one Tab of one Panel.
+    pub(crate) fn lone_floating_panel(&self) -> bool {
+        self.state.cache.shows_floating_area()
+            && matches!(self.state.cache.tabs(), [tab] if tab.panel_count() == 1)
     }
 
     /// The contents of all Tabs and Panels of the Area of Tabs this window shows.

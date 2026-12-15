@@ -15,6 +15,7 @@ use orchbee_workbench_protocol::WorkbenchTabId;
 use crate::workbench_state::{PaneRef, TabStripStart};
 
 pub(crate) mod chrome;
+pub(crate) mod content_drop;
 pub(crate) mod interaction;
 pub(crate) mod list_scroll;
 pub(crate) mod modal;
@@ -24,6 +25,8 @@ pub(crate) mod tabs;
 pub(crate) mod tooltip;
 
 pub use crate::workbench_state::{DrawnContentTarget, DrawnPresentationTarget, PointerUnboundPane};
+pub use content_drop::{ContentDragPreview, DragSubject, DrawnPanelTitle, DropDestination};
+pub(crate) use content_drop::{DropZones, PanelDrop};
 pub use interaction::InteractionTarget;
 pub(crate) use interaction::PointerProjection;
 pub use list_scroll::Target as ListScrollTarget;
@@ -287,8 +290,10 @@ pub enum HitTarget {
     },
     /// Exact painted incarnation and stable destination within that Panel.
     Presentation(DrawnPresentationTarget),
-    /// One content tab of a Panel holding several contents.
+    /// One content tab of a Panel holding several contents: a click shows it and a drag moves it.
     PanelContent(DrawnContentTarget),
+    /// A Panel's title cells, which a drag moves the whole Panel by.
+    PanelTitle(DrawnPanelTitle),
     /// One button on the card of the content a Panel shows.
     ContentCard(ContentCardAction, DrawnContentTarget),
     /// A Panel's terminal selector, which opens its terminals menu.
@@ -344,6 +349,7 @@ impl HitTarget {
                 | Self::Scrollbar { .. }
                 | Self::Presentation(_)
                 | Self::PanelContent(_)
+                | Self::PanelTitle(_)
                 | Self::ContentCard(..)
                 | Self::PanelMenu(..)
                 | Self::HeldRestore(_)
@@ -522,6 +528,8 @@ pub struct FrameHitMap {
     /// before it painted the children that pointer reveals. See `revealed_for_pointer`.
     pub(super) pointer_reveals: Vec<interaction::Fingerprint>,
     pub(super) panel_held: bool,
+    /// Where a drag of a content tab or a Panel's title may land.
+    pub(super) drop_zones: Option<DropZones>,
 }
 
 impl FrameHitMap {
@@ -947,6 +955,7 @@ impl HitMapBuilder {
                 tooltips: Vec::new(),
                 pointer_reveals: Vec::new(),
                 panel_held: false,
+                drop_zones: None,
             },
             projection: PointerProjection::empty(),
             covered_sidebar_rows: Vec::new(),
@@ -1452,6 +1461,7 @@ impl HitMapBuilder {
     pub fn finish_panel_held(mut self) -> FrameHitMap {
         self.map.panel_held = true;
         self.map.link_sources.clear();
+        self.map.drop_zones = None;
         for region in &mut self.map.regions {
             if region.target.held_panel_target() {
                 region.target = HitTarget::HeldPanel;

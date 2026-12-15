@@ -1,8 +1,8 @@
 //! Submits a Panel operation's Area request: a content's move or close, or the merge of the
-//! floating Area it sits in, through the Area command exchange, or the Panel's float through
-//! `panel.relocate`. A commit stays worker-owned with the layout read after it, as a split's does;
-//! a terminal content's accepted close goes to the UI to follow as a child terminal's close is
-//! followed.
+//! floating Area it sits in, through the Area command exchange, or the whole Panel's move into
+//! another Panel, a new Tab or a new floating window through `panel.relocate`. A commit stays
+//! worker-owned with the layout read after it, as a split's does; a terminal content's accepted
+//! close goes to the UI to follow as a child terminal's close is followed.
 
 use super::super::{ClientExecutor, Result, SessionCarrier};
 use crate::workbench_state::{
@@ -18,8 +18,8 @@ use orchbee_client_exchange::workbench::panel_relocate::{
     WorkbenchPanelRelocateNotSubmitted, WorkbenchPanelRelocatePrecommit,
     WorkbenchPanelRelocateRequest, WorkbenchPanelRelocateSubmission,
 };
-use orchbee_workbench_protocol::WorkbenchAction;
 use orchbee_workbench_protocol::exchange::WorkbenchPanelCloseAccepted;
+use orchbee_workbench_protocol::{WorkbenchAction, WorkbenchPanelRelocateDestination};
 
 impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn submit_area(
@@ -40,7 +40,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         if matches!(command.action, WorkbenchAction::PanelRelocate { .. }) {
             let request = WorkbenchPanelRelocateRequest::try_from(command)
                 .map_err(|_command| CarrierFailure::Protocol)?;
-            return self.submit_float(operation, request, cutoff);
+            return self.submit_relocate(operation, request, cutoff);
         }
         let request = WorkbenchAreaCommandRequest::try_from(command)
             .map_err(|_command| CarrierFailure::Protocol)?;
@@ -140,12 +140,18 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         self.keep_area_commit(operation, commit, cutoff)
     }
 
-    fn submit_float(
+    fn submit_relocate(
         &mut self,
         operation: &PanelOperation,
         request: WorkbenchPanelRelocateRequest,
         cutoff: Instant,
     ) -> Result<PanelResult> {
+        let joins = matches!(
+            operation.intent(),
+            PanelIntent::Relocate {
+                destination: WorkbenchPanelRelocateDestination::Panel { .. },
+            }
+        );
         let commit = match self
             .carrier
             .exchanges()
@@ -176,23 +182,59 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 self.ensure_unknown_is_request_scoped()?;
                 return Ok(PanelResult::OutcomeUnknown);
             }
-            // Only a `panel` destination answers these, and a float names none.
+            // Only a `panel` destination answers these.
+            WorkbenchPanelRelocateSubmission::Unchanged { revision } if joins => {
+                return Ok(PanelResult::Unchanged(revision));
+            }
+            WorkbenchPanelRelocateSubmission::Joined {
+                revision,
+                terminal_context_id: landing_context,
+                tab_id: landing_tab,
+                panel_id: landing_panel,
+            } if joins => PanelCommit::Area {
+                revision,
+                terminal_context_id: operation
+                    .baseline()
+                    .terminal_context_id()
+                    .ok_or(CarrierFailure::Protocol)?
+                    .clone(),
+                tab_id: operation.target().tab_id().clone(),
+                panel_id: operation.panel_id().clone(),
+                landing: Some(ContentLanding {
+                    terminal_context_id: landing_context,
+                    tab_id: landing_tab,
+                    panel_id: landing_panel,
+                }),
+            },
             WorkbenchPanelRelocateSubmission::Unchanged { .. }
             | WorkbenchPanelRelocateSubmission::Joined { .. } => {
                 return Err(CarrierFailure::Protocol);
             }
-            // The new floating Area holds the Panel in a new Tab.
-            WorkbenchPanelRelocateSubmission::Committed(commit) => PanelCommit::Area {
-                revision: commit.revision,
-                terminal_context_id: commit.terminal_context_id,
-                tab_id: commit.tab_id,
-                landing: commit.transfer.map(|transfer| ContentLanding {
-                    terminal_context_id: transfer.target_terminal_context_id,
-                    tab_id: commit.target_tab_id,
-                    panel_id: commit.panel_id.clone(),
-                }),
-                panel_id: commit.panel_id,
-            },
+            // The Panel lands in the commit's target Tab: in the Area a transfer names, as a float's
+            // or an emptied Tab's does, else in its own Area.
+            WorkbenchPanelRelocateSubmission::Committed(commit) => {
+                let landing_context = match (commit.transfer, operation.intent()) {
+                    (Some(transfer), _) => Some(transfer.target_terminal_context_id),
+                    (
+                        None,
+                        PanelIntent::Relocate {
+                            destination: WorkbenchPanelRelocateDestination::NewTab { .. },
+                        },
+                    ) => Some(commit.terminal_context_id.clone()),
+                    (None, _) => None,
+                };
+                PanelCommit::Area {
+                    revision: commit.revision,
+                    terminal_context_id: commit.terminal_context_id,
+                    tab_id: commit.tab_id,
+                    landing: landing_context.map(|terminal_context_id| ContentLanding {
+                        terminal_context_id,
+                        tab_id: commit.target_tab_id,
+                        panel_id: commit.panel_id.clone(),
+                    }),
+                    panel_id: commit.panel_id,
+                }
+            }
         };
         self.keep_area_commit(operation, commit, cutoff)
     }

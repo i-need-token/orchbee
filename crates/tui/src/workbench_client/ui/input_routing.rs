@@ -279,6 +279,10 @@ impl WorkbenchClientUi {
             }
             SurfaceAction::Presentation(target) => Some(self.activate_drawn_presentation(target)),
             SurfaceAction::PanelContent(target) => Some(self.activate_drawn_content(target)),
+            SurfaceAction::ContentDrop {
+                subject,
+                destination,
+            } => Some(self.drop_dragged(subject, destination)),
             SurfaceAction::ContentCard(action, target) => {
                 Some(self.activate_content_card(action, target))
             }

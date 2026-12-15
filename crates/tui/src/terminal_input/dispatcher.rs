@@ -680,7 +680,9 @@ impl InputDispatcher {
             self.pointer.cancel_divider();
             self.pointer.cancel_sidebar_width();
             self.pointer.cancel_child_drawer();
+            self.pointer.cancel_floating_box();
             self.pointer.cancel_tab_drag();
+            self.pointer.cancel_content_drag();
             self.pointer.cancel_sidebar_reorder();
         }
     }
@@ -714,6 +716,10 @@ impl InputDispatcher {
 
     pub fn tab_drag_preview(&self) -> Option<crate::tui_hit_map::TabDragPreview> {
         self.pointer.tab_drag_preview()
+    }
+
+    pub fn content_drag_preview(&self) -> Option<crate::tui_hit_map::ContentDragPreview> {
+        self.pointer.content_drag_preview()
     }
 
     pub fn sidebar_width_preview(&self) -> Option<&crate::tui_layout::SidebarWidthDrag> {
@@ -1659,7 +1665,9 @@ impl InputDispatcher {
             // Preserve the active-drag edge before focus teardown installs its
             // cleanup tombstone; that edge owns the rest of this host packet.
             let tab_drag_cancelled = !focused
-                && (self.pointer.cancel_tab_drag() | self.pointer.cancel_sidebar_reorder());
+                && (self.pointer.cancel_tab_drag()
+                    | self.pointer.cancel_content_drag()
+                    | self.pointer.cancel_sidebar_reorder());
             self.pointer.set_host_focus(focused);
             if !focused {
                 view.cancel_prefix();
@@ -1938,7 +1946,9 @@ impl InputDispatcher {
             }
             return Ok(DispatchOutcome::Continue);
         }
-        if (self.pointer.tab_drag_captured() || self.pointer.sidebar_reorder_captured())
+        if (self.pointer.tab_drag_captured()
+            || self.pointer.content_drag_captured()
+            || self.pointer.sidebar_reorder_captured())
             && !matches!(item.kind, DecodedKind::Mouse(_))
         {
             self.flush_pending(view, port);
@@ -1946,6 +1956,7 @@ impl InputDispatcher {
                 && event.code == crate::client_view::KeyCode::Esc && event.mods == crate::client_view::Modifiers::NONE)
             {
                 self.pointer.cancel_tab_drag();
+                self.pointer.cancel_content_drag();
                 self.pointer.escape_sidebar_reorder();
                 self.menu_packet = true;
             }
@@ -1958,7 +1969,8 @@ impl InputDispatcher {
             let sidebar_ended = self.pointer.cancel_sidebar_width();
             let divider_ended = self.pointer.cancel_divider();
             let drawer_ended = self.pointer.cancel_child_drawer();
-            if sidebar_ended || divider_ended || drawer_ended {
+            let box_ended = self.pointer.cancel_floating_box();
+            if sidebar_ended || divider_ended || drawer_ended || box_ended {
                 self.flush_pending(view, port);
                 if sidebar_ended {
                     self.capture_sidebar_redraw(port);
@@ -2215,16 +2227,6 @@ impl InputDispatcher {
                                         .unwrap_or(ClientActionDisposition::KeepNavigator);
                                     view.commit_pointer(disposition);
                                     self.reconcile(view, port, now);
-                                }
-                                InteractionTarget::PanelContent(target) => {
-                                    let disposition = port
-                                        .surface_action(SurfaceAction::PanelContent(&target))
-                                        .unwrap_or(ClientActionDisposition::KeepNavigator);
-                                    view.commit_pointer(disposition);
-                                    self.reconcile(view, port, now);
-                                    if disposition.changes_layout() {
-                                        after_layout(view, port)?;
-                                    }
                                 }
                                 InteractionTarget::HeldRestore(target)
                                     if Self::projected_capture(view, port).is_none() =>

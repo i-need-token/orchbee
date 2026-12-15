@@ -5109,7 +5109,7 @@ impl Authority {
             PanelIntent::CreateContent { .. }
             | PanelIntent::ContentMove { .. }
             | PanelIntent::ContentClose { .. }
-            | PanelIntent::Float
+            | PanelIntent::Relocate { .. }
             | PanelIntent::Merge { .. } => violation("Area requests are outside this replay"),
         }
     }
