@@ -302,7 +302,10 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   every tab a Panel shows held as the active tab's. Each view's content registers its Actions in the
   view's own scope under the Workbench's, apart from every other view's and the frame's, which share
   their ids, and the overlay's own shortcuts, the File Bar's included, run them there as the frame's
-  run its own; Search prefers the copy of the file the keys go to, as it prefers a terminal's.
+  run its own; Search prefers the copy of the file the keys go to, as it prefers a terminal's. Under
+  its content, each view shows the frame's info row of its own editor, whether or not its tab is the
+  active one, so the row's items, their keys and Search run Go to Line, Change Language Mode and the
+  row's other Actions on that editor, docked or floating.
 - A Panel that shows a file shows its title bar even alone in its Tab, docked or floating, and the
   view draws the file's own title actions there before the Panel menu, as the frame's row shows
   them and VS Code's editor title does: what the content adds, such as Open Preview or the change

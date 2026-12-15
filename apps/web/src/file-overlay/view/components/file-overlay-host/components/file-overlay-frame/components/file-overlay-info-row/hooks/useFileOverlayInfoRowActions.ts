@@ -60,7 +60,7 @@ interface FileOverlayInfoRowTarget {
 	readonly handle: CodeEditorTextHandle | null;
 	/** The path of the file the editor shows, which Auto Detect reads the language from. */
 	readonly path: string | null;
-	/** Whether the overlay is open, rather than shrunk to picture-in-picture. */
+	/** Whether the row shows, as it does but in picture-in-picture. */
 	readonly shown: boolean;
 	readonly status: CodeEditorTextStatus | null;
 }
@@ -121,7 +121,8 @@ function languageEntries(intl: IntlShape, mode: CodeEditorLanguageMode) {
 }
 
 /**
- * The info row's Actions in the Workbench's scope while the row is mounted, which Action search lists
+ * The info row's Actions in its content's scope while the row is mounted, the Workbench's under the
+ * overlay's own content and a Panel's view's own under that view's, which Action search lists
  * as VS Code's Command Palette lists them, and the press of an item, which runs its Action. Each asks
  * in the window's quick input what VS Code's asks; a file that takes no edits answers, as VS Code's
  * does, that it is read-only where its line ending or indentation would change.

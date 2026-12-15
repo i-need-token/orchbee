@@ -13,10 +13,10 @@ import { FILE_OVERLAY_IMAGE_ACTION_IDS } from '../../../../../../../file-overlay
 import {
 	useFileOverlayHostBlamedEditor,
 	useFileOverlayHostCommands,
-	useFileOverlayHostContents,
 	useFileOverlayHostEditor,
 	useFileOverlayHostImage,
 	useFileOverlayHostRenderBlame,
+	useFileOverlayHostShownFile,
 	useFileOverlayHostTextEditor,
 } from '../../../../contexts/file-overlay-host-store';
 import {
@@ -35,31 +35,28 @@ const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
 const NOTHING = (): null => null;
 
 interface FileOverlayInfoRowProps {
-	/** Whether the overlay is open; picture-in-picture shows no info row. */
+	/** Whether the row shows: picture-in-picture shows none, a Panel's view always does. */
 	readonly shown: boolean;
 }
 
 /**
- * The overlay's info row, under the content: what VS Code's status bar shows of the active text
- * editor, in its order: who last changed the line, the modes it is in, the cursor's position, the
- * indentation, the encoding, the line ending and the language. A mode's item ends the mode, and each
- * other of the editor's items runs the Action VS Code's runs, which asks in the window's quick input.
- * An image preview's are the image's scale and size and the file's. The row stays while neither
- * shows, empty, so the content keeps its height from tab to tab.
+ * The info row under a file's content, the overlay's or a Panel's view's: what VS Code's status bar
+ * shows of the active text editor, here the active tab's or that view's own, in its order: who last
+ * changed the line, the modes it is in, the cursor's position, the indentation, the encoding, the
+ * line ending and the language. A mode's item ends the mode, and each other of the editor's items
+ * runs the Action VS Code's runs, which asks in the window's quick input. An image preview's are
+ * the image's scale and size and the file's. The row stays while neither shows, empty, so the
+ * content keeps its height from tab to tab.
  */
 export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const host = useFileOverlayHostEditor();
 	const commands = useFileOverlayHostCommands();
-	const contents = useFileOverlayHostContents();
 	const handle = useFileOverlayHostTextEditor();
 	const image = useFileOverlayHostImage();
 	const blamed = useFileOverlayHostBlamedEditor();
 	const renderBlame = useFileOverlayHostRenderBlame();
-	const active = useSyncExternalStore(
-		contents?.subscribe ?? NO_SUBSCRIPTION,
-		contents?.getShown ?? NOTHING,
-	);
+	const active = useFileOverlayHostShownFile();
 	const textDocument = active?.hold.kind === 'text' ? active.hold.document : null;
 	const state = useSyncExternalStore(
 		textDocument?.subscribe ?? NO_SUBSCRIPTION,

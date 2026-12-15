@@ -21,7 +21,7 @@ import type {
 } from '../../../../../code-editor';
 import type { FileChangeSide } from '../../../../file-tab-inputs';
 import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayState } from '../../../../model';
-import type { FileOverlayStore, FileTabContents } from '../../../../workspace-stores';
+import type { FileOverlayStore, FileTabContents, FileTabShown } from '../../../../workspace-stores';
 import type {
 	FileOverlayBlamedEditor,
 	FileOverlayBreadcrumbs,
@@ -78,7 +78,7 @@ interface PublishedTextEditor {
 
 const NO_TEXT_EDITOR: PublishedTextEditor = { main: null, side: null, whole: null };
 
-/** The active tab's text editor, which its view publishes. */
+/** A tab's text editor, which its view publishes: the active tab's, or a Panel's view's own. */
 export interface FileOverlayTextEditorSlot {
 	/** The editor the info row shows as blame reads it; null where it shows no version of a file. */
 	readonly blamed: () => FileOverlayBlamedEditor | null;
@@ -140,7 +140,7 @@ export function createFileOverlayTextEditorSlot(): FileOverlayTextEditorSlot {
 	};
 }
 
-/** The active tab's image preview, which its view publishes. */
+/** A tab's image preview, which its view publishes: the active tab's, or a Panel's view's own. */
 interface FileOverlayImageSlot {
 	readonly get: () => ImagePreviewHandle | null;
 	/** Publishes the preview until the returned call, which takes back none published since. */
@@ -273,6 +273,33 @@ export function FileOverlayHostActionScope({
 		[parent, scope],
 	);
 	return createElement(FileOverlayHostContext.Provider, { value }, children);
+}
+
+/** What a Panel's view shows of its own tab, whether or not that tab acts. */
+interface FileOverlayHostViewTabValue {
+	readonly image: FileOverlayImageSlot;
+	readonly tabId: string;
+	readonly textEditor: FileOverlayTextEditorSlot;
+}
+
+const FileOverlayHostViewTabContext = createContext<FileOverlayHostViewTabValue | null>(null);
+
+/**
+ * Below it, the content of the tab `tabId` that a Panel's view shows publishes its editor and image
+ * preview to that view as well, whether or not it acts for the active tab, and the info row below
+ * shows them with that tab's file, as the overlay's frame shows the active tab's.
+ */
+export function FileOverlayHostViewTab({
+	children,
+	tabId,
+}: {
+	readonly children: ReactNode;
+	readonly tabId: string;
+}): ReactNode {
+	const [image] = useState(createFileOverlayImageSlot);
+	const [textEditor] = useState(createFileOverlayTextEditorSlot);
+	const value = useMemo(() => ({ image, tabId, textEditor }), [image, tabId, textEditor]);
+	return createElement(FileOverlayHostViewTabContext.Provider, { value }, children);
 }
 
 /** Within the overlay's own row, the Workspace's whole overlay, whose active tab is the one that acts. */
@@ -573,7 +600,8 @@ export function useFileOverlayHostShortcutLabels(): FileOverlayShortcutLabels {
 /**
  * Publishes the active tab's text editor, until it goes away: the one the info row shows, a diff's
  * right side, in a multi-diff the active file's, with the version of a file it shows, and the whole
- * editor, which Find in Files seeds its search from.
+ * editor, which Find in Files seeds its search from. A Panel's view gets its own as well, whether
+ * or not it acts.
  */
 export function useFileOverlayHostPublishTextEditor({
 	main,
@@ -582,9 +610,14 @@ export function useFileOverlayHostPublishTextEditor({
 }: PublishedTextEditor): void {
 	const { textEditor } = useFileOverlayHostValue();
 	const active = useContext(FileOverlayHostViewContext);
+	const own = useContext(FileOverlayHostViewTabContext)?.textEditor ?? null;
 	useEffect(
 		() => (active ? textEditor.publish({ main, side, whole }) : undefined),
 		[active, main, side, textEditor, whole],
+	);
+	useEffect(
+		() => (own === null ? undefined : own.publish({ main, side, whole })),
+		[main, own, side, whole],
 	);
 }
 
@@ -601,33 +634,60 @@ export function useFileOverlayHostPublishEditorKeys(holdsKeys: () => boolean): v
 	);
 }
 
-/** Publishes the active tab's image preview, until it goes away; null while it shows none. */
+/**
+ * Publishes the active tab's image preview, until it goes away; null while it shows none. A Panel's
+ * view gets its own as well, whether or not it acts.
+ */
 export function useFileOverlayHostPublishImage(handle: ImagePreviewHandle | null): void {
 	const { image } = useFileOverlayHostValue();
 	const active = useContext(FileOverlayHostViewContext);
+	const own = useContext(FileOverlayHostViewTabContext)?.image ?? null;
 	useEffect(
 		() => (handle === null || !active ? undefined : image.publish(handle)),
 		[active, handle, image],
 	);
+	useEffect(
+		() => (handle === null || own === null ? undefined : own.publish(handle)),
+		[handle, own],
+	);
 }
 
-/** The active tab's image preview; null while it shows none. */
+/** The image preview of a Panel's view's own tab within it, else the active tab's; null if none. */
 export function useFileOverlayHostImage(): ImagePreviewHandle | null {
-	const { image } = useFileOverlayHostValue();
+	const host = useFileOverlayHostValue();
+	const image = useContext(FileOverlayHostViewTabContext)?.image ?? host.image;
 	return useSyncExternalStore(image.subscribe, image.get, image.get);
 }
 
 /**
- * The active tab's text editor; null while it shows none, as an image or a placeholder shows instead,
- * or before the editor exists.
+ * The text editor of a Panel's view's own tab within it, else the active tab's; null while it shows
+ * none, as an image or a placeholder shows instead, or before the editor exists.
  */
 export function useFileOverlayHostTextEditor(): CodeEditorTextHandle | null {
-	const { textEditor } = useFileOverlayHostValue();
+	const host = useFileOverlayHostValue();
+	const textEditor = useContext(FileOverlayHostViewTabContext)?.textEditor ?? host.textEditor;
 	return useSyncExternalStore(textEditor.subscribe, textEditor.get, textEditor.get);
 }
 
-/** The active tab's text editor as blame reads it; null where it shows no version of a file. */
+/** That text editor as blame reads it; null where it shows no version of a file. */
 export function useFileOverlayHostBlamedEditor(): FileOverlayBlamedEditor | null {
-	const { textEditor } = useFileOverlayHostValue();
+	const host = useFileOverlayHostValue();
+	const textEditor = useContext(FileOverlayHostViewTabContext)?.textEditor ?? host.textEditor;
 	return useSyncExternalStore(textEditor.subscribe, textEditor.blamed, textEditor.blamed);
+}
+
+const NO_CONTENTS = (): (() => void) => () => undefined;
+
+/**
+ * What a Panel's view's own tab holds of a file it can write within that view, else the active
+ * tab's; null while it holds none.
+ */
+export function useFileOverlayHostShownFile(): FileTabShown | null {
+	const { contents } = useFileOverlayHostValue();
+	const tabId = useContext(FileOverlayHostViewTabContext)?.tabId ?? null;
+	const shown = useMemoizedFn((): FileTabShown | null => {
+		if (contents === null) return null;
+		return tabId === null ? contents.getShown() : contents.getViewShown(tabId);
+	});
+	return useSyncExternalStore(contents?.subscribe ?? NO_CONTENTS, shown, shown);
 }

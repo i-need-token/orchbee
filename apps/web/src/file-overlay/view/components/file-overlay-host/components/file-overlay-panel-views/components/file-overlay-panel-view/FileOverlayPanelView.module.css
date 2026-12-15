@@ -9,14 +9,11 @@
 	outline: none;
 }
 
-.root > :only-child {
-	min-height: 0;
-	flex: 1;
-}
-
 .unreadable {
 	box-sizing: border-box;
 	display: flex;
+	min-height: 0;
+	flex: 1;
 	margin: 0;
 	align-items: center;
 	justify-content: center;
@@ -36,7 +33,10 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
-.heldElsewhere + * {
+/* The content fills what the info row under it leaves, in the box the overlay's frame gives it. */
+.content {
+	position: relative;
 	min-height: 0;
 	flex: 1;
+	isolation: isolate;
 }
