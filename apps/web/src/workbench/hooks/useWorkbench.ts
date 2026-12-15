@@ -1585,7 +1585,12 @@ export function useWorkbench({
 		invokeConfiguredCommandKey,
 		shortcutScopes,
 	);
-	useWorkbenchAreaFocus(projectWorkspaceRuntime, floatingAreaModes, shortcutScopeReference);
+	useWorkbenchAreaFocus(
+		projectWorkspaceRuntime,
+		floatingAreaModes,
+		floatingAreaPlaces,
+		shortcutScopeReference,
+	);
 
 	// The sidebar, the Tab bar and the panels skip renders whose inputs keep their identity, so the
 	// callbacks and message sets handed to them stay the same object from render to render.

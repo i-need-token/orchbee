@@ -166,25 +166,30 @@ export function bindServerClientView({
 			view: null,
 		});
 		/**
-		 * Shows the target, whose docked Area takes the keys back from a floating window, and waits until
-		 * React has drawn it; false when the target is missing.
+		 * Shows the target in front, with the keys on its Area of Tabs: a floating window out of picture in
+		 * picture and above the others, or the docked Area out from under a window expanded over it. Waits
+		 * until React has drawn it; the reason it could not otherwise.
 		 */
-		const show = async (next: WorkbenchClientTarget): Promise<boolean> => {
+		const show = async (next: WorkbenchClientTarget): Promise<Reason | null> => {
 			const navigation = showWorkbenchClientTarget(runtime, next);
-			if (navigation.kind === 'unavailable') return false;
-			const refocused = runtime.getFocusedTerminalContext() !== runtime.getActiveTerminalContext();
-			if (refocused) runtime.focusArea(null);
-			if (navigation.changed || refocused) {
+			if (navigation.kind === 'unavailable') return 'target-unavailable';
+			if (navigation.changed) effect = true;
+			const area = floating(runtime, next.terminalContextId) ? next.terminalContextId : null;
+			const drawn = runtime.showArea(area);
+			// Only the mounted Workbench draws a floating window.
+			if (drawn === null && area !== null) return 'projection-unavailable';
+			const refocused =
+				runtime.getFocusedTerminalContext()?.terminalContextId !== next.terminalContextId;
+			if (refocused) runtime.focusArea(area);
+			if (navigation.changed || refocused || drawn === true) {
 				effect = true;
 				// React commits a store change within the task that made it, so the next task sees it drawn.
 				await wait(0);
 			}
-			return true;
+			return null;
 		};
 		let target = navigationTarget(intent);
-		// A floating window shows as this window's own modes have it, which a control cannot change yet.
-		if (target === null || floating(runtime, target.terminalContextId))
-			return failed('unsupported');
+		if (target === null) return failed('unsupported');
 		const focusInput =
 			intent.kind === 'context' ||
 			intent.kind === 'tab' ||
@@ -200,7 +205,8 @@ export function bindServerClientView({
 			return failed(disposed ? 'interrupted' : 'projection-unavailable');
 		}
 		if (disposed) return failed('interrupted');
-		if (!(await show(target))) return failed('target-unavailable');
+		const unshown = await show(target);
+		if (unshown !== null) return failed(unshown);
 		let outcome: ServerClientViewOutcome = { kind: 'applied' };
 		if (target.kind === 'panel' && (intent.kind === 'toggle-zoom' || intent.kind === 'zoom')) {
 			const selection = readWorkbenchClientSelection(runtime);
@@ -211,7 +217,8 @@ export function bindServerClientView({
 			} else if (intent.kind === 'toggle-zoom') {
 				// The zoom followed the focus onto the Panel, so the toggle starts from the Tab's own zoom.
 				target = { ...target, zoomed: !previouslyZoomed };
-				if (!(await show(target))) return failed('target-unavailable');
+				const unzoomed = await show(target);
+				if (unzoomed !== null) return failed(unzoomed);
 				outcome = { kind: 'zoom-toggled', previouslyZoomed };
 			}
 		}

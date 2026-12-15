@@ -35,6 +35,25 @@ export class WorkbenchFloatingAreaPlaces {
 		for (const listener of this.listeners) listener();
 	};
 
+	/**
+	 * Puts a window above the others, as a press on it does; whether that changed anything. The shown
+	 * windows this device never placed, which stand above the placed ones, take their default places
+	 * first, in the order they stand, so the rest stay as they stood.
+	 */
+	public readonly raise = (
+		id: string,
+		defaults: readonly WorkbenchFloatingAreaPlace[],
+	): boolean => {
+		const placed = new Set(this.places.map((place) => place.id));
+		const all = [...this.places, ...defaults.filter((place) => !placed.has(place.id))];
+		const place = all.find((each) => each.id === id);
+		if (place === undefined || (all.length === this.places.length && all.at(-1) === place)) {
+			return false;
+		}
+		this.keep([...all.filter((each) => each !== place), place]);
+		return true;
+	};
+
 	/** Gives a window that has no place yet its first, above the others. */
 	public readonly seed = (place: WorkbenchFloatingAreaPlace): void => {
 		if (this.places.some((each) => each.id === place.id)) return;

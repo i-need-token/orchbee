@@ -20,6 +20,7 @@ import type { WorkbenchTerminalContext } from '../../model/WorkbenchProjectWorks
 import { FloatingAreaPip } from './components/floating-area-pip/FloatingAreaPip';
 import {
 	defaultFloatingAreaPlace,
+	defaultFloatingAreaPlaces,
 	movedFloatingAreaPlace,
 	resizedFloatingAreaPlace,
 	type FloatingAreaEdges,
@@ -116,9 +117,8 @@ export function WorkbenchFloatingAreas({
 	const placeOf = (id: string, index: number): WorkbenchFloatingAreaPlace =>
 		places.find((place) => place.id === id) ?? defaultFloatingAreaPlace(id, index);
 	/** Puts a window above the others, as a press on it does. */
-	const raise = useMemoizedFn((id: string, index: number) => {
-		if (places.at(-1)?.id === id) return;
-		keep([...places.filter((each) => each.id !== id), placeOf(id, index)]);
+	const raise = useMemoizedFn((id: string) => {
+		placeStore.raise(id, defaultFloatingAreaPlaces(areas));
 	});
 	const startDrag = useMemoizedFn(
 		(event: React.PointerEvent, id: string, index: number, edges: FloatingAreaEdges | null) => {
@@ -233,7 +233,7 @@ export function WorkbenchFloatingAreas({
 				data-slot='workbench-floating-window'
 				data-terminal-context-id={id}
 				key={id}
-				onPointerDownCapture={() => raise(id, index)}
+				onPointerDownCapture={() => raise(id)}
 				// Expanded, the window covers the terminal area whatever its place.
 				style={{
 					'--ob-comp-workbench-floating-window-block-size': `${place.height * 100}%`,

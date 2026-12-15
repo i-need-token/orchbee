@@ -53,6 +53,11 @@ type ClaimFileContentInputFocus = () => FileContentInputFocus | undefined;
 type CloseFileContents = (contentIds: readonly string[]) => Promise<boolean>;
 /** Settles once the Session holds none of the file contents for this window any longer. */
 type ReleaseUnsavedContents = (contentIds: readonly string[]) => Promise<void>;
+/**
+ * Brings an Area of Tabs of the active Workspace in front, a floating one by its context or null for
+ * the docked one; whether that changed what the window draws.
+ */
+type ShowArea = (terminalContextId: string | null) => boolean;
 
 export interface WorkbenchTerminalContext {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -102,6 +107,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private claimInputFocus: ClaimTerminalInputFocus | undefined;
 	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
 	private closeFileViews: CloseFileContents | undefined;
+	private showAreaInFront: ShowArea | undefined;
 	private releaseUnsaved: ReleaseUnsavedContents | undefined;
 	/** The file contents whose text this window holds unsaved changes for, sorted. */
 	private heldUnsaved: readonly string[] = [];
@@ -234,6 +240,24 @@ export class WorkbenchProjectWorkspaceRuntime {
 	/** Whether the file contents may leave: true where no file view holds them. */
 	public closeFileContents(contentIds: readonly string[]): Promise<boolean> {
 		return this.closeFileViews?.(contentIds) ?? Promise.resolve(true);
+	}
+
+	/** The mounted Workbench decides how an Area of Tabs comes in front when a request names it. */
+	public bindAreaShow(show: ShowArea): () => void {
+		this.showAreaInFront = show;
+		return () => {
+			if (this.showAreaInFront === show) this.showAreaInFront = undefined;
+		};
+	}
+
+	/**
+	 * Brings an Area of Tabs of the active Workspace in front: a floating window out of picture in
+	 * picture and above the others, still expanded if it was, or the docked Area out from under any
+	 * window expanded over it. Whether that changed what the window draws; null while no Workbench is
+	 * mounted to draw it.
+	 */
+	public showArea(terminalContextId: string | null): boolean | null {
+		return this.showAreaInFront?.(terminalContextId) ?? null;
 	}
 
 	public claimTerminalInputFocus(): TerminalInputFocus | undefined {
