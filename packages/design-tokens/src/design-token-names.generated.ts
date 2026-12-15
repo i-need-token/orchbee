@@ -207,6 +207,7 @@ export const designTokenNames = [
 	'--ob-comp-workbench-file-bar-move-zone-inline-start',
 	'--ob-comp-workbench-file-bar-overlay-inline-size',
 	'--ob-comp-workbench-file-bar-overlay-inline-start',
+	'--ob-comp-workbench-floating-pip-column-side',
 	'--ob-comp-workbench-floating-pip-column-start',
 	'--ob-comp-workbench-floating-pip-drag-x',
 	'--ob-comp-workbench-floating-pip-drag-y',

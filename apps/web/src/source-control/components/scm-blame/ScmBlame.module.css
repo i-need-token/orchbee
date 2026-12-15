@@ -1,8 +1,29 @@
-/* The info row's one item of any length, which gives way to the others. */
+/* The info row's one item of any length, which gives way to the others: it takes the room they
+   leave, and where that cannot hold its icon and a few characters of its text, it goes onto a
+   second line, which the row's height cuts off. */
+.slot {
+	display: flex;
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 0;
+	height: 100%;
+	overflow: hidden;
+}
+
+/* The first line is as tall as the row, so the second stands below it. */
+.slot::before {
+	content: '';
+	flex: none;
+	height: 100%;
+}
+
 .item,
 .value {
+	flex: 1 1 calc(var(--ob-ref-size-icon-md) * 6);
 	min-width: 0;
-	flex: 0 1 auto;
+	max-width: max-content;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;

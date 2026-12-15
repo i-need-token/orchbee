@@ -157,7 +157,8 @@
 	right: var(--ob-ref-space-3);
 }
 
-/* At the corner of another picture in picture, as the file overlay's, the column starts past it. */
+/* At the corner of another picture in picture, as the file overlay's, the column starts past it
+   and keeps to its side, so that the cards stand in one column with it. */
 .pipColumn[data-beside][data-corner='top-left'],
 .pipColumn[data-beside][data-corner='top-right'] {
 	top: max(
@@ -172,6 +173,16 @@
 		var(--ob-ref-space-3),
 		calc(var(--ob-comp-workbench-floating-pip-column-start) + var(--ob-ref-space-2))
 	);
+}
+
+.pipColumn[data-beside][data-corner='top-left'],
+.pipColumn[data-beside][data-corner='bottom-left'] {
+	left: max(var(--ob-ref-space-3), var(--ob-comp-workbench-floating-pip-column-side));
+}
+
+.pipColumn[data-beside][data-corner='top-right'],
+.pipColumn[data-beside][data-corner='bottom-right'] {
+	right: max(var(--ob-ref-space-3), var(--ob-comp-workbench-floating-pip-column-side));
 }
 
 /* The column of a dragged card stands above the others while the card crosses them. */

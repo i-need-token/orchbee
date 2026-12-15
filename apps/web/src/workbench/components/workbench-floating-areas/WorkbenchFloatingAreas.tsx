@@ -37,7 +37,12 @@ import styles from './WorkbenchFloatingAreas.module.css';
  * A picture in picture of another surface, as the file overlay's: its box in the window, by corner.
  */
 export interface WorkbenchFloatingAreasBeside {
-	readonly box: { readonly height: number; readonly top: number };
+	readonly box: {
+		readonly height: number;
+		readonly left: number;
+		readonly top: number;
+		readonly width: number;
+	};
 	readonly corner: WorkbenchFloatingAreaCorner;
 }
 
@@ -182,19 +187,23 @@ export function WorkbenchFloatingAreas({
 		};
 	}, [container]);
 	// How far from the terminal area's edge the other picture in picture reaches at its corner,
-	// where the cards there start.
-	const [besideReach, setBesideReach] = React.useState<number | null>(null);
+	// where the cards there start, and how far it stands from that corner's side, which they keep
+	// to, so that they stand in one column with it.
+	const [besideReach, setBesideReach] = React.useState<{
+		readonly side: number;
+		readonly start: number;
+	} | null>(null);
 	React.useLayoutEffect(() => {
 		if (container === null || beside === null) {
 			setBesideReach(null);
 			return;
 		}
 		const frame = container.getBoundingClientRect();
-		setBesideReach(
-			beside.corner.startsWith('top')
-				? beside.box.top + beside.box.height - frame.top
-				: frame.bottom - beside.box.top,
-		);
+		const { box, corner } = beside;
+		setBesideReach({
+			side: corner.endsWith('left') ? box.left - frame.left : frame.right - box.left - box.width,
+			start: corner.startsWith('top') ? box.top + box.height - frame.top : frame.bottom - box.top,
+		});
 	}, [beside, container, measure]);
 	const { keep } = placeStore;
 	const kept = new Map(places.map((place) => [place.id, place]));
@@ -452,7 +461,10 @@ export function WorkbenchFloatingAreas({
 						data-beside={reach === null ? undefined : ''}
 						data-corner={corner}
 						key={corner}
-						style={{ '--ob-comp-workbench-floating-pip-column-start': `${reach ?? 0}px` }}
+						style={{
+							'--ob-comp-workbench-floating-pip-column-side': `${reach?.side ?? 0}px`,
+							'--ob-comp-workbench-floating-pip-column-start': `${reach?.start ?? 0}px`,
+						}}
 					>
 						{column}
 					</div>

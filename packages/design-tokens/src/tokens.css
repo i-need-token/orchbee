@@ -1004,8 +1004,10 @@
 	--ob-comp-workbench-floating-window-inline-size: 0%;
 	--ob-comp-workbench-floating-window-block-size: 0%;
 	--ob-comp-workbench-floating-window-layer: 0;
-	/* How far another picture in picture reaches from the terminal area's edge at a corner. */
+	/* How far another picture in picture reaches from the terminal area's edge at a corner, and how
+	   far it stands from that corner's side, which the column of cards beyond it keeps to. */
 	--ob-comp-workbench-floating-pip-column-start: 0px;
+	--ob-comp-workbench-floating-pip-column-side: 0px;
 	/* How far a dragged picture in picture has moved from its place, before it settles in a corner. */
 	--ob-comp-workbench-floating-pip-drag-x: 0px;
 	--ob-comp-workbench-floating-pip-drag-y: 0px;
