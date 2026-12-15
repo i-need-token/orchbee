@@ -264,11 +264,11 @@ that run's provider. The order is decided in one place, `select` in the Session 
 
 #### Coverage
 
-| Source        | Provider ids                                                                           |
-| ------------- | -------------------------------------------------------------------------------------- |
-| Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`                          |
-| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode` |
-| Command line  | every provider in the [table](#rows)                                                   |
+| Source        | Provider ids                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`; on macOS and Linux `antigravity` |
+| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`          |
+| Command line  | every provider in the [table](#rows)                                                            |
 
 Kilo and MiMo Code keep a session's directory only in SQLite, which the Server does not read.
 Hermes 0.23 records a CLI run under an id that its own session list never holds and keeps the
@@ -281,10 +281,11 @@ under `CLAUDE_CONFIG_DIR`, is not seen. Before each capture the Server lists, un
 lock, the published runs whose identity is `Agent` of a covered provider, each with its processes
 and directory from the latest sample and whether another published run of that provider shares the
 directory, then reads their files with no lock held. Every read is bounded: at most 4,096 entries
-per listing, a whole JSON file within 1 MiB and a header line within 256 KiB, and anything missing,
-unreadable, oversized, malformed or ambiguous is no entry, never an error. The capture admits an
-entry only while the generation still publishes that exact run, so a run that changed in between
-gains nothing. Restore never reads these files, and the entries are kept only for that capture.
+per listing or open files per process, a whole JSON file within 1 MiB and a header line within
+256 KiB, and anything missing, unreadable, oversized, malformed or ambiguous is no entry, never an
+error. The capture admits an entry only while the generation still publishes that exact run, so a
+run that changed in between gains nothing. Restore never reads these files, and the entries are
+kept only for that capture.
 
 #### Run table
 
@@ -294,13 +295,21 @@ most 32 from the latest sample: its process id is one of theirs, and the start i
 time it was written, is that process's creation time or later, so a record a dead process left
 behind never names a later process that reuses its id.
 
-| Provider id      | Record                                           | Admitted                                                                                  |
-| ---------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `claude-code`    | `~/.claude/sessions/<pid>.json`                  | `procStart` equal to the sampled creation time, on Windows, with the session's transcript |
-| `grok`           | `~/.grok/active_sessions.json`                   | the process's newest entry, opened at or after its creation                               |
-| `qwen-code`      | `~/.qwen/sessions/<pid>.json`                    | an interactive (`tui`) entry started at or after the process's creation; one session only |
-| `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock` | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only  |
-| `cline`          | `~/.cline/data/sessions/<id>/<id>.json`          | the newest session the process started, named for a time since the run started            |
+Antigravity keeps no such record, but each `agy` holds its conversation's empty lock file open for
+as long as it runs that conversation. On macOS and Linux the Server reads the open files of those
+same processes through `open_files_in` in `orchbee-local-runtime`, each only while its process id
+still names the process the Host sampled, compared before and after the read, so a later process
+that reuses the id gives nothing. Windows has no such read, so there Antigravity keeps only its
+[session store](#session-store) entry.
+
+| Provider id      | Record                                           | Admitted                                                                                                      |
+| ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `claude-code`    | `~/.claude/sessions/<pid>.json`                  | `procStart` equal to the sampled creation time on Windows, else `startedAt` at or after it; with a transcript |
+| `grok`           | `~/.grok/active_sessions.json`                   | the process's newest entry, opened at or after its creation                                                   |
+| `qwen-code`      | `~/.qwen/sessions/<pid>.json`                    | an interactive (`tui`) entry started at or after the process's creation; one session only                     |
+| `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock` | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                      |
+| `cline`          | `~/.cline/data/sessions/<id>/<id>.json`          | the newest session the process started, named for a time since the run started                                |
+| `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`   | the one conversation lock the process holds open, on macOS and Linux                                          |
 
 Claude Code and Copilot write no conversation before its first message and cannot resume a session
 without one, so their records count only once it exists: Claude Code's
@@ -313,15 +322,18 @@ entry when it exits normally, and leaves it behind when it is killed.
 
 - **Admission.** The entry of a generation's published run counts only when all of these hold: it
   is the regular file named for the process's pid, at most 64 KiB, holding one JSON object without
-  a repeated field; its `pid` is that pid; its `procStart` is a string equal, digit for digit, to
-  the process's creation time as the Host sampled it; its `sessionId` is valid in the `claude-code`
-  grammar; and the transcript exists. Other fields are ignored.
+  a repeated field; its `pid` is that pid; it was written by that process, as the units below
+  show; its `sessionId` is valid in the `claude-code` grammar; and the transcript exists. Other
+  fields are ignored.
 - **Units.** The Windows Host samples a creation time with `GetProcessTimes`: 100 ns units since
-  1601 UTC. Claude Code's native Windows build writes `procStart` as that same count in decimal.
+  1601 UTC. Claude Code's native Windows build writes `procStart` as that same count in decimal, and
+  on Windows an entry counts only when its `procStart` is a string equal to it, digit for digit.
   Its PowerShell fallback writes CIM creation ticks, local and microsecond-precise, and its POSIX
-  build writes `ps -o lstart` text; neither ever equals a sampled value, so those entries give none.
-  On macOS and Linux Claude Code is that POSIX build, so no entry there could ever match, and the
-  Server reads no Claude Code entry outside Windows (`SAMPLED_START`).
+  build writes `ps -o lstart` text; neither ever equals a sampled value. On macOS and Linux Claude
+  Code is that POSIX build, so there an entry counts by its `startedAt` instead (`START`): the Unix
+  milliseconds at which the process wrote it, which must be the sampled creation time or later. An
+  entry a killed process left behind was written before a later process with its pid started, so it
+  gives none. A macOS 2.1.201 entry's `startedAt` was 1.1 s after its process started.
 - **Coverage.** A `claude` the person typed is covered like a board start, since identity and the
   published run do not depend on who started it.
 
@@ -722,8 +734,9 @@ look-alike options, glued short options, foreign ids, repeated bindings, options
 dash-led values and voiding flags giving none, with Codex's subcommand and Letta's default key
 forms), the identity matrix and argument reader for each launch-time session option, Claude Code's
 run table reader (the exact pid and creation
-time admitted; a reused pid's later or earlier creation time, no entry, an entry filed under
-another pid and a missing directory giving none; an empty, truncated, BOM-prefixed, non-JSON or
+time admitted, and outside Windows a `startedAt` at or after it, while an earlier, missing or
+textual `startedAt` gives none; a reused pid's later or earlier creation time, no entry, an entry
+filed under another pid and a missing directory giving none; an empty, truncated, BOM-prefixed, non-JSON or
 array entry, a numeric, zero-padded, signed or .NET-ticks `procStart`, a textual pid, a missing
 field, an invalid, option-like, repeated or non-string `sessionId`, trailing text, an entry past
 64 KiB and a directory in its place each giving none; a conversation without a transcript giving
@@ -810,7 +823,9 @@ It does not prove:
   `/clear` or `/resume`. The format and the native build's equality with the Host's sample were
   read from one 2.1.322 run, and a 2.1.331 run resumed;
 - any run table or session store on macOS or Linux, any Agent version other than those run, or Cline at
-  all: store layouts change between versions, and a changed layout gives no entry;
+  all: store layouts change between versions, and a changed layout gives no entry. That Claude
+  Code's POSIX build keeps `startedAt` after its process starts, and that each `agy` holds exactly
+  one conversation lock open, were read from one macOS machine each, unresumed;
 - that a real OpenCode 2.x loads both plugins without a plugin error, or that its TUI context
   behaves as the 2.2.5 TUI plugin API types it: the adapter follows those sources, and a real
   2.2.5 run is still pending;

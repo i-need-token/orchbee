@@ -378,9 +378,11 @@ reads its start again first, and a process with that ID and another start is a l
 
 On macOS the start is the start time in microseconds, and the reads come from the private
 `src/process_identity_native.rs` adapter, this crate's fourth authored unsafe boundary: `proc_pidinfo` with `PROC_PIDTBSDINFO` for the start
-time and state, `proc_pidpath` for the program, and `proc_listchildpids` for the children the
-Worker's hang check reads. Callers get gone, a start time or denied, a path or `None`, and a list of
-IDs or an error; no failure panics.
+time and state, `proc_pidpath` for the program, `proc_listchildpids` for the children the
+Worker's hang check reads, and `proc_pidinfo` with `PROC_PIDLISTFDS` then `proc_pidfdinfo` with
+`PROC_PIDFDVNODEPATHINFO` for the files a process holds open, which the Server's Agent resume
+reads. Callers get gone, a start time or denied, a path or `None`, and a list of IDs or paths or an
+error; no failure panics.
 
 - **Start time.** The call gets a zeroed `proc_bsdinfo` with its exact size, and the reading is used
   only when the kernel wrote exactly that many bytes; the structure holds only integers, so every
@@ -393,6 +395,15 @@ IDs or an error; no failure panics.
 - **Children.** `proc_listchildpids` gets an owned buffer of process IDs with its length in bytes
   and returns how many IDs it wrote; only those are read, and zero IDs are skipped. A full buffer is
   read again with a larger one, up to 4096 IDs.
+- **Open files.** The descriptor list gets an owned buffer of `proc_fdinfo` entries, which hold only
+  integers, sized from the kernel's own answer plus 32, at most 65,536, with its length in bytes;
+  only the entries it reports writing are read. libproc's zero answer is a failure, and a full
+  buffer may have left descriptors out, so both are refused. Each vnode descriptor, at most 4096,
+  gets a zeroed `vnode_fdinfowithpath` of its exact 1,200 bytes, ending in the path's 1,024 bytes.
+  libc declares neither that structure nor `proc_pidfdinfo`, so the adapter declares both; compile
+  time checks hold the structure's size and the path's place in it against libc's
+  `vnode_info_path`. A reading counts only when the kernel wrote exactly that many bytes, and the
+  path is read up to its NUL; a descriptor closed or reused in between writes less and is left out.
 - **Denied.** A live process keeps its ID and its program until it ends, so an ID another account's
   process holds can name the recorded process only when that process runs a program with the
   recorded role's file name. Observation reads such a process as unknown, which refuses recovery,
@@ -409,6 +420,17 @@ On Linux the safe `src/process_identity_proc.rs` reads the same facts from `/pro
 - **Program.** The target of `/proc/<pid>/exe`, which another account's process withholds; a
   program file removed since its process started reads with the kernel's ` (deleted)` mark.
 - **Children.** The processes whose `stat` names the parent, read from every `/proc` entry.
+- **Open files.** The targets of the links in `/proc/<pid>/fd`, at most 4096 descriptors; one
+  closed while the list is read is left out.
+
+`open_files_in` names the files that a process a Terminal Host sampled holds open in one
+directory, for a caller that knows the process only by the ID and creation time the sample gives,
+in 100 ns units since 1601. On macOS the Host derives that time from the same start in
+microseconds, so the two compare exactly. On Linux it adds the start in clock ticks to its own
+reading of the boot time on the wall clock, so the start read here, the boot clock subtracted from
+the real-time clock as the Host does, must agree within 5 ms, less than a clock tick. The process is
+compared with the sample before and after its files are read, so they are that process's, and the
+directory is resolved first because the kernel names a file by its real path.
 
 A registered child starts stopped: on macOS its creator passes `POSIX_SPAWN_START_SUSPENDED` to the
 retained spawn, publishes the child's identity, and only then sends `SIGCONT`, so a child that was
@@ -421,7 +443,9 @@ publication closes the pipe, and the child exits before it starts the program.
 The adjacent safe test finds a child's start time between readings taken around its spawn and the
 same on a second read, reads its program's file name, finds it gone once killed but still unreaped
 and again once reaped, and reads process 1, root's `launchd`, as denied with its program path still
-readable. On Linux the `/proc` tests find a child's start unchanged on a second read, list it among
+readable. It also finds the file a child holds open among its open files by its real path, the
+child's sample matching only its exact creation time, and neither once the child is reaped. On
+Linux the `/proc` tests find a child's start unchanged on a second read, list it among
 this process's children, read it gone once killed, before and after it is reaped, read process 1's
 program as unreadable, and keep the fields after a command name that holds `)` and spaces.
 

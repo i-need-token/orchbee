@@ -16,7 +16,7 @@ use crate::{
         ProcessIdentity, ProcessObservation, ProcessRole, ROLES, Registration, SessionProcesses,
     },
 };
-use std::io;
+use std::{ffi::OsString, io};
 
 /// The live process `pid` names: its ID and start time.
 pub(crate) fn identity(pid: u32) -> io::Result<ProcessIdentity> {
@@ -124,6 +124,29 @@ pub fn running_program(process: (u32, u64)) -> Option<std::path::PathBuf> {
 #[must_use]
 pub fn program_file(pid: u32) -> Option<std::path::PathBuf> {
     native::program_path(pid)
+}
+
+/// The names of the files that the process a Terminal Host sample names as `process`, its ID and
+/// creation time in 100 ns units since 1601 UTC, holds open directly in `directory`: none once it
+/// ended, when its ID names a later process, or when its open files cannot be read, as another
+/// account's cannot. The process is compared with the sample before and after the read, so the
+/// files are that process's. The kernel names a file by its real path, so `directory` is resolved
+/// first.
+#[must_use]
+pub fn open_files_in(process: (u32, u64), directory: &std::path::Path) -> Option<Vec<OsString>> {
+    let directory = std::fs::canonicalize(directory).ok()?;
+    let same = || native::sampled(process.0, process.1);
+    if !same() {
+        return None;
+    }
+    let paths = native::open_files(process.0).ok()?;
+    same().then(|| {
+        paths
+            .into_iter()
+            .filter(|path| path.parent() == Some(directory.as_path()))
+            .filter_map(|path| path.file_name().map(ToOwned::to_owned))
+            .collect()
+    })
 }
 
 /// Whether `process`, an ID and start time, ended: its ID names no live process, or a later one. A

@@ -1,5 +1,5 @@
 use super::super::super::RunAnchor;
-use super::{MAXIMUM_ENTRY_BYTES, read_in};
+use super::{MAXIMUM_ENTRY_BYTES, Start, read_in};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use std::{fs, path::PathBuf};
 
@@ -10,6 +10,8 @@ const CREATED: u64 = 134_388_423_375_879_211;
 /// The same instant as .NET ticks, 100 ns units since year 1, which Claude Code's PowerShell
 /// fallback writes instead.
 const CREATED_AS_TICKS: u64 = CREATED + 504_911_232_000_000_000;
+/// The same instant in Unix milliseconds, rounded down.
+const CREATED_MILLISECONDS: u64 = 1_794_368_737_587;
 
 const PREFIX: &str = "orchbee-claude-run-table-";
 
@@ -42,7 +44,7 @@ impl Directory {
     }
 
     fn read(&self, pid: u32, created: u64) -> Vec<(RunAnchor, RetainedAgentSession)> {
-        read_in(&self.0, &[RunAnchor { pid, created }])
+        read_in(&self.0, &[RunAnchor { pid, created }], Start::Sampled)
     }
 }
 
@@ -106,7 +108,7 @@ fn an_entry_names_its_session_only_for_the_exact_process_it_was_read_for() {
     assert!(directory.read(PID, CREATED).is_empty());
     directory.transcript("C--work", SESSION);
     assert_eq!(
-        read_in(&directory.0, &[anchor]),
+        read_in(&directory.0, &[anchor], Start::Sampled),
         [(
             anchor,
             RetainedAgentSession::new(AgentResumeProvider::ClaudeCode, SESSION).unwrap(),
@@ -127,6 +129,7 @@ fn an_entry_names_its_session_only_for_the_exact_process_it_was_read_for() {
             },
             anchor,
         ],
+        Start::Sampled,
     );
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].0, anchor);
@@ -147,7 +150,7 @@ fn an_entry_names_its_session_only_for_the_exact_process_it_was_read_for() {
     assert_eq!(directory.read(PID + 12, CREATED).len(), 1);
     // A missing directory has no entries.
     assert!(
-        read_in(&directory.0.join("absent"), &[anchor]).is_empty(),
+        read_in(&directory.0.join("absent"), &[anchor], Start::Sampled).is_empty(),
         "a missing directory"
     );
 }
@@ -242,4 +245,30 @@ fn a_malformed_oversized_or_foreign_entry_names_nothing() {
     let pid = PID + 1;
     fs::create_dir(directory.0.join("sessions").join(format!("{pid}.json"))).unwrap();
     assert!(directory.read(pid, CREATED).is_empty(), "a directory");
+}
+
+#[test]
+fn a_posix_entry_names_its_session_only_when_written_since_its_process_started() {
+    let directory = Directory::new();
+    directory.transcript("C--work", SESSION);
+    let anchor = RunAnchor {
+        pid: PID,
+        created: CREATED,
+    };
+    let named = |started_at: serde_json::Value| {
+        let mut object: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(&valid()).unwrap();
+        // The POSIX build writes `procStart` as `ps -o lstart` text, which counts for nothing.
+        object.insert("procStart".to_owned(), "Sun Dec 13 10:01:41 2026".into());
+        object.insert("startedAt".to_owned(), started_at);
+        directory.write(PID, serde_json::Value::Object(object).to_string());
+        !read_in(&directory.0, &[anchor], Start::Written).is_empty()
+    };
+    assert!(named(CREATED_MILLISECONDS.into()));
+    assert!(named((CREATED_MILLISECONDS + 1_147).into()));
+    // An entry that an earlier process with the same id left behind was written before this
+    // process started.
+    assert!(!named((CREATED_MILLISECONDS - 1).into()));
+    assert!(!named(serde_json::Value::Null));
+    assert!(!named(CREATED_MILLISECONDS.to_string().into()));
 }

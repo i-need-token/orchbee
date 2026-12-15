@@ -2,17 +2,21 @@
 //! the run and its descendants, since some Agents record a child they start. A record counts only
 //! for the exact process it names: its process id is one of the probe's, and the time it was written
 //! or the start it records is that process's creation time or later, so a record a dead process left
-//! behind never names a later process that reuses its id. The directories are the ones the Server's
-//! home gives: process samples carry no environment, so an Agent pointed elsewhere for itself alone
-//! is not seen.
+//! behind never names a later process that reuses its id. An Agent that keeps no record but holds its
+//! conversation's lock file open counts through the process's own open files, read only while its id
+//! still names the sampled process. The directories are the ones the Server's home gives: process
+//! samples carry no environment, so an Agent pointed elsewhere for itself alone is not seen.
 //!
-//! - Claude Code: `~/.claude/sessions/<pid>.json`, matched on its exact `procStart`.
+//! - Claude Code: `~/.claude/sessions/<pid>.json`, matched on its exact `procStart` on Windows and
+//!   its `startedAt` elsewhere.
 //! - Grok: `~/.grok/active_sessions.json`, the newest entry opened by the process.
 //! - Qwen Code: `~/.qwen/sessions/<pid>.json`, the entry of its interactive interface.
 //! - GitHub Copilot: `~/.copilot/session-state/<session>/inuse.<pid>.lock`, the one session the
 //!   process holds open, once its `events.jsonl` holds a conversation to resume.
 //! - Cline: `~/.cline/data/sessions/<session>/<session>.json`, the newest session the process
 //!   started.
+//! - Antigravity, on macOS and Linux: `~/.gemini/antigravity-cli/presence/<conversation>.lock`, the
+//!   one conversation lock the process holds open.
 
 use super::super::{RunAnchor, RunProbe};
 use super::{
@@ -28,7 +32,7 @@ pub(super) fn reads(provider: AgentResumeProvider) -> bool {
     matches!(
         provider,
         P::ClaudeCode | P::Grok | P::QwenCode | P::GitHubCopilot | P::Cline
-    )
+    ) || (cfg!(unix) && provider == P::Antigravity)
 }
 
 pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<RetainedAgentSession> {
@@ -40,6 +44,8 @@ pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<RetainedAgentSession
         P::QwenCode => qwen(home, processes),
         P::GitHubCopilot => copilot(home, processes),
         P::Cline => cline(home, processes),
+        #[cfg(unix)]
+        P::Antigravity => antigravity(home, processes),
         _ => None,
     }
 }
@@ -138,4 +144,27 @@ fn cline(home: &Path, processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
         })
         .max_by_key(|(begun, _)| *begun)
         .map(|(_, session)| session)
+}
+
+/// Antigravity holds the presence lock of the conversation it runs, `presence/<id>.lock`, open for
+/// as long as it runs it, and the lock is empty; so the run's conversation is the one whose lock its
+/// processes hold. Windows has no read of another process's open files here.
+#[cfg(unix)]
+fn antigravity(home: &Path, processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
+    let presence = home
+        .join(".gemini")
+        .join("antigravity-cli")
+        .join("presence");
+    sole(
+        processes
+            .iter()
+            .filter_map(|process| {
+                orchbee_local_runtime::open_files_in((process.pid, process.created), &presence)
+            })
+            .flatten()
+            .filter_map(|name| {
+                let id = name.to_str()?.strip_suffix(".lock")?;
+                session(AgentResumeProvider::Antigravity, id)
+            }),
+    )
 }
