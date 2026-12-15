@@ -6,6 +6,7 @@ export {
 	padDemoLine,
 	span,
 	truncateDemoLine,
+	wrapDemoInput,
 	wrapDemoLine,
 } from './demo-line';
 export type { DemoColor, DemoLine, DemoSchemeColor, DemoSpan, DemoStyle } from './demo-line';

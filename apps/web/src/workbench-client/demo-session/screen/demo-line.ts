@@ -140,18 +140,105 @@ export function hardWrapDemoLine(line: DemoLine, columns: number): DemoLine[] {
 	return breakLine(line, columns, 0, false);
 }
 
+/**
+ * A composer's `typed` text, then `after`, a suggestion the cursor stands before, wrapped as
+ * {@link wrapDemoLine} wraps a line, with the cursor in the cell after `typed`. When the typed text
+ * fills its last row, or ends in a space the wrap left out at a break, the cursor starts the next
+ * row, where the next word will.
+ */
+export function wrapDemoInput(
+	typed: DemoLine,
+	after: DemoLine,
+	columns: number,
+	indent: number,
+): {
+	readonly cursor: { readonly column: number; readonly row: number };
+	readonly lines: DemoLine[];
+} {
+	if (columns <= 0) return { cursor: { column: 0, row: 0 }, lines: [] };
+	const characters = lineCharacters([...typed, ...after]);
+	const cursorAt = lineCharacters(typed).length;
+	const rows = breakRows(characters, columns, indent, true);
+	const lines = rowLines(characters, rows, indent);
+	for (const [index, { end, start }] of rows.entries()) {
+		const left = index === 0 ? 0 : indent;
+		if (cursorAt < start) return { cursor: { column: left, row: index }, lines };
+		if (cursorAt < end) {
+			const column = left + charactersWidth(characters, start, cursorAt);
+			return { cursor: { column, row: index }, lines };
+		}
+	}
+	const last = rows.at(-1);
+	if (last === undefined) return { cursor: { column: 0, row: 0 }, lines: [[]] };
+	const column =
+		(rows.length === 1 ? 0 : indent) + charactersWidth(characters, last.start, last.end);
+	if (cursorAt === last.end && column < columns) {
+		return { cursor: { column, row: rows.length - 1 }, lines };
+	}
+	return { cursor: { column: indent, row: rows.length }, lines: [...lines, []] };
+}
+
+interface DemoCharacter {
+	readonly character: string;
+	readonly style: DemoStyle | undefined;
+}
+
+/** A row of a broken line: its characters from `start` up to `end`. */
+interface DemoRowRange {
+	readonly end: number;
+	readonly start: number;
+}
+
 function breakLine(line: DemoLine, columns: number, indent: number, atSpaces: boolean): DemoLine[] {
 	if (columns <= 0) return [];
 	if (demoLineWidth(line) <= columns) return [line];
-	const characters: { readonly character: string; readonly style: DemoStyle | undefined }[] = [];
+	const characters = lineCharacters(line);
+	return rowLines(characters, breakRows(characters, columns, indent, atSpaces), indent);
+}
+
+function lineCharacters(line: DemoLine): DemoCharacter[] {
+	const characters: DemoCharacter[] = [];
 	for (const piece of line) {
 		for (const character of piece.text) characters.push({ character, style: piece.style });
 	}
-	const rows: DemoLine[] = [];
+	return characters;
+}
+
+/** Each row's characters, the later rows indented by `indent`. */
+function rowLines(
+	characters: readonly DemoCharacter[],
+	rows: readonly DemoRowRange[],
+	indent: number,
+): DemoLine[] {
+	return rows.map(({ end, start }, index) => {
+		const row = joinCharacters(characters.slice(start, end));
+		return index === 0 || indent === 0 ? row : [span(' '.repeat(indent)), ...row];
+	});
+}
+
+function charactersWidth(characters: readonly DemoCharacter[], start: number, end: number): number {
+	let width = 0;
+	for (const { character } of characters.slice(start, end)) {
+		width += demoCodePointWidth(character.codePointAt(0) ?? 0);
+	}
+	return width;
+}
+
+/**
+ * Where `characters` break into rows of at most `columns` cells, the later rows `indent` cells
+ * narrower: with `atSpaces`, after the last space or beside the last wide character that fits,
+ * leaving out the spaces at the start of the next row.
+ */
+function breakRows(
+	characters: readonly DemoCharacter[],
+	columns: number,
+	indent: number,
+	atSpaces: boolean,
+): DemoRowRange[] {
+	const rows: DemoRowRange[] = [];
 	let start = 0;
-	let first = true;
 	while (start < characters.length) {
-		const room = first ? columns : Math.max(1, columns - indent);
+		const room = rows.length === 0 ? columns : Math.max(1, columns - indent);
 		let width = 0;
 		let end = start;
 		// Where the next row may begin: after a space, or on either side of a wide character, since
@@ -172,9 +259,7 @@ function breakLine(line: DemoLine, columns: number, indent: number, atSpaces: bo
 		}
 		if (atSpaces && end < characters.length && lastBreak > start) end = lastBreak;
 		if (end === start) end = start + 1;
-		const row = joinCharacters(characters.slice(start, end));
-		rows.push(first || indent === 0 ? row : [span(' '.repeat(indent)), ...row]);
-		first = false;
+		rows.push({ end, start });
 		start = end;
 		if (atSpaces) {
 			while (start < characters.length && characters[start]?.character === ' ') start += 1;
@@ -213,9 +298,7 @@ export function padDemoLine(line: DemoLine, columns: number, style?: DemoStyle):
 	return width >= columns ? line : [...line, span(' '.repeat(columns - width), style)];
 }
 
-function joinCharacters(
-	characters: readonly { readonly character: string; readonly style: DemoStyle | undefined }[],
-): DemoLine {
+function joinCharacters(characters: readonly DemoCharacter[]): DemoLine {
 	const row: DemoSpan[] = [];
 	let text = '';
 	let style: DemoStyle | undefined;

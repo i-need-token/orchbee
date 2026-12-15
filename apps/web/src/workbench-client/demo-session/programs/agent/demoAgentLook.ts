@@ -4,6 +4,7 @@ import {
 	padDemoLine,
 	span,
 	truncateDemoLine,
+	wrapDemoInput,
 	wrapDemoLine,
 	type DemoColor,
 	type DemoLine,
@@ -438,19 +439,6 @@ function hanging(lead: DemoLine, body: DemoLine, width: number): DemoLine[] {
 	return wrapDemoLine([...lead, ...body], width, indent);
 }
 
-/** Where the cursor stands after `typed` cells wrapped to `width`, later rows indented by `indent`. */
-function cursorAfter(
-	typed: number,
-	width: number,
-	indent: number,
-): { column: number; row: number } {
-	const first = Math.max(1, width);
-	if (typed < first) return { column: typed, row: 0 };
-	const room = Math.max(1, first - indent);
-	const rest = typed - first;
-	return { column: indent + (rest % room), row: 1 + Math.floor(rest / room) };
-}
-
 /** `row` over `background` wherever its own pieces set none. */
 function paint(row: DemoLine, background: DemoColor): DemoLine {
 	return row.map((piece) =>
@@ -697,13 +685,12 @@ const claudeLook: DemoAgentLook = {
 		const rule: DemoLine = [
 			span('─'.repeat(Math.max(0, width)), { foreground: CLAUDE.promptBorder }),
 		];
-		const typed = text.length > 0;
-		const hint = prompted ? '' : 'Try "write a test for <filepath>"';
-		const line: DemoLine = [span('❯ '), typed ? span(text) : span(hint, DIM)];
-		const cursor = cursorAfter(2 + (typed ? demoTextWidth(text) : 0), width, 2);
+		const hint =
+			text.length > 0 || prompted ? [] : [span('Try "write a test for <filepath>"', DIM)];
+		const input = wrapDemoInput([span('❯ '), span(text)], hint, width, 2);
 		return {
-			cursor: { column: cursor.column, row: 1 + cursor.row },
-			lines: [rule, ...wrapDemoLine(line, width, 2), rule],
+			cursor: { column: input.cursor.column, row: 1 + input.cursor.row },
+			lines: [rule, ...input.lines, rule],
 		};
 	},
 	message: (text, width) => hanging([span('⏺ ')], [span(text)], width),
@@ -898,15 +885,11 @@ const codexLook: DemoAgentLook = {
 	],
 	// The composer stands on a tinted block, a row taller than its text above and below.
 	input: ({ text }, width) => {
-		const typed = text.length > 0;
-		const line: DemoLine = [
-			span('› ', BOLD),
-			typed ? span(text) : span('Ask Codex to do anything', DIM),
-		];
-		const cursor = cursorAfter(2 + (typed ? demoTextWidth(text) : 0), width, 2);
+		const hint = text.length > 0 ? [] : [span('Ask Codex to do anything', DIM)];
+		const input = wrapDemoInput([span('› ', BOLD), span(text)], hint, width, 2);
 		return {
-			cursor: { column: cursor.column, row: 1 + cursor.row },
-			lines: onBlock([[], ...wrapDemoLine(line, width, 2), []], width, CODEX_TINT),
+			cursor: { column: input.cursor.column, row: 1 + input.cursor.row },
+			lines: onBlock([[], ...input.lines, []], width, CODEX_TINT),
 		};
 	},
 	message: (text, width) => hanging([span('• ')], [span(text)], width),
@@ -1124,10 +1107,10 @@ const agyLook: DemoAgentLook = {
 	// The `>` between two rules.
 	input: ({ text }, width) => {
 		const rule: DemoLine = [span('─'.repeat(Math.max(0, width)), { foreground: AGY.rule })];
-		const cursor = cursorAfter(2 + demoTextWidth(text), width, 2);
+		const input = wrapDemoInput([span('> '), span(text)], [], width, 2);
 		return {
-			cursor: { column: cursor.column, row: 1 + cursor.row },
-			lines: [rule, ...wrapDemoLine([span('> '), span(text)], width, 2), rule],
+			cursor: { column: input.cursor.column, row: 1 + input.cursor.row },
+			lines: [rule, ...input.lines, rule],
 		};
 	},
 	message: (text, width) => hanging([span('  ')], [span(text)], width),
@@ -1415,7 +1398,7 @@ const opencodeLook: DemoAgentLook = {
 	// A block in the agent's color: the text, then the agent, model and provider, then its lower edge.
 	input: ({ text }, width) => {
 		const inner = opencodeInner(width);
-		const typed = text.length > 0;
+		const input = wrapDemoInput([span(text, OPENCODE_TEXT)], [], inner, 0);
 		const block: OpencodeBlock = {
 			background: OPENCODE.element,
 			bar: OPENCODE.agent,
@@ -1424,7 +1407,7 @@ const opencodeLook: DemoAgentLook = {
 		const lines = opencodeBlock(
 			[
 				[],
-				...(typed ? wrapDemoLine([span(text, OPENCODE_TEXT)], inner) : [[]]),
+				...input.lines,
 				[],
 				[
 					span('Build', { foreground: OPENCODE.agent }),
@@ -1447,9 +1430,8 @@ const opencodeLook: DemoAgentLook = {
 				width,
 			),
 		);
-		const cursor = cursorAfter(typed ? demoTextWidth(text) : 0, inner, 0);
 		return {
-			cursor: { column: OPENCODE_INDENT + cursor.column, row: 1 + cursor.row },
+			cursor: { column: OPENCODE_INDENT + input.cursor.column, row: 1 + input.cursor.row },
 			lines,
 		};
 	},
