@@ -2,6 +2,7 @@
 //! record carries the screen coordinates a live pin names; a pin that no longer names its row
 //! travels as stale or moved, and the importer gives it a pin marked discarded, as Ghostty marks a
 //! pin whose row it removed, so every later check decides as it would have in the exporting Host.
+//! A recorded row the restored screen does not hold is imported the same way: the row is gone.
 const ghostty_vt = @import("ghostty-vt");
 const shell = @import("../handover/root.zig").engine_section.shell_state;
 const state = @import("state.zig");
@@ -52,7 +53,7 @@ pub fn importPromptGate(self: *state.State, gate: shell.PromptGate, now_ns: ?u64
     self.prompt_gate = .{ .phase = sameTag(prompt_gate.Phase, gate.phase), .serial = gate.serial };
     const anchor = gate.anchor orelse return;
     const tracked = switch (anchor.place) {
-        .holds => |point| try track(&self.terminal, sameTag(Key, point.screen), point.x, point.y),
+        .holds => |point| try trackHeld(&self.terminal, sameTag(Key, point.screen), point.x, point.y),
         .stale => try trackDiscarded(&self.terminal),
     };
     self.prompt_gate.anchor = .{
@@ -78,7 +79,7 @@ pub fn importCommandObservation(self: *state.State, observation: shell.CommandOb
     };
     const tracked = switch (observation.origin) {
         .none => return,
-        .holds => |key| try track(&self.terminal, sameTag(Key, key), 0, 0),
+        .holds => |key| try trackHeld(&self.terminal, sameTag(Key, key), 0, 0),
         .moved => try trackDiscarded(&self.terminal),
     };
     self.command_observation.origin = .{
@@ -102,6 +103,14 @@ const Tracked = struct {
     generation: usize,
 };
 
+/// A pin on the recorded cell, or a discarded one when the restored screen does not hold it.
+fn trackHeld(terminal: *ghostty_vt.Terminal, key: Key, x: u16, y: u32) Error!Tracked {
+    return track(terminal, key, x, y) catch |err| switch (err) {
+        error.InvalidRecord => trackDiscarded(terminal),
+        error.OutOfMemory => error.OutOfMemory,
+    };
+}
+
 fn track(terminal: *ghostty_vt.Terminal, key: Key, x: u16, y: u32) Error!Tracked {
     const screen = terminal.screens.get(key) orelse return error.InvalidRecord;
     const pin = screen.pages.pin(.{ .screen = .{ .x = x, .y = y } }) orelse return error.InvalidRecord;
@@ -112,6 +121,7 @@ fn track(terminal: *ghostty_vt.Terminal, key: Key, x: u16, y: u32) Error!Tracked
     };
 }
 
+/// The primary screen always holds its first cell, so only memory can fail this.
 fn trackDiscarded(terminal: *ghostty_vt.Terminal) Error!Tracked {
     const tracked = try track(terminal, .primary, 0, 0);
     tracked.pin.garbage = true;

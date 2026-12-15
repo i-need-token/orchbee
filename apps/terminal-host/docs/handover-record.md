@@ -14,7 +14,8 @@ one.
 - This reference describes generation 1. An import refuses a record of another generation, and the
   registry keeps generation 1 supported in every 1.x release.
 - The `screen` section is the pinned Ghostty's binary snapshot, which Ghostty may change without a
-  new version number, so an import refuses a record whose pin is not its own Ghostty package hash.
+  new version number, so an import reads none of a snapshot whose pin is not its own Ghostty
+  package hash and starts its screens blank, as [`screen`](#screen) describes.
 - An import skips an unknown section whose required flag is clear and refuses an unknown required
   section.
 - Each section's encoder refuses what its decoder refuses, so an export never writes a section that
@@ -65,8 +66,8 @@ The sections follow in strictly ascending tag order, and the record ends with th
 | Payload  | `length` bytes | The section                                                      |
 
 - A record is at most 128 MiB. CRC-32C is the Castagnoli CRC that iSCSI uses.
-- An import checks the framing and every checksum before the pin, so a damaged pin never reads as a
-  foreign one, and the pin before the sections' tags.
+- An import checks the framing and every checksum before it reads the pin, so a damaged pin never
+  reads as a foreign one.
 - An import refuses a record without a `terminal`, `configuration`, `screen`, or `engine` section.
 
 | Tag | Section         | A Host writes it                                   |
@@ -134,9 +135,19 @@ Every color is a `u32` of the form `0x00RRGGBB`.
   continuation bytes.
 - Before Ghostty allocates a page, an import adds up the memory of every `PAGE` record as Ghostty
   lays it out from the header's capacities, counting a pooled standard page for a page that fits
-  one, and refuses the record past 128 MiB. An export refuses such a screen the same way. Ghostty
-  would otherwise allocate and zero a forged capacity before checking the record, and it asserts
-  that one page stays under 4 GiB.
+  one, and past 128 MiB reads none of the pages. An export refuses such a screen. Ghostty would
+  otherwise allocate and zero a forged capacity before checking the record, and it asserts that one
+  page stays under 4 GiB.
+- A move fails only when its program cannot move, so an import restores the screen as far as it
+  decodes at the record's geometry and drops the rest rather than refusing the record. A history
+  page or `FINISH` record that does not decode ends the history there and drops the images and the
+  `engine` section's places on rows, which count from the top of the whole history. Screens that do
+  not decode, or pages it does not read, leave blank screens with the `TERMINAL` record's modes,
+  colors, title, working directory, tab stops, and scrolling region, and each `SCREEN` header's
+  Kitty keyboard flags. A snapshot under a foreign pin, or whose `TERMINAL` record does not decode,
+  leaves blank screens with the [`configuration`](#configuration) section's theme colors. The
+  claim of a blank screen asks its program to redraw, and the Host's diagnostic log names what was
+  dropped.
 - An import restores every history page the snapshot holds, though a screen can hold more than its
   scrollback limit: Ghostty grows a page that needs room for more styles, graphemes, or links
   without pruning another. The prompt gate's anchor and each placement count rows from the top of
@@ -215,13 +226,15 @@ anchor, present exactly in phase `input`. The anchor is an input-pending flag, a
 sequence, a `u64` line digest, an optional `u64` age in nanoseconds of its input start, a
 pending-wrap flag, and a `u8` place: `1` holds, then a screen code, `primary` or `alternate`, a `u16`
 column, and a `u32` row counted from the screen's oldest history row; or `2` stale, for a pin whose
-screen was replaced or whose row was discarded.
+screen was replaced or whose row was discarded. An import treats a held place whose cell the
+restored screen does not hold as stale.
 
 **Command observation**: a nonzero `u64` output epoch; a ready flag; an optional command, which is a
 16-byte id that is not all zero, a completed flag, an `i32` exit code, a `u64` start row, a `u16`
 start column, a `u64` end row, a `u16` end column, a `u64` generation, a `u64` output epoch, and a
 `u64` start time in nanoseconds; a `u8` origin, `0` none, `1` holds and then a screen code, or `2`
-moved; and an exhausted flag.
+moved; and an exhausted flag. An import treats a held origin whose screen the restored terminal
+does not hold as moved.
 
 ## `console`
 
@@ -276,9 +289,10 @@ The section is a `u8` screen count, `1` or `2`, followed by each screen:
 | Z                              | `i32`      |                                                                |
 
 - A screen's pixels add up to at most 32 MiB, the Host's decoded image storage.
-- An import adds the images after it applies the Host's storage limits, anchors each placement on
-  the restored pages, and refuses a record whose anchor is not on them. A placement keeps its
-  internal or external id, and each screen its next ids.
+- An import adds the images after it applies the Host's storage limits and anchors each placement
+  on the restored pages. A placement keeps its internal or external id, and each screen its next
+  ids. A section that does not decode, or an anchor not on the restored pages, drops every image
+  rather than refusing the record, as does a screen restored without its whole history.
 - An export refuses as `holds-image` a terminal whose image state the section cannot carry: a
   medium being read or a transmission in progress, an animation, a virtual placement, which Unicode
   placeholders name, a placement relative to another, or more images, placements, or pixels than a

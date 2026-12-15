@@ -4,10 +4,8 @@
 //! starts every worker behind the startup gate, as for a restored record, and only the claim opens
 //! it.
 const std = @import("std");
-const ghostty_vt = @import("ghostty-vt");
 const model = @import("terminal-host-model");
 const platform = @import("terminal-host-platform");
-const protocol = @import("terminal-protocol");
 const handover = @import("../handover/root.zig");
 const png_decoder = @import("../png_decoder.zig");
 const terminal_profile = @import("../profile.zig");
@@ -50,24 +48,7 @@ pub fn prepare(
         errdefer profile.deinit(allocator);
         const kitty_temp_directory = try platform.temp_directory.resolveOwned(allocator);
         errdefer allocator.free(kitty_temp_directory);
-        var terminal: ghostty_vt.Terminal = try .init(platform.thread_sync.io(), allocator, .{
-            .cols = geometry.columns,
-            .colors = colors,
-            .default_cursor_blink = profile.default_cursor_blinking,
-            .default_cursor_style = profile.cursorStyle(),
-            .default_modes = .{
-                .cursor_blinking = profile.default_cursor_blinking,
-                .grapheme_cluster = true,
-            },
-            .kitty_image_loading_limits = creation.kittyLoadingLimits(kitty_temp_directory),
-            .kitty_image_storage_limit = protocol.Limits.terminal_graphics_resource_bytes,
-            .max_scrollback_bytes = recovery.scrollback_bytes,
-            .rows = geometry.rows,
-        });
-        errdefer terminal.deinit(allocator);
-        terminal.width_px = @as(u32, geometry.columns) * geometry.cell_pixel_width;
-        terminal.height_px = @as(u32, geometry.rows) * geometry.cell_pixel_height;
-        profile.applyCursorDefaults(&terminal);
+        const terminal = try creation.freshTerminal(allocator, &profile, colors, geometry, recovery.scrollback_bytes, kitty_temp_directory);
         break :resources .{
             .kitty_temp_directory = kitty_temp_directory,
             .profile = profile,
@@ -123,6 +104,7 @@ pub fn prepare(
             },
             .console = console,
             .held_attachments = held_attachments,
+            .screen = .{ .kept = .nothing },
         },
     };
 }

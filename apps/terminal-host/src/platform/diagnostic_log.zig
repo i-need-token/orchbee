@@ -17,8 +17,8 @@ pub const max_file_bytes: u32 = 256 * 1024;
 /// A dispatch turn longer than this is recorded.
 pub const slow_turn_threshold_ns: u64 = 250 * std.time.ns_per_ms;
 /// Each slow-turn kind, the dropped-reply count, accept failures, refused runtime observations,
-/// deferred event-delivery passes, and each move step's failures are recorded at most once per
-/// window.
+/// deferred event-delivery passes, and each move step's failures and screen drops are recorded at
+/// most once per window.
 pub const rate_window_ns: u64 = 60 * std.time.ns_per_s;
 const max_line_bytes = 320;
 const rate_slots = 32;
@@ -36,7 +36,7 @@ pub const Turn = union(enum) {
     }
 };
 
-/// The step of a move between Hosts whose failure a `move-failed` line names.
+/// The step of a move between Hosts that a `move-failed` or `move-screen-dropped` line names.
 pub const MoveStep = enum { @"export", @"resume", import, restore, recover, claim };
 
 const RateSlot = struct {
@@ -75,6 +75,7 @@ var accept_failures: Windowed = .{};
 var observation_refusals: Windowed = .{};
 var deferred_event_passes: Windowed = .{};
 var move_failures: [@typeInfo(MoveStep).@"enum".fields.len]Windowed = @splat(.{});
+var screen_drops: [@typeInfo(MoveStep).@"enum".fields.len]Windowed = @splat(.{});
 var connections_beyond_bounds = std.atomic.Value(u64).init(0);
 var replies_not_taken = std.atomic.Value(u64).init(0);
 var recorded_beyond_bounds: u64 = 0;
@@ -260,6 +261,31 @@ pub fn moveFailed(failure: MoveFailure) void {
     ) catch return;
     window.recorded(now);
     writeLine(writer.buffered());
+}
+
+/// A move step that dropped screen content instead of failing.
+pub const ScreenDrop = struct {
+    step: MoveStep,
+    /// What of the screen the step kept, such as `screens`, `modes` or `nothing`.
+    kept: []const u8,
+    /// The name of the error behind the drop, such as the one Ghostty's snapshot decode returned.
+    cause: []const u8,
+};
+
+/// Records a move step that dropped screen content, at most once per step per window.
+pub fn moveScreenDropped(drop: ScreenDrop) void {
+    if (path == null) return;
+    const now = nowNs();
+    const window = &screen_drops[@intFromEnum(drop.step)];
+    if (!window.allows(now)) return;
+    var buffer: [max_line_bytes]u8 = undefined;
+    const line = std.fmt.bufPrint(
+        &buffer,
+        "{{\"time_unix_ms\":{d},\"event\":\"move-screen-dropped\",\"step\":\"{s}\",\"kept\":\"{s}\",\"error\":\"{s}\",\"suppressed\":{d}}}\n",
+        .{ record_file.unixMilliseconds(), @tagName(drop.step), tokenOrUnnamed(drop.kept), tokenOrUnnamed(drop.cause), window.suppressed },
+    ) catch return;
+    window.recorded(now);
+    writeLine(line);
 }
 
 fn tokenOrUnnamed(name: []const u8) []const u8 {
