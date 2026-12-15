@@ -84,7 +84,7 @@ export class WorkbenchPanelFocusTrail {
 	private currentFocus(): WorkbenchPanelFocus | null {
 		const location = this.runtime.getSnapshot().activeLocation;
 		if (location.kind !== 'workspace') return null;
-		const context = this.runtime.getActiveTerminalContext();
+		const context = this.runtime.getFocusedTerminalContext();
 		if (context === null) return null;
 		const tabId = context.tabModel.getSnapshot().activeTabId;
 		const tab = context.panelWorkspaceStore

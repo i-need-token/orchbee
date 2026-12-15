@@ -201,7 +201,7 @@ function activeTabActionDefinition<Id extends ActiveTabActionId>({
 	const prepare = (
 		context: ActionAvailabilityContext | ActionExecutionContext,
 	): DescendantActionPreparation => {
-		const tabModel = projectWorkspaceRuntime.getActiveTerminalContext()?.tabModel;
+		const tabModel = projectWorkspaceRuntime.getFocusedTerminalContext()?.tabModel;
 		if (tabModel === undefined) return { kind: 'unavailable' };
 		const next = command(tabModel.getSnapshot());
 		return 'unavailable' in next

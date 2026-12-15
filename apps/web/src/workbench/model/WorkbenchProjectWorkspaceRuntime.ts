@@ -100,6 +100,8 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private claimInputFocus: ClaimTerminalInputFocus | undefined;
 	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
 	private closeFileViews: CloseFileContents | undefined;
+	/** The floating Area of Tabs that holds this window's focus; null for the docked one. */
+	private focusedArea: string | null = null;
 	private state = createProjectWorkspaceState();
 	private withheldTabViews: WithheldTabViews = new Map();
 
@@ -301,7 +303,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	/** Observe navigation without treating grouping or newly published contexts as navigation. */
 	public readonly subscribeNavigation = (listener: Listener): (() => void) => {
 		const identity = () => {
-			const context = this.getActiveTerminalContext();
+			const context = this.getFocusedTerminalContext();
 			if (context === null) return JSON.stringify({ location: this.state.activeLocation });
 			const activeTabId = context.tabModel.getSnapshot().activeTabId;
 			const tab = context.panelWorkspaceStore
@@ -362,7 +364,39 @@ export class WorkbenchProjectWorkspaceRuntime {
 		};
 	};
 
-	/** The active Workspace's context; null where no Workspace is open, which has none. */
+	/**
+	 * Keeps which of the active Workspace's Areas of Tabs holds this window's focus, as a press or
+	 * focus inside it gives it: a floating one by its context, or null for the docked one.
+	 */
+	public focusArea(terminalContextId: string | null): void {
+		if (this.focusedArea === terminalContextId) return;
+		this.focusedArea = terminalContextId;
+		// What the window's keys act on changed, though nothing it shows did.
+		this.clientViewFingerprint = undefined;
+		this.emitTopologyAndClientView();
+	}
+
+	/**
+	 * The Area of Tabs this window's keys act on: the floating one of the active Workspace that holds
+	 * its focus, else the docked one; null where no Workspace is open.
+	 */
+	public getFocusedTerminalContext(): WorkbenchTerminalContext | null {
+		const docked = this.getActiveTerminalContext();
+		const { activeLocation } = this.state;
+		if (this.focusedArea === null || docked === null || activeLocation.kind !== 'workspace') {
+			return docked;
+		}
+		const workspace = findWorkbenchWorkspace(this.state, activeLocation.workspaceId);
+		if (workspace?.floatingTerminalContextIds?.includes(this.focusedArea) !== true) return docked;
+		return this.contexts.get(this.focusedArea) ?? docked;
+	}
+
+	/** The floating Area of Tabs that holds this window's focus; null for the docked one. */
+	public getFocusedArea(): string | null {
+		return this.focusedArea;
+	}
+
+	/** The active Workspace's docked context; null where no Workspace is open, which has none. */
 	public getActiveTerminalContext(): WorkbenchTerminalContext | null {
 		const activeLocation = this.state.activeLocation;
 		if (activeLocation.kind === 'no-workspace') return null;
@@ -380,7 +414,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	public resolveActiveTerminalCurrentDirectoryTarget(
 		targetPanelId?: string,
 	): CurrentDirectoryTerminalTargetResolution {
-		const context = this.getActiveTerminalContext();
+		const context = this.getFocusedTerminalContext();
 		if (context === null) return { kind: 'unavailable', reason: 'active-tab-unavailable' };
 		return resolveCurrentDirectoryTerminalTarget({
 			activeTabId: context.tabModel.getSnapshot().activeTabId,
@@ -393,7 +427,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	public resolveTerminalCurrentDirectoryTarget(
 		target: CurrentDirectoryTerminalTarget,
 	): CurrentDirectoryTerminalTargetResolution {
-		const context = this.getActiveTerminalContext();
+		const context = this.getFocusedTerminalContext();
 		if (context === null) return { kind: 'unavailable', reason: 'terminal-target-stale' };
 		return revalidateCurrentDirectoryTerminalTarget({
 			activeTabId: context.tabModel.getSnapshot().activeTabId,

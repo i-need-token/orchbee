@@ -52,7 +52,7 @@ export function getSharedTabCreationAvailability(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	intent: TabStripTabCreationIntent,
 ): ActionAvailability {
-	const terminalContext = runtime.getActiveTerminalContext();
+	const terminalContext = runtime.getFocusedTerminalContext();
 	if (terminalContext === null) {
 		return intent.kind === 'new-tab' && intent.groupId === null && intent.index === undefined
 			? { kind: 'enabled' }
@@ -71,7 +71,7 @@ export function getSharedTerminalCreationAvailability(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	input: WorkbenchTerminalCreateInput,
 ): ActionAvailability {
-	if (input.profile !== undefined && runtime.getActiveTerminalContext() === null) {
+	if (input.profile !== undefined && runtime.getFocusedTerminalContext() === null) {
 		return WORKSPACE_REQUIRED;
 	}
 	return getSharedTabCreationAvailability(runtime, {
@@ -112,7 +112,7 @@ export async function createSharedTab(
 	if (floatingTerminalContextId !== undefined) {
 		target = runtime.getTerminalContext(floatingTerminalContextId);
 	} else if (workspace === undefined) {
-		target = runtime.getActiveTerminalContext();
+		target = runtime.getFocusedTerminalContext();
 	} else {
 		target = runtime.getTerminalContext(workspace.terminalContextId);
 	}
@@ -183,7 +183,7 @@ export function createSharedTerminal(
 			},
 		);
 	}
-	const tabs = options.runtime.getActiveTerminalContext()?.tabModel.getSnapshot().tabs ?? [];
+	const tabs = options.runtime.getFocusedTerminalContext()?.tabModel.getSnapshot().tabs ?? [];
 	const previous = input.index === undefined ? undefined : tabs[input.index - 1];
 	if (previous !== undefined) {
 		return createSharedTab(
@@ -212,7 +212,7 @@ export async function duplicateSharedTabs(
 	tabIds: readonly string[],
 	{ authority, onStopped, runtime }: SharedTabDuplicationOptions,
 ): Promise<ActionResult<void>> {
-	const active = runtime.getActiveTerminalContext();
+	const active = runtime.getFocusedTerminalContext();
 	if (active === null) return ACTIVE_TAB_UNAVAILABLE;
 	const { tabModel, terminalContextId } = active;
 	const requested = new Set(tabIds);

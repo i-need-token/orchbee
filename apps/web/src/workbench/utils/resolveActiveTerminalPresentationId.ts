@@ -10,7 +10,7 @@ import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProject
 export function resolveActiveTerminalPresentationId(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 ): TerminalPresentationId | null {
-	const terminalContext = projectWorkspaceRuntime.getActiveTerminalContext();
+	const terminalContext = projectWorkspaceRuntime.getFocusedTerminalContext();
 	if (terminalContext === null) return null;
 	const activeTabId = terminalContext.tabModel.getSnapshot().activeTabId;
 	if (activeTabId === null) return null;

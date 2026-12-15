@@ -37,7 +37,7 @@ export function useWorkbenchTabSelectionFocus({
 	const settle = useMemoizedFn((): void => {
 		const current = pending.current;
 		if (current === null || pressedPointers.current.size > 0) return;
-		const context = projectWorkspaceRuntime.getActiveTerminalContext();
+		const context = projectWorkspaceRuntime.getFocusedTerminalContext();
 		const activeTabId = context?.tabModel.getSnapshot().activeTabId ?? null;
 		const shown = context?.terminalContextId === current.terminalContextId;
 		if (shown && activeTabId === current.originTabId) return;
@@ -77,7 +77,7 @@ export function useWorkbenchTabSelectionFocus({
 		ReturnType<TabStripSelectCallback>
 	>((context, input) => {
 		if (selectTab === undefined) throw new Error('Tab selection is unavailable.');
-		const origin = projectWorkspaceRuntime.getActiveTerminalContext();
+		const origin = projectWorkspaceRuntime.getFocusedTerminalContext();
 		// Only a plain choice switches; adding Tabs to a selection leaves focus where it is.
 		if (input.mode !== 'replace' || origin === null) return selectTab(context, input);
 		const handover = beginTerminalHandover();

@@ -4,7 +4,7 @@ export function findActiveTerminalFocusTarget(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 ): HTMLElement | null {
 	if (typeof document === 'undefined') return null;
-	const terminalContext = projectWorkspaceRuntime.getActiveTerminalContext();
+	const terminalContext = projectWorkspaceRuntime.getFocusedTerminalContext();
 	const activeTabId = terminalContext?.tabModel.getSnapshot().activeTabId ?? null;
 	if (terminalContext === null || activeTabId === null) return null;
 	const activeTab = terminalContext.panelWorkspaceStore

@@ -227,6 +227,7 @@ export function WorkbenchFloatingAreas({
 				className={styles['window']}
 				data-dragging={drag?.id === id || undefined}
 				data-mode={mode}
+				data-slot='workbench-floating-window'
 				data-terminal-context-id={id}
 				key={id}
 				onPointerDownCapture={() => raise(id, index)}
