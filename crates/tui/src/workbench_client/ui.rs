@@ -1912,6 +1912,7 @@ mod child_drawer;
 mod client_presentation;
 mod client_viewport;
 mod completion_reminders;
+mod content_moves;
 pub mod control_steps;
 mod desktop_show;
 mod independent_popup;
@@ -3855,6 +3856,7 @@ impl WorkbenchClientUi {
             ClientAction::NextPresentation => self.cycle_presentation(true),
             ClientAction::PreviousContent => self.cycle_content(false),
             ClientAction::NextContent => self.cycle_content(true),
+            ClientAction::OpenContentMoves => self.open_content_moves(),
             ClientAction::MovePanelFocus(direction) => {
                 self.structure_action(StructureAction::Focus(direction))
             }

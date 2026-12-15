@@ -1,0 +1,189 @@
+//! Submits a Panel operation's Area request: a content's move or close through the Area command
+//! exchange, or the Panel's float through `panel.relocate`. A commit stays worker-owned with the
+//! layout read after it, as a split's does; a terminal content's accepted close goes to the UI to
+//! follow as a child terminal's close is followed.
+
+use super::super::{ClientExecutor, Result, SessionCarrier};
+use crate::workbench_state::{
+    CarrierFailure, ContentLanding, PanelCommit, PanelOperation, PanelPrecommit, PanelResult,
+    PendingPanelCommit,
+};
+use orchbee_client_exchange::time::Instant;
+use orchbee_client_exchange::workbench::area_command::{
+    WorkbenchAreaCommandCommit, WorkbenchAreaCommandNotSubmitted, WorkbenchAreaCommandPrecommit,
+    WorkbenchAreaCommandRequest, WorkbenchAreaCommandSubmission,
+};
+use orchbee_client_exchange::workbench::panel_relocate::{
+    WorkbenchPanelRelocateNotSubmitted, WorkbenchPanelRelocatePrecommit,
+    WorkbenchPanelRelocateRequest, WorkbenchPanelRelocateSubmission,
+};
+use orchbee_workbench_protocol::WorkbenchAction;
+use orchbee_workbench_protocol::exchange::WorkbenchPanelCloseAccepted;
+
+impl<C: SessionCarrier> ClientExecutor<C> {
+    pub(super) fn submit_area(
+        &mut self,
+        operation: &PanelOperation,
+        cutoff: Instant,
+    ) -> Result<PanelResult> {
+        let command = operation.area_command().ok_or(CarrierFailure::Protocol)?;
+        let (terminal_context_id, tab_id, panel_id) = (
+            operation
+                .baseline()
+                .terminal_context_id()
+                .ok_or(CarrierFailure::Protocol)?
+                .clone(),
+            operation.target().tab_id().clone(),
+            operation.panel_id().clone(),
+        );
+        if matches!(command.action, WorkbenchAction::PanelRelocate { .. }) {
+            let request = WorkbenchPanelRelocateRequest::try_from(command)
+                .map_err(|_command| CarrierFailure::Protocol)?;
+            return self.submit_float(operation, request, cutoff);
+        }
+        let request = WorkbenchAreaCommandRequest::try_from(command)
+            .map_err(|_command| CarrierFailure::Protocol)?;
+        let commit = match self
+            .carrier
+            .exchanges()
+            .submit_workbench_area_command(request, cutoff)
+        {
+            WorkbenchAreaCommandSubmission::DefinitelyNotSubmitted(reason) => {
+                if matches!(
+                    reason,
+                    WorkbenchAreaCommandNotSubmitted::ConnectionUnavailable
+                ) || !self.carrier.is_connected()
+                {
+                    return Err(CarrierFailure::Transport);
+                }
+                return Ok(PanelResult::NotSubmitted);
+            }
+            WorkbenchAreaCommandSubmission::DefinitePrecommit(precommit) => {
+                return Ok(PanelResult::Precommit(match precommit {
+                    WorkbenchAreaCommandPrecommit::Rejected { revision, reason } => {
+                        PanelPrecommit::Rejected { revision, reason }
+                    }
+                    WorkbenchAreaCommandPrecommit::Denied => PanelPrecommit::Denied,
+                    WorkbenchAreaCommandPrecommit::Unavailable { reason } => {
+                        PanelPrecommit::Unavailable { reason }
+                    }
+                }));
+            }
+            // No new identity can replay it; the UI reads the layout again.
+            WorkbenchAreaCommandSubmission::OutcomeUnknown { .. } => {
+                self.ensure_unknown_is_request_scoped()?;
+                return Ok(PanelResult::OutcomeUnknown);
+            }
+            WorkbenchAreaCommandSubmission::Committed(
+                WorkbenchAreaCommandCommit::ContentCloseAccepted {
+                    close_request_id,
+                    accepted_revision,
+                },
+            ) => {
+                return Ok(PanelResult::CloseAccepted(WorkbenchPanelCloseAccepted {
+                    close_request_id,
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    accepted_revision,
+                }));
+            }
+            WorkbenchAreaCommandSubmission::Committed(
+                WorkbenchAreaCommandCommit::ContentMoved {
+                    revision,
+                    terminal_context_id: landing_context,
+                    tab_id: landing_tab,
+                    panel_id: landing_panel,
+                },
+            ) => PanelCommit::Area {
+                revision,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                landing: Some(ContentLanding {
+                    terminal_context_id: landing_context,
+                    tab_id: landing_tab,
+                    panel_id: landing_panel,
+                }),
+            },
+            WorkbenchAreaCommandSubmission::Committed(
+                WorkbenchAreaCommandCommit::ContentClosed { revision },
+            ) => PanelCommit::Area {
+                revision,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                landing: None,
+            },
+            // A Panel operation never sends `area.merge`.
+            WorkbenchAreaCommandSubmission::Committed(WorkbenchAreaCommandCommit::AreaMerged {
+                ..
+            }) => return Err(CarrierFailure::Protocol),
+        };
+        self.keep_area_commit(operation, commit, cutoff)
+    }
+
+    fn submit_float(
+        &mut self,
+        operation: &PanelOperation,
+        request: WorkbenchPanelRelocateRequest,
+        cutoff: Instant,
+    ) -> Result<PanelResult> {
+        let commit = match self
+            .carrier
+            .exchanges()
+            .submit_workbench_panel_relocate(request, cutoff)
+        {
+            WorkbenchPanelRelocateSubmission::DefinitelyNotSubmitted(reason) => {
+                if matches!(
+                    reason,
+                    WorkbenchPanelRelocateNotSubmitted::ConnectionUnavailable
+                ) || !self.carrier.is_connected()
+                {
+                    return Err(CarrierFailure::Transport);
+                }
+                return Ok(PanelResult::NotSubmitted);
+            }
+            WorkbenchPanelRelocateSubmission::DefinitePrecommit(precommit) => {
+                return Ok(PanelResult::Precommit(match precommit {
+                    WorkbenchPanelRelocatePrecommit::Rejected { revision, reason } => {
+                        PanelPrecommit::Rejected { revision, reason }
+                    }
+                    WorkbenchPanelRelocatePrecommit::Denied => PanelPrecommit::Denied,
+                    WorkbenchPanelRelocatePrecommit::Unavailable { reason } => {
+                        PanelPrecommit::Unavailable { reason }
+                    }
+                }));
+            }
+            WorkbenchPanelRelocateSubmission::OutcomeUnknown { .. } => {
+                self.ensure_unknown_is_request_scoped()?;
+                return Ok(PanelResult::OutcomeUnknown);
+            }
+            WorkbenchPanelRelocateSubmission::Committed(commit) => PanelCommit::Area {
+                revision: commit.revision,
+                terminal_context_id: commit.terminal_context_id,
+                tab_id: commit.tab_id,
+                panel_id: commit.panel_id,
+                landing: None,
+            },
+        };
+        self.keep_area_commit(operation, commit, cutoff)
+    }
+
+    /// Keeps `commit` worker-owned through the layout read after it, timed deposit and join.
+    fn keep_area_commit(
+        &mut self,
+        operation: &PanelOperation,
+        commit: PanelCommit,
+        cutoff: Instant,
+    ) -> Result<PanelResult> {
+        if self.pending_panel.is_some() || self.pending_create.is_some() {
+            return Err(CarrierFailure::Protocol);
+        }
+        self.pending_panel = Some(PendingPanelCommit::new(operation.clone(), commit.clone()));
+        Ok(PanelResult::Committed {
+            commit: Box::new(commit),
+            outcome: self.read_panel_snapshot(cutoff)?,
+        })
+    }
+}

@@ -2382,7 +2382,7 @@ impl Trace {
                     WorkbenchPanelSplitCommit::Pending { new_panel_id, .. }
                     | WorkbenchPanelSplitCommit::Created { new_panel_id, .. },
                 ) => Some(new_panel_id.clone()),
-                PanelCommit::Move(_) | PanelCommit::Child { .. } => None,
+                PanelCommit::Move(_) | PanelCommit::Child { .. } | PanelCommit::Area { .. } => None,
             },
             _ => None,
         };
@@ -3550,6 +3550,7 @@ impl Trace {
                     | PanelRequestKind::CloseChildIfIdle => {
                         WorkbenchCommandUnavailableReason::TerminalRuntimeUnavailable
                     }
+                    PanelRequestKind::Area => WorkbenchCommandUnavailableReason::ServiceUnavailable,
                 },
             }),
             OutcomeClass::Unchanged => PanelResult::Unchanged(baseline_revision),
@@ -4901,7 +4902,8 @@ fn outcome_table(kind: PanelRequestKind) -> &'static [OutcomeClass] {
         PanelRequestKind::Close | PanelRequestKind::CloseIfIdle => &CLOSE,
         PanelRequestKind::CreateChild { .. }
         | PanelRequestKind::CloseChild
-        | PanelRequestKind::CloseChildIfIdle => {
+        | PanelRequestKind::CloseChildIfIdle
+        | PanelRequestKind::Area => {
             unreachable!("this replay generates split, move and whole-panel close")
         }
     }
@@ -4928,7 +4930,8 @@ fn kind_index(kind: PanelRequestKind) -> usize {
         PanelRequestKind::Close | PanelRequestKind::CloseIfIdle => 2,
         PanelRequestKind::CreateChild { .. }
         | PanelRequestKind::CloseChild
-        | PanelRequestKind::CloseChildIfIdle => {
+        | PanelRequestKind::CloseChildIfIdle
+        | PanelRequestKind::Area => {
             unreachable!("this replay generates split, move and whole-panel close")
         }
     }
@@ -5103,6 +5106,9 @@ impl Authority {
             }
             PanelIntent::Close | PanelIntent::CloseIfIdle => violation("panel close has no commit"),
             PanelIntent::CreateChild { .. } => violation("child creation is outside this replay"),
+            PanelIntent::ContentMove { .. }
+            | PanelIntent::ContentClose { .. }
+            | PanelIntent::Float => violation("Area requests are outside this replay"),
         }
     }
 

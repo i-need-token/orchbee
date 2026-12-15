@@ -1,0 +1,224 @@
+//! Move to…: the places one content of a Panel of the selected Tab can go, as its key, the global
+//! menu and a content tab's secondary button list them, and the `content.move` a row sends. Only a
+//! Session that serves the Area commands is offered them, so no row reaches an earlier one.
+
+use super::{ActionBuildError, WorkbenchClientUi};
+use crate::action_menu::{MenuAction, MenuTarget};
+use crate::client_actions::ContentMove;
+use crate::client_view::{ClientActionDisposition, PanelDirection};
+use crate::localization::{ContentMoveLabel, MenuUnavailable};
+use crate::workbench_client::mailbox::MutationAdmissionError;
+use crate::workbench_projection::{ClientContent, ShownContent};
+use crate::workbench_state::{
+    AreaRequest, ContentDestination, DrawnContentTarget, WorkbenchClientState,
+};
+use std::sync::Arc;
+
+/// The rows Move to… lists for one content, with their labels, under the content's own name.
+pub(super) struct ContentMoves {
+    pub(super) title: String,
+    pub(super) rows: Vec<(ContentMove, String)>,
+}
+
+impl WorkbenchClientUi {
+    /// The focused Panel's shown content, which Move to… opens on from its key or the global menu.
+    pub(super) fn focused_content(&self) -> Option<DrawnContentTarget> {
+        let state = self.state.as_ref()?;
+        let active = state.active()?;
+        let tab = state.cache().tabs().get(active.index())?;
+        let panel = tab.panel(active.panel_index())?;
+        let shown = state.shown_content(panel)?.identity().to_owned();
+        Some(DrawnContentTarget {
+            tab: tab.tab_id().clone(),
+            panel: panel.panel_id().clone(),
+            content: shown.clone(),
+            shown,
+        })
+    }
+
+    /// `Ctrl+b .`: Move to… for the focused Panel's shown content. A press that opens nothing says
+    /// so.
+    pub(super) fn open_content_moves(&mut self) -> ClientActionDisposition {
+        let opened = self.serves_area_commands()
+            && self.focused_content().is_some_and(|content| {
+                self.open_action_menu(MenuTarget::ContentMoves(content), None, false)
+            });
+        if !opened {
+            self.note_action_menu_unavailable();
+        }
+        ClientActionDisposition::KeepNavigator
+    }
+
+    /// What Move to… lists for `drawn`, in the order the GUI's list has: a new Tab, the splits,
+    /// the other Panels of its Tab, the other Tabs, then the other Workspaces. Nothing while the
+    /// content is no longer where the list names it.
+    pub(super) fn content_moves(&self, drawn: &DrawnContentTarget) -> Option<ContentMoves> {
+        let state = self.state.as_ref()?;
+        let active = state.active()?;
+        let tabs = state.cache().tabs();
+        let tab = tabs.get(active.index())?;
+        if tab.tab_id() != &drawn.tab {
+            return None;
+        }
+        let panel = tab.panel(tab.panel_index(&drawn.panel)?)?;
+        let position = panel.content_position(&drawn.content)?;
+        let locale = self.authored_locale();
+        let view = self.view();
+        // A Panel goes by what it shows in this window, as its frame names it.
+        let name = |panel, shown| match shown {
+            ShownContent::Terminal { member, .. } => {
+                view.presentation_label(panel, member, locale).into_owned()
+            }
+            ShownContent::File(file) => file.label().to_owned(),
+        };
+        let title = match panel.contents().get(position)? {
+            ClientContent::Terminal(terminal) => view
+                .presentation_label(panel, terminal.primary(), locale)
+                .into_owned(),
+            ClientContent::File(file) => file.label().to_owned(),
+        };
+        let mut rows = vec![(
+            ContentMove::NewTab,
+            locale.content_move_label(ContentMoveLabel::NewTab),
+        )];
+        for direction in [PanelDirection::Right, PanelDirection::Down] {
+            rows.push((
+                ContentMove::Split(direction),
+                locale.content_move_label(ContentMoveLabel::Split(direction)),
+            ));
+        }
+        rows.extend(
+            (0..tab.panel_count())
+                .filter_map(|index| tab.panel(index))
+                .filter(|other| other.panel_id() != panel.panel_id())
+                .filter_map(|other| {
+                    let name = name(other, state.shown_content(other)?);
+                    Some((
+                        ContentMove::IntoPanel(other.panel_id().clone()),
+                        locale.content_move_label(ContentMoveLabel::IntoPanel(&name)),
+                    ))
+                }),
+        );
+        rows.extend(
+            tabs.iter()
+                .enumerate()
+                .filter(|(_, other)| other.tab_id() != tab.tab_id())
+                .map(|(index, other)| {
+                    (
+                        ContentMove::IntoTab(other.tab_id().clone()),
+                        locale.content_move_label(ContentMoveLabel::IntoTab(
+                            &other.display_label(index),
+                        )),
+                    )
+                }),
+        );
+        let here = state.cache().terminal_context_id();
+        rows.extend(
+            state
+                .cache()
+                .canonical_snapshot()
+                .navigation
+                .workspaces
+                .iter()
+                .filter(|workspace| Some(&workspace.terminal_context_id) != here)
+                .map(|workspace| {
+                    (
+                        ContentMove::Workspace(workspace.terminal_context_id.clone()),
+                        locale.content_move_label(ContentMoveLabel::Workspace(&workspace.label)),
+                    )
+                }),
+        );
+        Some(ContentMoves { title, rows })
+    }
+
+    /// Sends the move a row of Move to… names for the content `drawn` names.
+    pub(super) fn move_content(
+        &mut self,
+        drawn: &DrawnContentTarget,
+        row: &ContentMove,
+    ) -> ClientActionDisposition {
+        let destination = match row {
+            ContentMove::NewTab => ContentDestination::NewTab,
+            ContentMove::Split(direction) => ContentDestination::Split(*direction),
+            ContentMove::IntoPanel(panel) => ContentDestination::Panel(panel.clone()),
+            ContentMove::IntoTab(tab) => ContentDestination::Tab(tab.clone()),
+            ContentMove::Workspace(context) => ContentDestination::Workspace(context.clone()),
+        };
+        self.area_operation(
+            &drawn.panel,
+            AreaRequest::MoveContent {
+                content: drawn.content.clone(),
+                destination,
+            },
+        )
+    }
+
+    /// Admits one Area request of the Panel `panel` of the selected Tab, as a split or a move of
+    /// the whole Panel is admitted. A Session that does not serve the Area commands takes none.
+    pub(super) fn area_operation(
+        &mut self,
+        panel: &orchbee_workbench_protocol::WorkbenchPanelId,
+        request: AreaRequest,
+    ) -> ClientActionDisposition {
+        if !self.serves_area_commands() || self.panel_close_confirmation_armed() {
+            return ClientActionDisposition::KeepNavigator;
+        }
+        let Some(deadline) = self
+            .clock
+            .now()
+            .checked_add(crate::workbench_state::OPERATION_TOTAL)
+        else {
+            return ClientActionDisposition::KeepNavigator;
+        };
+        let (Some(mailbox), Some(state)) =
+            (self.mailbox.as_ref().map(Arc::clone), self.state.as_mut())
+        else {
+            return ClientActionDisposition::KeepNavigator;
+        };
+        let result = mailbox.try_enqueue_panel_for(
+            state,
+            deadline,
+            &self.clock,
+            |state, request_id| {
+                state
+                    .plan_area(request_id, panel, &request, deadline)
+                    .ok_or(ActionBuildError::Busy)
+            },
+            |state, operation| {
+                state
+                    .begin_panel(operation.clone())
+                    .then_some(())
+                    .ok_or(ActionBuildError::Busy)
+            },
+        );
+        match result {
+            Ok(_) => ClientActionDisposition::DismissNavigator,
+            Err(MutationAdmissionError::Closed(closed)) => {
+                self.retire(closed.failure());
+                ClientActionDisposition::KeepNavigator
+            }
+            Err(_) => ClientActionDisposition::KeepNavigator,
+        }
+    }
+}
+
+/// Why a row of the Move to… list `entry` is grey: a split from a Panel that holds nothing else
+/// would only move the Panel.
+pub(super) fn unavailable(
+    entry: &MenuTarget,
+    state: Option<&WorkbenchClientState>,
+    action: &MenuAction,
+) -> Option<MenuUnavailable> {
+    let (MenuTarget::ContentMoves(drawn), MenuAction::MoveContent(ContentMove::Split(_))) =
+        (entry, action)
+    else {
+        return None;
+    };
+    let alone = state.and_then(|state| {
+        let tabs = state.cache().tabs();
+        let tab = tabs.get(state.cache().tab_index(&drawn.tab)?)?;
+        let panel = tab.panel(tab.panel_index(&drawn.panel)?)?;
+        Some(panel.contents().len() < 2)
+    });
+    (alone == Some(true)).then_some(MenuUnavailable::OnlyContent)
+}

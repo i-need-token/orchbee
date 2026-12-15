@@ -34,6 +34,9 @@ pub enum MenuTarget {
     TabProfiles(DrawnTabCreate),
     ChildProfiles(crate::workbench_state::DrawnPresentationTarget),
     PanelTerminals(crate::workbench_state::DrawnPresentationTarget),
+    /// Move to… for one content of a Panel of the selected Tab: its key and the global menu open
+    /// it on the focused Panel's shown content, a content tab's secondary button on that content.
+    ContentMoves(crate::workbench_state::DrawnContentTarget),
     Pane(crate::workbench_state::PaneRef),
     Tab(orchbee_workbench_protocol::WorkbenchTabId),
     /// Organization actions address the Project directly; terminal actions require a member.
@@ -263,6 +266,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::PreviousChildTerminal,
     MenuAction::NextContent,
     MenuAction::PreviousContent,
+    MenuAction::ContentMoves,
     MenuAction::ClosePane,
     MenuAction::Zoom,
     MenuAction::MovePanel(PanelDirection::Up),
@@ -393,6 +397,7 @@ pub(crate) fn menu_binding_action(
         (T::Global, M::PreviousChildTerminal) => PrefixAction::Client(A::PreviousPresentation),
         (T::Global, M::NextContent) => PrefixAction::Client(A::NextContent),
         (T::Global, M::PreviousContent) => PrefixAction::Client(A::PreviousContent),
+        (T::Global, M::ContentMoves) => PrefixAction::Client(A::OpenContentMoves),
         (T::Global, M::NextWorkspace) => PrefixAction::Client(A::SelectNextContext),
         (T::Global, M::PreviousWorkspace) => PrefixAction::Client(A::SelectPreviousContext),
         (T::Global, M::RenameWorkspace) => PrefixAction::Client(A::RequestWorkspaceRename),
@@ -691,7 +696,9 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::NextChildTerminal
         | MenuAction::PreviousChildTerminal
         | MenuAction::NextContent
-        | MenuAction::PreviousContent => GlobalMenuGroup::Panel,
+        | MenuAction::PreviousContent
+        | MenuAction::ContentMoves
+        | MenuAction::MoveContent(_) => GlobalMenuGroup::Panel,
         MenuAction::FindInTerminal
         | MenuAction::ClearTerminal
         | MenuAction::ReopenTerminal

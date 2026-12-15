@@ -167,6 +167,9 @@ struct RowFacts {
     /// which the global menu's Reopen terminal starts again; `Some(true)` while a restore of it is
     /// in flight.
     reopen: Option<bool>,
+    /// The Session serves the Area commands and the focused Panel shows a content, so the global
+    /// menu offers Move to….
+    content_moves: bool,
 }
 
 impl RowFacts {
@@ -180,6 +183,7 @@ impl RowFacts {
         child_choices: false,
         machine_placement: false,
         reopen: None,
+        content_moves: false,
     };
 }
 
@@ -221,6 +225,11 @@ fn action_availability(
             (row == SearchRow::FindInTerminal && !facts.find_ready)
                 .then_some(MenuUnavailable::TerminalDisconnected),
         );
+    }
+    if action == MenuAction::ContentMoves
+        && !(matches!(target, Target::Global) && facts.content_moves)
+    {
+        return ActionAvailability::Hidden;
     }
     if action == MenuAction::ReopenTerminal {
         return match (target, facts.reopen) {
@@ -648,7 +657,8 @@ fn intent_availability(
     if availability.is_enabled() {
         ActionAvailability::from_disabled_reason(
             sidebar::unavailable(intent.entry(), discovery, &action)
-                .or_else(|| machines::unavailable(intent, &action)),
+                .or_else(|| machines::unavailable(intent, &action))
+                .or_else(|| super::content_moves::unavailable(intent.entry(), state, &action)),
         )
     } else {
         availability
@@ -785,7 +795,7 @@ impl WorkbenchClientUi {
         })
     }
 
-    fn note_action_menu_unavailable(&mut self) {
+    pub(super) fn note_action_menu_unavailable(&mut self) {
         self.command_notice.set(
             self.clock
                 .now()
@@ -875,6 +885,20 @@ impl WorkbenchClientUi {
                 return false;
             }
         }
+        // Move to… opens only on a content still where its list names it, for a Session that
+        // serves the Area commands.
+        let content_moves = match &target {
+            MenuTarget::ContentMoves(drawn) => {
+                if !self.menu_carrier_live() || !self.serves_area_commands() {
+                    return false;
+                }
+                let Some(moves) = self.content_moves(drawn) else {
+                    return false;
+                };
+                Some(moves)
+            }
+            _ => None,
+        };
         let tab_profiles = matches!(target, MenuTarget::TabProfiles(_));
         if let MenuTarget::TabCreate(ref drawn) | MenuTarget::TabProfiles(ref drawn) = target
             && self.view().tab_create_target().as_ref() != Some(drawn)
@@ -889,7 +913,8 @@ impl WorkbenchClientUi {
             MenuTarget::TabCreate(_)
             | MenuTarget::TabProfiles(_)
             | MenuTarget::ChildProfiles(_)
-            | MenuTarget::PanelTerminals(_) => MenuTarget::Global,
+            | MenuTarget::PanelTerminals(_)
+            | MenuTarget::ContentMoves(_) => MenuTarget::Global,
             // A Change machine list acts on its level, which it resolves as that level's own menu.
             MenuTarget::Machines(level) => *level,
             target => target,
@@ -1121,6 +1146,7 @@ impl WorkbenchClientUi {
             | MenuTarget::TabProfiles(_)
             | MenuTarget::ChildProfiles(_)
             | MenuTarget::PanelTerminals(_)
+            | MenuTarget::ContentMoves(_)
             | MenuTarget::WorkspaceCreation(_)
             | MenuTarget::CreationWorktrees(_)
             | MenuTarget::Machines(_) => {
@@ -1291,6 +1317,17 @@ impl WorkbenchClientUi {
                 }
             }
         }
+        let mut title = title;
+        let mut move_labels = Vec::new();
+        if let Some(moves) = content_moves {
+            title = moves.title;
+            actions = moves
+                .rows
+                .iter()
+                .map(|(row, _)| MenuAction::MoveContent(row.clone()))
+                .collect();
+            move_labels = moves.rows;
+        }
         let facts = self.row_facts(&target);
         // A list opened from a mark, as one from its level's menu, needs that menu's Change machine.
         if matches!(entry, MenuTarget::Machines(_))
@@ -1448,6 +1485,10 @@ impl WorkbenchClientUi {
             MenuAction::ShowPanelTerminal { presentation, .. } => terminal_labels
                 .iter()
                 .find(|(id, _)| *id == presentation)
+                .map(|(_, label)| label.clone()),
+            MenuAction::MoveContent(row) => move_labels
+                .iter()
+                .find(|(listed, _)| *listed == row)
                 .map(|(_, label)| label.clone()),
             MenuAction::ConfiguredCommand(id) => self
                 .configured_commands
@@ -1868,6 +1909,9 @@ impl WorkbenchClientUi {
                 Target::Pane { pane, .. } => self.find_pane_ready(pane),
                 _ => false,
             },
+            content_moves: matches!(target, Target::Global)
+                && self.serves_area_commands()
+                && self.focused_content().is_some(),
         }
     }
 
@@ -2437,6 +2481,9 @@ impl WorkbenchClientUi {
             (_, MenuAction::TabCreation) => {
                 Some(MenuTarget::TabCreate(self.view().tab_create_target()?))
             }
+            (Target::Global, MenuAction::ContentMoves) => {
+                Some(MenuTarget::ContentMoves(self.focused_content()?))
+            }
             (Target::Workspace { location, .. }, MenuAction::WorkspaceProjects) => {
                 Some(MenuTarget::WorkspaceProjects(location.clone()))
             }
@@ -2574,6 +2621,17 @@ impl WorkbenchClientUi {
                 self.menus.menu.take()?;
                 self.menus.end();
                 let _disposition = self.activate_drawn_presentation(&destination);
+                return None;
+            }
+            MenuAction::MoveContent(row) => {
+                let MenuTarget::ContentMoves(drawn) = intent.entry() else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                let (drawn, row) = (drawn.clone(), row.clone());
+                self.menus.menu.take()?;
+                self.menus.end();
+                let _disposition = self.move_content(&drawn, &row);
                 return None;
             }
             MenuAction::CloseChildTerminal => {

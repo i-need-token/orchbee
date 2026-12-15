@@ -1,4 +1,4 @@
-//! Submits one captured Panel split, placement, child launch, or close operation and reads the matching
+//! Submits one captured Panel split, placement, child launch, close or Area operation and reads the matching
 //! canonical projection while retaining known commit evidence. An outcome the Server cannot report
 //! goes to the UI, which reads the layout again. It does not install UI membership or replay an
 //! uncertain structural effect.
@@ -28,6 +28,8 @@ use orchbee_workbench_protocol::{
     WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchPanelTerminalTarget,
     WorkbenchRejectionReason, WorkbenchSnapshotOutcome,
 };
+
+mod area;
 
 impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) async fn run_panel(
@@ -300,6 +302,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     }
                 }
             }
+            PanelIntent::ContentMove { .. }
+            | PanelIntent::ContentClose { .. }
+            | PanelIntent::Float => self.submit_area(&operation, cutoff)?,
         };
         let wait = self
             .mailbox

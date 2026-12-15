@@ -83,6 +83,8 @@ pub enum MenuUnavailable {
     /// An Agent would start on another machine than this computer, whose installed Agents
     /// nothing reads yet.
     OtherMachine,
+    /// Splitting from a Panel that holds only this content would only move the Panel.
+    OnlyContent,
 }
 
 impl Locale {
@@ -225,6 +227,8 @@ impl Locale {
                 "Agents can’t start on another machine yet"
             }
             (Self::ZhCn, MenuUnavailable::OtherMachine) => "暂时不能在别的机器上启动智能体",
+            (Self::EnUs, MenuUnavailable::OnlyContent) => "Nothing else is in this panel",
+            (Self::ZhCn, MenuUnavailable::OnlyContent) => "面板里没有别的内容",
             _ => return None,
         })
     }

@@ -294,6 +294,14 @@ pub(crate) static PREFIX_GROUPS: &[PrefixGroup] = &[
         ],
         desc: PrefixDesc::ContentCycle,
     },
+    // Move to…, as tmux moves a window with `.`.
+    PrefixGroup {
+        members: &[member(
+            key(KeyCode::Char('.')),
+            ClientAction::OpenContentMoves,
+        )],
+        desc: PrefixDesc::ContentMoves,
+    },
     PrefixGroup {
         members: &[member(key(KeyCode::Char('z')), ClientAction::ToggleZoom)],
         desc: PrefixDesc::PanelZoom,
