@@ -5,6 +5,7 @@ export { createFileOverlayState, transitionFileOverlay } from './file-overlay-st
 export type { FileOverlayEffect, FileOverlayEvent, FileOverlayState } from './file-overlay-state';
 export {
 	forgetFileOverlayTabs,
+	keepFileOverlayOwnViews,
 	readFileOverlayTabs,
 	takeFileOverlayTabs,
 	writeFileOverlayTabs,

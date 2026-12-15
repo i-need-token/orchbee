@@ -31,6 +31,7 @@ export {
 	fileTabTooltip,
 	isReadonlyFileTab,
 	isSearchEditorPath,
+	keepFileOverlayOwnViews,
 	readFileBreadcrumbs,
 	readFileOverlayDiffView,
 	readFileOverlayPipPosition,

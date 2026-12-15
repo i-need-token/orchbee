@@ -329,9 +329,11 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   a window lays that Workspace out in Areas (`useWorkbenchFileOverlayMigration`): its tabs, in row
   order, become the contents of one Panel of a new floating window that shows the tab that was
   active, stands over the whole terminal area as the overlay did, and opens as picture in picture as
-  the overlay did after a restart. The record leaves first, so one window moves it; a file open in
-  the Workspace already stays where it is, and an overlay whose window could not open goes back to
-  the record for a later run. Sticky tabs, the preview tab, the width tier and the picture in
+  the overlay did after a restart. A view no Panel can show, as a search longer than a content
+  holds, first joins the Workspace's own views in their record and comes back with them, also when
+  the overlay already showed before the move (`keepFileOverlayOwnViews`). The record leaves first,
+  so one window moves it; a file open in the Workspace already stays where it is, and an overlay
+  whose window could not open goes back to the record for a later run. Sticky tabs, the preview tab, the width tier and the picture in
   picture's place are this window's overlay state with no floating counterpart, so they do not move.
 
 ## Unsaved work

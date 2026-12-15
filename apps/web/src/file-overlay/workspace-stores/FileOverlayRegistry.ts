@@ -6,6 +6,7 @@ import {
 	createFileOverlayState,
 	fileTabId,
 	forgetFileOverlayTabs,
+	keepFileOverlayOwnViews,
 	readFileOverlayPreviews,
 	readFileOverlayTabs,
 	transitionFileOverlay,
@@ -199,8 +200,10 @@ export class FileOverlayRegistry {
 	public store(workspaceId: string): FileOverlayStore {
 		let store = this.stores.get(workspaceId);
 		if (store === undefined) {
-			// Where Panels show the files, the overlay keeps only its own views.
+			// Where Panels show the files, the overlay keeps only its own views, which take those of the
+			// record from before Panels that no Panel can show before the rest move into Panels.
 			const record = this.areas ? 'own-views' : 'overlay';
+			if (this.areas) keepFileOverlayOwnViews(this.storage, workspaceId);
 			const restored = readFileOverlayTabs(
 				this.storage,
 				workspaceId,
