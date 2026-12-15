@@ -21,7 +21,7 @@ import { NameDialog } from '../name-dialog/NameDialog';
 import { ProjectNavigationItem } from './components/project-navigation-item/ProjectNavigationItem';
 import { useWorkbenchSidebar } from './hooks/useWorkbenchSidebar';
 import type { WorkbenchDragHover } from '../../model/WorkbenchDragHover';
-import { useSidebarContentDragRest } from './hooks/useSidebarContentDragRest';
+import { useSidebarDragRest } from './hooks/useSidebarDragRest';
 import { useSidebarDrag } from './hooks/useSidebarDrag';
 import { useSidebarScrollbar } from './hooks/useSidebarScrollbar';
 import { useWorkbenchSidebarFocusRequest } from './hooks/useWorkbenchSidebarFocusRequest';
@@ -45,7 +45,7 @@ import styles from './WorkbenchSidebar.module.css';
 
 interface WorkbenchSidebarProps {
 	readonly progress: readonly WorkbenchProgress[];
-	/** Shows a Workspace a dragged content rests over; absent where contents do not move. */
+	/** Shows a Workspace a dragged content or Panel rests over; absent where contents do not move. */
 	readonly contentDragHover?: WorkbenchDragHover | undefined;
 	readonly activateWorkspace: (
 		workspaceId: string,
@@ -181,7 +181,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	const workspaceLocations = useWorkbenchSidebarWorkspaceLocations(workspaceLocationSource);
 	const agentMenu = useWorkspaceAgentMenu(workspaceAgentLaunch);
 	const rootReference = useWorkbenchSidebarFocusRequest(focusRequest);
-	useSidebarContentDragRest(rootReference, contentDragHover);
+	useSidebarDragRest(rootReference, contentDragHover);
 	const view = useWorkbenchSidebar(projectWorkspaceState);
 	const locationNameMessages = {
 		cancel: projectNavigationMessages.cancel,

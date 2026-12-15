@@ -171,9 +171,21 @@ export interface WorkbenchContentMoves {
 	readonly scene: (terminalContextId: string) => WorkbenchContentMoveScene | null;
 }
 
-/** Drags of this Area's contents by their tabs, and drops of any dragged content on its Panels. */
+/**
+ * Drags of this Area's contents by their tabs, and drops of any dragged content or whole Panel on its
+ * Panels.
+ */
 interface WorkbenchPanelContentDrags {
 	readonly float: WorkbenchFloatDrop;
+	/**
+	 * Moves a Panel of the active Tab to `direction` of another of its Panels, as a drop of a whole
+	 * Panel that left this layout and came back to its own Tab does.
+	 */
+	readonly movePanel: (
+		panelId: string,
+		targetPanelId: string,
+		direction: PanelSplitDirection,
+	) => void;
 	/** Follows a press on a content's tab, which a drag past the threshold turns into its drag. */
 	readonly press: (
 		event: ReactPointerEvent<HTMLElement>,

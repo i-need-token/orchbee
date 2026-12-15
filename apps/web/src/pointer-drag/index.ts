@@ -1,3 +1,4 @@
+export { carryPointerDrag } from './carryPointerDrag';
 export { followReorderPress } from './followReorderPress';
 export type { ReorderGesture } from './followReorderPress';
 export { PointerDragKind } from './pointer-drag-cargo';

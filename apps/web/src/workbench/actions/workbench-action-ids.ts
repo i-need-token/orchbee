@@ -50,6 +50,7 @@ export const WORKBENCH_ACTION_IDS = {
 	dockFloatingArea: 'workbench.floating.dock',
 	floatPanel: 'workbench.panel.float',
 	movePanelToNewTab: 'workbench.panel.move-to-new-tab',
+	movePanelToTab: 'workbench.panel.move-to-tab',
 	mergeFloatingArea: 'workbench.floating.merge',
 	shrinkFloatingArea: 'workbench.floating.shrink',
 	moveActiveContent: 'workbench.panel.content.move',
@@ -393,6 +394,14 @@ export type WorkbenchPanelNewTabInput = WorkbenchPanelTargetInput & {
 	readonly targetTerminalContextId: string;
 };
 
+/** A whole Panel's move into another Tab, on `direction` of that Tab's Panel `targetPanelId`. */
+export type WorkbenchPanelToTabInput = WorkbenchPanelTargetInput & {
+	readonly direction: 'above' | 'below' | 'left' | 'right';
+	readonly targetPanelId: string;
+	readonly targetTabId: string;
+	readonly targetTerminalContextId: string;
+};
+
 /** One child terminal of a Panel named by its location, whichever Workspace shows it. */
 export type WorkbenchChildTerminalTargetInput = WorkbenchPanelTargetInput & {
 	readonly presentationId: string;
@@ -560,6 +569,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.dockFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.floatPanel]: ActionSignature<WorkbenchPanelTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.movePanelToNewTab]: ActionSignature<WorkbenchPanelNewTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.movePanelToTab]: ActionSignature<WorkbenchPanelToTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.mergeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.shrinkFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveActiveContent]: ActionSignature<void>;
@@ -1204,6 +1214,30 @@ export const workbenchPanelNewTabInput: ActionInputValidation<WorkbenchPanelNewT
 				...(index === undefined ? {} : { index }),
 				targetTerminalContextId: input['targetTerminalContextId'],
 			},
+		};
+	},
+};
+
+export const workbenchPanelToTabInput: ActionInputValidation<WorkbenchPanelToTabInput> = {
+	name: 'WorkbenchPanelToTabInput',
+	parse: (input) => {
+		const panel = workbenchPanelTargetInput.parse(input);
+		if (!panel.success || !isRecord(input))
+			return { success: false, code: 'expected-panel-to-tab-input' };
+		const { direction, targetPanelId, targetTabId, targetTerminalContextId } = input;
+		if (
+			typeof targetPanelId !== 'string' ||
+			typeof targetTabId !== 'string' ||
+			typeof targetTerminalContextId !== 'string' ||
+			(direction !== 'above' &&
+				direction !== 'below' &&
+				direction !== 'left' &&
+				direction !== 'right')
+		)
+			return { success: false, code: 'expected-panel-to-tab-input' };
+		return {
+			success: true,
+			data: { ...panel.data, direction, targetPanelId, targetTabId, targetTerminalContextId },
 		};
 	},
 };

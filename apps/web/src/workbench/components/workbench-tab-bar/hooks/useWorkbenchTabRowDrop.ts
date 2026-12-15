@@ -79,12 +79,9 @@ export function useWorkbenchTabRowDrop(
 		) {
 			return undefined;
 		}
-		/** A content's drag shows the Tab it rests over; a Panel's stays with its own Tab. */
-		const rest = (drag: PointerDrag, point: PointerDragPoint | null) => {
-			const tab =
-				point === null || WORKBENCH_CONTENT_DRAG.read(drag) === undefined
-					? null
-					: point.element.closest<HTMLElement>('[role="tab"][data-tab-id]');
+		/** A drag shows the Tab it rests over, so it can drop into that Tab's Panels. */
+		const rest = (point: PointerDragPoint | null) => {
+			const tab = point?.element.closest<HTMLElement>('[role="tab"][data-tab-id]') ?? null;
 			const tabId = tab !== null && element.contains(tab) ? tab.dataset['tabId'] : undefined;
 			hover.rest(tabId === undefined ? null : { kind: 'tab', tabId, terminalContextId });
 		};
@@ -120,7 +117,7 @@ export function useWorkbenchTabRowDrop(
 			drop: (drag, point) => {
 				show(null);
 				float.light(false);
-				rest(drag, null);
+				rest(null);
 				const payload = dragPayload(drag);
 				if (payload === undefined) return;
 				if (drag.modifiers.altKey) {
@@ -135,15 +132,15 @@ export function useWorkbenchTabRowDrop(
 					...(place.index === undefined ? {} : { index: place.index }),
 				});
 			},
-			leave: (drag) => {
+			leave: () => {
 				show(null);
 				float.light(false);
-				rest(drag, null);
+				rest(null);
 			},
 			over: (drag, point) => {
 				const payload = dragPayload(drag);
 				if (payload === undefined) return false;
-				rest(drag, point);
+				rest(point);
 				if (drag.modifiers.altKey) {
 					show(null);
 					float.light(!payload.aloneInWindow);

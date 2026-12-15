@@ -2772,25 +2772,25 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.contents.drop.split-above',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-above'],
 		description:
-			'Hint while a dragged Panel content would become a new Panel above the Panel under the pointer.',
+			'Hint while a dragged Panel content or whole Panel would become a new Panel above the Panel under the pointer.',
 	},
 	contentDropSplitBelow: {
 		id: 'workbench.contents.drop.split-below',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-below'],
 		description:
-			'Hint while a dragged Panel content would become a new Panel below the Panel under the pointer.',
+			'Hint while a dragged Panel content or whole Panel would become a new Panel below the Panel under the pointer.',
 	},
 	contentDropSplitLeft: {
 		id: 'workbench.contents.drop.split-left',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-left'],
 		description:
-			'Hint while a dragged Panel content would become a new Panel left of the Panel under the pointer.',
+			'Hint while a dragged Panel content or whole Panel would become a new Panel left of the Panel under the pointer.',
 	},
 	contentDropSplitRight: {
 		id: 'workbench.contents.drop.split-right',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-right'],
 		description:
-			'Hint while a dragged Panel content would become a new Panel right of the Panel under the pointer.',
+			'Hint while a dragged Panel content or whole Panel would become a new Panel right of the Panel under the pointer.',
 	},
 	contentDropNewTab: {
 		id: 'workbench.contents.drop.new-tab',
@@ -2839,6 +2839,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.moveToNewTab'],
 		description:
 			"Name of the action that moves a whole Panel, with all its contents, to a new Tab of an Area, as a drop on that Area's Tab row does.",
+	},
+	panelMoveToTab: {
+		id: 'workbench.panels.actions.moveToTab',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.moveToTab'],
+		description:
+			'Name of the action that moves a whole Panel, with all its contents, beside a Panel of another Tab, as a drop on the edge of that Panel does.',
 	},
 	panelFloat: {
 		id: 'workbench.panels.actions.float',

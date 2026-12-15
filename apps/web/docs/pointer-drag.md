@@ -7,10 +7,11 @@ target's `drop` hands it to the target's owner, which runs an Action where anoth
 has the same result, as [Frontend Actions](../../../docs/frontend/actions.md) asks. Files dragged in
 from outside Orchbee arrive as the browser's own drag events, which it turns into the same drags for
 the targets that take them. The API and its contracts are the TSDoc of `startPointerDrag`,
-`followReorderPress`, `PointerDragKind`, `registerPointerDropTarget`, `registerSystemFileDropTarget`,
-`PointerDragCarrier` and `pointer-drag-types.ts`. A drag that moves by its own pointer and draws its
-own image, as a whole Panel's does, lets the targets hear it through a `PointerDragCarrier` without a
-label.
+`carryPointerDrag`, `followReorderPress`, `PointerDragKind`, `registerPointerDropTarget`,
+`registerSystemFileDropTarget`, `PointerDragCarrier` and `pointer-drag-types.ts`. A drag that moves
+by its own pointer and draws its own image, as a whole Panel's does, lets the targets hear it through
+a `PointerDragCarrier` without a label; once it stops drawing that image, it shows the carrier's label
+and hands the drag to `carryPointerDrag`, which runs it to its end as `startPointerDrag` runs one.
 
 ## Dragging from a surface and dropping on one
 

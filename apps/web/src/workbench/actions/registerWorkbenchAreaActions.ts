@@ -40,6 +40,7 @@ import {
 	workbenchFloatingAreaInput,
 	workbenchPanelNewTabInput,
 	workbenchPanelTargetInput,
+	workbenchPanelToTabInput,
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchAreaActionsOptions {
@@ -378,6 +379,33 @@ export function registerWorkbenchAreaActions({
 				execution,
 				getAvailability: (_context, input) =>
 					hiddenWithoutAreas() ??
+					(panelAt(input) === null ||
+					// A Panel stands beside another of its own Tab by that Tab's own move.
+					(input.targetTerminalContextId === input.terminalContextId &&
+						input.targetTabId === input.tabId) ||
+					panelAt({
+						panelId: input.targetPanelId,
+						tabId: input.targetTabId,
+						terminalContextId: input.targetTerminalContextId,
+					}) === null
+						? { kind: 'disabled' }
+						: { kind: 'enabled' }),
+				handler: {
+					execute: (context, input) =>
+						change(context, { ...input, type: 'panel-to-tab' }, { makesWindow: false }),
+				},
+				id: WORKBENCH_ACTION_IDS.movePanelToTab,
+				input: workbenchPanelToTabInput,
+				title: workbenchMessages.panelMoveToTab,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) =>
+					hiddenWithoutAreas() ??
 					(dockTarget(input) === null ? { kind: 'disabled' } : { kind: 'enabled' }),
 				handler: {
 					execute: (context, input) => {
@@ -403,7 +431,7 @@ export function registerWorkbenchAreaActions({
 								targetTabId: target.dockedTabId,
 								targetTerminalContextId: target.docked,
 								terminalContextId: input.terminalContextId,
-								type: 'panel-dock',
+								type: 'panel-to-tab',
 							},
 							{ makesWindow: false },
 						);
