@@ -118,14 +118,12 @@ pub fn park(outcome: MovePark) Details {
 /// An export that failed: the export is discarded and the reader reads on.
 pub fn exported(err: terminal_engine.runtime.HandoverExportError) Details {
     return switch (err) {
-        error.HoldsImage => ineligible("holds-image"),
         error.RecordTooLarge => ineligible("too-large"),
         error.Fenced => ineligible("not-running"),
         error.MidSequence, error.NotParked => passing("mid-sequence"),
         error.InputPending => passing("input-pending"),
         error.ResizeInFlight => passing("signal-pending"),
         error.OutOfMemory => exhausted,
-        error.Unrepresentable => failed("unrepresentable"),
         error.InvalidRecord => failed("invalid-record"),
     };
 }

@@ -207,7 +207,7 @@ const image_corpus = "\x1b_Ga=T,t=d,f=24,i=7,s=1,v=2,q=2;AQIDBAUG\x1b\\" ++
     ("history\r\n" ** 30) ++
     "\x1b[?1049h\x1b_Ga=T,t=d,f=24,i=11,s=1,v=1,q=2;AP8A\x1b\\";
 
-test "export then import restores each screen's Kitty images and placements, and a virtual placement stays" {
+test "export then import restores each screen's Kitty images and placements, and a virtual placement is left out" {
     var stand_in: fixture.StandIn = try .init();
     defer stand_in.deinit();
     var source_output: ScriptedOutput = .{};
@@ -238,9 +238,23 @@ test "export then import restores each screen's Kitty images and placements, and
     try fixture.expectSameTerminal(source, imported.runtime);
     try fixture.expectSameSections(source, imported.runtime);
 
-    // Unicode placeholders name a virtual placement, which the section does not carry.
+    // Unicode placeholders name a virtual placement, which the section does not carry: the record
+    // leaves it out and carries every image and placement it can.
+    const before = try fixture.exportParked(source);
+    defer allocator.free(before);
     source_output.commit("\x1b_Ga=p,U=1,i=9,c=1,r=1,q=2\x1b\\");
-    try std.testing.expectError(error.HoldsImage, fixture.exportParked(source));
+    const virtual = try fixture.exportParked(source);
+    defer allocator.free(virtual);
+    var before_decoded = try fixture.handover.decode(allocator, before, subject.handover_pin);
+    defer before_decoded.deinit();
+    var virtual_decoded = try fixture.handover.decode(allocator, virtual, subject.handover_pin);
+    defer virtual_decoded.deinit();
+    // The placement took the screen's next internal id, which travels.
+    try std.testing.expectEqual(before_decoded.images.len, virtual_decoded.images.len);
+    for (before_decoded.images, virtual_decoded.images) |expected, actual| {
+        try std.testing.expectEqualDeep(expected.images, actual.images);
+        try std.testing.expectEqualDeep(expected.placements, actual.placements);
+    }
 }
 
 /// One line in each of 2,000 colors, then a shell prompt. A page holds more styles than a standard
@@ -254,6 +268,89 @@ fn overgrownHistory() ![]u8 {
     }
     try bytes.appendSlice(allocator, prompt);
     return bytes.toOwnedSlice(allocator);
+}
+
+/// The prompt gate's anchor and each placement's row in `record`.
+const Places = struct {
+    anchor: u32,
+    placement: u32,
+
+    fn of(record: []const u8) !Places {
+        var decoded = try fixture.handover.decode(allocator, record, subject.handover_pin);
+        defer decoded.deinit();
+        const anchor = switch (decoded.engine.prompt_gate.anchor.?.place) {
+            .holds => |point| point.y,
+            .stale => return error.TestUnexpectedResult,
+        };
+        try std.testing.expectEqual(@as(usize, 1), decoded.images.len);
+        try std.testing.expectEqual(@as(usize, 1), decoded.images[0].placements.len);
+        return .{ .anchor = anchor, .placement = decoded.images[0].placements[0].row };
+    }
+};
+
+fn primaryRows(runtime: *TerminalRuntime) usize {
+    const state = harness.runtimeState(runtime);
+    state.terminal_mutex.lock();
+    defer state.terminal_mutex.unlock();
+    return state.terminal.screens.get(.primary).?.pages.total_rows;
+}
+
+test "an export leaves out what of the screen passes the page bound, the oldest history first" {
+    var stand_in: fixture.StandIn = try .init();
+    defer stand_in.deinit();
+    var source_output: ScriptedOutput = .{};
+    const source = try fixture.createScripted(&source_output, &stand_in, 80, 24);
+    defer source.destroy();
+    // Pages of history, then an image and a prompt on the active area.
+    var corpus: std.Io.Writer.Allocating = .init(allocator);
+    defer corpus.deinit();
+    try corpus.writer.writeAll("\x1b]2;bounded-title\x1b\\");
+    for (0..3000) |line| try corpus.writer.print("history line {d}\r\n", .{line});
+    try corpus.writer.writeAll("\x1b_Ga=T,t=d,f=24,i=7,s=1,v=2,q=2;AQIDBAUG\x1b\\\r\n" ++ prompt);
+    source_output.commit(corpus.written());
+
+    const whole = try fixture.exportParked(source);
+    defer allocator.free(whole);
+    var whole_decoded = try fixture.handover.decode(allocator, whole, subject.handover_pin);
+    defer whole_decoded.deinit();
+    const memory = try fixture.handover.screen_pages.pageMemory(whole_decoded.screen);
+    const cut = try fixture.exportParkedWithin(source, memory - 1);
+    defer allocator.free(cut);
+    var cut_decoded = try fixture.handover.decode(allocator, cut, subject.handover_pin);
+    defer cut_decoded.deinit();
+    try std.testing.expect(try fixture.handover.screen_pages.pageMemory(cut_decoded.screen) < memory);
+
+    var imported_output: ScriptedOutput = .{};
+    var imported = try fixture.importScripted(cut, &imported_output, &stand_in);
+    defer imported.deinit();
+    try std.testing.expect(imported.facts.screen.kept == .whole and imported.facts.screen.dropped_by == null);
+    const left_out = primaryRows(source) - primaryRows(imported.runtime);
+    try std.testing.expect(left_out > 0);
+    var capture = try screen_text.read(imported.runtime, allocator, capture_limit_bytes * 4);
+    defer capture.deinit();
+    try std.testing.expect(std.mem.indexOf(u8, capture.text(), "history line 2999") != null);
+    try std.testing.expect(std.mem.indexOf(u8, capture.text(), "history line 0\n") == null);
+
+    // Each place counts from the top of the history the record keeps, and the import holds it there.
+    const before = try Places.of(whole);
+    const after = try Places.of(cut);
+    try std.testing.expectEqual(before.anchor - left_out, after.anchor);
+    try std.testing.expectEqual(before.placement - left_out, after.placement);
+    const again = try fixture.exportParked(imported.runtime);
+    defer allocator.free(again);
+    try std.testing.expectEqual(after, try Places.of(again));
+
+    // Past the bound on the screens alone, the record leaves them out and keeps the terminal's modes.
+    const blank = try fixture.exportParkedWithin(source, 1);
+    defer allocator.free(blank);
+    var blank_output: ScriptedOutput = .{};
+    var blank_imported = try fixture.importScripted(blank, &blank_output, &stand_in);
+    defer blank_imported.deinit();
+    try std.testing.expect(blank_imported.facts.screen.kept == .modes);
+    const state = harness.runtimeState(blank_imported.runtime);
+    state.terminal_mutex.lock();
+    defer state.terminal_mutex.unlock();
+    try std.testing.expectEqualStrings("bounded-title", state.terminal.getTitle().?);
 }
 
 const ScrollbackUse = struct { bytes: usize, limit: usize };

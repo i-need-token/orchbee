@@ -34,6 +34,22 @@ pub const EncodeError = error{ InvalidRecord, RecordTooLarge } || std.mem.Alloca
 
 pub fn encode(allocator: std.mem.Allocator, content: Content) EncodeError![]u8 {
     try checkPages(content.screen);
+    return encodeSections(allocator, content);
+}
+
+/// The bytes `encode` writes for `content` beside its screen section's payload, which an export
+/// bounds by what is left of the record's bound.
+pub fn bytesBesideScreen(allocator: std.mem.Allocator, content: Content) EncodeError!usize {
+    var bare = content;
+    bare.screen = "";
+    bare.images = &.{};
+    const record = try encodeSections(allocator, bare);
+    defer allocator.free(record);
+    if (content.images.len == 0) return record.len;
+    return record.len + envelope.section_header_bytes + image_section.encodedBytes(content.images);
+}
+
+fn encodeSections(allocator: std.mem.Allocator, content: Content) EncodeError![]u8 {
     var terminal: std.ArrayList(u8) = .empty;
     defer terminal.deinit(allocator);
     try host_sections.encodeTerminal(.{ .allocator = allocator, .list = &terminal }, content.terminal);

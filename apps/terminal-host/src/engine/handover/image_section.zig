@@ -119,6 +119,16 @@ pub fn encode(writer: wire.Writer, screens: []const Screen) (wire.Error || std.m
     }
 }
 
+/// The bytes `encode` writes for `screens`.
+pub fn encodedBytes(screens: []const Screen) usize {
+    var total: usize = 1;
+    for (screens) |screen| {
+        total += screen_fixed_bytes + screen.placements.len * placement_fixed_bytes;
+        for (screen.images) |image| total += image_fixed_bytes + image.pixels.len;
+    }
+    return total;
+}
+
 /// Reads untrusted bytes into `arena`; the pixels borrow `bytes`.
 pub fn decode(arena: std.mem.Allocator, bytes: []const u8) (wire.Error || std.mem.Allocator.Error)![]const Screen {
     var reader: wire.Reader = .init(bytes);

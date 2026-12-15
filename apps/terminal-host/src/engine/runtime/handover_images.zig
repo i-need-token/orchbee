@@ -1,6 +1,6 @@
 //! A moved terminal's Kitty images, which Ghostty's snapshot does not carry: the export reads each
 //! screen's image storage into the record's image section, and the import puts it back on the
-//! restored pages. What the section cannot carry keeps the terminal on its Host.
+//! restored pages. What the section cannot carry is left out, as the screen content it is.
 const std = @import("std");
 const ghostty_vt = @import("ghostty-vt");
 const image_section = @import("../handover/root.zig").image_section;
@@ -15,77 +15,66 @@ const screens = [_]struct { ghostty_vt.ScreenSet.Key, image_section.ScreenKey }{
     .{ .alternate, .alternate },
 };
 
-/// Whether the terminal holds image state the section cannot carry: a medium being read or a
-/// transmission in progress, an animation, a placement that is virtual, as Unicode placeholders
-/// use, or relative to another, or more images, placements, or pixels than a screen admits.
-pub fn holdsUncarried(self: *const state.State) bool {
-    if (self.graphics_media.pending != null or self.graphics_media.stalled != null) return true;
-    for (screens) |entry| {
-        const screen = self.terminal.screens.get(entry[0]) orelse continue;
-        const storage = &screen.kitty_images;
-        if (storage.loading != null) return true;
-        if (storage.images.count() > image_section.max_images) return true;
-        if (storage.placements.count() > image_section.max_placements) return true;
-        var total: usize = 0;
-        var images = storage.images.valueIterator();
-        while (images.next()) |image| {
-            const format = formatOf(image.format) orelse return true;
-            if (image.id == 0 or image.animation != null or image.compression != .none) return true;
-            if (image.width == 0 or image.width > image_section.max_dimension) return true;
-            if (image.height == 0 or image.height > image_section.max_dimension) return true;
-            const pixels = switch (image.data) {
-                .complete => |pixels| pixels,
-                .pending => return true,
-            };
-            if (pixels.len != @as(usize, image.width) * image.height * image_section.channels(format)) return true;
-            total += pixels.len;
-        }
-        if (total > image_section.max_screen_pixel_bytes) return true;
-        var placements = storage.placements.valueIterator();
-        while (placements.next()) |placement| switch (placement.location) {
-            .pin => {},
-            .virtual, .relative => return true,
-        };
-    }
-    return false;
+/// Whether a Kitty medium the reader stopped at waits to be applied, which it applies within its
+/// read deadline once it reads on.
+pub fn mediaPending(self: *const state.State) bool {
+    return self.graphics_media.pending != null;
 }
 
-/// The section's screens, none when no screen holds an image. The pixels borrow the terminal's
-/// storage, so the caller encodes them under the terminal lock; `holdsUncarried` was false.
-pub fn exportScreens(self: *state.State, arena: std.mem.Allocator) error{OutOfMemory}![]const image_section.Screen {
+/// The section's screens, none when no screen holds an image, with each placement's row counted
+/// from the top of the history the record keeps: `cut` names each screen's rows left out, and a
+/// placement in them is too. What the section cannot carry is left out and `dropped` set: an image
+/// with an animation, compression, data still arriving, or a format or size the section refuses,
+/// with its placements; a virtual or relative placement; and every image of a screen with more
+/// images, placements, or pixels than a screen admits. A transmission in progress is not carried.
+/// The pixels borrow the terminal's storage, so the caller encodes them under the terminal lock.
+pub fn exportScreens(
+    self: *state.State,
+    arena: std.mem.Allocator,
+    cut: std.EnumArray(ghostty_vt.ScreenSet.Key, usize),
+    dropped: *bool,
+) error{OutOfMemory}![]const image_section.Screen {
     var result: std.ArrayList(image_section.Screen) = .empty;
     for (screens) |entry| {
         const screen = self.terminal.screens.get(entry[0]) orelse continue;
         const storage = &screen.kitty_images;
+        if (storage.loading != null) dropped.* = true;
         if (storage.images.count() == 0) continue;
-        const images = try arena.alloc(image_section.Image, storage.images.count());
+        var images: std.ArrayList(image_section.Image) = .empty;
+        var pixel_bytes: usize = 0;
         var image_iterator = storage.images.valueIterator();
-        for (images) |*target| {
-            const image = image_iterator.next().?;
-            target.* = .{
-                .id = image.id,
-                .number = image.number,
-                .width = image.width,
-                .height = image.height,
-                .format = formatOf(image.format).?,
-                .transient = image.metadata.transient,
-                .implicit_id = image.metadata.implicit_id,
-                .pixels = image.data.complete,
+        while (image_iterator.next()) |image| {
+            const carried = carriedImage(image) orelse {
+                dropped.* = true;
+                continue;
             };
+            try images.append(arena, carried);
+            pixel_bytes += carried.pixels.len;
         }
-        std.mem.sortUnstable(image_section.Image, images, {}, imageBefore);
+        std.mem.sortUnstable(image_section.Image, images.items, {}, imageBefore);
         var placements: std.ArrayList(image_section.Placement) = .empty;
         var placement_iterator = storage.placements.iterator();
         while (placement_iterator.next()) |placement| {
-            const pin = placement.value_ptr.location.pin;
+            const pin = switch (placement.value_ptr.location) {
+                .pin => |pin| pin,
+                .virtual, .relative => {
+                    dropped.* = true;
+                    continue;
+                },
+            };
             // A placement whose rows left history is garbage Ghostty has not reaped yet.
             if (pin.garbage) continue;
             const anchor = screen.pages.pointFromPin(.screen, pin.*) orelse continue;
+            const row = std.math.sub(u32, anchor.screen.y, std.math.cast(u32, cut.get(entry[0])) orelse continue) catch continue;
+            if (!holdsImage(images.items, placement.key_ptr.image_id)) {
+                dropped.* = true;
+                continue;
+            }
             const value = placement.value_ptr;
             try placements.append(arena, .{
                 .image_id = placement.key_ptr.image_id,
                 .placement_id = placementId(placement.key_ptr.*),
-                .row = anchor.screen.y,
+                .row = row,
                 .column = pin.x,
                 .x_offset = value.x_offset,
                 .y_offset = value.y_offset,
@@ -98,16 +87,55 @@ pub fn exportScreens(self: *state.State, arena: std.mem.Allocator) error{OutOfMe
                 .z = value.z,
             });
         }
+        if (images.items.len > image_section.max_images or placements.items.len > image_section.max_placements or
+            pixel_bytes > image_section.max_screen_pixel_bytes)
+        {
+            dropped.* = true;
+            continue;
+        }
+        if (images.items.len == 0) continue;
         std.mem.sortUnstable(image_section.Placement, placements.items, {}, placementBefore);
         try result.append(arena, .{
             .key = entry[1],
             .next_image_id = storage.next_image_id,
             .next_internal_placement_id = storage.next_internal_placement_id,
-            .images = images,
+            .images = images.items,
             .placements = placements.items,
         });
     }
     return result.items;
+}
+
+/// The image as the section carries it, or null when it cannot.
+fn carriedImage(image: *const graphics.Image) ?image_section.Image {
+    const format = formatOf(image.format) orelse return null;
+    if (image.id == 0 or image.animation != null or image.compression != .none) return null;
+    if (image.width == 0 or image.width > image_section.max_dimension) return null;
+    if (image.height == 0 or image.height > image_section.max_dimension) return null;
+    const pixels = switch (image.data) {
+        .complete => |pixels| pixels,
+        .pending => return null,
+    };
+    if (pixels.len != @as(usize, image.width) * image.height * image_section.channels(format)) return null;
+    return .{
+        .id = image.id,
+        .number = image.number,
+        .width = image.width,
+        .height = image.height,
+        .format = format,
+        .transient = image.metadata.transient,
+        .implicit_id = image.metadata.implicit_id,
+        .pixels = pixels,
+    };
+}
+
+/// Whether `images`, sorted by id, holds the image `id`.
+fn holdsImage(images: []const image_section.Image, id: u32) bool {
+    return std.sort.binarySearch(image_section.Image, images, id, orderToImage) != null;
+}
+
+fn orderToImage(id: u32, image: image_section.Image) std.math.Order {
+    return std.math.order(id, image.id);
 }
 
 /// Whether every placement in `section` names a screen the restored terminal holds and a cell of

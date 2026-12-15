@@ -135,7 +135,8 @@ Every color is a `u32` of the form `0x00RRGGBB`.
   continuation bytes.
 - Before Ghostty allocates a page, an import adds up the memory of every `PAGE` record as Ghostty
   lays it out from the header's capacities, counting a pooled standard page for a page that fits
-  one, and past 128 MiB reads none of the pages. An export refuses such a screen. Ghostty would
+  one, and past 128 MiB reads none of the pages. An export leaves out the oldest history pages
+  that would pass it. Ghostty would
   otherwise allocate and zero a forged capacity before checking the record, and it asserts that one
   page stays under 4 GiB.
 - A move fails only when its program cannot move, so an import restores the screen as far as it
@@ -148,6 +149,12 @@ Every color is a `u32` of the form `0x00RRGGBB`.
   leaves blank screens with the [`configuration`](#configuration) section's theme colors. The
   claim of a blank screen asks its program to redraw, and the Host's diagnostic log names what was
   dropped.
+- An export, for the same reason, leaves out what of the screen cannot travel rather than refusing
+  the record: the oldest history pages that would pass the page bound or the record's, or from a
+  page Ghostty cannot write, with the places on their rows; every screen's contents when the
+  screens alone would pass a bound or one cannot be written, ending the snapshot after its
+  `TERMINAL` record; and all but the envelope when that record cannot be written. The Host's
+  diagnostic log names what was left out.
 - An import restores every history page the snapshot holds, though a screen can hold more than its
   scrollback limit: Ghostty grows a page that needs room for more styles, graphemes, or links
   without pruning another. The prompt gate's anchor and each placement count rows from the top of
@@ -226,15 +233,17 @@ anchor, present exactly in phase `input`. The anchor is an input-pending flag, a
 sequence, a `u64` line digest, an optional `u64` age in nanoseconds of its input start, a
 pending-wrap flag, and a `u8` place: `1` holds, then a screen code, `primary` or `alternate`, a `u16`
 column, and a `u32` row counted from the screen's oldest history row; or `2` stale, for a pin whose
-screen was replaced or whose row was discarded. An import treats a held place whose cell the
-restored screen does not hold as stale.
+screen was replaced or whose row was discarded. An export counts a held place from the oldest row
+its snapshot keeps and writes one on a row the snapshot leaves out as stale. An import treats a
+held place whose cell the restored screen does not hold as stale.
 
 **Command observation**: a nonzero `u64` output epoch; a ready flag; an optional command, which is a
 16-byte id that is not all zero, a completed flag, an `i32` exit code, a `u64` start row, a `u16`
 start column, a `u64` end row, a `u16` end column, a `u64` generation, a `u64` output epoch, and a
 `u64` start time in nanoseconds; a `u8` origin, `0` none, `1` holds and then a screen code, or `2`
-moved; and an exhausted flag. An import treats a held origin whose screen the restored terminal
-does not hold as moved.
+moved; and an exhausted flag. An export writes a held origin as moved when its snapshot leaves out
+that screen's oldest rows. An import treats a held origin whose screen the restored terminal does
+not hold as moved.
 
 ## `console`
 
@@ -293,10 +302,14 @@ The section is a `u8` screen count, `1` or `2`, followed by each screen:
   on the restored pages. A placement keeps its internal or external id, and each screen its next
   ids. A section that does not decode, or an anchor not on the restored pages, drops every image
   rather than refusing the record, as does a screen restored without its whole history.
-- An export refuses as `holds-image` a terminal whose image state the section cannot carry: a
-  medium being read or a transmission in progress, an animation, a virtual placement, which Unicode
-  placeholders name, a placement relative to another, or more images, placements, or pixels than a
-  screen admits. A placement whose rows left history, which Ghostty has not reaped yet, is left out.
+- An export leaves out what the section cannot carry: a transmission in progress; an image with an
+  animation, compression, or data still arriving, or a format or size the section refuses, with its
+  placements; a virtual placement, which Unicode placeholders name; a placement relative to
+  another; and every image of a screen with more images, placements, or pixels than a screen
+  admits. A placement whose rows left history, which Ghostty has not reaped yet, or that the
+  snapshot leaves out, is left out too, and every other placement counts its row from the oldest
+  row the snapshot keeps. A medium the reader stopped at is applied first: until it is, an export
+  refuses as `mid-sequence`.
 
 ## Not carried
 
