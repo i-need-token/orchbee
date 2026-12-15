@@ -508,6 +508,9 @@ export function useWorkbenchFileOverlay({
 	const sidebarReference = React.useRef<HTMLDivElement>(null);
 	const terminalAreaReference = React.useRef<HTMLDivElement>(null);
 	const overlayReference = React.useRef<FileOverlayHandle>(null);
+	// The Panel opens dispatched in this task, whose caller has not yet said whether they take the
+	// keys.
+	const unsaidPanelOpens = React.useRef(new Set<{ keys: boolean }>());
 	// The overlay mounts once the change that shows it renders, after the Action that asked for the
 	// keys with that change has returned; until then the ask waits.
 	const focusWaiting = React.useRef(false);
@@ -581,13 +584,18 @@ export function useWorkbenchFileOverlay({
 			else returnFocus();
 		};
 	});
-	// Where files show in Panels, a file the File Bar opens becomes a content of its Workspace, whose
-	// view takes the keys once it shows. A view a content cannot name, such as a new file's text, Git's
+	// Where files show in Panels, a file the File Bar opens becomes a content of its Workspace,
+	// whose view takes the keys once it shows, unless the open's caller says right after
+	// dispatching it, in the same task, that the keys stay, as a preview from the File Bar's tree
+	// leaves them in the tree. A view a content cannot name, such as a new file's text, Git's
 	// output or a commit's message, stays this window's own and opens in the overlay as before.
 	const openInPanel = useMemoizedFn(
 		(id: string, event: Extract<FileOverlayEvent, { readonly type: 'file-opened' }>) => {
+			const opening = { keys: true };
+			unsaidPanelOpens.current.add(opening);
+			queueMicrotask(() => unsaidPanelOpens.current.delete(opening));
 			void fileContents.open(id, event).then((shownHere) => {
-				if (shownHere) focusOverlay(true);
+				if (shownHere && opening.keys) askOverlayKeys(true);
 			});
 		},
 	);
@@ -834,10 +842,15 @@ export function useWorkbenchFileOverlay({
 	const quickNavigateKeys = useMemoizedFn((actionId: string) =>
 		workbenchQuickNavigateKeys(scopedShortcutBindings, actionId, shortcutPlatform),
 	);
-	const focusOverlay = useMemoizedFn((focus: boolean) => {
+	const askOverlayKeys = useMemoizedFn((focus: boolean) => {
 		const overlay = overlayReference.current;
 		focusWaiting.current = focus && overlay === null;
 		if (focus) overlay?.focus();
+	});
+	const focusOverlay = useMemoizedFn((focus: boolean) => {
+		for (const opening of unsaidPanelOpens.current) opening.keys = focus;
+		unsaidPanelOpens.current.clear();
+		askOverlayKeys(focus);
 	});
 	const openEditor = useMemoizedFn(
 		(...[id, input, preview, place]: Parameters<WorkbenchFileOverlayView['openEditor']>) => {
@@ -922,6 +935,7 @@ export function useWorkbenchFileOverlay({
 				focusOverlay,
 				// Beside Panels, the overlay's commands act on its own row.
 				getState: () => (areas ? projectFileOverlayRow(store) : store).state.getState(),
+				getTabs: () => store.state.getState().tabs.tabs,
 				localFileHost,
 				machineOfTerminal: (terminal) => tabMachine(workspaceId, terminal),
 				openings: store.openings,

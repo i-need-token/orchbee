@@ -92,6 +92,11 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	/** The shown Workspace's overlay now, read whenever an Action asks. */
 	readonly getState: () => FileOverlayState;
 	/**
+	 * Every tab of the shown Workspace, those its Panels show included, which an open names as the
+	 * tab it comes from, as a Markdown preview opens from its file in a Panel.
+	 */
+	readonly getTabs: () => readonly FileTab[];
+	/**
 	 * This computer's file manager, which Reveal in File Explorer shows a tab's file in; null where
 	 * the Workbench's files are not on this computer, which offers no such Action.
 	 */
@@ -324,6 +329,7 @@ export function registerWorkbenchFileOverlayActions({
 	fileOpened,
 	focusOverlay,
 	getState,
+	getTabs,
 	localFileHost,
 	machineOfTerminal,
 	openings,
@@ -407,7 +413,7 @@ export function registerWorkbenchFileOverlayActions({
 		input: Parameters<FileOverlayOpenFile>[0],
 	): Pick<FileTab, 'machine' | 'terminal'> | null => {
 		if (input.from !== undefined) {
-			const tab = getState().tabs.tabs.find(({ id }) => id === input.from);
+			const tab = getTabs().find(({ id }) => id === input.from);
 			return tab === undefined ? null : { machine: tab.machine, terminal: tab.terminal };
 		}
 		const terminal = input.terminal ?? undefined;
