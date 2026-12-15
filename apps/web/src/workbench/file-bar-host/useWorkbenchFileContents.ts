@@ -263,6 +263,51 @@ export function useWorkbenchFileContents({
 			stopViews();
 		};
 	}, [areas, runtime, sync, workspaceId, workspaces]);
+	// A close from this window that removes file contents first closes their tabs with unsaved text,
+	// which asks to save or give it up; a cancelled or failed save keeps every content.
+	const closeFiles = useMemoizedFn(async (contentIds: readonly string[]): Promise<boolean> => {
+		const wanted = new Set(contentIds);
+		for (const workspace of workspaces) {
+			const store = registry.peek(workspace.id);
+			if (store === null) continue;
+			const workspaceMachine = machineOf(workspace.id);
+			const ids = new Set(
+				workspacePanels(runtime, workspace).flatMap(({ panel }) =>
+					panel.contents.flatMap((content) => {
+						if (content.kind !== 'file' || !wanted.has(content.contentId)) return [];
+						const tab = fileContentTab(content, workspaceMachine);
+						return tab === null ? [] : [tab.id];
+					}),
+				),
+			);
+			const unsaved = store.state
+				.getState()
+				.tabs.tabs.filter((tab) => tab.unsaved && ids.has(tab.id))
+				.map((tab) => tab.id);
+			if (unsaved.length === 0) continue;
+			// One save question at a time: while another waits, nothing closes.
+			if (store.state.getState().tabs.pendingClose !== null) return false;
+			store.dispatch({ target: { ids: unsaved, kind: 'tabs' }, type: 'close-requested' });
+			const closed = await new Promise<boolean>((resolve) => {
+				const settled = (): boolean => {
+					const { tabs } = store.state.getState();
+					if (tabs.pendingClose !== null) return false;
+					resolve(!tabs.tabs.some((tab) => tab.unsaved && unsaved.includes(tab.id)));
+					return true;
+				};
+				if (settled()) return;
+				const stop = store.state.subscribe(() => {
+					if (settled()) stop();
+				});
+			});
+			if (!closed) return false;
+		}
+		return true;
+	});
+	React.useLayoutEffect(() => {
+		if (!areas) return undefined;
+		return runtime.bindFileContentClose(closeFiles);
+	}, [areas, closeFiles, runtime]);
 	/** The file content the active Workspace's focused Panel shows; null while it shows none. */
 	const focusedFileContentId = useMemoizedFn((): string | null => {
 		const workspace = workspaces.find((each) => each.id === workspaceId);
