@@ -53,6 +53,20 @@ export function areaAction(
 				tabId: change.tabId,
 				terminalContextId: change.terminalContextId,
 			} as const;
+		case 'panel-join':
+			return {
+				destination: {
+					kind: 'panel',
+					panelId: change.targetPanelId,
+					tabId: change.targetTabId,
+					terminalContextId: change.targetTerminalContextId,
+					...(change.index === undefined ? {} : { index: change.index }),
+				},
+				kind: 'panel.relocate',
+				panelId: change.panelId,
+				tabId: change.tabId,
+				terminalContextId: change.terminalContextId,
+			} as const;
 		case 'area-merge':
 			return {
 				kind: 'area.merge',
@@ -93,6 +107,16 @@ export function areaChanged(
 					panelId: outcome.panelId,
 					tabId: outcome.targetTabId,
 					terminalContextId: outcome.transfer?.targetTerminalContextId ?? outcome.terminalContextId,
+				},
+			};
+		// The Panel the contents joined; which of them shows there is each window's own.
+		case 'panel-relocated-into-panel':
+			return {
+				kind: 'completed',
+				value: {
+					panelId: outcome.panelId,
+					tabId: outcome.tabId,
+					terminalContextId: outcome.terminalContextId,
 				},
 			};
 		case 'area-merged':

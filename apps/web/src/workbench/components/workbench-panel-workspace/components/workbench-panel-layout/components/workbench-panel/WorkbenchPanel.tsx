@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import {
+	panelContentTitle,
 	panelShownContent,
 	type PanelLeaf,
 	type TerminalPresentation,
@@ -168,7 +169,11 @@ export function WorkbenchPanel({
 			)}
 			{isInactive && <WorkbenchPanelFocusScrim />}
 			{contentDrop === null ? null : (
-				<WorkbenchPanelContentDrop messages={view.messages.contentDrop} zone={contentDrop} />
+				<WorkbenchPanelContentDrop
+					messages={view.messages.contentDrop}
+					name={panelContentTitle(shown)}
+					zone={contentDrop}
+				/>
 			)}
 			{view.panelVisualSelection !== null && visualSelectionTarget !== undefined && (
 				<WorkbenchPanelVisualSelectionTarget

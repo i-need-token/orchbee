@@ -659,7 +659,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.contents.move.layout': '布局',
 	'workbench.contents.close.unsavedElsewhere':
 		'没有关闭：有文件在另一个窗口里有未保存的修改。请先在那个窗口保存或放弃修改。',
-	'workbench.contents.drop.join': '并入这个面板',
+	'workbench.contents.drop.join': '并入“{name}”面板',
 	'workbench.contents.drop.reorder': '移到这里',
 	'workbench.contents.drop.split-above': '向上拆分面板',
 	'workbench.contents.drop.split-below': '向下拆分面板',
@@ -672,6 +672,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.areas.pinnedRefused': '新标签页不能放在固定的标签页之间，没有移动。',
 	'workbench.panels.actions.moveToNewTab': '把面板移到新标签页',
 	'workbench.panels.actions.moveToTab': '把面板移到标签页',
+	'workbench.panels.actions.moveIntoPanel': '把面板并入面板',
 	'workbench.floating.drop': '放成浮窗',
 	'workbench.panels.actions.float': '浮出面板',
 	'workbench.panels.actions.alreadyFloating': '已经是浮窗',

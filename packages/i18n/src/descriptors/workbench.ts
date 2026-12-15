@@ -2760,7 +2760,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.contents.drop.join',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.join'],
 		description:
-			'Hint over a Panel while a dragged Panel content would join it as one more content, shown in the accent block that covers the Panel.',
+			'Hint over a Panel while a dragged Panel content, or every content of a dragged whole Panel, would join it, shown in the accent block that covers the Panel or its title bar. {name} is the name of the Panel joined, the title of the content it shows.',
 	},
 	contentDropReorder: {
 		id: 'workbench.contents.drop.reorder',
@@ -2845,6 +2845,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.moveToTab'],
 		description:
 			'Name of the action that moves a whole Panel, with all its contents, beside a Panel of another Tab, as a drop on the edge of that Panel does.',
+	},
+	panelMoveIntoPanel: {
+		id: 'workbench.panels.actions.moveIntoPanel',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.moveIntoPanel'],
+		description:
+			'Name of the action that moves every content of a whole Panel into another Panel, which the moved Panel leaves, as a drop on the title bar or middle of that Panel does.',
 	},
 	panelFloat: {
 		id: 'workbench.panels.actions.float',

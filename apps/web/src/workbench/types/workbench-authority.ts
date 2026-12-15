@@ -508,6 +508,18 @@ export type WorkbenchAreaChange =
 			readonly targetTerminalContextId: string;
 			readonly type: 'panel-to-tab';
 	  })
+	/**
+	 * Every content of the whole Panel joins the Panel `targetPanelId`, in order at `index` among its
+	 * contents or after the last, and the emptied Panel closes.
+	 */
+	| (WorkbenchAuthorityTabTarget & {
+			readonly index?: number | undefined;
+			readonly panelId: string;
+			readonly targetPanelId: string;
+			readonly targetTabId: string;
+			readonly targetTerminalContextId: string;
+			readonly type: 'panel-join';
+	  })
 	/** A floating Area's Tabs join the end of another Area of Tabs, and the floating Area leaves. */
 	| {
 			readonly targetTerminalContextId: string;

@@ -708,7 +708,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.contents.move.layout': 'Layout',
 	'workbench.contents.close.unsavedElsewhere':
 		"Couldn't close: a file has unsaved changes in another window. Save or discard them there first.",
-	'workbench.contents.drop.join': 'Join this Panel',
+	'workbench.contents.drop.join': 'Join Panel “{name}”',
 	'workbench.contents.drop.reorder': 'Move here',
 	'workbench.contents.drop.split-above': 'Split Panel up',
 	'workbench.contents.drop.split-below': 'Split Panel down',
@@ -721,6 +721,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.areas.pinnedRefused': "A new Tab can't go between pinned Tabs, so nothing moved.",
 	'workbench.panels.actions.moveToNewTab': 'Move Panel to New Tab',
 	'workbench.panels.actions.moveToTab': 'Move Panel to Tab',
+	'workbench.panels.actions.moveIntoPanel': 'Move Panel into Panel',
 	'workbench.floating.drop': 'Make a floating window',
 	'workbench.panels.actions.float': 'Float Panel',
 	'workbench.panels.actions.alreadyFloating': 'Already a floating window',
