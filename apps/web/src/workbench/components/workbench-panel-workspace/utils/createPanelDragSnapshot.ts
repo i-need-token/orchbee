@@ -27,7 +27,9 @@ export function createPanelDragSnapshot(sourceElement: HTMLElement): PanelDragSn
 	const snapshotCanvases = snapshotElement.querySelectorAll('canvas');
 	for (const [index, sourceCanvas] of sourceCanvases.entries()) {
 		const snapshotCanvas = snapshotCanvases[index];
-		if (snapshotCanvas === undefined) {
+		// A canvas with no area, as a code editor keeps for a ruler it does not show, has nothing to
+		// copy, and drawing from it throws.
+		if (snapshotCanvas === undefined || sourceCanvas.width === 0 || sourceCanvas.height === 0) {
 			continue;
 		}
 		snapshotCanvas.width = sourceCanvas.width;
