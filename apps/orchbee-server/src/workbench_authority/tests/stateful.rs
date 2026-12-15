@@ -354,6 +354,7 @@ fn run(steps: &[Step]) -> Result<(), String> {
                     terminal_context_id,
                     tab_id,
                     panel_id,
+                    presentation_id,
                     label,
                 } => {
                     let mut expected = before.clone();
@@ -366,9 +367,13 @@ fn run(steps: &[Step]) -> Result<(), String> {
                             context.tabs.iter_mut().find(|tab| tab.tab_id == *tab_id)
                         })
                         .ok_or("missing renamed panel tab")?;
-                    super::super::panel_primary_mut(&mut tab.root, panel_id)
-                        .ok_or("missing renamed panel")?
-                        .custom_label = label.custom_label().cloned();
+                    super::super::panel_primary_mut(
+                        &mut tab.root,
+                        panel_id,
+                        presentation_id.as_ref(),
+                    )
+                    .map_err(|_| "missing renamed panel")?
+                    .custom_label = label.custom_label().cloned();
                     require(
                         after == expected && authority.last_identity == old_cursor,
                         "panel rename changed unrelated state",

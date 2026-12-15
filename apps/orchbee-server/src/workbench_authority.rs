@@ -1200,6 +1200,7 @@ impl WorkbenchAuthority {
                     terminal_context_id,
                     tab_id,
                     panel_id,
+                    presentation_id,
                     label,
                 } => {
                     let context = candidate
@@ -1216,9 +1217,8 @@ impl WorkbenchAuthority {
                         .ok_or(PlanFailure::Rejected(
                             WorkbenchRejectionReason::TabUnavailable,
                         ))?;
-                    let presentation = panel_primary_mut(&mut tab.root, &panel_id).ok_or(
-                        PlanFailure::Rejected(WorkbenchRejectionReason::PanelUnavailable),
-                    )?;
+                    let presentation =
+                        panel_primary_mut(&mut tab.root, &panel_id, presentation_id.as_ref())?;
                     if presentation.custom_label.as_ref() == label.custom_label() {
                         return Ok(self.unchanged());
                     }
@@ -1508,16 +1508,36 @@ fn panel_mut<'a>(
             .find_map(|slot| panel_mut(&mut slot.node, panel_id)),
     }
 }
+/// The primary Presentation of the terminal content of Panel `panel_id` that `primary` names, else
+/// of the Panel's only terminal content. A Panel the tree lacks, or one without a sole terminal
+/// content when `primary` is absent, is `panel-unavailable`; a `primary` that names no terminal
+/// content of the Panel, a child Presentation included, is `content-unavailable`.
 fn panel_primary_mut<'a>(
     node: &'a mut orchbee_workbench_protocol::PanelNode,
     panel_id: &orchbee_workbench_protocol::WorkbenchPanelId,
-) -> Option<&'a mut orchbee_workbench_protocol::Presentation> {
-    match panel_mut(node, panel_id)? {
-        orchbee_workbench_protocol::PanelNode::Panel(panel) => panel
+    primary: Option<&orchbee_workbench_protocol::TerminalPresentationId>,
+) -> Result<&'a mut orchbee_workbench_protocol::Presentation, PlanFailure> {
+    let Some(orchbee_workbench_protocol::PanelNode::Panel(panel)) = panel_mut(node, panel_id)
+    else {
+        return Err(PlanFailure::Rejected(
+            WorkbenchRejectionReason::PanelUnavailable,
+        ));
+    };
+    let Some(primary) = primary else {
+        return panel
             .sole_terminal_mut()
-            .map(|terminal| &mut terminal.primary_presentation),
-        orchbee_workbench_protocol::PanelNode::Split { .. } => None,
-    }
+            .map(|terminal| &mut terminal.primary_presentation)
+            .ok_or(PlanFailure::Rejected(
+                WorkbenchRejectionReason::PanelUnavailable,
+            ));
+    };
+    panel
+        .terminals_mut()
+        .map(|terminal| &mut terminal.primary_presentation)
+        .find(|presentation| &presentation.presentation_id == primary)
+        .ok_or(PlanFailure::Rejected(
+            WorkbenchRejectionReason::ContentUnavailable,
+        ))
 }
 
 enum PlanFailure {
@@ -1583,6 +1603,7 @@ enum PureWorkbenchAction {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
         panel_id: orchbee_workbench_protocol::WorkbenchPanelId,
+        presentation_id: Option<orchbee_workbench_protocol::TerminalPresentationId>,
         label: orchbee_workbench_protocol::PanelLabelUpdate,
     },
     SplitRatioSet {
@@ -1703,11 +1724,13 @@ impl PureWorkbenchAction {
                 terminal_context_id,
                 tab_id,
                 panel_id,
+                presentation_id,
                 label,
             } => Self::PanelRename {
                 terminal_context_id: terminal_context_id.clone(),
                 tab_id: tab_id.clone(),
                 panel_id: panel_id.clone(),
+                presentation_id: presentation_id.clone(),
                 label: label.clone(),
             },
             WorkbenchAction::SplitRatioSet {

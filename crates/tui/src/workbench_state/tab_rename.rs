@@ -229,6 +229,7 @@ impl RenameOperation {
                         terminal_context_id,
                         tab_id,
                         panel_id: panel.clone(),
+                        presentation_id: None,
                         label: label.clone(),
                     },
                 }

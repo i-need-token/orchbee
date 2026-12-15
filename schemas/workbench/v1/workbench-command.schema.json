@@ -993,6 +993,7 @@
 				},
 				{
 					"type": "object",
+					"$comment": "presentationId names the terminal content to rename by its primary Presentation, which a Panel with several terminal contents needs. Sent only where the Server lists workbench-areas.",
 					"properties": {
 						"kind": {
 							"const": "panel.rename"
@@ -1009,6 +1010,9 @@
 						},
 						"panelId": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"presentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId"],

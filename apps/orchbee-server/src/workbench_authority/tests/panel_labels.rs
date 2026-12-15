@@ -1,5 +1,8 @@
 use super::*;
-use orchbee_workbench_protocol::{Panel, PanelLabelUpdate, Presentation, WorkbenchPanelId};
+use orchbee_workbench_protocol::{
+    Panel, PanelContent, PanelLabelUpdate, Presentation, TerminalPresentationId, WorkbenchPanelId,
+    WorkbenchProtocolDocument, serialize_document,
+};
 
 fn primary(snapshot: &mut Snapshot, tab: usize) -> &mut Presentation {
     let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[tab].root else {
@@ -24,6 +27,7 @@ fn rename(snapshot: &Snapshot, tab: usize, label: Option<&str>) -> WorkbenchActi
         terminal_context_id: context.terminal_context_id.clone(),
         tab_id: tab.tab_id.clone(),
         panel_id: panel_id.clone(),
+        presentation_id: None,
         label: PanelLabelUpdate::parse(label).unwrap(),
     }
 }
@@ -221,4 +225,77 @@ fn panel_labels_refuse_scope_authorization_and_capacity_before_any_change() {
         }
     ));
     assert_eq!(snapshot(&mut authority, &grant), exhausted);
+}
+
+#[test]
+fn a_rename_names_one_terminal_content_of_a_panel_by_its_primary_presentation() {
+    let (mut authority, grant) = authority();
+    authority.append_fixture_tab(binding(700)).unwrap();
+    let mut stacked = authority.projection.snapshot().clone();
+    let PanelNode::Panel(panel) = &mut stacked.terminal_contexts[0].tabs[0].root else {
+        panic!("leaf")
+    };
+    let mut second = panel.first_terminal().unwrap().clone();
+    let mut child = second.primary_presentation.clone();
+    second.primary_presentation.presentation_id =
+        TerminalPresentationId::parse(&identity(901)).unwrap();
+    second.primary_presentation.binding = Some(binding(701));
+    child.presentation_id = TerminalPresentationId::parse(&identity(902)).unwrap();
+    child.binding = Some(binding(702));
+    second.child_presentations = vec![child];
+    panel.contents.push(PanelContent::Terminal(second));
+    authority.projection = crate::workbench_projection::WorkbenchProjectionStore::load(
+        &serialize_document(&WorkbenchProtocolDocument::Snapshot(stacked)).unwrap(),
+    )
+    .unwrap();
+    let before = snapshot(&mut authority, &grant);
+    let revision = before.revision.value();
+    let named = |member: Option<u128>| {
+        let mut action = rename(&before, 0, Some("build"));
+        let WorkbenchAction::PanelRename {
+            presentation_id, ..
+        } = &mut action
+        else {
+            panic!("rename")
+        };
+        *presentation_id = member.map(|id| TerminalPresentationId::parse(&identity(id)).unwrap());
+        action
+    };
+    for (id, member, reason) in [
+        (1, None, WorkbenchRejectionReason::PanelUnavailable),
+        (2, Some(902), WorkbenchRejectionReason::ContentUnavailable),
+    ] {
+        let rejected = submit(&mut authority, &grant, command(id, revision, named(member)));
+        assert!(matches!(
+            rejected.outcome,
+            WorkbenchCommandOutcome::Rejected { reason: found, .. } if found == reason
+        ));
+    }
+    let renamed = submit(
+        &mut authority,
+        &grant,
+        command(3, revision, named(Some(901))),
+    );
+    assert!(matches!(
+        renamed.outcome,
+        WorkbenchCommandOutcome::Renamed { .. }
+    ));
+    let after = snapshot(&mut authority, &grant);
+    let PanelNode::Panel(panel) = &after.terminal_contexts[0].tabs[0].root else {
+        panic!("leaf")
+    };
+    let labels: Vec<_> = panel
+        .terminals()
+        .map(|terminal| terminal.primary_presentation.custom_label.clone())
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            None,
+            PanelLabelUpdate::parse(Some("build"))
+                .unwrap()
+                .custom_label()
+                .cloned()
+        ]
+    );
 }

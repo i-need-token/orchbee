@@ -493,6 +493,8 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			terminalContextId: WorkbenchTerminalContextIdSchema,
 			tabId: WorkbenchTabIdSchema,
 			panelId: WorkbenchPanelIdSchema,
+			/** The terminal content to rename, by its primary Presentation; sent only with `workbench-areas`. */
+			presentationId: TerminalPresentationIdSchema.optional(),
 			label: WorkbenchPanelLabelUpdateSchema,
 		})
 		.readonly(),
