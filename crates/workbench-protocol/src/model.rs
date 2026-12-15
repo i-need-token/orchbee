@@ -601,6 +601,24 @@ impl Workspace {
             WorkspaceLayout::terminal_contexts,
         )
     }
+
+    /// Whether `terminal_context_id` names one of its Areas of Tabs, docked or floating.
+    #[must_use]
+    pub fn holds_terminal_context(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+        self.terminal_context_id == *terminal_context_id
+            || self
+                .layout
+                .as_ref()
+                .is_some_and(|layout| layout.holds_terminal_context(terminal_context_id))
+    }
+
+    /// Whether `terminal_context_id` names one of its floating Areas.
+    #[must_use]
+    pub fn floats(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+        self.layout
+            .as_ref()
+            .is_some_and(|layout| layout.floats(terminal_context_id))
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

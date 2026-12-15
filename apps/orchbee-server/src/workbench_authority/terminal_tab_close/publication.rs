@@ -5,8 +5,8 @@
 use std::time::Instant;
 
 use orchbee_workbench_protocol::{
-    Panel, WorkbenchProtocolDocument, WorkbenchRequestId, WorkbenchRevision,
-    WorkbenchTabClosePublicationReason, WorkbenchTabCloseStatus, serialize_document,
+    Panel, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabClosePublicationReason,
+    WorkbenchTabCloseStatus,
 };
 
 use super::super::{
@@ -357,10 +357,7 @@ impl WorkbenchAuthority {
                 }
             }
         };
-        let prepared = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate))
-            .ok()
-            .and_then(|encoded| self.projection.prepare_advance(&encoded).ok());
-        let Some(prepared) = prepared else {
+        let Ok(prepared) = self.projection.prepare_candidate(candidate) else {
             return self.fail_close_publication(
                 now,
                 close_request_id,

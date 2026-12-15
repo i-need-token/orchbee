@@ -64,14 +64,20 @@ impl Navigation {
         )
     }
 
+    /// The Workspace one of whose Areas of Tabs, docked or floating, `context` names.
+    #[must_use]
+    pub fn context_workspace(&self, context: &WorkbenchTerminalContextId) -> Option<&Workspace> {
+        self.workspaces
+            .iter()
+            .find(|workspace| workspace.holds_terminal_context(context))
+    }
+
     /// Where the Workspace that holds `context` places its terminals: the machine of its primary
     /// Directory, else this computer, as for a Workspace without one.
     #[must_use]
     pub fn context_placement(&self, context: &WorkbenchTerminalContextId) -> WorkbenchPlacement {
         WorkbenchPlacement::of(
-            self.workspaces
-                .iter()
-                .find(|workspace| &workspace.terminal_context_id == context)
+            self.context_workspace(context)
                 .and_then(|workspace| self.directory(workspace.primary_directory_id.as_ref()?))
                 .and_then(|directory| directory.machine.as_ref()),
         )

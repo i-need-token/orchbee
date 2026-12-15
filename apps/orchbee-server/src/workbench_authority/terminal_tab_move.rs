@@ -7,10 +7,9 @@ use super::{
     unavailable,
 };
 use orchbee_workbench_protocol::{
-    ContractError, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchProtocolDocument,
-    WorkbenchRejectionReason, WorkbenchTabId, WorkbenchTabInsertIndex, WorkbenchTabMoveDirection,
-    WorkbenchTerminalContextId, serialize_document,
+    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
+    WorkbenchCommandUnavailableReason, WorkbenchRejectionReason, WorkbenchTabId,
+    WorkbenchTabInsertIndex, WorkbenchTabMoveDirection, WorkbenchTerminalContextId,
 };
 
 #[allow(clippy::large_enum_variant)]
@@ -144,21 +143,7 @@ impl<'a> WorkbenchTabMoveAdmission<'a> {
         }
         let revision = self.authority.next_revision()?;
         candidate.revision = revision;
-        let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate)).map_err(
-            |error| match error {
-                ContractError::EncodedValueTooLarge { .. } => {
-                    PlanFailure::Rejected(WorkbenchRejectionReason::ResourceLimit)
-                }
-                ContractError::InvalidDocument | ContractError::WrongDocumentKind => {
-                    PlanFailure::Internal
-                }
-            },
-        )?;
-        let projection = self
-            .authority
-            .projection
-            .prepare_advance(&encoded)
-            .map_err(|_error| PlanFailure::Internal)?;
+        let projection = self.authority.prepare_projection(candidate)?;
         Ok(CommitPlan {
             projection: Some(projection),
             last_identity: None,
@@ -251,9 +236,8 @@ impl WorkbenchAuthority {
             Some(WorkbenchRejectionReason::RevisionMismatch)
         } else if !snapshot
             .navigation
-            .workspaces
-            .iter()
-            .any(|workspace| workspace.terminal_context_id == terminal_context_id)
+            .context_workspace(&terminal_context_id)
+            .is_some()
         {
             Some(WorkbenchRejectionReason::TerminalContextUnavailable)
         } else {

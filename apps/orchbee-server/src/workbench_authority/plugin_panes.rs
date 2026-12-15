@@ -59,12 +59,7 @@ fn resolve_from(
         focused_panel_id: panel_id.map(ToString::to_string),
         ..Default::default()
     };
-    if let Some(workspace) = snapshot
-        .navigation
-        .workspaces
-        .iter()
-        .find(|w| &w.terminal_context_id == context_id)
-    {
+    if let Some(workspace) = snapshot.navigation.context_workspace(context_id) {
         context.workspace_id = Some(workspace.workspace_id.to_string());
         context.workspace_label = Some(workspace.label.clone());
         context.workspace_cwd = snapshot

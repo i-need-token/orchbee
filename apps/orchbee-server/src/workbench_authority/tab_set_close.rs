@@ -238,11 +238,7 @@ impl WorkbenchAuthority {
         if expected_revision != snapshot.revision {
             return Err(rejected(Rejection::RevisionMismatch));
         }
-        let workspace = snapshot
-            .navigation
-            .workspaces
-            .iter()
-            .find(|workspace| workspace.terminal_context_id == terminal_context_id);
+        let workspace = snapshot.navigation.context_workspace(&terminal_context_id);
         let context = snapshot
             .terminal_contexts
             .iter()
@@ -422,11 +418,7 @@ impl WorkbenchAuthority {
         member: &TabSetCloseMemberPlan,
     ) -> TabSetCloseMemberState {
         let snapshot = self.snapshot();
-        let present = snapshot
-            .navigation
-            .workspaces
-            .iter()
-            .any(|workspace| workspace.terminal_context_id == *context_id)
+        let present = snapshot.navigation.context_workspace(context_id).is_some()
             && snapshot.terminal_contexts.iter().any(|context| {
                 context.terminal_context_id == *context_id
                     && context

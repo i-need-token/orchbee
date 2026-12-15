@@ -7,11 +7,10 @@ use super::{
     identity, result, unavailable,
 };
 use orchbee_workbench_protocol::{
-    ContractError, Panel, PanelNode, PanelOrientation, PanelSlot, WorkbenchAction,
-    WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason, WorkbenchPanelId, WorkbenchPanelSlotId,
-    WorkbenchPanelSplitDirection, WorkbenchProtocolDocument, WorkbenchRejectionReason,
-    WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId, serialize_document,
+    Panel, PanelNode, PanelOrientation, PanelSlot, WorkbenchAction, WorkbenchCommand,
+    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
+    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchRejectionReason,
+    WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 
 #[allow(clippy::large_enum_variant)]
@@ -185,21 +184,7 @@ impl<'a> WorkbenchPanelPlacementAdmission<'a> {
             }
         }
         candidate.revision = revision;
-        let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate)).map_err(
-            |error| match error {
-                ContractError::EncodedValueTooLarge { .. } => {
-                    PlanFailure::Rejected(WorkbenchRejectionReason::ResourceLimit)
-                }
-                ContractError::InvalidDocument | ContractError::WrongDocumentKind => {
-                    PlanFailure::Internal
-                }
-            },
-        )?;
-        let projection = self
-            .authority
-            .projection
-            .prepare_advance(&encoded)
-            .map_err(|_error| PlanFailure::Internal)?;
+        let projection = self.authority.prepare_projection(candidate)?;
         Ok(CommitPlan {
             projection: Some(projection),
             last_identity,
@@ -286,9 +271,8 @@ impl WorkbenchAuthority {
             Some(WorkbenchRejectionReason::RevisionMismatch)
         } else if !snapshot
             .navigation
-            .workspaces
-            .iter()
-            .any(|workspace| workspace.terminal_context_id == terminal_context_id)
+            .context_workspace(&terminal_context_id)
+            .is_some()
         {
             Some(WorkbenchRejectionReason::TerminalContextUnavailable)
         } else {

@@ -7,13 +7,11 @@ use super::{
 };
 use crate::workbench_authority::terminal_membership::tree_terminal_membership;
 use orchbee_workbench_protocol::{
-    ContractError, MAXIMUM_PANEL_NODE_DEPTH, MAXIMUM_PANEL_NODES_PER_CONTEXT,
-    MAXIMUM_TABS_PER_CONTEXT, MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES,
-    MAXIMUM_WORKSPACES_PER_PROJECT, PanelNode, Snapshot, Tab, TerminalContext,
-    WorkbenchCommandOutcome, WorkbenchPanelRelocateDestination, WorkbenchPanelSlotId,
-    WorkbenchPanelTransfer, WorkbenchProtocolDocument, WorkbenchRejectionReason, WorkbenchSplitId,
+    MAXIMUM_PANEL_NODE_DEPTH, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_TABS_PER_CONTEXT,
+    MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES, MAXIMUM_WORKSPACES_PER_PROJECT, PanelNode,
+    Snapshot, Tab, TerminalContext, WorkbenchCommandOutcome, WorkbenchPanelRelocateDestination,
+    WorkbenchPanelSlotId, WorkbenchPanelTransfer, WorkbenchRejectionReason, WorkbenchSplitId,
     WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId, Workspace,
-    serialize_document,
 };
 
 impl WorkbenchPanelRelocateAdmission<'_> {
@@ -203,22 +201,36 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 .ok_or(PlanFailure::Internal)?
         };
         let mut closed_source_workspace_id = None;
-        if source.tabs.is_empty() && self.terminal_context_id != target_context_id {
+        if source.tabs.is_empty() {
+            // A move to another Workspace that leaves no Tab in any Area of Tabs of the source's
+            // removes it; a floating Area keeps it, and an emptied floating Area goes on commit.
             let index = candidate
                 .navigation
                 .workspaces
                 .iter()
-                .position(|workspace| workspace.terminal_context_id == self.terminal_context_id)
+                .position(|workspace| workspace.holds_terminal_context(&self.terminal_context_id))
                 .ok_or(PlanFailure::Internal)?;
-            let removed = candidate.navigation.workspaces.remove(index);
-            candidate
-                .navigation
-                .workspace_order
-                .retain(|id| id != &removed.workspace_id);
-            closed_source_workspace_id = Some(removed.workspace_id);
-            candidate
-                .terminal_contexts
-                .retain(|context| context.terminal_context_id != self.terminal_context_id);
+            let workspace = &candidate.navigation.workspaces[index];
+            let emptied = !workspace.holds_terminal_context(&target_context_id)
+                && workspace.terminal_contexts().into_iter().all(|identity| {
+                    candidate
+                        .terminal_contexts
+                        .iter()
+                        .find(|context| &context.terminal_context_id == identity)
+                        .is_none_or(|context| context.tabs.is_empty())
+                });
+            if emptied {
+                let removed = candidate.navigation.workspaces.remove(index);
+                candidate
+                    .navigation
+                    .workspace_order
+                    .retain(|id| id != &removed.workspace_id);
+                let contexts = removed.terminal_contexts();
+                candidate
+                    .terminal_contexts
+                    .retain(|context| !contexts.contains(&&context.terminal_context_id));
+                closed_source_workspace_id = Some(removed.workspace_id);
+            }
         }
         let mut created_workspace_id = None;
         let mut created_directory_id = None;
@@ -392,21 +404,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             ));
         }
         candidate.revision = revision;
-        let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate)).map_err(
-            |error| match error {
-                ContractError::EncodedValueTooLarge { .. } => {
-                    PlanFailure::Rejected(WorkbenchRejectionReason::ResourceLimit)
-                }
-                ContractError::InvalidDocument | ContractError::WrongDocumentKind => {
-                    PlanFailure::Internal
-                }
-            },
-        )?;
-        let projection = self
-            .authority
-            .projection
-            .prepare_advance(&encoded)
-            .map_err(|_| PlanFailure::Internal)?;
+        let projection = self.authority.prepare_projection(candidate)?;
         Ok(RelocationPlan {
             commit: CommitPlan {
                 projection: Some(projection),

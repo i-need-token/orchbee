@@ -524,10 +524,7 @@ impl SessionCoordinator {
         context: &orchbee_workbench_protocol::WorkbenchTerminalContextId,
     ) -> Option<orchbee_capability_node_protocol::WorkerId> {
         let navigation = &self.workbench.as_ref()?.snapshot().navigation;
-        let workspace = navigation
-            .workspaces
-            .iter()
-            .find(|workspace| &workspace.terminal_context_id == context)?;
+        let workspace = navigation.context_workspace(context)?;
         directory_worker(navigation.directory(workspace.primary_directory_id.as_ref()?)?)
     }
 
@@ -553,10 +550,7 @@ impl SessionCoordinator {
         context: &orchbee_workbench_protocol::WorkbenchTerminalContextId,
     ) -> Option<orchbee_workbench_protocol::WorkbenchMachineId> {
         let navigation = &self.workbench.as_ref()?.snapshot().navigation;
-        let workspace = navigation
-            .workspaces
-            .iter()
-            .find(|workspace| &workspace.terminal_context_id == context)?;
+        let workspace = navigation.context_workspace(context)?;
         navigation
             .directory(workspace.primary_directory_id.as_ref()?)?
             .machine

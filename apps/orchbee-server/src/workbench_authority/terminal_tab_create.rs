@@ -5,21 +5,20 @@ mod workspace_launch;
 use std::sync::Arc;
 
 use orchbee_workbench_protocol::{
-    ContractError, NewTerminalTab, PresentationBinding, PresentationLaunchProgram,
-    TabCreationPlacement, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
-    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
-    WorkbenchDirectoryPath, WorkbenchPanelId, WorkbenchProtocolDocument, WorkbenchRejectionReason,
-    WorkbenchRequestId, WorkbenchRevision, WorkbenchTabGroupId, WorkbenchTabId,
-    WorkbenchTerminalContextId, WorkbenchTerminalFailureReason, WorkbenchTerminalGeometry,
-    WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason, WorkerId, create_terminal_tab,
-    serialize_document, validate_tab_creation,
+    NewTerminalTab, PresentationBinding, PresentationLaunchProgram, TabCreationPlacement,
+    TerminalPresentationId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchDirectoryPath,
+    WorkbenchPanelId, WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision,
+    WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId,
+    WorkbenchTerminalFailureReason, WorkbenchTerminalGeometry, WorkbenchTerminalOutcome,
+    WorkbenchTerminalUnavailableReason, WorkerId, create_terminal_tab, validate_tab_creation,
 };
 
 use super::creation_machine::{LaunchTarget, OtherMachineLaunch, launch_target};
 use super::terminal_membership::parse_tab_ids;
 use super::{
-    MAXIMUM_LEDGER_BYTES, RetainedRequest, SettledRequest, WorkbenchAuthority, WorkbenchGrant,
-    allocate, ledger_size, result, unavailable,
+    MAXIMUM_LEDGER_BYTES, PlanFailure, RetainedRequest, SettledRequest, WorkbenchAuthority,
+    WorkbenchGrant, allocate, ledger_size, result, unavailable,
 };
 use crate::workbench_projection::PreparedProjectionAdvance;
 
@@ -321,22 +320,14 @@ impl<'a> WorkbenchTabCreateAdmission<'a> {
             }
         };
 
-        let encoded = match serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate)) {
-            Ok(encoded) => encoded,
-            Err(ContractError::EncodedValueTooLarge { .. }) => {
+        let projection = match authority.prepare_projection(candidate) {
+            Ok(projection) => projection,
+            Err(PlanFailure::Rejected(reason)) => {
                 return WorkbenchTabCreatePreparation::Ready(retain_rejection(
-                    authority,
-                    command,
-                    WorkbenchRejectionReason::ResourceLimit,
+                    authority, command, reason,
                 ));
             }
-            Err(ContractError::InvalidDocument | ContractError::WrongDocumentKind) => {
-                return WorkbenchTabCreatePreparation::Ready(retire(authority, &command));
-            }
-        };
-        let projection = match authority.projection.prepare_advance(&encoded) {
-            Ok(projection) => projection,
-            Err(_error) => {
+            Err(PlanFailure::Internal) => {
                 return WorkbenchTabCreatePreparation::Ready(retire(authority, &command));
             }
         };
@@ -547,11 +538,7 @@ impl WorkbenchAuthority {
             return WorkbenchTabCreateBegin::Ready(retain_rejection(self, command, reason));
         }
         let target = {
-            let Some(workspace) = snapshot
-                .navigation
-                .workspaces
-                .iter()
-                .find(|workspace| workspace.terminal_context_id == terminal_context_id)
+            let Some(workspace) = snapshot.navigation.context_workspace(&terminal_context_id)
             else {
                 return WorkbenchTabCreateBegin::Ready(retain_rejection(
                     self,

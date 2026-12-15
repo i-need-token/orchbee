@@ -14,8 +14,7 @@ use orchbee_workbench_protocol::{
     ContractError, Directory, PanelNode, Presentation, PresentationBinding,
     PresentationLaunchFailure, PresentationLaunchProgram, PresentationTerminalEnd, SessionId,
     Snapshot, TerminalPresentationId, WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPanelId,
-    WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRevision, WorkbenchTabId,
-    WorkbenchTerminalContextId, WorkerId, serialize_document,
+    WorkbenchPlacement, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId, WorkerId,
 };
 
 use super::WorkbenchAuthority;
@@ -526,16 +525,19 @@ impl WorkbenchAuthority {
                 .ok_or(WorkbenchRestoreError::RevisionExhausted)?,
         );
         candidate.revision = revision;
-        let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate))
-            .map_err(WorkbenchRestoreError::InvalidProjection)?;
-        let advance = self.projection.prepare_advance(&encoded).map_err(|error| {
-            WorkbenchRestoreError::InvalidProjection(match error {
-                ProjectionAdvanceError::Contract(error) => error,
-                ProjectionAdvanceError::SessionMismatch
-                | ProjectionAdvanceError::NonIncreasingRevision
-                | ProjectionAdvanceError::PublicationInvariant => ContractError::InvalidDocument,
-            })
-        })?;
+        let advance = self
+            .projection
+            .prepare_candidate(candidate)
+            .map_err(|error| {
+                WorkbenchRestoreError::InvalidProjection(match error {
+                    ProjectionAdvanceError::Contract(error) => error,
+                    ProjectionAdvanceError::SessionMismatch
+                    | ProjectionAdvanceError::NonIncreasingRevision
+                    | ProjectionAdvanceError::PublicationInvariant => {
+                        ContractError::InvalidDocument
+                    }
+                })
+            })?;
         Ok((advance, revision))
     }
 }
@@ -574,11 +576,14 @@ fn context_directories(
             continue;
         }
         let directory = directory.map(|directory| directory.path.clone());
-        if directories
-            .insert(workspace.terminal_context_id.clone(), directory)
-            .is_some()
-        {
-            return Err(WorkbenchRestoreError::TargetChanged);
+        // Every Area of Tabs of the Workspace starts its terminals in the Workspace's folder.
+        for context in workspace.terminal_contexts() {
+            if directories
+                .insert(context.clone(), directory.clone())
+                .is_some()
+            {
+                return Err(WorkbenchRestoreError::TargetChanged);
+            }
         }
     }
     Ok(directories)
@@ -593,9 +598,7 @@ pub(super) fn node_directory<'snapshot>(
 ) -> Option<&'snapshot Directory> {
     snapshot
         .navigation
-        .workspaces
-        .iter()
-        .find(|workspace| &workspace.terminal_context_id == context)
+        .context_workspace(context)
         .and_then(|workspace| workspace.primary_directory_id.as_ref())
         .and_then(|id| snapshot.navigation.directory(id))
         .filter(|directory| directory.machine.is_some())

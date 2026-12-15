@@ -54,7 +54,7 @@ pub(super) fn observed(
         })
         .transpose()?;
     if let Some((parent, _)) = tab
-        && workspace.is_some_and(|w| w.terminal_context_id != parent.terminal_context_id)
+        && workspace.is_some_and(|w| !w.holds_terminal_context(&parent.terminal_context_id))
     {
         return Err(invalid);
     }

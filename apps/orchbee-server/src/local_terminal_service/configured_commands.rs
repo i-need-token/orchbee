@@ -127,10 +127,9 @@ impl LocalTerminalService {
         }
         let mut canonical_directory = None;
         if let Some(selected) = source {
-            let workspace =
-                snapshot.navigation.workspaces.iter().find(|workspace| {
-                    workspace.terminal_context_id == selected.terminal_context_id
-                });
+            let workspace = snapshot
+                .navigation
+                .context_workspace(&selected.terminal_context_id);
             context.workspace_id =
                 workspace.map(|workspace| workspace.workspace_id.as_str().into());
             context.workspace_label = workspace.map(|workspace| workspace.label.clone());

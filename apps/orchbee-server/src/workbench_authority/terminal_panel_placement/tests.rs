@@ -22,6 +22,7 @@ use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchRequestId, WorkbenchTerminalGeometry, WorkbenchTerminalOutcome,
     WorkerId,
 };
+use orchbee_workbench_protocol::{WorkbenchProtocolDocument, serialize_document};
 
 fn authority() -> (WorkbenchAuthority, WorkbenchGrant) {
     let mut authority =

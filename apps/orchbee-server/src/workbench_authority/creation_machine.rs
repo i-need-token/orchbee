@@ -207,10 +207,7 @@ fn placed(
     inherit: impl FnOnce(&TerminalContext, &WorkbenchPlacement) -> Option<WorkbenchPlacement>,
 ) -> Option<CreationMachine> {
     let navigation = &snapshot.navigation;
-    let workspace = navigation
-        .workspaces
-        .iter()
-        .find(|workspace| &workspace.terminal_context_id == context_id)?;
+    let workspace = navigation.context_workspace(context_id)?;
     let directory = navigation.directory(workspace.primary_directory_id.as_ref()?)?;
     let placement = WorkbenchPlacement::of(directory.machine.as_ref());
     let context = snapshot

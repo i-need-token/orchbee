@@ -104,7 +104,10 @@ Version 3 adds a Workspace's optional `layout` and a Panel's `contents`, spelled
 a file content keeps its path, editor text, label and machine. A version 2 document is a version 3
 document without them, so no step converts it. The writer writes version 3 only while some
 Workspace has a layout or some Panel holds anything but one terminal, and version 2 otherwise, so
-an earlier version keeps reading a Session that uses neither. A Session that runs on its version 1
+an earlier version keeps reading a Session that uses neither. A layout that shows only what its
+Workspace shows without one reverts to none on commit, as the
+[Workbench authority](workbench-authority.md#scope-and-ownership) states, so a Session whose last
+floating Area goes writes version 2 again. A Session that runs on its version 1
 payload after a failed step keeps writing version 1, in either shape. Every layout and content
 identity lies within `lastIdentity` and is unique among the document's identities.
 

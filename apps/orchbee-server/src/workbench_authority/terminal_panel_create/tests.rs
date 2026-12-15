@@ -1,5 +1,6 @@
 use super::*;
 use crate::test_support::WorkbenchFixture;
+use orchbee_workbench_protocol::{WorkbenchProtocolDocument, serialize_document};
 mod members;
 use crate::WorkbenchReadOrNavigationRequest;
 use orchbee_workbench_protocol::{

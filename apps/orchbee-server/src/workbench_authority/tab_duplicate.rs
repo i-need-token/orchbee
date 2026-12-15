@@ -133,11 +133,7 @@ impl WorkbenchAuthority {
         if expected_revision != snapshot.revision {
             return Err(rejected(Rejection::RevisionMismatch));
         }
-        let workspace = snapshot
-            .navigation
-            .workspaces
-            .iter()
-            .find(|workspace| workspace.terminal_context_id == terminal_context_id);
+        let workspace = snapshot.navigation.context_workspace(&terminal_context_id);
         let context = snapshot
             .terminal_contexts
             .iter()
@@ -295,12 +291,7 @@ impl WorkbenchAuthority {
         tab_id: &WorkbenchTabId,
     ) -> Option<WorkbenchLabel> {
         let snapshot = self.snapshot();
-        if !snapshot
-            .navigation
-            .workspaces
-            .iter()
-            .any(|workspace| workspace.terminal_context_id == *context_id)
-        {
+        if !snapshot.navigation.context_workspace(context_id).is_some() {
             return None;
         }
         let context = snapshot
