@@ -313,6 +313,10 @@ export function workbenchCloseResultNotice(
 	) {
 		return null;
 	}
+	// The Session keeps a file another window holds unsaved, so the words say where to settle it.
+	if (result.kind === 'blocked' && result.code === 'content-unsaved') {
+		return { descriptor: workbenchMessages.contentCloseUnsavedElsewhere, lifetime: 'until-press' };
+	}
 	// One child close waits for another in the same Panel, so the words say to close it again.
 	if (subject.kind === 'child' && result.kind === 'blocked' && result.code === 'terminal-busy') {
 		return {

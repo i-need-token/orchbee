@@ -22,6 +22,8 @@ import {
 
 /** How long a control waits for the publication it names before the window gives up on it. */
 const PUBLICATION_WAIT_MILLISECONDS = 5_000;
+/** The most file contents a view names unsaved; any past them go unreported. */
+const WORKBENCH_MAXIMUM_UNSAVED_CONTENTS = 256;
 
 type Reason = Extract<ServerClientViewOutcome, { readonly kind: 'rejected' }>['reason'];
 type RatioIntent = Extract<ServerClientViewControl['intent'], { readonly kind: 'set-split-ratio' }>;
@@ -52,9 +54,15 @@ export function bindServerClientView({
 	connection,
 	runtime,
 	session,
+	unsavedContents = false,
 }: {
 	/** Whether the Session takes the kind of Client a view comes from, as it lists `client-kind`. */
 	readonly clientKind?: boolean | undefined;
+	/**
+	 * Whether the window reports the file contents it holds unsaved, which the Session then keeps
+	 * from any removal, as a Session serving the Area commands does.
+	 */
+	readonly unsavedContents?: boolean | undefined;
 	readonly connection: Pick<ServerConnection, 'closeLane' | 'exchange' | 'openLane' | 'subscribe'>;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	readonly session: Pick<ServerWorkbenchSession, 'published' | 'snapshot' | 'submit' | 'subscribe'>;
@@ -71,9 +79,16 @@ export function bindServerClientView({
 		});
 	const sample = (): ServerClientViewSample | null => {
 		const selection = readWorkbenchClientSelection(runtime);
-		return selection === undefined
-			? null
-			: { phase: 'ready', selection, workbenchRevision: session.snapshot.revision };
+		if (selection === undefined) return null;
+		const held = unsavedContents ? runtime.getUnsavedContents() : [];
+		return {
+			phase: 'ready',
+			selection,
+			workbenchRevision: session.snapshot.revision,
+			...(held.length === 0
+				? {}
+				: { unsavedContents: held.slice(0, WORKBENCH_MAXIMUM_UNSAVED_CONTENTS) }),
+		};
 	};
 	/** Waits for the publication a control names; false when it did not come in time. */
 	const reached = async (minimumWorkbenchRevision: string): Promise<boolean> => {
@@ -233,6 +248,9 @@ export function bindServerClientView({
 	const changed = (): void => clientView.changed();
 	const stopView = runtime.subscribeClientView(changed);
 	const stopPublication = session.subscribe(changed);
+	const stopRelease = unsavedContents
+		? runtime.bindUnsavedContentsRelease((contentIds) => clientView.released(contentIds))
+		: () => undefined;
 	return {
 		bind: (shown) => clientView.bind(shown),
 		dispose: () => {
@@ -240,6 +258,7 @@ export function bindServerClientView({
 			disposed = true;
 			stopView();
 			stopPublication();
+			stopRelease();
 			for (const timer of timers) clearTimeout(timer);
 			timers.clear();
 			clientView.dispose();

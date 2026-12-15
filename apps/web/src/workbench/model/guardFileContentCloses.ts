@@ -10,6 +10,8 @@ import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspa
  * An authority whose closes first close the views of the file contents they remove from this
  * window's Panels, so unsaved text is saved or given up before anything leaves; a close the person
  * cancels there closes nothing. A Workspace's or Project's close asks about unsaved text on its own.
+ * Every close then waits until the Session no longer holds those contents for this window's unsaved
+ * text, which this window just gave up, so the Session does not refuse it for that.
  */
 export function guardFileContentCloses(
 	authority: WorkbenchAuthority,
@@ -22,9 +24,56 @@ export function guardFileContentCloses(
 			if (contentIds.length > 0 && !(await runtime.closeFileContents(contentIds))) {
 				return { kind: 'cancelled' };
 			}
+			const removed = removedFileContents(runtime, closure, contentIds);
+			if (removed.length > 0) await runtime.releaseUnsavedContents(removed);
+			if (context.signal.aborted) return { kind: 'cancelled' };
 			return authority.close(context, closure);
 		},
 	};
+}
+
+/**
+ * Every file content a close removes: those it asks about, or every one of the Workspaces a
+ * Workspace's or Project's close removes.
+ */
+function removedFileContents(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	closure: WorkbenchAuthorityClosure,
+	asked: readonly string[],
+): readonly string[] {
+	let workspaces: readonly string[];
+	switch (closure.type) {
+		case 'workspace-close':
+		case 'workspace-close-if-idle':
+			workspaces = [closure.workspaceId];
+			break;
+		case 'project-workspaces-close':
+			workspaces = runtime
+				.getSnapshot()
+				.workspaces.filter((workspace) => workspace.projectId === closure.projectId)
+				.map((workspace) => workspace.id);
+			break;
+		default:
+			return asked;
+	}
+	const { workspaces: all } = runtime.getSnapshot();
+	return all
+		.filter((workspace) => workspaces.includes(workspace.id))
+		.flatMap((workspace) =>
+			[workspace.terminalContextId, ...(workspace.floatingTerminalContextIds ?? [])].flatMap(
+				(terminalContextId) =>
+					(
+						runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ??
+						[]
+					).flatMap(({ root }) =>
+						collectPanelLeaves(root).flatMap((panel) =>
+							panel.contents.flatMap((content) =>
+								content.kind === 'file' ? [content.contentId] : [],
+							),
+						),
+					),
+			),
+		);
 }
 
 /** The file contents a close removes: a content's, a whole Panel's, or every Panel's of its Tabs. */

@@ -211,6 +211,41 @@ export function useWorkbenchFileContents({
 			stopViews();
 		};
 	}, [areas, runtime, sync, workspaceId, workspaces]);
+	// The file contents whose text this window holds unsaved changes for, which the window reports to
+	// the Session so that no Client's request removes them meanwhile.
+	const holdUnsaved = useMemoizedFn(() => {
+		const unsavedTabs = new Map<string, Set<string>>();
+		for (const { tab, workspaceId: id } of registry.unsavedTabs()) {
+			const tabIds = unsavedTabs.get(id) ?? new Set<string>();
+			tabIds.add(tab.id);
+			unsavedTabs.set(id, tabIds);
+		}
+		const held: string[] = [];
+		for (const workspace of workspaces) {
+			const tabIds = unsavedTabs.get(workspace.id);
+			if (tabIds === undefined) continue;
+			const workspaceMachine = machineOf(workspace.id);
+			for (const { panel } of workspacePanels(runtime, workspace)) {
+				for (const content of panel.contents) {
+					if (content.kind !== 'file') continue;
+					const tab = fileContentTab(content, workspaceMachine);
+					if (tab !== null && tabIds.has(tab.id)) held.push(content.contentId);
+				}
+			}
+		}
+		runtime.holdUnsavedContents(held);
+	});
+	React.useEffect(() => {
+		if (!areas) return undefined;
+		holdUnsaved();
+		const stopTabs = registry.subscribeTabs(holdUnsaved);
+		const stopPublications = runtime.subscribe(holdUnsaved);
+		return () => {
+			stopTabs();
+			stopPublications();
+			runtime.holdUnsavedContents([]);
+		};
+	}, [areas, holdUnsaved, registry, runtime, workspaces]);
 	// A close from this window that removes file contents first closes their tabs with unsaved text,
 	// which asks to save or give it up; a cancelled or failed save keeps every content.
 	const closeFiles = useMemoizedFn(async (contentIds: readonly string[]): Promise<boolean> => {

@@ -704,6 +704,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.contents.move.noOtherTab': 'No other Tab in this Area',
 	'workbench.contents.move.maximized': 'Restore the Panel first',
 	'workbench.contents.move.layout': 'Layout',
+	'workbench.contents.close.unsavedElsewhere':
+		"Couldn't close: a file has unsaved changes in another window. Save or discard them there first.",
 	'workbench.contents.drop.join': 'Join this Panel',
 	'workbench.contents.drop.reorder': 'Move here',
 	'workbench.contents.drop.split-above': 'Split Panel up',

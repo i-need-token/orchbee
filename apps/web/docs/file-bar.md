@@ -289,6 +289,11 @@ Panel that the Session keeps, and the overlay draws no frame of its own:
   their tabs with unsaved text, which asks to save or give it up as the overlay's close does; Cancel,
   or a save that fails, closes nothing. A tab whose content another Client closed keeps its unsaved
   text, out of sight, until a Workspace's close or opening that file again brings it back.
+- The window's view reports the file contents whose text it holds unsaved (`unsavedContents`, at
+  most 256), and the Session refuses any Client's close that would remove one meanwhile. A close
+  from this window, after the save question, waits until the Session acknowledged a view without
+  the contents it removes, at most two Synchronize deadlines, so this window's own text never
+  refuses it; one the Session refuses for another window's unsaved text says so (`content-unsaved`).
 - The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
   showed a file in this window, else in a new floating Area. A floating window it opens in shows as
   a window, out of picture in picture, and its Panel is where the next file opens.

@@ -426,6 +426,7 @@ export function createServerWorkbenchRuntime({
 		connection,
 		runtime: projectWorkspaceRuntime,
 		session,
+		unsavedContents: areaCommands,
 	});
 	const agentCatalog = new ServerAgentCatalog({
 		connection,
