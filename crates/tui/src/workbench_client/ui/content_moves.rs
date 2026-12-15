@@ -49,9 +49,9 @@ impl WorkbenchClientUi {
         ClientActionDisposition::KeepNavigator
     }
 
-    /// What Move to… lists for `drawn`, in the order the GUI's list has: a new Tab, the splits,
-    /// the other Panels of its Tab, the other Tabs, then the other Workspaces. Nothing while the
-    /// content is no longer where the list names it.
+    /// What Move to… lists for `drawn`, in the order the GUI's list has: a new Tab, a new floating
+    /// window, the splits, the other Panels of its Tab, the other Tabs, then the other Workspaces.
+    /// Nothing while the content is no longer where the list names it.
     pub(super) fn content_moves(&self, drawn: &DrawnContentTarget) -> Option<ContentMoves> {
         let state = self.state.as_ref()?;
         let active = state.active()?;
@@ -77,10 +77,16 @@ impl WorkbenchClientUi {
                 .into_owned(),
             ClientContent::File(file) => file.label().to_owned(),
         };
-        let mut rows = vec![(
-            ContentMove::NewTab,
-            locale.content_move_label(ContentMoveLabel::NewTab),
-        )];
+        let mut rows = vec![
+            (
+                ContentMove::NewTab,
+                locale.content_move_label(ContentMoveLabel::NewTab),
+            ),
+            (
+                ContentMove::Float,
+                locale.content_move_label(ContentMoveLabel::Float),
+            ),
+        ];
         for direction in [PanelDirection::Right, PanelDirection::Down] {
             rows.push((
                 ContentMove::Split(direction),
@@ -143,6 +149,7 @@ impl WorkbenchClientUi {
             ContentMove::IntoPanel(panel) => ContentDestination::Panel(panel.clone()),
             ContentMove::IntoTab(tab) => ContentDestination::Tab(tab.clone()),
             ContentMove::Workspace(context) => ContentDestination::Workspace(context.clone()),
+            ContentMove::Float => ContentDestination::Float,
         };
         self.area_operation(
             &drawn.panel,
@@ -215,7 +222,8 @@ impl WorkbenchClientUi {
 }
 
 /// Why a row of the Move to… list `entry` is grey: a split from a Panel that holds nothing else
-/// would only move the Panel.
+/// would only move the Panel, and a new floating window for all a floating window holds would only
+/// move the window.
 pub(super) fn unavailable(
     entry: &MenuTarget,
     state: Option<&WorkbenchClientState>,
@@ -223,16 +231,19 @@ pub(super) fn unavailable(
 ) -> Option<MenuUnavailable> {
     let (
         MenuTarget::ContentMoves(drawn) | MenuTarget::Content(drawn),
-        MenuAction::MoveContent(ContentMove::Split(_)),
+        MenuAction::MoveContent(row @ (ContentMove::Split(_) | ContentMove::Float)),
     ) = (entry, action)
     else {
         return None;
     };
-    let alone = state.and_then(|state| {
-        let tabs = state.cache().tabs();
-        let tab = tabs.get(state.cache().tab_index(&drawn.tab)?)?;
-        let panel = tab.panel(tab.panel_index(&drawn.panel)?)?;
-        Some(panel.contents().len() < 2)
-    });
-    (alone == Some(true)).then_some(MenuUnavailable::OnlyContent)
+    let state = state?;
+    if *row == ContentMove::Float {
+        return state
+            .alone_in_floating_area(&drawn.panel, true)
+            .then_some(MenuUnavailable::AloneInFloatingWindow);
+    }
+    let tabs = state.cache().tabs();
+    let tab = tabs.get(state.cache().tab_index(&drawn.tab)?)?;
+    let panel = tab.panel(tab.panel_index(&drawn.panel)?)?;
+    (panel.contents().len() < 2).then_some(MenuUnavailable::OnlyContent)
 }

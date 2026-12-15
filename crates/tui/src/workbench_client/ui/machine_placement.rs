@@ -789,7 +789,7 @@ impl WorkbenchClientUi {
                         .navigation
                         .workspaces
                         .iter()
-                        .find(|workspace| workspace.terminal_context_id == *context)
+                        .find(|workspace| workspace.holds_terminal_context(context))
                         .map(|workspace| workspace.label.clone())
                 })
             })
@@ -821,19 +821,14 @@ impl WorkbenchClientUi {
         let state = self.state.as_ref()?;
         let current = state.cache().terminal_context_id() == Some(context);
         if !current && !projections.iter().any(|(id, _)| id == context) {
-            // Another Workspace's Tabs, as the Workbench would show them there.
-            let tabs = state
-                .cache()
-                .navigation()
-                .iter()
-                .find(|other| other.location.terminal_context_id() == Some(context))
-                .and_then(|other| {
-                    crate::workbench_projection::project_native_context_tabs(
-                        state.cache().canonical_snapshot(),
-                        &other.location,
-                    )
-                    .ok()
-                });
+            // Another Area's Tabs, as the Workbench would show them there.
+            let tabs = state.cache().location_of(context).and_then(|location| {
+                crate::workbench_projection::project_native_context_tabs(
+                    state.cache().canonical_snapshot(),
+                    &location,
+                )
+                .ok()
+            });
             projections.push((context.clone(), tabs));
         }
         let tabs = if current {
@@ -889,13 +884,7 @@ impl WorkbenchClientUi {
             return;
         };
         let Some(destination) = self.state.as_ref().and_then(|state| {
-            let location = state
-                .cache()
-                .navigation()
-                .iter()
-                .find(|other| other.location.terminal_context_id() == Some(&context))?
-                .location
-                .clone();
+            let location = state.cache().location_of(&context)?;
             Some(crate::client_context::ClientContextTarget {
                 session_id: state.cache().session_id().clone(),
                 location,

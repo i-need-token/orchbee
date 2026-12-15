@@ -86,6 +86,7 @@ mod divider_resize;
 mod environment_marker;
 mod file_card;
 mod find_bar;
+mod floating_areas;
 mod held_restore;
 mod host_replacement;
 mod left_terminals;
@@ -299,7 +300,28 @@ pub fn render_terminal_shell_with_resize<'a>(
         && !view.machines.sidebar_navigation_active()
         && !view.resize_pending
         && areas.sidebar.is_none_or(|sidebar| !sidebar.covers());
+    // Picture-in-picture boxes show at Full alone, over the panes; a smaller window, and boxes that
+    // do not fit, count on the status line instead.
+    let pictures = workbench_client
+        .as_ref()
+        .map_or_else(Vec::new, |native| native.pictures_in_picture());
+    let mut placed_pictures = match workbench_client.as_ref() {
+        Some(native)
+            if tier == ViewportTier::Full
+                && !view.sessions.stopped()
+                && native
+                    .workspace_creation_preview()
+                    .is_none_or(|preview| !preview.replaces_content()) =>
+        {
+            floating_areas::place_pictures(areas.panel, &pictures, view, locale, theme)
+        }
+        _ => Vec::new(),
+    };
+    let floating_marked = pictures.len() - placed_pictures.len();
+    let picture_surfaces: Vec<Rect> = placed_pictures.iter().map(|picture| picture.area).collect();
+    // Host image placements would show through a box, so boxes cover them as any overlay does.
     let graphics_uncovered = position_uncovered
+        && picture_surfaces.is_empty()
         && !status_overlay_visible(view, workbench_client.as_ref(), capture_owner);
     if !graphics_uncovered && let Some(native) = workbench_client.as_ref() {
         native.cover_graphics();
@@ -468,6 +490,13 @@ pub fn render_terminal_shell_with_resize<'a>(
                     &mut graphics_draws,
                     &mut pane_cursor,
                     &mut copy_crop,
+                );
+                floating_areas::render_pictures(
+                    frame,
+                    std::mem::take(&mut placed_pictures),
+                    locale,
+                    theme,
+                    hits,
                 );
             }
         }
@@ -887,6 +916,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         || notice.is_some()
         || zoomed
         || hidden_panels.is_some()
+        || floating_marked > 0
         || tier == ViewportTier::TooSmall;
     let chip_area = status_chip_area(&areas);
     let copy_status = capture_owner == Some(CaptureOwner::Copy)
@@ -922,6 +952,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                 secondary_shorter: notice_forms.get(1..).unwrap_or_default(),
                 zoomed,
                 panels: hidden_panels,
+                floating: floating_marked,
                 read_only,
             },
             tier,
@@ -931,8 +962,9 @@ pub fn render_terminal_shell_with_resize<'a>(
     } else {
         status_line::StatusPaint::default()
     };
-    // Covered cells never forward a click to the terminal beneath the status.
-    let mut status_surfaces = Vec::new();
+    // Covered cells never forward a click to the terminal beneath the status. A tooltip keeps clear
+    // of the picture-in-picture boxes too, and a caret beneath one hides.
+    let mut status_surfaces = picture_surfaces;
     if let Some(surface) = painted.surface {
         hits.record(HitLayer::Status, surface, HitTarget::OverlaySurface);
         status_surfaces.push(surface);
@@ -1631,6 +1663,14 @@ fn render_native_workbench(
             tabs_area.right().saturating_sub(start),
             tabs_area.height,
         );
+    }
+    // The floating window shown in place of the layout leads its strip with its name and ends it
+    // with its own controls.
+    if areas.tier != ViewportTier::Mobile {
+        let shown = native
+            .shows_floating_area()
+            .then(|| native.floating_contents());
+        tabs_area = floating_areas::strip_controls(frame, tabs_area, shown, locale, theme, hits);
     }
     // A bare pane has no title line, so its member selector, or the inert position while the
     // selector is unavailable, ends the Tab strip.

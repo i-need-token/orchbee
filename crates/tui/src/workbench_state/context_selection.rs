@@ -95,7 +95,8 @@ impl WorkbenchClientState {
     /// landing installs the neighbour, so the mark goes to that neighbour in the meantime.
     pub(crate) fn display_active_location(&self) -> Option<ClientContextLocation> {
         let leaving = self.leaving_workspace_ids();
-        let current = self.cache.location();
+        // A floating Area this window shows marks its Workspace.
+        let current = self.cache.docked_location();
         if !super::workspace_close::current_leaves(current, &leaving) {
             return Some(current.clone());
         }
@@ -208,14 +209,46 @@ impl WorkbenchClientState {
         deadlines: OperationDeadlines,
         member: Option<ClientMemberSelection>,
     ) -> bool {
-        if generation == 0 || !self.context_selection_available() {
-            return false;
-        }
-        let navigation = self.display_navigation();
-        let Some(target) = navigation.get(index).map(|entry| entry.location.clone()) else {
+        let Some(target) = self
+            .display_navigation()
+            .get(index)
+            .map(|entry| entry.location.clone())
+        else {
             return false;
         };
-        if &target == self.cache.location() {
+        self.start_location_selection(generation, target, deadlines, member)
+    }
+
+    /// Whether this window can start showing `location`: a displayed navigation entry, or a
+    /// floating Area of a Workspace an accepted close does not take out of navigation.
+    pub(crate) fn selectable_location(&self, location: &ClientContextLocation) -> bool {
+        match location {
+            ClientContextLocation::Workspace { workspace_id, .. } => {
+                self.cache.holds_location(location)
+                    && !self.leaving_workspace_ids().contains(workspace_id)
+            }
+            ClientContextLocation::NoWorkspace => self
+                .display_navigation()
+                .iter()
+                .any(|entry| &entry.location == location),
+        }
+    }
+
+    /// Starts showing `target`, a [selectable](Self::selectable_location) location: a Workspace's
+    /// first Area of Tabs or one of its floating Areas, with `member` as the explicit terminal to
+    /// show there. Showing the current location again is a no-op.
+    pub(crate) fn start_location_selection(
+        &mut self,
+        generation: u64,
+        target: ClientContextLocation,
+        deadlines: OperationDeadlines,
+        member: Option<ClientMemberSelection>,
+    ) -> bool {
+        if generation == 0
+            || !self.context_selection_available()
+            || &target == self.cache.location()
+            || !self.selectable_location(&target)
+        {
             return false;
         }
         if self.retained_contexts.len() >= MAXIMUM_TERMINAL_CONTEXTS
@@ -375,14 +408,17 @@ impl WorkbenchClientState {
         let mut retained_contexts = self.retained_contexts.clone();
         // Canonical navigation removal can prune settled history; uncertain Create facts are retained.
         retained_contexts.retain(|retained| {
-            candidate.navigation().iter().any(|entry| {
-                entry.location.terminal_context_id() == retained.location.terminal_context_id()
-            }) || retained.provenance.iter().any(|provenance| {
-                matches!(
-                    provenance,
-                    CreateTerminalProvenance::Pending | CreateTerminalProvenance::OutcomeUnknown
-                )
-            })
+            retained
+                .location
+                .terminal_context_id()
+                .is_some_and(|context| candidate.location_of(context).is_some())
+                || retained.provenance.iter().any(|provenance| {
+                    matches!(
+                        provenance,
+                        CreateTerminalProvenance::Pending
+                            | CreateTerminalProvenance::OutcomeUnknown
+                    )
+                })
         });
         // A deleted context's cache is never parked back into retained — its
         // workspace close is the removal authority, and the server deletes the

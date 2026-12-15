@@ -1,7 +1,7 @@
 //! Plans the Area requests a person makes of a Panel of the selected Tab, adding a terminal content,
-//! moving or closing one of its contents or floating the Panel whole, and checks a committed one
-//! against the layout read after it. Only a Session serving the Area commands takes them; the
-//! caller asks that first.
+//! moving or closing one of its contents, floating the Panel whole or merging the floating Area it
+//! sits in, and checks a committed one against the layout read after it. Only a Session serving
+//! the Area commands takes them; the caller asks that first.
 
 use super::{PanelIntent, PanelOperation, PanelRequestKind, wire_direction};
 use crate::client_view::PanelDirection;
@@ -29,14 +29,10 @@ pub(crate) enum AreaRequest {
     /// in its terminals.
     CloseContent { content: String, confirmed: bool },
     /// Floats the Panel whole into a new floating window.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "Float Panel arrives with the floating windows it opens"
-        )
-    )]
     FloatPanel,
+    /// Joins the Tabs of the floating Area this window shows to the end of its Workspace's first
+    /// Area of Tabs.
+    MergeFloating,
 }
 
 /// Where a moved content goes, as the person chose it from this window.
@@ -51,13 +47,6 @@ pub(crate) enum ContentDestination {
     /// A new Panel at the right end of another Tab of the same Area.
     Tab(WorkbenchTabId),
     /// A new floating window of the Workspace.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "Move to floating window arrives with the floating windows"
-        )
-    )]
     Float,
     /// A new Tab in another Workspace's Area of Tabs.
     Workspace(WorkbenchTerminalContextId),
@@ -187,6 +176,12 @@ impl WorkbenchClientState {
                 }
             }
             AreaRequest::FloatPanel => PanelIntent::Float,
+            AreaRequest::MergeFloating => {
+                (self.cache.shows_floating_area()).then_some(())?;
+                PanelIntent::Merge {
+                    target: self.cache.docked_location().terminal_context_id()?.clone(),
+                }
+            }
         };
         let mut operation = PanelOperation::new(
             request_id,
@@ -205,9 +200,9 @@ impl WorkbenchClientState {
 
 impl PanelOperation {
     /// The command an Area request sends at its baseline's revision: `panel.create-terminal` of a
-    /// new terminal content, `content.move`, `content.close`, `content.close-if-idle`, or
-    /// `panel.relocate` to a new floating window. A new terminal content's directory is the
-    /// sender's to add.
+    /// new terminal content, `content.move`, `content.close`, `content.close-if-idle`,
+    /// `panel.relocate` to a new floating window, or `area.merge` of the floating Area. A new
+    /// terminal content's directory is the sender's to add.
     pub(crate) fn area_command(&self) -> Option<WorkbenchCommand> {
         let terminal_context_id = self.baseline.terminal_context_id()?.clone();
         let tab_id = self.target.tab_id().clone();
@@ -264,6 +259,10 @@ impl PanelOperation {
                 panel_id,
                 destination: WorkbenchPanelRelocateDestination::Float {},
             },
+            PanelIntent::Merge { target } => WorkbenchAction::AreaMerge {
+                terminal_context_id,
+                target_terminal_context_id: target.clone(),
+            },
             _ => return None,
         };
         Some(WorkbenchCommand {
@@ -278,7 +277,8 @@ impl PanelOperation {
 
 /// Whether `candidate`, the layout read after the commit, shows what the committed `intent` did:
 /// a moved content in the Panel it landed in when that is in this Area, and gone from its own
-/// Panel unless it only reordered there; a closed file gone; a floated Panel gone from its Tab.
+/// Panel unless it only reordered there; a closed file gone; a floated Panel gone from its Tab. A
+/// merged floating Area is gone, so no read of it shows the merge.
 pub(super) fn validate_projection(
     operation: &PanelOperation,
     intent: &PanelIntent,
@@ -305,7 +305,7 @@ pub(super) fn validate_projection(
         (PanelIntent::ContentClose { content_id, .. }, None) => {
             operation.child_close.is_some() || !holds_source(content_id)
         }
-        (PanelIntent::Float, None) => candidate
+        (PanelIntent::Float, Some(_)) => candidate
             .tab_index(source_tab)
             .and_then(|index| candidate.tabs().get(index))
             .is_none_or(|tab| tab.panel_index(source_panel).is_none()),

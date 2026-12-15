@@ -40,6 +40,7 @@ pub enum InteractionTarget {
     ContentCard(super::ContentCardAction, super::DrawnContentTarget),
     PanelMenu(super::DrawnPresentationTarget),
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
+    FloatingArea(super::FloatingAreaControl),
 
     Sidebar(crate::machine_picker::DrawnSidebarTarget),
     SidebarFixed(crate::machine_picker::DrawnSidebarFixedTarget),
@@ -102,6 +103,7 @@ impl InteractionTarget {
                 | Self::ContentCard(..)
                 | Self::PanelMenu(..)
                 | Self::HeldRestore(_)
+                | Self::FloatingArea(_)
         ) {
             return true;
         }
@@ -170,6 +172,7 @@ impl InteractionTarget {
             Self::ContentCard(action, target) => HitTarget::ContentCard(*action, target.clone()),
             Self::PanelMenu(target) => HitTarget::PanelMenu(target.clone()),
             Self::HeldRestore(target) => HitTarget::HeldRestore(target.clone()),
+            Self::FloatingArea(control) => HitTarget::FloatingArea(control.clone()),
             Self::NotificationCard(token) => HitTarget::NotificationCard(*token),
 
             Self::ActionMenuRow { token, row, .. } => HitTarget::ActionMenuRow {

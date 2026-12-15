@@ -72,6 +72,8 @@ pub(crate) enum WorkbenchClientNotice {
     PanelNotApplied,
     /// A content of a Panel did not close: the Server refused, or the content was gone.
     ContentNotClosed,
+    /// The floating window did not join the layout: the Server refused, or it was gone.
+    MergeNotApplied,
     /// A close did not run because another window holds unsaved changes to a file it would close.
     ContentUnsaved,
     /// The terminal this window typed into moved elsewhere, so typing stopped until the person

@@ -345,11 +345,7 @@ impl NavigationMemory {
         retained: &[super::context_selection::RetainedContext],
     ) {
         self.contexts.retain_mut(|entry| {
-            if !cache
-                .navigation()
-                .iter()
-                .any(|context| context.location == entry.location)
-            {
+            if !cache.holds_location(&entry.location) {
                 return false;
             }
             // Current membership is complete, including absence. Never revive

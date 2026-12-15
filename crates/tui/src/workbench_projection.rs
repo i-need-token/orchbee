@@ -108,6 +108,123 @@ impl ClientContextTabs {
         &self.navigation
     }
 
+    /// The navigation entry's location for the current Workspace: its first Area of Tabs, which
+    /// the location is unless this window shows one of the Workspace's floating Areas.
+    pub(crate) fn docked_location(&self) -> &ClientContextLocation {
+        let ClientContextLocation::Workspace { workspace_id, .. } = &self.location else {
+            return &self.location;
+        };
+        self.navigation
+            .iter()
+            .map(|entry| &entry.location)
+            .find(|location| {
+                matches!(
+                    location,
+                    ClientContextLocation::Workspace { workspace_id: entry, .. }
+                        if entry == workspace_id
+                )
+            })
+            .unwrap_or(&self.location)
+    }
+
+    /// Whether this window shows one of the current Workspace's floating Areas.
+    pub(crate) fn shows_floating_area(&self) -> bool {
+        self.docked_location() != &self.location
+    }
+
+    /// Whether `location` is a navigation entry, or a floating Area of one of its Workspaces.
+    pub(crate) fn holds_location(&self, location: &ClientContextLocation) -> bool {
+        self.navigation
+            .iter()
+            .any(|entry| &entry.location == location)
+            || matches!(
+                location,
+                ClientContextLocation::Workspace { workspace_id, terminal_context_id }
+                    if self
+                        .canonical
+                        .navigation
+                        .workspace(workspace_id)
+                        .and_then(|workspace| workspace.layout.as_ref())
+                        .is_some_and(|layout| layout.floats(terminal_context_id))
+            )
+    }
+
+    /// Where a window shows the Area of Tabs `terminal_context_id`: a Workspace's first Area, or
+    /// one of its floating Areas.
+    pub(crate) fn location_of(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<ClientContextLocation> {
+        self.navigation
+            .iter()
+            .find(|entry| entry.location.terminal_context_id() == Some(terminal_context_id))
+            .map(|entry| entry.location.clone())
+            .or_else(|| {
+                self.canonical
+                    .navigation
+                    .workspaces
+                    .iter()
+                    .find(|workspace| {
+                        workspace
+                            .layout
+                            .as_ref()
+                            .is_some_and(|layout| layout.floats(terminal_context_id))
+                    })
+                    .map(|workspace| ClientContextLocation::Workspace {
+                        workspace_id: workspace.workspace_id.clone(),
+                        terminal_context_id: terminal_context_id.clone(),
+                    })
+            })
+    }
+
+    /// The current Workspace's Areas of Tabs in the order Next Area visits them: its first Area,
+    /// then its floating Areas, oldest first.
+    pub(crate) fn area_locations(&self) -> Vec<ClientContextLocation> {
+        let ClientContextLocation::Workspace { workspace_id, .. } = &self.location else {
+            return Vec::new();
+        };
+        let Some(workspace) = self.canonical.navigation.workspace(workspace_id) else {
+            return Vec::new();
+        };
+        std::iter::once(&workspace.terminal_context_id)
+            .chain(
+                workspace.layout.iter().flat_map(
+                    orchbee_workbench_protocol::WorkspaceLayout::floating_terminal_contexts,
+                ),
+            )
+            .map(|terminal_context_id| ClientContextLocation::Workspace {
+                workspace_id: workspace_id.clone(),
+                terminal_context_id: terminal_context_id.clone(),
+            })
+            .collect()
+    }
+
+    /// The Tabs of the current Workspace's Area of Tabs `terminal_context_id`, which this window
+    /// may not show: its first Area beneath a floating one, or a floating Area as picture-in-picture.
+    pub(crate) fn area_tabs(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<Vec<ClientTab>> {
+        if !self
+            .area_locations()
+            .iter()
+            .any(|location| location.terminal_context_id() == Some(terminal_context_id))
+        {
+            return None;
+        }
+        let context = self
+            .canonical
+            .terminal_contexts
+            .iter()
+            .find(|context| &context.terminal_context_id == terminal_context_id)?;
+        context
+            .tabs
+            .iter()
+            .map(|tab| project_tab(tab, &context.groups))
+            .collect::<Result<_, _>>()
+            .ok()
+    }
+
     pub fn project_snapshot(&self, snapshot: &Snapshot) -> Result<Self, ClientProjectionError> {
         project_native_context_tabs(snapshot, &self.location)
     }
@@ -783,8 +900,17 @@ pub(crate) fn project_native_context_tabs(
     }
     let admitted_location = match location {
         ClientContextLocation::NoWorkspace => snapshot.navigation.workspaces.is_empty(),
-        ClientContextLocation::Workspace { .. } => {
+        // A window shows a Workspace's first Area of Tabs, or one of its floating Areas instead.
+        ClientContextLocation::Workspace {
+            workspace_id,
+            terminal_context_id,
+        } => {
             navigation.iter().any(|entry| &entry.location == location)
+                || snapshot
+                    .navigation
+                    .workspace(workspace_id)
+                    .and_then(|workspace| workspace.layout.as_ref())
+                    .is_some_and(|layout| layout.floats(terminal_context_id))
         }
     };
     if !admitted_location

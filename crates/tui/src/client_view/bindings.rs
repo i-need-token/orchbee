@@ -294,6 +294,11 @@ pub(crate) static PREFIX_GROUPS: &[PrefixGroup] = &[
         ],
         desc: PrefixDesc::ContentCycle,
     },
+    // The current Workspace's next Area of Tabs, floating Areas included.
+    PrefixGroup {
+        members: &[member(shift_key('f'), ClientAction::NextArea)],
+        desc: PrefixDesc::NextArea,
+    },
     // Move to…, as tmux moves a window with `.`.
     PrefixGroup {
         members: &[member(

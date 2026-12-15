@@ -41,6 +41,8 @@ enum ContextIndicator {
     PointerReleased,
     Zoomed,
     Panels(HiddenPanels),
+    /// Picture-in-picture floating windows no box shows.
+    Floating(usize),
 }
 
 impl ContextIndicator {
@@ -50,6 +52,7 @@ impl ContextIndicator {
             Self::PointerReleased => copy.pointer_released.to_owned(),
             Self::Zoomed => copy.zoomed.to_owned(),
             Self::Panels(panels) => locale.panel_position(panels.position, panels.total),
+            Self::Floating(count) => locale.floating_mark(count),
         }
     }
 }
@@ -134,6 +137,8 @@ pub(super) struct StatusFacts<'a> {
     pub(super) secondary_shorter: &'a [String],
     pub(super) zoomed: bool,
     pub(super) panels: Option<HiddenPanels>,
+    /// The picture-in-picture floating windows no box shows.
+    pub(super) floating: usize,
     pub(super) read_only: bool,
 }
 
@@ -379,6 +384,9 @@ fn contexts(view: &ClientView, facts: &StatusFacts<'_>) -> Vec<ContextIndicator>
         contexts.push(ContextIndicator::Zoomed);
     } else if let Some(panels) = facts.panels {
         contexts.push(ContextIndicator::Panels(panels));
+    }
+    if facts.floating > 0 {
+        contexts.push(ContextIndicator::Floating(facts.floating));
     }
     contexts
 }
@@ -1394,6 +1402,11 @@ fn status_hints(
                 copy.switch_panel,
             ),
             ContextIndicator::Panels(_) => continue,
+            // The next Area from the layout is the first floating window, which it restores.
+            ContextIndicator::Floating(_) => (
+                PrefixAction::Client(ClientAction::NextArea),
+                copy.zoom_restore,
+            ),
         };
         if let Some(hint) = effective_hint(view, action, label, glyphs) {
             hints.push(hint);

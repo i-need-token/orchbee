@@ -28,6 +28,8 @@ mod context_removal;
 mod context_selection;
 pub(crate) mod control_takeover;
 mod field_window;
+mod floating_areas;
+pub(crate) use floating_areas::AreaSummary;
 // The notices this state reports are declared with their words.
 use crate::localization::{AgentStartRefusal, AgentStartStatus, WorkbenchClientNotice};
 pub(crate) use crate::terminal_text::line_editor;
@@ -1318,6 +1320,8 @@ pub struct WorkbenchClientState {
     pending_mutation: Option<PendingMutation>,
     panel_recovery: Option<PendingPanelCommit>,
     settled_panel: Option<PendingPanelCommit>,
+    /// The floating Area a Panel or content this window floated stands in, until it shows it.
+    floated: Option<floating_areas::Floated>,
     settled_rename: Option<tab_rename::PendingRenameCommit>,
     rename_recovery: Option<tab_rename::PendingRenameCommit>,
     rename_uncertain: Option<tab_rename::RenameOperation>,
@@ -1476,6 +1480,7 @@ impl WorkbenchClientState {
             pending_mutation: None,
             panel_recovery: None,
             settled_panel: None,
+            floated: None,
             settled_rename: None,
             rename_recovery: None,
             rename_uncertain: None,
@@ -4560,6 +4565,28 @@ impl<'a> WorkbenchClientView<'a> {
     /// The current navigation location.
     pub(crate) fn location(&self) -> &'a crate::client_context::ClientContextLocation {
         self.state.cache.location()
+    }
+
+    /// Whether this window shows one of the current Workspace's floating Areas in place of the
+    /// layout.
+    pub(crate) fn shows_floating_area(&self) -> bool {
+        self.state.cache.shows_floating_area()
+    }
+
+    /// The current Workspace's floating Areas this window shows as picture-in-picture.
+    pub(crate) fn pictures_in_picture(&self) -> Vec<AreaSummary> {
+        self.state.pictures_in_picture()
+    }
+
+    /// The contents of all Tabs and Panels of the Area of Tabs this window shows.
+    pub(crate) fn shown_area_contents(&self) -> usize {
+        self.state
+            .cache
+            .tabs()
+            .iter()
+            .flat_map(|tab| (0..tab.panel_count()).filter_map(|panel| tab.panel(panel)))
+            .map(|panel| panel.contents().len())
+            .sum()
     }
 
     /// Every displayed navigation entry's location, in navigation order. A Workspace an accepted

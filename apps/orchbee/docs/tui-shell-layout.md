@@ -426,6 +426,25 @@ otherwise the row below the buttons says why it is disabled, except in the momen
 list answers. Copy path writes through the outer terminal's clipboard on the same effect queue as a
 selection copy, under no pane, so it survives a focus or Tab change and reports only a failed or
 unconfirmed copy.
+
+### Floating windows
+
+A [floating Area](native-context-selection.md#floating-areas) this window shows takes the layout's
+place: its Tab strip leads with `Floating window` (`浮窗`) in bold `text-secondary` where the strip
+is 40 cells or wider, and ends with `[_]`, which shrinks it to picture-in-picture, and `[x]`, which
+closes it with all its Tabs. Their tooltips name them, the close with the count of contents it
+closes when there are several. A strip narrower than 16 cells, and the Mobile Tab bar, keep the
+controls out; the global menu still reaches both. At Full, each other floating Area of the Workspace
+is a picture-in-picture box at the layout's bottom right, 32 cells wide, stacked upward above the
+last row while the upper half stays clear. Its first row names the Tab a restore shows, followed by
+`· {count} items` (`等 {count} 项`) while it holds several contents; the name gives way first. A
+second row follows with the state of the Agent in that Tab, else the path of the file it shows. A
+press restores it; its tooltip says `Restore {name}` (`还原 {name}`). A box takes the pointer input
+and hides the caret of the panes beneath it, and while any box shows, panes place no host images,
+as under an overlay. Below Full, and for boxes that do not fit, the status line counts
+the floating windows as context, such as `2 floating windows` (`2 个浮窗`), with `Ctrl+b F` to
+restore.
+
 The renderer, PTY dimensions, popups and read-only layout queries share
 this geometry; maximized hidden leaves retain their canonical unmaximized dimensions.
 Inactive terminal content retains normal text contrast; focus is expressed by

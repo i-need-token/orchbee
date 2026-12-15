@@ -1931,6 +1931,7 @@ mod content_moves;
 mod content_terminal;
 pub mod control_steps;
 mod desktop_show;
+mod floating_areas;
 mod independent_popup;
 mod input_capture;
 mod input_routing;
@@ -2608,6 +2609,7 @@ impl WorkbenchClientUi {
             changed |= self.follow_leaving_selection(&mailbox);
             changed |= self.follow_leaving_child();
             changed |= self.observe_typed_terminal();
+            changed |= self.follow_floated_area();
             if crate::tui_composition::project_capture(client_capture, self.capture_claims())
                 .is_none()
             {
@@ -2763,6 +2765,7 @@ impl WorkbenchClientUi {
     pub fn observe_pointer_press(&mut self) {
         self.observe_foreground(true);
         self.release_typing();
+        self.forget_floated();
     }
     pub fn inherit_host_focus(&mut self, focused: Option<bool>) {
         if self.outer_focused != focused {
@@ -3732,6 +3735,7 @@ impl WorkbenchClientUi {
             return ClientActionDisposition::KeepNavigator;
         }
         self.release_typing();
+        self.forget_floated();
         self.remember_history_positions();
         if let Some(state) = self.state.as_mut() {
             // New intent wins even when its admission is refused.
@@ -3883,6 +3887,7 @@ impl WorkbenchClientUi {
             ClientAction::PreviousContent => self.cycle_content(false),
             ClientAction::NextContent => self.cycle_content(true),
             ClientAction::OpenContentMoves => self.open_content_moves(),
+            ClientAction::NextArea => self.next_area(),
             ClientAction::MovePanelFocus(direction) => {
                 self.structure_action(StructureAction::Focus(direction))
             }
@@ -4225,9 +4230,40 @@ impl WorkbenchClientUi {
     /// Pointer-issued context selection: the row index was resolved from
     /// the painted navigator, so the same refresh machinery targets it
     /// directly instead of stepping next/previous.
-    fn select_context_at(&mut self, index: usize) -> ClientActionDisposition {
-        self.select_context_at_generation(index);
-        ClientActionDisposition::KeepNavigator
+    /// Starts showing `location`, another Workspace or another Area of Tabs of this one, as a
+    /// pointer-selected row is shown.
+    pub(super) fn select_location(
+        &mut self,
+        location: crate::workbench_projection::ClientContextLocation,
+    ) -> Option<u64> {
+        let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
+            self.retire(CarrierFailure::Deadline);
+            return None;
+        };
+        let (Some(mailbox), Some(state)) =
+            (self.mailbox.as_ref().map(Arc::clone), self.state.as_mut())
+        else {
+            return None;
+        };
+        let result = mailbox.try_enqueue_context_selection_for(
+            state,
+            deadlines,
+            &self.clock,
+            |state, generation| {
+                state
+                    .start_location_selection(generation, location, deadlines, None)
+                    .then_some(())
+                    .ok_or(ActionBuildError::Busy)
+            },
+            finish_action,
+        );
+        match result {
+            Ok(generation) => generation,
+            Err(error) => {
+                self.retire_for_admission(&error);
+                None
+            }
+        }
     }
 
     fn select_context_at_generation(&mut self, index: usize) -> Option<u64> {

@@ -93,6 +93,8 @@ pub enum ClientAction {
     NextContent,
     /// `Ctrl+B .`: Move to…, the places the focused Panel's shown content can go.
     OpenContentMoves,
+    /// `Ctrl+B F`: the current Workspace's next Area of Tabs, its floating Areas included.
+    NextArea,
     MovePanelFocus(PanelDirection),
     /// Pointer gesture: focus the panel with this stable identity in the
     /// active tab.
@@ -166,6 +168,7 @@ impl ClientAction {
             | Self::PreviousContent
             | Self::NextContent
             | Self::OpenContentMoves
+            | Self::NextArea
             | Self::MovePanelFocus(_)
             | Self::FocusPanel(_)
             | Self::ToggleZoom => None,
@@ -210,6 +213,8 @@ pub enum ContentMove {
     IntoTab(orchbee_workbench_protocol::WorkbenchTabId),
     /// A new Tab of another Workspace, named by its first Area of Tabs.
     Workspace(orchbee_workbench_protocol::WorkbenchTerminalContextId),
+    /// A new floating Area of its Workspace, holding one Tab with one Panel.
+    Float,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -250,6 +255,16 @@ pub enum MenuAction {
     ContentMoves,
     /// One place of Move to…, for the content its list opened on.
     MoveContent(ContentMove),
+    /// Moves the addressed Panel to a new floating window of its Workspace.
+    FloatPanel,
+    /// Shows the current Workspace's next Area of Tabs, its floating Areas included.
+    NextArea,
+    /// Shows the layout again, leaving the floating Area this window shows picture-in-picture.
+    ShrinkFloatingArea,
+    /// Joins the floating Area this window shows to the end of its Workspace's first Area.
+    MergeFloatingArea,
+    /// Closes the floating Area this window shows, with all its Tabs.
+    CloseFloatingArea,
     /// Closes one content of a Panel holding several: the content its menu opened on, or from the
     /// global menu the focused Panel's shown content; a terminal with its child terminals.
     CloseContent,
@@ -586,6 +601,7 @@ impl MenuAction {
             Self::PreviousChildTerminal => ClientAction::PreviousPresentation,
             Self::NextContent => ClientAction::NextContent,
             Self::PreviousContent => ClientAction::PreviousContent,
+            Self::NextArea => ClientAction::NextArea,
             Self::NextWorkspace => ClientAction::SelectNextContext,
             Self::PreviousWorkspace => ClientAction::SelectPreviousContext,
             Self::FocusPanel(direction) => ClientAction::MovePanelFocus(*direction),
@@ -630,6 +646,11 @@ impl MenuAction {
             | Self::ContentMoves
             | Self::MoveContent(_)
             | Self::CloseContent
+            // The menu's owner floats the Panel, and shrinks, merges or closes the floating Area.
+            | Self::FloatPanel
+            | Self::ShrinkFloatingArea
+            | Self::MergeFloatingArea
+            | Self::CloseFloatingArea
             // The menu's owner restores the held terminal through its placeholder's owner.
             | Self::ReopenTerminal
             // The menu's owner sends these for the Agent its entry names.

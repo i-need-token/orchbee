@@ -191,6 +191,25 @@ This contract separates durable advice, Client-local selection, pending draw pro
 storage publication. Exact membership and pane incarnation guard publication; restart resolves
 current membership before bootstrap. Failure preserves terminal state.
 
+## Floating Areas
+
+While the Session serves the Area commands, a Workspace's floating Areas of Tabs are locations too.
+This window shows the Workspace's first Area of Tabs, or one of its floating Areas in place of the
+layout at every size, and every other floating Area as picture-in-picture, as the
+[shell layout](tui-shell-layout.md#floating-windows) draws them. Which one it shows is this window's
+alone and never reaches the Server: a floating Area another window creates starts here as
+picture-in-picture, a restart shows the first Area, and the sidebar and navigator list each Workspace
+once, at its first Area. A picture-in-picture attaches nothing, so its terminals keep their size and
+take no input. While a floating Area shows, the Tabs, Panel and focus this window reports are its own.
+
+`Ctrl+b F` (Focus next Area) walks the current Workspace's first Area, then each floating Area,
+oldest first, and back, passing one it may not show; reaching a picture-in-picture shows it, so one
+is a key away even while the first Area holds no Tab. Shrinking shows the first Area again. A Panel
+or content this window floats shows here once the layout read after the commit holds its floating
+Area, unless the person pressed or acted in this window meanwhile. When the floating Area this window
+shows merges, closes or leaves elsewhere, the window shows the first Area, at the Tab it showed
+there last.
+
 ## Correctness evidence
 
 Removal landing on an empty canonical Workspace must release the old pane and controller authority

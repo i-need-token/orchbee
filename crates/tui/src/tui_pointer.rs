@@ -2158,7 +2158,8 @@ impl PointerState {
                 | HitTarget::PanelContent(_)
                 | HitTarget::ContentCard(..)
                 | HitTarget::PanelMenu(..)
-                | HitTarget::HeldRestore(_),
+                | HitTarget::HeldRestore(_)
+                | HitTarget::FloatingArea(_),
             ) => PointerOutcome::Ignored,
             HitResolution::Region(HitTarget::HeldPanel) => {
                 if event.action == MouseAction::Press

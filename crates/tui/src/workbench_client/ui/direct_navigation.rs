@@ -99,9 +99,10 @@ impl WorkbenchClientUi {
         self.retained_frames.fence_selection(context, &selection);
         if destination.location() != state.cache().location() {
             // A Workspace an accepted close takes out of navigation is not a destination.
-            let Some(context_index) = state.display_position(destination.location()) else {
+            if !state.selectable_location(destination.location()) {
                 return Admission::Unavailable;
-            };
+            }
+            let target = destination.location().clone();
             self.remember_history_positions();
             let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
                 return Admission::Unavailable;
@@ -117,12 +118,7 @@ impl WorkbenchClientUi {
                 &self.clock,
                 |state, generation| {
                     state
-                        .start_context_selection_at_with_member(
-                            generation,
-                            context_index,
-                            deadlines,
-                            Some(selection),
-                        )
+                        .start_location_selection(generation, target, deadlines, Some(selection))
                         .then_some(())
                         .ok_or(super::ActionBuildError::Busy)
                 },

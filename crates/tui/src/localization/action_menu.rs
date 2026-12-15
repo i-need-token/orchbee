@@ -87,6 +87,10 @@ pub enum MenuUnavailable {
     OnlyContent,
     /// Rename names the terminal a Panel shows; this one shows a file beside several terminals.
     ShowTerminalToRename,
+    /// The Panel is all its floating window holds, so floating it changes nothing.
+    AlreadyFloating,
+    /// The content is all its floating window holds, so a new one would only move the window.
+    AloneInFloatingWindow,
 }
 
 impl Locale {
@@ -235,6 +239,12 @@ impl Locale {
                 "Show the terminal to rename first"
             }
             (Self::ZhCn, MenuUnavailable::ShowTerminalToRename) => "请先显示要重命名的终端",
+            (Self::EnUs, MenuUnavailable::AlreadyFloating) => "Already a floating window",
+            (Self::ZhCn, MenuUnavailable::AlreadyFloating) => "已经是浮窗",
+            (Self::EnUs, MenuUnavailable::AloneInFloatingWindow) => {
+                "Already alone in a floating window"
+            }
+            (Self::ZhCn, MenuUnavailable::AloneInFloatingWindow) => "已独占一个浮窗",
             _ => return None,
         })
     }

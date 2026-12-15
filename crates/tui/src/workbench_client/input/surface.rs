@@ -135,6 +135,8 @@ pub enum SurfaceAction<'a> {
     ),
     /// Activates one painted action of a held restore's placeholder.
     HeldRestore(&'a crate::tui_hit_map::HeldRestoreTarget),
+    /// Activates one painted control of a floating window.
+    FloatingArea(&'a crate::tui_hit_map::FloatingAreaControl),
     /// Closes an independent popup through its painted close control.
     PopupClose(&'a crate::independent_popup::DrawnPopupClose),
 }

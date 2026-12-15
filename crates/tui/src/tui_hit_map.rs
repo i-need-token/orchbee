@@ -290,6 +290,8 @@ pub enum HitTarget {
     PanelMenu(DrawnPresentationTarget),
     /// One action of a held restore's placeholder.
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
+    /// A control of a floating window: the strip's buttons, or a picture-in-picture.
+    FloatingArea(FloatingAreaControl),
     /// A Panel whose previous pixels stay held on screen during a switch;
     /// chrome and Strip regions around it stay current, while its interior holds input.
     HeldPanel,
@@ -351,6 +353,18 @@ impl HitTarget {
                 | Self::HeldPanel
         )
     }
+}
+
+/// A painted control of a floating window: one of the strip's buttons while this window shows it,
+/// or its picture-in-picture.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum FloatingAreaControl {
+    /// Shrinks the floating window this window shows to picture-in-picture.
+    Shrink,
+    /// Closes the floating window this window shows, with all its Tabs.
+    Close,
+    /// Shows the floating window a picture-in-picture stands for.
+    Restore(orchbee_workbench_protocol::WorkbenchTerminalContextId),
 }
 
 /// A button on the card of a content the TUI cannot show itself.

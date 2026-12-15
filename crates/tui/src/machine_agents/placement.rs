@@ -43,64 +43,54 @@ pub fn places(snapshot: &Snapshot, target: &checkpoint::Target) -> bool {
     reason = "application-private boundary whose callers only branch on failure"
 )]
 pub fn placements(snapshot: &Snapshot) -> Result<Vec<Placement>, ()> {
-    let mut locations = Vec::new();
-    locations.extend(
-        snapshot
-            .navigation
-            .ordered_workspaces()
-            .map_err(|_| ())?
-            .into_iter()
-            .map(|(p, w)| {
-                (
-                    ClientContextLocation::Workspace {
-                        workspace_id: w.workspace_id.clone(),
-                        terminal_context_id: w.terminal_context_id.clone(),
-                    },
-                    p.map_or_else(
-                        || display_label(&w.label),
-                        |project| {
-                            format!(
-                                "{} / {}",
-                                display_label(&project.label),
-                                display_label(&w.label)
-                            )
-                        },
-                    ),
-                )
-            }),
-    );
+    let workspaces = snapshot.navigation.ordered_workspaces().map_err(|_| ())?;
     let mut result = Vec::new();
-    for (workspace_order, (location, workspace)) in locations.into_iter().enumerate() {
-        let id = match &location {
-            ClientContextLocation::NoWorkspace => return Err(()),
-            ClientContextLocation::Workspace {
-                terminal_context_id,
-                ..
-            } => terminal_context_id,
-        };
-        let context = snapshot
-            .terminal_contexts
+    for (workspace_order, (project, workspace)) in workspaces.into_iter().enumerate() {
+        let name = project.map_or_else(
+            || display_label(&workspace.label),
+            |project| {
+                format!(
+                    "{} / {}",
+                    display_label(&project.label),
+                    display_label(&workspace.label)
+                )
+            },
+        );
+        // Its first Area of Tabs, then its floating ones, whose Tabs follow in order.
+        let floating = workspace
+            .layout
             .iter()
-            .find(|c| &c.terminal_context_id == id)
-            .ok_or(())?;
-        let machine = snapshot.navigation.context_placement(id);
-        let target = ClientContextTarget {
-            session_id: snapshot.session_id.clone(),
-            location,
-        };
-        for (tab_order, tab) in context.tabs.iter().enumerate() {
-            let start = result.len();
-            let at = (&tab.tab_id, workspace.as_str(), &machine);
-            collect(&tab.root, &target, at, &mut result)?;
-            for (panel_order, row) in result[start..].iter_mut().enumerate() {
-                row.tab_label = (context.tabs.len() > 1 || !tab.automatic_label)
-                    .then(|| display_label(&tab.display_label(tab_order)));
-                row.order = PlacementOrder {
-                    workspace: workspace_order.checked_sub(1).map(|i| i as u64),
-                    tab: tab_order as u64,
-                    pane: panel_order as u64,
-                };
+            .flat_map(orchbee_workbench_protocol::WorkspaceLayout::floating_terminal_contexts);
+        let mut tabs_before = 0;
+        for id in std::iter::once(&workspace.terminal_context_id).chain(floating) {
+            let context = snapshot
+                .terminal_contexts
+                .iter()
+                .find(|c| &c.terminal_context_id == id)
+                .ok_or(())?;
+            let machine = snapshot.navigation.context_placement(id);
+            let target = ClientContextTarget {
+                session_id: snapshot.session_id.clone(),
+                location: ClientContextLocation::Workspace {
+                    workspace_id: workspace.workspace_id.clone(),
+                    terminal_context_id: id.clone(),
+                },
+            };
+            for (tab_order, tab) in context.tabs.iter().enumerate() {
+                let start = result.len();
+                let at = (&tab.tab_id, name.as_str(), &machine);
+                collect(&tab.root, &target, at, &mut result)?;
+                for (panel_order, row) in result[start..].iter_mut().enumerate() {
+                    row.tab_label = (context.tabs.len() > 1 || !tab.automatic_label)
+                        .then(|| display_label(&tab.display_label(tab_order)));
+                    row.order = PlacementOrder {
+                        workspace: workspace_order.checked_sub(1).map(|i| i as u64),
+                        tab: (tabs_before + tab_order) as u64,
+                        pane: panel_order as u64,
+                    };
+                }
             }
+            tabs_before += context.tabs.len();
         }
     }
     Ok(result)

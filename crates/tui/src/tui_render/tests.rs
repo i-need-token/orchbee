@@ -23,6 +23,7 @@ fn status_facts(primary: &str) -> super::status_line::StatusFacts<'_> {
         secondary_shorter: &[],
         zoomed: false,
         panels: None,
+        floating: 0,
         read_only: false,
     }
 }

@@ -37,6 +37,8 @@ mod alias {
     pub(super) const MOUSE: Words = words("mouse", "鼠标");
     // Leaving is also what people call quitting or exiting; the title stays Leave view.
     pub(super) const DETACH: Words = words("detach quit exit", "分离 退出 关闭");
+    pub(super) const FLOATING: Words = words("floating window picture", "浮窗 画中画");
+    pub(super) const AREA: Words = words("area", "区域");
 }
 
 const ACTIONS: &[Words] = &[alias::ACTIONS, alias::COMMANDS];
@@ -701,6 +703,52 @@ impl MenuAction {
                     &[alias::PANE, alias::MOVE],
                 ),
             ),
+            // Shares the GUI's float of a Panel into a new floating window.
+            Self::FloatPanel => declared(
+                words("Float Panel", "浮出面板"),
+                built_in(
+                    "workbench.panel.float",
+                    C::Pane,
+                    &[alias::PANE, alias::FLOATING],
+                ),
+            ),
+            // No GUI action walks the Areas yet, so the identity is the TUI's own.
+            Self::NextArea => declared(
+                words("Focus next Area", "聚焦下一个区域"),
+                built_in(
+                    "orchbee.native.area.focus-next",
+                    C::Navigation,
+                    &[alias::AREA, alias::FLOATING],
+                ),
+            ),
+            // A GUI floating window shrinks and closes from its own buttons, so these identities
+            // are the TUI's own.
+            Self::ShrinkFloatingArea => declared(
+                words("Shrink to Picture in Picture", "缩成画中画"),
+                built_in(
+                    "orchbee.native.floating.shrink",
+                    C::Navigation,
+                    &[alias::FLOATING],
+                ),
+            ),
+            // Shares the GUI's merge of a floating window; its row names the Area it joins.
+            Self::MergeFloatingArea => declared(
+                words("Merge into Area", "并入区域"),
+                built_in(
+                    "workbench.floating.merge",
+                    C::Tab,
+                    &[alias::FLOATING, alias::AREA],
+                ),
+            ),
+            Self::CloseFloatingArea => declared(
+                words("Close Floating Window", "关闭浮窗"),
+                built_in(
+                    "orchbee.native.floating.close",
+                    C::Tab,
+                    &[alias::FLOATING, alias::CLOSE],
+                ),
+            )
+            .destructive(),
             Self::StartAgentInChild(_) => declared(
                 words("Start Agent in child terminal", "在子终端中启动智能体"),
                 operation::START_AGENT,

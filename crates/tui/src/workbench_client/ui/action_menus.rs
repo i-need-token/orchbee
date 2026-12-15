@@ -238,6 +238,43 @@ fn action_availability(
     if action == MenuAction::NewContentTerminal && !facts.areas {
         return ActionAvailability::Hidden;
     }
+    // Floating windows come from a Session that serves the Area commands. Next Area needs one to
+    // walk to, and the floating window's own rows show while this window shows one.
+    match action {
+        MenuAction::FloatPanel => {
+            if !facts.areas {
+                return ActionAvailability::Hidden;
+            }
+            let panel = match target {
+                Target::Pane { pane, .. } => Some(pane.pane().panel()),
+                Target::Global => state.and_then(WorkbenchClientState::focus_panel_id),
+                _ => None,
+            };
+            return match (state, panel) {
+                (Some(state), Some(panel)) if state.alone_in_floating_area(panel, false) => {
+                    ActionAvailability::Disabled(MenuUnavailable::AlreadyFloating)
+                }
+                (Some(_), Some(_)) => ActionAvailability::Enabled,
+                _ => ActionAvailability::Disabled(MenuUnavailable::FocusedPanelRequired),
+            };
+        }
+        MenuAction::NextArea
+            if !facts.areas
+                || state.is_none_or(|state| state.cache().area_locations().len() < 2) =>
+        {
+            return ActionAvailability::Hidden;
+        }
+        MenuAction::ShrinkFloatingArea
+        | MenuAction::MergeFloatingArea
+        | MenuAction::CloseFloatingArea
+            if !facts.areas
+                || !matches!(target, Target::Global)
+                || state.is_none_or(|state| !state.cache().shows_floating_area()) =>
+        {
+            return ActionAvailability::Hidden;
+        }
+        _ => {}
+    }
     if action == MenuAction::ReopenTerminal {
         return match (target, facts.reopen) {
             (Target::Global, Some(false)) => ActionAvailability::Enabled,
@@ -1348,6 +1385,11 @@ impl WorkbenchClientUi {
             }
         }
         let mut title = title;
+        // The floating window's merge row names the Area it joins, and its close how much it
+        // closes.
+        let floating_rows = matches!(entry, MenuTarget::Global)
+            .then(|| self.floating_rows())
+            .flatten();
         let mut move_labels = Vec::new();
         // The Close row names the content it closes: the one a content menu opened on, else the
         // focused Panel's shown content.
@@ -1537,6 +1579,8 @@ impl WorkbenchClientUi {
                 .find(|(listed, _)| *listed == row)
                 .map(|(_, label)| label.clone()),
             MenuAction::CloseContent => close_label.clone(),
+            MenuAction::MergeFloatingArea => floating_rows.as_ref().map(|(merge, _)| merge.clone()),
+            MenuAction::CloseFloatingArea => floating_rows.as_ref().map(|(_, close)| close.clone()),
             MenuAction::ConfiguredCommand(id) => self
                 .configured_commands
                 .iter()
@@ -2701,6 +2745,39 @@ impl WorkbenchClientUi {
                 {
                     self.note_action_menu_unavailable();
                 }
+                return None;
+            }
+            // A Panel's menu floats its own Panel; the global menu the focused one.
+            MenuAction::FloatPanel => {
+                let panel = match intent.target() {
+                    Target::Pane { pane, .. } => Some(pane.pane().panel().clone()),
+                    Target::Global => self.focused_panel_id(),
+                    _ => None,
+                };
+                let Some(panel) = panel else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                self.menus.menu.take()?;
+                self.menus.end();
+                if self.area_operation(&panel, crate::workbench_state::AreaRequest::FloatPanel)
+                    != crate::client_view::ClientActionDisposition::DismissNavigator
+                {
+                    self.note_action_menu_unavailable();
+                }
+                return None;
+            }
+            MenuAction::ShrinkFloatingArea
+            | MenuAction::MergeFloatingArea
+            | MenuAction::CloseFloatingArea => {
+                let action = action.clone();
+                self.menus.menu.take()?;
+                self.menus.end();
+                let _disposition = match action {
+                    MenuAction::ShrinkFloatingArea => self.shrink_floating_area(),
+                    MenuAction::MergeFloatingArea => self.merge_floating_area(),
+                    _ => self.close_floating_area(),
+                };
                 return None;
             }
             // A content menu closes the content it opened on; the global menu the focused Panel's

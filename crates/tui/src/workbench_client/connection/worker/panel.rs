@@ -328,7 +328,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
             PanelIntent::ContentMove { .. }
             | PanelIntent::ContentClose { .. }
-            | PanelIntent::Float => self.submit_area(&operation, cutoff)?,
+            | PanelIntent::Float
+            | PanelIntent::Merge { .. } => self.submit_area(&operation, cutoff)?,
         };
         let wait = self
             .mailbox

@@ -431,6 +431,110 @@ fn a_panel_float_sends_the_corpus_relocation() {
 }
 
 #[test]
+fn a_merge_sends_the_corpus_command_into_the_first_area() {
+    let (mut baseline, _) = file_baseline();
+    let docked = baseline.terminal_contexts[0].terminal_context_id.clone();
+    let floating = context_id(9_100);
+    super::floating_areas::float_area(&mut baseline, floating.clone(), tab(30));
+    let location = crate::workbench_projection::ClientContextLocation::Workspace {
+        workspace_id: baseline.navigation.workspaces[0].workspace_id.clone(),
+        terminal_context_id: floating.clone(),
+    };
+    let state = ready_with_cache(
+        crate::workbench_projection::project_native_context_tabs(&baseline, &location).unwrap(),
+    );
+    let panel = state.focus_panel_id().unwrap().clone();
+    let operation = state
+        .plan_area(
+            WorkbenchRequestId::parse(&id(REQUEST)).unwrap(),
+            &panel,
+            &AreaRequest::MergeFloating,
+            Instant::now() + OPERATION_TOTAL,
+        )
+        .expect("the floating Area this window shows merges");
+    let mut document: Value = serde_json::from_slice(
+        &serialize_workbench_request(&WorkbenchRequest::Command(
+            operation.area_command().unwrap(),
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    rename(
+        &mut document,
+        &[
+            (state.cache().session_id().as_str().to_owned(), id(0x01)),
+            (floating.as_str().to_owned(), id(0x0c)),
+            (docked.as_str().to_owned(), id(0x04)),
+        ],
+    );
+    document["expectedRevision"] = json!("7");
+    assert_eq!(document, case("area-merge"));
+}
+
+#[test]
+fn a_content_moved_to_a_new_floating_window_shows_there_once_the_layout_holds_it() {
+    use orchbee_workbench_protocol::PanelContent;
+    let (baseline, panel) = file_baseline();
+    let mut state = ready_with_cache(project_preferred_workspace(&baseline).unwrap());
+    let operation = state
+        .plan_area(
+            WorkbenchRequestId::parse(&id(REQUEST)).unwrap(),
+            &panel,
+            &AreaRequest::MoveContent {
+                content: content(),
+                destination: ContentDestination::Float,
+            },
+            Instant::now() + OPERATION_TOTAL,
+        )
+        .expect("the file content floats");
+    // The Server takes the file out of its Panel into a new floating Area of one Tab.
+    let mut updated = baseline.clone();
+    let file = first_panel(&mut updated).contents.pop();
+    assert!(matches!(file, Some(PanelContent::File(_))));
+    let mut floated_tab = tab(20);
+    let PanelNode::Panel(floated_panel) = &mut floated_tab.root else {
+        unreachable!("the fixture Tab is one Panel")
+    };
+    floated_panel.contents = file.into_iter().collect();
+    let landing = crate::workbench_state::ContentLanding {
+        terminal_context_id: context_id(9_100),
+        tab_id: floated_tab.tab_id.clone(),
+        panel_id: floated_panel.panel_id.clone(),
+    };
+    super::floating_areas::float_area(&mut updated, context_id(9_100), floated_tab);
+    updated.revision = WorkbenchRevision::new(updated.revision.value() + 1);
+    assert!(state.begin_panel(operation.clone()));
+    let prepared = state.prepare_panel(
+        &operation,
+        PanelResult::Committed {
+            commit: Box::new(PanelCommit::Area {
+                revision: updated.revision,
+                terminal_context_id: operation.baseline().terminal_context_id().unwrap().clone(),
+                tab_id: operation.target().tab_id().clone(),
+                panel_id: panel.clone(),
+                landing: Some(landing),
+            }),
+            outcome: WorkbenchSnapshotOutcome::Available { snapshot: updated },
+        },
+    );
+    assert_eq!(
+        state.apply_prepared_panel(prepared),
+        PanelDecision::Continue
+    );
+    assert_eq!(
+        state.take_floated_area(),
+        Some(
+            crate::workbench_projection::ClientContextLocation::Workspace {
+                workspace_id: baseline.navigation.workspaces[0].workspace_id.clone(),
+                terminal_context_id: context_id(9_100),
+            }
+        ),
+        "this window shows the floating window it made"
+    );
+    assert_eq!(state.take_floated_area(), None, "and only once");
+}
+
+#[test]
 fn moves_name_the_place_in_the_same_area_and_refuse_what_does_nothing() {
     let (state, panel) = ready_with_file();
     let plan = |destination| {

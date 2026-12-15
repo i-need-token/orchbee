@@ -274,6 +274,7 @@ impl WorkbenchClientUi {
                 Some(self.activate_content_card(action, target))
             }
             SurfaceAction::HeldRestore(target) => Some(self.activate_held_restore(target)),
+            SurfaceAction::FloatingArea(control) => Some(self.activate_floating_area(control)),
             SurfaceAction::PopupClose(target) => accepted(self.activate_drawn_popup_close(target)),
         }
     }

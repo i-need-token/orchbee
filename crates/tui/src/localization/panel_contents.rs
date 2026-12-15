@@ -45,6 +45,7 @@ pub(crate) enum ContentMoveLabel<'a> {
     IntoPanel(&'a str),
     IntoTab(&'a str),
     Workspace(&'a str),
+    Float,
 }
 
 /// Why a file card's Open in Desktop button is disabled, which the card says below its buttons.
@@ -101,6 +102,8 @@ impl Locale {
             (Self::ZhCn, ContentMoveLabel::Workspace(label)) => {
                 format!("移到工作区 {}", name(label))
             }
+            (Self::EnUs, ContentMoveLabel::Float) => "Move to new floating window".to_owned(),
+            (Self::ZhCn, ContentMoveLabel::Float) => "移到新浮窗".to_owned(),
         }
     }
 
