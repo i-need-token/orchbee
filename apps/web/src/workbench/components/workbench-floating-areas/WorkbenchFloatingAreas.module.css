@@ -1,11 +1,13 @@
 /* The windows lie over the terminal area, and over the dividers of the layout around it where their
    widened targets reach into it, on either side, without taking presses where none stands. Its
    padding and gap are how far the pictures in picture keep from its edges and from each other,
-   which their layout reads; they move nothing that lies in it. */
+   which their layout reads; they move nothing that lies in it. It clips what reaches past its
+   edges, as a window's resize handles do at the terminal area's edge, and never scrolls, whatever
+   a press or the focus does there. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-dropdown);
-	overflow: hidden;
+	overflow: clip;
 	gap: var(--ob-ref-space-2);
 	padding: var(--ob-ref-space-3);
 	inset: 0;
