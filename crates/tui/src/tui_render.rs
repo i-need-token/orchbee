@@ -549,6 +549,17 @@ pub fn render_terminal_shell_with_resize<'a>(
                         theme,
                         hits,
                     );
+                    // Its corner sizes it ahead of anything the box paints there.
+                    if let Some(shown) = shown_area.clone() {
+                        let drawn = crate::tui_layout::DrawnFloatingBox::new(
+                            frame.area(),
+                            shown,
+                            areas.panel,
+                            live,
+                            false,
+                        );
+                        hits.record_floating_box_grip(drawn, crate::tui_layout::BoxGrip::Corner);
+                    }
                 }
                 render_native_workbench(
                     frame,
@@ -567,6 +578,25 @@ pub fn render_terminal_shell_with_resize<'a>(
                     &mut copy_crop,
                     live_box.is_some(),
                 );
+                // The title row's cells that hold no Tab or control move the box, and two clicks
+                // there expand it or return it to its box.
+                let title = match live_box {
+                    Some(live) => Some((live, false)),
+                    None if floats_shown && native.shows_floating_area() => {
+                        Some((areas.tabs, true))
+                    }
+                    None => None,
+                };
+                if let (Some((area, expanded)), Some(shown)) = (title, shown_area.clone()) {
+                    let drawn = crate::tui_layout::DrawnFloatingBox::new(
+                        frame.area(),
+                        shown,
+                        areas.panel,
+                        area,
+                        expanded,
+                    );
+                    hits.record_floating_box_grip(drawn, crate::tui_layout::BoxGrip::Title);
+                }
                 // What the focused Area drew stands for it once another Area takes the focus.
                 if floats_shown
                     && native.shows_one_of_areas()

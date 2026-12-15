@@ -268,6 +268,15 @@ impl WorkbenchClientUi {
                 self.start_child_drawers(start);
                 None
             }
+            SurfaceAction::Layout(LayoutAction::FloatingBox {
+                terminal_context_id,
+                frame,
+            }) => {
+                if let Some(state) = self.state.as_mut() {
+                    state.set_floating_frame(terminal_context_id, frame);
+                }
+                None
+            }
             SurfaceAction::Presentation(target) => Some(self.activate_drawn_presentation(target)),
             SurfaceAction::PanelContent(target) => Some(self.activate_drawn_content(target)),
             SurfaceAction::ContentCard(action, target) => {

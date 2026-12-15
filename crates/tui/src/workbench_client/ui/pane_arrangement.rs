@@ -25,11 +25,14 @@ impl WorkbenchClientView<'_> {
             return None;
         }
         let shown = self.state.as_ref()?.shown_box()?;
-        Some(tui_layout::floating_box(
-            areas.panel,
-            shown.frame,
-            shown.slot,
-        ))
+        // A drag that moves or sizes the box shows it where the drag has it.
+        let dragged = self
+            .resize
+            .and_then(|resize| resize.floating_box(&shown.terminal_context_id));
+        Some(
+            dragged
+                .unwrap_or_else(|| tui_layout::floating_box(areas.panel, shown.frame, shown.slot)),
+        )
     }
 
     /// How a box frames the active Tab's Panels: as the layout frames them at Full.

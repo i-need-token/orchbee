@@ -236,6 +236,11 @@ pub enum HitTarget {
     Divider(crate::tui_layout::DrawnDivider),
     /// A child terminal drawer's top edge, which a drag moves.
     ChildDrawerEdge(crate::tui_layout::DrawnDrawerEdge),
+    /// The focused floating window's title row or corner, which a drag moves or sizes.
+    FloatingBoxGrip {
+        target: crate::tui_layout::DrawnFloatingBox,
+        grip: crate::tui_layout::BoxGrip,
+    },
     SidebarResize(crate::tui_layout::DrawnSidebarWidth),
     SidebarRestoreButton,
     SidebarHideButton,
@@ -1103,6 +1108,20 @@ impl HitMapBuilder {
             .project_chrome(&chrome::Fingerprint::divider(target))
     }
 
+    /// Records the `grip` of the focused floating window's box: its corner before what the box
+    /// paints inside, its title row after the Tabs and controls on it, which keep their cells.
+    pub(crate) fn record_floating_box_grip(
+        &mut self,
+        target: crate::tui_layout::DrawnFloatingBox,
+        grip: crate::tui_layout::BoxGrip,
+    ) {
+        self.record(
+            HitLayer::Foreground,
+            target.grip(grip),
+            HitTarget::FloatingBoxGrip { target, grip },
+        );
+    }
+
     /// Records a drawer's top edge after its complete cells were painted; controls painted on it
     /// before keep their cells.
     pub(crate) fn record_child_drawer_edge(&mut self, target: crate::tui_layout::DrawnDrawerEdge) {
@@ -1455,6 +1474,11 @@ impl HitMapBuilder {
     pub fn exposes_child_drawer_edge(&self, target: &crate::tui_layout::DrawnDrawerEdge) -> bool {
         self.map.exposes_child_drawer_edge(target)
     }
+
+    /// Only a box painted where a drag moves or sizes it can keep that drag's preview.
+    pub fn exposes_floating_box(&self, target: &crate::tui_layout::DrawnFloatingBox) -> bool {
+        self.map.exposes_floating_box(target)
+    }
 }
 
 impl FrameHitMap {
@@ -1485,6 +1509,17 @@ impl FrameHitMap {
                 region.layer == HitLayer::Foreground
                     && region.rect == target.edge
                     && matches!(&region.target, HitTarget::ChildDrawerEdge(painted) if painted == target)
+            })
+    }
+
+    pub(super) fn exposes_floating_box(
+        &self,
+        target: &crate::tui_layout::DrawnFloatingBox,
+    ) -> bool {
+        !self.overlay_active
+            && self.regions.iter().any(|region| {
+                region.layer == HitLayer::Foreground
+                    && matches!(&region.target, HitTarget::FloatingBoxGrip { target: painted, .. } if painted == target)
             })
     }
 

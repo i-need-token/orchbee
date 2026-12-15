@@ -298,4 +298,9 @@ pub enum LayoutAction<'a> {
     ChildDrawer {
         start: crate::child_drawer::DrawerStart,
     },
+    /// Puts the box of the floating window `terminal_context_id` where a released drag left it.
+    FloatingBox {
+        terminal_context_id: &'a orchbee_workbench_protocol::WorkbenchTerminalContextId,
+        frame: crate::workbench_state::FloatingFrame,
+    },
 }
