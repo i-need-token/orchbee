@@ -10,7 +10,10 @@ pub(crate) use unix::{
     ProcessSnapshot, current_identity, identity, observe, presence, role_absent,
 };
 #[cfg(unix)]
-pub use unix::{open_files_in, process_ended, program_file, running_children, running_program};
+pub use unix::{
+    open_files_beneath, open_files_in, process_ended, program_file, running_children,
+    running_program,
+};
 #[cfg(windows)]
 pub use windows::running_program;
 #[cfg(windows)]

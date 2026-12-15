@@ -424,9 +424,10 @@ On Linux the safe `src/process_identity_proc.rs` reads the same facts from `/pro
   closed while the list is read is left out.
 
 `open_files_in` names the files that a process a Terminal Host sampled holds open in one
-directory, for a caller that knows the process only by the ID and creation time the sample gives,
-in 100 ns units since 1601. On macOS the Host derives that time from the same start in
-microseconds, so the two compare exactly. On Linux it adds the start in clock ticks to its own
+directory, and `open_files_beneath` the paths, relative to a directory, of those it holds open
+anywhere beneath it, for a caller that knows the process only by the ID and creation time the
+sample gives, in 100 ns units since 1601. On macOS the Host derives that time from the same start
+in microseconds, so the two compare exactly. On Linux it adds the start in clock ticks to its own
 reading of the boot time on the wall clock, so the start read here, the boot clock subtracted from
 the real-time clock as the Host does, must agree within 5 ms, less than a clock tick. The process is
 compared with the sample before and after its files are read, so they are that process's, and the
