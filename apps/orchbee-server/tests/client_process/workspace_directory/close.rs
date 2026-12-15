@@ -657,12 +657,9 @@ fn real_workspace_panel_move_relocates_a_leaf_without_touching_either_terminal()
     let before_bindings: Vec<PresentationBinding> = before_children
         .iter()
         .map(|slot| match &slot.node {
-            PanelNode::Panel {
-                primary_presentation,
-                ..
-            } => primary_presentation
-                .binding
-                .clone()
+            PanelNode::Panel(panel) => panel
+                .sole_terminal()
+                .and_then(|terminal| terminal.primary_presentation.binding.clone())
                 .ok_or_else(|| io::Error::other("Workspace move leaf is not bound")),
             _ => unreachable!(),
         })
@@ -770,12 +767,9 @@ fn real_workspace_panel_move_relocates_a_leaf_without_touching_either_terminal()
     let after_bindings: Vec<PresentationBinding> = after_children
         .iter()
         .map(|slot| match &slot.node {
-            PanelNode::Panel {
-                primary_presentation,
-                ..
-            } => primary_presentation
-                .binding
-                .clone()
+            PanelNode::Panel(panel) => panel
+                .sole_terminal()
+                .and_then(|terminal| terminal.primary_presentation.binding.clone())
                 .ok_or_else(|| io::Error::other("moved Workspace leaf is not bound")),
             _ => unreachable!(),
         })
@@ -1358,12 +1352,9 @@ fn real_workspace_aggregate_close_fences_same_tab_split_and_move() -> TestResult
     let source_bindings = children
         .iter()
         .map(|slot| match &slot.node {
-            PanelNode::Panel {
-                primary_presentation,
-                ..
-            } => primary_presentation
-                .binding
-                .as_ref()
+            PanelNode::Panel(panel) => panel
+                .sole_terminal()
+                .and_then(|terminal| terminal.primary_presentation.binding.as_ref())
                 .ok_or_else(|| io::Error::other("Workspace fenced source leaf is not bound")),
             PanelNode::Split { .. } => Err(io::Error::other(
                 "Workspace fenced PanelSplit produced an unexpected nested split",

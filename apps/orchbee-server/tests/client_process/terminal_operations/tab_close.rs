@@ -1139,13 +1139,10 @@ fn leaf_bindings(tab: &Tab) -> TestResult<Vec<PresentationBinding>> {
     let mut stack = vec![&tab.root];
     while let Some(node) = stack.pop() {
         match node {
-            PanelNode::Panel {
-                primary_presentation,
-                ..
-            } => found.push(
-                primary_presentation
-                    .binding
-                    .clone()
+            PanelNode::Panel(panel) => found.push(
+                panel
+                    .sole_terminal()
+                    .and_then(|terminal| terminal.primary_presentation.binding.clone())
                     .ok_or("leaf Presentation is unbound")?,
             ),
             PanelNode::Split { children, .. } => {
