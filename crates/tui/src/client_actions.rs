@@ -247,6 +247,9 @@ pub enum MenuAction {
     ContentMoves,
     /// One place of Move to…, for the content its list opened on.
     MoveContent(ContentMove),
+    /// Closes one content of a Panel holding several: the content its menu opened on, or from the
+    /// global menu the focused Panel's shown content; a terminal with its child terminals.
+    CloseContent,
     TabCreation,
     NewTabToRight,
     NewTabInGroup,
@@ -619,9 +622,10 @@ impl MenuAction {
             | Self::PanelTerminals
             | Self::ShowPanelTerminal { .. }
             | Self::CloseChildTerminal
-            // The menu's owner sends the move for the content its list opened on.
+            // The menu's owner sends the move or close for the content its list opened on.
             | Self::ContentMoves
             | Self::MoveContent(_)
+            | Self::CloseContent
             // The menu's owner restores the held terminal through its placeholder's owner.
             | Self::ReopenTerminal
             // The menu's owner sends these for the Agent its entry names.

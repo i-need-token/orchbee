@@ -54,8 +54,7 @@ fn ready_with_file() -> (WorkbenchClientState, WorkbenchPanelId) {
     )
 }
 
-/// What `request` of the fixture's first Panel sends, in the corpus's identities: the fixture's
-/// Session, Area of Tabs, Tab and Panel become the corpus's, and so does its revision.
+/// What `request` of the fixture's first Panel sends, in the corpus's identities.
 fn sent(request: &AreaRequest) -> Value {
     let (state, panel) = ready_with_file();
     let operation = state
@@ -66,6 +65,18 @@ fn sent(request: &AreaRequest) -> Value {
             Instant::now() + OPERATION_TOTAL,
         )
         .expect("the ready fixture admits the request");
+    in_corpus_identities(&state, &panel, &operation, None)
+}
+
+/// The command `operation` of the fixture's Panel `panel` sends, in the corpus's identities: the
+/// fixture's Session, Area of Tabs, Tab and Panel become the corpus's, and so do its revision and
+/// the identity of the terminal content `content` names.
+fn in_corpus_identities(
+    state: &WorkbenchClientState,
+    panel: &WorkbenchPanelId,
+    operation: &crate::workbench_state::PanelOperation,
+    content: Option<&str>,
+) -> Value {
     let command = operation
         .area_command()
         .expect("an Area request sends a command");
@@ -86,6 +97,7 @@ fn sent(request: &AreaRequest) -> Value {
         ),
         (state.tab(0).unwrap().tab_id().as_str().to_owned(), id(0x05)),
         (panel.as_str().to_owned(), id(0x06)),
+        (content.unwrap_or_default().to_owned(), id(CONTENT)),
     ];
     rename(&mut document, &renamed);
     document["expectedRevision"] = json!("7");
@@ -151,6 +163,41 @@ fn content_closes_send_the_corpus_commands() {
             confirmed: true,
         }),
         case("content-close"),
+    );
+}
+
+#[test]
+fn a_terminal_content_close_asks_first_and_then_closes_the_content_confirmed() {
+    let (mut state, panel) = ready_with_file();
+    let terminal = state
+        .tab(0)
+        .unwrap()
+        .panel(0)
+        .unwrap()
+        .primary()
+        .presentation_id()
+        .clone();
+    state
+        .open_content_close(terminal.as_str())
+        .expect("the focused Panel holds the terminal beside a file");
+    let token = state.view().panel_close_confirmation().unwrap().token();
+    let request = || WorkbenchRequestId::parse(&id(REQUEST)).unwrap();
+    let deadline = Instant::now() + OPERATION_TOTAL;
+    let asked = state
+        .plan_panel_close_if_idle(token, request(), deadline)
+        .expect("the armed question asks the Server first");
+    assert_eq!(
+        in_corpus_identities(&state, &panel, &asked, Some(terminal.as_str())),
+        case("content-close-if-idle"),
+    );
+    state.acknowledge_panel_close_draw(Some(token));
+    let confirmed = state
+        .plan_panel_close_confirmation(request(), deadline)
+        .expect("the drawn question closes what it names");
+    assert_eq!(
+        in_corpus_identities(&state, &panel, &confirmed, Some(terminal.as_str())),
+        case("content-close"),
+        "the content alone closes, not its Panel"
     );
 }
 

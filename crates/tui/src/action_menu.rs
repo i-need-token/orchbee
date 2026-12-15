@@ -34,9 +34,12 @@ pub enum MenuTarget {
     TabProfiles(DrawnTabCreate),
     ChildProfiles(crate::workbench_state::DrawnPresentationTarget),
     PanelTerminals(crate::workbench_state::DrawnPresentationTarget),
-    /// Move to… for one content of a Panel of the selected Tab: its key and the global menu open
-    /// it on the focused Panel's shown content, a content tab's secondary button on that content.
+    /// Move to… for one content of a Panel of the selected Tab, which its key and the global menu
+    /// open on the focused Panel's shown content.
     ContentMoves(crate::workbench_state::DrawnContentTarget),
+    /// The menu a content tab's secondary button opens on its content: the places Move to… lists,
+    /// then the content's close.
+    Content(crate::workbench_state::DrawnContentTarget),
     Pane(crate::workbench_state::PaneRef),
     Tab(orchbee_workbench_protocol::WorkbenchTabId),
     /// Organization actions address the Project directly; terminal actions require a member.
@@ -267,6 +270,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::NextContent,
     MenuAction::PreviousContent,
     MenuAction::ContentMoves,
+    MenuAction::CloseContent,
     MenuAction::ClosePane,
     MenuAction::Zoom,
     MenuAction::MovePanel(PanelDirection::Up),
@@ -698,7 +702,8 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::NextContent
         | MenuAction::PreviousContent
         | MenuAction::ContentMoves
-        | MenuAction::MoveContent(_) => GlobalMenuGroup::Panel,
+        | MenuAction::MoveContent(_)
+        | MenuAction::CloseContent => GlobalMenuGroup::Panel,
         MenuAction::FindInTerminal
         | MenuAction::ClearTerminal
         | MenuAction::ReopenTerminal
@@ -815,7 +820,8 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
         | MenuAction::Ungroup
         | MenuAction::ManageMachines
         | MenuAction::ClosePane
-        | MenuAction::CloseChildTerminal => true,
+        | MenuAction::CloseChildTerminal
+        | MenuAction::CloseContent => true,
         _ => false,
     }
 }

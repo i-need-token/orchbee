@@ -1912,6 +1912,7 @@ mod child_drawer;
 mod client_presentation;
 mod client_viewport;
 mod completion_reminders;
+mod content_close;
 mod content_moves;
 pub mod control_steps;
 mod desktop_show;

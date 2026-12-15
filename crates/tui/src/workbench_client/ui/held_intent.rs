@@ -106,6 +106,8 @@ pub(super) enum CloseRequestIntent {
     CloseSelectedTab,
     CloseFocusedPanel,
     CloseFocusedChild(orchbee_workbench_protocol::TerminalPresentationId),
+    /// One terminal content of the focused Panel, which holds several, by its identity.
+    CloseFocusedContent(String),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

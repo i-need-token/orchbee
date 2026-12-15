@@ -2044,7 +2044,7 @@ impl PointerState {
                 HitResolution::Region(HitTarget::PanelContent(target))
                     if event.button == MouseButton::Right =>
                 {
-                    Some(crate::action_menu::MenuTarget::ContentMoves(target.clone()))
+                    Some(crate::action_menu::MenuTarget::Content(target.clone()))
                 }
                 HitResolution::Region(HitTarget::PanelMenu(target))
                     if matches!(event.button, MouseButton::Left | MouseButton::Right) =>

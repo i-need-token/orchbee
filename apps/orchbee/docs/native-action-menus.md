@@ -63,11 +63,19 @@ shown content can go, under that content's name: **Move to new Tab**, **Split ri
 down** beside its own Panel, **Move into panel** each other Panel of its Tab, **Move into Tab** each
 other Tab, at its right end, and **Move to Workspace** each other Workspace, as a new Tab there. The
 two splits stay grey while the Panel holds nothing else. The secondary button on a content tab opens
-the same list for that content. A row sends `content.move` as the
-[Area commands](../../../schemas/workbench/README.md#area-commands) define it; a move within its Tab
-takes the focus with the content, and a move to another Tab or Workspace leaves this window where
-it is. The row and the list exist only for a Session that serves the Area commands; the key says
-the action is unavailable otherwise.
+that content's menu: the same list for that content, then **Close {name}…**. A row sends
+`content.move` as the [Area commands](../../../schemas/workbench/README.md#area-commands) define it;
+a move within its Tab takes the focus with the content, and a move to another Tab or Workspace leaves
+this window where it is. The row and the list exist only for a Session that serves the Area
+commands; the key says the action is unavailable otherwise.
+
+**Close {name}…** (`workbench.panel.content.target.close`, the GUI's close of one content) closes
+one content of a Panel that holds several; the global menu offers it, after Move to…, for the
+focused Panel's shown content. A file runs nothing and closes at once. A terminal closes with its
+child terminals: its Panel takes the focus, and the content's question, `Close {name}?`, asks only
+when the Server finds something running, as the
+[Panel close confirmation](native-panel-close-confirmation.md) sets out. A Panel's only content
+closes with the Panel's own Close, and **Close panel…** closes every content its Panel holds.
 
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row

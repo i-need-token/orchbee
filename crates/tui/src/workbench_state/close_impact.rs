@@ -121,6 +121,32 @@ impl WorkbenchClientState {
         }
         impact
     }
+
+    /// Counts the terminals of the one terminal content of a Panel that a content close ends, its
+    /// main terminal with its children, or one running terminal when it is no longer projected.
+    pub(super) fn content_close_impact(
+        &self,
+        tab: &WorkbenchTabId,
+        panel: &WorkbenchPanelId,
+        content: &str,
+        ends: ObservedEnds<'_>,
+    ) -> CloseImpact {
+        let mut impact = CloseImpact::default();
+        match self.projected_panel(tab, panel).and_then(|panel| {
+            let terminal = panel
+                .terminals()
+                .find(|terminal| terminal.presentation_id().as_str() == content)?;
+            Some((terminal, self.settled_binding(panel, ends.settled)))
+        }) {
+            Some((terminal, settled)) => {
+                for member in terminal.presentations() {
+                    count_member(&mut impact, member, settled, ends.stopped);
+                }
+            }
+            None => impact.running += 1,
+        }
+        impact
+    }
 }
 
 /// Counts `member` as ended once its launch failed, its own attachment, bound to `settled`,

@@ -599,6 +599,7 @@ impl WorkbenchClientUi {
         &mut self,
         panel: bool,
         child: Option<&orchbee_workbench_protocol::TerminalPresentationId>,
+        content: Option<&str>,
     ) -> bool {
         let (Some(mailbox), Some(state)) = (self.mailbox.as_ref(), self.state.as_mut()) else {
             return false;
@@ -606,12 +607,10 @@ impl WorkbenchClientUi {
         let target =
             if panel {
                 mailbox
-                    .apply_local_for(state, |state| {
-                        if child.is_some() {
-                            state.open_panel_close_for(child)
-                        } else {
-                            state.open_panel_close_confirmation()
-                        }
+                    .apply_local_for(state, |state| match (child, content) {
+                        (_, Some(content)) => state.open_content_close(content),
+                        (Some(_), None) => state.open_panel_close_for(child),
+                        (None, None) => state.open_panel_close_confirmation(),
                     })
                     .ok()
                     .map(|()| {
@@ -650,6 +649,7 @@ impl WorkbenchClientUi {
                 CloseRequestIntent::CloseSelectedTab
                     | CloseRequestIntent::CloseFocusedPanel
                     | CloseRequestIntent::CloseFocusedChild(_)
+                    | CloseRequestIntent::CloseFocusedContent(_)
             )
             && self.take_destination_uncertainty();
         if self.state.is_none() {
@@ -714,6 +714,21 @@ impl WorkbenchClientUi {
                 }
                 (state.can_hold_panel_close_confirmation(), None)
             }
+            CloseRequestIntent::CloseFocusedContent(content) => {
+                let held = state.active().and_then(|active| {
+                    state
+                        .cache()
+                        .tabs()
+                        .get(active.index())?
+                        .panel(active.panel_index())
+                });
+                if !self.serves_area_commands()
+                    || held.is_none_or(|panel| panel.content_position(content).is_none())
+                {
+                    return CloseRequestOutcome::NotApplicable;
+                }
+                (state.can_hold_panel_close_confirmation(), None)
+            }
         };
         if !from_hold && holdable && self.close_initiation_settling() {
             if self.hold_close_request(request) {
@@ -730,13 +745,16 @@ impl WorkbenchClientUi {
                 .as_deref()
                 .is_some_and(|ids| self.request_close_set(ids).is_some()),
             CloseRequestIntent::CloseSelectedTab => {
-                self.open_current_close_confirmation(false, None)
+                self.open_current_close_confirmation(false, None, None)
             }
             CloseRequestIntent::CloseFocusedPanel => {
-                self.open_current_close_confirmation(true, None)
+                self.open_current_close_confirmation(true, None, None)
             }
             CloseRequestIntent::CloseFocusedChild(child) => {
-                self.open_current_close_confirmation(true, Some(child))
+                self.open_current_close_confirmation(true, Some(child), None)
+            }
+            CloseRequestIntent::CloseFocusedContent(content) => {
+                self.open_current_close_confirmation(true, None, Some(content))
             }
         };
         if opened {

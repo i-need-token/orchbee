@@ -415,7 +415,7 @@ tabs, and `Ctrl+b t` / `Ctrl+b T` still switch. The shown content's tab rests on
 bold, in the focus accent while its Panel is focused, and the others read `text-secondary`. Tabs
 past the line's end give way to an ellipsis after the last that fits, and the shown tab always
 stays. A press on another tab shows that content in this window only, and its secondary button opens
-[Move to…](native-action-menus.md) for that content. A Panel that shows a file
+that content's menu, [Move to… and its close](native-action-menus.md). A Panel that shows a file
 attaches no terminal: its card names the file's path, or its title where it names no single file,
 and the file's machine mark where it differs from its Tab's. One blank row below, its buttons follow
 in a line, each dropped once the line has no room: Open in Desktop, and Copy path while the file

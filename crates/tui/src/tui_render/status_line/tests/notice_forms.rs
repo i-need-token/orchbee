@@ -38,6 +38,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::DuplicateOutcomeUnknown,
         N::ChangeOutcomeUnknown,
         N::PanelNotApplied,
+        N::ContentNotClosed,
         N::RenameNotRenamed,
         N::TerminalClearUnconfirmed,
         N::TerminalClearRefused,
@@ -230,6 +231,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::DuplicateOutcomeUnknown
             | N::ChangeOutcomeUnknown
             | N::PanelNotApplied
+            | N::ContentNotClosed
             | N::RenameNotRenamed
             | N::TerminalClearUnconfirmed
             | N::TerminalClearRefused

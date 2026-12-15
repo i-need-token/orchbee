@@ -39,6 +39,9 @@ pub(crate) struct PanelCloseTarget {
     tab_id: WorkbenchTabId,
     panel_id: WorkbenchPanelId,
     child: Option<TerminalPresentationId>,
+    /// The one terminal content the close ends, by its main terminal's identity, with its child
+    /// terminals; `None` while it closes the Panel or one child terminal.
+    content: Option<String>,
 }
 
 impl PanelCloseTarget {
@@ -55,6 +58,7 @@ impl PanelCloseTarget {
             tab_id,
             panel_id,
             child,
+            content: None,
         }
     }
 }
@@ -92,6 +96,11 @@ impl<'a> PanelCloseConfirmationView<'a> {
     }
     pub(crate) fn child(&self) -> Option<&'a TerminalPresentationId> {
         self.confirmation.selection.target.child.as_ref()
+    }
+    /// The terminal content the close ends alone, by its identity; `None` while it closes the
+    /// Panel or a child terminal.
+    pub(crate) fn content(&self) -> Option<&'a str> {
+        self.confirmation.selection.target.content.as_deref()
     }
 
     pub(crate) fn panel_label(&self) -> &'a str {
@@ -211,6 +220,20 @@ impl WorkbenchClientState {
         &mut self,
         child: Option<&TerminalPresentationId>,
     ) -> Result<(), PanelCloseStateError> {
+        self.open_panel_close_scope(child, None)
+    }
+
+    /// Arms the close of one terminal content of the focused Panel, which holds several, by its
+    /// identity: its main terminal with its child terminals.
+    pub(crate) fn open_content_close(&mut self, content: &str) -> Result<(), PanelCloseStateError> {
+        self.open_panel_close_scope(None, Some(content))
+    }
+
+    fn open_panel_close_scope(
+        &mut self,
+        child: Option<&TerminalPresentationId>,
+        content: Option<&str>,
+    ) -> Result<(), PanelCloseStateError> {
         if self.close.confirmation().is_some()
             || self.close_status_only()
             || self.pending_refresh.is_some()
@@ -241,27 +264,43 @@ impl WorkbenchClientState {
         }) {
             return Err(PanelCloseStateError::StaleConfirmation);
         }
-        let selection = PanelCloseSelection {
-            target: PanelCloseTarget::new(
-                self.cache.session_id().clone(),
-                self.cache
-                    .terminal_context_id()
-                    .ok_or(PanelCloseStateError::Busy)?
-                    .clone(),
-                tab.tab_id().clone(),
-                panel.panel_id().clone(),
-                child.cloned(),
+        // A content closes alone only beside another, as its own terminal.
+        let closed_content = match content {
+            Some(identity) => Some(
+                panel
+                    .terminals()
+                    .find(|terminal| terminal.presentation_id().as_str() == identity)
+                    .filter(|_| panel.contents().len() > 1)
+                    .ok_or(PanelCloseStateError::StaleConfirmation)?,
             ),
+            None => None,
+        };
+        let mut target = PanelCloseTarget::new(
+            self.cache.session_id().clone(),
+            self.cache
+                .terminal_context_id()
+                .ok_or(PanelCloseStateError::Busy)?
+                .clone(),
+            tab.tab_id().clone(),
+            panel.panel_id().clone(),
+            child.cloned(),
+        );
+        target.content = content.map(str::to_owned);
+        let selection = PanelCloseSelection {
+            target,
             desired: self
                 .desired
                 .as_ref()
                 .map(|key| key.anchor().clone())
                 .ok_or(PanelCloseStateError::Busy)?,
-            panel_label: self
-                .shown_content(panel)
-                .ok_or(PanelCloseStateError::Busy)?
-                .label()
-                .to_owned(),
+            panel_label: match closed_content {
+                Some(terminal) => terminal.primary().display_label().to_owned(),
+                None => self
+                    .shown_content(panel)
+                    .ok_or(PanelCloseStateError::Busy)?
+                    .label()
+                    .to_owned(),
+            },
             tab_label: WorkbenchLabel::parse(&tab.display_label(selected.index()))
                 .map_err(|_| PanelCloseStateError::Busy)?,
             panel_position: selected.panel_index() + 1,
@@ -270,7 +309,7 @@ impl WorkbenchClientState {
             binding: shown
                 .and_then(crate::workbench_projection::ClientPresentation::binding)
                 .cloned(),
-            dissolves_tab: child.is_none() && tab.panel_count() == 1,
+            dissolves_tab: child.is_none() && content.is_none() && tab.panel_count() == 1,
             base_revision: self.cache.revision(),
         };
         self.panel_close.open_confirmation(selection)
@@ -304,9 +343,12 @@ impl WorkbenchClientState {
         let Some(panel) = tab.panel(selected.panel_index()) else {
             return false;
         };
+        // A child terminal or a content is named exactly, so another change leaves its close as it
+        // was asked.
         self.cache.session_id() == &selection.target.session_id
             && self.cache.terminal_context_id() == Some(&selection.target.terminal_context_id)
             && (selection.target.child.is_some()
+                || selection.target.content.is_some()
                 || self.cache.revision() == selection.base_revision)
             && self.desired.as_ref().map(PaneKey::anchor) == Some(&selection.desired)
             && tab.tab_id() == &selection.target.tab_id
@@ -315,14 +357,20 @@ impl WorkbenchClientState {
                 .selected_presentation(panel)
                 .and_then(crate::workbench_projection::ClientPresentation::binding)
                 == selection.binding.as_ref()
-            && selection.target.child.as_ref().map_or_else(
-                || (tab.panel_count() == 1) == selection.dissolves_tab,
-                |child| {
+            && match (&selection.target.child, &selection.target.content) {
+                (Some(child), _) => {
                     self.selected_presentation(panel)
                         .is_some_and(|member| member.presentation_id() == child)
                         && !panel.is_main(child)
-                },
-            )
+                }
+                (None, Some(content)) => {
+                    panel.contents().len() > 1
+                        && panel
+                            .terminals()
+                            .any(|terminal| terminal.presentation_id().as_str() == content)
+                }
+                (None, None) => (tab.panel_count() == 1) == selection.dissolves_tab,
+            }
     }
 
     /// Whether the armed confirmation's frozen leaf no longer matches live
@@ -375,6 +423,11 @@ impl WorkbenchClientState {
             return Err(PanelCloseStateError::Busy);
         }
         let selection = self.validated_panel_close_selection()?;
+        if let Some(content) = &selection.target.content {
+            return self
+                .plan_content_close(request_id, selection, content, true, deadline)
+                .ok_or(PanelCloseStateError::Busy);
+        }
         let kind = if selection.target.child.is_some() {
             PanelRequestKind::CloseChild
         } else {
@@ -382,6 +435,52 @@ impl WorkbenchClientState {
         };
         self.plan_panel(request_id, kind, deadline)
             .ok_or(PanelCloseStateError::Busy)
+    }
+
+    /// The close of the content `selection` names: `content.close` once `confirmed`, else
+    /// `content.close-if-idle`.
+    fn plan_content_close(
+        &self,
+        request_id: WorkbenchRequestId,
+        selection: &PanelCloseSelection,
+        content: &str,
+        confirmed: bool,
+        deadline: Instant,
+    ) -> Option<PanelOperation> {
+        self.plan_area(
+            request_id,
+            &selection.target.panel_id,
+            &super::AreaRequest::CloseContent {
+                content: content.to_owned(),
+                confirmed,
+            },
+            deadline,
+        )
+    }
+
+    /// Whether `operation` is the close the armed `selection` asks for, conditional while
+    /// `if_idle`.
+    fn plans_selected_close(
+        selection: &PanelCloseSelection,
+        operation: &PanelOperation,
+        if_idle: bool,
+    ) -> bool {
+        match &selection.target.content {
+            Some(content) => matches!(
+                operation.intent(),
+                PanelIntent::ContentClose { content_id, if_idle: conditional }
+                    if content_id.as_str() == content && *conditional == if_idle
+            ),
+            None => {
+                operation.child_close() == selection.target.child.as_ref()
+                    && operation.intent()
+                        == &if if_idle {
+                            PanelIntent::CloseIfIdle
+                        } else {
+                            PanelIntent::Close
+                        }
+            }
+        }
     }
 
     /// Plans the conditional close of the armed confirmation `token`, which stays hidden while the
@@ -405,6 +504,11 @@ impl WorkbenchClientState {
         if !self.panel_close_selection_matches(selection) {
             return Err(PanelCloseStateError::StaleConfirmation);
         }
+        if let Some(content) = &selection.target.content {
+            return self
+                .plan_content_close(request_id, selection, content, false, deadline)
+                .ok_or(PanelCloseStateError::Busy);
+        }
         let kind = if selection.target.child.is_some() {
             PanelRequestKind::CloseChildIfIdle
         } else {
@@ -427,8 +531,7 @@ impl WorkbenchClientState {
             .map(|prompt| &prompt.selection)
             .ok_or(PanelCloseStateError::StaleConfirmation)?;
         if !self.panel_close_selection_matches(selection)
-            || operation.child_close() != selection.target.child.as_ref()
-            || !matches!(operation.intent(), PanelIntent::CloseIfIdle)
+            || !Self::plans_selected_close(selection, operation, true)
             || !self.begin_panel(operation.clone())
         {
             return Err(PanelCloseStateError::StaleConfirmation);
@@ -443,8 +546,7 @@ impl WorkbenchClientState {
         operation: &PanelOperation,
     ) -> Result<(), PanelCloseStateError> {
         let selection = self.validated_panel_close_selection()?;
-        if operation.child_close() != selection.target.child.as_ref()
-            || !matches!(operation.intent(), PanelIntent::Close)
+        if !Self::plans_selected_close(selection, operation, false)
             || !self.begin_panel(operation.clone())
         {
             return Err(PanelCloseStateError::StaleConfirmation);
@@ -461,9 +563,7 @@ impl<'a> super::WorkbenchClientView<'a> {
     /// Whether the Server is deciding if the armed Panel close needs asking; its confirmation
     /// stays hidden until the answer.
     pub(crate) fn panel_close_deciding(&self) -> bool {
-        self.state
-            .pending_panel()
-            .is_some_and(|operation| matches!(operation.intent(), PanelIntent::CloseIfIdle))
+        self.state.panel_close_confirmation_deciding()
     }
     /// What the armed Panel close ends, from the ends this Client observed.
     pub(crate) fn panel_close_impact(
@@ -477,13 +577,17 @@ impl<'a> super::WorkbenchClientView<'a> {
             .as_ref()?
             .selection
             .target;
-        Some(match &target.child {
+        Some(match (&target.child, &target.content) {
             // A child close ends this one member alone.
-            Some(child) => {
+            (Some(child), _) => {
                 self.state
                     .child_close_impact(&target.tab_id, &target.panel_id, child, ends)
             }
-            None => self
+            (None, Some(content)) => {
+                self.state
+                    .content_close_impact(&target.tab_id, &target.panel_id, content, ends)
+            }
+            (None, None) => self
                 .state
                 .panel_close_impact(&target.tab_id, &target.panel_id, ends),
         })

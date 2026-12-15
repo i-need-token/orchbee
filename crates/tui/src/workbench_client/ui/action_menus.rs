@@ -168,7 +168,7 @@ struct RowFacts {
     /// in flight.
     reopen: Option<bool>,
     /// The Session serves the Area commands and the focused Panel shows a content, so the global
-    /// menu offers Move to….
+    /// menu offers Move to… and, beside another content, that content's close.
     content_moves: bool,
 }
 
@@ -226,7 +226,7 @@ fn action_availability(
                 .then_some(MenuUnavailable::TerminalDisconnected),
         );
     }
-    if action == MenuAction::ContentMoves
+    if matches!(action, MenuAction::ContentMoves | MenuAction::CloseContent)
         && !(matches!(target, Target::Global) && facts.content_moves)
     {
         return ActionAvailability::Hidden;
@@ -888,7 +888,7 @@ impl WorkbenchClientUi {
         // Move to… opens only on a content still where its list names it, for a Session that
         // serves the Area commands.
         let content_moves = match &target {
-            MenuTarget::ContentMoves(drawn) => {
+            MenuTarget::ContentMoves(drawn) | MenuTarget::Content(drawn) => {
                 if !self.menu_carrier_live() || !self.serves_area_commands() {
                     return false;
                 }
@@ -914,7 +914,8 @@ impl WorkbenchClientUi {
             | MenuTarget::TabProfiles(_)
             | MenuTarget::ChildProfiles(_)
             | MenuTarget::PanelTerminals(_)
-            | MenuTarget::ContentMoves(_) => MenuTarget::Global,
+            | MenuTarget::ContentMoves(_)
+            | MenuTarget::Content(_) => MenuTarget::Global,
             // A Change machine list acts on its level, which it resolves as that level's own menu.
             MenuTarget::Machines(level) => *level,
             target => target,
@@ -1147,6 +1148,7 @@ impl WorkbenchClientUi {
             | MenuTarget::ChildProfiles(_)
             | MenuTarget::PanelTerminals(_)
             | MenuTarget::ContentMoves(_)
+            | MenuTarget::Content(_)
             | MenuTarget::WorkspaceCreation(_)
             | MenuTarget::CreationWorktrees(_)
             | MenuTarget::Machines(_) => {
@@ -1319,14 +1321,30 @@ impl WorkbenchClientUi {
         }
         let mut title = title;
         let mut move_labels = Vec::new();
+        // The Close row names the content it closes: the one a content menu opened on, else the
+        // focused Panel's shown content.
+        let mut close_label = None;
         if let Some(moves) = content_moves {
-            title = moves.title;
             actions = moves
                 .rows
                 .iter()
                 .map(|(row, _)| MenuAction::MoveContent(row.clone()))
                 .collect();
+            if matches!(entry, MenuTarget::Content(_)) {
+                actions.push(MenuAction::CloseContent);
+                close_label = Some(self.authored_locale().content_close_row(&moves.title));
+            }
+            title = moves.title;
             move_labels = moves.rows;
+        } else if matches!(entry, MenuTarget::Global) {
+            if self.focused_content_closes_alone() {
+                close_label = self
+                    .focused_content()
+                    .and_then(|drawn| self.content_moves(&drawn))
+                    .map(|moves| self.authored_locale().content_close_row(&moves.title));
+            } else {
+                actions.retain(|action| *action != MenuAction::CloseContent);
+            }
         }
         let facts = self.row_facts(&target);
         // A list opened from a mark, as one from its level's menu, needs that menu's Change machine.
@@ -1490,6 +1508,7 @@ impl WorkbenchClientUi {
                 .iter()
                 .find(|(listed, _)| *listed == row)
                 .map(|(_, label)| label.clone()),
+            MenuAction::CloseContent => close_label.clone(),
             MenuAction::ConfiguredCommand(id) => self
                 .configured_commands
                 .iter()
@@ -2624,7 +2643,8 @@ impl WorkbenchClientUi {
                 return None;
             }
             MenuAction::MoveContent(row) => {
-                let MenuTarget::ContentMoves(drawn) = intent.entry() else {
+                let (MenuTarget::ContentMoves(drawn) | MenuTarget::Content(drawn)) = intent.entry()
+                else {
                     self.fail_action_menu();
                     return None;
                 };
@@ -2632,6 +2652,23 @@ impl WorkbenchClientUi {
                 self.menus.menu.take()?;
                 self.menus.end();
                 let _disposition = self.move_content(&drawn, &row);
+                return None;
+            }
+            // A content menu closes the content it opened on; the global menu the focused Panel's
+            // shown content.
+            MenuAction::CloseContent => {
+                let drawn = match intent.entry() {
+                    MenuTarget::Content(drawn) => Some(drawn.clone()),
+                    MenuTarget::Global => self.focused_content(),
+                    _ => None,
+                };
+                let Some(drawn) = drawn else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                self.menus.menu.take()?;
+                self.menus.end();
+                let _disposition = self.close_content(&drawn);
                 return None;
             }
             MenuAction::CloseChildTerminal => {

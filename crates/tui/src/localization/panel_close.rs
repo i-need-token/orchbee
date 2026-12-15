@@ -39,6 +39,25 @@ impl Locale {
         }
     }
 
+    /// The question that closes one content of a Panel, which it names as its tab does: a
+    /// terminal with its child terminals.
+    pub(crate) fn content_close_title(self, name: &str) -> String {
+        let name = crate::terminal_text::sanitize_terminal_text(name);
+        match self {
+            Self::EnUs => format!("Close {name}?"),
+            Self::ZhCn => format!("关闭 {name}？"),
+        }
+    }
+
+    /// The contents of a closed Panel its question does not name one by one.
+    pub(crate) fn panel_close_more_contents(self, count: usize) -> String {
+        match (self, count) {
+            (Self::EnUs, 1) => "1 more content".to_owned(),
+            (Self::EnUs, _) => format!("{count} more contents"),
+            (Self::ZhCn, _) => format!("还有 {count} 个内容"),
+        }
+    }
+
     pub(crate) const fn panel_close_title(self) -> &'static str {
         match self {
             Self::EnUs => "Close Panel?",
