@@ -153,6 +153,11 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly closeContent: WorkbenchAuthority['close'];
 	/** Changes a file content to show the file its tab moved to, where the authority serves Areas. */
 	readonly updateFileContent: WorkbenchAuthority['updateFileContent'];
+	/**
+	 * Moves a Workspace's tabs to the files another Client moved their contents to, each with its
+	 * unsaved text, as a move from within Orchbee moves them.
+	 */
+	readonly retargetTabs: Parameters<typeof useWorkbenchFileContents>[0]['retargetTabs'];
 	/** This computer's file manager, which shows a tab's file; null where the files are not on it. */
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Whether a tab shows the files of a terminal that runs on another computer than this one. */
@@ -409,6 +414,7 @@ export function useWorkbenchFileOverlay({
 	openFileContent,
 	closeContent,
 	updateFileContent,
+	retargetTabs,
 	notifications,
 	quickInputSessions,
 	recordStorage,
@@ -446,6 +452,7 @@ export function useWorkbenchFileOverlay({
 		notifications,
 		openFileContent,
 		registry,
+		retargetTabs,
 		runtime,
 		showFloatingArea,
 		updateFileContent,

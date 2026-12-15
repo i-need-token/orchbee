@@ -29,6 +29,7 @@ import { useWorkbenchCommitMessages } from './useWorkbenchCommitMessages';
 import { useWorkbenchExplorerCreate } from './useWorkbenchExplorerCreate';
 import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileBreadcrumbs } from './useWorkbenchFileBreadcrumbs';
+import type { WorkbenchFileTabRetarget } from './useWorkbenchFileContents';
 import { useWorkbenchFileEditors } from './useWorkbenchFileEditors';
 import { useWorkbenchFileLinks } from './useWorkbenchFileLinks';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
@@ -288,6 +289,17 @@ export function useWorkbenchFileBarHost({
 		if (desktopFileHost === undefined) window.focus();
 		else desktopFileHost.focusWindow();
 	});
+	// Declared below: the content behind a Workspace's tabs, which carries their unsaved text where
+	// another Client moved the contents they show to other files.
+	const retargetTabs = useMemoizedFn(
+		(id: string, retargets: readonly WorkbenchFileTabRetarget[], machine: string | undefined) => {
+			const store = fileOverlay.peekWorkspace(id);
+			if (store === null) return;
+			const contents = contentsOf(id, store);
+			if (contents === null) store.dispatch({ moves: retargets, type: 'tabs-retargeted' });
+			else contents.retargetTabs(retargets, machine);
+		},
+	);
 	const fileOverlay = useWorkbenchFileOverlay({
 		actionRuntime,
 		actionScope: view.actionScope,
@@ -308,6 +320,7 @@ export function useWorkbenchFileBarHost({
 		openFileContent,
 		closeContent,
 		updateFileContent,
+		retargetTabs,
 		quickInputSessions: quickInput,
 		recordStorage,
 		reportActionOutcome: view.reportActionOutcome,

@@ -314,7 +314,10 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   (`content.file.update`), keeping the tab and its editor; a deletion, a Save As whose file is open
   as a content already, which then shows, and a move onto an open file close it. Until the Session
   publishes such a change, this window's tabs and Panels read the content as it will be, and one the
-  Session refuses goes back to what the Session holds, saying so unless the content is gone.
+  Session refuses goes back to what the Session holds, saying so unless the content is gone. A
+  content another Client moved to another file moves this window's tab of it there the same way,
+  with its unsaved text, which stays in sight and listed unsaved, as VS Code moves a dirty working
+  copy on a rename; only a content that really closed leaves unsaved text out of sight.
 - The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
   showed a file in this window, else in a new floating Area. A floating window it opens in shows as
   a window, out of picture in picture, and its Panel is where the next file opens.
