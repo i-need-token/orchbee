@@ -67,9 +67,9 @@ interface AreaChangeOptions {
  * The Area commands of the Panel and content layers: a content's move, the keyboard's Move to menu, a
  * new terminal content, a whole Panel's float and moves to a Tab or into a Panel, and a floating
  * window's dock and merge. Each sends its source by its full place, then shows where the change left
- * what it moved and gives that the keyboard, unless the person moved on while the authority decided;
- * a floating window the change made or filled shows as a window. Without the Area commands they are
- * hidden.
+ * what it moved and gives that the keyboard, in a floating window too, unless the person moved on
+ * while the authority decided; a floating window the change made or filled shows as a window.
+ * Without the Area commands they are hidden.
  */
 export function registerWorkbenchAreaActions({
 	authority,
@@ -175,8 +175,11 @@ export function registerWorkbenchAreaActions({
 						terminalContextId: shown.terminalContextId,
 					},
 		);
-		// A floating window's terminal never takes the keys by itself, so the keyboard stays.
-		if (!area.floating) focusShown(shown, handover);
+		// The keyboard follows what this window moved, into a floating window too, whose keys then act
+		// there, as a press in it would make them.
+		if (area.floating) projectWorkspaceRuntime.showArea(shown.terminalContextId);
+		projectWorkspaceRuntime.focusArea(area.floating ? shown.terminalContextId : null);
+		focusShown(shown, handover);
 		return { kind: 'completed' };
 	};
 	/** The content the focused Panel of the active Tab shows. */

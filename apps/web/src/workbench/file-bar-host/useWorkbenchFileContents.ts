@@ -233,8 +233,9 @@ export function useWorkbenchFileContents({
 	const intl = useOrchbeeIntl();
 	const [panelFiles] = React.useState(() => new WorkbenchPanelFiles());
 	const synced = React.useRef(new Map<string, string>());
-	// By Workspace, the Panel that last showed a file in this window, where the next file opens.
-	const lastFilePanels = React.useRef(new Map<string, PanelPlace>());
+	// By Workspace, the Panel that last showed a file in this window, where the next file opens,
+	// wherever it moved since, in the layout or a floating window.
+	const lastFilePanels = React.useRef(new Map<string, string>());
 	// By content, what this window asked of a file content and the Session has not published yet.
 	const pending = React.useRef(new Map<string, PendingFileContent>());
 	// What the Panels' views read of them, renewed with each change.
@@ -351,11 +352,7 @@ export function useWorkbenchFileContents({
 			);
 			const shown = focused === undefined ? null : panelShownContent(focused.panel);
 			if (focused === undefined || shown?.kind !== 'file') continue;
-			lastFilePanels.current.set(workspace.id, {
-				panelId: focused.panel.id,
-				tabId: focused.tabId,
-				terminalContextId: focused.terminalContextId,
-			});
+			lastFilePanels.current.set(workspace.id, focused.panel.id);
 			const active = fileContentTab(shown, workspaceMachine);
 			const store = registry.peek(workspace.id);
 			if (active === null || store === null) continue;
@@ -593,6 +590,8 @@ export function useWorkbenchFileContents({
 	 */
 	const reveal = useMemoizedFn(
 		(contentId: string, place: PanelPlace, workspace: WorkbenchWorkspace): boolean => {
+			// The Panel shows a file now, whether or not this window shows it.
+			lastFilePanels.current.set(workspace.id, place.panelId);
 			// An open settles once its publication applied, before this window renders it.
 			const current = findWorkbenchWorkspace(runtime.getSnapshot(), workspace.id) ?? workspace;
 			const floating =
@@ -618,7 +617,6 @@ export function useWorkbenchFileContents({
 			// A floating window a file opened into comes in front, as a request that names it does.
 			if (floating) runtime.showArea(place.terminalContextId);
 			runtime.focusArea(floating ? place.terminalContextId : null);
-			lastFilePanels.current.set(current.id, place);
 			// The content's tab is the active one before the opening asks for the keys, which the
 			// overlay's own row, closed, would otherwise let lapse.
 			sync();
@@ -644,15 +642,7 @@ export function useWorkbenchFileContents({
 		const existing = findFileContent(panels, workspaceMachine, fileTabId(input, event.machine));
 		if (existing !== null) return reveal(existing.contentId, existing.place, workspace);
 		const last = lastFilePanels.current.get(id);
-		const target =
-			last === undefined
-				? undefined
-				: panels.find(
-						(each) =>
-							each.panel.id === last.panelId &&
-							each.tabId === last.tabId &&
-							each.terminalContextId === last.terminalContextId,
-					);
+		const target = last === undefined ? undefined : panels.find((each) => each.panel.id === last);
 		const path = input.kind === 'file' ? input.resource.path : undefined;
 		const result = await openFileContent(UNCANCELLED, {
 			destination:
