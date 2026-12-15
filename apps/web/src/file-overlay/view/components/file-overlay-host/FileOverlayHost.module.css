@@ -12,6 +12,12 @@
 	z-index: var(--ob-ref-layer-base);
 }
 
+/* Picture-in-picture that a move or a resize holds stands above the Workbench's cards of floating
+   windows, which stand above it otherwise, as a dragged card stands above the other cards. */
+.layer:has([data-slot='file-overlay-frame']:is([data-dragging], [data-resizing])) {
+	z-index: var(--ob-ref-layer-modal);
+}
+
 /* While a drag runs, picture-in-picture fades and lets it through to the places beneath, which show
    where it would drop, as the Workbench's own cards do; it comes back as the drag ends. */
 .layer[data-drag-through] {

@@ -38,12 +38,14 @@ function nearestCorner(area: DOMRect, x: number, y: number): WorkbenchFloatingAr
 }
 
 /**
- * Drags a picture in picture to another corner of the terminal area: once a press travels, the card
- * follows the pointer and settles in the corner nearest where it is let go, and the click that ends
- * the drag restores nothing. Escape puts the card back where it was.
+ * Drags a picture in picture to another corner of the terminal area, whose floating windows' layer
+ * is `area`: once a press travels, the card follows the pointer and settles in the corner nearest
+ * where it is let go, and the click that ends the drag restores nothing. Escape puts the card back
+ * where it was.
  */
 export function useFloatingAreaPipDrag(
 	onMove: (corner: WorkbenchFloatingAreaCorner) => void,
+	area: HTMLElement | null,
 ): FloatingAreaPipDrag {
 	const [press, setPress] = React.useState<PipPress | null>(null);
 	const draggedReference = React.useRef(false);
@@ -63,11 +65,8 @@ export function useFloatingAreaPipDrag(
 	const onPointerUp = useMemoizedFn((event: React.PointerEvent<HTMLElement>) => {
 		if (press?.pointerId !== event.pointerId) return;
 		setPress(null);
-		const area = event.currentTarget
-			.closest('[data-slot="workbench-floating-areas"]')
-			?.getBoundingClientRect();
-		if (press.moved !== null && area !== undefined) {
-			onMove(nearestCorner(area, event.clientX, event.clientY));
+		if (press.moved !== null && area !== null) {
+			onMove(nearestCorner(area.getBoundingClientRect(), event.clientX, event.clientY));
 		}
 	});
 	const onLostPointerCapture = useMemoizedFn(() => setPress(null));

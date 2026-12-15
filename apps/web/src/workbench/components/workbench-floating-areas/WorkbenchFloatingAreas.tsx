@@ -9,7 +9,7 @@ import {
 	ProductIcon,
 } from '@orchbee/ui/components';
 import * as React from 'react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 
 import { runningPointerDrags } from '../../../pointer-drag';
 import type { WorkbenchFloatingAreaPlace } from '../../../workbench-layout-storage';
@@ -62,6 +62,11 @@ interface WorkbenchFloatingAreasProps {
 	 * column with it, and every other card that would meet it does too.
 	 */
 	readonly beside: WorkbenchFloatingAreasBeside | null;
+	/**
+	 * A layer over the whole Workbench, above the file overlay, where the cards stand while `beside`
+	 * shows, so that a card with no room left shows over it too.
+	 */
+	readonly lift: HTMLElement | null;
 	/** A window's own rows of its menu, between how it shows and its Close. */
 	readonly menuEntries: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/** How each window shows in this window. */
@@ -108,8 +113,22 @@ interface FloatingAreaPipEntry {
 
 const NO_PIP_PLACES: ReadonlyMap<string, FloatingPipPlace> = new Map();
 
+/**
+ * Where the cards stand, and how far the terminal area lies from the top left corner of the layer
+ * above the file overlay while they stand there; null while they stand in the terminal area.
+ */
+interface FloatingAreaPipLayout {
+	readonly lifted: { readonly left: number; readonly top: number } | null;
+	readonly places: ReadonlyMap<string, FloatingPipPlace>;
+}
+
+const NO_PIP_LAYOUT: FloatingAreaPipLayout = { lifted: null, places: NO_PIP_PLACES };
+
 /** A card, which names its window's Area of Tabs. */
 const PIP_SELECTOR = '[data-slot="workbench-floating-pip"]';
+
+/** A card's first row, which names what its window shows. */
+const PIP_TITLE_SELECTOR = '[data-slot="workbench-floating-pip-title"]';
 
 function pixels(value: string): number {
 	const parsed = Number.parseFloat(value);
@@ -117,25 +136,39 @@ function pixels(value: string): number {
 }
 
 /**
- * Where the cards drawn in `layer`, the terminal area's floating windows, stand, each as large as
- * it draws, beside `beside`; the layer's padding and gap are how far they keep from its edges and
- * from each other.
+ * Where the cards drawn in `layer`, the terminal area's floating windows, or in `lift` stand, each
+ * as large as it draws, beside `beside`; the layer's padding and gap are how far they keep from its
+ * edges and from each other.
  */
 function readPipPlaces(
 	layer: HTMLElement | null,
+	lift: HTMLElement | null,
 	beside: WorkbenchFloatingAreasBeside | null,
 	pips: readonly FloatingAreaPipEntry[],
 ): ReadonlyMap<string, FloatingPipPlace> {
 	const view = layer?.ownerDocument.defaultView;
 	if (layer === null || !view || pips.length === 0) return NO_PIP_PLACES;
-	const sizes = new Map<string, DOMRect>();
-	for (const card of layer.querySelectorAll(PIP_SELECTOR)) {
-		const id = card.getAttribute('data-terminal-context-id');
-		if (id !== null) sizes.set(id, card.getBoundingClientRect());
+	const sizes = new Map<string, { head: number; height: number; width: number }>();
+	for (const scope of lift === null ? [layer] : [layer, lift]) {
+		for (const card of scope.querySelectorAll(PIP_SELECTOR)) {
+			const id = card.getAttribute('data-terminal-context-id');
+			if (id === null) continue;
+			const box = card.getBoundingClientRect();
+			const title = card.querySelector(PIP_TITLE_SELECTOR)?.getBoundingClientRect();
+			sizes.set(id, {
+				// The name's row, with as much room below it as above.
+				head:
+					title === undefined
+						? box.height
+						: Math.min(box.height, 2 * (title.top - box.top) + title.height),
+				height: box.height,
+				width: box.width,
+			});
+		}
 	}
 	const cards = pips.flatMap(({ corner, id }) => {
 		const size = sizes.get(id);
-		return size === undefined ? [] : [{ corner, height: size.height, id, width: size.width }];
+		return size === undefined ? [] : [{ corner, id, ...size }];
 	});
 	const frame = layer.getBoundingClientRect();
 	const style = view.getComputedStyle(layer);
@@ -200,6 +233,7 @@ function onTitleBar({ currentTarget, target }: React.SyntheticEvent): boolean {
 export function WorkbenchFloatingAreas({
 	areas,
 	beside,
+	lift,
 	menuEntries,
 	agentStatuses,
 	lastLines,
@@ -389,6 +423,7 @@ export function WorkbenchFloatingAreas({
 				node: (
 					<FloatingAreaPip
 						agentStatuses={agentStatuses}
+						area={container}
 						context={context}
 						lastLines={lastLines}
 						onClose={() => onClose(id)}
@@ -519,23 +554,67 @@ export function WorkbenchFloatingAreas({
 	// observer hears a card's new size after layout and before paint, so the cards move in the frame
 	// it changes in.
 	const pipKey = shownPips.map(({ corner, id }) => `${corner} ${id}`).join(' ');
-	const [pipPlaces, setPipPlaces] = React.useState(NO_PIP_PLACES);
+	const [pipLayout, setPipLayout] = React.useState(NO_PIP_LAYOUT);
 	const placePips = useMemoizedFn(() => {
-		const next = readPipPlaces(container, beside, shownPips);
-		setPipPlaces((current) => (sameFloatingPipPlaces(current, next) ? current : next));
+		const cardPlaces = readPipPlaces(container, lift, beside, shownPips);
+		// While the overlay's own picture in picture shows, the cards stand above it.
+		const frame = container?.getBoundingClientRect();
+		const base = beside === null ? undefined : lift?.getBoundingClientRect();
+		const lifted =
+			cardPlaces.size === 0 || frame === undefined || base === undefined
+				? null
+				: { left: frame.left - base.left, top: frame.top - base.top };
+		setPipLayout((current) =>
+			sameFloatingPipPlaces(current.places, cardPlaces) &&
+			current.lifted?.left === lifted?.left &&
+			current.lifted?.top === lifted?.top
+				? current
+				: { lifted, places: cardPlaces },
+		);
 	});
 	React.useLayoutEffect(() => {
 		placePips();
-	}, [beside, container, measure, pipKey, placePips]);
+	}, [beside, container, lift, measure, pipKey, placePips]);
+	const { lifted, places: pipPlaces } = pipLayout;
+	const liftedNow = lifted !== null;
 	React.useEffect(() => {
 		const ownerWindow = container?.ownerDocument.defaultView;
-		if (container === null || !ownerWindow || pipKey === '') return undefined;
+		const scope = liftedNow ? lift : container;
+		if (scope === null || !ownerWindow || pipKey === '') return undefined;
 		const observer = new ownerWindow.ResizeObserver(() => flushSync(placePips));
-		for (const card of container.querySelectorAll(PIP_SELECTOR)) observer.observe(card);
+		for (const card of scope.querySelectorAll(PIP_SELECTOR)) observer.observe(card);
 		return () => {
 			observer.disconnect();
 		};
-	}, [container, pipKey, placePips]);
+	}, [container, lift, liftedNow, pipKey, placePips]);
+	// The cards over the others come last, from the top down, so each is drawn above those that
+	// found room and above those over the others higher up.
+	const overAt = (id: string): number | null => {
+		const place = pipPlaces.get(id);
+		return place?.over === true ? place.top : null;
+	};
+	const orderedPips = [
+		...shownPips.filter(({ id }) => overAt(id) === null),
+		...shownPips
+			.filter(({ id }) => overAt(id) !== null)
+			.sort((first, second) => (overAt(first.id) ?? 0) - (overAt(second.id) ?? 0)),
+	];
+	const pipSlots = orderedPips.map(({ id, node }) => {
+		const place = pipPlaces.get(id);
+		return (
+			<div
+				className={styles['pipSlot']}
+				data-over={place?.over === true || undefined}
+				key={id}
+				style={{
+					'--ob-comp-workbench-floating-pip-block-start': `${(place?.top ?? 0) + (lifted?.top ?? 0)}px`,
+					'--ob-comp-workbench-floating-pip-inline-start': `${(place?.left ?? 0) + (lifted?.left ?? 0)}px`,
+				}}
+			>
+				{node}
+			</div>
+		);
+	});
 	return (
 		<div
 			className={styles['root']}
@@ -544,21 +623,18 @@ export function WorkbenchFloatingAreas({
 			ref={setContainer}
 		>
 			{windows}
-			{shownPips.map(({ id, node }) => {
-				const place = pipPlaces.get(id);
-				return (
-					<div
-						className={styles['pipSlot']}
-						key={id}
-						style={{
-							'--ob-comp-workbench-floating-pip-block-start': `${place?.top ?? 0}px`,
-							'--ob-comp-workbench-floating-pip-inline-start': `${place?.left ?? 0}px`,
-						}}
-					>
-						{node}
-					</div>
-				);
-			})}
+			{lifted === null || lift === null
+				? pipSlots
+				: createPortal(
+						<div
+							className={styles['lift']}
+							data-drag-through={dragRuns || undefined}
+							data-workbench-focus-region='terminal'
+						>
+							{pipSlots}
+						</div>,
+						lift,
+					)}
 		</div>
 	);
 }

@@ -149,6 +149,15 @@ button.statusNoticeText {
 	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 }
 
+/* The floating windows' cards while the file overlay's picture-in-picture shows: a layer over the
+   whole Workbench, above the file overlay and after it, that takes the pointer only on the cards. */
+.floatingPipLift {
+	position: absolute;
+	z-index: var(--ob-ref-layer-overlay);
+	inset: 0;
+	pointer-events: none;
+}
+
 /* A drag of the docked File Bar's toggles row: a layer over the whole Workbench, the file overlay
    included, catches it, and past the terminal area's middle lights up the place the File Bar would
    take at its width below the Tab bar, as a drag of files lights up the terminal it would drop on. */

@@ -56,10 +56,11 @@ interface FileOverlayPipGestures {
  * are. A move starts once the pointer travels past the Tab Strip's 10 px: picture-in-picture follows
  * the pointer under the grabbing cursor, and the click the press ends in restores nothing. A resize
  * starts with the pointer's first travel. Either keeps picture-in-picture inside the terminal area,
- * by whole pixels, and the release keeps where and how large it landed. The frame says it
- * is moved with `data-dragging` and follows by its own translation, which needs no layout, and by its
- * own size while it is resized. Every key belongs to the gesture, and Esc puts picture-in-picture
- * back, as the window losing focus or the browser taking the pointer does.
+ * by whole pixels, and the release keeps where and how large it landed. The frame says it is moved
+ * with `data-dragging` and follows by its own translation, which needs no layout, and says it is
+ * resized with `data-resizing` and follows by its own size. Every key belongs to the gesture, and
+ * Esc puts picture-in-picture back, as the window losing focus or the browser taking the pointer
+ * does.
  */
 export function useFileOverlayPipGesture({
 	box,
@@ -116,6 +117,7 @@ export function useFileOverlayPipGesture({
 					frame.style.removeProperty(property);
 				}
 				frame.removeAttribute('data-dragging');
+				frame.removeAttribute('data-resizing');
 				stopGesture.current = null;
 				gesture.onEnd?.();
 				// The click a move ends in arrives with its release; a later one restores again.
@@ -136,7 +138,8 @@ export function useFileOverlayPipGesture({
 					const threshold = resizing ? 0 : DRAG_THRESHOLD;
 					if (Math.hypot(event.clientX - originX, event.clientY - originY) <= threshold) return;
 					started = true;
-					if (!resizing) {
+					if (resizing) frame.setAttribute('data-resizing', '');
+					else {
 						movedReference.current = true;
 						releaseCursor = holdDragCursor(holder.ownerDocument);
 						frame.setAttribute('data-dragging', '');
