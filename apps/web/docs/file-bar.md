@@ -309,7 +309,9 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   navigation, the tab's buttons, such as Accept Local Changes, and More Actions with the content's
   own menu. The row's groups, such as Close All and Show Opened Editors, act on the row's tabs and
   stay in the frame. A press on them leaves the keys in the view, and a press or focus in a view
-  makes its Panel the focused one, as one on a terminal does.
+  makes its Panel the focused one, as one on a terminal does. A Tab whose focused Panel shows a file
+  draws the file's icon in its Tab row, as the Panel's content tab does, where it would draw the
+  terminal; an Agent's icon and state stay where a terminal of the Tab runs one.
 - The keyboard given back to the terminal area, as Escape in the File Bar or a closed menu gives
   it, goes to the view of the file the focused Panel shows, as VS Code gives it back to the active
   editor, and so does the region cycle's stop at an Area of Tabs. Where the content that held the

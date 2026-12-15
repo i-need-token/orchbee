@@ -8,6 +8,8 @@ import {
 } from '@orchbee/tab-strip';
 import { type ReactNode, useSyncExternalStore } from 'react';
 
+import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
+import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { WorkbenchTabsButton } from '../workbench-tabs-button/WorkbenchTabsButton';
 import styles from './WorkbenchMobileBar.module.css';
 import { useCurrentTabShown } from './useCurrentTabShown';
@@ -24,6 +26,8 @@ interface WorkbenchMobileBarProps {
 	/** Whether the File Bar button floats over the end, after `Tabs 8`, where the bar keeps its place. */
 	readonly fileBarTogglePlace: boolean;
 	readonly identityIcons?: ReadonlyMap<string, ReactNode> | undefined;
+	/** The Area's Panels, whose focused Panel's file gives its Tab the file's icon. */
+	readonly panelWorkspaceStore?: PanelWorkspaceStore | undefined;
 	readonly onOpenTabList: () => void;
 	readonly statusAdornments?: ReadonlyMap<string, Readonly<TabStatusAdornment>> | undefined;
 	readonly tabListOpen: boolean;
@@ -47,7 +51,8 @@ interface WorkbenchMobileBarProps {
 export function WorkbenchMobileBar({
 	covered,
 	fileBarTogglePlace,
-	identityIcons,
+	identityIcons: agentIcons,
+	panelWorkspaceStore,
 	onOpenTabList,
 	statusAdornments,
 	tabListOpen,
@@ -56,6 +61,7 @@ export function WorkbenchMobileBar({
 	touch,
 }: WorkbenchMobileBarProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const identityIcons = useWorkbenchTabIcons(panelWorkspaceStore, agentIcons);
 	const snapshot = useSyncExternalStore(
 		tabModel.subscribe,
 		tabModel.getSnapshot,

@@ -27,6 +27,7 @@ import {
 } from '@orchbee/ui/components';
 import { type KeyboardEvent, type ReactNode, useState, useSyncExternalStore } from 'react';
 
+import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { WorkbenchTabBar } from '../workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchTabsButton } from '../workbench-tabs-button/WorkbenchTabsButton';
 import { useWorkbenchTabListChoice } from './hooks/useWorkbenchTabListChoice';
@@ -37,6 +38,8 @@ interface WorkbenchTabListProps {
 	readonly focusRequest: number;
 	readonly getTabCreationAvailability: (intent: TabStripTabCreationIntent) => ActionAvailability;
 	readonly identityIcons?: ReadonlyMap<string, ReactNode> | undefined;
+	/** The Area's Panels, whose focused Panel's file gives its Tab the file's icon. */
+	readonly panelWorkspaceStore?: PanelWorkspaceStore | undefined;
 	readonly newTabSections?: readonly TabStripNewTabSection[] | undefined;
 	/** Absent while a configured command holds the chord. */
 	readonly newTabShortcutLabel: string | undefined;
@@ -71,6 +74,7 @@ export function WorkbenchTabList({
 	focusRequest,
 	getTabCreationAvailability,
 	identityIcons,
+	panelWorkspaceStore,
 	newTabSections,
 	newTabShortcutLabel,
 	onClose,
@@ -245,6 +249,7 @@ export function WorkbenchTabList({
 					parentActionScope={parentActionScope}
 					reserveSidebarToggleSpace={false}
 					statusAdornments={statusAdornments}
+					panelWorkspaceStore={panelWorkspaceStore}
 					tabIdentityIcons={identityIcons}
 					tabMenuItems={tabMenuItems}
 					tabModel={tabModel}

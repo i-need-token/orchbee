@@ -670,6 +670,7 @@ export function Workbench({
 				covered={tabListShown || view.sidebarPresentation === 'fill' || fileBarOverlay !== null}
 				fileBarTogglePlace={fileBar !== undefined}
 				identityIcons={agentPresentation.tabIdentityIcons}
+				panelWorkspaceStore={terminalContext.panelWorkspaceStore}
 				onOpenTabList={view.toggleTabList}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabListOpen={view.tabListOpen}
@@ -694,6 +695,7 @@ export function Workbench({
 				parentActionScope={view.actionScope}
 				reserveFileBarToggleSpace={fileBar !== undefined}
 				reserveSidebarToggleSpace={view.sidebarPresentation !== 'docked'}
+				panelWorkspaceStore={terminalContext.panelWorkspaceStore}
 				tabModel={terminalContext.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
@@ -766,6 +768,7 @@ export function Workbench({
 				}
 				parentActionScope={view.actionScope}
 				reserveSidebarToggleSpace={false}
+				panelWorkspaceStore={context.panelWorkspaceStore}
 				tabModel={context.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
@@ -1068,6 +1071,7 @@ export function Workbench({
 					focusRequest={view.tabStripFocusRequest}
 					getTabCreationAvailability={view.getTabCreationAvailability}
 					identityIcons={agentPresentation.tabIdentityIcons}
+					panelWorkspaceStore={terminalContext.panelWorkspaceStore}
 					newTabSections={view.newTabSections}
 					newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
 					onClose={view.dismissTabList}

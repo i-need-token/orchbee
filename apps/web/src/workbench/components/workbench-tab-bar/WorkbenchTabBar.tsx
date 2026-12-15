@@ -20,7 +20,9 @@ import {
 } from '@orchbee/tab-strip';
 import { memo, useState, type ReactNode } from 'react';
 
+import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
 import { NameDialog } from '../name-dialog/NameDialog';
+import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
 import { useWorkbenchTabRowDrop, type WorkbenchTabRowDrops } from './hooks/useWorkbenchTabRowDrop';
 import styles from './WorkbenchTabBar.module.css';
@@ -59,6 +61,8 @@ interface WorkbenchTabBarProps {
 	readonly reserveFileBarToggleSpace?: boolean | undefined;
 	readonly reserveSidebarToggleSpace: boolean;
 	readonly tabIdentityIcons?: ReadonlyMap<string, ReactNode> | undefined;
+	/** The Area's Panels, whose focused Panel's file gives its Tab the file's icon. */
+	readonly panelWorkspaceStore?: PanelWorkspaceStore | undefined;
 	/** The Workbench's own rows of a Tab's menu, such as Change machine. */
 	readonly tabMenuItems?: ((tabId: string) => ReactNode) | undefined;
 	readonly tabModel: TabModel;
@@ -90,6 +94,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	reserveFileBarToggleSpace = false,
 	reserveSidebarToggleSpace,
 	tabIdentityIcons,
+	panelWorkspaceStore,
 	tabMenuItems,
 	tabModel,
 	tabTitleMarks,
@@ -99,6 +104,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	terminalContextId,
 }: WorkbenchTabBarProps): ReactNode {
 	const groupName = useTabGroupNameDialog(tabModel);
+	const identityIcons = useWorkbenchTabIcons(panelWorkspaceStore, tabIdentityIcons);
 	const [root, setRoot] = useState<HTMLDivElement | null>(null);
 	const drop = useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
@@ -143,7 +149,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					}
 					messages={tabStripMessages}
 					model={tabModel}
-					identityIcons={tabIdentityIcons}
+					identityIcons={identityIcons}
 					statusAdornments={statusAdornments}
 					titleMarks={tabTitleMarks}
 					onNewTab={onNewTerminal}
