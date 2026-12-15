@@ -197,10 +197,13 @@ export class FileTabContents {
 	 * and show them as the active tab does.
 	 */
 	private visible: ReadonlySet<string> = new Set();
-	/** By visible tab: what it shows, kept while that stays the same, and the documents it reads. */
+	/**
+	 * By visible tab: what it shows of a file it can write, kept while that stays the same, and the
+	 * documents it reads, also where it shows no such file, as a change between two versions.
+	 */
 	private readonly views = new Map<
 		string,
-		{ readonly documents: CodeEditorOverlayDocuments | null; readonly shown: FileTabShown }
+		{ readonly documents: CodeEditorOverlayDocuments | null; readonly shown: FileTabShown | null }
 	>();
 	private unfollow: (() => void) | null = null;
 	/** By tab: stops reporting its text document's unsaved edits on it. */
@@ -875,23 +878,19 @@ export class FileTabContents {
 			if (!this.visible.has(tab.id)) continue;
 			const hold = this.hold(tab);
 			const before = this.views.get(tab.id);
-			if (hold === null) {
-				if (before !== undefined) this.views.delete(tab.id);
-				changed ||= before !== undefined;
-				continue;
-			}
-			const path = fileTabPath(tab.input);
-			const markdownPreview = tab.editor === 'markdown-preview';
 			const documents = this.documentsOf(tab);
-			if (
-				before?.shown.hold === hold &&
-				before.shown.markdownPreview === markdownPreview &&
-				before.shown.path === path &&
-				before.documents === documents
-			) {
-				continue;
+			let shown: FileTabShown | null = null;
+			if (hold !== null) {
+				const path = fileTabPath(tab.input);
+				const markdownPreview = tab.editor === 'markdown-preview';
+				const kept = before?.shown ?? null;
+				shown =
+					kept?.hold === hold && kept.markdownPreview === markdownPreview && kept.path === path
+						? kept
+						: { hold, markdownPreview, path, tabId: tab.id };
 			}
-			this.views.set(tab.id, { documents, shown: { hold, markdownPreview, path, tabId: tab.id } });
+			if (before?.shown === shown && before.documents === documents) continue;
+			this.views.set(tab.id, { documents, shown });
 			changed = true;
 		}
 		return changed;
