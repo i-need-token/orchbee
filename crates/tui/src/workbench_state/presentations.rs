@@ -6,7 +6,39 @@ use super::{
 use crate::workbench_projection::{
     ClientMemberTarget, ClientPanel, ClientPresentation, ShownContent,
 };
-use orchbee_workbench_protocol::TerminalPresentationId;
+use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchTabId};
+
+/// One content tab exactly as it was drawn: the Tab and Panel it was drawn on, the content it
+/// names, and the content the Panel showed then. Release revalidates all of them against the
+/// current membership before switching, so a tab drawn over an older layout does nothing.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DrawnContentTarget {
+    pub(crate) tab: WorkbenchTabId,
+    pub(crate) panel: WorkbenchPanelId,
+    /// The content's identity, as [`crate::workbench_projection::ClientContent::identity`] names it.
+    pub(crate) content: String,
+    /// The identity of the content the Panel showed when the tab was drawn.
+    pub(crate) shown: String,
+}
+
+/// Which content of a Panel a Switch shows: a terminal by the member it shows, or a file by its
+/// identity.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ContentChoice {
+    Terminal(TerminalPresentationId),
+    File(String),
+}
+
+impl ContentChoice {
+    /// What showing `identity` in `panel` shows: a terminal's main terminal, or the file.
+    pub(crate) fn of(panel: &ClientPanel, identity: &str) -> Option<Self> {
+        let content = panel.contents().get(panel.content_position(identity)?)?;
+        Some(content.terminal().map_or_else(
+            || Self::File(identity.to_owned()),
+            |terminal| Self::Terminal(terminal.presentation_id().clone()),
+        ))
+    }
+}
 
 /// One presentation control exactly as it was drawn for a live pane source.
 ///
@@ -299,6 +331,70 @@ impl WorkbenchClientState {
         target.presentation_id = Some(Box::new(presentation_id.clone()));
         target.provenance = provenance;
         Some(target)
+    }
+
+    /// The Switch that shows the file `identity` names in `panel_id`, which attaches no viewer.
+    pub(crate) fn target_for_file(
+        &mut self,
+        tab_index: usize,
+        panel_id: &WorkbenchPanelId,
+        identity: &str,
+        generation: u64,
+        deadlines: OperationDeadlines,
+    ) -> Option<AttachTarget> {
+        let tab = self.cache.tabs().get(tab_index)?;
+        let panel = tab.panel(tab.panel_index(panel_id)?)?;
+        panel
+            .contents()
+            .get(panel.content_position(identity)?)?
+            .file()?;
+        let key = AttachmentKey::new(generation, tab.tab_id().clone());
+        let mut target = self.target_for_switch_for_panel(tab_index, key, deadlines, panel_id)?;
+        target.binding = None;
+        target.presentation_id = None;
+        target.provenance = CreateTerminalProvenance::BindingOnly;
+        Some(target)
+    }
+
+    /// Begins the Switch `target` to a file and remembers the file as what its Panel shows, which
+    /// the Switch reads while it lands since no viewer attaches.
+    pub(crate) fn begin_file_switch(&mut self, target: AttachTarget, identity: &str) -> bool {
+        let selected = target.selected.clone();
+        if !self.begin_switch(target) {
+            return false;
+        }
+        self.navigation_memory
+            .remember_content(&self.cache, &selected, identity);
+        true
+    }
+
+    /// The focused Panel's next or previous content after the one it shows, wrapping around.
+    pub(crate) fn next_content(
+        &self,
+        forward: bool,
+    ) -> Option<(usize, WorkbenchPanelId, ContentChoice)> {
+        let active = self.active()?;
+        let panel = self
+            .cache
+            .tabs()
+            .get(active.index())?
+            .panel(active.panel_index())?;
+        let count = panel.contents().len();
+        if count < 2 {
+            return None;
+        }
+        let current = panel.content_position(self.shown_content(panel)?.identity())?;
+        let next = if forward {
+            (current + 1) % count
+        } else {
+            (current + count - 1) % count
+        };
+        let identity = panel.contents().get(next)?.identity();
+        Some((
+            active.index(),
+            panel.panel_id().clone(),
+            ContentChoice::of(panel, identity)?,
+        ))
     }
 
     pub(crate) fn next_presentation(

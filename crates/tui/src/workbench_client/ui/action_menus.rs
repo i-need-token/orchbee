@@ -358,6 +358,25 @@ fn action_availability(
             _ => ActionAvailability::Hidden,
         };
     }
+    // Only a Panel holding several contents has another to show.
+    if matches!(target, Target::Global)
+        && matches!(
+            action,
+            MenuAction::NextContent | MenuAction::PreviousContent
+        )
+        && state
+            .and_then(|state| {
+                let active = state.active()?;
+                state
+                    .cache()
+                    .tabs()
+                    .get(active.index())?
+                    .panel(active.panel_index())
+            })
+            .is_none_or(|panel| panel.contents().len() < 2)
+    {
+        return ActionAvailability::Hidden;
+    }
     if matches!(target, Target::Global)
         && matches!(
             action,

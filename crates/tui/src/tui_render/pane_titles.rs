@@ -26,6 +26,7 @@ pub(super) struct PaneTitle<'a> {
     pub(super) locale: Locale,
     /// The machine the Panel's main terminal runs on, where that differs from its Tab's.
     pub(super) mark: Option<super::machine_marks::Mark>,
+    pub(super) client_view: &'a crate::client_view::ClientView,
 }
 
 /// A title needs its rule corner and one rule cell on each side.
@@ -50,6 +51,34 @@ pub(super) fn paint(
     let panel = title.tab.panel(leaf.panel_index);
     let selector = panel.and_then(|panel| PresentationSelector::new(line, panel, native));
     let flat = |role: Role| theme.style(role).remove_modifier(Modifier::BOLD);
+    // A Panel holding several contents names each on its tabs instead of naming itself.
+    if let Some(tabs) = panel.and_then(|panel| {
+        super::content_tabs_of(
+            &title.tab,
+            panel,
+            (title.focused, true),
+            native,
+            title.client_view,
+            locale,
+        )
+    }) {
+        let badge =
+            (title.zoomed && selector.is_none()).then(|| format!(" {} ", locale.zoomed_panes()));
+        let right = selector.as_ref().map_or_else(
+            || badge.as_deref().map_or(0, display_width),
+            |selector| usize::from(selector.area.width),
+        );
+        let room = u16::try_from(usize::from(line.width).saturating_sub(right + 1)).unwrap_or(0);
+        super::content_tabs::paint(
+            frame,
+            Rect::new(line.x, line.y, room, 1),
+            &tabs,
+            theme,
+            hits,
+        );
+        paint_end(frame, line, selector.as_ref(), badge, locale, theme, hits);
+        return;
+    }
     let name_style = if title.focused {
         theme.style(Role::AccentFocus).add_modifier(Modifier::BOLD)
     } else {
@@ -144,7 +173,20 @@ pub(super) fn paint(
             .min(line.width);
         hits.record_pane_title_tooltip(Rect::new(line.x, line.y, width, 1), pane, content);
     }
-    if let Some(selector) = &selector {
+    paint_end(frame, line, selector.as_ref(), badge, locale, theme, hits);
+}
+
+/// The title line's end: the member selector, else the zoom badge.
+fn paint_end(
+    frame: &mut Frame<'_>,
+    line: Rect,
+    selector: Option<&PresentationSelector>,
+    badge: Option<String>,
+    locale: Locale,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) {
+    if let Some(selector) = selector {
         selector.paint(frame, ControlSurface::Canvas, locale, theme, hits);
     } else if let Some(badge) = badge {
         let badge_width = u16::try_from(display_width(&badge)).unwrap_or(u16::MAX);
@@ -153,7 +195,9 @@ pub(super) fn paint(
             line.y,
             &badge,
             usize::from(badge_width),
-            flat(Role::TextSecondary),
+            theme
+                .style(Role::TextSecondary)
+                .remove_modifier(Modifier::BOLD),
         );
     }
 }

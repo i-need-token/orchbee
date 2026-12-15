@@ -54,6 +54,19 @@ impl ContextMemory {
         }
         self.presentations.insert(panel.panel_id().clone(), id);
     }
+
+    /// Shows the content `identity` names in `panel`, keeping the member each terminal showed.
+    fn show_content(&mut self, panel: &ClientPanel, identity: &str) {
+        if let Some(place) = panel.content_position(identity) {
+            self.contents.insert(
+                panel.panel_id().clone(),
+                RememberedContent {
+                    identity: identity.to_owned(),
+                    place,
+                },
+            );
+        }
+    }
 }
 
 /// The content a Panel shows in this Client: a terminal, named by its main Presentation, or a
@@ -192,6 +205,31 @@ impl NavigationMemory {
             .find(|entry| &entry.location == cache.location())
         {
             entry.show_member(panel, id);
+        }
+    }
+
+    /// Remembers that the selected Panel shows the content `identity` names, as a Switch to one of
+    /// its files lands.
+    pub(super) fn remember_content(
+        &mut self,
+        cache: &ClientContextTabs,
+        selected: &SelectedTab,
+        identity: &str,
+    ) {
+        self.remember(cache, selected);
+        let Some(panel) = cache
+            .tabs()
+            .get(selected.index())
+            .and_then(|tab| tab.panel(selected.panel_index()))
+        else {
+            return;
+        };
+        if let Some(entry) = self
+            .contexts
+            .iter_mut()
+            .find(|entry| &entry.location == cache.location())
+        {
+            entry.show_content(panel, identity);
         }
     }
 

@@ -955,6 +955,7 @@ impl<H: ClientHost> TerminalInputPort for WorkbenchClient<H> {
                 | SurfaceAction::Rename(RenameAction::Submit(_))
                 | SurfaceAction::Setup(SetupAction::Submit(_) | SetupAction::Choose { .. })
                 | SurfaceAction::Presentation(_)
+                | SurfaceAction::PanelContent(_)
         );
         let ClientBackend::Native(native) = &mut self.backend;
         let disposition = match action {

@@ -530,6 +530,29 @@ pub(crate) fn shown_terminal_area(
         .map_or_else(|| scrollbar_content(pane), |drawer| drawer.terminal())
 }
 
+/// Whether a bare pane whose Panel holds `contents` names them on a row of tabs above it: only
+/// where the tier frames panes, and only for several contents.
+pub(crate) const fn content_row(tier: ViewportTier, contents: usize) -> bool {
+    tier.shows_panel_frame() && contents > 1
+}
+
+/// A bare pane's content tab row, its top line, and the pane below it.
+pub(crate) const fn split_content_row(pane: Rect) -> (Rect, Rect) {
+    let row = Rect::new(
+        pane.x,
+        pane.y,
+        pane.width,
+        if pane.height > 0 { 1 } else { 0 },
+    );
+    let below = Rect::new(
+        pane.x,
+        pane.y.saturating_add(row.height),
+        pane.width,
+        pane.height.saturating_sub(row.height),
+    );
+    (row, below)
+}
+
 /// A split returns the tree root; a bare or zoomed pane returns its terminal cells.
 /// Paint, PTY geometry and layout queries all consume this projection.
 pub const fn native_terminal_area(panel: Rect, frame: PaneFrame) -> Rect {

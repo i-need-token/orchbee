@@ -401,6 +401,22 @@ that divider; other title cells, the mark's included, keep the divider's drag ta
 text opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives
 a cut name in full; its state glyph names nothing. The title records no
 target for it, so those cells still drag the divider.
+
+### Content tabs
+
+A Panel holding several contents names each on a tab instead of naming itself, in the order the
+Panel holds them: a terminal by its main terminal's name, led by its Agent's state glyph, and a file
+by its title. A content on another machine than its Tab adds its machine mark. In split and
+maximized views the tabs take the leaf's title line, each padded by a cell and parted from the
+next by the frame's rule, before the member selector or maximization badge. A bare pane holding
+several contents gives its top row to the tabs over the strip surface, at Full and Compact only; its
+terminal starts below that row in drawing, PTY geometry and input. Minimal and Mobile draw no
+tabs, and `Ctrl+b t` / `Ctrl+b T` still switch. The shown content's tab rests on the current fill in
+bold, in the focus accent while its Panel is focused, and the others read `text-secondary`. Tabs
+past the line's end give way to an ellipsis after the last that fits, and the shown tab always
+stays. A press on another tab shows that content in this window only. A Panel that shows a file
+attaches no terminal: its card names the file's path, or its title where it names no single file,
+and the file's machine mark where it differs from its Tab's.
 The renderer, PTY dimensions, popups and read-only layout queries share
 this geometry; maximized hidden leaves retain their canonical unmaximized dimensions.
 Inactive terminal content retains normal text contrast; focus is expressed by

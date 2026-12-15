@@ -88,6 +88,9 @@ pub enum ClientAction {
     SelectNextContext,
     PreviousPresentation,
     NextPresentation,
+    /// `Ctrl+B T` / `Ctrl+B t`: the focused Panel's previous or next content.
+    PreviousContent,
+    NextContent,
     MovePanelFocus(PanelDirection),
     /// Pointer gesture: focus the panel with this stable identity in the
     /// active tab.
@@ -158,6 +161,8 @@ impl ClientAction {
             Self::SelectNextContext => Some(BackendAction::SelectNextContext),
             Self::PreviousPresentation
             | Self::NextPresentation
+            | Self::PreviousContent
+            | Self::NextContent
             | Self::MovePanelFocus(_)
             | Self::FocusPanel(_)
             | Self::ToggleZoom => None,
@@ -218,6 +223,8 @@ pub enum MenuAction {
     /// terminal, wrapping at both ends.
     NextChildTerminal,
     PreviousChildTerminal,
+    NextContent,
+    PreviousContent,
     TabCreation,
     NewTabToRight,
     NewTabInGroup,
@@ -548,6 +555,8 @@ impl MenuAction {
             Self::PreviousTab => ClientAction::SelectPreviousTab,
             Self::NextChildTerminal => ClientAction::NextPresentation,
             Self::PreviousChildTerminal => ClientAction::PreviousPresentation,
+            Self::NextContent => ClientAction::NextContent,
+            Self::PreviousContent => ClientAction::PreviousContent,
             Self::NextWorkspace => ClientAction::SelectNextContext,
             Self::PreviousWorkspace => ClientAction::SelectPreviousContext,
             Self::FocusPanel(direction) => ClientAction::MovePanelFocus(*direction),

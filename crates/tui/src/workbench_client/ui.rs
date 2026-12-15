@@ -3839,6 +3839,8 @@ impl WorkbenchClientUi {
             }
             ClientAction::PreviousPresentation => self.cycle_presentation(false),
             ClientAction::NextPresentation => self.cycle_presentation(true),
+            ClientAction::PreviousContent => self.cycle_content(false),
+            ClientAction::NextContent => self.cycle_content(true),
             ClientAction::MovePanelFocus(direction) => {
                 self.structure_action(StructureAction::Focus(direction))
             }
