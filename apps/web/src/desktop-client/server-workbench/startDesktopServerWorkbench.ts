@@ -643,6 +643,7 @@ async function run(
 					projectFolderAcquisition,
 					projectWorkspaceRuntime: shown.projectWorkspaceRuntime,
 					subscribeAgentNavigation,
+					terminalLastLines: shown.terminalLastLines,
 					workspaceLocationSource: shown.workspaceLocationSource,
 				},
 				// A window has no address bar, and a reload needs the URL Main loaded it with. Focus
