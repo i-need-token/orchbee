@@ -2738,6 +2738,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.maximized'],
 		description: 'Why the split rows are unavailable while the Panel is maximized.',
 	},
+	contentCloseUnsavedElsewhere: {
+		id: 'workbench.contents.close.unsavedElsewhere',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.close.unsavedElsewhere'],
+		description:
+			'Status notice after the Session refused a close because a file it would remove has unsaved changes in another window, which keeps that file until they are saved or discarded there.',
+	},
 	contentDropJoin: {
 		id: 'workbench.contents.drop.join',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.join'],

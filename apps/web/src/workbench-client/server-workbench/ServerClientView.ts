@@ -37,6 +37,11 @@ export interface ServerClientViewSample {
 		readonly terminalContextId: string;
 		readonly zoomed: boolean;
 	} | null;
+	/**
+	 * The file contents whose text the window holds unsaved changes for, 1–256 of them; absent for
+	 * none, and always where the Session does not lay its Workspaces out in Areas.
+	 */
+	readonly unsavedContents?: readonly string[] | undefined;
 	readonly workbenchRevision: string;
 }
 
@@ -80,13 +85,24 @@ interface Sent {
 	/** An answer's own view rather than what the window shows now. */
 	readonly pinned: boolean;
 	readonly requestId: string;
+	/** The file contents it held unsaved. */
+	readonly unsaved: ReadonlySet<string>;
 	readonly view: ServerClientViewSample;
+}
+
+/** A close that waits until the Server holds none of its file contents for this window. */
+interface Release {
+	readonly contentIds: readonly string[];
+	readonly settle: () => void;
 }
 
 /** As the TUI bounds each Synchronize. */
 const SYNCHRONIZE_DEADLINE_MILLISECONDS = 2_000;
 /** One Synchronize already in flight, then the one that reports the view being bound. */
 const BIND_DEADLINE_MILLISECONDS = 2 * SYNCHRONIZE_DEADLINE_MILLISECONDS;
+/** One Synchronize already in flight, then the one that leaves the contents out. */
+const RELEASE_DEADLINE_MILLISECONDS = 2 * SYNCHRONIZE_DEADLINE_MILLISECONDS;
+const NONE_HELD: ReadonlySet<string> = new Set();
 const MAXIMUM_SEQUENCE = 2n ** 64n - 1n;
 
 /**
@@ -112,6 +128,12 @@ export class ServerClientView {
 	} | null = null;
 	#answer: Answer | null = null;
 	readonly #binds = new Set<Bind>();
+	/** The unsaved file contents the Server holds for this window, as it last acknowledged them. */
+	#held: ReadonlySet<string> = NONE_HELD;
+	/** The unsaved file contents the Synchronize in flight carries; null while none is. */
+	#holding: ReadonlySet<string> | null = null;
+	readonly #releases = new Set<Release>();
+	#publishedUnsaved = '';
 	/** The control being run; the Server delivers no other until it is answered. */
 	#delivered: string | null = null;
 	#heartbeat = 0n;
@@ -187,6 +209,27 @@ export class ServerClientView {
 		this.#synchronize();
 	}
 
+	/**
+	 * Settles once the Server holds none of the file contents for this window: a view of it left them
+	 * out, or it stopped publishing. A deadline settles it too, and the Server then answers the close.
+	 */
+	released(contentIds: readonly string[]): Promise<void> {
+		this.#synchronize();
+		if (this.#isReleased(contentIds)) return Promise.resolve();
+		return new Promise((resolve) => {
+			const release: Release = {
+				contentIds,
+				settle: () => {
+					clearTimeout(deadline);
+					this.#releases.delete(release);
+					resolve();
+				},
+			};
+			const deadline = setTimeout(release.settle, RELEASE_DEADLINE_MILLISECONDS);
+			this.#releases.add(release);
+		});
+	}
+
 	/** Answers the control being run; the next Synchronize carries the answer and the view it names. */
 	complete(
 		operationId: string,
@@ -225,13 +268,29 @@ export class ServerClientView {
 		}
 	}
 
+	#isReleased(contentIds: readonly string[]): boolean {
+		const holding = this.#holding;
+		return (
+			this.#stopped ||
+			contentIds.every((id) => !this.#held.has(id) && (holding === null || !holding.has(id)))
+		);
+	}
+
 	#synchronize(): void {
 		if (this.#stopped || this.#inFlight || !this.#watching) return;
 		const answer = this.#answer;
 		const view = answer?.view ?? this.#sample();
 		if (view === null) return;
 		const key = sampleKey(view);
-		if (answer === null && !this.#invalidated && key === this.#published) return;
+		const unsaved = JSON.stringify(view.unsavedContents ?? []);
+		if (
+			answer === null &&
+			!this.#invalidated &&
+			key === this.#published &&
+			unsaved === this.#publishedUnsaved
+		) {
+			return;
+		}
 		const heartbeat = this.#heartbeat + 1n;
 		const viewRevision = key === this.#published ? this.#viewRevision : this.#viewRevision + 1n;
 		const request =
@@ -247,14 +306,17 @@ export class ServerClientView {
 		this.#inFlight = true;
 		this.#invalidated = false;
 		this.#published = key;
+		this.#publishedUnsaved = unsaved;
 		this.#viewRevision = viewRevision;
 		const sent: Sent = {
 			heartbeat,
 			key,
 			pinned: answer !== null && answer.view !== null,
 			requestId: request.requestId,
+			unsaved: new Set(view.unsavedContents),
 			view,
 		};
+		this.#holding = sent.unsaved;
 		void this.#connection
 			.exchange(encodeWorkbenchRequest(request), {
 				laneId: this.#laneId,
@@ -273,6 +335,7 @@ export class ServerClientView {
 		view: ServerClientViewSample,
 		answer: Answer | null,
 	): ClientViewRequest | null {
+		const { unsavedContents, ...observation } = view;
 		try {
 			const request = parseWorkbenchRequest({
 				action: {
@@ -280,9 +343,10 @@ export class ServerClientView {
 						answer === null ? null : { operationId: answer.operationId, outcome: answer.outcome },
 					heartbeat: `${heartbeat}`,
 					kind: 'synchronize',
-					view,
+					view: observation,
 					viewRevision: `${viewRevision}`,
 					...(this.#clientKind === undefined ? {} : { clientKind: this.#clientKind }),
+					...(unsavedContents === undefined ? {} : { unsavedContents }),
 				},
 				kind: 'workbench.client-view',
 				protocolVersion: WORKBENCH_PROTOCOL_VERSION,
@@ -298,6 +362,7 @@ export class ServerClientView {
 
 	#synchronized(record: Uint8Array, sent: Sent): void {
 		this.#inFlight = false;
+		this.#holding = null;
 		if (this.#stopped) return;
 		let outcome: ClientViewOutcome | null = null;
 		try {
@@ -321,6 +386,10 @@ export class ServerClientView {
 		const { availability, clientId, viewRevision } = outcome.client;
 		const current = availability === 'current';
 		this.#acknowledged = current ? { clientId, key: sent.key, viewRevision } : null;
+		this.#held = sent.unsaved;
+		for (const release of this.#releases) {
+			if (this.#isReleased(release.contentIds)) release.settle();
+		}
 		for (const bind of this.#binds) {
 			if (current && bind.key === sent.key) bind.settle({ clientId, kind: 'bound', viewRevision });
 			else if (sent.heartbeat > bind.after && !sent.pinned) bind.settle({ kind: 'stale' });
@@ -350,6 +419,8 @@ export class ServerClientView {
 		this.#answer = null;
 		this.#delivered = null;
 		for (const bind of this.#binds) bind.settle({ kind: 'unavailable' });
+		// A view that goes takes its holds with it.
+		for (const release of this.#releases) release.settle();
 		// Closing the lane retires this window's view and settles a control it never answered.
 		this.#connection.closeLane(this.#laneId);
 	}

@@ -51,6 +51,8 @@ type FileContentInputFocus = (contentId: string) => void;
 type ClaimFileContentInputFocus = () => FileContentInputFocus | undefined;
 /** Closes the views of file contents, after their unsaved text is saved or given up; whether all closed. */
 type CloseFileContents = (contentIds: readonly string[]) => Promise<boolean>;
+/** Settles once the Session holds none of the file contents for this window any longer. */
+type ReleaseUnsavedContents = (contentIds: readonly string[]) => Promise<void>;
 
 export interface WorkbenchTerminalContext {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -100,6 +102,9 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private claimInputFocus: ClaimTerminalInputFocus | undefined;
 	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
 	private closeFileViews: CloseFileContents | undefined;
+	private releaseUnsaved: ReleaseUnsavedContents | undefined;
+	/** The file contents whose text this window holds unsaved changes for, sorted. */
+	private unsavedContents: readonly string[] = [];
 	/** The floating Area of Tabs that holds this window's focus; null for the docked one. */
 	private focusedArea: string | null = null;
 	private state = createProjectWorkspaceState();
@@ -146,6 +151,42 @@ export class WorkbenchProjectWorkspaceRuntime {
 		return () => {
 			if (this.closeFileViews === close) this.closeFileViews = undefined;
 		};
+	}
+
+	/**
+	 * Keeps the file contents whose text this window holds unsaved changes for, which the window
+	 * reports to the Session so that nothing removes them meanwhile.
+	 */
+	public holdUnsavedContents(contentIds: readonly string[]): void {
+		const next = [...new Set(contentIds)].sort();
+		const previous = this.unsavedContents;
+		if (next.length === previous.length && next.every((id, index) => id === previous[index])) {
+			return;
+		}
+		this.unsavedContents = next;
+		// What the window reports changed, though nothing it shows did.
+		this.clientViewFingerprint = undefined;
+		this.emitTopologyAndClientView();
+	}
+
+	public getUnsavedContents(): readonly string[] {
+		return this.unsavedContents;
+	}
+
+	/** The window's report to the Session decides when a hold has left it. */
+	public bindUnsavedContentsRelease(release: ReleaseUnsavedContents): () => void {
+		this.releaseUnsaved = release;
+		return () => {
+			if (this.releaseUnsaved === release) this.releaseUnsaved = undefined;
+		};
+	}
+
+	/**
+	 * Settles once the Session holds none of the file contents for this window, so a close of them
+	 * that follows is not refused for this window's own unsaved text; at once where nothing reports.
+	 */
+	public releaseUnsavedContents(contentIds: readonly string[]): Promise<void> {
+		return this.releaseUnsaved?.(contentIds) ?? Promise.resolve();
 	}
 
 	/** Whether the file contents may leave: true where no file view holds them. */

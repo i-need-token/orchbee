@@ -655,6 +655,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.contents.move.noOtherTab': '这个区域里没有别的标签页',
 	'workbench.contents.move.maximized': '先还原面板',
 	'workbench.contents.move.layout': '布局',
+	'workbench.contents.close.unsavedElsewhere':
+		'没有关闭：有文件在另一个窗口里有未保存的修改。请先在那个窗口保存或放弃修改。',
 	'workbench.contents.drop.join': '并入这个面板',
 	'workbench.contents.drop.reorder': '移到这里',
 	'workbench.contents.drop.split-above': '向上拆分面板',
