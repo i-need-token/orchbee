@@ -250,6 +250,15 @@ pub const TERMINAL_FILE_TRANSFER: &str = "terminal-file-transfer";
 /// the Client tries again and joins whichever Server serves next.
 pub const RECONNECT: &str = "reconnect";
 
+/// The `client-server` capability of a Client that reads a Workspace's Areas: its `layout`, of Areas
+/// of Tabs, its File Bar and its floating Areas, and Panels that stack any contents, terminals and
+/// files. A Server shows a Client without it, such as 0.1.0-beta.33, each Workspace's first Area of
+/// Tabs alone and each Panel's first terminal, leaving out what holds none; it refuses that Client's
+/// closes of what holds more than it shows, ignores the unsaved contents its view names and settles
+/// a `content-focus` control for it as unsupported. A Client sends an Area command only to a Server
+/// that lists it.
+pub const WORKBENCH_AREAS: &str = "workbench-areas";
+
 /// The `worker-host` capability before a Worker may ask a Host to attach a Keeper and hold its
 /// terminals' handles there. No build offers it before the Worker uses the Keeper.
 pub const KEEPER: &str = "keeper";
@@ -415,6 +424,7 @@ impl ConnectionKind {
                 UNBOUNDED_CHILD_TERMINALS,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
+                WORKBENCH_AREAS,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
                 WORKTREE_BRANCH_REMOVAL,
@@ -482,6 +492,7 @@ impl ConnectionKind {
                 UNBOUNDED_CHILD_TERMINALS,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
+                WORKBENCH_AREAS,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
                 WORKTREE_BRANCH_REMOVAL,

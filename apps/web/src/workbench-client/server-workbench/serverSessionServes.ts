@@ -58,6 +58,8 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// Check for updates follows a run's download and install, and names a failure's phase, only
 	// where it is listed; elsewhere a run shows Checking until it ends.
 	['update-phases', ['follow-update-phases']],
+	// The Area commands ask serverServesAreaCommands, which reads it itself.
+	['workbench-areas', []],
 	// A new worktree without a path goes where the Session's `worktrees.path` rule puts it only where
 	// it is listed; elsewhere this window places it under the folder the Session's configuration
 	// names, if any, and the location line and its setting stay hidden.

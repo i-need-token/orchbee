@@ -26,8 +26,8 @@ use orchbee_connection_handshake::{
     MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind, RequestName,
     STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED,
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL,
-    WORKTREES_PATH, encode_acceptor_frame, read_initiator_message,
+    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS, WORKSPACE_GIT_CHANGES,
+    WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH, encode_acceptor_frame, read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -432,8 +432,7 @@ fn handle_candidate_control(
                 agent_provider_doubao: answer.capabilities.contains(AGENT_PROVIDER_DOUBAO),
                 worktrees_path: answer.capabilities.contains(WORKTREES_PATH),
                 worktree_branch_removal: answer.capabilities.contains(WORKTREE_BRANCH_REMOVAL),
-                // No Server offers `workbench-areas` before it serves every Area command.
-                workbench_areas: false,
+                workbench_areas: answer.capabilities.contains(WORKBENCH_AREAS),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer
