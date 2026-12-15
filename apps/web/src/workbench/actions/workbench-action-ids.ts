@@ -46,10 +46,12 @@ export const WORKBENCH_ACTION_IDS = {
 	closeTabConfirmed: 'workbench.tab.close-confirmed',
 	closeTabSet: 'workbench.tab.set.close',
 	createContentTerminal: 'workbench.panel.content.create-terminal',
+	closeFloatingArea: 'workbench.floating.close',
 	dockFloatingArea: 'workbench.floating.dock',
 	floatPanel: 'workbench.panel.float',
 	movePanelToNewTab: 'workbench.panel.move-to-new-tab',
 	mergeFloatingArea: 'workbench.floating.merge',
+	shrinkFloatingArea: 'workbench.floating.shrink',
 	moveActiveContent: 'workbench.panel.content.move',
 	moveContent: 'workbench.panel.content.move-to',
 	closePanelTarget: 'workbench.panel.target.close',
@@ -554,10 +556,12 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.newProject]: ActionSignature<WorkbenchProjectNewInput>;
 	readonly [WORKBENCH_ACTION_IDS.createChildTerminal]: ActionSignature<WorkbenchChildTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createContentTerminal]: ActionSignature<WorkbenchContentTerminalCreateInput>;
+	readonly [WORKBENCH_ACTION_IDS.closeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.dockFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.floatPanel]: ActionSignature<WorkbenchPanelTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.movePanelToNewTab]: ActionSignature<WorkbenchPanelNewTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.mergeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
+	readonly [WORKBENCH_ACTION_IDS.shrinkFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.moveActiveContent]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.moveContent]: ActionSignature<WorkbenchContentMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminal]: ActionSignature<WorkbenchTerminalCreateInput>;

@@ -1182,6 +1182,7 @@ export function Workbench({
 												menuEntries={view.floatingAreas.menu}
 												modes={view.floatingAreas.modes}
 												onClose={view.floatingAreas.closeArea}
+												onShrink={view.floatingAreas.shrinkArea}
 												places={view.floatingAreas.places}
 												renderBody={(context) => renderPanelWorkspace(context, true)}
 												renderTabRow={renderFloatingTabRow}

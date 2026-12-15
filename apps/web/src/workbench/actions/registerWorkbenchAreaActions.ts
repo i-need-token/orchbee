@@ -448,5 +448,68 @@ export function registerWorkbenchAreaActions({
 				title: workbenchMessages.floatingWindowPutBack,
 			}),
 		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) => {
+					const availability = floatingAvailability(input);
+					return availability.kind === 'enabled' &&
+						floatingAreaModes.modeOf(input.terminalContextId) === 'pip'
+						? { kind: 'disabled' }
+						: availability;
+				},
+				handler: {
+					// How a window shows is this window's own, so the Session hears nothing of it.
+					execute: (_context, input) => {
+						if (areaOf(input.terminalContextId)?.floating !== true) {
+							return { code: 'area-unavailable', kind: 'blocked' };
+						}
+						if (floatingAreaModes.modeOf(input.terminalContextId) === 'pip') {
+							return { kind: 'unchanged' };
+						}
+						floatingAreaModes.set(input.terminalContextId, 'pip');
+						return { kind: 'completed' };
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.shrinkFloatingArea,
+				input: workbenchFloatingAreaInput,
+				title: workbenchMessages.floatingWindowPip,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) => floatingAvailability(input),
+				handler: {
+					// A window closes with all its Tabs, which ask first as a Tab set's close does.
+					execute: async (context, input) => {
+						if (areaOf(input.terminalContextId)?.floating !== true) {
+							return { code: 'area-unavailable', kind: 'blocked' };
+						}
+						const tabIds = projectWorkspaceRuntime
+							.getTerminalContext(input.terminalContextId)
+							?.tabModel.getSnapshot()
+							.tabs.map((tab) => tab.id);
+						if (tabIds === undefined || tabIds.length === 0) {
+							return { code: 'area-unavailable', kind: 'blocked' };
+						}
+						const close = typedRuntime.execute(
+							WORKBENCH_ACTION_IDS.closeTabSet,
+							{ tabIds, terminalContextId: input.terminalContextId },
+							{ scope, source: context.source },
+						);
+						context.signal.addEventListener('abort', () => close.cancel(), { once: true });
+						return close.completion;
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.closeFloatingArea,
+				input: workbenchFloatingAreaInput,
+				title: workbenchMessages.floatingWindowClose,
+			}),
+		),
 	];
 }

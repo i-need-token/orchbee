@@ -288,6 +288,8 @@ interface WorkbenchFloatingAreaTabs {
 		terminalContextId: string,
 		...input: Parameters<TabStripSelectCallback>
 	) => ReturnType<TabStripSelectCallback>;
+	/** Shrinks the window to picture in picture. */
+	readonly shrinkArea: (terminalContextId: string) => void;
 }
 
 export interface WorkbenchView {
@@ -1004,10 +1006,10 @@ export function useWorkbench({
 			: closeSharedTabs(context, authorityNotice.authority, request, terminalContextId),
 	);
 	const closeFloatingArea = useMemoizedFn((terminalContextId: string) => {
-		const area = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
-		const tabIds = area?.tabModel.getSnapshot().tabs.map((tab) => tab.id) ?? [];
-		if (tabIds.length === 0) return;
-		actions.invoke(WORKBENCH_ACTION_IDS.closeTabSet, { tabIds, terminalContextId }, 'button');
+		actions.invoke(WORKBENCH_ACTION_IDS.closeFloatingArea, { terminalContextId }, 'button');
+	});
+	const shrinkFloatingArea = useMemoizedFn((terminalContextId: string) => {
+		actions.invoke(WORKBENCH_ACTION_IDS.shrinkFloatingArea, { terminalContextId }, 'button');
 	});
 	const renameFloatingTab = useMemoizedFn((terminalContextId: string, tabId: string) => {
 		actions.invoke(
@@ -1127,6 +1129,7 @@ export function useWorkbench({
 			places: floatingAreaPlaces,
 			rename: renameFloatingTab,
 			select: selectFloatingTab,
+			shrinkArea: shrinkFloatingArea,
 		}),
 		[
 			changeFloatingTabs,
@@ -1137,6 +1140,7 @@ export function useWorkbench({
 			floatingAreaPlaces,
 			renameFloatingTab,
 			selectFloatingTab,
+			shrinkFloatingArea,
 		],
 	);
 	const closeTabs = useMemoizedFn<
