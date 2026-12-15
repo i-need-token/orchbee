@@ -388,6 +388,8 @@ pub struct WorkbenchClientView<'a> {
     popup: Option<&'a crate::independent_popup::Driver>,
     /// The read-only views behind the pictures-in-picture' last lines.
     pictures: Option<&'a crate::read_only_view::ReadOnlyViews>,
+    /// What the Areas of Tabs this window showed last drew.
+    area_snapshots: Option<&'a crate::area_snapshot::AreaSnapshots>,
     /// The version the Update control offers while it is Ready.
     update: Option<&'a str>,
     /// Whether the Session's terminals are served, or the Server is replacing a lost Worker or
@@ -1641,6 +1643,7 @@ impl<'a> WorkbenchClientView<'a> {
             notice_context: None,
             popup: None,
             pictures: None,
+            area_snapshots: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
@@ -1695,6 +1698,7 @@ impl<'a> WorkbenchClientView<'a> {
             notice_context: None,
             popup: None,
             pictures: None,
+            area_snapshots: None,
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
@@ -1878,6 +1882,9 @@ pub struct WorkbenchClientUi {
     /// The read-only views behind the pictures-in-picture' last lines, which follow what the last
     /// frame drew.
     pictures: crate::read_only_view::ReadOnlyViews,
+    /// What the Areas of Tabs this window showed last drew, which stand for them while it shows
+    /// another Area of their Workspace in front.
+    area_snapshots: crate::area_snapshot::AreaSnapshots,
     command_notice: super::command_notice::CommandNotice,
     /// The terminal this window types into, and whether typing stopped once it moved elsewhere.
     typing: typing_hold::TypingHold,
@@ -2098,6 +2105,7 @@ impl WorkbenchClientUi {
             pictures: crate::read_only_view::ReadOnlyViews::new(
                 crate::read_only_view::MAXIMUM_PICTURE_VIEWS,
             ),
+            area_snapshots: crate::area_snapshot::AreaSnapshots::default(),
             command_notice: super::command_notice::CommandNotice::default(),
             typing: typing_hold::TypingHold::default(),
             image_pastes: super::image_pastes::ImagePastes::default(),
@@ -2208,6 +2216,7 @@ impl WorkbenchClientUi {
             notice_context: self.command_notice.context(),
             popup: Some(&self.popup),
             pictures: Some(&self.pictures),
+            area_snapshots: Some(&self.area_snapshots),
             update: self.update_version.as_deref(),
             terminal_runtime: self.terminal_runtime_state,
             terminal_machines: &self.terminal_machines,
@@ -5798,6 +5807,7 @@ impl WorkbenchClientUi {
         self.copy_mode.close();
         self.popup.shutdown();
         self.pictures.close();
+        self.area_snapshots.clear();
         self.duplication.interrupt(self.clock.now());
         self.workspace_close_read = None;
         self.clear_held_close_requests();

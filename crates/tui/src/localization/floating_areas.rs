@@ -22,6 +22,17 @@ impl Locale {
         }
     }
 
+    /// The name of the `[□]` control: it expands the floating window over the whole layout while
+    /// `expand`, and returns the expanded window to its box otherwise.
+    pub(crate) const fn floating_resize(self, expand: bool) -> &'static str {
+        match (self, expand) {
+            (Self::EnUs, true) => "Expand",
+            (Self::ZhCn, true) => "展开",
+            (Self::EnUs, false) => "Restore",
+            (Self::ZhCn, false) => "还原",
+        }
+    }
+
     /// The close of a floating window holding `contents` contents, which says how many it closes
     /// when it closes more than one.
     pub(crate) fn floating_close(self, contents: usize) -> String {

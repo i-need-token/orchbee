@@ -40,9 +40,12 @@ impl WorkbenchClientUi {
         let (viewport, sidebar) = viewport.ok_or(Reason::ProjectionUnavailable)?;
         let focused = tab.panel_index(&source);
         let tree = state.display_panel_tree(tab);
+        // The active Tab is the one this window shows: in a box when it shows its Area in one.
+        let areas = self
+            .view()
+            .located(crate::tui_layout::project_shell_areas(viewport, sidebar));
         let (area, panels, splits) = project_geometry(
-            viewport,
-            sidebar,
+            &areas,
             tab,
             tree,
             focused,

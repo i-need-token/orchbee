@@ -194,12 +194,15 @@ current membership before bootstrap. Failure preserves terminal state.
 ## Floating Areas
 
 While the Session serves the Area commands, a Workspace's floating Areas of Tabs are locations too.
-This window shows the Workspace's first Area of Tabs, or one of its floating Areas in place of the
-layout at every size, and every other floating Area as picture-in-picture, as the
-[shell layout](tui-shell-layout.md#floating-windows) draws them. Which one it shows is this window's
-alone and never reaches the Server: a floating Area another window creates starts here as
-picture-in-picture, a restart shows the first Area, and the sidebar and navigator list each Workspace
-once, at its first Area. Selecting a Workspace there, or with the Workspace keys, shows it again on
+This window shows and focuses one Area of Tabs at a time: the Workspace's first, in the layout, or
+one of its floating Areas, in its box or expanded over the layout. Every other floating Area is a
+box it shows as it last drew, or a picture-in-picture, as the
+[shell layout](tui-shell-layout.md#floating-windows) draws them; focusing one switches to it as a
+Tab switch does, so the terminals it leaves keep their size. Which one it shows, how each floating
+Area shows, where its box stands and their order are this window's alone and never reach the Server:
+a floating Area another window creates starts here as picture-in-picture, a restart shows the first
+Area, and the sidebar and navigator list each Workspace once, at its first Area. An expanded floating
+Area returns to its box when the focus leaves it. Selecting a Workspace there, or with the Workspace keys, shows it again on
 the Area of Tabs this window showed there last, while that Area still floats; one that stopped
 floating meanwhile leaves the first Area to show. A picture-in-picture attaches at most a read-only
 viewer, for the last line it shows, so its terminals keep their size and take no input. While a

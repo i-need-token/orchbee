@@ -87,6 +87,7 @@ mod environment_marker;
 mod file_card;
 mod find_bar;
 mod floating_areas;
+mod floating_boxes;
 mod held_restore;
 mod host_replacement;
 mod left_terminals;
@@ -300,33 +301,74 @@ pub fn render_terminal_shell_with_resize<'a>(
         && !view.machines.sidebar_navigation_active()
         && !view.resize_pending
         && areas.sidebar.is_none_or(|sidebar| !sidebar.covers());
-    // Picture-in-picture boxes show at Full alone, over the panes; a smaller window, and boxes that
-    // do not fit, count on the status line instead.
+    // Floating windows' boxes and picture-in-picture boxes show at Full alone, over the panes; a
+    // smaller window, and boxes that do not fit, count on the status line instead.
+    let floats_shown = tier == ViewportTier::Full
+        && !view.sessions.stopped()
+        && workbench_client.as_ref().is_some_and(|native| {
+            native
+                .workspace_creation_preview()
+                .is_none_or(|preview| !preview.replaces_content())
+        });
     let pictures = workbench_client
         .as_ref()
         .map_or_else(Vec::new, |native| native.pictures_in_picture());
     let mut placed_pictures = match workbench_client.as_ref() {
-        Some(native)
-            if tier == ViewportTier::Full
-                && !view.sessions.stopped()
-                && native
-                    .workspace_creation_preview()
-                    .is_none_or(|preview| !preview.replaces_content()) =>
-        {
-            floating_areas::place_pictures(
-                areas.panel,
-                &pictures,
-                native.picture_views_available(),
-                view,
-                locale,
-                theme,
-            )
-        }
+        Some(native) if floats_shown => floating_areas::place_pictures(
+            areas.panel,
+            &pictures,
+            native.picture_views_available(),
+            view,
+            locale,
+            theme,
+        ),
         _ => Vec::new(),
     };
-    let floating_marked = pictures.len() - placed_pictures.len();
+    // The Area this window focuses draws live, in place of the layout or in its box; the boxes of
+    // the others stand below or above it in their order, unless it shows expanded over them all.
+    let live_box = workbench_client
+        .as_ref()
+        .filter(|_| floats_shown)
+        .and_then(|native| native.shown_box_area(&areas));
+    let shown_area = workbench_client
+        .as_ref()
+        .and_then(|native| native.shown_area_id().cloned());
+    let floating_boxes = workbench_client
+        .as_ref()
+        .map_or_else(Vec::new, |native| native.floating_boxes());
+    let unshown_boxes = floating_boxes
+        .iter()
+        .filter(|shown| Some(&shown.terminal_context_id) != shown_area.as_ref())
+        .count();
+    let mut frozen_boxes = Vec::new();
+    if let Some(native) = workbench_client
+        .as_ref()
+        .filter(|native| floats_shown && (live_box.is_some() || !native.shows_floating_area()))
+    {
+        let mut above = live_box.is_none();
+        for shown in &floating_boxes {
+            if Some(&shown.terminal_context_id) == shown_area.as_ref() {
+                above = true;
+            } else if let Some(summary) = native.area_named(&shown.terminal_context_id) {
+                let area = crate::tui_layout::floating_box(areas.panel, shown.frame, shown.slot);
+                frozen_boxes.push((summary, area, above));
+            }
+        }
+    }
+    let floating_marked =
+        pictures.len() - placed_pictures.len() + if floats_shown { 0 } else { unshown_boxes };
     let mut picture_views = Vec::new();
-    let picture_surfaces: Vec<Rect> = placed_pictures.iter().map(|picture| picture.area).collect();
+    let mut area_snapshot = None;
+    let picture_surfaces: Vec<Rect> = placed_pictures
+        .iter()
+        .map(|picture| picture.area)
+        .chain(
+            frozen_boxes
+                .iter()
+                .filter(|(_, _, above)| *above)
+                .map(|(_, area, _)| *area),
+        )
+        .collect();
     // Host image placements would show through a box, so boxes cover them as any overlay does.
     let graphics_uncovered = position_uncovered
         && picture_surfaces.is_empty()
@@ -483,9 +525,34 @@ pub fn render_terminal_shell_with_resize<'a>(
                 );
             }
             if tier != ViewportTier::TooSmall {
+                if let Some(live) = live_box {
+                    // The layout beneath the focused box, as its Area last drew.
+                    if let Some(docked) = native
+                        .docked_area_id()
+                        .and_then(|docked| native.area_named(docked))
+                    {
+                        let frozen = floating_boxes::Frozen {
+                            summary: &docked,
+                            snapshot: native.area_snapshot(&docked.terminal_context_id),
+                            place: floating_boxes::FrozenPlace::Layout {
+                                strip: areas.tabs,
+                                panel: areas.panel,
+                            },
+                        };
+                        floating_boxes::paint_frozen(frame, &frozen, theme, hits);
+                    }
+                    paint_frozen_boxes(frame, &frozen_boxes, false, native, theme, hits);
+                    floating_boxes::paint_live_box(
+                        frame,
+                        live,
+                        native.box_pane_frame() == PaneFrame::Bare,
+                        theme,
+                        hits,
+                    );
+                }
                 render_native_workbench(
                     frame,
-                    &areas,
+                    &native.located(areas),
                     view,
                     locale,
                     native,
@@ -498,7 +565,24 @@ pub fn render_terminal_shell_with_resize<'a>(
                     &mut graphics_draws,
                     &mut pane_cursor,
                     &mut copy_crop,
+                    live_box.is_some(),
                 );
+                // What the focused Area drew stands for it once another Area takes the focus.
+                if floats_shown
+                    && native.shows_one_of_areas()
+                    && let Some(shown) = shown_area.as_ref()
+                {
+                    let rects = match live_box {
+                        Some(live) => vec![live],
+                        None => vec![areas.tabs, areas.panel],
+                    };
+                    area_snapshot = Some(crate::area_snapshot::AreaSnapshot::capture(
+                        frame.buffer_mut(),
+                        shown,
+                        &rects,
+                    ));
+                }
+                paint_frozen_boxes(frame, &frozen_boxes, true, native, theme, hits);
                 picture_views = floating_areas::render_pictures(
                     frame,
                     std::mem::take(&mut placed_pictures),
@@ -1057,7 +1141,9 @@ pub fn render_terminal_shell_with_resize<'a>(
         .with_agent_board(board_draw)
         .with_copy_crop(copy_crop)
         .with_hidden_caret(hidden_caret);
-    let receipt = receipt.with_worktree(worktree);
+    let receipt = receipt
+        .with_worktree(worktree)
+        .with_area_snapshot(area_snapshot);
     let receipt = receipt.with_attention(match workbench_client.as_ref() {
         Some(native)
             if capture_owner.is_none()
@@ -1580,6 +1666,26 @@ fn render_unavailable_workbench(
     }
 }
 
+/// Paints the boxes of floating windows this window does not focus, those above the focused Area
+/// while `above` and those below it otherwise, each as it last drew.
+fn paint_frozen_boxes(
+    frame: &mut Frame<'_>,
+    boxes: &[(crate::workbench_state::AreaSummary, Rect, bool)],
+    above: bool,
+    native: &WorkbenchClientView<'_>,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) {
+    for (summary, area, _) in boxes.iter().filter(|(_, _, over)| *over == above) {
+        let frozen = floating_boxes::Frozen {
+            summary,
+            snapshot: native.area_snapshot(&summary.terminal_context_id),
+            place: floating_boxes::FrozenPlace::Box(*area),
+        };
+        floating_boxes::paint_frozen(frame, &frozen, theme, hits);
+    }
+}
+
 #[expect(clippy::too_many_arguments)]
 fn render_native_workbench(
     frame: &mut Frame<'_>,
@@ -1596,6 +1702,7 @@ fn render_native_workbench(
     graphics_draws: &mut Vec<crate::workbench_client::PaneGraphicsDraw>,
     pane_cursor: &mut Option<Caret>,
     copy_crop: &mut Option<crate::terminal_copy_mode::CopyCrop>,
+    boxed: bool,
 ) {
     if let Some(preview) = native
         .workspace_creation_preview()
@@ -1661,6 +1768,10 @@ fn render_native_workbench(
         active_tab.map_or(0, |tab| tab.drawn_panel_count()),
         native.zoom_active(),
     );
+    // A bare pane takes its box's frame for its own, which shows its focus as a leaf's frame does.
+    if boxed && pane_frame == PaneFrame::Bare && pane_focused {
+        emphasize_pane_boundary(frame, areas.panel, areas.workbench, theme);
+    }
     let mut tabs_area = areas.tabs;
     if areas.tier == ViewportTier::Compact
         && let Some(sidebar) = areas
@@ -1675,12 +1786,16 @@ fn render_native_workbench(
             tabs_area.height,
         );
     }
-    // The floating window shown in place of the layout leads its strip with its name and ends it
-    // with its own controls.
+    // The floating window this window shows ends its strip with its own controls; in place of the
+    // layout, its strip leads with its name too.
     if areas.tier != ViewportTier::Mobile {
         let shown = native
             .shows_floating_area()
-            .then(|| native.floating_contents());
+            .then(|| floating_areas::StripFloat {
+                contents: native.floating_contents(),
+                expand: (areas.tier == ViewportTier::Full).then_some(boxed),
+                labelled: !boxed,
+            });
         tabs_area = floating_areas::strip_controls(frame, tabs_area, shown, locale, theme, hits);
     }
     // A bare pane has no title line, so its member selector, or the inert position while the
@@ -2578,7 +2693,10 @@ fn render_tab_strip(
     let strip = tabs_area;
 
     let tab_source = native.tab_create_target();
-    let create_target = tab_source.clone().filter(|_| strip.width >= 7);
+    // A floating window's strip is its title row and offers no `+`: its menu and keys create Tabs.
+    let create_target = tab_source
+        .clone()
+        .filter(|_| strip.width >= 7 && !native.shows_floating_area());
     // `[v]` follows `[+]` while the new-Tab menu has more to offer and the strip has room.
     let menu_target = create_target
         .clone()

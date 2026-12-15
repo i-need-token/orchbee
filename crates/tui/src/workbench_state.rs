@@ -29,7 +29,7 @@ mod context_selection;
 pub(crate) mod control_takeover;
 mod field_window;
 mod floating_areas;
-pub(crate) use floating_areas::{AreaSummary, FloatingMode};
+pub(crate) use floating_areas::{AreaSummary, FloatingBox, FloatingFrame, FloatingMode};
 // The notices this state reports are declared with their words.
 use crate::localization::{AgentStartRefusal, AgentStartStatus, WorkbenchClientNotice};
 pub(crate) use crate::terminal_text::line_editor;
@@ -4580,6 +4580,40 @@ impl<'a> WorkbenchClientView<'a> {
     /// The current Workspace's floating Areas this window shows as picture-in-picture.
     pub(crate) fn pictures_in_picture(&self) -> Vec<AreaSummary> {
         self.state.pictures_in_picture()
+    }
+
+    /// The current Workspace's floating windows this window shows as a box or expanded, the
+    /// bottom of the stack first.
+    pub(crate) fn floating_boxes(&self) -> Vec<FloatingBox> {
+        self.state.floating_boxes()
+    }
+
+    /// The box of the floating Area this window shows, while it shows that Area as a box.
+    pub(crate) fn shown_box(&self) -> Option<FloatingBox> {
+        self.state.shown_box()
+    }
+
+    /// The name and contents of the current Workspace's Area of Tabs `terminal_context_id`.
+    pub(crate) fn area_named(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<AreaSummary> {
+        self.state.area_named(terminal_context_id)
+    }
+
+    /// The current Workspace's first Area of Tabs.
+    pub(crate) fn docked_terminal_context_id(&self) -> Option<&WorkbenchTerminalContextId> {
+        self.state.cache.docked_location().terminal_context_id()
+    }
+
+    /// The Area of Tabs this window shows.
+    pub(crate) fn shown_area_id(&self) -> Option<&WorkbenchTerminalContextId> {
+        self.state.cache.terminal_context_id()
+    }
+
+    /// How many Areas of Tabs the current Workspace has.
+    pub(crate) fn area_count(&self) -> usize {
+        self.state.cache.area_locations().len()
     }
 
     /// The contents of all Tabs and Panels of the Area of Tabs this window shows.

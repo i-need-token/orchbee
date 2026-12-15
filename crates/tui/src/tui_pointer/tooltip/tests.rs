@@ -206,8 +206,8 @@ fn a_pane_title_offers_one_over_its_divider_or_dead_frame_but_never_under_chrome
     // Pressing a title still reaches the divider beneath it.
     assert_eq!(map.hit_target_at(2, 4), Some(&target(Probe::Next)));
     let at = |column, row| map.tooltip_at(column, row);
-    assert_eq!(at(2, 4), Some(Key::pane_title(title, pane.clone())));
-    assert_eq!(at(2, 0), Some(Key::pane_title(framed, pane)));
+    assert_eq!(at(2, 4), Some(Key::pane_title(title, pane.clone(), 0)));
+    assert_eq!(at(2, 0), Some(Key::pane_title(framed, pane, 0)));
     // Chrome in front occludes it, and the divider beyond the text offers none.
     assert_eq!(at(9, 4), None);
     assert_eq!(at(20, 4), None);

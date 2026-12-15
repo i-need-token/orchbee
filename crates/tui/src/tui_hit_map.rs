@@ -356,14 +356,18 @@ impl HitTarget {
 }
 
 /// A painted control of a floating window: one of the strip's buttons while this window shows it,
-/// or its picture-in-picture.
+/// or what stands for an Area of Tabs it does not show.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum FloatingAreaControl {
     /// Shrinks the floating window this window shows to picture-in-picture.
     Shrink,
+    /// Expands the floating window this window shows in a box over the whole layout, or returns
+    /// it to its box.
+    Resize,
     /// Closes the floating window this window shows, with all its Tabs.
     Close,
-    /// Shows the floating window a picture-in-picture stands for.
+    /// Shows and focuses an Area of Tabs this window does not show: the floating window a
+    /// picture-in-picture stands for, another floating window's box, or the layout beneath.
     Restore(orchbee_workbench_protocol::WorkbenchTerminalContextId),
 }
 
@@ -455,6 +459,9 @@ pub(crate) struct HitRegion {
     pub(super) rect: Rect,
     pub(super) target: HitTarget,
     pub(super) interaction: Option<interaction::PaintedInteraction>,
+    /// How many occluding surfaces the frame recorded before this region; see
+    /// [`HitMapBuilder::occlude`].
+    pub(super) stratum: u32,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -491,6 +498,10 @@ pub struct FrameHitMap {
     pub(super) overlay_active: bool,
     pub(super) backdrop_dismissal: Option<HitTarget>,
     pub(super) regions: Vec<HitRegion>,
+    /// Each occluding surface: the stratum it starts and the cells it covers.
+    pub(super) occluders: Vec<(u32, Rect)>,
+    /// The stratum regions recorded now join.
+    pub(super) stratum: u32,
     pub(super) projection_revision: u64,
     pub(super) modal_projection: modal::Projection,
     pub(super) modal_controls: Vec<modal::Fingerprint>,
@@ -530,12 +541,29 @@ impl FrameHitMap {
             .find(|region| region.layer == HitLayer::Overlay && region.target == target)
             .map(|region| (region.rect.x, region.rect.y))
     }
+    /// Within an occluding surface, only what the frame recorded after it resolves: the least
+    /// stratum that still does at `(column, row)`.
+    pub(super) fn floor(&self, column: u16, row: u16) -> u32 {
+        self.occluders
+            .iter()
+            .filter(|(_, rect)| contains(*rect, column, row))
+            .map(|(stratum, _)| *stratum)
+            .max()
+            .unwrap_or(0)
+    }
+
     pub(super) fn hit_region_with<'a>(
         &'a self,
         candidate: Option<&'a HitRegion>,
         column: u16,
         row: u16,
     ) -> HitRegionResolution<'a> {
+        let floor = self.floor(column, row);
+        let regions = self
+            .regions
+            .iter()
+            .chain(candidate)
+            .filter(|region| region.stratum >= floor);
         if self.overlay_active {
             // A capturing overlay owns the press domain end to end: only
             // its own rows and painted surface resolve, controls before
@@ -547,7 +575,7 @@ impl FrameHitMap {
                 HitLayer::Status,
                 HitLayer::OverlaySurface,
             ] {
-                for region in self.regions.iter().chain(candidate) {
+                for region in regions.clone() {
                     if region.layer == layer && contains(region.rect, column, row) {
                         return HitRegionResolution::Region(region);
                     }
@@ -562,7 +590,7 @@ impl FrameHitMap {
             HitLayer::ChromeSurface,
             HitLayer::Foreground,
         ] {
-            for region in self.regions.iter().chain(candidate) {
+            for region in regions.clone() {
                 if region.layer == layer && contains(region.rect, column, row) {
                     return HitRegionResolution::Region(region);
                 }
@@ -696,8 +724,16 @@ impl FrameHitMap {
         }
         let mut x_edges = vec![paint_rect.x, paint_rect.right()];
         let mut y_edges = vec![paint_rect.y, paint_rect.bottom()];
-        for region in self.regions.iter().chain(candidate) {
-            let intersection = region.rect.intersection(paint_rect);
+        // An occluding surface's edges bound what wins as much as a region's do.
+        let occluders = self.occluders.iter().map(|(_, rect)| *rect);
+        for rect in self
+            .regions
+            .iter()
+            .chain(candidate)
+            .map(|region| region.rect)
+            .chain(occluders)
+        {
+            let intersection = rect.intersection(paint_rect);
             if intersection.is_empty() {
                 continue;
             }
@@ -892,6 +928,8 @@ impl HitMapBuilder {
                 overlay_active: false,
                 backdrop_dismissal: None,
                 regions: Vec::new(),
+                occluders: Vec::new(),
+                stratum: 0,
                 projection_revision: 0,
                 modal_projection: modal::Projection::empty(),
                 modal_controls: Vec::new(),
@@ -976,6 +1014,16 @@ impl HitMapBuilder {
         }
     }
 
+    /// A surface painted over everything recorded so far, such as a floating window's box: within
+    /// `rect`, a pointer reaches only what the frame records from now on, whatever its layer.
+    pub(crate) fn occlude(&mut self, rect: Rect) {
+        if rect.is_empty() {
+            return;
+        }
+        self.map.stratum += 1;
+        self.map.occluders.push((self.map.stratum, rect));
+    }
+
     pub(crate) fn record(&mut self, layer: HitLayer, rect: Rect, target: HitTarget) {
         if rect.is_empty() {
             return;
@@ -985,6 +1033,7 @@ impl HitMapBuilder {
             rect,
             target,
             interaction: None,
+            stratum: self.map.stratum,
         });
     }
 
@@ -1020,6 +1069,7 @@ impl HitMapBuilder {
             rect,
             target,
             interaction: None,
+            stratum: self.map.stratum,
         });
         self.map.modal_controls.push(fingerprint);
     }
@@ -1071,6 +1121,7 @@ impl HitMapBuilder {
             rect: target.divider,
             target: HitTarget::Divider(target),
             interaction: None,
+            stratum: self.map.stratum,
         });
         self.map.chrome_controls.push(fingerprint);
     }
@@ -1129,6 +1180,7 @@ impl HitMapBuilder {
             rect,
             target,
             interaction: None,
+            stratum: self.map.stratum,
         });
         self.map.chrome_controls.push(fingerprint);
     }
@@ -1158,6 +1210,7 @@ impl HitMapBuilder {
             interaction: Some(interaction::PaintedInteraction::new(
                 target, paint_rect, spec,
             )),
+            stratum: self.map.stratum,
         });
     }
 
@@ -1200,6 +1253,7 @@ impl HitMapBuilder {
                 paint_rect,
                 spec,
             )),
+            stratum: self.map.stratum,
         };
         self.map
             .interaction_fingerprint(&candidate, Some(&candidate))
@@ -1268,7 +1322,7 @@ impl HitMapBuilder {
         if rect.is_empty() {
             return;
         }
-        let key = tooltip::Key::pane_title(rect, pane);
+        let key = tooltip::Key::pane_title(rect, pane, self.map.stratum);
         self.map.tooltips.push(key.clone());
         self.tooltip_contents.push((key, content));
     }
@@ -1533,3 +1587,6 @@ impl InteractionSpecTestAccess for InteractionSpec {
         InteractionSpec::enabled(primary)
     }
 }
+
+#[cfg(test)]
+mod tests;
