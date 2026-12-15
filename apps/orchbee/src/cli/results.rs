@@ -12,9 +12,10 @@ use orchbee_client_server_protocol::{LaunchProfileProvenance, TerminalLaunchFact
 #[cfg(test)]
 use orchbee_terminal_protocol::MAXIMUM_FRAME_ROWS;
 use orchbee_workbench_protocol::{
-    LaunchProfileCatalogRevision, LaunchProfileEntry, PanelNode, PanelSlot, Presentation,
-    PresentationHold, PresentationTerminalEnd, Project, Snapshot, Tab, TerminalContext,
-    WorkbenchPanelId, WorkbenchProtocolDocument, Workspace, WorktreeEntry, WorktreeEntryText,
+    LaunchProfileCatalogRevision, LaunchProfileEntry, PanelContent, PanelNode, PanelSlot,
+    Presentation, PresentationHold, PresentationTerminalEnd, Project, Snapshot, Tab,
+    TerminalContext, WorkbenchPanelId, WorkbenchProtocolDocument, Workspace, WorktreeEntry,
+    WorktreeEntryText,
 };
 use serde_json::{Map, Value, json};
 
@@ -30,7 +31,8 @@ pub(in crate::cli) mod local_report;
 pub(in crate::cli) mod terminal_agent;
 
 use crate::invocation::{
-    AgentWaitCondition, PanelQueryTarget, QueryCommand, Resource, Target, TerminalListFilter,
+    AgentWaitCondition, PanelQueryTarget, QueryCommand, Resource, TabContext, Target,
+    TerminalListFilter,
 };
 
 pub(crate) fn schema_id(command: &QueryCommand) -> &'static str {
@@ -174,13 +176,18 @@ pub(crate) struct WorkspaceRow {
     /// stable machine projection, which continues to expose `project_id`.
     pub(crate) project_label: Option<String>,
     pub(crate) primary_directory_id: Option<String>,
+    /// The first Area of Tabs, where a new Tab opens by default.
     pub(crate) terminal_context_id: String,
+    /// Every Area of Tabs, docked then floating, the first included; JSON keeps only the first.
+    pub(crate) area_context_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct TabRef {
     pub(crate) tab_id: String,
     pub(crate) label: String,
+    /// The Area of Tabs that holds the Tab.
+    pub(crate) terminal_context_id: String,
 }
 
 #[derive(Clone, Debug)]
@@ -219,6 +226,9 @@ pub(crate) struct TabDoc {
     pub(crate) root: Value,
 }
 
+/// A Panel. Its terminal members describe its first terminal content, as a Client that reads one
+/// terminal per Panel sees it; a Panel without a terminal has none, and takes its label from its
+/// first content. `contents` lists everything it stacks.
 #[derive(Clone, Debug)]
 pub(crate) struct PanelRow {
     pub(crate) workspace_id: String,
@@ -230,11 +240,56 @@ pub(crate) struct PanelRow {
     pub(crate) panel_id: String,
     pub(crate) tab_id: String,
     pub(crate) terminal_context_id: String,
-    pub(crate) primary_presentation_id: String,
+    pub(crate) primary_presentation_id: Option<String>,
     pub(crate) presentation_count: usize,
     pub(crate) primary_terminal_id: Option<String>,
     /// The saved directory a restore held the unbound primary Presentation for.
     pub(crate) primary_unavailable_directory: Option<String>,
+    pub(crate) contents: Vec<ContentRow>,
+}
+
+impl PanelRow {
+    /// Whether the Panel stands for one terminal: it holds exactly one terminal content.
+    pub(crate) fn stands_for_one_terminal(&self) -> bool {
+        self.main_presentations().count() == 1
+    }
+
+    /// The main terminal of each terminal content, in the Panel's order.
+    pub(crate) fn main_presentations(&self) -> impl Iterator<Item = &PresentationRow> {
+        self.contents.iter().filter_map(|content| match content {
+            ContentRow::Terminal { primary, .. } => Some(primary),
+            ContentRow::File { .. } => None,
+        })
+    }
+
+    /// Every terminal of every terminal content, each main terminal before its children.
+    pub(crate) fn presentations(&self) -> impl Iterator<Item = &PresentationRow> {
+        self.contents.iter().flat_map(|content| {
+            let (primary, children): (Option<&PresentationRow>, &[PresentationRow]) = match content
+            {
+                ContentRow::Terminal { primary, children } => (Some(primary), children),
+                ContentRow::File { .. } => (None, &[]),
+            };
+            primary.into_iter().chain(children)
+        })
+    }
+}
+
+/// One content a Panel stacks, in the Panel's order.
+#[derive(Clone, Debug)]
+pub(crate) enum ContentRow {
+    /// A main terminal with its child terminals.
+    Terminal {
+        primary: PresentationRow,
+        children: Vec<PresentationRow>,
+    },
+    /// A file, or another view the File Bar's editors open.
+    File {
+        content_id: String,
+        label: String,
+        machine: String,
+        path: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -242,7 +297,8 @@ pub(crate) struct PanelDoc {
     pub(crate) row: PanelRow,
     pub(crate) context: ContextRef,
     pub(crate) slot_path: Vec<String>,
-    pub(crate) primary_presentation: PresentationRow,
+    /// The first terminal content's main terminal; none for a Panel without a terminal.
+    pub(crate) primary_presentation: Option<PresentationRow>,
     pub(crate) child_presentations: Vec<PresentationRow>,
 }
 
@@ -1586,6 +1642,7 @@ impl Projection {
                                 json!({
                                     "tabId": tab.tab_id,
                                     "label": tab.label,
+                                    "terminalContextId": tab.terminal_context_id,
                                 })
                             })
                             .collect::<Vec<_>>()
@@ -1620,6 +1677,11 @@ impl Projection {
                             "presentationCount": row.presentation_count,
                             "primaryTerminalId": row.primary_terminal_id,
                             "primaryUnavailableDirectory": row.primary_unavailable_directory,
+                            "contents": row
+                                .contents
+                                .iter()
+                                .map(|content| content_json(content, false))
+                                .collect::<Vec<_>>(),
                         })
                     })
                     .collect::<Vec<_>>(),
@@ -1635,11 +1697,17 @@ impl Projection {
                     "tabId": doc.row.tab_id,
                     "context": context_json(&doc.context),
                     "slotPath": doc.slot_path,
-                    "primaryPresentation": presentation_json(&doc.primary_presentation),
+                    "primaryPresentation": doc.primary_presentation.as_ref().map(presentation_json),
                     "childPresentations": doc
                         .child_presentations
                         .iter()
                         .map(presentation_json)
+                        .collect::<Vec<_>>(),
+                    "contents": doc
+                        .row
+                        .contents
+                        .iter()
+                        .map(|content| content_json(content, true))
                         .collect::<Vec<_>>(),
                 },
             }),
@@ -2029,6 +2097,42 @@ fn tab_row_json(row: &TabRow) -> Value {
     })
 }
 
+/// One content of a Panel; `presentations` adds a terminal's Presentations, as `panel get` shows
+/// them.
+fn content_json(content: &ContentRow, presentations: bool) -> Value {
+    match content {
+        ContentRow::Terminal { primary, children } => {
+            let mut value = json!({
+                "kind": "terminal",
+                "primaryPresentationId": primary.presentation_id,
+                "primaryTerminalId": primary.terminal_id,
+                "presentationCount": 1 + children.len(),
+                "label": primary.label,
+                "customLabel": primary.custom_label,
+                "displayLabel": primary.display_label,
+            });
+            if presentations {
+                value["primaryPresentation"] = presentation_json(primary);
+                value["childPresentations"] =
+                    json!(children.iter().map(presentation_json).collect::<Vec<_>>());
+            }
+            value
+        }
+        ContentRow::File {
+            content_id,
+            label,
+            machine,
+            path,
+        } => json!({
+            "kind": "file",
+            "contentId": content_id,
+            "label": label,
+            "machine": machine,
+            "path": path,
+        }),
+    }
+}
+
 pub(super) fn presentation_json(row: &PresentationRow) -> Value {
     json!({
         "presentationId": row.presentation_id,
@@ -2149,10 +2253,13 @@ impl<'a> ContextIndex<'a> {
     fn new(snapshot: &'a Snapshot) -> Self {
         let mut owners = HashMap::new();
         for workspace in &snapshot.navigation.workspaces {
-            owners.insert(
-                workspace.terminal_context_id.as_str(),
-                (workspace.workspace_id.as_str(), workspace.label.as_str()),
-            );
+            // Every Area of Tabs, docked or floating, belongs to its Workspace.
+            for context in workspace.terminal_contexts() {
+                owners.insert(
+                    context.as_str(),
+                    (workspace.workspace_id.as_str(), workspace.label.as_str()),
+                );
+            }
         }
         Self { owners }
     }
@@ -2303,6 +2410,43 @@ pub(super) fn resolve_workspace<'a>(
     )
 }
 
+/// The Area of Tabs a new Tab opens in: a named Workspace's first Area, or the Area a command
+/// chose, while a Workspace still holds it.
+pub(crate) fn tab_area<'a>(
+    snapshot: &'a Snapshot,
+    context: &TabContext,
+) -> Result<&'a TerminalContext, Failure> {
+    let id = match context {
+        TabContext::Workspace(target) => &resolve_workspace(snapshot, target)?.terminal_context_id,
+        TabContext::Area(id) => id,
+    };
+    snapshot
+        .terminal_contexts
+        .iter()
+        .find(|context| &context.terminal_context_id == id)
+        .filter(|context| {
+            snapshot
+                .navigation
+                .context_workspace(&context.terminal_context_id)
+                .is_some()
+        })
+        .ok_or_else(|| Failure::new(FailureKind::NotFound))
+}
+
+/// The Area of Tabs a new Tab of `workspace` opens in for a command run from `origin`, a Panel:
+/// the origin's own Area when it sits in that Workspace, else the Workspace's first Area.
+pub(crate) fn workspace_area_for(
+    snapshot: &Snapshot,
+    workspace: &Workspace,
+    origin: Option<&Target>,
+) -> TabContext {
+    let own = origin
+        .and_then(|origin| locate_panel(snapshot, origin).ok())
+        .map(|found| &found.context.terminal_context_id)
+        .filter(|id| workspace.holds_terminal_context(id));
+    TabContext::Area(own.unwrap_or(&workspace.terminal_context_id).clone())
+}
+
 pub(super) fn resolve_project<'a>(
     snapshot: &'a Snapshot,
     target: &Target,
@@ -2408,11 +2552,7 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
                     target,
                     Resource::Workspace,
                 )?;
-                snapshot
-                    .terminal_contexts
-                    .iter()
-                    .filter(|context| context.terminal_context_id == workspace.terminal_context_id)
-                    .collect()
+                workspace_contexts(snapshot, workspace)?
             } else {
                 snapshot.terminal_contexts.iter().collect()
             };
@@ -2461,13 +2601,8 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
         QueryCommand::PanelList { tab, workspace } => {
             let tabs: Vec<(&TerminalContext, &Tab)> = match (tab, workspace) {
                 (_, Some(target)) => {
-                    let context = resolve_workspace(snapshot, target)?
-                        .terminal_context_id
-                        .clone();
-                    snapshot
-                        .terminal_contexts
-                        .iter()
-                        .filter(|candidate| candidate.terminal_context_id == context)
+                    workspace_contexts(snapshot, resolve_workspace(snapshot, target)?)?
+                        .into_iter()
                         .flat_map(|context| context.tabs.iter().map(move |tab| (context, tab)))
                         .collect()
                 }
@@ -2540,16 +2675,22 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
             let Some((row, slot_path)) = found else {
                 return Err(Failure::new(FailureKind::InternalFailure));
             };
-            let Some((primary, children)) = panel_presentations(&tab.root, panel_id.as_str())
-            else {
-                return Err(Failure::new(FailureKind::InternalFailure));
-            };
+            let (primary_presentation, child_presentations) = row
+                .contents
+                .iter()
+                .find_map(|content| match content {
+                    ContentRow::Terminal { primary, children } => {
+                        Some((Some(primary.clone()), children.clone()))
+                    }
+                    ContentRow::File { .. } => None,
+                })
+                .unwrap_or_default();
             Ok(Projection::PanelGet(PanelDoc {
                 row,
                 context: index.reference(context)?,
                 slot_path,
-                primary_presentation: primary,
-                child_presentations: children,
+                primary_presentation,
+                child_presentations,
             }))
         }
         QueryCommand::TerminalList { filter } => {
@@ -2696,15 +2837,12 @@ fn workspace_row(
     workspace: &Workspace,
     number: usize,
 ) -> Result<WorkspaceRow, Failure> {
-    let context = snapshot
-        .terminal_contexts
-        .iter()
-        .find(|context| context.terminal_context_id == workspace.terminal_context_id)
-        .ok_or_else(|| Failure::new(FailureKind::InternalFailure))?;
+    let contexts = workspace_contexts(snapshot, workspace)?;
+    let tabs = || contexts.iter().flat_map(|context| &context.tabs);
     Ok(WorkspaceRow {
         number,
-        tab_count: context.tabs.len(),
-        panel_count: context.tabs.iter().map(|tab| panel_count(&tab.root)).sum(),
+        tab_count: tabs().count(),
+        panel_count: tabs().map(|tab| panel_count(&tab.root)).sum(),
         workspace_id: workspace.workspace_id.as_str().to_owned(),
         handle: workspace.workspace_id.as_str().to_owned(),
         label: workspace.label.clone(),
@@ -2719,6 +2857,10 @@ fn workspace_row(
             .as_ref()
             .map(|id| id.as_str().to_owned()),
         terminal_context_id: workspace.terminal_context_id.as_str().to_owned(),
+        area_context_ids: contexts
+            .iter()
+            .map(|context| context.terminal_context_id.as_str().to_owned())
+            .collect(),
     })
 }
 
@@ -2732,13 +2874,30 @@ fn panel_count(node: &PanelNode) -> usize {
     }
 }
 
+/// The Terminal Contexts of every Area of Tabs of `workspace`: its split tree's, left to right and
+/// top to bottom, then its floating ones.
+///
+/// # Errors
+/// An internal failure for an Area `snapshot` lacks, which a validated snapshot never does.
+pub(crate) fn workspace_contexts<'a>(
+    snapshot: &'a Snapshot,
+    workspace: &Workspace,
+) -> Result<Vec<&'a TerminalContext>, Failure> {
+    workspace
+        .terminal_contexts()
+        .into_iter()
+        .map(|identity| {
+            snapshot
+                .terminal_contexts
+                .iter()
+                .find(|context| &context.terminal_context_id == identity)
+                .ok_or_else(|| Failure::new(FailureKind::InternalFailure))
+        })
+        .collect()
+}
+
 fn workspace_doc(snapshot: &Snapshot, workspace: &Workspace) -> Result<WorkspaceDoc, Failure> {
-    let context_id = workspace.terminal_context_id.as_str();
-    let context = snapshot
-        .terminal_contexts
-        .iter()
-        .find(|context| context.terminal_context_id.as_str() == context_id)
-        .ok_or_else(|| Failure::new(FailureKind::InternalFailure))?;
+    let contexts = workspace_contexts(snapshot, workspace)?;
     let primary_directory_path = workspace.primary_directory_id.as_ref().and_then(|id| {
         snapshot
             .navigation
@@ -2761,13 +2920,18 @@ fn workspace_doc(snapshot: &Snapshot, workspace: &Workspace) -> Result<Workspace
                 .ok_or_else(|| Failure::new(FailureKind::InternalFailure))?
                 + 1,
         )?,
-        tabs: context
-            .tabs
+        tabs: contexts
             .iter()
-            .enumerate()
-            .map(|(position, tab)| TabRef {
-                tab_id: tab.tab_id.as_str().to_owned(),
-                label: tab.display_label(position).into_owned(),
+            .flat_map(|context| {
+                context
+                    .tabs
+                    .iter()
+                    .enumerate()
+                    .map(|(position, tab)| TabRef {
+                        tab_id: tab.tab_id.as_str().to_owned(),
+                        label: tab.display_label(position).into_owned(),
+                        terminal_context_id: context.terminal_context_id.as_str().to_owned(),
+                    })
             })
             .collect(),
     })
@@ -2883,35 +3047,41 @@ fn collect_panels<'a>(
 ) {
     match node {
         PanelNode::Panel(panel) => {
-            let Some(terminal) = panel.first_terminal() else {
-                return;
+            let terminal = panel.first_terminal();
+            let main = terminal.map(|terminal| &terminal.primary_presentation);
+            // A Panel holds at least one content, so one without a terminal holds a file.
+            let file_label = || {
+                panel
+                    .contents
+                    .iter()
+                    .find_map(|content| match content {
+                        PanelContent::File(file) => Some(file.label.clone()),
+                        PanelContent::Terminal(_) => None,
+                    })
+                    .unwrap_or_default()
             };
-            let panel_id = &panel.panel_id;
-            let primary_presentation = &terminal.primary_presentation;
-            let child_presentations = &terminal.child_presentations;
             visit(
                 PanelRow {
                     workspace_id: workspace_id.to_owned(),
-                    label: primary_presentation.label.clone(),
-                    custom_label: primary_presentation
-                        .custom_label
-                        .as_ref()
+                    label: main.map_or_else(file_label, |main| main.label.clone()),
+                    custom_label: main
+                        .and_then(|main| main.custom_label.as_ref())
                         .map(|label| label.as_str().to_owned()),
-                    display_label: primary_presentation.display_label().to_owned(),
-                    launch_program: launch_program(primary_presentation),
-                    panel_id: panel_id.as_str().to_owned(),
+                    display_label: main
+                        .map_or_else(file_label, |main| main.display_label().to_owned()),
+                    launch_program: main.and_then(launch_program),
+                    panel_id: panel.panel_id.as_str().to_owned(),
                     tab_id: tab.tab_id.as_str().to_owned(),
                     terminal_context_id: context.terminal_context_id.as_str().to_owned(),
-                    primary_presentation_id: primary_presentation
-                        .presentation_id
-                        .as_str()
-                        .to_owned(),
-                    presentation_count: 1 + child_presentations.len(),
-                    primary_terminal_id: primary_presentation
-                        .binding
-                        .as_ref()
+                    primary_presentation_id: main
+                        .map(|main| main.presentation_id.as_str().to_owned()),
+                    presentation_count: terminal
+                        .map_or(0, |terminal| 1 + terminal.child_presentations.len()),
+                    primary_terminal_id: main
+                        .and_then(|main| main.binding.as_ref())
                         .map(|binding| binding.terminal_id.as_str().to_owned()),
-                    primary_unavailable_directory: unavailable_directory(primary_presentation),
+                    primary_unavailable_directory: main.and_then(unavailable_directory),
+                    contents: panel.contents.iter().map(content_row).collect(),
                 },
                 path,
             );
@@ -2926,28 +3096,23 @@ fn collect_panels<'a>(
     }
 }
 
-/// Find the Panel node by id and extract its presentation rows.
-fn panel_presentations(
-    node: &PanelNode,
-    panel_id: &str,
-) -> Option<(PresentationRow, Vec<PresentationRow>)> {
-    match node {
-        PanelNode::Panel(panel) if panel.panel_id.as_str() == panel_id => {
-            panel.first_terminal().map(|terminal| {
-                (
-                    presentation_row(&terminal.primary_presentation),
-                    terminal
-                        .child_presentations
-                        .iter()
-                        .map(presentation_row)
-                        .collect(),
-                )
-            })
-        }
-        PanelNode::Split { children, .. } => children
-            .iter()
-            .find_map(|slot| panel_presentations(&slot.node, panel_id)),
-        PanelNode::Panel(_) => None,
+/// One content of a Panel as the Panel documents show it.
+fn content_row(content: &PanelContent) -> ContentRow {
+    match content {
+        PanelContent::Terminal(terminal) => ContentRow::Terminal {
+            primary: presentation_row(&terminal.primary_presentation),
+            children: terminal
+                .child_presentations
+                .iter()
+                .map(presentation_row)
+                .collect(),
+        },
+        PanelContent::File(file) => ContentRow::File {
+            content_id: file.content_id.as_str().to_owned(),
+            label: file.label.clone(),
+            machine: file.machine.as_str().to_owned(),
+            path: file.path.as_ref().map(|path| path.as_str().to_owned()),
+        },
     }
 }
 
@@ -2966,11 +3131,12 @@ fn terminal_list(
     let keep: Box<dyn Fn(&TerminalRow) -> bool> = match filter {
         None => Box::new(|_| true),
         Some(TerminalListFilter::Workspace(target)) => {
-            let context = resolve_workspace(snapshot, target)?
-                .terminal_context_id
-                .as_str()
-                .to_owned();
-            Box::new(move |row| row.terminal_context_id == context)
+            let contexts: Vec<String> =
+                workspace_contexts(snapshot, resolve_workspace(snapshot, target)?)?
+                    .into_iter()
+                    .map(|context| context.terminal_context_id.as_str().to_owned())
+                    .collect();
+            Box::new(move |row| contexts.contains(&row.terminal_context_id))
         }
         Some(TerminalListFilter::Tab(target)) => {
             let tab = resolve_or_fail(

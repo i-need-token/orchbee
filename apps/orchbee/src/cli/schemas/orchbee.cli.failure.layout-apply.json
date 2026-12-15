@@ -60,7 +60,8 @@
 								"client-selection-changed",
 								"close-incomplete",
 								"ownership-unverified",
-								"recovery-expired"
+								"recovery-expired",
+								"content-unsupported"
 							]
 						}
 					}

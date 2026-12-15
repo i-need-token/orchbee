@@ -112,6 +112,62 @@
 				}
 			}
 		},
+		"terminalContent": {
+			"description": "A main terminal with its child terminals.",
+			"type": "object",
+			"required": ["kind", "primaryPresentation", "childPresentations"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "terminal"
+				},
+				"primaryPresentation": {
+					"$ref": "#/$defs/presentation"
+				},
+				"childPresentations": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/presentation"
+					}
+				}
+			}
+		},
+		"fileContent": {
+			"description": "A file a Panel places on one machine, not its text.",
+			"type": "object",
+			"required": ["kind", "contentId", "editor", "label", "machine"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "file"
+				},
+				"contentId": {
+					"$ref": "#/$defs/id"
+				},
+				"editor": {
+					"type": "string",
+					"minLength": 1
+				},
+				"label": {
+					"type": "string"
+				},
+				"machine": {
+					"description": "Where the file is: local for this computer, else the machine's ID.",
+					"anyOf": [
+						{
+							"const": "local"
+						},
+						{
+							"$ref": "#/$defs/id"
+						}
+					]
+				},
+				"path": {
+					"type": "string",
+					"minLength": 1
+				}
+			}
+		},
 		"panelNode": {
 			"type": "object",
 			"required": ["kind"],
@@ -135,6 +191,39 @@
 						}
 					},
 					"required": ["panelId", "primaryPresentation", "childPresentations"],
+					"additionalProperties": false
+				},
+				{
+					"description": "A Panel that is not exactly one terminal spells its contents, in order.",
+					"properties": {
+						"kind": {
+							"const": "panel"
+						},
+						"panelId": {
+							"$ref": "#/$defs/id"
+						},
+						"contents": {
+							"type": "array",
+							"minItems": 1,
+							"items": {
+								"oneOf": [
+									{
+										"$ref": "#/$defs/terminalContent"
+									},
+									{
+										"$ref": "#/$defs/fileContent"
+									}
+								]
+							},
+							"not": {
+								"maxItems": 1,
+								"items": {
+									"$ref": "#/$defs/terminalContent"
+								}
+							}
+						}
+					},
+					"required": ["panelId", "contents"],
 					"additionalProperties": false
 				},
 				{

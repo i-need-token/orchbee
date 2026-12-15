@@ -24,7 +24,10 @@ use orchbee_workbench_protocol::{
     WorkbenchRequestId, WorkbenchTerminalContextId,
 };
 use serde_json::{Map, Value, json};
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 #[cfg(test)]
 mod tests;
@@ -487,13 +490,21 @@ pub(super) fn collect(
             .operations
             .extend(viewports.operations.iter().cloned());
     }
+    // The Session keeps Panel metadata only for a Panel that stands for one terminal; any other
+    // Panel's metadata stays unknown.
     let panel_ids = match document.projection.as_ref() {
         Projection::PanelList(rows) => Some(
             rows.iter()
+                .filter(|row| row.stands_for_one_terminal())
                 .map(|row| row.panel_id.as_str())
                 .collect::<Vec<_>>(),
         ),
-        Projection::PanelGet(panel) => Some(vec![panel.row.panel_id.as_str()]),
+        Projection::PanelGet(panel) => Some(
+            std::iter::once(&panel.row)
+                .filter(|row| row.stands_for_one_terminal())
+                .map(|row| row.panel_id.as_str())
+                .collect(),
+        ),
         _ => None,
     };
     if let Some(ids) = panel_ids {
@@ -703,16 +714,37 @@ impl Document {
             (None, Some(selection)) => Some(selection),
             (None, None) => return value,
         };
+        // A Workspace is focused while the selection sits in any of its Areas of Tabs.
+        let areas: HashMap<&str, &[String]> = match self.projection.as_ref() {
+            Projection::WorkspaceList(rows) => rows
+                .iter()
+                .map(|row| (row.workspace_id.as_str(), row.area_context_ids.as_slice()))
+                .collect(),
+            Projection::WorkspaceGet(doc) => HashMap::from([(
+                doc.row.workspace_id.as_str(),
+                doc.row.area_context_ids.as_slice(),
+            )]),
+            _ => HashMap::new(),
+        };
         let enrich = |row: &mut Value, family: &str| {
             let context = if family == "workspace" || family == "panel-list" {
                 row["terminalContextId"].as_str()
             } else {
                 row["context"]["terminalContextId"].as_str()
             };
+            let areas = (family == "workspace")
+                .then(|| row["workspaceId"].as_str().and_then(|id| areas.get(id)))
+                .flatten();
             let focused = selected.is_some_and(|selection| {
-                context == Some(selection.terminal_context_id.as_str())
-                    && (family == "workspace"
-                        || row["tabId"].as_str() == selection.tab_id.as_ref().map(|id| id.as_str()))
+                areas.map_or(
+                    context == Some(selection.terminal_context_id.as_str()),
+                    |areas| {
+                        areas
+                            .iter()
+                            .any(|area| area == selection.terminal_context_id.as_str())
+                    },
+                ) && (family == "workspace"
+                    || row["tabId"].as_str() == selection.tab_id.as_ref().map(|id| id.as_str()))
                     && (!family.starts_with("panel")
                         || row["panelId"].as_str()
                             == selection.panel_id.as_ref().map(|id| id.as_str()))

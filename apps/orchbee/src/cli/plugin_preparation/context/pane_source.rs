@@ -71,7 +71,8 @@ impl<'a> Source<'a> {
                             .ok_or_else(invalid)?
                             .terminal_context_id
                             .clone(),
-                        _ => return Err(invalid()),
+                        TabContext::Area(id) => id.clone(),
+                        TabContext::Workspace(_) => return Err(invalid()),
                     };
                     TargetSource::Context(id)
                 }

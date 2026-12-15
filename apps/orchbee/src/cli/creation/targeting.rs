@@ -16,10 +16,20 @@ pub(super) fn needs_source(command: &CreationCommand) -> bool {
     )
 }
 
+/// Whether a new Tab's Area follows the caller without the caller being its source: `--workspace`
+/// opens the Tab in the caller's Area when the caller sits in that Workspace.
+pub(super) fn follows_caller_area(command: &CreationCommand) -> bool {
+    matches!(command.kind, CreationKind::Tab { context: Some(_) })
+}
+
+/// The canonical creation. A new Tab opens in an Area of Tabs: without `--workspace` the caller's,
+/// else the selected Client's; with `--workspace`, `area_caller`'s when it sits in that Workspace,
+/// else the Workspace's first.
 pub(super) fn resolve(
     command: &CreationCommand,
     snapshot: &Snapshot,
     caller: Option<&Target>,
+    area_caller: Option<&Target>,
     client: Option<&ClientViewRecord>,
 ) -> Result<MutationCommand, Failure> {
     let selected = client.and_then(|client| client.view.selection.as_ref());
@@ -35,48 +45,27 @@ pub(super) fn resolve(
     };
     match &command.kind {
         CreationKind::Tab { context } => {
-            let context_id = match context {
-                Some(TabContext::Workspace(target)) => {
-                    let workspace = results::resolve_or_fail(
-                        snapshot.navigation.workspaces.iter().map(|workspace| {
-                            (
-                                workspace.workspace_id.as_str(),
-                                workspace.label.as_str(),
-                                workspace,
-                            )
-                        }),
-                        target,
-                        Resource::Workspace,
-                    )?;
-                    &workspace.terminal_context_id
-                }
-                None => {
-                    if let Some(caller) = caller {
-                        panel(snapshot, caller)?.1
-                    } else {
-                        &selected.ok_or_else(unavailable)?.terminal_context_id
-                    }
-                }
+            let area = match context {
+                Some(TabContext::Workspace(target)) => results::workspace_area_for(
+                    snapshot,
+                    results::resolve_workspace(snapshot, target)?,
+                    area_caller,
+                ),
+                Some(area @ TabContext::Area(_)) => area.clone(),
+                None => TabContext::Area(if let Some(caller) = caller {
+                    panel(snapshot, caller)?.1.clone()
+                } else {
+                    selected
+                        .ok_or_else(unavailable)?
+                        .terminal_context_id
+                        .clone()
+                }),
             };
-            let context = snapshot
-                .terminal_contexts
-                .iter()
-                .find(|context| &context.terminal_context_id == context_id)
-                .ok_or_else(unavailable)?;
-            let workspace = snapshot
-                .navigation
-                .workspaces
-                .iter()
-                .find(|workspace| &workspace.terminal_context_id == context_id)
-                .ok_or_else(unavailable)?;
-            let target_context =
-                TabContext::Workspace(Target::Id(workspace.workspace_id.to_string()));
-            Ok(canonical(
-                command,
-                Some(target_context),
-                None,
-                label(context.tabs.len())?,
-            ))
+            let tabs = results::tab_area(snapshot, &area)
+                .map_err(|_| unavailable())?
+                .tabs
+                .len();
+            Ok(canonical(command, Some(area), None, label(tabs)?))
         }
         CreationKind::Split { target, .. } => {
             let target = target.as_ref().or(fallback).ok_or_else(unavailable)?;

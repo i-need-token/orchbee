@@ -461,10 +461,23 @@ fn console_launch_path_names_one_program_in_terminal_and_panel_lists() {
         panel_id: "3".repeat(32),
         tab_id: "4".repeat(32),
         terminal_context_id: "5".repeat(32),
-        primary_presentation_id: "2".repeat(32),
+        primary_presentation_id: Some("2".repeat(32)),
         presentation_count: 1,
         primary_terminal_id: Some(ID.to_owned()),
         primary_unavailable_directory: None,
+        contents: vec![super::results::ContentRow::Terminal {
+            primary: super::results::PresentationRow {
+                presentation_id: "2".repeat(32),
+                custom_label: None,
+                display_label: "1".to_owned(),
+                label: "1".to_owned(),
+                terminal_id: Some(ID.to_owned()),
+                worker_id: Some("1".repeat(32)),
+                unavailable_directory: None,
+                ended_before_restart: None,
+            },
+            children: Vec::new(),
+        }],
     };
     let terminal_list = |title: Option<&str>, program: Option<&str>, format, locale| {
         super::success_output(

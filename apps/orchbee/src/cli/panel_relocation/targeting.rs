@@ -84,7 +84,16 @@ pub(super) fn context(
             target,
             Resource::Workspace,
         )
-        .map(|workspace| workspace.terminal_context_id.clone()),
+        // The moved Panel's own Area when it sits in that Workspace, as `tab create` keeps the
+        // caller's; else the Workspace's first Area.
+        .map(|workspace| {
+            if workspace.holds_terminal_context(&source.terminal_context_id) {
+                source.terminal_context_id.clone()
+            } else {
+                workspace.terminal_context_id.clone()
+            }
+        }),
+        Some(TabContext::Area(id)) => Ok(id.clone()),
     }
 }
 fn selected_panel(selection: &ClientViewSelection) -> Option<Panel> {

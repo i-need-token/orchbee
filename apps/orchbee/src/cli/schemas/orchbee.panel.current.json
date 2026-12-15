@@ -1903,6 +1903,105 @@
 			},
 			"required": ["kind"],
 			"additionalProperties": false
+		},
+		"panelContent": {
+			"oneOf": [
+				{
+					"description": "A terminal content, by its main terminal.",
+					"type": "object",
+					"required": [
+						"kind",
+						"primaryPresentationId",
+						"primaryTerminalId",
+						"presentationCount",
+						"label",
+						"customLabel",
+						"displayLabel",
+						"primaryPresentation",
+						"childPresentations"
+					],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "terminal"
+						},
+						"primaryPresentationId": {
+							"$ref": "#/$defs/id"
+						},
+						"primaryTerminalId": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/id"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"presentationCount": {
+							"type": "integer",
+							"minimum": 1
+						},
+						"label": {
+							"type": "string"
+						},
+						"customLabel": {
+							"type": ["string", "null"]
+						},
+						"displayLabel": {
+							"type": "string"
+						},
+						"primaryPresentation": {
+							"$ref": "#/$defs/presentation"
+						},
+						"childPresentations": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/presentation"
+							}
+						}
+					}
+				},
+				{
+					"description": "A file content.",
+					"type": "object",
+					"required": ["kind", "contentId", "label", "machine", "path"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "file"
+						},
+						"contentId": {
+							"$ref": "#/$defs/id"
+						},
+						"label": {
+							"type": "string"
+						},
+						"machine": {
+							"description": "Where the file is: local for this computer, else the machine's ID.",
+							"anyOf": [
+								{
+									"const": "local"
+								},
+								{
+									"$ref": "#/$defs/id"
+								}
+							]
+						},
+						"path": {
+							"anyOf": [
+								{
+									"type": "string",
+									"minLength": 1
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					}
+				}
+			]
 		}
 	},
 	"type": "object",
@@ -1945,7 +2044,8 @@
 						"metadata",
 						"reportedAgent",
 						"currentPresentation",
-						"focused"
+						"focused",
+						"contents"
 					],
 					"additionalProperties": false,
 					"properties": {
@@ -1965,12 +2065,29 @@
 							}
 						},
 						"primaryPresentation": {
-							"$ref": "#/$defs/presentation"
+							"description": "The first terminal content's main terminal; null for a Panel without a terminal.",
+							"anyOf": [
+								{
+									"$ref": "#/$defs/presentation"
+								},
+								{
+									"type": "null"
+								}
+							]
 						},
 						"childPresentations": {
+							"description": "The first terminal content's child terminals.",
 							"type": "array",
 							"items": {
 								"$ref": "#/$defs/presentation"
+							}
+						},
+						"contents": {
+							"description": "Every content the Panel stacks, in order: each terminal content and each file. The Panel's other members describe its first terminal content.",
+							"type": "array",
+							"minItems": 1,
+							"items": {
+								"$ref": "#/$defs/panelContent"
 							}
 						},
 						"focused": {

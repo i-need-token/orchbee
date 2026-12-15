@@ -117,3 +117,164 @@ fn a_panel_names_a_terminal_only_when_it_holds_exactly_one() {
         assert_eq!(row.panel_id, hex(0x82));
     }
 }
+
+/// Every read of the Areas model completes, validates against its published schema and renders as
+/// text: every Area of Tabs counts toward its Workspace, and a Panel lists each content it stacks.
+#[test]
+fn every_read_of_the_areas_model_validates_and_renders() {
+    use crate::cli::{output::render_text, present};
+    let state = areas_snapshot();
+    let source = json!({"kind": "workbench-snapshot", "sessionId": hex(0xaa), "revision": "9"});
+    let id = |n: u8| Target::Id(hex(n));
+    let workspace = || Some(id(0x01));
+    let panel_get = include_str!("../../schemas/orchbee.panel.get.json");
+    let tab_get = include_str!("../../schemas/orchbee.tab.get.json");
+    let mut results = Vec::new();
+    for (command, definition) in [
+        (
+            QueryCommand::WorkspaceList {
+                project: None,
+                worktrees: false,
+            },
+            include_str!("../../schemas/orchbee.workspace.list.json"),
+        ),
+        (
+            QueryCommand::WorkspaceGet(id(0x01)),
+            include_str!("../../schemas/orchbee.workspace.get.json"),
+        ),
+        (
+            QueryCommand::TabList {
+                workspace: workspace(),
+            },
+            include_str!("../../schemas/orchbee.tab.list.json"),
+        ),
+        (QueryCommand::TabGet(id(0x21)), tab_get),
+        (QueryCommand::TabGet(id(0x31)), tab_get),
+        (
+            QueryCommand::PanelList {
+                tab: None,
+                workspace: workspace(),
+            },
+            include_str!("../../schemas/orchbee.panel.list.json"),
+        ),
+        (QueryCommand::PanelGet(id(0x81)), panel_get),
+        (QueryCommand::PanelGet(id(0x82)), panel_get),
+        (QueryCommand::PanelGet(id(0x83)), panel_get),
+        (
+            QueryCommand::TerminalList { filter: None },
+            include_str!("../../schemas/orchbee.terminal.list.json"),
+        ),
+        (
+            QueryCommand::ApiSnapshot,
+            include_str!("../../schemas/orchbee.api.snapshot.json"),
+        ),
+    ] {
+        let projection = project(&command, &state).expect("the read completes");
+        let result = complete(&command, projection.result());
+        let document = json!({"schema": schema_id(&command), "version": 1, "source": source,
+            "result": result});
+        let definition: Value = serde_json::from_str(definition).unwrap();
+        if let Err(error) = jsonschema::validator_for(&definition)
+            .unwrap()
+            .validate(&document)
+        {
+            panic!("{command:?}: {error} at {}", error.instance_path());
+        }
+        // `api snapshot` answers its document in every format.
+        if !matches!(command, QueryCommand::ApiSnapshot) {
+            for locale in [Locale::EnUs, Locale::ZhCn] {
+                render_text(|out| present::render(out, &projection, &command, locale))
+                    .expect("text fits");
+            }
+        }
+        results.push(result);
+    }
+    let [
+        workspaces,
+        workspace,
+        _,
+        _,
+        _,
+        panels,
+        _,
+        stacked,
+        file,
+        terminals,
+        _,
+    ] = results.as_slice()
+    else {
+        panic!("one result per read");
+    };
+    assert_eq!(workspaces["workspaces"][0]["tabCount"], 2);
+    assert_eq!(workspaces["workspaces"][0]["panelCount"], 4);
+    assert_eq!(
+        workspace["workspace"]["tabs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tab| (tab["tabId"].clone(), tab["terminalContextId"].clone()))
+            .collect::<Vec<_>>(),
+        [
+            (json!(hex(0x21)), json!(hex(0x01))),
+            (json!(hex(0x31)), json!(hex(0x02)))
+        ]
+    );
+    let listed: Vec<_> = panels["panels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["panelId"].clone())
+        .collect();
+    assert_eq!(listed, [0x81, 0x82, 0x83, 0x84].map(|n| json!(hex(n))));
+    let kinds = |panel: &Value| {
+        panel["contents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|content| content["kind"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        kinds(&panels["panels"][1]),
+        ["terminal", "terminal", "file"]
+    );
+    assert_eq!(kinds(&stacked["panel"]), ["terminal", "terminal", "file"]);
+    // The legacy members describe the first terminal content, or none for a file-only Panel.
+    assert_eq!(panels["panels"][1]["primaryPresentationId"], hex(0xa2));
+    assert_eq!(
+        stacked["panel"]["primaryPresentation"]["presentationId"],
+        hex(0xa2)
+    );
+    assert_eq!(panels["panels"][2]["primaryPresentationId"], Value::Null);
+    assert_eq!(panels["panels"][2]["presentationCount"], 0);
+    assert_eq!(kinds(&file["panel"]), ["file"]);
+    assert_eq!(file["panel"]["primaryPresentation"], Value::Null);
+    assert_eq!(terminals["terminals"].as_array().unwrap().len(), 5);
+
+    let command = QueryCommand::PanelGet(id(0x82));
+    let projection = project(&command, &state).unwrap();
+    let text = render_text(|out| present::render(out, &projection, &command, Locale::EnUs))
+        .expect("text fits");
+    let text = String::from_utf8(text).unwrap();
+    assert!(text.contains("notes.md"), "{text}");
+    assert!(text.contains(&hex(0xb4)), "{text}");
+}
+
+/// A new Tab of a Workspace opens in its origin's own Area of Tabs when the origin sits in that
+/// Workspace, docked or floating, else in the Workspace's first Area.
+#[test]
+fn a_new_tab_opens_in_its_origin_area_of_tabs() {
+    let state = areas_snapshot();
+    let workspace = &state.navigation.workspaces[0];
+    let area = |origin: Option<u8>| {
+        let origin = origin.map(|n| Target::Id(hex(n)));
+        match workspace_area_for(&state, workspace, origin.as_ref()) {
+            crate::invocation::TabContext::Area(id) => id.as_str().to_owned(),
+            crate::invocation::TabContext::Workspace(_) => panic!("an Area of Tabs"),
+        }
+    };
+    assert_eq!(area(Some(0x84)), hex(0x02));
+    assert_eq!(area(Some(0x82)), hex(0x01));
+    assert_eq!(area(None), hex(0x01));
+    assert_eq!(area(Some(0x99)), hex(0x01));
+}

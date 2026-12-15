@@ -410,10 +410,14 @@ impl PartialEq for WaitPattern {
 
 impl Eq for WaitPattern {}
 
-/// The Workspace selector for a new Tab.
+/// Where a new Tab opens.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum TabContext {
+    /// A Workspace the command line names, which a command resolves to one of its Areas of Tabs.
     Workspace(Target),
+    /// One Area of Tabs, by its terminal context: what a command resolves. The parser never
+    /// builds it.
+    Area(orchbee_workbench_protocol::WorkbenchTerminalContextId),
 }
 
 /// The `terminal send` payload the grammar admits: literal UTF-8 text, an

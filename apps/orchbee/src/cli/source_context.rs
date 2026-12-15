@@ -59,9 +59,7 @@ pub(super) fn resolve(
     let workspace = Target::Id(
         snapshot
             .navigation
-            .workspaces
-            .iter()
-            .find(|workspace| workspace.terminal_context_id == context)
+            .context_workspace(&context)
             .ok_or_else(missing)?
             .workspace_id
             .to_string(),

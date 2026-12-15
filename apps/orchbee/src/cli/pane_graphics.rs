@@ -138,11 +138,10 @@ fn resolve(command: &Command, snapshot: &Snapshot) -> Result<PaneGraphicsTarget,
         return Err(Failure::new(FailureKind::InternalFailure));
     };
     if command.presentation.as_ref().is_some_and(|id| {
-        id.as_str() != panel.primary_presentation.presentation_id
-            && !panel
-                .child_presentations
-                .iter()
-                .any(|child| child.presentation_id == id.as_str())
+        !panel
+            .row
+            .presentations()
+            .any(|member| member.presentation_id == id.as_str())
     }) {
         return Err(Failure::new(FailureKind::NotFound));
     }

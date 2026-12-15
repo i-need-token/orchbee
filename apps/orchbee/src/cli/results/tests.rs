@@ -617,7 +617,7 @@ fn terminal_io_panel_targets_resolve_primary_and_preserve_missing_results() {
     let snapshot = selector_snapshot();
     let primary = terminal_rows(&snapshot).into_iter().find(|row| {
         matches!(project(&QueryCommand::PanelGet(Target::Id(row.panel_id.clone())), &snapshot),
-            Ok(Projection::PanelGet(panel)) if panel.primary_presentation.presentation_id == row.presentation_id)
+            Ok(Projection::PanelGet(panel)) if panel.primary_presentation.as_ref().is_some_and(|primary| primary.presentation_id == row.presentation_id))
     }).unwrap();
     for target in [
         Target::Selector(format!(

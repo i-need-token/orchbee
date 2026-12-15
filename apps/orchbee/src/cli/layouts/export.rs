@@ -100,6 +100,9 @@ fn observe(
     )?;
     let context = target.context;
     let tab = target.tab;
+    if !model::portable(&tab.root) {
+        return Err(failure(FailureKind::Denied, model::CONTENT_UNSUPPORTED));
+    }
     let leaves =
         model::leaves(&tab.root).map_err(|reason| failure(FailureKind::CheckFailed, reason))?;
     let layout = selected
@@ -194,9 +197,7 @@ fn observe(
     }
     let workspace = snapshot
         .navigation
-        .workspaces
-        .iter()
-        .find(|workspace| workspace.terminal_context_id == context.terminal_context_id)
+        .context_workspace(&context.terminal_context_id)
         .ok_or_else(|| failure(FailureKind::ProtocolInvalid, "workspace-unavailable"))?;
     let document = json!({"schema":"orchbee.layout.export","version":1,
         "source":{"kind":"layout-observation","scope":if selected.is_some() {"client"} else {"shared"},"sessionId":snapshot.session_id,"revision":snapshot.revision,

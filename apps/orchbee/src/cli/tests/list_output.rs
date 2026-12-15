@@ -25,6 +25,7 @@ fn workspace_and_tab_lists_show_localized_names_exact_handles_and_owners() {
         project_label: Some("\u{1b}Project that needs clipping".to_owned()),
         primary_directory_id: Some("directory-id-is-not-a-path".to_owned()),
         terminal_context_id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_owned(),
+        area_context_ids: Vec::new(),
     };
     let ungrouped_workspace = WorkspaceRow {
         number: 2,
@@ -37,6 +38,7 @@ fn workspace_and_tab_lists_show_localized_names_exact_handles_and_owners() {
         project_label: None,
         primary_directory_id: None,
         terminal_context_id: "77777777777777777777777777777777".to_owned(),
+        area_context_ids: Vec::new(),
     };
     let tab = TabRow {
         number: 1,
@@ -538,6 +540,7 @@ fn list_and_status_machine_documents_keep_their_exact_json_bytes() {
         project_label: Some("Project".to_owned()),
         primary_directory_id: Some("99999999999999999999999999999999".to_owned()),
         terminal_context_id: "88888888888888888888888888888888".to_owned(),
+        area_context_ids: Vec::new(),
     };
     let workspace_command = QueryCommand::WorkspaceList {
         project: None,

@@ -229,21 +229,19 @@ pub(super) fn panel(
     deadline: Instant,
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
 ) -> Result<AgentNameTarget, Failure> {
-    let Projection::PanelGet(panel) =
-        results::project(&QueryCommand::PanelGet(target.clone()), snapshot)?
-    else {
-        return Err(classify(Error::Invalid));
-    };
+    // A Panel names the Agent of the one terminal it stands for.
+    let found = results::panel_terminal(snapshot, target)?;
+    let main = found.terminal.primary_presentation.presentation_id.as_str();
     let checkpoint = read(client, snapshot, false, deadline, wake)?;
     choose(
         checkpoint
             .rows
             .iter()
             .enumerate()
-            .filter(|(_, r)| r.in_presentation(&panel.primary_presentation.presentation_id))
+            .filter(|(_, r)| r.in_presentation(main))
             .map(|(i, r)| (i + 1, r))
             .collect(),
-        &panel.row.panel_id,
+        found.located.panel.panel_id.as_str(),
     )
 }
 pub(super) fn terminal(

@@ -9,6 +9,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const MAX_PANELS: usize = 24;
 pub(super) const MAX_DEPTH: usize = 16;
+/// The refusal of a Tab with a Panel a layout cannot hold: one that stacks a file or more than
+/// one content.
+pub(super) const CONTENT_UNSUPPORTED: &str = "content-unsupported";
+
+/// Whether a layout can hold every Panel of `root`: each stands for one terminal.
+pub(super) fn portable(root: &PanelNode) -> bool {
+    match root {
+        PanelNode::Panel(panel) => panel.is_sole_terminal(),
+        PanelNode::Split { children, .. } => children.iter().all(|child| portable(&child.node)),
+    }
+}
 pub(super) struct Leaf {
     pub(super) cwd: Option<String>,
     pub(super) launch: Option<LaunchSelection>,
@@ -29,7 +40,7 @@ pub(super) fn leaves(
         match node {
             PanelNode::Panel(panel) => {
                 let panel_id = &panel.panel_id;
-                let terminal = panel.sole_terminal().ok_or("layout-changed")?;
+                let terminal = panel.sole_terminal().ok_or(CONTENT_UNSUPPORTED)?;
                 let primary_presentation = &terminal.primary_presentation;
                 let child_presentations = &terminal.child_presentations;
                 if child_presentations.len() > orchbee_workbench_protocol::MAXIMUM_LAYOUT_CHILDREN {
@@ -103,7 +114,7 @@ fn project(
         match node {
             PanelNode::Panel(panel) => {
                 let panel_id = &panel.panel_id;
-                let terminal = panel.sole_terminal().ok_or("layout-changed")?;
+                let terminal = panel.sole_terminal().ok_or(CONTENT_UNSUPPORTED)?;
                 let primary_presentation = &terminal.primary_presentation;
                 let child_presentations = &terminal.child_presentations;
                 fn member(

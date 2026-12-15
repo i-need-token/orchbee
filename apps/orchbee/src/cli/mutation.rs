@@ -393,7 +393,7 @@ mod workflow {
     use super::{Closing, Receipt, TerminalFact, command_source};
     use crate::invocation::{
         CloseWait, MachineLevel, MutationCommand, OutputFormat, PanelMoveDestination, Resource,
-        TabContext, Target, TerminalListFilter,
+        Target, TerminalListFilter,
     };
     use crate::local_client::LocalClient;
     use crate::local_client::{CreationRequest, CreationSubmission, MachineChangeRequest};
@@ -866,7 +866,10 @@ mod workflow {
                     terminals: rows
                         .iter()
                         .filter(|row| {
-                            row.terminal_context_id == workspace.terminal_context_id.as_str()
+                            workspace
+                                .terminal_contexts()
+                                .into_iter()
+                                .any(|area| area.as_str() == row.terminal_context_id)
                         })
                         .count(),
                     finished: false,
@@ -1138,12 +1141,9 @@ mod workflow {
                 profile,
                 options,
             } => {
-                let terminal_context_id = match context {
-                    TabContext::Workspace(target) => resolve_workspace(snapshot, target)?
-                        .1
-                        .terminal_context_id
-                        .clone(),
-                };
+                let terminal_context_id = results::tab_area(snapshot, context)?
+                    .terminal_context_id
+                    .clone();
                 Ok(WorkbenchAction::TabCreate {
                     placement: None,
                     automatic_label: *automatic_label,

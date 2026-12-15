@@ -84,7 +84,7 @@ pub(in crate::cli) fn observe(
     }
     let mut source_member = None;
     if let Some((target, terminal)) = panel {
-        let projection = results::project(&QueryCommand::PanelGet(target), snapshot)?;
+        let projection = results::project(&QueryCommand::PanelGet(target.clone()), snapshot)?;
         let results::Projection::PanelGet(panel) = &projection else {
             return Err(invalid());
         };
@@ -100,8 +100,12 @@ pub(in crate::cli) fn observe(
                 deadline,
                 signals,
             )?))
+        } else if let Some(terminal) = terminal {
+            Origin::Caller(terminal)
         } else {
-            terminal.map_or(Origin::Primary, Origin::Caller)
+            // An explicit Panel stands for its one terminal.
+            results::panel_terminal(snapshot, &target)?;
+            Origin::Primary
         };
         let member = Resolved::new(panel, origin)?;
         source_member = member.client().map(|read| read.member.clone());
@@ -232,12 +236,7 @@ fn infer_context(
         return Err(invalid());
     }
     let mut result = PluginInvocationContext::default();
-    if let Some(workspace) = snapshot
-        .navigation
-        .workspaces
-        .iter()
-        .find(|workspace| &workspace.terminal_context_id == id)
-    {
+    if let Some(workspace) = snapshot.navigation.context_workspace(id) {
         result.workspace_id = Some(workspace.workspace_id.to_string());
         result.workspace_label = Some(workspace.label.clone());
         result.workspace_cwd = snapshot

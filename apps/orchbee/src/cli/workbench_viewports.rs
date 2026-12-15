@@ -101,11 +101,15 @@ pub(super) fn read<S: SignalWatch>(
     deadline: Instant,
     signals: &mut S,
 ) -> Result<Option<Document>, Failure> {
+    // A Panel's viewport describes the one terminal it stands for; another Panel's stays unknown.
     let rows: Vec<_> = match projection {
-        Projection::PanelList(rows) => rows.iter().collect(),
+        Projection::PanelList(rows) => rows.iter().collect::<Vec<_>>(),
         Projection::PanelGet(doc) => vec![&doc.row],
         _ => return Ok(None),
-    };
+    }
+    .into_iter()
+    .filter(|row| row.stands_for_one_terminal())
+    .collect();
     let Some(selected) = selected else {
         return Ok(None);
     };

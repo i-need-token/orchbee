@@ -17,6 +17,8 @@ Missing or ambiguous required Client observations fail. Ratios always come from 
 selected Client Panel. Explicit targets ignore caller metadata. Tab targets admit ID, suffix or
 unique label; Panel targets admit ID or suffix. Exporting a Panel exports its containing Tab.
 Export never activates a Tab, changes focus, resizes a Host or acquires terminal control.
+A template holds only Panels with one terminal: a Tab with a Panel that stacks a file or more than
+one content is refused with `denied` and reason `content-unsupported` before any read.
 
 The result contains `layout:{workspaceId,terminalContextId,tabId,maximized,focusedPanelId,root}`.
 The Workspace ID is required. Splits contain `type:split`, `direction:right|down`, `ratio`,
@@ -37,7 +39,9 @@ atomic process snapshot. A final canonical revision check rejects interleaved me
 
 `layout apply (--file <path> | --stdin) [--tab <target> --confirm | --workspace <target>] [--label <label>] [--client <id>] [--focus | --no-focus]
 [--timeout <milliseconds>] [--format text|json]` creates a new Tab or replaces the selected Tab.
-Omitted destination uses the selected Client context. Replacement requires confirmation; exported
+Omitted destination uses the selected Client context. Replacing a Tab with a Panel that stacks a
+file or more than one content is refused with `denied` and reason `content-unsupported` before any
+effect. Replacement requires confirmation; exported
 IDs never select a destination or reuse processes. Explicit destinations without `--client` or
 `--focus` run headlessly (v1), including confirmed replacement. Ratios use the shared Server CAS.
 An omitted destination, `--client` or `--focus` requires a Ready Client (v1). Default focus is false;

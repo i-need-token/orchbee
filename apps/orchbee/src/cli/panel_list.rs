@@ -82,7 +82,9 @@ pub(super) fn read(
         });
         let mut terminal_title = None;
         let mut cwd = None;
+        // A Panel's terminal observations describe the one terminal it stands for.
         if index < 64
+            && panel.stands_for_one_terminal()
             && let Some(terminal) = &panel.primary_terminal_id
         {
             let observation = query::terminal_metadata::read(
@@ -101,7 +103,8 @@ pub(super) fn read(
                         .iter()
                         .filter_map(|a| a.terminal())
                         .filter(|a| {
-                            a.binding.presentation_id.as_str() == panel.primary_presentation_id
+                            panel.primary_presentation_id.as_deref()
+                                == Some(a.binding.presentation_id.as_str())
                         })
                         .any(|a| {
                             a.binding.host_epoch.as_str()

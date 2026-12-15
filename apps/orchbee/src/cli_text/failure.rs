@@ -81,6 +81,18 @@ impl super::CliText {
                 Locale::ZhCn => "布局输入无效；需要当前 orchbee.layout.export 版本 1 的结构。\n".to_owned(),
             };
         }
+        if matches!(
+            failure.failure_schema,
+            Some("orchbee.cli.failure.layout" | "orchbee.cli.failure.layout-apply")
+        ) && failure
+            .details
+            .as_ref()
+            .and_then(|details| details.get("reason"))
+            .and_then(serde_json::Value::as_str)
+            == Some("content-unsupported")
+        {
+            return self.cli_layout_content_unsupported().to_owned();
+        }
         if failure.failure_schema == Some("orchbee.cli.failure.workbench-query") {
             let reason = failure
                 .details
@@ -578,6 +590,19 @@ impl super::CliText {
             Locale::ZhCn => format!("面板 {escaped} 里没有终端。"),
         };
         self.cli_with_list_hint(&refusal, list)
+    }
+
+    /// A layout export or replacement refused because a Panel of the Tab stacks a file or more
+    /// than one content, which a layout cannot hold.
+    fn cli_layout_content_unsupported(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => {
+                "A Panel in this Tab holds a file or more than one content; a layout holds only Panels with one terminal.\n"
+            }
+            Locale::ZhCn => {
+                "此标签页中有面板包含文件或多个内容；布局只能包含只有一个终端的面板。\n"
+            }
+        }
     }
 
     /// Every not-found and invalid-identifier refusal ends with the one command

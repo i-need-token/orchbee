@@ -29,18 +29,19 @@ pub(super) fn read(
     else {
         return Err(view_failure(FailureKind::InternalFailure));
     };
+    // Each main terminal a Panel stacks can run the Agent.
     let candidates: Vec<_> = panels
         .iter()
-        .filter_map(|panel| {
-            let terminal = panel.primary_terminal_id.as_ref()?;
+        .flat_map(|panel| panel.main_presentations().map(move |main| (panel, main)))
+        .filter_map(|(panel, main)| {
+            let terminal = main.terminal_id.as_ref()?;
             let binding = initial
                 .session
                 .snapshot
                 .presentation_attachments
                 .iter()
                 .find(|binding| {
-                    binding.navigable
-                        && binding.presentation_id.as_str() == panel.primary_presentation_id
+                    binding.navigable && binding.presentation_id.as_str() == main.presentation_id
                 })?;
             Some((terminal, binding, panel.panel_id.as_str()))
         })
