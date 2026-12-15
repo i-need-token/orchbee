@@ -29,6 +29,7 @@ import { FileTabEmptyHint } from './components/file-tab-empty-hint/FileTabEmptyH
 import { FileTabMergeConflicts } from './components/file-tab-merge-conflicts/FileTabMergeConflicts';
 import { FileTabQuickDiff } from './components/file-tab-quick-diff/FileTabQuickDiff';
 import { useFileTabConflictLenses } from './hooks/useFileTabConflictLenses';
+import { useFileTabHeldElsewhere } from '../../contexts/file-tab-held-elsewhere';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 type TextViewProps = ComponentProps<CodeEditorRuntime['CodeEditorTextView']>;
@@ -109,6 +110,7 @@ export function FileTabTextEditor({
 	);
 	const mergeConflicts = handle?.mergeConflicts ?? null;
 	const quickDiff = handle?.quickDiff ?? null;
+	const heldElsewhere = useFileTabHeldElsewhere();
 	return (
 		<FileTabEditorFrame document={document} handle={handle} side={side} tabId={tabId}>
 			<runtime.CodeEditorTextView
@@ -120,6 +122,7 @@ export function FileTabTextEditor({
 				onHandle={setHandle}
 				onRevealed={onRevealed}
 				onRevealFolder={inExplorer ? revealFolder : undefined}
+				readOnly={heldElsewhere}
 				reveal={reveal}
 				runtime={runtime}
 				versions={versions}

@@ -10,6 +10,7 @@ export { resolveActiveTerminalPresentationId } from './utils/resolveActiveTermin
 export {
 	readWorkbenchClientSelection,
 	readWorkbenchShownContentId,
+	readWorkbenchShownFileContents,
 	readWorkbenchShownPresentationId,
 	showWorkbenchClientTarget,
 } from './model/workbench-client-selection';

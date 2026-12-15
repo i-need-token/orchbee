@@ -128,6 +128,8 @@ export class ServerClientView {
 	} | null = null;
 	#answer: Answer | null = null;
 	readonly #binds = new Set<Bind>();
+	/** The Server's name for this window's record, once a Synchronize answered. */
+	#clientId: string | null = null;
 	/** The unsaved file contents the Server holds for this window, as it last acknowledged them. */
 	#held: ReadonlySet<string> = NONE_HELD;
 	/** The unsaved file contents the Synchronize in flight carries; null while none is. */
@@ -207,6 +209,51 @@ export class ServerClientView {
 	/** Reports the window's view again if it changed. */
 	changed(): void {
 		this.#synchronize();
+	}
+
+	/**
+	 * The file contents other Clients hold unsaved, as the Server lists their views now; null where
+	 * it did not answer or before this window's own record is known, which it leaves out.
+	 */
+	async heldElsewhere(): Promise<ReadonlySet<string> | null> {
+		const own = this.#clientId;
+		if (this.#stopped || own === null) return null;
+		let request: ClientViewRequest;
+		try {
+			const parsed = parseWorkbenchRequest({
+				action: { kind: 'list' },
+				kind: 'workbench.client-view',
+				protocolVersion: WORKBENCH_PROTOCOL_VERSION,
+				requestId: createWorkbenchRequestId(),
+				sessionId: this.#sessionId,
+			});
+			if (parsed.kind !== 'workbench.client-view') return null;
+			request = parsed;
+		} catch {
+			return null;
+		}
+		try {
+			const response = decodeWorkbenchResponse(
+				await this.#connection.exchange(encodeWorkbenchRequest(request), {
+					timeoutMilliseconds: SYNCHRONIZE_DEADLINE_MILLISECONDS,
+				}),
+			);
+			if (
+				response.kind !== 'workbench.client-view.result' ||
+				response.requestId !== request.requestId ||
+				response.outcome.kind !== 'listed'
+			) {
+				return null;
+			}
+			return new Set(
+				response.outcome.clients.flatMap((client) =>
+					client.clientId === own ? [] : (client.unsavedContents ?? []),
+				),
+			);
+		} catch {
+			// Unanswered, what other Clients hold stays as last read.
+			return null;
+		}
 	}
 
 	/**
@@ -384,6 +431,7 @@ export class ServerClientView {
 		}
 		// Only a current record can name an invocation's source, as the Server checks again.
 		const { availability, clientId, viewRevision } = outcome.client;
+		this.#clientId = clientId;
 		const current = availability === 'current';
 		this.#acknowledged = current ? { clientId, key: sent.key, viewRevision } : null;
 		this.#held = sent.unsaved;

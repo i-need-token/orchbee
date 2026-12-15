@@ -9,6 +9,7 @@ import {
 	useFileOverlayHostStore,
 } from '../../contexts/file-overlay-host-store';
 import { FileTabContent } from '../file-overlay-frame/components/file-tab-content/FileTabContent';
+import { FileTabHeldElsewhereContext } from '../file-overlay-frame/components/file-tab-content/contexts/file-tab-held-elsewhere';
 import styles from './FileOverlayPanelViews.module.css';
 
 const NOTHING_VISIBLE: ReadonlySet<string> = new Set();
@@ -35,7 +36,7 @@ export function FileOverlayPanelViews({
 		contents?.showVisible(visible);
 	}, [contents, visible]);
 	useEffect(() => () => contents?.showVisible(NOTHING_VISIBLE), [contents]);
-	return views.map(({ contentId, element, label, tabId }) =>
+	return views.map(({ contentId, element, heldElsewhere, label, tabId }) =>
 		createPortal(
 			<div className={styles['root']} data-slot='file-overlay-panel-view'>
 				{tabId === null ? (
@@ -43,9 +44,18 @@ export function FileOverlayPanelViews({
 						{intl.formatMessage(fileOverlayMessages.panelViewUnreadable, { name: label })}
 					</p>
 				) : (
-					<FileOverlayHostView active={tabId === activeId}>
-						<FileTabContent shownTab={tabId} />
-					</FileOverlayHostView>
+					<>
+						{heldElsewhere ? (
+							<p className={styles['heldElsewhere']} role='status'>
+								{intl.formatMessage(fileOverlayMessages.panelViewHeldElsewhere)}
+							</p>
+						) : null}
+						<FileTabHeldElsewhereContext.Provider value={heldElsewhere}>
+							<FileOverlayHostView active={tabId === activeId}>
+								<FileTabContent shownTab={tabId} />
+							</FileOverlayHostView>
+						</FileTabHeldElsewhereContext.Provider>
+					</>
 				)}
 			</div>,
 			element,

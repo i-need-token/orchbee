@@ -248,3 +248,23 @@ function panelTab(context: WorkbenchTerminalContext, tabId: string): TabPanelWor
 		null
 	);
 }
+
+/** The file contents of the shown Workspace, in each of its Areas of Tabs. */
+export function readWorkbenchShownFileContents(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+): readonly string[] {
+	const { activeLocation, workspaces } = runtime.getSnapshot();
+	if (activeLocation.kind !== 'workspace') return [];
+	const workspace = workspaces.find(({ id }) => id === activeLocation.workspaceId);
+	if (workspace === undefined) return [];
+	return [workspace.terminalContextId, ...(workspace.floatingTerminalContextIds ?? [])].flatMap(
+		(terminalContextId) =>
+			(
+				runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? []
+			).flatMap(({ root }) =>
+				collectPanelLeaves(root).flatMap((panel) =>
+					panel.contents.flatMap((content) => (content.kind === 'file' ? [content.contentId] : [])),
+				),
+			),
+	);
+}
