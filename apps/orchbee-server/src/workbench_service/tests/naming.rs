@@ -36,6 +36,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         agent_provider_doubao: true,
         worktrees_path: true,
         worktree_branch_removal: true,
+        workbench_areas: true,
     };
     for (reason, named, older) in [
         (

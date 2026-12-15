@@ -432,6 +432,8 @@ fn handle_candidate_control(
                 agent_provider_doubao: answer.capabilities.contains(AGENT_PROVIDER_DOUBAO),
                 worktrees_path: answer.capabilities.contains(WORKTREES_PATH),
                 worktree_branch_removal: answer.capabilities.contains(WORKTREE_BRANCH_REMOVAL),
+                // No Server offers `workbench-areas` before it serves every Area command.
+                workbench_areas: false,
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer

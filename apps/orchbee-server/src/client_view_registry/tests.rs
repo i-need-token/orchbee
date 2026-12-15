@@ -169,7 +169,15 @@ fn execute(
     action: ClientViewAction,
     now: Instant,
 ) -> ClientViewOutcome {
-    let outcome = registry.execute(owner(session), true, action, now);
+    let outcome = registry.execute(
+        owner(session),
+        ControlDecoding {
+            terminal_focus: true,
+            content_focus: true,
+        },
+        action,
+        now,
+    );
     WorkbenchClientViewResult {
         protocol_version: ProtocolVersion,
         request_id: operation_id(1000),
@@ -370,14 +378,21 @@ fn agent_focus_can_be_delivered_while_busy_but_still_owns_the_single_effect_slot
     }
 }
 
-/// A Client without `terminal-focus`, such as a 0.1.0-beta.27 one, cannot decode that control, so
-/// it is refused as unsupported and never delivered; a Client that lists it is sent one.
+/// A Client whose handshake answer does not list a control's capability, such as a 0.1.0-beta.27
+/// one without `terminal-focus`, cannot decode that control, so it is refused as unsupported and
+/// never delivered; a Client that lists it is sent one.
 #[test]
-fn terminal_focus_reaches_only_a_client_that_decodes_it() {
+fn a_negotiated_control_reaches_only_a_client_that_decodes_it() {
+    for content in [false, true] {
+        a_negotiated_focus_reaches_only_a_client_that_decodes_it(content);
+    }
+}
+
+fn a_negotiated_focus_reaches_only_a_client_that_decodes_it(content: bool) {
     let now = Instant::now();
     let mut registry = ClientViewRegistry::default();
     execute(&mut registry, 1, sample(), now);
-    registry.execute(owner(2), false, sample(), now);
+    registry.execute(owner(2), ControlDecoding::default(), sample(), now);
     let focus = |id, target| {
         let mut focus = command(id, target);
         let ClientViewIntent::Panel {
@@ -388,14 +403,24 @@ fn terminal_focus_reaches_only_a_client_that_decodes_it() {
         else {
             panic!()
         };
-        focus.intent = ClientViewIntent::TerminalFocus {
-            terminal_context_id,
-            tab_id,
-            panel_id,
-            presentation_id: orchbee_workbench_protocol::TerminalPresentationId::parse(
-                &"3".repeat(32),
-            )
-            .unwrap(),
+        focus.intent = if content {
+            ClientViewIntent::ContentFocus {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                content_id: orchbee_workbench_protocol::WorkbenchContentId::parse(&"3".repeat(32))
+                    .unwrap(),
+            }
+        } else {
+            ClientViewIntent::TerminalFocus {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                presentation_id: orchbee_workbench_protocol::TerminalPresentationId::parse(
+                    &"3".repeat(32),
+                )
+                .unwrap(),
+            }
         };
         focus
     };
@@ -416,7 +441,7 @@ fn terminal_focus_reaches_only_a_client_that_decodes_it() {
         }
     );
     let ClientViewOutcome::Synchronized { control, .. } =
-        registry.execute(owner(2), false, sample(), now)
+        registry.execute(owner(2), ControlDecoding::default(), sample(), now)
     else {
         panic!()
     };

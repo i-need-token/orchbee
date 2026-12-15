@@ -19,6 +19,7 @@ import {
 	SessionIdSchema,
 	TerminalPresentationIdSchema,
 	WORKBENCH_PROTOCOL_VERSION,
+	WorkbenchContentIdSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchTerminalContextIdSchema,
 	WorkbenchTabIdSchema,
@@ -248,6 +249,13 @@ const ClientViewIntentSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('terminal-focus'),
 			...panelTarget,
 			presentationId: TerminalPresentationIdSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content-focus'),
+			...panelTarget,
+			contentId: WorkbenchContentIdSchema,
 		})
 		.readonly(),
 	z
@@ -759,6 +767,7 @@ const ClientViewOperationSchema = z
 		const observed =
 			(intent.kind !== 'agent-focus' || view.phase === 'ready') &&
 			(intent.kind !== 'terminal-focus' || view.phase === 'ready') &&
+			(intent.kind !== 'content-focus' || view.phase === 'ready') &&
 			BigInt(view.workbenchRevision) >= BigInt(command.minimumWorkbenchRevision) &&
 			view.phase !== 'starting' &&
 			view.phase !== 'busy' &&

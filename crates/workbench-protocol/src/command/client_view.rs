@@ -14,8 +14,8 @@ use super::{
 };
 use crate::identity::WorkbenchClientId;
 use crate::{
-    ContractError, ProtocolVersion, SessionId, WorkbenchPanelId, WorkbenchRequestId,
-    WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
+    ContractError, ProtocolVersion, SessionId, WorkbenchContentId, WorkbenchPanelId,
+    WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 use orchbee_agent_observation_protocol::AgentSessionId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
@@ -168,6 +168,15 @@ pub enum ClientViewIntent {
         panel_id: WorkbenchPanelId,
         presentation_id: crate::TerminalPresentationId,
     },
+    /// Show one Panel and, in it, one content, which takes the keyboard where the Client lets it:
+    /// a file, or a terminal content, named by its primary Presentation. Only a Client whose
+    /// handshake lists `workbench-areas` is sent one.
+    ContentFocus {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        content_id: WorkbenchContentId,
+    },
     Presentation {
         panel_id: WorkbenchPanelId,
     },
@@ -266,6 +275,7 @@ impl ClientViewIntent {
                     self,
                     Self::AgentFocus { .. }
                         | Self::TerminalFocus { .. }
+                        | Self::ContentFocus { .. }
                         | Self::Panel { .. }
                         | Self::FocusDirection { .. }
                         | Self::PopupClose {}
@@ -376,12 +386,14 @@ impl ClientViewIntent {
                 .is_some_and(|selection| selection.panel_count > 1)
     }
     /// Whether `view` shows this intent's target. A Client's view names its Panel, not the terminal
-    /// the Panel shows, so terminal focus is observed by its Panel, as Agent focus is, and the
-    /// Client owns showing the terminal before it answers.
+    /// or content the Panel shows, so terminal and content focus are observed by their Panel, as
+    /// Agent focus is, and the Client owns showing them before it answers.
     #[must_use]
     pub fn is_observed(&self, view: &ClientViewObservation, minimum: WorkbenchRevision) -> bool {
-        if matches!(self, Self::AgentFocus { .. } | Self::TerminalFocus { .. })
-            && view.phase != ClientViewPhase::Ready
+        if matches!(
+            self,
+            Self::AgentFocus { .. } | Self::TerminalFocus { .. } | Self::ContentFocus { .. }
+        ) && view.phase != ClientViewPhase::Ready
         {
             return false;
         }
@@ -432,6 +444,12 @@ impl ClientViewIntent {
                 ..
             }
             | Self::TerminalFocus {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                ..
+            }
+            | Self::ContentFocus {
                 terminal_context_id,
                 tab_id,
                 panel_id,
