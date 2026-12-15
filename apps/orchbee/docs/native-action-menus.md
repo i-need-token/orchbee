@@ -83,18 +83,18 @@ when the Server finds something running, as the
 [Panel close confirmation](native-panel-close-confirmation.md) sets out. A Panel's only content
 closes with the Panel's own Close, and **Close panel…** closes every content its Panel holds.
 
-A Session that serves the Area commands also offers the
-[floating windows](native-context-selection.md#floating-areas). **Float Panel**
-(`workbench.panel.float`, the GUI's) follows New terminal in this Panel in the Panel menu and Close
-{name}… in the global menu; it sends `panel.relocate` to a new floating window, which this window
-then shows, and stays grey for a Panel that is already all a floating window holds. The global
-menu's Area group holds **Focus next Area** (`Ctrl+b F`, `orchbee.native.area.focus-next`) while the
-Workspace floats an Area and, while this window shows a floating window, **Shrink to Picture in
-Picture** (`orchbee.native.floating.shrink`), **Merge into Area “{name}”**
-(`workbench.floating.merge`, the GUI's), which names the Tab the first Area shows, or **Put back in
-layout** while that Area holds no Tab, and sends `area.merge`, and **Close Floating Window**
-(`orchbee.native.floating.close`), which counts the contents it closes when there are several and
-closes all its Tabs as a [Tab close set](native-tab-close-sets.md) does.
+A Session that serves the Area commands also offers the [floating
+windows](native-context-selection.md#floating-areas). **Float Panel** (`workbench.panel.float`, the
+GUI's) follows New terminal in this Panel in the Panel menu and Close {name}… in the global menu; it
+sends `panel.relocate` to a new floating window, which this window then shows, and stays grey for a
+Panel that is already all a floating window holds. The global menu's Area group holds **Focus next
+Area** (`Ctrl+b F`, `workbench.focus.next-region`, the GUI's) while the Workspace floats an Area
+and, while this window shows a floating window, **Shrink to Picture in Picture**
+(`workbench.floating.shrink`, the GUI's), **Merge into Area “{name}”** (`workbench.floating.merge`,
+the GUI's), which names the Tab the first Area shows, or **Put back in layout** while that Area
+holds no Tab, and sends `area.merge`, and **Close Floating Window** (`workbench.floating.close`, the
+GUI's), which counts the contents it closes when there are several and closes all its Tabs as a [Tab
+close set](native-tab-close-sets.md) does.
 
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row

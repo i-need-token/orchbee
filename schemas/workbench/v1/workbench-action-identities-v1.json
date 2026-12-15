@@ -4,7 +4,10 @@
 		"workbench": [
 			"workbench.agent.navigate",
 			"workbench.client.update",
+			"workbench.floating.close",
 			"workbench.floating.merge",
+			"workbench.floating.shrink",
+			"workbench.focus.next-region",
 			"workbench.focus.sidebar",
 			"workbench.panel.active.focus-down",
 			"workbench.panel.active.focus-left",
