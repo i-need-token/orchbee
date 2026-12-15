@@ -110,17 +110,25 @@ pub fn exportScreens(self: *state.State, arena: std.mem.Allocator) error{OutOfMe
     return result.items;
 }
 
+/// Whether every placement in `section` names a screen the restored terminal holds and a cell of
+/// it, so that `restore` can fail only for memory.
+pub fn placeable(terminal: *ghostty_vt.Terminal, section: []const image_section.Screen) bool {
+    for (section) |recorded| {
+        const screen = terminal.screens.get(screenKey(recorded.key)) orelse return false;
+        for (recorded.placements) |placement| {
+            _ = screen.pages.pin(.{ .screen = .{ .x = placement.column, .y = placement.row } }) orelse return false;
+        }
+    }
+    return true;
+}
+
 /// Puts the section back into the restored terminal's screens, after the Host's storage limits,
 /// so each storage holds the images, placements, and next ids the exporting one held. On failure
 /// the terminal's own teardown frees what was added.
 pub fn restore(terminal: *ghostty_vt.Terminal, section: []const image_section.Screen) error{ InvalidRecord, OutOfMemory }!void {
     const io = terminal.io();
     for (section) |recorded| {
-        const key: ghostty_vt.ScreenSet.Key = switch (recorded.key) {
-            .primary => .primary,
-            .alternate => .alternate,
-        };
-        const screen = terminal.screens.get(key) orelse return error.InvalidRecord;
+        const screen = terminal.screens.get(screenKey(recorded.key)) orelse return error.InvalidRecord;
         const storage = &screen.kitty_images;
         for (recorded.images) |image| {
             const pixels = try screen.alloc.dupe(u8, image.pixels);
@@ -169,6 +177,13 @@ pub fn restore(terminal: *ghostty_vt.Terminal, section: []const image_section.Sc
         storage.next_image_id = recorded.next_image_id;
         storage.next_internal_placement_id = recorded.next_internal_placement_id;
     }
+}
+
+fn screenKey(key: image_section.ScreenKey) ghostty_vt.ScreenSet.Key {
+    return switch (key) {
+        .primary => .primary,
+        .alternate => .alternate,
+    };
 }
 
 /// A complete image's decoded format; PNG never stays PNG once decoded.

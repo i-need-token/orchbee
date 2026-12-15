@@ -1,7 +1,8 @@
-//! The handover record as untrusted bytes (TH-030): a corrupt, truncated, foreign-pin, or
+//! The handover record as untrusted bytes (TH-030): a corrupt, truncated, or
 //! unknown-required-section record, or one that waits on a continuation, is refused before
-//! anything starts; mutations that keep the checksums never end the Host; and the stored
-//! generation-1 sample imports.
+//! anything starts; a record whose screen does not restore moves its program with what of the
+//! screen did; mutations that keep the checksums never end the Host; and the stored generation-1
+//! sample imports with its whole screen.
 const harness = @import("runtime_harness.zig");
 const fixture = @import("handover_fixture.zig");
 const screen_text = @import("screen_text.zig");
@@ -12,6 +13,7 @@ const subject = harness.subject;
 const handover = fixture.handover;
 const envelope = handover.envelope;
 const allocator = fixture.allocator;
+const Kept = @FieldType(@FieldType(subject.HandoverFacts, "screen"), "kept");
 
 /// The stored sample's bytes are final: a change to the format is a new generation and a new
 /// sample, never a rewrite of this one.
@@ -28,10 +30,15 @@ const image_corpus = "\x1b_Ga=T,t=d,f=24,i=7,s=1,v=2,q=2;AQIDBAUG\x1b\\\x1b_Ga=p
 
 /// A record of a terminal fed `sample_corpus` and `image_corpus`; the caller frees it.
 fn sourceRecord(stand_in: *const fixture.StandIn) ![]u8 {
+    return recordOf(stand_in, sample_corpus ++ image_corpus);
+}
+
+/// A record of an 80x24 terminal fed `corpus`; the caller frees it.
+fn recordOf(stand_in: *const fixture.StandIn, corpus: []const u8) ![]u8 {
     var output: ScriptedOutput = .{};
     const source = try fixture.createScripted(&output, stand_in, 80, 24);
     defer source.destroy();
-    output.commit(sample_corpus ++ image_corpus);
+    output.commit(corpus);
     return fixture.exportParked(source);
 }
 
@@ -76,7 +83,7 @@ fn contentOf(decoded: *const handover.Decoded) handover.Content {
     };
 }
 
-test "a corrupt, truncated, foreign-pin, or unknown-required-section record, or one with pending continuation, is refused and creates nothing" {
+test "a corrupt, truncated, or unknown-required-section record, or one with pending continuation, is refused and creates nothing" {
     var stand_in: fixture.StandIn = try .init();
     defer stand_in.deinit();
     const record = try sourceRecord(&stand_in);
@@ -94,13 +101,6 @@ test "a corrupt, truncated, foreign-pin, or unknown-required-section record, or 
 
     var decoded = try handover.decode(allocator, record, subject.handover_pin);
     defer decoded.deinit();
-    {
-        var content = contentOf(&decoded);
-        content.pin = "ghostty-1.3.2-dev-foreign";
-        const foreign = try reframe(content);
-        defer allocator.free(foreign);
-        try expectRefused(&stand_in, foreign, error.ForeignPin);
-    }
     {
         var content = contentOf(&decoded);
         content.engine.scanner_partial_state = "\x1b]7501;state=";
@@ -132,7 +132,7 @@ test "a corrupt, truncated, foreign-pin, or unknown-required-section record, or 
         try expectRefused(&stand_in, continuing, error.ContinuationPending);
     }
     {
-        const framed = try envelope.decode(record, subject.handover_pin);
+        const framed = try envelope.decode(record);
         var sections: [envelope.max_sections]envelope.Section = undefined;
         @memcpy(sections[0..framed.count], framed.sections[0..framed.count]);
         sections[framed.count] = .{ .tag = @enumFromInt(9), .required = true, .payload = "future" };
@@ -153,7 +153,7 @@ test "mutations of the Host's sections under fresh checksums are refused or rest
     defer stand_in.deinit();
     const record = try sourceRecord(&stand_in);
     defer allocator.free(record);
-    const framed = try envelope.decode(record, subject.handover_pin);
+    const framed = try envelope.decode(record);
     const header: envelope.Header = .{ .product_version = framed.header.product_version, .pin = framed.header.pin };
 
     var refused: usize = 0;
@@ -179,23 +179,37 @@ test "mutations of the Host's sections under fresh checksums are refused or rest
     try std.testing.expect(refused > 0 and accepted > 0);
 }
 
-/// A copy of the snapshot `screen` whose first PAGE header asks for these capacities, under a fresh
-/// record checksum; the caller frees it.
-fn forgePage(screen: []const u8, columns: u16, rows: u16, grapheme_bytes: u32, string_bytes: u32) ![]u8 {
+const PagePlace = enum { screen, history };
+
+/// PAGE header fields a forged page replaces.
+const PageFields = struct {
+    columns: ?u16 = null,
+    rows: ?u16 = null,
+    style_count: ?u16 = null,
+    grapheme_bytes: ?u32 = null,
+    string_bytes: ?u32 = null,
+};
+
+/// A copy of the snapshot `screen` whose first PAGE record of a SCREEN, or of a HISTORY, has these
+/// header fields, under a fresh record checksum; the caller frees it.
+fn forgePage(screen: []const u8, place: PagePlace, fields: PageFields) ![]u8 {
     const snapshot = ghostty_vt.snapshot;
     const forged = try allocator.dupe(u8, screen);
     errdefer allocator.free(forged);
     var offset: usize = snapshot.envelope.encoded_len;
+    var in_history = false;
     while (true) {
         var reader: std.Io.Reader = .fixed(forged[offset..]);
         const header = try snapshot.record.Header.decode(&reader);
         const payload = forged[offset + snapshot.record.Header.len ..][0..header.payload_len];
         try std.testing.expect(header.tag != .finish);
-        if (header.tag == .page) {
-            std.mem.writeInt(u16, payload[0..2], columns, .little);
-            std.mem.writeInt(u16, payload[2..4], rows, .little);
-            std.mem.writeInt(u32, payload[12..16], grapheme_bytes, .little);
-            std.mem.writeInt(u32, payload[16..20], string_bytes, .little);
+        if (header.tag == .ready) in_history = true;
+        if (header.tag == .page and in_history == (place == .history)) {
+            if (fields.columns) |value| std.mem.writeInt(u16, payload[0..2], value, .little);
+            if (fields.rows) |value| std.mem.writeInt(u16, payload[2..4], value, .little);
+            if (fields.style_count) |value| std.mem.writeInt(u16, payload[4..6], value, .little);
+            if (fields.grapheme_bytes) |value| std.mem.writeInt(u32, payload[12..16], value, .little);
+            if (fields.string_bytes) |value| std.mem.writeInt(u32, payload[16..20], value, .little);
             var crc: std.hash.crc.Crc32Iscsi = .init();
             crc.update(forged[offset..][0..6]);
             crc.update(payload);
@@ -206,7 +220,107 @@ fn forgePage(screen: []const u8, columns: u16, rows: u16, grapheme_bytes: u32, s
     }
 }
 
-test "a screen section whose pages would exceed the page bound is refused before Ghostty allocates them" {
+/// `record` with `screen` in place of its screen section, framed by the envelope alone, as another
+/// build's record could be; the caller frees it.
+fn withScreen(record: []const u8, screen: []const u8) ![]u8 {
+    const framed = try envelope.decode(record);
+    var sections = framed.sections;
+    for (sections[0..framed.count]) |*section| {
+        if (section.tag == .screen) section.payload = screen;
+    }
+    const header: envelope.Header = .{ .product_version = framed.header.product_version, .pin = framed.header.pin };
+    return envelope.encode(allocator, header, sections[0..framed.count]);
+}
+
+/// A full-screen program's state on the alternate screen: its title, paste and mouse modes, Kitty
+/// keyboard flags, and text.
+const full_screen_corpus = "\x1b]2;handover-tier\x1b\\\x1b[?1049h\x1b[?2004h\x1b[?1002h\x1b[?1006h\x1b[>1u" ++
+    "full-screen text\r\n";
+
+/// Imports `record`, which must keep `kept` of its screen, and shows its program still runs.
+fn expectMoved(stand_in: *const fixture.StandIn, record: []const u8, kept: Kept) !fixture.Imported {
+    try std.testing.expect(try reachesWorkers(stand_in, record));
+    var output: ScriptedOutput = .{};
+    var imported = try fixture.importScripted(record, &output, stand_in);
+    errdefer imported.deinit();
+    try std.testing.expectEqual(kept, imported.facts.screen.kept);
+    try std.testing.expect(imported.facts.screen.dropped_by != null);
+    output.commit("after-import\r\n");
+    var capture = try screen_text.read(imported.runtime, allocator, 64 * 1024);
+    defer capture.deinit();
+    try std.testing.expect(std.mem.indexOf(u8, capture.text(), "after-import") != null);
+    return imported;
+}
+
+test "a record whose screen does not restore moves its program with what of the screen did" {
+    var stand_in: fixture.StandIn = try .init();
+    defer stand_in.deinit();
+    const record = try recordOf(&stand_in, full_screen_corpus);
+    defer allocator.free(record);
+    var decoded = try handover.decode(allocator, record, subject.handover_pin);
+    defer decoded.deinit();
+
+    {
+        // The screen's own page does not decode: blank screens keep the program's modes.
+        const forged = try forgePage(decoded.screen, .screen, .{ .style_count = 0xffff });
+        defer allocator.free(forged);
+        const moved = try withScreen(record, forged);
+        defer allocator.free(moved);
+        var imported = try expectMoved(&stand_in, moved, .modes);
+        defer imported.deinit();
+        const state = harness.runtimeState(imported.runtime);
+        state.terminal_mutex.lock();
+        defer state.terminal_mutex.unlock();
+        const terminal = &state.terminal;
+        try std.testing.expect(terminal.screens.active_key == .alternate);
+        try std.testing.expect(terminal.modes.get(.bracketed_paste));
+        try std.testing.expect(terminal.flags.mouse_event == .button);
+        try std.testing.expect(terminal.flags.mouse_format == .sgr);
+        try std.testing.expect(terminal.screens.active.kitty_keyboard.current().disambiguate);
+        try std.testing.expectEqualStrings("handover-tier", terminal.getTitle().?);
+    }
+    {
+        // Another Ghostty wrote the snapshot: none of it is read.
+        var content = contentOf(&decoded);
+        content.pin = "ghostty-1.3.2-dev-foreign";
+        const foreign = try reframe(content);
+        defer allocator.free(foreign);
+        var imported = try expectMoved(&stand_in, foreign, .nothing);
+        defer imported.deinit();
+        try std.testing.expectEqual(error.ForeignPin, imported.facts.screen.dropped_by.?);
+        const state = harness.runtimeState(imported.runtime);
+        state.terminal_mutex.lock();
+        defer state.terminal_mutex.unlock();
+        try std.testing.expect(state.terminal.screens.active_key == .primary);
+        try std.testing.expect(state.terminal.getTitle() == null);
+    }
+}
+
+test "a history page that does not decode ends the history and keeps the screen" {
+    var stand_in: fixture.StandIn = try .init();
+    defer stand_in.deinit();
+    // Enough lines that the primary screen holds pages of history.
+    var corpus: std.Io.Writer.Allocating = .init(allocator);
+    defer corpus.deinit();
+    for (0..3000) |line| try corpus.writer.print("history line {d}\r\n", .{line});
+    const record = try recordOf(&stand_in, corpus.written());
+    defer allocator.free(record);
+    var decoded = try handover.decode(allocator, record, subject.handover_pin);
+    defer decoded.deinit();
+
+    const forged = try forgePage(decoded.screen, .history, .{ .style_count = 0xffff });
+    defer allocator.free(forged);
+    const moved = try withScreen(record, forged);
+    defer allocator.free(moved);
+    var imported = try expectMoved(&stand_in, moved, .screens);
+    defer imported.deinit();
+    var capture = try screen_text.read(imported.runtime, allocator, 1024 * 1024);
+    defer capture.deinit();
+    try std.testing.expect(std.mem.indexOf(u8, capture.text(), "history line 2999") != null);
+    try std.testing.expect(std.mem.indexOf(u8, capture.text(), "history line 0\n") == null);
+}
+
+test "a screen section whose pages would exceed the page bound moves its program before Ghostty allocates them" {
     var stand_in: fixture.StandIn = try .init();
     defer stand_in.deinit();
     const record = try sourceRecord(&stand_in);
@@ -216,27 +330,22 @@ test "a screen section whose pages would exceed the page bound is refused before
     const memory = try handover.screen_pages.pageMemory(decoded.screen);
     try std.testing.expect(memory > 0 and memory <= handover.max_page_memory_bytes);
 
-    const framed = try envelope.decode(record, subject.handover_pin);
-    const header: envelope.Header = .{ .product_version = framed.header.product_version, .pin = framed.header.pin };
-    const screen_index = for (framed.sections[0..framed.count], 0..) |section, index| {
-        if (section.tag == .screen) break index;
-    } else return error.TestUnexpectedResult;
     // Past Ghostty's 4 GiB page assert, and about 1 GiB, which Ghostty would allocate and zero.
-    for ([_][4]u32{
-        .{ 0xffff, 0xffff, 0xffff_ffff, 0xffff_ffff },
-        .{ 80, 24, 1 << 30, 0 },
-    }) |capacities| {
-        const forged = try forgePage(decoded.screen, @intCast(capacities[0]), @intCast(capacities[1]), capacities[2], capacities[3]);
+    for ([_]PageFields{
+        .{ .columns = 0xffff, .rows = 0xffff, .grapheme_bytes = 0xffff_ffff, .string_bytes = 0xffff_ffff },
+        .{ .columns = 80, .rows = 24, .grapheme_bytes = 1 << 30, .string_bytes = 0 },
+    }) |fields| {
+        const forged = try forgePage(decoded.screen, .screen, fields);
         defer allocator.free(forged);
         try std.testing.expectError(error.TooLarge, handover.screen_pages.pageMemory(forged));
         var content = contentOf(&decoded);
         content.screen = forged;
         try std.testing.expectError(error.RecordTooLarge, reframe(content));
-        var sections = framed.sections;
-        sections[screen_index].payload = forged;
-        const forged_record = try envelope.encode(allocator, header, sections[0..framed.count]);
+        const forged_record = try withScreen(record, forged);
         defer allocator.free(forged_record);
-        try expectRefused(&stand_in, forged_record, error.RecordTooLarge);
+        var imported = try expectMoved(&stand_in, forged_record, .modes);
+        defer imported.deinit();
+        try std.testing.expectEqual(error.RecordTooLarge, imported.facts.screen.dropped_by.?);
     }
 }
 
@@ -247,6 +356,8 @@ test "the stored generation-1 sample imports" {
     var imported = try fixture.importScripted(sample, &output, &stand_in);
     defer imported.deinit();
     try std.testing.expectEqualStrings("0.1.0-beta.16", imported.facts.product_version);
+    // A Ghostty pin bump needs a reader for this snapshot, or the sample loses its screen.
+    try std.testing.expectEqual(Kept.whole, imported.facts.screen.kept);
     try std.testing.expectEqual(@as(u16, 80), imported.facts.terminal.geometry.columns);
     try std.testing.expectEqual(@as(u16, 24), imported.facts.terminal.geometry.rows);
     output.commit("echo after-import\r\n");

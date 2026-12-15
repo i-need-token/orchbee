@@ -3,6 +3,8 @@
 //! a refused record creates nothing. `start` then adopts the held console that the claim checks
 //! passed and starts every worker behind the startup gate, which only the claim opens; a settled
 //! terminal starts nothing, since its program ended on the old Host.
+//! A move fails only when its program cannot move, so `handover_screen` restores the screen as far
+//! as it decodes and drops the rest.
 const std = @import("std");
 const ghostty_vt = @import("ghostty-vt");
 const model = @import("terminal-host-model");
@@ -11,6 +13,7 @@ const pty_process = platform.process;
 const protocol = @import("terminal-protocol");
 const handover = @import("../handover/root.zig");
 const png_decoder = @import("../png_decoder.zig");
+const terminal_profile = @import("../profile.zig");
 const terminal_runtime_launch = @import("../runtime_launch.zig");
 const terminal_stream = @import("../terminal_stream.zig");
 const contracts = @import("contracts.zig");
@@ -22,6 +25,7 @@ const handover_export = @import("handover_export.zig");
 const handover_shell = @import("handover_shell.zig");
 const handover_input = @import("handover_input.zig");
 const handover_images = @import("handover_images.zig");
+const handover_screen = @import("handover_screen.zig");
 const runtime_completion = @import("../runtime_completion.zig");
 
 const EngineState = handover.EngineState;
@@ -36,6 +40,7 @@ pub const Facts = struct {
     /// Allocator-owned: the attachments that hold what the program was last told of focus, keys,
     /// and buttons. The owner detaches each once it claims the terminal.
     held_attachments: []contracts.AttachmentId,
+    screen: handover_screen.ScreenRestore,
 };
 
 /// A restored runtime that runs no worker yet; `start` or `abandon` ends this state.
@@ -76,34 +81,25 @@ pub fn prepare(allocator: std.mem.Allocator, record: []const u8, cause: ?*handov
     defer decoded.deinit();
     const geometry = decoded.terminal.geometry;
     const engine = decoded.engine;
-    const profile = try profileFrom(engine.profile);
+    const profile = try profileFrom(engine.profile, &decoded.configuration.theme.terminal);
     try checkEngine(decoded.terminal, engine);
-
-    var reader: std.Io.Reader = .fixed(decoded.screen);
-    var lifted: LiftedLimits = .{};
-    var snapshot = decodeScreen(allocator, &reader, &lifted) catch |err| {
-        handover_export.Cause.keep(cause, err);
-        return switch (err) {
-            error.OutOfMemory => error.OutOfMemory,
-            error.ContinuationLimitExceeded => error.ContinuationPending,
-            else => error.InvalidRecord,
-        };
-    };
-    defer snapshot.deinit(allocator);
-    const decoded_terminal = &snapshot.terminal.?;
-    if (decoded_terminal.cols != geometry.columns or decoded_terminal.rows != geometry.rows) {
-        return error.InvalidRecord;
-    }
 
     const held_attachments = try allocator.alloc(contracts.AttachmentId, engine.held_input.len);
     errdefer allocator.free(held_attachments);
     const self = try allocator.create(state.State);
     errdefer allocator.destroy(self);
+    var lifted: handover_screen.LiftedLimits = .{};
     const resources = resources: {
         var owned_profile = try contracts.OwnedProfile.init(allocator, profile);
         errdefer owned_profile.deinit(allocator);
         const kitty_temp_directory = try platform.temp_directory.resolveOwned(allocator);
-        break :resources .{ .profile = owned_profile, .kitty_temp_directory = kitty_temp_directory };
+        errdefer allocator.free(kitty_temp_directory);
+        const restored = try handover_screen.restore(allocator, &decoded, .{
+            .colors = try terminal_profile.terminalColors(profile),
+            .profile = &owned_profile,
+            .kitty_temp_directory = kitty_temp_directory,
+        }, &lifted, cause);
+        break :resources .{ .profile = owned_profile, .kitty_temp_directory = kitty_temp_directory, .restored = restored };
     };
     self.* = .{
         .allocator = allocator,
@@ -123,17 +119,24 @@ pub fn prepare(allocator: std.mem.Allocator, record: []const u8, cause: ?*handov
         .stream = undefined,
         .stream_allocator = .init(allocator, terminal_stream.osc_allocation_limit_bytes),
         .scrollback_bytes = decoded.configuration.configuration.scrollback_bytes,
-        .terminal = snapshot.toOwned(),
+        .terminal = resources.restored.terminal,
     };
     errdefer creation.cleanupFailedThreadStartup(self);
-    // The stream resets the platform's prompt-redraw default; the record's value stands.
+    var screen = resources.restored.screen;
+    // The stream resets the platform's prompt-redraw default; a snapshot's value stands.
     const shell_redraws_prompt = self.terminal.flags.shell_redraws_prompt;
     creation.wireStream(self);
-    self.terminal.flags.shell_redraws_prompt = shell_redraws_prompt;
+    if (screen.kept != .nothing) self.terminal.flags.shell_redraws_prompt = shell_redraws_prompt;
     applyHostLimits(self);
-    try handover_images.restore(&self.terminal, decoded.images);
-    try install(self, engine, held_attachments);
-    restoreScrollbackLimits(&lifted);
+    if (screen.kept == .whole) {
+        if (decoded.images_unreadable) {
+            screen.dropped_by = error.InvalidRecord;
+        } else if (!handover_images.placeable(&self.terminal, decoded.images)) {
+            screen.dropped_by = error.ImageOutsideScreen;
+        } else try handover_images.restore(&self.terminal, decoded.images);
+    }
+    try install(self, if (screen.kept == .whole) engine else unpinned(engine), held_attachments);
+    handover_screen.restoreScrollbackLimits(&lifted);
     return .{
         .runtime = self,
         .facts = .{
@@ -142,8 +145,21 @@ pub fn prepare(allocator: std.mem.Allocator, record: []const u8, cause: ?*handov
             .configuration = decoded.configuration,
             .console = decoded.console,
             .held_attachments = held_attachments,
+            .screen = screen,
         },
     };
+}
+
+/// The engine state with each pin into a row the restore did not keep traveling as a row Ghostty
+/// removed, so every later check decides as it would once that row went.
+fn unpinned(engine: EngineState) EngineState {
+    var result = engine;
+    if (result.prompt_gate.anchor) |*anchor| anchor.place = .stale;
+    switch (result.command_observation.origin) {
+        .holds => result.command_observation.origin = .moved,
+        .none, .moved => {},
+    }
+    return result;
 }
 
 /// Starts a prepared terminal. A running one adopts its held program and starts every worker
@@ -261,49 +277,6 @@ pub fn restoreStandIn(
     return prepared;
 }
 
-/// A screen's scrollback byte limit as the record declares it, lifted while its history decodes.
-const LiftedLimit = struct { screen: *ghostty_vt.Screen, limit: ?usize };
-const LiftedLimits = std.EnumMap(ghostty_vt.ScreenSet.Key, LiftedLimit);
-
-/// Restores the record's screen section with every history page the exporting screen held, since
-/// the record's prompt anchor and image placements count rows from the top of that history.
-/// Ghostty drops the oldest pages that would exceed a screen's byte limit, and a screen can hold
-/// more than its limit: a page that needs room for more styles, graphemes, or links grows without
-/// pruning another. Each limit stays lifted until `restoreScrollbackLimits`.
-fn decodeScreen(
-    allocator: std.mem.Allocator,
-    reader: *std.Io.Reader,
-    lifted: *LiftedLimits,
-) ghostty_vt.snapshot.DecodeExactError!ghostty_vt.snapshot.Decoded {
-    var decoder: ghostty_vt.snapshot.Decoder = .init(reader);
-    var result = try decoder.ready(allocator, platform.thread_sync.io(), .{ .max_continuation_bytes = 0 });
-    errdefer result.deinit(allocator);
-    const terminal = &result.terminal.?;
-    var screens = terminal.screens.all.iterator();
-    while (screens.next()) |entry| {
-        const screen = entry.value.*;
-        const explicit = screen.pages.limits.bytes.explicit;
-        // Ghostty stores an absent limit as the largest value.
-        lifted.put(entry.key, .{ .screen = screen, .limit = if (explicit == std.math.maxInt(usize)) null else explicit });
-        screen.pages.limits.set(.bytes, null);
-    }
-    while (try decoder.next(allocator, terminal)) |_| {}
-    // The section ends at its FINISH record, as `decodeExact` requires.
-    _ = reader.peekByte() catch |err| switch (err) {
-        error.EndOfStream => return result,
-        else => |other| return other,
-    };
-    return error.TrailingData;
-}
-
-/// Restores each screen's byte limit once the record's screen points are tracked, without pruning:
-/// the screen holds what the old Host's held under the same limit, and its next page prunes the
-/// oldest as the old Host's would have.
-fn restoreScrollbackLimits(lifted: *LiftedLimits) void {
-    var screens = lifted.iterator();
-    while (screens.next()) |entry| entry.value.screen.pages.limits.set(.bytes, entry.value.limit);
-}
-
 /// The bounds the Host sets on every terminal and Ghostty's snapshot does not carry; the snapshot
 /// carries each screen's scrollback limit.
 fn applyHostLimits(self: *state.State) void {
@@ -379,16 +352,16 @@ fn checkEngine(terminal: handover.TerminalFacts, engine: EngineState) error{Inva
     }
 }
 
-/// The engine section's profile as a launch profile; the colors are the snapshot's, so the
-/// profile's own stay at a valid placeholder that nothing applies.
-fn profileFrom(profile: handover.engine_section.Profile) error{InvalidRecord}!model.profile.Profile {
+/// The engine section's profile as a launch profile, with the configuration's theme colors, which a
+/// blank screen starts with; a snapshot carries its own colors.
+fn profileFrom(profile: handover.engine_section.Profile, theme: *const model.theme.Theme) error{InvalidRecord}!model.profile.Profile {
     const result: model.profile.Profile = .{
         .color_scheme = profile.color_scheme,
-        .default_background_rgb = 0,
+        .default_background_rgb = theme.default_background_rgb,
         .default_cursor_blinking = profile.default_cursor_blinking,
-        .default_cursor_rgb = null,
+        .default_cursor_rgb = theme.default_cursor_rgb,
         .default_cursor_shape = profile.default_cursor_shape,
-        .default_foreground_rgb = 0,
+        .default_foreground_rgb = theme.default_foreground_rgb,
         .device_primary_conformance_level = profile.device_primary_conformance_level,
         .device_primary_features = profile.device_primary_features,
         .device_secondary_type = profile.device_secondary_type,
@@ -396,11 +369,9 @@ fn profileFrom(profile: handover.engine_section.Profile) error{InvalidRecord}!mo
         .device_secondary_rom_cartridge = profile.device_secondary_rom_cartridge,
         .device_tertiary_unit_id = profile.device_tertiary_unit_id,
         .enquiry_response = profile.enquiry_response,
-        .palette = &placeholder_palette,
+        .palette = &theme.palette,
         .version_response = profile.version_response,
     };
     if (!model.profile.valid(result)) return error.InvalidRecord;
     return result;
 }
-
-const placeholder_palette = [_]u32{0} ** protocol.Limits.terminal_profile_palette_entries;

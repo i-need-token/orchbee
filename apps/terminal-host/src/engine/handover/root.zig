@@ -87,6 +87,16 @@ pub const DecodeError = envelope.DecodeError || std.mem.Allocator.Error || error
     SignalPending,
 };
 
+/// Why an import cannot read a record's screen section, judged before Ghostty allocates any of it.
+pub const Unreadable = error{
+    /// Another Ghostty wrote the snapshot, and Ghostty may change its format without a new version.
+    ForeignPin,
+    /// The snapshot's framing is malformed or truncated.
+    InvalidRecord,
+    /// The snapshot's pages would take more memory than a quiesce admits.
+    RecordTooLarge,
+};
+
 /// A validated record. Its screen, console, and image pixels borrow the record's bytes; the engine
 /// state and the image lists live in its own arena.
 pub const Decoded = struct {
@@ -94,10 +104,16 @@ pub const Decoded = struct {
     product_version: []const u8,
     terminal: TerminalFacts,
     configuration: ConfigurationFacts,
+    /// Ghostty's snapshot as the record carries it. Its pages are read only while
+    /// `screen_unreadable` is null, and none of it under a foreign pin.
     screen: []const u8,
+    screen_unreadable: ?Unreadable,
     engine: EngineState,
     console: ?ConsoleFacts,
+    /// Empty when the record has no image section or `images_unreadable`.
     images: []const image_section.Screen,
+    /// Whether the record's image section did not decode.
+    images_unreadable: bool,
 
     pub fn deinit(self: *Decoded) void {
         self.arena.deinit();
@@ -105,14 +121,15 @@ pub const Decoded = struct {
     }
 };
 
-/// Decodes untrusted bytes. Every refusal leaves nothing allocated.
+/// Decodes untrusted bytes. Every refusal leaves nothing allocated. A screen or image section the
+/// import cannot read is noted rather than refused: a move drops screen content it cannot restore
+/// and fails only when its program cannot move.
 pub fn decode(allocator: std.mem.Allocator, bytes: []const u8, expected_pin: []const u8) DecodeError!Decoded {
-    const framed = try envelope.decode(bytes, expected_pin);
+    const framed = try envelope.decode(bytes);
     const terminal = framed.find(.terminal) orelse return error.InvalidRecord;
     const configuration = framed.find(.configuration) orelse return error.InvalidRecord;
     const screen = framed.find(.screen) orelse return error.InvalidRecord;
     const engine = framed.find(.engine) orelse return error.InvalidRecord;
-    try checkPages(screen);
 
     var arena: std.heap.ArenaAllocator = .init(allocator);
     errdefer arena.deinit();
@@ -123,17 +140,41 @@ pub fn decode(allocator: std.mem.Allocator, bytes: []const u8, expected_pin: []c
     if (engine_state.scanner_partial_state.len != 0) return error.ContinuationPending;
     if (!engine_state.conpty.empty()) return error.SignalPending;
     // Decoded before the arena is copied into the result.
-    const images = if (framed.find(.images)) |section| try image_section.decode(arena.allocator(), section) else &.{};
+    var images_unreadable = false;
+    const images: []const image_section.Screen = if (framed.find(.images)) |section|
+        image_section.decode(arena.allocator(), section) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.InvalidRecord => unreadable: {
+                images_unreadable = true;
+                break :unreadable &.{};
+            },
+        }
+    else
+        &.{};
     return .{
         .arena = arena,
         .product_version = framed.header.product_version,
         .terminal = try host_sections.decodeTerminal(terminal),
         .configuration = try host_sections.decodeConfiguration(configuration),
         .screen = screen,
+        .screen_unreadable = unreadable(framed.header.pin, expected_pin, screen),
         .engine = engine_state,
         .console = if (framed.find(.console)) |console| try host_sections.decodeConsole(console) else null,
         .images = images,
+        .images_unreadable = images_unreadable,
     };
+}
+
+/// Why the snapshot `screen` cannot be read: another Ghostty wrote it, or its pages would take more
+/// memory than a quiesce admits. The envelope judged every checksum first, so a damaged pin never
+/// reads as a foreign one.
+fn unreadable(pin: []const u8, expected_pin: []const u8, screen: []const u8) ?Unreadable {
+    if (!std.mem.eql(u8, pin, expected_pin)) return error.ForeignPin;
+    _ = screen_pages.pageMemory(screen) catch |err| return switch (err) {
+        error.InvalidRecord => error.InvalidRecord,
+        error.TooLarge => error.RecordTooLarge,
+    };
+    return null;
 }
 
 /// Refuses a screen section whose pages would take more memory than a quiesce admits, before

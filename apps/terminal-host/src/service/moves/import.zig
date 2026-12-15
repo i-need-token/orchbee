@@ -68,6 +68,8 @@ pub const Import = struct {
     claim: keeper_link.moves.Body = undefined,
     keeper: Keeper = undefined,
     held_attachments: []core_module.AttachmentId = &.{},
+    /// From `restored`: the screen starts blank, so the claim asks its program to redraw.
+    redraw: bool = false,
     request: Request = undefined,
     requesting: bool = false,
     asker: Asker = .deadline,
@@ -237,6 +239,12 @@ fn committed(env: Env, slot: *?*Import) void {
     const facts = self.job.facts.?;
     self.job.facts = null;
     self.held_attachments = facts.held_attachments;
+    self.redraw = facts.screen.kept.blank();
+    if (facts.screen.dropped_by) |err| platform.diagnostic_log.moveScreenDropped(.{
+        .step = .restore,
+        .kept = @tagName(facts.screen.kept),
+        .cause = @errorName(err),
+    });
     // A macOS recovery has no console: its claim names the leader the build checked.
     const program: @FieldType(restore_build.Job, "leader") = if (facts.console) |console| .{ .pid = console.program.pid, .created = console.program.created } else self.job.leader;
     if (program) |leader| {
@@ -372,10 +380,11 @@ fn completeClaim(env: Env, slot: *?*Import) void {
     self.runtime.claimRestored();
     for (self.held_attachments) |attachment_id| self.runtime.detachInput(attachment_id);
     env.aggregate.setHandover(self.terminal_id, .restored, .none);
-    // A recovered terminal starts empty: a console resize makes the console repaint its screen and
-    // a full-screen program redraw. A failed nudge leaves the terminal as it is.
-    if (self.recovery != null) self.runtime.nudgeConsole() catch |err|
-        std.log.warn("terminal Host could not resize a recovered console: {s}", .{@errorName(err)});
+    // A recovered terminal, or a moved one whose screen did not restore, starts blank: a console
+    // resize makes the console repaint its screen and a full-screen program redraw. A failed nudge
+    // leaves the terminal as it is.
+    if (self.redraw) self.runtime.nudgeConsole() catch |err|
+        std.log.warn("terminal Host could not resize a blank terminal's console: {s}", .{@errorName(err)});
     switch (self.asker) {
         .claim => answerNamed(env, self.asked, MessageKind.claim_terminal, self.terminal_id),
         .discard => answerDiscarded(env, self.asked, .claimed),

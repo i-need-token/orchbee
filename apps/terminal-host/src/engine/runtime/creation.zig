@@ -1,6 +1,7 @@
 const std = @import("std");
 const target_builtin = @import("builtin");
 const ghostty_vt = @import("ghostty-vt");
+const model = @import("terminal-host-model");
 const platform = @import("terminal-host-platform");
 const monotonic = platform.monotonic;
 const pty_process = platform.process;
@@ -71,25 +72,12 @@ pub fn createWithOptionsUsingSpawner(
         const kitty_temp_directory = try temp_directory.resolveOwned(allocator);
         errdefer allocator.free(kitty_temp_directory);
 
-        var terminal: ghostty_vt.Terminal = try .init(thread_sync.io(), allocator, .{
-            .cols = resolved_launch.columns,
-            .colors = colors,
-            .default_cursor_blink = profile.default_cursor_blinking,
-            .default_cursor_style = profile.cursorStyle(),
-            // Grapheme clustering is on by default, matching Ghostty's grapheme-width-method = unicode.
-            .default_modes = .{
-                .cursor_blinking = profile.default_cursor_blinking,
-                .grapheme_cluster = true,
-            },
-            .kitty_image_loading_limits = kittyLoadingLimits(kitty_temp_directory),
-            .kitty_image_storage_limit = protocol.Limits.terminal_graphics_resource_bytes,
-            .max_scrollback_bytes = resolved_options.scrollback_bytes,
+        const terminal = try freshTerminal(allocator, &profile, colors, .{
+            .columns = resolved_launch.columns,
             .rows = resolved_launch.rows,
-        });
-        errdefer terminal.deinit(allocator);
-        terminal.width_px = @as(u32, resolved_launch.columns) * resolved_options.cell_pixel_width;
-        terminal.height_px = @as(u32, resolved_launch.rows) * resolved_options.cell_pixel_height;
-        profile.applyCursorDefaults(&terminal);
+            .cell_pixel_width = resolved_options.cell_pixel_width,
+            .cell_pixel_height = resolved_options.cell_pixel_height,
+        }, resolved_options.scrollback_bytes, kitty_temp_directory);
         break :resources .{
             .kitty_temp_directory = kitty_temp_directory,
             .profile = profile,
@@ -128,6 +116,37 @@ pub fn createWithOptionsUsingSpawner(
         output_seed.apply(&self.stream, seed, if (resolved_launch.inherit_cursor) .in_view else .history);
     try startWorkers(self, resolved_launch, spawner);
     return self;
+}
+
+/// An empty engine at `geometry`, with `colors`, the profile's cursor defaults, and the Host's image
+/// limits: a launched terminal's, a recovered one's, and a moved one's whose screen did not restore.
+pub fn freshTerminal(
+    allocator: std.mem.Allocator,
+    profile: *const contracts.OwnedProfile,
+    colors: ghostty_vt.Terminal.Colors,
+    geometry: model.geometry.Geometry,
+    scrollback_bytes: usize,
+    kitty_temp_directory: [:0]const u8,
+) !ghostty_vt.Terminal {
+    var terminal: ghostty_vt.Terminal = try .init(thread_sync.io(), allocator, .{
+        .cols = geometry.columns,
+        .colors = colors,
+        .default_cursor_blink = profile.default_cursor_blinking,
+        .default_cursor_style = profile.cursorStyle(),
+        // Grapheme clustering is on by default, matching Ghostty's grapheme-width-method = unicode.
+        .default_modes = .{
+            .cursor_blinking = profile.default_cursor_blinking,
+            .grapheme_cluster = true,
+        },
+        .kitty_image_loading_limits = kittyLoadingLimits(kitty_temp_directory),
+        .kitty_image_storage_limit = protocol.Limits.terminal_graphics_resource_bytes,
+        .max_scrollback_bytes = scrollback_bytes,
+        .rows = geometry.rows,
+    });
+    terminal.width_px = @as(u32, geometry.columns) * geometry.cell_pixel_width;
+    terminal.height_px = @as(u32, geometry.rows) * geometry.cell_pixel_height;
+    profile.applyCursorDefaults(&terminal);
+    return terminal;
 }
 
 pub fn kittyLoadingLimits(temporary_directory: [:0]const u8) ghostty_vt.kitty.graphics.LoadingImage.Limits {

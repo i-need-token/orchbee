@@ -35,7 +35,6 @@ pub const DecodeError = error{
     /// Malformed, truncated, or failing a checksum.
     InvalidRecord,
     UnsupportedGeneration,
-    ForeignPin,
     UnknownRequiredSection,
     RecordTooLarge,
 };
@@ -102,9 +101,10 @@ pub const Decoded = struct {
     }
 };
 
-/// Checks the framing of untrusted bytes: every checksum, the generation, and the pin before any
-/// section is read. The result borrows `bytes`.
-pub fn decode(bytes: []const u8, expected_pin: []const u8) DecodeError!Decoded {
+/// Checks the framing of untrusted bytes, every checksum and the generation, before any section is
+/// read. The pin names the format of the screen section alone, so the caller judges it. The result
+/// borrows `bytes`.
+pub fn decode(bytes: []const u8) DecodeError!Decoded {
     if (bytes.len > max_record_bytes) return error.RecordTooLarge;
     var in: wire.Reader = .init(bytes);
     if (!std.mem.eql(u8, &(try in.array(4)), magic)) return error.InvalidRecord;
@@ -142,8 +142,6 @@ pub fn decode(bytes: []const u8, expected_pin: []const u8) DecodeError!Decoded {
     }
     try in.finish();
 
-    // Corruption is judged first, so a damaged pin never reads as a foreign one.
-    if (!std.mem.eql(u8, pin, expected_pin)) return error.ForeignPin;
     for (result.sections[0..result.count]) |section| switch (section.tag) {
         .terminal, .configuration, .screen, .engine, .console, .images => {},
         _ => if (section.required) return error.UnknownRequiredSection,
