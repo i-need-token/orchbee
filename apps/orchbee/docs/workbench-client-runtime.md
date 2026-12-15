@@ -187,11 +187,12 @@ of any current and candidate Panel, Presentation or Terminal identity requires t
 immutable member tuple — Panel, Presentation, Presentation label and the complete Worker/terminal
 binding — while the owning Tab is the one authorized delta: a member may relocate across Tabs
 through folded legal moves. A Tab identity that survives must still own at least one of its
-original members inside that same Tab; a vanished Tab needs none, so a Tab ID can never be reused
-to alias a different member set. Worker ID alone is not a member identity: one Worker may own
-several terminals. Genuine removal plus entirely fresh identities is allowed. This surviving-Tab
-floor is a conservative consumer boundary, not a completeness claim over every reachable producer
-history — a step-legal exchange that moves all of a Tab's members elsewhere is still rejected.
+original members inside that same Tab, a terminal or a file, as a Tab whose terminals moved away
+keeps its files; a vanished Tab needs none, so a Tab ID can never be reused to alias a different
+member set. Worker ID alone is not a member identity: one Worker may own several terminals. Genuine
+removal plus entirely fresh identities is allowed. This surviving-Tab floor is a conservative
+consumer boundary, not a completeness claim over every reachable producer history — a step-legal
+exchange that moves all of a Tab's members elsewhere is still rejected.
 This compares two snapshots only and adds no registry of every previously removed identity.
 Workspace shell recovery is an explicit exception for the Panel slot only: at a higher
 revision the same Panel and Worker may carry both a fresh Presentation ID and a fresh
@@ -361,11 +362,11 @@ require the same Session/context and reject lower revision; same revision requir
 the complete projection, including order and labels. At greater revision the shared canonical
 membership rule applies: overlap of any current and candidate Panel, Presentation or Terminal
 identity requires the same complete immutable member tuple with the owning Tab as the authorized
-relocation delta, a surviving Tab identity retains at least one of its original members inside
-that same Tab, and `Tab.label`, member ownership across Tabs, and order may differ. Retained
-structural identities stay exact: a surviving Split keeps its owning Tab, both ordered Slot
-identities and orientation, and a surviving Slot keeps its parent Split; removed or entirely
-fresh Split/Slot identities need no comparison, and every candidate Panel, Presentation,
+relocation delta, a surviving Tab identity retains at least one of its original members, a
+terminal or a file, inside that same Tab, and `Tab.label`, member ownership across Tabs, and order
+may differ. Retained structural identities stay exact: a surviving Split keeps its owning Tab, both
+ordered Slot identities and orientation, and a surviving Slot keeps its parent Split; removed or
+entirely fresh Split/Slot identities need no comparison, and every candidate Panel, Presentation,
 Terminal, Split and Slot identity must be unique. Because `publication.read` folds every
 committed publication since the retained revision
 into one final snapshot, and a journal gap answers with one full Snapshot, a single refresh may
