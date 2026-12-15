@@ -51,7 +51,10 @@ export interface WorkbenchFloatingAreasBeside {
 interface WorkbenchFloatingAreasProps {
 	/** The shown Workspace's floating Areas of Tabs, oldest first. */
 	readonly areas: readonly WorkbenchTerminalContext[];
-	/** Another picture in picture, whose corner's cards stand beyond it, in one column with it. */
+	/**
+	 * Another picture in picture, whose corner's cards stand past it, in one column with it, as do
+	 * those at the other corner of its side, top or bottom, that would meet it.
+	 */
 	readonly beside: WorkbenchFloatingAreasBeside | null;
 	/**
 	 * The place to float a dragged content or Panel, which shows while such a drag runs; the cards
@@ -93,6 +96,62 @@ interface FloatingAreaDrag {
 	readonly to: WorkbenchFloatingAreaPlace;
 	readonly x: number;
 	readonly y: number;
+}
+
+/** How the cards at a corner stand beside another picture in picture. */
+interface BesideReach {
+	/** From the corner's side of the terminal area to the column's side, 0 for its own. */
+	readonly side: number;
+	/** From the corner's top or bottom of the terminal area to the far edge of the other one. */
+	readonly start: number;
+}
+
+const NO_REACHES: ReadonlyMap<WorkbenchFloatingAreaCorner, BesideReach> = new Map();
+
+const CORNERS: readonly WorkbenchFloatingAreaCorner[] = [
+	'bottom-left',
+	'bottom-right',
+	'top-left',
+	'top-right',
+];
+
+/**
+ * How the cards in `layer`, the terminal area's floating windows, stand beside `beside`, by corner:
+ * at its own corner they start past it and keep to its side, in one column with it; at the other
+ * corner of its side, top or bottom, they start past it where their column would stand across it,
+ * so that no picture in picture covers another. The other one keeps its own free place.
+ */
+function besideReaches(
+	layer: HTMLElement | null,
+	beside: WorkbenchFloatingAreasBeside | null,
+): ReadonlyMap<WorkbenchFloatingAreaCorner, BesideReach> {
+	if (layer === null || beside === null) return NO_REACHES;
+	const frame = layer.getBoundingClientRect();
+	const { box, corner } = beside;
+	const top = corner.startsWith('top');
+	const start = top ? box.top + box.height - frame.top : frame.bottom - box.top;
+	const side = corner.endsWith('left') ? box.left - frame.left : frame.right - box.left - box.width;
+	const reaches = new Map([[corner, { side, start }]]);
+	for (const column of layer.children) {
+		const other = CORNERS.find((each) => each === column.getAttribute('data-corner'));
+		if (other === undefined || other === corner || other.startsWith('top') !== top) continue;
+		// A column at another corner keeps its own side, wherever it starts.
+		const { left, right } = column.getBoundingClientRect();
+		if (left < box.left + box.width && box.left < right) reaches.set(other, { side: 0, start });
+	}
+	return reaches;
+}
+
+function sameReaches(
+	left: ReadonlyMap<WorkbenchFloatingAreaCorner, BesideReach>,
+	right: ReadonlyMap<WorkbenchFloatingAreaCorner, BesideReach>,
+): boolean {
+	if (left.size !== right.size) return false;
+	for (const [corner, reach] of left) {
+		const other = right.get(corner);
+		if (other?.side !== reach.side || other.start !== reach.start) return false;
+	}
+	return true;
 }
 
 /** The handles on a window's four sides and four corners, each with the edges it moves. */
@@ -194,25 +253,6 @@ export function WorkbenchFloatingAreas({
 			observer.disconnect();
 		};
 	}, [container]);
-	// How far from the terminal area's edge the other picture in picture reaches at its corner,
-	// where the cards there start, and how far it stands from that corner's side, which they keep
-	// to, so that they stand in one column with it.
-	const [besideReach, setBesideReach] = React.useState<{
-		readonly side: number;
-		readonly start: number;
-	} | null>(null);
-	React.useLayoutEffect(() => {
-		if (container === null || beside === null) {
-			setBesideReach(null);
-			return;
-		}
-		const frame = container.getBoundingClientRect();
-		const { box, corner } = beside;
-		setBesideReach({
-			side: corner.endsWith('left') ? box.left - frame.left : frame.right - box.left - box.width,
-			start: corner.startsWith('top') ? box.top + box.height - frame.top : frame.bottom - box.top,
-		});
-	}, [beside, container, measure]);
 	// While a drag of a content or a Panel runs, the cards let it through to the places beneath.
 	const dragRuns = React.useSyncExternalStore(
 		floatDrop.subscribe,
@@ -465,6 +505,14 @@ export function WorkbenchFloatingAreas({
 			</section>,
 		);
 	}
+	// Where the cards at each corner stand beside the other picture in picture, read once their
+	// columns stand, and again as the corners they take or the terminal area change.
+	const cardCorners = [...cards.keys()].sort().join(' ');
+	const [reaches, setReaches] = React.useState(NO_REACHES);
+	React.useLayoutEffect(() => {
+		const next = besideReaches(container, beside);
+		setReaches((current) => (sameReaches(current, next) ? current : next));
+	}, [beside, cardCorners, container, measure]);
 	return (
 		<div
 			className={styles['root']}
@@ -474,7 +522,7 @@ export function WorkbenchFloatingAreas({
 		>
 			{windows}
 			{[...cards].map(([corner, column]) => {
-				const reach = corner === beside?.corner ? besideReach : null;
+				const reach = reaches.get(corner) ?? null;
 				return (
 					<div
 						className={styles['pipColumn']}

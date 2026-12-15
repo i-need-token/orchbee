@@ -164,7 +164,8 @@
 }
 
 /* At the corner of another picture in picture, as the file overlay's, the column starts past it
-   and keeps to its side, so that the cards stand in one column with it. */
+   and keeps to its side, so that the cards stand in one column with it; at the other corner of its
+   side, top or bottom, a column that would meet it starts past it too. */
 .pipColumn[data-beside][data-corner='top-left'],
 .pipColumn[data-beside][data-corner='top-right'] {
 	top: max(
