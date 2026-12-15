@@ -496,12 +496,17 @@ export type WorkbenchAreaChange =
 			readonly targetTerminalContextId: string;
 			readonly type: 'panel-new-tab';
 	  })
-	/** The Panel joins that Tab as its rightmost Panel. */
+	/**
+	 * The whole Panel joins another Tab: on `direction` of its Panel `targetPanelId`, or right of every
+	 * Panel of that Tab without them.
+	 */
 	| (WorkbenchAuthorityTabTarget & {
+			readonly direction?: WorkbenchAuthorityPanelDirection | undefined;
 			readonly panelId: string;
+			readonly targetPanelId?: string | undefined;
 			readonly targetTabId: string;
 			readonly targetTerminalContextId: string;
-			readonly type: 'panel-dock';
+			readonly type: 'panel-to-tab';
 	  })
 	/** A floating Area's Tabs join the end of another Area of Tabs, and the floating Area leaves. */
 	| {

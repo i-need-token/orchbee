@@ -38,14 +38,15 @@ export function areaAction(
 				tabId: change.tabId,
 				terminalContextId: change.terminalContextId,
 			} as const;
-		case 'panel-dock':
-			// Docking puts the Panel right of every Panel of that Tab.
+		case 'panel-to-tab':
+			// Without a Panel to stand beside, the Panel goes right of every Panel of that Tab.
 			return {
 				destination: {
-					direction: 'right',
+					direction: change.direction ?? 'right',
 					kind: 'tab',
 					tabId: change.targetTabId,
 					terminalContextId: change.targetTerminalContextId,
+					...(change.targetPanelId === undefined ? {} : { targetPanelId: change.targetPanelId }),
 				},
 				kind: 'panel.relocate',
 				panelId: change.panelId,

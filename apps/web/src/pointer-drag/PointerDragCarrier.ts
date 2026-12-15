@@ -52,12 +52,15 @@ export class PointerDragCarrier {
 	private clientY = 0;
 	private readonly drag: ActivePointerDrag;
 	private readonly label: HTMLElement;
+	/** Where the label shows, as the options start it. */
+	private labelPlacement: PointerDragCarrierOptions['label'];
 	private readonly options: PointerDragCarrierOptions;
 	private target: PointerDropTarget | null = null;
 
 	public constructor(options: PointerDragCarrierOptions) {
 		const { cargo, ownerDocument, pointer } = options;
 		this.options = options;
+		this.labelPlacement = options.label;
 		this.drag = new ActivePointerDrag(cargo.label, pointerDragModifiers(pointer));
 		attachCargo(cargo, this.drag);
 		this.label = ownerDocument.createElement('div');
@@ -89,6 +92,16 @@ export class PointerDragCarrier {
 		);
 	}
 
+	/**
+	 * Shows the label beside the pointer from now on, for a drag whose source drew its own image until
+	 * now and no longer does.
+	 */
+	public showLabel(): void {
+		this.labelPlacement = 'always';
+		if (!this.label.isConnected) this.options.ownerDocument.body.append(this.label);
+		this.label.hidden = false;
+	}
+
 	/** Takes the keys held, which the target under the pointer hears at once. */
 	public hold(keys: KeyboardEvent): void {
 		this.drag.modifiers = pointerDragModifiers(keys);
@@ -109,8 +122,8 @@ export class PointerDragCarrier {
 		refuseDragCursor(this.options.ownerDocument, answer === 'forbidden');
 		this.label.toggleAttribute(COPY_ATTRIBUTE, answer === 'copy');
 		this.label.hidden =
-			this.options.label === 'never' ||
-			(this.options.label === 'over-targets' && this.accepted === null);
+			this.labelPlacement === 'never' ||
+			(this.labelPlacement === 'over-targets' && this.accepted === null);
 	}
 
 	/** Ends the drag with a drop on the target under the pointer, where it last accepted one. */

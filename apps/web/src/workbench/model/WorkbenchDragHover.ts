@@ -8,7 +8,7 @@ import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspa
 /** How long a drag rests over a Tab or a Workspace before it shows it. */
 const REST_MS = 600;
 
-/** What a dragged content rests over: a Tab of an Area's row, or a Workspace in the Sidebar. */
+/** What a drag rests over: a Tab of an Area's row, or a Workspace in the Sidebar. */
 export type WorkbenchDragRest =
 	| { readonly kind: 'tab'; readonly tabId: string; readonly terminalContextId: string }
 	| { readonly kind: 'workspace'; readonly workspaceId: string };
@@ -19,14 +19,14 @@ function restKey(rest: WorkbenchDragRest): string {
 		: `workspace\u0000${rest.workspaceId}`;
 }
 
-/** One drag of a content: how to put back, newest last, what its rests showed. */
+/** One drag: how to put back, newest last, what its rests showed. */
 interface HoverDrag {
 	readonly focused: Element | null;
 	readonly undo: (() => void)[];
 }
 
 /**
- * Where a drag of a content goes on its way. Resting 0.6 s over a Tab of an Area's row or over a
+ * Where a drag of a content or a whole Panel goes on its way. Resting 0.6 s over a Tab of an Area's row or over a
  * Workspace in the Sidebar shows it, so the drag can drop into what it shows. A drag that ends without
  * a drop shows again the Workspace and Tabs it started from, gives the keyboard back to what held it,
  * and puts back how floating windows showed, so it leaves the window as it found it.
@@ -42,7 +42,7 @@ export class WorkbenchDragHover {
 		this.modes = modes;
 	}
 
-	/** A content's drag started; the returned function ends it, saying whether it dropped. */
+	/** A drag started; the returned function ends it, saying whether it dropped. */
 	public readonly begin = (ownerDocument: Document): ((dropped: boolean) => void) => {
 		const drag: HoverDrag = { focused: ownerDocument.activeElement, undo: [] };
 		this.drag = drag;

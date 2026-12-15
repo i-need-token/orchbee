@@ -720,6 +720,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.contents.drop.pinned': "Can't go between pinned Tabs",
 	'workbench.areas.pinnedRefused': "A new Tab can't go between pinned Tabs, so nothing moved.",
 	'workbench.panels.actions.moveToNewTab': 'Move Panel to New Tab',
+	'workbench.panels.actions.moveToTab': 'Move Panel to Tab',
 	'workbench.floating.drop': 'Make a floating window',
 	'workbench.panels.actions.float': 'Float Panel',
 	'workbench.panels.actions.alreadyFloating': 'Already a floating window',

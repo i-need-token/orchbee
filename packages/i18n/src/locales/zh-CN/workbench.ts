@@ -671,6 +671,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.contents.drop.pinned': '不能放在固定的标签页之间',
 	'workbench.areas.pinnedRefused': '新标签页不能放在固定的标签页之间，没有移动。',
 	'workbench.panels.actions.moveToNewTab': '把面板移到新标签页',
+	'workbench.panels.actions.moveToTab': '把面板移到标签页',
 	'workbench.floating.drop': '放成浮窗',
 	'workbench.panels.actions.float': '浮出面板',
 	'workbench.panels.actions.alreadyFloating': '已经是浮窗',
