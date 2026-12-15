@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { PanelSplit } from '../../../../../../model/panel-workspace-state';
+import { terminalPanelLeaf } from '../../../../../../model/__tests__/terminalPanelLeaf';
 import type { SharedSplitResize } from '../../../../../../types/panel-workspace-view';
 import { useAdjacentPanelResize } from '../useAdjacentPanelResize';
 
@@ -14,11 +15,9 @@ const split: PanelSplit = {
 	children: [
 		{
 			id: 'panel-1',
-			node: {
+			node: terminalPanelLeaf('panel-1', {
 				activeChildPresentationId: null,
 				childPresentations: [],
-				id: 'panel-1',
-				kind: 'panel',
 				primaryPresentation: {
 					currentCwd: null,
 					lifecycle: { kind: 'running' },
@@ -26,16 +25,14 @@ const split: PanelSplit = {
 					presentationId: terminalPresentationId('terminal-1'),
 					title: 'Terminal 1',
 				},
-			},
+			}),
 			weight: 50,
 		},
 		{
 			id: 'panel-2',
-			node: {
+			node: terminalPanelLeaf('panel-2', {
 				activeChildPresentationId: null,
 				childPresentations: [],
-				id: 'panel-2',
-				kind: 'panel',
 				primaryPresentation: {
 					currentCwd: null,
 					lifecycle: { kind: 'running' },
@@ -43,7 +40,7 @@ const split: PanelSplit = {
 					presentationId: terminalPresentationId('terminal-2'),
 					title: 'Terminal 2',
 				},
-			},
+			}),
 			weight: 50,
 		},
 	],
@@ -75,11 +72,9 @@ function createThreePanelSplit(): PanelSplit {
 			},
 			{
 				id: 'panel-3',
-				node: {
+				node: terminalPanelLeaf('panel-3', {
 					activeChildPresentationId: null,
 					childPresentations: [],
-					id: 'panel-3',
-					kind: 'panel',
 					primaryPresentation: {
 						currentCwd: null,
 						lifecycle: { kind: 'running' },
@@ -87,7 +82,7 @@ function createThreePanelSplit(): PanelSplit {
 						presentationId: terminalPresentationId('terminal-3'),
 						title: 'Terminal 3',
 					},
-				},
+				}),
 				weight: 25,
 			},
 		],

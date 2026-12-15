@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { TabPanelWorkspace } from '../panel-workspace-state';
+import { terminalPanelLeaf } from './terminalPanelLeaf';
 import { projectTerminalTabPresentationRevision } from '../projectTerminalTabPresentationRevision';
 import { resolveTerminalTabPresentationDisplayedTab } from '../resolveTerminalTabPresentationDisplayedTab';
 import type { TerminalTabPresentationHandoffState } from '../transitionTerminalTabPresentationHandoff';
@@ -11,11 +12,9 @@ function tab(presentationId: string): TabPanelWorkspace {
 		focusedPanelId: 'panel-a',
 		maximizedPanelId: null,
 		panelFocusHistory: ['panel-a'],
-		root: {
+		root: terminalPanelLeaf('panel-a', {
 			activeChildPresentationId: null,
 			childPresentations: [],
-			id: 'panel-a',
-			kind: 'panel',
 			primaryPresentation: {
 				currentCwd: null,
 				lifecycle: { kind: 'running' },
@@ -23,7 +22,7 @@ function tab(presentationId: string): TabPanelWorkspace {
 				presentationId: terminalPresentationId(presentationId),
 				title: presentationId,
 			},
-		},
+		}),
 		tabId: 'tab-a',
 	};
 }

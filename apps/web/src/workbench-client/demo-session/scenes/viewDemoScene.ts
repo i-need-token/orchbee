@@ -37,11 +37,12 @@ export function viewDemoScene(
 					tabs: context.panelWorkspace.tabs.map((tab) => ({
 						...tab,
 						focusedPanelId: view.focusedPanels.get(tab.tabId) ?? tab.focusedPanelId,
-						panels: tab.panels.map((panel) => ({
-							...panel,
-							activeChildPresentationId:
-								view.openChildren.get(panel.panelId) ?? panel.activeChildPresentationId,
-						})),
+						panels: tab.panels.map((panel) => {
+							const openChild = view.openChildren.get(panel.panelId);
+							return openChild === undefined
+								? panel
+								: { ...panel, activeChildPresentationIds: [openChild] };
+						}),
 					})),
 				},
 				tabCollection: {

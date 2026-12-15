@@ -41,6 +41,8 @@ import {
 import {
 	findPanel,
 	getDisplayedTerminal,
+	panelShownTerminal,
+	panelTerminalPresentations,
 	type PanelWorkspaceTransition,
 	type TabPanelWorkspace,
 	type TerminalPresentation,
@@ -121,7 +123,7 @@ export function useWorkbenchPanelActions({
 		/** As in the TUI, a Panel's Close ends every terminal it holds, whichever one it shows. */
 		const closedTerminals = (input: PanelCloseInput): readonly TerminalPresentation[] => {
 			const panel = findCloseTarget(input);
-			return panel === null ? [] : [panel.primaryPresentation, ...panel.childPresentations];
+			return panel === null ? [] : panelTerminalPresentations(panel);
 		};
 		const closureFor = (
 			input: PanelCloseInput,
@@ -175,6 +177,7 @@ export function useWorkbenchPanelActions({
 			const panel = findTarget(panelId);
 			if (panel === null) return undefined;
 			const shown = getDisplayedTerminal(panel);
+			if (shown === null) return undefined;
 			return machineMarks?.shown[shown.presentationId] === undefined
 				? (shown.currentCwd ?? undefined)
 				: undefined;
@@ -417,7 +420,9 @@ export function useWorkbenchPanelActions({
 					getAvailability: (_context, input) => {
 						const panel = findTarget(input.panelId);
 						if (panel === null) return disabled;
-						return panel.activeChildPresentationId === null ? disabled : { kind: 'enabled' };
+						return (panelShownTerminal(panel)?.activeChildPresentationId ?? null) === null
+							? disabled
+							: { kind: 'enabled' };
 					},
 					handler: {
 						execute: (context, input) => {

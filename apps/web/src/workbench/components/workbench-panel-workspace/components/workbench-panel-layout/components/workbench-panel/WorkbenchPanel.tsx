@@ -1,6 +1,10 @@
 import * as React from 'react';
 
-import type { PanelLeaf, TerminalPresentation } from '../../../../model/panel-workspace-state';
+import {
+	panelShownContent,
+	type PanelLeaf,
+	type TerminalPresentation,
+} from '../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
 import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench-terminal-surface';
@@ -34,12 +38,17 @@ export function WorkbenchPanel({
 	terminalSurface,
 	view,
 }: WorkbenchPanelProps): React.ReactNode {
-	const mainTerminal = panel.primaryPresentation;
-	const machine = view.machineMarks?.shown[mainTerminal.presentationId];
+	const shown = panelShownContent(panel);
+	// The terminal content the Panel shows; a file the Panel shows draws no terminal.
+	const content = shown.kind === 'terminal' ? shown : null;
+	const machine =
+		content === null
+			? undefined
+			: view.machineMarks?.shown[content.primaryPresentation.presentationId];
 	// A lone Panel needs no header: its child terminal drawer names the child it shows. Only a main
 	// terminal on another machine than its Tab's gets one, to name that machine.
 	const showHeader = view.panelCount > 1 || machine !== undefined;
-	const warmChildren = useWarmChildTerminals(panel);
+	const warmChildren = useWarmChildTerminals(content);
 	const isDropPlaceholder = view.panelDrag.draggingPanelId === panel.id;
 	const isInactive =
 		view.panelCount > 1 && view.activeTab !== null && view.activeTab.focusedPanelId !== panel.id;
@@ -93,17 +102,28 @@ export function WorkbenchPanel({
 		>
 			{showHeader && <WorkbenchPanelHeader machine={machine} panel={panel} view={view} />}
 			<div className={styles['body']}>
-				{renderTerminal(mainTerminal, 'primary', panel.activeChildPresentationId === null)}
-				{warmChildren.length === 0 ? null : (
-					<WorkbenchChildTerminalDrawer
-						panel={panel}
-						renderTerminal={(child, displayed) => renderTerminal(child, 'child', displayed)}
-						view={view}
-						warmChildren={warmChildren}
-					/>
+				{content === null ? null : (
+					<React.Fragment key={content.primaryPresentation.presentationId}>
+						{renderTerminal(
+							content.primaryPresentation,
+							'primary',
+							content.activeChildPresentationId === null,
+						)}
+						{warmChildren.length === 0 ? null : (
+							<WorkbenchChildTerminalDrawer
+								content={content}
+								panelId={panel.id}
+								renderTerminal={(child, displayed) => renderTerminal(child, 'child', displayed)}
+								view={view}
+								warmChildren={warmChildren}
+							/>
+						)}
+					</React.Fragment>
 				)}
 			</div>
-			{panel.childPresentations.length > 0 && <WorkbenchPanelBottomBar panel={panel} view={view} />}
+			{content !== null && content.childPresentations.length > 0 && (
+				<WorkbenchPanelBottomBar content={content} panelId={panel.id} view={view} />
+			)}
 			{isInactive && <WorkbenchPanelFocusScrim />}
 			{view.panelVisualSelection !== null && visualSelectionTarget !== undefined && (
 				<WorkbenchPanelVisualSelectionTarget

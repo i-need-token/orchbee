@@ -170,9 +170,10 @@ function navigationFixture() {
 	const panel = runtime
 		.getTerminalContext(target.terminalContextId)
 		?.panelWorkspaceStore.getSnapshot().tabs[0]?.root;
-	if (panel?.kind !== 'panel') throw new Error('Expected one target Panel.');
+	const [content] = panel?.kind === 'panel' ? panel.contents : [];
+	if (content?.kind !== 'terminal') throw new Error('Expected one target Panel.');
 	runtime.transition({ type: 'workspace-activated', workspaceId: origin.id });
-	const { presentationId } = panel.primaryPresentation;
+	const { presentationId } = content.primaryPresentation;
 	const observed = (sequence: bigint): WorkbenchAgentSnapshot => ({
 		complete: true,
 		presentations: new Map([

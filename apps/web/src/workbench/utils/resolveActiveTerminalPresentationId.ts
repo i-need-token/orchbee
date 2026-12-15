@@ -19,5 +19,7 @@ export function resolveActiveTerminalPresentationId(
 		.tabs.find((tab) => tab.tabId === activeTabId);
 	if (activeTab === undefined) return null;
 	const focusedPanel = findPanel(activeTab.root, activeTab.focusedPanelId);
-	return focusedPanel === null ? null : getDisplayedTerminal(focusedPanel).presentationId;
+	return focusedPanel === null
+		? null
+		: (getDisplayedTerminal(focusedPanel)?.presentationId ?? null);
 }

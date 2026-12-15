@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PanelLayoutNode, PanelSplit } from '../panel-workspace-state';
+import { terminalPanelLeaf } from './terminalPanelLeaf';
 import { resolvePanelResize } from '../resolvePanelResize';
 
 describe('resolvePanelResize', () => {
@@ -98,11 +99,9 @@ function twoSteps(
 }
 
 function panel(id: string): Extract<PanelLayoutNode, { readonly kind: 'panel' }> {
-	return {
+	return terminalPanelLeaf(id, {
 		activeChildPresentationId: null,
 		childPresentations: [],
-		id,
-		kind: 'panel',
 		primaryPresentation: {
 			currentCwd: null,
 			lifecycle: { kind: 'running' },
@@ -110,7 +109,7 @@ function panel(id: string): Extract<PanelLayoutNode, { readonly kind: 'panel' }>
 			presentationId: `terminal-${id}` as never,
 			title: id,
 		},
-	};
+	});
 }
 
 function horizontalLayout(leadingWeight: number, trailingWeight: number): PanelSplit {

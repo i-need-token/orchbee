@@ -2,7 +2,8 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 
 import {
 	findPanel,
-	getDisplayedTerminal,
+	getContentDisplayedTerminal,
+	panelShownTerminal,
 	type PanelLayoutNode,
 	type PanelLeaf,
 	type TabPanelWorkspace,
@@ -41,7 +42,9 @@ function collectContributingPresentationIds(
 }
 
 function panelPresentationIds(panel: PanelLeaf): readonly TerminalPresentationId[] {
-	const main = panel.primaryPresentation.presentationId;
-	const shown = getDisplayedTerminal(panel).presentationId;
+	const content = panelShownTerminal(panel);
+	if (content === null) return [];
+	const main = content.primaryPresentation.presentationId;
+	const shown = getContentDisplayedTerminal(content).presentationId;
 	return shown === main ? [main] : [main, shown];
 }

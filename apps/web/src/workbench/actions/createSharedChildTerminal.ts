@@ -1,6 +1,9 @@
 import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
 
-import { findPanel } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import {
+	findPanel,
+	panelTerminalPresentations,
+} from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import { takesCreatedPanelFocus } from '../model/takesCreatedPanelFocus';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -46,9 +49,13 @@ export async function createSharedChildTerminal(
 	) {
 		store.transition({ panelId, tabId, type: 'panel-revealed' });
 		const tab = store.getSnapshot().tabs.find((candidate) => candidate.tabId === tabId);
-		const child = (
-			tab === undefined ? null : findPanel(tab.root, panelId)
-		)?.childPresentations.find((terminal) => terminal.presentationId === presentationId);
+		const panel = tab === undefined ? null : findPanel(tab.root, panelId);
+		const child =
+			panel === null
+				? undefined
+				: panelTerminalPresentations(panel).find(
+						(terminal) => terminal.presentationId === presentationId,
+					);
 		if (child !== undefined) {
 			store.transition({
 				childPresentationId: child.presentationId,

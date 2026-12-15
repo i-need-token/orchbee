@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { PanelLayoutNode, PanelLeaf, TabPanelWorkspace } from '../panel-workspace-state';
+import { terminalPanelLeaf } from './terminalPanelLeaf';
 import { projectTerminalTabPresentationHandoffTarget } from '../projectTerminalTabPresentationHandoffTarget';
 
 function panel(id: string): PanelLeaf {
-	return {
+	return terminalPanelLeaf(id, {
 		activeChildPresentationId: null,
 		childPresentations: [],
-		id,
-		kind: 'panel',
 		primaryPresentation: {
 			currentCwd: null,
 			lifecycle: { kind: 'running' },
@@ -17,7 +16,7 @@ function panel(id: string): PanelLeaf {
 			presentationId: terminalPresentationId(`${id}-presentation`),
 			title: id,
 		},
-	};
+	});
 }
 
 function split(

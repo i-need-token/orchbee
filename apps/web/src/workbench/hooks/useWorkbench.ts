@@ -101,7 +101,11 @@ import {
 } from '../actions/workbench-action-ids';
 import type { WorkbenchTabTitleEditorRequest } from '../actions/registerWorkbenchTabTitleAction';
 import type { WorkbenchPanelNameEditorRequest } from '../actions/registerWorkbenchPanelNameAction';
-import { findPanel } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import {
+	findPanel,
+	panelMainTerminal,
+	panelTerminalContents,
+} from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -754,11 +758,17 @@ export function useWorkbench({
 			const tab = context?.panelWorkspaceStore
 				.getSnapshot()
 				.tabs.find((candidate) => candidate.tabId === captured.tabId);
+			const panel =
+				tab === undefined || !('panelId' in captured)
+					? null
+					: findPanel(tab.root, captured.panelId);
 			const valid =
 				tab !== undefined &&
 				(!('panelId' in captured) ||
-					findPanel(tab.root, captured.panelId)?.primaryPresentation.presentationId ===
-						captured.presentationId);
+					(panel !== null &&
+						panelTerminalContents(panel).some(
+							(content) => content.primaryPresentation.presentationId === captured.presentationId,
+						)));
 			if (!valid) setNameEditor((current) => (current === captured ? null : current));
 		};
 		reconcile();
@@ -1115,8 +1125,10 @@ export function useWorkbench({
 				for (const tab of context?.panelWorkspaceStore.getSnapshot().tabs ?? []) {
 					const panel = findPanel(tab.root, panelId);
 					if (panel !== null) {
-						return runsElsewhere(
-							machineLevels?.terminals[panel.primaryPresentation.presentationId],
+						const main = panelMainTerminal(panel);
+						return (
+							main !== null &&
+							runsElsewhere(machineLevels?.terminals[main.primaryPresentation.presentationId])
 						);
 					}
 				}

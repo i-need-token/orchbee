@@ -10,6 +10,7 @@ import {
 } from '@orchbee/workbench-client-protocol';
 
 import type { PanelLayoutNode, PanelLeaf } from '../../../../../model/panel-workspace-state';
+import { terminalPanelLeaf } from '../../../../../model/__tests__/terminalPanelLeaf';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../../types/terminal-tab-presentation-layer';
 import type { WorkbenchTerminalSurfaceProps } from '../../../../../../../types/workbench-terminal-surface';
@@ -30,11 +31,9 @@ const childTerminal = {
 	presentationId: terminalPresentationId('terminal-2'),
 	title: 'Terminal 2',
 } as const;
-const otherPanel = {
+const otherPanel = terminalPanelLeaf('panel-2', {
 	activeChildPresentationId: null,
 	childPresentations: [],
-	id: 'panel-2',
-	kind: 'panel',
 	primaryPresentation: {
 		currentCwd: null,
 		lifecycle: { kind: 'running' },
@@ -42,7 +41,7 @@ const otherPanel = {
 		presentationId: terminalPresentationId('terminal-3'),
 		title: 'Terminal 3',
 	},
-} as const;
+});
 const layer: TerminalTabPresentationLayer = {
 	epoch: 0,
 	mode: 'active',
@@ -62,13 +61,11 @@ function TestTerminalSurface({ autoFocus }: WorkbenchTerminalSurfaceProps) {
 }
 
 function createPanel(activeChildPresentationId: TerminalPresentationId | null): PanelLeaf {
-	return {
+	return terminalPanelLeaf('panel-1', {
 		activeChildPresentationId,
 		childPresentations: activeChildPresentationId === null ? [] : [childTerminal],
-		id: 'panel-1',
-		kind: 'panel',
 		primaryPresentation,
-	};
+	});
 }
 
 function renderPanel(

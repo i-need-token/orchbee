@@ -5,6 +5,9 @@ import {
 	collectPanelLeaves,
 	findPanel,
 	getTerminalDisplayTitle,
+	panelContentTitle,
+	panelShownContent,
+	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type {
 	WorkbenchAuthorityClosure,
@@ -113,7 +116,7 @@ function panelSubject(
 	const panel = tab === undefined ? null : findPanel(tab.root, panelId);
 	return {
 		kind: 'panel',
-		label: panel === null ? '' : getTerminalDisplayTitle(panel.primaryPresentation),
+		label: panel === null ? '' : panelContentTitle(panelShownContent(panel)),
 	};
 }
 
@@ -130,7 +133,7 @@ function childSubject(
 		?.panelWorkspaceStore.getSnapshot()
 		.tabs.find((candidate) => candidate.tabId === tabId);
 	const panel = tab === undefined ? null : findPanel(tab.root, panelId);
-	const child = panel?.childPresentations.find(
+	const child = (panel === null ? [] : panelTerminalPresentations(panel)).find(
 		(candidate) => candidate.presentationId === presentationId,
 	);
 	return { kind: 'child', label: child === undefined ? '' : getTerminalDisplayTitle(child) };

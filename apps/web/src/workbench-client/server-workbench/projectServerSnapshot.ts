@@ -27,6 +27,11 @@ type Directory = Navigation['directories'][number];
 type Workspace = Navigation['workspaces'][number];
 type Tab = WorkbenchTerminalContext['tabs'][number];
 type PanelNode = WorkbenchPublishedTab['root'];
+type WorkbenchPanelContent = Extract<PanelNode, { readonly kind: 'panel' }>['contents'][number];
+type ServerPanelContent = Extract<
+	WorkbenchPanel,
+	{ readonly contents: unknown }
+>['contents'][number];
 
 /** A Tab the window shows, with its Server Panel tree after the Panels a close leaves out. */
 interface ShownTab {
@@ -159,12 +164,8 @@ function projectTerminalContext(
 	// A Tab keeps its place among all the Server holds, so no other Tab is renumbered while it leaves.
 	const shownTabs = context.tabs.flatMap((tab, position): ShownTab[] => {
 		if (leaving.tab(terminalContextId, tab.tabId)) return [];
-		// Until this window shows a Panel's other contents, it shows only Panels with a terminal.
-		const root = withholdPanels(
-			tab.root,
-			(panel) =>
-				panelTerminals(panel).length === 0 ||
-				leaving.panel(terminalContextId, tab.tabId, panel.panelId),
+		const root = withholdPanels(tab.root, (panel) =>
+			leaving.panel(terminalContextId, tab.tabId, panel.panelId),
 		);
 		return root === null
 			? []
@@ -316,17 +317,45 @@ function customTabTitle(tab: Tab): string | null {
 
 function projectPanelNode(node: WorkbenchPanelNode, projection: PanelProjection): PanelNode {
 	if (node.kind === 'panel') {
-		// The shown tree holds only Panels with a terminal, of which this window shows the first.
-		const [terminal] = panelTerminals(node);
-		if (terminal === undefined) throw new Error(`Panel ${node.panelId} holds no terminal.`);
+		const serverContents: readonly ServerPanelContent[] =
+			'contents' in node
+				? node.contents
+				: [
+						{
+							childPresentations: node.childPresentations,
+							kind: 'terminal',
+							primaryPresentation: node.primaryPresentation,
+						},
+					];
+		const contents = serverContents.map(
+			(content): WorkbenchPanelContent =>
+				content.kind === 'terminal'
+					? {
+							activeChildPresentationId: null,
+							childPresentations: content.childPresentations.map((presentation) =>
+								projectPresentation(presentation, projection),
+							),
+							kind: 'terminal',
+							primaryPresentation: projectPresentation(content.primaryPresentation, projection),
+						}
+					: {
+							contentId: content.contentId,
+							editor: content.editor,
+							kind: 'file',
+							label: content.label,
+							machine: content.machine,
+							path: content.path ?? null,
+						},
+		);
+		const [first] = contents;
+		if (first === undefined) throw new Error(`Panel ${node.panelId} holds no content.`);
+		// A publication holds no choice of this window: each Panel shows its first content.
 		return {
-			activeChildPresentationId: null,
-			childPresentations: terminal.childPresentations.map((presentation) =>
-				projectPresentation(presentation, projection),
-			),
+			contents,
 			id: node.panelId,
 			kind: 'panel',
-			primaryPresentation: projectPresentation(terminal.primaryPresentation, projection),
+			shownContentId:
+				first.kind === 'terminal' ? first.primaryPresentation.presentationId : first.contentId,
 		};
 	}
 	const [first, second] = node.children;

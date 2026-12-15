@@ -19,26 +19,29 @@ import type {
 	PanelWorkspaceTransition,
 	TabPanelWorkspace,
 } from '../../model/panel-workspace-state';
+import { terminalPanelLeaf } from '../../model/__tests__/terminalPanelLeaf';
 import { useWorkbenchPanelActions } from '../useWorkbenchPanelActions';
 import { inertWorkbenchAuthority } from '../../../../../__tests__/inertWorkbenchAuthority';
 
 type AuthorityChange = WorkbenchAuthority['change'];
 type AuthorityClose = WorkbenchAuthority['close'];
 
-function panelLeaf(sequence: number): PanelLeaf {
-	return {
+function panelLeaf(sequence: number, childSequences: readonly number[] = []): PanelLeaf {
+	return terminalPanelLeaf(`panel-${sequence}`, {
 		activeChildPresentationId: null,
-		childPresentations: [],
-		id: `panel-${sequence}`,
-		kind: 'panel',
-		primaryPresentation: {
-			currentCwd: null,
-			lifecycle: { kind: 'running' },
-			naturalTitle: null,
-			presentationId: terminalPresentationId(`terminal-${sequence}`),
-			title: `Terminal ${sequence}`,
-		},
-	};
+		childPresentations: childSequences.map(terminal),
+		primaryPresentation: terminal(sequence),
+	});
+}
+
+function terminal(sequence: number) {
+	return {
+		currentCwd: null,
+		lifecycle: { kind: 'running' },
+		naturalTitle: null,
+		presentationId: terminalPresentationId(`terminal-${sequence}`),
+		title: `Terminal ${sequence}`,
+	} as const;
 }
 
 const activeTab: TabPanelWorkspace = {
@@ -231,17 +234,12 @@ describe('useWorkbenchPanelActions', () => {
 	it('counts a terminal its machine stopped as ended when it asks', async () => {
 		const confirm = vi.fn<(confirmation: ActionConfirmation) => boolean>(() => false);
 		const runtime = new ActionRuntime({ confirm });
-		const stopped = panelLeaf(1);
 		const scope = renderHarness({
 			// The Panel also holds a child terminal that still runs.
-			activeTab: {
-				...activeTab,
-				root: { ...stopped, childPresentations: [panelLeaf(2).primaryPresentation] },
-			},
+			activeTab: { ...activeTab, root: panelLeaf(1, [2]) },
 			authority: inertWorkbenchAuthority({
 				close: () => Promise.resolve({ code: 'confirmation-required', kind: 'blocked' }),
-				terminalStopped: (presentationId) =>
-					presentationId === stopped.primaryPresentation.presentationId,
+				terminalStopped: (presentationId) => presentationId === terminal(1).presentationId,
 			}),
 			parentScope: runtime.createScope('workbench'),
 			runtime,

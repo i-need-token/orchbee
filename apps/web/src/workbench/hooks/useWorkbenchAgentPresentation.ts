@@ -8,6 +8,7 @@ import { WorkbenchAgentStateGlyph } from '../components/workbench-agent-state-gl
 import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
+	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -227,9 +228,10 @@ export function useWorkbenchAgentPresentation({
 	const confirmationOffer = React.useMemo((): WorkbenchAgentConfirmationOfferView | null => {
 		const active = panelTabs.find((tab) => tab.tabId === activeTabId);
 		if (active === undefined) return null;
-		const shown = collectPanelLeaves(active.root).map(
-			(panel) => getDisplayedTerminal(panel).presentationId,
-		);
+		const shown = collectPanelLeaves(active.root).flatMap((panel) => {
+			const terminal = getDisplayedTerminal(panel);
+			return terminal === null ? [] : [terminal.presentationId];
+		});
 		const focused = shown.filter((presentationId) => presentationId === currentPresentationId);
 		for (const presentationId of [...focused, ...shown]) {
 			const confirmation = confirmationRows.get(presentationId);
@@ -263,10 +265,9 @@ export function useWorkbenchAgentPresentation({
 		const reusable = previous.intl === intl ? previous.byTab : NO_TAB_AGENT_PRESENTATIONS.byTab;
 		const byTab = new Map<string, TabAgentPresentation>();
 		for (const tab of panelTabs) {
-			const presentationIds = collectPanelLeaves(tab.root).flatMap((panel) => [
-				panel.primaryPresentation.presentationId,
-				...panel.childPresentations.map((presentation) => presentation.presentationId),
-			]);
+			const presentationIds = collectPanelLeaves(tab.root).flatMap((panel) =>
+				panelTerminalPresentations(panel).map((presentation) => presentation.presentationId),
+			);
 			const observations = presentationIds.flatMap((id) => {
 				const observation = snapshot.presentations.get(id);
 				return observation === undefined ? [] : [observation];

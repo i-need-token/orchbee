@@ -145,7 +145,7 @@ export function resolveWorkbenchAgentNavigationProjection(
 		.tabs.find((tab) => tab.tabId === target.tabId);
 	if (panelTab === undefined || panelTab.focusedPanelId !== target.panelId) return 'pending';
 	const panel = findPanel(panelTab.root, target.panelId);
-	return panel !== null && getDisplayedTerminal(panel).presentationId === target.presentationId
+	return panel !== null && getDisplayedTerminal(panel)?.presentationId === target.presentationId
 		? 'ready'
 		: 'pending';
 }

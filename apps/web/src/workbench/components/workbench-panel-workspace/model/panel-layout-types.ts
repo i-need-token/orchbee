@@ -26,12 +26,37 @@ export interface TerminalPresentation {
 	readonly title: string;
 }
 
-export interface PanelLeaf {
+/** A main terminal with its child terminals, a Panel's content its main Presentation names. */
+export interface PanelTerminalContent {
+	/** The child terminal this window shows in place of the main one; null shows the main one. */
 	readonly activeChildPresentationId: TerminalPresentationId | null;
 	readonly childPresentations: readonly TerminalPresentation[];
+	readonly kind: 'terminal';
+	readonly primaryPresentation: TerminalPresentation;
+}
+
+/** A file, or another view the File Bar's editors open, which only they read from `editor`. */
+interface PanelFileContent {
+	readonly contentId: string;
+	readonly editor: string;
+	readonly kind: 'file';
+	/** Its title, as the Server keeps it for readers that cannot read `editor`. */
+	readonly label: string;
+	/** The machine whose files it reads, `local` or a saved machine, which a move never changes. */
+	readonly machine: string;
+	/** The one file it shows, when it shows one. */
+	readonly path: string | null;
+}
+
+export type PanelContent = PanelFileContent | PanelTerminalContent;
+
+export interface PanelLeaf {
+	/** In tab order, at least one, as every Client shares them. */
+	readonly contents: readonly PanelContent[];
 	readonly id: string;
 	readonly kind: 'panel';
-	readonly primaryPresentation: TerminalPresentation;
+	/** The content this window shows, by `panelContentId`. */
+	readonly shownContentId: string;
 }
 
 interface PanelSplitChild {
