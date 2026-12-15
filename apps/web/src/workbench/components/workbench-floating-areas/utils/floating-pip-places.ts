@@ -11,6 +11,8 @@ interface FloatingPipBox {
 /** A picture in picture card at its corner, as large as it draws. */
 interface FloatingPipCard {
 	readonly corner: WorkbenchFloatingAreaCorner;
+	/** How much of the card, from its top, shows its name: that row, with as much room below it. */
+	readonly head: number;
 	readonly height: number;
 	readonly id: string;
 	readonly width: number;
@@ -19,7 +21,16 @@ interface FloatingPipCard {
 /** Where a card stands, in pixels from the terminal area's top left corner. */
 export interface FloatingPipPlace {
 	readonly left: number;
+	/** Whether the card found no room and stands over the others, drawn above them. */
+	readonly over: boolean;
 	readonly top: number;
+}
+
+/** A card that stands somewhere, as far as another one may cover it. */
+interface FloatingPipShown {
+	readonly box: FloatingPipBox;
+	readonly head: number;
+	readonly over: boolean;
 }
 
 /** The terminal area's size, and how far the cards keep from its edges and from each other. */
@@ -55,6 +66,46 @@ const FACING: Readonly<Record<WorkbenchFloatingAreaCorner, WorkbenchFloatingArea
 /** What measured sizes may be off by, so that boxes exactly a gap apart do not crowd each other. */
 const SLACK = 0.5;
 
+/**
+ * Whether `card`, standing over the others with its top left corner at `left`, `top`, and `other`
+ * would hide a name: such a card is drawn above every card that found room, and above the other
+ * cards over the others that stand higher up, so the higher one's name must stay clear.
+ */
+function hidesName(
+	card: FloatingPipCard,
+	left: number,
+	top: number,
+	{ box, head, over }: FloatingPipShown,
+): boolean {
+	if (left >= box.left + box.width - SLACK || box.left >= left + card.width - SLACK) return false;
+	if (!over) return top < box.top + head - SLACK && box.top < top + card.height - SLACK;
+	return top >= box.top ? top < box.top + head - SLACK : box.top < top + card.head - SLACK;
+}
+
+/**
+ * Where a card with no room left, standing over the others at `left`, stands along its side: from
+ * its corner's top or bottom edge, as far as it takes for every name to show, its own and each
+ * other card's in `shown`; null where the terminal area ends first. Each move clears one card for
+ * good, so it ends after a move for each card at most.
+ */
+function overTop(
+	card: FloatingPipCard,
+	left: number,
+	fromTop: boolean,
+	shown: readonly FloatingPipShown[],
+	{ height, inset }: FloatingPipArea,
+): number | null {
+	let top = fromTop ? inset : height - inset - card.height;
+	for (let moves = 0; moves <= shown.length; moves += 1) {
+		if (top < inset - SLACK || top + card.height > height - inset + SLACK) return null;
+		const other = shown.find((each) => hidesName(card, left, top, each));
+		if (other === undefined) return top;
+		if (fromTop) top = other.box.top + other.head;
+		else top = other.box.top - (other.over ? card.head : card.height);
+	}
+	return null;
+}
+
 /** Whether two boxes come closer to each other than `gap`. */
 function crowds(box: FloatingPipBox, other: FloatingPipBox, gap: number): boolean {
 	const reach = gap - SLACK;
@@ -73,8 +124,12 @@ function crowds(box: FloatingPipBox, other: FloatingPipBox, gap: number): boolea
  * while the other corner of that side holds cards, and along the whole side otherwise; when full,
  * it wraps into a further column inward. A card that would come closer than the gap to a card
  * already placed, or to `beside`, at any corner, starts beyond it instead. Only where no room is
- * left before the terminal area's other side does a column reach past its half, and only where
- * none is left at all does a card stand at its corner over another.
+ * left before the terminal area's other side does a column reach past its half. A card with no room
+ * left at all stands over the others, drawn above them and `beside`, at its corner's side and away
+ * from its corner's edge as far as it takes to leave every card's name clear, its own included:
+ * such cards along one edge step away from it by a name's height each, the lower drawn above the
+ * higher. Where that runs out of room, it stands as far as the cards over the others alone leave
+ * it, and else at the far end of its side.
  */
 export function placeFloatingPips(
 	cards: readonly FloatingPipCard[],
@@ -85,6 +140,8 @@ export function placeFloatingPips(
 	const taken: FloatingPipBox[] = beside === null ? [] : [beside.box];
 	const held = new Set(cards.map(({ corner }) => corner));
 	const places = new Map<string, FloatingPipPlace>();
+	const shown: FloatingPipShown[] = [];
+	const over: FloatingPipCard[] = [];
 	for (const corner of CORNER_ORDER) {
 		const top = corner.startsWith('top');
 		const left = corner.endsWith('left');
@@ -130,10 +187,34 @@ export function placeFloatingPips(
 				}
 				if (found !== null) break;
 			}
-			const box = found ?? boxAt(0, inset);
-			taken.push(box);
-			places.set(card.id, { left: box.left, top: box.top });
+			if (found === null) {
+				over.push(card);
+				continue;
+			}
+			taken.push(found);
+			shown.push({ box: found, head: card.head, over: false });
+			places.set(card.id, { left: found.left, over: false, top: found.top });
 		}
+	}
+	for (const card of over) {
+		const fromTop = card.corner.startsWith('top');
+		const left = card.corner.endsWith('left') ? inset : Math.max(inset, width - inset - card.width);
+		const top =
+			overTop(card, left, fromTop, shown, area) ??
+			overTop(
+				card,
+				left,
+				fromTop,
+				shown.filter((each) => each.over),
+				area,
+			) ??
+			(fromTop ? Math.max(inset, height - inset - card.height) : inset);
+		shown.push({
+			box: { height: card.height, left, top, width: card.width },
+			head: card.head,
+			over: true,
+		});
+		places.set(card.id, { left, over: true, top });
 	}
 	return places;
 }
@@ -146,7 +227,9 @@ export function sameFloatingPipPlaces(
 	if (left.size !== right.size) return false;
 	for (const [id, place] of left) {
 		const other = right.get(id);
-		if (other?.left !== place.left || other.top !== place.top) return false;
+		if (other?.left !== place.left || other.top !== place.top || other.over !== place.over) {
+			return false;
+		}
 	}
 	return true;
 }

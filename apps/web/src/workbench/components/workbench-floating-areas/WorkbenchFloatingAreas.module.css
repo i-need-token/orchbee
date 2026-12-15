@@ -148,14 +148,26 @@
 	z-index: var(--ob-ref-layer-sticky);
 }
 
+/* A card with no room left stands over the others, above them; such cards come last, from the top
+   down, so the lower is drawn above the higher. */
+.pipSlot[data-over] {
+	z-index: var(--ob-ref-layer-overlay);
+}
+
 /* A dragged card stands above the others while it crosses them. */
 .pipSlot:has([data-dragging]) {
-	z-index: var(--ob-ref-layer-overlay);
+	z-index: var(--ob-ref-layer-modal);
+}
+
+/* While the file overlay's own picture in picture shows, the cards stand in a layer above it, at
+   the terminal area's place, so that a card over the others shows over it too. */
+.lift {
+	display: contents;
 }
 
 /* While a drag runs, the cards fade and let it through to the places beneath, which show where it
    would drop; they come back as it ends. */
-.root[data-drag-through] [data-slot='workbench-floating-pip'] {
+:is(.root, .lift)[data-drag-through] [data-slot='workbench-floating-pip'] {
 	opacity: var(--ob-sys-opacity-disabled);
 	pointer-events: none;
 }

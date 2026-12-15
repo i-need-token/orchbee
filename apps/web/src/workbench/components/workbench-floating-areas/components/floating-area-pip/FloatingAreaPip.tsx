@@ -15,6 +15,8 @@ import { floatingAreaSummary } from './utils/floatingAreaSummary';
 interface FloatingAreaPipProps {
 	/** The Agent state of each terminal, by its Presentation. */
 	readonly agentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
+	/** The terminal area's floating windows' layer, between whose corners a drag moves the card. */
+	readonly area: HTMLElement | null;
 	readonly context: WorkbenchTerminalContext;
 	/** The last line of a terminal the card shows, where the window reads them. */
 	readonly lastLines: WorkbenchTerminalLastLines | undefined;
@@ -32,6 +34,7 @@ interface FloatingAreaPipProps {
  */
 export function FloatingAreaPip({
 	agentStatuses,
+	area,
 	context,
 	lastLines,
 	onClose,
@@ -39,7 +42,7 @@ export function FloatingAreaPip({
 	onRestore,
 }: FloatingAreaPipProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const drag = useFloatingAreaPipDrag(onMove);
+	const drag = useFloatingAreaPipDrag(onMove, area);
 	const { panelWorkspaceStore } = context;
 	const state = React.useSyncExternalStore(
 		panelWorkspaceStore.subscribe,
@@ -78,7 +81,7 @@ export function FloatingAreaPip({
 				onPointerUp={drag.onPointerUp}
 				type='button'
 			>
-				<span className={styles['title']}>
+				<span className={styles['title']} data-slot='workbench-floating-pip-title'>
 					<span className={styles['name']}>{summary.name}</span>
 					{several ? (
 						<span className={styles['count']}>

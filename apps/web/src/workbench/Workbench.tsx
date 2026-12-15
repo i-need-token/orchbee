@@ -462,6 +462,8 @@ export function Workbench({
 	// Where the file overlay's picture-in-picture shows, which the floating windows' cards at its
 	// corner stand beyond, in one column with it.
 	const [overlayPip, setOverlayPip] = React.useState<WorkbenchFloatingAreasBeside | null>(null);
+	// The layer above the file overlay where those cards stand while its picture-in-picture shows.
+	const [floatingPipLift, setFloatingPipLift] = React.useState<HTMLDivElement | null>(null);
 	const placeOverlayPip = useMemoizedFn((place: WorkbenchFloatingAreasBeside | null) => {
 		setOverlayPip((current) =>
 			current?.corner === place?.corner &&
@@ -1235,6 +1237,7 @@ export function Workbench({
 												areas={view.floatingTerminalContexts}
 												beside={overlayPip}
 												lastLines={terminalLastLines}
+												lift={floatingPipLift}
 												menuEntries={view.floatingAreas.menu}
 												modes={view.floatingAreas.modes}
 												onClose={view.floatingAreas.closeArea}
@@ -1347,6 +1350,13 @@ export function Workbench({
 					/>
 				</div>
 			)}
+			{/* The floating windows' cards stand here, above the file overlay's picture-in-picture, while
+			    that shows, so that a card with no room left in the terminal area shows over it too. */}
+			<div
+				className={styles['floatingPipLift']}
+				data-slot='workbench-floating-pip-lift'
+				ref={setFloatingPipLift}
+			/>
 			{view.searchState.kind === 'closed' ? null : (
 				<WorkbenchSearchSurface
 					actionRuntime={actionRuntime}
