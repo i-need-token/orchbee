@@ -10,7 +10,9 @@ child alone, as [native action menus](native-action-menus.md) set out. It also c
 of a Panel that holds several: the prompt names up to three of them by the names their tabs show
 and counts the rest. A terminal content's own Close asks the same question of that content alone,
 titled `Close {name}?` without the Panel and Tab rows, and closes it with its child terminals by
-`content.close`; its conditional close is `content.close-if-idle`. This reference governs
+`content.close`; its conditional close is `content.close-if-idle`. A close the Server refuses as
+`content-unsaved`, because another window holds unsaved changes to a file it would remove, drops the
+prompt and says so: `Couldn't close it: a file has unsaved changes in another window.` This reference governs
 the panel-close confirmation extension of the [native Tab Session](workbench-client-runtime.md) and
 the [native panel lifecycle](native-panel-lifecycle.md). Maintain it with
 `workbench_state/panel_close.rs`, `workbench_client/ui/panel_close.rs`, `tui_render/panel_close.rs`,

@@ -403,6 +403,8 @@ pub struct WorkbenchClientView<'a> {
     child_closes_alone: bool,
     /// A file card's Open in Desktop button.
     desktop: DesktopButton,
+    /// The file contents another Client holds unsaved changes for, which their cards say.
+    unsaved_contents: &'a [orchbee_workbench_protocol::WorkbenchContentId],
 }
 
 pub(crate) use crate::localization::{FailedMember, LaunchFailure};
@@ -426,6 +428,14 @@ impl<'a> WorkbenchClientView<'a> {
     /// A file card's Open in Desktop button.
     pub(crate) const fn desktop_button(&self) -> DesktopButton {
         self.desktop
+    }
+
+    /// Whether another Client holds unsaved changes to the file content `content`.
+    pub(crate) fn unsaved_elsewhere(
+        &self,
+        content: &orchbee_workbench_protocol::WorkbenchContentId,
+    ) -> bool {
+        self.unsaved_contents.contains(content)
     }
 
     /// The version the Update control offers, while it is Ready.
@@ -1636,6 +1646,7 @@ impl<'a> WorkbenchClientView<'a> {
             new_tab_menu: None,
             child_closes_alone: false,
             desktop: DesktopButton::Checking,
+            unsaved_contents: &[],
         }
     }
 
@@ -1688,6 +1699,7 @@ impl<'a> WorkbenchClientView<'a> {
             new_tab_menu: None,
             child_closes_alone: false,
             desktop: DesktopButton::Checking,
+            unsaved_contents: &[],
         }
     }
 }
@@ -2195,6 +2207,7 @@ impl WorkbenchClientUi {
             }),
             child_closes_alone: self.child_terminal_actions(),
             desktop: self.desktop_button(),
+            unsaved_contents: self.unsaved_contents(),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),
             settings: Some(&self.settings),

@@ -126,12 +126,22 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     reason: orchbee_workbench_protocol::WorkbenchRejectionReason::RevisionMismatch,
                     ..
                 });
+                let unsaved = matches!(
+                    reason,
+                    WorkbenchWorkspaceClosePrecommit::Rejected {
+                        reason:
+                            orchbee_workbench_protocol::WorkbenchRejectionReason::ContentUnsaved,
+                        ..
+                    }
+                );
                 self.retain_workspace_close(
                     operation,
                     if review {
                         WorkspaceCloseResult::ConfirmationRequired
                     } else if raced {
                         WorkspaceCloseResult::Stale
+                    } else if unsaved {
+                        WorkspaceCloseResult::Unsaved
                     } else {
                         WorkspaceCloseResult::Refused
                     },

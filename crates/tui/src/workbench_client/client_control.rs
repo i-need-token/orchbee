@@ -24,7 +24,9 @@ pub struct Sample {
     pub graphics: Option<orchbee_workbench_protocol::PaneGraphicsClientObservation>,
 }
 mod desktop;
-pub use desktop::{DesktopFocus, DesktopFocusOutcome, DesktopHandoff, desktop_window, submitted};
+pub use desktop::{
+    DesktopFocus, DesktopFocusOutcome, DesktopHandoff, Listing, desktop_window, listing, submitted,
+};
 
 pub struct Delivery {
     pub command: ClientViewControl,

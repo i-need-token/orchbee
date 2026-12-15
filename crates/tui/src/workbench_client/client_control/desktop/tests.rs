@@ -1,4 +1,4 @@
-use super::{DesktopFocus, DesktopFocusOutcome, submitted};
+use super::{DesktopFocus, DesktopFocusOutcome, Listing, listing, submitted};
 use orchbee_workbench_protocol::{
     ClientKind, ClientViewAction, ClientViewAvailability, ClientViewOutcome, ClientViewRecord,
     ClientViewSequence, ProtocolVersion, SessionId, WorkbenchClientId, WorkbenchClientViewRequest,
@@ -107,6 +107,39 @@ fn a_content_focus_goes_to_the_current_desktop_window_at_its_last_view_revision(
     assert_eq!(
         serde_json::from_slice::<Value>(&encoded).unwrap(),
         case(CONTENT_FOCUS, "submit-content-focus")
+    );
+}
+
+#[test]
+fn a_listing_names_every_file_a_listed_client_holds_unsaved() {
+    let listed = case(
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../schemas/workbench/v1/workbench-client-view-unsaved-contents-conformance-v1.json"
+        )),
+        "listed-unsaved-contents",
+    );
+    let Ok(WorkbenchResponse::ClientView(result)) =
+        parse_workbench_response(&serde_json::to_vec(&listed).unwrap())
+    else {
+        panic!("listed-unsaved-contents is no Client view result");
+    };
+    let ClientViewOutcome::Listed { clients } = result.outcome else {
+        panic!("listed-unsaved-contents lists no Clients");
+    };
+    assert_eq!(
+        listing(&clients),
+        Listing {
+            desktop: true,
+            unsaved: vec![WorkbenchContentId::parse("0000000000000000000000000000000e").unwrap()]
+                .into_boxed_slice(),
+        }
+    );
+    let unsaved = clients[0].clone();
+    assert_eq!(
+        listing(&[unsaved.clone(), unsaved]).unsaved.len(),
+        1,
+        "two windows holding one file name it once"
     );
 }
 

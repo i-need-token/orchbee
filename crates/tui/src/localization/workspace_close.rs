@@ -9,6 +9,8 @@ pub(crate) enum WorkspaceCloseStatus {
     Failed,
     Unknown,
     Refused,
+    /// Refused because another window holds unsaved changes to a file of the Workspace.
+    Unsaved,
     ConfirmationRequired,
 }
 
@@ -105,6 +107,12 @@ impl Locale {
             (Self::ZhCn, WorkspaceCloseStatus::Failed | WorkspaceCloseStatus::Refused, false) => {
                 format!("没能关闭 {label}。")
             }
+            (Self::EnUs, WorkspaceCloseStatus::Unsaved, _) => {
+                format!("Couldn't close {label}: a file has unsaved changes in another window.")
+            }
+            (Self::ZhCn, WorkspaceCloseStatus::Unsaved, _) => {
+                format!("没能关闭 {label}：有文件在另一个窗口里有未保存的修改。")
+            }
         })
     }
     /// The documented shorter form, for a status line too narrow for the complete status: the
@@ -130,6 +138,10 @@ impl Locale {
             (WorkspaceCloseStatus::Failed | WorkspaceCloseStatus::Refused, false) => {
                 ("Couldn't close the Workspace.", "没能关闭工作区。")
             }
+            (WorkspaceCloseStatus::Unsaved, _) => (
+                "Couldn't close: unsaved changes elsewhere.",
+                "没能关闭：别处有未保存的修改。",
+            ),
         };
         vec![self.say(english, chinese)]
     }

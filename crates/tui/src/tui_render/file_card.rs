@@ -1,8 +1,9 @@
 //! The card a Panel shows in place of a file, which only the GUI's editors open: the file's path,
 //! or its title when it names no single file, and the machine it reads from where that differs
-//! from its Tab's, marked as every level marks its machine. Below them sit its buttons: Open in
-//! Desktop, and Copy path while the file names one. While Open in Desktop is disabled for a known
-//! reason, the row below the buttons says it.
+//! from its Tab's, marked as every level marks its machine, then a line while another window holds
+//! unsaved changes to it. Below them sit its buttons: Open in Desktop, and Copy path while the file
+//! names one. While Open in Desktop is disabled for a known reason, the row below the buttons says
+//! it.
 use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
     InteractionState, NavigationState, OperationState, PointerPresentation, action_rect,
@@ -25,12 +26,13 @@ use ratatui::{
     widgets::Paragraph,
 };
 
-/// What the card paints: the shown file, its machine mark, its Open in Desktop button, and the
-/// content its buttons act on.
+/// What the card paints: the shown file, its machine mark, its Open in Desktop button, whether
+/// another window holds unsaved changes to it, and the content its buttons act on.
 pub(super) struct Card<'a> {
     pub(super) file: &'a ClientFile,
     pub(super) mark: Option<&'a Mark>,
     pub(super) desktop: DesktopButton,
+    pub(super) unsaved: bool,
     pub(super) target: DrawnContentTarget,
     pub(super) locale: Locale,
 }
@@ -51,7 +53,14 @@ pub(super) fn render(
     if let Some(mark) = card.mark {
         spans.extend(mark.spans(mark.width(), base, None, theme));
     }
-    let text = wrap_text(&Text::from(Line::from(spans)), area.width);
+    let mut lines = vec![Line::from(spans)];
+    if card.unsaved {
+        lines.push(Line::styled(
+            card.locale.content_card_unsaved(),
+            theme.style(Role::StatusWarning),
+        ));
+    }
+    let text = wrap_text(&Text::from(lines), area.width);
     let rows = u16::try_from(text.lines.len()).unwrap_or(u16::MAX);
     frame.render_widget(Paragraph::new(text), area);
     // One blank row parts the buttons from the text; a card too short for them keeps the text.

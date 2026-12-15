@@ -72,6 +72,8 @@ pub(crate) enum WorkbenchClientNotice {
     PanelNotApplied,
     /// A content of a Panel did not close: the Server refused, or the content was gone.
     ContentNotClosed,
+    /// A close did not run because another window holds unsaved changes to a file it would close.
+    ContentUnsaved,
     RenameNotRenamed,
     TerminalClearUnconfirmed,
     TerminalClearRefused,

@@ -271,6 +271,10 @@ impl Locale {
                 Some(self.say("Couldn't paste: over 64 MB.", "没能粘贴：超过 64 MB。"))
             }
             N::ImagePasteNotSent => Some(self.say("Couldn't paste the image.", "没能粘贴图片。")),
+            N::ContentUnsaved => Some(self.say(
+                "Couldn't close: unsaved changes elsewhere.",
+                "没能关闭：别处有未保存的修改。",
+            )),
             N::PopupUnavailable => Some(self.say(
                 "Popup connection or cleanup uncertain",
                 "popup 连接或清理状态不确定",
@@ -384,6 +388,10 @@ impl Locale {
             N::RenameNotRenamed => say("Couldn't rename the Tab.", "没能重命名标签页。"),
             N::PanelNotApplied => say("Couldn't change the Panel.", "没能更改面板。"),
             N::ContentNotClosed => say("Couldn't close the content.", "没能关闭内容。"),
+            N::ContentUnsaved => say(
+                "Couldn't close it: a file has unsaved changes in another window.",
+                "没能关闭：有文件在另一个窗口里有未保存的修改。",
+            ),
             N::DialogRefused => self.presentation_notice(false).to_owned(),
             N::ModalOwnsInput => say("Close the open dialog first.", "请先关闭当前对话框。"),
             N::CommandRefused(

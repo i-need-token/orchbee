@@ -1,13 +1,12 @@
 //! The run's Desktop work: it lists the Client views when the window asks, so a file card's Open in
-//! Desktop button knows whether a current Desktop window is listed, and it submits a press's
-//! content focus to the window that list names, against that window's last view revision.
+//! Desktop button knows whether a current Desktop window is listed and the card whether a Client
+//! holds the file's changes unsaved, and it submits a press's content focus to the window that list
+//! names, against that window's last view revision.
 use super::{
     AsLocalIo, ClientViewAction, ClientViewOutcome, Duration, LocalOperationClock, LocalStream,
     ProtocolVersion, SessionId, Shared, WorkbenchClientViewRequest, random_request_id,
 };
-use orchbee_tui::workbench_client::client_control::{
-    DesktopFocusOutcome, desktop_window, submitted,
-};
+use orchbee_tui::workbench_client::client_control::{DesktopFocusOutcome, listing, submitted};
 
 /// Lists the Client views and submits a waiting press, then leaves both answers in the handoff.
 /// A failed exchange leaves the lane running: the button reads that it does not know, and the
@@ -64,9 +63,7 @@ pub(super) fn step(
     let Ok(mut handoff) = lock.lock() else {
         return;
     };
-    handoff.desktop.listed = clients
-        .as_deref()
-        .map(|clients| desktop_window(clients).is_some());
+    handoff.desktop.listed = clients.as_deref().map(listing);
     if let Some(outcome) = outcome {
         handoff.desktop.focus = None;
         handoff.desktop.result = Some(outcome);

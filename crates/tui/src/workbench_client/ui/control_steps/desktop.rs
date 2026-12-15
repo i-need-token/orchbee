@@ -1,16 +1,18 @@
 //! The window's side of opening a file in a Desktop window: while a file card shows it asks the lane
-//! to list the Client views every [`LIST_AGAIN`], hands the card what the lane learned, and passes
-//! a press to the lane and its end back to the card's owner.
+//! to list the Client views every [`LIST_AGAIN`], hands the card what the lane learned, a Desktop
+//! window and the files a Client holds unsaved, and passes a press to the lane and its end back to
+//! the card's owner.
 use super::{ClientControl, WorkbenchClientUi};
 use crate::workbench_client::client_control::DesktopFocusOutcome;
 use std::time::Duration;
 
 /// How long one list of the Client views answers a shown card before the lane lists again: a Desktop
-/// window opened or closed meanwhile changes no Workbench revision this window would wake for.
+/// window opened or closed, or an edit saved, meanwhile changes no Workbench revision this window
+/// would wake for.
 const LIST_AGAIN: Duration = Duration::from_secs(2);
 
 impl ClientControl {
-    /// Advances the Desktop work; true when the card's button changed or a press ended.
+    /// Advances the Desktop work; true when the card changed or a press ended.
     pub fn desktop_tick(&mut self, native: &mut WorkbenchClientUi) -> bool {
         let Some(lane) = self.lane.as_ref().filter(|lane| !lane.failed()) else {
             self.desktop_asked = None;

@@ -173,7 +173,7 @@ the Tab's input suppressed. A close that finishes says
 nothing, because its Tab or Panel leaving the screen reports it; only while the Tab list is
 unavailable does the status line read `{label} · Closed`, the fact the navigator's refresh restores
 the list from. A refusal keeps the Tab and reports
-only its notice. `close_status` stays unfiltered (except for keypress-dismissed reports on a live
+only its notice, which for `content-unsaved` says a file has unsaved changes in another window. `close_status` stays unfiltered (except for keypress-dismissed reports on a live
 Session) because Client control uses it as a busy gate;
 rendering reads `announced_close_status`.
 
