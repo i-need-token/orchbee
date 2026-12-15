@@ -24,7 +24,7 @@ import { WorkbenchActionContextMenuContent } from '../workbench-action-context-m
 import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import type { WorkbenchTerminalContext } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import { FloatingAreaPip } from './components/floating-area-pip/FloatingAreaPip';
-import { useFloatingAreaPresses } from './hooks/useFloatingAreaPresses';
+import { useFloatingAreasOverDividers } from './hooks/useFloatingAreasOverDividers';
 import {
 	fittedFloatingAreaPlace,
 	movedFloatingAreaPlace,
@@ -250,7 +250,7 @@ export function WorkbenchFloatingAreas({
 	// While a drag runs, the cards let it through to the places beneath.
 	const drags = runningPointerDrags(document);
 	const dragRuns = React.useSyncExternalStore(drags.subscribe, drags.runs, drags.runs);
-	useFloatingAreaPresses(container);
+	useFloatingAreasOverDividers(container);
 	const { keep } = placeStore;
 	const kept = new Map(places.map((place) => [place.id, place]));
 	// Windows shown as windows; one with no kept place yet opens clear of the ones standing there.
