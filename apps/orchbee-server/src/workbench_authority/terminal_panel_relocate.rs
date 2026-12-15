@@ -269,9 +269,8 @@ impl WorkbenchAuthority {
             Some(WorkbenchRejectionReason::RevisionMismatch)
         } else if !snapshot
             .navigation
-            .workspaces
-            .iter()
-            .any(|workspace| workspace.terminal_context_id == terminal_context_id)
+            .context_workspace(&terminal_context_id)
+            .is_some()
         {
             Some(WorkbenchRejectionReason::TerminalContextUnavailable)
         } else {

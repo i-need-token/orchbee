@@ -4,7 +4,7 @@ use super::WorkbenchAuthority;
 use orchbee_workbench_protocol::{
     AgentStartFailureReason, AgentStartSelector, PanelNode, Presentation,
     PresentationAgentStartFailure, PresentationBinding, PresentationLaunchFailure,
-    TerminalPresentationId, WorkbenchProtocolDocument, WorkbenchRevision, serialize_document,
+    TerminalPresentationId, WorkbenchRevision,
 };
 
 impl WorkbenchAuthority {
@@ -78,11 +78,7 @@ impl WorkbenchAuthority {
             return false;
         };
         candidate.revision = WorkbenchRevision::new(revision);
-        let Ok(encoded) = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate))
-        else {
-            return false;
-        };
-        let Ok(prepared) = self.projection.prepare_advance(&encoded) else {
+        let Ok(prepared) = self.projection.prepare_candidate(candidate) else {
             return false;
         };
         self.projection.commit_prepared(prepared);

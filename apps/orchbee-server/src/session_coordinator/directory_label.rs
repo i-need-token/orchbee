@@ -90,10 +90,9 @@ impl<'a> Scoped<'a> {
                 .tabs
                 .iter()
                 .find_map(|tab| presentation_in(&tab.root, scope))?;
-            let workspace =
-                snapshot.navigation.workspaces.iter().find(|workspace| {
-                    workspace.terminal_context_id == context.terminal_context_id
-                })?;
+            let workspace = snapshot
+                .navigation
+                .context_workspace(&context.terminal_context_id)?;
             Some(Self::Terminal(workspace, presentation))
         })
     }

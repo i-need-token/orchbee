@@ -263,12 +263,7 @@ fn validate_workspace_context(
     snapshot: &Snapshot,
     context_id: &WorkbenchTerminalContextId,
 ) -> Result<(), WorkbenchTerminalInvariantError> {
-    if snapshot
-        .navigation
-        .workspaces
-        .iter()
-        .any(|workspace| &workspace.terminal_context_id == context_id)
-    {
+    if snapshot.navigation.context_workspace(context_id).is_some() {
         Ok(())
     } else {
         Err(WorkbenchTerminalInvariantError)

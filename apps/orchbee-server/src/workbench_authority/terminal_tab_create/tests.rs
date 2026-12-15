@@ -9,6 +9,7 @@ use orchbee_workbench_protocol::{
     TerminalId, WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchProjectId,
     WorkbenchRequest, WorkbenchResponse, WorkbenchWorkspaceId, WorkerId, Workspace,
 };
+use orchbee_workbench_protocol::{WorkbenchProtocolDocument, serialize_document};
 use std::collections::BTreeMap;
 
 mod automatic_labels;

@@ -52,10 +52,9 @@ impl SessionCoordinator {
                 })
         });
         Some(context.and_then(|context| {
-            let workspace =
-                snapshot.navigation.workspaces.iter().find(|workspace| {
-                    workspace.terminal_context_id == context.terminal_context_id
-                })?;
+            let workspace = snapshot
+                .navigation
+                .context_workspace(&context.terminal_context_id)?;
             snapshot
                 .navigation
                 .workspace_directory(&workspace.workspace_id)

@@ -96,6 +96,35 @@ impl WorkspaceLayout {
         self.floating_terminal_contexts()
             .any(|identity| identity == terminal_context_id)
     }
+
+    /// Whether it shows what a Workspace without a layout shows: its one Area of Tabs,
+    /// `terminal_context_id`, with the File Bar on its right at even shares, and nothing floating.
+    #[must_use]
+    pub fn is_implicit(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+        let AreaNode::Split {
+            children,
+            orientation: PanelOrientation::Horizontal,
+            ratio,
+            ..
+        } = &self.root
+        else {
+            return false;
+        };
+        self.floating.is_empty()
+            && ratio.is_half()
+            && matches!(
+                &children[0].node,
+                AreaNode::Tabs { terminal_context_id: identity } if identity == terminal_context_id
+            )
+            && matches!(&children[1].node, AreaNode::FileBar { .. })
+    }
+
+    /// Whether `terminal_context_id` names one of its Areas of Tabs, in the split tree or
+    /// floating.
+    #[must_use]
+    pub fn holds_terminal_context(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+        self.root.holds_terminal_context(terminal_context_id) || self.floats(terminal_context_id)
+    }
 }
 
 /// Where a new Workspace's File Bar sits beside its first Area of Tabs.
@@ -148,6 +177,18 @@ impl AreaNode {
                     child.node.collect_terminal_contexts(contexts);
                 }
             }
+        }
+    }
+
+    fn holds_terminal_context(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+        match self {
+            Self::Tabs {
+                terminal_context_id: identity,
+            } => identity == terminal_context_id,
+            Self::FileBar { .. } => false,
+            Self::Split { children, .. } => children
+                .iter()
+                .any(|child| child.node.holds_terminal_context(terminal_context_id)),
         }
     }
 

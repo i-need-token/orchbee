@@ -2,9 +2,8 @@
 use super::{WorkbenchAuthority, WorktreeOperationPlan};
 use crate::{WorkbenchTerminalTab, workbench_projection::PreparedProjectionAdvance};
 use orchbee_workbench_protocol::{
-    PanelNode, Presentation, PresentationBinding, PresentationLaunchProgram,
-    WorkbenchProtocolDocument, WorkbenchRequestId, WorktreeIntent, WorktreeOperationPhase,
-    WorktreeOperationStatus, serialize_document,
+    PanelNode, Presentation, PresentationBinding, PresentationLaunchProgram, WorkbenchRequestId,
+    WorktreeIntent, WorktreeOperationPhase, WorktreeOperationStatus,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -137,11 +136,9 @@ impl WorkbenchAuthority {
             .next_revision()
             .map_err(|_| WorktreeRebindError::PreparationFailed)?;
         // Snapshot validation enforces unique terminal bindings across all Contexts.
-        let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate))
-            .map_err(|_| WorktreeRebindError::PreparationFailed)?;
         let projection = self
             .projection
-            .prepare_advance(&encoded)
+            .prepare_candidate(candidate)
             .map_err(|_| WorktreeRebindError::PreparationFailed)?;
         let mut progress = plan.progress.clone();
         if let Some(restoration) = &mut progress.restoration {

@@ -11,11 +11,11 @@
 use super::{PlanFailure, WorkbenchAuthority, WorkbenchGrant, result, unavailable};
 use crate::workbench_projection::PreparedProjectionAdvance;
 use orchbee_workbench_protocol::{
-    ContractError, PanelNode, Presentation, PresentationBinding, PresentationLaunchProgram,
-    TerminalId, TerminalPresentationId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    PanelNode, Presentation, PresentationBinding, PresentationLaunchProgram, TerminalId,
+    TerminalPresentationId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchDirectoryPath,
-    WorkbenchPanelId, WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRejectionReason,
-    WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId, serialize_document,
+    WorkbenchPanelId, WorkbenchPlacement, WorkbenchRejectionReason, WorkbenchRevision,
+    WorkbenchTabId, WorkbenchTerminalContextId,
 };
 
 /// A terminal of a Panel about to start again on another machine, as the Session stands before
@@ -244,24 +244,13 @@ impl WorkbenchAuthority {
         presentation.launch_failure = None;
         presentation.agent_not_resumed = None;
         presentation.agent_start_failure = None;
-        let revision = self.next_revision().map_err(|failure| match failure {
+        let answer = |failure| match failure {
             PlanFailure::Rejected(reason) => Box::new(result(command, self.rejected(reason))),
             PlanFailure::Internal => busy(),
-        })?;
+        };
+        let revision = self.next_revision().map_err(answer)?;
         candidate.revision = revision;
-        let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate)).map_err(
-            |error| match error {
-                ContractError::EncodedValueTooLarge { .. } => Box::new(result(
-                    command,
-                    self.rejected(WorkbenchRejectionReason::ResourceLimit),
-                )),
-                ContractError::InvalidDocument | ContractError::WrongDocumentKind => busy(),
-            },
-        )?;
-        let advance = self
-            .projection
-            .prepare_advance(&encoded)
-            .map_err(|_error| busy())?;
+        let advance = self.prepare_projection(candidate).map_err(answer)?;
         Ok(PreparedPanelMachine {
             authority: self,
             advance,
@@ -305,9 +294,7 @@ impl WorkbenchAuthority {
         }
         let workspace = snapshot
             .navigation
-            .workspaces
-            .iter()
-            .find(|workspace| &workspace.terminal_context_id == terminal_context_id)
+            .context_workspace(terminal_context_id)
             .ok_or_else(|| reject(WorkbenchRejectionReason::TerminalContextUnavailable))?;
         let directory = workspace
             .primary_directory_id

@@ -2,8 +2,8 @@
 //! itself and, for an automatic Workspace, its label.
 use super::WorkbenchAuthority;
 use orchbee_workbench_protocol::{
-    MAXIMUM_LABEL_LENGTH, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchProtocolDocument,
-    WorkbenchRevision, WorkbenchWorkspaceId, serialize_document,
+    MAXIMUM_LABEL_LENGTH, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchRevision,
+    WorkbenchWorkspaceId,
 };
 
 /// Directory reports may differ only in ASCII case or a trailing separator between sources.
@@ -80,11 +80,7 @@ impl WorkbenchAuthority {
             return;
         };
         candidate.revision = WorkbenchRevision::new(revision);
-        let Ok(encoded) = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate))
-        else {
-            return;
-        };
-        let Ok(prepared) = self.projection.prepare_advance(&encoded) else {
+        let Ok(prepared) = self.projection.prepare_candidate(candidate) else {
             return;
         };
         self.projection.commit_prepared(prepared);

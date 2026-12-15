@@ -25,7 +25,8 @@ use orchbee_workbench_protocol::{
 };
 
 use crate::workbench_projection::{
-    PreparedProjectionAdvance, WorkbenchProjectionStore, WorkbenchPublication,
+    PreparedProjectionAdvance, ProjectionAdvanceError, WorkbenchProjectionStore,
+    WorkbenchPublication,
 };
 
 mod checkpoint;
@@ -1290,26 +1291,32 @@ impl WorkbenchAuthority {
                     }
                 }
             };
-        let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate)).map_err(
-            |error| match error {
-                ContractError::EncodedValueTooLarge { .. } => {
-                    PlanFailure::Rejected(WorkbenchRejectionReason::ResourceLimit)
-                }
-                ContractError::InvalidDocument | ContractError::WrongDocumentKind => {
-                    PlanFailure::Internal
-                }
-            },
-        )?;
-        let projection = self
-            .projection
-            .prepare_advance(&encoded)
-            .map_err(|_error| PlanFailure::Internal)?;
+        let projection = self.prepare_projection(candidate)?;
         Ok(CommitPlan {
             projection: Some(projection),
             last_identity: Some(last_identity),
             catalog_next,
             outcome,
         })
+    }
+
+    /// Prepares the advance to `candidate`: an encoded candidate over the projection bound is a
+    /// resource limit, and any other failure an internal one.
+    fn prepare_projection(
+        &self,
+        candidate: Snapshot,
+    ) -> Result<PreparedProjectionAdvance, PlanFailure> {
+        self.projection
+            .prepare_candidate(candidate)
+            .map_err(|error| match error {
+                ProjectionAdvanceError::Contract(ContractError::EncodedValueTooLarge {
+                    ..
+                }) => PlanFailure::Rejected(WorkbenchRejectionReason::ResourceLimit),
+                ProjectionAdvanceError::Contract(_)
+                | ProjectionAdvanceError::SessionMismatch
+                | ProjectionAdvanceError::NonIncreasingRevision
+                | ProjectionAdvanceError::PublicationInvariant => PlanFailure::Internal,
+            })
     }
 
     fn unchanged(&self) -> CommitPlan {

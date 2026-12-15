@@ -113,7 +113,20 @@ impl WorkbenchProjectionStore {
         Ok(self.commit_prepared(prepared))
     }
 
-    pub(crate) fn prepare_advance(
+    /// Prepares the advance to `candidate` once its Areas settle. Every commit passes here, so no
+    /// committed projection keeps a floating Area of Tabs that holds no Tab, and no Workspace keeps
+    /// a layout that shows what it shows without one. An encoded candidate over the projection
+    /// bound fails with [`ContractError::EncodedValueTooLarge`].
+    pub(crate) fn prepare_candidate(
+        &self,
+        mut candidate: Snapshot,
+    ) -> Result<PreparedProjectionAdvance, ProjectionAdvanceError> {
+        settle_areas(&mut candidate);
+        let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate))?;
+        self.prepare_advance(&encoded)
+    }
+
+    fn prepare_advance(
         &self,
         encoded_candidate: &[u8],
     ) -> Result<PreparedProjectionAdvance, ProjectionAdvanceError> {
@@ -211,6 +224,42 @@ impl WorkbenchProjectionStore {
         } else {
             vec![WorkbenchPublication::Snapshot(self.snapshot.clone())]
         }
+    }
+}
+
+/// A floating Area of Tabs whose Terminal Context holds no Tab disappears with its context, and a
+/// layout equal to the implicit one reverts to none, so a checkpoint keeps its earlier version
+/// while nothing needs a later one.
+fn settle_areas(snapshot: &mut Snapshot) {
+    let Snapshot {
+        navigation,
+        terminal_contexts,
+        ..
+    } = snapshot;
+    let mut emptied = Vec::new();
+    for workspace in &mut navigation.workspaces {
+        let Some(layout) = &mut workspace.layout else {
+            continue;
+        };
+        layout.floating.retain(|area| {
+            let Some(identity) = area.terminal_context_id() else {
+                return true;
+            };
+            let holds_tabs = terminal_contexts
+                .iter()
+                .find(|context| &context.terminal_context_id == identity)
+                .is_some_and(|context| !context.tabs.is_empty());
+            if !holds_tabs {
+                emptied.push(identity.clone());
+            }
+            holds_tabs
+        });
+        if layout.is_implicit(&workspace.terminal_context_id) {
+            workspace.layout = None;
+        }
+    }
+    if !emptied.is_empty() {
+        terminal_contexts.retain(|context| !emptied.contains(&context.terminal_context_id));
     }
 }
 

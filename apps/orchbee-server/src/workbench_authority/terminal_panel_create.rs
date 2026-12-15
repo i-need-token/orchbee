@@ -10,14 +10,13 @@ use placement::TerminalPlacement;
 use super::creation_machine::{LaunchTarget, OtherMachineLaunch, launch_target};
 
 use orchbee_workbench_protocol::{
-    ContractError, Panel, PanelNode, PanelOrientation, PanelSlot, Presentation,
-    PresentationBinding, PresentationLaunchProgram, WorkbenchAction, WorkbenchCommand,
-    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
-    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection,
-    WorkbenchProtocolDocument, WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision,
-    WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalFailureReason,
-    WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason,
-    serialize_document,
+    Panel, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
+    PresentationLaunchProgram, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchPanelId,
+    WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchRejectionReason,
+    WorkbenchRequestId, WorkbenchRevision, WorkbenchSplitId, WorkbenchTabId,
+    WorkbenchTerminalContextId, WorkbenchTerminalFailureReason, WorkbenchTerminalGeometry,
+    WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason,
 };
 
 use super::{
@@ -289,20 +288,14 @@ impl<'a> WorkbenchPanelCreateAdmission<'a> {
             }
         };
 
-        let encoded = match serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate)) {
-            Ok(encoded) => encoded,
-            Err(ContractError::EncodedValueTooLarge { .. }) => {
+        let projection = match authority.prepare_projection(candidate) {
+            Ok(projection) => projection,
+            Err(PlanFailure::Rejected(reason)) => {
                 return WorkbenchPanelCreatePreparation::Ready(
-                    authority.retain_rejection(command, WorkbenchRejectionReason::ResourceLimit),
+                    authority.retain_rejection(command, reason),
                 );
             }
-            Err(ContractError::InvalidDocument | ContractError::WrongDocumentKind) => {
-                return WorkbenchPanelCreatePreparation::Ready(retire(authority, &command));
-            }
-        };
-        let projection = match authority.projection.prepare_advance(&encoded) {
-            Ok(projection) => projection,
-            Err(_error) => {
+            Err(PlanFailure::Internal) => {
                 return WorkbenchPanelCreatePreparation::Ready(retire(authority, &command));
             }
         };
@@ -707,11 +700,7 @@ impl WorkbenchAuthority {
             }
         };
         let target = {
-            let Some(workspace) = snapshot
-                .navigation
-                .workspaces
-                .iter()
-                .find(|workspace| workspace.terminal_context_id == terminal_context_id)
+            let Some(workspace) = snapshot.navigation.context_workspace(&terminal_context_id)
             else {
                 return WorkbenchPanelCreateBegin::Ready(self.retain_rejection(
                     command,

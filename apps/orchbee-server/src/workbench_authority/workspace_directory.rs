@@ -7,10 +7,9 @@ use super::{
     unavailable,
 };
 use orchbee_workbench_protocol::{
-    ContractError, Directory, MAXIMUM_DIRECTORIES, WorkbenchAction, WorkbenchCommand,
-    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
-    WorkbenchDirectoryId, WorkbenchProtocolDocument, WorkbenchRejectionReason, WorkerId,
-    serialize_document,
+    Directory, MAXIMUM_DIRECTORIES, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchDirectoryId,
+    WorkbenchRejectionReason, WorkerId,
 };
 
 impl WorkbenchAuthority {
@@ -141,20 +140,7 @@ impl WorkbenchAuthority {
             machine: None,
         });
         candidate.revision = revision;
-        let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate)).map_err(
-            |error| match error {
-                ContractError::EncodedValueTooLarge { .. } => {
-                    PlanFailure::Rejected(WorkbenchRejectionReason::ResourceLimit)
-                }
-                ContractError::InvalidDocument | ContractError::WrongDocumentKind => {
-                    PlanFailure::Internal
-                }
-            },
-        )?;
-        let projection = self
-            .projection
-            .prepare_advance(&encoded)
-            .map_err(|_error| PlanFailure::Internal)?;
+        let projection = self.prepare_projection(candidate)?;
         Ok(CommitPlan {
             projection: Some(projection),
             last_identity: Some(last_identity),
