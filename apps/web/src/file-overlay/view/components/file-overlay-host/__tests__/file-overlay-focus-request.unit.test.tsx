@@ -13,12 +13,14 @@ import type {
 	FileOverlayCommands,
 	FileOverlayEditorHost,
 	FileOverlayHandle,
+	FileOverlayPanelView,
 } from '../../../file-overlay-contract';
 import { FileOverlayFrame } from '../components/file-overlay-frame/FileOverlayFrame';
 import {
 	createFileOverlayTextEditorSlot,
 	FileOverlayHostStoreProvider,
 } from '../contexts/file-overlay-host-store';
+import { FileOverlayHost } from '../FileOverlayHost';
 import { useFileOverlayFocusRequest } from '../hooks/useFileOverlayFocusRequest';
 
 afterEach(() => {
@@ -73,13 +75,14 @@ const NO_EDITOR: FileOverlayEditorHost = {
 	undoReplace: () => false,
 };
 
+class TestResizeObserver {
+	public disconnect(): void {}
+	public observe(_target: Element): void {}
+	public unobserve(_target: Element): void {}
+}
+
 /** The overlay's frame with a tab for each path, and the handle the Workbench asks for the keys by. */
 function renderOverlay(paths: readonly string[]) {
-	class TestResizeObserver {
-		public disconnect(): void {}
-		public observe(_target: Element): void {}
-		public unobserve(_target: Element): void {}
-	}
 	vi.stubGlobal('ResizeObserver', TestResizeObserver);
 	const store = new FileOverlayRegistry(true).store('workspace-1');
 	for (const path of paths) {
@@ -151,5 +154,75 @@ describe('the file overlay focus request', () => {
 		});
 		expect(document.activeElement).toBe(elsewhere);
 		elsewhere.remove();
+	});
+
+	it('gives the keys to the view of the Panel whose tab is active once it shows, the overlay closed', () => {
+		vi.stubGlobal('ResizeObserver', TestResizeObserver);
+		const store = new FileOverlayRegistry(true).store('workspace-1');
+		store.dispatch({
+			contents: [
+				{
+					input: { kind: 'file', resource: { key: '/a.ts', path: '/a.ts' } },
+					machine: undefined,
+					terminal: undefined,
+				},
+			],
+			type: 'tabs-synced',
+		});
+		const tabId = store.state.getState().tabs.tabs[0]?.id ?? '';
+		store.dispatch({ id: tabId, type: 'tab-activated' });
+		const panel = document.body.appendChild(document.createElement('div'));
+		const reference = createRef<FileOverlayHandle>();
+		const overlay = (views: readonly FileOverlayPanelView[]): ReactNode => (
+			<OrchbeeI18nProvider locale='en-US'>
+				<FileOverlayHost
+					breadcrumbs={NO_BREADCRUMBS}
+					changeDiffView={() => undefined}
+					changes={null}
+					commands={NO_COMMANDS}
+					contents={null}
+					diffView={DEFAULT_FILE_OVERLAY_DIFF_VIEW}
+					dispatch={(event) => {
+						store.dispatch(event);
+					}}
+					editor={NO_EDITOR}
+					fileBarPosition='right'
+					focusTerminal={() => undefined}
+					frameDrop={null}
+					gitDecorations={null}
+					movePip={() => undefined}
+					panelViews={views}
+					pipPosition={null}
+					pipSize={null}
+					platform='standard'
+					ref={reference}
+					regions={{ root: createRef(), sidebar: createRef(), terminalArea: createRef() }}
+					renderBlame={null}
+					replacePreviews={null}
+					resizePip={() => undefined}
+					returnFocus={() => undefined}
+					scrimDrop={null}
+					shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}
+					sidebarDocked
+					store={store}
+					underFileBar={false}
+					workspaceId='workspace-1'
+				/>
+			</OrchbeeI18nProvider>
+		);
+		const { rerender } = render(overlay([]));
+		act(() => {
+			reference.current?.focus();
+		});
+		expect(store.state.getState().mode.kind).toBe('closed');
+		rerender(
+			overlay([
+				{ contentId: 'content-1', element: panel, heldElsewhere: false, label: 'a.ts', tabId },
+			]),
+		);
+		expect(document.activeElement).toBe(
+			panel.querySelector('[data-slot="file-overlay-panel-view"]'),
+		);
+		panel.remove();
 	});
 });

@@ -175,7 +175,8 @@ function createFileOverlayImageSlot(): FileOverlayImageSlot {
  * How an ask for the keys reaches the active tab's content, as VS Code focuses the editor it opens:
  * the tab holds the keys until its content can take them, and keeps them if the person moved them
  * on meanwhile. Keys that a pointer's press asked for show no focus ring, which the page would draw
- * where the person typed before the press, and those a key asked for show one.
+ * where the person typed before the press, and those a key asked for show one. Each content that
+ * shows, the frame's and every Panel's, offers for its own tab.
  */
 interface FileTabContentFocus {
 	/** Gives `holder`, the tab `tabId` names, the keys, which its content then takes. */
@@ -194,13 +195,13 @@ function createFileTabContentFocus(): FileTabContentFocus {
 		readonly options: FocusOptions;
 		readonly tabId: string;
 	} | null = null;
-	let offered: { readonly take: (options: FocusOptions) => void; readonly tabId: string } | null =
-		null;
+	const offered = new Map<string, { readonly take: (options: FocusOptions) => void }>();
 	const settle = (): void => {
-		if (handed === null || offered === null || handed.tabId !== offered.tabId) return;
+		const offer = handed === null ? undefined : offered.get(handed.tabId);
+		if (handed === null || offer === undefined) return;
 		const { holder, options } = handed;
 		handed = null;
-		if (holder.ownerDocument.activeElement === holder) offered.take(options);
+		if (holder.ownerDocument.activeElement === holder) offer.take(options);
 	};
 	const onKey = (): void => {
 		keyed = true;
@@ -216,11 +217,11 @@ function createFileTabContentFocus(): FileTabContentFocus {
 			settle();
 		},
 		offer: (tabId, take) => {
-			const offer = { take, tabId };
-			offered = offer;
+			const offer = { take };
+			offered.set(tabId, offer);
 			settle();
 			return () => {
-				if (offered === offer) offered = null;
+				if (offered.get(tabId) === offer) offered.delete(tabId);
 			};
 		},
 		watch: (target) => {
@@ -274,6 +275,17 @@ export function FileOverlayHostRow({
 		FileOverlayHostContext.Provider,
 		{ value },
 		createElement(FileOverlayHostWholeContext.Provider, { value: parent.store }, children),
+	);
+}
+
+/**
+ * Whether the overlay's own row acts for the Workspace's overlay `store`: unless the active tab is one
+ * a Panel shows, whose view then takes the asks for the keys while the row and its layer leave them.
+ */
+export function useFileOverlayRowActs(store: FileOverlayStore): boolean {
+	return useStore(
+		store.state,
+		({ tabs }) => tabs.tabs.find((tab) => tab.id === tabs.activeId)?.panel !== true,
 	);
 }
 

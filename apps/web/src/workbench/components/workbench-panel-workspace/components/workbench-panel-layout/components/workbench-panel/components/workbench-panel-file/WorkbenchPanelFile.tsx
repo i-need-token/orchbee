@@ -12,7 +12,7 @@ interface WorkbenchPanelFileProps {
 
 /**
  * The body of a Panel that shows a file content, which the file views fill once they have loaded;
- * until then it shows the content's title.
+ * until then, and where no file views draw, it shows the content's title.
  */
 export function WorkbenchPanelFile({ content, panelId, view }: WorkbenchPanelFileProps): ReactNode {
 	const attach = view.attachFileContent;
@@ -25,7 +25,7 @@ export function WorkbenchPanelFile({ content, panelId, view }: WorkbenchPanelFil
 	);
 	return (
 		<div className={styles['root']} data-slot='workbench-panel-file' ref={setElement}>
-			{attach === undefined ? <p className={styles['title']}>{content.label}</p> : null}
+			<p className={styles['title']}>{content.label}</p>
 		</div>
 	);
 }

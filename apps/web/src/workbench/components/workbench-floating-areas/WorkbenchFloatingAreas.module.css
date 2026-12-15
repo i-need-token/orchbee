@@ -49,11 +49,13 @@
 	cursor: grabbing;
 }
 
+/* The Tab bar stretches across the row, as the tab strip lays its Tabs out in the width it gets. */
 .tabRow {
 	display: flex;
 	min-width: 0;
 	height: 100%;
 	flex: 1;
+	flex-direction: column;
 }
 
 .buttons {

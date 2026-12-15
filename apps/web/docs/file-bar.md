@@ -295,9 +295,12 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   content of that file already open.
 - Each Workspace's overlay tabs follow its file contents (`tabs-synced`); a content this Client cannot
   read shows its title. The active tab follows the file the focused Panel shows, and only its view
-  takes the keys the Workbench asks for and publishes its editor to the overlay's commands.
+  takes the keys the Workbench asks for, also when it shows only after the ask, while the overlay's
+  row leaves such an ask, and publishes its editor to the overlay's commands.
 - Each Panel that shows a file gets the view of its tab, drawn through a portal by the overlay's
-  chunk, which keeps the documents of every tab a Panel shows held as the active tab's.
+  chunk, which loads and draws the views whether or not the overlay shows and keeps the documents of
+  every tab a Panel shows held as the active tab's. The overlay's own shortcuts act in a view as in
+  its frame; what a content adds to the frame's row, such as Open Preview, has no row in a Panel.
 - A close from this window that removes file contents, of a content, a Panel or Tabs, first closes
   their tabs with unsaved text, which asks to save or give it up as the overlay's close does; Cancel,
   or a save that fails, closes nothing. A tab whose content another Client closed keeps its unsaved
@@ -324,7 +327,8 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   copy on a rename; only a content that really closed leaves unsaved text out of sight.
 - The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
   showed a file in this window, else in a new floating Area. A floating window it opens in shows as
-  a window, out of picture in picture, and its Panel is where the next file opens.
+  a window, out of picture in picture, and its Panel is where the next file opens. The Area that
+  shows the file becomes the one the keys act on, and the file's view takes the keys.
 - The overlay a Workspace kept on this device (`orchbee:file-overlay:tabs:v1`) moves the first time
   a window lays that Workspace out in Areas (`useWorkbenchFileOverlayMigration`): its tabs, in row
   order, become the contents of one Panel of a new floating window that shows the tab that was
