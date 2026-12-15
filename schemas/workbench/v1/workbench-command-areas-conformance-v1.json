@@ -142,6 +142,28 @@
 			}
 		},
 		{
+			"name": "content-move-new-tab-index",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.move",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"contentId": "0000000000000000000000000000000a",
+					"destination": {
+						"kind": "new-tab",
+						"index": 2
+					}
+				}
+			}
+		},
+		{
 			"name": "content-move-float",
 			"direction": "request",
 			"document": {
@@ -310,6 +332,28 @@
 					"panelId": "00000000000000000000000000000006",
 					"destination": {
 						"kind": "float"
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-relocate-new-tab-index",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "new-tab",
+						"label": "logs",
+						"index": 0
 					}
 				}
 			}
@@ -693,6 +737,113 @@
 						"tabId": "00000000000000000000000000000007",
 						"panelId": "00000000000000000000000000000008",
 						"index": null
+					}
+				}
+			}
+		},
+		{
+			"name": "content-move-new-tab-null-index",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.move",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"contentId": "0000000000000000000000000000000a",
+					"destination": {
+						"kind": "new-tab",
+						"index": null
+					}
+				}
+			}
+		},
+		{
+			"name": "content-move-new-tab-index-past-full-area",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.move",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"contentId": "0000000000000000000000000000000a",
+					"destination": {
+						"kind": "new-tab",
+						"index": 257
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-relocate-new-tab-null-index",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "new-tab",
+						"index": null
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-relocate-new-tab-negative-index",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "new-tab",
+						"index": -1
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-relocate-new-tab-fractional-index",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "new-tab",
+						"index": 1.5
 					}
 				}
 			}

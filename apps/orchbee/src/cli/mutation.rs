@@ -1289,6 +1289,7 @@ mod workflow {
                         destination: WorkbenchPanelRelocateDestination::NewTab {
                             terminal_context_id: None,
                             label: Some(label.clone()),
+                            index: None,
                         },
                     }),
                 }

@@ -343,7 +343,12 @@ fn classify_outcome(
                     | WorkbenchRejectionReason::RevisionExhausted
                     | WorkbenchRejectionReason::IdentityExhausted
                     | WorkbenchRejectionReason::RequestIdentityConflict
-            ) =>
+            ) || (reason == WorkbenchRejectionReason::TabMoveOrderConflict
+                // Only a new Tab placed at an index can stand before a pinned Tab.
+                && matches!(
+                    expected_destination,
+                    WorkbenchPanelRelocateDestination::NewTab { index: Some(_), .. }
+                )) =>
         {
             Ok(WorkbenchPanelRelocateSubmission::DefinitePrecommit(
                 WorkbenchPanelRelocatePrecommit::Rejected { revision, reason },

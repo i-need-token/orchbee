@@ -1114,6 +1114,7 @@ pub enum WorkbenchPanelRelocateDestination {
         target_panel_id: Option<WorkbenchPanelId>,
         direction: WorkbenchPanelSplitDirection,
     },
+    /// A new Tab of the Terminal Context, at `index` or at its end.
     #[serde(rename = "new-tab")]
     NewTab {
         #[serde(
@@ -1128,6 +1129,15 @@ pub enum WorkbenchPanelRelocateDestination {
             deserialize_with = "deserialize_present"
         )]
         label: Option<WorkbenchLabel>,
+        /// The new Tab's place, a boundary among the Area's Tabs before the move that counts a
+        /// source Tab the move closes; absent appends. Sent only to a Server that lists
+        /// `workbench-areas`.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        index: Option<WorkbenchTabInsertIndex>,
     },
     NewWorkspace {
         #[serde(deserialize_with = "Deserialize::deserialize")]

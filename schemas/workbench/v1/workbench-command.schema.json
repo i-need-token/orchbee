@@ -779,6 +779,9 @@
 										},
 										"terminalContextId": {
 											"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+										},
+										"index": {
+											"$ref": "#/$defs/newTabIndex"
 										}
 									},
 									"required": ["kind"],
@@ -4112,6 +4115,12 @@
 			"minimum": 0,
 			"maximum": 256
 		},
+		"newTabIndex": {
+			"$comment": "A new Tab's place among its Area's Tabs before the move, counting a source Tab the move closes; sent only to a Server that lists workbench-areas, and the Server checks the Area's own count.",
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 256
+		},
 		"floatDestination": {
 			"type": "object",
 			"properties": {
@@ -4180,6 +4189,9 @@
 						},
 						"label": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"
+						},
+						"index": {
+							"$ref": "#/$defs/newTabIndex"
 						}
 					},
 					"required": ["kind"],

@@ -148,6 +148,7 @@ impl WorkbenchClientState {
                     ContentDestination::NewTab => WorkbenchContentMoveDestination::NewTab {
                         terminal_context_id: None,
                         label: None,
+                        index: None,
                     },
                     ContentDestination::Tab(tab_id) => {
                         (tab_id != tab.tab_id()).then_some(())?;
@@ -165,6 +166,7 @@ impl WorkbenchClientState {
                         WorkbenchContentMoveDestination::NewTab {
                             terminal_context_id: Some(context.clone()),
                             label: None,
+                            index: None,
                         }
                     }
                 };

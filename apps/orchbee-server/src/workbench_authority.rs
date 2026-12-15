@@ -9,6 +9,7 @@ mod earlier_clients;
 mod file_content;
 mod floating_area;
 mod layout_create;
+mod new_tab;
 mod panel_contents;
 mod unsaved_contents;
 use std::collections::BTreeMap;

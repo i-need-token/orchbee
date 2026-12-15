@@ -262,6 +262,12 @@ const WorkbenchPanelTerminalTargetSchema = z.discriminatedUnion('kind', [
 
 const WorkbenchFloatDestinationSchema = z.strictObject({ kind: z.literal('float') }).readonly();
 
+/**
+ * A new Tab's place: a boundary among its Area's Tabs before the move, counting a source Tab the
+ * move closes. Sent only to a Server that lists `workbench-areas`; absent appends.
+ */
+const WorkbenchNewTabIndexSchema = z.number().int().min(0).max(WORKBENCH_MAXIMUM_TABS_PER_CONTEXT);
+
 /** Where `content.move` puts a content; an omitted Terminal Context is the source's. */
 const WorkbenchContentMoveDestinationSchema = z.discriminatedUnion('kind', [
 	z
@@ -287,6 +293,7 @@ const WorkbenchContentMoveDestinationSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('new-tab'),
 			terminalContextId: WorkbenchTerminalContextIdSchema.optional(),
 			label: WorkbenchLabelSchema.optional(),
+			index: WorkbenchNewTabIndexSchema.optional(),
 		})
 		.readonly(),
 	WorkbenchFloatDestinationSchema,
@@ -771,6 +778,7 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 						kind: z.literal('new-tab'),
 						terminalContextId: WorkbenchTerminalContextIdSchema.optional(),
 						label: WorkbenchLabelSchema.optional(),
+						index: WorkbenchNewTabIndexSchema.optional(),
 					})
 					.readonly(),
 				z

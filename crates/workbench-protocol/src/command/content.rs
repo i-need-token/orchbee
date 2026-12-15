@@ -4,7 +4,8 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
 use super::{
-    Binary64SafeInteger, WorkbenchLabel, WorkbenchPanelSplitDirection, deserialize_present,
+    Binary64SafeInteger, WorkbenchLabel, WorkbenchPanelSplitDirection, WorkbenchTabInsertIndex,
+    deserialize_present,
 };
 use crate::{
     ContractError, MAXIMUM_CONTENTS_PER_PANEL, WorkbenchPanelId, WorkbenchTabId,
@@ -89,7 +90,7 @@ pub enum WorkbenchContentMoveDestination {
         target_panel_id: Option<WorkbenchPanelId>,
         direction: WorkbenchPanelSplitDirection,
     },
-    /// A new Tab at the end of the Terminal Context.
+    /// A new Tab of the Terminal Context, at `index` or at its end.
     NewTab {
         #[serde(
             default,
@@ -103,6 +104,15 @@ pub enum WorkbenchContentMoveDestination {
             deserialize_with = "deserialize_present"
         )]
         label: Option<WorkbenchLabel>,
+        /// The new Tab's place, a boundary among the Area's Tabs before the move that counts a
+        /// source Tab the move closes; absent appends. Sent only to a Server that lists
+        /// `workbench-areas`.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        index: Option<WorkbenchTabInsertIndex>,
     },
     /// A new floating Area of the source Workspace, holding one Tab with one Panel.
     Float {},

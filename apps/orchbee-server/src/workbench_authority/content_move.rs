@@ -8,6 +8,7 @@ use orchbee_workbench_protocol::{
     WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 
+use super::new_tab::NewTabPlace;
 use super::terminal_panel_relocate::{Minted, exceeds_shape_limits, insert_at_root};
 use super::{
     PlanFailure, WorkbenchAuthority, allocate, creation_machine, floating_area, identity,
@@ -46,13 +47,14 @@ impl WorkbenchAuthority {
         destination: &WorkbenchContentMoveDestination,
     ) -> Result<ContentMovePlan, PlanFailure> {
         let snapshot = self.projection.snapshot();
-        let source_tab = context(snapshot, &source.terminal_context_id)?
-            .tabs
+        let source_tabs = &context(snapshot, &source.terminal_context_id)?.tabs;
+        let source_position = source_tabs
             .iter()
-            .find(|tab| tab.tab_id == source.tab_id)
+            .position(|tab| tab.tab_id == source.tab_id)
             .ok_or(PlanFailure::Rejected(
                 WorkbenchRejectionReason::TabUnavailable,
             ))?;
+        let source_tab = &source_tabs[source_position];
         let source_panel = source_tab
             .root
             .panel(&source.panel_id)
@@ -94,6 +96,17 @@ impl WorkbenchAuthority {
             context_id == &source.terminal_context_id && tab_id == &source.tab_id
         };
         // Resolve the destination before any fence or mutation.
+        let place = match destination {
+            WorkbenchContentMoveDestination::NewTab { index, .. } => NewTabPlace::resolve(
+                target.ok_or(PlanFailure::Internal)?,
+                *index,
+                (empties_tab && target_context_id == Some(&source.terminal_context_id))
+                    .then_some(source_position),
+            )?,
+            WorkbenchContentMoveDestination::Panel { .. }
+            | WorkbenchContentMoveDestination::Split { .. }
+            | WorkbenchContentMoveDestination::Float {} => NewTabPlace::default(),
+        };
         let mut reorder = None;
         let count = match destination {
             WorkbenchContentMoveDestination::Panel {
@@ -260,18 +273,12 @@ impl WorkbenchAuthority {
             WorkbenchContentMoveDestination::NewTab { label, .. } => {
                 let new_panel_id = parse(WorkbenchPanelId::parse, top - 1)?;
                 let tab_id = parse(WorkbenchTabId::parse, top)?;
-                target.tabs.push(Tab {
-                    machine: None,
-                    automatic_label: label.is_none(),
-                    label: label.as_ref().map_or_else(
-                        || (target.tabs.len() + 1).to_string(),
-                        |label| label.as_str().to_owned(),
-                    ),
-                    tab_id: tab_id.clone(),
-                    group_id: None,
-                    pinned: false,
-                    root: holding(content, &new_panel_id),
-                });
+                place.open(
+                    target,
+                    tab_id.clone(),
+                    label.as_ref(),
+                    holding(content, &new_panel_id),
+                )?;
                 (tab_id, new_panel_id)
             }
             WorkbenchContentMoveDestination::Float {} => {

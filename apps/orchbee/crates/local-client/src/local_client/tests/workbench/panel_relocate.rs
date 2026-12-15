@@ -109,6 +109,7 @@ fn relocation_transport_preserves_cross_context_and_new_workspace_effects() -> T
             WorkbenchPanelRelocateDestination::NewTab {
                 terminal_context_id: Some(context_id(40)),
                 label: None,
+                index: None,
             }
         };
         let mut response = outcome();
@@ -141,6 +142,7 @@ fn relocation_transport_retires_impossible_or_wrong_destination_receipts() -> Te
         let destination = WorkbenchPanelRelocateDestination::NewTab {
             terminal_context_id: Some(context_id(40)),
             label: None,
+            index: None,
         };
         let mut response = outcome();
         let WorkbenchCommandOutcome::PanelRelocatedToNewTab {
@@ -248,6 +250,7 @@ fn panel_relocation_wake_after_submission_retires_unknown_without_replay() -> Te
     let command = request(WorkbenchPanelRelocateDestination::NewTab {
         terminal_context_id: Some(context_id(40)),
         label: None,
+        index: None,
     });
     let answer = client.submit_workbench_panel_relocate_with_wake(
         WorkbenchPanelRelocateRequest::try_from(command).unwrap(),

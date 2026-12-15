@@ -180,6 +180,7 @@ fn an_unsaved_file_content_refuses_every_close_over_it_until_its_client_lets_it_
             destination: WorkbenchContentMoveDestination::NewTab {
                 terminal_context_id: None,
                 label: None,
+                index: None,
             },
         },
     );
