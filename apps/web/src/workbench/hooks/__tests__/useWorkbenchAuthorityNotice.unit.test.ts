@@ -28,6 +28,7 @@ import type {
 	WorkbenchAuthorityClosure,
 } from '../../types/workbench-authority';
 import type { WorkbenchWorktreeOutcome, WorkbenchWorktrees } from '../../types/workbench-worktrees';
+import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
 import { useWorkbenchAuthorityNotice } from '../useWorkbenchAuthorityNotice';
 
 const STOPPED = FIXTURE_INTL.formatMessage(workbenchMessages.tabCloseFailed, {
@@ -101,9 +102,12 @@ function closeShown(
 			}),
 	} satisfies Partial<WorkbenchAuthority>);
 	const runtime = createSnapshotRuntime(workspacesSnapshot(1, [1, 2]));
-	const rendered = renderHook(() => useWorkbenchAuthorityNotice(authority, runtime), {
-		wrapper: I18nWrapper,
-	});
+	const rendered = renderHook(
+		() => useWorkbenchAuthorityNotice(authority, runtime, new WorkbenchFloatingAreaModes()),
+		{
+			wrapper: I18nWrapper,
+		},
+	);
 	const context = {
 		markCommitted: vi.fn<() => void>(),
 		markLeft: vi.fn<() => void>(),
@@ -162,9 +166,12 @@ describe('useWorkbenchAuthorityNotice', () => {
 			},
 		});
 		const runtime = createSnapshotRuntime(workspacesSnapshot(1, [1, 2]));
-		const { result } = renderHook(() => useWorkbenchAuthorityNotice(authority, runtime), {
-			wrapper: I18nWrapper,
-		});
+		const { result } = renderHook(
+			() => useWorkbenchAuthorityNotice(authority, runtime, new WorkbenchFloatingAreaModes()),
+			{
+				wrapper: I18nWrapper,
+			},
+		);
 		const worktrees = result.current.authority.worktrees;
 		if (worktrees === undefined) throw new Error('Missing Worktree authority.');
 		const create = (sequence: number) =>
@@ -264,9 +271,12 @@ describe('useWorkbenchAuthorityNotice', () => {
 		async (locale) => {
 			const authority = inertWorkbenchAuthority();
 			const runtime = createSnapshotRuntime(workspacesSnapshot(1, [1, 2]));
-			const refused = renderHook(() => useWorkbenchAuthorityNotice(authority, runtime), {
-				wrapper: localeWrapper(locale),
-			});
+			const refused = renderHook(
+				() => useWorkbenchAuthorityNotice(authority, runtime, new WorkbenchFloatingAreaModes()),
+				{
+					wrapper: localeWrapper(locale),
+				},
+			);
 			await act(async () => {
 				await refused.result.current.reportActionOutcome('button', () =>
 					settledExecution({ code: 'workspace-not-found', kind: 'blocked' }),
@@ -277,9 +287,12 @@ describe('useWorkbenchAuthorityNotice', () => {
 				persistent: true,
 			});
 
-			const surfaced = renderHook(() => useWorkbenchAuthorityNotice(authority, runtime), {
-				wrapper: localeWrapper(locale),
-			});
+			const surfaced = renderHook(
+				() => useWorkbenchAuthorityNotice(authority, runtime, new WorkbenchFloatingAreaModes()),
+				{
+					wrapper: localeWrapper(locale),
+				},
+			);
 			await act(async () => {
 				await surfaced.result.current.reportActionOutcome('button', () => {
 					surfaced.result.current.reportUpdateUnavailable();

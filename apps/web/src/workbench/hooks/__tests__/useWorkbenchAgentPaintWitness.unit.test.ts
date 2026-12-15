@@ -4,12 +4,12 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-	activeTerminalContext,
 	createSnapshotRuntime,
 	fixturePresentationId,
 	oneWorkspaceSnapshot,
 	snapshotTab,
 } from '../../../__tests__/server-workbench-snapshot';
+import { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchAgentSnapshot } from '../../types/workbench-agent-observation';
 import { useWorkbenchAgentPaintWitness } from '../useWorkbenchAgentPaintWitness';
 
@@ -65,13 +65,12 @@ describe('Workbench Agent paint witness', () => {
 		layer.append(viewport);
 		element.append(layer);
 		document.body.append(element);
-		const terminalContext = activeTerminalContext(
-			createSnapshotRuntime(oneWorkspaceSnapshot(1, [snapshotTab(1)])),
-		);
+		const runtime = createSnapshotRuntime(oneWorkspaceSnapshot(1, [snapshotTab(1)]));
+		const modes = new WorkbenchFloatingAreaModes();
 		const snapshot = observation(2n);
 		const painted = vi.fn<(shown: WorkbenchAgentSnapshot, ids: ReadonlySet<string>) => void>();
 		renderHook(() =>
-			useWorkbenchAgentPaintWitness(snapshot, terminalContext, { current: element }, painted),
+			useWorkbenchAgentPaintWitness(snapshot, runtime, modes, { current: element }, painted),
 		);
 		await paint();
 		expect(painted).toHaveBeenLastCalledWith(snapshot, new Set());

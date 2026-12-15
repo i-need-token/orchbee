@@ -33,6 +33,7 @@ import {
 } from '../model/workbench-agent-confirmation-news';
 import { formatWorkbenchConfiguredCommandName } from '../model/workbench-configured-command-name';
 import { workbenchWorktreeFailureDescriptor } from '../model/workbench-worktree-failure';
+import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
 	WorkbenchAgentNotResumed,
@@ -283,6 +284,8 @@ function sameWords(
 export function useWorkbenchAuthorityNotice(
 	authority: WorkbenchAuthority,
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
+	/** How this window shows each floating window, whose terminals the person sees unless shrunk. */
+	floatingAreaModes: WorkbenchFloatingAreaModes,
 	/** Start Agent's effective shortcut, which a not-found start names; absent while it has none. */
 	startAgentShortcutLabel?: string,
 	/** The saved machines, whose names a refusal for a disconnected machine says. */
@@ -661,7 +664,9 @@ export function useWorkbenchAuthorityNotice(
 		if (agentConfirmations === undefined) return undefined;
 		const news = createWorkbenchAgentConfirmationNews();
 		const read = (): void => {
-			const shown = new Set(listShownTerminalPresentationIds(projectWorkspaceRuntime));
+			const shown = new Set(
+				listShownTerminalPresentationIds(projectWorkspaceRuntime, floatingAreaModes),
+			);
 			const next = news(agentConfirmations.getSnapshot(), (id) => shown.has(id));
 			if (next === null) return;
 			// As in the TUI, a newer answer replaces an older one and nothing else still being read.
@@ -671,7 +676,7 @@ export function useWorkbenchAuthorityNotice(
 		};
 		read();
 		return agentConfirmations.subscribe(read);
-	}, [agentConfirmations, projectWorkspaceRuntime, setNotice]);
+	}, [agentConfirmations, floatingAreaModes, projectWorkspaceRuntime, setNotice]);
 	const reportSessionSwitcherFailure = useMemoizedFn(
 		({ descriptor, values }: WorkbenchSessionSwitcherNotice) => {
 			setNotice(

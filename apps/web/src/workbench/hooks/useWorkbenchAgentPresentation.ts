@@ -14,6 +14,7 @@ import type {
 	WorkbenchProjectWorkspaceRuntime,
 	WorkbenchTerminalContext,
 } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import {
 	collectWorkbenchPanelIds,
 	mostUrgentWorkbenchAgentState,
@@ -63,6 +64,8 @@ import { useWorkbenchAgentPaintWitness } from './useWorkbenchAgentPaintWitness';
 interface UseWorkbenchAgentPresentationOptions {
 	/** How the Server answers Agent confirmations; absent where it answers none. */
 	readonly confirmations?: WorkbenchAgentConfirmations | undefined;
+	/** How this window shows each floating window, whose terminals the person sees unless shrunk. */
+	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
 	/** The names the Server reports for Agents, which an Agent row's title comes from first. */
 	readonly nameSource?: WorkbenchAgentNameSource | undefined;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
@@ -174,6 +177,7 @@ function sameTabAgentPresentations(
 
 export function useWorkbenchAgentPresentation({
 	confirmations,
+	floatingAreaModes,
 	nameSource,
 	navigateAgent,
 	notificationObserver,
@@ -194,7 +198,13 @@ export function useWorkbenchAgentPresentation({
 		source,
 	});
 	const observed = useAgentSnapshot(source);
-	useWorkbenchAgentPaintWitness(observed, terminalContext, root, painted);
+	useWorkbenchAgentPaintWitness(
+		observed,
+		projectWorkspaceRuntime,
+		floatingAreaModes,
+		root,
+		painted,
+	);
 	const snapshot = React.useMemo(() => displayedAgentStates(observed), [observed]);
 	const readAgentNames = () => nameSource?.getSnapshot() ?? NO_AGENT_NAMES;
 	const agentNames = React.useSyncExternalStore(
