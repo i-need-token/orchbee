@@ -51,7 +51,7 @@ pub(crate) enum FloatingMode {
 
 /// Where the person put a floating window's box, in cells from the layout's top-left cell.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct FloatingFrame {
+pub struct FloatingFrame {
     pub(crate) x: u16,
     pub(crate) y: u16,
     pub(crate) width: u16,
@@ -299,6 +299,21 @@ impl WorkbenchClientState {
             .into_iter()
             .find(|window| &window.terminal_context_id == shown)
             .filter(|window| window.mode == FloatingMode::Window)
+    }
+
+    /// Puts the current Workspace's floating window `terminal_context_id` at `frame`.
+    pub(crate) fn set_floating_frame(
+        &mut self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+        frame: FloatingFrame,
+    ) {
+        if let ClientContextLocation::Workspace { workspace_id, .. } = self.cache.location()
+            && let Some(window) = self
+                .floating_windows
+                .window_mut(workspace_id, terminal_context_id)
+        {
+            window.frame = Some(frame);
+        }
     }
 
     /// The name and contents of the current Workspace's Area of Tabs `terminal_context_id`, as

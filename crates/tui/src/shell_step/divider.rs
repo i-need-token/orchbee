@@ -73,6 +73,12 @@ pub(super) fn project(
         {
             proposed.clone()
         }
+        // The drag moves or sizes the box the frame paints; paint confirms it or drops it.
+        ResizeProjection::FloatingBox { source, .. }
+            if view.overlay().is_none() && source.viewport == viewport =>
+        {
+            proposed.clone()
+        }
         ResizeProjection::Canonical => surface.pending_resize_projection(
             viewport,
             view.sidebar_surface(),

@@ -56,6 +56,7 @@ mod child_drawer;
 mod chrome;
 mod copy_mode;
 mod find;
+mod floating_box;
 mod interaction;
 pub use interaction::MotionObservability;
 pub(crate) use interaction::ReleaseOwnership;
@@ -390,6 +391,7 @@ enum Gesture {
     Divider(crate::tui_layout::DividerDrag),
     SidebarWidth(crate::tui_layout::SidebarWidthDrag),
     ChildDrawer(crate::tui_layout::DrawerEdgeDrag),
+    FloatingBox(crate::tui_layout::FloatingBoxDrag),
     Link(LinkGesture),
 }
 
@@ -403,6 +405,7 @@ enum CancelledChromeRelease {
     Divider,
     SidebarWidth,
     ChildDrawer,
+    FloatingBox,
 }
 
 /// What one host report did to the pointer state — the dispatcher maps it
@@ -481,6 +484,8 @@ pub struct PointerState {
     cancelled_chrome_release: Option<CancelledChromeRelease>,
     click: Option<SelectionClick>,
     tab_click: Option<tabs::TabClick>,
+    /// The clicks on a floating window's title row, two of which expand or restore it.
+    box_clicks: MultiClick<orchbee_workbench_protocol::WorkbenchTerminalContextId>,
     close_press: Option<modal::PaintedPress>,
     modal_press: Option<modal::PaintedPress>,
     list_scroll: Option<list_scroll::Pending>,
@@ -539,6 +544,7 @@ impl PointerState {
                 self.cancel_divider();
                 self.cancel_sidebar_width();
                 self.cancel_child_drawer();
+                self.cancel_floating_box();
                 self.cancel_tab_drag();
                 self.tab_click = None;
                 self.cancel_sidebar_reorder();
@@ -1051,6 +1057,12 @@ impl PointerState {
                     start: drag.start,
                 };
             }
+            Gesture::FloatingBox(drag) => {
+                return crate::tui_layout::ResizeProjection::FloatingBox {
+                    source: drag.target.clone(),
+                    area: drag.area,
+                };
+            }
             _ => {}
         }
         crate::tui_layout::ResizeProjection::Canonical
@@ -1092,6 +1104,9 @@ impl PointerState {
         }
         if matches!(&self.gesture, Gesture::ChildDrawer(_)) {
             return self.cancel_child_drawer();
+        }
+        if matches!(&self.gesture, Gesture::FloatingBox(_)) {
+            return self.cancel_floating_box();
         }
         if self.sidebar_reorder_captured() {
             return self.cancel_sidebar_reorder();
@@ -1437,6 +1452,7 @@ impl PointerState {
                 self.cancel_divider();
                 self.cancel_sidebar_width();
                 self.cancel_child_drawer();
+                self.cancel_floating_box();
                 self.cancel_tab_drag();
                 self.tab_click = None;
                 self.cancel_sidebar_reorder();
@@ -1552,6 +1568,20 @@ impl PointerState {
         if drawer_lost {
             self.cancel_child_drawer();
         }
+        let box_lost = if let Gesture::FloatingBox(drag) = &mut self.gesture {
+            let painted = drag.projected_target();
+            if map.exposes_floating_box(&painted) {
+                drag.painted = painted;
+                false
+            } else {
+                true
+            }
+        } else {
+            false
+        };
+        if box_lost {
+            self.cancel_floating_box();
+        }
         if let Gesture::Link(link) = &mut self.gesture
             && !link.source_matches(&map)
         {
@@ -1599,6 +1629,7 @@ impl PointerState {
             self.cancel_divider();
             self.cancel_sidebar_width();
             self.cancel_child_drawer();
+            self.cancel_floating_box();
             self.cancel_tab_drag();
             self.cancel_sidebar_reorder();
         }
@@ -1642,7 +1673,9 @@ impl PointerState {
         port: &mut (impl TerminalInputPort + ?Sized),
     ) {
         let kept = match std::mem::take(&mut self.gesture) {
-            gesture @ (Gesture::Divider(_) | Gesture::ChildDrawer(_)) => Some(gesture),
+            gesture @ (Gesture::Divider(_) | Gesture::ChildDrawer(_) | Gesture::FloatingBox(_)) => {
+                Some(gesture)
+            }
             gesture => {
                 self.gesture = gesture;
                 None
@@ -1701,6 +1734,7 @@ impl PointerState {
                 self.cancel_divider();
                 self.cancel_sidebar_width();
                 self.cancel_child_drawer();
+                self.cancel_floating_box();
                 self.cancel_tab_drag();
                 self.cancel_sidebar_reorder();
             }
@@ -1725,6 +1759,7 @@ impl PointerState {
             return PointerOutcome::Ignored;
         }
         self.observe_tooltip(event, now);
+        self.box_clicks.observe(event, now);
         let interaction_revision = self.interactions.revision();
         let hover_changed = !self.host_unfocused
             && self.interactions.observe_motion(
@@ -1774,6 +1809,7 @@ impl PointerState {
             Gesture::Divider(_) => self.divider_event(view, port, event),
             Gesture::SidebarWidth(_) => self.sidebar_width_event(view, event),
             Gesture::ChildDrawer(_) => self.child_drawer_event(port, event),
+            Gesture::FloatingBox(_) => self.floating_box_event(port, now, event),
             Gesture::Link(_) => self.link_event(port, &probe, event),
             Gesture::Idle => self.fresh_event(view, port, &probe, now, event),
         };
@@ -1836,6 +1872,7 @@ impl PointerState {
                 self.cancel_divider();
                 self.cancel_sidebar_width();
                 self.cancel_child_drawer();
+                self.cancel_floating_box();
                 self.cancel_tab_drag();
                 self.cancel_sidebar_reorder();
             }
@@ -1908,6 +1945,16 @@ impl PointerState {
                     .is_none_or(|map| !map.exposes_child_drawer_edge(&drag.painted))
         }) {
             changed |= self.cancel_child_drawer();
+        }
+        if self.floating_box_preview().is_some_and(|drag| {
+            view.overlay().is_some()
+                || view.machines.captures()
+                || self
+                    .map
+                    .as_ref()
+                    .is_none_or(|map| !map.exposes_floating_box(&drag.painted))
+        }) {
+            changed |= self.cancel_floating_box();
         }
         if matches!(&self.gesture, Gesture::Selection(selection) if !selection.alive(&probe)) {
             changed |= self.cancel_selection(port);
@@ -2131,6 +2178,10 @@ impl PointerState {
             HitResolution::Region(HitTarget::ChildDrawerEdge(target)) => {
                 let target = target.clone();
                 self.begin_child_drawer(target, event)
+            }
+            HitResolution::Region(HitTarget::FloatingBoxGrip { target, grip }) => {
+                let (target, grip) = (target.clone(), *grip);
+                self.begin_floating_box(target, grip, event)
             }
             HitResolution::Region(
                 HitTarget::CreateMenu(_)

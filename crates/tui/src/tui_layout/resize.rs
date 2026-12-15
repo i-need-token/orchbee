@@ -21,6 +21,11 @@ pub enum ResizeProjection {
         source: super::DrawnDrawerEdge,
         start: crate::child_drawer::DrawerStart,
     },
+    /// A drag moves or sizes the focused floating window's box.
+    FloatingBox {
+        source: super::DrawnFloatingBox,
+        area: ratatui::layout::Rect,
+    },
 }
 
 impl ResizeProjection {
@@ -48,6 +53,22 @@ impl ResizeProjection {
     ) -> Option<crate::child_drawer::DrawerStart> {
         match self {
             Self::ChildDrawer { source, start } if &source.panel == panel => Some(*start),
+            _ => None,
+        }
+    }
+
+    /// Where a drag has the box of the floating window `terminal_context_id` stand, while one
+    /// moves or sizes it.
+    pub(crate) fn floating_box(
+        &self,
+        terminal_context_id: &orchbee_workbench_protocol::WorkbenchTerminalContextId,
+    ) -> Option<ratatui::layout::Rect> {
+        match self {
+            Self::FloatingBox { source, area }
+                if &source.terminal_context_id == terminal_context_id =>
+            {
+                Some(*area)
+            }
             _ => None,
         }
     }

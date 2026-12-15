@@ -1,8 +1,10 @@
-//! Where a floating window's box stands over the layout, and the areas its Tab strip and Panel take
-//! inside it. Paint and PTY geometry both consume them.
+//! Where a floating window's box stands over the layout, the areas its Tab strip and Panel take
+//! inside it, and the reversible move or size a drag of its title row or corner proposes. Paint
+//! and PTY geometry both consume them; no input or terminal effects.
 
 use super::{PaneFrame, ShellAreas};
 use crate::workbench_state::FloatingFrame;
+use orchbee_workbench_protocol::WorkbenchTerminalContextId;
 use ratatui::layout::Rect;
 
 /// The narrowest and shortest box: room for its strip's controls and a few terminal rows.
@@ -13,12 +15,7 @@ pub(crate) const MINIMUM_BOX: (u16, u16) = (24, 6);
 /// each later slot two cells down and left of the one before. A box stays inside the layout and off
 /// its last row, which the status line floats over.
 pub(crate) fn floating_box(layout: Rect, frame: Option<FloatingFrame>, slot: u16) -> Rect {
-    let bounds = Rect::new(
-        layout.x,
-        layout.y,
-        layout.width,
-        layout.height.saturating_sub(1),
-    );
+    let bounds = box_bounds(layout);
     let (x, y, width, height) = match frame {
         Some(frame) => (frame.x, frame.y, frame.width, frame.height),
         None => {
@@ -74,3 +71,181 @@ pub(crate) fn box_frame_inner(body: Rect) -> Rect {
         body.height.saturating_sub(2),
     )
 }
+
+/// The box of the floating window this window focuses, as a frame painted it: a drag of its title
+/// row moves it and a drag of its bottom-right corner sizes it. Expanded over the layout, it stays
+/// where it is, and only clicks on its title row count.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DrawnFloatingBox {
+    pub viewport: Rect,
+    pub(crate) terminal_context_id: WorkbenchTerminalContextId,
+    /// The layout it stands over.
+    pub(crate) layout: Rect,
+    pub(crate) area: Rect,
+    pub(crate) expanded: bool,
+}
+
+/// The part of a box a press grips.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BoxGrip {
+    /// Its title row, which moves it.
+    Title,
+    /// Its bottom-right corner, which sizes it.
+    Corner,
+}
+
+impl DrawnFloatingBox {
+    pub(crate) const fn new(
+        viewport: Rect,
+        terminal_context_id: WorkbenchTerminalContextId,
+        layout: Rect,
+        area: Rect,
+        expanded: bool,
+    ) -> Self {
+        Self {
+            viewport,
+            terminal_context_id,
+            layout,
+            area,
+            expanded,
+        }
+    }
+
+    /// The cells a press on `grip` takes.
+    pub(crate) fn grip(&self, grip: BoxGrip) -> Rect {
+        let area = self.area;
+        match grip {
+            BoxGrip::Title => Rect::new(area.x, area.y, area.width, area.height.min(1)),
+            BoxGrip::Corner => Rect::new(
+                area.right().saturating_sub(1),
+                area.bottom().saturating_sub(1),
+                area.width.min(1),
+                area.height.min(1),
+            ),
+        }
+    }
+
+    fn with_area(&self, area: Rect) -> Self {
+        Self {
+            area,
+            ..self.clone()
+        }
+    }
+}
+
+/// A box's move or size while the pointer holds it; the painted box stays where it was until the
+/// release.
+#[derive(Clone, Debug)]
+pub struct FloatingBoxDrag {
+    pub(crate) target: DrawnFloatingBox,
+    /// The box the last frame painted for this drag.
+    pub(crate) painted: DrawnFloatingBox,
+    grip: BoxGrip,
+    pressed: (u16, u16),
+    pub(crate) area: Rect,
+}
+
+impl FloatingBoxDrag {
+    /// Begins only on the painted `grip` of `target`.
+    pub(crate) fn begin(
+        target: DrawnFloatingBox,
+        grip: BoxGrip,
+        column: u16,
+        row: u16,
+    ) -> Option<Self> {
+        target
+            .grip(grip)
+            .contains((column, row).into())
+            .then(|| Self {
+                painted: target.clone(),
+                grip,
+                pressed: (column, row),
+                area: target.area,
+                target,
+            })
+    }
+
+    /// Moves or sizes the box by the pointer's whole displacement from the press, inside the cells
+    /// a box may take.
+    pub(crate) fn update(&mut self, column: u16, row: u16) {
+        if self.target.expanded {
+            return;
+        }
+        let dx = i32::from(column) - i32::from(self.pressed.0);
+        let dy = i32::from(row) - i32::from(self.pressed.1);
+        let bounds = box_bounds(self.target.layout);
+        let area = self.target.area;
+        self.area = match self.grip {
+            BoxGrip::Title => Rect::new(
+                bounded(
+                    i32::from(area.x) + dx,
+                    i32::from(bounds.x),
+                    i32::from(bounds.right()) - i32::from(area.width),
+                ),
+                bounded(
+                    i32::from(area.y) + dy,
+                    i32::from(bounds.y),
+                    i32::from(bounds.bottom()) - i32::from(area.height),
+                ),
+                area.width,
+                area.height,
+            ),
+            BoxGrip::Corner => Rect::new(
+                area.x,
+                area.y,
+                bounded(
+                    i32::from(area.width) + dx,
+                    i32::from(MINIMUM_BOX.0),
+                    i32::from(bounds.right()) - i32::from(area.x),
+                ),
+                bounded(
+                    i32::from(area.height) + dy,
+                    i32::from(MINIMUM_BOX.1),
+                    i32::from(bounds.bottom()) - i32::from(area.y),
+                ),
+            ),
+        };
+    }
+
+    /// Whether the release would leave the box anywhere else than where it was pressed.
+    pub(crate) fn moved(&self) -> bool {
+        self.area != self.target.area
+    }
+
+    /// Whether the press took the title row, whose clicks count.
+    pub(crate) fn grips_title(&self) -> bool {
+        self.grip == BoxGrip::Title
+    }
+
+    pub(crate) fn projected_target(&self) -> DrawnFloatingBox {
+        self.target.with_area(self.area)
+    }
+
+    /// Where the box settles, in cells from the layout's top-left cell.
+    pub(crate) fn frame(&self) -> FloatingFrame {
+        FloatingFrame {
+            x: self.area.x.saturating_sub(self.target.layout.x),
+            y: self.area.y.saturating_sub(self.target.layout.y),
+            width: self.area.width,
+            height: self.area.height,
+        }
+    }
+}
+
+/// The cells of `layout` a box may take: all but its last row, which the status line floats over.
+fn box_bounds(layout: Rect) -> Rect {
+    Rect::new(
+        layout.x,
+        layout.y,
+        layout.width,
+        layout.height.saturating_sub(1),
+    )
+}
+
+/// `value` within `low..=high`, `high` winning where the two cross.
+fn bounded(value: i32, low: i32, high: i32) -> u16 {
+    u16::try_from(value.max(low).min(high).max(0)).unwrap_or(u16::MAX)
+}
+
+#[cfg(test)]
+mod tests;

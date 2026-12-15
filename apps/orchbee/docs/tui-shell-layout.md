@@ -432,23 +432,25 @@ unconfirmed copy.
 At Full, a [floating Area](native-context-selection.md#floating-areas) shown as a window is a box
 over the layout: its Tab strip on the top row and its Panel below in a rounded frame, which is the
 frame of a split Panel's own; a bare pane's frame takes the focus color while it holds the keyboard.
-A box is half the layout wide and three fifths of it high at its right, one cell from the top,
-each later box two cells down and left of the one before, at least 24 by 6 cells, and never on the
-layout's last row. Only the Area the window focuses, the layout or one box, draws live and takes
-the keyboard; the others show the cells they drew when they last held the focus, or, where those no
-longer fit, their strip names the Tab they show over an empty Panel. A press anywhere on one
-focuses it and raises a box to the top. An expanded window, and any floating Area this window shows
-below Full, takes the layout's place instead and covers the other boxes; its strip leads with
-`Floating window` (`浮窗`) in bold `text-secondary` where the strip is 40 cells or wider. A floating
-Area's strip offers no `+`; the strip of the one this window shows ends with `[_]`, which shrinks it
-to picture-in-picture,
-`[□]` (`[^]` in ASCII) at Full, which expands the box over the layout or returns it to its box, and
-`[x]`, which closes it with all its Tabs. Their tooltips name them, `Expand` (`展开`) and `Restore`
-(`还原`), and the close with the count of contents it closes when there are several. A strip
-narrower than 16 cells, and the Mobile Tab bar, keep the controls out; the global menu still
-reaches them. At Full, each floating Area shrunk to picture-in-picture
-is a picture-in-picture box at the layout's bottom right, 32 cells wide, stacked upward above the
-last row while the upper half stays clear. Its first row names the Tab a restore shows, followed by
+A box is half the layout wide and three fifths of it high at its right, one cell from the top, each
+later box two cells down and left of the one before, at least 24 by 6 cells, and never on the
+layout's last row. Only the Area the window focuses, the layout or one box, draws live and takes the
+keyboard; the others show the cells they drew when they last held the focus, or, where those no
+longer fit, their strip names the Tab they show over an empty Panel. A press anywhere on one focuses
+it and raises a box to the top. A drag of the focused box's strip cells that hold no Tab or control
+moves it, and a drag of its bottom-right corner sizes it, both inside the layout and off its last
+row; this window keeps the box there until it closes. Two clicks on those strip cells expand the box
+over the layout or, expanded, return it to its box. An expanded window, and any floating Area this
+window shows below Full, takes the layout's place instead and covers the other boxes; its strip
+leads with `Floating window` (`浮窗`) in bold `text-secondary` where the strip is 40 cells or wider. A
+floating Area's strip offers no `+`; the strip of the one this window shows ends with `[_]`, which
+shrinks it to picture-in-picture, `[□]` (`[^]` in ASCII) at Full, which expands the box over the
+layout or returns it to its box, and `[x]`, which closes it with all its Tabs. Their tooltips name
+them, `Expand` (`展开`) and `Restore` (`还原`), and the close with the count of contents it closes when
+there are several. A strip narrower than 16 cells, and the Mobile Tab bar, keep the controls out;
+the global menu still reaches them. At Full, each floating Area shrunk to picture-in-picture is a
+picture-in-picture box at the layout's bottom right, 32 cells wide, stacked upward above the last
+row while the upper half stays clear. Its first row names the Tab a restore shows, followed by
 `· {count} items` (`等 {count} 项`) while it holds several contents; the name gives way first. A
 second row follows with the state of the Agent in that Tab, else the path of the file it shows.
 While the Tab shows a terminal, a last row in `text-secondary` holds the terminal's bottom-most row
