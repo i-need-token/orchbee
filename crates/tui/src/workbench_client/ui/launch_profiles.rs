@@ -92,14 +92,15 @@ impl WorkbenchClientUi {
                         .tab(tab.tab_id())
                         .is_some_and(|machine| machine.machine().is_some())
                 }),
-            NewTerminal::Child(drawn) => {
-                self.resolve_drawn_panel(drawn).is_some_and(|(_, panel)| {
+            NewTerminal::Child(drawn) => self
+                .resolve_drawn_panel(drawn)
+                .and_then(|(_, panel)| panel.main_of(drawn.presentation()))
+                .is_some_and(|main| {
                     main_elsewhere(
                         &crate::machine_marks::Placements::of(snapshot, context),
-                        panel.presentation_id(),
+                        main.presentation_id(),
                     )
-                })
-            }
+                }),
         }
     }
 
@@ -121,13 +122,14 @@ impl WorkbenchClientUi {
             .tabs()
             .get(active.index())
             .and_then(|tab| tab.panel_by_id(focus))
-            .is_some_and(|panel| {
+            .and_then(|panel| panel.main_of(state.selected_presentation(panel)?.presentation_id()))
+            .is_some_and(|main| {
                 main_elsewhere(
                     &crate::machine_marks::Placements::of(
                         state.cache().canonical_snapshot(),
                         context,
                     ),
-                    panel.presentation_id(),
+                    main.presentation_id(),
                 )
             })
     }

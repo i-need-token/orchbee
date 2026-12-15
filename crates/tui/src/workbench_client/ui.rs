@@ -56,6 +56,7 @@ use crate::{
         ViewportWindow, decode_history_changed,
     },
     time::Clock,
+    workbench_projection::ShownContent,
 };
 // The UI's tests build it over a clock they advance by hand.
 #[cfg(test)]
@@ -506,7 +507,7 @@ impl<'a> WorkbenchClientView<'a> {
         panel: &'a super::ClientPanel,
     ) -> Option<LaunchFailure<'a>> {
         let state = self.state.as_ref()?;
-        let selected = state.selected_presentation(panel);
+        let selected = state.selected_presentation(panel)?;
         let observed = selected.creation_failure();
         let failed = observed.is_some()
             || state.pane_by_panel(panel.panel_id()).is_some_and(|record| {
@@ -517,7 +518,7 @@ impl<'a> WorkbenchClientView<'a> {
         if !failed || self.retirement.is_some() {
             return None;
         }
-        let member = if selected.presentation_id() == panel.presentation_id() {
+        let member = if panel.is_main(selected.presentation_id()) {
             FailedMember::Main
         } else {
             FailedMember::Child {
@@ -570,7 +571,7 @@ impl<'a> WorkbenchClientView<'a> {
         if self.retirement.is_some() {
             return None;
         }
-        let member = self.state.as_ref()?.selected_presentation(panel);
+        let member = self.state.as_ref()?.selected_presentation(panel)?;
         let (hold, _) = member.hold()?;
         let owner = self.held_restore?;
         let presentation = member.presentation_id();
@@ -580,7 +581,7 @@ impl<'a> WorkbenchClientView<'a> {
                 orchbee_workbench_protocol::PresentationHold::EndedBeforeRestart { .. }
             ),
             owner.folder_gone(presentation),
-            presentation == panel.presentation_id() || self.child_closes_alone,
+            panel.is_main(presentation) || self.child_closes_alone,
         );
         // Focus left on an action no longer offered rests on the first, as the keys find it.
         let focused = owner
@@ -669,7 +670,7 @@ impl<'a> WorkbenchClientView<'a> {
             })
         });
         let manual = pane
-            .map(|panel| self.selected_presentation(panel))
+            .and_then(|panel| self.selected_presentation(panel))
             .and_then(|member| member.custom_label())
             .unwrap_or("");
         let title = self
@@ -688,7 +689,11 @@ impl<'a> WorkbenchClientView<'a> {
     }
 
     pub(crate) fn panel_report(&self, panel: &super::ClientPanel) -> super::PanelReportView<'a> {
-        self.presentation_report(panel, self.selected_presentation(panel))
+        match self.selected_presentation(panel) {
+            Some(member) => self.presentation_report(panel, member),
+            // A file reports no terminal.
+            None => super::PanelReportView::Unavailable,
+        }
     }
 
     pub(crate) fn presentation_report(
@@ -789,9 +794,15 @@ impl<'a> WorkbenchClientView<'a> {
     /// The main terminal's custom label, the name a person gave the Panel, then the title its
     /// program set by the shared title rule, then the program the Server committed with its
     /// binding, then the launched program from this Client's failed-creation record or the
-    /// Server's launch failure. A child terminal the Panel shows never names the Tab.
+    /// Server's launch failure. A child terminal the Panel shows never names the Tab; a file it
+    /// shows names it by its own label.
     fn automatic_name(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
-        self.presentation_name(panel, panel.primary())
+        match self.shown_content(panel)? {
+            ShownContent::Terminal { terminal, .. } => {
+                self.presentation_name(panel, terminal.primary())
+            }
+            ShownContent::File(file) => Some(ChromeName::Text(file.label())),
+        }
     }
 
     pub(crate) fn panel_label(
@@ -812,17 +823,25 @@ impl<'a> WorkbenchClientView<'a> {
 
     /// Panel chrome preserves the guarded metadata title above the shared automatic rule.
     /// The observation owner qualifies metadata by the selected Presentation and exact binding;
-    /// custom labels and the automatic terminal fallback still belong to the primary.
+    /// custom labels and the automatic terminal fallback still belong to the main terminal of the
+    /// terminal the Panel shows. A Panel that shows a file goes by the file's label.
     fn panel_name(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
-        panel
-            .primary()
-            .custom_label()
-            .map(ChromeName::Text)
-            .or_else(|| self.panel_fallback(panel))
+        match self.shown_content(panel)? {
+            ShownContent::Terminal { terminal, .. } => terminal
+                .primary()
+                .custom_label()
+                .map(ChromeName::Text)
+                .or_else(|| self.panel_fallback(panel, terminal.primary())),
+            ShownContent::File(file) => Some(ChromeName::Text(file.label())),
+        }
     }
 
-    fn panel_fallback(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
-        let metadata = match self.presentation_report(panel, panel.primary()) {
+    fn panel_fallback(
+        &self,
+        panel: &'a super::ClientPanel,
+        primary: &'a super::ClientPresentation,
+    ) -> Option<ChromeName<'a>> {
+        let metadata = match self.presentation_report(panel, primary) {
             super::PanelReportView::Ready(row) => row
                 .metadata
                 .title
@@ -830,7 +849,7 @@ impl<'a> WorkbenchClientView<'a> {
                 .map(|title| ChromeName::Text(title.as_str())),
             _ => None,
         };
-        metadata.or_else(|| self.presentation_fallback(panel, panel.primary()))
+        metadata.or_else(|| self.presentation_fallback(panel, primary))
     }
 
     /// The name a Panel's terminal shows, else its place among the Panel's terminals.
@@ -952,7 +971,9 @@ impl<'a> WorkbenchClientView<'a> {
             .is_some_and(|record| Some(record.binding()) == member.binding());
         if self.retirement.is_some()
             || !current
-            || self.selected_presentation(panel).presentation_id() != member.presentation_id()
+            || self
+                .selected_presentation(panel)
+                .is_none_or(|shown| shown.presentation_id() != member.presentation_id())
             || self.pane_projection_status(panel.panel_id())
                 != ClientProjectionStatus::FrameAvailable
         {
@@ -981,7 +1002,7 @@ impl<'a> WorkbenchClientView<'a> {
         (0..tab.panel_count())
             .filter_map(|index| tab.panel(index))
             .filter_map(|panel| {
-                let member = self.selected_presentation(panel);
+                let member = self.selected_presentation(panel)?;
                 let title = self.live_title(panel, member)?;
                 Some((
                     member.presentation_id().clone(),
@@ -1378,7 +1399,7 @@ impl<'a> WorkbenchClientView<'a> {
         let panel = (0..tab.panel_count())
             .filter_map(|index| tab.panel(index))
             .find(|panel| panel.panel_id() == panel_id)?;
-        let selected = self.selected_presentation(panel);
+        let selected = self.selected_presentation(panel)?;
         let binding = selected.binding()?;
         if record.binding() != binding {
             return None;
@@ -1508,7 +1529,7 @@ impl<'a> WorkbenchClientView<'a> {
         Some(super::ClientMemberTarget {
             tab: tab.tab_id().clone(),
             panel: panel.panel_id().clone(),
-            presentation: self.selected_presentation(panel).presentation_id().clone(),
+            presentation: self.selected_presentation(panel)?.presentation_id().clone(),
         })
     }
 

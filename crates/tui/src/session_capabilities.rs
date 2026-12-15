@@ -153,5 +153,12 @@ pub fn serves(answer: Option<&CapabilitySet>, action: SessionAction) -> bool {
     })
 }
 
+/// Whether the Session serves the Area commands: moving and closing a Panel's contents, floating a
+/// Panel, and merging or closing a floating window. Every Area command this TUI sends asks here
+/// first. No Session offers them yet, so each stays unavailable with its reason.
+pub const fn serves_area_commands(_answer: Option<&CapabilitySet>) -> bool {
+    false
+}
+
 #[cfg(test)]
 mod tests;

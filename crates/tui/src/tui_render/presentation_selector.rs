@@ -23,7 +23,7 @@ pub(super) fn count(panel: &ClientPanel, native: &WorkbenchClientView<'_>) -> Op
         .len()
         .checked_sub(1)
         .filter(|children| *children > 0)?;
-    let shown = native.selected_presentation(panel).presentation_id();
+    let shown = native.selected_presentation(panel)?.presentation_id();
     let selected = members
         .iter()
         .position(|member| member.presentation_id() == shown)?;
@@ -58,7 +58,7 @@ impl PresentationSelector {
         {
             return None;
         }
-        let shown = native.selected_presentation(panel).presentation_id();
+        let shown = native.selected_presentation(panel)?.presentation_id();
         let selected = members
             .iter()
             .position(|member| member.presentation_id() == shown)?;

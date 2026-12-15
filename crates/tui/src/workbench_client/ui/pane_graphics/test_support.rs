@@ -80,7 +80,7 @@ pub fn actual_native_shell_places_confirmed_pixels_inside_one_frame_and_clears_u
     ui.after_close_draw(draw(&ui, 80, 24, Locale::EnUs, &theme).0);
     let view = ui.view();
     let panel = view.tab(0).unwrap().panel(0).unwrap();
-    let source = Source::capture(panel, view.selected_presentation(panel));
+    let source = Source::capture(panel, view.selected_presentation(panel).unwrap());
     let metadata = PaneGraphicsLayer {
         layer_id: "primary".into(),
         z_index: 0,

@@ -76,9 +76,8 @@ impl<'a> RenameDraftView<'a> {
             Some(panel) => tab
                 .panel_index(panel)
                 .and_then(|index| tab.panel(index))
-                .map(|panel| {
-                    std::borrow::Cow::Borrowed(panel.primary().presentation_label().as_str())
-                })
+                .and_then(|panel| panel.sole_primary())
+                .map(|primary| std::borrow::Cow::Borrowed(primary.presentation_label().as_str()))
                 .unwrap_or_default(),
             None => tab.display_label(self.draft.target_index),
         }
@@ -224,7 +223,7 @@ impl WorkbenchClientState {
             .flatten();
         let text = if let Some(panel) = &panel {
             tab.panel(tab.panel_index(panel)?)?
-                .primary()
+                .sole_primary()?
                 .custom_label()
                 .unwrap_or_default()
                 .to_owned()

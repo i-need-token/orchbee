@@ -56,7 +56,7 @@ impl Scope {
             revision: cache.revision(),
             panels: (0..tab.panel_count())
                 .filter_map(|i| tab.panel(i))
-                .filter_map(|p| SelectedPanel::capture(p, state.selected_presentation(p)))
+                .filter_map(|p| SelectedPanel::capture(p, state.selected_presentation(p)?))
                 .collect(),
         })
     }

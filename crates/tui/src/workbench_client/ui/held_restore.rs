@@ -407,7 +407,7 @@ impl WorkbenchClientUi {
         let active = state.active()?;
         let tab = state.cache().tabs().get(active.index())?;
         let panel = tab.panel(tab.panel_index(panel)?)?;
-        let member = state.selected_presentation(panel);
+        let member = state.selected_presentation(panel)?;
         let (hold, agent_resume) = member.hold()?;
         Some(Held {
             terminal_context_id: state.cache().terminal_context_id()?.clone(),
@@ -419,7 +419,7 @@ impl WorkbenchClientUi {
                 hold,
                 orchbee_workbench_protocol::PresentationHold::EndedBeforeRestart { .. }
             ),
-            child: member.presentation_id() != panel.presentation_id(),
+            child: !panel.is_main(member.presentation_id()),
         })
     }
 }

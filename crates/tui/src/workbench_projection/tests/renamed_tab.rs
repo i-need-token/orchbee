@@ -99,13 +99,18 @@ fn exact_commit_rejects_every_change_beyond_target_label() {
         failures.push(wrong);
     }
     let mut wrong = correct.clone();
-    wrong.tabs[1].presentation_label = label("presentation is immutable");
+    wrong.tabs[1].panels[0].primary_mut().presentation_label = label("presentation is immutable");
     failures.push(wrong);
     let mut wrong = correct.clone();
-    wrong.tabs[1].binding.as_mut().unwrap().worker_id = worker_id(999);
+    wrong.tabs[1].panels[0]
+        .primary_mut()
+        .binding
+        .as_mut()
+        .unwrap()
+        .worker_id = worker_id(999);
     failures.push(wrong);
     let mut wrong = correct.clone();
-    wrong.tabs[1].panels[0].primary.launch_program = None;
+    wrong.tabs[1].panels[0].primary_mut().launch_program = None;
     failures.push(wrong);
     for wrong in failures {
         assert_eq!(
@@ -213,13 +218,15 @@ fn later_history_still_enforces_canonical_identity_and_membership_bounds() {
     };
     failures.push(wrong);
     let mut wrong = projected(3, 12);
-    wrong.tabs[1].panel_id = panel_id(999);
+    wrong.tabs[1].panels[0].primary_mut().presentation_id = presentation_id(999);
     failures.push(wrong);
     let mut wrong = projected(3, 12);
-    wrong.tabs[1].presentation_id = presentation_id(999);
-    failures.push(wrong);
-    let mut wrong = projected(3, 12);
-    wrong.tabs[1].binding.as_mut().unwrap().terminal_id = terminal_id(999);
+    wrong.tabs[1].panels[0]
+        .primary_mut()
+        .binding
+        .as_mut()
+        .unwrap()
+        .terminal_id = terminal_id(999);
     failures.push(wrong);
     let mut wrong = projected(3, 12);
     wrong.tabs.push(wrong.tabs[0].clone());
@@ -273,14 +280,14 @@ fn panel_rename_receipt_changes_only_the_primary_override_and_clear_restores_cre
     use orchbee_workbench_protocol::{PanelCustomLabel, PanelLabelUpdate};
     let mut baseline = projected(2, 10);
     for requested in [Some("Renamed"), None] {
-        baseline.tabs[0].panels[0].primary.custom_label =
+        baseline.tabs[0].panels[0].primary_mut().custom_label =
             Some(PanelCustomLabel::parse("Original override").unwrap());
         let tab = baseline.tabs[0].tab_id.clone();
         let panel = baseline.tabs[0].panels[0].panel_id.clone();
         let update = PanelLabelUpdate::parse(requested).unwrap();
         let mut candidate = baseline.clone();
         candidate.revision = WorkbenchRevision::new(11);
-        candidate.tabs[0].panels[0].primary.custom_label = update.custom_label().cloned();
+        candidate.tabs[0].panels[0].primary_mut().custom_label = update.custom_label().cloned();
         let verified = validate_renamed_panel(
             &baseline,
             WorkbenchRevision::new(11),
@@ -292,9 +299,9 @@ fn panel_rename_receipt_changes_only_the_primary_override_and_clear_restores_cre
         .unwrap();
         assert_eq!(
             verified.candidate.tabs[0].panels[0]
-                .primary
+                .primary()
                 .presentation_label,
-            baseline.tabs[0].panels[0].primary.presentation_label
+            baseline.tabs[0].panels[0].primary().presentation_label
         );
         candidate.tabs[1].tab_label = label("unrelated change");
         assert!(

@@ -515,7 +515,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 .tab_index(&target.tab)
                 .and_then(|index| cache.tabs().get(index))
                 .and_then(|tab| tab.panel_by_id(&target.panel))
-                .is_some_and(|panel| panel.presentation_id() == &target.presentation);
+                .is_some_and(|panel| panel.is_main(&target.presentation));
             if !primary {
                 return Err(CarrierFailure::AuthorityDivergence);
             }

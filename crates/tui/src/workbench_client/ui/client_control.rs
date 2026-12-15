@@ -292,9 +292,8 @@ impl WorkbenchClientUi {
                 .tab_index(tab_id)
                 .and_then(|index| state.cache().tabs().get(index))
                 .and_then(|tab| tab.panel_by_id(panel_id))
-                .is_none_or(|panel| {
-                    state.selected_presentation(panel).presentation_id() != presentation_id
-                })
+                .and_then(|panel| state.selected_presentation(panel))
+                .is_none_or(|member| member.presentation_id() != presentation_id)
         {
             return Err(Reason::StaleView);
         }
@@ -306,12 +305,10 @@ impl WorkbenchClientUi {
         let presentations: Vec<_> = (0..tab.panel_count())
             .filter_map(|index| tab.panel(index))
             .filter(|panel| self.view().focus_panel_id() == Some(panel.panel_id()))
-            .map(|panel| {
+            .filter_map(|panel| {
                 self.view()
                     .selected_presentation(panel)
-                    .presentation_id()
-                    .as_str()
-                    .to_owned()
+                    .map(|member| member.presentation_id().as_str().to_owned())
             })
             .collect();
         self.attention
@@ -487,7 +484,10 @@ impl WorkbenchClientUi {
                 if panel.presentation_index(presentation_id).is_none() {
                     return ControlStep::Failed(Reason::TargetUnavailable);
                 }
-                if state.selected_presentation(panel).presentation_id() != presentation_id {
+                if state
+                    .selected_presentation(panel)
+                    .is_none_or(|member| member.presentation_id() != presentation_id)
+                {
                     return if self.select_presentation(index, panel_id, presentation_id) {
                         progress.had_effect = true;
                         ControlStep::Changed

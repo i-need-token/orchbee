@@ -94,8 +94,10 @@ impl WorkbenchClientUi {
                 context: location.terminal_context_id()?.clone(),
                 tab: tab.tab_id().clone(),
             }),
-            // A Panel's machine is its main terminal's.
-            Target::Pane { pane, .. } => {
+            // A Panel's machine is the main terminal's of the terminal it shows.
+            Target::Pane {
+                pane, presentation, ..
+            } => {
                 let tab = state
                     .cache()
                     .tab_index(pane.anchor().tab_id())
@@ -107,7 +109,7 @@ impl WorkbenchClientUi {
                     context: state.cache().terminal_context_id()?.clone(),
                     tab: pane.anchor().tab_id().clone(),
                     panel: pane.pane().panel().clone(),
-                    member: panel.presentation_id().clone(),
+                    member: panel.main_of(presentation)?.presentation_id().clone(),
                     main: true,
                 })
             }

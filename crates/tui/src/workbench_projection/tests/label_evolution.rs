@@ -2,7 +2,7 @@ use super::*;
 
 const TRACE_SEEDS: u64 = 64;
 const STEPS_PER_TRACE: usize = 38;
-const ACTION_COUNT: usize = 25;
+const ACTION_COUNT: usize = 24;
 
 #[derive(Clone, Copy, Debug)]
 enum Action {
@@ -24,7 +24,6 @@ enum Action {
     ReorderExisting,
     InsertBeforeExisting,
     MigrateMemberToFreshOwner,
-    ChangePanelId,
     ChangePresentationId,
     ChangePresentationLabel,
     ChangeWorkerId,
@@ -53,7 +52,6 @@ impl Action {
         Self::ReorderExisting,
         Self::InsertBeforeExisting,
         Self::MigrateMemberToFreshOwner,
-        Self::ChangePanelId,
         Self::ChangePresentationId,
         Self::ChangePresentationLabel,
         Self::ChangeWorkerId,
@@ -163,7 +161,7 @@ fn apply(
     match action {
         Action::SetPanelLabel | Action::SameRevisionPanelLabel | Action::OlderPanelLabel => {
             let value = format!("custom-{}", random.next());
-            candidate.tabs[first].panels[0].primary.custom_label =
+            candidate.tabs[first].panels[0].primary_mut().custom_label =
                 Some(orchbee_workbench_protocol::PanelCustomLabel::parse(&value).unwrap());
             if matches!(action, Action::SameRevisionPanelLabel) {
                 candidate.revision = current.revision;
@@ -172,7 +170,9 @@ fn apply(
                 candidate.revision = WorkbenchRevision::new(current.revision.value() - 1);
             }
         }
-        Action::ClearPanelLabel => candidate.tabs[first].panels[0].primary.custom_label = None,
+        Action::ClearPanelLabel => {
+            candidate.tabs[first].panels[0].primary_mut().custom_label = None
+        }
         Action::ExactSameRevision | Action::RevisionOnly => {}
         Action::RenameOne => rename(&mut candidate, first, random.next()),
         Action::RenameMany => {
@@ -230,23 +230,31 @@ fn apply(
             );
             candidate.tabs[first].tab_id = owner;
         }
-        Action::ChangePanelId => {
-            candidate.tabs[first].panel_id = panel_id(400_000 + u128::from(random.next()));
-        }
         Action::ChangePresentationId => {
-            candidate.tabs[first].presentation_id =
-                presentation_id(500_000 + u128::from(random.next()));
+            candidate.tabs[first].panels[0]
+                .primary_mut()
+                .presentation_id = presentation_id(500_000 + u128::from(random.next()));
         }
         Action::ChangePresentationLabel => {
-            candidate.tabs[first].presentation_label = generated_label(random.next());
+            candidate.tabs[first].panels[0]
+                .primary_mut()
+                .presentation_label = generated_label(random.next());
         }
         Action::ChangeWorkerId => {
-            candidate.tabs[first].binding.as_mut().unwrap().worker_id =
-                worker_id(600_000 + u128::from(random.next()));
+            candidate.tabs[first].panels[0]
+                .primary_mut()
+                .binding
+                .as_mut()
+                .unwrap()
+                .worker_id = worker_id(600_000 + u128::from(random.next()));
         }
         Action::ChangeTerminalId => {
-            candidate.tabs[first].binding.as_mut().unwrap().terminal_id =
-                terminal_id(700_000 + u128::from(random.next()));
+            candidate.tabs[first].panels[0]
+                .primary_mut()
+                .binding
+                .as_mut()
+                .unwrap()
+                .terminal_id = terminal_id(700_000 + u128::from(random.next()));
         }
         Action::DuplicateTabId => {
             // Minimal duplicate-Tab counterexample: a twin keeps the
@@ -273,22 +281,16 @@ fn fresh_id(fresh: &mut u128) -> u128 {
     *fresh
 }
 
-/// Replaces every member identity of `tab` — the tab-level primary member
-/// and each leaf panel member — with fresh deterministic identities while
+/// Replaces every leaf panel member identity of `tab` with fresh deterministic identities while
 /// keeping the owning Tab untouched.
 fn replace_members_with_fresh(tab: &mut ClientTab, fresh: &mut u128) {
-    tab.panel_id = panel_id(fresh_id(fresh));
-    tab.presentation_id = presentation_id(fresh_id(fresh));
-    tab.presentation_label = generated_label(u64::try_from(*fresh).unwrap_or(u64::MAX));
-    tab.binding.as_mut().unwrap().worker_id = worker_id(fresh_id(fresh));
-    tab.binding.as_mut().unwrap().terminal_id = terminal_id(fresh_id(fresh));
     for panel in tab.panels.iter_mut() {
         panel.panel_id = panel_id(fresh_id(fresh));
-        panel.primary.presentation_id = presentation_id(fresh_id(fresh));
-        panel.primary.presentation_label =
+        panel.primary_mut().presentation_id = presentation_id(fresh_id(fresh));
+        panel.primary_mut().presentation_label =
             generated_label(u64::try_from(*fresh).unwrap_or(u64::MAX));
-        panel.primary.binding.as_mut().unwrap().worker_id = worker_id(fresh_id(fresh));
-        panel.primary.binding.as_mut().unwrap().terminal_id = terminal_id(fresh_id(fresh));
+        panel.primary_mut().binding.as_mut().unwrap().worker_id = worker_id(fresh_id(fresh));
+        panel.primary_mut().binding.as_mut().unwrap().terminal_id = terminal_id(fresh_id(fresh));
     }
 }
 
@@ -364,11 +366,11 @@ fn reference_accepts(current: &ClientContextTabs, candidate: &ClientContextTabs)
     let unique_presentations: std::collections::BTreeSet<&TerminalPresentationId> =
         candidate_panels
             .iter()
-            .map(|panel| &panel.primary.presentation_id)
+            .map(|panel| &panel.primary().presentation_id)
             .collect();
     let unique_terminals: std::collections::BTreeSet<&TerminalId> = candidate_panels
         .iter()
-        .map(|panel| &panel.primary.binding.as_ref().unwrap().terminal_id)
+        .map(|panel| &panel.primary().binding.as_ref().unwrap().terminal_id)
         .collect();
     if unique_panels.len() != candidate_panels.len()
         || unique_presentations.len() != candidate_panels.len()

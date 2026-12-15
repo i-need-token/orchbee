@@ -3,7 +3,9 @@
 //! changing canonical display order or creating a missing target.
 
 use super::{ClientContextTabs, ClientPhase, ClientTab, SelectedTab, WorkbenchClientState};
-use crate::workbench_projection::ClientContextLocation;
+use crate::workbench_projection::{
+    ClientContent, ClientContextLocation, ClientPanel, ShownContent,
+};
 use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchPanelId, WorkbenchTabId};
 use std::collections::BTreeMap;
 
@@ -20,6 +22,57 @@ struct ContextMemory {
     last_tab: Option<WorkbenchTabId>,
     panels: BTreeMap<WorkbenchTabId, RememberedPanel>,
     presentations: BTreeMap<WorkbenchPanelId, TerminalPresentationId>,
+    /// The content each Panel shows, where this Client chose one.
+    contents: BTreeMap<WorkbenchPanelId, RememberedContent>,
+}
+
+impl ContextMemory {
+    fn new(location: ClientContextLocation) -> Self {
+        Self {
+            location,
+            last_tab: None,
+            panels: BTreeMap::new(),
+            presentations: BTreeMap::new(),
+            contents: BTreeMap::new(),
+        }
+    }
+
+    /// `panel` shows `id`, so it shows the terminal holding it.
+    fn show_member(&mut self, panel: &ClientPanel, id: TerminalPresentationId) {
+        if let Some(identity) = panel
+            .terminal_holding(&id)
+            .map(|terminal| terminal.presentation_id().as_str())
+            && let Some(place) = panel.content_position(identity)
+        {
+            self.contents.insert(
+                panel.panel_id().clone(),
+                RememberedContent {
+                    identity: identity.to_owned(),
+                    place,
+                },
+            );
+        }
+        self.presentations.insert(panel.panel_id().clone(), id);
+    }
+}
+
+/// The content a Panel shows in this Client: a terminal, named by its main Presentation, or a
+/// file, named by its own identity.
+#[derive(Debug)]
+struct RememberedContent {
+    identity: String,
+    /// Its place among the Panel's contents when last seen; once it leaves the Panel, the content
+    /// at that place, or the last one, stands in, as for a selected Panel that closes.
+    place: usize,
+}
+
+impl RememberedContent {
+    /// The content it names in `panel`, else the content at its place.
+    fn index_in(&self, panel: &ClientPanel) -> usize {
+        panel
+            .content_position(&self.identity)
+            .unwrap_or_else(|| self.place.min(panel.contents().len().saturating_sub(1)))
+    }
 }
 
 /// The Panel a later switch to its Tab lands on.
@@ -76,12 +129,8 @@ impl NavigationMemory {
             .iter()
             .position(|entry| &entry.location == cache.location())
             .unwrap_or_else(|| {
-                self.contexts.push(ContextMemory {
-                    location: cache.location().clone(),
-                    last_tab: None,
-                    panels: BTreeMap::new(),
-                    presentations: BTreeMap::new(),
-                });
+                self.contexts
+                    .push(ContextMemory::new(cache.location().clone()));
                 self.contexts.len() - 1
             });
         let entry = self.contexts.remove(index);
@@ -108,15 +157,8 @@ impl NavigationMemory {
             .position(|entry| &entry.location == location)
             .unwrap_or_else(|| {
                 // A preference is no visit, so it does not make the location recent.
-                self.contexts.insert(
-                    0,
-                    ContextMemory {
-                        location: location.clone(),
-                        last_tab: None,
-                        panels: BTreeMap::new(),
-                        presentations: BTreeMap::new(),
-                    },
-                );
+                self.contexts
+                    .insert(0, ContextMemory::new(location.clone()));
                 0
             });
         let entry = &mut self.contexts[index];
@@ -137,29 +179,61 @@ impl NavigationMemory {
         id: TerminalPresentationId,
     ) {
         self.remember(cache, selected);
+        let Some(panel) = cache
+            .tabs()
+            .get(selected.index())
+            .and_then(|tab| tab.panel(selected.panel_index()))
+        else {
+            return;
+        };
         if let Some(entry) = self
             .contexts
             .iter_mut()
             .find(|entry| &entry.location == cache.location())
         {
-            entry
-                .presentations
-                .insert(selected.key().panel().clone(), id);
+            entry.show_member(panel, id);
         }
     }
 
-    pub(super) fn presentation<'a>(
+    /// What `panel` shows in `location`: the content this Client chose there, or the one at its
+    /// place once it left, else the terminal holding the member it showed, else the first content.
+    /// A terminal shows the member it showed, else its main terminal.
+    pub(super) fn shown<'a>(
         &self,
         location: &ClientContextLocation,
-        panel: &'a crate::workbench_projection::ClientPanel,
-    ) -> &'a crate::workbench_projection::ClientPresentation {
-        self.contexts
+        panel: &'a ClientPanel,
+    ) -> Option<ShownContent<'a>> {
+        let entry = self
+            .contexts
             .iter()
-            .find(|entry| &entry.location == location)
+            .find(|entry| &entry.location == location);
+        let member = entry
             .and_then(|entry| entry.presentations.get(panel.panel_id()))
-            .and_then(|id| panel.presentation_index(id))
-            .and_then(|index| panel.presentation(index))
-            .unwrap_or_else(|| panel.primary())
+            .and_then(|id| panel.presentation(panel.presentation_index(id)?));
+        let content = match entry.and_then(|entry| entry.contents.get(panel.panel_id())) {
+            Some(remembered) => panel.contents().get(remembered.index_in(panel)),
+            None => member
+                .and_then(|member| panel.terminal_holding(member.presentation_id()))
+                .and_then(|terminal| {
+                    panel
+                        .contents()
+                        .get(panel.content_position(terminal.presentation_id().as_str())?)
+                })
+                .or_else(|| panel.contents().first()),
+        }?;
+        Some(match content {
+            ClientContent::File(file) => ShownContent::File(file),
+            ClientContent::Terminal(terminal) => ShownContent::Terminal {
+                terminal,
+                member: member
+                    .filter(|member| {
+                        terminal.presentations().any(|candidate| {
+                            candidate.presentation_id() == member.presentation_id()
+                        })
+                    })
+                    .unwrap_or_else(|| terminal.primary()),
+            },
+        })
     }
 
     pub(super) fn tab(&self, location: &ClientContextLocation) -> Option<&WorkbenchTabId> {
@@ -210,6 +284,8 @@ impl NavigationMemory {
             entry
                 .panels
                 .insert(tab.clone(), RememberedPanel::new(to.panel_id.clone(), None));
+            // The terminal holding the restored member is what the Panel shows.
+            entry.contents.remove(&to.panel_id);
             entry
                 .presentations
                 .insert(to.panel_id.clone(), to.presentation_id.clone());
@@ -269,6 +345,20 @@ impl NavigationMemory {
                         .and_then(|index| tab.panel(index))
                         .is_some_and(|panel| panel.presentation_index(presentation).is_some())
                 })
+            });
+            // A shown content that left its Panel gives way to the one at its place, which the
+            // Panel shows from then on.
+            entry.contents.retain(|panel, remembered| {
+                let Some(panel) = tabs.iter().find_map(|tab| tab.panel_by_id(panel)) else {
+                    return false;
+                };
+                let index = remembered.index_in(panel);
+                let Some(content) = panel.contents().get(index) else {
+                    return false;
+                };
+                content.identity().clone_into(&mut remembered.identity);
+                remembered.place = index;
+                true
             });
             entry.last_tab.is_some() || !entry.panels.is_empty()
         });
@@ -334,9 +424,7 @@ impl WorkbenchClientState {
                     .and_then(|index| tab.panel(index))
                     && let Some(member) = panel.bound_presentation(record.binding())
                 {
-                    entry
-                        .presentations
-                        .insert(panel.panel_id().clone(), member.presentation_id().clone());
+                    entry.show_member(panel, member.presentation_id().clone());
                 }
             }
         }

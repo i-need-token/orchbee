@@ -97,12 +97,18 @@ pub(crate) fn validate_renamed_panel(
         .panel_index(panel_id)
         .ok_or(ClientProjectionDivergence)?;
     let requested = label.custom_label().cloned();
-    if baseline.tabs[target].panels[panel].primary.custom_label == requested {
+    if baseline.tabs[target].panels[panel]
+        .sole_primary()
+        .is_none_or(|primary| primary.custom_label == requested)
+    {
         return Err(ClientProjectionDivergence);
     }
     if candidate.revision == revision {
         let mut expected_tabs = baseline.tabs.clone();
-        expected_tabs[target].panels[panel].primary.custom_label = requested;
+        expected_tabs[target].panels[panel]
+            .sole_primary_mut()
+            .ok_or(ClientProjectionDivergence)?
+            .custom_label = requested;
         if candidate.tabs != expected_tabs {
             return Err(ClientProjectionDivergence);
         }

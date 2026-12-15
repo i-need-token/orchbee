@@ -106,7 +106,9 @@ impl WorkbenchClientView<'_> {
             return None;
         }
         if !self.attention?.agent_in_terminal(
-            self.selected_presentation(panel).presentation_id().as_str(),
+            self.selected_presentation(panel)?
+                .presentation_id()
+                .as_str(),
             &projection.epoch().to_text(),
             projection.host_terminal_id()?,
         ) {

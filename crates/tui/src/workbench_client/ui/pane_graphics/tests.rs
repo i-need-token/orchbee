@@ -34,7 +34,7 @@ fn actual_shell_paints_installed_canvas_but_acknowledges_only_a_successful_uncov
                 let tab = view.tab(0).unwrap();
                 let panel = tab.panel(0).unwrap();
                 let panel_id = panel.panel_id().clone();
-                let source = Source::capture(panel, view.selected_presentation(panel));
+                let source = Source::capture(panel, view.selected_presentation(panel).unwrap());
                 let layer = Layer::new(
                     PaneGraphicsLayer {
                         layer_id: "primary".into(),

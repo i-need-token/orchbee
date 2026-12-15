@@ -8,15 +8,18 @@ fn removed_member_cannot_disguise_retained_structural_identity_as_a_fresh_add() 
         candidate.tabs.remove(0);
         match retained {
             0 => candidate.tabs[0].tab_id = current.tabs[0].tab_id.clone(),
-            1 => candidate.tabs[0].panel_id = current.tabs[0].panel_id.clone(),
-            2 => candidate.tabs[0].presentation_id = current.tabs[0].presentation_id.clone(),
+            1 => candidate.tabs[0].panels[0].panel_id = current.tabs[0].panel_id().clone(),
+            2 => {
+                candidate.tabs[0].panels[0].primary_mut().presentation_id =
+                    current.tabs[0].presentation_id().clone()
+            }
             3 => {
-                candidate.tabs[0].binding.as_mut().unwrap().terminal_id = current.tabs[0]
+                candidate.tabs[0].panels[0]
+                    .primary_mut()
                     .binding
-                    .as_ref()
+                    .as_mut()
                     .unwrap()
-                    .terminal_id
-                    .clone()
+                    .terminal_id = current.tabs[0].binding().unwrap().terminal_id.clone()
             }
             _ => unreachable!(),
         }
@@ -27,9 +30,12 @@ fn removed_member_cannot_disguise_retained_structural_identity_as_a_fresh_add() 
     }
     let mut fresh = projected(2, 11);
     fresh.tabs.remove(0);
-    fresh.tabs[0].binding.as_mut().unwrap().worker_id =
-        current.tabs[0].binding.as_ref().unwrap().worker_id.clone();
-    fresh.tabs[0].panels[0].primary.binding = fresh.tabs[0].binding.clone();
+    fresh.tabs[0].panels[0]
+        .primary_mut()
+        .binding
+        .as_mut()
+        .unwrap()
+        .worker_id = current.tabs[0].binding().unwrap().worker_id.clone();
     assert_eq!(
         validate_canonical_refresh(&current, fresh.clone()),
         Ok(fresh)

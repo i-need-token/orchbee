@@ -69,7 +69,9 @@ impl WorkbenchClientState {
             .ok_or(CarrierFailure::Protocol)?
             .panel(selected.panel_index())
             .ok_or(CarrierFailure::Protocol)?;
-        let binding = self.selected_presentation(binding).binding();
+        let binding = self
+            .selected_presentation(binding)
+            .and_then(crate::workbench_projection::ClientPresentation::binding);
         let proof = self
             .definitive_closed_attachment(marker.origin(), &old, binding)
             .map(std::sync::Arc::new);

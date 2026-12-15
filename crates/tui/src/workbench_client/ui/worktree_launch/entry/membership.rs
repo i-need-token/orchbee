@@ -21,10 +21,8 @@ fn matches_target(
             tab.panel_index(&expected.member.panel)
                 .and_then(|index| tab.panel(index))
         })
-        .is_some_and(|panel| {
-            panel.primary().presentation_id() == &expected.member.presentation
-                && panel.primary().binding() == Some(&expected.binding)
-        })
+        .and_then(|panel| panel.terminal(&expected.member.presentation))
+        .is_some_and(|terminal| terminal.primary().binding() == Some(&expected.binding))
 }
 impl WorkbenchClientUi {
     pub(in crate::workbench_client::ui) fn observe_worktree_entry_snapshot(

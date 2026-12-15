@@ -102,11 +102,11 @@ fn shown(
     tab.into_iter().flat_map(move |tab| {
         (0..tab.panel_count())
             .filter_map(|index| tab.panel(index))
-            .map(move |panel| {
-                (
+            .filter_map(move |panel| {
+                Some((
                     Some(panel.panel_id()) == focus,
-                    state.selected_presentation(panel).presentation_id(),
-                )
+                    state.selected_presentation(panel)?.presentation_id(),
+                ))
             })
     })
 }

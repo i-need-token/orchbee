@@ -31,20 +31,22 @@ impl Identity {
         Self::member(state, panel, |panel| state.selected_presentation(panel))
     }
 
-    /// The Panel's main terminal, whichever of its terminals the Panel shows.
+    /// The main terminal of the terminal the Panel shows, whichever of its members it shows.
     fn primary(state: &WorkbenchClientState, panel: &WorkbenchPanelId) -> Option<Self> {
-        Self::member(state, panel, ClientPanel::primary)
+        Self::member(state, panel, |panel| {
+            panel.main_of(state.selected_presentation(panel)?.presentation_id())
+        })
     }
 
     fn member<'a>(
         state: &'a WorkbenchClientState,
         panel: &WorkbenchPanelId,
-        member: impl FnOnce(&'a ClientPanel) -> &'a ClientPresentation,
+        member: impl FnOnce(&'a ClientPanel) -> Option<&'a ClientPresentation>,
     ) -> Option<Self> {
         let cache = state.cache();
         let tab = cache.tabs().get(state.active()?.index())?;
         let panel = tab.panel(tab.panel_index(panel)?)?;
-        let presentation = member(panel);
+        let presentation = member(panel)?;
         Some(Self {
             session: cache.session_id().clone(),
             context: cache.terminal_context_id()?.clone(),

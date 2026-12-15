@@ -534,7 +534,7 @@ impl WorkbenchClientState {
                     .get(active.index())?
                     .panel(active.panel_index())
             })
-            .map(|panel| self.selected_presentation(panel))
+            .and_then(|panel| self.selected_presentation(panel))
             .map(|presentation| {
                 (
                     presentation.presentation_id().clone(),
@@ -567,7 +567,7 @@ impl WorkbenchClientState {
         let active = self.active().filter(|active| active.index() == index);
         let binding = active
             .and_then(|active| tab.panel(active.panel_index()))
-            .and_then(|panel| self.selected_presentation(panel).binding())
+            .and_then(|panel| self.selected_presentation(panel)?.binding())
             .cloned();
         Ok(CloseSelection::new(
             CloseTarget::new(

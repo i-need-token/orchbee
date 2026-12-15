@@ -21,7 +21,9 @@ mod presentations;
 pub(crate) mod renamed;
 mod tab_metadata;
 pub(crate) use closed::{ClosedTabExpectation, validate_closed_tab};
-pub use presentations::{ClientPanel, ClientPresentation};
+pub use presentations::{
+    ClientContent, ClientFile, ClientPanel, ClientPresentation, ClientTerminal, ShownContent,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClientContextTabs {
@@ -160,40 +162,15 @@ impl ClientContextTabs {
         else {
             return false;
         };
-        canonical_panel(&tab.root, panel).is_some_and(|(primary, children)| {
-            std::iter::once(primary)
-                .chain(children.iter())
-                .any(|candidate| {
-                    &candidate.presentation_id == presentation
-                        && candidate.binding.as_ref().is_some_and(|candidate_binding| {
-                            &candidate_binding.worker_id == binding.worker_id()
-                                && &candidate_binding.terminal_id == binding.terminal_id()
-                        })
-                })
+        tab.root.panel(panel).is_some_and(|panel| {
+            panel.presentations().any(|candidate| {
+                &candidate.presentation_id == presentation
+                    && candidate.binding.as_ref().is_some_and(|candidate_binding| {
+                        &candidate_binding.worker_id == binding.worker_id()
+                            && &candidate_binding.terminal_id == binding.terminal_id()
+                    })
+            })
         })
-    }
-}
-
-fn canonical_panel<'a>(
-    node: &'a PanelNode,
-    expected: &WorkbenchPanelId,
-) -> Option<(
-    &'a orchbee_workbench_protocol::Presentation,
-    &'a [orchbee_workbench_protocol::Presentation],
-)> {
-    match node {
-        PanelNode::Panel(panel) => (&panel.panel_id == expected)
-            .then(|| panel.first_terminal())
-            .flatten()
-            .map(|terminal| {
-                (
-                    &terminal.primary_presentation,
-                    terminal.child_presentations.as_slice(),
-                )
-            }),
-        PanelNode::Split { children, .. } => children
-            .iter()
-            .find_map(|child| canonical_panel(&child.node, expected)),
     }
 }
 
@@ -204,10 +181,7 @@ pub(crate) struct ClientTab {
     automatic_label: bool,
     pinned: bool,
     group: Option<orchbee_workbench_protocol::TabGroup>,
-    panel_id: WorkbenchPanelId,
-    presentation_id: TerminalPresentationId,
-    presentation_label: WorkbenchLabel,
-    binding: Option<ClientTerminalBinding>,
+    /// At least one, in canonical tree order.
     panels: Box<[ClientPanel]>,
     tree: ClientPanelTree,
 }
@@ -264,22 +238,22 @@ impl ClientTab {
 
     #[cfg(test)]
     pub(crate) fn panel_id(&self) -> &WorkbenchPanelId {
-        &self.panel_id
+        &self.panels[0].panel_id
     }
 
     #[cfg(test)]
     pub(crate) fn presentation_id(&self) -> &TerminalPresentationId {
-        &self.presentation_id
+        self.panels[0].presentation_id()
     }
 
     #[cfg(test)]
     pub(crate) fn presentation_label(&self) -> &WorkbenchLabel {
-        &self.presentation_label
+        self.panels[0].primary().presentation_label()
     }
 
     #[cfg(test)]
     pub(crate) fn binding(&self) -> Option<&ClientTerminalBinding> {
-        self.binding.as_ref()
+        self.panels[0].binding()
     }
 
     pub(crate) fn panel_count(&self) -> usize {
@@ -754,13 +728,21 @@ pub(crate) fn project_native_context_tabs(
         .iter()
         .map(|context| &context.terminal_context_id)
         .collect();
+    // Each Area of Tabs of each Workspace, docked or floating, is one Terminal Context.
+    let areas: Vec<_> = snapshot
+        .navigation
+        .workspaces
+        .iter()
+        .flat_map(orchbee_workbench_protocol::Workspace::terminal_contexts)
+        .collect();
     if contexts.len() != snapshot.terminal_contexts.len()
-        || contexts.len() != snapshot.navigation.workspaces.len()
-        || snapshot
-            .navigation
-            .workspaces
-            .iter()
-            .any(|workspace| !contexts.contains(&workspace.terminal_context_id))
+        || contexts.len() != areas.len()
+        || areas.iter().any(|area| !contexts.contains(area))
+        || snapshot.navigation.workspaces.iter().any(|workspace| {
+            workspace.layout.as_ref().is_some_and(|layout| {
+                layout.first_terminal_context() != Some(&workspace.terminal_context_id)
+            })
+        })
     {
         return Err(ClientProjectionError);
     }
@@ -896,13 +878,22 @@ pub(crate) fn validate_created_child(
             .panel_index(&target.panel)
             .ok_or(ClientProjectionDivergence)?;
         let mut expected = updated.clone();
-        let panel = &mut expected.panels[panel_index];
-        let mut children = panel.children.to_vec();
+        // The new child is the last of the terminal it opened in.
+        let terminal = expected.panels[panel_index]
+            .terminals_mut()
+            .find(|terminal| {
+                terminal
+                    .children
+                    .last()
+                    .is_some_and(|child| child.presentation_id() == &target.presentation)
+            })
+            .ok_or(ClientProjectionDivergence)?;
+        let mut children = terminal.children.to_vec();
         let child = children.pop().ok_or(ClientProjectionDivergence)?;
-        if child.presentation_id() != &target.presentation || child.presentation_label() != label {
+        if child.presentation_label() != label {
             return Err(ClientProjectionDivergence);
         }
-        panel.children = children.into_boxed_slice();
+        terminal.children = children.into_boxed_slice();
         if expected != baseline.tabs[index]
             || candidate.tabs.len() != baseline.tabs.len()
             || candidate
@@ -1208,8 +1199,11 @@ fn split_graft_matches(
     };
     if added_panel.0 != &expected.new_panel_id
         || added_panel.1.presentation_count() != 1
-        || added_panel.1.primary.presentation_id != expected.presentation_id
-        || added_panel.1.primary.presentation_label != expected.requested_label
+        || !added_panel.1.is_sole_terminal()
+        || added_panel.1.first_terminal().is_none_or(|terminal| {
+            terminal.primary.presentation_id != expected.presentation_id
+                || terminal.primary.presentation_label != expected.requested_label
+        })
     {
         return false;
     }
@@ -1347,7 +1341,9 @@ fn project_tab(
 ) -> Result<ClientTab, ClientProjectionError> {
     let mut panels = Vec::new();
     let tree = project_panel_tree(&tab.root, &mut panels)?;
-    let primary = panels.first().ok_or(ClientProjectionError)?;
+    if panels.is_empty() {
+        return Err(ClientProjectionError);
+    }
     Ok(ClientTab {
         tab_id: tab.tab_id.clone(),
         tab_label: WorkbenchLabel::parse(&tab.label).map_err(|_error| ClientProjectionError)?,
@@ -1358,10 +1354,6 @@ fn project_tab(
             .as_ref()
             .and_then(|id| groups.iter().find(|group| &group.group_id == id))
             .cloned(),
-        panel_id: primary.panel_id.clone(),
-        presentation_id: primary.primary.presentation_id.clone(),
-        presentation_label: primary.primary.presentation_label.clone(),
-        binding: primary.primary.binding.clone(),
         panels: panels.into_boxed_slice(),
         tree,
     })
@@ -1373,18 +1365,8 @@ fn project_panel_tree(
 ) -> Result<ClientPanelTree, ClientProjectionError> {
     match node {
         PanelNode::Panel(panel) => {
-            let terminal = panel.first_terminal().ok_or(ClientProjectionError)?;
             let panel_index = panels.len();
-            panels.push(ClientPanel {
-                panel_id: panel.panel_id.clone(),
-                primary: ClientPresentation::project(&terminal.primary_presentation)?,
-                children: terminal
-                    .child_presentations
-                    .iter()
-                    .map(ClientPresentation::project)
-                    .collect::<Result<Vec<_>, _>>()?
-                    .into_boxed_slice(),
-            });
+            panels.push(ClientPanel::project(panel)?);
             Ok(ClientPanelTree::Panel { panel_index })
         }
         PanelNode::Split {
@@ -1468,6 +1450,7 @@ fn unique_structural_ids(tabs: &[ClientTab]) -> bool {
     let mut tab_ids = std::collections::HashSet::new();
     let mut panels = std::collections::HashSet::new();
     let mut presentations = std::collections::HashSet::new();
+    let mut files = std::collections::HashSet::new();
     let mut terminals = std::collections::HashSet::new();
     let mut splits = std::collections::HashSet::new();
     let mut slots = std::collections::HashSet::new();
@@ -1476,12 +1459,8 @@ fn unique_structural_ids(tabs: &[ClientTab]) -> bool {
         let mut slot_ids = Vec::new();
         tab.tree.split_ids(&mut split_ids);
         tab.tree.slot_ids(&mut slot_ids);
-        tab.panels.first().is_some_and(|panel| {
-            tab.panel_id == panel.panel_id
-                && tab.presentation_id == panel.primary.presentation_id
-                && tab.presentation_label == panel.primary.presentation_label
-                && tab.binding == panel.primary.binding
-        }) && tab_ids.insert(&tab.tab_id)
+        !tab.panels.is_empty()
+            && tab_ids.insert(&tab.tab_id)
             && split_ids.into_iter().all(|id| splits.insert(id))
             && slot_ids.into_iter().all(|id| slots.insert(id))
             && tab.panels.iter().all(|panel| {
@@ -1492,6 +1471,11 @@ fn unique_structural_ids(tabs: &[ClientTab]) -> bool {
                                 .binding()
                                 .is_none_or(|binding| terminals.insert(binding.terminal_id()))
                     })
+                    && panel
+                        .contents()
+                        .iter()
+                        .filter_map(ClientContent::file)
+                        .all(|file| files.insert(file.content_id()))
             })
     })
 }
@@ -1506,10 +1490,9 @@ fn retained_tab_labels(before: &[ClientTab], after: &[ClientTab]) -> bool {
     })
 }
 
-/// One member record: a leaf Panel member or the tab-level primary Presentation
-/// projection. Overlap on any Panel, Presentation or terminal identity requires every
-/// identity-bearing field to match — Panel, Presentation, label, and the complete binding
-/// — while the owning Tab field is the one authorized delta: `panel.relocate` moves a
+/// One member record of a leaf Panel. Overlap on any Panel, Presentation or terminal identity
+/// requires every identity-bearing field to match — Panel, Presentation, label, and the complete
+/// binding — while the owning Tab field is the one authorized delta: `panel.relocate` moves a
 /// member between Tabs inside this same TerminalContext, so a changed Tab identity is the
 /// legitimate signature of a cross-Tab relocation, never of identity replacement. A Worker
 /// ID alone is still not a member identity.
@@ -1522,14 +1505,7 @@ type MemberTuple<'a> = (
 );
 
 fn member_tuples(tab: &ClientTab) -> impl Iterator<Item = MemberTuple<'_>> {
-    std::iter::once((
-        &tab.tab_id,
-        &tab.panel_id,
-        &tab.presentation_id,
-        &tab.presentation_label,
-        &tab.binding,
-    ))
-    .chain(tab.panels.iter().flat_map(move |panel| {
+    tab.panels.iter().flat_map(move |panel| {
         panel.presentations().map(move |member| {
             (
                 &tab.tab_id,
@@ -1539,7 +1515,7 @@ fn member_tuples(tab: &ClientTab) -> impl Iterator<Item = MemberTuple<'_>> {
                 &member.binding,
             )
         })
-    }))
+    })
 }
 
 /// Surviving Presentation and Terminal identities retain their Panel, label and binding.
@@ -1567,19 +1543,24 @@ fn retained_member_tuples(
         .flat_map(member_tuples)
         .filter_map(|member| member.4.as_ref().map(|binding| &binding.terminal_id))
         .collect();
+    // Only a Panel whose only content is one terminal may replace its main terminal: one that
+    // stacks several contents names each by its own identity.
     let mut primary_panels: HashMap<&WorkbenchPanelId, MemberTuple> = HashMap::new();
     let mut presentations: HashMap<&TerminalPresentationId, Vec<MemberTuple>> = HashMap::new();
     let mut terminals: HashMap<&TerminalId, Vec<MemberTuple>> = HashMap::new();
     for tab in candidate {
         for panel in &tab.panels {
+            let Some(terminal) = panel.first_terminal().filter(|_| panel.is_sole_terminal()) else {
+                continue;
+            };
             primary_panels.insert(
                 &panel.panel_id,
                 (
                     &tab.tab_id,
                     &panel.panel_id,
-                    &panel.primary.presentation_id,
-                    &panel.primary.presentation_label,
-                    &panel.primary.binding,
+                    &terminal.primary.presentation_id,
+                    &terminal.primary.presentation_label,
+                    &terminal.primary.binding,
                 ),
             );
         }
@@ -1602,7 +1583,7 @@ fn retained_member_tuples(
             let primary = tab
                 .panels
                 .iter()
-                .any(|panel| panel.primary.presentation_id == *member.2);
+                .any(|panel| panel.is_sole_terminal() && panel.is_main(member.2));
             for hit in primary_panels
                 .get(member.1)
                 .into_iter()
@@ -1617,12 +1598,10 @@ fn retained_member_tuples(
                         .flatten(),
                 )
             {
-                let exact = hit.1 == member.1
-                    && hit.2 == member.2
-                    && hit.3 == member.3
-                    && hit.4 == member.4;
+                // A terminal keeps its Presentations as `content.move` takes it to another Panel,
+                // so the Panel may differ as the Tab may.
+                let exact = hit.2 == member.2 && hit.3 == member.3 && hit.4 == member.4;
                 let newly_bound = member.4.is_none()
-                    && hit.1 == member.1
                     && hit.2 == member.2
                     && hit.3 == member.3
                     && hit

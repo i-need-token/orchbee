@@ -255,6 +255,7 @@ pub fn empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unles
                 assert_eq!(
                     state
                         .selected_presentation(state.cache().tabs()[0].panel(0).unwrap())
+                        .unwrap()
                         .presentation_id(),
                     &expected.presentation_id
                 );

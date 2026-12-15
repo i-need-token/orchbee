@@ -690,8 +690,8 @@ impl WorkbenchClientState {
         let panel = tab.panel(active.panel_index())?;
         let child_close = match kind {
             PanelRequestKind::CloseChild | PanelRequestKind::CloseChildIfIdle => {
-                let member = self.selected_presentation(panel);
-                if member.presentation_id() == panel.presentation_id() {
+                let member = self.selected_presentation(panel)?;
+                if panel.is_main(member.presentation_id()) {
                     return None;
                 }
                 Some(member.presentation_id().clone())
@@ -704,7 +704,15 @@ impl WorkbenchClientState {
                 label: WorkbenchLabel::parse(
                     &(0..tab.panel_count())
                         .filter_map(|index| tab.panel(index))
-                        .filter_map(|panel| panel.presentation_label().as_str().parse::<u64>().ok())
+                        .flat_map(crate::workbench_projection::ClientPanel::terminals)
+                        .filter_map(|terminal| {
+                            terminal
+                                .primary()
+                                .presentation_label()
+                                .as_str()
+                                .parse::<u64>()
+                                .ok()
+                        })
                         .max()
                         .unwrap_or(0)
                         .checked_add(1)?
@@ -724,10 +732,10 @@ impl WorkbenchClientState {
                 PanelIntent::CloseIfIdle
             }
             PanelRequestKind::CreateChild { drawer } => {
-                let source = self.selected_presentation(panel).presentation_id();
+                let source = self.selected_presentation(panel)?.presentation_id();
                 // The new child opens in the drawer over the main terminal, so it starts at the
                 // drawer's size: the pane's own while it already shows a child there.
-                let (columns, rows) = if source == panel.presentation_id() {
+                let (columns, rows) = if panel.is_main(source) {
                     crate::child_drawer::child_size(
                         self.latest_geometry.columns(),
                         self.latest_geometry.rows(),

@@ -114,18 +114,16 @@ impl AddressedWorktreeSource {
         };
         let cache = project_native_context_tabs(snapshot, &location).ok()?;
         let source = cache.menu_context_source(&location)?;
-        let first = cache
-            .tabs()
-            .first()
-            .and_then(|tab| tab.panel(0).map(|panel| (tab, panel)));
-        let member = first.map(|(tab, panel)| ClientMemberTarget {
+        let first = cache.tabs().first().and_then(|tab| {
+            let panel = tab.panel(0)?;
+            Some((tab, panel, panel.first_primary()?))
+        });
+        let member = first.map(|(tab, panel, primary)| ClientMemberTarget {
             tab: tab.tab_id().clone(),
             panel: panel.panel_id().clone(),
-            presentation: panel.primary().presentation_id().clone(),
+            presentation: primary.presentation_id().clone(),
         });
-        let primary = first
-            .and_then(|(_, panel)| panel.primary().binding())
-            .cloned();
+        let primary = first.and_then(|(_, _, primary)| primary.binding()).cloned();
         let context = cache.canonical_context()?.clone();
         let followed = workspace.terminal_directory.clone();
         Some(Self {

@@ -1,8 +1,9 @@
-//! Canonical members of one Panel; child terminals never become layout leaves.
+//! Canonical contents and members of one Panel; child terminals never become layout leaves.
 use super::{ClientProjectionError, ClientTerminalBinding};
 use orchbee_workbench_protocol::{
-    PanelCustomLabel, Presentation, PresentationLaunchFailure, PresentationLaunchProgram,
-    TerminalPresentationId, WorkbenchLabel, WorkbenchPanelId,
+    Panel, PanelContent, PanelCustomLabel, Presentation, PresentationLaunchFailure,
+    PresentationLaunchProgram, TerminalPresentationId, WorkbenchContentId, WorkbenchDirectoryPath,
+    WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -70,41 +71,146 @@ impl ClientPresentation {
     }
 }
 
+/// A Panel: the contents it stacks in tab order, of which each window shows one. Its members are
+/// the terminals' Presentations, each main terminal before its children, across its terminals in
+/// tab order; a Panel holding only files has none.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClientPanel {
     pub(super) panel_id: WorkbenchPanelId,
-    pub(super) primary: ClientPresentation,
-    pub(super) children: Box<[ClientPresentation]>,
+    pub(super) contents: Box<[ClientContent]>,
 }
 
 impl ClientPanel {
-    pub(crate) fn primary(&self) -> &ClientPresentation {
-        &self.primary
+    pub(super) fn project(value: &Panel) -> Result<Self, ClientProjectionError> {
+        if value.contents.is_empty() {
+            return Err(ClientProjectionError);
+        }
+        Ok(Self {
+            panel_id: value.panel_id.clone(),
+            contents: value
+                .contents
+                .iter()
+                .map(ClientContent::project)
+                .collect::<Result<Vec<_>, _>>()?
+                .into_boxed_slice(),
+        })
     }
+
     pub(crate) fn panel_id(&self) -> &WorkbenchPanelId {
         &self.panel_id
     }
-    pub(crate) fn presentation_id(&self) -> &TerminalPresentationId {
-        self.primary.presentation_id()
+    /// Its contents in tab order.
+    pub(crate) fn contents(&self) -> &[ClientContent] {
+        &self.contents
     }
-    pub(crate) fn presentation_label(&self) -> &WorkbenchLabel {
-        self.primary.presentation_label()
+    /// Where the content `identity` names stands among its contents.
+    pub(crate) fn content_position(&self, identity: &str) -> Option<usize> {
+        self.contents
+            .iter()
+            .position(|content| content.identity() == identity)
     }
-    pub(crate) fn binding(&self) -> Option<&ClientTerminalBinding> {
-        self.primary.binding()
+    /// Its terminals in tab order.
+    pub(crate) fn terminals(&self) -> impl Iterator<Item = &ClientTerminal> {
+        self.contents.iter().filter_map(ClientContent::terminal)
     }
-    pub(crate) fn presentation_count(&self) -> usize {
-        1 + self.children.len()
+    /// Its first terminal in tab order, whose main terminal names the Panel where a name needs
+    /// one; `None` while it holds only files.
+    pub(crate) fn first_terminal(&self) -> Option<&ClientTerminal> {
+        self.terminals().next()
     }
-    pub(crate) fn presentation(&self, index: usize) -> Option<&ClientPresentation> {
-        if index == 0 {
-            Some(&self.primary)
-        } else {
-            self.children.get(index - 1)
+    /// Whether its only content is one terminal, the shape every earlier Client reads.
+    pub(crate) fn is_sole_terminal(&self) -> bool {
+        matches!(self.contents.as_ref(), [ClientContent::Terminal(_)])
+    }
+    /// The terminal whose main terminal `id` names.
+    pub(crate) fn terminal(&self, id: &TerminalPresentationId) -> Option<&ClientTerminal> {
+        self.terminals()
+            .find(|terminal| terminal.presentation_id() == id)
+    }
+    /// What it shows before a Client chooses: its first content, a terminal showing its main
+    /// terminal.
+    pub(crate) fn first_shown(&self) -> Option<ShownContent<'_>> {
+        Some(match self.contents.first()? {
+            ClientContent::Terminal(terminal) => ShownContent::Terminal {
+                terminal,
+                member: terminal.primary(),
+            },
+            ClientContent::File(file) => ShownContent::File(file),
+        })
+    }
+    /// The main terminal of its first terminal, the one a Panel created with a terminal holds.
+    pub(crate) fn first_primary(&self) -> Option<&ClientPresentation> {
+        self.first_terminal().map(ClientTerminal::primary)
+    }
+    /// The main terminal of a Panel whose only content is one terminal, the one `panel.rename`
+    /// names.
+    pub(crate) fn sole_primary(&self) -> Option<&ClientPresentation> {
+        match self.contents.as_ref() {
+            [ClientContent::Terminal(terminal)] => Some(terminal.primary()),
+            _ => None,
         }
     }
+    /// The main terminal of the first terminal of a test Panel, which holds one.
+    #[cfg(test)]
+    pub(crate) fn primary(&self) -> &ClientPresentation {
+        self.first_primary().expect("a test Panel holds a terminal")
+    }
+    #[cfg(test)]
+    pub(super) fn primary_mut(&mut self) -> &mut ClientPresentation {
+        self.terminals_mut()
+            .next()
+            .map(|terminal| &mut terminal.primary)
+            .expect("a test Panel holds a terminal")
+    }
+    #[cfg(test)]
+    pub(crate) fn presentation_id(&self) -> &TerminalPresentationId {
+        self.primary().presentation_id()
+    }
+    #[cfg(test)]
+    pub(crate) fn binding(&self) -> Option<&ClientTerminalBinding> {
+        self.primary().binding()
+    }
+    pub(super) fn sole_primary_mut(&mut self) -> Option<&mut ClientPresentation> {
+        match self.contents.as_mut() {
+            [ClientContent::Terminal(terminal)] => Some(&mut terminal.primary),
+            _ => None,
+        }
+    }
+    pub(super) fn terminals_mut(&mut self) -> impl Iterator<Item = &mut ClientTerminal> {
+        self.contents
+            .iter_mut()
+            .filter_map(|content| match content {
+                ClientContent::Terminal(terminal) => Some(terminal),
+                ClientContent::File(_) => None,
+            })
+    }
+    /// The terminal whose main terminal or one of whose children `id` names.
+    pub(crate) fn terminal_holding(&self, id: &TerminalPresentationId) -> Option<&ClientTerminal> {
+        self.terminals().find(|terminal| {
+            terminal
+                .presentations()
+                .any(|member| member.presentation_id() == id)
+        })
+    }
+    /// The main terminal of the terminal `id` names a member of.
+    pub(crate) fn main_of(&self, id: &TerminalPresentationId) -> Option<&ClientPresentation> {
+        self.terminal_holding(id).map(ClientTerminal::primary)
+    }
+    /// Whether `id` names the main terminal of one of its terminals.
+    pub(crate) fn is_main(&self, id: &TerminalPresentationId) -> bool {
+        self.terminals()
+            .any(|terminal| terminal.presentation_id() == id)
+    }
+    pub(crate) fn presentation_count(&self) -> usize {
+        self.terminals()
+            .map(|terminal| 1 + terminal.children.len())
+            .sum()
+    }
+    pub(crate) fn presentation(&self, index: usize) -> Option<&ClientPresentation> {
+        self.presentations().nth(index)
+    }
     pub(crate) fn presentations(&self) -> impl Iterator<Item = &ClientPresentation> {
-        std::iter::once(&self.primary).chain(self.children.iter())
+        self.terminals().flat_map(ClientTerminal::presentations)
     }
     pub(crate) fn presentation_index(&self, id: &TerminalPresentationId) -> Option<usize> {
         self.presentations()
@@ -116,5 +222,139 @@ impl ClientPanel {
     ) -> Option<&ClientPresentation> {
         self.presentations()
             .find(|member| member.binding() == Some(binding))
+    }
+}
+
+/// What a Panel shows in one Client: one member of one of its terminals, or one of its files.
+#[derive(Clone, Copy, Debug)]
+pub enum ShownContent<'a> {
+    Terminal {
+        terminal: &'a ClientTerminal,
+        member: &'a ClientPresentation,
+    },
+    File(&'a ClientFile),
+}
+
+impl<'a> ShownContent<'a> {
+    /// The member `id` names in `panel`, with the terminal holding it.
+    pub(crate) fn member_of(panel: &'a ClientPanel, id: &TerminalPresentationId) -> Option<Self> {
+        let terminal = panel.terminal_holding(id)?;
+        let member = terminal
+            .presentations()
+            .find(|member| member.presentation_id() == id)?;
+        Some(Self::Terminal { terminal, member })
+    }
+
+    /// The terminal member it shows; `None` for a file.
+    pub(crate) const fn member(self) -> Option<&'a ClientPresentation> {
+        match self {
+            Self::Terminal { member, .. } => Some(member),
+            Self::File(_) => None,
+        }
+    }
+
+    /// The name it shows under: the member's own label, or the file's.
+    pub(crate) fn label(self) -> &'a str {
+        match self {
+            Self::Terminal { member, .. } => member.display_label(),
+            Self::File(file) => file.label(),
+        }
+    }
+}
+
+/// One content of a Panel.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ClientContent {
+    Terminal(ClientTerminal),
+    File(ClientFile),
+}
+
+impl ClientContent {
+    fn project(value: &PanelContent) -> Result<Self, ClientProjectionError> {
+        Ok(match value {
+            PanelContent::Terminal(terminal) => Self::Terminal(ClientTerminal {
+                primary: ClientPresentation::project(&terminal.primary_presentation)?,
+                children: terminal
+                    .child_presentations
+                    .iter()
+                    .map(ClientPresentation::project)
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into_boxed_slice(),
+            }),
+            PanelContent::File(file) => Self::File(ClientFile {
+                content_id: file.content_id.clone(),
+                label: WorkbenchLabel::parse(&file.label).map_err(|_| ClientProjectionError)?,
+                machine: file.machine.clone(),
+                path: file.path.clone(),
+            }),
+        })
+    }
+
+    /// The identity that names it: a terminal's main Presentation's, or a file's own.
+    pub(crate) fn identity(&self) -> &str {
+        match self {
+            Self::Terminal(terminal) => terminal.presentation_id().as_str(),
+            Self::File(file) => file.content_id.as_str(),
+        }
+    }
+
+    pub(crate) const fn terminal(&self) -> Option<&ClientTerminal> {
+        match self {
+            Self::Terminal(terminal) => Some(terminal),
+            Self::File(_) => None,
+        }
+    }
+
+    pub(crate) const fn file(&self) -> Option<&ClientFile> {
+        match self {
+            Self::File(file) => Some(file),
+            Self::Terminal(_) => None,
+        }
+    }
+}
+
+/// A main terminal with its ordered child terminals, which never leave it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ClientTerminal {
+    pub(super) primary: ClientPresentation,
+    pub(super) children: Box<[ClientPresentation]>,
+}
+
+impl ClientTerminal {
+    pub(crate) const fn primary(&self) -> &ClientPresentation {
+        &self.primary
+    }
+    pub(crate) fn presentation_id(&self) -> &TerminalPresentationId {
+        self.primary.presentation_id()
+    }
+    /// Its main terminal, then its children in order.
+    pub(crate) fn presentations(&self) -> impl Iterator<Item = &ClientPresentation> {
+        std::iter::once(&self.primary).chain(self.children.iter())
+    }
+}
+
+/// A file a Panel shows, which only the GUI's editors open; this Client shows its card.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ClientFile {
+    pub(super) content_id: WorkbenchContentId,
+    pub(super) label: WorkbenchLabel,
+    pub(super) machine: WorkbenchPlacement,
+    pub(super) path: Option<WorkbenchDirectoryPath>,
+}
+
+impl ClientFile {
+    pub(crate) fn content_id(&self) -> &WorkbenchContentId {
+        &self.content_id
+    }
+    pub(crate) fn label(&self) -> &str {
+        self.label.as_str()
+    }
+    /// The machine whose files it reads.
+    pub(crate) fn machine(&self) -> &WorkbenchPlacement {
+        &self.machine
+    }
+    /// The file it shows, when it shows one file.
+    pub(crate) fn path(&self) -> Option<&WorkbenchDirectoryPath> {
+        self.path.as_ref()
     }
 }

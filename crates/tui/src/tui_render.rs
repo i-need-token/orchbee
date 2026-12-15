@@ -83,6 +83,7 @@ pub(crate) mod controls;
 mod copy_mode;
 mod divider_resize;
 mod environment_marker;
+mod file_card;
 mod find_bar;
 mod held_restore;
 mod host_replacement;
@@ -1655,7 +1656,11 @@ fn render_native_workbench(
     // than its Tab, the strip's end names that machine, before the member selector.
     if areas.tier != ViewportTier::Mobile
         && let Some(mark) = strip_panel
-            .and_then(|panel| placements.as_ref()?.shown_mark(panel.presentation_id()))
+            .and_then(|panel| {
+                placements
+                    .as_ref()?
+                    .shown_mark(native.shown_terminal_id(panel)?)
+            })
             .map(|machine| machine_marks::Mark::of(client_view, machine))
     {
         let width = u16::try_from(mark.width() + 1)
@@ -1897,7 +1902,11 @@ fn render_native_workbench(
         for leaf in &projection.leaves {
             let mark = tab
                 .panel(leaf.panel_index)
-                .and_then(|panel| placements.as_ref()?.shown_mark(panel.presentation_id()))
+                .and_then(|panel| {
+                    placements
+                        .as_ref()?
+                        .shown_mark(native.shown_terminal_id(panel)?)
+                })
                 .map(|machine| machine_marks::Mark::of(client_view, machine));
             pane_titles::paint(
                 frame,
@@ -2222,7 +2231,9 @@ fn paint_child_drawer(
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) {
-    let child = native.selected_presentation(panel);
+    let Some(child) = native.selected_presentation(panel) else {
+        return;
+    };
     let report = native.panel_report(panel);
     let end = native.terminal_end(panel.panel_id());
     let title = child_drawer::DrawerTitle {
@@ -2341,8 +2352,8 @@ fn render_panel_graphics(
         }
         terminal_drawn |= physical.is_some() || raster;
     }
-    if terminal_drawn {
-        draws.push(native.terminal_graphics_draw(panel));
+    if terminal_drawn && let Some(draw) = native.terminal_graphics_draw(panel) {
+        draws.push(draw);
     }
     let physical = crop
         .is_none()
@@ -2664,6 +2675,21 @@ fn render_leaf(
             Block::new().style(theme.style(Role::SurfaceInactive)),
             content,
         );
+    }
+    // A file holds no terminal surface: its card is all the Panel paints.
+    if let Some(crate::workbench_projection::ShownContent::File(file)) =
+        panel.and_then(|panel| native.shown_content(panel))
+    {
+        let placements = native.placements();
+        let local = orchbee_workbench_protocol::WorkbenchPlacement::Local;
+        let tab_machine = placements
+            .as_ref()
+            .and_then(|placements| placements.tab(tab.tab_id()))
+            .unwrap_or(&local);
+        let mark = (file.machine() != tab_machine)
+            .then(|| machine_marks::Mark::of(client_view, file.machine()));
+        file_card::render(frame, content, file, mark.as_ref(), theme);
+        return;
     }
     let terminal = panel.map(|panel| panel.panel_id()).and_then(|panel_id| {
         (native.pane_projection_status(panel_id) == ClientProjectionStatus::FrameAvailable)

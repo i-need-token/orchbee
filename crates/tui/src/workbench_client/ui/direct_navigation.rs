@@ -84,7 +84,7 @@ impl WorkbenchClientUi {
             }) {
                 return Admission::Unavailable;
             }
-        } else if panel.presentation_id() != &member.presentation {
+        } else if !panel.is_main(&member.presentation) {
             return Admission::Unavailable;
         }
         let host = expected.and_then(|(_, host)| host);
@@ -140,7 +140,9 @@ impl WorkbenchClientUi {
         let already_selected = state
             .active()
             .is_some_and(|active| active.key().anchor().tab_id() == &member.tab)
-            && state.selected_presentation(panel).presentation_id() == &member.presentation;
+            && state
+                .selected_presentation(panel)
+                .is_some_and(|shown| shown.presentation_id() == &member.presentation);
         let live = state.panel_viewer_live(&member.panel)
             && host.is_none_or(|host| {
                 state.pane_by_panel(&member.panel).is_some_and(|record| {

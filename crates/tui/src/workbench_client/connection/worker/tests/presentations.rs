@@ -216,7 +216,10 @@ fn actual_child_switch_detaches_old_viewer_before_attaching_exact_child_binding(
     assert!(state.ready().is_some());
     assert_eq!(state.cache().tabs().len(), 2);
     let leaf = state.tab(0).unwrap().panel(0).unwrap();
-    assert_eq!(state.selected_presentation(leaf).presentation_id(), &member);
+    assert_eq!(
+        state.selected_presentation(leaf).unwrap().presentation_id(),
+        &member
+    );
     assert_eq!(leaf.panel_id(), &panel);
     assert_eq!(state.cache().revision().value(), 1);
     harness.finish()?;
@@ -374,6 +377,7 @@ fn switching_to_unbound_child_detaches_before_empty_selection_without_new_attach
     assert_eq!(
         state
             .selected_presentation(state.tab(0).unwrap().panel(0).unwrap())
+            .unwrap()
             .presentation_id(),
         &member
     );

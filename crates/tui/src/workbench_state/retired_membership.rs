@@ -111,6 +111,10 @@ impl WorkbenchClientState {
             let after = tab
                 .panel(panel_index)
                 .ok_or(CarrierFailure::AuthorityDivergence)?;
+            let (Some(before), Some(after)) = (before.first_primary(), after.first_primary())
+            else {
+                return Err(CarrierFailure::AuthorityDivergence);
+            };
             if before.presentation_id() == after.presentation_id()
                 || before.binding() == after.binding()
             {

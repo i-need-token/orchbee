@@ -78,7 +78,7 @@ fn retained_renderer_has_no_cursor_selection_graphics_input_or_ack() {
     ui.select_tab(ClientAction::SelectTab(1));
     let view = ui.view();
     let panel = view.tab(0).unwrap().panel(0).unwrap();
-    let source = Source::capture(panel, view.selected_presentation(panel));
+    let source = Source::capture(panel, view.selected_presentation(panel).unwrap());
     // Even an available graphics canvas must not accompany a retained text image.
     ui.graphics.install_for_test(
         PaneGraphicsCanvas::new(
