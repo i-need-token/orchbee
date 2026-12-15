@@ -378,7 +378,9 @@ The Panel header's menu starts with Rename; the terminal viewport's right-click 
 the header, which names the Panel. Action search exposes Rename Panel through
 `workbench.panel.rename`. Both reuse the name dialog and the Server's canonical `panel.rename`
 set/clear operation. The captured Panel's primary Presentation owns the override, even while a
-child terminal is displayed. The field starts with that override; a blank field shows the
+child terminal is displayed; in a Panel of several contents that is the terminal content the Panel
+shows as the dialog opens, which the rename names by its primary Presentation where the Session
+serves the Area commands, so the name reaches that content wherever it stands when submitted. The field starts with that override; a blank field shows the
 automatic primary name and the help explaining that blank restores it. Submit validates the captured
 primary identity and the Server normalizes the bounded text; focus changes never redirect it.
 Cancel changes nothing, target removal closes the editor, and only a Server publication changes

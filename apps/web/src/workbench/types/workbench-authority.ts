@@ -81,6 +81,11 @@ export type WorkbenchAuthorityChange =
 			readonly type: 'panel-renamed';
 			readonly panelId: string;
 			readonly label: string | null;
+			/**
+			 * The terminal content it names, by its main terminal's Presentation, which a Panel of several
+			 * terminal contents needs; only where the Session serves the Area commands.
+			 */
+			readonly presentationId?: string | undefined;
 	  })
 	| {
 			readonly type: 'tab-renamed';
