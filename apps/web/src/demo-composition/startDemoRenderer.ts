@@ -20,7 +20,6 @@ import {
 	createDemoWorkbenchRuntime,
 	createServerTerminalColorsSource,
 	ProjectedTerminalSurface,
-	registerTerminalProductFonts,
 } from '../workbench-client';
 import { DemoPair } from './components/demo-pair/DemoPair';
 import { DemoStage } from './components/demo-stage/DemoStage';
@@ -29,11 +28,15 @@ import { createDemoUserSettings } from './createDemoUserSettings';
 import { DemoTour, type DemoEpisodeParts } from './DemoTour';
 import { loadDemoTerminalInterface } from './loadDemoTerminalInterface';
 import { readDemoOptions } from './readDemoOptions';
+import { registerDemoTerminalFonts } from './registerDemoTerminalFonts';
 import { setMacFonts } from './setMacFonts';
 import { warmDemoCodeEditor } from './warmDemoCodeEditor';
 
 /** The simulated machine's home folder, which paths show as `~`. */
 const HOME_DIRECTORY = '/Users/demo';
+
+/** The longest the first view waits for its terminals before it shows. */
+const TERMINALS_WAIT_MILLISECONDS = 30_000;
 
 /**
  * The simulated machine's system, a Mac's, which both windows show to every visitor whatever system
@@ -65,7 +68,40 @@ function visitStorage(): PageStorage {
 	};
 }
 
-async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void> {
+function nextFrame(view: Window): Promise<void> {
+	return new Promise((resolve) => {
+		view.requestAnimationFrame(() => resolve());
+	});
+}
+
+/**
+ * Returns what resolves two frames after `ready`, once the terminals have drawn what they could not
+ * before, or `TERMINALS_WAIT_MILLISECONDS` after the first view first asks, if that comes first.
+ */
+function terminalsArrival(view: Window, ready: Promise<unknown>): () => Promise<void> {
+	const arrive = async (): Promise<void> => {
+		await new Promise<void>((resolve) => {
+			const timer = view.setTimeout(resolve, TERMINALS_WAIT_MILLISECONDS);
+			void ready.then(() => {
+				view.clearTimeout(timer);
+				resolve();
+			});
+		});
+		await nextFrame(view);
+		await nextFrame(view);
+	};
+	let arrival: Promise<void> | null = null;
+	return () => {
+		arrival ??= arrive();
+		return arrival;
+	};
+}
+
+async function run(
+	targetWindow: Window,
+	rootElement: HTMLElement,
+	terminalFonts: Promise<void>,
+): Promise<void> {
 	const { document, location, navigator } = targetWindow;
 	const documentElement = document.documentElement;
 	const options = readDemoOptions(location.search);
@@ -118,7 +154,9 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 	// Beside the terminal window, the Workbench is Desktop's window, whose Session switcher lists the
 	// simulated Session, and so does the terminal interface's.
 	const sessions = embedded ? createDemoSessions() : undefined;
-	// The real terminal interface, which every run of the story shares once the page loaded it.
+	// The real terminal interface, which every run of the story shares once the page loaded it. It
+	// starts loading once the File Bar's code is in, which the first view needs first and which its
+	// module, the largest file the demo fetches, would otherwise hold back.
 	const terminalInterface = loadDemoTerminalInterface(targetWindow);
 	// Each run of the story is a fresh Session in memory, with the Workbench's routes over it.
 	const openEpisode = async (steps: number, signal: AbortSignal): Promise<DemoEpisodeParts> => {
@@ -139,7 +177,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			terminalColorsSource,
 			terminalInterface: {
 				macKeyboard: SYSTEM.macKeyboard,
-				module: terminalInterface.module,
+				module: terminalInterface,
 				sessionName: sessions?.getSnapshot()?.current ?? null,
 				settings: userSettings.session,
 			},
@@ -191,6 +229,10 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			void userSettings.edit([settingChange('appearance.mode', dark ? 'dark' : 'light')]);
 		},
 		step: options.step,
+		terminalsArrived: terminalsArrival(
+			targetWindow,
+			Promise.all([terminalFonts, terminalInterface]),
+		),
 		view: targetWindow,
 	});
 	if (sessions !== undefined) {
@@ -231,7 +273,6 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 					tour,
 				}),
 	);
-	terminalInterface.start();
 	tour.start();
 }
 
@@ -244,6 +285,7 @@ export function startDemoRenderer(targetWindow: Window): void {
 	if (!(rootElement instanceof HTMLElement)) {
 		throw new Error('The Orchbee demo root element is missing.');
 	}
-	registerTerminalProductFonts(targetWindow.document);
-	void run(targetWindow, rootElement);
+	// The terminals' faces start loading first, before the code the first view needs.
+	const terminalFonts = registerDemoTerminalFonts(targetWindow.document);
+	void run(targetWindow, rootElement, terminalFonts);
 }
