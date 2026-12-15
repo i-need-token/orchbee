@@ -67,8 +67,6 @@ interface UseWorkbenchFileContentsOptions {
 		machine: string | undefined,
 	) => void;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
-	/** Shows a floating window of the active Workspace that a file opened into. */
-	readonly showFloatingArea: (terminalContextId: string) => void;
 	/** Changes a file content to show the file its tab moved to, as this window renamed or saved it. */
 	readonly updateFileContent: WorkbenchAuthority['updateFileContent'];
 	/** The active Workspace; null outside a Workspace. */
@@ -227,7 +225,6 @@ export function useWorkbenchFileContents({
 	registry,
 	retargetTabs,
 	runtime,
-	showFloatingArea,
 	updateFileContent,
 	workspaceId,
 	workspaces,
@@ -336,7 +333,8 @@ export function useWorkbenchFileContents({
 				}
 			}
 			if (workspace.id !== workspaceId) continue;
-			const context = runtime.getTerminalContext(workspace.terminalContextId);
+			// The Area the keys act on, a floating window's while it holds them.
+			const context = runtime.getFocusedTerminalContext();
 			const activeTabId = context?.panelWorkspaceStore.getActiveTabId() ?? null;
 			const tab = context?.panelWorkspaceStore
 				.getSnapshot()
@@ -548,11 +546,13 @@ export function useWorkbenchFileContents({
 		if (!areas) return undefined;
 		return runtime.bindFileContentClose(closeFiles);
 	}, [areas, closeFiles, runtime]);
-	/** The file content the active Workspace's focused Panel shows; null while it shows none. */
+	/**
+	 * The file content the focused Panel of the Area the keys act on shows, a floating window's while
+	 * it holds them; null while it shows none.
+	 */
 	const focusedFileContentId = useMemoizedFn((): string | null => {
 		const workspace = workspaces.find((each) => each.id === workspaceId);
-		const context =
-			workspace === undefined ? null : runtime.getTerminalContext(workspace.terminalContextId);
+		const context = workspace === undefined ? null : runtime.getFocusedTerminalContext();
 		const activeTabId = context?.panelWorkspaceStore.getActiveTabId() ?? null;
 		const tab = context?.panelWorkspaceStore
 			.getSnapshot()
@@ -603,7 +603,8 @@ export function useWorkbenchFileContents({
 				type: 'content-shown',
 			});
 			if (transition.outcome === 'rejected') return false;
-			if (floating) showFloatingArea(place.terminalContextId);
+			// A floating window a file opened into comes in front, as a request that names it does.
+			if (floating) runtime.showArea(place.terminalContextId);
 			lastFilePanels.current.set(current.id, place);
 			return true;
 		},

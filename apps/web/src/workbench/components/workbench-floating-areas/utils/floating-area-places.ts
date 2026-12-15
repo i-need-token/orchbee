@@ -26,6 +26,15 @@ export function defaultFloatingAreaPlace(id: string, index: number): WorkbenchFl
 	return { height: 0.6, id, left: 0.48 - step, top: 0.08 + step, width: 0.5 };
 }
 
+/** Where each of a Workspace's floating windows opens while it has no kept place. */
+export function defaultFloatingAreaPlaces(
+	areas: readonly { readonly terminalContextId: string }[],
+): readonly WorkbenchFloatingAreaPlace[] {
+	return areas.map(({ terminalContextId }, index) =>
+		defaultFloatingAreaPlace(terminalContextId, index),
+	);
+}
+
 /** A place moved by a pointer's travel, kept whole inside the terminal area. */
 export function movedFloatingAreaPlace(
 	place: WorkbenchFloatingAreaPlace,

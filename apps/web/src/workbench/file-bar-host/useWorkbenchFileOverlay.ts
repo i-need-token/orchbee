@@ -206,8 +206,6 @@ interface UseWorkbenchFileOverlayOptions {
 	) => string | undefined;
 	/** The window's Workspaces and their terminals, whose Panels show file contents where they are laid out in Areas. */
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
-	/** Shows a floating window of the active Workspace that a file opened into. */
-	readonly showFloatingArea: (terminalContextId: string) => void;
 	/** Gives a floating window that has no place on this device its first. */
 	readonly placeFloatingArea: (place: WorkbenchFloatingAreaPlace) => void;
 	/** The active Workspace's terminals, which the terminal area shows; null outside a Workspace. */
@@ -439,7 +437,6 @@ export function useWorkbenchFileOverlay({
 	supplyFocusRegion,
 	tabContent = NO_TAB_CONTENT,
 	runtime,
-	showFloatingArea,
 	placeFloatingArea,
 	tabMachine,
 	terminalContext,
@@ -464,7 +461,6 @@ export function useWorkbenchFileOverlay({
 		registry,
 		retargetTabs,
 		runtime,
-		showFloatingArea,
 		updateFileContent,
 		workspaceId,
 		workspaces,
