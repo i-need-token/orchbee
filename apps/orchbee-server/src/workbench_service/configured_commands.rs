@@ -151,7 +151,7 @@ impl WorkbenchClientConnection<'_> {
             .map_err(|_| Failure::Busy)?;
         let outcome = clients.execute(
             self.generation,
-            self.named.control_decoding(),
+            self.named.view_capabilities(),
             ClientViewAction::Get {
                 client_id: source.client_id.clone(),
             },

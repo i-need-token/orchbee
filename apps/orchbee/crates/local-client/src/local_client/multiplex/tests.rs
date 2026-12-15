@@ -599,6 +599,7 @@ fn an_offline_request_correlates_with_the_generation_that_first_writes_it() {
                                     view: *view,
                                     availability: ClientViewAvailability::Current,
                                     client_kind: None,
+                                    unsaved_contents: None,
                                 }),
                                 control: None,
                             },

@@ -11,6 +11,7 @@ use super::{
     },
     client_navigation::{ClientNavigationSnapshot, validate_contexts},
     json_fields::{deserialize_nullable, deserialize_present},
+    unsaved_contents::UnsavedContents,
 };
 use crate::identity::WorkbenchClientId;
 use crate::{
@@ -126,6 +127,14 @@ pub struct ClientViewRecord {
         deserialize_with = "deserialize_present"
     )]
     pub client_kind: Option<ClientKind>,
+    /// The file contents whose text the Client holds unsaved changes for; absent for none, and in
+    /// every record a Server sends to a peer that does not list `workbench-areas`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub unsaved_contents: Option<UnsavedContents>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -999,6 +1008,14 @@ pub enum ClientViewAction {
             deserialize_with = "deserialize_present"
         )]
         client_kind: Option<ClientKind>,
+        /// The file contents whose text this Client holds unsaved changes for, which no request
+        /// removes meanwhile; absent for none. Sent only to a Server that lists `workbench-areas`.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        unsaved_contents: Option<UnsavedContents>,
     },
     List {},
     Get {

@@ -275,6 +275,11 @@ impl LocalTerminalService {
     /// Whether `request` would close something a Client without `workbench-areas` cannot read.
     /// Only a closing request takes the coordinator, and a poisoned one reads as no, leaving the
     /// request its own answer.
+    /// The holder the Client view registry fills with each Client's unsaved file contents.
+    pub(crate) fn unsaved_edits(&self) -> Option<orchbee_server::UnsavedEdits> {
+        self.coordinator.lock().ok()?.unsaved_edits()
+    }
+
     pub(crate) fn workbench_closes_unread_areas(
         &self,
         request: &orchbee_workbench_protocol::WorkbenchRequest,

@@ -14,6 +14,7 @@ fn record(sequence: u64, phase: ClientViewPhase) -> ClientViewRecord {
         view_revision: ClientViewSequence::new(sequence).unwrap(),
         availability: ClientViewAvailability::Current,
         client_kind: None,
+        unsaved_contents: None,
         view: ClientViewObservation {
             workbench_revision: WorkbenchRevision::new(7),
             split_revision: None,

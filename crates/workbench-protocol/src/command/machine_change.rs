@@ -72,7 +72,8 @@ impl WorkbenchCommand {
                 | Rejection::SplitUnavailable
                 | Rejection::SameTab
                 | Rejection::ContentUnavailable
-                | Rejection::AreaUnavailable => false,
+                | Rejection::AreaUnavailable
+                | Rejection::ContentUnsaved => false,
             },
             Outcome::Unavailable { reason } => match reason {
                 Unavailable::RequestLedgerFull

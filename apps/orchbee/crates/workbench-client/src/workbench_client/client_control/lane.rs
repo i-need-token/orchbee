@@ -166,6 +166,7 @@ fn run(
                 client_kind: client
                     .server_serves(orchbee_connection_handshake::CLIENT_KIND)
                     .then_some(orchbee_workbench_protocol::ClientKind::Tui),
+                unsaved_contents: None,
             },
         };
         // Every response is consumed before another sample or invocation can advance this

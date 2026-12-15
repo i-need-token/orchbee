@@ -205,6 +205,12 @@ impl SessionCoordinator {
         Some(self.workbench.as_ref()?.session_id() == session)
     }
 
+    /// The holder the Client view registry fills with each Client's unsaved file contents, which
+    /// the Workbench authority reads to refuse their removal.
+    pub(crate) fn unsaved_edits(&self) -> Option<orchbee_server::UnsavedEdits> {
+        Some(self.workbench.as_ref()?.unsaved_edits())
+    }
+
     /// Whether `request` would close something a Client without `workbench-areas` cannot read.
     pub(crate) fn workbench_closes_unread_areas(
         &self,

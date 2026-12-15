@@ -134,6 +134,27 @@ Identities are allocated as zero for a Panel, four for a split, two for a new Ta
 
 `content.file.update` changes the `label`, `path` and `editor` text it names on the file content `contentId`, wherever it sits. A terminal content or an identity no content holds is `content-unavailable`, and an update that leaves the file content as it stands is `unchanged`. Neither command reads or touches a file: the File Bar's editors own what the text means.
 
+## Unsaved file contents
+
+A Client's view may list the file contents whose text it holds unsaved changes for. The Client view
+registry keeps the list in that Client's record, from a Client whose handshake answer lists
+`workbench-areas` only, and mirrors it into a holder the authority reads; the list goes when the
+view does. While any Client lists a file content, no request removes it, whoever sends it, and each
+request refuses before any effect:
+
+| Request                                                                                                                               | Answer                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `content.close` of the file content, `panel.close` without `presentationId`, `tab.close`, `workspace.close` and their `if-idle` forms | `content-unsaved`, retained as any rejection is |
+| A Tab set close, a Workspace group close, or a Worktree removal, at its Start or a removal's Resume                                   | That operation's `busy`                         |
+
+A close checks the scope it admits: a Panel close the Panel's contents, a Tab close every Panel of
+the Tab, a Workspace close every Area of Tabs of the Workspace. Closing a terminal content or a
+child terminal leaves the Panel's file contents in place and goes ahead, as do moves and
+`content.file.update`. An open Close or a terminal still settling over the scope answers
+`terminal-busy` first, and a request that joins an open Close goes ahead. A member close an
+operation submits later meets the same refusal, which the operation reports as it reports any
+refused member. A Client without `workbench-areas` reads `content-unsaved` as `terminal-busy`.
+
 ## Clients without Areas
 
 A Client whose handshake answer does not list `workbench-areas` reads each Workspace's first Area of Tabs alone, without its `layout`, and each Panel as its first terminal content. A Panel without a terminal content leaves its split, and a Tab left without a Panel leaves its Terminal Context with any Tab group only it held. Its snapshot reads answer that projection. Beside each publication the journal keeps the one such a Client reads: the changes between its projections of the previous and the committed snapshot, else its projection of the committed snapshot. While neither snapshot holds a layout or a Panel that is not one terminal, both Clients read the same publication, and a commit that changes only what such a Client cannot read reaches it as a delta without changes.

@@ -61,6 +61,7 @@ const WorkbenchRejectionReasonSchema = z.enum([
 	'launch-request-too-large',
 	'content-unavailable',
 	'area-unavailable',
+	'content-unsaved',
 ]);
 
 const WorkbenchCommandUnavailableReasonSchema = z.enum([

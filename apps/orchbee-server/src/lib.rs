@@ -9,6 +9,7 @@ pub use pane_graphics::{
     PaneGraphicsOpenPreparation,
 };
 mod served_session;
+mod unsaved_edits;
 mod workbench_authority;
 mod workbench_projection;
 pub use semantic_events::{
@@ -16,6 +17,7 @@ pub use semantic_events::{
     matches_filter, semantic_pane, semantic_panes_for_binding,
 };
 pub use served_session::{plugin_registry, serve_session};
+pub use unsaved_edits::UnsavedEdits;
 
 pub use workbench_authority::{
     AgentResumeProvider, CloseContinuationNext, CloseStepObservation, CloseStepPrequeueFailure,

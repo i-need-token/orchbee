@@ -87,9 +87,8 @@ impl<X: Exchange> Exchanges<X> {
                             | WorkbenchRejectionReason::LaunchRequestTooLarge
                             | WorkbenchRejectionReason::SameTab
                             | WorkbenchRejectionReason::ContentUnavailable
-                            | WorkbenchRejectionReason::AreaUnavailable => {
-                                Reason::TargetUnavailable
-                            }
+                            | WorkbenchRejectionReason::AreaUnavailable
+                            | WorkbenchRejectionReason::ContentUnsaved => Reason::TargetUnavailable,
                         };
                         return Err(before(reason));
                     }

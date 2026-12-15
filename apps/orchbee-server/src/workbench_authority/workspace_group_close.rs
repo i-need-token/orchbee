@@ -134,7 +134,10 @@ impl WorkbenchAuthority {
                 let mut members = vec![];
                 for workspace in selection {
                     let workspace_id = workspace.workspace_id.clone();
-                    if self.open_close_fences_context(&workspace.terminal_context_id) {
+                    // A member holding a file content some Client has unsaved changes for waits too.
+                    if self.open_close_fences_context(&workspace.terminal_context_id)
+                        || self.workspace_holds_unsaved(&workspace_id)
+                    {
                         return unavailable(Unavailable::Busy);
                     }
                     let directory = self.workspace_directory_target(&workspace_id);

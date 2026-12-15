@@ -75,13 +75,17 @@ pub(crate) struct WorkbenchService {
 impl WorkbenchService {
     pub(crate) fn new(policy: WorkbenchPolicy, terminals: Arc<LocalTerminalService>) -> Self {
         let events = terminals.event_journal();
+        let unsaved = terminals.unsaved_edits();
         Self {
             changes: orchbee_server::SessionChangeSource::default(),
             agent_views: std::sync::Mutex::default(),
             terminals,
             policy,
             client_views: std::sync::Mutex::new(
-                crate::client_view_registry::ClientViewRegistry::with_events(events),
+                crate::client_view_registry::ClientViewRegistry::with_events(
+                    events,
+                    unsaved.unwrap_or_default(),
+                ),
             ),
             notifications: std::sync::Mutex::default(),
             window_titles: std::sync::Mutex::default(),
@@ -1528,7 +1532,7 @@ impl WorkbenchClientConnection<'_> {
                 } else if let Ok(mut registry) = self.service.client_views.lock() {
                     let outcome = registry.execute(
                         self.generation,
-                        self.named.control_decoding(),
+                        self.named.view_capabilities(),
                         request.action,
                         std::time::Instant::now(),
                     );
@@ -1544,7 +1548,7 @@ impl WorkbenchClientConnection<'_> {
             } else if let Ok(mut registry) = self.service.client_views.lock() {
                 registry.execute(
                     self.generation,
-                    self.named.control_decoding(),
+                    self.named.view_capabilities(),
                     request.action,
                     std::time::Instant::now(),
                 )
@@ -1636,11 +1640,12 @@ pub(crate) struct Naming {
     pub(crate) workbench_areas: bool,
 }
 impl Naming {
-    /// The Client view controls this Client decodes.
-    pub(crate) fn control_decoding(self) -> crate::client_view_registry::ControlDecoding {
-        crate::client_view_registry::ControlDecoding {
+    /// What this Client's view depends on that its handshake answer lists.
+    pub(crate) fn view_capabilities(self) -> crate::client_view_registry::ViewCapabilities {
+        crate::client_view_registry::ViewCapabilities {
             terminal_focus: self.terminal_focus,
             content_focus: self.workbench_areas,
+            unsaved_contents: self.workbench_areas,
         }
     }
 }
@@ -1769,6 +1774,23 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
             WorkbenchExecution::Response(WorkbenchResponse::Publication(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::Command(mut result)) => {
+            // A Client without `workbench-areas` cannot read `content-unsaved`; it reads a close
+            // that waits on unsaved changes as busy, the answer a close of something it cannot read
+            // takes.
+            if !named.workbench_areas
+                && matches!(
+                    result.outcome,
+                    WorkbenchCommandOutcome::Rejected {
+                        reason:
+                            orchbee_workbench_protocol::WorkbenchRejectionReason::ContentUnsaved,
+                        ..
+                    }
+                )
+            {
+                result.outcome = WorkbenchCommandOutcome::Unavailable {
+                    reason: Reason::TerminalBusy,
+                };
+            }
             if let WorkbenchCommandOutcome::Unavailable { reason } = &mut result.outcome {
                 *reason = match *reason {
                     Reason::TerminalLimitReached if !named.terminal_limit => Reason::ServerBusy,
@@ -1781,9 +1803,13 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
             WorkbenchExecution::Response(WorkbenchResponse::Command(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::ClientView(mut result))
-            if !named.client_kind =>
+            if !named.client_kind || !named.workbench_areas =>
         {
-            crate::client_view_registry::without_client_kinds(&mut result.outcome);
+            crate::client_view_registry::for_peer(
+                &mut result.outcome,
+                named.client_kind,
+                named.workbench_areas,
+            );
             WorkbenchExecution::Response(WorkbenchResponse::ClientView(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(mut result))

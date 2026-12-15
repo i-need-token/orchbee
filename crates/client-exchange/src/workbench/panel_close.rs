@@ -219,6 +219,7 @@ fn classify_command_result(
                         | WorkbenchRejectionReason::ResourceLimit
                         | WorkbenchRejectionReason::RevisionExhausted
                         | WorkbenchRejectionReason::RequestIdentityConflict
+                        | WorkbenchRejectionReason::ContentUnsaved
                 ) =>
         {
             Ok(WorkbenchPanelCloseSubmission::DefinitePrecommit(

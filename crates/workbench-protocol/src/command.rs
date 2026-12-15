@@ -126,6 +126,8 @@ pub use client_layout_adjustment::{
     ClientLayoutAdjustment, ClientLayoutChange, ClientResizeAmount, ClientSplitChange,
     ClientSplitIdentity, ClientSplitPath,
 };
+mod unsaved_contents;
+pub use unsaved_contents::{MAXIMUM_UNSAVED_CONTENTS, UnsavedContents};
 mod client_view;
 pub use client_view::{
     ClientKind, ClientOverlayMember, ClientViewAction, ClientViewAvailability,
@@ -1447,6 +1449,8 @@ pub enum WorkbenchRejectionReason {
     /// The named Terminal Context is no Area of Tabs the command can use: `area.merge` takes a
     /// floating Area and another Area of Tabs of its Workspace.
     AreaUnavailable,
+    /// A Client holds unsaved changes to a file content the command would remove.
+    ContentUnsaved,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]

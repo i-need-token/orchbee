@@ -515,16 +515,25 @@ fn a_launch_failure_names_its_cause_and_an_ended_hold_only_to_a_client_that_nego
 }
 
 /// A Client view record names its Client's kind only to a peer whose handshake answer lists
-/// `client-kind`: one such as 0.1.0-beta.27 refuses a record with a member it does not know, so it
-/// reads every record without the kind, and nothing else of the answer changes.
+/// `client-kind`, and its unsaved file contents only to one that lists `workbench-areas`: one such
+/// as 0.1.0-beta.27 refuses a record with a member it does not know, so it reads every record
+/// without them, and nothing else of the answer changes.
 #[test]
-fn a_client_kind_reaches_only_a_peer_that_negotiated_it() {
+fn client_kinds_and_unsaved_contents_reach_only_a_peer_that_negotiated_them() {
     use orchbee_workbench_protocol::{
         ClientKind, ClientViewAvailability, ClientViewObservation, ClientViewOutcome,
-        ClientViewPhase, ClientViewRecord, ClientViewSequence, WorkbenchClientId,
-        WorkbenchClientViewResult,
+        ClientViewPhase, ClientViewRecord, ClientViewSequence, UnsavedContents, WorkbenchClientId,
+        WorkbenchClientViewResult, WorkbenchContentId,
     };
-    let record = |client: u64, client_kind| ClientViewRecord {
+    let unsaved = |listed: bool| {
+        listed.then(|| {
+            UnsavedContents::new(vec![
+                WorkbenchContentId::parse(&format!("{:032x}", 9)).unwrap(),
+            ])
+            .unwrap()
+        })
+    };
+    let record = |client: u64, client_kind, listed| ClientViewRecord {
         client_id: WorkbenchClientId::parse(&format!("{client:032x}")).unwrap(),
         heartbeat: ClientViewSequence::new(1).unwrap(),
         view_revision: ClientViewSequence::new(1).unwrap(),
@@ -536,35 +545,42 @@ fn a_client_kind_reaches_only_a_peer_that_negotiated_it() {
         },
         availability: ClientViewAvailability::Current,
         client_kind,
+        unsaved_contents: unsaved(listed),
     };
-    let listed = |desktop, tui| {
+    let listed = |desktop, tui, listed: bool| {
         WorkbenchExecution::Response(WorkbenchResponse::ClientView(WorkbenchClientViewResult {
             protocol_version: ProtocolVersion,
             request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
             session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
             outcome: ClientViewOutcome::Listed {
-                clients: vec![record(2, desktop), record(3, tui)],
+                clients: vec![record(2, desktop, listed), record(3, tui, listed)],
             },
         }))
     };
-    let named = Naming {
-        client_kind: true,
-        ..Naming::default()
-    };
-    assert_eq!(
-        named_for_client(
-            listed(Some(ClientKind::Desktop), Some(ClientKind::Tui)),
-            named
+    let kinds = (Some(ClientKind::Desktop), Some(ClientKind::Tui));
+    for (named, read) in [
+        (
+            Naming {
+                client_kind: true,
+                workbench_areas: true,
+                ..Naming::default()
+            },
+            listed(kinds.0, kinds.1, true),
         ),
-        listed(Some(ClientKind::Desktop), Some(ClientKind::Tui))
-    );
-    assert_eq!(
-        named_for_client(
-            listed(Some(ClientKind::Desktop), Some(ClientKind::Tui)),
-            Naming::default()
+        (
+            Naming {
+                client_kind: true,
+                ..Naming::default()
+            },
+            listed(kinds.0, kinds.1, false),
         ),
-        listed(None, None)
-    );
+        (Naming::default(), listed(None, None, false)),
+    ] {
+        assert_eq!(
+            named_for_client(listed(kinds.0, kinds.1, true), named),
+            read
+        );
+    }
 }
 
 /// A Workspace's Git answer carries its line counts only to a peer whose handshake answer lists

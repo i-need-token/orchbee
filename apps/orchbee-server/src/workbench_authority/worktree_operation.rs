@@ -147,6 +147,9 @@ impl WorkbenchAuthority {
                 else {
                     return unavailable(WorktreeAdmissionFailure::SourceUnavailable);
                 };
+                if self.removal_holds_unsaved(&intent) {
+                    return unavailable(WorktreeAdmissionFailure::Busy);
+                }
                 let phase = initial_phase(&intent);
                 let progress = WorktreeProgress {
                     path: match &intent {
@@ -192,6 +195,14 @@ impl WorkbenchAuthority {
                 outcome
             }
             WorkbenchWorktreeAction::Resume { .. } => {
+                if self
+                    .worktrees
+                    .records
+                    .get(&id)
+                    .is_some_and(|record| self.removal_holds_unsaved(&record.plan.intent))
+                {
+                    return unavailable(WorktreeAdmissionFailure::Busy);
+                }
                 let Some(record) = self.worktrees.records.get_mut(&id) else {
                     return WorkbenchWorktreeOutcome::NotFound {};
                 };
@@ -573,6 +584,13 @@ impl WorkbenchAuthority {
             .is_some_and(|workspace| {
                 !self.open_close_fences_context(&workspace.terminal_context_id)
             })
+    }
+
+    /// Whether `intent` removes a Workspace holding a file content some Client has unsaved changes
+    /// for.
+    fn removal_holds_unsaved(&self, intent: &WorktreeIntent) -> bool {
+        matches!(intent, WorktreeIntent::Remove { workspace_id, .. }
+            if self.workspace_holds_unsaved(workspace_id))
     }
 
     pub(super) fn worktree_removal_active(&self) -> bool {

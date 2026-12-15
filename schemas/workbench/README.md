@@ -641,6 +641,17 @@ record; the Server drops it from every record it sends a peer that did not negot
 live in [a corpus of their own](v1/workbench-client-view-client-kind-conformance-v1.json), which the
 same witnesses read, so the sealed corpus keeps its bytes.
 
+Synchronize and every Client record accept an optional `unsavedContents`: 1–256 unique file content
+identities, the file contents whose text that Client holds unsaved changes for. Absent means none;
+an explicit null or an empty array is invalid. With `workbench-areas` a Client names them and the
+Server keeps them in that Client's record until a view of its leaves one out or its view goes;
+meanwhile no request removes a listed content, whoever sends it (see `content-unsaved` under
+[Area commands](#area-commands)). A Synchronize that repeats a heartbeat repeats its list too, and
+another list at that heartbeat is a conflict. The Server ignores the member from any other Client
+and drops it from every record it sends a peer that did not negotiate `workbench-areas`. Its cases
+live in [a corpus of their own](v1/workbench-client-view-unsaved-contents-conformance-v1.json),
+which the same witnesses read.
+
 ## Client layout observations
 
 The Client view contract additionally owns `layout` intents and `layout-read` completions/status. OBWP kinds 27/28 use a dedicated 1 MiB pre-allocation ceiling; kinds 25/26 keep 16 KiB/64 KiB limits. Payloads preserve required nullable focus and geometry, canonical Panel/split identities, finite ratios, source availability and four recomputed neighbors. Rust and TypeScript independently enforce bounds, references, actual cell containment and exact request/view correspondence against the extended shared corpus. The [Windows layout owner](../../apps/orchbee/docs/windows-client-layout.md) defines geometry, memory reservations and read-only behavior.
@@ -758,6 +769,11 @@ explicit null is invalid.
   Presentation, or one the Panel does not hold, is `content-unavailable`.
 - `content-unavailable` rejects a content the Panel does not hold, and `area-unavailable` a Terminal
   Context that is no Area of Tabs the command can use.
+- `content-unsaved` rejects a command that would remove a file content some Client lists in its
+  view's `unsavedContents`: `content.close` of it, `panel.close`, `tab.close` or `workspace.close`
+  over it, or their `if-idle` forms. A Tab set close, a Workspace group close and a Worktree removal
+  answer their own `busy` instead, and a Client without `workbench-areas` reads such a command's
+  refusal as `terminal-busy`. Moves and `content.file.update` go ahead.
 
 The [Area command corpus](v1/workbench-command-areas-conformance-v1.json) holds their cases for
 every binding.
