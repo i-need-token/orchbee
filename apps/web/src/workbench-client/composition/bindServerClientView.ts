@@ -312,6 +312,7 @@ function watchHeldElsewhere(
 		stopped = true;
 		stopView();
 		globalThis.removeEventListener('focus', read);
+		runtime.holdElsewhere(new Set());
 	};
 }
 
