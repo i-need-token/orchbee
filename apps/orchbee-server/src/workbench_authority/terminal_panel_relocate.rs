@@ -267,10 +267,10 @@ impl WorkbenchAuthority {
             Some(WorkbenchRejectionReason::SessionMismatch)
         } else if command.expected_revision != snapshot.revision {
             Some(WorkbenchRejectionReason::RevisionMismatch)
-        } else if !snapshot
+        } else if snapshot
             .navigation
             .context_workspace(&terminal_context_id)
-            .is_some()
+            .is_none()
         {
             Some(WorkbenchRejectionReason::TerminalContextUnavailable)
         } else {

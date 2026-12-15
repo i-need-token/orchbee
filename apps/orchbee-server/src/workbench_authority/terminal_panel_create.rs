@@ -914,19 +914,7 @@ fn split_ids(last_identity: u128) -> Option<SplitIds> {
 }
 
 fn count_panel_nodes(context: &orchbee_workbench_protocol::TerminalContext) -> usize {
-    context.tabs.iter().map(|tab| count_node(&tab.root)).sum()
-}
-
-fn count_node(node: &PanelNode) -> usize {
-    match node {
-        PanelNode::Panel(_) => 1,
-        PanelNode::Split { children, .. } => {
-            1 + children
-                .iter()
-                .map(|child| count_node(&child.node))
-                .sum::<usize>()
-        }
-    }
+    context.tabs.iter().map(|tab| tab.root.node_count()).sum()
 }
 
 struct PanelSplitReplacement<'a> {

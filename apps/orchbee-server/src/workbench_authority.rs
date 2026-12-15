@@ -3,6 +3,8 @@
 //! membership and publication without performing Worker effects or choosing Client-local
 //! focus.
 
+mod area_merge;
+mod floating_area;
 mod layout_create;
 use std::collections::BTreeMap;
 
@@ -1195,6 +1197,33 @@ impl WorkbenchAuthority {
                     candidate.revision = revision;
                     WorkbenchCommandOutcome::Renamed { revision }
                 }
+                PureWorkbenchAction::AreaMerge {
+                    terminal_context_id,
+                    target_terminal_context_id,
+                } => {
+                    area_merge::merge(
+                        &mut candidate,
+                        &terminal_context_id,
+                        &target_terminal_context_id,
+                    )?;
+                    // Every Tab of the floating Area changes context, which an open Close there
+                    // or a terminal still settling there would no longer find; a Workspace Close
+                    // re-proves the whole target. Typed refusals come first.
+                    if self.open_close_covers_context(&terminal_context_id)
+                        || self.pending_terminal_covers_context(&terminal_context_id)
+                        || self.open_close_fences_context(&target_terminal_context_id)
+                    {
+                        return Ok(self.settled(unavailable(
+                            WorkbenchCommandUnavailableReason::TerminalBusy,
+                        )));
+                    }
+                    let revision = self.next_revision()?;
+                    candidate.revision = revision;
+                    WorkbenchCommandOutcome::AreaMerged {
+                        revision,
+                        target_terminal_context_id,
+                    }
+                }
                 PureWorkbenchAction::SplitRatioSet {
                     terminal_context_id,
                     tab_id,
@@ -1472,6 +1501,10 @@ enum PureWorkbenchAction {
     LaunchProfileDelete {
         selector: LaunchProfileSelector,
     },
+    AreaMerge {
+        terminal_context_id: WorkbenchTerminalContextId,
+        target_terminal_context_id: WorkbenchTerminalContextId,
+    },
 }
 
 impl PureWorkbenchAction {
@@ -1588,6 +1621,13 @@ impl PureWorkbenchAction {
             WorkbenchAction::LaunchProfileDelete { selector } => Self::LaunchProfileDelete {
                 selector: selector.clone(),
             },
+            WorkbenchAction::AreaMerge {
+                terminal_context_id,
+                target_terminal_context_id,
+            } => Self::AreaMerge {
+                terminal_context_id: terminal_context_id.clone(),
+                target_terminal_context_id: target_terminal_context_id.clone(),
+            },
             WorkbenchAction::WorkspaceLaunch { .. }
             | WorkbenchAction::TabCreate { .. }
             | WorkbenchAction::PanelSplit { .. }
@@ -1609,7 +1649,6 @@ impl PureWorkbenchAction {
             | WorkbenchAction::ContentMove { .. }
             | WorkbenchAction::ContentClose { .. }
             | WorkbenchAction::ContentCloseIfIdle { .. }
-            | WorkbenchAction::AreaMerge { .. }
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. }
             | WorkbenchAction::WorkspaceClose { .. }

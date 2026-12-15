@@ -5,6 +5,7 @@ use super::{
     CommitPlan, Minted, PlanFailure, RelocationPlan, WorkbenchPanelRelocateAdmission, allocate,
     find_panel, identity, insert_at_root, take_leaf_panel, tree_depth,
 };
+use crate::workbench_authority::floating_area;
 use crate::workbench_authority::terminal_membership::tree_terminal_membership;
 use orchbee_workbench_protocol::{
     MAXIMUM_PANEL_NODE_DEPTH, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_TABS_PER_CONTEXT,
@@ -42,12 +43,12 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 }
             }
             WorkbenchPanelRelocateDestination::NewTab { .. } => 1,
-            // The service withholds floating until the Server serves `workbench-areas`.
-            WorkbenchPanelRelocateDestination::Float {} => {
-                return Err(PlanFailure::Rejected(
-                    WorkbenchRejectionReason::AreaUnavailable,
-                ));
-            }
+            WorkbenchPanelRelocateDestination::Float {} => floating_area::identity_count(
+                snapshot
+                    .navigation
+                    .context_workspace(&self.terminal_context_id)
+                    .ok_or(PlanFailure::Internal)?,
+            )?,
         };
 
         // Resolve all caller-owned destinations before allocation or candidate mutation.
@@ -177,9 +178,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     .map_err(|_| PlanFailure::Internal)?
             }
             WorkbenchPanelRelocateDestination::Float {} => {
-                return Err(PlanFailure::Rejected(
-                    WorkbenchRejectionReason::AreaUnavailable,
-                ));
+                floating_area::terminal_context_id(last_identity)?
             }
         };
         let revision = self.authority.next_revision()?;
@@ -204,6 +203,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
         if source.tabs.is_empty() {
             // A move to another Workspace that leaves no Tab in any Area of Tabs of the source's
             // removes it; a floating Area keeps it, and an emptied floating Area goes on commit.
+            // A floating destination is a new Area of the source's own Workspace.
             let index = candidate
                 .navigation
                 .workspaces
@@ -211,7 +211,10 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 .position(|workspace| workspace.holds_terminal_context(&self.terminal_context_id))
                 .ok_or(PlanFailure::Internal)?;
             let workspace = &candidate.navigation.workspaces[index];
-            let emptied = !workspace.holds_terminal_context(&target_context_id)
+            let emptied = !matches!(
+                self.destination,
+                WorkbenchPanelRelocateDestination::Float {}
+            ) && !workspace.holds_terminal_context(&target_context_id)
                 && workspace.terminal_contexts().into_iter().all(|identity| {
                     candidate
                         .terminal_contexts
@@ -283,6 +286,12 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             });
             created_workspace_id = Some(workspace_id);
         }
+        if matches!(
+            self.destination,
+            WorkbenchPanelRelocateDestination::Float {}
+        ) {
+            floating_area::open(&mut candidate, &self.terminal_context_id, last_identity)?;
+        }
         let transfer =
             (closed_source_tab || target_context_id != self.terminal_context_id).then(|| {
                 WorkbenchPanelTransfer {
@@ -344,13 +353,20 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     transfer,
                 }
             }
-            (WorkbenchPanelRelocateDestination::NewTab { label, .. }, Minted::Tab { tab_id })
-            | (
-                WorkbenchPanelRelocateDestination::NewWorkspace {
-                    tab_label: label, ..
-                },
+            (
+                WorkbenchPanelRelocateDestination::NewTab { .. }
+                | WorkbenchPanelRelocateDestination::NewWorkspace { .. }
+                | WorkbenchPanelRelocateDestination::Float {},
                 Minted::Tab { tab_id },
             ) => {
+                let label = match &self.destination {
+                    WorkbenchPanelRelocateDestination::NewTab { label, .. }
+                    | WorkbenchPanelRelocateDestination::NewWorkspace {
+                        tab_label: label, ..
+                    } => label.as_ref(),
+                    WorkbenchPanelRelocateDestination::Tab { .. }
+                    | WorkbenchPanelRelocateDestination::Float {} => None,
+                };
                 target.tabs.push(Tab {
                     machine: None,
                     automatic_label: label.is_none(),
@@ -394,7 +410,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     || context
                         .tabs
                         .iter()
-                        .map(|tab| node_count(&tab.root))
+                        .map(|tab| tab.root.node_count())
                         .sum::<usize>()
                         > MAXIMUM_PANEL_NODES_PER_CONTEXT
             })
@@ -427,16 +443,4 @@ fn context<'a>(
         .ok_or(PlanFailure::Rejected(
             WorkbenchRejectionReason::TerminalContextUnavailable,
         ))
-}
-
-fn node_count(node: &PanelNode) -> usize {
-    match node {
-        PanelNode::Panel(_) => 1,
-        PanelNode::Split { children, .. } => {
-            1 + children
-                .iter()
-                .map(|slot| node_count(&slot.node))
-                .sum::<usize>()
-        }
-    }
 }

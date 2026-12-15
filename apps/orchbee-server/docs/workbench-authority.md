@@ -78,7 +78,7 @@ Aggregate Close captures a Tab's complete ordered bound membership, disposes and
 
 ## Accepted Panel relocation model
 
-`panel.relocate` moves a complete Panel into another Tab, a new Tab in an existing Workspace, or a new Workspace with nullable Project membership. Workbench owns topology; Client view authority owns zoom and focus, and canonical split ratios retain their existing owner. Relocation never launches, stops or rebinds a terminal and never deletes a directory or Git tree.
+`panel.relocate` moves a complete Panel into another Tab, a new Tab in an existing Workspace, a new floating Area of its own Workspace, or a new Workspace with nullable Project membership. Workbench owns topology; Client view authority owns zoom and focus, and canonical split ratios retain their existing owner. Relocation never launches, stops or rebinds a terminal and never deletes a directory or Git tree.
 
 The source tuple and expected revision are exact. Existing destination forms retain their
 source-context default. An explicit destination context enables cross-context moves, and an
@@ -87,18 +87,19 @@ A new Workspace specifies nullable Project membership, an optional Directory fro
 custom label, including every ordered child Presentation. Unbound-member lifecycle
 remains separately tracked.
 
-| Guard or transition                                                               | Observable result                                                                                              |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Missing source/destination, foreign directory, stale revision or exhausted bounds | Refuse before any topology or identity allocation is published.                                                |
-| Destination is the source Tab                                                     | Existing typed same-Tab refusal; the CLI workflow owns the no-op projection.                                   |
-| Source has another leaf                                                           | Detach the leaf and collapse its parent Split.                                                                 |
-| Source has only that leaf                                                         | Remove the source Tab, without disposing its terminal.                                                         |
-| Move to another Workspace leaves no Tab in any Area of Tabs of the source's       | Remove that Workspace, its contexts and its display-order entry; keep Project/directories and all bindings.    |
-| Move empties a floating Area of Tabs                                              | The Area goes with its context on commit; a Workspace that still holds one keeps its first Area, even empty.   |
-| Same-context move                                                                 | Retain the context; a new Tab may replace the removed last Tab at the collection bound.                        |
-| Existing target Tab                                                               | Graft at the requested leaf or root with a fresh Split and two slots; enforce depth and resulting node bounds. |
-| New Tab or Workspace                                                              | Append the new Tab; append a new Workspace to explicit display order, preserving ownership.                    |
-| Lifecycle operation overlaps source/destination or a moved pending terminal       | Transient terminal-busy; no retained success or partial move.                                                  |
+| Guard or transition                                                               | Observable result                                                                                                                                                                            |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Missing source/destination, foreign directory, stale revision or exhausted bounds | Refuse before any topology or identity allocation is published.                                                                                                                              |
+| Destination is the source Tab                                                     | Existing typed same-Tab refusal; the CLI workflow owns the no-op projection.                                                                                                                 |
+| Source has another leaf                                                           | Detach the leaf and collapse its parent Split.                                                                                                                                               |
+| Source has only that leaf                                                         | Remove the source Tab, without disposing its terminal.                                                                                                                                       |
+| Move to another Workspace leaves no Tab in any Area of Tabs of the source's       | Remove that Workspace, its contexts and its display-order entry; keep Project/directories and all bindings.                                                                                  |
+| Move empties a floating Area of Tabs                                              | The Area goes with its context on commit; a Workspace that still holds one keeps its first Area, even empty.                                                                                 |
+| Same-context move                                                                 | Retain the context; a new Tab may replace the removed last Tab at the collection bound.                                                                                                      |
+| Existing target Tab                                                               | Graft at the requested leaf or root with a fresh Split and two slots; enforce depth and resulting node bounds.                                                                               |
+| New Tab or Workspace                                                              | Append the new Tab; append a new Workspace to explicit display order, preserving ownership.                                                                                                  |
+| New floating Area                                                                 | Mint a Terminal Context holding the new Tab as the newest floating Area of Tabs of the source's Workspace, first giving a Workspace without a layout the one it shows; that Workspace stays. |
+| Lifecycle operation overlaps source/destination or a moved pending terminal       | Transient terminal-busy; no retained success or partial move.                                                                                                                                |
 
 One cloned candidate is validated and encoded before ledger admission. One commit publishes the snapshot, identity high-water and exact result. Replay returns that result; conflict and publication failure cannot allocate another move. Transfer facts identify the destination Context and removed/created Tab/Workspace identities. The Session-wide binding multiset is conserved under the shared commit gate.
 
@@ -108,6 +109,10 @@ acknowledged phases; a later failure preserves the known topology commit. Struct
 the decision table, conservation, replay and bounded exchange; shared wire fixtures cover both
 language bindings. Real multi-Client Windows movement, shell survival, refresh and restart are
 required for complete user acceptance. Generic semantic events remain a separate event contract.
+
+## Area merge
+
+`area.merge` moves every Tab of a floating Area of Tabs, in order and with its Tab groups, to the end of another Area of Tabs of the same Workspace in one commit. Its pinned Tabs join the end of the target's pinned ones, and the emptied floating Area goes as the candidate settles. An unknown context is refused `terminal-context-unavailable`; a source that does not float, or a target that is the source or belongs to another Workspace, `area-unavailable`; a target that would exceed its Tab, group or node bound, `resource-limit`. After those refusals, an open Close in the floating Area, a terminal still settling there, or an open Workspace Close over the target answers `terminal-busy`. Terminals keep their bindings and keep running.
 
 ## Accepted Workspace ordering model
 
