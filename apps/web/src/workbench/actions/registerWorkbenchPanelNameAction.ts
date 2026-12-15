@@ -11,6 +11,7 @@ import {
 	getTerminalAutomaticTitle,
 	getTerminalDisplayTitle,
 	panelMainTerminal,
+	panelTerminalContents,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -77,6 +78,7 @@ export function registerWorkbenchPanelNameAction({
 							tabId: target.tabId,
 							panelId: target.panelId,
 							label: input.title,
+							presentationId: authority.areaCommands === true ? target.presentationId : undefined,
 						});
 					context.markCommitted();
 					openEditor(target);
@@ -108,12 +110,18 @@ export function registerWorkbenchPanelNameAction({
 		if (panel === null) {
 			return input === undefined ? { unavailable: true } : missing;
 		}
-		const primary = panelMainTerminal(panel)?.primaryPresentation;
+		// The editor opens on the terminal content the Panel shows, and its name goes to the content it
+		// opened on, wherever that content stands among the Panel's contents now.
+		const terminal =
+			input?.kind === 'commit'
+				? panelTerminalContents(panel).find(
+						(content) => content.primaryPresentation.presentationId === input.presentationId,
+					)
+				: panelMainTerminal(panel);
+		const primary = terminal?.primaryPresentation;
 		if (primary === undefined) {
 			return input === undefined ? { unavailable: true } : missing;
 		}
-		// The name belongs to the primary terminal the editor opened on; another one is not it.
-		if (input?.kind === 'commit' && input.presentationId !== primary.presentationId) return missing;
 		return {
 			panelId: panel.id,
 			tabId: tab.tabId,

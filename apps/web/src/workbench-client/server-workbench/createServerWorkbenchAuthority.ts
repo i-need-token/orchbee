@@ -136,6 +136,7 @@ function changeAction(
 				kind: 'panel.rename',
 				panelId: change.panelId,
 				label: change.label,
+				presentationId: change.presentationId,
 				tabId: change.tabId,
 				terminalContextId: change.terminalContextId,
 			});
