@@ -14,13 +14,15 @@ pub(crate) fn action_name(
     scope: Option<TabMenuScope>,
     separator: &str,
 ) -> String {
-    // A choice row under its group shows only its own name.
+    // A choice row under its group shows only its own name, as does a Move to… row under its
+    // content's name.
     let choice = matches!(
         action,
         MenuAction::JoinWorkspaceProject(_)
             | MenuAction::WorkspaceInFolder(_)
             | MenuAction::OpenWorktreeAt(_)
             | MenuAction::JoinGroup(_)
+            | MenuAction::MoveContent(_)
     );
     // The Child terminals list names the list, not the child terminal its Close row acts on.
     let text = if source.context_menu() && !matches!(source, MenuTarget::PanelTerminals(_)) {

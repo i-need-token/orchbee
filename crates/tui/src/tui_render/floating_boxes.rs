@@ -166,6 +166,22 @@ pub(super) fn paint_live_box(
     }
 }
 
+/// Where a drag of a floating window's box puts it on release, outlined in the bold focus color
+/// over the box, which stays where it was until then.
+pub fn render_floating_box_preview(
+    frame: &mut Frame<'_>,
+    drag: &crate::tui_layout::FloatingBoxDrag,
+    theme: &Theme,
+) {
+    let outline = drag.area.intersection(frame.area());
+    if drag.moved() && outline.width > 1 && outline.height > 1 {
+        let focus = theme
+            .style(Role::FrameFocused)
+            .add_modifier(ratatui::style::Modifier::BOLD);
+        super::content_drag::paint_outline(frame, outline, focus, theme);
+    }
+}
+
 /// A box's strip row and the rows below it.
 fn box_rows(area: Rect) -> (Rect, Rect) {
     (

@@ -1,8 +1,8 @@
 //! Floating windows as this window shows them: the strip of the one shown in place of the layout,
 //! led by its name and ended by `[_]` and `[x]`, and a picture-in-picture box for each other at the
-//! layout's bottom right. A box names the Tab a restore shows, how many contents the window holds
-//! when more than one, its Agent's state or its file's path, and the last line its terminal shows;
-//! a press restores it. Where the window is too small for boxes, the status line counts them
+//! layout's bottom right. A box names the content a restore shows, how many contents the window
+//! holds when more than one, its Agent's state or its file's path, and the last line its terminal
+//! shows; a press restores it. Where the window is too small for boxes, the status line counts them
 //! instead.
 
 use ratatui::{
@@ -231,7 +231,7 @@ pub(super) fn render_pictures(
         let count_width = count.as_deref().map_or(0, display_width);
         // The count stays whole; the name gives way first.
         let name = truncate_display(
-            &sanitize_terminal_text(&picture.name),
+            &sanitize_terminal_text(&picture.shown),
             inner_width.saturating_sub(count_width),
             theme.glyphs.ellipsis,
         );
@@ -283,7 +283,7 @@ pub(super) fn render_pictures(
             area,
             &target,
             TooltipContent::Action {
-                label: locale.picture_restore(&picture.name),
+                label: locale.picture_restore(&picture.shown),
                 key: None,
             },
         );

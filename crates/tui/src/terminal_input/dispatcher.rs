@@ -726,6 +726,11 @@ impl InputDispatcher {
         self.pointer.sidebar_width_preview()
     }
 
+    /// The move or size of a floating window's box the pointer holds.
+    pub fn floating_box_preview(&self) -> Option<&crate::tui_layout::FloatingBoxDrag> {
+        self.pointer.floating_box_preview()
+    }
+
     /// Detects an edge in the shared composition result. The cached value is
     /// only a map/packet fence; the next owner is always recomputed from the
     /// current claims rather than selected from this history.

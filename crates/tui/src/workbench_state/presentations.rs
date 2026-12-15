@@ -239,6 +239,31 @@ impl WorkbenchClientState {
             })
     }
 
+    /// The focused Panel while it shows a terminal its focus holds no viewer for, though one can
+    /// attach: another window or an Agent moved away the file it showed, and the terminal at its
+    /// place shows instead. The pane record the leaf report minted for it holds no fault, so no
+    /// attach was refused or lost there.
+    pub(crate) fn focus_shows_unattached_terminal(&self) -> Option<WorkbenchPanelId> {
+        let ClientPhase::SelectedWithoutAttachment(selected) = &self.phase else {
+            return None;
+        };
+        if self.desired.as_ref() != Some(&selected.key) {
+            return None;
+        }
+        let panel = self
+            .cache
+            .tabs()
+            .get(selected.index)?
+            .panel(selected.panel_index)?;
+        let member = self.selected_presentation(panel)?;
+        let record = self.focus_record()?;
+        (member.binding() == Some(record.binding())
+            && record.attachable()
+            && !record.attached()
+            && record.fault.is_none())
+        .then(|| panel.panel_id().clone())
+    }
+
     pub(crate) fn panel_is_unbound(&self, id: &WorkbenchPanelId) -> bool {
         self.active_tab_panel(id).is_some_and(|panel| {
             self.selected_presentation(panel)

@@ -61,8 +61,9 @@ pub(crate) enum ContentDestination {
     Tab(WorkbenchTabId),
     /// A new floating window of the Workspace.
     Float,
-    /// A new Tab in another Workspace's Area of Tabs.
-    Workspace(WorkbenchTerminalContextId),
+    /// A new Tab in another Area of Tabs: one of the same Workspace's, or another Workspace's
+    /// first.
+    Area(WorkbenchTerminalContextId),
 }
 
 /// Where a Panel moved whole goes among its own Area's Panels and Tabs.
@@ -200,7 +201,7 @@ impl WorkbenchClientState {
                         }
                     }
                     ContentDestination::Float => WorkbenchContentMoveDestination::Float {},
-                    ContentDestination::Workspace(context) => {
+                    ContentDestination::Area(context) => {
                         (Some(context) != self.cache.terminal_context_id()).then_some(())?;
                         WorkbenchContentMoveDestination::NewTab {
                             terminal_context_id: Some(context.clone()),

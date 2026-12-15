@@ -148,7 +148,7 @@ pub fn render_content_drag_preview(
 
 /// Restyles the edge cells of `outline` in the focus color, keeping what a cell holds, such as a
 /// frame's line or a title, and drawing the line on a cell that holds nothing.
-fn paint_outline(frame: &mut Frame<'_>, outline: Rect, focus: Style, theme: &Theme) {
+pub(super) fn paint_outline(frame: &mut Frame<'_>, outline: Rect, focus: Style, theme: &Theme) {
     let (left, top) = (outline.x, outline.y);
     let (right, bottom) = (outline.right() - 1, outline.bottom() - 1);
     let edge = (top..=bottom)

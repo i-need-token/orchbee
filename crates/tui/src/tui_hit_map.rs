@@ -296,6 +296,8 @@ pub enum HitTarget {
     PanelTitle(DrawnPanelTitle),
     /// One button on the card of the content a Panel shows.
     ContentCard(ContentCardAction, DrawnContentTarget),
+    /// The rest of that card, which a press focuses its Panel from.
+    ContentCardBody(DrawnContentTarget),
     /// A Panel's terminal selector, which opens its terminals menu.
     PanelMenu(DrawnPresentationTarget),
     /// One action of a held restore's placeholder.
@@ -351,6 +353,7 @@ impl HitTarget {
                 | Self::PanelContent(_)
                 | Self::PanelTitle(_)
                 | Self::ContentCard(..)
+                | Self::ContentCardBody(_)
                 | Self::PanelMenu(..)
                 | Self::HeldRestore(_)
                 | Self::Unbound { .. }

@@ -29,7 +29,9 @@ mod context_selection;
 pub(crate) mod control_takeover;
 mod field_window;
 mod floating_areas;
-pub(crate) use floating_areas::{AreaSummary, FloatingBox, FloatingFrame, FloatingMode};
+pub(crate) use floating_areas::{
+    AreaSummary, FloatingBox, FloatingFrame, FloatingMemory, FloatingMode,
+};
 // The notices this state reports are declared with their words.
 use crate::localization::{AgentStartRefusal, AgentStartStatus, WorkbenchClientNotice};
 pub(crate) use crate::terminal_text::line_editor;
@@ -4583,6 +4585,11 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.cache.shows_floating_area()
     }
 
+    /// The location navigation lists the current Workspace at: its first Area of Tabs.
+    pub(crate) fn docked_location(&self) -> &'a crate::client_context::ClientContextLocation {
+        self.state.cache.docked_location()
+    }
+
     /// The current Workspace's floating Areas this window shows as picture-in-picture.
     pub(crate) fn pictures_in_picture(&self) -> Vec<AreaSummary> {
         self.state.pictures_in_picture()
@@ -4605,6 +4612,16 @@ impl<'a> WorkbenchClientView<'a> {
         terminal_context_id: &WorkbenchTerminalContextId,
     ) -> Option<AreaSummary> {
         self.state.area_named(terminal_context_id)
+    }
+
+    /// What `read` reads of what showing the current Workspace's Area of Tabs
+    /// `terminal_context_id` shows.
+    pub(crate) fn read_area_shown<R>(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+        read: impl FnOnce(floating_areas::AreaShown<'_>) -> R,
+    ) -> Option<R> {
+        self.state.read_area_shown(terminal_context_id, read)
     }
 
     /// The current Workspace's first Area of Tabs.

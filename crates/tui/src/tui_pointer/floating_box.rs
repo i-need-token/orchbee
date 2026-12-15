@@ -68,7 +68,7 @@ impl PointerState {
         if self
             .map
             .as_ref()
-            .is_none_or(|map| !map.exposes_floating_box(&drag.painted))
+            .is_none_or(|map| !map.exposes_floating_box(&drag.target))
         {
             self.cancel_floating_box();
             return self

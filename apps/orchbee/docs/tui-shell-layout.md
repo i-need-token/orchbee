@@ -418,8 +418,9 @@ past the line's end give way to an ellipsis after the last that fits, and the sh
 stays. A click on another tab shows that content in this window only, a drag of a tab moves that
 content as [dragging](#dragging-contents-and-panels) describes, and a tab's secondary button opens
 that content's menu, [Move to… and its close](native-action-menus.md). A Panel that shows a file
-attaches no terminal: its card names the file's path, or its title where it names no single file,
-and the file's machine mark where it differs from its Tab's. While the Client views list another
+attaches no terminal: its card names the file's path, below its title where that says more than the
+file's name, as a change's does, or its title alone where it names no single file, and the file's
+machine mark where it differs from its Tab's. While the Client views list another
 Client holding unsaved changes to the file, a warning line follows: `Unsaved changes; edit in
 Desktop`. One blank row below, its buttons follow in a line, each dropped once the line has no
 room: Open in Desktop, and Copy path while the file names a path. Open in Desktop is enabled while the Session serves the Area commands and lists a
@@ -427,7 +428,7 @@ current Desktop window, which the [control lane](windows-client-control.md#conte
 otherwise the row below the buttons says why it is disabled, except in the moment before the first
 list answers. Copy path writes through the outer terminal's clipboard on the same effect queue as a
 selection copy, under no pane, so it survives a focus or Tab change and reports only a failed or
-unconfirmed copy.
+unconfirmed copy. A press anywhere else on the card focuses its Panel, as one on a terminal does.
 
 ### Dragging contents and Panels
 
@@ -474,7 +475,8 @@ it, cropped as a live pane crops a larger terminal or padded with blank cells, w
 panes keep their cells. A press anywhere on one focuses it and raises a box to the top. A drag of
 the focused box's strip cells that hold no Tab or control
 moves it, and a drag of its bottom-right corner sizes it, both inside the layout and off its last
-row; this window keeps the box there until it closes. Two clicks on those strip cells expand the box
+row, an outline showing where it lands until the release; this window keeps the box there until it
+closes. Two clicks on those strip cells expand the box
 over the layout or, expanded, return it to its box. An expanded window, and any floating Area this
 window shows below Full, takes the layout's place instead and covers the other boxes; its strip
 leads with `Floating window` (`浮窗`) in bold `text-secondary` where the strip is 40 cells or wider. A
@@ -485,9 +487,10 @@ them, `Expand` (`展开`) and `Restore` (`还原`), and the close with the count
 there are several. A strip narrower than 16 cells, and the Mobile Tab bar, keep the controls out;
 the global menu still reaches them. At Full, each floating Area shrunk to picture-in-picture is a
 picture-in-picture box at the layout's bottom right, 32 cells wide, stacked upward above the last
-row while the upper half stays clear. Its first row names the Tab a restore shows, followed by
-`· {count} items` (`等 {count} 项`) while it holds several contents; the name gives way first. A
-second row follows with the state of the Agent in that Tab, else the path of the file it shows.
+row while the upper half stays clear. Its first row names the content a restore shows, as that
+content's tab does, followed by `· {count} items` (`等 {count} 项`) while it holds several contents;
+the name gives way first. A second row follows with the state of the Agent in the Tab a restore
+shows, else the path of the file it shows.
 While the Tab shows a terminal, a last row in `text-secondary` holds the terminal's bottom-most row
 with text, trimmed, in the first four such boxes; it stays blank until the terminal's first frame. A
 press restores it; its tooltip says `Restore {name}` (`还原 {name}`). A box takes the pointer input
