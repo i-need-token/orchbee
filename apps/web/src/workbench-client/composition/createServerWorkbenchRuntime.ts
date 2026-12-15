@@ -7,6 +7,7 @@ import {
 } from '@orchbee/terminal';
 import {
 	resolveActiveTerminalPresentationId,
+	resolveReopenTerminalPresentationId,
 	resolveTerminalMetadataObservation,
 	WorkbenchProjectWorkspaceRuntime,
 	type WorkbenchAgentNameSource,
@@ -483,11 +484,12 @@ export function createServerWorkbenchRuntime({
 	});
 
 	// A publication can replace the terminal a Panel shows and this Client can move its focus, so both
-	// are watched; only a different terminal is written.
+	// are watched; only a different terminal is written. A focused Panel that shows a file leaves
+	// another terminal of its Workspace to reopen at.
 	let persistedPresentationId: TerminalPresentationId | null | undefined;
 	const persistFocusRecovery = (): void => {
 		if (focusRecovery === undefined) return;
-		const presentationId = resolveActiveTerminalPresentationId(projectWorkspaceRuntime);
+		const presentationId = resolveReopenTerminalPresentationId(projectWorkspaceRuntime);
 		if (presentationId === persistedPresentationId) return;
 		if (writeWorkbenchFocusRecovery(focusRecovery.storage, focusRecovery.session, presentationId)) {
 			persistedPresentationId = presentationId;

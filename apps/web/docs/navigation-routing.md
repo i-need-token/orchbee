@@ -94,15 +94,18 @@ ACK.
   lifetime in `sessionStorage` under `orchbee:web:terminal-focus-recovery:v1`, which no later
   release reads or writes.
 - **Outputs and model:** A deterministic projector starts from the default Client View and, when
-  the exact presentation still resolves, selects its stable Workspace and exact Tab, then restores that Tab's focused Panel and displayed child
-  presentation. Subsequent explicit route navigation retains authority. Workbench's existing `autoFocus` projection
-  moves real DOM focus only after the recovered terminal renderer is ready. A missing target is an
-  intentional no-op that retains the default Client View.
+  the exact presentation still resolves, selects its stable Workspace, whose docked or floating
+  Area of Tabs holds it, and exact Tab, then restores that Tab's focused Panel and displayed child
+  presentation. Subsequent explicit route navigation retains authority. Workbench's existing
+  `autoFocus` projection moves real DOM focus only after the recovered terminal renderer is ready.
+  A missing target is an intentional no-op that retains the default Client View.
 - **Transitions:** Every committed Client View or terminal-topology notification resolves its one
-  displayed terminal and, when it changed, writes it as its Session's entry, first in the record; a
-  view with no displayed terminal removes that entry, and an entry past the bound leaves. Renderer
-  bootstrap reads its Session's entry once and supplies the projected candidate to Workbench before
-  route reconciliation. Storage read, write, validation, or quota failure never blocks startup or
+  displayed terminal and, when it changed, writes it as its Session's entry, first in the record;
+  while the focused Panel shows a file, the first terminal its Area's active Tab shows, else the
+  docked Area's, stands in for it, so the window reopens in that Workspace. A view with no such
+  terminal removes that entry, and an entry past the bound leaves. Renderer bootstrap reads its
+  Session's entry once and supplies the projected candidate to Workbench before route
+  reconciliation. Storage read, write, validation, or quota failure never blocks startup or
   changes the current in-memory focus.
 - **Invariants and exclusions:** At most one bounded presentation identity is stored per Session.
   Recovery cannot create an identity, revive a removed presentation, change shared state, send

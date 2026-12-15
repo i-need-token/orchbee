@@ -99,8 +99,8 @@ export function writeWorkbenchFocusRecovery(
 }
 
 /**
- * Opens the Workspace, Tab and Panel that show the terminal this window last focused, while the
- * publication still holds it.
+ * Opens the Workspace, Tab and Panel that show the terminal this window last focused, in the
+ * Workspace's docked Area of Tabs or a floating one, while the publication still holds it.
  */
 export function createFocusRecoveredWorkbenchClientView(
 	publication: WorkbenchPublication,
@@ -110,7 +110,9 @@ export function createFocusRecoveredWorkbenchClientView(
 	const location = findPresentationLocation(publication, presentationId);
 	if (location === null) return undefined;
 	const workspace = publication.workspaces.find(
-		(candidate) => candidate.terminalContextId === location.terminalContextId,
+		(candidate) =>
+			candidate.terminalContextId === location.terminalContextId ||
+			candidate.floatingTerminalContextIds?.includes(location.terminalContextId) === true,
 	);
 	if (workspace === undefined) return undefined;
 	const defaultView = createDefaultWorkbenchClientView(publication);
