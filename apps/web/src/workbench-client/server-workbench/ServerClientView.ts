@@ -130,6 +130,8 @@ export class ServerClientView {
 	readonly #binds = new Set<Bind>();
 	/** The Server's name for this window's record, once a Synchronize answered. */
 	#clientId: string | null = null;
+	/** Reads that wait for this window's record, or for publishing to stop. */
+	readonly #recordWaiters = new Set<() => void>();
 	/** The unsaved file contents the Server holds for this window, as it last acknowledged them. */
 	#held: ReadonlySet<string> = NONE_HELD;
 	/** The unsaved file contents the Synchronize in flight carries; null while none is. */
@@ -212,10 +214,15 @@ export class ServerClientView {
 	}
 
 	/**
-	 * The file contents other Clients hold unsaved, as the Server lists their views now; null where
-	 * it did not answer or before this window's own record is known, which it leaves out.
+	 * The file contents other Clients hold unsaved, as the Server lists their views now, once it
+	 * named this window's own record, which the reading leaves out; null where it did not answer.
 	 */
 	async heldElsewhere(): Promise<ReadonlySet<string> | null> {
+		if (this.#clientId === null && !this.#stopped) {
+			await new Promise<void>((resolve) => {
+				this.#recordWaiters.add(resolve);
+			});
+		}
 		const own = this.#clientId;
 		if (this.#stopped || own === null) return null;
 		let request: ClientViewRequest;
@@ -432,6 +439,7 @@ export class ServerClientView {
 		// Only a current record can name an invocation's source, as the Server checks again.
 		const { availability, clientId, viewRevision } = outcome.client;
 		this.#clientId = clientId;
+		this.#settleRecordWaiters();
 		const current = availability === 'current';
 		this.#acknowledged = current ? { clientId, key: sent.key, viewRevision } : null;
 		this.#held = sent.unsaved;
@@ -460,6 +468,11 @@ export class ServerClientView {
 		this.#synchronize();
 	}
 
+	#settleRecordWaiters(): void {
+		for (const resolve of this.#recordWaiters) resolve();
+		this.#recordWaiters.clear();
+	}
+
 	#stop(): void {
 		if (this.#stopped) return;
 		this.#stopped = true;
@@ -469,6 +482,7 @@ export class ServerClientView {
 		for (const bind of this.#binds) bind.settle({ kind: 'unavailable' });
 		// A view that goes takes its holds with it.
 		for (const release of this.#releases) release.settle();
+		this.#settleRecordWaiters();
 		// Closing the lane retires this window's view and settles a control it never answered.
 		this.#connection.closeLane(this.#laneId);
 	}
