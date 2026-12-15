@@ -2588,6 +2588,7 @@ mod workflow {
                                 Some(label) => receipt.label(label.as_str()),
                                 None => receipt,
                             },
+                            WorkbenchPanelRelocateDestination::Float {} => receipt,
                         })
                     }
                     WorkbenchPanelRelocateSubmission::DefinitePrecommit(precommit) => {
@@ -2614,7 +2615,14 @@ mod workflow {
             // A change of machine was submitted above.
             | WorkbenchAction::WorkspaceSetMachine { .. }
             | WorkbenchAction::PanelSetMachine { .. }
-            | WorkbenchAction::PanelSetMachineIfIdle { .. } => {
+            | WorkbenchAction::PanelSetMachineIfIdle { .. }
+            // No command of this binary resolves to an Area command.
+            | WorkbenchAction::ContentMove { .. }
+            | WorkbenchAction::ContentClose { .. }
+            | WorkbenchAction::ContentCloseIfIdle { .. }
+            | WorkbenchAction::AreaMerge { .. }
+            | WorkbenchAction::FileContentOpen { .. }
+            | WorkbenchAction::FileContentUpdate { .. } => {
                 Err(Failure::new(FailureKind::InternalFailure))
             }
         }
@@ -2917,6 +2925,8 @@ mod workflow {
             WorkbenchRejectionReason::RequestIdentityConflict => "request-identity-conflict",
             WorkbenchRejectionReason::ConfirmationRequired => "confirmation-required",
             WorkbenchRejectionReason::LaunchRequestTooLarge => "launch-request-too-large",
+            WorkbenchRejectionReason::ContentUnavailable => "content-unavailable",
+            WorkbenchRejectionReason::AreaUnavailable => "area-unavailable",
         }
     }
 

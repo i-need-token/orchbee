@@ -494,7 +494,12 @@ fn classify_committed(
             false,
         ),
         WorkbenchPanelRelocateDestination::NewWorkspace { .. } => (None, None, true),
+        WorkbenchPanelRelocateDestination::Float {} => (None, None, false),
     };
+    let floating = matches!(
+        expected_destination,
+        WorkbenchPanelRelocateDestination::Float {}
+    );
     let received_context = transfer.as_ref().map_or(&terminal_context_id, |transfer| {
         &transfer.target_terminal_context_id
     });
@@ -506,7 +511,7 @@ fn classify_committed(
         }
     );
     if target_context.is_some_and(|expected| expected != received_context)
-        || (created_workspace && received_context == expected_context)
+        || ((created_workspace || floating) && received_context == expected_context)
         || transfer
             .as_ref()
             .and_then(|transfer| transfer.created_directory_id.as_ref())

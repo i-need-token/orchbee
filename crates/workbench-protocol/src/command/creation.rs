@@ -46,6 +46,12 @@ impl WorkbenchCommand {
             | WorkbenchAction::PanelMove { .. }
             | WorkbenchAction::PanelSwap { .. }
             | WorkbenchAction::PanelRelocate { .. }
+            | WorkbenchAction::ContentMove { .. }
+            | WorkbenchAction::ContentClose { .. }
+            | WorkbenchAction::ContentCloseIfIdle { .. }
+            | WorkbenchAction::AreaMerge { .. }
+            | WorkbenchAction::FileContentOpen { .. }
+            | WorkbenchAction::FileContentUpdate { .. }
             | WorkbenchAction::LaunchProfileCreate { .. }
             | WorkbenchAction::LaunchProfileDelete { .. } => return false,
         };
@@ -81,6 +87,7 @@ impl WorkbenchCommand {
                     Rejection::TabUnavailable
                     | Rejection::LaunchRequestTooLarge
                     | Rejection::PanelUnavailable
+                    | Rejection::ContentUnavailable
                     | Rejection::WorkspaceDirectoryUnavailable => !structure,
                     Rejection::ProjectUnavailable
                     | Rejection::WorkspaceUnavailable
@@ -94,7 +101,8 @@ impl WorkbenchCommand {
                     | Rejection::TabMoveOrderConflict
                     | Rejection::SplitUnavailable
                     | Rejection::ConfirmationRequired
-                    | Rejection::SameTab => false,
+                    | Rejection::SameTab
+                    | Rejection::AreaUnavailable => false,
                 };
             }
             Outcome::Unavailable { reason } => {
@@ -164,7 +172,8 @@ impl WorkbenchCommand {
                         WorkbenchPanelTerminalTarget::Unbound {
                             presentation_id: expected,
                         } => presentation_id == expected,
-                        WorkbenchPanelTerminalTarget::Child { .. } => true,
+                        WorkbenchPanelTerminalTarget::Child { .. }
+                        | WorkbenchPanelTerminalTarget::Content { .. } => true,
                     }
                     && !matches!(outcome,
                     Outcome::PanelTerminalCreated { terminal_outcome: WorkbenchTerminalOutcome::Started { geometry: actual }, .. } if actual != geometry)

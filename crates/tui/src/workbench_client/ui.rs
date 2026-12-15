@@ -4685,7 +4685,7 @@ impl WorkbenchClientUi {
                 );
             }
             WorkerEvent::WorkspaceSetupResult { operation, outcome } => {
-                return self.apply_workspace_setup_event(mailbox, wait_key, operation, outcome);
+                return self.apply_workspace_setup_event(mailbox, wait_key, *operation, outcome);
             }
             WorkerEvent::WorkspaceCloseResult {
                 evidence,

@@ -482,9 +482,7 @@
 					"$ref": "#/$defs/contentId"
 				},
 				"editor": {
-					"type": "string",
-					"minLength": 1,
-					"maxLength": 8192
+					"$ref": "#/$defs/fileContentEditor"
 				},
 				"kind": {
 					"const": "file"
@@ -499,6 +497,12 @@
 					"$ref": "#/$defs/directoryPath"
 				}
 			}
+		},
+		"fileContentEditor": {
+			"$comment": "What a window's editor needs to show a file content; the independent bindings bound it to 8192 UTF-8 bytes.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 8192
 		},
 		"panelSlot": {
 			"type": "object",

@@ -175,6 +175,7 @@ pub use command::{
     MetadataTokenValue, MetadataTokens, PublicationReadIntent, WorkbenchAction,
     WorkbenchClientViewRequest, WorkbenchClientViewResult, WorkbenchCommand,
     WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
+    WorkbenchContentIndex, WorkbenchContentMoveDestination, WorkbenchFileOpenDestination,
     WorkbenchLabel, WorkbenchLaunchProfileCatalogRead, WorkbenchLaunchProfileCatalogResult,
     WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget,
     WorkbenchPanelTransfer, WorkbenchPublicationOutcome, WorkbenchPublicationResult,

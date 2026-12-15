@@ -329,6 +329,7 @@ function observableRevision(outcome: ServerWorkbenchOutcome): bigint | null {
 			return null;
 		case 'tab-close-accepted':
 		case 'panel-close-accepted':
+		case 'content-close-accepted':
 		case 'workspace-close-accepted':
 			return BigInt(outcome.acceptedRevision);
 		default:

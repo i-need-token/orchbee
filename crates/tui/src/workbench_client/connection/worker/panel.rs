@@ -173,6 +173,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         label: label.clone(),
                         custom_label: None,
                         agent_start,
+                        primary_presentation_id: None,
                     },
                     geometry: *geometry,
                     launch: operation.child_launch().cloned(),

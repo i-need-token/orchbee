@@ -61,6 +61,7 @@ pub(super) fn resolve(
                     .ok()
                     .and_then(|update| update.custom_label().cloned())
             }),
+            primary_presentation_id: None,
         }
     } else {
         let member = match &command.member {

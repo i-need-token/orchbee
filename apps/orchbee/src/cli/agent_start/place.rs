@@ -294,6 +294,7 @@ fn child_action(
             label,
             custom_label: None,
             agent_start,
+            primary_presentation_id: None,
         },
         geometry,
         launch: None,

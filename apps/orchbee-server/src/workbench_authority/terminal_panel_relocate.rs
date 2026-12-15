@@ -170,7 +170,8 @@ impl<'a> WorkbenchPanelRelocateAdmission<'a> {
                 ),
                 None,
             ),
-            WorkbenchPanelRelocateDestination::NewWorkspace { .. } => (None, None),
+            WorkbenchPanelRelocateDestination::NewWorkspace { .. }
+            | WorkbenchPanelRelocateDestination::Float {} => (None, None),
         };
         self.authority
             .aggregate_close_fences_tab(&self.terminal_context_id, &self.tab_id)

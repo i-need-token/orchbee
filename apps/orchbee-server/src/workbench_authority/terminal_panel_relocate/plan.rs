@@ -44,6 +44,12 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 }
             }
             WorkbenchPanelRelocateDestination::NewTab { .. } => 1,
+            // The service withholds floating until the Server serves `workbench-areas`.
+            WorkbenchPanelRelocateDestination::Float {} => {
+                return Err(PlanFailure::Rejected(
+                    WorkbenchRejectionReason::AreaUnavailable,
+                ));
+            }
         };
 
         // Resolve all caller-owned destinations before allocation or candidate mutation.
@@ -84,6 +90,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 context(snapshot, target)?;
                 tree_terminal_membership(snapshot, target).map_err(|_| PlanFailure::Internal)?;
             }
+            WorkbenchPanelRelocateDestination::Float {} => {}
             WorkbenchPanelRelocateDestination::NewWorkspace {
                 project_id,
                 primary_directory_id,
@@ -150,7 +157,8 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     .map_err(|_| PlanFailure::Internal)?,
             },
             WorkbenchPanelRelocateDestination::NewTab { .. }
-            | WorkbenchPanelRelocateDestination::NewWorkspace { .. } => Minted::Tab {
+            | WorkbenchPanelRelocateDestination::NewWorkspace { .. }
+            | WorkbenchPanelRelocateDestination::Float {} => Minted::Tab {
                 tab_id: WorkbenchTabId::parse(&identity(last_identity))
                     .map_err(|_| PlanFailure::Internal)?,
             },
@@ -169,6 +177,11 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             WorkbenchPanelRelocateDestination::NewWorkspace { .. } => {
                 WorkbenchTerminalContextId::parse(&identity(last_identity - 1))
                     .map_err(|_| PlanFailure::Internal)?
+            }
+            WorkbenchPanelRelocateDestination::Float {} => {
+                return Err(PlanFailure::Rejected(
+                    WorkbenchRejectionReason::AreaUnavailable,
+                ));
             }
         };
         let revision = self.authority.next_revision()?;
