@@ -68,9 +68,8 @@ fn sent(request: &AreaRequest) -> Value {
     in_corpus_identities(&state, &panel, &operation, None)
 }
 
-/// The command `operation` of the fixture's Panel `panel` sends, in the corpus's identities: the
-/// fixture's Session, Area of Tabs, Tab and Panel become the corpus's, and so do its revision and
-/// the identity of the terminal content `content` names.
+/// The command `operation` of the fixture's Panel `panel` sends, in the corpus's identities, the
+/// terminal content `content` names becoming the corpus's content.
 fn in_corpus_identities(
     state: &WorkbenchClientState,
     panel: &WorkbenchPanelId,
@@ -80,6 +79,23 @@ fn in_corpus_identities(
     let command = operation
         .area_command()
         .expect("an Area request sends a command");
+    in_corpus(
+        state,
+        panel,
+        command,
+        content.map(|content| (content, CONTENT)),
+    )
+}
+
+/// `command` of the fixture's Panel `panel` in the corpus's identities: the fixture's Session, Area
+/// of Tabs, Tab and Panel become the corpus's, and so do its revision and the identity `member`
+/// names, as the identity the corpus gives it.
+fn in_corpus(
+    state: &WorkbenchClientState,
+    panel: &WorkbenchPanelId,
+    command: orchbee_workbench_protocol::WorkbenchCommand,
+    member: Option<(&str, u128)>,
+) -> Value {
     let mut document: Value = serde_json::from_slice(
         &serialize_workbench_request(&WorkbenchRequest::Command(command)).unwrap(),
     )
@@ -97,8 +113,11 @@ fn in_corpus_identities(
         ),
         (state.tab(0).unwrap().tab_id().as_str().to_owned(), id(0x05)),
         (panel.as_str().to_owned(), id(0x06)),
-        (content.unwrap_or_default().to_owned(), id(CONTENT)),
     ];
+    let renamed: Vec<_> = renamed
+        .into_iter()
+        .chain(member.map(|(from, to)| (from.to_owned(), id(to))))
+        .collect();
     rename(&mut document, &renamed);
     document["expectedRevision"] = json!("7");
     document
@@ -198,6 +217,47 @@ fn a_terminal_content_close_asks_first_and_then_closes_the_content_confirmed() {
         in_corpus_identities(&state, &panel, &confirmed, Some(terminal.as_str())),
         case("content-close"),
         "the content alone closes, not its Panel"
+    );
+}
+
+#[test]
+fn a_rename_names_the_terminal_content_where_the_session_serves_the_area_commands() {
+    use crate::terminal_text::line_editor::LineKey;
+    use crate::workbench_state::rename_draft::RenameDraftEdit;
+    use crate::workbench_state::tab_rename::RenameOperation;
+    let (mut state, panel) = ready_with_file();
+    assert!(
+        state.open_panel_rename_draft(false).is_none(),
+        "elsewhere only a Panel whose only content is a terminal takes a name"
+    );
+    let terminal = state
+        .tab(0)
+        .unwrap()
+        .panel(0)
+        .unwrap()
+        .primary()
+        .presentation_id()
+        .clone();
+    let token = state
+        .open_panel_rename_draft(true)
+        .expect("the Panel shows its terminal beside a file");
+    state.acknowledge_rename_draw(Some(token));
+    state.edit_rename_draft(token, RenameDraftEdit::Line(LineKey::KillToStart));
+    state.edit_rename_draft(token, RenameDraftEdit::Append("build"));
+    let operation = RenameOperation::from_draft(
+        state.plan_rename_draft(token).unwrap(),
+        WorkbenchRequestId::parse(&id(REQUEST)).unwrap(),
+        Instant::now() + OPERATION_TOTAL,
+    )
+    .unwrap();
+    assert_eq!(
+        in_corpus(
+            &state,
+            &panel,
+            operation.request().clone().into_command(),
+            Some((terminal.as_str(), 0x0d)),
+        ),
+        case("panel-rename-terminal-content"),
     );
 }
 

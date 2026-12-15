@@ -170,6 +170,9 @@ struct RowFacts {
     /// The Session serves the Area commands and the focused Panel shows a content, so the global
     /// menu offers Move to… and, beside another content, that content's close.
     content_moves: bool,
+    /// The Session serves the Area commands, where Rename names one terminal content of a Panel
+    /// that holds several.
+    areas: bool,
 }
 
 impl RowFacts {
@@ -184,6 +187,7 @@ impl RowFacts {
         machine_placement: false,
         reopen: None,
         content_moves: false,
+        areas: false,
     };
 }
 
@@ -460,6 +464,25 @@ fn action_availability(
         && state.is_none_or(|state| state.focus_pane_ref().is_none())
     {
         return ActionAvailability::Disabled(MenuUnavailable::FocusedPanelRequired);
+    }
+    // Rename names the terminal the focused Panel shows, else its only terminal: one showing a file
+    // beside several terminals asks for one of them first, and one holding none has nothing to
+    // name. A pane's own menu opens on a terminal it shows.
+    if let (Some(state), Target::Global, MenuAction::RenamePanel) = (state, target, &action)
+        && let Some(panel) = state.active().and_then(|active| {
+            state
+                .cache()
+                .tabs()
+                .get(active.index())?
+                .panel(active.panel_index())
+        })
+        && state.panel_rename_target(panel, facts.areas).is_none()
+    {
+        return if panel.terminals().next().is_some() {
+            ActionAvailability::Disabled(MenuUnavailable::ShowTerminalToRename)
+        } else {
+            ActionAvailability::Hidden
+        };
     }
     // The move admission refuses by the same rule, so an enabled row always has a Panel to trade
     // places with.
@@ -1931,6 +1954,7 @@ impl WorkbenchClientUi {
             content_moves: matches!(target, Target::Global)
                 && self.serves_area_commands()
                 && self.focused_content().is_some(),
+            areas: self.serves_area_commands(),
         }
     }
 
