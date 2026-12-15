@@ -26,13 +26,13 @@ fn panel_menu_names_the_primary_program_unless_a_custom_label_wins() {
             let tab = &mut snapshot.terminal_contexts[0].tabs[0];
             // A fixed Tab and one bare Panel leave the menu as the only surface naming the Panel.
             tab.label = "Fixed Tab".into();
-            let PanelNode::Panel {
-                primary_presentation,
-                ..
-            } = &mut tab.root
-            else {
+            let PanelNode::Panel(found_panel) = &mut tab.root else {
                 panic!()
             };
+            let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                panic!()
+            };
+            let primary_presentation = &mut found_terminal.primary_presentation;
             primary_presentation.label = "1".into();
             primary_presentation.launch_program =
                 Some(PresentationLaunchProgram::parse("pwsh.exe").unwrap());
@@ -421,13 +421,13 @@ fn a_pane_menu_closes_the_terminal_it_opened_on() {
         PanelNode, Presentation, PresentationBinding, TerminalId, TerminalPresentationId, WorkerId,
     };
     let mut snapshot = super::super::tests::membership::snapshot(1, 1);
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut snapshot.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
         panic!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     let child = TerminalPresentationId::parse(&format!("{:032x}", 9000)).unwrap();
     child_presentations.push(Presentation {
         machine: None,

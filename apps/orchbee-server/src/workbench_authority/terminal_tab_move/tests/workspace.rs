@@ -16,6 +16,7 @@ pub(super) fn workspace_authority(count: usize) -> (WorkbenchAuthority, Workbenc
         });
         snapshot.navigation.directories.extend(Vec::new());
         snapshot.navigation.workspaces.extend(vec![Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: Some(WorkbenchProjectId::parse(&identity(200 + workspace)).unwrap()),
@@ -305,14 +306,18 @@ fn workspace_unbound_primary_child_and_split_preserve_missing_target_and_boundar
             let context = &mut before.terminal_contexts[1];
             match layout {
                 3 | 4 => {
-                    let PanelNode::Panel {
-                        primary_presentation,
-                        child_presentations,
-                        ..
-                    } = &mut context.tabs[1].root
+                    let PanelNode::Panel(found_panel) = &mut context.tabs[1].root else {
+                        unreachable!()
+                    };
+                    let Some(found_terminal) = found_panel
+                        .contents
+                        .iter_mut()
+                        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
                     else {
                         unreachable!()
                     };
+                    let primary_presentation = &mut found_terminal.primary_presentation;
+                    let child_presentations = &mut found_terminal.child_presentations;
                     if layout == 3 {
                         primary_presentation.binding = None;
                     } else {
@@ -331,14 +336,18 @@ fn workspace_unbound_primary_child_and_split_preserve_missing_target_and_boundar
                 }
                 _ => {
                     let mut sibling = context.tabs[2].root.clone();
-                    let PanelNode::Panel {
-                        panel_id,
-                        primary_presentation,
-                        ..
-                    } = &mut sibling
+                    let PanelNode::Panel(found_panel) = &mut sibling else {
+                        unreachable!()
+                    };
+                    let Some(found_terminal) = found_panel
+                        .contents
+                        .iter_mut()
+                        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
                     else {
                         unreachable!()
                     };
+                    let panel_id = &mut found_panel.panel_id;
+                    let primary_presentation = &mut found_terminal.primary_presentation;
                     *panel_id = orchbee_workbench_protocol::WorkbenchPanelId::parse(&identity(801))
                         .unwrap();
                     primary_presentation.presentation_id =
@@ -394,14 +403,18 @@ fn indexed_workspace_move_preserves_complete_split_records_and_other_contexts() 
             let mut before = authority.projection.snapshot().clone();
             let context = &mut before.terminal_contexts[1];
             let mut sibling = context.tabs[2].root.clone();
-            let PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                ..
-            } = &mut sibling
+            let PanelNode::Panel(found_panel) = &mut sibling else {
+                unreachable!()
+            };
+            let Some(found_terminal) = found_panel
+                .contents
+                .iter_mut()
+                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
             else {
                 unreachable!()
             };
+            let panel_id = &mut found_panel.panel_id;
+            let primary_presentation = &mut found_terminal.primary_presentation;
             *panel_id =
                 orchbee_workbench_protocol::WorkbenchPanelId::parse(&identity(801)).unwrap();
             primary_presentation.presentation_id =

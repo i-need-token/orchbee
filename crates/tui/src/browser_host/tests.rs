@@ -245,14 +245,18 @@ impl FakePage {
             .iter()
             .flat_map(|context| &context.tabs)
             .find_map(|tab| match &tab.root {
-                PanelNode::Panel {
-                    panel_id,
-                    primary_presentation,
-                    ..
-                } if &primary_presentation.presentation_id == member => {
-                    Some((panel_id.clone(), primary_presentation.binding.clone()))
+                PanelNode::Panel(panel)
+                    if panel.sole_terminal().is_some_and(|terminal| {
+                        &terminal.primary_presentation.presentation_id == member
+                    }) =>
+                {
+                    let terminal = panel.sole_terminal()?;
+                    Some((
+                        panel.panel_id.clone(),
+                        terminal.primary_presentation.binding.clone(),
+                    ))
                 }
-                PanelNode::Panel { .. } | PanelNode::Split { .. } => None,
+                PanelNode::Panel(_) | PanelNode::Split { .. } => None,
             })
     }
 }

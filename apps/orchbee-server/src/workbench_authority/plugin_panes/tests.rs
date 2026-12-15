@@ -2,7 +2,7 @@ use super::*;
 use crate::test_support::WorkbenchFixture;
 use orchbee_local_runtime::{PluginRegistry, PluginRegistryMutation};
 use orchbee_workbench_protocol::{
-    LaunchOptions, PluginInvocationContext, ProtocolVersion, SessionId, WorkbenchAction,
+    LaunchOptions, Panel, PluginInvocationContext, ProtocolVersion, SessionId, WorkbenchAction,
     WorkbenchLabel, WorkbenchRequestId, WorkbenchRevision, WorkbenchTerminalGeometry,
 };
 use std::{fs, path::PathBuf};
@@ -333,7 +333,8 @@ fn admission_witness(root: PathBuf) {
         matches!(authority.begin_terminal_tab_create(Some(&grant), command, None), WorkbenchTabCreateBegin::Ready(result) if matches!(result.outcome, WorkbenchCommandOutcome::TabCreatePending { .. }))
     );
     let mut snapshot = authority.projection.snapshot().clone();
-    let PanelNode::Panel { panel_id, .. } = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &mut snapshot.terminal_contexts[0].tabs[0].root
+    else {
         panic!()
     };
     *panel_id = orchbee_workbench_protocol::WorkbenchPanelId::parse(&id(999)).unwrap();
@@ -357,13 +358,17 @@ fn admission_witness(root: PathBuf) {
         authority.plugin_panel(&moved),
         PluginOutcome::PanelFound { .. }
     ));
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut snapshot.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+        panic!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!()
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding.as_mut().unwrap().terminal_id =
         TerminalId::parse(&id(302)).unwrap();
     snapshot.revision = WorkbenchRevision::new(3);

@@ -136,13 +136,13 @@ fn close_prompts_name_an_automatic_tab_as_the_tab_strip_does() {
     let mut source = super::membership::snapshot(2, 1);
     for tab in &mut source.terminal_contexts[0].tabs {
         tab.automatic_label = true;
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut tab.root
-        else {
+        let PanelNode::Panel(found_panel) = &mut tab.root else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            unreachable!()
+        };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         primary_presentation.launch_program =
             Some(PresentationLaunchProgram::parse("pwsh.exe").unwrap());
     }

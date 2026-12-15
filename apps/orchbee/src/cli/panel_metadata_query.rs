@@ -37,12 +37,10 @@ fn binding<'a>(
     id: &WorkbenchPanelId,
 ) -> Option<&'a Option<PresentationBinding>> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } if panel_id == id => Some(&primary_presentation.binding),
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(panel) if &panel.panel_id == id => panel
+            .sole_terminal()
+            .map(|terminal| &terminal.primary_presentation.binding),
+        PanelNode::Panel(_) => None,
         PanelNode::Split { children, .. } => {
             children.iter().find_map(|child| binding(&child.node, id))
         }

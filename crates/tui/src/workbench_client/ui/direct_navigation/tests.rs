@@ -13,8 +13,10 @@ fn first() -> crate::machine_agents::Target {
     let mut target = crate::machine_agents::test_support::row(12).target;
     let snapshot = crate::machine_agents::test_support::fixture();
     target.tab = snapshot.terminal_contexts[0].tabs[0].tab_id.clone();
-    let orchbee_workbench_protocol::PanelNode::Panel { panel_id, .. } =
-        &snapshot.terminal_contexts[0].tabs[0].root
+    let orchbee_workbench_protocol::PanelNode::Panel(orchbee_workbench_protocol::Panel {
+        panel_id,
+        ..
+    }) = &snapshot.terminal_contexts[0].tabs[0].root
     else {
         panic!("panel");
     };
@@ -144,14 +146,14 @@ fn a_fenced_agent_switch_whose_terminal_was_replaced_lands_on_its_panel() {
     assert_eq!(ui.navigate_agent(&destination), Admission::Admitted);
     let mut snapshot = crate::machine_agents::test_support::fixture();
     snapshot.revision = WorkbenchRevision::new(2);
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &mut snapshot.terminal_contexts[0].tabs[1].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[1].root else {
         panic!("panel");
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!("panel");
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     // A replacement terminal arrives as a new member in the same Panel.
     child_presentations[0] = crate::machine_agents::test_support::presentation(523);
     let current: Vec<_> = [&*primary_presentation, &child_presentations[0]]
@@ -221,6 +223,7 @@ fn direct_cross_context_agent_installs_exact_child_without_intermediate_default_
         WorkbenchTerminalContextId::parse(&format!("{:032x}", 40)).unwrap();
     let workspace_id = WorkbenchWorkspaceId::parse(&format!("{:032x}", 41)).unwrap();
     snapshot.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: None,

@@ -19,13 +19,17 @@ fn held_peer_snapshot() -> Snapshot {
     let PanelNode::Split { children, .. } = &mut snapshot.terminal_contexts[0].tabs[0].root else {
         unreachable!("the split fixture");
     };
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut children[1].node
+    let PanelNode::Panel(found_panel) = &mut children[1].node else {
+        unreachable!("the split fixture's second leaf");
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         unreachable!("the split fixture's second leaf");
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     primary_presentation.launch_failure =
         Some(Box::new(PresentationLaunchFailure::directory_unavailable(
@@ -47,14 +51,19 @@ fn held_child_ui() -> (
     let PanelNode::Split { children, .. } = &mut snapshot.terminal_contexts[0].tabs[0].root else {
         unreachable!("the split fixture");
     };
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        child_presentations,
-    } = &mut children[0].node
+    let PanelNode::Panel(found_panel) = &mut children[0].node else {
+        unreachable!("the split fixture's first leaf");
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         unreachable!("the split fixture's first leaf");
     };
+    let panel_id = &mut found_panel.panel_id;
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     let child = TerminalPresentationId::parse(&format!("{:032x}", 3_020)).unwrap();
     child_presentations.push(Presentation {
         presentation_id: child.clone(),

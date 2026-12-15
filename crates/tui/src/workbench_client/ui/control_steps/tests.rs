@@ -32,21 +32,21 @@ fn plugin_overlay_control_reserves_before_focus_and_requires_an_uninterrupted_dr
         let PanelNode::Split { children, .. } = &snapshot.terminal_contexts[0].tabs[0].root else {
             unreachable!()
         };
-        let PanelNode::Panel {
-            primary_presentation: source,
-            ..
-        } = &children[0].node
-        else {
+        let PanelNode::Panel(found_panel) = &children[0].node else {
             unreachable!()
         };
-        let PanelNode::Panel {
-            panel_id: target,
-            primary_presentation: member,
-            ..
-        } = &children[1].node
-        else {
+        let Some(found_terminal) = found_panel.sole_terminal() else {
             unreachable!()
         };
+        let source = &found_terminal.primary_presentation;
+        let PanelNode::Panel(found_panel) = &children[1].node else {
+            unreachable!()
+        };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            unreachable!()
+        };
+        let target = &found_panel.panel_id;
+        let member = &found_terminal.primary_presentation;
         let mut expected_binding = member.binding.clone().unwrap();
         if case == "wrong-binding" {
             expected_binding.terminal_id =

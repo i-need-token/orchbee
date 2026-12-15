@@ -276,13 +276,17 @@ fn quick_workspace_beside_a_workspace_on_another_machine_runs_there() {
         else {
             unreachable!()
         };
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut children[0].node
+        let PanelNode::Panel(found_panel) = &mut children[0].node else {
+            unreachable!()
+        };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
         else {
             unreachable!()
         };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         primary_presentation.machine = terminal;
         let mut state = ready_with_cache(project_preferred_workspace(&snapshot).unwrap());
         let preparation = state
@@ -441,14 +445,14 @@ fn committed_launch_snapshot(
         _ => panic!("fixture launch placement"),
     };
     let created = tab(20);
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         panic!("single first shell");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("single first shell");
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let commit = orchbee_client_exchange::workbench::workspace_launch::WorkspaceLaunchCommit {
         revision: WorkbenchRevision::new(2),
         project_id,
@@ -474,6 +478,7 @@ fn committed_launch_snapshot(
         machine: None,
     });
     snapshot.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: commit.project_id.clone(),
@@ -633,13 +638,17 @@ fn project_quick_return_retires_mismatched_identity_even_if_restored_before_read
             else {
                 panic!("receipt panel");
             };
-            let PanelNode::Panel {
-                primary_presentation,
-                ..
-            } = &mut children[1].node
+            let PanelNode::Panel(found_panel) = &mut children[1].node else {
+                panic!("receipt presentation");
+            };
+            let Some(found_terminal) = found_panel
+                .contents
+                .iter_mut()
+                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
             else {
                 panic!("receipt presentation");
             };
+            let primary_presentation = &mut found_terminal.primary_presentation;
             primary_presentation.presentation_id =
                 TerminalPresentationId::parse(&id(7_001)).unwrap();
             state.cache = project_native_context_tabs(&snapshot, cache.location()).unwrap();
@@ -795,14 +804,18 @@ fn project_quick_retains_known_receipt_when_started_member_is_unavailable() {
                 else {
                     panic!("reordered receipt panel");
                 };
-                let PanelNode::Panel {
-                    panel_id,
-                    primary_presentation,
-                    ..
-                } = &mut children[1].node
+                let PanelNode::Panel(found_panel) = &mut children[1].node else {
+                    panic!("receipt panel");
+                };
+                let Some(found_terminal) = found_panel
+                    .contents
+                    .iter_mut()
+                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
                 else {
                     panic!("receipt panel");
                 };
+                let panel_id = &mut found_panel.panel_id;
+                let primary_presentation = &mut found_terminal.primary_presentation;
                 if missing == "binding" {
                     primary_presentation.binding = None;
                 } else if missing == "panel" {
@@ -891,13 +904,17 @@ fn revoked_launch_landing_keeps_current_focus_and_still_validates_the_known_reso
                         else {
                             panic!("receipt split")
                         };
-                        let PanelNode::Panel {
-                            primary_presentation,
-                            ..
-                        } = &mut children[1].node
+                        let PanelNode::Panel(found_panel) = &mut children[1].node else {
+                            panic!("receipt member")
+                        };
+                        let Some(found_terminal) = found_panel
+                            .contents
+                            .iter_mut()
+                            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
                         else {
                             panic!("receipt member")
                         };
+                        let primary_presentation = &mut found_terminal.primary_presentation;
                         primary_presentation.presentation_id = presentation_id(9901);
                     }
                     _ => forged.navigation.workspaces[1].terminal_context_id = context_id(9999),

@@ -114,14 +114,14 @@ fn strict_membership_exposes_every_exact_tuple_in_canonical_order_through_the_pr
             .iter()
             .zip(&snapshot.terminal_contexts[0].tabs)
         {
-            let PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                ..
-            } = &tab.root
-            else {
+            let PanelNode::Panel(found_panel) = &tab.root else {
                 panic!("simple member expected")
             };
+            let Some(found_terminal) = found_panel.sole_terminal() else {
+                panic!("simple member expected")
+            };
+            let panel_id = &found_panel.panel_id;
+            let primary_presentation = &found_terminal.primary_presentation;
             assert_eq!(member.tab_id(), &tab.tab_id);
             assert_eq!(member.panel_id(), panel_id);
             assert_eq!(
@@ -153,14 +153,18 @@ fn strict_membership_rejects_a_non_head_child_presentation_or_unbound_member() {
             },
         );
         let second = &mut candidate.terminal_contexts[0].tabs[1];
-        let PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } = &mut second.root
+        let PanelNode::Panel(found_panel) = &mut second.root else {
+            panic!("simple member expected")
+        };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
         else {
             panic!("simple member expected")
         };
+        let primary_presentation = &mut found_terminal.primary_presentation;
+        let child_presentations = &mut found_terminal.child_presentations;
         if child {
             child_presentations.push(Presentation {
                 machine: None,
@@ -210,20 +214,9 @@ fn panel_presentation_visitor_is_depth_first_primary_then_children() {
         ratio: Default::default(),
         children: Box::new([
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: vec![Presentation {
-                        machine: None,
-                        custom_label: None,
-                        binding: None,
-                        label: "left-child".to_owned(),
-                        presentation_id: TerminalPresentationId::parse(&identity(104)).unwrap(),
-                        launch_failure: None,
-                        agent_not_resumed: None,
-                        agent_start_failure: None,
-                        launch_program: None,
-                    }],
-                    panel_id: WorkbenchPanelId::parse(&identity(102)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&identity(102)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(binding()),
@@ -234,14 +227,24 @@ fn panel_presentation_visitor_is_depth_first_primary_then_children() {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    vec![Presentation {
+                        machine: None,
+                        custom_label: None,
+                        binding: None,
+                        label: "left-child".to_owned(),
+                        presentation_id: TerminalPresentationId::parse(&identity(104)).unwrap(),
+                        launch_failure: None,
+                        agent_not_resumed: None,
+                        agent_start_failure: None,
+                        launch_program: None,
+                    }],
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&identity(101)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&identity(106)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&identity(106)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: None,
@@ -252,7 +255,8 @@ fn panel_presentation_visitor_is_depth_first_primary_then_children() {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&identity(105)).unwrap(),
             },
         ]),
@@ -288,10 +292,9 @@ fn tree_membership_collects_split_primary_leaves_for_the_workspace() {
         ratio: Default::default(),
         children: Box::new([
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&identity(102)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&identity(102)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(binding()),
@@ -302,14 +305,14 @@ fn tree_membership_collects_split_primary_leaves_for_the_workspace() {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&identity(101)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&identity(105)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&identity(105)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -323,7 +326,8 @@ fn tree_membership_collects_split_primary_leaves_for_the_workspace() {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&identity(104)).unwrap(),
             },
         ]),
@@ -362,30 +366,25 @@ fn tree_membership_preserves_unbound_layouts_and_enumerates_only_bound_members()
     fn split_snapshot(authority: &WorkbenchAuthority) -> Snapshot {
         let mut snapshot = authority.projection.snapshot().clone();
         let tab = &mut snapshot.terminal_contexts[0].tabs[0];
-        let PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } = tab.root.clone()
-        else {
+        let PanelNode::Panel(found_panel) = tab.root.clone() else {
             panic!("simple member expected")
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("simple member expected")
+        };
+        let panel_id = found_panel.panel_id.clone();
+        let primary_presentation = found_terminal.primary_presentation.clone();
         tab.root = PanelNode::Split {
             ratio: Default::default(),
             children: Box::new([
                 PanelSlot {
-                    node: PanelNode::Panel {
-                        child_presentations: Vec::new(),
-                        panel_id,
-                        primary_presentation,
-                    },
+                    node: PanelNode::terminal_panel(panel_id, primary_presentation, Vec::new()),
                     slot_id: WorkbenchPanelSlotId::parse(&identity(101)).unwrap(),
                 },
                 PanelSlot {
-                    node: PanelNode::Panel {
-                        child_presentations: Vec::new(),
-                        panel_id: WorkbenchPanelId::parse(&identity(105)).unwrap(),
-                        primary_presentation: Presentation {
+                    node: PanelNode::terminal_panel(
+                        WorkbenchPanelId::parse(&identity(105)).unwrap(),
+                        Presentation {
                             machine: None,
                             custom_label: None,
                             binding: Some(PresentationBinding {
@@ -399,7 +398,8 @@ fn tree_membership_preserves_unbound_layouts_and_enumerates_only_bound_members()
                             agent_start_failure: None,
                             launch_program: None,
                         },
-                    },
+                        Vec::new(),
+                    ),
                     slot_id: WorkbenchPanelSlotId::parse(&identity(104)).unwrap(),
                 },
             ]),
@@ -419,14 +419,18 @@ fn tree_membership_preserves_unbound_layouts_and_enumerates_only_bound_members()
                 let PanelNode::Split { children, .. } = &mut tab.root else {
                     panic!("split root expected")
                 };
-                let PanelNode::Panel {
-                    primary_presentation,
-                    child_presentations,
-                    ..
-                } = &mut children[0].node
+                let PanelNode::Panel(found_panel) = &mut children[0].node else {
+                    panic!("panel leaf expected")
+                };
+                let Some(found_terminal) = found_panel
+                    .contents
+                    .iter_mut()
+                    .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
                 else {
                     panic!("panel leaf expected")
                 };
+                let primary_presentation = &mut found_terminal.primary_presentation;
+                let child_presentations = &mut found_terminal.child_presentations;
                 match case {
                     "unbound leaf" => primary_presentation.binding = None,
                     _ => child_presentations.push(Presentation {
@@ -473,15 +477,19 @@ fn unbound_primary_never_borrows_a_bound_child_and_bootstrap_preserves_occupied_
     owner.append_fixture_tab(binding()).unwrap();
     let mut snapshot = owner.snapshot().clone();
     let tab_id = snapshot.terminal_contexts[0].tabs[0].tab_id.clone();
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &mut snapshot.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+        panic!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!()
     };
+    let panel_id = &mut found_panel.panel_id;
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     let panel_id = panel_id.clone();
     let mut child = primary_presentation.clone();
     child.presentation_id = TerminalPresentationId::parse(&identity(501)).unwrap();
@@ -499,13 +507,17 @@ fn unbound_primary_never_borrows_a_bound_child_and_bootstrap_preserves_occupied_
     );
     assert_eq!(membership.member_for_panel(&tab_id, &panel_id), None);
 
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut snapshot.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+        panic!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!()
     };
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations[0].binding = None;
     owner.projection = WorkbenchProjectionStore::load(
         &serialize_document(&WorkbenchProtocolDocument::Snapshot(snapshot.clone())).unwrap(),

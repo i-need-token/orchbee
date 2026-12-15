@@ -27,6 +27,7 @@ fn workspace_snapshot() -> Snapshot {
         tabs: vec![tab],
     });
     snapshot.navigation.workspaces.extend(vec![Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: Some(

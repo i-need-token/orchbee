@@ -5,7 +5,7 @@ use orchbee_client_server_protocol::{
     ViewerRejectedReason,
 };
 use orchbee_workbench_protocol::{
-    WorkbenchPanelSplitDirection, WorkbenchTabCloseRead, WorkbenchTabCloseReadOutcome,
+    Panel, WorkbenchPanelSplitDirection, WorkbenchTabCloseRead, WorkbenchTabCloseReadOutcome,
     WorkbenchTabCloseStatus, WorkbenchTabMoveDirection,
 };
 use std::{
@@ -478,16 +478,18 @@ fn real_workspace_panel_split_and_aggregate_close_releases_both_terminals() -> T
         PanelNode::Split { children, .. } => children
             .iter()
             .map(|slot| {
-                let PanelNode::Panel {
-                    panel_id: child_panel_id,
-                    primary_presentation,
-                    ..
-                } = &slot.node
-                else {
+                let PanelNode::Panel(found_panel) = &slot.node else {
                     return Err(io::Error::other(
                         "Workspace PanelSplit produced an unexpected nested split",
                     ));
                 };
+                let Some(found_terminal) = found_panel.sole_terminal() else {
+                    return Err(io::Error::other(
+                        "Workspace PanelSplit produced an unexpected nested split",
+                    ));
+                };
+                let child_panel_id = &found_panel.panel_id;
+                let primary_presentation = &found_terminal.primary_presentation;
                 assert!(*child_panel_id == panel_id || *child_panel_id == new_panel_id);
                 primary_presentation
                     .binding
@@ -639,9 +641,9 @@ fn real_workspace_panel_move_relocates_a_leaf_without_touching_either_terminal()
     let before_ids: Vec<&orchbee_workbench_protocol::WorkbenchPanelId> = before_children
         .iter()
         .map(|slot| match &slot.node {
-            PanelNode::Panel {
+            PanelNode::Panel(Panel {
                 panel_id: child, ..
-            } => Ok(child),
+            }) => Ok(child),
             node => Err(io::Error::other(format!(
                 "Workspace split child was not a leaf: {node:?}"
             ))),
@@ -752,9 +754,9 @@ fn real_workspace_panel_move_relocates_a_leaf_without_touching_either_terminal()
     let after_ids: Vec<&orchbee_workbench_protocol::WorkbenchPanelId> = after_children
         .iter()
         .map(|slot| match &slot.node {
-            PanelNode::Panel {
+            PanelNode::Panel(Panel {
                 panel_id: child, ..
-            } => Ok(child),
+            }) => Ok(child),
             node => Err(io::Error::other(format!(
                 "moved split child was not a leaf: {node:?}"
             ))),

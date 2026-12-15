@@ -65,6 +65,7 @@ impl Trace {
         snapshot.navigation.workspaces = [(0, "moved"), (1, "other")]
             .into_iter()
             .map(|(n, label)| Workspace {
+                layout: None,
                 terminal_directory: None,
                 automatic_label: false,
                 project_id: Some(WorkbenchProjectId::parse(&id(70)).unwrap()),

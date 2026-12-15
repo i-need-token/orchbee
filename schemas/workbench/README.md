@@ -74,10 +74,12 @@ A `workbench.snapshot` is a complete authorized product projection for one Sessi
 contains:
 
 - ordered Projects, global Directories and independent Workspaces with nullable Project membership;
-- exactly one Terminal Context for every Workspace, with zero Workspaces and zero Contexts allowed;
+- one Terminal Context for every Workspace, or one for each Area of Tabs of a Workspace that has a
+  [layout](#areas-and-panel-contents), with zero Workspaces and zero Contexts allowed;
 - ordered Tab groups and Tabs;
 - complete binary Panel/Split topology for every Tab;
-- one primary and any number of child Terminal Presentations per Panel; and
+- the contents of every Panel: one terminal, with one primary and any number of child Terminal
+  Presentations, or [several contents](#areas-and-panel-contents); and
 - an optional opaque Worker/Terminal binding for a Presentation, with an optional launched program
   and launch failure for that binding.
 
@@ -160,6 +162,29 @@ before 0.1.0-beta.28 refuse a Panel with more than 16, so a Server shows a Clien
 `client-server` handshake answer lacks `unbounded-child-terminals` each Panel with only its first
 16 children, in snapshots and in the Terminal Contexts a delta upserts. The later children keep
 running and show in every Client that lists the capability.
+
+### Areas and Panel contents
+
+A Panel whose only content is one terminal spells it as every binding reads a Panel:
+`primaryPresentation` and `childPresentations`. Any other Panel spells `contents` instead: 1 to 256
+contents in tab order, of which a window shows one at a time. A `terminal` content holds its
+`primaryPresentation` and `childPresentations`; a `file` content holds its `contentId`, the `editor`
+text of 1 to 8 KiB that only the File Bar's editors read, its `label`, the `machine` whose files it
+reads, which a move never changes, and the `path` of the one file it shows, when it shows one. A
+file content's identity is unique among every Presentation and content identity of the snapshot,
+and a terminal content is named by its primary Presentation's identity.
+
+A Workspace's optional `layout` holds its Areas: a `root` split tree of Areas of Tabs (`tabs`, which
+name a Terminal Context), the Workspace's File Bar (`file-bar`, with its `areaId`) and `split` nodes,
+at most 16 nodes deep, and the `floating` Areas, oldest first. Every Terminal Context the layout
+names belongs to that Workspace alone, the File Bar appears exactly once, the split tree holds at
+least one Area of Tabs, and the first of them is the Workspace's `terminalContextId`. A Workspace has
+at most 256 Areas of Tabs. Without a layout, a Workspace shows its one Area of Tabs with its File
+Bar beside it.
+
+A Server sends `contents` and `layout` only to a Client whose `client-server` handshake answer lists
+`workbench-areas`. The [areas corpus](v1/workbench-areas-conformance-v1.json) holds their cases for
+every binding.
 
 ### Workspace display order
 
@@ -525,7 +550,11 @@ replay immutability, authorization, state transitions or eventual cleanup.
 | Directories               | 65,536 per snapshot                 |
 | Directory path            | 4,096 encoded UTF-8 bytes           |
 | Workspaces                | 1,024 per snapshot; 256 per Project |
-| Terminal Contexts         | 1,024 per snapshot                  |
+| Terminal Contexts         | 4,096 per snapshot                  |
+| Areas of Tabs             | 256 per Workspace                   |
+| Area split depth          | 16 nodes from a layout root         |
+| Panel contents            | 256 per Panel                       |
+| File content editor text  | 8 KiB of UTF-8                      |
 | Tab groups                | 64 per Terminal Context             |
 | Tabs                      | 256 per Terminal Context            |
 | Panel/Split depth         | 16 nodes from a Tab root            |

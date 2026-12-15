@@ -29,14 +29,9 @@ pub fn semantic_panes_for_binding(
         out: &mut Vec<SemanticPane>,
     ) {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } => {
-                for presentation in std::iter::once(primary_presentation).chain(child_presentations)
-                {
+            PanelNode::Panel(panel) => {
+                let panel_id = &panel.panel_id;
+                for presentation in panel.presentations() {
                     if presentation.binding.as_ref() == Some(binding) {
                         out.push(SemanticPane {
                             terminal_context_id: context.clone(),
@@ -77,16 +72,12 @@ fn find(
     source: &SemanticEventSource,
 ) -> Option<SemanticPane> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } if panel_id == &source.panel_id => {
+        PanelNode::Panel(panel) if panel.panel_id == source.panel_id => {
+            let panel_id = &panel.panel_id;
             let presentation = match &source.presentation_id {
-                None => primary_presentation,
-                Some(id) => std::iter::once(primary_presentation)
-                    .chain(child_presentations)
+                None => &panel.first_terminal()?.primary_presentation,
+                Some(id) => panel
+                    .presentations()
                     .find(|presentation| &presentation.presentation_id == id)?,
             };
             Some(SemanticPane {
@@ -101,6 +92,6 @@ fn find(
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|slot| find(&slot.node, context, tab, source)),
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(_) => None,
     }
 }

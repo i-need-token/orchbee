@@ -6,10 +6,9 @@ use orchbee_workbench_protocol::{
 use std::collections::BTreeMap;
 
 fn leaf(n: u128) -> PanelNode {
-    PanelNode::Panel {
-        child_presentations: Vec::new(),
-        panel_id: WorkbenchPanelId::parse(&identity(n)).unwrap(),
-        primary_presentation: Presentation {
+    PanelNode::terminal_panel(
+        WorkbenchPanelId::parse(&identity(n)).unwrap(),
+        Presentation {
             machine: None,
             binding: Some(binding(n + 100_000)),
             custom_label: None,
@@ -20,7 +19,8 @@ fn leaf(n: u128) -> PanelNode {
             agent_start_failure: None,
             launch_program: None,
         },
-    }
+        Vec::new(),
+    )
 }
 
 fn tab(n: u128) -> Tab {
@@ -54,6 +54,7 @@ fn populated() -> (WorkbenchAuthority, WorkbenchGrant) {
         });
         snapshot.navigation.directories.extend(Vec::new());
         snapshot.navigation.workspaces.extend(vec![Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: Some(WorkbenchProjectId::parse(&identity(n)).unwrap()),

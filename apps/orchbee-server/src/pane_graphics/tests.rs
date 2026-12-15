@@ -128,6 +128,7 @@ fn fixture() -> (Snapshot, PaneGraphicsTarget) {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -152,10 +153,9 @@ fn fixture() -> (Snapshot, PaneGraphicsTarget) {
                 label: "Tab".into(),
                 pinned: false,
                 tab_id: WorkbenchTabId::parse(&format!("{:032x}", 3)).unwrap(),
-                root: PanelNode::Panel {
-                    panel_id: panel_id.clone(),
-                    child_presentations: vec![],
-                    primary_presentation: Presentation {
+                root: PanelNode::terminal_panel(
+                    panel_id.clone(),
+                    Presentation {
                         machine: None,
                         presentation_id,
                         binding: None,
@@ -166,7 +166,8 @@ fn fixture() -> (Snapshot, PaneGraphicsTarget) {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    vec![],
+                ),
             }],
         }],
     };
@@ -229,14 +230,18 @@ fn graphics_prepared_file_open_preserves_pixels_and_rechecks_primary_identity_be
     assert_eq!(owner.bytes, 4);
     assert_eq!(layers(&mut owner, &snapshot, &target).len(), 1);
     let mut changed = snapshot.clone();
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &mut changed.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut changed.terminal_contexts[0].tabs[0].root else {
+        panic!("Panel");
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!("Panel");
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(primary_presentation.clone());
     primary_presentation.presentation_id =
         TerminalPresentationId::parse(&format!("{:032x}", 6)).unwrap();

@@ -1601,10 +1601,13 @@ const EARLIER_CLIENT_CHILD_TERMINALS: usize = 16;
 fn earlier_client_children(context: &mut orchbee_workbench_protocol::TerminalContext) {
     fn panels(node: &mut orchbee_workbench_protocol::PanelNode) {
         match node {
-            orchbee_workbench_protocol::PanelNode::Panel {
-                child_presentations,
-                ..
-            } => child_presentations.truncate(EARLIER_CLIENT_CHILD_TERMINALS),
+            orchbee_workbench_protocol::PanelNode::Panel(panel) => {
+                for terminal in panel.terminals_mut() {
+                    terminal
+                        .child_presentations
+                        .truncate(EARLIER_CLIENT_CHILD_TERMINALS);
+                }
+            }
             orchbee_workbench_protocol::PanelNode::Split { children, .. } => {
                 for slot in children.iter_mut() {
                     panels(&mut slot.node);

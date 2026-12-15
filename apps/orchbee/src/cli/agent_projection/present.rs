@@ -148,13 +148,17 @@ mod tests {
         // The fixture's first Tab is Panel 11: presentation 12 is its main terminal and 13 a child
         // terminal, here with a full-width ID as the Host mints them.
         let mut snapshot = orchbee_workbench_client::test_support::machine_agents::fixture();
-        let PanelNode::Panel {
-            child_presentations,
-            ..
-        } = &mut snapshot.terminal_contexts[0].tabs[0].root
+        let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+            unreachable!("the fixture's Tab is one Panel");
+        };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
         else {
             unreachable!("the fixture's Tab is one Panel");
         };
+        let child_presentations = &mut found_terminal.child_presentations;
         child_presentations[0]
             .binding
             .as_mut()

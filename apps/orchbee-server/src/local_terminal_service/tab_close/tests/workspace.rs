@@ -486,20 +486,22 @@ fn last_workspace_close_keeps_directory_recreates_fresh_ids_and_cleans_only_its_
     let recreated = tabs(&service, &context)[0].clone();
     assert_ne!(recreated.tab_id, old_tab.tab_id);
     let [
-        orchbee_workbench_protocol::PanelNode::Panel {
-            panel_id: old_panel,
-            primary_presentation: old_presentation,
-            ..
-        },
-        orchbee_workbench_protocol::PanelNode::Panel {
-            panel_id: new_panel,
-            primary_presentation: new_presentation,
-            ..
-        },
+        orchbee_workbench_protocol::PanelNode::Panel(old_panel),
+        orchbee_workbench_protocol::PanelNode::Panel(new_panel),
     ] = [&old_tab.root, &recreated.root]
     else {
         panic!("simple panels")
     };
+    let (Some(old_terminal), Some(new_terminal)) =
+        (old_panel.sole_terminal(), new_panel.sole_terminal())
+    else {
+        panic!("simple panels")
+    };
+    let (old_presentation, new_presentation) = (
+        &old_terminal.primary_presentation,
+        &new_terminal.primary_presentation,
+    );
+    let (old_panel, new_panel) = (&old_panel.panel_id, &new_panel.panel_id);
     assert_ne!(old_panel, new_panel);
     assert_ne!(
         old_presentation.presentation_id,

@@ -128,6 +128,13 @@ impl StoredNavigation {
             .try_for_each(follow)
     }
 
+    /// Whether a Workspace has a layout, which only version 3 spells.
+    pub(super) fn has_layouts(&self) -> bool {
+        self.workspaces
+            .iter()
+            .any(|workspace| workspace.layout.is_some())
+    }
+
     pub(super) fn restore(
         &self,
         worker: &WorkerId,

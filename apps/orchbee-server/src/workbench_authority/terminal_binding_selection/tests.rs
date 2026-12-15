@@ -110,21 +110,9 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                 ratio: Default::default(),
                 children: Box::new([
                     PanelSlot {
-                        node: PanelNode::Panel {
-                            child_presentations: vec![Presentation {
-                                machine: None,
-                                custom_label: None,
-                                binding: Some(child_binding.clone()),
-                                label: "child".to_owned(),
-                                presentation_id: TerminalPresentationId::parse(&identity(104))
-                                    .unwrap(),
-                                launch_failure: None,
-                                agent_not_resumed: None,
-                                agent_start_failure: None,
-                                launch_program: None,
-                            }],
-                            panel_id: WorkbenchPanelId::parse(&identity(102)).unwrap(),
-                            primary_presentation: Presentation {
+                        node: PanelNode::terminal_panel(
+                            WorkbenchPanelId::parse(&identity(102)).unwrap(),
+                            Presentation {
                                 machine: None,
                                 custom_label: None,
                                 binding: None,
@@ -136,7 +124,19 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                 agent_start_failure: None,
                                 launch_program: None,
                             },
-                        },
+                            vec![Presentation {
+                                machine: None,
+                                custom_label: None,
+                                binding: Some(child_binding.clone()),
+                                label: "child".to_owned(),
+                                presentation_id: TerminalPresentationId::parse(&identity(104))
+                                    .unwrap(),
+                                launch_failure: None,
+                                agent_not_resumed: None,
+                                agent_start_failure: None,
+                                launch_program: None,
+                            }],
+                        ),
                         slot_id: WorkbenchPanelSlotId::parse(&identity(101)).unwrap(),
                     },
                     PanelSlot {
@@ -144,10 +144,9 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                             ratio: Default::default(),
                             children: Box::new([
                                 PanelSlot {
-                                    node: PanelNode::Panel {
-                                        child_presentations: Vec::new(),
-                                        panel_id: WorkbenchPanelId::parse(&identity(108)).unwrap(),
-                                        primary_presentation: Presentation {
+                                    node: PanelNode::terminal_panel(
+                                        WorkbenchPanelId::parse(&identity(108)).unwrap(),
+                                        Presentation {
                                             machine: None,
                                             custom_label: None,
                                             binding: Some(nested_primary_binding.clone()),
@@ -161,14 +160,14 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                             agent_start_failure: None,
                                             launch_program: None,
                                         },
-                                    },
+                                        Vec::new(),
+                                    ),
                                     slot_id: WorkbenchPanelSlotId::parse(&identity(107)).unwrap(),
                                 },
                                 PanelSlot {
-                                    node: PanelNode::Panel {
-                                        child_presentations: Vec::new(),
-                                        panel_id: WorkbenchPanelId::parse(&identity(111)).unwrap(),
-                                        primary_presentation: Presentation {
+                                    node: PanelNode::terminal_panel(
+                                        WorkbenchPanelId::parse(&identity(111)).unwrap(),
+                                        Presentation {
                                             machine: None,
                                             custom_label: None,
                                             binding: None,
@@ -182,7 +181,8 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                             agent_start_failure: None,
                                             launch_program: None,
                                         },
-                                    },
+                                        Vec::new(),
+                                    ),
                                     slot_id: WorkbenchPanelSlotId::parse(&identity(110)).unwrap(),
                                 },
                             ]),

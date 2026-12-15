@@ -70,11 +70,7 @@ fn presentations(snapshot: &Snapshot) -> Vec<&Presentation> {
 pub(super) fn context_presentations(context: &TerminalContext) -> Vec<&Presentation> {
     fn walk<'a>(node: &'a PanelNode, out: &mut Vec<&'a Presentation>) {
         match node {
-            PanelNode::Panel {
-                primary_presentation,
-                child_presentations,
-                ..
-            } => out.extend(std::iter::once(primary_presentation).chain(child_presentations)),
+            PanelNode::Panel(panel) => out.extend(panel.presentations()),
             PanelNode::Split { children, .. } => {
                 for child in children.iter() {
                     walk(&child.node, out);

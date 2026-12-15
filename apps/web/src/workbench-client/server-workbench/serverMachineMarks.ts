@@ -1,4 +1,8 @@
-import type { WorkbenchPanelNode, WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
+import {
+	panelTerminals,
+	type WorkbenchPanelNode,
+	type WorkbenchSnapshot,
+} from '@orchbee/workbench-client-protocol';
 
 import type { MachineColor } from '../../machine-color';
 import type {
@@ -92,16 +96,18 @@ export function serverMachineMarks(
 			for (const slot of node.children) terminalsIn(slot.node, workspace, tab);
 			return;
 		}
-		const main = node.primaryPresentation.machine ?? workspace;
-		const mainId = node.primaryPresentation.presentationId;
-		mark(marks.terminals, mainId, main, tab);
-		mark(marks.shown, mainId, main, tab);
-		mark(marks.agents, mainId, main, workspace);
-		for (const child of node.childPresentations) {
-			const machine = child.machine ?? workspace;
-			mark(marks.terminals, child.presentationId, machine, main);
-			mark(marks.shown, child.presentationId, machine, tab);
-			mark(marks.agents, child.presentationId, machine, main);
+		for (const terminal of panelTerminals(node)) {
+			const main = terminal.primaryPresentation.machine ?? workspace;
+			const mainId = terminal.primaryPresentation.presentationId;
+			mark(marks.terminals, mainId, main, tab);
+			mark(marks.shown, mainId, main, tab);
+			mark(marks.agents, mainId, main, workspace);
+			for (const child of terminal.childPresentations) {
+				const machine = child.machine ?? workspace;
+				mark(marks.terminals, child.presentationId, machine, main);
+				mark(marks.shown, child.presentationId, machine, tab);
+				mark(marks.agents, child.presentationId, machine, main);
+			}
 		}
 	};
 	for (const context of snapshot.terminalContexts) {

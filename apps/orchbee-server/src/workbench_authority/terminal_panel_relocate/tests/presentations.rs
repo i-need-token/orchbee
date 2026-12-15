@@ -9,10 +9,11 @@ use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchTabMoveDirecti
 
 pub(super) fn add_children(node: &mut PanelNode, next: &mut u128) {
     match node {
-        PanelNode::Panel {
-            child_presentations,
-            ..
-        } => {
+        PanelNode::Panel(panel) => {
+            let Some(terminal) = panel.sole_terminal_mut() else {
+                return;
+            };
+            let child_presentations = &mut terminal.child_presentations;
             for label in ["first child", "second child"] {
                 *next += 1;
                 child_presentations.push(Presentation {

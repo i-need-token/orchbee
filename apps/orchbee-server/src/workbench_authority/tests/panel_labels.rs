@@ -1,20 +1,23 @@
 use super::*;
-use orchbee_workbench_protocol::{PanelLabelUpdate, Presentation, WorkbenchPanelId};
+use orchbee_workbench_protocol::{Panel, PanelLabelUpdate, Presentation, WorkbenchPanelId};
 
 fn primary(snapshot: &mut Snapshot, tab: usize) -> &mut Presentation {
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut snapshot.terminal_contexts[0].tabs[tab].root
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[tab].root else {
+        panic!("leaf")
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!("leaf")
     };
-    primary_presentation
+    &mut found_terminal.primary_presentation
 }
 fn rename(snapshot: &Snapshot, tab: usize, label: Option<&str>) -> WorkbenchAction {
     let context = &snapshot.terminal_contexts[0];
     let tab = &context.tabs[tab];
-    let PanelNode::Panel { panel_id, .. } = &tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
         panic!("leaf")
     };
     WorkbenchAction::PanelRename {

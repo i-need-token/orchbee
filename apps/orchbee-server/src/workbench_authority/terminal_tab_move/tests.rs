@@ -312,13 +312,19 @@ fn unbound_presentations_preserve_context_refusal_missing_tab_and_boundary_noop(
         for target in [0, 9] {
             let (mut authority, grant) = authority(2);
             let mut snapshot = authority.projection.snapshot().clone();
-            let orchbee_workbench_protocol::PanelNode::Panel {
-                primary_presentation,
-                ..
-            } = &mut snapshot.terminal_contexts[0].tabs[0].root
+            let orchbee_workbench_protocol::PanelNode::Panel(found_panel) =
+                &mut snapshot.terminal_contexts[0].tabs[0].root
             else {
                 unreachable!()
             };
+            let Some(found_terminal) = found_panel
+                .contents
+                .iter_mut()
+                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
+            else {
+                unreachable!()
+            };
+            let primary_presentation = &mut found_terminal.primary_presentation;
             primary_presentation.binding = None;
             authority.projection = WorkbenchProjectionStore::load(
                 &serialize_document(&WorkbenchProtocolDocument::Snapshot(snapshot.clone()))
@@ -446,6 +452,7 @@ fn move_revision_growth_at_the_exact_projection_byte_bound_refuses_before_public
         });
         snapshot.navigation.directories.extend(Vec::new());
         snapshot.navigation.workspaces.extend(vec![Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: Some(WorkbenchProjectId::parse(&identity(4000 + index)).unwrap()),

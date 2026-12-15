@@ -19,7 +19,7 @@ pub(super) struct Resolved {
 }
 fn node<'a>(root: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
     match root {
-        PanelNode::Panel { panel_id, .. } => (panel_id == id).then_some(root),
+        PanelNode::Panel(panel) => (&panel.panel_id == id).then_some(root),
         PanelNode::Split { children, .. } => children.iter().find_map(|slot| node(&slot.node, id)),
     }
 }
@@ -35,14 +35,16 @@ pub(super) fn resolve(
         panel,
         Resource::Panel,
     )?;
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = node(&tab.root, id).ok_or_else(|| Failure::new(FailureKind::InternalFailure))?
+    let PanelNode::Panel(found) =
+        node(&tab.root, id).ok_or_else(|| Failure::new(FailureKind::InternalFailure))?
     else {
         unreachable!()
     };
+    let terminal = found
+        .sole_terminal()
+        .ok_or_else(|| rejected(snapshot, "panel-unavailable"))?;
+    let primary_presentation = &terminal.primary_presentation;
+    let child_presentations = &terminal.child_presentations;
     let target = if command.member == Member::Child {
         WorkbenchPanelTerminalTarget::Child {
             agent_start: None,
@@ -91,13 +93,7 @@ pub(in crate::cli) fn presentation_exists(
 ) -> bool {
     fn contains(node: &PanelNode, id: &orchbee_workbench_protocol::TerminalPresentationId) -> bool {
         match node {
-            PanelNode::Panel {
-                primary_presentation,
-                child_presentations,
-                ..
-            } => std::iter::once(primary_presentation)
-                .chain(child_presentations)
-                .any(|p| &p.presentation_id == id),
+            PanelNode::Panel(panel) => panel.presentations().any(|p| &p.presentation_id == id),
             PanelNode::Split { children, .. } => children.iter().any(|c| contains(&c.node, id)),
         }
     }

@@ -42,13 +42,13 @@ fn primary_presentation_id(committed: &Snapshot, context: &str, tab: &str) -> St
         .find(|item| item.terminal_context_id.as_str() == context)
         .and_then(|item| item.tabs.iter().find(|item| item.tab_id.as_str() == tab))
         .unwrap();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         panic!("simple panel expected")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("simple panel expected")
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     primary_presentation.presentation_id.as_str().to_owned()
 }
 

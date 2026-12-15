@@ -7,14 +7,14 @@ fn direct_agent_switch_detaches_unexpected_host_before_poll_frame_or_control() -
     let geometry = fixture_geometry()?;
     let source = setup::snapshot(2, 1);
     let panel = source.terminal_contexts[0].tabs[0].root.clone();
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = panel
-    else {
+    let PanelNode::Panel(found_panel) = panel else {
         return Err(test_error("target panel"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(test_error("target panel"));
+    };
+    let panel_id = found_panel.panel_id.clone();
+    let primary_presentation = found_terminal.primary_presentation.clone();
     let mut expected = crate::machine_agents::test_support::physical(1);
     let TerminalViewerOutcome::Attached { host_epoch, .. } = attached_outcome()? else {
         return Err(test_error("Host fixture"));
@@ -126,22 +126,26 @@ fn actual_child_switch_detaches_old_viewer_before_attaching_exact_child_binding(
     let geometry = fixture_geometry()?;
     let mut source = setup::snapshot(3, 1);
     let third = source.terminal_contexts[0].tabs.pop().unwrap();
-    let PanelNode::Panel {
-        primary_presentation: child,
-        ..
-    } = third.root
-    else {
+    let PanelNode::Panel(found_panel) = third.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let child = found_terminal.primary_presentation.clone();
     let member = child.presentation_id.clone();
-    let PanelNode::Panel {
-        child_presentations,
-        panel_id,
-        ..
-    } = &mut source.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
+        unreachable!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         unreachable!()
     };
+    let child_presentations = &mut found_terminal.child_presentations;
+    let panel_id = &mut found_panel.panel_id;
     let panel = panel_id.clone();
     child_presentations.push(child);
     let mut harness = Harness::start(
@@ -226,13 +230,17 @@ fn unbound_bootstrap_does_not_attach_and_refresh_attaches_only_the_new_real_bind
     let bound = setup::snapshot(1, 2);
     let mut empty = bound.clone();
     empty.revision = orchbee_workbench_protocol::WorkbenchRevision::new(1);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut empty.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut empty.terminal_contexts[0].tabs[0].root else {
+        unreachable!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         unreachable!()
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     // The first request after Bootstrap must be a Workbench read, never OBCS Attach.
     let mut harness = Harness::start(
@@ -278,23 +286,27 @@ fn switching_to_unbound_child_detaches_before_empty_selection_without_new_attach
     let geometry = fixture_geometry()?;
     let mut source = setup::snapshot(2, 1);
     let other = source.terminal_contexts[0].tabs.pop().unwrap();
-    let PanelNode::Panel {
-        primary_presentation: mut child,
-        ..
-    } = other.root
-    else {
+    let PanelNode::Panel(found_panel) = other.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let mut child = found_terminal.primary_presentation.clone();
     child.binding = None;
     let member = child.presentation_id.clone();
-    let PanelNode::Panel {
-        panel_id,
-        child_presentations,
-        ..
-    } = &mut source.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
+        unreachable!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         unreachable!()
     };
+    let panel_id = &mut found_panel.panel_id;
+    let child_presentations = &mut found_terminal.child_presentations;
     let panel = panel_id.clone();
     child_presentations.push(child);
     let mut harness = Harness::start(

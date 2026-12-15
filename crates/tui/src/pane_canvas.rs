@@ -45,15 +45,10 @@ impl Source {
         ) -> Option<&'a orchbee_workbench_protocol::Presentation> {
             use orchbee_workbench_protocol::PanelNode;
             match node {
-                PanelNode::Panel {
-                    panel_id,
-                    primary_presentation,
-                    child_presentations,
-                    ..
-                } if panel_id == &source.target.panel_id => std::iter::once(primary_presentation)
-                    .chain(child_presentations)
+                PanelNode::Panel(panel) if panel.panel_id == source.target.panel_id => panel
+                    .presentations()
                     .find(|p| Some(&p.presentation_id) == source.target.presentation_id.as_ref()),
-                PanelNode::Panel { .. } => None,
+                PanelNode::Panel(_) => None,
                 PanelNode::Split { children, .. } => {
                     children.iter().find_map(|slot| find(&slot.node, source))
                 }

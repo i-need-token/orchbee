@@ -30,6 +30,7 @@ fn fixture() -> (Snapshot, Source, PaneGraphicsLayer) {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -54,10 +55,9 @@ fn fixture() -> (Snapshot, Source, PaneGraphicsLayer) {
                 label: "Tab".into(),
                 pinned: false,
                 tab_id: WorkbenchTabId::parse(&format!("{:032x}", 3)).unwrap(),
-                root: PanelNode::Panel {
-                    panel_id: target.panel_id.clone(),
-                    child_presentations: vec![],
-                    primary_presentation: Presentation {
+                root: PanelNode::terminal_panel(
+                    target.panel_id.clone(),
+                    Presentation {
                         machine: None,
                         presentation_id: target.presentation_id.clone().unwrap(),
                         binding: None,
@@ -68,7 +68,8 @@ fn fixture() -> (Snapshot, Source, PaneGraphicsLayer) {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    vec![],
+                ),
             }],
         }],
     };
@@ -120,13 +121,19 @@ fn actual_read_connection_stages_every_chunk_and_rejects_catalog_source_and_offs
                                 SessionId::parse(&format!("{:032x}", 99)).unwrap();
                         }
                         if fault == 3 && snapshots == 2 {
-                            let PanelNode::Panel {
-                                primary_presentation,
-                                ..
-                            } = &mut snapshot.terminal_contexts[0].tabs[0].root
+                            let PanelNode::Panel(found_panel) =
+                                &mut snapshot.terminal_contexts[0].tabs[0].root
                             else {
                                 unreachable!()
                             };
+                            let Some(found_terminal) = found_panel
+                                .contents
+                                .iter_mut()
+                                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
+                            else {
+                                unreachable!()
+                            };
+                            let primary_presentation = &mut found_terminal.primary_presentation;
                             primary_presentation.binding = Some(PresentationBinding {
                                 worker_id: WorkerId::parse(&format!("{:032x}", 7)).unwrap(),
                                 terminal_id: TerminalId::parse(&format!("{:032x}", 8)).unwrap(),

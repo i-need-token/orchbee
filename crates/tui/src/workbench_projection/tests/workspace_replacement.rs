@@ -9,6 +9,7 @@ fn workspace_snapshot(revision: u64) -> Snapshot {
     snapshot.navigation.workspaces[0].terminal_context_id = context_id(99);
     snapshot.terminal_contexts.push(terminal_context(99, 0));
     snapshot.navigation.workspaces.extend(vec![Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: Some((WorkbenchProjectId::parse(&id(90)).unwrap()).clone()),
@@ -42,13 +43,13 @@ fn workspace_replacement_requires_fresh_presentation_and_terminal_and_retains_la
     for case in 0..8 {
         let mut next = workspace_snapshot(if case == 7 { 10 } else { 11 });
         let other = current.tabs()[1].panel(0).unwrap().clone();
-        let PanelNode::Panel {
-            primary_presentation: presentation,
-            ..
-        } = &mut next.terminal_contexts[0].tabs[0].root
-        else {
+        let PanelNode::Panel(found_panel) = &mut next.terminal_contexts[0].tabs[0].root else {
             panic!("panel")
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            panic!("panel")
+        };
+        let presentation = &mut found_terminal.primary_presentation;
         presentation.presentation_id = presentation_id(9000);
         presentation.binding.as_mut().unwrap().terminal_id = terminal_id(9001);
         match case {
@@ -85,13 +86,14 @@ fn workspace_replacement_requires_fresh_presentation_and_terminal_and_retains_la
         assert_eq!(accepted, matches!(case, 0 | 3), "case {case}");
     }
     let mut initial_workspace = snapshot(2, 11);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut initial_workspace.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut initial_workspace.terminal_contexts[0].tabs[0].root
     else {
         panic!("panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        panic!("panel")
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.presentation_id = presentation_id(9000);
     primary_presentation.binding.as_mut().unwrap().terminal_id = terminal_id(9001);
     // The first Workspace follows the same replacement contract as every other one.

@@ -163,10 +163,9 @@ impl Fixture {
         // Removed targets retain a well-formed but unexposed binding selector.
         let terminal_id = tab
             .and_then(|tab| match &tab.root {
-                orchbee_workbench_protocol::PanelNode::Panel {
-                    primary_presentation,
-                    ..
-                } => primary_presentation.binding.as_ref(),
+                orchbee_workbench_protocol::PanelNode::Panel(panel) => panel
+                    .sole_terminal()
+                    .and_then(|terminal| terminal.primary_presentation.binding.as_ref()),
                 _ => None,
             })
             .map(|binding| binding.terminal_id.as_str().to_owned())
@@ -184,13 +183,13 @@ impl Fixture {
         let starting = start_terminal(&self.service, index, false);
         let snapshot = read_snapshot(&self.service);
         let tab = snapshot.terminal_contexts[0].tabs.last().unwrap();
-        let orchbee_workbench_protocol::PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &tab.root
-        else {
+        let orchbee_workbench_protocol::PanelNode::Panel(found_panel) = &tab.root else {
             panic!("one Panel")
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("one Panel")
+        };
+        let primary_presentation = &found_terminal.primary_presentation;
         let binding = primary_presentation.binding.as_ref().unwrap();
         let action = Action::AttachBinding {
             session_id: ObcsSessionId::parse(snapshot.session_id.as_str()).unwrap(),

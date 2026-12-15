@@ -110,14 +110,14 @@ fn run(steps: &[Step]) -> Result<(), String> {
                 "Tab creation did not append one Tab",
             )?;
             let tab = tabs.last().ok_or("missing created Tab")?;
-            let orchbee_workbench_protocol::PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                ..
-            } = &tab.root
-            else {
+            let orchbee_workbench_protocol::PanelNode::Panel(found_panel) = &tab.root else {
                 return Err("Tab creation did not create a Panel".to_owned());
             };
+            let Some(found_terminal) = found_panel.sole_terminal() else {
+                return Err("Tab creation did not create a Panel".to_owned());
+            };
+            let panel_id = &found_panel.panel_id;
+            let primary_presentation = &found_terminal.primary_presentation;
             require(
                 primary_presentation.binding == Some(binding),
                 "Tab creation changed logical binding",

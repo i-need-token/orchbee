@@ -17,19 +17,12 @@ impl super::WorkbenchAuthority {
 }
 fn contains(node: &PanelNode, source: &ClientPopupSource) -> bool {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            *panel_id == source.panel_id
-                && std::iter::once(primary_presentation)
-                    .chain(child_presentations)
-                    .any(|candidate| {
-                        &candidate.presentation_id == source.member.presentation_id()
-                            && candidate.binding.as_ref() == source.member.binding()
-                    })
+        PanelNode::Panel(panel) => {
+            panel.panel_id == source.panel_id
+                && panel.presentations().any(|candidate| {
+                    &candidate.presentation_id == source.member.presentation_id()
+                        && candidate.binding.as_ref() == source.member.binding()
+                })
         }
         PanelNode::Split { children, .. } => {
             children.iter().any(|child| contains(&child.node, source))

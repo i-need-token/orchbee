@@ -104,14 +104,14 @@ pub(super) fn workspace_binding(snapshot: &Snapshot) -> TestResult<PresentationB
     assert!(tab.group_id.is_none());
     assert!(!tab.pinned);
     assert_eq!(tab.label, "1");
-    let PanelNode::Panel {
-        child_presentations,
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         return Err(io::Error::other("workspace Tab root is not a Panel").into());
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(io::Error::other("workspace Tab root is not a Panel").into());
+    };
+    let child_presentations = &found_terminal.child_presentations;
+    let primary_presentation = &found_terminal.primary_presentation;
     assert!(child_presentations.is_empty());
     assert_eq!(primary_presentation.label, "1");
     primary_presentation

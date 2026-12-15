@@ -8,11 +8,11 @@ use orchbee_workbench_protocol::{
 
 fn panel<'a>(node: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
     match node {
-        PanelNode::Panel { panel_id, .. } if panel_id == id => Some(node),
+        PanelNode::Panel(found) if &found.panel_id == id => Some(node),
         PanelNode::Split { children, .. } => {
             children.iter().find_map(|child| panel(&child.node, id))
         }
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(_) => None,
     }
 }
 impl WorkbenchClientUi {
@@ -92,20 +92,13 @@ impl WorkbenchClientUi {
         if snapshot.session_id != *state.cache().session_id() || snapshot.revision < minimum {
             return Err(Reason::ProjectionUnavailable);
         }
-        let Some((
-            context,
-            tab,
-            PanelNode::Panel {
-                primary_presentation,
-                child_presentations,
-                ..
-            },
-        )) = snapshot.terminal_contexts.iter().find_map(|context| {
-            context
-                .tabs
-                .iter()
-                .find_map(|tab| panel(&tab.root, panel_id).map(|panel| (context, tab, panel)))
-        })
+        let Some((context, tab, PanelNode::Panel(canonical_panel))) =
+            snapshot.terminal_contexts.iter().find_map(|context| {
+                context
+                    .tabs
+                    .iter()
+                    .find_map(|tab| panel(&tab.root, panel_id).map(|panel| (context, tab, panel)))
+            })
         else {
             return Err(Reason::TargetUnavailable);
         };
@@ -120,8 +113,8 @@ impl WorkbenchClientUi {
         let mut presentation = state
             .pane_by_panel(panel_id)
             .map(|pane| {
-                let member = std::iter::once(primary_presentation)
-                    .chain(child_presentations)
+                let member = canonical_panel
+                    .presentations()
                     .find(|member| {
                         member.binding.as_ref().is_some_and(|binding| {
                             pane.binding().terminal_id() == &binding.terminal_id
@@ -163,8 +156,8 @@ impl WorkbenchClientUi {
         {
             let local = state.selected_presentation(local_panel);
             if local.binding().is_none() {
-                let canonical = std::iter::once(primary_presentation)
-                    .chain(child_presentations)
+                let canonical = canonical_panel
+                    .presentations()
                     .find(|member| &member.presentation_id == local.presentation_id())
                     .ok_or(Reason::ProjectionUnavailable)?;
                 if canonical.binding.is_some() {

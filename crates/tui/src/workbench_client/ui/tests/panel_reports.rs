@@ -25,13 +25,13 @@ fn panel_names_share_custom_guarded_metadata_automatic_and_position_precedence()
                     panic!()
                 };
                 *orientation = orchbee_workbench_protocol::PanelOrientation::Vertical;
-                let PanelNode::Panel {
-                    primary_presentation,
-                    ..
-                } = &mut children[0].node
-                else {
+                let PanelNode::Panel(found_panel) = &mut children[0].node else {
                     panic!()
                 };
+                let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                    panic!()
+                };
+                let primary_presentation = &mut found_terminal.primary_presentation;
                 primary_presentation.custom_label =
                     custom.map(|label| PanelCustomLabel::parse(label).unwrap());
                 primary_presentation.launch_program =
@@ -219,13 +219,15 @@ fn single_terminal_chrome_keeps_settings_in_the_sidebar_and_matches_the_live_geo
 
     let mut source = super::super::tests::membership::snapshot(1, 1);
     source.terminal_contexts[0].tabs[0].label = "orchbee".into();
-    let orchbee_workbench_protocol::PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut source.terminal_contexts[0].tabs[0].root
+    let orchbee_workbench_protocol::PanelNode::Panel(found_panel) =
+        &mut source.terminal_contexts[0].tabs[0].root
     else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.label = "orchbee".into();
     let (mut ui, _, _, _) = super::super::tests::ready::ready_ui_with_snapshot(source);
     let scope = Scope::capture(ui.state.as_ref().unwrap()).unwrap();
@@ -533,14 +535,14 @@ fn child_selection_discards_primary_report_and_paints_its_own_exact_observation(
         unreachable!()
     };
     *orientation = orchbee_workbench_protocol::PanelOrientation::Vertical;
-    let PanelNode::Panel {
-        child_presentations,
-        primary_presentation,
-        ..
-    } = &mut children[0].node
-    else {
+    let PanelNode::Panel(found_panel) = &mut children[0].node else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.launch_program =
         Some(PresentationLaunchProgram::parse("pwsh.exe").unwrap());
     child_presentations.push(Presentation {

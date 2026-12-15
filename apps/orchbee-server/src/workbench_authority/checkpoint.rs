@@ -8,12 +8,12 @@ use std::{
 };
 
 use orchbee_workbench_protocol::{
-    AgentStartSelector, ContractError, LaunchProfileEntry, LaunchProfileId, LaunchProfileName,
-    LaunchSelection, MAXIMUM_LAUNCH_PROFILE_CATALOG_BYTES, MAXIMUM_LAUNCH_PROFILE_ENTRIES,
-    MAXIMUM_RECENT_AGENTS, PanelNode, Presentation, PresentationBinding, ProtocolVersion,
-    SessionId, Snapshot, TerminalContext, TerminalPresentationId, WorkbenchDirectoryPath,
-    WorkbenchMachineId, WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRevision, WorkerId,
-    serialize_document,
+    AgentStartSelector, AreaNode, ContractError, FloatingArea, LaunchProfileEntry, LaunchProfileId,
+    LaunchProfileName, LaunchSelection, MAXIMUM_LAUNCH_PROFILE_CATALOG_BYTES,
+    MAXIMUM_LAUNCH_PROFILE_ENTRIES, MAXIMUM_RECENT_AGENTS, PanelContent, PanelNode, Presentation,
+    PresentationBinding, ProtocolVersion, SessionId, Snapshot, TerminalContext,
+    TerminalPresentationId, WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPlacement,
+    WorkbenchProtocolDocument, WorkbenchRevision, WorkerId, serialize_document,
 };
 use serde::{Deserialize, Serialize};
 
@@ -42,8 +42,12 @@ pub const MAXIMUM_WORKBENCH_CHECKPOINT_BYTES: usize = 2 * 1024 * 1024;
 /// The version every Project identity of which came from the Session's counter, as releases up to
 /// 0.1.0-beta.22 wrote it, and as a Session that could not move off it still writes.
 const COUNTER_PROJECTS: u32 = 1;
-/// The version this build writes: every Project identity is random.
-const VERSION: u32 = 2;
+/// The version every Project identity in which is random, as this build still writes while nothing
+/// needs more, so that a build that reads no later version still reads it.
+const RANDOM_PROJECTS: u32 = 2;
+/// The version this build writes once a Workspace has a layout or a Panel holds other contents than
+/// one terminal, which version 2 cannot spell.
+const VERSION: u32 = 3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkbenchCheckpointError {
@@ -330,22 +334,24 @@ impl WorkbenchAuthority {
             })
             .collect::<Result<Vec<_>, WorkbenchCheckpointError>>()?;
         let last_identity = Counter::parse(&identity(self.last_identity))?;
+        let random_version = written_version(&snapshot);
         let version = match self.project_identities {
             ProjectIdentities::Counter => COUNTER_PROJECTS,
-            ProjectIdentities::Random => VERSION,
+            ProjectIdentities::Random => random_version,
         };
         validate_identities(&snapshot, &profiles, last_identity, version)?;
         let navigation = StoredNavigation::capture(snapshot.navigation, local_worker)?;
+        let terminal_contexts = snapshot
+            .terminal_contexts
+            .into_iter()
+            .map(StoredContext::from)
+            .collect::<Vec<_>>();
         let checkpoint = Checkpoint {
             schema: Schema::Workbench,
             version,
             last_identity,
             navigation,
-            terminal_contexts: snapshot
-                .terminal_contexts
-                .into_iter()
-                .map(StoredContext::from)
-                .collect(),
+            terminal_contexts,
             profiles,
             terminal_directories,
             agent_sessions,
@@ -382,7 +388,10 @@ impl WorkbenchCheckpoint {
         enforce_encoded_limit(encoded)?;
         let checkpoint: Checkpoint = serde_json::from_slice(encoded)
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
-        if !matches!(checkpoint.version, COUNTER_PROJECTS | VERSION) {
+        if !matches!(
+            checkpoint.version,
+            COUNTER_PROJECTS | RANDOM_PROJECTS | VERSION
+        ) {
             return Err(WorkbenchCheckpointError::UnsupportedVersion(
                 checkpoint.version,
             ));
@@ -437,10 +446,11 @@ impl WorkbenchCheckpoint {
 }
 
 impl WorkbenchCheckpoint {
-    /// Whether this checkpoint was written by an older version, which [`Self::upgrade`] steps up.
+    /// Whether this checkpoint still takes Project identities from the Session's counter, which
+    /// [`Self::upgrade`] steps up. Version 2 needs no step: version 3 only adds what it cannot spell.
     #[must_use]
     pub fn upgrade_needed(&self) -> bool {
-        self.checkpoint.version != VERSION
+        self.checkpoint.version == COUNTER_PROJECTS
     }
 
     /// The checkpoint step from version 1 to 2: a checkpoint whose Project identities came from the
@@ -452,7 +462,7 @@ impl WorkbenchCheckpoint {
         &self,
         seed: &[u8],
     ) -> Result<Option<(Self, Vec<u8>)>, WorkbenchCheckpointError> {
-        if self.checkpoint.version == VERSION {
+        if !self.upgrade_needed() {
             return Ok(None);
         }
         let current = serde_json::to_vec(&self.checkpoint)
@@ -460,7 +470,16 @@ impl WorkbenchCheckpoint {
         let mut next: Checkpoint = serde_json::from_slice(&current)
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
         next.navigation.give_projects_random_identities(seed)?;
-        next.version = VERSION;
+        next.version = if next.navigation.has_layouts()
+            || next
+                .terminal_contexts
+                .iter()
+                .any(StoredContext::spells_contents)
+        {
+            VERSION
+        } else {
+            RANDOM_PROJECTS
+        };
         let encoded = serde_json::to_vec(&next)
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
         Ok(Some((Self::parse(&encoded)?, encoded)))
@@ -534,8 +553,8 @@ fn checkpoint_parts(
             .terminal_contexts
             .iter()
             .cloned()
-            .map(TerminalContext::from)
-            .collect(),
+            .map(TerminalContext::try_from)
+            .collect::<Result<_, _>>()?,
     };
     let projection = validate_projection(snapshot)?;
     validate_identities(
@@ -655,12 +674,8 @@ fn remove_local_bindings(
                 remove_local_bindings(&mut child.node, local_worker, nodes)?;
             }
         }
-        PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            for presentation in std::iter::once(primary_presentation).chain(child_presentations) {
+        PanelNode::Panel(panel) => {
+            for presentation in panel.presentations_mut() {
                 if presentation.binding.as_ref().is_some_and(|binding| {
                     binding.worker_id != *local_worker && !nodes.contains_key(&binding.worker_id)
                 }) {
@@ -710,18 +725,38 @@ impl Identities {
         self.insert(presentation.presentation_id.as_str())
     }
 
+    /// The identities of an Area tree's File Bar, Splits and slots; its Areas of Tabs are terminal
+    /// contexts, which each count once on their own.
+    fn layout(&mut self, node: &AreaNode) -> Result<(), WorkbenchCheckpointError> {
+        match node {
+            AreaNode::Tabs { .. } => Ok(()),
+            AreaNode::FileBar { area_id } => self.insert(area_id.as_str()),
+            AreaNode::Split {
+                children, split_id, ..
+            } => {
+                self.insert(split_id.as_str())?;
+                for child in children.iter() {
+                    self.insert(child.slot_id.as_str())?;
+                    self.layout(&child.node)?;
+                }
+                Ok(())
+            }
+        }
+    }
+
     fn panel(&mut self, node: &PanelNode) -> Result<(), WorkbenchCheckpointError> {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } => {
-                self.insert(panel_id.as_str())?;
-                self.presentation(primary_presentation)?;
-                for presentation in child_presentations {
-                    self.presentation(presentation)?;
+            PanelNode::Panel(panel) => {
+                self.insert(panel.panel_id.as_str())?;
+                for content in &panel.contents {
+                    match content {
+                        PanelContent::Terminal(terminal) => {
+                            for presentation in terminal.presentations() {
+                                self.presentation(presentation)?;
+                            }
+                        }
+                        PanelContent::File(file) => self.insert(file.content_id.as_str())?,
+                    }
                 }
             }
             PanelNode::Split {
@@ -735,6 +770,28 @@ impl Identities {
             }
         }
         Ok(())
+    }
+}
+
+/// The version a checkpoint of `snapshot` whose Project identities are random is written at:
+/// version 2 unless a Workspace has a layout or a Panel holds other contents than one terminal,
+/// which only version 3 spells.
+fn written_version(snapshot: &Snapshot) -> u32 {
+    let layouts = snapshot
+        .navigation
+        .workspaces
+        .iter()
+        .any(|workspace| workspace.layout.is_some());
+    let contents = snapshot
+        .terminal_contexts
+        .iter()
+        .flat_map(|context| &context.tabs)
+        .flat_map(|tab| tab.root.panels())
+        .any(|panel| !panel.is_sole_terminal());
+    if layouts || contents {
+        VERSION
+    } else {
+        RANDOM_PROJECTS
     }
 }
 
@@ -765,6 +822,14 @@ fn validate_identities(
     }
     for workspace in &snapshot.navigation.workspaces {
         ids.insert(workspace.workspace_id.as_str())?;
+        if let Some(layout) = &workspace.layout {
+            ids.layout(&layout.root)?;
+            for floating in &layout.floating {
+                if let FloatingArea::FileBar { area_id } = floating {
+                    ids.insert(area_id.as_str())?;
+                }
+            }
+        }
     }
     for context in &snapshot.terminal_contexts {
         ids.insert(context.terminal_context_id.as_str())?;

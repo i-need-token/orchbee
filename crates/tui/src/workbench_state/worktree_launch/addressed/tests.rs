@@ -44,13 +44,13 @@ fn project_source_is_first_displayed_member_independent_of_current_context_and_l
 #[test]
 fn workspace_uses_first_terminal_primary_instead_of_later_tab_or_child_agent() {
     let mut value = fixture();
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut value.terminal_contexts[1].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut value.terminal_contexts[1].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
         machine: None,
         custom_label: None,
@@ -159,13 +159,14 @@ fn source_scope_drift_retires_project_membership_directory_and_terminal_proof() 
             1 => next.navigation.workspace_order.reverse(),
             2 => next.navigation.directories[0].path = path("C:/changed-source"),
             3 => {
-                let PanelNode::Panel {
-                    primary_presentation,
-                    ..
-                } = &mut next.terminal_contexts[1].tabs[0].root
+                let PanelNode::Panel(found_panel) = &mut next.terminal_contexts[1].tabs[0].root
                 else {
                     unreachable!()
                 };
+                let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                    unreachable!()
+                };
+                let primary_presentation = &mut found_terminal.primary_presentation;
                 primary_presentation.binding.as_mut().unwrap().terminal_id =
                     TerminalId::parse(&id(9900)).unwrap();
             }
@@ -236,13 +237,13 @@ fn a_workspace_reads_git_where_the_server_answers_and_survives_no_answer() {
 #[test]
 fn unbound_first_terminal_leaves_a_project_without_a_source() {
     let mut value = fixture();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut value.terminal_contexts[1].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut value.terminal_contexts[1].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     let source =
         AddressedWorktreeSource::capture(&value, &SidebarWorktreeTarget::Project(project(70)))

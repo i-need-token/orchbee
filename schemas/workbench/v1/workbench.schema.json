@@ -86,6 +86,22 @@
 			"title": "TerminalPresentationId",
 			"$ref": "#/$defs/identity"
 		},
+		"contentId": {
+			"title": "WorkbenchContentId",
+			"$ref": "#/$defs/identity"
+		},
+		"areaId": {
+			"title": "WorkbenchAreaId",
+			"$ref": "#/$defs/identity"
+		},
+		"areaSplitId": {
+			"title": "WorkbenchAreaSplitId",
+			"$ref": "#/$defs/identity"
+		},
+		"areaSlotId": {
+			"title": "WorkbenchAreaSlotId",
+			"$ref": "#/$defs/identity"
+		},
 		"workerId": {
 			"title": "WorkerId",
 			"$ref": "#/$defs/identity"
@@ -373,9 +389,74 @@
 			]
 		},
 		"panel": {
+			"$comment": "A Panel whose only content is one terminal spells its Presentations, as every earlier binding reads it; any other Panel spells its contents. Bindings refuse a Panel that spells one terminal as its contents.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["childPresentations", "kind", "panelId", "primaryPresentation"],
+					"properties": {
+						"childPresentations": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/presentation"
+							}
+						},
+						"kind": {
+							"const": "panel"
+						},
+						"panelId": {
+							"$ref": "#/$defs/panelId"
+						},
+						"primaryPresentation": {
+							"$ref": "#/$defs/presentation"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["contents", "kind", "panelId"],
+					"properties": {
+						"contents": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 256,
+							"items": {
+								"$ref": "#/$defs/panelContent"
+							},
+							"not": {
+								"maxItems": 1,
+								"items": {
+									"$ref": "#/$defs/terminalContent"
+								}
+							}
+						},
+						"kind": {
+							"const": "panel"
+						},
+						"panelId": {
+							"$ref": "#/$defs/panelId"
+						}
+					}
+				}
+			]
+		},
+		"panelContent": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/terminalContent"
+				},
+				{
+					"$ref": "#/$defs/fileContent"
+				}
+			]
+		},
+		"terminalContent": {
+			"$comment": "A main terminal with its child terminals; its main Presentation's identity names the content.",
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["childPresentations", "kind", "panelId", "primaryPresentation"],
+			"required": ["childPresentations", "kind", "primaryPresentation"],
 			"properties": {
 				"childPresentations": {
 					"type": "array",
@@ -384,13 +465,38 @@
 					}
 				},
 				"kind": {
-					"const": "panel"
-				},
-				"panelId": {
-					"$ref": "#/$defs/panelId"
+					"const": "terminal"
 				},
 				"primaryPresentation": {
 					"$ref": "#/$defs/presentation"
+				}
+			}
+		},
+		"fileContent": {
+			"$comment": "A file, or another view the File Bar's editors open. Only those editors read editor, which the independent bindings bound to 8192 UTF-8 bytes; equal editor text on one machine names the same view.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["contentId", "editor", "kind", "label", "machine"],
+			"properties": {
+				"contentId": {
+					"$ref": "#/$defs/contentId"
+				},
+				"editor": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 8192
+				},
+				"kind": {
+					"const": "file"
+				},
+				"label": {
+					"$ref": "#/$defs/label"
+				},
+				"machine": {
+					"$ref": "#/$defs/placement"
+				},
+				"path": {
+					"$ref": "#/$defs/directoryPath"
 				}
 			}
 		},
@@ -522,6 +628,116 @@
 				}
 			}
 		},
+		"workspaceLayout": {
+			"$comment": "A Workspace's Areas: its split tree and its floating Areas, oldest first. Bindings enforce that every Terminal Context of the Workspace and its File Bar appear once, that the tree holds an Area of Tabs, the first of which, left to right and top to bottom, the Workspace's terminalContextId names, and that a floating Area or one beside another Area of Tabs in the tree holds a Tab.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["root"],
+			"properties": {
+				"floating": {
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"$ref": "#/$defs/floatingArea"
+					}
+				},
+				"root": {
+					"$ref": "#/$defs/areaNode"
+				}
+			}
+		},
+		"areaNode": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/tabsArea"
+				},
+				{
+					"$ref": "#/$defs/fileBarArea"
+				},
+				{
+					"$ref": "#/$defs/areaSplit"
+				}
+			]
+		},
+		"floatingArea": {
+			"oneOf": [
+				{
+					"$ref": "#/$defs/tabsArea"
+				},
+				{
+					"$ref": "#/$defs/fileBarArea"
+				}
+			]
+		},
+		"tabsArea": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "terminalContextId"],
+			"properties": {
+				"kind": {
+					"const": "tabs"
+				},
+				"terminalContextId": {
+					"$ref": "#/$defs/terminalContextId"
+				}
+			}
+		},
+		"fileBarArea": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["areaId", "kind"],
+			"properties": {
+				"areaId": {
+					"$ref": "#/$defs/areaId"
+				},
+				"kind": {
+					"const": "file-bar"
+				}
+			}
+		},
+		"areaSplit": {
+			"$comment": "Bindings bound the tree's depth to 16.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["children", "kind", "orientation", "splitId"],
+			"properties": {
+				"children": {
+					"type": "array",
+					"minItems": 2,
+					"maxItems": 2,
+					"items": {
+						"$ref": "#/$defs/areaSlot"
+					}
+				},
+				"kind": {
+					"const": "split"
+				},
+				"orientation": {
+					"enum": ["horizontal", "vertical"]
+				},
+				"ratio": {
+					"type": "number",
+					"minimum": 0.1,
+					"maximum": 0.9
+				},
+				"splitId": {
+					"$ref": "#/$defs/areaSplitId"
+				}
+			}
+		},
+		"areaSlot": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["node", "slotId"],
+			"properties": {
+				"node": {
+					"$ref": "#/$defs/areaNode"
+				},
+				"slotId": {
+					"$ref": "#/$defs/areaSlotId"
+				}
+			}
+		},
 		"workspace": {
 			"type": "object",
 			"additionalProperties": false,
@@ -548,6 +764,10 @@
 				},
 				"terminalDirectory": {
 					"$ref": "#/$defs/directoryPath"
+				},
+				"layout": {
+					"$comment": "Sent only to a Client that reads workbench-areas, and then for every Workspace; without it the Workspace has one Area of Tabs, terminalContextId.",
+					"$ref": "#/$defs/workspaceLayout"
 				},
 				"workspaceId": {
 					"$ref": "#/$defs/workspaceId"
@@ -687,7 +907,7 @@
 				},
 				"terminalContexts": {
 					"type": "array",
-					"maxItems": 1024,
+					"maxItems": 4096,
 					"items": {
 						"$ref": "#/$defs/terminalContext"
 					}

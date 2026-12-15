@@ -17,6 +17,9 @@ const LAUNCH_FAILURE_CAUSE_CORPUS: &str = include_str!(
 const ENDED_BEFORE_RESTART_CORPUS: &str = include_str!(
     "../../../schemas/workbench/v1/workbench-ended-before-restart-conformance-v1.json"
 );
+/// The `workbench-areas` cases: Panel contents and Workspace layouts.
+const AREAS_CORPUS: &str =
+    include_str!("../../../schemas/workbench/v1/workbench-areas-conformance-v1.json");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -66,6 +69,7 @@ fn consumes_every_canonical_document() -> Result<(), Box<dyn Error>> {
             serde_json::from_str::<Corpus>(ENDED_BEFORE_RESTART_CORPUS)?,
             true,
         ),
+        (serde_json::from_str::<Corpus>(AREAS_CORPUS)?, true),
     ] {
         assert_eq!(corpus.contract_version, 1);
         for name in &corpus.valid_documents {
@@ -96,17 +100,26 @@ fn consumes_every_canonical_document() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn applies_every_canonical_delta_transition_atomically() -> Result<(), Box<dyn Error>> {
-    let corpus = read_corpus()?;
+    for corpus in [
+        read_corpus()?,
+        serde_json::from_str::<Corpus>(AREAS_CORPUS)?,
+    ] {
+        apply_transitions(&corpus)?;
+    }
+    Ok(())
+}
+
+fn apply_transitions(corpus: &Corpus) -> Result<(), Box<dyn Error>> {
     for fixture in &corpus.transitions {
-        let initial = parse_snapshot(&serde_json::to_vec(document(&corpus, &fixture.initial)?)?)
+        let initial = parse_snapshot(&serde_json::to_vec(document(corpus, &fixture.initial)?)?)
             .map_err(boxed_contract_error)?;
-        let delta = parse_delta(&serde_json::to_vec(document(&corpus, &fixture.delta)?)?)
+        let delta = parse_delta(&serde_json::to_vec(document(corpus, &fixture.delta)?)?)
             .map_err(boxed_contract_error)?;
         let original = initial.clone();
         let result = apply_workbench_delta(&initial, &delta);
         match &fixture.outcome {
             TransitionOutcome::Applied { snapshot } => {
-                let expected = parse_snapshot(&serde_json::to_vec(document(&corpus, snapshot)?)?)
+                let expected = parse_snapshot(&serde_json::to_vec(document(corpus, snapshot)?)?)
                     .map_err(boxed_contract_error)?;
                 assert_eq!(result, Ok(expected), "transition {}", fixture.name);
             }

@@ -159,14 +159,18 @@ fn portable_bounds_are_checked_before_terminal_reads_and_never_drop_child_presen
     root = branch(root, other, &mut next);
     assert!(matches!(leaves(&root), Err("layout-too-large")));
     let mut root = panel(&mut next);
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &mut root
+    let PanelNode::Panel(found_panel) = &mut root else {
+        panic!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!()
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
+    let child_presentations = &mut found_terminal.child_presentations;
     let mut child = primary_presentation.clone();
     child.presentation_id = TerminalPresentationId::parse(&id(9999)).unwrap();
     child.binding = None;

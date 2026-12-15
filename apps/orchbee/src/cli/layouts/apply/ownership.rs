@@ -53,33 +53,18 @@ pub(super) fn unchanged_owned(
 fn with_launch_failures(expected: &Tab, fresh: &Tab) -> Tab {
     fn fold(node: &mut PanelNode, fresh: &PanelNode) {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } => {
-                let Some(PanelNode::Panel {
-                    primary_presentation: fresh_primary,
-                    child_presentations: fresh_children,
-                    ..
-                }) = leaf(fresh, panel_id)
-                else {
+            PanelNode::Panel(panel) => {
+                let Some(PanelNode::Panel(fresh_panel)) = leaf(fresh, &panel.panel_id) else {
                     return;
                 };
-                for presentation in std::iter::once(primary_presentation).chain(child_presentations)
-                {
+                for presentation in panel.presentations_mut() {
                     if presentation.binding.is_none() || presentation.launch_failure.is_some() {
                         continue;
                     }
-                    if let Some(after) =
-                        std::iter::once(fresh_primary)
-                            .chain(fresh_children)
-                            .find(|after| {
-                                after.presentation_id == presentation.presentation_id
-                                    && after.binding == presentation.binding
-                            })
-                    {
+                    if let Some(after) = fresh_panel.presentations().find(|after| {
+                        after.presentation_id == presentation.presentation_id
+                            && after.binding == presentation.binding
+                    }) {
                         presentation.launch_failure = after.launch_failure.clone();
                     }
                 }
@@ -161,7 +146,7 @@ pub(super) fn with_shared_ratio(
 }
 pub(super) fn leaf<'a>(node: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
     match node {
-        PanelNode::Panel { panel_id, .. } => (panel_id == id).then_some(node),
+        PanelNode::Panel(panel) => (&panel.panel_id == id).then_some(node),
         PanelNode::Split { children, .. } => children.iter().find_map(|slot| leaf(&slot.node, id)),
     }
 }
@@ -170,19 +155,10 @@ pub(super) fn member<'a>(
     panel: &WorkbenchPanelId,
     index: usize,
 ) -> Option<&'a Presentation> {
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = leaf(node, panel)?
-    else {
+    let PanelNode::Panel(found) = leaf(node, panel)? else {
         return None;
     };
-    if index == 0 {
-        Some(primary_presentation)
-    } else {
-        child_presentations.get(index - 1)
-    }
+    found.sole_terminal()?.presentations().nth(index)
 }
 
 /// Prove the complete identity-free skeleton before claiming ownership of any allocated IDs.
@@ -197,16 +173,20 @@ pub(super) fn materialized(
     }
     fn matches(expected: &WorkbenchLayoutNode, actual: &PanelNode) -> bool {
         match expected {
-            WorkbenchLayoutNode::Panel { primary, children } => matches!(actual, PanelNode::Panel {
-                    primary_presentation,
-                    child_presentations,
-                    ..
-                } if presentation(primary, primary_presentation)
-                    && children.len() == child_presentations.len()
-                    && children
-                        .iter()
-                        .zip(child_presentations)
-                        .all(|(e, a)| presentation(e, a))),
+            WorkbenchLayoutNode::Panel { primary, children } => {
+                let PanelNode::Panel(panel) = actual else {
+                    return false;
+                };
+                panel.is_sole_terminal()
+                    && panel.sole_terminal().is_some_and(|terminal| {
+                        presentation(primary, &terminal.primary_presentation)
+                            && children.len() == terminal.child_presentations.len()
+                            && children
+                                .iter()
+                                .zip(&terminal.child_presentations)
+                                .all(|(e, a)| presentation(e, a))
+                    })
+            }
             WorkbenchLayoutNode::Split {
                 orientation,
                 children,
@@ -223,7 +203,7 @@ pub(super) fn materialized(
     }
     fn first(node: &PanelNode) -> &WorkbenchPanelId {
         match node {
-            PanelNode::Panel { panel_id, .. } => panel_id,
+            PanelNode::Panel(panel) => &panel.panel_id,
             PanelNode::Split { children, .. } => first(&children[0].node),
         }
     }
@@ -275,26 +255,16 @@ pub(super) fn bind(
         id: &TerminalPresentationId,
     ) -> Result<(), Failure> {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } if panel_id == panel => {
-                let before = std::iter::once(primary_presentation)
-                    .chain(child_presentations)
+            PanelNode::Panel(found) if &found.panel_id == panel => {
+                let before = found
+                    .presentations_mut()
                     .find(|p| &p.presentation_id == id)
                     .ok_or_else(changed)?;
-                let PanelNode::Panel {
-                    primary_presentation,
-                    child_presentations,
-                    ..
-                } = leaf(fresh, panel).ok_or_else(changed)?
-                else {
+                let PanelNode::Panel(fresh_panel) = leaf(fresh, panel).ok_or_else(changed)? else {
                     return Err(changed());
                 };
-                let after = std::iter::once(primary_presentation)
-                    .chain(child_presentations)
+                let after = fresh_panel
+                    .presentations()
                     .find(|p| &p.presentation_id == id)
                     .ok_or_else(changed)?;
                 if before.binding.is_some()
@@ -316,7 +286,7 @@ pub(super) fn bind(
                     .ok_or_else(changed)?;
                 update(&mut child.node, fresh, panel, id)
             }
-            PanelNode::Panel { .. } => Err(changed()),
+            PanelNode::Panel(_) => Err(changed()),
         }
     }
     let mut candidate = expected.clone();

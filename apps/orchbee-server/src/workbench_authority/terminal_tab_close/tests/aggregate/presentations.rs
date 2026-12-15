@@ -1,7 +1,7 @@
 //! Close must account for every physical Presentation in its canonical scope.
 use super::*;
 use crate::test_support::WorkbenchFixture;
-use orchbee_workbench_protocol::{Snapshot, TabGroup, TabGroupColor, WorkbenchTabGroupId};
+use orchbee_workbench_protocol::{Panel, Snapshot, TabGroup, TabGroupColor, WorkbenchTabGroupId};
 
 fn load(authority: &mut WorkbenchAuthority, snapshot: Snapshot) {
     authority.projection = WorkbenchProjectionStore::load(
@@ -15,10 +15,11 @@ fn load(authority: &mut WorkbenchAuthority, snapshot: Snapshot) {
 
 fn add_children(node: &mut PanelNode, next: &mut u128) {
     match node {
-        PanelNode::Panel {
-            child_presentations,
-            ..
-        } => {
+        PanelNode::Panel(panel) => {
+            let Some(terminal) = panel.sole_terminal_mut() else {
+                return;
+            };
+            let child_presentations = &mut terminal.child_presentations;
             for _ in 0..2 {
                 *next += 1;
                 child_presentations.push(Presentation {
@@ -132,24 +133,21 @@ fn settle_all(
 
 fn first_children(node: &mut PanelNode) -> &mut Vec<Presentation> {
     match node {
-        PanelNode::Panel {
-            child_presentations,
-            ..
-        } => child_presentations,
+        PanelNode::Panel(panel) => {
+            &mut panel
+                .sole_terminal_mut()
+                .expect("the fixture's Panel holds one terminal")
+                .child_presentations
+        }
         PanelNode::Split { children, .. } => first_children(&mut children[0].node),
     }
 }
 
 fn unbind(node: &mut PanelNode) {
     match node {
-        PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            primary_presentation.binding = None;
-            for child in child_presentations {
-                child.binding = None;
+        PanelNode::Panel(panel) => {
+            for presentation in panel.presentations_mut() {
+                presentation.binding = None;
             }
         }
         PanelNode::Split { children, .. } => {
@@ -173,15 +171,19 @@ fn mixed_panel_close_preserves_unbound_sibling_and_accepts_bound_child_of_unboun
         };
         unbind(&mut children[1].node);
         let survivor = children[1].node.clone();
-        let PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } = &mut children[0].node
+        let PanelNode::Panel(found_panel) = &mut children[0].node else {
+            panic!()
+        };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
         else {
             panic!()
         };
+        let panel_id = &mut found_panel.panel_id;
+        let primary_presentation = &mut found_terminal.primary_presentation;
+        let child_presentations = &mut found_terminal.child_presentations;
         let panel_id = panel_id.clone();
         if child_only {
             let mut child = primary_presentation.clone();
@@ -237,7 +239,7 @@ fn unbound_panel_and_tab_close_use_addressed_publication_with_replay_and_scope_f
         let PanelNode::Split { children, .. } = &tab.root else {
             panic!()
         };
-        let PanelNode::Panel { panel_id, .. } = &children[0].node else {
+        let PanelNode::Panel(Panel { panel_id, .. }) = &children[0].node else {
             panic!()
         };
         let panel_id = panel_id.clone();
@@ -395,7 +397,7 @@ fn unbound_sibling_closes_remain_distinct_and_join_after_tree_collapses() {
     let panels: Vec<_> = children
         .iter()
         .map(|slot| {
-            let PanelNode::Panel { panel_id, .. } = &slot.node else {
+            let PanelNode::Panel(Panel { panel_id, .. }) = &slot.node else {
                 panic!()
             };
             panel_id.clone()
@@ -651,14 +653,15 @@ fn child_close_disposes_one_child_and_keeps_its_panel_primary_siblings_and_tab()
     let context = &snapshot.terminal_contexts[0];
     let context_id = context.terminal_context_id.clone();
     let tab_id = context.tabs[0].tab_id.clone();
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        child_presentations,
-    } = &context.tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &context.tabs[0].root else {
         panic!("single-Panel fixture")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("single-Panel fixture")
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
+    let child_presentations = &found_terminal.child_presentations;
     let closing = child_presentations[0].presentation_id.clone();
     let child_close = |id, presentation_id| {
         command(
@@ -731,14 +734,14 @@ fn child_close_refuses_an_unknown_child_and_a_sibling_child_close_while_one_is_o
     let context = &snapshot.terminal_contexts[0];
     let context_id = context.terminal_context_id.clone();
     let tab_id = context.tabs[0].tab_id.clone();
-    let PanelNode::Panel {
-        panel_id,
-        child_presentations,
-        ..
-    } = &context.tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &context.tabs[0].root else {
         panic!("single-Panel fixture")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("single-Panel fixture")
+    };
+    let panel_id = &found_panel.panel_id;
+    let child_presentations = &found_terminal.child_presentations;
     let child_close = |authority: &WorkbenchAuthority, id, presentation_id| {
         command(
             authority,

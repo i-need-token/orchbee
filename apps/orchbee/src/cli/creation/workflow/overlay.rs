@@ -80,11 +80,10 @@ pub(super) fn intent(
 
 fn primary<'a>(node: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a Presentation> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } => (panel_id == id).then_some(primary_presentation),
+        PanelNode::Panel(panel) => (&panel.panel_id == id)
+            .then(|| panel.sole_terminal())
+            .flatten()
+            .map(|terminal| &terminal.primary_presentation),
         PanelNode::Split { children, .. } => {
             children.iter().find_map(|child| primary(&child.node, id))
         }
@@ -97,15 +96,10 @@ fn member<'a>(
     presentation: &orchbee_workbench_protocol::TerminalPresentationId,
 ) -> Option<&'a Presentation> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } if panel_id == panel => std::iter::once(primary_presentation)
-            .chain(child_presentations.iter())
+        PanelNode::Panel(found) if &found.panel_id == panel => found
+            .presentations()
             .find(|p| &p.presentation_id == presentation),
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(_) => None,
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|child| member(&child.node, panel, presentation)),

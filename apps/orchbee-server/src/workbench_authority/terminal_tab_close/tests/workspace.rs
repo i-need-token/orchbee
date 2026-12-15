@@ -25,6 +25,7 @@ pub(super) fn workspace_fixture(count: u128) -> (WorkbenchAuthority, WorkbenchGr
             machine: None,
         }]);
         snapshot.navigation.workspaces.extend(vec![Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: Some(WorkbenchProjectId::parse(&identity(300 + index)).unwrap()),
@@ -414,13 +415,17 @@ fn workspace_publication_rejects_changed_exact_tuple_without_removing_any_tab() 
     accept(&mut authority, &grant, close.clone(), now);
     dispose_and_cleanup(&mut authority, &close.request_id, now);
     let mut snapshot = authority.projection.snapshot().clone();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut snapshot.terminal_contexts[1].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[1].tabs[0].root else {
+        panic!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!()
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = Some(binding(3900));
     load(&mut authority, snapshot.clone());
     assert!(matches!(
@@ -461,13 +466,17 @@ fn workspace_membership_admits_pinned_tabs_and_unbound_presentations() {
         if pinned {
             tab.pinned = true;
         } else {
-            let PanelNode::Panel {
-                primary_presentation,
-                ..
-            } = &mut tab.root
+            let PanelNode::Panel(found_panel) = &mut tab.root else {
+                panic!()
+            };
+            let Some(found_terminal) = found_panel
+                .contents
+                .iter_mut()
+                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
             else {
                 panic!()
             };
+            let primary_presentation = &mut found_terminal.primary_presentation;
             primary_presentation.binding = None;
         }
         load(&mut authority, snapshot.clone());

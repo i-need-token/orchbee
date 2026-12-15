@@ -148,14 +148,14 @@ fn empty_create_started_reads_candidate_without_detach_then_attaches_reserved_ge
         operation.reserved_generation(),
         created.tab_id.clone(),
     );
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return Err(test_error("Panel"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(test_error("Panel"));
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     harness
         .carrier
         .respond_workbench(WorkbenchResponse::Command(WorkbenchCommandResult {
@@ -226,14 +226,14 @@ fn candidate_first_create_unavailable_never_detaches_or_publishes_the_reserved_t
     let operation = harness.ui.admit_create()?;
     let committed = snapshot(2, 2);
     let created = &committed.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return Err(test_error("simple created tab"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(test_error("simple created tab"));
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let WorkbenchRequest::Command(command) = harness.carrier.take_workbench()? else {
         return Err(test_error("Create"));
     };
@@ -939,14 +939,14 @@ fn run_non_attachable_commit(case: NonAttachableCommit) -> TestResult {
     assert_eq!(command.request_id, *operation.request_id());
     let candidate = snapshot(2, 2);
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return Err(test_error("created fixture must have one Panel root"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(test_error("created fixture must have one Panel root"));
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let common = (
         WorkbenchRevision::new(2),
         candidate.terminal_contexts[0].terminal_context_id.clone(),
@@ -1249,14 +1249,14 @@ pub(super) fn drive_pending_create_to_selected_without_attachment(
     let operation = harness.ui.admit_create()?;
     let candidate = snapshot(2, 2);
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return Err(test_error("created fixture must have one Panel root"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(test_error("created fixture must have one Panel root"));
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let committed_key = crate::workbench_state::AttachmentKey::new(
         operation.reserved_generation(),
         created.tab_id.clone(),
@@ -1367,14 +1367,14 @@ fn started_create_accepts_a_later_renamed_snapshot_and_attaches_the_exact_bindin
         return Err(test_error("Create admission must submit tab.create"));
     };
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return Err(test_error("created fixture must have one Panel root"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(test_error("created fixture must have one Panel root"));
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let expected_new_tab = created.tab_id.clone();
     let WorkbenchAction::TabCreate {
         geometry: captured_geometry,
@@ -1529,14 +1529,14 @@ fn late_known_create_without_candidate_retains_commit_but_never_detaches() -> Te
         return Err(test_error("Create admission must submit tab.create"));
     };
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return Err(test_error("created fixture must have one Panel root"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(test_error("created fixture must have one Panel root"));
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     harness
         .carrier
         .respond_workbench(WorkbenchResponse::Command(WorkbenchCommandResult {
@@ -2642,14 +2642,14 @@ fn create_projection_missing_committed_tab_retires_authority_divergence() -> Tes
     let operation = harness.ui.admit_create()?;
     let committed = snapshot(2, 2);
     let created = &committed.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return Err(test_error("created fixture must have one Panel root"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(test_error("created fixture must have one Panel root"));
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let WorkbenchRequest::Command(command) = harness.carrier.take_workbench()? else {
         return Err(test_error("Create admission must submit tab.create"));
     };
@@ -3122,14 +3122,14 @@ fn drive_started_create_to_projection_unavailable(
         return Err(test_error("expected tab.create"));
     };
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         return Err(test_error("created fixture must have one Panel root"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err(test_error("created fixture must have one Panel root"));
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let committed_key = crate::workbench_state::AttachmentKey::new(
         operation.reserved_generation(),
         created.tab_id.clone(),
@@ -3231,13 +3231,13 @@ fn set_tab_labels(
         .and_then(|context| context.tabs.get_mut(index))
         .ok_or_else(|| test_error("missing tab fixture"))?;
     tab.label = tab_label.to_owned();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &mut tab.root else {
         return Err(test_error("tab fixture must have one Panel root"));
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        return Err(test_error("tab fixture must have one Panel root"));
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.label = presentation_label.to_owned();
     Ok(())
 }

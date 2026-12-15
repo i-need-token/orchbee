@@ -184,10 +184,9 @@ impl Fixture {
             .iter()
             .flat_map(|context| &context.tabs)
             .filter_map(|tab| match &tab.root {
-                orchbee_workbench_protocol::PanelNode::Panel {
-                    primary_presentation,
-                    ..
-                } => primary_presentation.binding.as_ref(),
+                orchbee_workbench_protocol::PanelNode::Panel(panel) => panel
+                    .sole_terminal()
+                    .and_then(|terminal| terminal.primary_presentation.binding.as_ref()),
                 _ => None,
             })
             .nth(usize::from(index))

@@ -196,6 +196,7 @@ pub(crate) fn available_snapshot(binding: Option<PresentationBinding>) -> Workbe
                     project_order: Vec::new(),
                     directories: Vec::new(),
                     workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                        layout: None,
                         terminal_directory: None,
                         automatic_label: false,
                         workspace_id: fixture_workspace_id.clone(),
@@ -221,10 +222,9 @@ pub(crate) fn available_snapshot(binding: Option<PresentationBinding>) -> Workbe
                     group_id: None,
                     label: "initial_workspace".into(),
                     pinned: false,
-                    root: PanelNode::Panel {
-                        child_presentations: Vec::new(),
-                        panel_id: WorkbenchPanelId::parse(ID).unwrap(),
-                        primary_presentation: Presentation {
+                    root: PanelNode::terminal_panel(
+                        WorkbenchPanelId::parse(ID).unwrap(),
+                        Presentation {
                             machine: None,
                             custom_label: None,
                             binding,
@@ -235,7 +235,8 @@ pub(crate) fn available_snapshot(binding: Option<PresentationBinding>) -> Workbe
                             agent_start_failure: None,
                             launch_program: None,
                         },
-                    },
+                        Vec::new(),
+                    ),
                     tab_id: WorkbenchTabId::parse(ID).unwrap(),
                 }],
                 terminal_context_id: WorkbenchTerminalContextId::parse(ID).unwrap(),
@@ -515,14 +516,18 @@ pub(crate) fn two_tabs() -> Snapshot {
     };
     let mut second = snapshot.terminal_contexts[0].tabs[0].clone();
     second.tab_id = WorkbenchTabId::parse(CREATED_TAB_ID).unwrap();
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &mut second.root
+    let PanelNode::Panel(found_panel) = &mut second.root else {
+        unreachable!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         unreachable!()
     };
+    let panel_id = &mut found_panel.panel_id;
+    let primary_presentation = &mut found_terminal.primary_presentation;
     *panel_id = WorkbenchPanelId::parse(CREATED_PANEL_ID).unwrap();
     primary_presentation.presentation_id =
         TerminalPresentationId::parse(CREATED_PRESENTATION_ID).unwrap();

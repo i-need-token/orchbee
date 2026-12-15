@@ -5,6 +5,7 @@ import type {
 	WorkbenchAuthorityClosure,
 } from '../../workbench';
 import {
+	panelTerminals,
 	WORKBENCH_PROTOCOL_VERSION,
 	type WorkbenchResponse,
 	type WorkbenchSnapshot,
@@ -160,7 +161,9 @@ function childFacts(
 	const panel = root === undefined ? undefined : findPanelNode(root, panelId);
 	const child =
 		panel?.kind === 'panel'
-			? panel.childPresentations.find((candidate) => candidate.presentationId === presentationId)
+			? panelTerminals(panel)
+					.flatMap((terminal) => terminal.childPresentations)
+					.find((candidate) => candidate.presentationId === presentationId)
 			: undefined;
 	return JSON.stringify(child) ?? '';
 }

@@ -31,10 +31,9 @@ fn split_fixture(count: u128) -> (WorkbenchAuthority, WorkbenchGrant) {
                 slot_id: WorkbenchPanelSlotId::parse(&identity(101)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&identity(102)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&identity(102)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(binding(700 + count)),
@@ -45,7 +44,8 @@ fn split_fixture(count: u128) -> (WorkbenchAuthority, WorkbenchGrant) {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&identity(104)).unwrap(),
             },
         ]),

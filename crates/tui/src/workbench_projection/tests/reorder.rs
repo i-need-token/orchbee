@@ -30,33 +30,33 @@ fn projector_rejects_duplicate_structural_ids_in_any_member() {
         let mut candidate = snapshot(3, 11);
         let first = candidate.terminal_contexts[0].tabs[0].clone();
         let last = &mut candidate.terminal_contexts[0].tabs[2];
-        let PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } = first.root
-        else {
+        let PanelNode::Panel(found_panel) = first.root else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            unreachable!()
+        };
+        let panel_id = found_panel.panel_id.clone();
+        let primary_presentation = found_terminal.primary_presentation.clone();
         match field {
             0 => last.tab_id = first.tab_id,
             1 => {
-                let PanelNode::Panel {
+                let PanelNode::Panel(orchbee_workbench_protocol::Panel {
                     panel_id: target, ..
-                } = &mut last.root
+                }) = &mut last.root
                 else {
                     unreachable!()
                 };
                 *target = panel_id;
             }
             _ => {
-                let PanelNode::Panel {
-                    primary_presentation: target,
-                    ..
-                } = &mut last.root
-                else {
+                let PanelNode::Panel(found_panel) = &mut last.root else {
                     unreachable!()
                 };
+                let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                    unreachable!()
+                };
+                let target = &mut found_terminal.primary_presentation;
                 target.presentation_id = primary_presentation.presentation_id;
             }
         }
@@ -71,13 +71,13 @@ fn projector_rejects_duplicate_structural_ids_in_any_member() {
 #[test]
 fn projector_rejects_a_terminal_bound_twice_even_with_distinct_workers() {
     let mut candidate = snapshot(2, 11);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut candidate.terminal_contexts[0].tabs[1].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut candidate.terminal_contexts[0].tabs[1].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding.as_mut().unwrap().terminal_id = terminal_id(tab_seed(0) + 4);
     assert_eq!(
         project_preferred_workspace(&candidate),
@@ -163,6 +163,7 @@ fn workspace_order_changes_navigation_without_changing_selected_context() {
     let mut source = snapshot(1, 10);
     for value in [201, 211] {
         source.navigation.workspaces.extend(vec![Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: Some(

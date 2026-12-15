@@ -30,6 +30,7 @@ pub(crate) fn created() -> Snapshot {
         machine: None,
     });
     snapshot.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: None,

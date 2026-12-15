@@ -4,7 +4,7 @@ use orchbee_client_server_protocol::{
     TerminalControlRequest, TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest,
 };
 use orchbee_workbench_protocol::{
-    PanelNode, PresentationBinding, ProtocolVersion, Snapshot, SnapshotReadIntent, Tab,
+    Panel, PanelNode, PresentationBinding, ProtocolVersion, Snapshot, SnapshotReadIntent, Tab,
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
     WorkbenchCommandUnavailableReason, WorkbenchLabel, WorkbenchPanelSplitDirection,
     WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
@@ -187,13 +187,13 @@ fn attach(
     tab: &Tab,
     value: u128,
 ) -> TestResult<orchbee_client_server_protocol::ViewerId> {
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         return Err("initial_workspace panel".into());
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err("initial_workspace panel".into());
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     let binding = primary_presentation
         .binding
         .as_ref()
@@ -597,13 +597,13 @@ fn real_workbench_panel_split_and_aggregate_close_releases_both_terminals() -> T
     let bindings: Vec<PresentationBinding> = children
         .iter()
         .map(|slot| {
-            let PanelNode::Panel {
-                primary_presentation,
-                ..
-            } = &slot.node
-            else {
+            let PanelNode::Panel(found_panel) = &slot.node else {
                 return Err("real panel.split produced a nested split unexpectedly".into());
             };
+            let Some(found_terminal) = found_panel.sole_terminal() else {
+                return Err("real panel.split produced a nested split unexpectedly".into());
+            };
+            let primary_presentation = &found_terminal.primary_presentation;
             primary_presentation
                 .binding
                 .clone()
@@ -616,13 +616,13 @@ fn real_workbench_panel_split_and_aggregate_close_releases_both_terminals() -> T
     assert!(children.iter().any(|slot| {
         matches!(
             &slot.node,
-            PanelNode::Panel { panel_id: candidate, .. } if *candidate == panel_id
+            PanelNode::Panel(Panel { panel_id: candidate, .. }) if *candidate == panel_id
         )
     }));
     assert!(children.iter().any(|slot| {
         matches!(
             &slot.node,
-            PanelNode::Panel { panel_id: candidate, .. } if *candidate == new_panel_id
+            PanelNode::Panel(Panel { panel_id: candidate, .. }) if *candidate == new_panel_id
         )
     }));
 
@@ -1247,7 +1247,7 @@ fn real_multileaf_create_and_move_reconcile_two_clients_and_retarget_close() -> 
     };
     assert!(children.iter().any(|slot| matches!(
         &slot.node,
-        PanelNode::Panel { panel_id: child, .. } if *child == new_panel_id
+        PanelNode::Panel(Panel { panel_id: child, .. }) if *child == new_panel_id
     )));
 
     // Workspace create admission on multileaf membership must not retire the authority.

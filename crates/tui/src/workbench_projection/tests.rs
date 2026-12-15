@@ -42,6 +42,7 @@ fn snapshot(tab_count: usize, revision: u64) -> Snapshot {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -86,10 +87,9 @@ fn tab(index: usize) -> Tab {
 }
 
 fn panel(panel: u128, presentation: u128, worker: u128, terminal: u128, label: &str) -> PanelNode {
-    PanelNode::Panel {
-        child_presentations: Vec::new(),
-        panel_id: panel_id(panel),
-        primary_presentation: Presentation {
+    PanelNode::terminal_panel(
+        panel_id(panel),
+        Presentation {
             machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
@@ -108,7 +108,8 @@ fn panel(panel: u128, presentation: u128, worker: u128, terminal: u128, label: &
             )
             .ok(),
         },
-    }
+        Vec::new(),
+    )
 }
 
 fn created_candidate(
@@ -120,13 +121,13 @@ fn created_candidate(
     let mut candidate = snapshot(candidate_tab_count, revision);
     let created = &mut candidate.terminal_contexts[0].tabs[current_tab_count];
     created.label = requested_label.into();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut created.root
-    else {
+    let PanelNode::Panel(found_panel) = &mut created.root else {
         unreachable!("fixture tab uses one Panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!("fixture tab uses one Panel")
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.label = requested_label.into();
     project_preferred_workspace(&candidate).unwrap()
 }

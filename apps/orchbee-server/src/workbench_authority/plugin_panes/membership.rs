@@ -87,11 +87,10 @@ impl WorkbenchAuthority {
 }
 fn primary<'a>(node: &'a PanelNode, target: &WorkbenchPanelId) -> Option<&'a Presentation> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } => (panel_id == target).then_some(primary_presentation),
+        PanelNode::Panel(panel) => (&panel.panel_id == target)
+            .then(|| panel.sole_terminal())
+            .flatten()
+            .map(|terminal| &terminal.primary_presentation),
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|child| primary(&child.node, target)),

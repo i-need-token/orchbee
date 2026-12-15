@@ -425,13 +425,13 @@ fn a_tab_created_on_a_reporting_worker_publishes_its_system_shell() -> TestResul
         .tabs
         .last()
         .ok_or("the created Tab is missing")?;
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         return Err("a created Tab holds one Panel".into());
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        return Err("a created Tab holds one Panel".into());
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     assert_eq!(
         primary_presentation
             .launch_program

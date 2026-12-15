@@ -6,7 +6,7 @@ use super::*;
 use crate::client_view::ClientAction;
 use orchbee_client_server_protocol::ControllerId;
 use orchbee_workbench_protocol::{
-    Navigation, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
+    Navigation, Panel, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
     ProtocolVersion, Snapshot, Tab, TerminalContext, TerminalId, TerminalPresentationId,
     WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchSplitId, WorkbenchTerminalFailureReason,
     WorkbenchTerminalGeometry, WorkbenchTerminalUnavailableReason, WorkerId,
@@ -627,14 +627,14 @@ fn creating_background_resize_rejects_invalid_authority_and_postcommit_settlemen
             "postcommit" | "recovery" => {
                 let candidate = snapshot(2, 2, Some("2"));
                 let created = &candidate.terminal_contexts[0].tabs[1];
-                let PanelNode::Panel {
-                    panel_id,
-                    primary_presentation,
-                    ..
-                } = &created.root
-                else {
+                let PanelNode::Panel(found_panel) = &created.root else {
                     unreachable!()
                 };
+                let Some(found_terminal) = found_panel.sole_terminal() else {
+                    unreachable!()
+                };
+                let panel_id = &found_panel.panel_id;
+                let primary_presentation = &found_terminal.primary_presentation;
                 assert!(state.retain_create_commit(
                     &operation_key,
                     WorkbenchTabCreateCommit::Pending {
@@ -703,14 +703,14 @@ fn commit_keeps_old_active_until_validated_cleanup_installs_the_committed_target
 
     let candidate = snapshot(2, 2, Some("2"));
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     assert!(state.retain_create_commit(
         &operation_key,
         WorkbenchTabCreateCommit::Pending {
@@ -961,14 +961,14 @@ fn committed_create_then_second_human_create_preserves_provenance_and_fresh_curs
     assert!(state.begin_create(first));
     let committed_snapshot = snapshot(2, 2, Some("2"));
     let created = &committed_snapshot.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let committed_tab_id = created.tab_id.clone();
     assert!(state.retain_create_commit(
         &first_key,
@@ -1072,14 +1072,14 @@ fn created_terminal_outcomes_map_to_exact_selection_provenance() {
         assert!(state.begin_create(operation));
         let candidate = snapshot(2, 2, Some("2"));
         let created = &candidate.terminal_contexts[0].tabs[1];
-        let PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } = &created.root
-        else {
+        let PanelNode::Panel(found_panel) = &created.root else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            unreachable!()
+        };
+        let panel_id = &found_panel.panel_id;
+        let primary_presentation = &found_terminal.primary_presentation;
         assert!(state.retain_create_commit(
             &operation_key,
             WorkbenchTabCreateCommit::Created {
@@ -1119,13 +1119,13 @@ fn created_terminal_outcomes_map_to_exact_selection_provenance() {
 #[test]
 fn append_only_refresh_preserves_a_nonfirst_active_id_and_known_provenance() {
     let mut baseline = snapshot(2, 1, None);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut baseline.terminal_contexts[0].tabs[1].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut baseline.terminal_contexts[0].tabs[1].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.label = "presentation sentinel".into();
     let mut state = ready_with_cache(project_preferred_workspace(&baseline).unwrap());
     let deadlines = OperationDeadlines::from_sample(Instant::now()).unwrap();
@@ -1150,13 +1150,13 @@ fn append_only_refresh_preserves_a_nonfirst_active_id_and_known_provenance() {
     let mode = state.controller_mode().cloned();
     let mut refreshed = snapshot(3, 2, None);
     refreshed.terminal_contexts[0].tabs[1].label = "renamed tab".into();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut refreshed.terminal_contexts[0].tabs[1].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut refreshed.terminal_contexts[0].tabs[1].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.label = "presentation sentinel".into();
     assert!(state.start_pending_refresh(1));
     assert_eq!(
@@ -1201,13 +1201,13 @@ fn append_only_refresh_preserves_a_nonfirst_active_id_and_known_provenance() {
 #[test]
 fn observed_launch_failure_selects_without_attachment_and_names_the_executable() {
     let mut baseline = snapshot(2, 1, None);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut baseline.terminal_contexts[0].tabs[1].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut baseline.terminal_contexts[0].tabs[1].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.launch_failure = Some(Box::new(
         orchbee_workbench_protocol::PresentationLaunchFailure::terminal_create(Some(
             "/missing/program".into(),
@@ -1247,10 +1247,9 @@ fn peer_panel_split_refresh_preserves_active_panel_identity() {
                 slot_id: WorkbenchPanelSlotId::parse(&id(3_001)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&id(3_010)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&id(3_010)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -1264,7 +1263,8 @@ fn peer_panel_split_refresh_preserves_active_panel_identity() {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&id(3_014)).unwrap(),
             },
         ]),
@@ -1300,10 +1300,9 @@ fn peer_panel_split_refresh_preserves_active_panel_identity() {
                     ratio: Default::default(),
                     children: Box::new([
                         PanelSlot {
-                            node: PanelNode::Panel {
-                                child_presentations: Vec::new(),
-                                panel_id: WorkbenchPanelId::parse(&id(3_030)).unwrap(),
-                                primary_presentation: Presentation {
+                            node: PanelNode::terminal_panel(
+                                WorkbenchPanelId::parse(&id(3_030)).unwrap(),
+                                Presentation {
                                     machine: None,
                                     custom_label: None,
                                     binding: Some(PresentationBinding {
@@ -1318,7 +1317,8 @@ fn peer_panel_split_refresh_preserves_active_panel_identity() {
                                     agent_start_failure: None,
                                     launch_program: None,
                                 },
-                            },
+                                Vec::new(),
+                            ),
                             slot_id: WorkbenchPanelSlotId::parse(&id(3_034)).unwrap(),
                         },
                         PanelSlot {
@@ -1370,10 +1370,9 @@ fn split_panel_baseline() -> Snapshot {
                 slot_id: WorkbenchPanelSlotId::parse(&id(3_001)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: WorkbenchPanelId::parse(&id(3_010)).unwrap(),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    WorkbenchPanelId::parse(&id(3_010)).unwrap(),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -1387,7 +1386,8 @@ fn split_panel_baseline() -> Snapshot {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&id(3_014)).unwrap(),
             },
         ]),
@@ -1409,10 +1409,9 @@ fn split_root(root: &mut PanelNode, seed: u128) {
                 slot_id: WorkbenchPanelSlotId::parse(&id(seed + 1)).unwrap(),
             },
             PanelSlot {
-                node: PanelNode::Panel {
-                    child_presentations: Vec::new(),
-                    panel_id: panel_id(seed + 10),
-                    primary_presentation: Presentation {
+                node: PanelNode::terminal_panel(
+                    panel_id(seed + 10),
+                    Presentation {
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -1426,7 +1425,8 @@ fn split_root(root: &mut PanelNode, seed: u128) {
                         agent_start_failure: None,
                         launch_program: None,
                     },
-                },
+                    Vec::new(),
+                ),
                 slot_id: WorkbenchPanelSlotId::parse(&id(seed + 14)).unwrap(),
             },
         ]),
@@ -1443,8 +1443,12 @@ fn without_leaf(baseline: &Snapshot, panel: &WorkbenchPanelId, revision: u64) ->
         };
         let [first, second] = &mut **children;
         let keep = match (&first.node, &second.node) {
-            (PanelNode::Panel { panel_id, .. }, _) if panel_id == panel => second.node.clone(),
-            (_, PanelNode::Panel { panel_id, .. }) if panel_id == panel => first.node.clone(),
+            (PanelNode::Panel(Panel { panel_id, .. }), _) if panel_id == panel => {
+                second.node.clone()
+            }
+            (_, PanelNode::Panel(Panel { panel_id, .. })) if panel_id == panel => {
+                first.node.clone()
+            }
             _ => {
                 drop_leaf(&mut first.node, panel);
                 drop_leaf(&mut second.node, panel);
@@ -1726,14 +1730,14 @@ fn pending_create_accepts_later_revision_tab_rename_with_exact_presentation_anch
     assert!(state.begin_create(operation));
     let committed_snapshot = snapshot(2, 2, Some("2"));
     let created = &committed_snapshot.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let committed_tab_id = created.tab_id.clone();
     assert!(state.retain_create_commit(
         &operation_key,
@@ -1781,14 +1785,14 @@ fn projection_unavailable_moved_started_refresh_needs_a_fresh_setup_budget() {
     assert!(state.begin_create(operation));
     let mut candidate = snapshot(2, 2, Some("2"));
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     assert!(state.retain_create_commit(
         &key,
         WorkbenchTabCreateCommit::Created {
@@ -2261,13 +2265,13 @@ fn view_borrows_canonical_duplicate_labels_and_marks_one_active_row() {
     snapshot.terminal_contexts[0].tabs[0].label = "same".into();
     snapshot.terminal_contexts[0].tabs[1].label = "same".into();
     for tab in &mut snapshot.terminal_contexts[0].tabs {
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut tab.root
-        else {
+        let PanelNode::Panel(found_panel) = &mut tab.root else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            unreachable!()
+        };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         primary_presentation.label = "same".into();
     }
     let (state, target) = WorkbenchClientState::starting(
@@ -2315,14 +2319,14 @@ fn committed_create_state() -> (WorkbenchClientState, CreateOperationKey) {
     assert!(state.begin_create(operation));
     let candidate = snapshot(2, 2, Some("2"));
     let created = &candidate.terminal_contexts[0].tabs[1];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &created.root
-    else {
+    let PanelNode::Panel(found_panel) = &created.root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     assert!(state.retain_create_commit(
         &operation_key,
         WorkbenchTabCreateCommit::Pending {

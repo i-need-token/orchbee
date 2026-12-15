@@ -1,8 +1,9 @@
 import type { ActionResult } from '@orchbee/actions';
-import type {
-	WorkbenchPanelNode,
-	WorkbenchPresentation,
-	WorkbenchSnapshot,
+import {
+	panelSoleTerminal,
+	type WorkbenchPanelNode,
+	type WorkbenchPresentation,
+	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
 const LOCAL = 'local';
@@ -69,7 +70,9 @@ export function findServerChildTerminalMachine(
 }
 
 function mainPresentation(node: WorkbenchPanelNode, panelId: string): WorkbenchPresentation | null {
-	if (node.kind === 'panel') return node.panelId === panelId ? node.primaryPresentation : null;
+	if (node.kind === 'panel') {
+		return node.panelId === panelId ? (panelSoleTerminal(node)?.primaryPresentation ?? null) : null;
+	}
 	for (const slot of node.children) {
 		const found = mainPresentation(slot.node, panelId);
 		if (found !== null) return found;

@@ -201,6 +201,7 @@ impl SemanticEvent {
                             primary_directory_id: None,
                             terminal_context_id: terminal_context_id.clone(),
                             terminal_directory: None,
+                            layout: None,
                         }],
                         workspace_order: Vec::new(),
                         project_order: Vec::new(),

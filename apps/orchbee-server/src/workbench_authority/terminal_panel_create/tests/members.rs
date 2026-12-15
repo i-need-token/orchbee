@@ -1,7 +1,7 @@
 use super::*;
 use crate::test_support::WorkbenchFixture;
 use crate::workbench_projection::WorkbenchProjectionStore;
-use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchPanelTerminalTarget};
+use orchbee_workbench_protocol::{Panel, TerminalPresentationId, WorkbenchPanelTerminalTarget};
 
 fn fixture() -> (WorkbenchAuthority, WorkbenchGrant, WorkbenchCommand) {
     let mut authority =
@@ -10,7 +10,7 @@ fn fixture() -> (WorkbenchAuthority, WorkbenchGrant, WorkbenchCommand) {
     let snapshot = authority.snapshot();
     let context = &snapshot.terminal_contexts[0];
     let tab = &context.tabs[0];
-    let PanelNode::Panel { panel_id, .. } = &tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
         panic!()
     };
     let command = WorkbenchCommand {
@@ -72,21 +72,22 @@ fn child_creation_appends_one_identity_with_effect_free_preparation_and_sealed_r
     assert_eq!(metadata.direction(), None);
     let pending = prepared.commit_into_pending();
     assert_eq!(authority.last_identity, cursor + 1);
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &authority.snapshot().terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &authority.snapshot().terminal_contexts[0].tabs[0].root
     else {
         panic!("must stay one Panel")
     };
-    let PanelNode::Panel {
-        primary_presentation: old_primary,
-        ..
-    } = &before.terminal_contexts[0].tabs[0].root
-    else {
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("must stay one Panel")
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
+    let child_presentations = &found_terminal.child_presentations;
+    let PanelNode::Panel(found_panel) = &before.terminal_contexts[0].tabs[0].root else {
         panic!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!()
+    };
+    let old_primary = &found_terminal.primary_presentation;
     assert_eq!(primary_presentation, old_primary);
     assert_eq!(child_presentations.len(), 1);
     assert_eq!(
@@ -142,14 +143,18 @@ fn binding_existing_primary_or_child_preserves_identity_and_labels_without_alloc
     for child in [false, true] {
         let (mut authority, grant, mut command) = fixture();
         let mut snapshot = authority.snapshot().clone();
-        let PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } = &mut snapshot.terminal_contexts[0].tabs[0].root
+        let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+            panic!()
+        };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
         else {
             panic!()
         };
+        let primary_presentation = &mut found_terminal.primary_presentation;
+        let child_presentations = &mut found_terminal.child_presentations;
         let target = if child {
             let mut member = primary_presentation.clone();
             member.presentation_id = TerminalPresentationId::parse(&identity(800)).unwrap();
@@ -176,14 +181,18 @@ fn binding_existing_primary_or_child_preserves_identity_and_labels_without_alloc
             presentation_id: target_id.clone(),
         };
         let pending = prepare(&mut authority, &grant, command).commit_into_pending();
-        let PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } = &mut expected.terminal_contexts[0].tabs[0].root
+        let PanelNode::Panel(found_panel) = &mut expected.terminal_contexts[0].tabs[0].root else {
+            panic!()
+        };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
         else {
             panic!()
         };
+        let primary_presentation = &mut found_terminal.primary_presentation;
+        let child_presentations = &mut found_terminal.child_presentations;
         let target = if child {
             &mut child_presentations[0]
         } else {
@@ -209,13 +218,17 @@ fn member_creation_rejects_missing_bound_and_unauthorized_targets_before_effect(
     ] {
         let (mut authority, mut grant, mut command) = fixture();
         let mut snapshot = authority.snapshot().clone();
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut snapshot.terminal_contexts[0].tabs[0].root
+        let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+            panic!()
+        };
+        let Some(found_terminal) = found_panel
+            .contents
+            .iter_mut()
+            .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
         else {
             panic!()
         };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         let WorkbenchAction::PanelCreateTerminal { target, .. } = &mut command.action else {
             panic!()
         };
@@ -273,13 +286,17 @@ fn publication_only_close_fences_child_creation_and_existing_member_binding() {
     let (mut authority, grant, mut command) = fixture();
     let grant = grant.with_terminal_lifecycle();
     let mut snapshot = authority.snapshot().clone();
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut snapshot.terminal_contexts[0].tabs[0].root
+    let PanelNode::Panel(found_panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+        panic!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!()
     };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     let presentation_id = primary_presentation.presentation_id.clone();
     authority.projection = WorkbenchProjectionStore::load(

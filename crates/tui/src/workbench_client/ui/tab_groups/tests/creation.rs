@@ -13,14 +13,14 @@ fn created(baseline: &Snapshot, placement: Option<&TabCreationPlacement>) -> (Sn
     let fresh =
         super::super::super::tests::membership::snapshot(4, 2).terminal_contexts[0].tabs[3].clone();
     let id = fresh.tab_id.clone();
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = fresh.root
-    else {
+    let PanelNode::Panel(found_panel) = fresh.root else {
         panic!("fixture")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("fixture")
+    };
+    let panel_id = found_panel.panel_id.clone();
+    let primary_presentation = found_terminal.primary_presentation.clone();
     let group = WorkbenchTabGroupId::parse(&format!("{:032x}", 1901)).unwrap();
     candidate.terminal_contexts[0] = create_terminal_tab(
         &baseline.terminal_contexts[0],
@@ -60,14 +60,14 @@ fn commit(
     };
     let key = marker.operation().key().clone();
     let tab = &candidate.terminal_contexts[0].tabs[index];
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         panic!("fresh Panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("fresh Panel")
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::CreateCommittedKnown {

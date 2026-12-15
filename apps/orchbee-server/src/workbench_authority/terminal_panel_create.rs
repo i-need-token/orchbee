@@ -10,12 +10,12 @@ use placement::TerminalPlacement;
 use super::creation_machine::{LaunchTarget, OtherMachineLaunch, launch_target};
 
 use orchbee_workbench_protocol::{
-    ContractError, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
-    PresentationLaunchProgram, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchPanelId,
-    WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchProtocolDocument,
-    WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision, WorkbenchSplitId,
-    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalFailureReason,
+    ContractError, Panel, PanelNode, PanelOrientation, PanelSlot, Presentation,
+    PresentationBinding, PresentationLaunchProgram, WorkbenchAction, WorkbenchCommand,
+    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
+    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection,
+    WorkbenchProtocolDocument, WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision,
+    WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalFailureReason,
     WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason,
     serialize_document,
 };
@@ -930,7 +930,7 @@ fn count_panel_nodes(context: &orchbee_workbench_protocol::TerminalContext) -> u
 
 fn count_node(node: &PanelNode) -> usize {
     match node {
-        PanelNode::Panel { .. } => 1,
+        PanelNode::Panel(_) => 1,
         PanelNode::Split { children, .. } => {
             1 + children
                 .iter()
@@ -957,12 +957,11 @@ struct PanelSplitReplacement<'a> {
 
 fn replace_panel(node: &mut PanelNode, replacement: &PanelSplitReplacement<'_>) -> bool {
     match node {
-        PanelNode::Panel { panel_id, .. } if panel_id == replacement.target_panel_id => {
+        PanelNode::Panel(Panel { panel_id, .. }) if panel_id == replacement.target_panel_id => {
             let original = node.clone();
-            let new_panel = PanelNode::Panel {
-                child_presentations: Vec::new(),
-                panel_id: replacement.new_panel_id.clone(),
-                primary_presentation: Presentation {
+            let new_panel = PanelNode::terminal_panel(
+                replacement.new_panel_id.clone(),
+                Presentation {
                     machine: replacement.machine.clone(),
                     custom_label: replacement.custom_label.cloned(),
                     binding: Some(replacement.binding.clone()),
@@ -973,7 +972,8 @@ fn replace_panel(node: &mut PanelNode, replacement: &PanelSplitReplacement<'_>) 
                     agent_start_failure: None,
                     launch_program: replacement.launch_program.clone(),
                 },
-            };
+                Vec::new(),
+            );
             let new_first = matches!(
                 replacement.direction,
                 WorkbenchPanelSplitDirection::Above | WorkbenchPanelSplitDirection::Left
@@ -1006,7 +1006,7 @@ fn replace_panel(node: &mut PanelNode, replacement: &PanelSplitReplacement<'_>) 
                 };
             true
         }
-        PanelNode::Panel { .. } => false,
+        PanelNode::Panel(_) => false,
         PanelNode::Split { children, .. } => {
             for child in children.iter_mut() {
                 if replace_panel(&mut child.node, replacement) {

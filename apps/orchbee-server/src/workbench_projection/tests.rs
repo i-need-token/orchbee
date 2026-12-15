@@ -5,7 +5,7 @@ use crate::workbench_projection::{
 };
 use orchbee_workbench_protocol::{
     ContractError, Delta, DeltaChange, MAXIMUM_DELTA_CHANGES, MAXIMUM_ENCODED_PROJECTION_BYTES,
-    MAXIMUM_LABEL_LENGTH, MAXIMUM_RESULT_PUBLICATIONS, MAXIMUM_TERMINAL_CONTEXTS,
+    MAXIMUM_LABEL_LENGTH, MAXIMUM_RESULT_PUBLICATIONS, MAXIMUM_WORKSPACES,
     MAXIMUM_WORKSPACES_PER_PROJECT, Navigation, Project, SessionId, Snapshot, TabGroup,
     TabGroupColor, TerminalContext, WorkbenchProjectId, WorkbenchProtocolDocument,
     WorkbenchRevision, WorkbenchTabGroupId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
@@ -376,7 +376,7 @@ fn evicted_or_unknown_revisions_fall_back_to_the_current_snapshot() -> Result<()
 fn maximum_context_snapshot() -> Result<Snapshot, Box<dyn Error>> {
     let template = parse_snapshot(&document_bytes("snapshot-empty-r1")?)?;
     let mut terminal_contexts = Vec::new();
-    let workspace_count = MAXIMUM_TERMINAL_CONTEXTS;
+    let workspace_count = MAXIMUM_WORKSPACES;
     let project_count = workspace_count.div_ceil(MAXIMUM_WORKSPACES_PER_PROJECT);
     let mut projects = Vec::with_capacity(project_count);
     let mut all_workspaces = Vec::with_capacity(workspace_count);
@@ -396,6 +396,7 @@ fn maximum_context_snapshot() -> Result<Snapshot, Box<dyn Error>> {
                 terminal_context_id: terminal_context_id.clone(),
             });
             workspaces.push(Workspace {
+                layout: None,
                 terminal_directory: None,
                 automatic_label: false,
                 project_id: Some(WorkbenchProjectId::parse(&prefixed_identity(

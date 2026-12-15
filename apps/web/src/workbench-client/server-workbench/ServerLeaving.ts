@@ -1,7 +1,8 @@
-import type {
-	WorkbenchPanelNode,
-	WorkbenchSnapshot,
-	WorkbenchTerminalContext,
+import {
+	panelTerminals,
+	type WorkbenchPanelNode,
+	type WorkbenchSnapshot,
+	type WorkbenchTerminalContext,
 } from '@orchbee/workbench-client-protocol';
 
 /**
@@ -167,9 +168,12 @@ function holdsMember(snapshot: WorkbenchSnapshot, member: ServerLeavingMember): 
 			const tab = findTab(snapshot, member.terminalContextId, member.tabId);
 			const panel = tab === undefined ? undefined : findPanel(tab.root, member.panelId);
 			return (
-				panel?.childPresentations.some(
-					(child) => child.presentationId === member.presentationId,
-				) === true
+				panel !== undefined &&
+				panelTerminals(panel).some((terminal) =>
+					terminal.childPresentations.some(
+						(child) => child.presentationId === member.presentationId,
+					),
+				)
 			);
 		}
 	}

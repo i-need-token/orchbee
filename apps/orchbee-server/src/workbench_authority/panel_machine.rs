@@ -366,20 +366,17 @@ fn presentation<'node>(
     member: Option<&TerminalPresentationId>,
 ) -> Option<&'node Presentation> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            if panel_id != panel {
+        PanelNode::Panel(found) => {
+            if &found.panel_id != panel {
                 return None;
             }
             let Some(member) = member else {
-                return Some(primary_presentation);
+                return found
+                    .sole_terminal()
+                    .map(|terminal| &terminal.primary_presentation);
             };
-            std::iter::once(primary_presentation)
-                .chain(child_presentations)
+            found
+                .presentations()
                 .find(|presentation| &presentation.presentation_id == member)
         }
         PanelNode::Split { children, .. } => children
@@ -394,17 +391,12 @@ fn presentation_mut<'node>(
     member: &TerminalPresentationId,
 ) -> Option<&'node mut Presentation> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            if panel_id != panel {
+        PanelNode::Panel(found) => {
+            if &found.panel_id != panel {
                 return None;
             }
-            std::iter::once(primary_presentation)
-                .chain(child_presentations)
+            found
+                .presentations_mut()
                 .find(|presentation| &presentation.presentation_id == member)
         }
         PanelNode::Split { children, .. } => children

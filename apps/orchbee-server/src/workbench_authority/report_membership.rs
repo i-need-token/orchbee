@@ -45,15 +45,15 @@ impl ReportMembership {
     }
     fn include(&mut self, node: &PanelNode) {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } => {
-                self.panels
-                    .insert(panel_id.clone(), primary_presentation.binding.clone());
-                for p in std::iter::once(primary_presentation).chain(child_presentations) {
+            PanelNode::Panel(panel) => {
+                let panel_id = &panel.panel_id;
+                if let Some(terminal) = panel.sole_terminal() {
+                    self.panels.insert(
+                        panel_id.clone(),
+                        terminal.primary_presentation.binding.clone(),
+                    );
+                }
+                for p in panel.presentations() {
                     self.owners
                         .insert(p.presentation_id.clone(), panel_id.clone());
                     self.presentations

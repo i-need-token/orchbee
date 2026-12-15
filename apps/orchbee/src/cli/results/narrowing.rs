@@ -91,13 +91,8 @@ impl<'a> Placements<'a> {
 
     fn presentations_in(&mut self, node: &'a PanelNode, workspace: &WorkbenchPlacement) {
         match node {
-            PanelNode::Panel {
-                primary_presentation,
-                child_presentations,
-                ..
-            } => {
-                for presentation in std::iter::once(primary_presentation).chain(child_presentations)
-                {
+            PanelNode::Panel(panel) => {
+                for presentation in panel.presentations() {
                     self.presentations.insert(
                         presentation.presentation_id.as_str(),
                         presentation.placement(workspace),

@@ -14,9 +14,9 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_server::{CloseContinuationNext, CloseStepObservation};
 use orchbee_workbench_protocol::{
-    PanelNode, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason, WorkbenchPanelSplitDirection, WorkbenchRevision,
-    WorkbenchSnapshotOutcome, WorkbenchTabId, WorkbenchTabMoveDirection,
+    Panel, PanelNode, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchPanelSplitDirection,
+    WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchTabId, WorkbenchTabMoveDirection,
     WorkbenchTerminalContextId, WorkbenchTerminalOutcome,
 };
 use std::num::NonZeroU64;
@@ -370,7 +370,7 @@ fn multileaf_workspace_tab_move_reorders_without_retiring() {
         .unwrap()
         .tabs[0]
         .clone();
-    let PanelNode::Panel { panel_id, .. } = &workspace_tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &workspace_tab.root else {
         panic!("simple panel expected")
     };
     let split = split_command(
@@ -734,7 +734,7 @@ fn an_open_aggregate_close_fences_the_same_tab_split_but_not_a_new_create() {
     let PanelNode::Split { children, .. } = &tab.root else {
         panic!("split root expected")
     };
-    let PanelNode::Panel { panel_id, .. } = &children[0].node else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &children[0].node else {
         panic!("panel leaf expected")
     };
     let split = split_command(

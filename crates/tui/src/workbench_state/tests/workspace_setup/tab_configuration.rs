@@ -158,13 +158,14 @@ fn tab_configuration_exact_receipt_rejects_unrelated_metadata_and_later_revision
             4 => wrong.terminal_contexts[1].tabs[0].label = "Unrelated context".into(),
             5 => wrong.navigation.projects[0].label = "Unrelated navigation".into(),
             6 => {
-                let PanelNode::Panel {
-                    primary_presentation,
-                    ..
-                } = &mut wrong.terminal_contexts[0].tabs[0].root
+                let PanelNode::Panel(found_panel) = &mut wrong.terminal_contexts[0].tabs[0].root
                 else {
                     panic!("panel")
                 };
+                let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+                    panic!("panel")
+                };
+                let primary_presentation = &mut found_terminal.primary_presentation;
                 primary_presentation.label = "Changed presentation".into();
             }
             _ => wrong.terminal_contexts[0].tabs[0].group_id = None,

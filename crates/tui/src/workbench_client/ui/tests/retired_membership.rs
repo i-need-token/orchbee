@@ -9,7 +9,7 @@ use crate::workbench_state::CloseWorkerReturn;
 use crate::workbench_state::retired_membership::UnavailablePoll;
 use orchbee_client_server_protocol::ControllerId;
 use orchbee_workbench_protocol::{
-    PanelNode, Snapshot, WorkbenchSnapshotOutcome, WorkbenchTerminalContextId,
+    Panel, PanelNode, Snapshot, WorkbenchSnapshotOutcome, WorkbenchTerminalContextId,
 };
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -103,7 +103,7 @@ fn context_removed(count: usize) -> Snapshot {
     for (index, tab) in context.tabs.iter_mut().enumerate() {
         let seed = 5_000 + index * 10;
         tab.tab_id = WorkbenchTabId::parse(&format!("{seed:032x}")).unwrap();
-        let PanelNode::Panel { panel_id, .. } = &mut tab.root else {
+        let PanelNode::Panel(Panel { panel_id, .. }) = &mut tab.root else {
             unreachable!()
         };
         *panel_id = WorkbenchPanelId::parse(&format!("{:032x}", seed + 1)).unwrap();
@@ -1056,6 +1056,7 @@ fn retired_workspace_replacement_attaches_same_panel_only_with_fresh_physical_id
             terminal_context_id: initial_workspace,
         });
         baseline.navigation.workspaces.extend(vec![Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             project_id: Some((project_id.clone()).clone()),
@@ -1087,13 +1088,13 @@ fn retired_workspace_replacement_attaches_same_panel_only_with_fresh_physical_id
         let generation = marker.generation();
         mailbox.mark_refresh_in_flight(generation).unwrap();
         baseline.revision = orchbee_workbench_protocol::WorkbenchRevision::new(2);
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut baseline.terminal_contexts[0].tabs[0].root
-        else {
+        let PanelNode::Panel(found_panel) = &mut baseline.terminal_contexts[0].tabs[0].root else {
             panic!("panel")
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            panic!("panel")
+        };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         if replace_presentation {
             primary_presentation.presentation_id =
                 TerminalPresentationId::parse(&format!("{:032x}", 9000)).unwrap();

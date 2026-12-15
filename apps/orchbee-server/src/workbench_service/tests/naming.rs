@@ -254,10 +254,12 @@ fn a_panel_shows_more_than_sixteen_children_only_to_a_client_that_negotiated_it(
         presentation_id: TerminalPresentationId::parse(&id(n)).unwrap(),
     };
     // Two Panels side by side: one holding 20 child terminals, one holding 3.
-    let panel = |panel: u32, children: std::ops::Range<u32>| PanelNode::Panel {
-        child_presentations: children.map(presentation).collect(),
-        panel_id: WorkbenchPanelId::parse(&id(panel)).unwrap(),
-        primary_presentation: presentation(panel + 1000),
+    let panel = |panel: u32, children: std::ops::Range<u32>| {
+        PanelNode::terminal_panel(
+            WorkbenchPanelId::parse(&id(panel)).unwrap(),
+            presentation(panel + 1000),
+            children.map(presentation).collect(),
+        )
     };
     let context = |first: usize, second: usize| TerminalContext {
         groups: Vec::new(),

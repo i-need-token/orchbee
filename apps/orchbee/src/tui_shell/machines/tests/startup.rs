@@ -23,10 +23,9 @@ fn snapshot(empty: bool) -> Snapshot {
         label: "destination".into(),
         pinned: false,
         tab_id: WorkbenchTabId::parse(&id(3)).unwrap(),
-        root: PanelNode::Panel {
-            child_presentations: Vec::new(),
-            panel_id: WorkbenchPanelId::parse(&id(4)).unwrap(),
-            primary_presentation: Presentation {
+        root: PanelNode::terminal_panel(
+            WorkbenchPanelId::parse(&id(4)).unwrap(),
+            Presentation {
                 machine: None,
                 custom_label: None,
                 label: "unbound".into(),
@@ -37,7 +36,8 @@ fn snapshot(empty: bool) -> Snapshot {
                 agent_start_failure: None,
                 launch_program: None,
             },
-        },
+            Vec::new(),
+        ),
     };
     Snapshot {
         protocol_version: ProtocolVersion,
@@ -60,6 +60,7 @@ fn snapshot(empty: bool) -> Snapshot {
                     label: "project".into(),
                 }],
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -69,6 +70,7 @@ fn snapshot(empty: bool) -> Snapshot {
                     label: "Workspace".into(),
                 })
                 .chain(vec![Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     project_id: Some(WorkbenchProjectId::parse(&id(7)).unwrap()),
@@ -93,10 +95,9 @@ fn snapshot(empty: bool) -> Snapshot {
                 } else {
                     let mut other = tab;
                     other.tab_id = WorkbenchTabId::parse(&id(9)).unwrap();
-                    other.root = PanelNode::Panel {
-                        child_presentations: Vec::new(),
-                        panel_id: WorkbenchPanelId::parse(&id(10)).unwrap(),
-                        primary_presentation: Presentation {
+                    other.root = PanelNode::terminal_panel(
+                        WorkbenchPanelId::parse(&id(10)).unwrap(),
+                        Presentation {
                             machine: None,
                             custom_label: None,
                             label: "workspace".into(),
@@ -107,7 +108,8 @@ fn snapshot(empty: bool) -> Snapshot {
                             agent_start_failure: None,
                             launch_program: None,
                         },
-                    };
+                        Vec::new(),
+                    );
                     vec![other]
                 },
                 groups: Vec::new(),

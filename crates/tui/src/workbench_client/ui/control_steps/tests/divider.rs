@@ -529,14 +529,18 @@ fn divider_nested_vertical_target_uses_its_own_painted_area_and_ordered_slots() 
     };
     let first = children[1].node.clone();
     let mut second = first.clone();
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &mut second
+    let PanelNode::Panel(found_panel) = &mut second else {
+        panic!()
+    };
+    let Some(found_terminal) = found_panel
+        .contents
+        .iter_mut()
+        .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
     else {
         panic!()
     };
+    let panel_id = &mut found_panel.panel_id;
+    let primary_presentation = &mut found_terminal.primary_presentation;
     *panel_id = WorkbenchPanelId::parse(&format!("{:032x}", 9_001)).unwrap();
     primary_presentation.presentation_id =
         TerminalPresentationId::parse(&format!("{:032x}", 9_002)).unwrap();

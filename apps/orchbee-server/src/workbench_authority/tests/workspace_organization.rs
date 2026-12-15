@@ -325,6 +325,7 @@ fn full_project_refuses_new_members_but_equal_membership_is_a_noop_and_project_l
         let context =
             WorkbenchTerminalContextId::parse(&identity(1001 + index as u128 * 2)).unwrap();
         full.navigation.workspaces.push(Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             workspace_id,
@@ -487,10 +488,11 @@ fn global_workspace_capacity_rejects_ungrouped_create_and_launch_without_partial
     let grant = WorkbenchGrant::manage_navigation_and_terminal_create(owner.session_id().clone())
         .with_directory_association();
     let mut full = owner.snapshot().clone();
-    for index in 0..orchbee_workbench_protocol::MAXIMUM_TERMINAL_CONTEXTS - 1 {
+    for index in 0..orchbee_workbench_protocol::MAXIMUM_WORKSPACES - 1 {
         let context =
             WorkbenchTerminalContextId::parse(&identity(1001 + index as u128 * 2)).unwrap();
         full.navigation.workspaces.push(Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             workspace_id: WorkbenchWorkspaceId::parse(&identity(1000 + index as u128 * 2)).unwrap(),

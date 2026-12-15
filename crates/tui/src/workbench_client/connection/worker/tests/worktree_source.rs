@@ -34,6 +34,7 @@ fn directory_workspace() -> TestResult<(ClientContextTabs, Snapshot)> {
         machine: None,
     });
     workspace.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         label: "Workspace".into(),

@@ -1,6 +1,6 @@
 //! Source membership and display labels never supply physical execution authority.
 use orchbee_workbench_protocol::{
-    PanelNode, PluginInvocationContext, Snapshot, WorkbenchAction, WorkbenchCommand,
+    Panel, PanelNode, PluginInvocationContext, Snapshot, WorkbenchAction, WorkbenchCommand,
     WorkbenchCommandUnavailableReason as Failure,
 };
 
@@ -81,7 +81,7 @@ pub(super) fn observed(
 }
 fn contains(node: &PanelNode, id: &str) -> bool {
     match node {
-        PanelNode::Panel { panel_id, .. } => panel_id.as_str() == id,
+        PanelNode::Panel(Panel { panel_id, .. }) => panel_id.as_str() == id,
         PanelNode::Split { children, .. } => children.iter().any(|slot| contains(&slot.node, id)),
     }
 }

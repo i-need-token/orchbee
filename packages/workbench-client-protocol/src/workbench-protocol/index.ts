@@ -9,9 +9,13 @@ export {
 	WorkbenchRequestIdSchema,
 	WorkbenchStopIdSchema,
 	WorkbenchWorkspaceIdSchema,
+	panelPresentations,
+	panelSoleTerminal,
+	panelTerminals,
 } from './workbench-semantic-contract';
 export type {
 	WorkbenchAgentStartProvider,
+	WorkbenchPanel,
 	WorkbenchPanelNode,
 	WorkbenchPresentation,
 	WorkbenchSnapshot,

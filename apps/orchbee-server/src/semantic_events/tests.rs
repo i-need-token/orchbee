@@ -144,10 +144,9 @@ fn semantic_event_projection_records_intermediate_commits_and_noop_revision() {
         pinned: false,
         automatic_label: false,
         group_id: None,
-        root: PanelNode::Panel {
-            panel_id: WorkbenchPanelId::parse(&format!("{:032x}", 5)).unwrap(),
-            child_presentations: Vec::new(),
-            primary_presentation: Presentation {
+        root: PanelNode::terminal_panel(
+            WorkbenchPanelId::parse(&format!("{:032x}", 5)).unwrap(),
+            Presentation {
                 machine: None,
                 presentation_id: TerminalPresentationId::parse(&format!("{:032x}", 6)).unwrap(),
                 binding: None,
@@ -158,7 +157,8 @@ fn semantic_event_projection_records_intermediate_commits_and_noop_revision() {
                 agent_start_failure: None,
                 launch_program: None,
             },
-        },
+            Vec::new(),
+        ),
     });
     let encoded = |snapshot: &Snapshot| {
         serialize_document(&WorkbenchProtocolDocument::Snapshot(snapshot.clone())).unwrap()

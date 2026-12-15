@@ -69,14 +69,14 @@ fn materialization_is_atomic_unbound_and_exactly_replayable() {
         panic!("split")
     };
     assert_eq!(*orientation, PanelOrientation::Vertical);
-    let PanelNode::Panel {
-        primary_presentation,
-        child_presentations,
-        ..
-    } = &children[0].node
-    else {
+    let PanelNode::Panel(found_panel) = &children[0].node else {
         panic!("panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("panel")
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
+    let child_presentations = &found_terminal.child_presentations;
     assert!(primary_presentation.binding.is_none());
     assert_eq!(primary_presentation.label, "First");
     assert_eq!(primary_presentation.display_label(), "Custom");

@@ -161,14 +161,14 @@ fn pending_bootstrap_moves_through_every_position_then_both_completion_orders_su
                 second_result,
             )
         };
-        let PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } = &first_tab.root
-        else {
+        let PanelNode::Panel(found_panel) = &first_tab.root else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            unreachable!()
+        };
+        let panel_id = &found_panel.panel_id;
+        let primary_presentation = &found_terminal.primary_presentation;
         assert_eq!(
             first_result.outcome,
             WorkbenchCommandOutcome::TabCreated {
@@ -401,13 +401,13 @@ fn move_workspace_pair(
 fn primary_binding(
     tab: &orchbee_workbench_protocol::Tab,
 ) -> orchbee_workbench_protocol::PresentationBinding {
-    let orchbee_workbench_protocol::PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let orchbee_workbench_protocol::PanelNode::Panel(found_panel) = &tab.root else {
         panic!("simple Workspace Tab expected")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("simple Workspace Tab expected")
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     primary_presentation
         .binding
         .clone()

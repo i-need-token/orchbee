@@ -58,17 +58,15 @@ pub(crate) fn terminal(
         child: Option<&TerminalPresentationId>,
     ) -> Option<&'a orchbee_workbench_protocol::Presentation> {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-            } if panel_id == panel => match child {
-                None => Some(primary_presentation),
-                Some(child) => child_presentations
-                    .iter()
+            PanelNode::Panel(found) if &found.panel_id == panel => match child {
+                None => found
+                    .sole_terminal()
+                    .map(|terminal| &terminal.primary_presentation),
+                Some(child) => found
+                    .presentations()
                     .find(|member| &member.presentation_id == child),
             },
-            PanelNode::Panel { .. } => None,
+            PanelNode::Panel(_) => None,
             PanelNode::Split { children, .. } => children
                 .iter()
                 .find_map(|slot| find(&slot.node, panel, child)),

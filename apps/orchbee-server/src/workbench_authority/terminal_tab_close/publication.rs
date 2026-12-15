@@ -5,7 +5,7 @@
 use std::time::Instant;
 
 use orchbee_workbench_protocol::{
-    WorkbenchProtocolDocument, WorkbenchRequestId, WorkbenchRevision,
+    Panel, WorkbenchProtocolDocument, WorkbenchRequestId, WorkbenchRevision,
     WorkbenchTabClosePublicationReason, WorkbenchTabCloseStatus, serialize_document,
 };
 
@@ -253,7 +253,7 @@ impl WorkbenchAuthority {
                         WorkbenchTabClosePublicationError::CompositionMismatch,
                     );
                 };
-                if matches!(&context.tabs[tab_index].root, PanelNode::Panel { .. }) {
+                if matches!(&context.tabs[tab_index].root, PanelNode::Panel(_)) {
                     // Sibling Closes already collapsed the tree; this leaf is the whole Tab.
                     context.tabs.remove(tab_index);
                 } else {
@@ -416,15 +416,13 @@ pub(super) fn leaf_presentation<'a>(
     panel_id: &WorkbenchPanelId,
 ) -> Option<&'a Presentation> {
     match node {
-        PanelNode::Panel {
-            panel_id: identity,
-            primary_presentation,
-            ..
-        } if identity == panel_id => Some(primary_presentation),
+        PanelNode::Panel(panel) if &panel.panel_id == panel_id => panel
+            .sole_terminal()
+            .map(|terminal| &terminal.primary_presentation),
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|slot| leaf_presentation(&slot.node, panel_id)),
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(_) => None,
     }
 }
 
@@ -434,15 +432,13 @@ pub(super) fn leaf_child_presentations<'a>(
     panel_id: &WorkbenchPanelId,
 ) -> Option<&'a [Presentation]> {
     match node {
-        PanelNode::Panel {
-            panel_id: identity,
-            child_presentations,
-            ..
-        } if identity == panel_id => Some(child_presentations),
+        PanelNode::Panel(panel) if &panel.panel_id == panel_id => panel
+            .sole_terminal()
+            .map(|terminal| terminal.child_presentations.as_slice()),
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|slot| leaf_child_presentations(&slot.node, panel_id)),
-        PanelNode::Panel { .. } => None,
+        PanelNode::Panel(_) => None,
     }
 }
 
@@ -453,24 +449,23 @@ fn remove_leaf_child(
     presentation_id: &TerminalPresentationId,
 ) -> bool {
     match node {
-        PanelNode::Panel {
-            panel_id: identity,
-            child_presentations,
-            ..
-        } if identity == panel_id => {
-            let Some(index) = child_presentations
-                .iter()
-                .position(|child| &child.presentation_id == presentation_id)
-            else {
-                return false;
-            };
-            child_presentations.remove(index);
-            true
+        PanelNode::Panel(panel) if &panel.panel_id == panel_id => {
+            panel.terminals_mut().any(|terminal| {
+                let Some(index) = terminal
+                    .child_presentations
+                    .iter()
+                    .position(|child| &child.presentation_id == presentation_id)
+                else {
+                    return false;
+                };
+                terminal.child_presentations.remove(index);
+                true
+            })
         }
         PanelNode::Split { children, .. } => children
             .iter_mut()
             .any(|slot| remove_leaf_child(&mut slot.node, panel_id, presentation_id)),
-        PanelNode::Panel { .. } => false,
+        PanelNode::Panel(_) => false,
     }
 }
 
@@ -483,10 +478,7 @@ fn remove_leaf_panel(node: &mut PanelNode, panel_id: &WorkbenchPanelId) -> bool 
     for index in 0..2 {
         let is_target = matches!(
             &children[index].node,
-            PanelNode::Panel {
-                panel_id: identity,
-                ..
-            } if identity == panel_id
+            PanelNode::Panel(Panel { panel_id: identity, .. }) if identity == panel_id
         );
         if is_target {
             *node = children[1 - index].node.clone();

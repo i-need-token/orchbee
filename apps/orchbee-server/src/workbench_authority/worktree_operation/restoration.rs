@@ -189,16 +189,11 @@ fn replace_binding(
     presentation_id: &orchbee_workbench_protocol::TerminalPresentationId,
 ) -> bool {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } if panel_id == member.panel_id() => std::iter::once(primary_presentation)
-            .chain(child_presentations.iter_mut())
-            .any(|presentation| {
+        PanelNode::Panel(panel) if &panel.panel_id == member.panel_id() => {
+            panel.presentations_mut().any(|presentation| {
                 replace_presentation(presentation, member, fresh, launch_program, presentation_id)
-            }),
+            })
+        }
         PanelNode::Split { children, .. } => children.iter_mut().any(|child| {
             replace_binding(
                 &mut child.node,
@@ -208,7 +203,7 @@ fn replace_binding(
                 presentation_id,
             )
         }),
-        PanelNode::Panel { .. } => false,
+        PanelNode::Panel(_) => false,
     }
 }
 fn replace_presentation(

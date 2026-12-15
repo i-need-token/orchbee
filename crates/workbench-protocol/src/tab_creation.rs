@@ -48,7 +48,7 @@ pub fn validate_tab_creation(
     use WorkbenchRejectionReason as R;
     fn nodes(node: &PanelNode) -> usize {
         match node {
-            PanelNode::Panel { .. } => 1,
+            PanelNode::Panel(_) => 1,
             PanelNode::Split { children, .. } => {
                 1 + children
                     .iter()
@@ -193,10 +193,9 @@ pub fn create_terminal_tab(
             machine: fresh.tab_machine,
             pinned,
             group_id,
-            root: PanelNode::Panel {
-                panel_id: fresh.panel_id,
-                child_presentations: Vec::new(),
-                primary_presentation: Presentation {
+            root: PanelNode::terminal_panel(
+                fresh.panel_id,
+                Presentation {
                     presentation_id: fresh.presentation_id,
                     label,
                     custom_label: None,
@@ -207,7 +206,8 @@ pub fn create_terminal_tab(
                     launch_program: fresh.launch_program,
                     machine: fresh.machine,
                 },
-            },
+                Vec::new(),
+            ),
         },
     );
     // GUI createNewTabGroup delegates to createGroup, whose commit prunes empty groups.

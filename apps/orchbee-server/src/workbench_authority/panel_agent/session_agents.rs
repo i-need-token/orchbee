@@ -122,11 +122,12 @@ impl WorkbenchAuthority {
 /// Every Panel under `node` in reading order, with its primary and child terminals.
 fn leaves<'a>(node: &'a PanelNode, panels: &mut Vec<(&'a Presentation, &'a [Presentation])>) {
     match node {
-        PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } => panels.push((primary_presentation, child_presentations)),
+        PanelNode::Panel(panel) => panels.extend(panel.terminals().map(|terminal| {
+            (
+                &terminal.primary_presentation,
+                terminal.child_presentations.as_slice(),
+            )
+        })),
         PanelNode::Split { children, .. } => {
             for child in children.iter() {
                 leaves(&child.node, panels);

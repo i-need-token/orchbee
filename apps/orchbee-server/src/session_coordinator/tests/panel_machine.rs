@@ -21,14 +21,14 @@ fn a_restart_in_place_carries_the_agent_reference_into_the_started_terminal() {
     let committed = snapshot(&mut coordinator);
     let context = &committed.terminal_contexts[0];
     let tab = context.tabs.last().unwrap();
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         panic!("simple panel expected")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("simple panel expected")
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
     let replaced = primary_presentation.presentation_id.clone();
     let binding = primary_presentation.binding.clone().unwrap();
     let agent = RetainedAgentSession::new(

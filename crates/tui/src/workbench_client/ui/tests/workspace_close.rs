@@ -121,6 +121,7 @@ fn ready_at(
         label: "Project 项目".into(),
     });
     snapshot.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         workspace_id: workspace_id.clone(),

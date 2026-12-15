@@ -9,8 +9,9 @@ codec remains separate from filesystem admission, checkpoint publication and ter
 Named-Session routing and the additional recovery owners remain separate obligations.
 
 The checkpoint retains optional Project membership, Project labels, global local-directory paths,
-Workspaces and their display order, terminal contexts, ordered
-Tabs, groups, pinned state, split structure and ratios and Presentation labels. It also
+Workspaces and their display order and [Areas](#areas-and-panel-contents), terminal contexts, ordered
+Tabs, groups, pinned state, split structure and ratios, the contents of each Panel and Presentation
+labels. It also
 retains Launch Profile definitions and the allocation high-water counter, including deleted IDs.
 All primary and child Presentations survive structurally but carry no terminal binding, launched program or launch failure.
 
@@ -24,12 +25,12 @@ text.
 
 ## Model
 
-| Operation              | Preconditions                                                                                                                    | Result and invariant                                                                                                                                              |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Capture                | Authority is not retired; committed graph is valid; every Directory and bound Presentation belongs to the supplied local Worker. | One bounded checkpoint; source authority is unchanged; process bindings and Worker identities are removed.                                                        |
-| Decode                 | Strict version 2 document (version 1 for its step), bounded bytes, normalized navigation, valid graph, counters and directories. | Complete retained configuration or a typed rejection; never partial or empty fallback.                                                                            |
-| Reconstruct            | Caller supplies a fresh boot Session identity and its admitted local Worker.                                                     | Retained structural IDs and local paths, fresh directory ownership, unbound Presentations, fresh profile Session prefixes, revision 0 and empty transient owners. |
-| Allocate after restore | Restored high-water counter permits advancement.                                                                                 | IDs remain above all previously allocated counters; exhaustion keeps the ordinary typed rejection.                                                                |
+| Operation              | Preconditions                                                                                                                            | Result and invariant                                                                                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capture                | Authority is not retired; committed graph is valid; every Directory and bound Presentation belongs to the supplied local Worker.         | One bounded checkpoint; source authority is unchanged; process bindings and Worker identities are removed.                                                        |
+| Decode                 | Strict version 3, 2 or 1 document (version 1 for its step), bounded bytes, normalized navigation, valid graph, counters and directories. | Complete retained configuration or a typed rejection; never partial or empty fallback.                                                                            |
+| Reconstruct            | Caller supplies a fresh boot Session identity and its admitted local Worker.                                                             | Retained structural IDs and local paths, fresh directory ownership, unbound Presentations, fresh profile Session prefixes, revision 0 and empty transient owners. |
+| Allocate after restore | Restored high-water counter permits advancement.                                                                                         | IDs remain above all previously allocated counters; exhaustion keeps the ordinary typed rejection.                                                                |
 
 The caller owns freshness of the new Session identity. Profile IDs are `<sessionHex>:<counterHex>`:
 the stored form retains only the counter, name and launch definition, and reconstruction uses
@@ -40,8 +41,9 @@ Names need not be unique; their existing ambiguous-selector semantics remain unc
 
 ### Current normalized navigation
 
-The writer writes `orchbee.workbench.checkpoint` with numeric `version: 2`; the reader also takes
-`version: 1`, for its [step](#project-identities). All retained fields are required, including
+The writer writes `orchbee.workbench.checkpoint` with numeric `version: 2`, or `version: 3` for
+[Areas and Panel contents](#areas-and-panel-contents); the reader also takes `version: 1`, for its
+[step](#project-identities). All retained fields are required, including
 `terminalDirectories`, `projectOrder` and `workspaceOrder`; the exceptions are `agentSessions`,
 `layoutLineage`, `recentAgents`, `machineStops` and `workspaceFolders`, described below. `checkpoint/navigation.rs` has one DTO:
 identity-sorted global `directories`, `projects` and `workspaces` arrays. Project rows contain `projectId` and `label`;
@@ -94,6 +96,17 @@ when the Session has it), and two Sessions practically never pick the same one.
   error kind. The Session then runs on the version 1 payload: it gives new Projects counter
   identities, writes version 1, answers a named identity as unavailable, and the next start tries
   again.
+
+### Areas and Panel contents
+
+Version 3 adds a Workspace's optional `layout` and a Panel's `contents`, spelled as the
+[Workbench projection](../../../schemas/workbench/README.md#areas-and-panel-contents) spells them;
+a file content keeps its path, editor text, label and machine. A version 2 document is a version 3
+document without them, so no step converts it. The writer writes version 3 only while some
+Workspace has a layout or some Panel holds anything but one terminal, and version 2 otherwise, so
+an earlier version keeps reading a Session that uses neither. A Session that runs on its version 1
+payload after a failed step keeps writing version 1, in either shape. Every layout and content
+identity lies within `lastIdentity` and is unique among the document's identities.
 
 Canonical split ratios remain retained; see [shared ratios](shared-split-ratios.md).
 `lastIdentity` and each profile `counter` are canonical nonzero 32-character lowercase hex.

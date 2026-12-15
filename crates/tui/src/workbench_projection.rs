@@ -5,8 +5,8 @@
 // module-layer: state
 
 use orchbee_workbench_protocol::{
-    MAXIMUM_TABS_PER_CONTEXT, MAXIMUM_TERMINAL_CONTEXTS, PanelNode, PanelOrientation, SessionId,
-    Snapshot, Tab, TerminalId, TerminalPresentationId, WorkbenchLabel, WorkbenchPanelId,
+    MAXIMUM_TABS_PER_CONTEXT, MAXIMUM_WORKSPACES, PanelNode, PanelOrientation, SessionId, Snapshot,
+    Tab, TerminalId, TerminalPresentationId, WorkbenchLabel, WorkbenchPanelId,
     WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchProjectId, WorkbenchRevision,
     WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId, WorkerId,
 };
@@ -182,12 +182,15 @@ fn canonical_panel<'a>(
     &'a [orchbee_workbench_protocol::Presentation],
 )> {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } => (panel_id == expected).then_some((primary_presentation, child_presentations)),
+        PanelNode::Panel(panel) => (&panel.panel_id == expected)
+            .then(|| panel.first_terminal())
+            .flatten()
+            .map(|terminal| {
+                (
+                    &terminal.primary_presentation,
+                    terminal.child_presentations.as_slice(),
+                )
+            }),
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|child| canonical_panel(&child.node, expected)),
@@ -743,7 +746,7 @@ pub(crate) fn project_native_context_tabs(
     snapshot: &Snapshot,
     location: &ClientContextLocation,
 ) -> Result<ClientContextTabs, ClientProjectionError> {
-    if snapshot.navigation.workspaces.len() > MAXIMUM_TERMINAL_CONTEXTS {
+    if snapshot.navigation.workspaces.len() > MAXIMUM_WORKSPACES {
         return Err(ClientProjectionError);
     }
     let contexts: HashSet<_> = snapshot
@@ -778,7 +781,7 @@ pub(crate) fn project_native_context_tabs(
         }) {
             return Err(ClientProjectionError);
         }
-        if navigation.len() == MAXIMUM_TERMINAL_CONTEXTS {
+        if navigation.len() == MAXIMUM_WORKSPACES {
             return Err(ClientProjectionError);
         }
         navigation.push(ClientContext {
@@ -1369,16 +1372,14 @@ fn project_panel_tree(
     panels: &mut Vec<ClientPanel>,
 ) -> Result<ClientPanelTree, ClientProjectionError> {
     match node {
-        PanelNode::Panel {
-            child_presentations,
-            panel_id,
-            primary_presentation,
-        } => {
+        PanelNode::Panel(panel) => {
+            let terminal = panel.first_terminal().ok_or(ClientProjectionError)?;
             let panel_index = panels.len();
             panels.push(ClientPanel {
-                panel_id: panel_id.clone(),
-                primary: ClientPresentation::project(primary_presentation)?,
-                children: child_presentations
+                panel_id: panel.panel_id.clone(),
+                primary: ClientPresentation::project(&terminal.primary_presentation)?,
+                children: terminal
+                    .child_presentations
                     .iter()
                     .map(ClientPresentation::project)
                     .collect::<Result<Vec<_>, _>>()?

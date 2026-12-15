@@ -1,7 +1,8 @@
-import type {
-	WorkbenchPanelNode,
-	WorkbenchPresentation,
-	WorkbenchSnapshot,
+import {
+	panelPresentations,
+	type WorkbenchPanelNode,
+	type WorkbenchPresentation,
+	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
@@ -60,7 +61,7 @@ function presentations(snapshot: WorkbenchSnapshot): readonly WorkbenchPresentat
 	const found: WorkbenchPresentation[] = [];
 	const walk = (node: WorkbenchPanelNode): void => {
 		if (node.kind === 'panel') {
-			found.push(node.primaryPresentation, ...node.childPresentations);
+			found.push(...panelPresentations(node));
 			return;
 		}
 		for (const slot of node.children) walk(slot.node);

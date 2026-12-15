@@ -4,15 +4,10 @@ use super::*;
 fn member(snapshot: &Snapshot, presentation: u64) -> (WorkbenchPanelId, Presentation) {
     fn find(node: &PanelNode, id: &str) -> Option<(WorkbenchPanelId, Presentation)> {
         match node {
-            PanelNode::Panel {
-                panel_id,
-                primary_presentation,
-                child_presentations,
-                ..
-            } => std::iter::once(primary_presentation)
-                .chain(child_presentations)
+            PanelNode::Panel(panel) => panel
+                .presentations()
                 .find(|p| p.presentation_id.as_str() == id)
-                .map(|p| (panel_id.clone(), p.clone())),
+                .map(|p| (panel.panel_id.clone(), p.clone())),
             PanelNode::Split { children, .. } => children.iter().find_map(|s| find(&s.node, id)),
         }
     }
@@ -274,14 +269,18 @@ fn plugin_pane_source_context_tracks_child_observations_and_fails_before_creatio
             else {
                 panic!()
             };
-            let PanelNode::Panel {
-                primary_presentation,
-                child_presentations,
-                ..
-            } = &mut children[0].node
+            let PanelNode::Panel(found_panel) = &mut children[0].node else {
+                panic!()
+            };
+            let Some(found_terminal) = found_panel
+                .contents
+                .iter_mut()
+                .find_map(orchbee_workbench_protocol::PanelContent::terminal_mut)
             else {
                 panic!()
             };
+            let primary_presentation = &mut found_terminal.primary_presentation;
+            let child_presentations = &mut found_terminal.child_presentations;
             primary_presentation.binding = Some(PresentationBinding {
                 worker_id: WorkerId::parse("6f7263686265652d6c6f63616c2d7631").unwrap(),
                 terminal_id: TerminalId::parse(&id(206)).unwrap(),

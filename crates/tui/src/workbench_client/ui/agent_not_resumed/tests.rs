@@ -21,11 +21,9 @@ fn snapshot(at: u64) -> Snapshot {
         .iter_mut()
         .flat_map(|context| &mut context.tabs)
     {
-        if let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut tab.root
-            && let Some(fact) = primary_presentation.agent_not_resumed.as_mut()
+        if let PanelNode::Panel(panel) = &mut tab.root
+            && let Some(terminal) = panel.sole_terminal_mut()
+            && let Some(fact) = terminal.primary_presentation.agent_not_resumed.as_mut()
         {
             fact.at = at;
         }

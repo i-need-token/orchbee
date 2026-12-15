@@ -224,25 +224,31 @@ pub use worktree_path::{
 
 pub use identity::{
     IdentityError, ProtocolVersion, RevisionError, SessionId, TerminalId, TerminalPresentationId,
-    WorkbenchClientId, WorkbenchDirectoryId, WorkbenchMachineId, WorkbenchPanelId,
+    WorkbenchAreaId, WorkbenchAreaSlotId, WorkbenchAreaSplitId, WorkbenchClientId,
+    WorkbenchContentId, WorkbenchDirectoryId, WorkbenchMachineId, WorkbenchPanelId,
     WorkbenchPanelSlotId, WorkbenchPlacement, WorkbenchProjectId, WorkbenchRequestId,
     WorkbenchRevision, WorkbenchSplitId, WorkbenchStopId, WorkbenchTabGroupId, WorkbenchTabId,
     WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId,
 };
 pub use model::{
-    AgentNotResumedReason, AgentStartFailureReason, Delta, DeltaChange, DeltaRejectionReason,
-    Directory, Navigation, PanelNode, PanelOrientation, PanelSlot, Presentation,
+    AgentNotResumedReason, AgentStartFailureReason, AreaNode, AreaSlot, Delta, DeltaChange,
+    DeltaRejectionReason, Directory, FileBarSide, FileContent, FileContentEditor,
+    FileContentEditorError, FloatingArea, MAXIMUM_FILE_EDITOR_BYTES, Navigation, Panel,
+    PanelContent, PanelNode, PanelOrientation, PanelSlot, Presentation,
     PresentationAgentNotResumed, PresentationAgentStartFailure, PresentationBinding,
     PresentationHold, PresentationLaunchFailure, PresentationLaunchFailureCause,
     PresentationLaunchFailureReason, PresentationTerminalEnd, Project, Snapshot,
-    SnapshotReadIntent, Tab, TabGroup, TabGroupColor, TerminalContext, WorkbenchProtocolDocument,
-    WorkbenchPublicationDocument, Workspace, tab_display_label,
+    SnapshotReadIntent, Tab, TabGroup, TabGroupColor, TerminalContent, TerminalContext,
+    WorkbenchProtocolDocument, WorkbenchPublicationDocument, Workspace, WorkspaceLayout,
+    tab_display_label,
 };
 pub use validation::{
-    ContractError, MAXIMUM_DELTA_CHANGES, MAXIMUM_DIRECTORIES, MAXIMUM_DIRECTORIES_PER_PROJECT,
-    MAXIMUM_ENCODED_INTENT_BYTES, MAXIMUM_ENCODED_PROJECTION_BYTES, MAXIMUM_LABEL_LENGTH,
-    MAXIMUM_PANEL_NODE_DEPTH, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_PROJECTS,
-    MAXIMUM_TAB_GROUPS_PER_CONTEXT, MAXIMUM_TABS_PER_CONTEXT, MAXIMUM_TERMINAL_CONTEXTS,
+    ContractError, MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE,
+    MAXIMUM_CONTENTS_PER_PANEL, MAXIMUM_DELTA_CHANGES, MAXIMUM_DIRECTORIES,
+    MAXIMUM_DIRECTORIES_PER_PROJECT, MAXIMUM_ENCODED_INTENT_BYTES,
+    MAXIMUM_ENCODED_PROJECTION_BYTES, MAXIMUM_LABEL_LENGTH, MAXIMUM_PANEL_NODE_DEPTH,
+    MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_PROJECTS, MAXIMUM_TAB_GROUPS_PER_CONTEXT,
+    MAXIMUM_TABS_PER_CONTEXT, MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES,
     MAXIMUM_WORKSPACES_PER_PROJECT, apply_workbench_delta, apply_workbench_publication,
     parse_delta, parse_document, parse_snapshot, parse_snapshot_read_intent, serialize_document,
 };

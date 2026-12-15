@@ -1,14 +1,13 @@
 use super::*;
 
 fn children(value: &mut Snapshot) -> &mut Vec<Presentation> {
-    let PanelNode::Panel {
-        child_presentations,
-        ..
-    } = &mut value.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut value.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
-    child_presentations
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    &mut found_terminal.child_presentations
 }
 fn child(seed: u128) -> Presentation {
     Presentation {
@@ -106,13 +105,13 @@ fn unbound_members_retain_identity_and_bind_only_at_a_new_revision_to_a_fresh_te
     let mut empty_child = child(9000);
     empty_child.binding = None;
     children(&mut source).push(empty_child);
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &mut source.terminal_contexts[0].tabs[0].root
-    else {
+    let PanelNode::Panel(found_panel) = &mut source.terminal_contexts[0].tabs[0].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+        unreachable!()
+    };
+    let primary_presentation = &mut found_terminal.primary_presentation;
     primary_presentation.binding = None;
     let baseline = project_preferred_workspace(&source).unwrap();
     let panel = baseline.tabs()[0].panel(0).unwrap();
@@ -137,13 +136,13 @@ fn unbound_members_retain_identity_and_bind_only_at_a_new_revision_to_a_fresh_te
         validate_canonical_refresh(&candidate, project_preferred_workspace(&removed).unwrap())
             .is_err()
     );
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &bound.terminal_contexts[0].tabs[1].root
-    else {
+    let PanelNode::Panel(found_panel) = &bound.terminal_contexts[0].tabs[1].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     let reused = primary_presentation.binding.clone();
     children(&mut bound)[0].binding = reused;
     assert!(project_preferred_workspace(&bound).is_err());

@@ -1,6 +1,13 @@
 import { WorkbenchAgentStartProviderSchema } from '../agent-launch-settings';
 import { z } from 'zod';
 
+import {
+	dockedTerminalContexts,
+	workspaceTerminalContexts,
+	type WorkbenchAreaNode,
+	type WorkbenchWorkspaceLayout,
+} from './workbench-area-layout';
+
 export const WORKBENCH_PROTOCOL_VERSION = 1;
 export const WORKBENCH_MAXIMUM_ENCODED_INTENT_BYTES = 16 * 1024;
 export const WORKBENCH_MAXIMUM_ENCODED_PROJECTION_BYTES = 1024 * 1024;
@@ -12,7 +19,15 @@ const WORKBENCH_MAXIMUM_DIRECTORIES =
 	WORKBENCH_MAXIMUM_PROJECTS * WORKBENCH_MAXIMUM_DIRECTORIES_PER_PROJECT;
 const WORKBENCH_MAXIMUM_DIRECTORY_PATH_BYTES = 4096;
 const WORKBENCH_MAXIMUM_WORKSPACES_PER_PROJECT = 256;
-const WORKBENCH_MAXIMUM_TERMINAL_CONTEXTS = 1024;
+const WORKBENCH_MAXIMUM_WORKSPACES = 1024;
+/** Every Area of Tabs of every Workspace. */
+const WORKBENCH_MAXIMUM_TERMINAL_CONTEXTS = 4096;
+/** The Areas of Tabs of one Workspace, in its split tree and floating. */
+const WORKBENCH_MAXIMUM_AREAS_PER_WORKSPACE = 256;
+const WORKBENCH_MAXIMUM_AREA_NODE_DEPTH = 16;
+const WORKBENCH_MAXIMUM_CONTENTS_PER_PANEL = 256;
+/** The most UTF-8 bytes a file content's editor text holds. */
+const WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES = 8 * 1024;
 const WORKBENCH_MAXIMUM_TAB_GROUPS_PER_CONTEXT = 64;
 export const WORKBENCH_MAXIMUM_TABS_PER_CONTEXT = 256;
 export const WORKBENCH_MAXIMUM_PANEL_NODE_DEPTH = 16;
@@ -42,6 +57,12 @@ export const WorkbenchPanelIdSchema = identitySchema.brand<'WorkbenchPanelId'>()
 export const WorkbenchSplitIdSchema = identitySchema.brand<'WorkbenchSplitId'>();
 export const WorkbenchPanelSlotIdSchema = identitySchema.brand<'WorkbenchPanelSlotId'>();
 export const TerminalPresentationIdSchema = identitySchema.brand<'TerminalPresentationId'>();
+/** A Panel's content other than a terminal, which its main terminal's Presentation names instead. */
+const WorkbenchContentIdSchema = identitySchema.brand<'WorkbenchContentId'>();
+/** An Area other than an Area of Tabs, whose Terminal Context names it instead. */
+const WorkbenchAreaIdSchema = identitySchema.brand<'WorkbenchAreaId'>();
+const WorkbenchAreaSplitIdSchema = identitySchema.brand<'WorkbenchAreaSplitId'>();
+const WorkbenchAreaSlotIdSchema = identitySchema.brand<'WorkbenchAreaSlotId'>();
 export const WorkerIdSchema = identitySchema.brand<'WorkerId'>();
 /** A machine of the Session's own catalog, as the `id` of its record names it. */
 export const WorkbenchMachineIdSchema = identitySchema.brand<'WorkbenchMachineId'>();
@@ -123,6 +144,11 @@ type WorkbenchPanelId = z.infer<typeof WorkbenchPanelIdSchema>;
 type WorkbenchSplitId = z.infer<typeof WorkbenchSplitIdSchema>;
 type WorkbenchPanelSlotId = z.infer<typeof WorkbenchPanelSlotIdSchema>;
 type TerminalPresentationId = z.infer<typeof TerminalPresentationIdSchema>;
+type WorkbenchContentId = z.infer<typeof WorkbenchContentIdSchema>;
+type WorkbenchAreaId = z.infer<typeof WorkbenchAreaIdSchema>;
+type WorkbenchAreaSplitId = z.infer<typeof WorkbenchAreaSplitIdSchema>;
+type WorkbenchAreaSlotId = z.infer<typeof WorkbenchAreaSlotIdSchema>;
+type WorkbenchPlacement = z.infer<typeof WorkbenchPlacementSchema>;
 
 type TerminalId = z.infer<typeof TerminalIdSchema>;
 export const WorkbenchPresentationBindingSchema = z
@@ -305,12 +331,51 @@ export const WorkbenchPresentationSchema = z
 
 export type WorkbenchPresentation = z.infer<typeof WorkbenchPresentationSchema>;
 
-interface WorkbenchPanelNodePanel {
+/** A main terminal with its ordered child terminals; its main Presentation's identity names it. */
+export interface WorkbenchTerminalContent {
+	readonly childPresentations: readonly WorkbenchPresentation[];
+	readonly kind: 'terminal';
+	readonly primaryPresentation: WorkbenchPresentation;
+}
+
+/**
+ * A file on a machine, or another view the File Bar's editors open. Only those editors read `editor`;
+ * equal text on one machine names the same view.
+ */
+interface WorkbenchFileContent {
+	readonly contentId: WorkbenchContentId;
+	readonly editor: string;
+	readonly kind: 'file';
+	/** Its title, for readers that cannot read `editor`. */
+	readonly label: string;
+	/** The machine whose files it reads, which a move never changes. */
+	readonly machine: WorkbenchPlacement;
+	/** The file it shows, present when it shows one file. */
+	readonly path?: string | undefined;
+}
+
+type WorkbenchPanelContent = WorkbenchTerminalContent | WorkbenchFileContent;
+
+/** A Panel whose only content is one terminal, spelled as every earlier binding reads it. */
+interface WorkbenchTerminalPanel {
 	readonly childPresentations: readonly WorkbenchPresentation[];
 	readonly kind: 'panel';
 	readonly panelId: WorkbenchPanelId;
 	readonly primaryPresentation: WorkbenchPresentation;
 }
+
+/** Any other Panel: the contents it stacks, in tab order, of which each window shows one. */
+interface WorkbenchContentsPanel {
+	readonly contents: readonly WorkbenchPanelContent[];
+	readonly kind: 'panel';
+	readonly panelId: WorkbenchPanelId;
+}
+
+/**
+ * A Panel as the Server spells it, which a decode keeps, so a decoded snapshot encodes back to the
+ * bytes it came from. `panelContents` reads either spelling.
+ */
+export type WorkbenchPanel = WorkbenchContentsPanel | WorkbenchTerminalPanel;
 
 interface WorkbenchPanelNodeSlot {
 	readonly node: WorkbenchPanelNode;
@@ -327,18 +392,74 @@ interface WorkbenchPanelNodeSplit {
 	readonly ratio?: number | undefined;
 }
 
-export type WorkbenchPanelNode = WorkbenchPanelNodePanel | WorkbenchPanelNodeSplit;
+export type WorkbenchPanelNode = WorkbenchPanel | WorkbenchPanelNodeSplit;
+
+const WorkbenchTerminalContentSchema = z
+	.strictObject({
+		childPresentations: z.array(WorkbenchPresentationSchema).readonly(),
+		kind: z.literal('terminal'),
+		primaryPresentation: WorkbenchPresentationSchema,
+	})
+	.readonly();
+
+const WorkbenchFileContentSchema = z
+	.strictObject({
+		contentId: WorkbenchContentIdSchema,
+		editor: z
+			.string()
+			.min(1)
+			.max(WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES)
+			.refine(
+				(value) =>
+					!/[\uD800-\uDFFF]/u.test(value) &&
+					new TextEncoder().encode(value).length <= WORKBENCH_MAXIMUM_FILE_EDITOR_BYTES,
+				"A file content's editor text exceeds the UTF-8 byte limit",
+			),
+		kind: z.literal('file'),
+		label: WorkbenchLabelSchema,
+		machine: WorkbenchPlacementSchema,
+		path: WorkbenchDirectoryPathSchema.optional(),
+	})
+	.readonly();
+
+const WorkbenchPanelContentSchema = z.discriminatedUnion('kind', [
+	WorkbenchTerminalContentSchema,
+	WorkbenchFileContentSchema,
+]);
+
+/**
+ * A Panel whose only content is one terminal spells its Presentations, as every earlier binding reads
+ * it; any other Panel spells its contents.
+ */
+const WorkbenchPanelSchema = z.union([
+	z
+		.strictObject({
+			childPresentations: z.array(WorkbenchPresentationSchema).readonly(),
+			kind: z.literal('panel'),
+			panelId: WorkbenchPanelIdSchema,
+			primaryPresentation: WorkbenchPresentationSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			contents: z
+				.array(WorkbenchPanelContentSchema)
+				.min(1)
+				.max(WORKBENCH_MAXIMUM_CONTENTS_PER_PANEL)
+				.readonly()
+				.refine(
+					(contents) => !(contents.length === 1 && contents[0]?.kind === 'terminal'),
+					'A Panel whose only content is a terminal spells its Presentations',
+				),
+			kind: z.literal('panel'),
+			panelId: WorkbenchPanelIdSchema,
+		})
+		.readonly(),
+]);
 
 export const WorkbenchPanelNodeSchema: z.ZodType<WorkbenchPanelNode> = z.lazy(() =>
-	z.discriminatedUnion('kind', [
-		z
-			.strictObject({
-				childPresentations: z.array(WorkbenchPresentationSchema).readonly(),
-				kind: z.literal('panel'),
-				panelId: WorkbenchPanelIdSchema,
-				primaryPresentation: WorkbenchPresentationSchema,
-			})
-			.readonly(),
+	z.union([
+		WorkbenchPanelSchema,
 		z
 			.strictObject({
 				children: z
@@ -365,6 +486,53 @@ export const WorkbenchPanelNodeSchema: z.ZodType<WorkbenchPanelNode> = z.lazy(()
 			.readonly(),
 	]),
 );
+
+const WorkbenchTabsAreaSchema = z
+	.strictObject({ kind: z.literal('tabs'), terminalContextId: WorkbenchTerminalContextIdSchema })
+	.readonly();
+const WorkbenchFileBarAreaSchema = z
+	.strictObject({ areaId: WorkbenchAreaIdSchema, kind: z.literal('file-bar') })
+	.readonly();
+
+const WorkbenchAreaNodeSchema: z.ZodType<WorkbenchAreaNode> = z.lazy(() =>
+	z.discriminatedUnion('kind', [
+		WorkbenchTabsAreaSchema,
+		WorkbenchFileBarAreaSchema,
+		z
+			.strictObject({
+				children: z
+					.tuple([
+						z
+							.strictObject({ node: WorkbenchAreaNodeSchema, slotId: WorkbenchAreaSlotIdSchema })
+							.readonly(),
+						z
+							.strictObject({ node: WorkbenchAreaNodeSchema, slotId: WorkbenchAreaSlotIdSchema })
+							.readonly(),
+					])
+					.readonly(),
+				kind: z.literal('split'),
+				orientation: z.enum(['horizontal', 'vertical']),
+				ratio: WorkbenchSplitRatioSchema.optional(),
+				splitId: WorkbenchAreaSplitIdSchema,
+			})
+			.readonly(),
+	]),
+);
+
+/**
+ * A Workspace's Areas: its split tree and its floating Areas, oldest first. Every Terminal Context of
+ * the Workspace and its File Bar appear once, and the tree holds an Area of Tabs.
+ */
+const WorkbenchWorkspaceLayoutSchema: z.ZodType<WorkbenchWorkspaceLayout> = z
+	.strictObject({
+		floating: z
+			.array(z.discriminatedUnion('kind', [WorkbenchTabsAreaSchema, WorkbenchFileBarAreaSchema]))
+			.max(WORKBENCH_MAXIMUM_AREAS_PER_WORKSPACE)
+			.readonly()
+			.optional(),
+		root: WorkbenchAreaNodeSchema,
+	})
+	.readonly();
 
 export const WorkbenchTabGroupSchema = z
 	.strictObject({
@@ -416,9 +584,16 @@ export const WorkbenchWorkspaceSchema = z
 		primaryDirectoryId: WorkbenchDirectoryIdSchema.nullable(),
 		terminalContextId: WorkbenchTerminalContextIdSchema,
 		terminalDirectory: WorkbenchDirectoryPathSchema.optional(),
+		/**
+		 * Its Areas, which a Server sends only to a Client that reads `workbench-areas`, and then for every
+		 * Workspace; without it the Workspace has one Area of Tabs, `terminalContextId`.
+		 */
+		layout: WorkbenchWorkspaceLayoutSchema.optional(),
 		workspaceId: WorkbenchWorkspaceIdSchema,
 	})
 	.readonly();
+
+type WorkbenchWorkspace = z.infer<typeof WorkbenchWorkspaceSchema>;
 
 const WorkbenchProjectSchema = z
 	.strictObject({
@@ -470,13 +645,10 @@ const WorkbenchNavigationSchema = z
 			.max(WORKBENCH_MAXIMUM_PROJECTS)
 			.readonly()
 			.optional(),
-		workspaces: z
-			.array(WorkbenchWorkspaceSchema)
-			.max(WORKBENCH_MAXIMUM_TERMINAL_CONTEXTS)
-			.readonly(),
+		workspaces: z.array(WorkbenchWorkspaceSchema).max(WORKBENCH_MAXIMUM_WORKSPACES).readonly(),
 		workspaceOrder: z
 			.array(WorkbenchWorkspaceIdSchema)
-			.max(WORKBENCH_MAXIMUM_TERMINAL_CONTEXTS)
+			.max(WORKBENCH_MAXIMUM_WORKSPACES)
 			.readonly()
 			.optional(),
 	})
@@ -500,14 +672,22 @@ const WorkbenchNavigationSchema = z
 		const directories = new Set(navigation.directories.map((directory) => directory.directoryId));
 		const groupSizes = new Map<WorkbenchProjectId, number>();
 		const contexts = new Set<WorkbenchTerminalContextId>();
+		const layoutIdentities: LayoutValidationIdentities = {
+			areaIds: new Set(),
+			slotIds: new Set(),
+			splitIds: new Set(),
+		};
 		for (const workspace of navigation.workspaces) {
-			if (contexts.has(workspace.terminalContextId)) {
-				context.addIssue({
-					code: 'custom',
-					message: 'Each Terminal Context has exactly one navigation owner',
-				});
+			validateWorkspaceLayout(workspace, layoutIdentities, context);
+			for (const terminalContextId of workspaceTerminalContexts(workspace)) {
+				if (contexts.has(terminalContextId)) {
+					context.addIssue({
+						code: 'custom',
+						message: 'Each Terminal Context has exactly one navigation owner',
+					});
+				}
+				contexts.add(terminalContextId);
 			}
-			contexts.add(workspace.terminalContextId);
 			if (workspace.projectId !== null) {
 				const count = (groupSizes.get(workspace.projectId) ?? 0) + 1;
 				groupSizes.set(workspace.projectId, count);
@@ -614,6 +794,8 @@ export type WorkbenchSnapshot = z.infer<typeof WorkbenchSnapshotSchema>;
 
 interface SnapshotValidationIdentities {
 	readonly boundTerminalIds: Set<TerminalId>;
+	/** Every Presentation's identity and every file content's, which name contents alike. */
+	readonly contentIdentities: Set<string>;
 	readonly groupIds: Set<WorkbenchTabGroupId>;
 	readonly panelIds: Set<WorkbenchPanelId>;
 	readonly presentationIds: Set<TerminalPresentationId>;
@@ -637,7 +819,9 @@ function validateWorkbenchSnapshot(
 	);
 	const referencedContextCounts = new Map<WorkbenchTerminalContextId, number>();
 	for (const workspace of snapshot.navigation.workspaces) {
-		incrementReference(referencedContextCounts, workspace.terminalContextId);
+		for (const terminalContextId of workspaceTerminalContexts(workspace)) {
+			incrementReference(referencedContextCounts, terminalContextId);
+		}
 	}
 
 	validateCanonicalOrder(
@@ -673,6 +857,7 @@ function validateWorkbenchSnapshot(
 
 	const identities: SnapshotValidationIdentities = {
 		boundTerminalIds: new Set(),
+		contentIdentities: new Set(),
 		groupIds: new Set(),
 		panelIds: new Set(),
 		presentationIds: new Set(),
@@ -682,6 +867,133 @@ function validateWorkbenchSnapshot(
 	};
 	for (const terminalContext of snapshot.terminalContexts) {
 		validateTerminalContext(terminalContext, identities, context);
+	}
+	const tabCounts = new Map(
+		snapshot.terminalContexts.map((terminalContext) => [
+			terminalContext.terminalContextId,
+			terminalContext.tabs.length,
+		]),
+	);
+	for (const workspace of snapshot.navigation.workspaces) {
+		if (workspace.layout !== undefined) {
+			validateLayoutOccupancy(workspace.layout, tabCounts, context);
+		}
+	}
+}
+
+interface LayoutValidationIdentities {
+	readonly areaIds: Set<WorkbenchAreaId>;
+	readonly slotIds: Set<WorkbenchAreaSlotId>;
+	readonly splitIds: Set<WorkbenchAreaSplitId>;
+}
+
+/** A Panel's contents in tab order, whichever way it is spelled. */
+function panelContents(panel: WorkbenchPanel): readonly WorkbenchPanelContent[] {
+	if ('contents' in panel) return panel.contents;
+	const { childPresentations, primaryPresentation } = panel;
+	return [{ childPresentations, kind: 'terminal', primaryPresentation }];
+}
+
+/** A Panel's terminals, in tab order. */
+export function panelTerminals(panel: WorkbenchPanel): WorkbenchTerminalContent[] {
+	return panelContents(panel).filter(
+		(content): content is WorkbenchTerminalContent => content.kind === 'terminal',
+	);
+}
+
+/** A Panel's terminal while it holds exactly one, whatever else it holds. */
+export function panelSoleTerminal(panel: WorkbenchPanel): WorkbenchTerminalContent | undefined {
+	const [terminal, ...others] = panelTerminals(panel);
+	return others.length === 0 ? terminal : undefined;
+}
+
+/** Every Presentation a Panel holds: each terminal's main terminal before its children. */
+export function panelPresentations(panel: WorkbenchPanel): WorkbenchPresentation[] {
+	return panelTerminals(panel).flatMap((terminal) => [
+		terminal.primaryPresentation,
+		...terminal.childPresentations,
+	]);
+}
+
+/**
+ * A layout holds the Workspace's File Bar once and at least one Area of Tabs in its split tree, the
+ * first of which the Workspace names.
+ */
+function validateWorkspaceLayout(
+	workspace: WorkbenchWorkspace,
+	identities: LayoutValidationIdentities,
+	context: z.RefinementCtx,
+): void {
+	const layout = workspace.layout;
+	if (layout === undefined) return;
+	const fileBars = { count: 0 };
+	validateAreaNode(layout.root, 1, fileBars, identities, context);
+	for (const area of layout.floating ?? []) {
+		if (area.kind === 'file-bar') {
+			fileBars.count += 1;
+			requireUnique(identities.areaIds, area.areaId, 'Area', context);
+		}
+	}
+	if (fileBars.count !== 1) {
+		context.addIssue({ code: 'custom', message: "A layout holds its Workspace's File Bar once" });
+	}
+	if (dockedTerminalContexts(layout.root)[0] !== workspace.terminalContextId) {
+		context.addIssue({
+			code: 'custom',
+			message: 'A Workspace names the first Area of Tabs in its split tree',
+		});
+	}
+	if (workspaceTerminalContexts(workspace).length > WORKBENCH_MAXIMUM_AREAS_PER_WORKSPACE) {
+		context.addIssue({ code: 'custom', message: 'A layout exceeds the Area limit' });
+	}
+}
+
+function validateAreaNode(
+	node: WorkbenchAreaNode,
+	depth: number,
+	fileBars: { count: number },
+	identities: LayoutValidationIdentities,
+	context: z.RefinementCtx,
+): void {
+	if (depth > WORKBENCH_MAXIMUM_AREA_NODE_DEPTH) {
+		context.addIssue({ code: 'custom', message: 'An Area split tree exceeds the depth limit' });
+		return;
+	}
+	switch (node.kind) {
+		case 'tabs':
+			return;
+		case 'file-bar':
+			fileBars.count += 1;
+			requireUnique(identities.areaIds, node.areaId, 'Area', context);
+			return;
+		case 'split':
+			requireUnique(identities.splitIds, node.splitId, 'Area Split', context);
+			for (const child of node.children) {
+				requireUnique(identities.slotIds, child.slotId, 'Area Slot', context);
+				validateAreaNode(child.node, depth + 1, fileBars, identities, context);
+			}
+	}
+}
+
+/**
+ * Only the last Area of Tabs in a split tree stays when empty: a floating Area, or one beside another
+ * Area of Tabs in the tree, holds a Tab.
+ */
+function validateLayoutOccupancy(
+	layout: WorkbenchWorkspaceLayout,
+	tabCounts: ReadonlyMap<WorkbenchTerminalContextId, number>,
+	context: z.RefinementCtx,
+): void {
+	const holdsTabs = (identity: WorkbenchTerminalContextId) => (tabCounts.get(identity) ?? 0) > 0;
+	const docked = dockedTerminalContexts(layout.root);
+	const floating = (layout.floating ?? []).flatMap((area) =>
+		area.kind === 'tabs' ? [area.terminalContextId] : [],
+	);
+	if ((docked.length > 1 && !docked.every(holdsTabs)) || !floating.every(holdsTabs)) {
+		context.addIssue({
+			code: 'custom',
+			message: 'Only the last Area of Tabs in a split tree stays when empty',
+		});
 	}
 }
 
@@ -755,9 +1067,15 @@ function validatePanelNode(
 	}
 	if (node.kind === 'panel') {
 		requireUnique(identities.panelIds, node.panelId, 'Panel', context);
-		validatePresentation(node.primaryPresentation, identities, context);
-		for (const presentation of node.childPresentations) {
-			validatePresentation(presentation, identities, context);
+		for (const content of panelContents(node)) {
+			if (content.kind === 'file') {
+				requireUnique(identities.contentIdentities, content.contentId, 'content', context);
+				continue;
+			}
+			validatePresentation(content.primaryPresentation, identities, context);
+			for (const presentation of content.childPresentations) {
+				validatePresentation(presentation, identities, context);
+			}
 		}
 		return;
 	}
@@ -803,6 +1121,12 @@ function validatePresentation(
 		identities.presentationIds,
 		presentation.presentationId,
 		'Terminal Presentation',
+		context,
+	);
+	requireUnique<string>(
+		identities.contentIdentities,
+		presentation.presentationId,
+		'content',
 		context,
 	);
 	const failure = presentation.launchFailure;

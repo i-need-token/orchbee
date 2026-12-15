@@ -244,6 +244,7 @@ fn two_workspaces_snapshot() -> Snapshot {
     let second_ws = WorkbenchWorkspaceId::parse(CREATED_TAB_ID).unwrap();
     let second_ctx = WorkbenchTerminalContextId::parse(CREATED_TAB_ID).unwrap();
     snapshot.navigation.workspaces.push(Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         workspace_id: second_ws.clone(),

@@ -1,9 +1,10 @@
-import type {
-	TerminalPresentationId,
-	WorkbenchPanelNode,
-	WorkbenchPresentation,
-	WorkbenchSnapshot,
-	WorkbenchTerminalContext,
+import {
+	panelPresentations,
+	type TerminalPresentationId,
+	type WorkbenchPanelNode,
+	type WorkbenchPresentation,
+	type WorkbenchSnapshot,
+	type WorkbenchTerminalContext,
 } from '@orchbee/workbench-client-protocol';
 
 /** This Session's terminals on a machine, which removing the machine stops. */
@@ -31,7 +32,7 @@ function listContextPresentations(context: WorkbenchTerminalContext): WorkbenchP
 	const presentations: WorkbenchPresentation[] = [];
 	const collect = (node: WorkbenchPanelNode): void => {
 		if (node.kind === 'panel') {
-			presentations.push(node.primaryPresentation, ...node.childPresentations);
+			presentations.push(...panelPresentations(node));
 			return;
 		}
 		for (const slot of node.children) collect(slot.node);
@@ -106,7 +107,7 @@ function findInNode(
 ): WorkbenchPresentation | null {
 	if (node.kind === 'panel') {
 		return (
-			[node.primaryPresentation, ...node.childPresentations].find(
+			panelPresentations(node).find(
 				(presentation) => presentation.presentationId === presentationId,
 			) ?? null
 		);

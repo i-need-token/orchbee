@@ -78,18 +78,16 @@ fn gui_corpus_placement_preserves_existing_trees_and_creates_one_fresh_terminal(
             .iter()
             .find(|tab| tab.tab_id == case.created_tab_id)
             .unwrap();
-        let PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } = &created.root
-        else {
+        let PanelNode::Panel(panel) = &created.root else {
             panic!("fresh single Panel")
         };
-        assert!(child_presentations.is_empty());
-        assert_eq!(primary_presentation.label, created.label);
-        assert_eq!(primary_presentation.custom_label, None);
-        assert!(primary_presentation.binding.is_some());
+        let Some(terminal) = panel.sole_terminal().filter(|_| panel.is_sole_terminal()) else {
+            panic!("fresh Panel holds one terminal")
+        };
+        assert!(terminal.child_presentations.is_empty());
+        assert_eq!(terminal.primary_presentation.label, created.label);
+        assert_eq!(terminal.primary_presentation.custom_label, None);
+        assert!(terminal.primary_presentation.binding.is_some());
         if let Some(TabCreationPlacement::Duplicate { tab_id }) = &case.operation {
             let source = baseline
                 .tabs

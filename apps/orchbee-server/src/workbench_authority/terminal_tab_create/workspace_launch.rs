@@ -11,9 +11,10 @@ use super::{
 };
 use orchbee_workbench_protocol::{
     Directory, LaunchProfileCatalogRevision, MAXIMUM_DIRECTORIES, MAXIMUM_TERMINAL_CONTEXTS,
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason, WorkbenchDirectoryId, WorkbenchRejectionReason,
-    WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId, Workspace,
+    MAXIMUM_WORKSPACES, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchDirectoryId,
+    WorkbenchRejectionReason, WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId,
+    Workspace,
 };
 
 impl WorkbenchAuthority {
@@ -78,6 +79,7 @@ impl WorkbenchAuthority {
         }
         let placement = self.prepare_workspace_placement(placement)?;
         if snapshot.navigation.directories.len() >= MAXIMUM_DIRECTORIES
+            || snapshot.navigation.workspaces.len() >= MAXIMUM_WORKSPACES
             || snapshot.terminal_contexts.len() >= MAXIMUM_TERMINAL_CONTEXTS
         {
             return Err(reject(WorkbenchRejectionReason::ResourceLimit));
@@ -159,6 +161,7 @@ impl WorkbenchAuthority {
             return WorkbenchTabCreateBegin::Ready(self.retire(&command));
         };
         candidate.navigation.workspaces.push(Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label,
             project_id: project_id.clone(),

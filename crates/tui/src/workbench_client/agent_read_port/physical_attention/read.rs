@@ -104,20 +104,13 @@ fn presentations(
     ids: &mut Vec<TerminalPresentationId>,
 ) -> Result<(), LaneFailure> {
     match node {
-        PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            if ids.len() + 1 + child_presentations.len() > MAXIMUM_PHYSICAL_ENTRIES {
-                return Err(LaneFailure::Unavailable);
+        PanelNode::Panel(panel) => {
+            for presentation in panel.presentations() {
+                if ids.len() == MAXIMUM_PHYSICAL_ENTRIES {
+                    return Err(LaneFailure::Unavailable);
+                }
+                ids.push(presentation.presentation_id.clone());
             }
-            ids.push(primary_presentation.presentation_id.clone());
-            ids.extend(
-                child_presentations
-                    .iter()
-                    .map(|p| p.presentation_id.clone()),
-            );
         }
         PanelNode::Split { children, .. } => {
             for child in children.iter() {

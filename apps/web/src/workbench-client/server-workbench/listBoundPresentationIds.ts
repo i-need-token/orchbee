@@ -1,7 +1,8 @@
-import type {
-	TerminalPresentationId,
-	WorkbenchPanelNode,
-	WorkbenchSnapshot,
+import {
+	panelPresentations,
+	type TerminalPresentationId,
+	type WorkbenchPanelNode,
+	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
 /** Every Presentation that holds a terminal, in snapshot order. */
@@ -9,7 +10,7 @@ export function listBoundPresentationIds(snapshot: WorkbenchSnapshot): TerminalP
 	const presentationIds: TerminalPresentationId[] = [];
 	const collect = (node: WorkbenchPanelNode): void => {
 		if (node.kind === 'panel') {
-			for (const presentation of [node.primaryPresentation, ...node.childPresentations]) {
+			for (const presentation of panelPresentations(node)) {
 				if (presentation.binding !== null) presentationIds.push(presentation.presentationId);
 			}
 			return;

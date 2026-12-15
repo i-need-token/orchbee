@@ -9,13 +9,13 @@ use orchbee_workbench_protocol::{
 };
 
 fn primary(source: &Snapshot, tab: usize) -> (TerminalPresentationId, PresentationBinding) {
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &source.terminal_contexts[0].tabs[tab].root
-    else {
+    let PanelNode::Panel(found_panel) = &source.terminal_contexts[0].tabs[tab].root else {
         unreachable!()
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        unreachable!()
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     (
         primary_presentation.presentation_id.clone(),
         primary_presentation.binding.clone().unwrap(),
@@ -41,13 +41,13 @@ fn tab_names_take_the_newest_title_of_their_terminal_and_keep_it_while_none_is_a
     let mut source = super::super::tests::membership::snapshot(2, 1);
     for tab in &mut source.terminal_contexts[0].tabs {
         tab.automatic_label = true;
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &mut tab.root
-        else {
+        let PanelNode::Panel(found_panel) = &mut tab.root else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal_mut() else {
+            unreachable!()
+        };
+        let primary_presentation = &mut found_terminal.primary_presentation;
         primary_presentation.launch_program =
             Some(PresentationLaunchProgram::parse("pwsh.exe").unwrap());
     }

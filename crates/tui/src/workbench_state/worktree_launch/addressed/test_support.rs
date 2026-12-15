@@ -43,13 +43,13 @@ pub fn fixture() -> Snapshot {
         if n == 0 {
             members.push(tabs.remove(0));
         }
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &members[0].root
-        else {
+        let PanelNode::Panel(found_panel) = &members[0].root else {
             unreachable!()
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            unreachable!()
+        };
+        let primary_presentation = &found_terminal.primary_presentation;
         value.navigation.directories.push(Directory {
             directory_id: directory.clone(),
             worker_id: primary_presentation
@@ -66,6 +66,7 @@ pub fn fixture() -> Snapshot {
             machine: None,
         });
         value.navigation.workspaces.push(Workspace {
+            layout: None,
             terminal_directory: None,
             automatic_label: false,
             workspace_id: workspace(80 + n),

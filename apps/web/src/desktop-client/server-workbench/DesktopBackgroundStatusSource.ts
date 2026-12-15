@@ -2,10 +2,11 @@ import type {
 	DesktopBackgroundAgentTarget,
 	DesktopBackgroundStatusSummary,
 } from '@orchbee/desktop-client-protocol';
-import type {
-	WorkbenchPanelNode,
-	WorkbenchPresentation,
-	WorkbenchSnapshot,
+import {
+	panelPresentations,
+	type WorkbenchPanelNode,
+	type WorkbenchPresentation,
+	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 import { createOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 
@@ -136,7 +137,7 @@ function* destinations(snapshot: WorkbenchSnapshot): IterableIterator<AgentDesti
 		if (workspace === undefined) continue;
 		for (const tab of context.tabs) {
 			for (const panel of panelLeaves(tab.root)) {
-				for (const presentation of [panel.primaryPresentation, ...panel.childPresentations]) {
+				for (const presentation of panelPresentations(panel)) {
 					yield { presentation, workspaceId: workspace.workspaceId };
 				}
 			}

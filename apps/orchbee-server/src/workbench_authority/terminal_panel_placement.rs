@@ -7,11 +7,11 @@ use super::{
     identity, result, unavailable,
 };
 use orchbee_workbench_protocol::{
-    ContractError, PanelNode, PanelOrientation, PanelSlot, WorkbenchAction, WorkbenchCommand,
-    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
-    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection,
-    WorkbenchProtocolDocument, WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId,
-    WorkbenchTerminalContextId, serialize_document,
+    ContractError, Panel, PanelNode, PanelOrientation, PanelSlot, WorkbenchAction,
+    WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
+    WorkbenchCommandUnavailableReason, WorkbenchPanelId, WorkbenchPanelSlotId,
+    WorkbenchPanelSplitDirection, WorkbenchProtocolDocument, WorkbenchRejectionReason,
+    WorkbenchSplitId, WorkbenchTabId, WorkbenchTerminalContextId, serialize_document,
 };
 
 #[allow(clippy::large_enum_variant)]
@@ -316,7 +316,7 @@ impl WorkbenchAuthority {
 
 fn find_leaf_node<'a>(node: &'a PanelNode, id: &WorkbenchPanelId) -> Option<&'a PanelNode> {
     match node {
-        PanelNode::Panel { panel_id, .. } => (panel_id == id).then_some(node),
+        PanelNode::Panel(Panel { panel_id, .. }) => (panel_id == id).then_some(node),
         PanelNode::Split { children, .. } => children
             .iter()
             .find_map(|slot| find_leaf_node(&slot.node, id)),
@@ -332,9 +332,9 @@ fn exchange_leaf_nodes(
     target: &PanelNode,
 ) {
     match node {
-        PanelNode::Panel { panel_id, .. } if panel_id == source_id => *node = target.clone(),
-        PanelNode::Panel { panel_id, .. } if panel_id == target_id => *node = source.clone(),
-        PanelNode::Panel { .. } => {}
+        PanelNode::Panel(Panel { panel_id, .. }) if panel_id == source_id => *node = target.clone(),
+        PanelNode::Panel(Panel { panel_id, .. }) if panel_id == target_id => *node = source.clone(),
+        PanelNode::Panel(_) => {}
         PanelNode::Split { children, .. } => {
             for slot in children.iter_mut() {
                 exchange_leaf_nodes(&mut slot.node, source_id, target_id, source, target);
@@ -363,14 +363,14 @@ const fn move_inserts_before(direction: WorkbenchPanelSplitDirection) -> bool {
 
 fn leaf_panel_id(node: &PanelNode) -> Option<&WorkbenchPanelId> {
     match node {
-        PanelNode::Panel { panel_id, .. } => Some(panel_id),
+        PanelNode::Panel(Panel { panel_id, .. }) => Some(panel_id),
         PanelNode::Split { .. } => None,
     }
 }
 
 fn contains_leaf_panel(node: &PanelNode, panel_id: &WorkbenchPanelId) -> bool {
     match node {
-        PanelNode::Panel { .. } => leaf_panel_id(node) == Some(panel_id),
+        PanelNode::Panel(_) => leaf_panel_id(node) == Some(panel_id),
         PanelNode::Split { children, .. } => children
             .iter()
             .any(|child| contains_leaf_panel(&child.node, panel_id)),
@@ -442,7 +442,7 @@ struct PanelMoveInsertion {
 /// leaf in the direction-implied order.
 fn insert_leaf_panel(node: &mut PanelNode, insertion: &PanelMoveInsertion) -> bool {
     match node {
-        PanelNode::Panel { .. } if leaf_panel_id(node) == Some(&insertion.target_panel_id) => {
+        PanelNode::Panel(_) if leaf_panel_id(node) == Some(&insertion.target_panel_id) => {
             let target = node.clone();
             let (first_node, second_node) = if move_inserts_before(insertion.direction) {
                 (insertion.moved.clone(), target)
@@ -466,7 +466,7 @@ fn insert_leaf_panel(node: &mut PanelNode, insertion: &PanelMoveInsertion) -> bo
             };
             true
         }
-        PanelNode::Panel { .. } => false,
+        PanelNode::Panel(_) => false,
         PanelNode::Split { children, .. } => children
             .iter_mut()
             .any(|child| insert_leaf_panel(&mut child.node, insertion)),

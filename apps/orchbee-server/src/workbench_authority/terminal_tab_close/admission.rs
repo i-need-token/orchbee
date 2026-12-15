@@ -163,10 +163,7 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                     .retain_rejection(self.command, WorkbenchRejectionReason::PanelUnavailable),
             );
         }
-        let single_panel = matches!(
-            tab.root,
-            orchbee_workbench_protocol::PanelNode::Panel { .. }
-        );
+        let single_panel = matches!(tab.root, orchbee_workbench_protocol::PanelNode::Panel(_));
         let tab_members: Vec<_> = self
             .membership
             .members_for_tab(&self.tab_id)

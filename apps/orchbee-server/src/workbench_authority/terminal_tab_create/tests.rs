@@ -128,6 +128,7 @@ fn install_workspace(
         machine: None,
     }]);
     snapshot.navigation.workspaces.extend(vec![Workspace {
+        layout: None,
         terminal_directory: None,
         automatic_label: false,
         project_id: Some(WorkbenchProjectId::parse(&identity(503)).unwrap()),
@@ -369,14 +370,15 @@ fn commit_publishes_exact_simple_tab_and_pending_then_final_replay_is_fixed() {
     assert!(!tab.automatic_label);
     assert!(!tab.pinned);
     assert_eq!(tab.group_id, None);
-    let PanelNode::Panel {
-        panel_id,
-        primary_presentation,
-        child_presentations,
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         panic!("expected simple panel")
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("expected simple panel")
+    };
+    let panel_id = &found_panel.panel_id;
+    let primary_presentation = &found_terminal.primary_presentation;
+    let child_presentations = &found_terminal.child_presentations;
     assert_eq!(panel_id, metadata.panel_id());
     assert_eq!(primary_presentation.label, " exact label ");
     assert_eq!(primary_presentation.binding, Some(selected));
@@ -1357,13 +1359,13 @@ fn workspace_launch_commits_one_revision_and_replays_pending_and_failed_terminal
     assert!(tab.automatic_label);
     assert_eq!(tab.label, "1");
     assert_eq!(tab.display_label(0), "1");
-    let PanelNode::Panel {
-        primary_presentation,
-        ..
-    } = &tab.root
-    else {
+    let PanelNode::Panel(found_panel) = &tab.root else {
         panic!("first shell");
     };
+    let Some(found_terminal) = found_panel.sole_terminal() else {
+        panic!("first shell");
+    };
+    let primary_presentation = &found_terminal.primary_presentation;
     assert_eq!(primary_presentation.label, "1");
     assert_eq!(
         after.navigation.workspaces.last().unwrap().label,

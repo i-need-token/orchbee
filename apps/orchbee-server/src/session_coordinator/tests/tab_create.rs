@@ -401,14 +401,14 @@ fn two_pending_tab_creates_publish_exact_bindings_and_programs_and_settle_in_rev
         (&context.tabs[0], first_authorization, "pwsh.exe"),
         (&context.tabs[1], second_authorization, "cmd.exe"),
     ] {
-        let PanelNode::Panel {
-            primary_presentation,
-            child_presentations,
-            ..
-        } = &tab.root
-        else {
+        let PanelNode::Panel(found_panel) = &tab.root else {
             panic!("simple Panel expected")
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("simple Panel expected")
+        };
+        let primary_presentation = &found_terminal.primary_presentation;
+        let child_presentations = &found_terminal.child_presentations;
         assert!(child_presentations.is_empty());
         assert_eq!(primary_presentation.label, tab.label);
         assert_eq!(
@@ -933,13 +933,13 @@ fn completion_maps_every_terminal_reason_and_worker_generation_fence() {
             1 + u64::from(failed),
             "case {case:?}"
         );
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &snapshot.terminal_contexts[0].tabs[0].root
-        else {
+        let PanelNode::Panel(found_panel) = &snapshot.terminal_contexts[0].tabs[0].root else {
             panic!("created Panel expected")
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("created Panel expected")
+        };
+        let primary_presentation = &found_terminal.primary_presentation;
         assert_eq!(
             primary_presentation.launch_failure.as_deref(),
             failed
@@ -1014,13 +1014,13 @@ fn a_folder_the_host_could_not_start_in_is_named_on_the_failed_presentation() {
             .iter()
             .find(|context| context.terminal_context_id == context_id)
             .unwrap();
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &context.tabs[0].root
-        else {
+        let PanelNode::Panel(found_panel) = &context.tabs[0].root else {
             panic!("created Panel expected")
         };
+        let Some(found_terminal) = found_panel.sole_terminal() else {
+            panic!("created Panel expected")
+        };
+        let primary_presentation = &found_terminal.primary_presentation;
         let expected = match cause {
             Some(cause) => PresentationLaunchFailure::terminal_create_in(
                 None,

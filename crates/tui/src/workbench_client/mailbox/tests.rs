@@ -2800,6 +2800,7 @@ fn projected_tabs(tab_count: usize) -> ClientContextTabs {
                 project_order: Vec::new(),
                 directories: Vec::new(),
                 workspaces: std::iter::once(orchbee_workbench_protocol::Workspace {
+                    layout: None,
                     terminal_directory: None,
                     automatic_label: false,
                     workspace_id: fixture_workspace_id.clone(),
@@ -2829,10 +2830,9 @@ fn projected_tabs(tab_count: usize) -> ClientContextTabs {
                         group_id: None,
                         label: label.clone(),
                         pinned: false,
-                        root: PanelNode::Panel {
-                            child_presentations: Vec::new(),
-                            panel_id: WorkbenchPanelId::parse(&id(5 + offset)).unwrap(),
-                            primary_presentation: Presentation {
+                        root: PanelNode::terminal_panel(
+                            WorkbenchPanelId::parse(&id(5 + offset)).unwrap(),
+                            Presentation {
                                 machine: None,
                                 custom_label: None,
                                 binding: Some(PresentationBinding {
@@ -2847,7 +2847,8 @@ fn projected_tabs(tab_count: usize) -> ClientContextTabs {
                                 agent_start_failure: None,
                                 launch_program: None,
                             },
-                        },
+                            Vec::new(),
+                        ),
                         tab_id: WorkbenchTabId::parse(&id(1 + offset)).unwrap(),
                     }
                 })

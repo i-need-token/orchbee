@@ -6,10 +6,11 @@ import type {
 	WorkbenchAuthorityPanelTerminalReceipt,
 	WorkbenchAuthoritySplitRatioChange,
 } from '../../workbench';
-import type {
-	WorkbenchPanelNode,
-	WorkbenchSnapshot,
-	WorkbenchTerminalContext,
+import {
+	panelPresentations,
+	type WorkbenchPanelNode,
+	type WorkbenchSnapshot,
+	type WorkbenchTerminalContext,
 } from '@orchbee/workbench-client-protocol';
 
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
@@ -495,7 +496,7 @@ export function panelTerminalCreateAction(
  */
 function nextChildTerminalLabel(panel: ServerPanel): string {
 	const taken = new Set(
-		[panel.primaryPresentation, ...panel.childPresentations]
+		panelPresentations(panel)
 			.map((presentation) => presentation.label)
 			.filter((label) => /^[0-9]+$/.test(label))
 			.map(Number),

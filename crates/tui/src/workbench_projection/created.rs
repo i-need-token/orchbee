@@ -37,11 +37,12 @@ pub(crate) fn validate_created_tab(
             .canonical_context()
             .ok_or(ClientProjectionDivergence)?
             .tabs[index];
-        let PanelNode::Panel {
-            primary_presentation,
-            ..
-        } = &created.root
-        else {
+        let Some(primary_presentation) = (match &created.root {
+            PanelNode::Panel(panel) if panel.is_sole_terminal() => panel
+                .first_terminal()
+                .map(|terminal| &terminal.primary_presentation),
+            _ => None,
+        }) else {
             return Err(ClientProjectionDivergence);
         };
         let new_group = matches!(expected.placement, Some(TabCreationPlacement::NewGroup {}))
@@ -129,17 +130,11 @@ pub(crate) fn validate_created_tab(
 
 fn contains_identity(node: &PanelNode, expected: &CreatedTabExpectation) -> bool {
     match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            child_presentations,
-            ..
-        } => {
-            panel_id == &expected.panel_id
-                || primary_presentation.presentation_id == expected.presentation_id
-                || child_presentations
-                    .iter()
-                    .any(|child| child.presentation_id == expected.presentation_id)
+        PanelNode::Panel(panel) => {
+            panel.panel_id == expected.panel_id
+                || panel
+                    .presentations()
+                    .any(|presentation| presentation.presentation_id == expected.presentation_id)
         }
         PanelNode::Split { children, .. } => children
             .iter()

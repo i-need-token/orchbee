@@ -2,7 +2,7 @@ use super::super::super::{WorkbenchPanelCreateBegin, WorkbenchPanelCreatePrepara
 use super::*;
 use crate::test_support::WorkbenchFixture;
 use orchbee_workbench_protocol::{
-    CloseOperationOutcome, CloseOperationRead, CloseOperationTarget, PanelNode,
+    CloseOperationOutcome, CloseOperationRead, CloseOperationTarget, Panel, PanelNode,
     WorkbenchPanelSplitDirection, WorkbenchRevision, WorkbenchTabCloseResume,
     WorkbenchTabCloseStatus,
 };
@@ -151,7 +151,7 @@ fn panel_close_accepts_disposes_and_collapses_the_parent_split() {
     let membership = authority.fixture_tree_membership().unwrap();
     assert_eq!(membership.members(), std::slice::from_ref(&source));
     let tab = &snapshot.terminal_contexts[0].tabs[0];
-    let PanelNode::Panel { panel_id, .. } = &tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
         panic!("collapsed Tab must restore a single leaf root")
     };
     assert_eq!(panel_id, source.panel_id());
@@ -285,7 +285,7 @@ fn sibling_panel_closes_publish_in_turn_and_reach_single_leaf_then_empty() {
     let membership = authority.fixture_tree_membership().unwrap();
     assert_eq!(membership.members(), std::slice::from_ref(&source));
     let tab = authority.projection.snapshot().terminal_contexts[0].tabs[0].clone();
-    let PanelNode::Panel { panel_id, .. } = &tab.root else {
+    let PanelNode::Panel(Panel { panel_id, .. }) = &tab.root else {
         panic!("first publication must collapse the split to the surviving leaf")
     };
     assert_eq!(panel_id, source.panel_id());
