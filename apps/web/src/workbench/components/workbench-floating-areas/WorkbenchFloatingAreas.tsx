@@ -16,6 +16,7 @@ import type {
 	WorkbenchFloatingAreaModes,
 } from '../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchFloatingAreaPlaces } from '../../model/WorkbenchFloatingAreaPlaces';
+import type { WorkbenchFloatDrop } from '../../model/WorkbenchFloatDrop';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import type { WorkbenchTerminalLastLines } from '../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
@@ -52,6 +53,11 @@ interface WorkbenchFloatingAreasProps {
 	readonly areas: readonly WorkbenchTerminalContext[];
 	/** Another picture in picture, whose corner's cards stand beyond it, in one column with it. */
 	readonly beside: WorkbenchFloatingAreasBeside | null;
+	/**
+	 * The place to float a dragged content or Panel, which shows while such a drag runs; the cards
+	 * let the drag through to the places beneath meanwhile.
+	 */
+	readonly floatDrop: WorkbenchFloatDrop;
 	/** A window's own rows of its menu, between how it shows and its Close. */
 	readonly menuEntries: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/** How each window shows in this window. */
@@ -129,6 +135,7 @@ function onTitleBar({ currentTarget, target }: React.SyntheticEvent): boolean {
 export function WorkbenchFloatingAreas({
 	areas,
 	beside,
+	floatDrop,
 	menuEntries,
 	agentStatuses,
 	lastLines,
@@ -206,6 +213,12 @@ export function WorkbenchFloatingAreas({
 			start: corner.startsWith('top') ? box.top + box.height - frame.top : frame.bottom - box.top,
 		});
 	}, [beside, container, measure]);
+	// While a drag of a content or a Panel runs, the cards let it through to the places beneath.
+	const dragRuns = React.useSyncExternalStore(
+		floatDrop.subscribe,
+		() => floatDrop.getSnapshot().shown,
+		() => floatDrop.getSnapshot().shown,
+	);
 	useFloatingAreaPresses(container);
 	const { keep } = placeStore;
 	const kept = new Map(places.map((place) => [place.id, place]));
@@ -453,7 +466,12 @@ export function WorkbenchFloatingAreas({
 		);
 	}
 	return (
-		<div className={styles['root']} data-slot='workbench-floating-areas' ref={setContainer}>
+		<div
+			className={styles['root']}
+			data-drag-through={dragRuns || undefined}
+			data-slot='workbench-floating-areas'
+			ref={setContainer}
+		>
 			{windows}
 			{[...cards].map(([corner, column]) => {
 				const reach = corner === beside?.corner ? besideReach : null;
