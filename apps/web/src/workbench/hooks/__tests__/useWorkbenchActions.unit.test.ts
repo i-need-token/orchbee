@@ -321,6 +321,9 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.closeChildTerminalTargetConfirmed &&
 						// Only the authority's answer names the Tab this asks about.
 						actionId !== WORKBENCH_ACTION_IDS.closeTabConfirmed &&
+						// Only an authority that serves the Area commands closes one content of a Panel.
+						actionId !== WORKBENCH_ACTION_IDS.closeContentTarget &&
+						actionId !== WORKBENCH_ACTION_IDS.closeContentTargetConfirmed &&
 						// Only an authority whose Server answers Agent confirmations offers this.
 						actionId !== WORKBENCH_ACTION_IDS.chooseAgentConfirmation &&
 						// Only an authority that reads the Session's Agent catalog starts an Agent.

@@ -144,7 +144,7 @@ export function buildWorkbenchAgentRowMenu(
 			id: 'close-agent',
 			kind: 'command',
 			label: messages.agentMenuClose,
-			onSelect: () => closeAgentPanel(main ? panel : { ...panel, presentationId }),
+			onSelect: () => closeAgentPanel({ ...panel, main, presentationId }),
 		},
 	];
 }

@@ -1385,16 +1385,30 @@ export function useWorkbench({
 		},
 	);
 	const closeAgentPanel = useMemoizedFn(
-		({ presentationId, ...panel }: WorkbenchAgentCloseInput) => {
-			if (presentationId === undefined) {
-				actions.invoke(WORKBENCH_ACTION_IDS.closePanelTarget, panel, 'menu');
-			} else {
+		({ main, presentationId, ...panel }: WorkbenchAgentCloseInput) => {
+			if (!main) {
 				actions.invoke(
 					WORKBENCH_ACTION_IDS.closeChildTerminalTarget,
 					{ ...panel, presentationId },
 					'menu',
 				);
+				return;
 			}
+			// A main terminal closes as its content does: alone where its Panel holds other contents.
+			const tab = projectWorkspaceRuntime
+				.getTerminalContext(panel.terminalContextId)
+				?.panelWorkspaceStore.getSnapshot()
+				.tabs.find((candidate) => candidate.tabId === panel.tabId);
+			const target = tab === undefined ? null : findPanel(tab.root, panel.panelId);
+			if (target !== null && target.contents.length > 1) {
+				actions.invoke(
+					WORKBENCH_ACTION_IDS.closeContentTarget,
+					{ ...panel, contentId: presentationId },
+					'menu',
+				);
+				return;
+			}
+			actions.invoke(WORKBENCH_ACTION_IDS.closePanelTarget, panel, 'menu');
 		},
 	);
 	const renameAgentPanel = useMemoizedFn((input: WorkbenchPanelTargetInput) => {

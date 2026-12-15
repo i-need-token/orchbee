@@ -65,6 +65,11 @@ export interface PanelWorkspaceMessages {
 	readonly newChildTerminal: string;
 	/** The row after it that opens every launch profile and Agent to start one in a child terminal. */
 	readonly startInNewChildTerminal: string;
+	/** A Panel's content tabs, the close button of one, and the button that lists all its contents. */
+	readonly contentsLabel: string;
+	readonly closeContent: (name: string) => string;
+	readonly contentsOverflow: (count: number) => string;
+	readonly contentsOverflowLabel: (count: number) => string;
 	/** The bottom bar's +N item and what it is named. */
 	readonly overflow: (count: number) => string;
 	readonly overflowLabel: (count: number) => string;
@@ -88,7 +93,7 @@ export type WorkbenchChildTerminalClose = (
 	target: Pick<
 		WorkbenchTerminalMenuTarget,
 		'panelId' | 'presentationId' | 'tabId' | 'terminalContextId'
-	>,
+	> & { readonly main: false },
 ) => void;
 
 /** The terminal a bottom bar item stands for, whose Sidebar row's menu the item opens. */
@@ -157,6 +162,10 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly canCloseChildTerminal: boolean;
 	/** Closes one child terminal of a Panel of the active Tab, as its bottom bar item's close button. */
 	readonly closeChildTerminal: (panelId: string, presentationId: TerminalPresentationId) => void;
+	/** Whether the authority closes one content of a Panel, which gives content tabs their close button. */
+	readonly canCloseContent: boolean;
+	/** Closes one content of a Panel of the active Tab, as its tab's close button, asking first as needed. */
+	readonly closeContent: (panelId: string, contentId: string) => void;
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
 	readonly renamePanel: (panelId: string, source?: ActionInvocationSource) => void;
@@ -205,6 +214,12 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly requestClose: (panelId: string, source?: ActionInvocationSource) => void;
 	readonly sharedSplitResize: SharedSplitResize;
 	readonly showPrimaryTerminal: (panelId: string, source?: ActionInvocationSource) => void;
+	/** Shows one content of a Panel of the active Tab, as its tab does. */
+	readonly showContent: (
+		panelId: string,
+		contentId: string,
+		source?: ActionInvocationSource,
+	) => void;
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	readonly splitPanel: (
 		panelId: string,

@@ -24,7 +24,7 @@ import {
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { isTextCutShort } from '../../../../../../../../utils/isTextCutShort';
-import { usePanelBottomBarWidth } from './hooks/usePanelBottomBarWidth';
+import { usePanelRowWidth } from '../../hooks/usePanelRowWidth';
 import { layoutPanelBottomBar, type PanelBottomBarAddControl } from './utils/layoutPanelBottomBar';
 import styles from './WorkbenchPanelBottomBar.module.css';
 
@@ -72,7 +72,7 @@ export function WorkbenchPanelBottomBar({
 	// The item whose tooltip shows; only an item that hides or cuts its name short shows one.
 	const [tooltipShown, setTooltipShown] = React.useState<TerminalPresentationId | null>(null);
 	// The bar's content width: what its items, +N and + share.
-	const barWidth = usePanelBottomBarWidth(rootReference);
+	const barWidth = usePanelRowWidth(rootReference);
 	const marks = view.machineMarks?.terminals;
 	const terminals: readonly BottomBarTerminal[] = content.childPresentations.map((child) => ({
 		machine: marks?.[child.presentationId],

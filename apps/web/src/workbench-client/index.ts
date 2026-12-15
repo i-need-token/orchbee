@@ -36,6 +36,7 @@ export {
 	loadServerFileSessions,
 	serverMachineLevels,
 	serverMachineMarks,
+	serverServesAreaCommands,
 	serverSessionServes,
 	countServerMachineTerminals,
 	releaseServerMachine,

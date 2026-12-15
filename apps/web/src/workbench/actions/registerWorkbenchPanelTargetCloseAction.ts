@@ -13,6 +13,8 @@ import type { TerminalPresentation } from '../components/workbench-panel-workspa
 import {
 	findPanel,
 	getTerminalDisplayTitle,
+	panelContentId,
+	panelContentTitle,
 	panelTerminalContents,
 	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
@@ -22,8 +24,10 @@ import type { WorkbenchAuthority, WorkbenchAuthorityClosure } from '../types/wor
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
+	type WorkbenchContentTargetInput,
 	type WorkbenchPanelTargetInput,
 	workbenchChildTerminalTargetInput,
+	workbenchContentTargetInput,
 	workbenchPanelTargetInput,
 } from './workbench-action-ids';
 
@@ -51,11 +55,26 @@ function closureFor(
 	};
 }
 
+function contentClosureFor(
+	input: WorkbenchContentTargetInput,
+	type: 'content-close' | 'content-close-if-idle',
+): WorkbenchAuthorityClosure {
+	return {
+		contentId: input.contentId,
+		panelId: input.panelId,
+		tabId: input.tabId,
+		terminalContextId: input.terminalContextId,
+		type,
+	};
+}
+
 /**
  * Closes a Panel named by its location, in whichever Workspace shows it, so a sidebar Agent row can
  * close its Agent without moving the view. As the Panel's own Close, it ends every terminal the
  * Panel holds, and asks first when one of them runs something. The child terminal pair closes one
- * child terminal of the Panel the same way, from its bottom bar item or its sub-Agent row.
+ * child terminal of the Panel the same way, from its bottom bar item or its sub-Agent row, and the
+ * content pair one content of the Panel, from its tab or the Close key, where the authority closes
+ * one content.
  */
 export function registerWorkbenchPanelTargetCloseAction({
 	authority,
@@ -127,6 +146,24 @@ export function registerWorkbenchPanelTargetCloseAction({
 		context: ActionExecutionContext,
 		input: Input,
 	) => authority.close(context, closureFor(input, 'panel-close'));
+	const resolveContent = (input: WorkbenchContentTargetInput) =>
+		resolvePanel(input)?.contents.find((content) => panelContentId(content) === input.contentId) ??
+		null;
+	// A terminal content ends with its child terminals; a file runs nothing.
+	const contentTerminals = (
+		input: WorkbenchContentTargetInput,
+	): readonly TerminalPresentation[] => {
+		const content = resolveContent(input);
+		return content?.kind === 'terminal'
+			? [content.primaryPresentation, ...content.childPresentations]
+			: [];
+	};
+	const contentAvailability = (_context: unknown, input: WorkbenchContentTargetInput) => {
+		if (authority.areaCommands !== true) return { kind: 'hidden' as const };
+		return resolveContent(input) === null
+			? { kind: 'disabled' as const }
+			: { kind: 'enabled' as const };
+	};
 	return [
 		typedRuntime.register(
 			scope,
@@ -200,6 +237,72 @@ export function registerWorkbenchPanelTargetCloseAction({
 				handler: { execute: closeConfirmed },
 				id: WORKBENCH_ACTION_IDS.closeChildTerminalTargetConfirmed,
 				input: workbenchChildTerminalTargetInput,
+				title: workbenchMessages.panelClose,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: contentAvailability,
+				// A content that runs nothing closes without asking, and only the authority can tell.
+				handler: {
+					execute: async (context, input) => {
+						const result = await authority.close(
+							context,
+							contentClosureFor(input, 'content-close-if-idle'),
+						);
+						if (result.kind !== 'blocked' || result.code !== 'confirmation-required') {
+							return result;
+						}
+						typedRuntime.execute(WORKBENCH_ACTION_IDS.closeContentTargetConfirmed, input, {
+							scope,
+							source: context.source,
+							target: target(input),
+						});
+						return { kind: 'unchanged' };
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.closeContentTarget,
+				input: workbenchContentTargetInput,
+				title: workbenchMessages.panelClose,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				// The question names the content it ends.
+				confirmation: (input) => {
+					const content = resolveContent(input);
+					return {
+						cancelLabel: workbenchMessages.panelCancel,
+						confirmLabel: workbenchMessages.panelClose,
+						defaultAnswer: 'confirm',
+						description: {
+							...workbenchMessages.terminalCloseWarning,
+							values: terminalCloseWarningValues(
+								terminalCloseImpact(contentTerminals(input), authority.terminalStopped),
+							),
+						},
+						risk: 'destructive',
+						title: {
+							...workbenchMessages.panelContentCloseTitle,
+							values: { name: content === null ? '' : panelContentTitle(content) },
+						},
+						watch: (withdraw: () => void) =>
+							authority.watchClose(contentClosureFor(input, 'content-close'), withdraw),
+					};
+				},
+				execution,
+				getAvailability: contentAvailability,
+				handler: {
+					execute: (context, input) =>
+						authority.close(context, contentClosureFor(input, 'content-close')),
+				},
+				id: WORKBENCH_ACTION_IDS.closeContentTargetConfirmed,
+				input: workbenchContentTargetInput,
 				title: workbenchMessages.panelClose,
 			}),
 		),

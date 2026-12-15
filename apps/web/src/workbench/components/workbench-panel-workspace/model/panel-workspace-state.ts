@@ -23,6 +23,12 @@ export type {
 
 export interface TabPanelWorkspace {
 	readonly focusedPanelId: string;
+	/**
+	 * Whether no terminal of the Tab takes the keyboard by itself: the content this window typed into
+	 * moved elsewhere, and its keys follow neither it nor what its Panel shows next until a click in
+	 * the Tab or a switch gives them back. Absent reads as false.
+	 */
+	readonly keyboardWithheld?: boolean;
 	readonly maximizedPanelId: string | null;
 	readonly panelFocusHistory: readonly string[];
 	readonly root: PanelLayoutNode;
@@ -396,12 +402,24 @@ function replaceTab(
 	return { ...state, tabs };
 }
 
+/** The Tab with its keyboard given back, as a click in it or a switch of what it shows does. */
+function returningKeyboard(tab: TabPanelWorkspace): TabPanelWorkspace {
+	if (tab.keyboardWithheld !== true) return tab;
+	const { keyboardWithheld: _returned, ...returned } = tab;
+	return returned;
+}
+
+/** Focuses a Panel, which gives the Tab's keyboard back. */
 function focusPanelInTab(tab: TabPanelWorkspace, panelId: string): TabPanelWorkspace {
-	if (tab.focusedPanelId === panelId && tab.panelFocusHistory.at(-1) === panelId) {
+	if (
+		tab.focusedPanelId === panelId &&
+		tab.panelFocusHistory.at(-1) === panelId &&
+		tab.keyboardWithheld !== true
+	) {
 		return tab;
 	}
 	return {
-		...tab,
+		...returningKeyboard(tab),
 		focusedPanelId: panelId,
 		panelFocusHistory: [
 			...tab.panelFocusHistory.filter((candidatePanelId) => candidatePanelId !== panelId),
@@ -585,7 +603,7 @@ export function transitionPanelWorkspace(
 			return rejected(state, 'content-not-found');
 		}
 		if (panel.shownContentId === event.contentId) {
-			return tab.focusedPanelId === event.panelId
+			return tab.focusedPanelId === event.panelId && tab.keyboardWithheld !== true
 				? unchanged(state)
 				: applied(replaceTab(state, tabIndex, focusPanelInTab(tab, event.panelId)));
 		}
@@ -645,11 +663,11 @@ export function transitionPanelWorkspace(
 				content === shown ? { ...shown, activeChildPresentationId: null } : content,
 			),
 		}));
-		return applied(replaceTab(state, tabIndex, { ...tab, root: result.node }));
+		return applied(replaceTab(state, tabIndex, { ...returningKeyboard(tab), root: result.node }));
 	}
 
 	if (event.type === 'panel-focused') {
-		return tab.focusedPanelId === event.panelId
+		return tab.focusedPanelId === event.panelId && tab.keyboardWithheld !== true
 			? unchanged(state)
 			: applied(replaceTab(state, tabIndex, focusPanelInTab(tab, event.panelId)));
 	}

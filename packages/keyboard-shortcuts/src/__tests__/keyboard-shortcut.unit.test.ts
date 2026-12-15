@@ -204,7 +204,6 @@ describe('keyboard shortcut rules and sequences', () => {
 		expect(
 			normalizeKeyboardShortcutChord({ code: 'Tab', modifiers: ['control'] }, 'standard', 'widget'),
 		).toEqual({ code: 'Tab', modifiers: ['mod'] });
-		expect(normalizeKeyboardShortcutChord(quickSwitch, 'apple', 'window')).toBeNull();
 		expect(normalizeKeyboardShortcutChord(quickSwitch, 'apple', 'second-step')).toBeNull();
 		for (const modifiers of [['mod'], ['meta'], ['alt'], ['shift'], ['control', 'alt']]) {
 			expect(

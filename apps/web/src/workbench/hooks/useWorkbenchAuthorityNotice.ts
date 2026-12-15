@@ -336,6 +336,7 @@ export function useWorkbenchAuthorityNotice(
 	const reportingAuthority = React.useMemo<Required<WorkbenchAuthority>>(
 		() => ({
 			minimumSplitPercent: authority.minimumSplitPercent,
+			areaCommands: authority.areaCommands,
 			childTerminalActions: authority.childTerminalActions,
 			machinePlacement: authority.machinePlacement,
 			acknowledgeAgentCompletion: authority.acknowledgeAgentCompletion,

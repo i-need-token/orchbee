@@ -47,6 +47,8 @@ const panelViewSchema = z.strictObject({
 
 const tabPanelViewSchema = z.strictObject({
 	focusedPanelId: identifierSchema,
+	/** Whether no terminal of the Tab takes the keyboard by itself, until a click or a switch. */
+	keyboardWithheld: z.boolean(),
 	maximizedPanelId: nullableIdentifierSchema,
 	panels: z.array(panelViewSchema),
 	tabId: identifierSchema,
@@ -118,6 +120,7 @@ export function projectWorkbenchClientView(source: WorkbenchClientViewSource): W
 				panelWorkspace: {
 					tabs: panelWorkspace.tabs.map((tab) => ({
 						focusedPanelId: tab.focusedPanelId,
+						keyboardWithheld: tab.keyboardWithheld === true,
 						maximizedPanelId: tab.maximizedPanelId,
 						panels: collectPanelLeaves(tab.root).map((panel) => ({
 							activeChildPresentationIds: panelTerminalContents(panel).flatMap((content) =>
@@ -167,6 +170,13 @@ export function reconcileWorkbenchClientView(
 	previousWorkspaceIds: readonly string[] = [],
 ): WorkbenchClientView {
 	const expandedCandidates = new Set(candidate?.expandedProjectIds ?? []);
+	const heldContentIds = new Set(
+		publication.terminalContexts.flatMap((terminalContext) =>
+			terminalContext.tabs.flatMap((tab) =>
+				collectPanelLeaves(tab.root).flatMap((panel) => panel.contents.map(panelContentId)),
+			),
+		),
+	);
 	const candidateContexts = new Map(
 		(candidate?.terminalContexts ?? []).map((context) => [context.terminalContextId, context]),
 	);
@@ -185,6 +195,7 @@ export function reconcileWorkbenchClientView(
 				terminalContext,
 				candidateContexts.get(terminalContext.terminalContextId),
 				returning.get(terminalContext.terminalContextId),
+				heldContentIds,
 			),
 		),
 	});
@@ -258,6 +269,7 @@ function reconcileTerminalContextView(
 	terminalContext: WorkbenchPublishedTerminalContext,
 	candidate: TerminalContextView | undefined,
 	returning: ReadonlyMap<string, TabPanelView> | undefined,
+	heldContentIds: ReadonlySet<string>,
 ): TerminalContextView {
 	const tabIds = new Set(terminalContext.tabs.map((tab) => tab.id));
 	const groupIds = new Set(terminalContext.groups.map((group) => group.id));
@@ -295,7 +307,7 @@ function reconcileTerminalContextView(
 	return {
 		panelWorkspace: {
 			tabs: terminalContext.tabs.map((tab) =>
-				reconcileTabPanelView(tab, candidateTabs.get(tab.id)),
+				reconcileTabPanelView(tab, candidateTabs.get(tab.id), heldContentIds),
 			),
 		},
 		tabCollection: {
@@ -314,6 +326,7 @@ function reconcileTerminalContextView(
 function reconcileTabPanelView(
 	tab: WorkbenchPublishedTab,
 	candidate: TabPanelView | undefined,
+	heldContentIds: ReadonlySet<string>,
 ): TabPanelView {
 	const panels = collectPanelLeaves(tab.root);
 	const panelIds = new Set(panels.map((panel) => panel.id));
@@ -328,6 +341,9 @@ function reconcileTabPanelView(
 			candidate !== undefined && panelIds.has(candidate.focusedPanelId)
 				? candidate.focusedPanelId
 				: survivingFocusedPanelId(panels, firstPanelId, previousOrdinal),
+		keyboardWithheld:
+			candidate !== undefined &&
+			(candidate.keyboardWithheld || shownContentMovedAway(candidate, panels, heldContentIds)),
 		maximizedPanelId:
 			candidate?.maximizedPanelId !== null &&
 			candidate?.maximizedPanelId !== undefined &&
@@ -337,6 +353,23 @@ function reconcileTabPanelView(
 		panels: panels.map((node) => reconcilePanelView(node, candidatePanels.get(node.id))),
 		tabId: tab.id,
 	};
+}
+
+/**
+ * Whether the content this Client showed in the Tab's focused Panel, the one its keyboard went to,
+ * has left that Panel for somewhere the Session still holds it: a move, not a close.
+ */
+function shownContentMovedAway(
+	candidate: TabPanelView,
+	panels: readonly PanelLeaf[],
+	heldContentIds: ReadonlySet<string>,
+): boolean {
+	const focused = candidate.panels.find((panel) => panel.panelId === candidate.focusedPanelId);
+	if (focused === undefined || !heldContentIds.has(focused.shownContentId)) return false;
+	const panel = panels.find((candidatePanel) => candidatePanel.id === focused.panelId);
+	return !(
+		panel?.contents.some((content) => panelContentId(content) === focused.shownContentId) ?? false
+	);
 }
 
 /**

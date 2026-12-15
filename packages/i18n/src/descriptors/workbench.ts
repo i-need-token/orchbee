@@ -372,6 +372,23 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Action that shows the focused Panel's next terminal in its bottom bar's order: the main terminal, then each child terminal, then the main terminal again.",
 	},
+	panelContentSelectNext: {
+		id: 'workbench.panels.actions.selectNextContent',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.selectNextContent'],
+		description:
+			"Action that shows the focused Panel's next content in its title bar's order, wrapping from the last to the first.",
+	},
+	panelContentSelectPrevious: {
+		id: 'workbench.panels.actions.selectPreviousContent',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.selectPreviousContent'],
+		description:
+			"Action that shows the focused Panel's previous content in its title bar's order, wrapping from the first to the last.",
+	},
+	panelContentShow: {
+		id: 'workbench.panels.actions.showContent',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.showContent'],
+		description: 'Action that shows one content of a Panel, a terminal or a file, as its tab does.',
+	},
 	panelChildTerminalSelectPrevious: {
 		id: 'workbench.panels.actions.selectPreviousChildTerminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.selectPreviousChildTerminal'],
@@ -2535,6 +2552,42 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.overflowLabel'],
 		description:
 			'Accessible name of the bottom bar item that lists the terminals that left the bar.',
+	},
+	panelContentsLabel: {
+		id: 'workbench.panels.contents.label',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.label'],
+		description:
+			"Accessible label for a Workbench panel's title bar while it holds several contents, one tab each.",
+	},
+	panelContentClose: {
+		id: 'workbench.panels.contents.close',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.close'],
+		description:
+			"Accessible name and tooltip of a Panel content tab's close button; {name} is the content's name.",
+	},
+	panelContentCloseTitle: {
+		id: 'workbench.panels.contents.closeTitle',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.closeTitle'],
+		description:
+			"Title for the confirmation before closing one content of a Panel, a terminal with its child terminals. {name} is that content's name.",
+	},
+	panelContentNotClosed: {
+		id: 'workbench.panels.contents.notClosed',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.notClosed'],
+		description:
+			'Notice after one content of a Panel, a terminal or a file, could not be closed from its tab, its row or the Close key.',
+	},
+	panelContentsOverflow: {
+		id: 'workbench.panels.contents.overflow',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.overflow'],
+		description:
+			"Visible text of the button at the end of a Panel's content tabs that lists all its contents when some tabs did not fit; {count} is how many did not.",
+	},
+	panelContentsOverflowLabel: {
+		id: 'workbench.panels.contents.overflowLabel',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.overflowLabel'],
+		description:
+			"Accessible name of the button that lists all of a Panel's contents; {count} is how many tabs did not fit.",
 	},
 	workspaceSubAgentsFold: {
 		id: 'workbench.workspaces.agents.actions.foldSubAgents',

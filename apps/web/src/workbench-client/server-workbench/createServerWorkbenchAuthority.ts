@@ -64,6 +64,8 @@ export interface ServerLaunchProfileSource {
 }
 
 interface ServerWorkbenchAuthorityOptions {
+	/** The Session serves the Area commands, as {@link serverServesAreaCommands} decides. */
+	readonly areaCommands?: boolean;
 	readonly childTerminalActions?: boolean;
 	/** The Session changes the machine each level runs on, as its handshake answer lists `machine-placement`. */
 	readonly machinePlacement?: boolean;
@@ -371,6 +373,7 @@ function launchPlan(
  * a ratio goes again, when a commit elsewhere moved the revision and left the split as it was.
  */
 export function createServerWorkbenchAuthority({
+	areaCommands = false,
 	childTerminalActions = false,
 	acknowledgeAgentCompletion,
 	agentCatalog,
@@ -389,7 +392,8 @@ export function createServerWorkbenchAuthority({
 	worktreesPath = false,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
 	return {
-		...createServerWorkbenchClose(session, leave, childTerminalActions),
+		...createServerWorkbenchClose(session, leave, { areaCommands, childTerminalActions }),
+		areaCommands,
 		childTerminalActions,
 		machinePlacement,
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
