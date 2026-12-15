@@ -4,19 +4,46 @@
 //! would close one of them is refused, and it closes them from a Client that shows them.
 
 use orchbee_workbench_protocol::{
-    Snapshot, Tab, TabSetCloseAction, WorkbenchAction, WorkbenchPanelId, WorkbenchRequest,
-    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorktreeAction, Workspace,
-    WorkspaceGroupCloseAction, WorktreeIntent,
+    Snapshot, Tab, TabSetCloseAction, WorkbenchAction, WorkbenchPanelId, WorkbenchProjectId,
+    WorkbenchRequest, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    WorkbenchWorktreeAction, Workspace, WorkspaceGroupCloseAction, WorktreeIntent,
 };
 
 use super::WorkbenchAuthority;
 
 impl WorkbenchAuthority {
+    /// Whether `request` is one that can close what a Client without `workbench-areas` cannot
+    /// read, so that only such requests need [`Self::closes_unread_areas`].
+    #[must_use]
+    pub fn may_close_unread_areas(request: &WorkbenchRequest) -> bool {
+        Closing::of(request).is_some()
+    }
+
     /// Whether `request` would close something a Client without `workbench-areas` cannot read.
     /// Requests that name nothing this projection holds answer `false` and keep their own refusal.
     #[must_use]
     pub fn closes_unread_areas(&self, request: &WorkbenchRequest) -> bool {
-        let snapshot = self.projection.snapshot();
+        Closing::of(request).is_some_and(|closing| closing.hides(self.projection.snapshot()))
+    }
+}
+
+/// What a closing request names.
+enum Closing<'a> {
+    Tabs {
+        terminal_context_id: &'a WorkbenchTerminalContextId,
+        tab_ids: &'a [WorkbenchTabId],
+    },
+    Panel {
+        terminal_context_id: &'a WorkbenchTerminalContextId,
+        tab_id: &'a WorkbenchTabId,
+        panel_id: &'a WorkbenchPanelId,
+    },
+    Workspace(&'a WorkbenchWorkspaceId),
+    Project(&'a WorkbenchProjectId),
+}
+
+impl<'a> Closing<'a> {
+    fn of(request: &'a WorkbenchRequest) -> Option<Self> {
         match request {
             WorkbenchRequest::Command(command) => match &command.action {
                 WorkbenchAction::TabClose {
@@ -26,7 +53,11 @@ impl WorkbenchAuthority {
                 | WorkbenchAction::TabCloseIfIdle {
                     terminal_context_id,
                     tab_id,
-                } => tabs_hide(snapshot, terminal_context_id, |tab| &tab.tab_id == tab_id),
+                } => Some(Self::Tabs {
+                    terminal_context_id,
+                    tab_ids: std::slice::from_ref(tab_id),
+                }),
+                // A child close takes one child terminal, which such a Client reads.
                 WorkbenchAction::PanelClose {
                     terminal_context_id,
                     tab_id,
@@ -38,44 +69,76 @@ impl WorkbenchAuthority {
                     tab_id,
                     panel_id,
                     presentation_id: None,
-                } => panel_hides(snapshot, terminal_context_id, tab_id, panel_id),
+                } => Some(Self::Panel {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                }),
                 WorkbenchAction::WorkspaceClose { workspace_id }
                 | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id } => {
-                    workspaces_hide(snapshot, |workspace| {
-                        &workspace.workspace_id == workspace_id
-                    })
+                    Some(Self::Workspace(workspace_id))
                 }
-                _ => false,
+                _ => None,
             },
             WorkbenchRequest::TabSetClose(request) => match &request.action {
                 TabSetCloseAction::Start {
                     terminal_context_id,
                     tab_ids,
                     ..
-                } => tabs_hide(snapshot, terminal_context_id, |tab| {
-                    tab_ids.contains(&tab.tab_id)
+                } => Some(Self::Tabs {
+                    terminal_context_id,
+                    tab_ids,
                 }),
-                TabSetCloseAction::Read { .. } => false,
+                TabSetCloseAction::Read { .. } => None,
             },
             WorkbenchRequest::WorkspaceGroupClose(request) => match &request.action {
                 WorkspaceGroupCloseAction::Start { project_id, .. } => {
-                    workspaces_hide(snapshot, |workspace| {
-                        workspace.project_id.as_ref() == Some(project_id)
-                    })
+                    Some(Self::Project(project_id))
                 }
                 WorkspaceGroupCloseAction::Read { .. }
-                | WorkspaceGroupCloseAction::Resume { .. } => false,
+                | WorkspaceGroupCloseAction::Resume { .. } => None,
             },
             WorkbenchRequest::WorktreeOperation(request) => match &request.action {
                 WorkbenchWorktreeAction::Start {
                     intent: WorktreeIntent::Remove { workspace_id, .. },
                     ..
-                } => workspaces_hide(snapshot, |workspace| {
-                    &workspace.workspace_id == workspace_id
-                }),
-                _ => false,
+                } => Some(Self::Workspace(workspace_id)),
+                _ => None,
             },
-            _ => false,
+            _ => None,
+        }
+    }
+
+    fn hides(&self, snapshot: &Snapshot) -> bool {
+        match self {
+            Self::Tabs {
+                terminal_context_id,
+                tab_ids,
+            } => tabs_hide(snapshot, terminal_context_id, |tab| {
+                tab_ids.contains(&tab.tab_id)
+            }),
+            Self::Panel {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+            } => match reads_context(snapshot, terminal_context_id) {
+                None => false,
+                Some(false) => true,
+                Some(true) => snapshot
+                    .terminal_contexts
+                    .iter()
+                    .filter(|context| &context.terminal_context_id == *terminal_context_id)
+                    .flat_map(|context| context.tabs.iter())
+                    .filter(|tab| &tab.tab_id == *tab_id)
+                    .filter_map(|tab| tab.root.panel(panel_id))
+                    .any(|panel| !panel.is_sole_terminal()),
+            },
+            Self::Workspace(workspace_id) => workspaces_hide(snapshot, |workspace| {
+                &workspace.workspace_id == *workspace_id
+            }),
+            Self::Project(project_id) => workspaces_hide(snapshot, |workspace| {
+                workspace.project_id.as_ref() == Some(*project_id)
+            }),
         }
     }
 }
@@ -121,26 +184,6 @@ fn tabs_hide(
                     .into_iter()
                     .any(|panel| !panel.is_sole_terminal())
             }),
-    }
-}
-
-fn panel_hides(
-    snapshot: &Snapshot,
-    terminal_context_id: &WorkbenchTerminalContextId,
-    tab_id: &WorkbenchTabId,
-    panel_id: &WorkbenchPanelId,
-) -> bool {
-    match reads_context(snapshot, terminal_context_id) {
-        None => false,
-        Some(false) => true,
-        Some(true) => snapshot
-            .terminal_contexts
-            .iter()
-            .filter(|context| &context.terminal_context_id == terminal_context_id)
-            .flat_map(|context| context.tabs.iter())
-            .filter(|tab| &tab.tab_id == tab_id)
-            .filter_map(|tab| tab.root.panel(panel_id))
-            .any(|panel| !panel.is_sole_terminal()),
     }
 }
 

@@ -273,14 +273,17 @@ impl LocalTerminalService {
     }
 
     /// Whether `request` would close something a Client without `workbench-areas` cannot read.
-    /// A poisoned coordinator reads as no, leaving the request its own answer.
+    /// Only a closing request takes the coordinator, and a poisoned one reads as no, leaving the
+    /// request its own answer.
     pub(crate) fn workbench_closes_unread_areas(
         &self,
         request: &orchbee_workbench_protocol::WorkbenchRequest,
     ) -> bool {
-        self.coordinator
-            .lock()
-            .is_ok_and(|coordinator| coordinator.workbench_closes_unread_areas(request))
+        orchbee_server::WorkbenchAuthority::may_close_unread_areas(request)
+            && self
+                .coordinator
+                .lock()
+                .is_ok_and(|coordinator| coordinator.workbench_closes_unread_areas(request))
     }
 
     pub(crate) fn workbench_session_matches(
