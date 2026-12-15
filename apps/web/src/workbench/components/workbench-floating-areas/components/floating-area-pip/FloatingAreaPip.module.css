@@ -81,6 +81,16 @@
 	white-space: nowrap;
 }
 
+/* The shown terminal's last line, spaced as the terminal spaces it and cut where the card ends. */
+.line {
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-code-sm);
+	text-overflow: ellipsis;
+	white-space: pre;
+}
+
 .buttons {
 	display: flex;
 	flex: none;

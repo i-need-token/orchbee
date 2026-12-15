@@ -17,6 +17,7 @@ import type {
 } from '../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchFloatingAreaPlaces } from '../../model/WorkbenchFloatingAreaPlaces';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
+import type { WorkbenchTerminalLastLines } from '../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
 import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
@@ -40,6 +41,8 @@ interface WorkbenchFloatingAreasProps {
 	readonly modes: WorkbenchFloatingAreaModes;
 	/** The Agent state of each terminal, by its Presentation, which a picture in picture shows. */
 	readonly agentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
+	/** The last line of each terminal a picture in picture shows, where the window reads them. */
+	readonly lastLines: WorkbenchTerminalLastLines | undefined;
 	/** Closes a window with all its Tabs. */
 	readonly onClose: (terminalContextId: string) => void;
 	/** Shrinks a window to picture in picture. */
@@ -96,6 +99,7 @@ export function WorkbenchFloatingAreas({
 	areas,
 	menuEntries,
 	agentStatuses,
+	lastLines,
 	modes,
 	onClose,
 	onShrink,
@@ -227,6 +231,7 @@ export function WorkbenchFloatingAreas({
 					agentStatuses={agentStatuses}
 					context={context}
 					key={id}
+					lastLines={lastLines}
 					onClose={() => onClose(id)}
 					onMove={(to) => modes.moveCorner(id, to)}
 					onRestore={() => {

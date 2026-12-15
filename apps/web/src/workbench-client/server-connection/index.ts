@@ -16,6 +16,10 @@ export {
 	type ServerSubscription,
 } from './server-connection';
 export {
+	followServerTerminalLastLine,
+	type ServerTerminalLastLineListener,
+} from './followServerTerminalLastLine';
+export {
 	type ServerTerminalBinding,
 	type ServerTerminalProjection,
 	ServerTerminalProjectionError,

@@ -14,6 +14,7 @@ import {
 	type WorkbenchAuthority,
 	type WorkbenchClientView,
 	type WorkbenchShortcutPlatform,
+	type WorkbenchTerminalLastLines,
 	type WorkbenchWorkspaceLocationSource,
 } from '../../workbench';
 import type { TerminalPresentationId, WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
@@ -40,7 +41,7 @@ import {
 	type ProjectedTerminalFailedDirectory,
 	type ProjectedTerminalSurfaceCapability,
 } from '../projected-terminal-surface';
-import type { ServerConnection } from '../server-connection';
+import { type ServerConnection, followServerTerminalLastLine } from '../server-connection';
 import { bindServerClientView } from './bindServerClientView';
 import { bindServerConfiguredCommands } from './bindServerConfiguredCommands';
 import { bindServerFocusControl } from './bindServerFocusControl';
@@ -74,6 +75,7 @@ import {
 	ServerLeaving,
 	ServerTerminalAgentSource,
 	ServerTerminalEndObserver,
+	ServerTerminalLastLines,
 	ServerTerminalProjectionClient,
 	ServerTerminalRuntime,
 	ServerTerminalTitleSource,
@@ -110,6 +112,8 @@ export interface ServerWorkbenchRuntime {
 	/** The Session's file sessions, present where the window offers the File Bar and it serves them. */
 	readonly fileSessionPort: FileSessionPort | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	/** The last lines of the terminals the window's pictures in picture show. */
+	readonly terminalLastLines: WorkbenchTerminalLastLines;
 	readonly terminalSurfaceCapability: ProjectedTerminalSurfaceCapability;
 	/** Each Workspace's branch or folder and divergence, read from the Server while shown. */
 	readonly workspaceLocationSource: WorkbenchWorkspaceLocationSource;
@@ -507,6 +511,9 @@ export function createServerWorkbenchRuntime({
 		},
 	);
 	const agentNameSource = new ServerAgentNameSource(connection, session, agentObservationSource);
+	const terminalLastLines = new ServerTerminalLastLines(session, (binding, listener) =>
+		followServerTerminalLastLine(connection, binding, listener),
+	);
 	const workspaceLocationSource = createServerWorkspaceLocations({
 		homeDirectory: homeDirectory ?? null,
 		session,
@@ -758,12 +765,14 @@ export function createServerWorkbenchRuntime({
 					() => confirmations?.dispose(),
 					() => titleSource.dispose(),
 					() => workspaceLocationSource.dispose(),
+					() => terminalLastLines.dispose(),
 					() => projectionClient.dispose(),
 				],
 				'Server Workbench runtime cleanup failed',
 			);
 		},
 		projectWorkspaceRuntime,
+		terminalLastLines,
 		terminalSurfaceCapability,
 		workspaceLocationSource,
 	};

@@ -4,16 +4,20 @@ import * as React from 'react';
 
 import type { WorkbenchFloatingAreaCorner } from '../../../../model/WorkbenchFloatingAreaModes';
 import type { WorkbenchTerminalContext } from '../../../../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchTerminalLastLines } from '../../../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../../../utils/formatWorkbenchAgentStatus';
 import { WorkbenchAgentStateGlyph } from '../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
 import styles from './FloatingAreaPip.module.css';
 import { useFloatingAreaPipDrag } from './hooks/useFloatingAreaPipDrag';
+import { useFloatingAreaPipLastLine } from './hooks/useFloatingAreaPipLastLine';
 import { floatingAreaSummary } from './utils/floatingAreaSummary';
 
 interface FloatingAreaPipProps {
 	/** The Agent state of each terminal, by its Presentation. */
 	readonly agentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
 	readonly context: WorkbenchTerminalContext;
+	/** The last line of a terminal the card shows, where the window reads them. */
+	readonly lastLines: WorkbenchTerminalLastLines | undefined;
 	readonly onClose: () => void;
 	/** Moves the card to another corner of the terminal area. */
 	readonly onMove: (corner: WorkbenchFloatingAreaCorner) => void;
@@ -22,13 +26,14 @@ interface FloatingAreaPipProps {
 
 /**
  * A floating window shrunk to picture in picture: a card that names what the window shows and how
- * many contents it holds, then the state of the Agent in a terminal it shows, or a file's path. A
- * click restores the window and a drag moves the card to another corner; hovered, the card shows
- * restore and close, whose name counts what closes with the window.
+ * many contents it holds, then the state of the Agent in a terminal it shows and that terminal's last
+ * line, or a file's path. A click restores the window and a drag moves the card to another corner;
+ * hovered, the card shows restore and close, whose name counts what closes with the window.
  */
 export function FloatingAreaPip({
 	agentStatuses,
 	context,
+	lastLines,
 	onClose,
 	onMove,
 	onRestore,
@@ -45,6 +50,7 @@ export function FloatingAreaPip({
 	const several = summary.count > 1;
 	const agentStatus =
 		summary.presentationId === null ? undefined : agentStatuses.get(summary.presentationId);
+	const lastLine = useFloatingAreaPipLastLine(lastLines, summary.presentationId);
 	const { moved } = drag;
 	return (
 		<section
@@ -88,6 +94,7 @@ export function FloatingAreaPip({
 						<span className={styles['detail']}>{agentStatus.status}</span>
 					</span>
 				)}
+				{lastLine === null ? null : <span className={styles['line']}>{lastLine}</span>}
 				{summary.detail === null ? null : (
 					<span className={styles['detail']}>{summary.detail}</span>
 				)}

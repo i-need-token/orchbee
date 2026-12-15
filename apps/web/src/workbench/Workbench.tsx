@@ -91,6 +91,7 @@ import type {
 	WorkbenchAgentNameSource,
 	WorkbenchAgentSource,
 } from './types/workbench-agent-observation';
+import type { WorkbenchTerminalLastLines } from './types/workbench-terminal-last-lines';
 import type { WorkbenchWorkspaceLocationSource } from './types/workbench-workspace-location';
 import type { WorkbenchProjectFolderAcquisition } from './types/workbench-project-folder-acquisition';
 import type {
@@ -188,6 +189,8 @@ interface WorkbenchProps {
 	/** Suppresses the window-level Update failure toast while another surface presents it. */
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
 	readonly terminalActionShortcutLabels?: WorkbenchTerminalActionShortcutLabels | undefined;
+	/** The last line of each terminal a picture in picture shows; without it the card shows none. */
+	readonly terminalLastLines?: WorkbenchTerminalLastLines | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
 	/**
 	 * The surfaces beside the Workbench, as About is, that say its notice of the terminals left on
@@ -240,6 +243,7 @@ export function Workbench({
 	subscribeAgentNavigation,
 	suppressClientUpdateFailureNotice = false,
 	terminalActionShortcutLabels,
+	terminalLastLines,
 	terminalSurface,
 	terminalsLeft: terminalsLeftChannel,
 	userSettings,
@@ -1180,6 +1184,7 @@ export function Workbench({
 											<WorkbenchFloatingAreas
 												agentStatuses={agentPresentation.presentationAgentStatuses}
 												areas={view.floatingTerminalContexts}
+												lastLines={terminalLastLines}
 												menuEntries={view.floatingAreas.menu}
 												modes={view.floatingAreas.modes}
 												onClose={view.floatingAreas.closeArea}
