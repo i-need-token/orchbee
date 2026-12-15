@@ -5,6 +5,7 @@ use super::{
     finish_action,
 };
 use crate::workbench_client::ui::control_steps::{ControlStep, StepProgress};
+use crate::workbench_state::ContentChoice;
 use orchbee_workbench_protocol::{
     ClientViewControl, ClientViewControlReason as Reason, ClientViewIntent, ClientViewObservation,
     ClientViewPhase, ClientViewSelection, SessionId,
@@ -110,8 +111,8 @@ impl WorkbenchClientUi {
         self.command_notice
             .set(notice.map(|notice| (notice, until)));
     }
-    /// Canonical membership, down to the exact terminal a terminal focus names, is checked before
-    /// any Panel mode cancellation.
+    /// Canonical membership, down to the exact terminal a terminal focus names or the content a
+    /// content focus names, is checked before any Panel mode cancellation.
     pub(in crate::workbench_client) fn validate_panel_focus(
         &self,
         command: &ClientViewControl,
@@ -120,21 +121,40 @@ impl WorkbenchClientUi {
         use crate::workbench_projection::{
             project_native_context_tabs, project_preferred_workspace,
         };
-        let (terminal_context_id, tab_id, panel_id, presentation_id) = match &command.intent {
-            ClientViewIntent::Panel {
-                terminal_context_id,
-                tab_id,
-                panel_id,
-            } => (terminal_context_id, tab_id, panel_id, None),
-            ClientViewIntent::TerminalFocus {
-                terminal_context_id,
-                tab_id,
-                panel_id,
-                presentation_id,
-            } => (terminal_context_id, tab_id, panel_id, Some(presentation_id)),
-            // Only Panel and terminal focus name a canonical Panel to check first.
-            _ => return Err(Reason::Unsupported),
-        };
+        let (terminal_context_id, tab_id, panel_id, presentation_id, content_id) =
+            match &command.intent {
+                ClientViewIntent::Panel {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                } => (terminal_context_id, tab_id, panel_id, None, None),
+                ClientViewIntent::TerminalFocus {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    presentation_id,
+                } => (
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    Some(presentation_id),
+                    None,
+                ),
+                ClientViewIntent::ContentFocus {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    content_id,
+                } => (
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    None,
+                    Some(content_id),
+                ),
+                // Only Panel, terminal and content focus name a canonical Panel to check first.
+                _ => return Err(Reason::Unsupported),
+            };
         let state = self.state.as_ref().ok_or(Reason::ProjectionUnavailable)?;
         if snapshot.session_id != *state.cache().session_id()
             || snapshot.revision < command.minimum_workbench_revision
@@ -157,7 +177,9 @@ impl WorkbenchClientUi {
             .and_then(|index| candidate.tabs().get(index))
             .ok_or(Reason::TargetUnavailable)?;
         let panel = tab.panel_by_id(panel_id).ok_or(Reason::TargetUnavailable)?;
-        if presentation_id.is_some_and(|id| panel.presentation_index(id).is_none()) {
+        if presentation_id.is_some_and(|id| panel.presentation_index(id).is_none())
+            || content_id.is_some_and(|id| panel.content_position(id.as_str()).is_none())
+        {
             return Err(Reason::TargetUnavailable);
         }
         Ok(())
@@ -277,11 +299,27 @@ impl WorkbenchClientUi {
             ClientViewIntent::Tab { tab_id, .. }
             | ClientViewIntent::Panel { tab_id, .. }
             | ClientViewIntent::AgentFocus { tab_id, .. }
-            | ClientViewIntent::TerminalFocus { tab_id, .. } => tab_id,
+            | ClientViewIntent::TerminalFocus { tab_id, .. }
+            | ClientViewIntent::ContentFocus { tab_id, .. } => tab_id,
             // This handler implements its own ClientView intent subset; other intents belong to their feature handlers.
             _ => return Err(Reason::Unsupported),
         };
         let state = self.state.as_ref().ok_or(Reason::ProjectionUnavailable)?;
+        if let ClientViewIntent::ContentFocus {
+            panel_id,
+            content_id,
+            ..
+        } = &command.intent
+            && state
+                .cache()
+                .tab_index(tab_id)
+                .and_then(|index| state.cache().tabs().get(index))
+                .and_then(|tab| tab.panel_by_id(panel_id))
+                .and_then(|panel| state.shown_content(panel))
+                .is_none_or(|shown| shown.identity() != content_id.as_str())
+        {
+            return Err(Reason::StaleView);
+        }
         if let ClientViewIntent::TerminalFocus {
             panel_id,
             presentation_id,
@@ -496,6 +534,40 @@ impl WorkbenchClientUi {
                     };
                 }
             }
+            // The Panel shows the named content in this window before the focus is answered.
+            if let ClientViewIntent::ContentFocus {
+                tab_id,
+                panel_id,
+                content_id,
+                ..
+            } = &command.intent
+            {
+                let Some(state) = self.state.as_ref() else {
+                    return ControlStep::Failed(Reason::ProjectionUnavailable);
+                };
+                let Some(index) = state.cache().tab_index(tab_id) else {
+                    return ControlStep::Failed(Reason::TargetUnavailable);
+                };
+                let tab = &state.cache().tabs()[index];
+                let Some(panel) = tab.panel_index(panel_id).and_then(|index| tab.panel(index))
+                else {
+                    return ControlStep::Failed(Reason::TargetUnavailable);
+                };
+                let Some(choice) = ContentChoice::of(panel, content_id.as_str()) else {
+                    return ControlStep::Failed(Reason::TargetUnavailable);
+                };
+                if state
+                    .shown_content(panel)
+                    .is_none_or(|shown| shown.identity() != content_id.as_str())
+                {
+                    return if self.select_content(index, panel_id, &choice) {
+                        progress.had_effect = true;
+                        ControlStep::Changed
+                    } else {
+                        ControlStep::Failed(Reason::Busy)
+                    };
+                }
+            }
             return match self.agent_focus_ready(command) {
                 Ok(true) => ControlStep::Observed,
                 Ok(false) => ControlStep::Waiting,
@@ -520,8 +592,7 @@ impl WorkbenchClientUi {
             | ClientViewIntent::SetSplitRatio { .. }
             | ClientViewIntent::CommandPopupOpen { .. }
             | ClientViewIntent::PopupOpen { .. }
-            | ClientViewIntent::PopupClose { .. }
-            | ClientViewIntent::ContentFocus { .. } => {
+            | ClientViewIntent::PopupClose { .. } => {
                 return ControlStep::Failed(Reason::Unsupported);
             }
             ClientViewIntent::Context {
@@ -543,6 +614,12 @@ impl WorkbenchClientUi {
                 ..
             }
             | ClientViewIntent::TerminalFocus {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                ..
+            }
+            | ClientViewIntent::ContentFocus {
                 terminal_context_id,
                 tab_id,
                 panel_id,

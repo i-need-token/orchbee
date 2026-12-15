@@ -76,6 +76,8 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::FindFailed,
         N::SelectionEvicted,
         N::CopyFailed,
+        N::NoDesktopWindow,
+        N::DesktopOpenFailed,
         N::CopyUnknown,
         N::BellFailed,
         N::BellUnknown,
@@ -266,6 +268,8 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::FindFailed
             | N::SelectionEvicted
             | N::CopyFailed
+            | N::NoDesktopWindow
+            | N::DesktopOpenFailed
             | N::CopyUnknown
             | N::BellFailed
             | N::BellUnknown

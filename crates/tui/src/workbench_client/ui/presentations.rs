@@ -177,6 +177,7 @@ impl WorkbenchClientUi {
             return ClientActionDisposition::KeepNavigator;
         }
         let crate::tui_hit_map::ContentCardAction::CopyPath = action else {
+            self.show_in_desktop(target);
             return ClientActionDisposition::KeepNavigator;
         };
         let Some(path) = self.state.as_ref().and_then(|state| {
@@ -220,7 +221,7 @@ impl WorkbenchClientUi {
         }
     }
 
-    fn select_content(
+    pub(super) fn select_content(
         &mut self,
         index: usize,
         panel: &WorkbenchPanelId,

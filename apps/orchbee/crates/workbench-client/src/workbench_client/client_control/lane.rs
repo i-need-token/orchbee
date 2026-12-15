@@ -19,6 +19,7 @@ use std::{
     time::{Duration, Instant},
 };
 mod configured_command;
+mod desktop;
 mod split_ratio;
 
 const STARTUP_ADMISSION_TOTAL_TIMEOUT: Duration = Duration::from_secs(2);
@@ -118,6 +119,11 @@ fn run(
         }
         if handoff.stopped {
             return;
+        }
+        if handoff.desktop.due() {
+            drop(handoff);
+            desktop::step(&mut client, &clock, &session_id, wake, shared);
+            continue;
         }
         let (sample, completion) = if let Some((sample, completion)) = &handoff.completion {
             (sample.clone(), Some(completion.clone()))

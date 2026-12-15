@@ -9,6 +9,7 @@ use orchbee_workbench_protocol::{
 use std::rc::Rc;
 
 mod adjustment;
+mod desktop;
 mod local_resize;
 use crate::workbench_client::client_control::{ClientControlLane, ClientControlOrigin, Sample};
 use adjustment::SharedAdjustment;
@@ -84,6 +85,7 @@ impl Execution {
                         | ClientViewIntent::Panel { .. }
                         | ClientViewIntent::AgentFocus { .. }
                         | ClientViewIntent::TerminalFocus { .. }
+                        | ClientViewIntent::ContentFocus { .. }
                 ) =>
             {
                 Some(target)
@@ -123,6 +125,7 @@ impl Execution {
                     ClientViewIntent::AgentFocus { .. }
                         | ClientViewIntent::Panel { .. }
                         | ClientViewIntent::TerminalFocus { .. }
+                        | ClientViewIntent::ContentFocus { .. }
                 ) =>
             {
                 if let Err(reason) = native.agent_focus_source(target) {
@@ -235,6 +238,8 @@ pub struct ClientControl {
     shell_blocked: bool,
     dismiss_shell_modes: bool,
     viewport: Option<(ratatui::layout::Rect, crate::client_view::SidebarSurface)>,
+    /// When this window last asked the lane to list the Client views for a shown file card.
+    desktop_asked: Option<Instant>,
 }
 impl ClientControl {
     pub fn invoke_configured(
@@ -272,6 +277,7 @@ impl ClientControl {
             shell_blocked: false,
             dismiss_shell_modes: false,
             viewport: None,
+            desktop_asked: None,
         }
     }
     pub fn observe_geometry(
@@ -706,7 +712,9 @@ fn prepare_control(
         .map_err(|reason| Box::new(ClientViewCompletionOutcome::Rejected { reason }))?;
     if matches!(
         command.intent,
-        ClientViewIntent::Panel { .. } | ClientViewIntent::TerminalFocus { .. }
+        ClientViewIntent::Panel { .. }
+            | ClientViewIntent::TerminalFocus { .. }
+            | ClientViewIntent::ContentFocus { .. }
     ) {
         snapshot
             .ok_or(Reason::ProjectionUnavailable)

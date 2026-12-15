@@ -417,10 +417,13 @@ past the line's end give way to an ellipsis after the last that fits, and the sh
 stays. A press on another tab shows that content in this window only. A Panel that shows a file
 attaches no terminal: its card names the file's path, or its title where it names no single file,
 and the file's machine mark where it differs from its Tab's. One blank row below, its buttons follow
-in a line, each dropped once the line has no room: Open in Desktop, disabled until a Desktop window
-can be asked to show a content, and Copy path, enabled while the file names a path. Copy path writes
-through the outer terminal's clipboard on the same effect queue as a selection copy, under no pane,
-so it survives a focus or Tab change and reports only a failed or unconfirmed copy.
+in a line, each dropped once the line has no room: Open in Desktop, and Copy path while the file
+names a path. Open in Desktop is enabled while the Session serves the Area commands and lists a
+current Desktop window, which the [control lane](windows-client-control.md#content-focus) learns;
+otherwise the row below the buttons says why it is disabled, except in the moment before the first
+list answers. Copy path writes through the outer terminal's clipboard on the same effect queue as a
+selection copy, under no pane, so it survives a focus or Tab change and reports only a failed or
+unconfirmed copy.
 The renderer, PTY dimensions, popups and read-only layout queries share
 this geometry; maximized hidden leaves retain their canonical unmaximized dimensions.
 Inactive terminal content retains normal text contrast; focus is expressed by

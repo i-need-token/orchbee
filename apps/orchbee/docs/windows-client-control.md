@@ -20,6 +20,7 @@ A control command contains operation identity, exact Client identity, expected v
 - Tab: select the exact Tab in its context.
 - Panel: select the exact Panel in its Tab/context.
 - TerminalFocus: select the exact Panel, then show one exact terminal of it; see [Terminal focus](#terminal-focus).
+- ContentFocus: select the exact Panel, then show one exact content of it; see [Content focus](#content-focus).
 - Zoom: set the exact selected Panel's Tab maximized state to an explicit boolean.
 - ToggleZoom: toggle that Tab once from the state observed by its UI owner after target activation.
 - Layout: read exact target geometry without selecting or resizing; the [layout owner](windows-client-layout.md) defines its observation and budget.
@@ -138,6 +139,12 @@ Windows `agent focus <target> [--client <id>]` resolves a canonical Session or t
 The `terminal-focus` capability gates the control both ways. A CLI refuses a Session whose Server does not list it as incompatible before anything is submitted. A Client whose handshake lacks it, such as 0.1.0-beta.27, cannot decode the control, so its Server settles one as `rejected: unsupported` at Submit instead of delivering it.
 
 A Client view names its Panel, not the terminal that Panel shows, so `client list`, `client get` and the receipt report the Panel only. `panel current` reads the shown terminal from a TUI through the passive `presentation` read; the Desktop refuses that read as unsupported.
+
+## Content focus
+
+`content-focus` names one content of a Panel by its context, Tab, Panel and `contentId`, which for a terminal content is its main terminal's Presentation ID. The TUI checks canonical membership down to that content before any mode cancellation, answering `target-unavailable` for a Panel without it, runs the mode-exit preflight and the ordered Context, Tab and Panel steps of Panel focus, and then shows the named content in that Panel as a press on its content tab does: in this window only, a terminal content by its main terminal. `applied` requires a Ready view of that Panel, the named content shown and a successful draw. The `workbench-areas` capability gates the control: the Server settles one for a Client whose handshake lacks it as `rejected: unsupported` at Submit.
+
+The TUI sends one from a file card's Open in Desktop button. While a card shows and the Session serves the Area commands, its control lane lists the Client views every two seconds, since a Desktop window that opens or closes commits nothing the lane wakes for, and the button is enabled while the last list names a current Desktop window. A press lists again and submits `content-focus` for the card's content to the first current Desktop window that list names, against that window's view revision and the card's Workbench revision. The lane does not follow the operation past Submit: a queued focus needs no word, while a list naming no Desktop window, a refusal at Submit or a failed exchange leaves a notice.
 
 ## Client-relative Workbench queries
 

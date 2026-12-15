@@ -44,7 +44,7 @@ mod navigator;
 mod notification;
 pub(crate) use notification::NotificationTerminal;
 mod panel_contents;
-pub(crate) use panel_contents::ContentCardLabel;
+pub(crate) use panel_contents::{ContentCardLabel, DesktopButton, DesktopUnavailable};
 mod presentation;
 mod release_update;
 mod tab_menu;
