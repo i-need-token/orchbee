@@ -260,16 +260,8 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             .position(|tab| tab.tab_id == self.tab_id)
             .ok_or(PlanFailure::Internal)?;
         let mut moved = if closed_source_tab {
-            if matches!(
-                self.destination,
-                WorkbenchPanelRelocateDestination::Panel { .. }
-            ) {
-                // Joining a Panel closes the emptied Tab as `content.move` does, with a group only
-                // that Tab held; the other destinations keep relocation's empty groups.
-                panel_contents::remove_tab(source, source_index).root
-            } else {
-                source.tabs.remove(source_index).root
-            }
+            // The emptied source Tab closes with a group only it held, as a closed Tab does.
+            panel_contents::remove_tab(source, source_index).root
         } else {
             take_leaf_panel(&mut source.tabs[source_index].root, &self.panel_id)
                 .ok_or(PlanFailure::Internal)?
