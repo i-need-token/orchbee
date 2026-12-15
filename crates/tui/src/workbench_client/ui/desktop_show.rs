@@ -19,7 +19,7 @@ pub(super) struct DesktopShow {
 }
 
 impl WorkbenchClientUi {
-    fn serves_area_commands(&self) -> bool {
+    pub(super) fn serves_area_commands(&self) -> bool {
         crate::session_capabilities::serves_area_commands(
             self.start_jobs.session_capabilities().as_ref(),
         )

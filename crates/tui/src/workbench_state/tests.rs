@@ -12,6 +12,7 @@ use orchbee_workbench_protocol::{
     WorkbenchTerminalGeometry, WorkbenchTerminalUnavailableReason, WorkerId,
 };
 
+mod area;
 mod context_selection;
 mod control_takeover;
 mod create_projection;

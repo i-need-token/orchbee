@@ -42,6 +42,7 @@ use orchbee_workbench_protocol::{
 
 use super::{Exchange, ExchangeAttempt, Exchanges};
 
+pub mod area_command;
 pub mod label_rename;
 pub mod launch_profile;
 pub mod panel_close;

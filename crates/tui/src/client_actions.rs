@@ -91,6 +91,8 @@ pub enum ClientAction {
     /// `Ctrl+B T` / `Ctrl+B t`: the focused Panel's previous or next content.
     PreviousContent,
     NextContent,
+    /// `Ctrl+B .`: Move to…, the places the focused Panel's shown content can go.
+    OpenContentMoves,
     MovePanelFocus(PanelDirection),
     /// Pointer gesture: focus the panel with this stable identity in the
     /// active tab.
@@ -163,6 +165,7 @@ impl ClientAction {
             | Self::NextPresentation
             | Self::PreviousContent
             | Self::NextContent
+            | Self::OpenContentMoves
             | Self::MovePanelFocus(_)
             | Self::FocusPanel(_)
             | Self::ToggleZoom => None,
@@ -192,6 +195,21 @@ pub struct ProjectFolder {
     pub path: orchbee_workbench_protocol::WorkbenchDirectoryPath,
     /// The machine whose folder `path` is; none for this computer.
     pub machine: Option<orchbee_workbench_protocol::WorkbenchMachineId>,
+}
+
+/// Where a row of Move to… takes one Panel content.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ContentMove {
+    /// A new Tab at the end of its Area of Tabs.
+    NewTab,
+    /// A new Panel on that side of its own Panel, which keeps its other contents.
+    Split(PanelDirection),
+    /// The end of another Panel of its Tab.
+    IntoPanel(orchbee_workbench_protocol::WorkbenchPanelId),
+    /// A new Panel at the right end of another Tab.
+    IntoTab(orchbee_workbench_protocol::WorkbenchTabId),
+    /// A new Tab of another Workspace, named by its first Area of Tabs.
+    Workspace(orchbee_workbench_protocol::WorkbenchTerminalContextId),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -225,6 +243,10 @@ pub enum MenuAction {
     PreviousChildTerminal,
     NextContent,
     PreviousContent,
+    /// Move to…: lists where the focused Panel's shown content can go.
+    ContentMoves,
+    /// One place of Move to…, for the content its list opened on.
+    MoveContent(ContentMove),
     TabCreation,
     NewTabToRight,
     NewTabInGroup,
@@ -471,6 +493,7 @@ impl MenuAction {
                 | Self::TabCreation
                 | Self::ChildTerminalChoices
                 | Self::PanelTerminals
+                | Self::ContentMoves
                 | Self::WorkspaceProjects
                 | Self::WorkspaceCreation
                 | Self::WorkspaceWorktrees
@@ -596,6 +619,9 @@ impl MenuAction {
             | Self::PanelTerminals
             | Self::ShowPanelTerminal { .. }
             | Self::CloseChildTerminal
+            // The menu's owner sends the move for the content its list opened on.
+            | Self::ContentMoves
+            | Self::MoveContent(_)
             // The menu's owner restores the held terminal through its placeholder's owner.
             | Self::ReopenTerminal
             // The menu's owner sends these for the Agent its entry names.

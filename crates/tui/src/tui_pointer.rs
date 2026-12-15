@@ -2040,6 +2040,12 @@ impl PointerState {
                 {
                     Some(crate::action_menu::MenuTarget::TabProfiles(target.clone()))
                 }
+                // A content tab's own menu is Move to… for that content.
+                HitResolution::Region(HitTarget::PanelContent(target))
+                    if event.button == MouseButton::Right =>
+                {
+                    Some(crate::action_menu::MenuTarget::ContentMoves(target.clone()))
+                }
                 HitResolution::Region(HitTarget::PanelMenu(target))
                     if matches!(event.button, MouseButton::Left | MouseButton::Right) =>
                 {

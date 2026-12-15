@@ -58,6 +58,17 @@ Panel** (`Ctrl+b t` and `Ctrl+b T`) show the focused Panel's next or previous co
 both ends, and appear only while that Panel holds several. They share the GUI Workbench identities
 `workbench.panel.content.select-next` and `workbench.panel.content.select-previous`.
 
+**Move to… ▸** (`Ctrl+b .`, `orchbee.native.panel.content.move`) lists where the focused Panel's
+shown content can go, under that content's name: **Move to new Tab**, **Split right** and **Split
+down** beside its own Panel, **Move into panel** each other Panel of its Tab, **Move into Tab** each
+other Tab, at its right end, and **Move to Workspace** each other Workspace, as a new Tab there. The
+two splits stay grey while the Panel holds nothing else. The secondary button on a content tab opens
+the same list for that content. A row sends `content.move` as the
+[Area commands](../../../schemas/workbench/README.md#area-commands) define it; a move within its Tab
+takes the focus with the content, and a move to another Tab or Workspace leaves this window where
+it is. The row and the list exist only for a Session that serves the Area commands; the key says
+the action is unavailable otherwise.
+
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row
 offers **Close child terminal**, which resolves that exact child before it asks. Where remote nodes

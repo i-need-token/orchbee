@@ -1,6 +1,7 @@
-//! Copy for a Panel's contents: the buttons on a file's card, and why Open in Desktop is disabled.
+//! Copy for a Panel's contents: the buttons on a file's card, why Open in Desktop is disabled, and
+//! the places Move to… lists.
 
-use super::Locale;
+use super::{Locale, PanelDirection};
 
 #[derive(Clone, Copy)]
 pub(crate) enum ContentCardLabel {
@@ -16,6 +17,16 @@ pub(crate) enum DesktopButton {
     Checking,
     /// Disabled, for the reason the card says.
     Disabled(DesktopUnavailable),
+}
+
+/// A row of Move to…, by the place it takes the content; a name is the label that place shows.
+#[derive(Clone, Copy)]
+pub(crate) enum ContentMoveLabel<'a> {
+    NewTab,
+    Split(PanelDirection),
+    IntoPanel(&'a str),
+    IntoTab(&'a str),
+    Workspace(&'a str),
 }
 
 /// Why a file card's Open in Desktop button is disabled, which the card says below its buttons.
@@ -34,6 +45,44 @@ impl Locale {
             (Self::ZhCn, ContentCardLabel::OpenInDesktop) => "在桌面端打开",
             (Self::EnUs, ContentCardLabel::CopyPath) => "Copy path",
             (Self::ZhCn, ContentCardLabel::CopyPath) => "复制路径",
+        }
+    }
+
+    pub(crate) fn content_move_label(self, row: ContentMoveLabel<'_>) -> String {
+        let name = |name: &str| crate::terminal_text::sanitize_terminal_text(name).into_owned();
+        match (self, row) {
+            (Self::EnUs, ContentMoveLabel::NewTab) => "Move to new Tab".to_owned(),
+            (Self::ZhCn, ContentMoveLabel::NewTab) => "移到新标签页".to_owned(),
+            (Self::EnUs, ContentMoveLabel::Split(direction)) => match direction {
+                PanelDirection::Left => "Split left",
+                PanelDirection::Right => "Split right",
+                PanelDirection::Up => "Split up",
+                PanelDirection::Down => "Split down",
+            }
+            .to_owned(),
+            (Self::ZhCn, ContentMoveLabel::Split(direction)) => match direction {
+                PanelDirection::Left => "向左拆分",
+                PanelDirection::Right => "向右拆分",
+                PanelDirection::Up => "向上拆分",
+                PanelDirection::Down => "向下拆分",
+            }
+            .to_owned(),
+            (Self::EnUs, ContentMoveLabel::IntoPanel(label)) => {
+                format!("Move into panel {}", name(label))
+            }
+            (Self::ZhCn, ContentMoveLabel::IntoPanel(label)) => format!("并入面板 {}", name(label)),
+            (Self::EnUs, ContentMoveLabel::IntoTab(label)) => {
+                format!("Move into Tab {}", name(label))
+            }
+            (Self::ZhCn, ContentMoveLabel::IntoTab(label)) => {
+                format!("放进标签页 {}", name(label))
+            }
+            (Self::EnUs, ContentMoveLabel::Workspace(label)) => {
+                format!("Move to Workspace {}", name(label))
+            }
+            (Self::ZhCn, ContentMoveLabel::Workspace(label)) => {
+                format!("移到工作区 {}", name(label))
+            }
         }
     }
 

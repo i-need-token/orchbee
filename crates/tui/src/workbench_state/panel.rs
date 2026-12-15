@@ -18,11 +18,16 @@ use orchbee_workbench_protocol::exchange::{
     WorkbenchPanelPlacementPrecommit, WorkbenchPanelSplitCommit, WorkbenchPanelSplitPrecommit,
 };
 use orchbee_workbench_protocol::{
-    LaunchSelection, TerminalPresentationId, WorkbenchCommandUnavailableReason, WorkbenchLabel,
-    WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchRejectionReason, WorkbenchRequestId,
-    WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchTerminalContextId,
+    LaunchSelection, TerminalPresentationId, WorkbenchCommandUnavailableReason, WorkbenchContentId,
+    WorkbenchContentMoveDestination, WorkbenchLabel, WorkbenchPanelId,
+    WorkbenchPanelSplitDirection, WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision,
+    WorkbenchSnapshotOutcome, WorkbenchTabId, WorkbenchTerminalContextId,
     WorkbenchTerminalGeometry,
 };
+
+pub(crate) use area::{AreaRequest, ContentDestination, ContentLanding};
+
+mod area;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PanelRequestKind {
@@ -42,6 +47,9 @@ pub(crate) enum PanelRequestKind {
     Move {
         direction: PanelDirection,
     },
+    /// A request about one of the focused Panel's contents or the Panel's own place, which only a
+    /// Session serving the Area commands takes; the operation carries its [`AreaRequest`].
+    Area,
 }
 
 /// Why the focused Panel has nothing to trade places with on one side. The menu row shows it and
@@ -81,6 +89,18 @@ pub(crate) enum PanelIntent {
         target_panel_id: WorkbenchPanelId,
         direction: WorkbenchPanelSplitDirection,
     },
+    /// `content.move` of one content of the Panel.
+    ContentMove {
+        content_id: WorkbenchContentId,
+        destination: WorkbenchContentMoveDestination,
+    },
+    /// `content.close`, or `content.close-if-idle` while `if_idle`.
+    ContentClose {
+        content_id: WorkbenchContentId,
+        if_idle: bool,
+    },
+    /// `panel.relocate` of the whole Panel to a new floating window.
+    Float,
 }
 
 impl PanelIntent {
@@ -93,7 +113,16 @@ impl PanelIntent {
                 PanelCommit::Move(commit),
             ) => *target_panel_id == commit.target_panel_id,
             (Self::Split { .. }, PanelCommit::Split(_))
-            | (Self::CreateChild { .. }, PanelCommit::Child { .. }) => true,
+            | (Self::CreateChild { .. }, PanelCommit::Child { .. })
+            | (
+                Self::ContentMove { .. },
+                PanelCommit::Area {
+                    landing: Some(_), ..
+                },
+            )
+            | (Self::ContentClose { .. } | Self::Float, PanelCommit::Area { landing: None, .. }) => {
+                true
+            }
             _ => false,
         }
     }
@@ -112,6 +141,7 @@ pub(crate) struct PanelOperation {
     agent_start: Option<&'static str>,
     launch: Option<Box<LaunchSelection>>,
     child_close: Option<TerminalPresentationId>,
+    area: Option<Box<AreaRequest>>,
 }
 
 impl PanelOperation {
@@ -135,7 +165,13 @@ impl PanelOperation {
             agent_start: None,
             launch: None,
             child_close: None,
+            area: None,
         }
+    }
+
+    /// The request a [`PanelRequestKind::Area`] operation was planned from.
+    pub(crate) fn area_request(&self) -> Option<&AreaRequest> {
+        self.area.as_deref()
     }
 
     /// A split whose new shell runs `provider` as its first command; other operations ignore it.
@@ -199,6 +235,15 @@ pub(crate) enum PanelCommit {
         terminal_context_id: WorkbenchTerminalContextId,
         member: ClientMemberTarget,
     },
+    /// A committed Area request on the operation's Panel: a moved content names where it landed;
+    /// a closed file or a floated Panel names nothing.
+    Area {
+        revision: WorkbenchRevision,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        landing: Option<ContentLanding>,
+    },
 }
 
 impl PanelCommit {
@@ -207,7 +252,7 @@ impl PanelCommit {
             Self::Split(WorkbenchPanelSplitCommit::Pending { revision, .. })
             | Self::Split(WorkbenchPanelSplitCommit::Created { revision, .. }) => *revision,
             Self::Move(commit) => commit.revision,
-            Self::Child { revision, .. } => *revision,
+            Self::Child { revision, .. } | Self::Area { revision, .. } => *revision,
         }
     }
 
@@ -225,6 +270,10 @@ impl PanelCommit {
             Self::Child {
                 terminal_context_id,
                 ..
+            }
+            | Self::Area {
+                terminal_context_id,
+                ..
             } => terminal_context_id,
         }
     }
@@ -235,6 +284,7 @@ impl PanelCommit {
             | Self::Split(WorkbenchPanelSplitCommit::Created { tab_id, .. }) => tab_id,
             Self::Move(commit) => &commit.tab_id,
             Self::Child { member, .. } => &member.tab,
+            Self::Area { tab_id, .. } => tab_id,
         }
     }
 
@@ -244,6 +294,7 @@ impl PanelCommit {
             | Self::Split(WorkbenchPanelSplitCommit::Created { panel_id, .. }) => panel_id,
             Self::Move(commit) => &commit.panel_id,
             Self::Child { member, .. } => &member.panel,
+            Self::Area { panel_id, .. } => panel_id,
         }
     }
 
@@ -253,7 +304,7 @@ impl PanelCommit {
             | Self::Split(WorkbenchPanelSplitCommit::Created { new_panel_id, .. }) => {
                 Some(new_panel_id)
             }
-            Self::Move(_) | Self::Child { .. } => None,
+            Self::Move(_) | Self::Child { .. } | Self::Area { .. } => None,
         }
     }
 }
@@ -278,7 +329,26 @@ impl PendingPanelCommit {
         let tab = candidate
             .tabs()
             .get(candidate.tab_index(self.operation.target.tab_id())?)?;
-        tab.panel_index(self.commit.new_panel_id()?)
+        match self.landing_here(candidate) {
+            // A content moved within its Tab takes the focus to the Panel it now sits in.
+            Some(landing) => tab.panel_index(&landing.panel_id),
+            None => tab.panel_index(self.commit.new_panel_id()?),
+        }
+    }
+
+    /// Where a moved content landed, when that is in the operation's own Tab of `candidate`.
+    fn landing_here(&self, candidate: &ClientContextTabs) -> Option<&ContentLanding> {
+        match &self.commit {
+            PanelCommit::Area {
+                landing: Some(landing),
+                ..
+            } if candidate.terminal_context_id() == Some(&landing.terminal_context_id)
+                && &landing.tab_id == self.operation.target.tab_id() =>
+            {
+                Some(landing)
+            }
+            _ => None,
+        }
     }
 
     /// Selects the acknowledged child if it still belongs to the receipt's Panel.
@@ -291,6 +361,27 @@ impl PendingPanelCommit {
             PanelCommit::Child { member, .. } => {
                 prepared.retarget_selected_member(self.operation.baseline.location(), member)
             }
+            // A terminal content moved within its Tab shows its main terminal where it landed.
+            PanelCommit::Area {
+                landing: Some(landing),
+                ..
+            } => match &self.operation.intent {
+                PanelIntent::ContentMove { content_id, .. }
+                    if &landing.tab_id == self.operation.target.tab_id() =>
+                {
+                    TerminalPresentationId::parse(content_id.as_str()).is_ok_and(|presentation| {
+                        prepared.retarget_selected_member(
+                            self.operation.baseline.location(),
+                            &ClientMemberTarget {
+                                tab: landing.tab_id.clone(),
+                                panel: landing.panel_id.clone(),
+                                presentation,
+                            },
+                        )
+                    })
+                }
+                _ => false,
+            },
             _ => false,
         }
     }
@@ -325,6 +416,12 @@ impl PendingPanelCommit {
                         }),
                     _ => false,
                 },
+                PanelIntent::ContentMove { content_id, .. }
+                | PanelIntent::ContentClose { content_id, .. } => tab
+                    .panel_index(&self.operation.panel_id)
+                    .and_then(|index| tab.panel(index))
+                    .is_some_and(|panel| panel.content_position(content_id.as_str()).is_some()),
+                PanelIntent::Float => true,
                 PanelIntent::Close | PanelIntent::CloseIfIdle => false,
             }
     }
@@ -433,6 +530,9 @@ impl PendingPanelCommit {
                 ),
                 candidate,
             ),
+            (intent, PanelCommit::Area { landing, .. }) => {
+                area::validate_projection(&self.operation, intent, landing.as_ref(), candidate)
+            }
             _ => Err(ClientProjectionDivergence),
         }
     }
@@ -665,13 +765,9 @@ impl WorkbenchClientState {
         Ok(tab)
     }
 
-    pub(crate) fn plan_panel(
-        &self,
-        request_id: WorkbenchRequestId,
-        kind: PanelRequestKind,
-        deadline: Instant,
-    ) -> Option<PanelOperation> {
-        if self.mutation_blocks_structure()
+    /// Whether the Session is settled enough to plan a change to the selected Tab's Panels.
+    fn panel_structure_admits(&self) -> bool {
+        !(self.mutation_blocks_structure()
             || self.rename_draft_blocks_structure()
             || self.close_status_only()
             || self.pending_refresh.is_some()
@@ -681,8 +777,16 @@ impl WorkbenchClientState {
                 ClientPhase::Ready(_)
                     | ClientPhase::SelectedWithoutAttachment(_)
                     | ClientPhase::RetryableAttachUnavailable(_)
-            )
-        {
+            ))
+    }
+
+    pub(crate) fn plan_panel(
+        &self,
+        request_id: WorkbenchRequestId,
+        kind: PanelRequestKind,
+        deadline: Instant,
+    ) -> Option<PanelOperation> {
+        if !self.panel_structure_admits() {
             return None;
         }
         let active = self.active()?;
@@ -760,6 +864,8 @@ impl WorkbenchClientState {
                     .ok()?,
                 }
             }
+            // An Area request is planned from its request alone, by `plan_area`.
+            PanelRequestKind::Area => return None,
             PanelRequestKind::Move { direction } => {
                 let target = self.panel_move_target(direction).ok()?;
                 PanelIntent::Move {
@@ -782,8 +888,17 @@ impl WorkbenchClientState {
     }
 
     pub(crate) fn begin_panel(&mut self, operation: PanelOperation) -> bool {
-        let expected = self
-            .plan_panel(
+        let expected = if operation.kind == PanelRequestKind::Area {
+            operation.area_request().and_then(|request| {
+                self.plan_area(
+                    operation.request_id.clone(),
+                    &operation.panel_id,
+                    request,
+                    operation.deadline,
+                )
+            })
+        } else {
+            self.plan_panel(
                 operation.request_id.clone(),
                 operation.kind,
                 operation.deadline,
@@ -792,7 +907,8 @@ impl WorkbenchClientState {
                 expected.agent_start = operation.agent_start;
                 expected.launch.clone_from(&operation.launch);
                 expected
-            });
+            })
+        };
         if expected.as_ref() != Some(&operation) {
             return false;
         }
@@ -814,7 +930,12 @@ impl WorkbenchClientState {
             PanelResult::Precommit(PanelPrecommit::Rejected {
                 reason: WorkbenchRejectionReason::ConfirmationRequired,
                 ..
-            }) if operation.intent == PanelIntent::CloseIfIdle => {
+            }) if operation.intent == PanelIntent::CloseIfIdle
+                || matches!(
+                    operation.intent,
+                    PanelIntent::ContentClose { if_idle: true, .. }
+                ) =>
+            {
                 PreparedPanelResult::ConfirmationRequired
             }
             PanelResult::Precommit(PanelPrecommit::Unavailable {

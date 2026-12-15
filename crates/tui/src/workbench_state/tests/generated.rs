@@ -426,7 +426,10 @@ fn intent_tag(intent: &PanelIntent) -> IntentTag {
         PanelIntent::Split { .. } => IntentTag::Split,
         PanelIntent::Move { .. } => IntentTag::Move,
         PanelIntent::Close | PanelIntent::CloseIfIdle => IntentTag::Close,
-        PanelIntent::CreateChild { .. } => {
+        PanelIntent::CreateChild { .. }
+        | PanelIntent::ContentMove { .. }
+        | PanelIntent::ContentClose { .. }
+        | PanelIntent::Float => {
             unreachable!("this trace generates only whole-panel operations")
         }
     }
@@ -2330,6 +2333,9 @@ fn commit_edit(
             unreachable!("this trace generates only whole-panel operations")
         }
         PanelIntent::Close | PanelIntent::CloseIfIdle => Err("close has no commit"),
+        PanelIntent::ContentMove { .. } | PanelIntent::ContentClose { .. } | PanelIntent::Float => {
+            Err("Area requests are outside this trace")
+        }
     }
 }
 
@@ -2877,8 +2883,11 @@ fn apply_panel_result(
                     }
                 }
                 PanelIntent::Close | PanelIntent::CloseIfIdle => return Err("close committed"),
-                PanelIntent::CreateChild { .. } => {
-                    return Err("child creation is outside this trace");
+                PanelIntent::CreateChild { .. }
+                | PanelIntent::ContentMove { .. }
+                | PanelIntent::ContentClose { .. }
+                | PanelIntent::Float => {
+                    return Err("child creation and Area requests are outside this trace");
                 }
             }
             trace.delivered_tabs = trace.server_tabs.clone();

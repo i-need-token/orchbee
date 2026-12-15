@@ -177,14 +177,43 @@ impl MachinePlacement {
     }
 }
 
+/// Whether a change of `level` names its terminal by its Presentation: a child terminal does, and
+/// so does a main terminal of a Panel holding several terminals, which the Panel alone leaves
+/// unnamed and the Server refuses `panel-unavailable`.
+fn names_member(level: &Level, snapshot: &orchbee_workbench_protocol::Snapshot) -> bool {
+    let Level::Terminal {
+        context,
+        tab,
+        panel,
+        main,
+        ..
+    } = level
+    else {
+        return false;
+    };
+    !main
+        || snapshot
+            .terminal_contexts
+            .iter()
+            .find(|candidate| &candidate.terminal_context_id == context)
+            .and_then(|context| {
+                context
+                    .tabs
+                    .iter()
+                    .find(|candidate| &candidate.tab_id == tab)
+            })
+            .and_then(|tab| tab.root.panel(panel))
+            .is_some_and(|panel| panel.terminals().nth(1).is_some())
+}
+
 /// The action that places `level` on `machine`. A terminal starts again in the grid of this
 /// Client's window, which then sizes it to its Panel; the first try asks the Server to refuse while
-/// it runs a program.
+/// it runs a program. `named` names the terminal by its Presentation, as [`names_member`] decides.
 fn action(
     level: &Level,
     machine: &WorkbenchPlacement,
     geometry: WorkbenchTerminalGeometry,
-    if_idle: bool,
+    (if_idle, named): (bool, bool),
 ) -> WorkbenchAction {
     match level {
         Level::Workspace(workspace_id) => WorkbenchAction::WorkspaceSetMachine {
@@ -204,12 +233,12 @@ fn action(
             tab,
             panel,
             member,
-            main,
+            ..
         } => {
             let terminal_context_id = context.clone();
             let tab_id = tab.clone();
             let panel_id = panel.clone();
-            let presentation_id = (!main).then(|| member.clone());
+            let presentation_id = named.then(|| member.clone());
             let machine = machine.clone();
             if if_idle {
                 WorkbenchAction::PanelSetMachineIfIdle {
@@ -340,8 +369,21 @@ impl WorkbenchClientUi {
         if self.machine_placement.busy() {
             return;
         }
-        let action = action(&choice.level, &choice.machine, self.window_geometry(), true);
+        let action = action(
+            &choice.level,
+            &choice.machine,
+            self.window_geometry(),
+            (true, self.names_member(&choice.level)),
+        );
         self.submit_machine_change(choice, action, None, 0);
+    }
+
+    /// Whether a change of `level` names its terminal by its Presentation, in the layout this
+    /// window holds.
+    fn names_member(&self, level: &Level) -> bool {
+        self.state
+            .as_ref()
+            .is_some_and(|state| names_member(level, state.cache().canonical_snapshot()))
     }
 
     /// The grid of this Client's window, else the one a creation asks for without one.
@@ -529,7 +571,7 @@ impl WorkbenchClientUi {
                 &choice.level,
                 &choice.machine,
                 self.window_geometry(),
-                false,
+                (false, self.names_member(&choice.level)),
             );
             self.submit_machine_change(choice, action, None, 0);
         }
@@ -919,7 +961,7 @@ impl WorkbenchClientUi {
                 &choice.level,
                 &choice.machine,
                 self.window_geometry(),
-                false,
+                (false, self.names_member(&choice.level)),
             );
             if self.send_machine_change(choice, action, None, 0) {
                 if let Some(left) = self.machine_placement.left.as_mut() {

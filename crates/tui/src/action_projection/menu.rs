@@ -676,6 +676,16 @@ impl MenuAction {
                     &[alias::PANE, alias::SELECT],
                 ),
             ),
+            // No GUI identity names Move to… yet, so the identity is the TUI's own; each row
+            // carries the place it names.
+            Self::ContentMoves | Self::MoveContent(_) => declared(
+                words("Move to…", "移到…"),
+                built_in(
+                    "orchbee.native.panel.content.move",
+                    C::Pane,
+                    &[alias::PANE, alias::MOVE],
+                ),
+            ),
             Self::StartAgentInChild(_) => declared(
                 words("Start Agent in child terminal", "在子终端中启动智能体"),
                 operation::START_AGENT,
