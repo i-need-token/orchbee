@@ -6,12 +6,11 @@
 //! content this window floats shows here once the layout it reads holds it.
 
 use super::WorkbenchClientState;
-use super::panel::PendingPanelCommit;
 use crate::read_only_view::target::ReadOnlyTarget;
 use crate::workbench_projection::{ClientContextLocation, ShownContent};
 use orchbee_workbench_protocol::{
-    Snapshot, WorkbenchPanelId, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
-    WorkbenchWorkspaceId, WorkspaceLayout,
+    Snapshot, WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    WorkspaceLayout,
 };
 
 /// An Area of Tabs of the current Workspace as this window would show it: a floating Area it shows
@@ -29,13 +28,6 @@ pub(crate) struct AreaSummary {
     pub(crate) file: Option<String>,
     /// The terminal that Tab's Panel shows, when it shows a running one.
     pub(crate) terminal: Option<ReadOnlyTarget>,
-}
-
-/// The floating Area a Panel or content this window floated stands in, from the commit's revision.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct Floated {
-    terminal_context_id: WorkbenchTerminalContextId,
-    revision: WorkbenchRevision,
 }
 
 /// How this window shows a floating window.
@@ -245,6 +237,16 @@ impl FloatingWindows {
             .find(|entry| &entry.workspace_id == workspace_id)
             .map(|entry| &entry.focused)
     }
+
+    /// Whether the floating Area `terminal_context_id` is one of the windows this window knows.
+    fn holds(&self, terminal_context_id: &WorkbenchTerminalContextId) -> bool {
+        self.workspaces.iter().any(|entry| {
+            entry
+                .windows
+                .iter()
+                .any(|window| &window.terminal_context_id == terminal_context_id)
+        })
+    }
 }
 
 impl WorkbenchClientState {
@@ -406,34 +408,28 @@ impl WorkbenchClientState {
             }))
     }
 
-    /// Notes the floating Area a committed float of this window's left its Panel or content in,
-    /// which shows as a window even when the layout this window holds already has it.
-    pub(super) fn note_floated(&mut self, pending: &PendingPanelCommit) {
-        if let Some((terminal_context_id, revision)) = pending.floated_area() {
-            if let ClientContextLocation::Workspace { workspace_id, .. } = self.cache.location()
-                && let Some(window) = self
-                    .floating_windows
-                    .window_mut(workspace_id, terminal_context_id)
-                && window.mode == FloatingMode::Picture
-            {
+    /// Shows the floating Area `terminal_context_id`, which a float of this window's left its Panel
+    /// or content in, as a window, even when the layout this window holds already has it.
+    pub(super) fn float_as_window(&mut self, terminal_context_id: &WorkbenchTerminalContextId) {
+        if let ClientContextLocation::Workspace { workspace_id, .. } = self.cache.location()
+            && let Some(window) = self
+                .floating_windows
+                .window_mut(workspace_id, terminal_context_id)
+        {
+            if window.mode == FloatingMode::Picture {
                 window.mode = FloatingMode::Window;
             }
-            self.floated = Some(Floated {
-                terminal_context_id: terminal_context_id.clone(),
-                revision,
-            });
+            return;
         }
+        self.floated = Some(terminal_context_id.clone());
     }
 
     /// Follows the layout this window installed: its floating windows join and leave with the
     /// Session's floating Areas, and the Area of Tabs this window shows is the one it focuses.
     pub(super) fn observe_floating_windows(&mut self) {
-        let floated = self
-            .floated
-            .as_ref()
-            .map(|floated| &floated.terminal_context_id);
         let snapshot = self.cache.canonical_snapshot();
-        self.floating_windows.reconcile(snapshot, floated);
+        self.floating_windows
+            .reconcile(snapshot, self.floated.as_ref());
         if let ClientContextLocation::Workspace {
             workspace_id,
             terminal_context_id,
@@ -441,6 +437,13 @@ impl WorkbenchClientState {
         {
             self.floating_windows
                 .focus(snapshot, workspace_id, terminal_context_id);
+        }
+        if self
+            .floated
+            .as_ref()
+            .is_some_and(|floated| self.floating_windows.holds(floated))
+        {
+            self.floated = None;
         }
     }
 
@@ -489,24 +492,5 @@ impl WorkbenchClientState {
             }
         }
         true
-    }
-
-    /// The person acted since: what this window floated stays where it is.
-    pub(crate) fn forget_floated(&mut self) {
-        self.floated = None;
-    }
-
-    /// Where this window shows the floating Area it floated a Panel or content into, once the
-    /// layout it holds has the float and it may switch; `None` until then, and for good once that
-    /// Area is gone.
-    pub(crate) fn take_floated_area(&mut self) -> Option<ClientContextLocation> {
-        let floated = self.floated.as_ref()?;
-        if self.cache.revision() < floated.revision || !self.context_selection_available() {
-            return None;
-        }
-        let floated = self.floated.take()?;
-        self.cache
-            .location_of(&floated.terminal_context_id)
-            .filter(|location| self.selectable_location(location))
     }
 }

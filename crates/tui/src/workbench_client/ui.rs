@@ -2650,7 +2650,7 @@ impl WorkbenchClientUi {
             changed |= self.follow_leaving_selection(&mailbox);
             changed |= self.follow_leaving_child();
             changed |= self.observe_typed_terminal();
-            changed |= self.follow_floated_area();
+            changed |= self.follow_moved();
             if crate::tui_composition::project_capture(client_capture, self.capture_claims())
                 .is_none()
             {
@@ -2808,7 +2808,7 @@ impl WorkbenchClientUi {
     pub fn observe_pointer_press(&mut self) {
         self.observe_foreground(true);
         self.release_typing();
-        self.forget_floated();
+        self.forget_moved();
     }
     pub fn inherit_host_focus(&mut self, focused: Option<bool>) {
         if self.outer_focused != focused {
@@ -3778,7 +3778,7 @@ impl WorkbenchClientUi {
             return ClientActionDisposition::KeepNavigator;
         }
         self.release_typing();
-        self.forget_floated();
+        self.forget_moved();
         self.remember_history_positions();
         if let Some(state) = self.state.as_mut() {
             // New intent wins even when its admission is refused.
@@ -4279,6 +4279,15 @@ impl WorkbenchClientUi {
         &mut self,
         location: crate::workbench_projection::ClientContextLocation,
     ) -> Option<u64> {
+        self.select_location_landing(location, None)
+    }
+
+    /// [`Self::select_location`] that shows there what a move of this window's put there, `moved`.
+    pub(super) fn select_location_landing(
+        &mut self,
+        location: crate::workbench_projection::ClientContextLocation,
+        moved: Option<crate::workbench_state::MovedTarget>,
+    ) -> Option<u64> {
         let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
             self.retire(CarrierFailure::Deadline);
             return None;
@@ -4293,10 +4302,14 @@ impl WorkbenchClientUi {
             deadlines,
             &self.clock,
             |state, generation| {
-                state
-                    .start_location_selection(generation, location, deadlines, None)
-                    .then_some(())
-                    .ok_or(ActionBuildError::Busy)
+                match moved {
+                    Some(moved) => {
+                        state.start_moved_selection(generation, location, deadlines, moved)
+                    }
+                    None => state.start_location_selection(generation, location, deadlines, None),
+                }
+                .then_some(())
+                .ok_or(ActionBuildError::Busy)
             },
             finish_action,
         );

@@ -211,11 +211,15 @@ floating Area shows, the Tabs, Panel and focus this window reports are its own.
 
 `Ctrl+b F` (Focus next Area) walks the current Workspace's first Area, then each floating Area,
 oldest first, and back, passing one it may not show; reaching a picture-in-picture shows it, so one
-is a key away even while the first Area holds no Tab. Shrinking shows the first Area again. A Panel
-or content this window floats shows here once the layout read after the commit holds its floating
-Area, unless the person pressed or acted in this window meanwhile. When the floating Area this window
-shows merges, closes or leaves elsewhere, the window shows the first Area, at the Tab it showed
-there last.
+is a key away even while the first Area holds no Tab. Shrinking shows the first Area again. A
+floating window this window makes shows here as a window, never as picture-in-picture. A content, a
+Panel or a merged floating Area's Tab that this window moves then shows where it lands, with the
+keyboard: at once in the Area this window shows, and in a new floating window or another Workspace
+once the layout read after the commit holds it. This window stays where it is instead once the
+person pressed or acted in it since sending the move, or while it shows another Area than the one
+the move left and that Area remains. Other windows go on showing what they showed. When the
+floating Area this window shows merges, the window goes on showing its Tab in the first Area; when
+it closes or leaves elsewhere, the window shows the first Area, at the Tab it showed there last.
 
 ## Correctness evidence
 

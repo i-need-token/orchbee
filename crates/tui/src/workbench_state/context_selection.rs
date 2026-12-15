@@ -4,8 +4,8 @@
 
 use super::recovery_fence::RecoveryFence;
 use super::{
-    CarrierFailure, ClientContextTabs, ClientPhase, CreateTerminalProvenance, OperationDeadlines,
-    PreparedRefresh, WorkbenchClientState, WorkbenchClientView,
+    CarrierFailure, ClientContextTabs, ClientPhase, CreateTerminalProvenance, MovedTarget,
+    OperationDeadlines, PreparedRefresh, WorkbenchClientState, WorkbenchClientView,
     context_removal::ContextRemovalPermit, validate_canonical_refresh,
 };
 use crate::workbench_projection::{
@@ -24,6 +24,9 @@ pub(super) struct ContextSelection {
     fallback: Option<ClientContextLocation>,
     deadlines: OperationDeadlines,
     member: Option<ClientMemberSelection>,
+    /// What a move this window made put in `target`, which the selection shows there instead of
+    /// what this window showed there last.
+    moved: Option<MovedTarget>,
 }
 
 impl ContextSelection {
@@ -194,6 +197,7 @@ impl WorkbenchClientState {
             fallback,
             deadlines,
             member: None,
+            moved: None,
         });
         self.pending_refresh = Some(super::PendingRefreshFlight::recovery(generation));
         self.adopt_publication_debt();
@@ -236,7 +240,7 @@ impl WorkbenchClientState {
         }
         let landing = self.workspace_landing(target.clone());
         let fallback = (landing != target).then_some(target);
-        self.begin_location_selection(generation, landing, fallback, deadlines, None)
+        self.begin_location_selection(generation, landing, fallback, deadlines, None, None)
     }
 
     /// Whether this window can start showing `location`: a displayed navigation entry, or a
@@ -264,7 +268,19 @@ impl WorkbenchClientState {
         deadlines: OperationDeadlines,
         member: Option<ClientMemberSelection>,
     ) -> bool {
-        self.begin_location_selection(generation, target, None, deadlines, member)
+        self.begin_location_selection(generation, target, None, deadlines, member, None)
+    }
+
+    /// Starts showing `target`, a [selectable](Self::selectable_location) location, where a move
+    /// this window made put what `moved` names, which it shows there.
+    pub(crate) fn start_moved_selection(
+        &mut self,
+        generation: u64,
+        target: ClientContextLocation,
+        deadlines: OperationDeadlines,
+        moved: MovedTarget,
+    ) -> bool {
+        self.begin_location_selection(generation, target, None, deadlines, None, Some(moved))
     }
 
     fn begin_location_selection(
@@ -274,6 +290,7 @@ impl WorkbenchClientState {
         fallback: Option<ClientContextLocation>,
         deadlines: OperationDeadlines,
         member: Option<ClientMemberSelection>,
+        moved: Option<MovedTarget>,
     ) -> bool {
         if generation == 0
             || !self.context_selection_available()
@@ -297,6 +314,7 @@ impl WorkbenchClientState {
             fallback,
             deadlines,
             member,
+            moved,
         });
         self.pending_refresh = Some(super::PendingRefreshFlight::recovery(generation));
         self.adopt_publication_debt();
@@ -363,6 +381,13 @@ impl WorkbenchClientState {
             .member
             .as_ref()
             .map(|selection| &selection.member.tab)
+            .or_else(|| {
+                intent
+                    .moved
+                    .as_ref()
+                    .map(|moved| &moved.tab)
+                    .filter(|tab| candidate.tab_index(tab).is_some())
+            })
             .or_else(|| self.navigation_memory.tab(&landed));
         match self.prepare_membership_candidate(candidate, preferred, None, None, None) {
             Ok(mut prepared) => {
@@ -373,7 +398,12 @@ impl WorkbenchClientState {
                             baseline_revision: self.cache.revision(),
                         };
                     }
-                } else if let Some(tab) = prepared.selected_tab() {
+                } else if !intent
+                    .moved
+                    .as_ref()
+                    .is_some_and(|moved| prepared.retarget_moved(&landed, moved))
+                    && let Some(tab) = prepared.selected_tab()
+                {
                     let panel_index = self.navigation_memory.panel_index(&landed, tab);
                     prepared.retarget_selected_panel(panel_index);
                 }

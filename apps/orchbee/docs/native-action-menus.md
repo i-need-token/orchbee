@@ -71,9 +71,10 @@ Workspace, as a new Tab there. The two splits stay grey while the Panel holds no
 floating window row while the content is all a floating window holds. The secondary button on a content tab opens
 that content's menu: the same list for that content, then **Close {name}…**. A row sends
 `content.move` as the [Area commands](../../../schemas/workbench/README.md#area-commands) define it;
-a move within its Tab takes the focus with the content, a move to a new floating window shows that
-window here, and a move to another Tab or Workspace leaves this window where it is. The row and the list exist only for a Session that serves the Area
-commands; the key says the action is unavailable otherwise.
+this window then shows the content where it lands and gives it the keyboard, in its Panel, its new
+Tab, the other Tab or Workspace, or the new floating window, unless the person acted meanwhile, as
+[floating Areas](native-context-selection.md#floating-areas) sets out. The row and the list exist
+only for a Session that serves the Area commands; the key says the action is unavailable otherwise.
 
 **Close {name}…** (`workbench.panel.content.target.close`, the GUI's close of one content) closes
 one content of a Panel that holds several; the global menu offers it, after Move to…, for the

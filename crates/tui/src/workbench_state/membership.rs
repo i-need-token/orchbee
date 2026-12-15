@@ -3,8 +3,8 @@
 //! detach I/O or infer cleanup from canonical membership changes.
 
 use super::{
-    AttachTarget, AttachmentKey, CarrierFailure, ClientContextTabs, ClientPhase,
-    CreateTerminalProvenance, OperationDeadlines, PaneKey, SelectedTab, SwitchSetup,
+    AttachTarget, AttachmentKey, CarrierFailure, ClientContextTabs, ClientPhase, ContentChoice,
+    CreateTerminalProvenance, MovedTarget, OperationDeadlines, PaneKey, SelectedTab, SwitchSetup,
     WorkbenchClientState, WorkbenchTabId, context_removal::ContextRemovalPermit,
 };
 mod close;
@@ -68,7 +68,9 @@ pub(crate) struct PreparedMembershipCandidate {
     provenance: Vec<CreateTerminalProvenance>,
     selected_index: Option<usize>,
     selected_panel: Option<usize>,
-    presentation_override: Option<orchbee_workbench_protocol::TerminalPresentationId>,
+    /// What the selected Panel shows instead of what it showed in this window: a terminal member,
+    /// or a file, which attaches nothing.
+    shown_override: Option<ContentChoice>,
     expected_host: Option<orchbee_agent_observation_protocol::AgentLaunchBinding>,
     retained_contexts: Option<Vec<super::context_selection::RetainedContext>>,
     setup_completion: Option<Box<super::workspace_setup::PreparedSetupCompletion>>,
@@ -134,7 +136,33 @@ impl PreparedMembershipCandidate {
         }
         self.selected_index = Some(tab_index);
         self.selected_panel = Some(panel_index);
-        self.presentation_override = Some(member.presentation.clone());
+        self.shown_override = Some(ContentChoice::Terminal(member.presentation.clone()));
+        true
+    }
+
+    /// Selects the Panel `target` names in its Tab, showing what it names while the Panel holds
+    /// that, as a move this window made lands; else the Panel shows what it showed here.
+    pub(crate) fn retarget_moved(
+        &mut self,
+        location: &crate::workbench_projection::ClientContextLocation,
+        target: &MovedTarget,
+    ) -> bool {
+        if self.candidate.location() != location {
+            return false;
+        }
+        let Some(tab_index) = self.candidate.tab_index(&target.tab) else {
+            return false;
+        };
+        let tab = &self.candidate.tabs()[tab_index];
+        let Some(panel_index) = tab.panel_index(&target.panel) else {
+            return false;
+        };
+        let Some(panel) = tab.panel(panel_index) else {
+            return false;
+        };
+        self.shown_override = target.shown.clone().filter(|choice| choice.held_by(panel));
+        self.selected_index = Some(tab_index);
+        self.selected_panel = Some(panel_index);
         true
     }
 
@@ -169,7 +197,7 @@ impl PreparedMembershipCandidate {
         }
         self.selected_index = Some(tab_index);
         self.selected_panel = Some(panel_index);
-        self.presentation_override = Some(member.presentation.clone());
+        self.shown_override = Some(ContentChoice::Terminal(member.presentation.clone()));
         self.expected_host = selection.expected_host.clone();
         true
     }
@@ -328,6 +356,13 @@ impl PreparedMembershipInstall<'_> {
             self.state
                 .navigation_memory
                 .remember_presentation(&self.state.cache, &selected, id);
+        }
+        if let Some(ContentChoice::File(identity)) = &self.prepared.shown_override
+            && let Some(selected) = self.state.active().cloned()
+        {
+            self.state
+                .navigation_memory
+                .remember_content(&self.state.cache, &selected, identity);
         }
         self.state.release_zoom_of_removed_panels(&zoomed_panels);
         self.state.prune_plugin_overlays(overlay_focus.as_ref());
@@ -643,7 +678,7 @@ impl WorkbenchClientState {
             provenance,
             selected_index,
             selected_panel,
-            presentation_override: None,
+            shown_override: None,
             expected_host: None,
             context_removal,
         })
@@ -791,13 +826,16 @@ impl WorkbenchClientState {
                 .panel(selected.panel_index())
                 .ok_or(CarrierFailure::Protocol)?;
             // A Panel that shows a file has no terminal to attach.
-            let member = if let Some(presentation) = &prepared.presentation_override {
-                Some(
-                    panel
-                        .presentations()
-                        .find(|member| member.presentation_id() == presentation)
-                        .ok_or(CarrierFailure::AuthorityDivergence)?,
-                )
+            let member = if let Some(shown) = &prepared.shown_override {
+                match shown {
+                    ContentChoice::Terminal(presentation) => Some(
+                        panel
+                            .presentations()
+                            .find(|member| member.presentation_id() == presentation)
+                            .ok_or(CarrierFailure::AuthorityDivergence)?,
+                    ),
+                    ContentChoice::File(_) => None,
+                }
             } else if prepared.candidate.location() == self.cache.location() {
                 self.focus_panel_id()
                     .and_then(|removed| self.overlay_return_presentation(tab, removed, panel))
@@ -998,7 +1036,7 @@ impl WorkbenchClientState {
             provenance: prepared.provenance.clone(),
             selected_index: prepared.selected_index,
             selected_panel: prepared.selected_panel,
-            presentation_override: prepared.presentation_override.clone(),
+            shown_override: prepared.shown_override.clone(),
             expected_host: prepared.expected_host.clone(),
             retained_contexts: prepared.retained_contexts.clone(),
             setup_completion: prepared.setup_completion.clone(),

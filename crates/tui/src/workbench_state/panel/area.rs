@@ -6,7 +6,7 @@
 use super::{PanelIntent, PanelOperation, PanelRequestKind, wire_direction};
 use crate::client_view::PanelDirection;
 use crate::workbench_projection::{ClientContextTabs, ClientProjectionDivergence};
-use crate::workbench_state::WorkbenchClientState;
+use crate::workbench_state::{ContentChoice, WorkbenchClientState};
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchContentId, WorkbenchContentIndex,
@@ -111,7 +111,8 @@ impl WorkbenchClientState {
         let tab = self.cache.tabs().get(active.index())?;
         let panel = tab.panel(tab.panel_index(panel_id)?)?;
         let mut child_close = None;
-        let mut shown = None;
+        // A Panel moved whole, or the floating Area it sits in, shows where it lands what it showed.
+        let mut shown = self.shown_content(panel).map(ContentChoice::shown);
         let intent = match request {
             AreaRequest::NewTerminal => {
                 // A folder names a place on one machine, so the new terminal, which runs on its
@@ -148,6 +149,8 @@ impl WorkbenchClientState {
                 destination,
             } => {
                 let from = panel.content_position(content)?;
+                // A moved content shows where it lands: a terminal's main terminal, or the file.
+                shown = ContentChoice::of(panel, content);
                 let destination = match destination {
                     ContentDestination::Panel {
                         panel: panel_id,
@@ -230,13 +233,6 @@ impl WorkbenchClientState {
                     (target != panel.panel_id()).then_some(())?;
                     let held = tab.panel(tab.panel_index(target)?)?.contents().len();
                     (*index).is_none_or(|index| index <= held).then_some(())?;
-                    if let Some(crate::workbench_projection::ShownContent::Terminal {
-                        member,
-                        ..
-                    }) = self.shown_content(panel)
-                    {
-                        shown = Some(member.presentation_id().clone());
-                    }
                     PanelIntent::Relocate {
                         destination: WorkbenchPanelRelocateDestination::Panel {
                             terminal_context_id: None,

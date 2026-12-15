@@ -265,24 +265,4 @@ impl WorkbenchClientUi {
             locale.floating_close(contents),
         ))
     }
-
-    /// The person acted since floating a Panel or content: this window stays where it is.
-    pub(super) fn forget_floated(&mut self) {
-        if let Some(state) = self.state.as_mut() {
-            state.forget_floated();
-        }
-    }
-
-    /// Shows the floating Area a Panel or content this window floated stands in, once the layout
-    /// holds it.
-    pub(super) fn follow_floated_area(&mut self) -> bool {
-        let Some(location) = self
-            .state
-            .as_mut()
-            .and_then(WorkbenchClientState::take_floated_area)
-        else {
-            return false;
-        };
-        self.select_location(location).is_some()
-    }
 }

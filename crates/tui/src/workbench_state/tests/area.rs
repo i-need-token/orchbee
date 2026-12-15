@@ -505,6 +505,11 @@ fn a_content_moved_to_a_new_floating_window_shows_there_once_the_layout_holds_it
         tab_id: floated_tab.tab_id.clone(),
         panel_id: floated_panel.panel_id.clone(),
     };
+    let target = crate::workbench_state::MovedTarget {
+        tab: landing.tab_id.clone(),
+        panel: landing.panel_id.clone(),
+        shown: Some(crate::workbench_state::ContentChoice::File(content())),
+    };
     super::floating_areas::float_area(&mut updated, context_id(9_100), floated_tab);
     updated.revision = WorkbenchRevision::new(updated.revision.value() + 1);
     assert!(state.begin_panel(operation.clone()));
@@ -526,16 +531,87 @@ fn a_content_moved_to_a_new_floating_window_shows_there_once_the_layout_holds_it
         PanelDecision::Continue
     );
     assert_eq!(
-        state.take_floated_area(),
-        Some(
+        state.take_moved(),
+        Some((
             crate::workbench_projection::ClientContextLocation::Workspace {
                 workspace_id: baseline.navigation.workspaces[0].workspace_id.clone(),
                 terminal_context_id: context_id(9_100),
-            }
-        ),
-        "this window shows the floating window it made"
+            },
+            target
+        )),
+        "this window shows the floating window it made, with the file it moved there"
     );
-    assert_eq!(state.take_floated_area(), None, "and only once");
+    assert_eq!(state.take_moved(), None, "and only once");
+}
+
+#[test]
+fn a_content_moved_to_a_new_tab_shows_there_unless_the_person_acted_since() {
+    use orchbee_workbench_protocol::PanelContent;
+    let (baseline, panel) = file_baseline();
+    // The Server takes the file out of its Panel into a new Tab of the same Area.
+    let mut updated = baseline.clone();
+    let file = first_panel(&mut updated).contents.pop();
+    assert!(matches!(file, Some(PanelContent::File(_))));
+    let mut new_tab = tab(20);
+    let PanelNode::Panel(new_panel) = &mut new_tab.root else {
+        unreachable!("the fixture Tab is one Panel")
+    };
+    new_panel.contents = file.into_iter().collect();
+    let landing = crate::workbench_state::ContentLanding {
+        terminal_context_id: baseline.terminal_contexts[0].terminal_context_id.clone(),
+        tab_id: new_tab.tab_id.clone(),
+        panel_id: new_panel.panel_id.clone(),
+    };
+    updated.terminal_contexts[0].tabs.push(new_tab);
+    updated.revision = WorkbenchRevision::new(updated.revision.value() + 1);
+    let moved = |acted: bool| {
+        let mut state = ready_with_cache(project_preferred_workspace(&baseline).unwrap());
+        let operation = state
+            .plan_area(
+                WorkbenchRequestId::parse(&id(REQUEST)).unwrap(),
+                &panel,
+                &AreaRequest::MoveContent {
+                    content: content(),
+                    destination: ContentDestination::NewTab { index: None },
+                },
+                Instant::now() + OPERATION_TOTAL,
+            )
+            .expect("the file content moves to a new Tab");
+        assert!(state.begin_panel(operation.clone()));
+        if acted {
+            state.forget_moved();
+        }
+        let prepared = state.prepare_panel(
+            &operation,
+            PanelResult::Committed {
+                commit: Box::new(PanelCommit::Area {
+                    revision: updated.revision,
+                    terminal_context_id: landing.terminal_context_id.clone(),
+                    tab_id: operation.target().tab_id().clone(),
+                    panel_id: panel.clone(),
+                    landing: Some(landing.clone()),
+                }),
+                outcome: WorkbenchSnapshotOutcome::Available {
+                    snapshot: updated.clone(),
+                },
+            },
+        );
+        prepared.membership_candidate().map(|candidate| {
+            (
+                candidate.selected_tab_id().cloned(),
+                candidate.focus_panel_id().cloned(),
+            )
+        })
+    };
+    assert_eq!(
+        moved(false),
+        Some((Some(landing.tab_id.clone()), Some(landing.panel_id.clone()))),
+        "the window that moved it shows the new Tab, focused on the file's Panel"
+    );
+    assert!(
+        moved(true).is_none_or(|(tab, _)| tab.as_ref() != Some(&landing.tab_id)),
+        "a person who acted since stays where they are"
+    );
 }
 
 #[test]
