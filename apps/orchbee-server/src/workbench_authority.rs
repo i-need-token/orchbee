@@ -5,6 +5,7 @@
 
 mod area_merge;
 mod content_move;
+mod file_content;
 mod floating_area;
 mod layout_create;
 mod panel_contents;
@@ -1257,6 +1258,43 @@ impl WorkbenchAuthority {
                         }
                     }
                 },
+                PureWorkbenchAction::FileContentOpen(open) => {
+                    match self.plan_file_open(&mut candidate, &mut last_identity, &open)? {
+                        file_content::FileOpenPlan::Busy => {
+                            return Ok(self.settled(unavailable(
+                                WorkbenchCommandUnavailableReason::TerminalBusy,
+                            )));
+                        }
+                        // The same view is already open: name it and commit nothing.
+                        file_content::FileOpenPlan::Existing(place) => {
+                            return Ok(self.settled(place.opened(current.revision, true)));
+                        }
+                        file_content::FileOpenPlan::Opened(place) => {
+                            let revision = self.next_revision()?;
+                            candidate.revision = revision;
+                            place.opened(revision, false)
+                        }
+                    }
+                }
+                PureWorkbenchAction::FileContentUpdate {
+                    content_id,
+                    label,
+                    path,
+                    editor,
+                } => {
+                    if !file_content::update(
+                        &mut candidate,
+                        &content_id,
+                        label.as_ref(),
+                        path.as_ref(),
+                        editor.as_ref(),
+                    )? {
+                        return Ok(self.unchanged());
+                    }
+                    let revision = self.next_revision()?;
+                    candidate.revision = revision;
+                    WorkbenchCommandOutcome::FileContentUpdated { revision }
+                }
                 PureWorkbenchAction::SplitRatioSet {
                     terminal_context_id,
                     tab_id,
@@ -1542,6 +1580,13 @@ enum PureWorkbenchAction {
         source: content_move::ContentSource,
         destination: orchbee_workbench_protocol::WorkbenchContentMoveDestination,
     },
+    FileContentOpen(file_content::FileOpen),
+    FileContentUpdate {
+        content_id: orchbee_workbench_protocol::WorkbenchContentId,
+        label: Option<WorkbenchLabel>,
+        path: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+        editor: Option<orchbee_workbench_protocol::FileContentEditor>,
+    },
 }
 
 impl PureWorkbenchAction {
@@ -1680,6 +1725,32 @@ impl PureWorkbenchAction {
                 },
                 destination: destination.clone(),
             },
+            WorkbenchAction::FileContentOpen {
+                workspace_id,
+                machine,
+                label,
+                editor,
+                path,
+                destination,
+            } => Self::FileContentOpen(file_content::FileOpen {
+                workspace_id: workspace_id.clone(),
+                machine: machine.clone(),
+                label: label.clone(),
+                editor: editor.clone(),
+                path: path.clone(),
+                destination: destination.clone(),
+            }),
+            WorkbenchAction::FileContentUpdate {
+                content_id,
+                label,
+                path,
+                editor,
+            } => Self::FileContentUpdate {
+                content_id: content_id.clone(),
+                label: label.clone(),
+                path: path.clone(),
+                editor: editor.clone(),
+            },
             WorkbenchAction::WorkspaceLaunch { .. }
             | WorkbenchAction::TabCreate { .. }
             | WorkbenchAction::PanelSplit { .. }
@@ -1700,8 +1771,6 @@ impl PureWorkbenchAction {
             | WorkbenchAction::PanelRelocate { .. }
             | WorkbenchAction::ContentClose { .. }
             | WorkbenchAction::ContentCloseIfIdle { .. }
-            | WorkbenchAction::FileContentOpen { .. }
-            | WorkbenchAction::FileContentUpdate { .. }
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
             | WorkbenchAction::ProjectDissolveIfIdle { .. } => return None,
