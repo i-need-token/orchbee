@@ -393,7 +393,8 @@ The [native clear contract](../../orchbee/docs/native-cli-query.md#clear-termina
 exact-terminal behavior. Neither Client adds a confirmation or sends a Shell command.
 
 Panel headers and close confirmations name the primary Presentation even while a child is shown,
-which the drawer's header names; a header keeps its actions' width while a long title truncates. Names reuse the Tab's terminal-title function: custom override,
+which the drawer's header names; a Panel of several contents closes them all, so its question lists
+each content in tab order, the first eight by name and the rest as a count, and keeps that list current while it is open; a header keeps its actions' width while a long title truncates. Names reuse the Tab's terminal-title function: custom override,
 then the normalized program-set or console-default title, then the projected launch-program or
 positional fallback. Current CWD and immutable creation labels do not replace that name. A rename
 placeholder uses the same automatic function without the override; the bottom bar and the drawer

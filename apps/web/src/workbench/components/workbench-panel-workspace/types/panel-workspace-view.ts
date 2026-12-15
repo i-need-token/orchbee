@@ -144,8 +144,8 @@ export interface PendingPanelClose {
 	readonly impact: TerminalCloseImpact;
 	readonly panelId: string;
 	readonly tabTitle: string;
-	/** The name the Panel's header shows. */
-	readonly target: string;
+	/** What closes: each of the Panel's contents in tab order, by its id and name. */
+	readonly targets: readonly { readonly id: string; readonly name: string }[];
 }
 
 /** A divider whose position every Client shares: nothing leaves this Client until it is released. */
