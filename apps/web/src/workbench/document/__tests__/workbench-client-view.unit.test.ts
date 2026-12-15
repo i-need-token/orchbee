@@ -7,6 +7,7 @@ import {
 	fixtureWorkspaceId,
 	oneWorkspaceSnapshot,
 	snapshotPanel,
+	snapshotPresentation,
 	snapshotPublication,
 	snapshotSplit,
 	snapshotTab,
@@ -95,6 +96,61 @@ describe('Workbench Client View', () => {
 			fixturePanelId(2),
 		);
 		expect(JSON.stringify(publication)).toBe(before);
+	});
+
+	it('keeps showing a terminal content started again in its place', () => {
+		// Panel 1 holds two terminal contents; a machine change starts the second again in its place.
+		const panelWith = (second: number) =>
+			snapshotPublication(
+				oneWorkspaceSnapshot(1, [
+					snapshotTab(1, {
+						contents: [1, second].map((sequence) => ({
+							childPresentations: [],
+							kind: 'terminal',
+							primaryPresentation: snapshotPresentation(sequence),
+						})),
+						kind: 'panel',
+						panelId: fixturePanelId(1),
+					}),
+				]),
+			);
+		const before = panelWith(7);
+		const view = createDefaultWorkbenchClientView(before);
+		const [context] = view.terminalContexts;
+		const [tab] = context?.panelWorkspace.tabs ?? [];
+		const [panel] = tab?.panels ?? [];
+		if (context === undefined || tab === undefined || panel === undefined) {
+			throw new Error('Expected one Panel.');
+		}
+		const restartedId = snapshotPresentation(9).presentationId;
+		const showingSecond = createWorkbenchClientView({
+			...view,
+			terminalContexts: [
+				{
+					...context,
+					panelWorkspace: {
+						tabs: [
+							{
+								...tab,
+								panels: [
+									{
+										...panel,
+										shownContentId: snapshotPresentation(7).presentationId,
+										shownContentIndex: 1,
+									},
+								],
+							},
+						],
+					},
+				},
+			],
+		});
+
+		const reconciled = reconcileWorkbenchClientView(panelWith(9), showingSecond);
+		expect(reconciled.terminalContexts[0]?.panelWorkspace.tabs[0]?.panels[0]).toMatchObject({
+			shownContentId: restartedId,
+			shownContentIndex: 1,
+		});
 	});
 
 	it('keeps two Client Views independent over one publication', () => {
