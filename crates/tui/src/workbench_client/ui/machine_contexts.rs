@@ -2,6 +2,7 @@
 use super::WorkbenchClientView;
 use crate::client_context::ClientContextTarget;
 use crate::machine_overview::{Context, display_label};
+use crate::workbench_projection::ClientMemberTarget;
 
 impl WorkbenchClientView<'_> {
     /// Every Workspace context of the navigated Session, in the view's order, labelled for the
@@ -38,15 +39,18 @@ impl WorkbenchClientView<'_> {
         })
     }
 
-    /// The context a reconnect to the same Session shows again: the one the view shows now, at
-    /// the floating Area it shows there in place of the layout.
+    /// Where a reconnect to the same Session shows again: the context the view shows now, at the
+    /// floating Area it shows there in place of the layout, and the member it focuses there.
     #[must_use]
-    pub fn rejoin_context_target(&self) -> Option<ClientContextTarget> {
+    pub fn rejoin_position(&self) -> Option<(ClientContextTarget, Option<ClientMemberTarget>)> {
         let mut target = self.active_context_target()?;
         let state = self.state.as_ref()?;
         if state.shows_floating_area() && state.docked_location() == &target.location {
             state.location().clone_into(&mut target.location);
         }
-        Some(target)
+        let member = (&target.location == state.location())
+            .then(|| self.shown_member())
+            .flatten();
+        Some((target, member))
     }
 }

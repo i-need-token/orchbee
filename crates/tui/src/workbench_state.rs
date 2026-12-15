@@ -48,6 +48,7 @@ mod membership;
 mod moved;
 pub(crate) use moved::MovedTarget;
 mod navigation_memory;
+pub(crate) use navigation_memory::NavigationMemory;
 mod panel;
 mod panel_close;
 mod plugin_overlays;
@@ -1359,7 +1360,7 @@ pub struct WorkbenchClientState {
 }
 
 impl WorkbenchClientState {
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub(crate) fn starting(
         cache: ClientContextTabs,
         generation: u64,

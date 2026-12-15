@@ -53,6 +53,7 @@ fn machine_cancel_and_failed_attempt_preserve_active_surface_and_ignore_stale_co
     .unwrap();
     manager.attempt = Some(Attempt {
         context: None,
+        member: None,
         cancel: cancelled.clone(),
         task,
         result,
@@ -82,6 +83,7 @@ fn machine_cancel_and_failed_attempt_preserve_active_surface_and_ignore_stale_co
     .unwrap();
     manager.attempt = Some(Attempt {
         context: None,
+        member: None,
         cancel: Arc::new(OwnedCancellation::new().unwrap()),
         task,
         result,

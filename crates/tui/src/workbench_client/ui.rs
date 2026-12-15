@@ -99,6 +99,8 @@ pub struct RetainedFrameBank {
     titles: presentation_titles::PresentationTitles,
     /// How this window showed its floating windows.
     floating: crate::workbench_state::FloatingMemory,
+    /// The Tab, Panel and content this window last showed in each Area of Tabs.
+    navigation: crate::workbench_state::NavigationMemory,
     /// What each Area of Tabs drew the last time this window showed it.
     areas: crate::area_snapshot::AreaSnapshots,
 }
@@ -1561,6 +1563,11 @@ impl<'a> WorkbenchClientView<'a> {
         if self.retirement.is_some() {
             return None;
         }
+        self.shown_member()
+    }
+
+    /// The member the view focuses, as it last showed it, even once its Client retired.
+    fn shown_member(&self) -> Option<super::ClientMemberTarget> {
         let tab = self.tab(self.active_position()?.checked_sub(1)?)?;
         let panel = (0..tab.panel_count())
             .filter_map(|i| tab.panel(i))
@@ -2287,6 +2294,11 @@ impl WorkbenchClientUi {
                 .as_ref()
                 .map(WorkbenchClientState::floating_memory)
                 .unwrap_or_default(),
+            navigation: self
+                .state
+                .as_ref()
+                .map(WorkbenchClientState::navigation_memory)
+                .unwrap_or_default(),
             areas: self.area_snapshots.clone(),
         }
     }
@@ -2294,6 +2306,7 @@ impl WorkbenchClientUi {
     pub fn inherit_retained_frame_bank(&mut self, older: RetainedFrameBank) {
         if let Some(state) = &mut self.state {
             state.inherit_floating_memory(older.floating);
+            state.inherit_navigation_memory(older.navigation);
         }
         if let Some(state) = &self.state {
             self.presentation_titles.inherit_older(older.titles);

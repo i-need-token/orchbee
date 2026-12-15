@@ -2,7 +2,7 @@
 //! build a Workbench Client state from.
 
 use super::{ControllerMode, FrameIdentity, WorkbenchClientState};
-use crate::workbench_projection::ClientContextTabs;
+use crate::workbench_projection::{ClientContextTabs, ClientMemberTarget};
 use orchbee_client_server_protocol::{ControllerId, Geometry};
 use orchbee_workbench_protocol::{
     Navigation, PanelNode, Presentation, PresentationBinding, ProtocolVersion, SessionId, Snapshot,
@@ -13,7 +13,15 @@ use orchbee_workbench_protocol::{
 /// A state whose first pane is installed, configured as controlling, drawn, acknowledged, and
 /// ready over `cache`.
 pub fn ready_with_cache(cache: ClientContextTabs) -> WorkbenchClientState {
-    let mut state = WorkbenchClientState::starting(cache, 1, geometry(80))
+    ready_at(cache, None)
+}
+
+/// A state ready as `ready_with_cache` makes one, started at `selection` when one is given.
+pub fn ready_at(
+    cache: ClientContextTabs,
+    selection: Option<&ClientMemberTarget>,
+) -> WorkbenchClientState {
+    let mut state = WorkbenchClientState::starting_at(cache, 1, geometry(80), selection)
         .unwrap()
         .0;
     let key = state.desired().unwrap().clone();
