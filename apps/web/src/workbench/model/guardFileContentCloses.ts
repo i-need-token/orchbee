@@ -10,8 +10,8 @@ import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspa
  * An authority whose closes first close the views of the file contents they remove from this
  * window's Panels, so unsaved text is saved or given up before anything leaves; a close the person
  * cancels there closes nothing. A Workspace's or Project's close asks about unsaved text on its own.
- * Every close then waits until the Session no longer holds those contents for this window's unsaved
- * text, which this window just gave up, so the Session does not refuse it for that.
+ * Every close then leaves the contents it removes out of what this window reports unsaved, and waits
+ * until the Session acknowledged that, so the Session does not refuse it for this window's text.
  */
 export function guardFileContentCloses(
 	authority: WorkbenchAuthority,
@@ -25,9 +25,10 @@ export function guardFileContentCloses(
 				return { kind: 'cancelled' };
 			}
 			const removed = removedFileContents(runtime, closure, contentIds);
-			if (removed.length > 0) await runtime.releaseUnsavedContents(removed);
-			if (context.signal.aborted) return { kind: 'cancelled' };
-			return authority.close(context, closure);
+			if (removed.length === 0) return authority.close(context, closure);
+			return runtime.closeReleasingUnsavedContents(removed, async () =>
+				context.signal.aborted ? { kind: 'cancelled' } : authority.close(context, closure),
+			);
 		},
 	};
 }
