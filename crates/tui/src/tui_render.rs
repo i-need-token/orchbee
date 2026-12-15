@@ -2135,13 +2135,16 @@ fn render_native_workbench(
                 let area = leaf.leaf;
                 drops.push(content_drag::panel_drop(
                     panel,
-                    (area.y > 0).then(|| Rect::new(area.x, area.y - 1, area.width, 1)),
-                    area,
-                    Rect::new(
-                        area.x.saturating_sub(1),
-                        area.y.saturating_sub(1),
-                        area.width.saturating_add(2),
-                        area.height.saturating_add(2),
+                    shown_title(panel, native, locale),
+                    (
+                        (area.y > 0).then(|| Rect::new(area.x, area.y - 1, area.width, 1)),
+                        area,
+                        Rect::new(
+                            area.x.saturating_sub(1),
+                            area.y.saturating_sub(1),
+                            area.width.saturating_add(2),
+                            area.height.saturating_add(2),
+                        ),
                     ),
                     cells.tabs,
                 ));
@@ -2226,7 +2229,10 @@ fn render_native_workbench(
             let (row, tabs) = header.map_or((None, Vec::new()), |(row, tabs)| (Some(row), tabs));
             hits.record_drop_zones(crate::tui_hit_map::DropZones {
                 panels: vec![content_drag::panel_drop(
-                    panel, row, panel_area, frame_area, tabs,
+                    panel,
+                    shown_title(panel, native, locale),
+                    (row, panel_area, frame_area),
+                    tabs,
                 )],
                 panel_count: tab.panel_count(),
                 zoomed: native.zoom_active(),
@@ -2550,6 +2556,22 @@ fn file_mark(
 
 /// The content tabs of `panel`, which holds several contents, as this Client shows them:
 /// `(focused, embedded)` say whether its Panel owns input and whether the tabs sit on a frame line.
+/// The title of the content `panel` shows, as its tab names it.
+fn shown_title(
+    panel: &crate::workbench_projection::ClientPanel,
+    native: &WorkbenchClientView<'_>,
+    locale: Locale,
+) -> String {
+    use crate::workbench_projection::ShownContent;
+    match native.shown_content(panel) {
+        Some(ShownContent::Terminal { terminal, .. }) => native
+            .presentation_label(panel, terminal.primary(), locale)
+            .into_owned(),
+        Some(ShownContent::File(file)) => file.label().to_owned(),
+        None => String::new(),
+    }
+}
+
 fn content_tabs_of(
     tab: &ClientTabView<'_>,
     panel: &crate::workbench_projection::ClientPanel,

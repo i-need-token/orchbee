@@ -15,15 +15,16 @@ use crate::terminal_text::{display_width, truncate_display};
 use crate::tui_hit_map::{ContentDragPreview, PanelDrop};
 use crate::tui_theme::{Role, Theme};
 
-/// One Panel of the shown Tab as the frame painted it for drops.
+/// One Panel of the shown Tab as the frame painted it for drops, named by the title of the content
+/// it shows, with its cells: its header, its body, its frame and its painted tabs.
 pub(super) fn panel_drop(
     panel: &crate::workbench_projection::ClientPanel,
-    header: Option<Rect>,
-    body: Rect,
-    frame: Rect,
+    name: String,
+    (header, body, frame): (Option<Rect>, Rect, Rect),
     tabs: Vec<(usize, Rect)>,
 ) -> PanelDrop {
     PanelDrop {
+        name,
         panel: panel.panel_id().clone(),
         header,
         body,
@@ -40,7 +41,7 @@ pub(super) fn panel_drop(
 /// The place at `layout`'s top right that floats what a drag carries, where it fits beside the
 /// layout's other cells.
 pub(super) fn float_place(layout: Rect, locale: Locale) -> Option<Rect> {
-    let label = display_width(locale.content_drop_label(ContentDropLabel::Float));
+    let label = display_width(&locale.content_drop_label(&ContentDropLabel::Float));
     let width = u16::try_from(label + 4).ok()?;
     (layout.width >= width.saturating_add(2) && layout.height >= 6)
         .then(|| Rect::new(layout.right() - width - 1, layout.y, width, 3))
@@ -85,7 +86,7 @@ pub fn render_content_drag_preview(
         label(
             frame,
             place,
-            locale.content_drop_label(ContentDropLabel::Float),
+            &locale.content_drop_label(&ContentDropLabel::Float),
             theme.style(Role::SurfaceOverlay).patch(text),
             theme,
         );
@@ -103,11 +104,11 @@ pub fn render_content_drag_preview(
                 }
             }
         }
-        if let ContentDropHint::Lands(landing) = preview.hint {
+        if let ContentDropHint::Lands(landing) = &preview.hint {
             label(
                 frame,
                 outline,
-                locale.content_drop_label(landing),
+                &locale.content_drop_label(landing),
                 theme
                     .style(Role::SurfaceCanvas)
                     .patch(theme.style(Role::AccentFocus))
@@ -131,7 +132,7 @@ pub fn render_content_drag_preview(
     if area.height > 0 {
         frame.render_widget(
             Paragraph::new(truncate_display(
-                &locale.content_drop_hint(preview.hint),
+                &locale.content_drop_hint(&preview.hint),
                 usize::from(area.width),
                 theme.glyphs.ellipsis,
             ))

@@ -30,6 +30,7 @@ fn zones() -> DropZones {
                 body: Rect::new(1, 2, 38, 20),
                 frame: Rect::new(0, 1, 40, 22),
                 contents: vec!["a".to_owned(), "b".to_owned()],
+                name: "a".to_owned(),
                 tabs: vec![(0, Rect::new(1, 1, 6, 1)), (1, Rect::new(8, 1, 6, 1))],
             },
             PanelDrop {
@@ -38,6 +39,7 @@ fn zones() -> DropZones {
                 body: Rect::new(41, 2, 38, 20),
                 frame: Rect::new(40, 1, 40, 22),
                 contents: vec!["c".to_owned()],
+                name: "c".to_owned(),
                 tabs: Vec::new(),
             },
         ],
