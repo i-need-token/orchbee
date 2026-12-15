@@ -1,7 +1,8 @@
-/* The windows lie over the terminal area without taking presses where none stands. */
+/* The windows lie over the terminal area, and over the dividers of the layout around it where their
+   widened targets reach into it, on either side, without taking presses where none stands. */
 .root {
 	position: absolute;
-	z-index: var(--ob-ref-layer-raised);
+	z-index: var(--ob-ref-layer-dropdown);
 	overflow: hidden;
 	inset: 0;
 	pointer-events: none;
