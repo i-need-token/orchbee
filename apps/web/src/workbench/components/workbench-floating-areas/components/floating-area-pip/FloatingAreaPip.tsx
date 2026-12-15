@@ -35,6 +35,7 @@ export function FloatingAreaPip({
 		<section
 			aria-label={intl.formatMessage(workbenchMessages.floatingWindowLabel)}
 			className={styles['root']}
+			data-slot='workbench-floating-pip'
 			data-terminal-context-id={context.terminalContextId}
 		>
 			<button

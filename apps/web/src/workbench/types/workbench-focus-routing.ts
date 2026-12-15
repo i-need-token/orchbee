@@ -21,6 +21,23 @@ export interface WorkbenchFront {
 	readonly focus: () => void;
 }
 
+/**
+ * The Areas of Tabs the region cycle visits, one stop each, where a Session lays them out: the docked
+ * Area in the layout and the shown Workspace's floating windows.
+ */
+export interface WorkbenchFocusAreas {
+	/** Whether the shown Workspace's docked Area has a Tab to take the keys. */
+	readonly docked: () => boolean;
+	/**
+	 * Brings an Area of Tabs in front with the keys on it, a floating one by its context or null for
+	 * the docked one, and gives a file content its focused Panel shows the keyboard; whether a
+	 * terminal shows there instead, which the region cycle then focuses.
+	 */
+	readonly enter: (terminalContextId: string | null) => boolean;
+	/** The shown Workspace's floating windows, picture in picture included, in the order they opened. */
+	readonly floating: () => readonly string[];
+}
+
 /** A pending request's claim on the keyboard. Any later press by the person ends it for good. */
 export interface WorkbenchTerminalHandover {
 	/**

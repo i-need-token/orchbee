@@ -71,6 +71,13 @@ available regions in this order: active terminal, Tab Strip, visible sidebar, sh
 overlay. The overlay comes last so that the region after it is the terminal it covers. A hidden
 sidebar and a missing terminal are skipped. Temporary dialogs, menus, search, Settings, and other
 exclusive keyboard surfaces are not members of the ring and retain their narrower focus scopes.
+Where the Session lays out Areas of Tabs, the ring goes one Area at a time instead: the visible
+sidebar, then the layout's regions as they stand from left to right and top to bottom, the docked
+Area, whose Tab row is part of it, and the shown File Bar, with the file overlay just before the
+docked Area it covers, then each floating window of the shown Workspace in the order they opened,
+picture in picture included. Reaching an Area brings it in front with the keys on what its focused
+Panel shows: a floating window comes out of picture in picture and above the others, so the keyboard
+alone restores one, and the docked Area moves a window expanded over it back to a window.
 
 The Tab Strip is one composite focus stop. Its remembered roving item is the active Tab on first
 entry and the last still-live keyboard-focused item on re-entry. A collapsed group header is the
