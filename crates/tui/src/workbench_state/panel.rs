@@ -686,6 +686,8 @@ enum PreparedPanelResult {
     MachineDisconnected,
     /// The Server asks before this conditional close: the armed confirmation presents.
     ConfirmationRequired,
+    /// Another window holds unsaved changes to a file the close would remove.
+    ContentUnsaved,
     Unchanged,
     OutcomeUnknown,
     CloseAccepted(WorkbenchPanelCloseAccepted),
@@ -942,6 +944,10 @@ impl WorkbenchClientState {
                 reason: WorkbenchRejectionReason::ConfirmationRequired,
                 ..
             }) if operation.intent.closes_if_idle() => PreparedPanelResult::ConfirmationRequired,
+            PanelResult::Precommit(PanelPrecommit::Rejected {
+                reason: WorkbenchRejectionReason::ContentUnsaved,
+                ..
+            }) => PreparedPanelResult::ContentUnsaved,
             PanelResult::Precommit(PanelPrecommit::Unavailable {
                 reason: WorkbenchCommandUnavailableReason::TerminalLimitReached,
             }) => PreparedPanelResult::TerminalLimitReached,
@@ -1107,6 +1113,9 @@ impl WorkbenchClientState {
             }
             PreparedPanelResult::LaunchRequestTooLarge => {
                 self.notice = Some(WorkbenchClientNotice::LaunchRequestTooLarge)
+            }
+            PreparedPanelResult::ContentUnsaved => {
+                self.notice = Some(WorkbenchClientNotice::ContentUnsaved)
             }
             PreparedPanelResult::TerminalLimitReached => {
                 self.notice = Some(WorkbenchClientNotice::TerminalLimitReached)

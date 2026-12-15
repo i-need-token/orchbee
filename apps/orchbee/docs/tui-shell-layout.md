@@ -417,9 +417,10 @@ past the line's end give way to an ellipsis after the last that fits, and the sh
 stays. A press on another tab shows that content in this window only, and its secondary button opens
 that content's menu, [Move to… and its close](native-action-menus.md). A Panel that shows a file
 attaches no terminal: its card names the file's path, or its title where it names no single file,
-and the file's machine mark where it differs from its Tab's. One blank row below, its buttons follow
-in a line, each dropped once the line has no room: Open in Desktop, and Copy path while the file
-names a path. Open in Desktop is enabled while the Session serves the Area commands and lists a
+and the file's machine mark where it differs from its Tab's. While the Client views list another
+Client holding unsaved changes to the file, a warning line follows: `Unsaved changes; edit in
+Desktop`. One blank row below, its buttons follow in a line, each dropped once the line has no
+room: Open in Desktop, and Copy path while the file names a path. Open in Desktop is enabled while the Session serves the Area commands and lists a
 current Desktop window, which the [control lane](windows-client-control.md#content-focus) learns;
 otherwise the row below the buttons says why it is disabled, except in the moment before the first
 list answers. Copy path writes through the outer terminal's clipboard on the same effect queue as a

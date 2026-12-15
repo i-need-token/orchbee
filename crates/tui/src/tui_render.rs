@@ -2763,6 +2763,7 @@ fn file_card_of<'a>(
         file,
         mark,
         desktop: native.desktop_button(),
+        unsaved: native.unsaved_elsewhere(file.content_id()),
         target: crate::tui_hit_map::DrawnContentTarget {
             tab: tab.clone(),
             panel: panel.panel_id().clone(),

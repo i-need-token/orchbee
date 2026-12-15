@@ -1,7 +1,8 @@
 //! Showing a Panel content in a Desktop window. While a file card shows, the window asks the run to
 //! list the Client views now and then, so its Open in Desktop button knows whether a current
-//! Desktop window is listed; a press leaves a content focus for the run to submit to that window.
-//! The run exchanges; this module decides each request and reads each answer.
+//! Desktop window is listed and the card knows whether another window holds the file's changes
+//! unsaved; a press leaves a content focus for the run to submit to that window. The run
+//! exchanges; this module decides each request and reads each answer.
 
 use super::{ClientControlLane, Reason};
 use orchbee_workbench_protocol::{
@@ -55,6 +56,34 @@ pub fn desktop_window(clients: &[ClientViewRecord]) -> Option<&ClientViewRecord>
     })
 }
 
+/// What one list of the Client views tells a file card.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Listing {
+    /// Whether a current Desktop window is listed.
+    pub desktop: bool,
+    /// The file contents a listed Client holds unsaved changes for.
+    pub unsaved: Box<[WorkbenchContentId]>,
+}
+
+/// What `clients` tells a file card: whether a current Desktop window is listed, and every file
+/// content any listed Client holds unsaved changes for.
+pub fn listing(clients: &[ClientViewRecord]) -> Listing {
+    let mut unsaved: Vec<WorkbenchContentId> = Vec::new();
+    for id in clients
+        .iter()
+        .filter_map(|client| client.unsaved_contents.as_ref())
+        .flat_map(|contents| contents.ids())
+    {
+        if !unsaved.contains(id) {
+            unsaved.push(id.clone());
+        }
+    }
+    Listing {
+        desktop: desktop_window(clients).is_some(),
+        unsaved: unsaved.into_boxed_slice(),
+    }
+}
+
 /// How a content focus sent toward a Desktop window ended.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DesktopFocusOutcome {
@@ -85,9 +114,9 @@ pub fn submitted(outcome: &ClientViewOutcome) -> DesktopFocusOutcome {
 pub struct DesktopHandoff {
     /// The window asks the run to list the Client views again.
     pub ask: bool,
-    /// Whether the run's last list named a current Desktop window; `None` before a list answered
-    /// since the window last asked, and after one failed.
-    pub listed: Option<bool>,
+    /// What the run's last list told the card; `None` before a list answered since the window
+    /// last asked, and after one failed.
+    pub listed: Option<Listing>,
     /// A content focus waiting for the run to submit.
     pub focus: Option<DesktopFocus>,
     pub result: Option<DesktopFocusOutcome>,
@@ -121,9 +150,9 @@ impl ClientControlLane {
         }
     }
 
-    /// Whether the run's last list named a current Desktop window, if one answered.
-    pub(in crate::workbench_client) fn desktop_listed(&self) -> Option<bool> {
-        self.shared.0.lock().ok()?.desktop.listed
+    /// What the run's last list told the card, if one answered.
+    pub(in crate::workbench_client) fn desktop_listed(&self) -> Option<Listing> {
+        self.shared.0.lock().ok()?.desktop.listed.clone()
     }
 
     /// Leaves `focus` for the run to submit; busy while an earlier one has not ended.

@@ -1,17 +1,19 @@
 //! Opening a file in a Desktop window from its card. The Open in Desktop button is enabled while
 //! the Session serves the Area commands and lists a current Desktop window; a press leaves the
 //! content's focus for the control lane to submit to that window, and only a press that did not
-//! reach it says so.
+//! reach it says so. The same list names the files another window holds unsaved changes for,
+//! which their cards say.
 
 use super::WorkbenchClientUi;
 use crate::localization::{DesktopButton, DesktopUnavailable, WorkbenchClientNotice};
 use crate::tui_hit_map::DrawnContentTarget;
-use crate::workbench_client::client_control::{DesktopFocus, DesktopFocusOutcome};
+use crate::workbench_client::client_control::{DesktopFocus, DesktopFocusOutcome, Listing};
+use orchbee_workbench_protocol::WorkbenchContentId;
 
 #[derive(Default)]
 pub(super) struct DesktopShow {
-    /// Whether the control lane's last list named a current Desktop window, if one answered.
-    listed: Option<bool>,
+    /// What the control lane's last list told the cards, if one answered.
+    listed: Option<Listing>,
     /// A press waiting for the control lane.
     focus: Option<DesktopFocus>,
     /// A press the control lane submits, until its end comes back; another press waits for it.
@@ -45,10 +47,21 @@ impl WorkbenchClientUi {
             })
     }
 
-    /// Takes what the control lane last learned of the Desktop windows; true when the button
-    /// changed.
-    pub(super) fn observe_desktop(&mut self, listed: Option<bool>) -> bool {
-        std::mem::replace(&mut self.desktop.listed, listed) != listed
+    /// Takes what the control lane last learned of the Client views; true when a card changed.
+    pub(super) fn observe_desktop(&mut self, listed: Option<Listing>) -> bool {
+        if self.desktop.listed == listed {
+            return false;
+        }
+        self.desktop.listed = listed;
+        true
+    }
+
+    /// The file contents the last list named another Client holding unsaved changes for.
+    pub(super) fn unsaved_contents(&self) -> &[WorkbenchContentId] {
+        self.desktop
+            .listed
+            .as_ref()
+            .map_or(&[], |listing| &listing.unsaved)
     }
 
     pub(super) fn take_desktop_focus(&mut self) -> Option<DesktopFocus> {
@@ -80,7 +93,7 @@ impl WorkbenchClientUi {
         if !self.serves_area_commands() {
             return DesktopButton::Disabled(DesktopUnavailable::SessionTooOld);
         }
-        match self.desktop.listed {
+        match self.desktop.listed.as_ref().map(|listing| listing.desktop) {
             Some(true) => DesktopButton::Enabled,
             Some(false) => DesktopButton::Disabled(DesktopUnavailable::NoDesktop),
             None => DesktopButton::Checking,

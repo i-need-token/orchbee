@@ -20,6 +20,13 @@ pub(crate) enum DesktopButton {
 }
 
 impl Locale {
+    /// The line a file's card shows while another window holds unsaved changes to the file.
+    pub(crate) const fn content_card_unsaved(self) -> &'static str {
+        match self {
+            Self::EnUs => "Unsaved changes; edit in Desktop",
+            Self::ZhCn => "有未保存的修改，在桌面端编辑",
+        }
+    }
     /// The row that closes one content of a Panel, which it names as its tab does.
     pub(crate) fn content_close_row(self, name: &str) -> String {
         let name = crate::terminal_text::sanitize_terminal_text(name);

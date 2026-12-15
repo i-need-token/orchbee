@@ -173,6 +173,8 @@ pub(crate) enum WorkspaceCloseObservation {
 pub(crate) enum WorkspaceCloseResult {
     NotSubmitted,
     Refused,
+    /// Refused because another window holds unsaved changes to a file the close would remove.
+    Unsaved,
     /// Nothing was committed: the projection advanced past the operation's baseline before the
     /// Server admitted it, so the request names an outdated revision rather than a refused target.
     Stale,
@@ -224,7 +226,11 @@ impl WorkspaceCloseResult {
     fn unresolved(&self) -> bool {
         !matches!(
             self,
-            Self::NotSubmitted | Self::Refused | Self::Stale | Self::ConfirmationRequired
+            Self::NotSubmitted
+                | Self::Refused
+                | Self::Unsaved
+                | Self::Stale
+                | Self::ConfirmationRequired
         ) && !self.is_closed()
     }
     fn status(&self) -> WorkspaceCloseStatus {
@@ -236,6 +242,7 @@ impl WorkspaceCloseResult {
         }
         match self {
             Self::NotSubmitted | Self::Refused | Self::Stale => WorkspaceCloseStatus::Refused,
+            Self::Unsaved => WorkspaceCloseStatus::Unsaved,
             Self::ConfirmationRequired => WorkspaceCloseStatus::ConfirmationRequired,
             Self::Unknown => WorkspaceCloseStatus::Unknown,
             Self::WorkspaceObserved { outcome, .. }
@@ -304,6 +311,7 @@ impl WorkspaceCloseOperation {
         match result {
             WorkspaceCloseResult::NotSubmitted
             | WorkspaceCloseResult::Refused
+            | WorkspaceCloseResult::Unsaved
             | WorkspaceCloseResult::Stale
             | WorkspaceCloseResult::Unknown => true,
             WorkspaceCloseResult::ConfirmationRequired => self.conditional,
@@ -508,7 +516,9 @@ impl<'a> WorkspaceCloseStatusView<'a> {
     pub(crate) fn operation_id(self) -> Option<&'a WorkbenchRequestId> {
         (!matches!(
             self.status,
-            WorkspaceCloseStatus::Refused | WorkspaceCloseStatus::ConfirmationRequired
+            WorkspaceCloseStatus::Refused
+                | WorkspaceCloseStatus::Unsaved
+                | WorkspaceCloseStatus::ConfirmationRequired
         ))
         .then_some(self.operation_id)
     }
@@ -1457,6 +1467,7 @@ pub(crate) fn retains_close_result(
         (
             WorkspaceCloseResult::NotSubmitted
             | WorkspaceCloseResult::Refused
+            | WorkspaceCloseResult::Unsaved
             | WorkspaceCloseResult::Stale
             | WorkspaceCloseResult::Unknown,
             _,

@@ -74,7 +74,9 @@ Project dissolve keep their existing compatibility semantics and distinct finger
 Workspace escalation reports that confirmation is required, rather than displaying an ordinary
 refusal/retry instruction under the fresh decision. This definite no-effect status has no admitted
 Close operation ID or status recovery command. Ordinary refusal and unknown outcomes retain
-their separate feedback and recovery rules.
+their separate feedback and recovery rules. A `content-unsaved` refusal, a file of the Workspace
+another window holds unsaved changes to, reports `Couldn't close {label}: a file has unsaved changes
+in another window.`
 
 A peer publication can change the snapshot between the Server's reply and the read that follows it.
 The reply speaks only for the addressed Workspace record and its complete terminal Context in the
