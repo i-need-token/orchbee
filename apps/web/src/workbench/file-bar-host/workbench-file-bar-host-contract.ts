@@ -62,6 +62,13 @@ export interface WorkbenchFileBarHostOptions {
 	readonly areaCommands: boolean;
 	/** Opens a file content in a Panel, where the authority serves the Area commands. */
 	readonly openFileContent: WorkbenchAuthority['openFileContent'];
+	/**
+	 * Closes a Panel's content as this window's own Close does, where a file content goes with the
+	 * tab this window let go of.
+	 */
+	readonly closeContent: WorkbenchAuthority['close'];
+	/** Changes a file content to show the file its tab moved to, where the authority serves Areas. */
+	readonly updateFileContent: WorkbenchAuthority['updateFileContent'];
 	/** The keys configured commands hold, which run those commands in place of the editor's. */
 	readonly configuredCommandHeldLabels: ReadonlySet<string>;
 	/** What only Desktop does for the File Bar; absent outside Desktop. */

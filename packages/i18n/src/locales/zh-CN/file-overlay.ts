@@ -149,6 +149,7 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.openWith.textEditor': '文本编辑器',
 	'fileOverlay.panel.openFailed': '没能打开 {name}。',
 	'fileOverlay.panel.openRefused': '{name} 暂时无法在面板中打开。',
+	'fileOverlay.panel.updateFailed': '没能把面板切换到 {name}。',
 	'fileOverlay.panel.heldElsewhere': '在另一个窗口中编辑。在那里保存或放弃修改之前，这里只能查看。',
 	'fileOverlay.panel.unreadable': '此版本的 Orchbee 无法显示 {name}。',
 	'fileOverlay.pip.restore': '还原文件浮窗',

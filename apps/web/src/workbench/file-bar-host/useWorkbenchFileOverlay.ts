@@ -146,6 +146,13 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly machineOf: (id: string) => string;
 	/** Opens a file content in a Panel, where the authority serves the Area commands. */
 	readonly openFileContent: WorkbenchAuthority['openFileContent'];
+	/**
+	 * Closes a Panel's content as this window's own Close does, where a file content goes with the
+	 * tab this window let go of.
+	 */
+	readonly closeContent: WorkbenchAuthority['close'];
+	/** Changes a file content to show the file its tab moved to, where the authority serves Areas. */
+	readonly updateFileContent: WorkbenchAuthority['updateFileContent'];
 	/** This computer's file manager, which shows a tab's file; null where the files are not on it. */
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Whether a tab shows the files of a terminal that runs on another computer than this one. */
@@ -400,6 +407,8 @@ export function useWorkbenchFileOverlay({
 	localFileHost,
 	machineOf,
 	openFileContent,
+	closeContent,
+	updateFileContent,
 	notifications,
 	quickInputSessions,
 	recordStorage,
@@ -431,6 +440,7 @@ export function useWorkbenchFileOverlay({
 	const focusFiles = useMemoizedFn(() => focusOverlay(true));
 	const fileContents = useWorkbenchFileContents({
 		areas,
+		closeContent,
 		focusFiles,
 		machineOf,
 		notifications,
@@ -438,6 +448,7 @@ export function useWorkbenchFileOverlay({
 		registry,
 		runtime,
 		showFloatingArea,
+		updateFileContent,
 		workspaceId,
 		workspaces,
 	});

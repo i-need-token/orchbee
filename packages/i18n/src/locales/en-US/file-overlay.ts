@@ -149,6 +149,7 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.openWith.textEditor': 'Text Editor',
 	'fileOverlay.panel.openFailed': 'Couldn’t open {name}.',
 	'fileOverlay.panel.openRefused': '{name} can’t open in a panel yet.',
+	'fileOverlay.panel.updateFailed': 'Couldn’t switch the panel to {name}.',
 	'fileOverlay.panel.heldElsewhere':
 		'Edited in another window. Read-only here until it’s saved or discarded there.',
 	'fileOverlay.panel.unreadable': 'This version of Orchbee can’t show {name}.',
