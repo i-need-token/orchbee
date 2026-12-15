@@ -368,10 +368,10 @@ export function Workbench({
 	const fileOverlay = fileBarView?.fileOverlay;
 	// An Area's Tab row takes a dragged content or Panel as a new Tab where the authority moves them.
 	const movesContents = view.authority.changeAreas !== undefined;
-	const contentFloat = view.contentMoves.float;
+	const { float: contentFloat, hover: contentHover } = view.contentMoves;
 	const tabRowContentDrops = React.useMemo<WorkbenchTabRowDrops | undefined>(
-		() => (movesContents ? { float: contentFloat } : undefined),
-		[contentFloat, movesContents],
+		() => (movesContents ? { float: contentFloat, hover: contentHover } : undefined),
+		[contentFloat, contentHover, movesContents],
 	);
 	// Search finds the shown Workspace's files where it offers its Files filter.
 	const searchFiles = view.searchFilters.includes('files')
@@ -530,6 +530,7 @@ export function Workbench({
 		>
 			<WorkbenchSidebar
 				progress={view.progress}
+				contentDragHover={movesContents ? contentHover : undefined}
 				subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
 				activateWorkspace={view.activateWorkspace}
 				createWorkspace={view.createWorkspace}

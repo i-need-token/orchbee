@@ -1,0 +1,127 @@
+import {
+	showWorkbenchClientTarget,
+	type WorkbenchClientTarget,
+} from './workbench-client-selection';
+import type { WorkbenchFloatingAreaModes } from './WorkbenchFloatingAreaModes';
+import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
+
+/** How long a drag rests over a Tab or a Workspace before it shows it. */
+const REST_MS = 600;
+
+/** What a dragged content rests over: a Tab of an Area's row, or a Workspace in the Sidebar. */
+export type WorkbenchDragRest =
+	| { readonly kind: 'tab'; readonly tabId: string; readonly terminalContextId: string }
+	| { readonly kind: 'workspace'; readonly workspaceId: string };
+
+function restKey(rest: WorkbenchDragRest): string {
+	return rest.kind === 'tab'
+		? `tab\u0000${rest.terminalContextId}\u0000${rest.tabId}`
+		: `workspace\u0000${rest.workspaceId}`;
+}
+
+/** One drag of a content: how to put back, newest last, what its rests showed. */
+interface HoverDrag {
+	readonly focused: Element | null;
+	readonly undo: (() => void)[];
+}
+
+/**
+ * Where a drag of a content goes on its way. Resting 0.6 s over a Tab of an Area's row or over a
+ * Workspace in the Sidebar shows it, so the drag can drop into what it shows. A drag that ends without
+ * a drop shows again the Workspace and Tabs it started from, gives the keyboard back to what held it,
+ * and puts back how floating windows showed, so it leaves the window as it found it.
+ */
+export class WorkbenchDragHover {
+	private drag: HoverDrag | null = null;
+	private resting: { readonly key: string; readonly since: number; shown: boolean } | null = null;
+	private readonly modes: WorkbenchFloatingAreaModes;
+	private readonly runtime: WorkbenchProjectWorkspaceRuntime;
+
+	public constructor(runtime: WorkbenchProjectWorkspaceRuntime, modes: WorkbenchFloatingAreaModes) {
+		this.runtime = runtime;
+		this.modes = modes;
+	}
+
+	/** A content's drag started; the returned function ends it, saying whether it dropped. */
+	public readonly begin = (ownerDocument: Document): ((dropped: boolean) => void) => {
+		const drag: HoverDrag = { focused: ownerDocument.activeElement, undo: [] };
+		this.drag = drag;
+		this.resting = null;
+		return (dropped) => {
+			if (this.drag !== drag) return;
+			this.drag = null;
+			this.resting = null;
+			if (dropped || drag.undo.length === 0) return;
+			for (const undo of drag.undo.reverse()) undo();
+			const { focused } = drag;
+			if (focused instanceof HTMLElement && focused.isConnected)
+				focused.focus({ preventScroll: true });
+		};
+	};
+
+	/** The drag rests over `rest` now, or over nothing; 0.6 s over the same place shows it, once. */
+	public readonly rest = (rest: WorkbenchDragRest | null): void => {
+		const { drag } = this;
+		if (drag === null) return;
+		if (rest === null) {
+			this.resting = null;
+			return;
+		}
+		const key = restKey(rest);
+		const now = performance.now();
+		if (this.resting?.key !== key) {
+			this.resting = { key, shown: false, since: now };
+			return;
+		}
+		if (this.resting.shown || now - this.resting.since < REST_MS) return;
+		this.resting.shown = true;
+		const undo = this.show(rest);
+		if (undo !== null) drag.undo.push(undo);
+	};
+
+	/** Shows what the drag rested over, and returns how to put back what that changed. */
+	private show(rest: WorkbenchDragRest): (() => void) | null {
+		const { modes, runtime } = this;
+		const snapshot = runtime.getSnapshot();
+		const origin = snapshot.activeLocation;
+		let target: WorkbenchClientTarget;
+		let tabBefore: { readonly tabId: string; readonly terminalContextId: string } | null = null;
+		if (rest.kind === 'workspace') {
+			const workspace = snapshot.workspaces.find(({ id }) => id === rest.workspaceId);
+			if (
+				workspace === undefined ||
+				(origin.kind === 'workspace' && origin.workspaceId === rest.workspaceId)
+			) {
+				return null;
+			}
+			target = { kind: 'context', terminalContextId: workspace.terminalContextId };
+		} else {
+			const before = runtime.getTerminalContext(rest.terminalContextId)?.tabModel.getSnapshot();
+			if (before === undefined || before.activeTabId === rest.tabId) return null;
+			tabBefore =
+				before.activeTabId === null
+					? null
+					: { tabId: before.activeTabId, terminalContextId: rest.terminalContextId };
+			target = rest;
+		}
+		const modesBefore = modes.getSnapshot();
+		if (showWorkbenchClientTarget(runtime, target).kind !== 'shown') return null;
+		return () => {
+			if (tabBefore !== null) showWorkbenchClientTarget(runtime, { ...tabBefore, kind: 'tab' });
+			if (origin.kind === 'workspace') {
+				const workspace = runtime
+					.getSnapshot()
+					.workspaces.find(({ id }) => id === origin.workspaceId);
+				if (workspace !== undefined) {
+					showWorkbenchClientTarget(runtime, {
+						kind: 'context',
+						terminalContextId: workspace.terminalContextId,
+					});
+				}
+			}
+			for (const [terminalContextId, mode] of modesBefore) {
+				if (modes.getSnapshot().get(terminalContextId) !== mode) modes.set(terminalContextId, mode);
+			}
+		};
+	}
+}
