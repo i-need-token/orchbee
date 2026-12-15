@@ -105,6 +105,8 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private releaseUnsaved: ReleaseUnsavedContents | undefined;
 	/** The file contents whose text this window holds unsaved changes for, sorted. */
 	private unsavedContents: readonly string[] = [];
+	/** The file contents other Clients hold unsaved, as the Session last listed them. */
+	private heldElsewhere: ReadonlySet<string> = new Set();
 	/** The floating Area of Tabs that holds this window's focus; null for the docked one. */
 	private focusedArea: string | null = null;
 	private state = createProjectWorkspaceState();
@@ -172,6 +174,19 @@ export class WorkbenchProjectWorkspaceRuntime {
 	public getUnsavedContents(): readonly string[] {
 		return this.unsavedContents;
 	}
+
+	/** Keeps the file contents other Clients hold unsaved, which this window then only shows. */
+	public holdElsewhere(contentIds: ReadonlySet<string>): void {
+		const previous = this.heldElsewhere;
+		if (contentIds.size === previous.size && [...contentIds].every((id) => previous.has(id))) {
+			return;
+		}
+		this.heldElsewhere = contentIds;
+		this.clientViewFingerprint = undefined;
+		this.emitTopologyAndClientView();
+	}
+
+	public readonly getHeldElsewhere = (): ReadonlySet<string> => this.heldElsewhere;
 
 	/** The window's report to the Session decides when a hold has left it. */
 	public bindUnsavedContentsRelease(release: ReleaseUnsavedContents): () => void {

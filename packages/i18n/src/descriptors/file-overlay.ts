@@ -431,6 +431,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.panel.openRefused',
 		'Notification when the person opens a view that cannot be shown in a panel, such as a new unsaved file, Git’s output or a commit message; name is its title.',
 	),
+	panelViewHeldElsewhere: message(
+		'fileOverlay.panel.heldElsewhere',
+		'Line above a file shown in a panel while another window holds unsaved changes to it; the editor here is read-only until they are saved or discarded there.',
+	),
 	panelViewUnreadable: message(
 		'fileOverlay.panel.unreadable',
 		'Shown in a panel in place of a file or another view a newer version of Orchbee opened there, which this version cannot show; name is the title it was opened with.',

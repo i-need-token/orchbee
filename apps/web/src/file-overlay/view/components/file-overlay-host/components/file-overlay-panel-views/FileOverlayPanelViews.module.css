@@ -24,3 +24,17 @@
 	overflow-wrap: anywhere;
 	text-align: center;
 }
+
+/* Another window holds the file unsaved: one quiet line above the read-only editor says so. */
+.heldElsewhere {
+	margin: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.heldElsewhere + * {
+	min-height: 0;
+	flex: 1;
+}

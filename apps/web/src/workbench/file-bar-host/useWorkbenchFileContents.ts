@@ -414,6 +414,18 @@ export function useWorkbenchFileContents({
 		panelFiles.getFiles,
 	);
 	const workspaceMachine = workspaceId === null ? null : machineOf(workspaceId);
+	// A file another window holds unsaved only shows here, unless this window holds it unsaved too.
+	const heldElsewhere = React.useSyncExternalStore(
+		runtime.subscribeClientView,
+		runtime.getHeldElsewhere,
+		runtime.getHeldElsewhere,
+	);
+	const readOwnUnsaved = useMemoizedFn(() => runtime.getUnsavedContents());
+	const ownUnsaved = React.useSyncExternalStore(
+		runtime.subscribeClientView,
+		readOwnUnsaved,
+		readOwnUnsaved,
+	);
 	const panelViews = React.useMemo(
 		() =>
 			!areas || workspaceMachine === null
@@ -421,10 +433,12 @@ export function useWorkbenchFileContents({
 				: files.map(({ content, element }) => ({
 						contentId: content.contentId,
 						element,
+						heldElsewhere:
+							heldElsewhere.has(content.contentId) && !ownUnsaved.includes(content.contentId),
 						label: content.label,
 						tabId: fileContentTab(content, workspaceMachine)?.id ?? null,
 					})),
-		[areas, files, workspaceMachine],
+		[areas, files, heldElsewhere, ownUnsaved, workspaceMachine],
 	);
 	return { attach: panelFiles.attach, open, panelViews };
 }

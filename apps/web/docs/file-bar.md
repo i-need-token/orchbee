@@ -294,6 +294,10 @@ Panel that the Session keeps, and the overlay draws no frame of its own:
   from this window, after the save question, waits until the Session acknowledged a view without
   the contents it removes, at most two Synchronize deadlines, so this window's own text never
   refuses it; one the Session refuses for another window's unsaved text says so (`content-unsaved`).
+- A file content another window holds unsaved shows read-only here, under one line that says it is
+  edited in another window, unless this window holds it unsaved too. The Session pushes no view
+  changes, so the window lists the other Clients' views when it comes to the front and when the file
+  contents of its shown Workspace change.
 - The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
   showed a file in this window, else in a new floating Area. A floating window it opens in shows as
   a window, out of picture in picture, and its Panel is where the next file opens.

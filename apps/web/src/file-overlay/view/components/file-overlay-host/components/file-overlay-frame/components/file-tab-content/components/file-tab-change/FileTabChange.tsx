@@ -26,6 +26,7 @@ import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFi
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabMarkdown } from '../file-tab-markdown/FileTabMarkdown';
 import { FileTabTextEditor } from '../file-tab-text-editor/FileTabTextEditor';
+import { useFileTabHeldElsewhere } from '../../contexts/file-tab-held-elsewhere';
 import { useDiffActions } from './hooks/useDiffActions';
 import { useDiffTitle } from './hooks/useDiffTitle';
 import { useFileTabChangeDocuments } from './hooks/useFileTabChangeDocuments';
@@ -143,6 +144,7 @@ export function FileTabChange({
 	);
 	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
 	const [handle, setHandle] = useState<CodeEditorDiffHandle | null>(null);
+	const heldElsewhere = useFileTabHeldElsewhere();
 	const { right } = change;
 	const side = right.kind === 'untitled' ? null : right;
 	const resource = side?.resource ?? null;
@@ -236,6 +238,7 @@ export function FileTabChange({
 				onShowWhitespace={showWhitespace}
 				options={diffView}
 				original={original}
+				readOnly={heldElsewhere}
 				reveal={reveal}
 				runtime={runtime}
 				// VS Code's replace preview only scrolls to its line.

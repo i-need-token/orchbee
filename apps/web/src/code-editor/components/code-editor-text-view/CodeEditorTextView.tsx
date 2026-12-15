@@ -17,6 +17,8 @@ interface CodeEditorTextViewProps {
 	readonly document: CodeEditorTextDocument<editor.ITextModel>;
 	/** The file's name: the editor's accessible name, and the name a refusal quotes. */
 	readonly name: string;
+	/** Keeps a document it could write from edits, as while another window holds it unsaved. */
+	readonly readOnly?: boolean | undefined;
 	/** Creates the file once it was not found; absent where the view creates none. */
 	readonly onCreateFile?: (() => void) | undefined;
 	/** Hears a press on a lens, by the line its conflict starts on. */
@@ -56,6 +58,7 @@ export function CodeEditorTextView({
 	onHandle,
 	onRevealed,
 	onRevealFolder,
+	readOnly,
 	reveal = null,
 	runtime,
 	versions = null,
@@ -92,7 +95,7 @@ export function CodeEditorTextView({
 		onConflictLens,
 		onHandle,
 		onRevealed,
-		readOnly: !document.writable,
+		readOnly: readOnly === true || !document.writable,
 		reveal,
 		runtime,
 		versions: versionModels,

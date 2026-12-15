@@ -17,6 +17,8 @@ interface CodeEditorDiffViewProps {
 	readonly modified: CodeEditorTextDocument<editor.ITextModel>;
 	/** The file's name, which a refusal quotes and a screen reader calls both sides. */
 	readonly name: string;
+	/** Keeps both sides from edits they could take, as while another window holds the file unsaved. */
+	readonly readOnly?: boolean | undefined;
 	/**
 	 * Receives the editor's handle once it exists, and null as it goes. The owner shows the editor's
 	 * menu on the `contextmenu` events the view lets through.
@@ -55,6 +57,7 @@ export function CodeEditorDiffView({
 	onShowWhitespace,
 	options,
 	original,
+	readOnly,
 	reveal = null,
 	runtime,
 	selectsReveal = false,
@@ -77,8 +80,8 @@ export function CodeEditorDiffView({
 		onHandle,
 		onRevealed,
 		options,
-		originalEditable: original.writable,
-		readOnly: !modified.writable,
+		originalEditable: readOnly !== true && original.writable,
+		readOnly: readOnly === true || !modified.writable,
 		reveal,
 		runtime,
 		selectsReveal,

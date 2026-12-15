@@ -1,6 +1,7 @@
 import {
 	readWorkbenchClientSelection,
 	readWorkbenchShownContentId,
+	readWorkbenchShownFileContents,
 	readWorkbenchShownPresentationId,
 	resolveActiveTerminalPresentationId,
 	showWorkbenchClientTarget,
@@ -251,6 +252,7 @@ export function bindServerClientView({
 	const stopRelease = unsavedContents
 		? runtime.bindUnsavedContentsRelease((contentIds) => clientView.released(contentIds))
 		: () => undefined;
+	const stopHolds = unsavedContents ? watchHeldElsewhere(runtime, clientView) : () => undefined;
 	return {
 		bind: (shown) => clientView.bind(shown),
 		dispose: () => {
@@ -259,11 +261,57 @@ export function bindServerClientView({
 			stopView();
 			stopPublication();
 			stopRelease();
+			stopHolds();
 			for (const timer of timers) clearTimeout(timer);
 			timers.clear();
 			clientView.dispose();
 		},
 		sample,
+	};
+}
+
+/**
+ * Reads which file contents other Clients hold unsaved whenever this window comes to the front and
+ * whenever the file contents its shown Workspace holds change, one reading at a time.
+ */
+function watchHeldElsewhere(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	clientView: Pick<ServerClientView, 'heldElsewhere'>,
+): () => void {
+	let stopped = false;
+	let reading = false;
+	let again = false;
+	let shownFiles = '';
+	const read = (): void => {
+		if (stopped) return;
+		if (reading) {
+			again = true;
+			return;
+		}
+		reading = true;
+		void clientView.heldElsewhere().then((held) => {
+			reading = false;
+			if (stopped) return;
+			if (held !== null) runtime.holdElsewhere(held);
+			if (again) {
+				again = false;
+				read();
+			}
+		});
+	};
+	const viewChanged = (): void => {
+		const files = JSON.stringify(readWorkbenchShownFileContents(runtime));
+		if (files === shownFiles) return;
+		shownFiles = files;
+		read();
+	};
+	const stopView = runtime.subscribeClientView(viewChanged);
+	globalThis.addEventListener('focus', read);
+	viewChanged();
+	return () => {
+		stopped = true;
+		stopView();
+		globalThis.removeEventListener('focus', read);
 	};
 }
 

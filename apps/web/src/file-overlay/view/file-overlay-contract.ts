@@ -516,6 +516,8 @@ export interface FileOverlayPanelView {
 	readonly label: string;
 	/** The tab that shows the content; null for a content whose `editor` text this Client cannot read. */
 	readonly tabId: string | null;
+	/** Another window holds unsaved changes to the content, so this view only shows it. */
+	readonly heldElsewhere: boolean;
 }
 
 export interface FileOverlayHostProps {
