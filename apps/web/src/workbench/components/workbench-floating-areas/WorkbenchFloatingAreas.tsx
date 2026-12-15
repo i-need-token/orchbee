@@ -23,6 +23,7 @@ import { WorkbenchActionContextMenuContent } from '../workbench-action-context-m
 import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import type { WorkbenchTerminalContext } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import { FloatingAreaPip } from './components/floating-area-pip/FloatingAreaPip';
+import { useFloatingAreaPresses } from './hooks/useFloatingAreaPresses';
 import {
 	fittedFloatingAreaPlace,
 	movedFloatingAreaPlace,
@@ -205,6 +206,7 @@ export function WorkbenchFloatingAreas({
 			start: corner.startsWith('top') ? box.top + box.height - frame.top : frame.bottom - box.top,
 		});
 	}, [beside, container, measure]);
+	useFloatingAreaPresses(container);
 	const { keep } = placeStore;
 	const kept = new Map(places.map((place) => [place.id, place]));
 	// Windows shown as windows; one with no kept place yet opens clear of the ones standing there.
