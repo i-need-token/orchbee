@@ -275,6 +275,10 @@ impl Locale {
                 "Couldn't close: unsaved changes elsewhere.",
                 "没能关闭：别处有未保存的修改。",
             )),
+            N::TypingStopped => Some(self.say(
+                "Terminal moved. Click to type here.",
+                "终端已移走，点一下在这里输入。",
+            )),
             N::PopupUnavailable => Some(self.say(
                 "Popup connection or cleanup uncertain",
                 "popup 连接或清理状态不确定",
@@ -391,6 +395,10 @@ impl Locale {
             N::ContentUnsaved => say(
                 "Couldn't close it: a file has unsaved changes in another window.",
                 "没能关闭：有文件在另一个窗口里有未保存的修改。",
+            ),
+            N::TypingStopped => say(
+                "The terminal you were typing in moved. Click to type here.",
+                "你正在输入的终端被移走了。点一下即可在这里输入。",
             ),
             N::DialogRefused => self.presentation_notice(false).to_owned(),
             N::ModalOwnsInput => say("Close the open dialog first.", "请先关闭当前对话框。"),
