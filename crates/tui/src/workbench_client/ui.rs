@@ -99,6 +99,8 @@ pub struct RetainedFrameBank {
     titles: presentation_titles::PresentationTitles,
     /// How this window showed its floating windows.
     floating: crate::workbench_state::FloatingMemory,
+    /// What each Area of Tabs drew the last time this window showed it.
+    areas: crate::area_snapshot::AreaSnapshots,
 }
 
 #[cfg(test)]
@@ -2285,6 +2287,7 @@ impl WorkbenchClientUi {
                 .as_ref()
                 .map(WorkbenchClientState::floating_memory)
                 .unwrap_or_default(),
+            areas: self.area_snapshots.clone(),
         }
     }
 
@@ -2299,6 +2302,13 @@ impl WorkbenchClientUi {
                     self.agent_index.binding(presentation)
                 });
             self.retained_frames.inherit_older(older.frames, state);
+            // A Session started again runs its terminals anew, so each pane follows the terminal
+            // its Panel shows now.
+            self.area_snapshots.inherit_older(
+                older.areas,
+                |area| state.cache().location_of(area).is_some(),
+                |area, panel| state.panel_terminal(area, panel),
+            );
             {
                 self.history_positions
                     .bank
@@ -5829,7 +5839,8 @@ impl WorkbenchClientUi {
     #[track_caller]
     fn retire(&mut self, failure: CarrierFailure) {
         let decided_at = std::panic::Location::caller();
-        // Titles stay: a Disconnected surface keeps the names it last showed.
+        // Titles and what each Area last drew stay: a Disconnected surface keeps the names and
+        // boxes it last showed, and the Client that replaces it for this window takes them on.
         self.retained_frames.clear();
         {
             self.history_positions = history_positions::Coordinator::default();
@@ -5860,7 +5871,6 @@ impl WorkbenchClientUi {
         self.popup.shutdown();
         self.pictures.close();
         self.panel_views.close();
-        self.area_snapshots.clear();
         self.duplication.interrupt(self.clock.now());
         self.workspace_close_read = None;
         self.clear_held_close_requests();

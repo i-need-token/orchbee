@@ -427,16 +427,7 @@ impl WorkbenchClientState {
             ),
             Some(ShownContent::Terminal { .. }) | None => None,
         };
-        let terminal = match shown {
-            Some(ShownContent::Terminal { member, .. }) => {
-                member.binding().map(|binding| ReadOnlyTarget {
-                    session: self.cache.session_id().clone(),
-                    worker: binding.worker_id().clone(),
-                    terminal: binding.terminal_id().clone(),
-                })
-            }
-            Some(ShownContent::File(_)) | None => None,
-        };
+        let terminal = self.terminal_target(shown);
         Some(AreaSummary {
             terminal_context_id: terminal_context_id.clone(),
             tab_id: tab.tab_id().clone(),
@@ -455,6 +446,33 @@ impl WorkbenchClientState {
                 .sum(),
             file,
             terminal,
+        })
+    }
+
+    /// The terminal the Panel `panel_id` of the Area of Tabs `terminal_context_id`, of any
+    /// Workspace, shows in this window, as a read-only view reads it: `None` once that Area no
+    /// longer holds the Panel, and while the Panel shows a file or no running terminal.
+    pub(crate) fn panel_terminal(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+        panel_id: &WorkbenchPanelId,
+    ) -> Option<ReadOnlyTarget> {
+        let location = self.cache.location_of(terminal_context_id)?;
+        let tabs = self.cache.context_tabs(terminal_context_id)?;
+        let panel = tabs.iter().find_map(|tab| tab.panel_by_id(panel_id))?;
+        self.terminal_target(self.navigation_memory.shown(&location, panel))
+    }
+
+    /// The running terminal `shown` shows, as a read-only view reads it.
+    fn terminal_target(&self, shown: Option<ShownContent<'_>>) -> Option<ReadOnlyTarget> {
+        let Some(ShownContent::Terminal { member, .. }) = shown else {
+            return None;
+        };
+        let binding = member.binding()?;
+        Some(ReadOnlyTarget {
+            session: self.cache.session_id().clone(),
+            worker: binding.worker_id().clone(),
+            terminal: binding.terminal_id().clone(),
         })
     }
 

@@ -212,6 +212,14 @@ impl ClientContextTabs {
         {
             return None;
         }
+        self.context_tabs(terminal_context_id)
+    }
+
+    /// The Tabs of the Area of Tabs `terminal_context_id`, of any Workspace.
+    pub(crate) fn context_tabs(
+        &self,
+        terminal_context_id: &WorkbenchTerminalContextId,
+    ) -> Option<Vec<ClientTab>> {
         let context = self
             .canonical
             .terminal_contexts
