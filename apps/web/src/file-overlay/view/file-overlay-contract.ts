@@ -516,6 +516,11 @@ export interface FileOverlayPanelView {
 	/** The content, which names the view across renders. */
 	readonly contentId: string;
 	readonly element: HTMLElement;
+	/**
+	 * The place in the Panel's title bar for the content's own title actions, as VS Code's editors add
+	 * theirs to the editor title; null until the bar shows.
+	 */
+	readonly titleActions: HTMLElement | null;
 	/** The content's title, which a view this Client cannot read shows. */
 	readonly label: string;
 	/** The tab that shows the content; null for a content whose `editor` text this Client cannot read. */

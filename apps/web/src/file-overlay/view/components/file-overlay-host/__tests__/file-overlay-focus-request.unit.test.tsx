@@ -224,6 +224,7 @@ describe('the file overlay focus request', () => {
 					heldElsewhere: false,
 					label: 'a.ts',
 					tabId,
+					titleActions: null,
 				},
 			]),
 		);

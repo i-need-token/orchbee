@@ -98,6 +98,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly requestTerminalFocus: () => void;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
+	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
 	readonly revealFileContent?: WorkbenchPanelWorkspaceView['revealFileContent'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
@@ -208,6 +209,7 @@ export function useWorkbenchPanelWorkspace({
 	requestTerminalFocus,
 	createPanelTerminal,
 	attachFileContent,
+	focusFileContent,
 	revealFileContent,
 	contentMoves,
 	floating = false,
@@ -1463,6 +1465,7 @@ export function useWorkbenchPanelWorkspace({
 			);
 		},
 		attachFileContent,
+		focusFileContent,
 		revealFileContent,
 		displayedRoot,
 		focusPanel: (panelId, source: ActionInvocationSource = 'programmatic') => {

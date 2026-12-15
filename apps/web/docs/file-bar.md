@@ -302,8 +302,20 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   every tab a Panel shows held as the active tab's. Each view's content registers its Actions in the
   view's own scope under the Workbench's, apart from every other view's and the frame's, which share
   their ids, and the overlay's own shortcuts, the File Bar's included, run them there as the frame's
-  run its own; Search prefers the copy of the file the keys go to, as it prefers a terminal's. What a
-  content adds to the frame's row, such as Open Preview, has no row in a Panel.
+  run its own; Search prefers the copy of the file the keys go to, as it prefers a terminal's.
+- A Panel that shows a file shows its title bar even alone in its Tab, docked or floating, and the
+  view draws the file's own title actions there before the Panel menu, as the frame's row shows
+  them and VS Code's editor title does: what the content adds, such as Open Preview or the change
+  navigation, the tab's buttons, such as Accept Local Changes, and More Actions with the content's
+  own menu. The row's groups, such as Close All and Show Opened Editors, act on the row's tabs and
+  stay in the frame. A press on them leaves the keys in the view, and a press or focus in a view
+  makes its Panel the focused one, as one on a terminal does.
+- The keyboard given back to the terminal area, as Escape in the File Bar or a closed menu gives
+  it, goes to the view of the file the focused Panel shows, as VS Code gives it back to the active
+  editor, and so does the region cycle's stop at an Area of Tabs. Where the content that held the
+  keys closes, the content its Panel shows next takes them, a file's view included, as a terminal
+  takes them by itself, and where the Panel closes, the Panel that takes the focus does; a view in a
+  floating window takes them only from a press or a request, as its terminals do.
 - A close from this window that removes file contents, of a content, a Panel or Tabs, first closes
   their tabs with unsaved text, which asks to save or give it up as the overlay's close does; Cancel,
   or a save that fails, closes nothing. A tab whose content another Client closed keeps its unsaved

@@ -1,5 +1,7 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import {
 	useWorkbenchKeyboardScope,
@@ -14,6 +16,7 @@ import {
 	useFileOverlayHostFocusRequest,
 	useFileOverlayHostHandContentFocus,
 } from '../../../../contexts/file-overlay-host-store';
+import { FileTabTitleActions } from '../../../file-overlay-frame/components/file-overlay-title-actions/components/file-tab-title-actions/FileTabTitleActions';
 import { FileTabContent } from '../../../file-overlay-frame/components/file-tab-content/FileTabContent';
 import { FileTabHeldElsewhereContext } from '../../../file-overlay-frame/components/file-tab-content/contexts/file-tab-held-elsewhere';
 import { FileOverlayFrameStoreProvider } from '../../../file-overlay-frame/contexts/file-overlay-frame-store';
@@ -30,19 +33,19 @@ interface FileOverlayPanelViewProps {
  * the active tab's, with the editor that tab chose, or the content's title where this Client cannot
  * read it. The view the keys go into makes its tab the active one, and the active view takes the
  * keys the Workbench asks for, also when it shows only after the ask, holding them until its content
- * can. Its content registers its Actions in the view's own scope, as every mounted view and the
- * overlay's frame register the same ones, and the overlay's shortcuts in the view run them there.
- * What the content adds to a title row, as VS Code's editors add their title actions, stays within
- * the view, which has no such row.
+ * can. Its content registers its Actions in the view's own scope, where the overlay's shortcuts in
+ * the view run them, and what it adds to a title row, as VS Code's editors add their title actions,
+ * shows in the Panel's title bar, whose presses leave the keys in the view.
  */
 export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps): ReactNode {
-	const { actionScopeId, heldElsewhere, label, tabId } = view;
+	const { actionScopeId, heldElsewhere, label, tabId, titleActions } = view;
 	const intl = useOrchbeeIntl();
 	const dispatch = useFileOverlayHostDispatch();
 	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
 	const focusRequest = useFileOverlayHostFocusRequest();
 	const handContentFocus = useFileOverlayHostHandContentFocus();
 	const rootReference = useRef<HTMLDivElement>(null);
+	// Each view's content registers the same Actions as another view of the same kind would.
 	const scope = useMemo(
 		() => actionRuntime.createScope(actionScopeId, actionScope),
 		[actionRuntime, actionScope, actionScopeId],
@@ -52,6 +55,7 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 		[scope],
 	);
 	useWorkbenchKeyboardScope(rootReference, keyboardScope);
+	const keysArea = useMemoizedFn(() => rootReference.current);
 	useLayoutEffect(() => {
 		const root = rootReference.current;
 		if (!active || tabId === null || root === null || focusRequest.count === 0) return;
@@ -84,6 +88,17 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 							<FileOverlayHostActionScope scope={scope}>
 								<FileOverlayFrameStoreProvider>
 									<FileTabContent shownTab={tabId} />
+									{titleActions === null
+										? null
+										: createPortal(
+												<FileTabTitleActions
+													keysArea={keysArea}
+													rowGroups={false}
+													size='icon-xs'
+													tabId={tabId}
+												/>,
+												titleActions,
+											)}
 								</FileOverlayFrameStoreProvider>
 							</FileOverlayHostActionScope>
 						</FileOverlayHostView>

@@ -23,16 +23,20 @@ import type {
 	FileOverlayMenuCommand,
 	FileOverlayTitleMenuEntry,
 } from '../../../../../../../../file-overlay-contract';
-import { keepOverlayKeys, overlayKeys } from '../../utils/overlay-keys';
+import { keepOverlayKeys, overlayKeys, type OverlayKeysArea } from '../../utils/overlay-keys';
 import styles from './FileOverlayTitleMenu.module.css';
 
 interface FileOverlayTitleMenuProps {
 	/** Reads the menu's rows as it opens. */
 	readonly entries: () => readonly FileOverlayTitleMenuEntry[];
 	readonly icon: ProductIconName;
+	/** Where the menu finds and gives back the keys; the overlay's frame it is in when absent. */
+	readonly keysArea?: OverlayKeysArea | undefined;
 	/** VS Code's `…`, or the dropdown of a split button beside it. */
 	readonly kind: 'dropdown' | 'more-actions';
 	readonly label: string;
+	/** The size of the row it stands in: the overlay's own, or a Panel's smaller title bar. */
+	readonly size: 'icon-sm' | 'icon-xs';
 }
 
 interface TitleMenu {
@@ -51,14 +55,16 @@ const CLOSED: TitleMenu = { entries: [], open: false };
 export function FileOverlayTitleMenu({
 	entries,
 	icon,
+	keysArea,
 	kind,
 	label,
+	size,
 }: FileOverlayTitleMenuProps): ReactNode {
 	const triggerReference = useRef<HTMLButtonElement>(null);
 	const keysReference = useRef<HTMLElement | null>(null);
 	const [menu, setMenu] = useState<TitleMenu>(CLOSED);
 	const keysNow = (): HTMLElement | null =>
-		triggerReference.current === null ? null : overlayKeys(triggerReference.current);
+		triggerReference.current === null ? null : overlayKeys(triggerReference.current, keysArea);
 	const onOpenChange = useMemoizedFn((open: boolean) => {
 		if (!open) {
 			setMenu((current) => ({ ...current, open: false }));
@@ -101,9 +107,9 @@ export function FileOverlayTitleMenu({
 									data-kind={kind}
 									data-slot={`file-overlay-${kind}`}
 									ref={triggerReference}
-									size='icon-sm'
+									size={size}
 									variant='ghost'
-									onMouseDown={keepOverlayKeys}
+									onMouseDown={(event) => keepOverlayKeys(event, keysArea)}
 								/>
 							}
 						/>

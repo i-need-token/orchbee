@@ -8,6 +8,8 @@ export interface WorkbenchPanelFile {
 	};
 	readonly element: HTMLElement;
 	readonly panelId: string;
+	/** The place in the Panel's title bar for the file's own title actions; null until the bar shows. */
+	readonly titleActions: HTMLElement | null;
 }
 
 /**

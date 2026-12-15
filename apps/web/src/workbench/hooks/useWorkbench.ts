@@ -399,6 +399,11 @@ export interface WorkbenchView {
 	readonly contentMoves: WorkbenchContentMoves;
 	/** The active Workspace's floating Areas of Tabs, oldest first. */
 	readonly floatingTerminalContexts: readonly WorkbenchTerminalContext[];
+	/**
+	 * Gives the view of a file content the keys, where the focused Panel of the Area the keys act on
+	 * shows it, under the conditions a request from another Client gives a file the keys.
+	 */
+	readonly focusFileContent: (contentId: string) => void;
 	readonly getTabCreationAvailability: (intent: TabStripTabCreationIntent) => ActionAvailability;
 	readonly onLayoutChanged: (
 		layout: Readonly<Record<string, number>>,
@@ -691,15 +696,18 @@ export function useWorkbench({
 		const shown = panel === null ? null : panelShownContent(panel);
 		return shown?.kind === 'file' ? shown.contentId : null;
 	});
-	// The region cycle reaches an Area of Tabs as a whole: in front, with the keys on what its focused
-	// Panel shows, a picture in picture restored.
-	const enterArea = useMemoizedFn((terminalContextId: string | null): boolean => {
+	const focusFileContent = useMemoizedFn((contentId: string): void => {
+		projectWorkspaceRuntime.claimFileContentInputFocus()?.(contentId);
+	});
+	const fileFocusTarget = React.useMemo(
+		() => ({ focus: focusFileContent, resolve: resolveFileFocusTarget }),
+		[focusFileContent, resolveFileFocusTarget],
+	);
+	// The region cycle reaches an Area of Tabs as a whole: in front, a picture in picture restored,
+	// and then the keys go to what its focused Panel shows.
+	const enterArea = useMemoizedFn((terminalContextId: string | null): void => {
 		projectWorkspaceRuntime.showArea(terminalContextId);
 		projectWorkspaceRuntime.focusArea(terminalContextId);
-		const file = resolveFileFocusTarget();
-		if (file === null) return true;
-		projectWorkspaceRuntime.claimFileContentInputFocus()?.(file);
-		return false;
 	});
 	const focusAreas = React.useMemo(
 		() =>
@@ -710,6 +718,7 @@ export function useWorkbench({
 	);
 	const focusRouting = useWorkbenchFocusRouting({
 		areas: focusAreas,
+		fileTarget: fileFocusTarget,
 		isSidebarVisible,
 		isTabStripVisible: !sidebar.mobile || sidebar.tabListOpen,
 		resolveTerminalTarget: resolveTerminalFocusTarget,
@@ -1498,7 +1507,8 @@ export function useWorkbench({
 		activeLocation: projectWorkspaceState.activeLocation,
 		invokeLocationActivation,
 		requestTerminalFocus: requestLocationTerminalFocus,
-		terminalTargetAvailable: resolveTerminalFocusTarget() !== null,
+		terminalTargetAvailable:
+			resolveTerminalFocusTarget() !== null || resolveFileFocusTarget() !== null,
 	});
 	const activateWorkspace = useMemoizedFn(
 		(workspaceId: string, origin: WorkbenchTerminalLocationActivationOrigin) =>
@@ -1966,6 +1976,7 @@ export function useWorkbench({
 		floatingAreas,
 		contentMoves,
 		floatingTerminalContexts,
+		focusFileContent,
 		getTabCreationAvailability,
 		onLayoutChanged: (_layout, meta) => {
 			if (meta.isUserInteraction) {
