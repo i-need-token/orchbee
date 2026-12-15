@@ -30,6 +30,26 @@ fn case(name: &str) -> Value {
 
 /// The split fixture whose first Panel also holds the corpus's file content.
 fn ready_with_file() -> (WorkbenchClientState, WorkbenchPanelId) {
+    let (baseline, panel_id) = file_baseline();
+    (
+        ready_with_cache(project_preferred_workspace(&baseline).unwrap()),
+        panel_id,
+    )
+}
+
+/// The first Panel of the fixture, which holds a terminal and then the corpus's file content.
+fn first_panel(snapshot: &mut Snapshot) -> &mut orchbee_workbench_protocol::Panel {
+    let PanelNode::Split { children, .. } = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+        unreachable!("the split fixture's root is a split")
+    };
+    let PanelNode::Panel(panel) = &mut children[0].node else {
+        unreachable!("the split fixture's first child is a Panel")
+    };
+    panel
+}
+
+/// The layout of [`ready_with_file`], and its first Panel.
+fn file_baseline() -> (Snapshot, WorkbenchPanelId) {
     let mut baseline = split_panel_baseline();
     let PanelNode::Split { children, .. } = &mut baseline.terminal_contexts[0].tabs[0].root else {
         unreachable!("the split fixture's root is a split")
@@ -48,10 +68,7 @@ fn ready_with_file() -> (WorkbenchClientState, WorkbenchPanelId) {
         .unwrap(),
     );
     let panel_id = panel.panel_id.clone();
-    (
-        ready_with_cache(project_preferred_workspace(&baseline).unwrap()),
-        panel_id,
-    )
+    (baseline, panel_id)
 }
 
 /// What `request` of the fixture's first Panel sends, in the corpus's identities.
@@ -259,6 +276,153 @@ fn a_rename_names_the_terminal_content_where_the_session_serves_the_area_command
         ),
         case("panel-rename-terminal-content"),
     );
+}
+
+#[test]
+fn a_new_terminal_content_sends_the_corpus_command_and_then_shows_it() {
+    use crate::workbench_state::{PanelCommit, PanelResult};
+    use orchbee_workbench_protocol::PanelContent;
+    let (baseline, panel) = file_baseline();
+    let mut state = ready_with_cache(project_preferred_workspace(&baseline).unwrap());
+    state.observe_geometry(Geometry::new(120, 36, 9, 18).unwrap());
+    let operation = state
+        .plan_area(
+            WorkbenchRequestId::parse(&id(REQUEST)).unwrap(),
+            &panel,
+            &AreaRequest::NewTerminal,
+            Instant::now() + OPERATION_TOTAL,
+        )
+        .expect("the ready fixture admits a new terminal content");
+    assert_eq!(
+        in_corpus_identities(&state, &panel, &operation, None),
+        case("panel-create-terminal-content-bare"),
+    );
+    let shown = state
+        .tab(0)
+        .unwrap()
+        .panel(0)
+        .unwrap()
+        .primary()
+        .presentation_id()
+        .clone();
+    let PanelIntent::CreateContent { source, .. } = operation.intent() else {
+        panic!("a new terminal content plans panel.create-terminal");
+    };
+    assert_eq!(
+        source.as_ref(),
+        Some(&shown),
+        "it starts where the terminal the Panel shows stands"
+    );
+    // The Server adds the terminal at the end of the Panel and starts it.
+    let mut updated = baseline;
+    let contents = &mut first_panel(&mut updated).contents;
+    let Some(PanelContent::Terminal(mut created)) = contents.first().cloned() else {
+        unreachable!("the fixture's first content is its terminal")
+    };
+    created.child_presentations.clear();
+    created.primary_presentation.presentation_id = presentation_id(9004);
+    created.primary_presentation.label = "2".into();
+    created
+        .primary_presentation
+        .binding
+        .as_mut()
+        .unwrap()
+        .terminal_id = terminal_id(9005);
+    contents.push(PanelContent::Terminal(created));
+    updated.revision = WorkbenchRevision::new(updated.revision.value() + 1);
+    let target = crate::workbench_projection::ClientMemberTarget {
+        tab: operation.target().tab_id().clone(),
+        panel: panel.clone(),
+        presentation: presentation_id(9004),
+    };
+    assert!(state.begin_panel(operation.clone()));
+    let prepared = state.prepare_panel(
+        &operation,
+        PanelResult::Committed {
+            commit: Box::new(PanelCommit::Child {
+                revision: updated.revision,
+                terminal_context_id: operation.baseline().terminal_context_id().unwrap().clone(),
+                member: target.clone(),
+            }),
+            outcome: WorkbenchSnapshotOutcome::Available { snapshot: updated },
+        },
+    );
+    let (_, candidate) = state
+        .retain_prepared_panel_membership(prepared)
+        .expect("the layout read after the commit holds the new terminal");
+    let cleanup = state
+        .stage_panel_membership_cleanup(
+            operation.request_id(),
+            candidate,
+            OperationDeadlines::from_sample(Instant::now()).unwrap(),
+        )
+        .unwrap();
+    let cleaned = state
+        .prepare_cleaned_membership_candidate(&cleanup, cleanup.old())
+        .unwrap();
+    let fresh = AttachmentKey::new(cleanup.old().generation() + 1, target.tab.clone());
+    let MembershipInstallDecision::Attach(attachment) = state
+        .prepare_cleaned_membership_install(&cleanup, cleaned, Some(fresh))
+        .unwrap()
+        .commit()
+    else {
+        panic!("this window shows the new terminal")
+    };
+    assert_eq!(
+        attachment.binding().unwrap().terminal_id(),
+        &terminal_id(9005)
+    );
+}
+
+#[test]
+fn a_child_terminal_names_its_terminal_content_where_the_panel_holds_several() {
+    use orchbee_workbench_protocol::PanelContent;
+    let (mut baseline, _) = file_baseline();
+    let contents = &mut first_panel(&mut baseline).contents;
+    let Some(PanelContent::Terminal(mut second)) = contents.first().cloned() else {
+        unreachable!("the fixture's first content is its terminal")
+    };
+    second.child_presentations.clear();
+    second.primary_presentation.presentation_id = presentation_id(9004);
+    second.primary_presentation.label = "2".into();
+    second
+        .primary_presentation
+        .binding
+        .as_mut()
+        .unwrap()
+        .terminal_id = terminal_id(9005);
+    contents.push(PanelContent::Terminal(second));
+    let state = ready_with_cache(project_preferred_workspace(&baseline).unwrap());
+    let shown = state
+        .tab(0)
+        .unwrap()
+        .panel(0)
+        .unwrap()
+        .primary()
+        .presentation_id()
+        .clone();
+    let plan = |areas| {
+        let operation = state
+            .plan_panel(
+                WorkbenchRequestId::parse(&id(REQUEST)).unwrap(),
+                crate::workbench_state::PanelRequestKind::CreateChild {
+                    drawer: crate::child_drawer::DrawerStart::default(),
+                    areas,
+                },
+                Instant::now() + OPERATION_TOTAL,
+            )
+            .expect("the focused Panel shows a terminal");
+        let PanelIntent::CreateChild { primary, .. } = operation.intent() else {
+            panic!("a child terminal plans panel.create-terminal");
+        };
+        primary.clone()
+    };
+    assert_eq!(
+        plan(true),
+        Some(shown),
+        "the child joins the terminal the Panel shows"
+    );
+    assert_eq!(plan(false), None, "an earlier Session names no content");
 }
 
 #[test]

@@ -254,6 +254,7 @@ fn child_creation_selects_its_new_member_within_the_same_panel() {
             WorkbenchRequestId::parse(&id(70_332)).unwrap(),
             PanelRequestKind::CreateChild {
                 drawer: crate::child_drawer::DrawerStart::default(),
+                areas: false,
             },
             now + OPERATION_TOTAL,
         )

@@ -235,6 +235,9 @@ fn action_availability(
     {
         return ActionAvailability::Hidden;
     }
+    if action == MenuAction::NewContentTerminal && !facts.areas {
+        return ActionAvailability::Hidden;
+    }
     if action == MenuAction::ReopenTerminal {
         return match (target, facts.reopen) {
             (Target::Global, Some(false)) => ActionAvailability::Enabled,
@@ -395,6 +398,7 @@ fn action_availability(
             action,
             MenuAction::ChildTerminalCreation
                 | MenuAction::ChildTerminalChoices
+                | MenuAction::NewContentTerminal
                 | MenuAction::PanelTerminals
                 | MenuAction::NextChildTerminal
                 | MenuAction::PreviousChildTerminal
@@ -421,6 +425,7 @@ fn action_availability(
             }
             (
                 MenuAction::ChildTerminalCreation
+                | MenuAction::NewContentTerminal
                 | MenuAction::NextChildTerminal
                 | MenuAction::PreviousChildTerminal,
                 None,
@@ -2678,6 +2683,26 @@ impl WorkbenchClientUi {
                 let _disposition = self.move_content(&drawn, &row);
                 return None;
             }
+            // A Panel's menu adds the terminal to its own Panel; the global menu to the focused one.
+            MenuAction::NewContentTerminal => {
+                let panel = match intent.target() {
+                    Target::Pane { pane, .. } => Some(pane.pane().panel().clone()),
+                    Target::Global => self.focused_panel_id(),
+                    _ => None,
+                };
+                let Some(panel) = panel else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                self.menus.menu.take()?;
+                self.menus.end();
+                if self.new_content_terminal(&panel)
+                    != crate::client_view::ClientActionDisposition::DismissNavigator
+                {
+                    self.note_action_menu_unavailable();
+                }
+                return None;
+            }
             // A content menu closes the content it opened on; the global menu the focused Panel's
             // shown content.
             MenuAction::CloseContent => {
@@ -2978,6 +3003,7 @@ impl WorkbenchClientUi {
         if self.panel_operation_starting(
             crate::workbench_state::PanelRequestKind::CreateChild {
                 drawer: self.child_drawer_start,
+                areas: self.serves_area_commands(),
             },
             provider,
             launch,

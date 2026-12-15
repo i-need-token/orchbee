@@ -1,6 +1,7 @@
-//! Plans the Area requests a person makes of a Panel of the selected Tab, moving or closing one of
-//! its contents or floating the Panel whole, and checks a committed one against the layout read
-//! after it. Only a Session serving the Area commands takes them; the caller asks that first.
+//! Plans the Area requests a person makes of a Panel of the selected Tab, adding a terminal content,
+//! moving or closing one of its contents or floating the Panel whole, and checks a committed one
+//! against the layout read after it. Only a Session serving the Area commands takes them; the
+//! caller asks that first.
 
 use super::{PanelIntent, PanelOperation, PanelRequestKind, wire_direction};
 use crate::client_view::PanelDirection;
@@ -9,13 +10,16 @@ use crate::workbench_state::WorkbenchClientState;
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchContentId,
-    WorkbenchContentMoveDestination, WorkbenchPanelId, WorkbenchPanelRelocateDestination,
-    WorkbenchPanelSplitDirection, WorkbenchRequestId, WorkbenchTabId, WorkbenchTerminalContextId,
+    WorkbenchContentMoveDestination, WorkbenchLabel, WorkbenchPanelId,
+    WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget,
+    WorkbenchRequestId, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
 };
 
 /// What a person asked of one of a Panel's contents, or of the Panel's own place.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum AreaRequest {
+    /// Adds a new terminal content at the end of the Panel, which this window then shows.
+    NewTerminal,
     /// Moves the content named by `content`, its identity, to `destination`.
     MoveContent {
         content: String,
@@ -85,6 +89,36 @@ impl WorkbenchClientState {
         let panel = tab.panel(tab.panel_index(panel_id)?)?;
         let mut child_close = None;
         let intent = match request {
+            AreaRequest::NewTerminal => {
+                // A folder names a place on one machine, so the new terminal, which runs on its
+                // Tab's machine, starts in the shown terminal's only while that runs there too.
+                let context = self.cache.terminal_context_id()?;
+                let placements =
+                    crate::machine_marks::Placements::of(self.cache.canonical_snapshot(), context);
+                let source = match self.shown_content(panel) {
+                    Some(crate::workbench_projection::ShownContent::Terminal {
+                        terminal, ..
+                    }) => Some(terminal.presentation_id()),
+                    _ => None,
+                }
+                .filter(|main| placements.terminal_mark(main).is_none())
+                .cloned();
+                PanelIntent::CreateContent {
+                    label: WorkbenchLabel::next_child(
+                        panel
+                            .presentations()
+                            .map(|member| member.presentation_label().as_str()),
+                    ),
+                    geometry: WorkbenchTerminalGeometry::new(
+                        self.latest_geometry.columns(),
+                        self.latest_geometry.rows(),
+                        self.latest_geometry.cell_pixel_width(),
+                        self.latest_geometry.cell_pixel_height(),
+                    )
+                    .ok()?,
+                    source,
+                }
+            }
             AreaRequest::MoveContent {
                 content,
                 destination,
@@ -168,13 +202,32 @@ impl WorkbenchClientState {
 }
 
 impl PanelOperation {
-    /// The command an Area request sends at its baseline's revision: `content.move`,
-    /// `content.close`, `content.close-if-idle`, or `panel.relocate` to a new floating window.
+    /// The command an Area request sends at its baseline's revision: `panel.create-terminal` of a
+    /// new terminal content, `content.move`, `content.close`, `content.close-if-idle`, or
+    /// `panel.relocate` to a new floating window. A new terminal content's directory is the
+    /// sender's to add.
     pub(crate) fn area_command(&self) -> Option<WorkbenchCommand> {
         let terminal_context_id = self.baseline.terminal_context_id()?.clone();
         let tab_id = self.target.tab_id().clone();
         let panel_id = self.panel_id.clone();
         let action = match &self.intent {
+            PanelIntent::CreateContent {
+                label, geometry, ..
+            } => WorkbenchAction::PanelCreateTerminal {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                target: WorkbenchPanelTerminalTarget::Content {
+                    label: label.clone(),
+                    custom_label: None,
+                    agent_start: None,
+                    index: None,
+                },
+                geometry: *geometry,
+                launch: self.child_launch().cloned(),
+                profile: None,
+                options: Box::default(),
+            },
             PanelIntent::ContentMove {
                 content_id,
                 destination,

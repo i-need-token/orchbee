@@ -168,7 +168,8 @@ pub(crate) use crate::localization::MenuRowNote;
 pub use crate::localization::{MenuHeading, MenuUnavailable};
 
 /// Copy selection leads; the child terminal rows form a group of their own, Start in new child
-/// terminal ▸ only where it lists more than the default; Zoom joins only beside another panel; Type
+/// terminal ▸ only where it lists more than the default, and New terminal in this Panel only where
+/// the Session serves the Area commands; Zoom joins only beside another panel; Type
 /// here only while another window holds the size. Change machine ▸, which changes the main
 /// terminal's, joins only once another machine is saved and the Session changes machines, just
 /// before Close as at every level. Close acts on the terminal the menu opened on: Close panel… on
@@ -183,6 +184,7 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::SplitPanel(PanelDirection::Down),
     MenuAction::ChildTerminalCreation,
     MenuAction::ChildTerminalChoices,
+    MenuAction::NewContentTerminal,
     MenuAction::Zoom,
     MenuAction::Takeover,
     MenuAction::ChangeMachine,
@@ -264,6 +266,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::SplitPanel(PanelDirection::Right),
     MenuAction::ChildTerminalCreation,
     MenuAction::ChildTerminalChoices,
+    MenuAction::NewContentTerminal,
     MenuAction::PanelTerminals,
     MenuAction::NextChildTerminal,
     MenuAction::PreviousChildTerminal,
@@ -708,9 +711,9 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::ClearTerminal
         | MenuAction::ReopenTerminal
         | MenuAction::LastPanel => GlobalMenuGroup::Panel,
-        MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices => {
-            GlobalMenuGroup::ChildCreation
-        }
+        MenuAction::ChildTerminalCreation
+        | MenuAction::ChildTerminalChoices
+        | MenuAction::NewContentTerminal => GlobalMenuGroup::ChildCreation,
         MenuAction::NewWorkspace
         | MenuAction::WorkspaceAtDirectory
         | MenuAction::NewWorktree
@@ -786,12 +789,14 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
     if matches!(source, MenuTarget::Global) {
         return global_menu_group(previous) != global_menu_group(action);
     }
-    // New child terminal and Start in new child terminal ▸ form their own group wherever they
-    // stand.
+    // New child terminal, Start in new child terminal ▸ and New terminal in this Panel form their
+    // own group wherever they stand.
     let child_creation = |action: &MenuAction| {
         matches!(
             action,
-            MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices
+            MenuAction::ChildTerminalCreation
+                | MenuAction::ChildTerminalChoices
+                | MenuAction::NewContentTerminal
         )
     };
     if child_creation(action) != child_creation(previous) {

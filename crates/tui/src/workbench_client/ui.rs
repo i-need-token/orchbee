@@ -1926,6 +1926,7 @@ mod client_viewport;
 mod completion_reminders;
 mod content_close;
 mod content_moves;
+mod content_terminal;
 pub mod control_steps;
 mod desktop_show;
 mod independent_popup;

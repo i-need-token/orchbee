@@ -45,7 +45,12 @@ Panel menus do. **New child terminal** starts a child terminal with the default 
 **Start in new child terminal ▸** lists the saved Launch Profiles and available Agents in the same
 order as the New Tab menu, under a search field. The second row is omitted where it would list the
 default alone, such as on another machine than this computer, which starts its System shell alone.
-An Agent starts as the new shell's first command. The global menu holds the same two rows, and also offers **Child terminals ▸** for a
+An Agent starts as the new shell's first command. A Session that serves the Area commands adds
+**New terminal in this Panel** (`workbench.panel.content.create-terminal`) to the group: a terminal
+content at the end of the Panel's contents, which this window then shows. It runs on its Tab's
+machine with the default launch profile, as a split's new terminal does, starting in the directory
+of the terminal the Panel shows while that runs there too. A child terminal of a Panel that holds
+several terminals joins the one the Panel shows. The global menu holds the same rows, and also offers **Child terminals ▸** for a
 Panel with children: it lists the child terminals, where choosing the shown one returns to the main
 terminal, then the same group and, while a child is shown, **Close child terminal…**. It also
 holds **Select next child terminal** and **Select previous child terminal** (`Ctrl+b )` and
@@ -58,7 +63,7 @@ Panel** (`Ctrl+b t` and `Ctrl+b T`) show the focused Panel's next or previous co
 both ends, and appear only while that Panel holds several. They share the GUI Workbench identities
 `workbench.panel.content.select-next` and `workbench.panel.content.select-previous`.
 
-**Move to… ▸** (`Ctrl+b .`, `orchbee.native.panel.content.move`) lists where the focused Panel's
+**Move to… ▸** (`Ctrl+b .`, `workbench.panel.content.move`, the GUI's) lists where the focused Panel's
 shown content can go, under that content's name: **Move to new Tab**, **Split right** and **Split
 down** beside its own Panel, **Move into panel** each other Panel of its Tab, **Move into Tab** each
 other Tab, at its right end, and **Move to Workspace** each other Workspace, as a new Tab there. The

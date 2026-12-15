@@ -160,6 +160,17 @@ impl WorkbenchClientUi {
         panel: &orchbee_workbench_protocol::WorkbenchPanelId,
         request: AreaRequest,
     ) -> ClientActionDisposition {
+        self.area_operation_launching(panel, request, None)
+    }
+
+    /// [`Self::area_operation`] of a request that starts a terminal with `launch`, the launch
+    /// profile its new shell runs.
+    pub(super) fn area_operation_launching(
+        &mut self,
+        panel: &orchbee_workbench_protocol::WorkbenchPanelId,
+        request: AreaRequest,
+        launch: Option<orchbee_workbench_protocol::LaunchSelection>,
+    ) -> ClientActionDisposition {
         if !self.serves_area_commands() || self.panel_close_confirmation_armed() {
             return ClientActionDisposition::KeepNavigator;
         }
@@ -182,6 +193,7 @@ impl WorkbenchClientUi {
             |state, request_id| {
                 state
                     .plan_area(request_id, panel, &request, deadline)
+                    .map(|operation| operation.with_child_launch(launch))
                     .ok_or(ActionBuildError::Busy)
             },
             |state, operation| {

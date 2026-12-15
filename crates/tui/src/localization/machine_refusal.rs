@@ -16,6 +16,8 @@ impl Locale {
             (Self::ZhCn, Refused::SplitPanel) => "拆分面板",
             (Self::EnUs, Refused::NewChildTerminal) => "New Child Terminal",
             (Self::ZhCn, Refused::NewChildTerminal) => "新建子终端",
+            (Self::EnUs, Refused::NewTerminal) => "New Terminal",
+            (Self::ZhCn, Refused::NewTerminal) => "新建终端",
             (Self::EnUs, Refused::ChangeMachine { .. }) => "Change Machine",
             (Self::ZhCn, Refused::ChangeMachine { .. }) => "更换机器",
         }
