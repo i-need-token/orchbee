@@ -1,7 +1,8 @@
-//! Read-only views of terminals this window draws without holding them, such as the last line a
-//! picture-in-picture shows. A view's viewer claims neither the terminal's size nor its input, and
-//! takes a frame only when the Server hints that one is ready, so a quiet terminal costs nothing.
-//! Each set of views holds a bounded number at a time; what it cannot hold shows without one.
+//! Read-only views of terminals this window draws without holding them: the last line a
+//! picture-in-picture shows, and the panes of an Area of Tabs it shows without the focus. A view's
+//! viewer claims neither the terminal's size nor its input, and takes a frame only when the Server
+//! hints that one is ready, so a quiet terminal costs nothing. Each set of views holds a bounded
+//! number at a time; what it cannot hold shows without one.
 
 // module-layer: workflow
 
@@ -20,6 +21,9 @@ use std::{
 
 /// The pictures-in-picture of one window that may hold a view at a time.
 pub const MAXIMUM_PICTURE_VIEWS: usize = 4;
+
+/// The panes of the Areas one window shows without the focus that may hold a view at a time.
+pub const MAXIMUM_PANEL_VIEWS: usize = 4;
 
 /// What a view's run publishes for the window.
 #[derive(Clone, Default)]
@@ -103,7 +107,8 @@ impl ReadOnlyViews {
 
     /// Holds a view of each target `wanted` names, the earliest first while the bound allows, and
     /// ends every other. An ended view stays while it is wanted, so a terminal whose viewer was
-    /// refused is not attached again with every frame.
+    /// refused is not attached again with every frame, and a port that answered that it runs no
+    /// views starts none until the window binds again.
     pub(crate) fn want(&mut self, wanted: &[ReadOnlyTarget]) {
         let wanted = &wanted[..wanted.len().min(self.bound)];
         self.views.retain_mut(|view| {
@@ -116,6 +121,9 @@ impl ReadOnlyViews {
         let (Some(origin), Some(wake)) = (&self.origin, &self.wake) else {
             return;
         };
+        if self.unsupported {
+            return;
+        }
         for target in wanted {
             if self.views.iter().any(|view| &view.target == target) {
                 continue;
@@ -157,18 +165,21 @@ impl ReadOnlyViews {
         changed
     }
 
-    /// The bottom-most row that shows any text, without its surrounding blanks, of the terminal
-    /// `target` names as its view's last applied frame shows it; history rows never count.
-    pub(crate) fn last_line(&self, target: &ReadOnlyTarget) -> Option<String> {
-        let frame = self
-            .views
+    /// The terminal `target` names as its view's last applied frame shows it.
+    pub(crate) fn frame(&self, target: &ReadOnlyTarget) -> Option<&TerminalTextFrame> {
+        self.views
             .iter()
             .find(|view| &view.target == target)?
             .latest
             .projection
             .as_deref()?
-            .frame()?;
-        last_line(frame)
+            .frame()
+    }
+
+    /// The bottom-most row that shows any text, without its surrounding blanks, of the terminal
+    /// `target` names as its view's last applied frame shows it; history rows never count.
+    pub(crate) fn last_line(&self, target: &ReadOnlyTarget) -> Option<String> {
+        last_line(self.frame(target)?)
     }
 
     /// Asks every run to stop without waiting.

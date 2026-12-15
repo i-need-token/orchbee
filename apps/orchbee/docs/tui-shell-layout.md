@@ -467,8 +467,11 @@ A box is half the layout wide and three fifths of it high at its right, one cell
 later box two cells down and left of the one before, at least 24 by 6 cells, and never on the
 layout's last row. Only the Area the window focuses, the layout or one box, draws live and takes the
 keyboard; the others show the cells they drew when they last held the focus, or, where those no
-longer fit, their strip names the Tab they show over an empty Panel. A press anywhere on one focuses
-it and raises a box to the top. A drag of the focused box's strip cells that hold no Tab or control
+longer fit, their strip names the Tab they show over an empty Panel. Over those cells, the first
+four panes that showed a terminal, the front-most Area's first, show it as a read-only view reads
+it, cropped as a live pane crops a larger terminal or padded with blank cells, with no cursor; other
+panes keep their cells. A press anywhere on one focuses it and raises a box to the top. A drag of
+the focused box's strip cells that hold no Tab or control
 moves it, and a drag of its bottom-right corner sizes it, both inside the layout and off its last
 row; this window keeps the box there until it closes. Two clicks on those strip cells expand the box
 over the layout or, expanded, return it to its box. An expanded window, and any floating Area this

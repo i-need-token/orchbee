@@ -43,6 +43,9 @@ pub struct DrawReceipt {
     hidden_caret: Option<ratatui::layout::Position>,
     /// The terminals whose last lines the frame's pictures-in-picture showed.
     pictures: Vec<crate::read_only_view::ReadOnlyTarget>,
+    /// The terminals the frame showed in the panes of Areas without the focus, the front-most
+    /// first.
+    panel_views: Vec<crate::read_only_view::ReadOnlyTarget>,
     /// What the Area this window shows drew, while another Area of its Workspace may show.
     area_snapshot: Option<crate::area_snapshot::AreaSnapshot>,
 }
@@ -104,6 +107,13 @@ impl DrawReceipt {
         self.pictures = pictures;
         self
     }
+    pub(crate) fn with_panel_views(
+        mut self,
+        panes: Vec<crate::read_only_view::ReadOnlyTarget>,
+    ) -> Self {
+        self.panel_views = panes;
+        self
+    }
     pub(crate) fn with_area_snapshot(
         mut self,
         snapshot: Option<crate::area_snapshot::AreaSnapshot>,
@@ -155,6 +165,7 @@ impl DrawReceipt {
             copy_crop: None,
             hidden_caret: None,
             pictures: Vec::new(),
+            panel_views: Vec::new(),
             area_snapshot: None,
         }
     }
@@ -953,8 +964,10 @@ impl WorkbenchClientUi {
         self.after_graphics_draw(receipt.graphics);
         if self.retirement_failure.is_none() {
             self.pictures.want(&receipt.pictures);
+            self.panel_views.want(&receipt.panel_views);
         } else {
             self.pictures.close();
+            self.panel_views.close();
         }
         if let Some(snapshot) = receipt.area_snapshot {
             self.area_snapshots.remember(snapshot);
