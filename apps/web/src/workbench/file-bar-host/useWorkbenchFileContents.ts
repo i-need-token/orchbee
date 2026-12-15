@@ -321,7 +321,13 @@ export function useWorkbenchFileContents({
 	const sync = useMemoizedFn(() => {
 		settlePending();
 		const keys = synced.current;
-		for (const workspace of workspaces) {
+		// The Workspaces as the Session holds them now, which a publication changes before this window
+		// renders it, so that the overlay's tabs follow at once, before the keys are asked for one.
+		const snapshot = runtime.getSnapshot();
+		const current = workspaces.map(
+			(workspace) => findWorkbenchWorkspace(snapshot, workspace.id) ?? workspace,
+		);
+		for (const workspace of current) {
 			const panels = panelsOf(workspace);
 			const workspaceMachine = machineOf(workspace.id);
 			followMovedElsewhere(workspace.id, panels, workspaceMachine);
@@ -572,10 +578,14 @@ export function useWorkbenchFileContents({
 		return runtime.bindFileContentInputFocus(() => {
 			if (!document.hasFocus() || hasWorkbenchExclusiveFocusSurface(document)) return undefined;
 			return (contentId) => {
-				if (focusedFileContentId() === contentId) focusFiles();
+				if (focusedFileContentId() !== contentId) return;
+				// The content's tab is the active one before the ask, which the overlay's own row,
+				// closed, would otherwise let lapse.
+				sync();
+				focusFiles();
 			};
 		});
-	}, [areas, focusFiles, focusedFileContentId, runtime]);
+	}, [areas, focusFiles, focusedFileContentId, runtime, sync]);
 	/**
 	 * Shows a content in its Panel where this window shows that Panel's Area, a floating window as a
 	 * window, and makes that Area the one the keys act on, so the content's view takes the keys the
@@ -609,6 +619,9 @@ export function useWorkbenchFileContents({
 			if (floating) runtime.showArea(place.terminalContextId);
 			runtime.focusArea(floating ? place.terminalContextId : null);
 			lastFilePanels.current.set(current.id, place);
+			// The content's tab is the active one before the opening asks for the keys, which the
+			// overlay's own row, closed, would otherwise let lapse.
+			sync();
 			return true;
 		},
 	);
@@ -691,7 +704,7 @@ export function useWorkbenchFileContents({
 		() =>
 			!areas || workspaceMachine === null
 				? undefined
-				: files.map(({ content, element }) => {
+				: files.map(({ content, element, titleActions }) => {
 						// A content this window renamed shows the new file before the Session publishes it.
 						const update = pendingUpdate(content, pendingShown);
 						const shown =
@@ -706,6 +719,7 @@ export function useWorkbenchFileContents({
 								heldElsewhere.has(content.contentId) && !ownUnsaved.includes(content.contentId),
 							label: shown.label,
 							tabId: fileContentTab(shown, workspaceMachine)?.id ?? null,
+							titleActions,
 						};
 					}),
 		[areas, files, heldElsewhere, ownUnsaved, pendingShown, workspaceMachine],

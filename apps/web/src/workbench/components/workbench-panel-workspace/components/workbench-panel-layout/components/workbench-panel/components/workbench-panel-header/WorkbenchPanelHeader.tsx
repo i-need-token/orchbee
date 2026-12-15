@@ -32,6 +32,11 @@ interface WorkbenchPanelHeaderProps {
 	 * stays at the end, and closing the whole Panel is one of its rows.
 	 */
 	readonly contentTabs?: React.ReactNode;
+	/**
+	 * Takes the place, before the Panel menu, where the file views draw the shown file's own title
+	 * actions, as the overlay's row shows them; absent while the Panel shows a terminal.
+	 */
+	readonly fileTitleActions?: ((element: HTMLDivElement | null) => void) | undefined;
 	/** The machine the main terminal runs on, where that differs from its Tab's. */
 	readonly machine: WorkbenchMachineMark | undefined;
 	readonly panel: PanelLeaf;
@@ -40,6 +45,7 @@ interface WorkbenchPanelHeaderProps {
 
 export function WorkbenchPanelHeader({
 	contentTabs,
+	fileTitleActions,
 	machine,
 	panel,
 	view,
@@ -136,6 +142,13 @@ export function WorkbenchPanelHeader({
 				</>
 			)}
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
+				{fileTitleActions === undefined ? null : (
+					<div
+						className={styles['fileActions']}
+						data-slot='workbench-panel-header-content-actions'
+						ref={fileTitleActions}
+					/>
+				)}
 				<Tooltip>
 					<DropdownMenu>
 						<DropdownMenuTrigger

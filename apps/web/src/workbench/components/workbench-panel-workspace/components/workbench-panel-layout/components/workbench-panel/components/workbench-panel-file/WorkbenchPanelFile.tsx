@@ -1,31 +1,45 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 
 import type { PanelFileContent } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import styles from './WorkbenchPanelFile.module.css';
 
 interface WorkbenchPanelFileProps {
+	/**
+	 * Whether the file takes the keys by itself, as the terminal its Panel showed would: while the
+	 * Panel is the focused one and nothing else holds them, as when the content that held them closed.
+	 */
+	readonly autoFocus: boolean;
 	readonly content: PanelFileContent;
 	readonly panelId: string;
+	/** The place in the Panel's title bar for the file's own title actions; null until the bar shows. */
+	readonly titleActions: HTMLElement | null;
 	readonly view: WorkbenchPanelWorkspaceView;
 }
 
-/**
- * The body of a Panel that shows a file content, which the file views fill once they have loaded;
- * until then, and where no file views draw, it shows the content's title.
- */
-export function WorkbenchPanelFile({ content, panelId, view }: WorkbenchPanelFileProps): ReactNode {
+/** The body of a Panel that shows a file content, which the file views fill once they have loaded. */
+export function WorkbenchPanelFile({
+	autoFocus,
+	content,
+	panelId,
+	titleActions,
+	view,
+}: WorkbenchPanelFileProps): ReactNode {
 	const attach = view.attachFileContent;
+	const focusContent = view.focusFileContent;
 	const [element, setElement] = useState<HTMLDivElement | null>(null);
 	// The body is the views' while it shows this content, which a rename or Save As changes in place.
 	useLayoutEffect(
 		() =>
-			element === null || attach === undefined ? undefined : attach({ content, element, panelId }),
-		[attach, content, element, panelId],
+			element === null || attach === undefined
+				? undefined
+				: attach({ content, element, panelId, titleActions }),
+		[attach, content, element, panelId, titleActions],
 	);
-	return (
-		<div className={styles['root']} data-slot='workbench-panel-file' ref={setElement}>
-			<p className={styles['title']}>{content.label}</p>
-		</div>
-	);
+	useEffect(() => {
+		if (!autoFocus || element === null || focusContent === undefined) return;
+		if (element.contains(element.ownerDocument.activeElement)) return;
+		focusContent(content.contentId);
+	}, [autoFocus, content.contentId, element, focusContent]);
+	return <div className={styles['root']} data-slot='workbench-panel-file' ref={setElement} />;
 }

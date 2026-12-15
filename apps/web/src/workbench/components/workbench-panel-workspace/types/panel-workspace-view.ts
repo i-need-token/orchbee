@@ -297,6 +297,11 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	/** Gives the file views the body of a Panel that shows a file content; absent until they load. */
 	readonly attachFileContent?: WorkbenchPanelFileAttach | undefined;
+	/**
+	 * Gives the view of a file content the keys, where the focused Panel of the Area the keys act on
+	 * shows it; absent where Panels show no files.
+	 */
+	readonly focusFileContent?: ((contentId: string) => void) | undefined;
 	/** Shows a file content's file in the File Bar's Explorer; absent where the window has no File Bar. */
 	readonly revealFileContent?: ((content: PanelFileContent) => void) | undefined;
 	readonly maximizedPanelId: string | null;

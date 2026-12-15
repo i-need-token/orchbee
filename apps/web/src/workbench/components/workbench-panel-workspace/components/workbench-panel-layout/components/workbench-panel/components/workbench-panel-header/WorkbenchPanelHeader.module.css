@@ -93,6 +93,21 @@
 	color: var(--ob-sys-color-text-muted);
 }
 
+/* The shown file's own title actions stand apart from the Panel's own past a divider, as the
+   overlay's row sets its own apart from the tab's. */
+.fileActions {
+	display: flex;
+	align-items: center;
+}
+
+.fileActions:not(:empty)::after {
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-space-4);
+	margin-inline: var(--ob-ref-space-1-5);
+	background: var(--ob-sys-color-border-default);
+	content: '';
+}
+
 .mutedAction {
 	color: var(--ob-sys-color-icon-muted);
 }

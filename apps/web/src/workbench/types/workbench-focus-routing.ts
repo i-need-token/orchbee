@@ -22,6 +22,17 @@ export interface WorkbenchFront {
 }
 
 /**
+ * The file content a Panel shows in the terminal's place, where the keys given back to the terminal
+ * area go while the focused Panel of the Area they act on shows a file.
+ */
+export interface WorkbenchFileFocusTarget {
+	/** Gives the content's view the keys. */
+	readonly focus: (contentId: string) => void;
+	/** The file content the focused Panel shows; null while it shows a terminal or there is none. */
+	readonly resolve: () => string | null;
+}
+
+/**
  * The Areas of Tabs the region cycle visits, one stop each, where a Session lays them out: the docked
  * Area in the layout and the shown Workspace's floating windows.
  */
@@ -30,10 +41,9 @@ export interface WorkbenchFocusAreas {
 	readonly docked: () => boolean;
 	/**
 	 * Brings an Area of Tabs in front with the keys on it, a floating one by its context or null for
-	 * the docked one, and gives a file content its focused Panel shows the keyboard; whether a
-	 * terminal shows there instead, which the region cycle then focuses.
+	 * the docked one, whose focused Panel's terminal or file the region cycle then gives the keyboard.
 	 */
-	readonly enter: (terminalContextId: string | null) => boolean;
+	readonly enter: (terminalContextId: string | null) => void;
 	/** The shown Workspace's floating windows, picture in picture included, in the order they opened. */
 	readonly floating: () => readonly string[];
 }
@@ -78,7 +88,8 @@ export interface WorkbenchFocusRouting {
 	readonly onFocusCapture: (event: React.FocusEvent<HTMLDivElement>) => void;
 	/**
 	 * Gives the keyboard back as a view, surface or close lets it go: to what covers the terminal while
-	 * something does, else to the terminal. False while a menu or dialog holds it.
+	 * something does, else to the terminal, or the file the focused Panel shows in its place. False
+	 * while a menu or dialog holds it.
 	 */
 	readonly returnKeyboard: () => boolean;
 	readonly sidebarFocusRequest: number;
@@ -90,5 +101,9 @@ export interface WorkbenchFocusRouting {
 	readonly tabStripFocusRequest: number;
 	readonly terminalAutoFocusAllowed: boolean;
 	readonly terminalFocusRequest: WorkbenchTerminalFocusRequest | null;
+	/**
+	 * Gives the keyboard to the focused Panel's terminal, or to its file's view where it shows a file;
+	 * false where neither can take it.
+	 */
 	readonly requestTerminalFocus: () => boolean;
 }

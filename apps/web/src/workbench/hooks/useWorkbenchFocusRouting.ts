@@ -9,6 +9,7 @@ import {
 	type WorkbenchFocusResolution,
 } from '../model/resolveWorkbenchFocusTarget';
 import type {
+	WorkbenchFileFocusTarget,
 	WorkbenchFocusAreas,
 	WorkbenchFocusInvocation,
 	WorkbenchFocusRouting,
@@ -41,6 +42,7 @@ function ownerTerminalAutoFocus(owner: WorkbenchFocusOwner): WorkbenchOwnerTermi
 
 export function useWorkbenchFocusRouting({
 	areas,
+	fileTarget,
 	isSidebarVisible,
 	isTabStripVisible = true,
 	resolveTerminalTarget,
@@ -50,6 +52,11 @@ export function useWorkbenchFocusRouting({
 	 * place in the order; absent, the cycle goes through the ordinary regions only.
 	 */
 	readonly areas?: WorkbenchFocusAreas | undefined;
+	/**
+	 * Where Panels show files, the file that takes the keys given back to the terminal area in place
+	 * of a terminal, as VS Code gives them back to the active editor; absent where none can.
+	 */
+	readonly fileTarget?: WorkbenchFileFocusTarget | undefined;
 	readonly isSidebarVisible: boolean;
 	/** False while the mobile layout's Tab list, which holds its strip, is closed. */
 	readonly isTabStripVisible?: boolean | undefined;
@@ -58,7 +65,9 @@ export function useWorkbenchFocusRouting({
 	// Only whether the owner lets the terminal take focus by itself reaches the render; focus moving
 	// between the sidebar, the Tab Strip and other places that withhold it renders nothing.
 	const ownerReference = React.useRef<WorkbenchFocusOwner>(
-		resolveTerminalTarget() === null ? null : 'terminal',
+		resolveTerminalTarget() === null && (fileTarget?.resolve() ?? null) === null
+			? null
+			: 'terminal',
 	);
 	const [ownerAutoFocus, setOwnerAutoFocus] =
 		React.useState<WorkbenchOwnerTerminalAutoFocus>('allowed');
@@ -87,8 +96,12 @@ export function useWorkbenchFocusRouting({
 		ownerReference.current = nextOwner;
 		setOwnerAutoFocus(ownerTerminalAutoFocus(nextOwner));
 	});
+	// The terminal area takes the keys where its focused Panel shows a terminal or a file.
+	const terminalAreaTakesKeys = useMemoizedFn(
+		(): boolean => resolveTerminalTarget() !== null || (fileTarget?.resolve() ?? null) !== null,
+	);
 	const availableRegions = useMemoizedFn((): readonly WorkbenchFocusRegion[] => [
-		...(resolveTerminalTarget() === null ? [] : (['terminal'] as const)),
+		...(terminalAreaTakesKeys() ? (['terminal'] as const) : []),
 		...(isTabStripVisible ? (['tab-strip'] as const) : []),
 		...(isSidebarVisible ? (['sidebar'] as const) : []),
 		...suppliedRegions.keys(),
@@ -99,7 +112,13 @@ export function useWorkbenchFocusRouting({
 			setExclusiveSurfaceMounted(false);
 		}
 		const presentationId = resolveTerminalTarget();
-		if (presentationId === null) return false;
+		if (presentationId === null) {
+			const contentId = fileTarget?.resolve() ?? null;
+			if (fileTarget === undefined || contentId === null) return false;
+			updateOwner('terminal');
+			fileTarget.focus(contentId);
+			return true;
+		}
 		terminalFocusSequenceReference.current += 1;
 		updateOwner('terminal');
 		setTerminalFocusRequest({
@@ -226,7 +245,8 @@ export function useWorkbenchFocusRouting({
 			return;
 		}
 		updateOwner('terminal');
-		if (areas.enter(target.floating ?? null)) requestTerminalFocus();
+		areas.enter(target.floating ?? null);
+		requestTerminalFocus();
 	};
 	const supplyRegion = useMemoizedFn(
 		(region: WorkbenchSuppliedFocusRegion, focus: () => void): (() => void) => {
