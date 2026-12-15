@@ -25,6 +25,7 @@ import {
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelFile, WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
+import { hasWorkbenchExclusiveFocusSurface } from '../utils/workbench-focus-dom';
 
 type FileOpened = Extract<FileOverlayEvent, { readonly type: 'file-opened' }>;
 
@@ -34,6 +35,8 @@ interface UseWorkbenchFileContentsOptions {
 	 * Area commands lays them out; otherwise nothing here acts.
 	 */
 	readonly areas: boolean;
+	/** Gives the active tab's view the keyboard. */
+	readonly focusFiles: () => void;
 	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
 	readonly machineOf: (id: string) => string;
 	/** Where an open that failed says so. */
@@ -193,6 +196,7 @@ function findFileContent(
  */
 export function useWorkbenchFileContents({
 	areas,
+	focusFiles,
 	machineOf,
 	notifications,
 	openFileContent,
@@ -259,6 +263,33 @@ export function useWorkbenchFileContents({
 			stopViews();
 		};
 	}, [areas, runtime, sync, workspaceId, workspaces]);
+	/** The file content the active Workspace's focused Panel shows; null while it shows none. */
+	const focusedFileContentId = useMemoizedFn((): string | null => {
+		const workspace = workspaces.find((each) => each.id === workspaceId);
+		const context =
+			workspace === undefined ? null : runtime.getTerminalContext(workspace.terminalContextId);
+		const activeTabId = context?.panelWorkspaceStore.getActiveTabId() ?? null;
+		const tab = context?.panelWorkspaceStore
+			.getSnapshot()
+			.tabs.find((each) => each.tabId === activeTabId);
+		const panel =
+			tab === undefined
+				? undefined
+				: collectPanelLeaves(tab.root).find((each) => each.id === tab.focusedPanelId);
+		const shown = panel === undefined ? null : panelShownContent(panel);
+		return shown?.kind === 'file' ? shown.contentId : null;
+	});
+	// A request from another Client to show a file content gives it the keyboard once its Panel shows
+	// it, under the conditions a terminal takes the keyboard on such a request.
+	React.useLayoutEffect(() => {
+		if (!areas) return undefined;
+		return runtime.bindFileContentInputFocus(() => {
+			if (!document.hasFocus() || hasWorkbenchExclusiveFocusSurface(document)) return undefined;
+			return (contentId) => {
+				if (focusedFileContentId() === contentId) focusFiles();
+			};
+		});
+	}, [areas, focusFiles, focusedFileContentId, runtime]);
 	/**
 	 * Shows a content in its Panel where this window shows that Panel's Area, a floating window as a
 	 * window; whether it did. The Panel is then where the next file opens.
