@@ -126,6 +126,8 @@ pub enum SurfaceAction<'a> {
     Layout(LayoutAction<'a>),
     /// Activates one painted presentation target.
     Presentation(&'a DrawnPresentationTarget),
+    /// Shows the content one painted content tab names.
+    PanelContent(&'a crate::tui_hit_map::DrawnContentTarget),
     /// Activates one painted action of a held restore's placeholder.
     HeldRestore(&'a crate::tui_hit_map::HeldRestoreTarget),
     /// Closes an independent popup through its painted close control.

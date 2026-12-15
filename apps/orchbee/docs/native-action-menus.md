@@ -53,7 +53,11 @@ holds **Select next child terminal** and **Select previous child terminal** (`Ct
 Workbench identities `workbench.panel.child-terminal.select-next` and
 `workbench.panel.child-terminal.select-previous`. They show the focused Panel's next or previous
 terminal, the main terminal and then each child terminal, wrapping at both ends, and stay grey while
-that Panel has no child terminal.
+that Panel has no child terminal. **Show next content in Panel** and **Show previous content in
+Panel** (`Ctrl+b t` and `Ctrl+b T`) show the focused Panel's next or previous content, wrapping at
+both ends, and appear only while that Panel holds several. No GUI identity names that switch yet,
+so they carry the TUI's own `orchbee.native.panel.content.select-next` and
+`orchbee.native.panel.content.select-previous`.
 
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row

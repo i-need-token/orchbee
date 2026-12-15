@@ -23,7 +23,7 @@ pub(crate) mod sidebar_reorder;
 pub(crate) mod tabs;
 pub(crate) mod tooltip;
 
-pub use crate::workbench_state::{DrawnPresentationTarget, PointerUnboundPane};
+pub use crate::workbench_state::{DrawnContentTarget, DrawnPresentationTarget, PointerUnboundPane};
 pub use interaction::InteractionTarget;
 pub(crate) use interaction::PointerProjection;
 pub use list_scroll::Target as ListScrollTarget;
@@ -282,6 +282,8 @@ pub enum HitTarget {
     },
     /// Exact painted incarnation and stable destination within that Panel.
     Presentation(DrawnPresentationTarget),
+    /// One content tab of a Panel holding several contents.
+    PanelContent(DrawnContentTarget),
     /// A Panel's terminal selector, which opens its terminals menu.
     PanelMenu(DrawnPresentationTarget),
     /// One action of a held restore's placeholder.
@@ -332,6 +334,7 @@ impl HitTarget {
             Self::Pane { .. }
                 | Self::Scrollbar { .. }
                 | Self::Presentation(_)
+                | Self::PanelContent(_)
                 | Self::PanelMenu(..)
                 | Self::HeldRestore(_)
                 | Self::Unbound { .. }

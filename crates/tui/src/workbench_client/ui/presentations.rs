@@ -4,8 +4,20 @@ use super::{
     SelectionPlan, SwitchMarker, WorkbenchClientUi, WorkbenchClientView, WorkbenchPanelId,
     finish_action,
 };
+use crate::tui_hit_map::DrawnContentTarget;
 use crate::workbench_client::input::DrawnPresentationTarget;
+use crate::workbench_state::ContentChoice;
 use orchbee_workbench_protocol::TerminalPresentationId;
+
+/// What a Switch within the active Tab shows in one Panel.
+enum ShownSwitch<'a> {
+    Presentation {
+        presentation: &'a TerminalPresentationId,
+        expected_host: Option<orchbee_agent_observation_protocol::AgentLaunchBinding>,
+    },
+    /// A file, which attaches no viewer, by its identity.
+    File(&'a str),
+}
 
 impl WorkbenchClientUi {
     pub(super) fn select_presentation_in_active_tab(
@@ -114,6 +126,80 @@ impl WorkbenchClientUi {
         source_is_current.then_some((active.index(), panel))
     }
 
+    /// Shows the content one painted content tab names, after revalidating that the Tab, the
+    /// Panel, the content and what the Panel showed are all still as painted.
+    pub(super) fn activate_drawn_content(
+        &mut self,
+        target: &DrawnContentTarget,
+    ) -> ClientActionDisposition {
+        if self.modal_owns_input() || self.retirement_failure.is_some() {
+            return ClientActionDisposition::KeepNavigator;
+        }
+        let Some((index, choice)) = self.state.as_ref().and_then(|state| {
+            if !matches!(
+                state.phase_kind(),
+                ClientPhaseKind::Ready | ClientPhaseKind::SelectedWithoutAttachment
+            ) {
+                return None;
+            }
+            let active = state.active()?;
+            let tab = state.cache().tabs().get(active.index())?;
+            if tab.tab_id() != &target.tab
+                || state.desired().map(|key| key.anchor()) != Some(active.key().anchor())
+            {
+                return None;
+            }
+            let panel = tab.panel(tab.panel_index(&target.panel)?)?;
+            let shown = state.shown_content(panel)?.identity();
+            (shown == target.shown && shown != target.content)
+                .then(|| ContentChoice::of(panel, &target.content))
+                .flatten()
+                .map(|choice| (active.index(), choice))
+        }) else {
+            return ClientActionDisposition::KeepNavigator;
+        };
+        if self.select_content(index, &target.panel, &choice) {
+            ClientActionDisposition::DismissNavigator
+        } else {
+            ClientActionDisposition::KeepNavigator
+        }
+    }
+
+    /// `Ctrl+b t` / `Ctrl+b T`: the focused Panel's next or previous content.
+    pub(super) fn cycle_content(&mut self, forward: bool) -> ClientActionDisposition {
+        if self.modal_owns_input() {
+            return ClientActionDisposition::KeepNavigator;
+        }
+        let Some((index, panel, choice)) = self
+            .state
+            .as_ref()
+            .and_then(|state| state.next_content(forward))
+        else {
+            return ClientActionDisposition::KeepNavigator;
+        };
+        if self.select_content(index, &panel, &choice) {
+            ClientActionDisposition::DismissNavigator
+        } else {
+            ClientActionDisposition::KeepNavigator
+        }
+    }
+
+    fn select_content(
+        &mut self,
+        index: usize,
+        panel: &WorkbenchPanelId,
+        choice: &ContentChoice,
+    ) -> bool {
+        match choice {
+            ContentChoice::Terminal(presentation) => {
+                self.select_presentation(index, panel, presentation)
+            }
+            ContentChoice::File(identity) => {
+                self.switch_shown(index, panel, ShownSwitch::File(identity))
+            }
+        }
+    }
+
     pub(super) fn cycle_presentation(&mut self, forward: bool) -> ClientActionDisposition {
         if self.modal_owns_input() {
             return ClientActionDisposition::KeepNavigator;
@@ -167,6 +253,22 @@ impl WorkbenchClientUi {
         presentation: &TerminalPresentationId,
         expected_host: Option<orchbee_agent_observation_protocol::AgentLaunchBinding>,
     ) -> bool {
+        self.switch_shown(
+            index,
+            panel,
+            ShownSwitch::Presentation {
+                presentation,
+                expected_host,
+            },
+        )
+    }
+
+    fn switch_shown(
+        &mut self,
+        index: usize,
+        panel: &WorkbenchPanelId,
+        shown: ShownSwitch<'_>,
+    ) -> bool {
         let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
             return false;
         };
@@ -187,13 +289,36 @@ impl WorkbenchClientUi {
                 ) {
                     return Err(ActionBuildError::Busy);
                 }
-                let mut target = state
-                    .target_for_presentation(index, panel, presentation, generation, deadlines)
-                    .ok_or(ActionBuildError::Busy)?;
-                target.expected_host = expected_host.map(Box::new);
-                if !state.begin_switch(target.clone()) {
-                    return Err(ActionBuildError::Busy);
-                }
+                let target = match shown {
+                    ShownSwitch::Presentation {
+                        presentation,
+                        expected_host,
+                    } => {
+                        let mut target = state
+                            .target_for_presentation(
+                                index,
+                                panel,
+                                presentation,
+                                generation,
+                                deadlines,
+                            )
+                            .ok_or(ActionBuildError::Busy)?;
+                        target.expected_host = expected_host.map(Box::new);
+                        if !state.begin_switch(target.clone()) {
+                            return Err(ActionBuildError::Busy);
+                        }
+                        target
+                    }
+                    ShownSwitch::File(identity) => {
+                        let target = state
+                            .target_for_file(index, panel, identity, generation, deadlines)
+                            .ok_or(ActionBuildError::Busy)?;
+                        if !state.begin_file_switch(target.clone(), identity) {
+                            return Err(ActionBuildError::Busy);
+                        }
+                        target
+                    }
+                };
                 Ok(SwitchMarker::new(target))
             },
             |state, result, facts| {

@@ -253,6 +253,22 @@ impl<'a> ShownContent<'a> {
         }
     }
 
+    /// The file it shows; `None` for a terminal.
+    pub(crate) const fn file(self) -> Option<&'a ClientFile> {
+        match self {
+            Self::Terminal { .. } => None,
+            Self::File(file) => Some(file),
+        }
+    }
+
+    /// The identity of the content it shows, as [`ClientContent::identity`] names it.
+    pub(crate) fn identity(self) -> &'a str {
+        match self {
+            Self::Terminal { terminal, .. } => terminal.presentation_id().as_str(),
+            Self::File(file) => file.content_id.as_str(),
+        }
+    }
+
     /// The name it shows under: the member's own label, or the file's.
     pub(crate) fn label(self) -> &'a str {
         match self {

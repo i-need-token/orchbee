@@ -78,6 +78,7 @@ use crate::localization::TerminalStatus;
 mod agent_board;
 mod agent_sidebar;
 mod child_drawer;
+mod content_tabs;
 mod contexts;
 pub(crate) mod controls;
 mod copy_mode;
@@ -1919,6 +1920,7 @@ fn render_native_workbench(
                     text,
                     locale,
                     mark,
+                    client_view,
                 },
                 native,
                 theme,
@@ -1930,6 +1932,32 @@ fn render_native_workbench(
             hits.record_divider(target);
         }
     } else {
+        // A bare pane whose Panel holds several contents names them on a row above it, where the
+        // tier frames panes.
+        let (panel_area, content_area) = match active_tab
+            .and_then(|tab| Some((tab, tab.active_panel().and_then(|index| tab.panel(index))?)))
+        {
+            Some((tab, panel))
+                if crate::tui_layout::content_row(areas.tier, panel.contents().len()) =>
+            {
+                let (row, pane) = crate::tui_layout::split_content_row(panel_area);
+                frame
+                    .buffer_mut()
+                    .set_style(row, theme.style(Role::SurfaceStrip));
+                if let Some(tabs) = content_tabs_of(
+                    &tab,
+                    panel,
+                    (pane_focused, false),
+                    native,
+                    client_view,
+                    locale,
+                ) {
+                    content_tabs::paint(frame, row, &tabs, theme, hits);
+                }
+                (pane, native_terminal_area(pane, PaneFrame::Bare))
+            }
+            _ => (panel_area, content_area),
+        };
         // A bare pane that shows a child terminal draws it in the drawer over its main terminal.
         let drawer = active_tab
             .and_then(|tab| tab.active_panel().and_then(|index| tab.panel(index)))
@@ -1968,7 +1996,14 @@ fn render_native_workbench(
                 .and_then(|panel_id| native.pane_viewport(panel_id))
         });
         let shown = active_tab.and_then(|tab| tab.active_panel().and_then(|i| tab.panel(i)));
-        if terminal_runtime::covers(shown, native) {
+        let shown_file = shown
+            .and_then(|panel| native.shown_content(panel))
+            .and_then(crate::workbench_projection::ShownContent::file);
+        if let (Some(file), Some(tab)) = (shown_file, active_tab) {
+            // A file holds no terminal surface: its card is all the Panel paints.
+            let mark = file_mark(file, &tab, native, client_view);
+            file_card::render(frame, content_area, file, mark.as_ref(), theme);
+        } else if terminal_runtime::covers(shown, native) {
             // As in a split leaf, a terminal its machine stopped for good draws nothing of
             // itself: only its stop's rows show, painted below.
         } else if let Some(surface) = viewport {
@@ -2216,6 +2251,75 @@ fn render_native_workbench(
             );
         }
     }
+}
+
+/// The machine mark a file's card shows: the file's machine where it differs from its Tab's.
+fn file_mark(
+    file: &crate::workbench_projection::ClientFile,
+    tab: &ClientTabView<'_>,
+    native: &WorkbenchClientView<'_>,
+    client_view: &ClientView,
+) -> Option<machine_marks::Mark> {
+    let placements = native.placements();
+    let local = orchbee_workbench_protocol::WorkbenchPlacement::Local;
+    let tab_machine = placements
+        .as_ref()
+        .and_then(|placements| placements.tab(tab.tab_id()))
+        .unwrap_or(&local);
+    (file.machine() != tab_machine).then(|| machine_marks::Mark::of(client_view, file.machine()))
+}
+
+/// The content tabs of `panel`, which holds several contents, as this Client shows them:
+/// `(focused, embedded)` say whether its Panel owns input and whether the tabs sit on a frame line.
+fn content_tabs_of(
+    tab: &ClientTabView<'_>,
+    panel: &crate::workbench_projection::ClientPanel,
+    (focused, embedded): (bool, bool),
+    native: &WorkbenchClientView<'_>,
+    client_view: &ClientView,
+    locale: Locale,
+) -> Option<content_tabs::ContentTabs> {
+    use crate::workbench_projection::ClientContent;
+    if panel.contents().len() < 2 {
+        return None;
+    }
+    let shown = native.shown_content(panel)?.identity().to_owned();
+    let placements = native.placements();
+    let contents = panel
+        .contents()
+        .iter()
+        .map(|content| match content {
+            ClientContent::Terminal(terminal) => {
+                let member = terminal.primary();
+                content_tabs::ContentTab {
+                    identity: content.identity().to_owned(),
+                    name: native
+                        .presentation_label(panel, member, locale)
+                        .into_owned(),
+                    state: panel_reports::agent_state(native.presentation_report(panel, member)),
+                    mark: placements
+                        .as_ref()
+                        .and_then(|placements| placements.shown_mark(member.presentation_id()))
+                        .map(|machine| machine_marks::Mark::of(client_view, machine)),
+                }
+            }
+            ClientContent::File(file) => content_tabs::ContentTab {
+                identity: content.identity().to_owned(),
+                name: file.label().to_owned(),
+                state: None,
+                mark: file_mark(file, tab, native, client_view),
+            },
+        })
+        .collect();
+    Some(content_tabs::ContentTabs {
+        tab: tab.tab_id().clone(),
+        panel: panel.panel_id().clone(),
+        contents,
+        shown,
+        focused,
+        embedded,
+        working_frame: client_view.machines.working_frame(),
+    })
 }
 
 /// The drawer `panel` shows its child terminal in over its pane, but the child terminal itself.
@@ -2677,17 +2781,11 @@ fn render_leaf(
         );
     }
     // A file holds no terminal surface: its card is all the Panel paints.
-    if let Some(crate::workbench_projection::ShownContent::File(file)) =
-        panel.and_then(|panel| native.shown_content(panel))
+    if let Some(file) = panel
+        .and_then(|panel| native.shown_content(panel))
+        .and_then(crate::workbench_projection::ShownContent::file)
     {
-        let placements = native.placements();
-        let local = orchbee_workbench_protocol::WorkbenchPlacement::Local;
-        let tab_machine = placements
-            .as_ref()
-            .and_then(|placements| placements.tab(tab.tab_id()))
-            .unwrap_or(&local);
-        let mark = (file.machine() != tab_machine)
-            .then(|| machine_marks::Mark::of(client_view, file.machine()));
+        let mark = file_mark(file, &tab, native, client_view);
         file_card::render(frame, content, file, mark.as_ref(), theme);
         return;
     }

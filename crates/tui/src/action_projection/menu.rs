@@ -659,6 +659,23 @@ impl MenuAction {
                     &[alias::PANE, alias::SELECT],
                 ),
             ),
+            // The GUI's content switch has no shared identity yet, so the identity is the TUI's own.
+            Self::NextContent => declared(
+                words("Show next content in Panel", "显示面板中的下一个内容"),
+                built_in(
+                    "orchbee.native.panel.content.select-next",
+                    C::Navigation,
+                    &[alias::PANE, alias::SELECT],
+                ),
+            ),
+            Self::PreviousContent => declared(
+                words("Show previous content in Panel", "显示面板中的上一个内容"),
+                built_in(
+                    "orchbee.native.panel.content.select-previous",
+                    C::Navigation,
+                    &[alias::PANE, alias::SELECT],
+                ),
+            ),
             Self::StartAgentInChild(_) => declared(
                 words("Start Agent in child terminal", "在子终端中启动智能体"),
                 operation::START_AGENT,
