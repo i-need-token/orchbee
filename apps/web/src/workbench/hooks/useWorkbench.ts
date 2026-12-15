@@ -36,7 +36,11 @@ import {
 	writeWorkbenchLeftPanelWidth,
 	type WorkbenchLayoutStorage,
 } from '../../workbench-layout-storage';
-import type { ProjectWorkspaceState, WorkbenchActiveLocation } from '../../project-workspace';
+import {
+	findWorkbenchWorkspace,
+	type ProjectWorkspaceState,
+	type WorkbenchActiveLocation,
+} from '../../project-workspace';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
 import type {
@@ -107,6 +111,7 @@ import {
 	panelTerminalContents,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
+import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
 	WorkbenchTerminalContext,
@@ -247,6 +252,27 @@ interface WorkbenchActionConfirmationView {
 	readonly title: string;
 }
 
+/** What the Tab row of a floating Area of Tabs does, each by the Area's terminal context. */
+interface WorkbenchFloatingAreaTabs {
+	readonly change: (
+		terminalContextId: string,
+		...change: Parameters<TabStripChangeCallback>
+	) => ReturnType<TabStripChangeCallback>;
+	readonly close: (
+		terminalContextId: string,
+		...request: Parameters<TabStripCloseCallback>
+	) => ReturnType<TabStripCloseCallback>;
+	/** Closes the window with all its Tabs, asking first. */
+	readonly closeArea: (terminalContextId: string) => void;
+	/** How each floating window shows in this window. */
+	readonly modes: WorkbenchFloatingAreaModes;
+	readonly rename: (terminalContextId: string, tabId: string) => void;
+	readonly select: (
+		terminalContextId: string,
+		...input: Parameters<TabStripSelectCallback>
+	) => ReturnType<TabStripSelectCallback>;
+}
+
 export interface WorkbenchView {
 	/** Present while Start Agent is open. */
 	readonly agentStart: WorkbenchAgentStartDialogModel | undefined;
@@ -340,6 +366,10 @@ export interface WorkbenchView {
 	readonly onCloseTabs: TabStripCloseCallback;
 	/** Present when an authority decides the Tabs, which then show only as it answers. */
 	readonly onTabsChange: TabStripChangeCallback;
+	/** What the Tab row of a floating Area of Tabs, its window's title bar, does, by the Area. */
+	readonly floatingAreas: WorkbenchFloatingAreaTabs;
+	/** The active Workspace's floating Areas of Tabs, oldest first. */
+	readonly floatingTerminalContexts: readonly WorkbenchTerminalContext[];
 	readonly getTabCreationAvailability: (intent: TabStripTabCreationIntent) => ActionAvailability;
 	readonly onLayoutChanged: (
 		layout: Readonly<Record<string, number>>,
@@ -680,6 +710,15 @@ export function useWorkbench({
 	const [searchRecent, setSearchRecent] = React.useState<readonly string[]>(() =>
 		shownWorkspaceId === null ? [] : [workbenchSearchWorkspaceResultId(shownWorkspaceId)],
 	);
+	// The shown Workspace's floating Areas of Tabs, as this window has their terminal contexts.
+	const floatingTerminalContextIds =
+		shownWorkspaceId === null
+			? undefined
+			: findWorkbenchWorkspace(projectWorkspaceState, shownWorkspaceId)?.floatingTerminalContextIds;
+	const floatingTerminalContexts = (floatingTerminalContextIds ?? []).flatMap((id) => {
+		const context = projectWorkspaceRuntime.getTerminalContext(id);
+		return context === null ? [] : [context];
+	});
 	const [notedWorkspaceId, setNotedWorkspaceId] = React.useState(shownWorkspaceId);
 	if (notedWorkspaceId !== shownWorkspaceId) {
 		setNotedWorkspaceId(shownWorkspaceId);
@@ -888,8 +927,12 @@ export function useWorkbench({
 		context: Parameters<TabStripCloseCallback>[0],
 		decider: WorkbenchAuthority,
 		request: Parameters<TabStripCloseCallback>[1],
+		terminalContextId?: string,
 	): Promise<ActionResult<void>> => {
-		const activeContext = projectWorkspaceRuntime.getActiveTerminalContext();
+		const activeContext =
+			terminalContextId === undefined
+				? projectWorkspaceRuntime.getActiveTerminalContext()
+				: projectWorkspaceRuntime.getTerminalContext(terminalContextId);
 		if (activeContext === null) return ACTIVE_TAB_UNAVAILABLE;
 		const closure = sharedTabsClosure(activeContext, request.tabIds);
 		const result = await closeReturningToTerminal(decider, context, closure, {
@@ -906,6 +949,76 @@ export function useWorkbench({
 		);
 		return { kind: 'unchanged' };
 	};
+	// A floating Area's Tab row arranges, selects, renames and closes its own Tabs; a new Tab or a
+	// duplicate starts in the docked Area's row.
+	const changeFloatingTabs = useMemoizedFn<
+		void,
+		Parameters<WorkbenchFloatingAreaTabs['change']>,
+		ReturnType<WorkbenchFloatingAreaTabs['change']>
+	>((terminalContextId, context, change) => {
+		switch (change.kind) {
+			case 'tab-created-in-new-group':
+			case 'tabs-duplicated':
+				return { kind: 'unsupported' };
+			default:
+				return authorityNotice.authority.change(context, {
+					change,
+					terminalContextId,
+					type: 'tabs-changed',
+				});
+		}
+	});
+	const closeFloatingTabs = useMemoizedFn<
+		void,
+		Parameters<WorkbenchFloatingAreaTabs['close']>,
+		ReturnType<WorkbenchFloatingAreaTabs['close']>
+	>((terminalContextId, context, request) =>
+		context.signal.aborted
+			? { kind: 'cancelled' }
+			: closeSharedTabs(context, authorityNotice.authority, request, terminalContextId),
+	);
+	const closeFloatingArea = useMemoizedFn((terminalContextId: string) => {
+		const area = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
+		const tabIds = area?.tabModel.getSnapshot().tabs.map((tab) => tab.id) ?? [];
+		if (tabIds.length === 0) return;
+		actions.invoke(WORKBENCH_ACTION_IDS.closeTabSet, { tabIds, terminalContextId }, 'button');
+	});
+	const renameFloatingTab = useMemoizedFn((terminalContextId: string, tabId: string) => {
+		actions.invoke(
+			WORKBENCH_ACTION_IDS.setTabTitle,
+			{ kind: 'open', tabId, terminalContextId },
+			'context-menu',
+		);
+	});
+	const selectFloatingTab = useMemoizedFn<
+		void,
+		Parameters<WorkbenchFloatingAreaTabs['select']>,
+		ReturnType<WorkbenchFloatingAreaTabs['select']>
+	>((terminalContextId, _context, input) => {
+		const area = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
+		if (area === null) return ACTIVE_TAB_UNAVAILABLE;
+		area.tabModel.selectTab(input.tabId);
+		return { kind: 'completed' };
+	});
+	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
+	const floatingAreas = React.useMemo<WorkbenchFloatingAreaTabs>(
+		() => ({
+			change: changeFloatingTabs,
+			close: closeFloatingTabs,
+			closeArea: closeFloatingArea,
+			modes: floatingAreaModes,
+			rename: renameFloatingTab,
+			select: selectFloatingTab,
+		}),
+		[
+			changeFloatingTabs,
+			closeFloatingArea,
+			closeFloatingTabs,
+			floatingAreaModes,
+			renameFloatingTab,
+			selectFloatingTab,
+		],
+	);
 	const closeTabs = useMemoizedFn<
 		void,
 		Parameters<TabStripCloseCallback>,
@@ -1659,6 +1772,8 @@ export function useWorkbench({
 		onCloseTabs: closeTabs,
 		createPanelTerminal,
 		onTabsChange: changeSharedTabs,
+		floatingAreas,
+		floatingTerminalContexts,
 		getTabCreationAvailability,
 		onLayoutChanged: (_layout, meta) => {
 			if (meta.isUserInteraction) {

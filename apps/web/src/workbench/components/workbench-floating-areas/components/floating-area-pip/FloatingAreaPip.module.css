@@ -1,0 +1,76 @@
+/* A card as wide as a narrow window's Tab, whose buttons show while it is hovered or holds the keys. */
+.root {
+	position: relative;
+	display: flex;
+	box-sizing: border-box;
+	width: calc(var(--ob-ref-space-24) * 3);
+	align-items: center;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-comp-file-overlay-pip-shadow);
+	pointer-events: auto;
+}
+
+.restore {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border: none;
+	background: transparent;
+	color: var(--ob-sys-color-text-primary);
+	cursor: pointer;
+	text-align: start;
+}
+
+.restore:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+/* The name shortens; how many the window holds stays whole after it. */
+.title {
+	display: flex;
+	min-width: 0;
+	max-width: 100%;
+	gap: var(--ob-ref-space-1);
+}
+
+.name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.count {
+	flex: none;
+	color: var(--ob-sys-color-text-secondary);
+	white-space: nowrap;
+}
+
+.detail {
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.buttons {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-1);
+	padding-inline-end: var(--ob-ref-space-1);
+	visibility: hidden;
+}
+
+.root:is(:hover, :focus-within) .buttons {
+	visibility: visible;
+}

@@ -189,6 +189,8 @@ interface UseWorkbenchFileOverlayOptions {
 	) => string | undefined;
 	/** The window's Workspaces and their terminals, whose Panels show file contents where they are laid out in Areas. */
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
+	/** Shows a floating window of the active Workspace that a file opened into. */
+	readonly showFloatingArea: (terminalContextId: string) => void;
 	/** The active Workspace's terminals, which the terminal area shows; null outside a Workspace. */
 	readonly terminalContext: WorkbenchTerminalContext | null;
 	/** Drops of files on terminals, which the scrim passes to the terminal it covers. */
@@ -399,6 +401,7 @@ export function useWorkbenchFileOverlay({
 	supplyFocusRegion,
 	tabContent = NO_TAB_CONTENT,
 	runtime,
+	showFloatingArea,
 	tabMachine,
 	terminalContext,
 	terminalPathDrops,
@@ -417,6 +420,7 @@ export function useWorkbenchFileOverlay({
 		openFileContent,
 		registry,
 		runtime,
+		showFloatingArea,
 		workspaceId,
 		workspaces,
 	});

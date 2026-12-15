@@ -40,6 +40,11 @@ interface WorkbenchTabBarProps {
 	 * horizontal; the person does not choose its direction.
 	 */
 	readonly fill?: boolean | undefined;
+	/**
+	 * Whether the row is a floating window's title bar, which is no window drag region, leaves no
+	 * place for the window's own controls and starts no new Tab.
+	 */
+	readonly floating?: boolean | undefined;
 	readonly onDraggingChange?: ((dragging: boolean) => void) | undefined;
 	readonly onSelectTab?: TabStripSelectCallback | undefined;
 	readonly onSetTabTitle: (tabId: string) => void;
@@ -62,6 +67,7 @@ interface WorkbenchTabBarProps {
 export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	actionRuntime,
 	fill = false,
+	floating = false,
 	newTabSections,
 	onNewTerminal,
 	onCloseTabs,
@@ -88,8 +94,8 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 		<>
 			<div
 				className={styles['root']}
-				data-slot='workbench-tab-bar'
-				data-workbench-focus-region='tab-strip'
+				data-slot={floating ? 'workbench-floating-tab-bar' : 'workbench-tab-bar'}
+				data-workbench-focus-region={floating ? undefined : 'tab-strip'}
 				data-fill={fill || undefined}
 				data-orientation={orientation}
 				data-reserve-sidebar-toggle-space={reserveSidebarToggleSpace || undefined}
@@ -100,16 +106,18 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					// The File Bar button's place, then a desktop window's own controls at the top end, where
 					// they draw over the page.
 					horizontalTrailingActions={
-						<>
-							{reserveFileBarToggleSpace ? (
-								<div
-									className={styles['fileBarTogglePlace']}
-									data-file-bar-toggle-place=''
-									data-slot='workbench-tab-bar-file-bar-toggle-place'
-								/>
-							) : null}
-							<div className={styles['trailingActions']} data-slot='workbench-tab-bar-trailing' />
-						</>
+						floating ? null : (
+							<>
+								{reserveFileBarToggleSpace ? (
+									<div
+										className={styles['fileBarTogglePlace']}
+										data-file-bar-toggle-place=''
+										data-slot='workbench-tab-bar-file-bar-toggle-place'
+									/>
+								) : null}
+								<div className={styles['trailingActions']} data-slot='workbench-tab-bar-trailing' />
+							</>
+						)
 					}
 					horizontalLeadingActions={
 						reserveSidebarToggleSpace ? (
@@ -141,7 +149,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					showHoverCardPreviews={false}
 					showTabHoverCards={false}
 					newTabSections={newTabSections}
-					showNewTabButton={!fill}
+					showNewTabButton={!fill && !floating}
 					touchUi={touchUi}
 					verticalFill={fill}
 				/>

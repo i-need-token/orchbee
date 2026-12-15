@@ -303,6 +303,10 @@
 	composes: codicon-split-horizontal from global;
 }
 
+.pictureInPicture {
+	composes: codicon-multiple-windows from global;
+}
+
 .pin {
 	composes: codicon-pinned from global;
 }

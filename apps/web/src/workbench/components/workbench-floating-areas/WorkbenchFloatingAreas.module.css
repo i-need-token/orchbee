@@ -1,0 +1,128 @@
+/* The windows lie over the terminal area without taking presses where none stands. */
+.root {
+	position: absolute;
+	z-index: 1;
+	overflow: hidden;
+	inset: 0;
+	pointer-events: none;
+}
+
+.window {
+	position: absolute;
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	flex-direction: column;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-2xl);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-comp-file-overlay-shadow);
+	pointer-events: auto;
+}
+
+.window[data-mode='expanded'] {
+	border-radius: 0;
+}
+
+/* The Tab row, as tall as the Tab bar; the window's buttons end it. */
+.titleBar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	overflow: hidden;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	border-start-start-radius: inherit;
+	border-start-end-radius: inherit;
+	background: var(--ob-sys-color-surface-subtle);
+	user-select: none;
+}
+
+.window[data-dragging] .titleBar {
+	cursor: grabbing;
+}
+
+.tabRow {
+	display: flex;
+	min-width: 0;
+	height: 100%;
+	flex: 1;
+}
+
+.buttons {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-1);
+}
+
+.body {
+	position: relative;
+	min-height: 0;
+	flex: 1;
+	overflow: hidden;
+	border-end-start-radius: inherit;
+	border-end-end-radius: inherit;
+}
+
+/* The handles straddle the window's edges, the corners above the sides. */
+.resize {
+	position: absolute;
+	z-index: 1;
+	touch-action: none;
+}
+
+.resize:is([data-side='n'], [data-side='s']) {
+	right: var(--ob-ref-space-2);
+	left: var(--ob-ref-space-2);
+	height: var(--ob-ref-space-2);
+	cursor: ns-resize;
+}
+
+.resize:is([data-side='e'], [data-side='w']) {
+	top: var(--ob-ref-space-2);
+	bottom: var(--ob-ref-space-2);
+	width: var(--ob-ref-space-2);
+	cursor: ew-resize;
+}
+
+.resize:is([data-side='ne'], [data-side='nw'], [data-side='se'], [data-side='sw']) {
+	z-index: 2;
+	width: var(--ob-ref-space-3);
+	height: var(--ob-ref-space-3);
+}
+
+.resize:is([data-side='n'], [data-side='ne'], [data-side='nw']) {
+	top: calc(-1 * var(--ob-ref-space-1));
+}
+
+.resize:is([data-side='s'], [data-side='se'], [data-side='sw']) {
+	bottom: calc(-1 * var(--ob-ref-space-1));
+}
+
+.resize:is([data-side='e'], [data-side='ne'], [data-side='se']) {
+	right: calc(-1 * var(--ob-ref-space-1));
+}
+
+.resize:is([data-side='w'], [data-side='nw'], [data-side='sw']) {
+	left: calc(-1 * var(--ob-ref-space-1));
+}
+
+.resize:is([data-side='ne'], [data-side='sw']) {
+	cursor: nesw-resize;
+}
+
+.resize:is([data-side='nw'], [data-side='se']) {
+	cursor: nwse-resize;
+}
+
+/* Picture in picture stacks up from the bottom right corner, above the windows. */
+.pipColumn {
+	position: absolute;
+	right: var(--ob-ref-space-3);
+	bottom: var(--ob-ref-space-3);
+	z-index: 1000;
+	display: flex;
+	flex-direction: column-reverse;
+	gap: var(--ob-ref-space-2);
+}

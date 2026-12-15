@@ -2553,6 +2553,54 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Accessible name of the bottom bar item that lists the terminals that left the bar.',
 	},
+	floatingWindowLabel: {
+		id: 'workbench.floating.label',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.label'],
+		description:
+			'Accessible name of a floating window over the terminal area, which holds Tabs of the Workspace in its own Tab row.',
+	},
+	floatingWindowPip: {
+		id: 'workbench.floating.pip',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.pip'],
+		description:
+			"Button in a floating window's title bar that shrinks the window to a small card in a corner of the terminal area.",
+	},
+	floatingWindowExpand: {
+		id: 'workbench.floating.expand',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.expand'],
+		description:
+			"Button in a floating window's title bar that makes the window fill the terminal area.",
+	},
+	floatingWindowRestore: {
+		id: 'workbench.floating.restore',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.restore'],
+		description:
+			"Button in an expanded floating window's title bar that returns the window to its size and place before.",
+	},
+	floatingWindowClose: {
+		id: 'workbench.floating.close',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.close'],
+		description:
+			"Button in a floating window's title bar that closes the window with all its Tabs.",
+	},
+	floatingWindowCloseCount: {
+		id: 'workbench.floating.closeCount',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.closeCount'],
+		description:
+			'Close button of a floating window shrunk to picture in picture while it holds several contents, so a person sees that all of them close. count is how many it holds.',
+	},
+	floatingWindowPipCount: {
+		id: 'workbench.floating.pipCount',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.pipCount'],
+		description:
+			'Follows the name of what a floating window shrunk to picture in picture shows, while the window holds several contents; it stays whole while the name shortens. count is how many contents the window holds.',
+	},
+	floatingWindowRestorePip: {
+		id: 'workbench.floating.restorePip',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.restorePip'],
+		description:
+			'Accessible name of a floating window shrunk to picture-in-picture; activating it shows the window again. name is the title of its active Tab.',
+	},
 	panelContentsLabel: {
 		id: 'workbench.panels.contents.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.contents.label'],

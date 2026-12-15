@@ -43,6 +43,7 @@ import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
+import { WorkbenchFloatingAreas } from './components/workbench-floating-areas/WorkbenchFloatingAreas';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
@@ -90,7 +91,10 @@ import type {
 } from './types/workbench-agent-observation';
 import type { WorkbenchWorkspaceLocationSource } from './types/workbench-workspace-location';
 import type { WorkbenchProjectFolderAcquisition } from './types/workbench-project-folder-acquisition';
-import type { WorkbenchProjectWorkspaceRuntime } from './model/WorkbenchProjectWorkspaceRuntime';
+import type {
+	WorkbenchProjectWorkspaceRuntime,
+	WorkbenchTerminalContext,
+} from './model/WorkbenchProjectWorkspaceRuntime';
 import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMarkerView';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import { notificationSessionLabel } from './model/workbench-session-rows';
@@ -682,6 +686,81 @@ export function Workbench({
 		);
 	}
 
+	// The Panels of an Area's active Tab, docked or in a floating window, where the terminal keeps the
+	// keys first.
+	const renderPanelWorkspace = (
+		context: WorkbenchTerminalContext,
+		floating: boolean,
+	): React.ReactNode => (
+		<WorkbenchPanelWorkspace
+			actionRuntime={actionRuntime}
+			authority={view.authority}
+			childTerminalCreation={view.childTerminalCreation}
+			childTerminalDrawerStart={view.childTerminalDrawerStart}
+			closeChildTerminal={view.closeAgentPanel}
+			createPanelTerminal={view.createPanelTerminal}
+			attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
+			machineMarks={machineMarks}
+			machineMenu={machineMenu}
+			terminalNotifications={fileBarView?.notifications}
+			terminalFileLinks={fileBarView?.terminalFileLinks}
+			panelWorkspaceStore={context.panelWorkspaceStore}
+			parentActionScope={view.actionScope}
+			presentationAgentStatuses={agentPresentation.presentationAgentStatuses}
+			reportActionOutcome={view.reportActionOutcome}
+			requestTerminalFocus={view.requestTerminalFocus}
+			resizeChildTerminalDrawer={view.resizeChildTerminalDrawer}
+			shortcutLabelForAction={shortcutLabelForAction}
+			terminalAutoFocusAllowed={!floating && view.terminalAutoFocusAllowed}
+			terminalContextId={context.terminalContextId}
+			terminalFocusRequest={view.terminalFocusRequest}
+			terminalPathDrops={fileBarView?.terminalPathDrops}
+			terminalSelections={fileBarView?.terminalSelections}
+			terminalMenuEntries={terminalMenuEntries}
+			terminalSurface={terminalSurface}
+		/>
+	);
+	// A floating window's title bar: its Area's own Tab row.
+	const renderFloatingTabRow = (context: WorkbenchTerminalContext): React.ReactNode => {
+		const { terminalContextId } = context;
+		const { floatingAreas } = view;
+		return (
+			<WorkbenchTabBar
+				actionRuntime={actionRuntime}
+				floating
+				focusRequest={0}
+				onNewTerminal={undefined}
+				onCloseTabs={(actionContext, request) =>
+					floatingAreas.close(terminalContextId, actionContext, request)
+				}
+				onSelectTab={(actionContext, input) =>
+					floatingAreas.select(terminalContextId, actionContext, input)
+				}
+				onSetTabTitle={(tabId) => floatingAreas.rename(terminalContextId, tabId)}
+				onTabsChange={(actionContext, change) =>
+					floatingAreas.change(terminalContextId, actionContext, change)
+				}
+				parentActionScope={view.actionScope}
+				reserveSidebarToggleSpace={false}
+				tabModel={context.tabModel}
+				statusAdornments={agentPresentation.tabStatusAdornments}
+				tabIdentityIcons={agentPresentation.tabIdentityIcons}
+				tabMenuItems={
+					machineMenu === undefined
+						? undefined
+						: (tabId) => {
+								const entry = machineMenu({ kind: 'tab', tabId, terminalContextId });
+								return entry === undefined ? null : (
+									<WorkbenchActionContextMenuItems entries={[entry]} />
+								);
+							}
+				}
+				tabTitleMarks={tabTitleMarks}
+				tabStripMessages={tabStripMessages}
+			/>
+		);
+	};
+
 	// The File Bar's landmark, docked in its panel, opened over the terminal area or filling the window.
 	// Docked or over the terminal area it starts below the Tab bar; filling the window, its own top row
 	// takes the Tab bar's place and holds the places of the buttons floating over it.
@@ -1053,33 +1132,7 @@ export function Workbench({
 											<ViewProgress label={intl.formatMessage(terminalProgress.label)} />
 										)}
 										{terminalContext !== null && view.hasVisibleTerminalTabs ? (
-											<WorkbenchPanelWorkspace
-												actionRuntime={actionRuntime}
-												authority={view.authority}
-												childTerminalCreation={view.childTerminalCreation}
-												childTerminalDrawerStart={view.childTerminalDrawerStart}
-												closeChildTerminal={view.closeAgentPanel}
-												createPanelTerminal={view.createPanelTerminal}
-												attachFileContent={fileBarView?.fileOverlay.attachPanelFile}
-												machineMarks={machineMarks}
-												machineMenu={machineMenu}
-												terminalNotifications={fileBarView?.notifications}
-												terminalFileLinks={fileBarView?.terminalFileLinks}
-												panelWorkspaceStore={terminalContext.panelWorkspaceStore}
-												parentActionScope={view.actionScope}
-												presentationAgentStatuses={agentPresentation.presentationAgentStatuses}
-												reportActionOutcome={view.reportActionOutcome}
-												requestTerminalFocus={view.requestTerminalFocus}
-												resizeChildTerminalDrawer={view.resizeChildTerminalDrawer}
-												shortcutLabelForAction={shortcutLabelForAction}
-												terminalAutoFocusAllowed={view.terminalAutoFocusAllowed}
-												terminalContextId={terminalContext.terminalContextId}
-												terminalFocusRequest={view.terminalFocusRequest}
-												terminalPathDrops={fileBarView?.terminalPathDrops}
-												terminalSelections={fileBarView?.terminalSelections}
-												terminalMenuEntries={terminalMenuEntries}
-												terminalSurface={terminalSurface}
-											/>
+											renderPanelWorkspace(terminalContext, false)
 										) : (
 											<div
 												className={styles['emptyWindow']}
@@ -1102,6 +1155,16 @@ export function Workbench({
 													/>
 												)}
 											</div>
+										)}
+										{view.floatingTerminalContexts.length === 0 ? null : (
+											<WorkbenchFloatingAreas
+												areas={view.floatingTerminalContexts}
+												modes={view.floatingAreas.modes}
+												onClose={view.floatingAreas.closeArea}
+												renderBody={(context) => renderPanelWorkspace(context, true)}
+												renderTabRow={renderFloatingTabRow}
+												storage={layoutStorage}
+											/>
 										)}
 									</div>
 								</div>

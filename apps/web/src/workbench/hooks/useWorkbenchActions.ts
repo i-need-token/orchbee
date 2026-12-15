@@ -323,7 +323,7 @@ export function useWorkbenchActions({
 				scope,
 				typedRuntime,
 			}),
-			registerWorkbenchTabCloseConfirmedAction({
+			...registerWorkbenchTabCloseConfirmedAction({
 				authority,
 				beginTerminalHandover: focusRouting.beginTerminalHandover,
 				focusAfterTabClose,
