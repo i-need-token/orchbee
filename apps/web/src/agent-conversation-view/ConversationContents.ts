@@ -1,0 +1,91 @@
+import type {
+	ConversationContent,
+	ConversationContentReference,
+} from '../agent-conversation-model';
+
+/** How the content a reference names stands in the view. */
+export type ConversationContentState =
+	| ConversationContent
+	| { readonly kind: 'idle' }
+	| { readonly kind: 'loading' };
+
+const IDLE: ConversationContentState = { kind: 'idle' };
+const LOADING: ConversationContentState = { kind: 'loading' };
+const UNREADABLE: ConversationContentState = { kind: 'unreadable' };
+
+/**
+ * How much read text the view keeps, in UTF-16 code units, before it lets go of what showed least
+ * recently and shows nowhere now.
+ */
+const BUDGET = 48 * 1024 * 1024;
+
+/**
+ * The content a conversation's references name, read once when a row asks and kept for the rows that
+ * show it again, as an image scrolled back into sight or an output someone opened in full.
+ */
+export class ConversationContents {
+	readonly #read: (reference: ConversationContentReference) => Promise<ConversationContent>;
+	/** In the order they were last asked for, the least recent first. */
+	readonly #states = new Map<string, ConversationContentState>();
+	readonly #listeners = new Map<string, Set<() => void>>();
+	#size = 0;
+
+	constructor(read: (reference: ConversationContentReference) => Promise<ConversationContent>) {
+		this.#read = read;
+	}
+
+	state(token: string): ConversationContentState {
+		return this.#states.get(token) ?? IDLE;
+	}
+
+	/** Reads the content unless it is read or being read; content that could not be read is tried again. */
+	load(reference: ConversationContentReference): void {
+		const { token } = reference;
+		const state = this.#states.get(token);
+		if (state !== undefined && state.kind !== 'unreadable') {
+			this.#states.delete(token);
+			this.#states.set(token, state);
+			return;
+		}
+		this.#set(token, LOADING);
+		this.#read(reference).then(
+			(content) => this.#set(token, content),
+			() => this.#set(token, UNREADABLE),
+		);
+	}
+
+	subscribe(token: string, listener: () => void): () => void {
+		let listeners = this.#listeners.get(token);
+		if (listeners === undefined) {
+			listeners = new Set();
+			this.#listeners.set(token, listeners);
+		}
+		listeners.add(listener);
+		return () => {
+			listeners.delete(listener);
+			if (listeners.size === 0 && this.#listeners.get(token) === listeners) {
+				this.#listeners.delete(token);
+			}
+		};
+	}
+
+	#set(token: string, state: ConversationContentState): void {
+		const previous = this.#states.get(token);
+		if (previous?.kind === 'read') this.#size -= previous.text.length;
+		this.#states.delete(token);
+		this.#states.set(token, state);
+		if (state.kind === 'read') this.#size += state.text.length;
+		this.#release();
+		for (const listener of this.#listeners.get(token) ?? []) listener();
+	}
+
+	/** Lets go of the least recent text that shows nowhere, until what is kept fits the budget. */
+	#release(): void {
+		for (const [token, state] of this.#states) {
+			if (this.#size <= BUDGET) return;
+			if (state.kind !== 'read' || this.#listeners.has(token)) continue;
+			this.#states.delete(token);
+			this.#size -= state.text.length;
+		}
+	}
+}

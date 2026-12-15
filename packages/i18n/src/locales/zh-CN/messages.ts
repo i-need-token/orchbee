@@ -2,6 +2,8 @@ import { zhCNWebsiteShellMessages } from './website-shell';
 import { zhCNWebsiteHomeMessages } from './website-home';
 import { zhCNWebsiteDemoMessages } from './website-demo';
 import type { OrchbeeMessageId } from '../en-US';
+import { zhCNAgentConversationMessages } from './agent-conversation';
+import { zhCNAgentConversationPreviewMessages } from './agent-conversation-preview';
 import { zhCNAgentObservationMessages } from './agent-observation';
 import { zhCNAgentStartMessages } from './agent-start';
 import { zhCNApplicationRoutingMessages } from './application-routing';
@@ -32,6 +34,8 @@ export const zhCNMessages = {
 	...zhCNWebsiteShellMessages,
 	...zhCNWebsiteHomeMessages,
 	...zhCNWebsiteDemoMessages,
+	...zhCNAgentConversationMessages,
+	...zhCNAgentConversationPreviewMessages,
 	...zhCNAgentObservationMessages,
 	...zhCNAgentStartMessages,
 	...zhCNApplicationRoutingMessages,

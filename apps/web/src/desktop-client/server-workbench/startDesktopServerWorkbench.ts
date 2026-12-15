@@ -95,6 +95,9 @@ import { MessagePortServerCarrier } from './MessagePortServerCarrier';
 
 type DocumentElement = Pick<HTMLElement, 'dataset' | 'dir' | 'lang'>;
 
+/** The page that shows Agent records as conversations, the renderer's `agent-conversations` entry. */
+const CONVERSATION_PREVIEW_PAGE = '/agent-conversations.html';
+
 interface DesktopServerWorkbenchStorage {
 	readonly focusRecovery?: Pick<Storage, 'getItem' | 'setItem'> | undefined;
 	readonly preferences: Pick<Storage, 'getItem' | 'setItem'>;
@@ -382,7 +385,12 @@ async function run(
 	const environmentMarker =
 		bootstrap.distribution === 'release'
 			? undefined
-			: { checkoutName: bootstrap.checkoutName, environment: bootstrap.distribution };
+			: {
+					checkoutName: bootstrap.checkoutName,
+					// The conversation preview page, which the development server alone serves.
+					...(import.meta.env.DEV ? { developmentPage: CONVERSATION_PREVIEW_PAGE } : {}),
+					environment: bootstrap.distribution,
+				};
 	const userSettings = new ServerUserSettingsClient(connection, session.snapshot.sessionId);
 	const terminalDefaultSettingsClient = new ServerTerminalDefaultSettingsClient(userSettings);
 	const terminalLaunchProfileClient = new ServerTerminalLaunchProfileClient(userSettings, {

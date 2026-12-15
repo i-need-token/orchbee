@@ -18,6 +18,7 @@ export type ProductIconName =
 	| 'bell'
 	| 'book'
 	| 'case-sensitive'
+	| 'checklist'
 	| 'clipboard'
 	| 'chevron-down'
 	| 'chevron-right'
@@ -39,6 +40,7 @@ export type ProductIconName =
 	| 'edit'
 	| 'edit-code'
 	| 'ellipsis'
+	| 'error'
 	| 'exclude'
 	| 'expand-all'
 	| 'eye'
@@ -84,6 +86,8 @@ export type ProductIconName =
 	| 'pin'
 	| 'pin-outline'
 	| 'pin-unsaved'
+	| 'play'
+	| 'plug'
 	| 'preserve-case'
 	| 'preview'
 	| 'question'
@@ -117,6 +121,7 @@ export type ProductIconName =
 	| 'tag'
 	| 'target'
 	| 'terminal'
+	| 'tools'
 	| 'trash'
 	| 'ungroup'
 	| 'unsaved'
@@ -150,6 +155,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'bell' && styles['bell'],
 				name === 'book' && styles['book'],
 				name === 'case-sensitive' && styles['caseSensitive'],
+				name === 'checklist' && styles['checklist'],
 				name === 'clipboard' && styles['clipboard'],
 				name === 'chevron-down' && styles['chevronDown'],
 				name === 'chevron-right' && styles['chevronRight'],
@@ -171,6 +177,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'edit' && styles['edit'],
 				name === 'edit-code' && styles['editCode'],
 				name === 'ellipsis' && styles['ellipsis'],
+				name === 'error' && styles['error'],
 				name === 'exclude' && styles['exclude'],
 				name === 'expand-all' && styles['expandAll'],
 				name === 'eye' && styles['eye'],
@@ -216,6 +223,8 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'pin' && styles['pin'],
 				name === 'pin-outline' && styles['pinOutline'],
 				name === 'pin-unsaved' && styles['pinUnsaved'],
+				name === 'play' && styles['play'],
+				name === 'plug' && styles['plug'],
 				name === 'preserve-case' && styles['preserveCase'],
 				name === 'preview' && styles['preview'],
 				name === 'question' && styles['question'],
@@ -249,6 +258,7 @@ export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {
 				name === 'tag' && styles['tag'],
 				name === 'target' && styles['target'],
 				name === 'terminal' && styles['terminal'],
+				name === 'tools' && styles['tools'],
 				name === 'trash' && styles['trash'],
 				name === 'ungroup' && styles['ungroup'],
 				name === 'unsaved' && styles['unsaved'],

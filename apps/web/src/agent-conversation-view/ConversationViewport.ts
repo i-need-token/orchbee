@@ -1,0 +1,391 @@
+import { HeightIndex } from '../list-scrolling';
+import type { ConversationRow } from './conversation-rows';
+import { estimatedRowHeight } from './estimatedRowHeight';
+
+/** The rows a view draws, one after another from where the first of them starts. */
+export interface ConversationRowsView {
+	/** The first drawn row's index among all the rows. */
+	readonly first: number;
+	readonly rows: readonly ConversationRow[];
+	/** Where the first drawn row starts, in CSS pixels below the first row's top. */
+	readonly offset: number;
+	/** How tall all the rows are together, drawn or not. */
+	readonly height: number;
+	/** The opened fold line whose process fills the top of the list, which stays in sight above it. */
+	readonly sticky: ConversationRow | null;
+}
+
+/** A row that keeps its place in sight while rows before it turn out to be of another height. */
+interface Anchor {
+	readonly key: string;
+	/** How far its top is below the list's top edge; negative where it starts above it. */
+	readonly offset: number;
+}
+
+/** Where a row someone jumps to shows, below the top edge, clear of a fold line stuck there. */
+const REVEAL_OFFSET = 48;
+/** Half a pixel of leeway, as fractional layout puts an edge a little past where it shows. */
+const LEEWAY = 0.5;
+/** How near the end a person can scroll and still have the list keep to the end as it grows. */
+const END_LEEWAY = 4;
+/** How many times one settling measures and scrolls before it leaves the rest to the next draw. */
+const PASSES = 6;
+
+const EMPTY_VIEW: ConversationRowsView = { first: 0, height: 0, offset: 0, rows: [], sticky: null };
+
+function sameView(one: ConversationRowsView, other: ConversationRowsView): boolean {
+	return (
+		one.first === other.first &&
+		one.height === other.height &&
+		one.offset === other.offset &&
+		one.sticky === other.sticky &&
+		one.rows.length === other.rows.length &&
+		one.rows.every((row, index) => row === other.rows[index])
+	);
+}
+
+/**
+ * The window a conversation view shows onto its rows, which draws only those in sight and a screen
+ * either side of them. Rows differ in height and change it as they open, fold or finish loading, so a
+ * row's height is what it measured once drawn and an estimate from its text until then; the scrollbar
+ * stands for all of them. Measuring never moves what shows: the row at the top keeps its place, or
+ * the row a person just opened or folded keeps its, and the list starts at the end and keeps to it
+ * until scrolled away.
+ *
+ * Where most of what comes into sight was not drawn, as after a jump or as a long process opens, the
+ * list draws only what shows, then the screen below and the screen above a frame apart, so that no
+ * frame lays out three screens of new rows at once.
+ *
+ * Views read it through `subscribe` and `viewOf`, which returns the same object until what it
+ * describes changes, give each drawn row `rowRef` and the row's key in `data-row-key`, and call
+ * `settle` each time they have drawn it.
+ */
+export class ConversationViewport {
+	readonly #listeners = new Set<() => void>();
+	/** Measures a row again when its height changes after it was drawn, as when its content loads. */
+	readonly #observer: ResizeObserver | null =
+		typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.#resized()) : null;
+	#list: HTMLElement | null = null;
+	#rows: readonly ConversationRow[] = [];
+	#indexes = new Map<string, number>();
+	#heights = new HeightIndex();
+	/** Heights measured at the current width, by what a row's height depends on. */
+	readonly #measured = new Map<string, number>();
+	/** Estimates at the current width, by row, which a row keeps while it comes out the same. */
+	#estimates = new WeakMap<ConversationRow, number>();
+	#width = 0;
+	#height = 0;
+	#top = 0;
+	/** The room the list leaves before its first row. */
+	#padding = 0;
+	/** The room the list leaves after its last row. */
+	#paddingEnd = 0;
+	#atEnd = true;
+	#anchor: Anchor | null = null;
+	/** Where this viewport last scrolled the list, whose scroll event is not a person's. */
+	#scrolledTo: number | null = null;
+	#view = EMPTY_VIEW;
+	#stale = true;
+	/** Whether a draw that a resize asked for waits for the next frame. */
+	#deferred = false;
+	#frame: number | null = null;
+	/** Whether the screen above and the screen below what shows are drawn. */
+	#above = true;
+	#below = true;
+	/** The frame that draws the next screen beside what shows. */
+	#widening: number | null = null;
+
+	readonly subscribe = (listener: () => void): (() => void) => {
+		this.#listeners.add(listener);
+		return () => {
+			this.#listeners.delete(listener);
+		};
+	};
+
+	/** What the list draws of these rows. */
+	readonly viewOf = (rows: readonly ConversationRow[]): ConversationRowsView => {
+		if (rows !== this.#rows) this.#take(rows);
+		if (this.#stale) this.#draw();
+		return this.#view;
+	};
+
+	/** Follows a drawn row's height until React lets go of the element. */
+	readonly rowRef = (element: HTMLElement | null): (() => void) | undefined => {
+		const observer = this.#observer;
+		if (element === null || observer === null) return undefined;
+		observer.observe(element);
+		return () => observer.unobserve(element);
+	};
+
+	/** Follows the list's scroll offset and size until the returned function is called. */
+	attach(list: HTMLElement): () => void {
+		this.#list = list;
+		const style = getComputedStyle(list);
+		this.#padding = Number.parseFloat(style.paddingBlockStart) || 0;
+		this.#paddingEnd = Number.parseFloat(style.paddingBlockEnd) || 0;
+		const onScroll = (): void => {
+			const top = list.scrollTop;
+			const scrolledTo = this.#scrolledTo;
+			this.#scrolledTo = null;
+			if (scrolledTo !== null && Math.abs(top - scrolledTo) < 1) return;
+			this.#top = top;
+			this.#atEnd = top >= this.#maxTop() - END_LEEWAY;
+			this.#reanchor();
+			this.#stale = true;
+			this.#emit();
+		};
+		list.addEventListener('scroll', onScroll, { passive: true });
+		this.#observer?.observe(list);
+		return () => {
+			list.removeEventListener('scroll', onScroll);
+			this.#observer?.unobserve(list);
+			if (this.#frame !== null) cancelAnimationFrame(this.#frame);
+			this.#frame = null;
+			if (this.#widening !== null) cancelAnimationFrame(this.#widening);
+			this.#widening = null;
+			this.#above = true;
+			this.#below = true;
+			if (this.#list === list) this.#list = null;
+		};
+	}
+
+	/** Keeps a row where it shows through the change that follows, as one a person opens or folds. */
+	hold(key: string): void {
+		const index = this.#indexes.get(key);
+		if (index === undefined) return;
+		const top = this.#list?.scrollTop ?? this.#top;
+		this.#atEnd = false;
+		this.#anchor = { key, offset: this.#padding + this.#heights.positionOf(index) - top };
+	}
+
+	/**
+	 * Scrolls a row into sight once it is among the rows: near the top, as a link to it asks, or at
+	 * `offset` below the top edge, as a fold line folded from the top keeps where it showed.
+	 */
+	reveal(key: string, offset = REVEAL_OFFSET): void {
+		this.#atEnd = false;
+		this.#anchor = { key, offset };
+		this.#stale = true;
+		this.#emit();
+	}
+
+	/** Scrolls to the end and keeps to it as the list grows. */
+	followEnd(): void {
+		this.#atEnd = true;
+		this.#anchor = null;
+		this.#stale = true;
+		this.#emit();
+	}
+
+	/**
+	 * Takes in what was drawn: measures the drawn rows, and scrolls to keep what shows in its place.
+	 * Rows still to draw for that change the view, whose next drawing settles the rest.
+	 */
+	settle(): void {
+		const list = this.#list;
+		if (list === null) return;
+		for (let pass = 0; pass < PASSES; pass += 1) {
+			const height = list.clientHeight;
+			// Nothing is laid out yet.
+			if (height === 0) return;
+			this.#height = height;
+			if (list.clientWidth !== this.#width) {
+				this.#width = list.clientWidth;
+				this.#estimateAgain();
+			}
+			const changed = this.#measure(list);
+			const target = this.#clamp(this.#intended());
+			if (Math.abs(list.scrollTop - target) >= LEEWAY) {
+				list.scrollTop = target;
+				this.#scrolledTo = list.scrollTop;
+			}
+			this.#top = list.scrollTop;
+			const view = this.#view;
+			this.#draw();
+			if (view !== this.#view) {
+				this.#emit();
+				return;
+			}
+			if (!changed) {
+				if (Math.abs(this.#top - target) < 1) this.#reanchor();
+				return;
+			}
+		}
+	}
+
+	#emit(): void {
+		if (!this.#deferred) {
+			for (const listener of this.#listeners) listener();
+			return;
+		}
+		// Rows drawn while the browser reports sizes would be reported only a frame later, as a loop.
+		if (this.#frame !== null) return;
+		this.#frame = requestAnimationFrame(() => {
+			this.#frame = null;
+			for (const listener of this.#listeners) listener();
+		});
+	}
+
+	#resized(): void {
+		this.#deferred = true;
+		try {
+			this.settle();
+		} finally {
+			this.#deferred = false;
+		}
+	}
+
+	#take(rows: readonly ConversationRow[]): void {
+		const previous = this.#rows;
+		const previousHeights = this.#heights;
+		this.#rows = rows;
+		this.#indexes = new Map(rows.map((row, index) => [row.key, index]));
+		this.#heights = new HeightIndex(rows.map((row) => this.#heightOf(row)));
+		const anchor = this.#anchor;
+		if (anchor !== null && !this.#indexes.has(anchor.key)) {
+			this.#anchor = this.#survivor(anchor, previous, previousHeights);
+		}
+		this.#stale = true;
+	}
+
+	/** The nearest row before a row that left, placed where it showed, to keep in its stead. */
+	#survivor(
+		anchor: Anchor,
+		previous: readonly ConversationRow[],
+		heights: HeightIndex,
+	): Anchor | null {
+		const index = previous.findIndex((row) => row.key === anchor.key);
+		for (let before = index - 1; before >= 0; before -= 1) {
+			const row = previous[before];
+			if (row === undefined || !this.#indexes.has(row.key)) continue;
+			const distance = heights.positionOf(index) - heights.positionOf(before);
+			return { key: row.key, offset: anchor.offset - distance };
+		}
+		return null;
+	}
+
+	/** A row's height as last measured, or as estimated until it is drawn. */
+	#heightOf(row: ConversationRow): number {
+		const measured = this.#measured.get(row.measureKey);
+		if (measured !== undefined) return measured;
+		let estimate = this.#estimates.get(row);
+		if (estimate === undefined) {
+			estimate = estimatedRowHeight(row, this.#width);
+			this.#estimates.set(row, estimate);
+		}
+		return estimate;
+	}
+
+	/** A new width wraps every row anew: what was measured no longer holds. */
+	#estimateAgain(): void {
+		this.#measured.clear();
+		this.#estimates = new WeakMap();
+		this.#heights = new HeightIndex(this.#rows.map((row) => this.#heightOf(row)));
+		this.#stale = true;
+	}
+
+	/** Where the list is going: its end, or where the anchor stays in place. */
+	#intended(): number {
+		if (this.#atEnd) return this.#maxTop();
+		const anchor = this.#anchor;
+		const index = anchor === null ? undefined : this.#indexes.get(anchor.key);
+		if (anchor === null || index === undefined) return this.#top;
+		return this.#padding + this.#heights.positionOf(index) - anchor.offset;
+	}
+
+	#maxTop(): number {
+		return Math.max(0, this.#heights.totalHeight + this.#padding + this.#paddingEnd - this.#height);
+	}
+
+	#clamp(top: number): number {
+		return Math.max(0, Math.min(top, this.#maxTop()));
+	}
+
+	/** Puts together what the list draws, and keeps the view while it comes out the same. */
+	#draw(): void {
+		this.#stale = false;
+		const heights = this.#heights;
+		if (heights.count === 0) {
+			this.#view = EMPTY_VIEW;
+			return;
+		}
+		const top = this.#clamp(this.#intended()) - this.#padding;
+		const shownFirst = heights.indexAt(top);
+		const shownLast = heights.indexAt(top + this.#height);
+		if (this.#mostlyNew(shownFirst, shownLast)) {
+			this.#above = false;
+			this.#below = false;
+			this.#widenSoon();
+		}
+		// A screen above and below what shows is drawn, so that a scroll meets rows already there.
+		const first = this.#above ? heights.indexAt(top - this.#height) : shownFirst;
+		const last = this.#below ? heights.indexAt(top + 2 * this.#height) : shownLast;
+		const view: ConversationRowsView = {
+			first,
+			height: heights.totalHeight,
+			offset: heights.positionOf(first),
+			rows: this.#rows.slice(first, last + 1),
+			sticky: this.#stickyAt(top),
+		};
+		if (!sameView(view, this.#view)) this.#view = view;
+	}
+
+	/** Whether most of the rows from `first` to `last` were not among those drawn. */
+	#mostlyNew(first: number, last: number): boolean {
+		const drawn = new Set(this.#view.rows.map((row) => row.key));
+		let fresh = 0;
+		for (let index = first; index <= last; index += 1) {
+			const row = this.#rows[index];
+			if (row !== undefined && !drawn.has(row.key)) fresh += 1;
+		}
+		return fresh * 2 > last - first + 1;
+	}
+
+	/** Draws the screen below what shows on the next frame, and the screen above on the one after. */
+	#widenSoon(): void {
+		if (this.#widening !== null) return;
+		this.#widening = requestAnimationFrame(() => {
+			this.#widening = null;
+			if (this.#below) this.#above = true;
+			else this.#below = true;
+			if (!this.#above) this.#widenSoon();
+			this.#stale = true;
+			this.#emit();
+		});
+	}
+
+	/** The opened fold line above the row at `top`, where that row is part of its process. */
+	#stickyAt(top: number): ConversationRow | null {
+		const row = this.#rows[this.#heights.indexAt(top)];
+		const fold = row?.fold ?? null;
+		if (fold === null) return null;
+		const index = this.#indexes.get(fold);
+		return index === undefined ? null : (this.#rows[index] ?? null);
+	}
+
+	/** Measures the drawn rows; answers whether any turned out of another height. */
+	#measure(list: HTMLElement): boolean {
+		let changed = false;
+		for (const element of list.querySelectorAll<HTMLElement>('[data-row-key]')) {
+			const index = this.#indexes.get(element.dataset['rowKey'] ?? '');
+			const row = index === undefined ? undefined : this.#rows[index];
+			if (index === undefined || row === undefined) continue;
+			const height = element.getBoundingClientRect().height;
+			this.#measured.set(row.measureKey, height);
+			if (Math.abs(this.#heights.heightOf(index) - height) < 0.01) continue;
+			this.#heights.setHeight(index, height);
+			changed = true;
+		}
+		return changed;
+	}
+
+	/** Takes the row at the top as the one that keeps its place. */
+	#reanchor(): void {
+		const index = this.#heights.indexAt(this.#top - this.#padding);
+		const row = index < 0 ? undefined : this.#rows[index];
+		this.#anchor =
+			row === undefined
+				? null
+				: { key: row.key, offset: this.#padding + this.#heights.positionOf(index) - this.#top };
+	}
+}

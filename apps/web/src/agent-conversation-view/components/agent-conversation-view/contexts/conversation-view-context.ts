@@ -1,0 +1,37 @@
+import { createContext, useContext } from 'react';
+
+import type { MarkdownMessagePorts } from '../../../../markdown-preview';
+import type { AgentConversationViewPorts } from '../../../agent-conversation-view-ports';
+import type { ConversationContents } from '../../../ConversationContents';
+import type { ConversationRow } from '../../../conversation-rows';
+import type { MarkdownMessageComponent } from '../hooks/useMarkdownMessage';
+
+/** What every row of one conversation view reads, which stays the same while the view shows. */
+export interface ConversationViewCapabilities {
+	readonly contents: ConversationContents;
+	/** Shows a message's Markdown; null where its chunk failed to load, and messages show as text. */
+	readonly markdown: MarkdownMessageComponent | null;
+	readonly messagePorts: MarkdownMessagePorts;
+	readonly ports: AgentConversationViewPorts;
+	/** The folder the Agent worked in, against which a command's own folder shows. */
+	readonly workspace: string | null;
+	/** Keeps a row where it shows while it changes height, as its content loads. */
+	readonly hold: (key: string) => void;
+	/** Opens or folds a row, which keeps its place while the rows after it move. */
+	readonly toggle: (row: ConversationRow, open: boolean) => void;
+	/** Opens or folds a part inside a row, such as a long output shown in full. */
+	readonly togglePart: (row: ConversationRow, part: string, open: boolean) => void;
+	/** Folds the fold line kept at the top, which then shows where it was kept. */
+	readonly foldFromTop: (row: ConversationRow) => void;
+	/** Opens the rows that hold a row, outermost first, and brings that row into sight. */
+	readonly reveal: (scope: string, opens: readonly string[], key: string) => void;
+}
+
+export const ConversationViewContext = createContext<ConversationViewCapabilities | null>(null);
+
+export function useConversationView(): ConversationViewCapabilities {
+	const capabilities = useContext(ConversationViewContext);
+	if (capabilities === null)
+		throw new Error('A conversation row shows outside a conversation view.');
+	return capabilities;
+}

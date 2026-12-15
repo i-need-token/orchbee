@@ -1,0 +1,111 @@
+/* A code block of an Agent's message: a header with its language and copy button that stays in
+   sight while the block scrolls by, and code that scrolls sideways rather than wrapping. The header
+   lies over the canvas, since it stands over the code as that scrolls under it. */
+.root {
+	margin-block-end: var(--ob-ref-space-4);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.header {
+	position: sticky;
+	z-index: var(--ob-ref-layer-sticky);
+	inset-block-start: var(--ob-comp-markdown-message-code-header-offset);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-2);
+	padding-block: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-1);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-start-start-radius: var(--ob-ref-radius-sm);
+	border-start-end-radius: var(--ob-ref-radius-sm);
+	background:
+		linear-gradient(var(--ob-sys-color-surface-subtle) 0 0), var(--ob-sys-color-surface-canvas);
+}
+
+.language {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.root .block {
+	margin: 0;
+	padding: var(--ob-ref-space-3);
+	overflow-x: auto;
+	border: none;
+	background: none;
+	font: var(--ob-sys-typography-code-md);
+	white-space: pre;
+}
+
+.toggle {
+	display: block;
+	padding-block: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-3);
+	border: none;
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: start;
+	inline-size: 100%;
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-link-hover);
+}
+
+.toggle:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.attribute {
+	composes: attribute from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.changed {
+	composes: changed from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.comment {
+	composes: comment from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.constant {
+	composes: constant from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.deleted {
+	composes: deleted from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.inserted {
+	composes: inserted from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.invalid {
+	composes: invalid from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.keyword {
+	composes: keyword from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.string {
+	composes: string from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.tag {
+	composes: tag from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.type {
+	composes: type from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}
+
+.variable {
+	composes: variable from '../markdown-code-block/MarkdownCodeBlock.module.css';
+}

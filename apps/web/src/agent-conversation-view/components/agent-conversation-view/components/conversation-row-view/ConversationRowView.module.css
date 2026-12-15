@@ -1,0 +1,61 @@
+/* A row of the conversation. Rooms between rows are each row's own padding, so a row's measured
+   height holds them: a turn starts after the widest room, a turn's parts have a medium room between
+   them, and the steps of a process follow one another closely. */
+.row {
+	padding-inline: var(--ob-ref-space-4);
+}
+
+.column {
+	box-sizing: border-box;
+	max-inline-size: var(--ob-ref-container-3xl);
+	min-inline-size: 0;
+	margin-inline: auto;
+}
+
+.row[data-depth='1'] > .column {
+	padding-inline-start: var(--ob-ref-space-6);
+}
+
+.row[data-depth='2'] > .column {
+	padding-inline-start: var(--ob-ref-space-12);
+}
+
+.row:is([data-kind='message'], [data-kind='trigger'])[data-depth='0'] {
+	padding-block-start: var(--ob-ref-space-6);
+}
+
+.row[data-kind='divider'] {
+	padding-block: var(--ob-ref-space-4) 0;
+}
+
+.row:is([data-kind='fold'], [data-kind='notice'], [data-kind='unrecognized'])[data-depth='0'] {
+	padding-block-start: var(--ob-ref-space-2);
+}
+
+.row:is([data-kind='text'], [data-kind='changes'], [data-kind='error'])[data-depth='0'] {
+	padding-block-start: var(--ob-ref-space-3);
+}
+
+.row[data-kind='step'][data-depth='0'] {
+	padding-block-start: var(--ob-ref-space-1);
+}
+
+.row[data-kind='message'][data-depth='1'],
+.row:is([data-kind='text'], [data-kind='error'])[data-depth='1'] {
+	padding-block: var(--ob-ref-space-1-5);
+}
+
+/* The fold line that stays above its opened process: one line of a set height. */
+.row[data-sticky][data-kind='fold'] {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	block-size: var(--ob-ref-size-control-md);
+	padding-block: 0;
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.row[data-sticky] > .column {
+	flex: 1;
+}

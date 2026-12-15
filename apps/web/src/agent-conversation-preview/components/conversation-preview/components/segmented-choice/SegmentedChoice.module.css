@@ -1,0 +1,48 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1-5);
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.label {
+	padding: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.options {
+	display: flex;
+	padding: var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.option {
+	flex: 1;
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-1);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+.option:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.option[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.option:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

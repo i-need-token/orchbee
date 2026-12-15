@@ -1,0 +1,133 @@
+/* A file's change: a title line, then its lines on a code surface that scrolls sideways, where only
+   added and removed lines have a color. */
+.root {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+}
+
+.header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
+	min-inline-size: 0;
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+button.header:hover {
+	color: var(--ob-sys-color-text-heading);
+}
+
+button.header:focus-visible,
+.toggle:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.name {
+	min-inline-size: 0;
+	font: var(--ob-sys-typography-code-md);
+	overflow-wrap: anywhere;
+}
+
+.added {
+	color: var(--ob-sys-color-status-success-text);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.removed,
+.tag {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.diff {
+	box-sizing: border-box;
+	inline-size: 100%;
+	padding-block: var(--ob-ref-space-1);
+	overflow-x: auto;
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+	font: var(--ob-sys-typography-code-md);
+}
+
+.diff[data-viewer] {
+	max-block-size: 30lh;
+	overflow-y: auto;
+}
+
+.lines,
+.block {
+	inline-size: max-content;
+	min-inline-size: 100%;
+}
+
+.block {
+	content-visibility: auto;
+	contain-intrinsic-block-size: auto 100lh;
+}
+
+.line {
+	display: flex;
+	white-space: pre;
+}
+
+.line[data-kind='added'] {
+	background: var(--ob-sys-color-status-success-surface);
+}
+
+.line[data-kind='removed'] {
+	background: var(--ob-sys-color-status-danger-surface);
+}
+
+.number {
+	box-sizing: border-box;
+	flex: none;
+	min-inline-size: var(--ob-ref-space-10);
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	text-align: end;
+	user-select: none;
+}
+
+.mark {
+	flex: none;
+	inline-size: var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-muted);
+	user-select: none;
+}
+
+.code {
+	padding-inline-end: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.line[data-kind='hunk'] .code {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.status {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.toggle {
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-link-hover);
+}

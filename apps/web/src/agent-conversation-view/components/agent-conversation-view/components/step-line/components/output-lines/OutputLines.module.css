@@ -1,0 +1,73 @@
+/* Output in monospace: lines run on and the block scrolls sideways; a long output shown in full
+   scrolls in a viewer of its own, which lays out only the blocks of lines in sight. */
+.root {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+}
+
+.lines,
+.viewer {
+	box-sizing: border-box;
+	inline-size: 100%;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	overflow-x: auto;
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.viewer {
+	max-block-size: 30lh;
+	overflow-y: auto;
+	font: var(--ob-sys-typography-code-md);
+}
+
+.text,
+.block {
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-md);
+	white-space: pre;
+}
+
+.block {
+	content-visibility: auto;
+	contain-intrinsic-block-size: auto 100lh;
+}
+
+.omitted {
+	margin: 0;
+	padding-block: var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.cut {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.status {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.toggle {
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-link-hover);
+}
+
+.toggle:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

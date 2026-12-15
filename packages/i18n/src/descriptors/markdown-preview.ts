@@ -87,6 +87,18 @@ export const markdownPreviewMessages = defineMessages({
 		'markdownPreview.actions.reopenAsSource',
 		'Title button of a Markdown file’s tab that shows its preview; it shows the text editor in its place.',
 	),
+	showAllLines: message(
+		'markdownPreview.content.showAllLines',
+		'Link under a long code block in an Agent’s message, folded to its first lines, that shows all of it; {count} is how many lines it has.',
+	),
+	showAllRows: message(
+		'markdownPreview.content.showAllRows',
+		'Link under a long table in an Agent’s message, folded to its first rows, that shows all of it; {count} is how many rows it has.',
+	),
+	showLess: message(
+		'markdownPreview.content.showLess',
+		'Link under a code block or table of an Agent’s message shown in full, which folds it again.',
+	),
 	title: message(
 		'markdownPreview.tab.title',
 		'Tab of a Markdown preview; {name} is the previewed file’s name.',

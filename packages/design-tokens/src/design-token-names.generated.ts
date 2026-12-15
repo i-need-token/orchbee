@@ -1,5 +1,11 @@
 /* Generated from tokens.css by scripts/generate-design-token-inventory.mjs. */
 export const designTokenNames = [
+	'--ob-comp-agent-conversation-content-height',
+	'--ob-comp-agent-conversation-content-offset',
+	'--ob-comp-agent-conversation-placeholder-height',
+	'--ob-comp-agent-conversation-preview-list-height',
+	'--ob-comp-agent-conversation-preview-list-offset',
+	'--ob-comp-agent-conversation-preview-width',
 	'--ob-comp-code-editor-multi-diff-content-height',
 	'--ob-comp-code-editor-multi-diff-frame-height',
 	'--ob-comp-code-editor-multi-diff-item-height',
@@ -65,6 +71,7 @@ export const designTokenNames = [
 	'--ob-comp-file-tab-reorder-gather',
 	'--ob-comp-file-tab-reorder-offset',
 	'--ob-comp-machine-color',
+	'--ob-comp-markdown-message-code-header-offset',
 	'--ob-comp-markdown-preview-image-height',
 	'--ob-comp-pointer-drag-label-block-start',
 	'--ob-comp-pointer-drag-label-inline-start',

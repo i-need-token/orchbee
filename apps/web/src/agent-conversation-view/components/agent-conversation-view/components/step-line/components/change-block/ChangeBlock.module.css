@@ -1,0 +1,6 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}

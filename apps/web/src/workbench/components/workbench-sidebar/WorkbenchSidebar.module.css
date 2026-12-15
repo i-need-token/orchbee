@@ -224,7 +224,8 @@
 
 /* A development or test build's marker at the footer's end, before Update while it shows: its
    word, then the checkout name. It alone shrinks, and whatever no longer fits wraps onto a second
-   line it clips, so the name drops whole, then the word. It is no target and carries no fill. */
+   line it clips, so the name drops whole, then the word. It carries no fill, and is no target but
+   in a development server's build, where it links to the page for developers it serves. */
 .environment {
 	display: flex;
 	box-sizing: border-box;
@@ -241,6 +242,19 @@
 	font: var(--ob-sys-typography-body-sm);
 	white-space: nowrap;
 	user-select: none;
+}
+
+a.environment {
+	text-decoration: none;
+}
+
+a.environment:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+a.environment:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
 .environmentAnchor {

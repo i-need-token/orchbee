@@ -1,5 +1,6 @@
 import MarkdownIt, { type StateBlock, type Token } from 'markdown-it';
 
+import { alignTableCell } from './alignTableCell';
 import { headingAnchors } from './headingAnchors';
 import { parseFrontMatter, type FrontMatterValue } from './parseFrontMatter';
 
@@ -27,14 +28,7 @@ function markTokens(tokens: readonly Token[]): void {
 		if (token.type === 'heading_open' && inline !== undefined) {
 			token.attrSet('id', anchor(plainText(inline)));
 		}
-		const alignment = /^text-align:(?<align>center|left|right)$/u.exec(
-			token.attrGet('style') ?? '',
-		);
-		const align = alignment?.groups?.['align'];
-		if (align !== undefined) {
-			token.attrs = (token.attrs ?? []).filter(([name]) => name !== 'style');
-			token.attrSet('align', align);
-		}
+		alignTableCell(token);
 	}
 }
 

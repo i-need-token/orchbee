@@ -59,13 +59,15 @@ interface WorkbenchSidebarProps {
 	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
 	/**
 	 * A development or test build's marker at the footer's end: its word, the checkout name when the
-	 * build came from one, and the tooltip that names both in full.
+	 * build came from one, and the tooltip that names both in full. A development server's marker
+	 * links to the page for developers it serves, which the tooltip names too.
 	 */
 	readonly environmentMarker?:
 		| {
 				readonly checkout: string | null;
 				readonly description: string | null;
 				readonly label: string;
+				readonly page: { readonly href: string; readonly label: string } | null;
 		  }
 		| undefined;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
@@ -424,13 +426,23 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 						</TooltipContent>
 					</Tooltip>
 					{environmentMarker === undefined ? null : (
-						<Tooltip disabled={environmentMarker.description === null}>
+						<Tooltip
+							disabled={environmentMarker.description === null && environmentMarker.page === null}
+						>
 							<TooltipTrigger
 								render={
-									<span
-										className={styles['environment']}
-										data-slot='workbench-sidebar-environment'
-									/>
+									environmentMarker.page === null ? (
+										<span
+											className={styles['environment']}
+											data-slot='workbench-sidebar-environment'
+										/>
+									) : (
+										<a
+											className={styles['environment']}
+											data-slot='workbench-sidebar-environment'
+											href={environmentMarker.page.href}
+										/>
+									)
 								}
 							>
 								{/* Anchors the first line, so even the word wraps out of sight when it cannot fit. */}
@@ -447,7 +459,13 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									</span>
 								)}
 							</TooltipTrigger>
-							<TooltipContent side='top'>{environmentMarker.description}</TooltipContent>
+							<TooltipContent side='top'>
+								{environmentMarker.description}
+								{environmentMarker.description !== null && environmentMarker.page !== null ? (
+									<br />
+								) : null}
+								{environmentMarker.page?.label}
+							</TooltipContent>
 						</Tooltip>
 					)}
 					{/* Update: the primary button that ends the row while a newer version is offered. */}

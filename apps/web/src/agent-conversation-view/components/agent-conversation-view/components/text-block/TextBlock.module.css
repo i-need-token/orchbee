@@ -1,0 +1,32 @@
+/* The Agent's text runs the width of the column without a surface of its own; a remark among the
+   steps is the same text, in a smaller size. */
+.root {
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}
+
+.root[data-role='process'] {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.plain {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.status {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.actions {
+	display: flex;
+	padding-block-start: var(--ob-ref-space-1);
+}
+
+.root:not(:hover) > .actions:not(:focus-within) {
+	opacity: 0;
+}

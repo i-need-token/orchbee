@@ -1,0 +1,28 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+}
+
+.title {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
+.lines {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.actions {
+	display: flex;
+	gap: var(--ob-ref-space-2);
+}

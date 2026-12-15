@@ -1067,6 +1067,21 @@
 	--ob-comp-virtual-tree-thumb-opacity: 0;
 	--ob-comp-virtual-tree-thumb-size: 0px;
 	--ob-comp-virtual-tree-thumb-start: 0px;
+	/* An Agent conversation's runtime geometry: the rows it draws run on from where the first of them
+	   starts, in a content layer as tall as all of its rows, and the part still being read stands as
+	   tall as it is guessed to be. */
+	--ob-comp-agent-conversation-content-height: 0px;
+	--ob-comp-agent-conversation-content-offset: 0px;
+	--ob-comp-agent-conversation-placeholder-height: 0px;
+	/* The conversation preview page's runtime geometry: its list of conversations draws the entries
+	   in sight from where the first of them starts, in a layer as tall as all of them, and the
+	   conversation stands as wide as the page's width switch says. */
+	--ob-comp-agent-conversation-preview-list-height: 0px;
+	--ob-comp-agent-conversation-preview-list-offset: 0px;
+	--ob-comp-agent-conversation-preview-width: 100%;
+	/* How far below the top of what scrolls an Agent message's code block keeps its header in sight:
+	   under a line that stays above the message, as tall as that line is measured. */
+	--ob-comp-markdown-message-code-header-offset: 0px;
 	/* A drag's label follows the pointer, placed from the viewport's corner. */
 	--ob-comp-pointer-drag-label-inline-start: 0px;
 	--ob-comp-pointer-drag-label-block-start: 0px;

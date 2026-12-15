@@ -1,0 +1,64 @@
+import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { useMemo, type ReactNode } from 'react';
+
+import type { MarkdownMessageFolding } from '../../../../../markdown-preview';
+import { CONVERSATION_LIMITS } from '../../../../conversation-display-policy';
+import type { TextRow } from '../../../../conversation-rows';
+import { useConversationView } from '../../contexts/conversation-view-context';
+import { useConversationText } from '../../hooks/useConversationText';
+import { CopyButton } from '../copy-button/CopyButton';
+import styles from './TextBlock.module.css';
+
+interface TextBlockProps {
+	readonly row: TextRow;
+}
+
+/**
+ * Text the Agent wrote, in Markdown: its answer, or a remark among its steps. A long answer shows as
+ * rows of its own pieces, the last of which copies all of it.
+ */
+export function TextBlock({ row }: TextBlockProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const { markdown: Markdown, messagePorts, togglePart } = useConversationView();
+	const { text } = row.message;
+	const content = useConversationText(text);
+	const whole = content?.kind === 'read' ? content.text : null;
+	const shown =
+		whole === null || row.piece === null ? whole : whole.slice(row.piece.start, row.piece.end);
+	const folding = useMemo(
+		(): MarkdownMessageFolding => ({
+			codeLines: CONVERSATION_LIMITS.codeBlockLines,
+			open: row.parts,
+			tableRows: CONVERSATION_LIMITS.tableRows,
+			toggle: (block, open) => togglePart(row, block, open),
+		}),
+		[row, togglePart],
+	);
+	const last = row.piece === null || (whole !== null && row.piece.end >= whole.length);
+	let body: ReactNode;
+	if (shown === null) {
+		body = (
+			<p className={styles['status']}>
+				{intl.formatMessage(
+					content?.kind === 'unreadable'
+						? agentConversationMessages.unreadable
+						: agentConversationMessages.reading,
+				)}
+			</p>
+		);
+	} else if (Markdown === null) {
+		body = <p className={styles['plain']}>{shown}</p>;
+	} else {
+		body = <Markdown folding={folding} ports={messagePorts} text={shown} />;
+	}
+	return (
+		<div className={styles['root']} data-role={row.role}>
+			{body}
+			{row.role === 'answer' && last && whole !== null ? (
+				<div className={styles['actions']}>
+					<CopyButton text={() => whole} />
+				</div>
+			) : null}
+		</div>
+	);
+}
