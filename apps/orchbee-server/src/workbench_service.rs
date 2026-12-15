@@ -116,7 +116,16 @@ impl WorkbenchService {
         }
     }
 
+    /// Executes `request` for a Client that reads `workbench-areas`.
+    #[cfg(test)]
     pub(crate) fn execute(&self, request: WorkbenchRequest) -> WorkbenchExecution {
+        self.execute_for(request, true)
+    }
+
+    /// Executes `request` for a Client that reads `workbench-areas` when `areas`, else for one
+    /// that reads each Workspace's first Area of Tabs alone and each Panel as its first terminal:
+    /// its reads answer that, and a close of something it cannot read is answered busy.
+    pub(crate) fn execute_for(&self, request: WorkbenchRequest, areas: bool) -> WorkbenchExecution {
         let permitted = match &request {
             WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) => false,
             // Only the Client connection's lifecycle owner records a Session stop.
@@ -274,6 +283,9 @@ impl WorkbenchService {
         }
         if withheld_agent_integration_enable(&request) {
             return WorkbenchExecution::Response(unavailable_or_denied(request, false));
+        }
+        if !areas && self.terminals.workbench_closes_unread_areas(&request) {
+            return WorkbenchExecution::Response(busy_over_unread_areas(request));
         }
         match &request {
             WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
@@ -506,7 +518,10 @@ impl WorkbenchService {
         match WorkbenchReadOrNavigationRequest::try_from(request) {
             Ok(pure) => WorkbenchExecution::Response(
                 self.terminals
-                    .execute_workbench(pure, self.policy.manage_navigation)
+                    .execute_workbench(
+                        if areas { pure } else { pure.without_areas() },
+                        self.policy.manage_navigation,
+                    )
                     .unwrap_or_else(|| unavailable_or_denied(fallback, false)),
             ),
             Err(WorkbenchRequest::Command(command))
@@ -599,6 +614,36 @@ impl WorkbenchService {
             Err(request) => WorkbenchExecution::Response(unavailable_or_denied(request, false)),
         }
     }
+}
+
+/// The busy answer each closing request takes, given to a Client without `workbench-areas` whose
+/// close would take something it cannot read; the Client keeps what it shows.
+fn busy_over_unread_areas(request: WorkbenchRequest) -> WorkbenchResponse {
+    let mut response = unavailable_or_denied(request, false);
+    match &mut response {
+        WorkbenchResponse::Command(result) => {
+            result.outcome = WorkbenchCommandOutcome::Unavailable {
+                reason: WorkbenchCommandUnavailableReason::TerminalBusy,
+            };
+        }
+        WorkbenchResponse::TabSetClose(result) => {
+            result.outcome = orchbee_workbench_protocol::TabSetCloseOutcome::Unavailable {
+                reason: orchbee_workbench_protocol::TabSetCloseUnavailable::Busy,
+            };
+        }
+        WorkbenchResponse::WorkspaceGroupClose(result) => {
+            result.outcome = orchbee_workbench_protocol::WorkspaceGroupCloseOutcome::Unavailable {
+                reason: orchbee_workbench_protocol::WorkspaceGroupCloseUnavailable::Busy,
+            };
+        }
+        WorkbenchResponse::WorktreeOperation(result) => {
+            result.outcome = orchbee_workbench_protocol::WorkbenchWorktreeOutcome::Unavailable {
+                reason: orchbee_workbench_protocol::WorktreeAdmissionFailure::Busy,
+            };
+        }
+        _ => {}
+    }
+    response
 }
 
 fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> WorkbenchResponse {
@@ -1517,7 +1562,8 @@ impl WorkbenchClientConnection<'_> {
                 },
             ));
         }
-        self.service.execute(request)
+        self.service
+            .execute_for(request, self.named.workbench_areas)
     }
 }
 impl Drop for WorkbenchClientConnection<'_> {

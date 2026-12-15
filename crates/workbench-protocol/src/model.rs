@@ -599,8 +599,9 @@ pub struct Workspace {
     /// differs from the primary Directory. It is an observation, never Directory identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terminal_directory: Option<WorkbenchDirectoryPath>,
-    /// Its Areas. A Server sends it only to a Client that reads `workbench-areas`, and then for
-    /// every Workspace; without it the Workspace has one Area of Tabs, `terminal_context_id`.
+    /// Its Areas. A Server sends it only to a Client that reads `workbench-areas`, and only while it
+    /// differs from what a Workspace without one shows: its one Area of Tabs,
+    /// `terminal_context_id`, with the File Bar on its right.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<WorkspaceLayout>,
     pub workspace_id: WorkbenchWorkspaceId,

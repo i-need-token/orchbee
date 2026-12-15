@@ -770,7 +770,7 @@
 					"$ref": "#/$defs/directoryPath"
 				},
 				"layout": {
-					"$comment": "Sent only to a Client that reads workbench-areas, and then for every Workspace; without it the Workspace has one Area of Tabs, terminalContextId.",
+					"$comment": "Sent only to a Client that reads workbench-areas, and only while it differs from what a Workspace without one shows: its one Area of Tabs, terminalContextId, with the File Bar on its right.",
 					"$ref": "#/$defs/workspaceLayout"
 				},
 				"workspaceId": {
