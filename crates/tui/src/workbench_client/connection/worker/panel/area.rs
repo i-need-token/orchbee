@@ -176,6 +176,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 self.ensure_unknown_is_request_scoped()?;
                 return Ok(PanelResult::OutcomeUnknown);
             }
+            // Only a `panel` destination answers these, and a float names none.
+            WorkbenchPanelRelocateSubmission::Unchanged { .. }
+            | WorkbenchPanelRelocateSubmission::Joined { .. } => {
+                return Err(CarrierFailure::Protocol);
+            }
             // The new floating Area holds the Panel in a new Tab.
             WorkbenchPanelRelocateSubmission::Committed(commit) => PanelCommit::Area {
                 revision: commit.revision,

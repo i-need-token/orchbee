@@ -122,6 +122,7 @@ impl<'a> WorkbenchPanelRelocateAdmission<'a> {
             plan.commit.outcome,
             WorkbenchCommandOutcome::PanelRelocated { .. }
                 | WorkbenchCommandOutcome::PanelRelocatedToNewTab { .. }
+                | WorkbenchCommandOutcome::PanelRelocatedIntoPanel { .. }
         ) && self.lifecycle_fenced()
         {
             return WorkbenchPanelRelocatePreparation::Ready(result(
@@ -146,9 +147,10 @@ impl<'a> WorkbenchPanelRelocateAdmission<'a> {
     /// re-proves that exact leaf tuple under the source Tab, and a pending
     /// create/split whose minted Panel is the moved leaf still owes its
     /// terminal settlement — all transient `terminal-busy` refusals that
-    /// retain nothing.
+    /// retain nothing. A joined Panel fences as `content.move`'s Panel destination does: an open
+    /// Close covering it or a pending create that minted it.
     fn lifecycle_fenced(&self) -> bool {
-        let (target_context, target_tab) = match &self.destination {
+        let (target_context, target_tab, target_panel) = match &self.destination {
             WorkbenchPanelRelocateDestination::Tab {
                 terminal_context_id,
                 tab_id,
@@ -160,6 +162,21 @@ impl<'a> WorkbenchPanelRelocateAdmission<'a> {
                         .unwrap_or(&self.terminal_context_id),
                 ),
                 Some(tab_id),
+                None,
+            ),
+            WorkbenchPanelRelocateDestination::Panel {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                ..
+            } => (
+                Some(
+                    terminal_context_id
+                        .as_ref()
+                        .unwrap_or(&self.terminal_context_id),
+                ),
+                Some(tab_id),
+                Some(panel_id),
             ),
             WorkbenchPanelRelocateDestination::NewTab {
                 terminal_context_id,
@@ -171,9 +188,10 @@ impl<'a> WorkbenchPanelRelocateAdmission<'a> {
                         .unwrap_or(&self.terminal_context_id),
                 ),
                 None,
+                None,
             ),
             WorkbenchPanelRelocateDestination::NewWorkspace { .. }
-            | WorkbenchPanelRelocateDestination::Float {} => (None, None),
+            | WorkbenchPanelRelocateDestination::Float {} => (None, None, None),
         };
         self.authority
             .aggregate_close_fences_tab(&self.terminal_context_id, &self.tab_id)
@@ -181,7 +199,15 @@ impl<'a> WorkbenchPanelRelocateAdmission<'a> {
                 self.authority.open_close_fences_context(context)
                     || target_tab.is_some_and(|tab| {
                         self.authority.aggregate_close_fences_tab(context, tab)
-                            || self.authority.pending_terminal_covers_tab(context, tab)
+                            || match target_panel {
+                                Some(panel) => {
+                                    self.authority.open_close_covers_panel(context, tab, panel)
+                                        || self
+                                            .authority
+                                            .pending_terminal_covers_panel(context, panel)
+                                }
+                                None => self.authority.pending_terminal_covers_tab(context, tab),
+                            }
                     })
             })
             || self.authority.open_close_covers_panel(

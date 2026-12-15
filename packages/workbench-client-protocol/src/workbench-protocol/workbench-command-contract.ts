@@ -268,17 +268,20 @@ const WorkbenchFloatDestinationSchema = z.strictObject({ kind: z.literal('float'
  */
 const WorkbenchNewTabIndexSchema = z.number().int().min(0).max(WORKBENCH_MAXIMUM_TABS_PER_CONTEXT);
 
+/** An existing Panel, at a boundary among its contents or at its end. */
+const WorkbenchPanelDestinationSchema = z
+	.strictObject({
+		kind: z.literal('panel'),
+		terminalContextId: WorkbenchTerminalContextIdSchema.optional(),
+		tabId: WorkbenchTabIdSchema,
+		panelId: WorkbenchPanelIdSchema,
+		index: WorkbenchContentIndexSchema.optional(),
+	})
+	.readonly();
+
 /** Where `content.move` puts a content; an omitted Terminal Context is the source's. */
 const WorkbenchContentMoveDestinationSchema = z.discriminatedUnion('kind', [
-	z
-		.strictObject({
-			kind: z.literal('panel'),
-			terminalContextId: WorkbenchTerminalContextIdSchema.optional(),
-			tabId: WorkbenchTabIdSchema,
-			panelId: WorkbenchPanelIdSchema,
-			index: WorkbenchContentIndexSchema.optional(),
-		})
-		.readonly(),
+	WorkbenchPanelDestinationSchema,
 	z
 		.strictObject({
 			kind: z.literal('split'),
@@ -797,6 +800,8 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 					.readonly(),
 				// A new floating Area of the source Workspace; sent only to a Server that lists `workbench-areas`.
 				WorkbenchFloatDestinationSchema,
+				// Every content joins an existing Panel in order; sent only to a Server that lists `workbench-areas`.
+				WorkbenchPanelDestinationSchema,
 			]),
 		})
 		.readonly(),

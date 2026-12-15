@@ -1165,6 +1165,25 @@ pub enum WorkbenchPanelRelocateDestination {
     /// A new floating Area of the source Workspace, holding one Tab with the Panel. Sent only to a
     /// Server that lists `workbench-areas`.
     Float {},
+    /// An existing Panel: every content of the moved Panel joins it in order, at the content
+    /// boundary `index` or at its end, and the moved Panel closes. Sent only to a Server that lists
+    /// `workbench-areas`.
+    Panel {
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        terminal_context_id: Option<WorkbenchTerminalContextId>,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        index: Option<WorkbenchContentIndex>,
+    },
 }
 
 /// Additional effects when relocation crosses a context or removes its source
@@ -1744,6 +1763,14 @@ pub enum WorkbenchCommandOutcome {
             deserialize_with = "deserialize_present"
         )]
         transfer: Option<WorkbenchPanelTransfer>,
+    },
+    /// Every content of the relocated Panel now sits, in order, in `panel_id` of `tab_id` in
+    /// `terminal_context_id`: the Panel a `panel` destination named.
+    PanelRelocatedIntoPanel {
+        revision: WorkbenchRevision,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
     },
     /// The content now sits in `panel_id` of `tab_id` in `terminal_context_id`: the Panel it
     /// joined, or the Panel, Tab or floating Area the move made.

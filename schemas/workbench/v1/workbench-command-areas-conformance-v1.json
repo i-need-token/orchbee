@@ -359,6 +359,52 @@
 			}
 		},
 		{
+			"name": "panel-relocate-into-panel",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "panel",
+						"tabId": "00000000000000000000000000000007",
+						"panelId": "00000000000000000000000000000008",
+						"index": 0
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-relocate-into-panel-end",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "panel",
+						"terminalContextId": "0000000000000000000000000000000c",
+						"tabId": "00000000000000000000000000000007",
+						"panelId": "00000000000000000000000000000008"
+					}
+				}
+			}
+		},
+		{
 			"name": "panel-create-terminal-content",
 			"direction": "request",
 			"document": {
@@ -462,6 +508,22 @@
 					"panelId": "00000000000000000000000000000006",
 					"presentationId": "0000000000000000000000000000000d",
 					"label": "build"
+				}
+			}
+		},
+		{
+			"name": "panel-relocated-into-panel",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "panel-relocated-into-panel",
+					"revision": "8",
+					"terminalContextId": "0000000000000000000000000000000c",
+					"tabId": "00000000000000000000000000000007",
+					"panelId": "00000000000000000000000000000008"
 				}
 			}
 		},
@@ -849,6 +911,96 @@
 			}
 		},
 		{
+			"name": "panel-relocate-into-panel-null-index",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "panel",
+						"tabId": "00000000000000000000000000000007",
+						"panelId": "00000000000000000000000000000008",
+						"index": null
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-relocate-into-panel-index-past-full-panel",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "panel",
+						"tabId": "00000000000000000000000000000007",
+						"panelId": "00000000000000000000000000000008",
+						"index": 257
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-relocate-into-panel-without-panel",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "panel",
+						"tabId": "00000000000000000000000000000007"
+					}
+				}
+			}
+		},
+		{
+			"name": "panel-relocate-into-panel-with-direction",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.relocate",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"destination": {
+						"kind": "panel",
+						"tabId": "00000000000000000000000000000007",
+						"panelId": "00000000000000000000000000000008",
+						"direction": "right"
+					}
+				}
+			}
+		},
+		{
 			"name": "content-move-without-content",
 			"direction": "request",
 			"document": {
@@ -1168,6 +1320,21 @@
 					"tabId": "00000000000000000000000000000005",
 					"panelId": "00000000000000000000000000000006",
 					"existing": null
+				}
+			}
+		},
+		{
+			"name": "panel-relocated-into-panel-without-panel",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "panel-relocated-into-panel",
+					"revision": "8",
+					"terminalContextId": "0000000000000000000000000000000c",
+					"tabId": "00000000000000000000000000000007"
 				}
 			}
 		},

@@ -2593,9 +2593,13 @@ mod workflow {
                                 Some(label) => receipt.label(label.as_str()),
                                 None => receipt,
                             },
-                            WorkbenchPanelRelocateDestination::Float {} => receipt,
+                            WorkbenchPanelRelocateDestination::Float {}
+                            | WorkbenchPanelRelocateDestination::Panel { .. } => receipt,
                         })
                     }
+                    // Only a `panel` destination answers these, and the CLI names none.
+                    WorkbenchPanelRelocateSubmission::Unchanged { .. }
+                    | WorkbenchPanelRelocateSubmission::Joined { .. } => Err(internal()),
                     WorkbenchPanelRelocateSubmission::DefinitePrecommit(precommit) => {
                         Err(precommit_failure(precommit.into(), &resolved.action))
                     }
