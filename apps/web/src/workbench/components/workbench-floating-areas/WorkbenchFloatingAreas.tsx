@@ -35,6 +35,8 @@ interface WorkbenchFloatingAreasProps {
 	readonly modes: WorkbenchFloatingAreaModes;
 	/** Closes a window with all its Tabs. */
 	readonly onClose: (terminalContextId: string) => void;
+	/** Shrinks a window to picture in picture. */
+	readonly onShrink: (terminalContextId: string) => void;
 	/** The Panels of an Area's active Tab. */
 	readonly renderBody: (context: WorkbenchTerminalContext) => React.ReactNode;
 	/** An Area's own Tab row, which is its title bar. */
@@ -88,6 +90,7 @@ export function WorkbenchFloatingAreas({
 	menuEntries,
 	modes,
 	onClose,
+	onShrink,
 	places: placeStore,
 	renderBody,
 	renderTabRow,
@@ -176,7 +179,7 @@ export function WorkbenchFloatingAreas({
 				id: 'pip',
 				kind: 'command',
 				label: intl.formatMessage(workbenchMessages.floatingWindowPip),
-				onSelect: () => modes.set(id, 'pip'),
+				onSelect: () => onShrink(id),
 			},
 			{
 				icon: expanded ? 'screen-normal' : 'screen-full',
@@ -279,7 +282,7 @@ export function WorkbenchFloatingAreas({
 							</DropdownMenu>
 							<Button
 								aria-label={intl.formatMessage(workbenchMessages.floatingWindowPip)}
-								onClick={() => modes.set(id, 'pip')}
+								onClick={() => onShrink(id)}
 								size='icon-sm'
 								variant='ghost'
 							>
