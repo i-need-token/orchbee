@@ -1,0 +1,165 @@
+//! A Client without `workbench-areas` reads each Workspace's first Area of Tabs alone and each
+//! Panel as its first terminal, its publications lead from what it read before to what it reads
+//! now, and a close of something it cannot read is refused.
+
+use super::*;
+use crate::test_support::WorkbenchFixture;
+use crate::workbench_authority::{WorkbenchGrant, WorkbenchReadOrNavigationRequest, identity};
+use orchbee_workbench_protocol::{
+    FileContentEditor, PresentationBinding, ProtocolVersion, PublicationReadIntent, SessionId,
+    SnapshotReadIntent, TerminalId, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchFileOpenDestination, WorkbenchLabel, WorkbenchPlacement, WorkbenchPublicationDocument,
+    WorkbenchPublicationOutcome, WorkbenchRequestId, WorkbenchResponse, WorkbenchSnapshotOutcome,
+    WorkbenchWorkspaceId, WorkerId, apply_workbench_delta,
+};
+
+fn command(authority: &WorkbenchAuthority, id: u128, action: WorkbenchAction) -> WorkbenchRequest {
+    WorkbenchRequest::Command(WorkbenchCommand {
+        protocol_version: ProtocolVersion,
+        request_id: WorkbenchRequestId::parse(&identity(id)).unwrap(),
+        session_id: authority.session_id().clone(),
+        expected_revision: authority.projection.snapshot().revision,
+        action,
+    })
+}
+
+fn execute(
+    authority: &mut WorkbenchAuthority,
+    request: WorkbenchRequest,
+    areas: bool,
+) -> WorkbenchResponse {
+    let grant = WorkbenchGrant::manage_navigation(authority.session_id().clone());
+    let request = WorkbenchReadOrNavigationRequest::try_from(request).unwrap();
+    let request = if areas {
+        request
+    } else {
+        request.without_areas()
+    };
+    authority.execute(Some(&grant), request)
+}
+
+fn open(
+    workspace_id: &WorkbenchWorkspaceId,
+    editor: &str,
+    destination: WorkbenchFileOpenDestination,
+) -> WorkbenchAction {
+    WorkbenchAction::FileContentOpen {
+        workspace_id: workspace_id.clone(),
+        machine: WorkbenchPlacement::Local,
+        label: WorkbenchLabel::parse("notes.md").unwrap(),
+        editor: FileContentEditor::parse(editor).unwrap(),
+        path: None,
+        destination,
+    }
+}
+
+#[test]
+fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_cannot_read() {
+    let mut authority =
+        WorkbenchAuthority::workspace_fixture(SessionId::parse(&identity(100)).unwrap()).unwrap();
+    authority
+        .append_fixture_tab(PresentationBinding {
+            worker_id: WorkerId::parse(&identity(2000)).unwrap(),
+            terminal_id: TerminalId::parse(&identity(700)).unwrap(),
+        })
+        .unwrap();
+    let before = authority.projection.snapshot().clone();
+    let workspace_id = before.navigation.workspaces[0].workspace_id.clone();
+    let context = &before.terminal_contexts[0];
+    let (context_id, tab_id) = (
+        context.terminal_context_id.clone(),
+        context.tabs[0].tab_id.clone(),
+    );
+    let panel_id = context.tabs[0].root.panels()[0].panel_id.clone();
+    let closes = [
+        WorkbenchAction::PanelClose {
+            terminal_context_id: context_id.clone(),
+            tab_id: tab_id.clone(),
+            panel_id: panel_id.clone(),
+            presentation_id: None,
+        },
+        WorkbenchAction::TabCloseIfIdle {
+            terminal_context_id: context_id.clone(),
+            tab_id: tab_id.clone(),
+        },
+        WorkbenchAction::WorkspaceClose {
+            workspace_id: workspace_id.clone(),
+        },
+    ];
+    for action in &closes {
+        assert!(!authority.closes_unread_areas(&command(&authority, 9, action.clone())));
+    }
+
+    // A file joins the Panel beside its terminal, and another opens in a floating Area.
+    let beside = open(
+        &workspace_id,
+        r#"{"resource":"a.md"}"#,
+        WorkbenchFileOpenDestination::Panel {
+            terminal_context_id: context_id.clone(),
+            tab_id: tab_id.clone(),
+            panel_id: panel_id.clone(),
+            index: None,
+        },
+    );
+    let floating = open(
+        &workspace_id,
+        r#"{"resource":"b.md"}"#,
+        WorkbenchFileOpenDestination::Float {},
+    );
+    for (id, action) in [(10, beside), (11, floating)] {
+        let request = command(&authority, id, action);
+        let WorkbenchResponse::Command(result) = execute(&mut authority, request, true) else {
+            panic!("a command result")
+        };
+        assert!(matches!(
+            result.outcome,
+            WorkbenchCommandOutcome::FileContentOpened { .. }
+        ));
+    }
+    for action in &closes {
+        assert!(authority.closes_unread_areas(&command(&authority, 12, action.clone())));
+    }
+    let floating_context =
+        authority.projection.snapshot().navigation.workspaces[0].terminal_contexts()[1].clone();
+    let floating_tab = WorkbenchAction::TabClose {
+        terminal_context_id: floating_context,
+        tab_id: tab_id.clone(),
+    };
+    assert!(authority.closes_unread_areas(&command(&authority, 13, floating_tab)));
+
+    let read = WorkbenchRequest::SnapshotRead(SnapshotReadIntent {
+        protocol_version: ProtocolVersion,
+        request_id: WorkbenchRequestId::parse(&identity(14)).unwrap(),
+    });
+    let WorkbenchResponse::Snapshot(result) = execute(&mut authority, read, false) else {
+        panic!("a snapshot result")
+    };
+    let WorkbenchSnapshotOutcome::Available { snapshot: now } = result.outcome else {
+        panic!("an available snapshot")
+    };
+    assert_eq!(now.revision, authority.projection.snapshot().revision);
+    assert!(now.navigation.workspaces[0].layout.is_none());
+    assert_eq!(now.terminal_contexts.len(), 1);
+    assert_eq!(now.terminal_contexts[0], before.terminal_contexts[0]);
+
+    // The two commits reach that Client as deltas from what it read before.
+    let read = WorkbenchRequest::PublicationRead(PublicationReadIntent {
+        protocol_version: ProtocolVersion,
+        request_id: WorkbenchRequestId::parse(&identity(15)).unwrap(),
+        known_revision: before.revision,
+    });
+    let WorkbenchResponse::Publication(result) = execute(&mut authority, read, false) else {
+        panic!("a publication result")
+    };
+    let WorkbenchPublicationOutcome::Published { publications } = result.outcome else {
+        panic!("published")
+    };
+    assert_eq!(publications.len(), 2);
+    let replayed = publications.iter().fold(before, |read, publication| {
+        let WorkbenchPublicationDocument::Delta(delta) = publication else {
+            panic!("a delta")
+        };
+        apply_workbench_delta(&read, delta).unwrap()
+    });
+    assert_eq!(replayed, now);
+}

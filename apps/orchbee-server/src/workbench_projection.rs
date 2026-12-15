@@ -1,6 +1,7 @@
 //! Owns the current validated snapshot and bounded publication journal, preparing complete
 //! advances before atomic publication. It projects already-admitted state without authorizing
-//! commands or executing terminal effects.
+//! commands or executing terminal effects. Beside each publication the journal keeps the one a
+//! Client without `workbench-areas` reads, derived from what that Client reads before and after.
 
 use std::{collections::VecDeque, fmt};
 
@@ -23,6 +24,14 @@ impl WorkbenchPublication {
             Self::Snapshot(snapshot) => snapshot.revision,
         }
     }
+}
+
+/// Who reads a snapshot or publication: a Client that reads `workbench-areas`, or one that reads
+/// each Workspace's first Area of Tabs alone and each Panel as its first terminal.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PublicationReader {
+    Areas,
+    WithoutAreas,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -73,12 +82,29 @@ pub(crate) struct WorkbenchProjectionStore {
     /// Bounded journal of committed publications, in revision order. A retained Snapshot entry is a
     /// replay boundary: everything committed before it is subsumed, so it is stored alone at the
     /// front of the post-commit history.
-    publications: VecDeque<WorkbenchPublication>,
+    publications: VecDeque<Journaled>,
+}
+
+#[derive(Clone, Debug)]
+struct Journaled {
+    publication: WorkbenchPublication,
+    /// What a Client without `workbench-areas` reads for the same commit, when that differs.
+    without_areas: Option<WorkbenchPublication>,
+}
+
+impl Journaled {
+    fn read(&self, reader: PublicationReader) -> &WorkbenchPublication {
+        match (reader, &self.without_areas) {
+            (PublicationReader::WithoutAreas, Some(publication)) => publication,
+            (PublicationReader::Areas | PublicationReader::WithoutAreas, _) => &self.publication,
+        }
+    }
 }
 
 pub(crate) struct PreparedProjectionAdvance {
     candidate: Snapshot,
     publication: WorkbenchPublication,
+    without_areas: Option<WorkbenchPublication>,
 }
 
 impl WorkbenchProjectionStore {
@@ -94,6 +120,16 @@ impl WorkbenchProjectionStore {
 
     pub(crate) fn snapshot(&self) -> &Snapshot {
         &self.snapshot
+    }
+
+    /// The current snapshot as `reader` reads it.
+    pub(crate) fn snapshot_for(&self, reader: PublicationReader) -> Snapshot {
+        match reader {
+            PublicationReader::WithoutAreas if without_areas::holds_areas(&self.snapshot) => {
+                without_areas::project(&self.snapshot)
+            }
+            PublicationReader::Areas | PublicationReader::WithoutAreas => self.snapshot.clone(),
+        }
     }
     pub(crate) fn graphics(
         &self,
@@ -168,9 +204,19 @@ impl WorkbenchProjectionStore {
             }
         };
 
+        // A Client without `workbench-areas` reads the same publication while neither side holds
+        // anything it cannot read.
+        let without_areas = if without_areas::holds_areas(&self.snapshot)
+            || without_areas::holds_areas(&candidate)
+        {
+            Some(publication_without_areas(&self.snapshot, &candidate)?)
+        } else {
+            None
+        };
         Ok(PreparedProjectionAdvance {
             candidate,
             publication,
+            without_areas,
         })
     }
 
@@ -189,14 +235,17 @@ impl WorkbenchProjectionStore {
         if matches!(prepared.publication, WorkbenchPublication::Snapshot(_)) {
             self.publications.clear();
         }
-        self.publications.push_back(prepared.publication.clone());
+        self.publications.push_back(Journaled {
+            publication: prepared.publication.clone(),
+            without_areas: prepared.without_areas,
+        });
         while self.publications.len() > MAXIMUM_RESULT_PUBLICATIONS {
             self.publications.pop_front();
         }
         prepared.publication
     }
 
-    /// Returns the committed publications a reader at `known_revision` must apply to reach the
+    /// Returns the committed publications `reader` at `known_revision` must apply to reach the
     /// current revision. An empty batch means the reader is already current. When the retained
     /// journal can no longer connect `known_revision` to the head — because entries were evicted,
     /// the revision was never committed, or it is ahead of the store — the batch is a single
@@ -204,6 +253,7 @@ impl WorkbenchProjectionStore {
     pub(crate) fn publications_since(
         &self,
         known_revision: WorkbenchRevision,
+        reader: PublicationReader,
     ) -> Vec<WorkbenchPublication> {
         if known_revision == self.snapshot.revision {
             return Vec::new();
@@ -211,18 +261,22 @@ impl WorkbenchProjectionStore {
         let Some(start) = self
             .publications
             .iter()
-            .position(|entry| entry.revision() > known_revision)
+            .position(|entry| entry.read(reader).revision() > known_revision)
         else {
-            return vec![WorkbenchPublication::Snapshot(self.snapshot.clone())];
+            return vec![WorkbenchPublication::Snapshot(self.snapshot_for(reader))];
         };
-        let connected = match &self.publications[start] {
+        let connected = match self.publications[start].read(reader) {
             WorkbenchPublication::Delta(delta) => delta.base_revision == known_revision,
             WorkbenchPublication::Snapshot(_) => true,
         };
         if connected {
-            self.publications.iter().skip(start).cloned().collect()
+            self.publications
+                .iter()
+                .skip(start)
+                .map(|entry| entry.read(reader).clone())
+                .collect()
         } else {
-            vec![WorkbenchPublication::Snapshot(self.snapshot.clone())]
+            vec![WorkbenchPublication::Snapshot(self.snapshot_for(reader))]
         }
     }
 }
@@ -318,6 +372,32 @@ fn derive_changes(current: &Snapshot, candidate: &Snapshot) -> Vec<DeltaChange> 
     changes
 }
 
+/// The publication a Client without `workbench-areas` reads for the advance from `current` to
+/// `candidate`: the changes between what it reads of each, else what it reads of `candidate`.
+fn publication_without_areas(
+    current: &Snapshot,
+    candidate: &Snapshot,
+) -> Result<WorkbenchPublication, ProjectionAdvanceError> {
+    let current = without_areas::project(current);
+    let candidate = without_areas::project(candidate);
+    let changes = derive_changes(&current, &candidate);
+    if changes.len() <= MAXIMUM_DELTA_CHANGES {
+        let delta = Delta {
+            base_revision: current.revision,
+            changes,
+            protocol_version: candidate.protocol_version,
+            revision: candidate.revision,
+            session_id: candidate.session_id.clone(),
+        };
+        if serialize_document(&WorkbenchProtocolDocument::Delta(delta.clone())).is_ok()
+            && apply_workbench_delta(&current, &delta).is_ok_and(|applied| applied == candidate)
+        {
+            return Ok(WorkbenchPublication::Delta(delta));
+        }
+    }
+    preflight_snapshot_publication(&candidate)
+}
+
 fn preflight_snapshot_publication(
     snapshot: &Snapshot,
 ) -> Result<WorkbenchPublication, ProjectionAdvanceError> {
@@ -325,6 +405,8 @@ fn preflight_snapshot_publication(
         .map_err(|_error| ProjectionAdvanceError::PublicationInvariant)?;
     Ok(WorkbenchPublication::Snapshot(snapshot.clone()))
 }
+
+mod without_areas;
 
 #[cfg(test)]
 mod tests;

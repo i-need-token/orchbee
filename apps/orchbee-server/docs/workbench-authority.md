@@ -134,6 +134,12 @@ Identities are allocated as zero for a Panel, four for a split, two for a new Ta
 
 `content.file.update` changes the `label`, `path` and `editor` text it names on the file content `contentId`, wherever it sits. A terminal content or an identity no content holds is `content-unavailable`, and an update that leaves the file content as it stands is `unchanged`. Neither command reads or touches a file: the File Bar's editors own what the text means.
 
+## Clients without Areas
+
+A Client whose handshake answer does not list `workbench-areas` reads each Workspace's first Area of Tabs alone, without its `layout`, and each Panel as its first terminal content. A Panel without a terminal content leaves its split, and a Tab left without a Panel leaves its Terminal Context with any Tab group only it held. Its snapshot reads answer that projection. Beside each publication the journal keeps the one such a Client reads: the changes between its projections of the previous and the committed snapshot, else its projection of the committed snapshot. While neither snapshot holds a layout or a Panel that is not one terminal, both Clients read the same publication, and a commit that changes only what such a Client cannot read reaches it as a delta without changes.
+
+Such a Client's `tab.close`, `panel.close` without `presentationId`, `workspace.close` and their `if-idle` forms, a Tab set close, a Workspace group close and a Worktree removal are answered with their own busy form, `terminal-busy` or `busy`, when they would close a floating Area of Tabs, a file content or a terminal content after a Panel's first: it closes those from a Client that shows them. The check reads the snapshot just before the request runs.
+
 ## Accepted Workspace ordering model
 
 Users reorder a Session-wide Workspace list without moving Projects, directories, terminal contexts,

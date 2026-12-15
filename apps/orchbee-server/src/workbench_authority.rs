@@ -5,6 +5,7 @@
 
 mod area_merge;
 mod content_move;
+mod earlier_clients;
 mod file_content;
 mod floating_area;
 mod layout_create;
@@ -30,7 +31,7 @@ use orchbee_workbench_protocol::{
 };
 
 use crate::workbench_projection::{
-    PreparedProjectionAdvance, ProjectionAdvanceError, WorkbenchProjectionStore,
+    PreparedProjectionAdvance, ProjectionAdvanceError, PublicationReader, WorkbenchProjectionStore,
     WorkbenchPublication,
 };
 
@@ -151,10 +152,35 @@ pub struct WorkbenchGrant {
 
 pub struct WorkbenchReadOrNavigationRequest(ReadOrNavigationRequest);
 
+impl WorkbenchReadOrNavigationRequest {
+    /// The same request from a Client without `workbench-areas`: a snapshot or publication read
+    /// answers what that Client reads, each Workspace's first Area of Tabs alone and each Panel as
+    /// its first terminal.
+    #[must_use]
+    pub fn without_areas(self) -> Self {
+        Self(match self.0 {
+            ReadOrNavigationRequest::SnapshotRead(intent, _) => {
+                ReadOrNavigationRequest::SnapshotRead(intent, PublicationReader::WithoutAreas)
+            }
+            ReadOrNavigationRequest::PublicationRead(intent, _) => {
+                ReadOrNavigationRequest::PublicationRead(intent, PublicationReader::WithoutAreas)
+            }
+            request @ (ReadOrNavigationRequest::LaunchProfileCatalogRead(_)
+            | ReadOrNavigationRequest::Command { .. }) => request,
+        })
+    }
+}
+
 #[allow(clippy::large_enum_variant)]
 enum ReadOrNavigationRequest {
-    SnapshotRead(orchbee_workbench_protocol::SnapshotReadIntent),
-    PublicationRead(orchbee_workbench_protocol::PublicationReadIntent),
+    SnapshotRead(
+        orchbee_workbench_protocol::SnapshotReadIntent,
+        PublicationReader,
+    ),
+    PublicationRead(
+        orchbee_workbench_protocol::PublicationReadIntent,
+        PublicationReader,
+    ),
     LaunchProfileCatalogRead(orchbee_workbench_protocol::WorkbenchLaunchProfileCatalogRead),
     Command {
         command: WorkbenchCommand,
@@ -167,12 +193,12 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
 
     fn try_from(request: WorkbenchRequest) -> Result<Self, Self::Error> {
         match request {
-            WorkbenchRequest::SnapshotRead(intent) => {
-                Ok(Self(ReadOrNavigationRequest::SnapshotRead(intent)))
-            }
-            WorkbenchRequest::PublicationRead(intent) => {
-                Ok(Self(ReadOrNavigationRequest::PublicationRead(intent)))
-            }
+            WorkbenchRequest::SnapshotRead(intent) => Ok(Self(
+                ReadOrNavigationRequest::SnapshotRead(intent, PublicationReader::Areas),
+            )),
+            WorkbenchRequest::PublicationRead(intent) => Ok(Self(
+                ReadOrNavigationRequest::PublicationRead(intent, PublicationReader::Areas),
+            )),
             WorkbenchRequest::LaunchProfileCatalogRead(intent) => Ok(Self(
                 ReadOrNavigationRequest::LaunchProfileCatalogRead(intent),
             )),
@@ -472,7 +498,7 @@ impl WorkbenchAuthority {
         request: WorkbenchReadOrNavigationRequest,
     ) -> WorkbenchResponse {
         match request.0 {
-            ReadOrNavigationRequest::SnapshotRead(intent) => {
+            ReadOrNavigationRequest::SnapshotRead(intent, reader) => {
                 let authorized = grant.is_some_and(|grant| grant.session_id == *self.session_id());
                 let outcome = if !authorized {
                     WorkbenchSnapshotOutcome::Denied {}
@@ -482,7 +508,7 @@ impl WorkbenchAuthority {
                     }
                 } else {
                     WorkbenchSnapshotOutcome::Available {
-                        snapshot: self.projection.snapshot().clone(),
+                        snapshot: self.projection.snapshot_for(reader),
                     }
                 };
                 WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
@@ -491,7 +517,7 @@ impl WorkbenchAuthority {
                     outcome,
                 })
             }
-            ReadOrNavigationRequest::PublicationRead(intent) => {
+            ReadOrNavigationRequest::PublicationRead(intent, reader) => {
                 let authorized = grant.is_some_and(|grant| grant.session_id == *self.session_id());
                 let outcome = if !authorized {
                     WorkbenchPublicationOutcome::Denied {}
@@ -500,7 +526,7 @@ impl WorkbenchAuthority {
                         reason: WorkbenchSnapshotUnavailableReason::ServiceUnavailable,
                     }
                 } else {
-                    self.publication_outcome(intent.known_revision)
+                    self.publication_outcome(intent.known_revision, reader)
                 };
                 WorkbenchResponse::Publication(WorkbenchPublicationResult {
                     protocol_version: ProtocolVersion,
@@ -550,8 +576,9 @@ impl WorkbenchAuthority {
     fn publication_outcome(
         &self,
         known_revision: WorkbenchRevision,
+        reader: PublicationReader,
     ) -> WorkbenchPublicationOutcome {
-        let batch = self.projection.publications_since(known_revision);
+        let batch = self.projection.publications_since(known_revision, reader);
         if batch.is_empty() {
             return WorkbenchPublicationOutcome::Current {
                 revision: self.projection.snapshot().revision,
@@ -574,7 +601,7 @@ impl WorkbenchAuthority {
             };
         }
         let snapshot = vec![WorkbenchPublicationDocument::Snapshot(
-            self.projection.snapshot().clone(),
+            self.projection.snapshot_for(reader),
         )];
         if self.publication_batch_fits(&snapshot) {
             WorkbenchPublicationOutcome::Published {

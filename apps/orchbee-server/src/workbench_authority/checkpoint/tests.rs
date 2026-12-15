@@ -164,10 +164,14 @@ fn preserves_the_graph_and_profiles_without_retaining_process_authority() {
     assert!(restored.ledger.is_empty());
     assert_eq!(restored.ledger_bytes, 0);
     assert_eq!(
-        restored
-            .projection
-            .publications_since(WorkbenchRevision::new(u64::MAX)),
-        expected.publications_since(WorkbenchRevision::new(u64::MAX))
+        restored.projection.publications_since(
+            WorkbenchRevision::new(u64::MAX),
+            crate::workbench_projection::PublicationReader::Areas
+        ),
+        expected.publications_since(
+            WorkbenchRevision::new(u64::MAX),
+            crate::workbench_projection::PublicationReader::Areas
+        )
     );
     assert_eq!(restored.event_journal().head().unwrap().sequence.value(), 0);
     assert_ne!(
@@ -353,10 +357,14 @@ fn restores_actual_committed_membership_with_new_grants_and_an_empty_journal() {
     .unwrap();
     assert_eq!(restored.projection.snapshot(), fresh_projection.snapshot());
     assert_eq!(
-        restored
-            .projection
-            .publications_since(WorkbenchRevision::new(u64::MAX)),
-        fresh_projection.publications_since(WorkbenchRevision::new(u64::MAX))
+        restored.projection.publications_since(
+            WorkbenchRevision::new(u64::MAX),
+            crate::workbench_projection::PublicationReader::Areas
+        ),
+        fresh_projection.publications_since(
+            WorkbenchRevision::new(u64::MAX),
+            crate::workbench_projection::PublicationReader::Areas
+        )
     );
     assert_eq!(restored.event_journal().head().unwrap().sequence.value(), 0);
     let before = restored.snapshot().clone();
