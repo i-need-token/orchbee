@@ -14,7 +14,14 @@ import type { WorkbenchPanelFileAttach } from '../../../types/workbench-panel-fi
 import type {
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuEntry,
+	WorkbenchActionMenuGroup,
 } from '../../../types/workbench-action-menu';
+import type {
+	WorkbenchContentMoveMenu,
+	WorkbenchContentMoveMenuTarget,
+} from '../../../model/WorkbenchContentMoveMenu';
+import type { WorkbenchContentMoveScene } from '../../../model/readWorkbenchContentMoveScene';
+import type { WorkbenchContentMoveMessages } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchChildTerminalCreation } from '../../../types/workbench-child-terminal-creation';
 import type {
 	PanelLayoutNode,
@@ -76,6 +83,14 @@ export interface PanelWorkspaceMessages {
 	readonly overflowLabel: (count: number) => string;
 	readonly splitBelow: string;
 	readonly splitRight: string;
+	/** A content's Move to list: its submenu, the keyboard menu's name and the list's rows. */
+	readonly contentMove: string;
+	readonly contentMoveAction: string;
+	readonly contentMoveRows: WorkbenchContentMoveMessages;
+	/** The Panel menu's Float Panel, why a floating window's only Panel has none, and New terminal. */
+	readonly floatPanel: string;
+	readonly panelAlreadyFloating: string;
+	readonly newContentTerminal: string;
 	readonly visualSelectionFocusLabel: string;
 	readonly visualSelectionFocusTarget: (label: string) => string;
 	readonly visualSelectionSwapLabel: string;
@@ -128,6 +143,12 @@ export interface SharedSplitResize {
 	readonly minimumChildPercent: number;
 }
 
+/** The window's content moves: its keyboard Move to menu, and where a content of an Area can go. */
+export interface WorkbenchContentMoves {
+	readonly menu: WorkbenchContentMoveMenu;
+	readonly scene: (terminalContextId: string) => WorkbenchContentMoveScene | null;
+}
+
 export interface WorkbenchPanelWorkspaceView {
 	readonly onTerminalEdit?: ((presentationId: string) => void) | undefined;
 	/** Terminal file links, which open in the file overlay; absent where it is not offered. */
@@ -167,6 +188,37 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly canCloseContent: boolean;
 	/** Closes one content of a Panel of the active Tab, as its tab's close button, asking first as needed. */
 	readonly closeContent: (panelId: string, contentId: string) => void;
+	/**
+	 * A content's Move to list in the active Tab, the same for its tab's right-click menu and the
+	 * keyboard's menu; absent where the authority moves no content.
+	 */
+	readonly contentMoveGroups:
+		| ((
+				panelId: string,
+				contentId: string,
+				source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>,
+		  ) => readonly WorkbenchActionMenuGroup[])
+		| undefined;
+	/** The content of this Area whose Move to menu the keyboard opened, until the menu closes. */
+	readonly contentMoveTarget: WorkbenchContentMoveMenuTarget | null;
+	readonly closeContentMoveMenu: () => void;
+	/** Adds a terminal content to a Panel of the active Tab; absent where the authority adds none. */
+	readonly createContentTerminal:
+		| ((panelId: string, source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>) => void)
+		| undefined;
+	/**
+	 * Makes a Panel of the active Tab, with all its contents, a floating window; absent where the
+	 * authority floats none. A floating window's only Panel of its only Tab is already one.
+	 */
+	readonly floatPanel:
+		| {
+				readonly floating: (panelId: string) => boolean;
+				readonly run: (
+					panelId: string,
+					source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>,
+				) => void;
+		  }
+		| undefined;
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
 	readonly renamePanel: (panelId: string, source?: ActionInvocationSource) => void;

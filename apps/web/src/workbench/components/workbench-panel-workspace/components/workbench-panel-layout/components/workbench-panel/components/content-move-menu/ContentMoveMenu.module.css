@@ -1,0 +1,16 @@
+/* The point the menu opens from: below a content tab, or at the top left of a Panel's body. */
+.anchor {
+	position: absolute;
+	left: 0;
+	width: 0;
+	height: 0;
+	pointer-events: none;
+}
+
+.anchor[data-at='tab'] {
+	bottom: 0;
+}
+
+.anchor[data-at='body'] {
+	top: 0;
+}

@@ -1,0 +1,432 @@
+import {
+	defineAction,
+	noActionInput,
+	type ActionAvailability,
+	type ActionDisposable,
+	type ActionExecutionContext,
+	type ActionResult,
+	type ActionScope,
+	type TypedActionRuntime,
+} from '@orchbee/actions';
+import { workbenchMessages } from '@orchbee/i18n';
+
+import {
+	collectPanelLeaves,
+	findPanel,
+	getContentDisplayedTerminal,
+	panelContentId,
+	panelShownTerminal,
+	type PanelLeaf,
+} from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import { showWorkbenchClientTarget } from '../model/workbench-client-selection';
+import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
+import type { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
+import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type {
+	WorkbenchAreaChange,
+	WorkbenchAreaChangeReceipt,
+	WorkbenchAuthority,
+} from '../types/workbench-authority';
+import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
+import { createSharedChildTerminal } from './createSharedChildTerminal';
+import {
+	WORKBENCH_ACTION_IDS,
+	type WorkbenchActionCatalog,
+	type WorkbenchContentTerminalCreateInput,
+	type WorkbenchFloatingAreaInput,
+	workbenchContentMoveInput,
+	workbenchContentTerminalCreateInput,
+	workbenchFloatingAreaInput,
+	workbenchPanelTargetInput,
+} from './workbench-action-ids';
+
+interface RegisterWorkbenchAreaActionsOptions {
+	readonly authority: WorkbenchAuthority;
+	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
+	readonly contentMoveMenu: WorkbenchContentMoveMenu;
+	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
+	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	readonly scope: ActionScope;
+	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
+}
+
+interface AreaChangeOptions {
+	/** Whether the change makes a floating window, which then shows here as a window. */
+	readonly makesWindow: boolean;
+	/** Where to show afterwards, where the receipt alone does not say. */
+	readonly place?:
+		| ((receipt: WorkbenchAreaChangeReceipt) => WorkbenchAreaChangeReceipt)
+		| undefined;
+}
+
+/**
+ * The Area commands of the Panel and content layers: a content's move, the keyboard's Move to menu, a
+ * new terminal content, a Panel's float, and a floating window's dock and merge. Each sends its
+ * source by its full place, then shows where the change left what it moved and gives that the
+ * keyboard, unless the person moved on while the authority decided; a floating window the change
+ * made or filled shows as a window. Without the Area commands they are hidden.
+ */
+export function registerWorkbenchAreaActions({
+	authority,
+	beginTerminalHandover,
+	contentMoveMenu,
+	floatingAreaModes,
+	projectWorkspaceRuntime,
+	scope,
+	typedRuntime,
+}: RegisterWorkbenchAreaActionsOptions): readonly ActionDisposable[] {
+	const category = { id: 'panels', title: workbenchMessages.actionCategoryPanels };
+	const tabsOf = (terminalContextId: string) =>
+		projectWorkspaceRuntime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot()
+			.tabs ?? [];
+	const panelAt = (place: {
+		readonly panelId: string;
+		readonly tabId: string;
+		readonly terminalContextId: string;
+	}): PanelLeaf | null => {
+		const tab = tabsOf(place.terminalContextId).find(({ tabId }) => tabId === place.tabId);
+		return tab === undefined ? null : findPanel(tab.root, place.panelId);
+	};
+	/** The Workspace an Area of Tabs belongs to, and whether that Area floats. */
+	const areaOf = (terminalContextId: string) => {
+		for (const workspace of projectWorkspaceRuntime.getSnapshot().workspaces) {
+			if (workspace.terminalContextId === terminalContextId) return { floating: false, workspace };
+			if (workspace.floatingTerminalContextIds?.includes(terminalContextId) === true) {
+				return { floating: true, workspace };
+			}
+		}
+		return null;
+	};
+	const hiddenWithoutAreas = (): ActionAvailability | null =>
+		authority.changeAreas === undefined ? { kind: 'hidden' } : null;
+	/** The keyboard follows what moved: a file to its view, anything else as a terminal takes it. */
+	const focusShown = (place: WorkbenchAreaChangeReceipt, handover: WorkbenchTerminalHandover) => {
+		const panel =
+			place.tabId === undefined || place.panelId === undefined
+				? null
+				: panelAt({
+						panelId: place.panelId,
+						tabId: place.tabId,
+						terminalContextId: place.terminalContextId,
+					});
+		const shown = panel?.contents.find(
+			(content) => panelContentId(content) === panel.shownContentId,
+		);
+		if (shown?.kind === 'file') {
+			projectWorkspaceRuntime.claimFileContentInputFocus()?.(shown.contentId);
+			return;
+		}
+		handover.complete();
+	};
+	const change = async (
+		context: ActionExecutionContext,
+		areaChange: WorkbenchAreaChange,
+		{ makesWindow, place = (receipt) => receipt }: AreaChangeOptions,
+	): Promise<ActionResult<void>> => {
+		const { changeAreas } = authority;
+		if (changeAreas === undefined) return { kind: 'unsupported' };
+		const origin = projectWorkspaceRuntime.getSnapshot().activeLocation;
+		const handover = beginTerminalHandover();
+		const release = makesWindow ? floatingAreaModes.expect() : undefined;
+		let result: ActionResult<WorkbenchAreaChangeReceipt>;
+		try {
+			result = await changeAreas(context, areaChange);
+		} finally {
+			release?.();
+		}
+		if (result.kind !== 'completed') {
+			// Nothing moved, so the keyboard goes back where it was, as a menu that asked leaves it.
+			if (
+				!context.signal.aborted &&
+				handover.held() &&
+				workbenchActiveLocationsEqual(origin, projectWorkspaceRuntime.getSnapshot().activeLocation)
+			) {
+				handover.complete();
+			}
+			return result.kind === 'unchanged' ? { kind: 'unchanged' } : result;
+		}
+		if (result.value === undefined) return { kind: 'completed' };
+		const shown = place(result.value);
+		const area = areaOf(shown.terminalContextId);
+		if (area?.floating === true) floatingAreaModes.show(shown.terminalContextId);
+		if (
+			area === null ||
+			shown.tabId === undefined ||
+			context.signal.aborted ||
+			!handover.held() ||
+			!workbenchActiveLocationsEqual(origin, projectWorkspaceRuntime.getSnapshot().activeLocation)
+		) {
+			return { kind: 'completed' };
+		}
+		showWorkbenchClientTarget(
+			projectWorkspaceRuntime,
+			shown.panelId === undefined
+				? { kind: 'tab', tabId: shown.tabId, terminalContextId: shown.terminalContextId }
+				: {
+						...(shown.contentId === undefined ? {} : { contentId: shown.contentId }),
+						kind: 'panel',
+						panelId: shown.panelId,
+						tabId: shown.tabId,
+						terminalContextId: shown.terminalContextId,
+					},
+		);
+		// A floating window's terminal never takes the keys by itself, so the keyboard stays.
+		if (!area.floating) focusShown(shown, handover);
+		return { kind: 'completed' };
+	};
+	/** The content the focused Panel of the active Tab shows. */
+	const activeContent = () => {
+		const terminalContext = projectWorkspaceRuntime.getActiveTerminalContext();
+		const store = terminalContext?.panelWorkspaceStore;
+		const tabId = store?.getActiveTabId() ?? null;
+		const tab = store?.getSnapshot().tabs.find((candidate) => candidate.tabId === tabId);
+		if (terminalContext === null || tabId === null || tab === undefined) return null;
+		const panel = findPanel(tab.root, tab.maximizedPanelId ?? tab.focusedPanelId);
+		if (panel === null) return null;
+		return {
+			contentId: panel.shownContentId,
+			panelId: panel.id,
+			tabId,
+			terminalContextId: terminalContext.terminalContextId,
+		};
+	};
+	/** The Panel a new terminal content joins, and the directory its shown terminal reported. */
+	const contentTerminalTarget = (input: WorkbenchContentTerminalCreateInput) => {
+		const target = input ?? activeContent();
+		if (target === null) return null;
+		const panel = panelAt(target);
+		if (panel === null) return null;
+		const terminal = panelShownTerminal(panel);
+		const shown = terminal === null ? null : getContentDisplayedTerminal(terminal);
+		// A child terminal may run on another machine, whose directory names nothing here.
+		const cwd =
+			shown !== null && shown.presentationId === terminal?.primaryPresentation.presentationId
+				? (shown.currentCwd ?? undefined)
+				: undefined;
+		return {
+			cwd,
+			panelId: panel.id,
+			tabId: target.tabId,
+			terminalContextId: target.terminalContextId,
+		};
+	};
+	/** A floating window of one Tab and one Panel, and the Tab it docks to: its Workspace's current one. */
+	const dockTarget = ({ terminalContextId }: WorkbenchFloatingAreaInput) => {
+		const area = areaOf(terminalContextId);
+		const [tab, ...otherTabs] = tabsOf(terminalContextId);
+		if (area?.floating !== true || tab === undefined || otherTabs.length > 0) return null;
+		const [panel, ...otherPanels] = collectPanelLeaves(tab.root);
+		if (panel === undefined || otherPanels.length > 0) return null;
+		const docked = area.workspace.terminalContextId;
+		return {
+			docked,
+			dockedTabId:
+				projectWorkspaceRuntime.getTerminalContext(docked)?.panelWorkspaceStore.getActiveTabId() ??
+				null,
+			panelId: panel.id,
+			tabId: tab.tabId,
+		};
+	};
+	const floatingAvailability = (input: WorkbenchFloatingAreaInput): ActionAvailability =>
+		hiddenWithoutAreas() ??
+		(areaOf(input.terminalContextId)?.floating === true
+			? { kind: 'enabled' }
+			: { kind: 'disabled' });
+	const execution = {
+		concurrency: 'serialize' as const,
+		concurrencyKey: (input: { readonly terminalContextId: string }) => input.terminalContextId,
+		mode: 'foreground' as const,
+	};
+
+	return [
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) =>
+					hiddenWithoutAreas() ??
+					(panelAt(input)?.contents.some(
+						(content) => panelContentId(content) === input.contentId,
+					) === true
+						? { kind: 'enabled' }
+						: { kind: 'disabled' }),
+				handler: {
+					execute: (context, input) =>
+						change(
+							context,
+							{ ...input, type: 'content-move' },
+							{ makesWindow: input.destination.kind === 'float' },
+						),
+				},
+				id: WORKBENCH_ACTION_IDS.moveContent,
+				input: workbenchContentMoveInput,
+				title: workbenchMessages.contentMoveMenu,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution: {
+					concurrency: 'parallel',
+					concurrencyKey: () => 'active-content-move-menu',
+					mode: 'foreground',
+				},
+				getAvailability: () =>
+					hiddenWithoutAreas() ??
+					(activeContent() === null ? { kind: 'disabled' } : { kind: 'enabled' }),
+				handler: {
+					execute: () => {
+						const target = activeContent();
+						if (target === null) return { code: 'active-tab-unavailable', kind: 'blocked' };
+						contentMoveMenu.open(target);
+						return { kind: 'completed' };
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.moveActiveContent,
+				input: noActionInput,
+				title: workbenchMessages.contentMoveAction,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution: {
+					concurrency: 'parallel',
+					concurrencyKey: (input) => `content-terminal:${input?.panelId ?? 'focused'}`,
+					mode: 'foreground',
+				},
+				getAvailability: (_context, input) => {
+					if (authority.areaCommands !== true) return { kind: 'hidden' };
+					return contentTerminalTarget(input) === null ? { kind: 'disabled' } : { kind: 'enabled' };
+				},
+				handler: {
+					execute: async (context, input) => {
+						const target = contentTerminalTarget(input);
+						if (target === null) return { code: 'active-tab-unavailable', kind: 'blocked' };
+						return await createSharedChildTerminal(
+							context,
+							{
+								content: true,
+								...(target.cwd === undefined ? {} : { cwd: target.cwd }),
+								panelId: target.panelId,
+								tabId: target.tabId,
+								terminalContextId: target.terminalContextId,
+							},
+							{ authority, beginTerminalHandover, runtime: projectWorkspaceRuntime },
+						);
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.createContentTerminal,
+				input: workbenchContentTerminalCreateInput,
+				title: workbenchMessages.panelNewContentTerminal,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) => {
+					const hidden = hiddenWithoutAreas();
+					if (hidden !== null) return hidden;
+					const area = areaOf(input.terminalContextId);
+					const tabs = tabsOf(input.terminalContextId);
+					const alone =
+						area?.floating === true &&
+						tabs.length === 1 &&
+						tabs[0] !== undefined &&
+						collectPanelLeaves(tabs[0].root).length === 1;
+					return panelAt(input) === null || alone ? { kind: 'disabled' } : { kind: 'enabled' };
+				},
+				handler: {
+					execute: (context, input) =>
+						change(context, { ...input, type: 'panel-float' }, { makesWindow: true }),
+				},
+				id: WORKBENCH_ACTION_IDS.floatPanel,
+				input: workbenchPanelTargetInput,
+				title: workbenchMessages.panelFloat,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) =>
+					hiddenWithoutAreas() ??
+					(dockTarget(input) === null ? { kind: 'disabled' } : { kind: 'enabled' }),
+				handler: {
+					execute: (context, input) => {
+						const target = dockTarget(input);
+						if (target === null) return { code: 'area-unavailable', kind: 'blocked' };
+						// A Workspace without a Tab takes the window's Tab as its first.
+						if (target.dockedTabId === null) {
+							return change(
+								context,
+								{
+									targetTerminalContextId: target.docked,
+									terminalContextId: input.terminalContextId,
+									type: 'area-merge',
+								},
+								{ makesWindow: false, place: (receipt) => ({ ...receipt, tabId: target.tabId }) },
+							);
+						}
+						return change(
+							context,
+							{
+								panelId: target.panelId,
+								tabId: target.tabId,
+								targetTabId: target.dockedTabId,
+								targetTerminalContextId: target.docked,
+								terminalContextId: input.terminalContextId,
+								type: 'panel-dock',
+							},
+							{ makesWindow: false },
+						);
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.dockFloatingArea,
+				input: workbenchFloatingAreaInput,
+				title: workbenchMessages.floatingWindowDock,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category,
+				execution,
+				getAvailability: (_context, input) => floatingAvailability(input),
+				handler: {
+					execute: (context, input) => {
+						const area = areaOf(input.terminalContextId);
+						if (area?.floating !== true) return { code: 'area-unavailable', kind: 'blocked' };
+						// The Tab the window showed shows in the Area it joins.
+						const tabId =
+							projectWorkspaceRuntime
+								.getTerminalContext(input.terminalContextId)
+								?.tabModel.getSnapshot().activeTabId ?? null;
+						return change(
+							context,
+							{
+								targetTerminalContextId: area.workspace.terminalContextId,
+								terminalContextId: input.terminalContextId,
+								type: 'area-merge',
+							},
+							{
+								makesWindow: false,
+								place: (receipt) => (tabId === null ? receipt : { ...receipt, tabId }),
+							},
+						);
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.mergeFloatingArea,
+				input: workbenchFloatingAreaInput,
+				title: workbenchMessages.floatingWindowPutBack,
+			}),
+		),
+	];
+}

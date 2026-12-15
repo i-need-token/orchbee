@@ -23,6 +23,7 @@ import type { WorkbenchAgentConfirmationAnswer } from '../types/workbench-agent-
 import { WORKBENCH_SEARCH_FILTERS, type WorkbenchSearchFilter } from '../types/workbench-search';
 import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
 import type { WorkbenchWorktreeFailureCause } from '../types/workbench-worktrees';
+import type { WorkbenchContentDestination } from '../types/workbench-authority';
 
 export const WORKBENCH_ACTION_IDS = {
 	chooseAgentConfirmation: 'workbench.agent.confirmation.choose',
@@ -44,6 +45,12 @@ export const WORKBENCH_ACTION_IDS = {
 	closeWorkspaceConfirmed: 'workbench.workspace.close-confirmed',
 	closeTabConfirmed: 'workbench.tab.close-confirmed',
 	closeTabSet: 'workbench.tab.set.close',
+	createContentTerminal: 'workbench.panel.content.create-terminal',
+	dockFloatingArea: 'workbench.floating.dock',
+	floatPanel: 'workbench.panel.float',
+	mergeFloatingArea: 'workbench.floating.merge',
+	moveActiveContent: 'workbench.panel.content.move',
+	moveContent: 'workbench.panel.content.move-to',
 	closePanelTarget: 'workbench.panel.target.close',
 	closePanelTargetConfirmed: 'workbench.panel.target.close-confirmed',
 	closeChildTerminalTarget: 'workbench.panel.child-terminal.target.close',
@@ -310,7 +317,10 @@ export interface WorkbenchTerminalMachineInput {
 	/** The machine's name as its row shows it, which the question before a restart says. */
 	readonly machineName: string;
 	readonly panelId: string;
-	/** A child terminal; absent for the Panel's main terminal, whose machine is the Panel's. */
+	/**
+	 * The terminal by its Presentation: a child terminal, or a terminal content's main terminal,
+	 * which a Panel of several terminal contents needs; absent, the Panel's only main terminal.
+	 */
 	readonly presentationId?: string | undefined;
 	readonly tabId: string;
 	readonly terminalContextId: string;
@@ -387,6 +397,20 @@ export type WorkbenchContentTargetInput = WorkbenchPanelTargetInput & {
 	readonly contentId: string;
 };
 
+/** A content's move, from where this Client last saw it. */
+export type WorkbenchContentMoveInput = WorkbenchContentTargetInput & {
+	readonly destination: WorkbenchContentDestination;
+};
+
+/** A floating Area of Tabs, by its Terminal Context. */
+export interface WorkbenchFloatingAreaInput {
+	readonly terminalContextId: string;
+}
+
+/** The Panel a new terminal content joins; absent, the focused Panel of the active Tab. */
+/** Where a new terminal content goes: a Panel by its full place, else the focused Panel of the window. */
+export type WorkbenchContentTerminalCreateInput = void | WorkbenchPanelTargetInput;
+
 /**
  * What an Agent row's Close ends: a main terminal with its child terminals, which is its whole Panel
  * unless the Panel holds other contents, or one child terminal alone.
@@ -419,6 +443,8 @@ export interface WorkbenchTerminalCreateInput {
 	readonly index?: number | undefined;
 	/** A saved launch profile to start with once, as the authority's Tab creation describes. */
 	readonly profile?: UserLaunchProfile | undefined;
+	/** The Area of Tabs the Tab joins at its end, such as a floating window; absent, the active one. */
+	readonly terminalContextId?: string | undefined;
 }
 
 /**
@@ -520,6 +546,12 @@ export interface WorkbenchActionCatalog
 	>;
 	readonly [WORKBENCH_ACTION_IDS.newProject]: ActionSignature<WorkbenchProjectNewInput>;
 	readonly [WORKBENCH_ACTION_IDS.createChildTerminal]: ActionSignature<WorkbenchChildTerminalCreateInput>;
+	readonly [WORKBENCH_ACTION_IDS.createContentTerminal]: ActionSignature<WorkbenchContentTerminalCreateInput>;
+	readonly [WORKBENCH_ACTION_IDS.dockFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
+	readonly [WORKBENCH_ACTION_IDS.floatPanel]: ActionSignature<WorkbenchPanelTargetInput>;
+	readonly [WORKBENCH_ACTION_IDS.mergeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
+	readonly [WORKBENCH_ACTION_IDS.moveActiveContent]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.moveContent]: ActionSignature<WorkbenchContentMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminal]: ActionSignature<WorkbenchTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.createTerminalInCurrentDirectory]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.decreaseTerminalFontSize]: ActionSignature<void>;
@@ -761,7 +793,8 @@ export const workbenchTerminalCreateInput: ActionInputValidation<WorkbenchTermin
 				(typeof input['index'] === 'number' &&
 					Number.isInteger(input['index']) &&
 					input['index'] >= 0)
-			)
+			) ||
+			!(input['terminalContextId'] === undefined || isId(input['terminalContextId']))
 		) {
 			return { success: false, code: 'expected-terminal-create-input' };
 		}
@@ -779,6 +812,9 @@ export const workbenchTerminalCreateInput: ActionInputValidation<WorkbenchTermin
 				groupId: input['groupId'],
 				...(input['index'] === undefined ? {} : { index: input['index'] }),
 				...(profile === undefined ? {} : { profile: profile.data }),
+				...(input['terminalContextId'] === undefined
+					? {}
+					: { terminalContextId: input['terminalContextId'] }),
 			},
 		};
 	},
@@ -1069,6 +1105,82 @@ export const workbenchContentTargetInput: ActionInputValidation<WorkbenchContent
 		return { success: true, data: { ...panel.data, contentId: input['contentId'] } };
 	},
 };
+
+/** A move's destination as `WorkbenchContentDestination` spells it, else null. */
+function parseContentDestination(value: unknown): WorkbenchContentDestination | null {
+	if (!isRecord(value)) return null;
+	const { direction, index, panelId, tabId, targetPanelId, terminalContextId } = value;
+	if (terminalContextId !== undefined && typeof terminalContextId !== 'string') return null;
+	const context = terminalContextId === undefined ? {} : { terminalContextId };
+	switch (value['kind']) {
+		case 'float':
+			return { kind: 'float' };
+		case 'new-tab':
+			return { kind: 'new-tab', ...context };
+		case 'panel':
+			if (
+				typeof panelId !== 'string' ||
+				typeof tabId !== 'string' ||
+				(index !== undefined &&
+					(typeof index !== 'number' || !Number.isInteger(index) || index < 0))
+			)
+				return null;
+			return {
+				kind: 'panel',
+				panelId,
+				tabId,
+				...context,
+				...(index === undefined ? {} : { index }),
+			};
+		case 'split':
+			if (
+				typeof tabId !== 'string' ||
+				(targetPanelId !== undefined && typeof targetPanelId !== 'string') ||
+				(direction !== 'above' &&
+					direction !== 'below' &&
+					direction !== 'left' &&
+					direction !== 'right')
+			)
+				return null;
+			return {
+				direction,
+				kind: 'split',
+				tabId,
+				...context,
+				...(targetPanelId === undefined ? {} : { targetPanelId }),
+			};
+		default:
+			return null;
+	}
+}
+
+export const workbenchContentMoveInput: ActionInputValidation<WorkbenchContentMoveInput> = {
+	name: 'WorkbenchContentMoveInput',
+	parse: (input) => {
+		const content = workbenchContentTargetInput.parse(input);
+		const destination = isRecord(input) ? parseContentDestination(input['destination']) : null;
+		if (!content.success || destination === null)
+			return { success: false, code: 'expected-content-move-input' };
+		return { success: true, data: { ...content.data, destination } };
+	},
+};
+
+export const workbenchFloatingAreaInput: ActionInputValidation<WorkbenchFloatingAreaInput> = {
+	name: 'WorkbenchFloatingAreaInput',
+	parse: (input) =>
+		isRecord(input) && typeof input['terminalContextId'] === 'string'
+			? { success: true, data: { terminalContextId: input['terminalContextId'] } }
+			: { success: false, code: 'expected-floating-area-input' },
+};
+
+export const workbenchContentTerminalCreateInput: ActionInputValidation<WorkbenchContentTerminalCreateInput> =
+	{
+		name: 'WorkbenchContentTerminalCreateInput',
+		parse: (input) =>
+			input === undefined
+				? { data: undefined, success: true }
+				: workbenchPanelTargetInput.parse(input),
+	};
 
 export const workbenchPanelNameInput: ActionInputValidation<WorkbenchPanelNameInput> = {
 	name: 'WorkbenchPanelNameInput',

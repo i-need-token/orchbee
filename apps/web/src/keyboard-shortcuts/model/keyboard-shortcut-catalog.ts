@@ -97,6 +97,7 @@ type KeyboardShortcutName =
 	| 'new-workspace'
 	| 'next-child-terminal'
 	| 'next-content'
+	| 'move-content'
 	| 'next-prompt'
 	| 'next-tab'
 	| 'paste'
@@ -463,6 +464,16 @@ export const KEYBOARD_SHORTCUT_CATALOG = Object.freeze([
 		name: 'next-content',
 		scope: 'active-panel',
 		shortcutId: WORKBENCH_SHORTCUTS.selectNextContent.shortcutId,
+	}),
+	Object.freeze({
+		actionId: WORKBENCH_SHORTCUTS.moveActiveContent.id,
+		actionInput: WORKBENCH_SHORTCUTS.moveActiveContent.input,
+		availability: 'active-panel',
+		defaults: WORKBENCH_SHORTCUTS.moveActiveContent.defaults,
+		feature: 'workbench',
+		name: 'move-content',
+		scope: 'active-panel',
+		shortcutId: WORKBENCH_SHORTCUTS.moveActiveContent.shortcutId,
 	}),
 	Object.freeze({
 		actionId: WORKBENCH_SHORTCUTS.selectPreviousContent.id,

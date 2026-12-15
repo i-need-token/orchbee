@@ -11,6 +11,7 @@ import {
 	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type {
+	WorkbenchAreaChange,
 	WorkbenchAuthorityClosure,
 	WorkbenchAuthorityCreation,
 	WorkbenchTabDuplicationStop,
@@ -572,6 +573,24 @@ export function workbenchTabDuplicationFailureNotice(
 		return { descriptor: workbenchMessages.tabCreateProfileUnavailable, lifetime: 'until-press' };
 	}
 	return workbenchNamedFailureNotice(result, workbenchMessages.tabDuplicationNotCreated);
+}
+
+/**
+ * A refusal or failure of a move of a content, a Panel or a floating window; one refused because the
+ * layout changed elsewhere first says so, since nothing moved.
+ */
+const AREA_CHANGE_NOT_APPLIED = {
+	'area-merge': workbenchMessages.floatingWindowMergeNotApplied,
+	'content-move': workbenchMessages.contentMoveNotApplied,
+	'panel-dock': workbenchMessages.panelsMoveNotApplied,
+	'panel-float': workbenchMessages.panelsMoveNotApplied,
+} as const satisfies Record<WorkbenchAreaChange['type'], unknown>;
+
+export function workbenchAreaChangeFailureNotice(
+	result: ActionResult<unknown>,
+	change: WorkbenchAreaChange,
+): WorkbenchAuthorityNotice | null {
+	return failureNotice(result, AREA_CHANGE_NOT_APPLIED[change.type], workbenchMessages.areasStale);
 }
 
 export function workbenchPanelsFailureNotice(

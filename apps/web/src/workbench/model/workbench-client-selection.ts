@@ -103,7 +103,8 @@ export function readWorkbenchShownPresentationId(
  * Shows a target as the TUI does. A Workspace returns to the Tab and Panel it showed last unless the
  * target names them, a zoomed Tab stays zoomed onto the Panel that takes its focus, and only a Tab of
  * several Panels zooms. Nothing changes when a part the target names is missing. The Workspace is
- * shown last, so the window's route moves once, straight to the Tab the target leaves shown.
+ * shown last, so the window's route moves once, straight to the Tab the target leaves shown. A
+ * floating Area's target selects its Tab and Panel there; showing its window is the caller's.
  */
 export function showWorkbenchClientTarget(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -111,9 +112,13 @@ export function showWorkbenchClientTarget(
 ): WorkbenchClientNavigation {
 	const workspace = runtime
 		.getSnapshot()
-		.workspaces.find(({ terminalContextId }) => terminalContextId === target.terminalContextId);
+		.workspaces.find(
+			({ floatingTerminalContextIds, terminalContextId }) =>
+				terminalContextId === target.terminalContextId ||
+				floatingTerminalContextIds?.includes(target.terminalContextId) === true,
+		);
 	const context =
-		workspace === undefined ? null : runtime.getTerminalContext(workspace.terminalContextId);
+		workspace === undefined ? null : runtime.getTerminalContext(target.terminalContextId);
 	if (workspace === undefined || context === null) return UNAVAILABLE;
 	let changed = false;
 	if (target.kind !== 'context') {

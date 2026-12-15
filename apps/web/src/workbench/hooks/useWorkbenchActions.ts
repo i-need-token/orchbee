@@ -27,6 +27,9 @@ import { registerWorkbenchConfiguredCommandActions } from '../actions/registerWo
 import { registerWorkbenchActiveTerminalActions } from '../actions/registerWorkbenchActiveTerminalActions';
 import { registerWorkbenchActiveTabActions } from '../actions/registerWorkbenchActiveTabActions';
 import { registerWorkbenchTabCloseConfirmedAction } from '../actions/registerWorkbenchTabCloseConfirmedAction';
+import { registerWorkbenchAreaActions } from '../actions/registerWorkbenchAreaActions';
+import type { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
+import type { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import {
 	registerWorkbenchTabTitleAction,
 	type WorkbenchTabTitleEditorRequest,
@@ -88,6 +91,10 @@ interface UseWorkbenchActionsOptions {
 	/** Keep it stable across renders. */
 	readonly agentStartElsewhere: WorkbenchAgentStartElsewhere;
 	readonly authority: WorkbenchAuthority;
+	/** Which content's Move to menu the keyboard opened. */
+	readonly contentMoveMenu: WorkbenchContentMoveMenu;
+	/** How this window shows each floating window. */
+	readonly floatingAreaModes: WorkbenchFloatingAreaModes;
 	/** The configured commands as the window last read them, and what its keys do with them. */
 	readonly configuredCommandCatalog: readonly WorkbenchConfiguredCommand[];
 	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
@@ -157,6 +164,8 @@ export function useWorkbenchActions({
 	agentObservationSource,
 	agentStartElsewhere,
 	authority,
+	contentMoveMenu,
+	floatingAreaModes,
 	configuredCommandCatalog,
 	configuredCommandKeys,
 	focusRouting,
@@ -320,6 +329,15 @@ export function useWorkbenchActions({
 				closesContents: authority.areaCommands === true,
 				projectWorkspaceRuntime,
 				runtime,
+				scope,
+				typedRuntime,
+			}),
+			...registerWorkbenchAreaActions({
+				authority,
+				beginTerminalHandover: focusRouting.beginTerminalHandover,
+				contentMoveMenu,
+				floatingAreaModes,
+				projectWorkspaceRuntime,
 				scope,
 				typedRuntime,
 			}),
@@ -587,6 +605,8 @@ export function useWorkbenchActions({
 		agentObservationSource,
 		agentStartElsewhere,
 		authority,
+		contentMoveMenu,
+		floatingAreaModes,
 		focusAfterTabClose,
 		focusRouting,
 		formatCloseWarning,
@@ -750,6 +770,7 @@ export function useWorkbenchActions({
 				case 'moveActiveTabForward':
 				case 'selectNextChildTerminal':
 				case 'selectNextContent':
+				case 'moveActiveContent':
 				case 'selectNextTab':
 				case 'selectPreviousChildTerminal':
 				case 'selectPreviousContent':

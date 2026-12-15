@@ -16,6 +16,7 @@ import {
 	workbenchMachineChangeFailureNotice,
 	workbenchNamedFailureNotice,
 	workbenchPanelsFailureNotice,
+	workbenchAreaChangeFailureNotice,
 	workbenchRefusedMachineNotice,
 	workbenchSplitRatioFailureNotice,
 	workbenchTabCreationFailureNotice,
@@ -333,8 +334,9 @@ export function useWorkbenchAuthorityNotice(
 		},
 	);
 	// Every field is named, the optional ones too, so a new one cannot quietly drop out here.
-	const reportingAuthority = React.useMemo<Required<WorkbenchAuthority>>(
-		() => ({
+	const reportingAuthority = React.useMemo<Required<WorkbenchAuthority>>(() => {
+		const { changeAreas } = authority;
+		return {
 			minimumSplitPercent: authority.minimumSplitPercent,
 			areaCommands: authority.areaCommands,
 			childTerminalActions: authority.childTerminalActions,
@@ -516,6 +518,15 @@ export function useWorkbenchAuthorityNotice(
 					? undefined
 					: reportingHeldRestores(authority.heldRestores, setNotice),
 			launchProfiles: authority.launchProfiles,
+			changeAreas:
+				changeAreas === undefined
+					? undefined
+					: async (context, change) => {
+							setNotice(null);
+							const result = await changeAreas(context, change);
+							setNotice(workbenchAreaChangeFailureNotice(result, change));
+							return result;
+						},
 			// The File Bar reports what a file open or a rename leaves undone itself.
 			openFileContent: authority.openFileContent,
 			otherMachinePlace: authority.otherMachinePlace,
@@ -536,9 +547,8 @@ export function useWorkbenchAuthorityNotice(
 				authority.configuredCommands === undefined
 					? undefined
 					: reportingConfiguredCommands(authority.configuredCommands, intl, setNotice),
-		}),
-		[authority, track, intl, machineName, projectWorkspaceRuntime, setNotice],
-	);
+		};
+	}, [authority, track, intl, machineName, projectWorkspaceRuntime, setNotice]);
 	const reportDuplicationStopped = useMemoizedFn((stop: WorkbenchTabDuplicationStop) => {
 		setNotice(workbenchTabDuplicationStoppedNotice(stop));
 	});

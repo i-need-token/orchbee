@@ -40,6 +40,8 @@ type ChildTerminalTarget =
 			readonly cwd: string | undefined;
 			readonly kind: 'ready';
 			readonly panelId: string;
+			/** The terminal content the child joins: the one the Panel shows. */
+			readonly primaryPresentationId: string;
 			readonly tabId: string;
 			readonly terminalContextId: string;
 	  }
@@ -84,6 +86,7 @@ export function registerWorkbenchChildTerminalAction({
 			cwd: elsewhere ? undefined : (shown.currentCwd ?? undefined),
 			kind: 'ready',
 			panelId: panel.id,
+			primaryPresentationId: content.primaryPresentation.presentationId,
 			tabId,
 			terminalContextId: terminalContext.terminalContextId,
 		};
@@ -127,6 +130,7 @@ export function registerWorkbenchChildTerminalAction({
 							...(input?.agentStart === undefined ? {} : { agentStart: input.agentStart }),
 							...(target.cwd === undefined ? {} : { cwd: target.cwd }),
 							panelId: target.panelId,
+							primaryPresentationId: target.primaryPresentationId,
 							...(input?.profile === undefined ? {} : { profile: input.profile }),
 							tabId: target.tabId,
 							terminalContextId: target.terminalContextId,

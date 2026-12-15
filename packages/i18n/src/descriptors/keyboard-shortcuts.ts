@@ -71,6 +71,7 @@ export const keyboardShortcutMessages = defineMessages({
 	newWorkspace: message('keyboard.shortcuts.actions.newWorkspace'),
 	nextChildTerminal: message('keyboard.shortcuts.actions.nextChildTerminal'),
 	nextContent: message('keyboard.shortcuts.actions.nextContent'),
+	moveContent: message('keyboard.shortcuts.actions.moveContent'),
 	nextTab: message('keyboard.shortcuts.actions.nextTab'),
 	nextPrompt: message('keyboard.shortcuts.actions.nextPrompt'),
 	paste: message('keyboard.shortcuts.actions.paste'),

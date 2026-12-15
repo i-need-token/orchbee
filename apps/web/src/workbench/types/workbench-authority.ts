@@ -120,7 +120,11 @@ export interface WorkbenchAuthorityMachineChange {
 		| (WorkbenchAuthorityTabTarget & {
 				readonly kind: 'terminal';
 				readonly panelId: string;
-				/** A child terminal; absent for the Panel's main terminal, whose machine is the Panel's. */
+				/**
+				 * The terminal by its Presentation: a child terminal, or a terminal content's main
+				 * terminal, which a Panel of several terminal contents needs; absent, the Panel's only
+				 * main terminal.
+				 */
 				readonly presentationId?: string | undefined;
 		  });
 	readonly machine: string;
@@ -236,8 +240,15 @@ export interface WorkbenchAuthorityChildTerminalCreation extends WorkbenchAuthor
 	readonly agentStart?: WorkbenchAgentStartProvider | undefined;
 	/** Where the terminal starts. Without one, the authority chooses as it does for any new terminal. */
 	readonly cwd?: string | undefined;
+	/**
+	 * A new terminal content of the Panel, shown beside its others, instead of a child terminal; only
+	 * where the authority takes the Area commands.
+	 */
+	readonly content?: boolean | undefined;
 	/** The Panel that holds the new child terminal. */
 	readonly panelId: string;
+	/** The terminal content whose child it becomes, which a Panel of several terminals needs. */
+	readonly primaryPresentationId?: string | undefined;
 	/**
 	 * Starts the terminal with this saved launch profile instead of the default, as a new Tab does. One
 	 * no longer saved as shown settles `blocked` with `launch-profile-unavailable` and creates nothing.
@@ -380,11 +391,6 @@ export interface WorkbenchHeldRestores {
 	): Promise<WorkbenchHeldRestoreOutcome>;
 }
 
-/**
- * Whoever decides the shared Workbench when this Client does not. A result settles only once this
- * Client's read model holds what it reports, so the caller can act on what it reads next. A caller
- * never repeats a change whose outcome is unknown.
- */
 /** A file content to open in a Workspace, as `content.file.open` names it. */
 interface WorkbenchFileContentOpen {
 	/** A Panel to stack it in, or a new floating Area of the Workspace. */
@@ -434,6 +440,69 @@ interface WorkbenchOtherMachinePlace {
 	readonly home: string | null;
 }
 
+/** Where a content moves; an Area of Tabs left out is the content's own. */
+export type WorkbenchContentDestination =
+	/** Joins that Panel at `index` among its contents, or last; in its own Panel the content reorders. */
+	| {
+			readonly index?: number | undefined;
+			readonly kind: 'panel';
+			readonly panelId: string;
+			readonly tabId: string;
+			readonly terminalContextId?: string | undefined;
+	  }
+	/** A new Panel on that side of the target Panel, or of the whole Tab without one. */
+	| {
+			readonly direction: WorkbenchAuthorityPanelDirection;
+			readonly kind: 'split';
+			readonly tabId: string;
+			readonly targetPanelId?: string | undefined;
+			readonly terminalContextId?: string | undefined;
+	  }
+	/** A new Tab at the end of that Area of Tabs. */
+	| { readonly kind: 'new-tab'; readonly terminalContextId?: string | undefined }
+	/** A new floating Area of the content's Workspace. */
+	| { readonly kind: 'float' };
+
+/**
+ * A change to a Workspace's Areas. Each names its source by its full place, so what moved already
+ * never moves again from where this Client last saw it.
+ */
+export type WorkbenchAreaChange =
+	| (WorkbenchAuthorityTabTarget & {
+			readonly contentId: string;
+			readonly destination: WorkbenchContentDestination;
+			readonly panelId: string;
+			readonly type: 'content-move';
+	  })
+	/** The whole Panel becomes a new floating Area of its Workspace, with one Tab. */
+	| (WorkbenchAuthorityTabTarget & { readonly panelId: string; readonly type: 'panel-float' })
+	/** The Panel joins that Tab as its rightmost Panel. */
+	| (WorkbenchAuthorityTabTarget & {
+			readonly panelId: string;
+			readonly targetTabId: string;
+			readonly targetTerminalContextId: string;
+			readonly type: 'panel-dock';
+	  })
+	/** A floating Area's Tabs join the end of another Area of Tabs, and the floating Area leaves. */
+	| {
+			readonly targetTerminalContextId: string;
+			readonly terminalContextId: string;
+			readonly type: 'area-merge';
+	  };
+
+/** Where a change left what it moved: its Area of Tabs, with the Tab, Panel and content it names. */
+export interface WorkbenchAreaChangeReceipt {
+	readonly contentId?: string | undefined;
+	readonly panelId?: string | undefined;
+	readonly tabId?: string | undefined;
+	readonly terminalContextId: string;
+}
+
+/**
+ * Whoever decides the shared Workbench when this Client does not. A result settles only once this
+ * Client's read model holds what it reports, so the caller can act on what it reads next. A caller
+ * never repeats a change whose outcome is unknown.
+ */
 export interface WorkbenchAuthority {
 	/**
 	 * Whether this Server takes the Area commands: a Panel content's own move and close, a merge of a
@@ -449,6 +518,13 @@ export interface WorkbenchAuthority {
 				context: WorkbenchAuthorityContext,
 				request: WorkbenchFileContentOpen,
 		  ) => Promise<ActionResult<WorkbenchFileContentOpened>>)
+		| undefined;
+	/** Moves a content, floats or docks a Panel, or merges a floating Area. Offered only with the Area commands. */
+	readonly changeAreas?:
+		| ((
+				context: WorkbenchAuthorityContext,
+				change: WorkbenchAreaChange,
+		  ) => Promise<ActionResult<WorkbenchAreaChangeReceipt>>)
 		| undefined;
 	/** Changes a file content's title, file or `editor` text. Offered only with the Area commands. */
 	readonly updateFileContent?:

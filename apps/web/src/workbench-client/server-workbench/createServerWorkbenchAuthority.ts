@@ -11,6 +11,7 @@ import type {
 	WorkbenchAuthoritySplitRatioChange,
 	WorkbenchAuthorityTabReceipt,
 	WorkbenchConfiguredCommands,
+	WorkbenchAreaChangeReceipt,
 	WorkbenchFileContentOpened,
 	WorkbenchFocusedPanel,
 	WorkbenchProjectCreationReceipt,
@@ -21,6 +22,7 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
+import { areaAction, areaChanged } from './server-workbench-areas';
 import { readServerCurrentDirectory } from './readServerCurrentDirectory';
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import { createServerWorkbenchClose } from './createServerWorkbenchClose';
@@ -431,6 +433,17 @@ export function createServerWorkbenchAuthority({
 									: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
 						);
 					},
+					changeAreas: async (context, change) =>
+						serverWorkbenchResult<WorkbenchAreaChangeReceipt>(
+							context,
+							await session.submit(() =>
+								handOverServerWorkbenchAction(
+									context,
+									readServerWorkbenchAction(areaAction(change)),
+								),
+							),
+							areaChanged,
+						),
 					updateFileContent: async (context, update) =>
 						serverWorkbenchResult<void>(
 							context,

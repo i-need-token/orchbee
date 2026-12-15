@@ -23,6 +23,7 @@ import { projectTerminalTabPresentationLayers } from './model/projectTerminalTab
 import { projectWorkbenchPanelWorkspaceTabView } from './model/projectWorkbenchPanelWorkspaceTabView';
 import type { TerminalTabPresentationLayer } from './types/terminal-tab-presentation-layer';
 import type {
+	WorkbenchContentMoves,
 	WorkbenchPanelWorkspaceView,
 	WorkbenchChildTerminalClose,
 	WorkbenchTerminalMenuBuilder,
@@ -41,6 +42,10 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly attachFileContent?: WorkbenchPanelWorkspaceView['attachFileContent'];
+	/** The window's content moves; absent where nothing offers them. */
+	readonly contentMoves?: WorkbenchContentMoves | undefined;
+	/** Whether this Area of Tabs is a floating window. */
+	readonly floating?: boolean | undefined;
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
 	/** Change machine at every level, where the Session offers it. */
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
@@ -76,6 +81,8 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	closeChildTerminal,
 	createPanelTerminal,
 	attachFileContent,
+	contentMoves,
+	floating,
 	machineMarks,
 	machineMenu,
 	terminalFileLinks,
@@ -104,6 +111,8 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		closeChildTerminal,
 		createPanelTerminal,
 		attachFileContent,
+		contentMoves,
+		floating,
 		machineMarks,
 		machineMenu,
 		terminalFileLinks,

@@ -1,0 +1,90 @@
+import type { ActionResult } from '@orchbee/actions';
+import type { WorkbenchAreaChange, WorkbenchAreaChangeReceipt } from '../../workbench';
+
+import type { readServerWorkbenchAction } from './readServerWorkbenchAction';
+import type { ServerWorkbenchOutcome } from './ServerWorkbenchSession';
+
+/** The Area command a change sends, before the protocol reads it. */
+export function areaAction(
+	change: WorkbenchAreaChange,
+): Parameters<typeof readServerWorkbenchAction>[0] {
+	switch (change.type) {
+		case 'content-move':
+			return {
+				contentId: change.contentId,
+				destination: change.destination,
+				kind: 'content.move',
+				panelId: change.panelId,
+				tabId: change.tabId,
+				terminalContextId: change.terminalContextId,
+			} as const;
+		case 'panel-float':
+			return {
+				destination: { kind: 'float' },
+				kind: 'panel.relocate',
+				panelId: change.panelId,
+				tabId: change.tabId,
+				terminalContextId: change.terminalContextId,
+			} as const;
+		case 'panel-dock':
+			// Docking puts the Panel right of every Panel of that Tab.
+			return {
+				destination: {
+					direction: 'right',
+					kind: 'tab',
+					tabId: change.targetTabId,
+					terminalContextId: change.targetTerminalContextId,
+				},
+				kind: 'panel.relocate',
+				panelId: change.panelId,
+				tabId: change.tabId,
+				terminalContextId: change.terminalContextId,
+			} as const;
+		case 'area-merge':
+			return {
+				kind: 'area.merge',
+				targetTerminalContextId: change.targetTerminalContextId,
+				terminalContextId: change.terminalContextId,
+			} as const;
+	}
+}
+
+/** Where the committed change left what it moved. */
+export function areaChanged(
+	outcome: ServerWorkbenchOutcome,
+): ActionResult<WorkbenchAreaChangeReceipt> {
+	switch (outcome.kind) {
+		case 'content-moved':
+			return {
+				kind: 'completed',
+				value: {
+					contentId: outcome.contentId,
+					panelId: outcome.panelId,
+					tabId: outcome.tabId,
+					terminalContextId: outcome.terminalContextId,
+				},
+			};
+		case 'panel-relocated-to-new-tab':
+			return {
+				kind: 'completed',
+				value: {
+					panelId: outcome.panelId,
+					tabId: outcome.newTabId,
+					terminalContextId: outcome.transfer?.targetTerminalContextId ?? outcome.terminalContextId,
+				},
+			};
+		case 'panel-relocated':
+			return {
+				kind: 'completed',
+				value: {
+					panelId: outcome.panelId,
+					tabId: outcome.targetTabId,
+					terminalContextId: outcome.transfer?.targetTerminalContextId ?? outcome.terminalContextId,
+				},
+			};
+		case 'area-merged':
+			return { kind: 'completed', value: { terminalContextId: outcome.targetTerminalContextId } };
+		default:
+			return { failure: { code: 'unexpected-outcome' }, kind: 'failed' };
+	}
+}
