@@ -100,6 +100,11 @@ impl PointerState {
                     )
                 {
                     port.surface_action(SurfaceAction::FloatingArea(&FloatingAreaControl::Resize));
+                } else {
+                    // A click that left the box where it was decides nothing, so it raises no
+                    // packet fence: a host can deliver the second click of a double-click in the
+                    // same read.
+                    return PointerOutcome::Handled;
                 }
                 return PointerOutcome::ChromeGestureEnded;
             }

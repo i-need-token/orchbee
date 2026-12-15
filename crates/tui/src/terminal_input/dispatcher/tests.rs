@@ -43,6 +43,7 @@ mod configured;
 mod copy;
 mod divider;
 mod find;
+mod floating_box;
 mod navigator;
 mod sessions;
 mod settings;
