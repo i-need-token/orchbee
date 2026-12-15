@@ -712,21 +712,20 @@ impl MenuAction {
                     &[alias::PANE, alias::FLOATING],
                 ),
             ),
-            // No GUI action walks the Areas yet, so the identity is the TUI's own.
+            // Shares the GUI's walk of the regions, which the floating windows join.
             Self::NextArea => declared(
                 words("Focus next Area", "聚焦下一个区域"),
                 built_in(
-                    "orchbee.native.area.focus-next",
+                    "workbench.focus.next-region",
                     C::Navigation,
                     &[alias::AREA, alias::FLOATING],
                 ),
             ),
-            // A GUI floating window shrinks and closes from its own buttons, so these identities
-            // are the TUI's own.
+            // Shares the GUI's shrink of a floating window to picture-in-picture.
             Self::ShrinkFloatingArea => declared(
                 words("Shrink to Picture in Picture", "缩成画中画"),
                 built_in(
-                    "orchbee.native.floating.shrink",
+                    "workbench.floating.shrink",
                     C::Navigation,
                     &[alias::FLOATING],
                 ),
@@ -740,10 +739,11 @@ impl MenuAction {
                     &[alias::FLOATING, alias::AREA],
                 ),
             ),
+            // Shares the GUI's close of a floating window, which closes all its Tabs.
             Self::CloseFloatingArea => declared(
                 words("Close Floating Window", "关闭浮窗"),
                 built_in(
-                    "orchbee.native.floating.close",
+                    "workbench.floating.close",
                     C::Tab,
                     &[alias::FLOATING, alias::CLOSE],
                 ),
