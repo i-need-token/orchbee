@@ -75,6 +75,11 @@ export interface DemoTourOptions {
 	readonly setDark: (dark: boolean) => void;
 	/** `?step=`: the step the tour opens at; its start otherwise. */
 	readonly step: number | null;
+	/**
+	 * Resolves once both windows' terminals can draw: their faces have loaded, and the terminal
+	 * interface has loaded or failed to.
+	 */
+	readonly terminalsArrived: () => Promise<void>;
 	readonly view: Window;
 }
 
@@ -509,8 +514,9 @@ export class DemoTour {
 		});
 		this.#emit();
 		await mounted;
-		// The view shows once its text has its faces, so none of it changes face as it shows.
-		await this.#options.fontsArrived();
+		// The view shows once its text has its faces, so none of it changes face as it shows, and
+		// once both windows' terminals can draw, so the story opens in both at once.
+		await Promise.all([this.#options.fontsArrived(), this.#options.terminalsArrived()]);
 	}
 
 	/** Plays step `index` for the visitor, until it ends or the page asks for another step. */
