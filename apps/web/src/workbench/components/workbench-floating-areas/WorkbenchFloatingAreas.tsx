@@ -33,9 +33,19 @@ import {
 } from './utils/floating-area-places';
 import styles from './WorkbenchFloatingAreas.module.css';
 
+/**
+ * A picture in picture of another surface, as the file overlay's: its box in the window, by corner.
+ */
+export interface WorkbenchFloatingAreasBeside {
+	readonly box: { readonly height: number; readonly top: number };
+	readonly corner: WorkbenchFloatingAreaCorner;
+}
+
 interface WorkbenchFloatingAreasProps {
 	/** The shown Workspace's floating Areas of Tabs, oldest first. */
 	readonly areas: readonly WorkbenchTerminalContext[];
+	/** Another picture in picture, whose corner's cards stand beyond it, in one column with it. */
+	readonly beside: WorkbenchFloatingAreasBeside | null;
 	/** A window's own rows of its menu, between how it shows and its Close. */
 	readonly menuEntries: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/** How each window shows in this window. */
@@ -46,6 +56,8 @@ interface WorkbenchFloatingAreasProps {
 	readonly lastLines: WorkbenchTerminalLastLines | undefined;
 	/** Closes a window with all its Tabs. */
 	readonly onClose: (terminalContextId: string) => void;
+	/** Restores a window from picture in picture, in front and with the keys. */
+	readonly onRestore: (terminalContextId: string) => void;
 	/** Shrinks a window to picture in picture. */
 	readonly onShrink: (terminalContextId: string) => void;
 	/** The Panels of an Area's active Tab. */
@@ -86,26 +98,37 @@ const RESIZE_HANDLES: readonly (readonly [string, FloatingAreaEdges])[] = [
 /** Presses on these belong to the Tab row or the window's buttons, never to a move of the window. */
 const NOT_A_HANDLE = '[role="tab"], button, input, [data-tab-id], [data-group-id]';
 
-/** Whether a press lands on the title bar itself, which moves the window, rather than on a control. */
-function onTitleBar(target: EventTarget): boolean {
-	return target instanceof Element && target.closest(NOT_A_HANDLE) === null;
+/**
+ * Whether a press lands on the title bar itself, its Tab row's blank after the last Tab included,
+ * which moves the window, rather than on a control. A press in a menu the bar opened reaches the
+ * bar only through React's tree, from outside its element, and stays the menu's.
+ */
+function onTitleBar({ currentTarget, target }: React.SyntheticEvent): boolean {
+	return (
+		target instanceof Element &&
+		currentTarget.contains(target) &&
+		target.closest(NOT_A_HANDLE) === null
+	);
 }
 
 /**
  * The shown Workspace's floating Areas of Tabs, as windows over the terminal area. Each window's
- * title bar is its own Tab row with the window's menu, picture in picture, expand and close; a press
- * raises it, a drag of its title bar's empty space moves it, a right-click there opens the window's
- * menu, its sides and corners resize it and a double click there expands or restores it. Places and stacking are this device's; how each window shows lasts while
- * this window runs, so a window another window created, or that a later run finds, starts as picture
- * in picture: a card in the corner that names what the window shows and restores it on a click.
+ * title bar is its own Tab row with the window's menu, picture in picture, expand and close; a
+ * press raises it, a drag of its title bar's empty space moves it, a right-click there opens the
+ * window's menu, its sides and corners resize it and a double click there expands or restores it.
+ * Places and stacking are this device's; how each window shows lasts while this window runs, so a
+ * window another window created, or that a later run finds, starts as picture in picture: a card in
+ * the corner that names what the window shows and restores it, with the keys, on a click.
  */
 export function WorkbenchFloatingAreas({
 	areas,
+	beside,
 	menuEntries,
 	agentStatuses,
 	lastLines,
 	modes,
 	onClose,
+	onRestore,
 	onShrink,
 	places: placeStore,
 	renderBody,
@@ -158,6 +181,21 @@ export function WorkbenchFloatingAreas({
 			observer.disconnect();
 		};
 	}, [container]);
+	// How far from the terminal area's edge the other picture in picture reaches at its corner,
+	// where the cards there start.
+	const [besideReach, setBesideReach] = React.useState<number | null>(null);
+	React.useLayoutEffect(() => {
+		if (container === null || beside === null) {
+			setBesideReach(null);
+			return;
+		}
+		const frame = container.getBoundingClientRect();
+		setBesideReach(
+			beside.corner.startsWith('top')
+				? beside.box.top + beside.box.height - frame.top
+				: frame.bottom - beside.box.top,
+		);
+	}, [beside, container, measure]);
 	const { keep } = placeStore;
 	const kept = new Map(places.map((place) => [place.id, place]));
 	// Windows shown as windows; one with no kept place yet opens clear of the ones standing there.
@@ -288,10 +326,7 @@ export function WorkbenchFloatingAreas({
 					lastLines={lastLines}
 					onClose={() => onClose(id)}
 					onMove={(to) => modes.moveCorner(id, to)}
-					onRestore={() => {
-						modes.set(id, 'window');
-						raise(id);
-					}}
+					onRestore={() => onRestore(id)}
 				/>,
 			]);
 			continue;
@@ -324,14 +359,14 @@ export function WorkbenchFloatingAreas({
 						className={styles['titleBar']}
 						// Only the title bar's own space opens the window's menu; a Tab and a button keep theirs.
 						onContextMenu={(event) => {
-							if (!onTitleBar(event.target)) event.preventBaseUIHandler();
+							if (!onTitleBar(event)) event.preventBaseUIHandler();
 						}}
 						onDoubleClick={(event) => {
-							if (onTitleBar(event.target)) modes.set(id, expanded ? 'window' : 'expanded');
+							if (onTitleBar(event)) modes.set(id, expanded ? 'window' : 'expanded');
 						}}
 						onLostPointerCapture={endDrag}
 						onPointerDown={(event) => {
-							if (!expanded && onTitleBar(event.target)) startDrag(event, id, null);
+							if (!expanded && onTitleBar(event)) startDrag(event, id, null);
 						}}
 						onPointerMove={moveDrag}
 						onPointerUp={endDrag}
@@ -409,11 +444,20 @@ export function WorkbenchFloatingAreas({
 	return (
 		<div className={styles['root']} data-slot='workbench-floating-areas' ref={setContainer}>
 			{windows}
-			{[...cards].map(([corner, column]) => (
-				<div className={styles['pipColumn']} data-corner={corner} key={corner}>
-					{column}
-				</div>
-			))}
+			{[...cards].map(([corner, column]) => {
+				const reach = corner === beside?.corner ? besideReach : null;
+				return (
+					<div
+						className={styles['pipColumn']}
+						data-beside={reach === null ? undefined : ''}
+						data-corner={corner}
+						key={corner}
+						style={{ '--ob-comp-workbench-floating-pip-column-start': `${reach ?? 0}px` }}
+					>
+						{column}
+					</div>
+				);
+			})}
 		</div>
 	);
 }

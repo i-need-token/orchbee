@@ -245,10 +245,13 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 			data-horizontal-track=''
 			data-source-layout=''
 			onDoubleClick={(event) => {
-				// Only the strip's own blank space: Tabs, groups and the New Tab control keep theirs.
+				// Only the strip's own blank space: Tabs, groups and the New Tab control keep
+				// theirs. A strip without the New Tab button leaves the blank's double click to its
+				// host, as a window's title bar that expands.
 				if (
 					event.target !== event.currentTarget ||
 					!isPlainPrimaryDoubleClick(event) ||
+					!showNewTabButton ||
 					!newTabCreationEnabled
 				) {
 					return;

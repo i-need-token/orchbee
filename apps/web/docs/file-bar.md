@@ -307,20 +307,27 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   active one, so the row's items, their keys and Search run Go to Line, Change Language Mode and the
   row's other Actions on that editor, docked or floating.
 - A Panel that shows a file shows its title bar even alone in its Tab, docked or floating, and the
-  view draws the file's own title actions there before the Panel menu, as the frame's row shows
-  them and VS Code's editor title does: what the content adds, such as Open Preview or the change
+  view draws the file's own title actions there before the Panel menu, as the frame's row shows them
+  and VS Code's editor title does: what the content adds, such as Open Preview or the change
   navigation, the tab's buttons, such as Accept Local Changes, and More Actions with the content's
-  own menu. The row's groups, such as Close All and Show Opened Editors, act on the row's tabs and
-  stay in the frame. A press on them leaves the keys in the view, and a press or focus in a view
-  makes its Panel the focused one, as one on a terminal does. A Tab whose focused Panel shows a file
-  draws the file's icon in its Tab row, as the Panel's content tab does, where it would draw the
-  terminal; an Agent's icon and state stay where a terminal of the Tab runs one.
-- The keyboard given back to the terminal area, as Escape in the File Bar or a closed menu gives
-  it, goes to the view of the file the focused Panel shows, as VS Code gives it back to the active
+  own menu while it holds a row, so a saved file's view has none. The row's groups, such as Close
+  All and Show Opened Editors, act on the row's tabs and stay in the frame. A press on them leaves
+  the keys in the view, and a press or focus in a view makes its Panel the focused one, as one on a
+  terminal does. An open a view's content asks for, as Open Preview to the Side, Open Changes or a
+  Markdown link, reads its files where its tab does and opens where files open. A Tab whose focused
+  Panel shows a file draws the file's icon in its Tab row, as the Panel's content tab does, where it
+  would draw the terminal; an Agent's icon and state stay where a terminal of the Tab runs one. A
+  content tab of a file with unsaved text, this window's or another's, shows a dot where its close
+  button stands, which gives way to the close glyph under the pointer, as VS Code's tab does.
+- A Panel's view shows its file as it is whatever the overlay does: the overlay's picture in
+  picture makes only the frame's own editors and images compact, and its undo, find and lists keep
+  to the frame's.
+- The keyboard given back to the terminal area, as Escape in the File Bar or a closed menu gives it,
+  goes to the view of the file the focused Panel shows, as VS Code gives it back to the active
   editor, and so does the region cycle's stop at an Area of Tabs. Where the content that held the
   keys closes, the content its Panel shows next takes them, a file's view included, as a terminal
   takes them by itself, and where the Panel closes, the Panel that takes the focus does; a view in a
-  floating window takes them only from a press or a request, as its terminals do.
+  floating window takes them so only while its window holds the keys, as its terminals do.
 - A close from this window that removes file contents, of a content, a Panel or Tabs, first closes
   their tabs with unsaved text, which asks to save or give it up as the overlay's close does; Cancel,
   or a save that fails, closes nothing. A tab whose content another Client closed keeps its unsaved

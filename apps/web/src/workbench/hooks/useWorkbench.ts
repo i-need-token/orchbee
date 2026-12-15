@@ -292,6 +292,11 @@ interface WorkbenchFloatingAreaTabs {
 	/** Where this device keeps each floating window. */
 	readonly places: WorkbenchFloatingAreaPlaces;
 	readonly rename: (terminalContextId: string, tabId: string) => void;
+	/**
+	 * Restores the window from picture in picture, in front and with the keys, as the region cycle
+	 * restores it on its turn.
+	 */
+	readonly restoreArea: (terminalContextId: string) => void;
 	readonly select: (
 		terminalContextId: string,
 		...input: Parameters<TabStripSelectCallback>
@@ -1078,6 +1083,10 @@ export function useWorkbench({
 	const shrinkFloatingArea = useMemoizedFn((terminalContextId: string) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.shrinkFloatingArea, { terminalContextId }, 'button');
 	});
+	const restoreFloatingArea = useMemoizedFn((terminalContextId: string) => {
+		enterArea(terminalContextId);
+		focusRouting.requestTerminalFocus();
+	});
 	const renameFloatingTab = useMemoizedFn((terminalContextId: string, tabId: string) => {
 		actions.invoke(
 			WORKBENCH_ACTION_IDS.setTabTitle,
@@ -1195,6 +1204,7 @@ export function useWorkbench({
 			modes: floatingAreaModes,
 			places: floatingAreaPlaces,
 			rename: renameFloatingTab,
+			restoreArea: restoreFloatingArea,
 			select: selectFloatingTab,
 			shrinkArea: shrinkFloatingArea,
 		}),
@@ -1206,6 +1216,7 @@ export function useWorkbench({
 			floatingAreaModes,
 			floatingAreaPlaces,
 			renameFloatingTab,
+			restoreFloatingArea,
 			selectFloatingTab,
 			shrinkFloatingArea,
 		],

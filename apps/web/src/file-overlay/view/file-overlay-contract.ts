@@ -529,6 +529,19 @@ export interface FileOverlayPanelView {
 	readonly heldElsewhere: boolean;
 }
 
+/**
+ * Where the overlay's picture-in-picture shows: its box in the window, and the corner it keeps to.
+ */
+interface FileOverlayPipPlace {
+	readonly box: {
+		readonly height: number;
+		readonly left: number;
+		readonly top: number;
+		readonly width: number;
+	};
+	readonly corner: FileOverlayPipPosition['corner'];
+}
+
 /** What the Workbench tells the shown Workspace's overlay. */
 export interface FileOverlayHostProps {
 	/**
@@ -565,6 +578,11 @@ export interface FileOverlayHostProps {
 	readonly platform: KeyboardShortcutPlatform;
 	/** Keeps where a drag left picture-in-picture, which every Workspace's overlay shares. */
 	readonly movePip: (position: FileOverlayPipPosition) => void;
+	/**
+	 * Hears where picture-in-picture shows each time that changes, and null while it shows nowhere,
+	 * so the Workbench's own cards at its corner can stand beyond it.
+	 */
+	readonly onPipPlace?: ((place: FileOverlayPipPlace | null) => void) | undefined;
 	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
 	readonly pipPosition: FileOverlayPipPosition | null;
 	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
