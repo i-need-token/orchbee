@@ -12,6 +12,7 @@ import {
 import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
+import { runningPointerDrags } from '../../../../../../../../../pointer-drag';
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../../../../../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import { WorkbenchAgentStateGlyph } from '../../../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
@@ -79,8 +80,12 @@ export function WorkbenchPanelContentTabs({
 	view,
 }: WorkbenchPanelContentTabsProps): React.ReactNode {
 	const rowReference = React.useRef<HTMLDivElement>(null);
-	// The tab whose tooltip shows; only a tab that cuts its name short shows one.
+	// The tab whose tooltip shows; only a tab that cuts its name short shows one, and none while a
+	// drag runs, as VS Code's tabs hide theirs as a drag starts: a dragged tab keeps the pointer, so
+	// nothing else would close its tooltip before the drop.
 	const [tooltipShown, setTooltipShown] = React.useState<string | null>(null);
+	const drags = runningPointerDrags(document);
+	const dragRuns = React.useSyncExternalStore(drags.subscribe, drags.runs, drags.runs);
 	const rowWidth = usePanelRowWidth(rowReference);
 	const tabs: readonly ContentTab[] = panel.contents.map((content) => ({
 		content,
@@ -236,6 +241,7 @@ export function WorkbenchPanelContentTabs({
 				key={tab.id}
 			>
 				<Tooltip
+					disabled={dragRuns}
 					open={tooltipShown === tab.id}
 					onOpenChange={(open) => {
 						const shown =
