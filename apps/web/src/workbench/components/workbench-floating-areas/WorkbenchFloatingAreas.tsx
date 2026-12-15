@@ -9,6 +9,7 @@ import {
 	ProductIcon,
 } from '@orchbee/ui/components';
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 
 import { runningPointerDrags } from '../../../pointer-drag';
 import type { WorkbenchFloatingAreaPlace } from '../../../workbench-layout-storage';
@@ -228,7 +229,8 @@ export function WorkbenchFloatingAreas({
 	);
 	const [drag, setDrag] = React.useState<FloatingAreaDrag | null>(null);
 	const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
-	// The terminal area's size, read before the first paint and again as it changes.
+	// The terminal area's size, read before the first paint and again as it changes, which a resize
+	// observer hears after layout and before paint, so the cards move before that frame shows.
 	const [measure, setMeasure] = React.useState<FloatingAreaMeasure | null>(null);
 	React.useLayoutEffect(() => {
 		const ownerWindow = container?.ownerDocument.defaultView;
@@ -251,7 +253,7 @@ export function WorkbenchFloatingAreas({
 			);
 		};
 		read();
-		const observer = new ownerWindow.ResizeObserver(read);
+		const observer = new ownerWindow.ResizeObserver(() => flushSync(read));
 		observer.observe(container);
 		return () => {
 			observer.disconnect();
@@ -513,7 +515,9 @@ export function WorkbenchFloatingAreas({
 		pips.filter((pip) => pip.corner === corner),
 	);
 	// Where each card stands, placed once the cards are drawn, before they show, and again as their
-	// corners, their sizes, the other picture in picture or the terminal area change.
+	// corners, their sizes, the other picture in picture or the terminal area change. A resize
+	// observer hears a card's new size after layout and before paint, so the cards move in the frame
+	// it changes in.
 	const pipKey = shownPips.map(({ corner, id }) => `${corner} ${id}`).join(' ');
 	const [pipPlaces, setPipPlaces] = React.useState(NO_PIP_PLACES);
 	const placePips = useMemoizedFn(() => {
@@ -526,7 +530,7 @@ export function WorkbenchFloatingAreas({
 	React.useEffect(() => {
 		const ownerWindow = container?.ownerDocument.defaultView;
 		if (container === null || !ownerWindow || pipKey === '') return undefined;
-		const observer = new ownerWindow.ResizeObserver(() => placePips());
+		const observer = new ownerWindow.ResizeObserver(() => flushSync(placePips));
 		for (const card of container.querySelectorAll(PIP_SELECTOR)) observer.observe(card);
 		return () => {
 			observer.disconnect();
