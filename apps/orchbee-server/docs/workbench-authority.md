@@ -648,6 +648,15 @@ existing TTL and resource accounting remain authoritative. The native
 [metadata command](../../orchbee/docs/windows-panel-metadata.md#exact-member-targets) owns CLI
 selection and unknown outcomes. Matched cohort deployment introduces no durable migration.
 
+## Reports and reads that name only a Panel
+
+The Panel Agent and Panel metadata carriers' `report` and `read` name a Panel without a
+Presentation. Each addresses the main terminal of one of the Panel's terminal contents, so every
+terminal content takes them as a sole terminal does: a `report` addresses the terminal content
+whose main binding it expects, else the first, whose binding then answers it; a `read` row answers
+for the first terminal content. A Panel without a terminal content is `not-found`.
+`read-presentations` and `report-presentation` name any member exactly.
+
 ## Terminal creation inside an existing Panel
 
 `panel.create-terminal` appends a child, stacks a new terminal content, or binds one exact unbound
