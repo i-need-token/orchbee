@@ -476,6 +476,16 @@ export function useFileOverlayHostStore<Selected>(
 }
 
 /**
+ * Whether picture-in-picture shows the content below, small and out of reach: the overlay's own
+ * while it is shrunk, a Panel's view never, whatever the overlay does.
+ */
+export function useFileOverlayHostContentInPip(): boolean {
+	const inPanel = useContext(FileOverlayHostViewTabContext) !== null;
+	const pip = useFileOverlayHostStore((state) => state.mode.kind === 'pip');
+	return pip && !inPanel;
+}
+
+/**
  * Reads the shown overlay's state as it is now, for a handler that runs after the render that set it
  * up, as when the overlay goes away around it.
  */

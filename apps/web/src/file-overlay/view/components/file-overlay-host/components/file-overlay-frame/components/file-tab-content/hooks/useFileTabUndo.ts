@@ -9,7 +9,7 @@ import {
 } from '../../../../../../../../../code-editor';
 import {
 	useFileOverlayHostEditor,
-	useFileOverlayHostStore,
+	useFileOverlayHostContentInPip,
 } from '../../../../../contexts/file-overlay-host-store';
 
 const CATEGORY = { id: 'code-editor', title: codeEditorMessages.actionCategory };
@@ -23,7 +23,7 @@ const CATEGORY = { id: 'code-editor', title: codeEditorMessages.actionCategory }
 export function useFileTabUndo(target: (() => CodeEditorCommands | null) | null): void {
 	const { actionRuntime, actionScope, hasTextFieldFocus, undoReplace } = useFileOverlayHostEditor();
 	// Picture-in-picture only shows the content.
-	const pip = useFileOverlayHostStore((state) => state.mode.kind === 'pip');
+	const pip = useFileOverlayHostContentInPip();
 	const redo = useMemoizedFn(() => {
 		const editor = target?.();
 		editor?.focus();

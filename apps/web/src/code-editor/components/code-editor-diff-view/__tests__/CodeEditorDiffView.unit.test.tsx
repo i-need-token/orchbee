@@ -78,6 +78,7 @@ interface FakeViewModel {
 
 /** One side's editor, of which only its listeners matter here. */
 const SIDE_EDITOR = {
+	getContainerDomNode: () => document.createElement('div'),
 	getModel: () => null,
 	getRawOptions: () => ({}),
 	onContextMenu: () => ({ dispose: () => undefined }),

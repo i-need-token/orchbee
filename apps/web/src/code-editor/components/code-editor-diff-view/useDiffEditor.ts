@@ -245,8 +245,10 @@ export function useDiffEditor({
 			if (shown !== null) viewStates.set(viewStateKey, shown);
 		};
 		sides.show({ modified, original }, saveShown);
-		const language = followCodeEditorLanguage(modified, (options) =>
-			instance.updateOptions(options),
+		const language = followCodeEditorLanguage(
+			modified,
+			(options) => instance.updateOptions(options),
+			instance.getContainerDomNode(),
 		);
 		const saved = viewStates.get(viewStateKey);
 		let shows = true;
@@ -299,7 +301,8 @@ export function useDiffEditor({
 
 	useLayoutEffect(() => {
 		// A compact diff keeps its sides inline.
-		const compact = codeEditorCompactness.isCompact() ? COMPACT_DIFF_PARTS : null;
+		const node = view?.instance.getContainerDomNode() ?? null;
+		const compact = codeEditorCompactness.isCompact(node) ? COMPACT_DIFF_PARTS : null;
 		view?.instance.updateOptions({
 			...shownOptions,
 			useInlineViewWhenSpaceIsLimited:

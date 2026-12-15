@@ -90,6 +90,10 @@ class FakeEditor {
 		this.model = null;
 	}
 
+	public getContainerDomNode(): HTMLElement {
+		return document.createElement('div');
+	}
+
 	public getModel(): FakeModel | null {
 		return this.model;
 	}

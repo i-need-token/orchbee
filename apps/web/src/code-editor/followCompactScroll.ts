@@ -13,7 +13,7 @@ function followSide(side: editor.ICodeEditor): () => void {
 	// Whether the side has yet to lay out with its shown parts since the page stopped being compact.
 	let returning = false;
 	const follow = (): void => {
-		if (codeEditorCompactness.isCompact()) {
+		if (codeEditorCompactness.isCompact(side.getContainerDomNode())) {
 			// A side that has yet to lay out with its shown parts keeps what it was to take back.
 			if (!returning) kept = side.getScrollLeft();
 			returning = false;
@@ -27,7 +27,8 @@ function followSide(side: editor.ICodeEditor): () => void {
 	const stopCompactness = codeEditorCompactness.subscribe(follow);
 	follow();
 	const scrolled = side.onDidScrollChange(({ scrollLeft, scrollLeftChanged }) => {
-		if (scrollLeftChanged && scrollLeft !== 0 && codeEditorCompactness.isCompact()) {
+		const compact = codeEditorCompactness.isCompact(side.getContainerDomNode());
+		if (scrollLeftChanged && scrollLeft !== 0 && compact) {
 			side.setScrollLeft(0);
 		}
 	});

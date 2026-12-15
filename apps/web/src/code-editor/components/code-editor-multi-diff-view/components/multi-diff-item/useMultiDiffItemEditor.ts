@@ -259,7 +259,8 @@ export function useMultiDiffItemEditor({
 
 	useLayoutEffect(() => {
 		// A compact diff keeps its sides inline.
-		const compact = codeEditorCompactness.isCompact() ? COMPACT_DIFF_PARTS : null;
+		const node = instance?.getContainerDomNode() ?? null;
+		const compact = codeEditorCompactness.isCompact(node) ? COMPACT_DIFF_PARTS : null;
 		instance?.updateOptions({
 			...shownOptions,
 			splitViewDefaultRatio: splitRatio ?? DEFAULT_SPLIT_RATIO,
@@ -317,7 +318,11 @@ export function useMultiDiffItemEditor({
 		};
 		diff.updateOptions({ ...split(), readOnly });
 		const listeners = [
-			followCodeEditorLanguage(modified, (shown) => diff.updateOptions({ ...split(), ...shown })),
+			followCodeEditorLanguage(
+				modified,
+				(shown) => diff.updateOptions({ ...split(), ...shown }),
+				diff.getContainerDomNode(),
+			),
 			shownEditor.onDidContentSizeChange(measure),
 			shownEditor.onDidScrollChange((event) => {
 				if (computed && !placing && event.scrollTopChanged) {
