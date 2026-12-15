@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { CODE_EDITOR_ACTION_IDS } from '../../../../../../../../../code-editor';
 import {
 	useFileOverlayHostEditor,
-	useFileOverlayHostStore,
+	useFileOverlayHostContentInPip,
 } from '../../../../../contexts/file-overlay-host-store';
 
 const CATEGORY = { id: 'code-editor', title: codeEditorMessages.actionCategory };
@@ -28,7 +28,7 @@ interface FileTabFindTarget {
 export function useFileTabFind(target: FileTabFindTarget | null): void {
 	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
 	// Picture-in-picture only shows the content.
-	const pip = useFileOverlayHostStore((state) => state.mode.kind === 'pip');
+	const pip = useFileOverlayHostContentInPip();
 	const run = useMemoizedFn((id: string) => target?.run(id));
 	const writable = useMemoizedFn(() => target?.writable() === true);
 	const offered = target !== null && !pip;

@@ -6,7 +6,7 @@ import { DEFAULT_FILE_OVERLAY_DIFF_VIEW } from '../../../../../../../../../../..
 import {
 	useFileOverlayHostChangeDiffView,
 	useFileOverlayHostDiffView,
-	useFileOverlayHostStore,
+	useFileOverlayHostContentInPip,
 } from '../../../../../../../../contexts/file-overlay-host-store';
 import styles from './MultiDiffColumn.module.css';
 
@@ -27,7 +27,7 @@ interface MultiDiffColumnProps {
 export function MultiDiffColumn({ children }: MultiDiffColumnProps): ReactNode {
 	const { fileList } = useFileOverlayHostDiffView();
 	const changeDiffView = useFileOverlayHostChangeDiffView();
-	const pip = useFileOverlayHostStore((state) => state.mode.kind === 'pip');
+	const pip = useFileOverlayHostContentInPip();
 	const columnReference = useRef<HTMLDivElement>(null);
 	const startWidth = useRef(0);
 	const [dragged, setDragged] = useState<number | null>(null);

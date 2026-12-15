@@ -56,10 +56,10 @@ export function useImageViewer({
 
 	useLayoutEffect(() => {
 		if (viewer === null) return undefined;
-		const follow = (): void => viewer.setCompact(codeEditorCompactness.isCompact());
+		const follow = (): void => viewer.setCompact(codeEditorCompactness.isCompact(element.current));
 		follow();
 		return codeEditorCompactness.subscribe(follow);
-	}, [viewer]);
+	}, [element, viewer]);
 
 	// A layout effect, so the cleanup reads the scroll position before the viewer leaves the page.
 	useLayoutEffect(() => {

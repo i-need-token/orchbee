@@ -29,7 +29,7 @@ function shownParts(
 	{ compact, shown }: CodeEditorParts,
 	sides: readonly editor.ICodeEditor[],
 ): editor.IDiffEditorOptions {
-	if (codeEditorCompactness.isCompact()) return compact;
+	if (codeEditorCompactness.isCompact(sides.at(-1)?.getContainerDomNode() ?? null)) return compact;
 	const language = sides.at(-1)?.getModel()?.getLanguageId();
 	return {
 		...(language === undefined

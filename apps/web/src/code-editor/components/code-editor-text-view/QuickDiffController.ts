@@ -276,7 +276,7 @@ export class QuickDiffController implements CodeEditorLineChanges, CodeEditorQui
 
 	private mark(): void {
 		this.decorations?.set(
-			codeEditorCompactness.isCompact()
+			codeEditorCompactness.isCompact(this.instance.getContainerDomNode())
 				? []
 				: quickDiffDecorations(this.changes(), this.labels, this.runtime.editor),
 		);

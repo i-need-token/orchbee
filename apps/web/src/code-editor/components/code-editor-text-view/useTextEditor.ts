@@ -170,7 +170,11 @@ export function useTextEditor({
 		// Monaco detaches a model it sees disposed of; a listener added before that saves first.
 		const disposal = model.onWillDispose(saveShown);
 		instance.setModel(model);
-		const language = followCodeEditorLanguage(model, (options) => instance.updateOptions(options));
+		const language = followCodeEditorLanguage(
+			model,
+			(options) => instance.updateOptions(options),
+			instance.getContainerDomNode(),
+		);
 		const restores = !GIT_MESSAGE_LANGUAGE_IDS.includes(model.getLanguageId());
 		const saved = restores ? viewStates.get(viewStateKey) : undefined;
 		if (saved !== undefined) instance.restoreViewState(saved);
