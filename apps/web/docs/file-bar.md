@@ -285,6 +285,10 @@ Panel that the Session keeps, and the overlay draws no frame of its own:
   takes the keys the Workbench asks for and publishes its editor to the overlay's commands.
 - Each Panel that shows a file gets the view of its tab, drawn through a portal by the overlay's
   chunk, which keeps the documents of every tab a Panel shows held as the active tab's.
+- A close from this window that removes file contents, of a content, a Panel or Tabs, first closes
+  their tabs with unsaved text, which asks to save or give it up as the overlay's close does; Cancel,
+  or a save that fails, closes nothing. A tab whose content another Client closed keeps its unsaved
+  text, out of sight, until a Workspace's close or opening that file again brings it back.
 - The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
   showed a file in this window, else in a new floating Area. A floating window it opens in shows as
   a window, out of picture in picture, and its Panel is where the next file opens.

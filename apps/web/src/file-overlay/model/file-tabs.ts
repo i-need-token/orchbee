@@ -777,8 +777,12 @@ function sync(draft: FileTabsDraft, contents: readonly FileTabContentSync[]): vo
 		if (draft.activeId === null) activate(draft, id);
 		if (!draft.recent.includes(id)) draft.recent.push(id);
 	}
+	// A tab whose text is unsaved stays until that text is saved or given up, as a Workspace's close
+	// asks, even once another Client closed its content; this window's closes ask first.
 	const waiting = new Set(draft.pendingClose?.ids ?? []);
-	const gone = draft.tabs.flatMap(({ id }) => (named.has(id) || waiting.has(id) ? [] : [id]));
+	const gone = draft.tabs.flatMap(({ id, unsaved }) =>
+		named.has(id) || waiting.has(id) || unsaved ? [] : [id],
+	);
 	if (gone.length > 0) close(draft, gone);
 }
 

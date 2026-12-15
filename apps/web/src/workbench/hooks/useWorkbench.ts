@@ -111,6 +111,7 @@ import {
 	panelTerminalContents,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
+import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -594,8 +595,13 @@ export function useWorkbench({
 	const startAgentShortcutLabel = visibleShortcutLabel(
 		formatWorkbenchShortcut('startAgent', shortcutPlatform, shortcutBindings),
 	);
+	// A close from this window lets the file views save or give up the text of the files it removes.
+	const guardedAuthority = React.useMemo(
+		() => guardFileContentCloses(authority, projectWorkspaceRuntime),
+		[authority, projectWorkspaceRuntime],
+	);
 	const authorityNotice = useWorkbenchAuthorityNotice(
-		authority,
+		guardedAuthority,
 		projectWorkspaceRuntime,
 		startAgentShortcutLabel,
 		otherMachines,

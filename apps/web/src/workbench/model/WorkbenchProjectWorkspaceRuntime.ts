@@ -49,6 +49,8 @@ type ClaimTerminalInputFocus = () => TerminalInputFocus | undefined;
 /** Gives a file content the keyboard once its Panel shows it, as a terminal's claim does. */
 type FileContentInputFocus = (contentId: string) => void;
 type ClaimFileContentInputFocus = () => FileContentInputFocus | undefined;
+/** Closes the views of file contents, after their unsaved text is saved or given up; whether all closed. */
+type CloseFileContents = (contentIds: readonly string[]) => Promise<boolean>;
 
 export interface WorkbenchTerminalContext {
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -97,6 +99,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private readonly terminalTopologyListeners = new Set<Listener>();
 	private claimInputFocus: ClaimTerminalInputFocus | undefined;
 	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
+	private closeFileViews: CloseFileContents | undefined;
 	private state = createProjectWorkspaceState();
 	private withheldTabViews: WithheldTabViews = new Map();
 
@@ -133,6 +136,19 @@ export class WorkbenchProjectWorkspaceRuntime {
 		return (contentId) => {
 			if (this.claimFileInputFocus === claim) focus(contentId);
 		};
+	}
+
+	/** The mounted file views close the file contents a close from this window removes. */
+	public bindFileContentClose(close: CloseFileContents): () => void {
+		this.closeFileViews = close;
+		return () => {
+			if (this.closeFileViews === close) this.closeFileViews = undefined;
+		};
+	}
+
+	/** Whether the file contents may leave: true where no file view holds them. */
+	public closeFileContents(contentIds: readonly string[]): Promise<boolean> {
+		return this.closeFileViews?.(contentIds) ?? Promise.resolve(true);
 	}
 
 	public claimTerminalInputFocus(): TerminalInputFocus | undefined {
