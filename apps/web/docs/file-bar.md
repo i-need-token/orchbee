@@ -254,6 +254,11 @@ is 4 ms.
 - A File Bar shown over the terminal area, in a narrow window or the mobile layout, covers
   picture-in-picture where they meet rather than picture-in-picture covering its list; closing the
   File Bar shows picture-in-picture again where it was.
+- Picture-in-picture stays inside the terminal area, as the floating windows and their cards do: a
+  move or a resize stops at its edges, and it keeps to the corner and the distances a move left it
+  at, so a terminal area that no longer holds it there, as when the Sidebar or the File Bar widens
+  or the window narrows, moves it back inside in the same frame and gives the place back once there
+  is room again.
 - It is non-modal: a `region` landmark, never a dialog, so focus routing does not treat it as an
   exclusive surface, and it joins the region cycle after the File Bar.
 - What replaces the terminal behind it (another Tab or Workspace, focus entering a region it covers,
