@@ -9,14 +9,15 @@ use crate::workbench_projection::{
 use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchPanelId, WorkbenchTabId};
 use std::collections::BTreeMap;
 
-/// Volatile choices owned by one Client. Membership, bindings and Create
-/// permission remain with the canonical projection and provenance owners.
-#[derive(Debug, Default)]
-pub(super) struct NavigationMemory {
+/// Volatile choices owned by one Client, which the Client that replaces it for the same window
+/// takes on. Membership, bindings and Create permission remain with the canonical projection and
+/// provenance owners.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct NavigationMemory {
     contexts: Vec<ContextMemory>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct ContextMemory {
     location: ClientContextLocation,
     last_tab: Option<WorkbenchTabId>,
@@ -71,7 +72,7 @@ impl ContextMemory {
 
 /// The content a Panel shows in this Client: a terminal, named by its main Presentation, or a
 /// file, named by its own identity.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct RememberedContent {
     identity: String,
     /// Its place among the Panel's contents when last seen; once it leaves the Panel, the content
@@ -89,7 +90,7 @@ impl RememberedContent {
 }
 
 /// The Panel a later switch to its Tab lands on.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct RememberedPanel {
     id: WorkbenchPanelId,
     /// Its place among the Tab's Panels when last seen; once it closes, the Panel at that place
@@ -179,6 +180,19 @@ impl NavigationMemory {
         entry
             .panels
             .insert(tab.clone(), RememberedPanel::new(panel.clone(), None));
+    }
+
+    /// Takes on `older`, the memory of the Client this one replaces for the same window, as less
+    /// recent than its own, for each location it holds nothing for yet.
+    fn inherit_older(&mut self, older: Self) {
+        let newer = std::mem::take(&mut self.contexts);
+        let mut contexts: Vec<_> = older
+            .contexts
+            .into_iter()
+            .filter(|entry| !newer.iter().any(|kept| kept.location == entry.location))
+            .collect();
+        contexts.extend(newer);
+        self.contexts = contexts;
     }
 
     pub(super) fn recent_locations(&self) -> impl Iterator<Item = &ClientContextLocation> {
@@ -350,16 +364,26 @@ impl NavigationMemory {
             }
             // Current membership is complete, including absence. Never revive
             // a removed member from an older retained copy of this location.
-            let tabs = if &entry.location == cache.location() {
-                Some(cache.tabs())
+            let current;
+            let tabs: &[ClientTab] = if &entry.location == cache.location() {
+                cache.tabs()
+            } else if let Some(context) = retained
+                .iter()
+                .find(|context| context.location() == &entry.location)
+            {
+                context.tabs()
             } else {
-                retained
-                    .iter()
-                    .find(|context| context.location() == &entry.location)
-                    .map(super::context_selection::RetainedContext::tabs)
-            };
-            let Some(tabs) = tabs else {
-                return false;
+                // History with no retained copy here, as the Client this one replaced hands it
+                // over, follows the Session's current membership.
+                let Some(tabs) = entry
+                    .location
+                    .terminal_context_id()
+                    .and_then(|area| cache.context_tabs(area))
+                else {
+                    return false;
+                };
+                current = tabs;
+                &current
             };
             if entry
                 .last_tab
@@ -478,5 +502,17 @@ impl WorkbenchClientState {
     pub(super) fn prune_navigation_memory(&mut self) {
         self.navigation_memory
             .prune(&self.cache, &self.retained_contexts);
+    }
+
+    /// This Client's selection memory, which the Client that replaces it for this window takes on.
+    pub(crate) fn navigation_memory(&self) -> NavigationMemory {
+        self.navigation_memory.clone()
+    }
+
+    /// Takes on the selection memory of the Client this one replaces for the same window, as the
+    /// Session holds its locations now.
+    pub(crate) fn inherit_navigation_memory(&mut self, older: NavigationMemory) {
+        self.navigation_memory.inherit_older(older);
+        self.prune_navigation_memory();
     }
 }

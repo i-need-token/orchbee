@@ -231,6 +231,7 @@ fn superseded_connection_completion_cannot_fail_or_replace_new_direct_navigation
     .unwrap();
     manager.attempt = Some(Attempt {
         context: Some(targets[1].clone().into()),
+        member: None,
         cancel: cancel.clone(),
         task,
         result,
@@ -457,6 +458,7 @@ fn cancelled_verification_result_cannot_switch_or_reopen_explicit_navigator() {
         let cancel = Arc::new(OwnedCancellation::new().unwrap());
         manager.attempt = Some(Attempt {
             context: Some(ClientStartupTarget::Agent(Box::new(targets[1].clone()))),
+            member: None,
             cancel: cancel.clone(),
             task,
             result,

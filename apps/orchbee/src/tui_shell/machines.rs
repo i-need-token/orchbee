@@ -39,6 +39,8 @@ const REJOIN_START: Duration = Duration::from_secs(20);
 
 struct Attempt {
     context: Option<ClientStartupTarget>,
+    /// The member a rejoin comes back on in `context`, while it remains there.
+    member: Option<crate::workbench_client::ClientMemberTarget>,
     cancel: Arc<OwnedCancellation>,
     task: BackgroundThread,
     result: mpsc::Receiver<io::Result<PreparedSelection>>,
@@ -124,10 +126,11 @@ struct Queued {
 enum Destination {
     Startup(Option<ClientStartupTarget>),
     VerifiedAgent(Box<crate::machine_agents::Target>),
-    /// The local surface on screen lost its Server: it comes back on `context`, starting the
-    /// Session when `start`.
+    /// The local surface on screen lost its Server: it comes back on `context`, at `member` there
+    /// while it remains, starting the Session when `start`.
     Rejoin {
         context: Option<ClientStartupTarget>,
+        member: Option<crate::workbench_client::ClientMemberTarget>,
         start: bool,
     },
 }
@@ -293,12 +296,16 @@ impl Manager {
         }
         self.reattach = true;
         self.reattach_spent = true;
+        let (context, member) = surface
+            .view()
+            .and_then(|native| native.rejoin_position())
+            .map_or((None, None), |(target, member)| {
+                (Some(ClientStartupTarget::Context(target)), member)
+            });
         self.queued = Some(Queued {
             destination: Destination::Rejoin {
-                context: surface
-                    .view()
-                    .and_then(|native| native.rejoin_context_target())
-                    .map(ClientStartupTarget::Context),
+                context,
+                member,
                 start: false,
             },
             deadline: now + REJOIN,
@@ -531,6 +538,7 @@ impl Manager {
                             self.queued = Some(Queued {
                                 destination: Destination::Rejoin {
                                     context: attempt.context.clone(),
+                                    member: attempt.member.clone(),
                                     start: true,
                                 },
                                 deadline: now + REJOIN_START,
@@ -546,7 +554,11 @@ impl Manager {
                             client.set_submission_deadline(Some(startup_deadline));
                             match (rejoin, attempt.context.clone()) {
                                 (Some(runtime), context) => crate::workbench_client::rejoin_local(
-                                    client, geometry, runtime, context,
+                                    client,
+                                    geometry,
+                                    runtime,
+                                    context,
+                                    attempt.member.clone(),
                                 ),
                                 (None, Some(context)) => {
                                     crate::workbench_client::start_target(client, context, geometry)
@@ -602,8 +614,14 @@ impl Manager {
                     ContextNavigationAdmission::Busy => self.queued = Some(queued),
                     ContextNavigationAdmission::Unavailable => self.fail_selection(view, "failed"),
                 }
-            } else if let Destination::Rejoin { context, start } = &queued.destination {
-                let (context, start, deadline) = (context.clone(), *start, queued.deadline);
+            } else if let Destination::Rejoin {
+                context,
+                member,
+                start,
+            } = &queued.destination
+            {
+                let (context, member, start, deadline) =
+                    (context.clone(), member.clone(), *start, queued.deadline);
                 match self
                     .local_runtime
                     .clone()
@@ -619,6 +637,7 @@ impl Manager {
                     Ok((cancel, task, result)) => {
                         self.attempt = Some(Attempt {
                             context,
+                            member,
                             cancel,
                             task,
                             result,
@@ -674,6 +693,7 @@ impl Manager {
                     Ok((cancel, task, result)) => {
                         self.attempt = Some(Attempt {
                             context,
+                            member: None,
                             cancel,
                             task,
                             result,

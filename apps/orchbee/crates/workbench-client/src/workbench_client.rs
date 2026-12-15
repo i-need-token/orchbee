@@ -359,9 +359,10 @@ pub fn start_local(
 }
 
 /// A Client for the local Session in `runtime` after its connection ended. It opens the place
-/// `context` names, the one the lost Client showed, by location alone: a Session started
-/// again has a new identity. Without one it opens the remembered position. It starts no
-/// Workspace of its own, and remembers positions as a local start does.
+/// `context` names, the one the lost Client showed, at `member` there while it remains, by layout
+/// identity alone: a Session started again has a new identity. Without one it opens the
+/// remembered position. It starts no Workspace of its own, and remembers positions as a local
+/// start does.
 ///
 /// # Errors
 /// The connection's failure to start, or the identity seed's.
@@ -370,6 +371,7 @@ pub fn rejoin_local(
     geometry: Geometry,
     runtime: &std::path::Path,
     context: Option<ClientStartupTarget>,
+    member: Option<ClientMemberTarget>,
 ) -> io::Result<WorkbenchClient> {
     let (writer, remembered) = if crate::host_capabilities::admission::available(
         crate::host_capabilities::Capability::PositionStorage,
@@ -383,7 +385,7 @@ pub fn rejoin_local(
     let position = match context {
         Some(ClientStartupTarget::Context(target)) => Some(crate::startup_preference::Position {
             location: target.location,
-            member: None,
+            member,
         }),
         _ => remembered,
     };

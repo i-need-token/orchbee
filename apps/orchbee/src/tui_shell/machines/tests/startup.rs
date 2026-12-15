@@ -202,6 +202,7 @@ fn attempt(server: &FakeServer, context: Option<ClientContextTarget>) -> Attempt
     .unwrap();
     Attempt {
         context: context.map(Into::into),
+        member: None,
         cancel: Arc::new(OwnedCancellation::new().unwrap()),
         task,
         result,
