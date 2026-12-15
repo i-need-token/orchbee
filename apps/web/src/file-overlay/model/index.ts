@@ -6,6 +6,7 @@ export type { FileOverlayEffect, FileOverlayEvent, FileOverlayState } from './fi
 export {
 	forgetFileOverlayTabs,
 	readFileOverlayTabs,
+	takeFileOverlayTabs,
 	writeFileOverlayTabs,
 } from './file-overlay-tabs-storage';
 export {

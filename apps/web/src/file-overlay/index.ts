@@ -37,6 +37,7 @@ export {
 	readFileOverlayPipSize,
 	selectedFileTabs,
 	splitFileTabPath,
+	takeFileOverlayTabs,
 	unsavedFileTabs,
 	unsavedFileTabsWithin,
 	unsavedListedTabs,
@@ -54,6 +55,7 @@ export type {
 	FileTabSearch,
 	FileTabSearchEditorInput,
 	FileTabSearchFileInput,
+	FileTabInput,
 	FileTabSide,
 	FileTabStashDiff,
 } from './file-tab-inputs';

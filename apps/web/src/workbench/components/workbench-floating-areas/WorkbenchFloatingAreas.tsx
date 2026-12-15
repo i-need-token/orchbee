@@ -10,13 +10,9 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import {
-	readWorkbenchFloatingAreas,
-	writeWorkbenchFloatingAreas,
-	type WorkbenchFloatingAreaPlace,
-	type WorkbenchLayoutStorage,
-} from '../../../workbench-layout-storage';
+import type { WorkbenchFloatingAreaPlace } from '../../../workbench-layout-storage';
 import type { WorkbenchFloatingAreaModes } from '../../model/WorkbenchFloatingAreaModes';
+import type { WorkbenchFloatingAreaPlaces } from '../../model/WorkbenchFloatingAreaPlaces';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
@@ -43,7 +39,8 @@ interface WorkbenchFloatingAreasProps {
 	readonly renderBody: (context: WorkbenchTerminalContext) => React.ReactNode;
 	/** An Area's own Tab row, which is its title bar. */
 	readonly renderTabRow: (context: WorkbenchTerminalContext) => React.ReactNode;
-	readonly storage: WorkbenchLayoutStorage | undefined;
+	/** Where this device keeps each window. */
+	readonly places: WorkbenchFloatingAreaPlaces;
 }
 
 /** A pointer that moves or resizes a window, with where the window stood when it pressed. */
@@ -91,9 +88,9 @@ export function WorkbenchFloatingAreas({
 	menuEntries,
 	modes,
 	onClose,
+	places: placeStore,
 	renderBody,
 	renderTabRow,
-	storage,
 }: WorkbenchFloatingAreasProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const shownModes = React.useSyncExternalStore(
@@ -105,13 +102,14 @@ export function WorkbenchFloatingAreas({
 	React.useLayoutEffect(() => {
 		modes.adopt(areas.map((area) => area.terminalContextId));
 	});
-	const [places, setPlaces] = React.useState(() => readWorkbenchFloatingAreas(storage));
+	const places = React.useSyncExternalStore(
+		placeStore.subscribe,
+		placeStore.getSnapshot,
+		placeStore.getSnapshot,
+	);
 	const [drag, setDrag] = React.useState<FloatingAreaDrag | null>(null);
 	const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
-	const keep = useMemoizedFn((next: readonly WorkbenchFloatingAreaPlace[]) => {
-		setPlaces(next);
-		writeWorkbenchFloatingAreas(storage, next);
-	});
+	const { keep } = placeStore;
 	const placeOf = (id: string, index: number): WorkbenchFloatingAreaPlace =>
 		places.find((place) => place.id === id) ?? defaultFloatingAreaPlace(id, index);
 	/** Puts a window above the others, as a press on it does. */

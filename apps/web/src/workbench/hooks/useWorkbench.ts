@@ -115,6 +115,7 @@ import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
 import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import { WorkbenchFloatingAreaModes } from '../model/WorkbenchFloatingAreaModes';
+import { WorkbenchFloatingAreaPlaces } from '../model/WorkbenchFloatingAreaPlaces';
 import { WorkbenchContentMoveMenu } from '../model/WorkbenchContentMoveMenu';
 import { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
 import { readWorkbenchContentMoveScene } from '../model/readWorkbenchContentMoveScene';
@@ -278,6 +279,8 @@ interface WorkbenchFloatingAreaTabs {
 	readonly menu: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/** How each floating window shows in this window. */
 	readonly modes: WorkbenchFloatingAreaModes;
+	/** Where this device keeps each floating window. */
+	readonly places: WorkbenchFloatingAreaPlaces;
 	readonly rename: (terminalContextId: string, tabId: string) => void;
 	readonly select: (
 		terminalContextId: string,
@@ -1095,6 +1098,7 @@ export function useWorkbench({
 		},
 	);
 	const [floatingAreaModes] = React.useState(() => new WorkbenchFloatingAreaModes());
+	const [floatingAreaPlaces] = React.useState(() => new WorkbenchFloatingAreaPlaces(storage));
 	const [contentMoveMenu] = React.useState(() => new WorkbenchContentMoveMenu());
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
 	const contentMoves = React.useMemo<WorkbenchContentMoves>(
@@ -1113,6 +1117,7 @@ export function useWorkbench({
 			closeArea: closeFloatingArea,
 			menu: floatingAreaMenu,
 			modes: floatingAreaModes,
+			places: floatingAreaPlaces,
 			rename: renameFloatingTab,
 			select: selectFloatingTab,
 		}),
@@ -1122,6 +1127,7 @@ export function useWorkbench({
 			closeFloatingTabs,
 			floatingAreaMenu,
 			floatingAreaModes,
+			floatingAreaPlaces,
 			renameFloatingTab,
 			selectFloatingTab,
 		],

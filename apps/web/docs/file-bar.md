@@ -292,6 +292,14 @@ Panel that the Session keeps, and the overlay draws no frame of its own:
 - The File Bar opens a file where it is open already; else in the Panel of the Workspace that last
   showed a file in this window, else in a new floating Area. A floating window it opens in shows as
   a window, out of picture in picture, and its Panel is where the next file opens.
+- The overlay a Workspace kept on this device (`orchbee:file-overlay:tabs:v1`) moves the first time
+  a window lays that Workspace out in Areas (`useWorkbenchFileOverlayMigration`): its tabs, in row
+  order, become the contents of one Panel of a new floating window that shows the tab that was
+  active, stands over the whole terminal area as the overlay did, and opens as picture in picture as
+  the overlay did after a restart. The record leaves first, so one window moves it; a file open in
+  the Workspace already stays where it is, and an overlay whose window could not open goes back to
+  the record for a later run. Sticky tabs, the preview tab, the width tier and the picture in
+  picture's place are this window's overlay state with no floating counterpart, so they do not move.
 
 ## Unsaved work
 

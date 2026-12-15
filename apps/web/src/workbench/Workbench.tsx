@@ -1179,9 +1179,9 @@ export function Workbench({
 												menuEntries={view.floatingAreas.menu}
 												modes={view.floatingAreas.modes}
 												onClose={view.floatingAreas.closeArea}
+												places={view.floatingAreas.places}
 												renderBody={(context) => renderPanelWorkspace(context, true)}
 												renderTabRow={renderFloatingTabRow}
-												storage={layoutStorage}
 											/>
 										)}
 										{movesContents ? <WorkbenchFloatDropZone float={contentFloat} /> : null}

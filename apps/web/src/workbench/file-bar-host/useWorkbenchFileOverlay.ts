@@ -63,6 +63,7 @@ import type {
 } from '../../file-session';
 import type { PointerDropTarget } from '../../pointer-drag';
 import type { WorkbenchWorkspace } from '../../project-workspace';
+import type { WorkbenchFloatingAreaPlace } from '../../workbench-layout-storage';
 import {
 	registerWorkbenchFileOverlayActions,
 	type FileTabPickOptions,
@@ -86,6 +87,7 @@ import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelFileAttach } from '../types/workbench-panel-file';
 import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
 import { useWorkbenchFileContents } from './useWorkbenchFileContents';
+import { useWorkbenchFileOverlayMigration } from './useWorkbenchFileOverlayMigration';
 import {
 	buildFileOverlayTitleActions,
 	buildFileTabMenuEntries,
@@ -191,6 +193,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	/** Shows a floating window of the active Workspace that a file opened into. */
 	readonly showFloatingArea: (terminalContextId: string) => void;
+	/** Gives a floating window that has no place on this device its first. */
+	readonly placeFloatingArea: (place: WorkbenchFloatingAreaPlace) => void;
 	/** The active Workspace's terminals, which the terminal area shows; null outside a Workspace. */
 	readonly terminalContext: WorkbenchTerminalContext | null;
 	/** Drops of files on terminals, which the scrim passes to the terminal it covers. */
@@ -402,6 +406,7 @@ export function useWorkbenchFileOverlay({
 	tabContent = NO_TAB_CONTENT,
 	runtime,
 	showFloatingArea,
+	placeFloatingArea,
 	tabMachine,
 	terminalContext,
 	terminalPathDrops,
@@ -425,6 +430,16 @@ export function useWorkbenchFileOverlay({
 		runtime,
 		showFloatingArea,
 		workspaceId,
+		workspaces,
+	});
+	useWorkbenchFileOverlayMigration({
+		areas,
+		machineOf,
+		notifications,
+		openFileContent,
+		placeFloatingArea,
+		recordStorage,
+		runtime,
 		workspaces,
 	});
 	// Every Workspace's picture-in-picture shows where a drag last left one, as large as a resize
