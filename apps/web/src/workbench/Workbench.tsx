@@ -117,9 +117,9 @@ import type {
 import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMarkerView';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import {
-	fileBarEdge,
+	fileBarSide,
 	implicitWorkbenchDockedLayout,
-	minimumDockedSize,
+	leastWidthBesideFileBar,
 	placeWorkbenchFileBar,
 	readWorkbenchDockedLayout,
 	WORKBENCH_AREA_MINIMUM,
@@ -457,20 +457,20 @@ export function Workbench({
 	});
 	// Where the authority lays Workspaces out, the File Bar keeps to the side the Workspace's layout
 	// gives it, the right without a layout of its own, and its moves change that layout; elsewhere the
-	// device's setting places it as it always has. It docks only where the docked Areas beside it keep
-	// their least width.
+	// device's setting places it as it always has. It docks only where each docked Area beside it keeps
+	// its least width at the layout's shares, and steps aside from where the layout holds it.
 	// A floating File Bar shows in a window over the layout, and goes back to the side it left.
 	const placedByLayout =
 		view.areaLayout.serves && !view.mobileLayout && shownWorkspace !== undefined;
 	const floatingFileBar = placedByLayout ? (shownWorkspace.floatingFileBar ?? null) : null;
-	const shownAreasMinimum = minimumDockedSize(dockedTree, hiddenAreas);
 	const fileBarLayoutPlace: WorkbenchFileBarHostOptions['layoutPlace'] = {
-		areasMinimumWidth: shownAreasMinimum?.width ?? WORKBENCH_AREA_MINIMUM.width,
+		areasMinimumWidth:
+			leastWidthBesideFileBar(dockedTree, hiddenAreas) ?? WORKBENCH_AREA_MINIMUM.width,
 		covered: maximizedArea !== null,
 		floats: floatingFileBar !== null,
 		moveTo: placedByLayout ? view.areaLayout.moveFileBar : undefined,
 		relocate: placedByLayout ? view.areaLayout.relocateFileBar : undefined,
-		side: placedByLayout ? (floatingFileBar?.side ?? fileBarEdge(dockedTree) ?? 'right') : null,
+		side: placedByLayout ? (floatingFileBar?.side ?? fileBarSide(dockedTree) ?? 'right') : null,
 	};
 	const useFileBarView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView | null =
 		mountedFileBarHost?.useView ?? useNoFileBarView;

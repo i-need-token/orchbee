@@ -264,7 +264,10 @@ export interface WorkbenchFileBarView {
 
 /** The File Bar's place in the layout of the Workspace the window shows, as the window lays it out. */
 export interface WorkbenchFileBarLayoutPlace {
-	/** The least width of the docked Areas beside it, which it docks only beside. */
+	/**
+	 * The least width of the part of the layout beside it, where each docked Area keeps its least
+	 * width at the layout's shares; it docks only beside that.
+	 */
 	readonly areasMinimumWidth: number;
 	/** Whether an Area maximized over the layout covers its place too, so it steps aside meanwhile. */
 	readonly covered: boolean;
