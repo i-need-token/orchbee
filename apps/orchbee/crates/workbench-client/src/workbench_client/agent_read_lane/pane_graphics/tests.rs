@@ -126,8 +126,7 @@ fn actual_read_connection_stages_every_chunk_and_rejects_catalog_source_and_offs
                             else {
                                 unreachable!()
                             };
-                            let Some(found_terminal) = found_panel.sole_terminal_mut()
-                            else {
+                            let Some(found_terminal) = found_panel.sole_terminal_mut() else {
                                 unreachable!()
                             };
                             let primary_presentation = &mut found_terminal.primary_presentation;
