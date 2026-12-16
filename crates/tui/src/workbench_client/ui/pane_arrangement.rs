@@ -70,6 +70,16 @@ impl WorkbenchClientView<'_> {
     /// its place, at Compact only the one this window keeps there, and the rest fold. The Area
     /// kept is the one this window focused last in its place, else the one it focuses.
     pub(crate) fn docked_layout(&self, areas: &ShellAreas) -> Option<tui_layout::DockedLayout> {
+        self.layout_in(areas, true)
+    }
+
+    /// [`Self::docked_layout`] as it stands once the Area this window maximized restores it: the
+    /// Areas a move of the focus from the maximized one reaches.
+    pub(crate) fn restored_layout(&self, areas: &ShellAreas) -> Option<tui_layout::DockedLayout> {
+        self.layout_in(areas, false)
+    }
+
+    fn layout_in(&self, areas: &ShellAreas, maximized: bool) -> Option<tui_layout::DockedLayout> {
         let state = self.state.as_ref()?;
         if !matches!(areas.tier, ViewportTier::Full | ViewportTier::Compact)
             || self
@@ -95,7 +105,10 @@ impl WorkbenchClientView<'_> {
             areas.tabs.height + areas.panel.height,
         );
         // An Area this window maximized covers the others, which show no names.
-        if let Some(maximized) = state.maximized_area().filter(|area| held.contains(area)) {
+        if let Some(maximized) = state
+            .maximized_area()
+            .filter(|area| maximized && held.contains(area))
+        {
             return Some(tui_layout::DockedLayout {
                 places: vec![(maximized.clone(), region)],
                 ..tui_layout::DockedLayout::default()
